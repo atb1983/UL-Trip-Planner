@@ -54,15 +54,24 @@ function buildMockSlot() {
       const idMatch = /^#([\w-]+)$/.exec(selector);
       if (idMatch) {
         const id = idMatch[1];
-        if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
-        return this._mkNode('#' + id);
+        const tag = 'id="' + id + '"';
+        const idx = this._innerHTML.indexOf(tag);
+        if (idx === -1) return null;
+        // Elements starting with a `hidden` attribute initialize hidden=true
+        // (e.g. the trip-window badge) — mount reveals them via `.hidden`.
+        const rest = this._innerHTML.slice(idx + tag.length);
+        const initHidden = /^[^>]*\bhidden\b/.test(rest);
+        return this._mkNode('#' + id, initHidden);
       }
       return null;
     },
-    _mkNode(fp) {
+    _mkNode(fp, initHidden) {
       const self = this;
+      if (!self._nodesByFp) self._nodesByFp = {};
+      if (self._nodesByFp[fp]) return self._nodesByFp[fp];
       const node = {
         _text: self._textByFingerprint[fp] || '',
+        hidden: !!initHidden,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
@@ -73,6 +82,7 @@ function buildMockSlot() {
         setAttribute: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
       };
+      self._nodesByFp[fp] = node;
       return node;
     },
   };
@@ -106,6 +116,7 @@ function buildSandbox(opts) {
     atDeriveAdvisories: opts.atDeriveAdvisories || function() { return []; },
     __tdWeatherService: opts.weatherService || null,
     PluginKeyAvailability: opts.pluginKeyAvailability || null,
+    atTripRangeLabel: opts.atTripRangeLabel,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal || function() {},
     localStorage: {
       getItem(k) { return storage[k] || null; },
@@ -153,6 +164,13 @@ async function runTests() {
     t.assert(listHtml.length > 0, 'advisory list populated when no weather data');
     t.assert(/Tick season|No active warnings|Hunting season/.test(listHtml),
       'seasonal advisory content rendered');
+    // User request: the count row includes the green (low) advisories too.
+    // The moonlight tip is advice-only (low) when lunar data is missing.
+    const low = slot._textByFingerprint['data-bind="at-insp-low-count"'] || '';
+    t.assert(/[1-9]\d* LOW/.test(low),
+      'low count includes a numeric LOW label (got "' + low + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-low-count"]') !== null,
+      'green low-count span exists in the summary row');
   });
 
   await tester.group('demo/API-key strategy: missing key inserts banner + CTA', (t) => {
@@ -165,6 +183,32 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('data-wf-demo-action="apikeys"') !== -1,
       'Add API key CTA banner inserted when weather key missing');
     t.assert(slot._innerHTML.indexOf('Add API key') !== -1, 'CTA label rendered');
+  });
+
+  await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {
+    // User request: the panel carries the trip range as a badge — same
+    // range the advisories + score cover (start → start + duration).
+    const draft = { origin: 'Yosemite', lat: 37.8, lon: -119.5, startDate: '2026-08-23T10:00', durationDays: 3 };
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; } },
+      atTripRangeLabel: function() { return 'Aug 23 – Aug 25'; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsFull(slot, { draft: draft });
+    const chip = slot.querySelector('#at-insp-insights-range');
+    t.assert(chip && chip.hidden === false, 'range badge revealed when the draft has a start date');
+    t.assert(slot._textByFingerprint['#at-insp-insights-range'] === '\uD83D\uDDD3\uFE0F Aug 23 – Aug 25',
+      'range badge carries the trip window label (got ' + slot._textByFingerprint['#at-insp-insights-range'] + ')');
+    // No start date → no range → badge stays hidden.
+    const sb2 = buildSandbox({
+      weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountInsightsFull(slot2, { draft: { origin: 'Yosemite', lat: 37.8, lon: -119.5, durationDays: 3 } });
+    const chip2 = slot2.querySelector('#at-insp-insights-range');
+    t.assert(chip2 && chip2.hidden === true, 'range badge hidden when the draft has no start date');
   });
 
   await tester.group('user request: LIVE Data badge removed (full panel)', (t) => {

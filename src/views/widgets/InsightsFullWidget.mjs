@@ -26,9 +26,17 @@
             '<span style="color:#ef4444;" id="at-insp-high-count" data-bind="at-insp-high-count">--</span>' +
             ' &middot; ' +
             '<span style="color:#f59e0b;" id="at-insp-med-count" data-bind="at-insp-med-count">--</span>' +
+            ' &middot; ' +
+            // Green (low) count — user request: the panel includes how many
+            // low-severity advisories there are, matching the widget card.
+            '<span style="color:#10b981;" id="at-insp-low-count" data-bind="at-insp-low-count">--</span>' +
           '</div>' +
           '<div id="at-insp-insights-sub" data-bind="at-insp-insights-sub" style="font-size:11px;color:var(--text-secondary,#94a3b8);">Loading advisories\u2026</div>' +
         '</div>' +
+        // Trip-window badge (user request): the analysis covers the trip's
+        // own range — start → start + duration — and the badge states it
+        // (same range the Trip Score uses). Hidden when no start date.
+        '<span class="ov-range-chip" id="at-insp-insights-range" data-bind="at-insp-insights-range" hidden></span>' +
       '</div>' +
       '<div id="at-insp-insights-list" style="padding-top:8px;"></div>' +
     '</div>';
@@ -103,7 +111,20 @@
           } catch (_) {}
         }
         var target = (loc && typeof loc.lat === 'number') ? loc : ((draft && draft.origin) || 'Mock City');
-        return ws.getWeatherData(target, false, fcSource);
+        var wData = ws.getWeatherData(target, false, fcSource);
+        // Score parity + trip-window scoping (user requests): the Trip
+        // Score covers ONLY the trip's own range (start → start + duration)
+        // and reads the worst real day of that range (atAggregateWeather).
+        // The advisory list must read the SAME window data — a rain/wind
+        // day inside the trip shows in both; days outside the trip show in
+        // neither. When the shared helper is not loaded yet (standalone
+        // mounts), fall back to the raw payload — single-day behavior is
+        // unchanged.
+        if (wData && typeof window !== 'undefined' &&
+            typeof window.atAggregateWeather === 'function') {
+          try { return window.atAggregateWeather(wData, draft); } catch (_) { /* keep raw below */ }
+        }
+        return wData;
       }
     } catch (_) {}
     return null;
@@ -343,6 +364,14 @@
       return sevB - sevA;
     });
 
+    // Ensure low-severity advisories (advice/tips) use a green icon
+    // when the original icon is generic (e.g., moon phase check)
+    for (var li = 0; li < advisories.length; li++) {
+      if (advisories[li].severity === 'low' && advisories[li].icon === '\uD83C\uDF12') { // 🌒
+        advisories[li].icon = '\uD83D\uDFE2'; // 🟢 green circle
+      }
+    }
+
     return advisories;
   }
 
@@ -355,6 +384,23 @@
 
     var wData = fetchWeatherData(draft);
     var advisories = deriveAdvisories(draft, wData);
+
+    // Trip-window badge (user request): “Aug 23 – Aug 25” from the draft's
+    // start + duration — the exact range the advisories + score cover.
+    // Canonical label from the AT seam (silently hidden when absent).
+    try {
+      var rangeEl = slotEl.querySelector('#at-insp-insights-range');
+      if (rangeEl) {
+        var rl = null;
+        if (typeof window !== 'undefined' && typeof window.atTripRangeLabel === 'function') {
+          try { rl = window.atTripRangeLabel(draft); } catch (_) {}
+        }
+        if (rl) {
+          rangeEl.textContent = '\uD83D\uDDD3\uFE0F ' + rl;
+          rangeEl.hidden = false;
+        }
+      }
+    } catch (_) {}
 
     // Data-quality badge REMOVED (user request: "Trip Insights & Warnings
     // shows LIVE Data — remove that badge"). The demo/API-key signal is
@@ -385,22 +431,27 @@
     if (!advisories || !advisories.length) {
       setBind(slotEl, 'at-insp-high-count', '0 HIGH');
       setBind(slotEl, 'at-insp-med-count', '0 MED');
+      setBind(slotEl, 'at-insp-low-count', '0 LOW');
       setBind(slotEl, 'at-insp-insights-sub', 'No advisories available.');
       return;
     }
 
     // Classify severity — prefer the canonical severity tag, fall back to
-    // the icon classifier (advisorySeverity) for legacy payloads.
+    // the icon classifier (advisorySeverity) for legacy payloads. The low
+    // (green) count shows too (user request: match the widget card).
     var highCount = 0;
     var medCount = 0;
+    var lowCount = 0;
     for (var i = 0; i < advisories.length; i++) {
       var sevI = advisories[i].severity || advisorySeverity(advisories[i].icon);
       if (sevI === 'high') highCount++;
       else if (sevI === 'med') medCount++;
+      else lowCount++;
     }
 
     setBind(slotEl, 'at-insp-high-count', highCount + ' HIGH');
     setBind(slotEl, 'at-insp-med-count', medCount + ' MED');
+    setBind(slotEl, 'at-insp-low-count', lowCount + ' LOW');
     setBind(slotEl, 'at-insp-insights-sub', advisories.length + ' advisories found for your trip window');
 
     // Populate advice list — show ALL advisories (full panel)

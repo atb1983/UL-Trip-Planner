@@ -9,7 +9,13 @@
       '<div class="at-insp-panel-head">' +
         '<span class="at-insp-panel-icon" aria-hidden="true">\uD83C\uDFAF</span>' +
         '<span class="at-insp-panel-title" id="at-insp-score-title">Trip Score</span>' +
-        '<span class="at-insp-panel-badge" data-bind="at-insp-score-badge">--/100</span>' +
+        '<span class="at-insp-head-right">' +
+          // Trip-window badge (user request): the score covers ONLY the
+          // trip's own range — start → start + duration — and the chip
+          // states it (same range Trip Insights & Warnings shows).
+          '<span class="at-insp-range-chip" id="at-insp-score-range" data-bind="at-insp-score-range" hidden></span>' +
+          '<span class="at-insp-panel-badge" data-bind="at-insp-score-badge">--/100</span>' +
+        '</span>' +
       '</div>' +
       '<div class="at-insp-score-hero">' +
         '<div class="at-insp-score-ring" id="at-insp-score-ring" style="--ring-pct:0;--ring-color:var(--success,#10b981);">' +
@@ -22,10 +28,17 @@
       '</div>' +
       '<div class="at-insp-score-subs" id="at-insp-score-subs">' +
         '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDCE1</span><span class="sl">Weather</span><span class="sv" data-bind="at-insp-score-s1">--</span><div class="strack"><div class="sfill" id="at-insp-score-s1-fill" style="width:0%;"></div></div></div>' +
-        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83C\uDF92</span><span class="sl">Gear</span><span class="sv" data-bind="at-insp-score-s2">--</span><div class="strack"><div class="sfill" id="at-insp-score-s2-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-reason" id="at-insp-score-reason-w" data-bind="at-insp-score-reason-w" hidden></div>' +
+        '<div class="at-insp-score-subrow" id="at-insp-score-row-s2"><span class="si" aria-hidden="true">\uD83C\uDF92</span><span class="sl">Gear</span><span class="sv" data-bind="at-insp-score-s2">--</span><div class="strack"><div class="sfill" id="at-insp-score-s2-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-reason" id="at-insp-score-reason-g" data-bind="at-insp-score-reason-g" hidden></div>' +
         '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDDFA\uFE0F</span><span class="sl">Route</span><span class="sv" data-bind="at-insp-score-s3">--</span><div class="strack"><div class="sfill" id="at-insp-score-s3-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-reason" id="at-insp-score-reason-r" data-bind="at-insp-score-reason-r" hidden></div>' +
         '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDEE1\uFE0F</span><span class="sl">Safety</span><span class="sv" data-bind="at-insp-score-s4">--</span><div class="strack"><div class="sfill" id="at-insp-score-s4-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-reason" id="at-insp-score-reason-s" data-bind="at-insp-score-reason-s" hidden></div>' +
         '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDCA7</span><span class="sl">Hydration</span><span class="sv" data-bind="at-insp-score-s5">--</span><div class="strack"><div class="sfill" id="at-insp-score-s5-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-reason" id="at-insp-score-reason-h" data-bind="at-insp-score-reason-h" hidden></div>' +
+        '<div class="at-insp-score-subrow" id="at-insp-score-s6" hidden><span class="si" aria-hidden="true">\uD83C\uDF92</span><span class="sl">Campsite quality</span><span class="sv" data-bind="at-insp-score-s6">--</span><div class="strack"><div class="sfill" id="at-insp-score-s6-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-reason" id="at-insp-score-reason-c" data-bind="at-insp-score-reason-c" hidden></div>' +
       '</div>' +
       // Real deduction rows with per-item reasons (populated at mount;
       // hidden when there are no live-weather deductions).
@@ -34,7 +47,7 @@
         '<div id="at-insp-score-dedlist"></div>' +
       '</div>' +
       // Pitch blend info (when applicable)
-      '<div class="at-insp-score-pitch" id="at-insp-score-pitch" hidden>' +
+      '<div class="at-insp-score-pitch" id="at-insp-score-pitch" hidden style="padding:0 16px;">' +
         '<div class="at-insp-score-subhead">\uD83C\uDF92 Pitch quality blend (15%)</div>' +
         '<div id="at-insp-score-pitch-detail"></div>' +
       '</div>' +
@@ -69,10 +82,52 @@
             }
           } catch (_) {}
         }
-        return ws.getWeatherData(origin || 'Mock City', false, 'live');
+        var wData = ws.getWeatherData(origin || 'Mock City', false, 'live');
+        // Score parity + trip-window scoping (user request): the score
+        // covers ONLY the trip's range — window the payload the same way
+        // the canonical atComputeTripScore does (worst day of the range).
+        if (wData && typeof window !== 'undefined' &&
+            typeof window.atAggregateWeather === 'function') {
+          try { return window.atAggregateWeather(wData, draft); } catch (_) { /* raw below */ }
+        }
+        return wData;
       }
     } catch (_) {}
     return null;
+  }
+
+  // Color thresholds shared by the ring, the verdict line and every
+  // category value: >=80 green (success), 60–79 amber (warning), <60 red
+  // (critical). Same tokens the ring uses; non-numeric (n/a) values stay
+  // neutral. (User request: the corner alert chip was removed — the graded
+  // verdict + sub lines carry the advice instead.)
+  function _gradedColor(pct) {
+    if (typeof pct !== 'number' || isNaN(pct)) return '';
+    if (pct >= 80) return 'var(--success,#10b981)';
+    if (pct >= 60) return 'var(--warning,#f59e0b)';
+    return 'var(--critical,#ef4444)';
+  }
+  function _setGradedColor(slotEl, bindKey, pct) {
+    if (!slotEl || !bindKey) return;
+    try {
+      var el = slotEl.querySelector('[data-bind="' + bindKey + '"]');
+      if (el && el.style) el.style.color = _gradedColor(pct);
+    } catch (_) {}
+  }
+
+  // Plugin enabled check (mirrors ActiveTripFullWidget, SummaryFullWidget)
+  function _pluginEnabled(id) {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled(id);
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_' + id);
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
   }
 
   function _t(key, fallback) {
@@ -125,6 +180,18 @@
   // Friendly demo-data dialog — parity with ScoreWidget: the "Demo data"
   // badge opens the SHARED DemoDataDialog (visual explainer + Add API key
   // deep-link to the OpenWeather config), never a local copy.
+  // Show a companion “why” line under one of the category score rows
+  // (user request: each at-insp-score needs a reasoning section).
+  function _fillReason(slotEl, id, text) {
+    try {
+      if (!slotEl || !id || text == null) return;
+      var el = slotEl.querySelector('#' + id);
+      if (!el) return;
+      el.textContent = String(text);
+      el.hidden = false;
+    } catch (_) {}
+  }
+
   function _openDemoDialog() {
     if (typeof window === 'undefined') return;
     if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
@@ -193,6 +260,24 @@
 
     setBind(slotEl, 'at-insp-score-value', sc);
     setBind(slotEl, 'at-insp-score-badge', sc + '/100');
+
+    // Trip-window badge (user request): the score covers ONLY the trip's
+    // own range (start → start + duration); the chip states it — same
+    // range Trip Insights & Warnings shows. Hidden without a start date.
+    try {
+      var rangeEl = slotEl.querySelector('#at-insp-score-range');
+      if (rangeEl) {
+        var rl = null;
+        if (typeof window !== 'undefined' && typeof window.atTripRangeLabel === 'function') {
+          try { rl = window.atTripRangeLabel(draft); } catch (_) {}
+        }
+        if (rl) {
+          rangeEl.textContent = '\uD83D\uDDD3\uFE0F ' + rl;
+          rangeEl.hidden = false;
+        }
+      }
+    } catch (_) {}
+
     var scVerdict = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : 'Challenging conditions');
     var scSub = sc >= 80 ? 'Strong readiness. No major concerns.' : (sc >= 60 ? 'Good conditions, but review weather advisories.' : 'Difficult conditions \u2014 consider postponing or adjusting route.');
     setBind(slotEl, 'at-insp-score-verdict', scVerdict);
@@ -215,53 +300,165 @@
       }
     } catch (_) {}
     var realDeds = (canonicalInfo && Array.isArray(canonicalInfo.deductions)) ? canonicalInfo.deductions : [];
+    // Plugin gates: the Gear Pack (gearManager) owns the Pack weight
+    // penalty; the Pitch Guide (pitch) owns Campsite quality. When a
+    // plugin is disabled its row + penalty must disappear entirely.
+    var gearPluginOn = _pluginEnabled('gearManager');
     // Footer total: prefer the SUM of the real rows so "Base − Deductions"
     // always agrees with the list (the pitch blend may otherwise make
-    // 100 − score differ by a point).
+    // 100 − score differ by a point). Pack weight rows are excluded when
+    // gearManager is disabled — no gear row, no gear penalty.
     var realDedTotal = 0;
+    var gearDedTotal = 0;
     for (var rdt = 0; rdt < realDeds.length; rdt++) {
-      if (typeof realDeds[rdt].val === 'number') realDedTotal += realDeds[rdt].val;
+      var rdr = realDeds[rdt];
+      if (typeof rdr.val !== 'number') continue;
+      if (!gearPluginOn && rdr.label === 'Pack weight') {
+        gearDedTotal += rdr.val;
+        continue;
+      }
+      realDedTotal += rdr.val;
     }
     if (realDedTotal > 0) ded = realDedTotal;
     setBind(slotEl, 'at-insp-score-dedtotal', '\u2212' + ded);
 
+    // Gear-pack gate: with the Gear Pack plugin disabled the gear penalty
+    // is dropped from the displayed score TOO, so the ring, badge, footer
+    // and the hidden gear row can never disagree.
+    if (!gearPluginOn && gearDedTotal > 0 && typeof sc === 'number' && !isNaN(sc)) {
+      sc = Math.min(100, sc + gearDedTotal);
+      setBind(slotEl, 'at-insp-score-value', sc);
+      setBind(slotEl, 'at-insp-score-badge', sc + '/100');
+      var scV2 = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : 'Challenging conditions');
+      var scS2 = sc >= 80 ? 'Strong readiness. No major concerns.' : (sc >= 60 ? 'Good conditions, but review weather advisories.' : 'Difficult conditions \u2014 consider postponing or adjusting route.');
+      setBind(slotEl, 'at-insp-score-verdict', scV2);
+      setBind(slotEl, 'at-insp-score-sub', scS2);
+      if (realDedTotal === 0) {
+        // No other real rows: base − deductions must still agree with the ring.
+        ded = Math.max(0, 100 - sc);
+        setBind(slotEl, 'at-insp-score-dedtotal', '\u2212' + ded);
+      }
+    }
+
     var weatherPct, gearPct, routePct, safetyPct, hydroPct;
     var hasRealWeather = canonicalInfo && canonicalInfo.hasLiveWeather;
+    // Route readiness is real planning math (user request): the canonical
+    // score emits a 'Route pacing' deduction when distance ÷ duration
+    // exceeds the activity's daily capacity. Missing distance OR duration
+    // ⇒ the route cannot be scored — the row shows —/100 instead of a
+    // fabricated 100/100.
+    var routePenVal = null;
+    var hasRouteData = !!(draft && Number(draft.distance) > 0 && Number(draft.durationDays) > 0);
+    for (var rp = 0; rp < realDeds.length; rp++) {
+      if (realDeds[rp].label === 'Route pacing' && typeof realDeds[rp].val === 'number') routePenVal = realDeds[rp].val;
+    }
+    // Older bundles may not emit a Route pacing row even when the canonical
+    // helper scored one — ask it directly (0 = route fits the pace).
+    if (routePenVal == null && typeof window !== 'undefined' && typeof window.atComputeRoutePenalty === 'function') {
+      try { routePenVal = Number(window.atComputeRoutePenalty(draft)) || 0; } catch (_) {}
+    }
+    // Safety (night/darkness) is real risk math too: 'Night safety'
+    // deduction from the canonical, or the shared helper. Missing start
+    // time ⇒ unscorable ⇒ the row shows —/100 with a hint.
+    // Safety = 'Night safety' + 'No headlamp' + 'Tick season' + 'Hunting
+    // season' (the headlamp and seasonal-hazard penalties are stacked onto
+    // Safety by the canonical score; all feed this row).
+    var safetyPenVal = null;
+    var safetyCanScore = true;
+    var safetyHelperPresent = false;
+    for (var snp = 0; snp < realDeds.length; snp++) {
+      if ((realDeds[snp].label === 'Night safety' || realDeds[snp].label === 'No headlamp' || realDeds[snp].label === 'Tick season' || realDeds[snp].label === 'Hunting season') && typeof realDeds[snp].val === 'number') {
+        safetyPenVal = (safetyPenVal == null ? 0 : safetyPenVal) + realDeds[snp].val;
+      }
+    }
+    if (safetyPenVal == null && typeof window !== 'undefined' && typeof window.atComputeSafetyPenalty === 'function') {
+      safetyHelperPresent = true;
+      try {
+        var sInfo = window.atComputeSafetyPenalty(draft);
+        if (sInfo && typeof sInfo.canScore === 'boolean') {
+          safetyCanScore = sInfo.canScore;
+          safetyPenVal = Number(sInfo.val) || 0;
+        } else safetyPenVal = 0;
+      } catch (_) { safetyPenVal = 0; }
+    } else if (safetyPenVal == null) {
+      safetyPenVal = 0;
+    }
+    // Hydration (water demand): heat × effort from the canonical helper.
+    // Needs live weather temp — unscorable ⇒ the row shows n/a.
+    var hydPenVal = null;
+    var hydCanScore = true;
+    var hydHelperPresent = false;
+    for (var hzp = 0; hzp < realDeds.length; hzp++) {
+      if (realDeds[hzp].label === 'Hydration demand' && typeof realDeds[hzp].val === 'number') hydPenVal = realDeds[hzp].val;
+    }
+    if (hydPenVal == null && typeof window !== 'undefined' && typeof window.atComputeHydrationPenalty === 'function') {
+      hydHelperPresent = true;
+      try {
+        var hInfo = window.atComputeHydrationPenalty(draft, wData);
+        if (hInfo && typeof hInfo.canScore === 'boolean') {
+          hydCanScore = hInfo.canScore;
+          hydPenVal = Number(hInfo.val) || 0;
+        } else hydPenVal = 0;
+      } catch (_) { hydPenVal = 0; }
+    } else if (hydPenVal == null) {
+      hydPenVal = 0;
+    }
     if (realDeds.length > 0) {
       // Per-category summary from the REAL deductions so the top bars agree
       // with the rows below: weather = wind/rain/temp/UV, gear = pack weight.
       var catSums = { weather: 0, gear: 0 };
       for (var ri = 0; ri < realDeds.length; ri++) {
         var rd = realDeds[ri];
+        // Gear rows never feed the bars when the Gear Pack is disabled.
+        if (!gearPluginOn && rd.label === 'Pack weight') continue;
         if (rd.label === 'Pack weight') catSums.gear += rd.val;
-        else catSums.weather += rd.val;
+        // Route pacing / Night safety / No headlamp / Hydration demand /
+        // Tick+Hunting season are their own categories — they must never
+        // inflate the weather bar.
+        else if (rd.label !== 'Route pacing' && rd.label !== 'Night safety' && rd.label !== 'No headlamp' && rd.label !== 'Hydration demand' && rd.label !== 'Tick season' && rd.label !== 'Hunting season') catSums.weather += rd.val;
       }
-      // Route/safety/hydration have no real penalty inputs — show as full readiness
       weatherPct = Math.max(0, 100 - Math.round(catSums.weather * 2.2));
       gearPct = Math.max(0, 100 - Math.round(catSums.gear * 4));
-      routePct = 100;
-      safetyPct = 100;
-      hydroPct = 100;
+      routePct = routePenVal != null ? Math.max(0, 100 - Math.round(routePenVal * 5)) : (hasRouteData ? 100 : null);
+      safetyPct = safetyCanScore === false ? null : Math.max(0, 100 - Math.round(safetyPenVal * 5));
+      hydroPct = hydCanScore === false ? null : Math.max(0, 100 - Math.round(hydPenVal * 5));
     } else {
       // No live-weather deductions (intensity-heuristic path): keep the
-      // legacy proportional split so the bars stay informative.
+      // legacy proportional split so the bars stay informative. The Route
+      // bar still requires real route data (or the canonical helper) —
+      // without it the row shows n/a.
       weatherPct = Math.max(0, 100 - Math.round(ded * 0.4));
       gearPct = Math.max(0, 100 - Math.round(ded * 0.15));
-      routePct = Math.max(0, 100 - Math.round(ded * 0.2));
-      safetyPct = Math.max(0, 100 - Math.round(ded * 0.15));
-      hydroPct = Math.max(0, 100 - Math.round(ded * 0.1));
+      routePct = routePenVal != null ? Math.max(0, 100 - Math.round(routePenVal * 5)) : (hasRouteData ? 100 : null);
+      if (safetyCanScore === false) safetyPct = null;
+      else if (safetyHelperPresent) safetyPct = Math.max(0, 100 - Math.round(safetyPenVal * 5));
+      else safetyPct = Math.max(0, 100 - Math.round(ded * 0.15));
+      if (hydCanScore === false) hydroPct = null;
+      else if (hydHelperPresent) hydroPct = Math.max(0, 100 - Math.round(hydPenVal * 5));
+      else hydroPct = Math.max(0, 100 - Math.round(ded * 0.1));
     }
     setBind(slotEl, 'at-insp-score-s1', weatherPct + '/100');
     setBind(slotEl, 'at-insp-score-s2', gearPct + '/100');
-    setBind(slotEl, 'at-insp-score-s3', routePct + '/100');
-    setBind(slotEl, 'at-insp-score-s4', safetyPct + '/100');
-    setBind(slotEl, 'at-insp-score-s5', hydroPct + '/100');
+    setBind(slotEl, 'at-insp-score-s3', (routePct == null ? '\u2014' : routePct) + '/100');
+    setBind(slotEl, 'at-insp-score-s4', (safetyPct == null ? '\u2014' : safetyPct) + '/100');
+    setBind(slotEl, 'at-insp-score-s5', (hydroPct == null ? '\u2014' : hydroPct) + '/100');
+
+    // Hide Gear subrow if the Gear Pack plugin is disabled (the row carries
+    // an id so the gate works in minimal DOM/test environments too).
+    if (!gearPluginOn) {
+      try {
+        var gearRow = slotEl.querySelector('#at-insp-score-row-s2');
+        if (gearRow) gearRow.hidden = true;
+      } catch (_) {}
+    }
 
     // ── Per-deduction rows with reasons ────────────────────────────
     if (realDeds.length > 0) {
       var dedRows = '';
       for (var di = 0; di < realDeds.length; di++) {
         var dd = realDeds[di];
+        // Skip Pack weight deduction if gear plugin is disabled
+        if (!gearPluginOn && dd.label === 'Pack weight') continue;
         var ddWhy = dd.why || ((dd.label === 'Temp impact') ? 'Temperature / wind-chill penalty' : (dd.label === 'Pack weight' ? 'Pack weight tier penalty' : 'See weather conditions'));
         var sevColor = dd.val >= 15 ? '#ef4444' : (dd.val >= 8 ? '#f59e0b' : '#10b981');
         dedRows += '<div class="at-insp-score-dedrow">' +
@@ -279,8 +476,12 @@
       } catch (_) {}
     }
 
+    var pitchPluginOn = _pluginEnabled('pitch');
+
     // ── Pitch blend detail (when live weather + pitch available) ────
-    if (hasRealWeather && canonicalInfo && typeof canonicalInfo.score === 'number') {
+    // Campsite quality is pitch-owned: with the Pitch Guide plugin disabled
+    // the blend section AND the Campsite subrow stay hidden entirely.
+    if (pitchPluginOn && hasRealWeather && canonicalInfo && typeof canonicalInfo.score === 'number') {
       // Try to get pitch score from the blend
       var pitchScore = null;
       try {
@@ -310,6 +511,18 @@
             pitchWrap.hidden = false;
           }
         } catch (_) {}
+
+        // Show Campsite quality subrow (the outer gate guarantees the plugin).
+        try {
+          var s6Row = slotEl.querySelector('#at-insp-score-s6');
+          var s6Val = slotEl.querySelector('[data-bind="at-insp-score-s6"]');
+          var s6Fill = slotEl.querySelector('#at-insp-score-s6-fill');
+          if (s6Row) s6Row.hidden = false;
+          if (s6Val) s6Val.textContent = pitchScore + '/100';
+          if (s6Fill && s6Fill.style) s6Fill.style.width = pitchScore + '%';
+          _setGradedColor(slotEl, 'at-insp-score-s6', pitchScore);
+          _fillReason(slotEl, 'at-insp-score-reason-c', 'Pitch blend (15% weight): ' + pitchScore + '/100 — wind, rain &amp; temp impact on campsite comfort');
+        } catch (_) {}
       }
     }
 
@@ -320,13 +533,125 @@
       if (safetyPct === 100) noPenaltyCats.push('Safety');
       if (hydroPct === 100) noPenaltyCats.push('Hydration');
       if (noPenaltyCats.length > 0) {
-        var subEl = slotEl.querySelector('#at-insp-score-sub');
+        // The sub row is a data-bind element (no id) — select it by binding.
+        var subEl = slotEl.querySelector('[data-bind="at-insp-score-sub"]');
         if (subEl) {
           var existing = subEl.textContent || '';
           subEl.textContent = existing + ' \u2022 No penalty: ' + noPenaltyCats.join(', ');
         }
       }
     }
+    // Route honesty (user request): without distance AND duration the route
+    // cannot be paced — say so instead of claiming a perfect score.
+    if (routePct == null) {
+      try {
+        var subRoute = slotEl.querySelector('[data-bind="at-insp-score-sub"]');
+        if (subRoute) {
+          subRoute.textContent = (subRoute.textContent || '') + ' \u2022 Add distance & duration to score Route';
+        }
+      } catch (_) {}
+    }
+    // Safety honesty (user request): without a start time the darkness
+    // cannot be scored — say so instead of claiming a perfect score.
+    if (safetyPct == null) {
+      try {
+        var subSafe = slotEl.querySelector('[data-bind="at-insp-score-sub"]');
+        if (subSafe) {
+          subSafe.textContent = (subSafe.textContent || '') + ' \u2022 Add a start time to score Safety';
+        }
+      } catch (_) {}
+    }
+    // Hydration honesty (user request): without live weather temp the
+    // water demand cannot be scored — say so instead of claiming 100/100.
+    if (hydroPct == null) {
+      try {
+        var subHyd = slotEl.querySelector('[data-bind="at-insp-score-sub"]');
+        if (subHyd) {
+          subHyd.textContent = (subHyd.textContent || '') + ' \u2022 Add live weather to score Hydration';
+        }
+      } catch (_) {}
+    }
+
+    // ── Per-category reasoning lines (companion under each category row) ──
+    // User request: every score row gets a short “why” — the exact math
+    // that produced it (deduction values + whys). Multi-day trips score
+    // the WHOLE window (the canonical atAggregateWeather collapses the
+    // forecast days to the worst day per hazard), and the reason echoes
+    // the window length so the user can see the trip-wide coverage.
+    try {
+      var dayCount = (wData && Array.isArray(wData.days) && wData.days.length > 0) ? wData.days.length : 1;
+      var wxDeds = [], sfDeds = [], packDed = null, rtDed = null, hyDed = null;
+      for (var rni = 0; rni < realDeds.length; rni++) {
+        var rnd = realDeds[rni];
+        var rnl = rnd.label;
+        if (!gearPluginOn && rnl === 'Pack weight') continue;
+        if (rnl === 'Wind impact' || rnl === 'Rain impact' || rnl === 'Temp impact' || rnl === 'UV exposure') wxDeds.push(rnd);
+        else if (rnl === 'Pack weight') packDed = rnd;
+        else if (rnl === 'Route pacing') rtDed = rnd;
+        else if (rnl === 'Hydration demand') hyDed = rnd;
+        else if (rnl === 'Night safety' || rnl === 'No headlamp' || rnl === 'Tick season' || rnl === 'Hunting season') sfDeds.push(rnd);
+      }
+      // Weather — the worst day across the window drives the rows.
+      var wxText;
+      if (wxDeds.length > 0) {
+        wxText = wxDeds.map(function (d) { return d.label.replace(' impact', '') + ' −' + d.val; }).join(' · ');
+      } else {
+        wxText = hasRealWeather ? 'No significant weather risk' : 'No live weather — intensity estimate';
+      }
+      if (weatherPct != null) {
+        wxText += (dayCount > 1 ? ' · ' + dayCount + '-day window (worst day)' : '') + ' → ' + weatherPct + '/100';
+        _fillReason(slotEl, 'at-insp-score-reason-w', wxText);
+      }
+      // Gear (row hidden without the Gear Pack plugin).
+      if (gearPluginOn) {
+        var gText = packDed
+          ? (packDed.why || 'Pack weight penalty −' + packDed.val) + ' → ' + gearPct + '/100'
+          : 'No pack-weight penalty (≤4.5 kg/person) → ' + gearPct + '/100';
+        _fillReason(slotEl, 'at-insp-score-reason-g', gText);
+      }
+      // Route — the pace math (distance ÷ duration vs activity capacity).
+      if (routePct == null) {
+        _fillReason(slotEl, 'at-insp-score-reason-r', 'No distance & duration — score the Route once added');
+      } else if (rtDed) {
+        _fillReason(slotEl, 'at-insp-score-reason-r', (rtDed.why || 'Route pacing −' + rtDed.val) + ' → ' + routePct + '/100');
+      } else {
+        _fillReason(slotEl, 'at-insp-score-reason-r', 'Route fits the planned pace → ' + routePct + '/100');
+      }
+      // Safety — night exposure + headlamp + seasonal hazards.
+      if (safetyCanScore === false) {
+        _fillReason(slotEl, 'at-insp-score-reason-s', 'Add a start time to score Safety');
+      } else if (sfDeds.length > 0) {
+        _fillReason(slotEl, 'at-insp-score-reason-s', sfDeds.map(function (d) { return d.label + ' −' + d.val; }).join(' · ') + ' → ' + safetyPct + '/100');
+      } else {
+        _fillReason(slotEl, 'at-insp-score-reason-s', 'Daytime start — no night, seasonal or overnight risk → ' + safetyPct + '/100');
+      }
+      // Hydration — heat × effort and carry-vs-required. Hydration is a
+      // HEAT-based score: a freezing day next to a 0/100 Weather row can
+      // still be 100/100. Name the warmest day of the window so that reads
+      // as intentional, not contradictory.
+      if (hydCanScore === false) {
+        _fillReason(slotEl, 'at-insp-score-reason-h', 'Add live weather to score Hydration');
+      } else if (hyDed) {
+        _fillReason(slotEl, 'at-insp-score-reason-h', (hyDed.why || 'Hydration demand −' + hyDed.val) + ' → ' + hydroPct + '/100');
+      } else {
+        var warmT = null;
+        try {
+          var _rdays = (wData && Array.isArray(wData.days)) ? wData.days : [];
+          for (var _wi = 0; _wi < _rdays.length; _wi++) {
+            var _wd = _rdays[_wi];
+            if (!_wd || typeof _wd !== 'object') continue;
+            var _slots = [_wd.start, _wd.peak, _wd.cold];
+            for (var _wj = 0; _wj < _slots.length; _wj++) {
+              var _t = Number(_slots[_wj] && _slots[_wj].temp);
+              if (isFinite(_t) && (warmT == null || _t > warmT)) warmT = _t;
+            }
+          }
+        } catch (_) {}
+        if (warmT == null && wData && wData.current && typeof wData.current.temp === 'number') warmT = wData.current.temp;
+        _fillReason(slotEl, 'at-insp-score-reason-h',
+          (warmT != null ? 'Warmest day ' + Math.round(warmT) + '°C — no heat stress' : 'Cool conditions — no heat stress') + ' → ' + hydroPct + '/100');
+      }
+    } catch (_) {}
 
     try {
       var ringEl = slotEl.querySelector('#at-insp-score-ring');
@@ -337,9 +662,22 @@
         ringEl.style.setProperty('--ring-color', sc >= 80 ? 'var(--success,#10b981)' : (sc >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)'));
       }
     } catch (_) {}
+    // ── Color-graded verdict + category values ──────────────────
+    // The corner alert is gone (user request): the verdict + sub lines
+    // already carry the advice. Instead the ring, the verdict line and
+    // every category value share one color scale — >=80 green, 60–79
+    // amber, <60 red — so risk reads at a glance.
+    _setGradedColor(slotEl, 'at-insp-score-verdict', sc);
+    _setGradedColor(slotEl, 'at-insp-score-s1', weatherPct);
+    _setGradedColor(slotEl, 'at-insp-score-s2', gearPct);
+    _setGradedColor(slotEl, 'at-insp-score-s3', routePct);
+    _setGradedColor(slotEl, 'at-insp-score-s4', safetyPct);
+    _setGradedColor(slotEl, 'at-insp-score-s5', hydroPct);
     var fillIds = ['at-insp-score-s1-fill', 'at-insp-score-s2-fill', 'at-insp-score-s3-fill', 'at-insp-score-s4-fill', 'at-insp-score-s5-fill'];
     var fillPcts = [weatherPct, gearPct, routePct, safetyPct, hydroPct];
     for (var fi = 0; fi < fillIds.length; fi++) {
+      // Route fill stays at 0% when the route cannot be scored (n/a row).
+      if (fillPcts[fi] == null) continue;
       try { var fEl = slotEl.querySelector('#' + fillIds[fi]); if (fEl && fEl.style) fEl.style.width = fillPcts[fi] + '%'; } catch (_) {}
     }
 

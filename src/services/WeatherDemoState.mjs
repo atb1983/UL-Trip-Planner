@@ -55,8 +55,9 @@ const VALID_KEYS = DEMO_SCENARIOS.map(function (s) { return s.key; });
 // fallback for backwards compatibility but always WRITE to the canonical
 // weather key so future consumers get a clean signal.
 
-const LS_CANONICAL = 'td_demo_weather_scenario';
-const LS_LEGACY = 'mock_scenario';
+  const LS_CANONICAL = 'td_demo_weather_scenario';
+  const LS_LEGACY = 'mock_scenario';
+  const LS_TOPBAR = 'td_weather_mock_scenario';
 
 // ── Cached mock provider instance ───────────────────────────────────────
 let _mockProvider = null;
@@ -146,6 +147,13 @@ export const WeatherDemoState = {
    * @returns {string} one of VALID_KEYS
    */
   getDemoScenario(locKey) {
+    // 0. Topbar dropdown override (highest priority — selected scenario
+    //    is persisted under td_weather_mock_scenario by the mock selector
+    //    in ChromeMounts.mjs). 'live' is not a valid weather scenario, so
+    //    it falls through to the canonical/legacy keys below.
+    var topbar = _readLS(LS_TOPBAR);
+    if (_isValidScenario(topbar)) return topbar;
+
     // 1. Canonical weather key
     var sc = _readLS(LS_CANONICAL);
     if (_isValidScenario(sc)) return sc;
@@ -172,7 +180,7 @@ export const WeatherDemoState = {
    * @returns {boolean}
    */
   hasPersistedScenario() {
-    return !!(_isValidScenario(_readLS(LS_CANONICAL)) || _isValidScenario(_readLS(LS_LEGACY)));
+    return !!(_isValidScenario(_readLS(LS_TOPBAR)) || _isValidScenario(_readLS(LS_CANONICAL)) || _isValidScenario(_readLS(LS_LEGACY)));
   },
 
   /**

@@ -194,6 +194,257 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    margin-top: auto;
+    margin-bottom: auto;
+  }
+
+  /* ── v2: Freshness banner ──────────────────────────────────── */
+  .td-env-fresh {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    margin-bottom: 8px;
+  }
+  .td-env-fresh[hidden] { display: none; }
+  .td-env-fresh.cached {
+    background: rgba(16,185,129,0.08);
+    color: #34d399;
+    border: 1px solid rgba(16,185,129,0.18);
+  }
+  .td-env-fresh.stale {
+    background: rgba(245,158,11,0.08);
+    color: #fbbf24;
+    border: 1px solid rgba(245,158,11,0.18);
+  }
+  .td-env-fresh-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+  .td-env-fresh-text { flex: 1; min-width: 0; }
+  .td-env-refresh-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 5px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.06);
+    color: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .td-env-refresh-sm:hover {
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.28);
+    color: #f8fafc;
+  }
+
+  /* ── v2: Day selector strip ───────────────────────────────── */
+  .td-env-day-strip {
+    display: flex;
+    gap: 4px;
+    padding: 4px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: 8px;
+  }
+  .td-env-day-strip::-webkit-scrollbar { display: none; }
+  .td-env-day-strip[hidden] { display: none; }
+  .td-env-day-chip {
+    flex: 1 0 42px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 4px 2px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
+    color: var(--td-text-secondary, #94a3b8);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .td-env-day-chip:hover {
+    background: rgba(255,255,255,0.07);
+    border-color: rgba(255,255,255,0.18);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-env-day-chip.active {
+    background: rgba(6,182,212,0.15);
+    border-color: rgba(6,182,212,0.45);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-env-day-name {
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .td-env-day-num {
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  /* ── v2: Location selector row ────────────────────────────── */
+  .td-env-loc-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    margin-bottom: 8px;
+  }
+  .td-env-loc-row[hidden] { display: none; }
+  .td-env-loc-select {
+    flex: 1;
+    min-width: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 6px;
+    padding: 4px 22px 4px 8px;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--td-text-primary, #f8fafc);
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2394a3b8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 6px center;
+  }
+  .td-env-loc-select:focus-visible {
+    border-color: rgba(6,182,212,0.5);
+  }
+  .td-env-refresh {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(255,255,255,0.05);
+    color: var(--td-text-secondary, #94a3b8);
+    font-size: 9px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .td-env-refresh:hover {
+    background: rgba(255,255,255,0.09);
+    border-color: rgba(255,255,255,0.22);
+    color: var(--td-text-primary, #f8fafc);
+  }
+
+  /* ── v2: Best depart / arrive pills ───────────────────────── */
+  .td-env-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .td-env-actions[hidden] { display: none; }
+  .td-env-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: filter 0.15s, transform 0.15s;
+    border: 1px solid transparent;
+  }
+  .td-env-pill:hover {
+    filter: brightness(1.25);
+    transform: translateY(-1px);
+  }
+  .td-env-pill:active {
+    transform: translateY(0);
+  }
+  .td-env-pill-depart {
+    background: rgba(6,182,212,0.12);
+    color: #67e8f9;
+    border-color: rgba(6,182,212,0.28);
+  }
+  .td-env-pill-arrive {
+    background: rgba(168,85,247,0.12);
+    color: #c084fc;
+    border-color: rgba(168,85,247,0.28);
+  }
+
+  /* ── v2: Color-graded temp / wind values ──────────────────── */
+  .td-env-row-temp .td-env-temp-grad,
+  .td-env-row-wind .td-env-wind-grad {
+    font-weight: 800;
+  }
+
+  /* ── v2: Quick Risks section ──────────────────────────────── */
+  .td-env-risks {
+    border-top: 1px solid rgba(255,255,255,0.06);
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+  .td-env-risks[hidden] { display: none; }
+  .td-env-risks-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .td-env-risks-title {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--td-text-primary, #f8fafc);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .br-risks-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .br-risk-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 9px;
+    font-weight: 700;
+  }
+  .br-risk-badge {
+    font-size: 7.5px;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    flex-shrink: 0;
   }
 
   .td-env-status {

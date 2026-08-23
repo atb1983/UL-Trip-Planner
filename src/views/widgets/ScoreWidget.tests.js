@@ -80,8 +80,14 @@ function buildMockSlot() {
       const idMatch = /^#([\w-]+)$/.exec(selector);
       if (idMatch) {
         const id = idMatch[1];
-        if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
-        return this._mkNode('#' + id);
+        const tag = 'id="' + id + '"';
+        const idx = this._innerHTML.indexOf(tag);
+        if (idx === -1) return null;
+        // Elements that start with a `hidden` attribute initialize hidden=true
+        // (e.g. #ov-score-warn) — overlay logic reveals them via `.hidden`.
+        const rest = this._innerHTML.slice(idx + tag.length);
+        const initHidden = /^[^>]*\bhidden\b/.test(rest);
+        return this._mkNode('#' + id, initHidden);
       }
       const classMatch = /^\.([\w-]+)$/.exec(selector);
       if (classMatch) {
@@ -94,12 +100,13 @@ function buildMockSlot() {
       const single = this.querySelector(selector);
       return single ? [single] : [];
     },
-    _mkNode(fp) {
+    _mkNode(fp, initHidden) {
       const self = this;
       if (self._nodesByFp[fp]) return self._nodesByFp[fp];
       const node = {
         _text: self._textByFingerprint[fp] || '',
         _listeners: {},
+        hidden: !!initHidden,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
@@ -131,7 +138,10 @@ function buildSandbox(opts) {
     addEventListener() {},
     console: console,
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
+    __tdWeatherService: opts.__tdWeatherService,
+    atAggregateWeather: opts.atAggregateWeather,
     atComputeTripScore: opts.atComputeTripScore,
+    atTripRangeLabel: opts.atTripRangeLabel,
     DemoDataDialog: opts.demoDataDialog,
     globalShowSharedModal: opts.globalShowSharedModal,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal,
@@ -240,6 +250,39 @@ async function runTests() {
     t.assert(bd.indexOf('</span><span class="sv">-') === -1, 'no run-on label/value pairs');
   });
 
+  await tester.group('fallback weather math matches the canonical thresholds (bug 2026-08: rain ≥ 20 → 30)', (t) => {
+    // Without window.atComputeTripScore the widget recomputes from live
+    // weather locally. Audit fix: the fallback deducted rain at 20% while
+    // the canonical WX_THRESH.RAIN is 30 — a 25% day would score −5 here
+    // and −0 on the hero ring. The fallback must agree with the canonical.
+    const mk = (rain, wind) => {
+      const sb = buildSandbox({
+        __tdWeatherService: {
+          getWeatherData: function () {
+            return { current: { temp: 15, wind: wind || 8, rain: rain, feel: 15, uvi: 1 } };
+          }
+        }
+      });
+      vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'mod' } });
+      return slot._textByFingerprint['#ov-score-breakdown'] || '';
+    };
+    let bd = mk(25);
+    t.assert(bd.indexOf('Rain impact') === -1,
+      'rain 25% (below canonical 30% threshold) → no rain deduction — got: ' + bd);
+    bd = mk(30);
+    t.assert(bd.indexOf('Rain impact') !== -1 && bd.indexOf('-6') !== -1,
+      'rain 30% (at canonical threshold) → rain −6 — got: ' + bd);
+    bd = mk(18, 30);
+    t.assert(bd.indexOf('Wind impact') !== -1 && bd.indexOf('-6') !== -1,
+      'wind 30 km/h → wind −6 (canonical (30−25)×1.2) — got: ' + bd);
+    bd = mk(10, 10);
+    t.assert(bd.indexOf('Rain impact') === -1 && bd.indexOf('Wind impact') === -1,
+      'benign day → no weather rows at all — got: ' + bd);
+  });
+
   await tester.group('demo/API-key strategy: Demo data badge tap opens the shared demo dialog', (t) => {
     const modalCalls = [];
     const sb = buildSandbox({
@@ -277,8 +320,13 @@ async function runTests() {
     // the honest signal; the advice line shows the real grade copy.
     t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('API key') === -1,
       'advice no longer steers to an API key (demo badge is the signal)');
-    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('conditions') !== -1,
-      'advice shows the grade copy (conditions) even in demo mode');
+    // Full-panel parity (user request): the widget shows the SAME verdict
+    // + sub text as the full version — “Well dialed / Strong readiness.
+    // No major concerns.” — even in demo mode.
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-advice"'] === 'Well dialed',
+      'advice mirrors the full panel verdict (Well dialed) even in demo mode');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-sub"'] === 'Strong readiness. No major concerns.',
+      'sub line mirrors the full panel copy (Strong readiness. No major concerns.)');
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '90',
       'demo score still shown behind the honest badge');
   });
@@ -296,7 +344,70 @@ async function runTests() {
       'advice no longer calls the score a preview (grade copy only)');
   });
 
-  await tester.group('demo/API-key strategy: live weather keeps the grade badge', (t) => {
+  await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {
+    // User request: the widget carries the trip range as a badge — same
+    // range the score covers (start → start + duration).
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}' },
+      atComputeTripScore: function() { return { score: 85, hasLiveWeather: true, deductions: [] }; },
+      atTripRangeLabel: function() { return 'Aug 23 – Aug 25'; }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', startDate: '2026-08-23T10:00', durationDays: 3 } });
+    const chip = slot.querySelector('#ov-score-range');
+    t.assert(chip && chip.hidden === false, 'range badge revealed when the draft has a start date');
+    t.assert(slot._textByFingerprint['#ov-score-range'] === '\uD83D\uDDD3\uFE0F Aug 23 – Aug 25',
+      'range badge carries the trip window label (got ' + slot._textByFingerprint['#ov-score-range'] + ')');
+    // No start date → no range → badge stays hidden.
+    const sb2 = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}' },
+      atComputeTripScore: function() { return { score: 85, hasLiveWeather: true, deductions: [] }; }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb2.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountScoreWidget(slot2, { draft: { origin: 'Test City', durationDays: 3 } });
+    const chip2 = slot2.querySelector('#ov-score-range');
+    t.assert(chip2 && chip2.hidden === true, 'range badge hidden when the draft has no start date');
+  });
+
+  await tester.group('score alert overlay: red/yellow warning top-right by threshold', (t) => {
+    // User request: below the threshold the dial row shows a corner chip —
+    // amber 60–79 (“Consider”), red <60 (“Advise against”). Hidden ≥80.
+    const mk = (score) => buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}' },
+      atComputeTripScore: function() { return { score: score, hasLiveWeather: true, deductions: [] }; }
+    });
+    let sb = mk(85);
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    let slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    const w85 = slot.querySelector('#ov-score-warn');
+    t.assert(w85 && w85.hidden === true, 'score ≥80 → warn overlay stays hidden');
+    sb = mk(70);
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    const w70 = slot.querySelector('#ov-score-warn');
+    t.assert(w70 && w70.hidden === false && w70.className.indexOf('is-warn') !== -1,
+      'score 70 → amber Consider chip revealed');
+    t.assert((w70.textContent || '').indexOf('Consider') !== -1, 'score 70 → warn chip reads Consider');
+    sb = mk(45);
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    const w45 = slot.querySelector('#ov-score-warn');
+    t.assert(w45 && w45.hidden === false && w45.className.indexOf('is-critical') !== -1,
+      'score 45 → red Advise chip revealed');
+    t.assert((w45.textContent || '').indexOf('Advise') !== -1, 'score 45 → warn chip reads Advise against');
+  });
+
+  await tester.group('demo/API-key strategy: live weather keeps the numeric score chip', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
     sb.sandbox.window.__tdWeatherService = {
       getWeatherData: function () { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; }
@@ -336,6 +447,69 @@ async function runTests() {
     slot._dispatchClick({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
     t.assert(calls.length === 1,
       'unmount removes the tap handler');
+  });
+
+  await tester.group('gear gate: Pack weight row + penalty dropped when the Gear Pack is disabled', (t) => {
+    // User request (2026-08): with the Gear Pack plugin off the Trip Score
+    // widget must not render a Pack weight row nor count the gear penalty.
+    // The canonical algorithm already excludes it; this guards older
+    // bundles that still return a Pack weight row.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}',
+        plugin_gearManager: 'false'
+      },
+      atComputeTripScore: function () {
+        return {
+          score: 75,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 12, pct: 60 },
+            { icon: '⚖️', label: 'Pack weight', val: 13, pct: 65 },
+          ],
+        };
+      },
+      atComputeWeatherScore: function () { return 75; } // must NOT win over the canonical
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'mod' } });
+    const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
+    t.assert(bd.indexOf('Pack weight') === -1, 'no Pack weight row in the breakdown with Gear Pack disabled');
+    t.assert(bd.indexOf('Wind impact') !== -1, 'weather rows still render');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '88',
+      'score drops the hidden gear penalty (75 + 13)');
+    t.assert(slot._textByFingerprint['data-bind="ov-score-ded-total"'] === '-12',
+      'footer total excludes the hidden gear penalty (got ' + slot._textByFingerprint['data-bind="ov-score-ded-total"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === '88/100',
+      'badge is the numeric score chip mirroring the full panel (88/100, no repeated grade word)');
+  });
+
+  await tester.group('gear gate: Pack weight row kept when the Gear Pack is enabled', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}' }, // no plugin flag → enabled
+      atComputeTripScore: function () {
+        return {
+          score: 75,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 12, pct: 60 },
+            { icon: '⚖️', label: 'Pack weight', val: 13, pct: 65 },
+          ],
+        };
+      }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'mod' } });
+    const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
+    t.assert(bd.indexOf('Pack weight') !== -1, 'Pack weight row still rendered when gearManager is on');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '75',
+      'score unchanged (gear penalty kept)');
+    t.assert(slot._textByFingerprint['data-bind="ov-score-ded-total"'] === '-25',
+      'footer total counts the gear penalty (12 + 13)');
   });
 
   await tester.group('unmount clears the slot', (t) => {

@@ -103,6 +103,395 @@ var WX_THRESH = {
   UV: 8
 };
 
+// ── Route pacing feasibility (distance ÷ duration vs activity capacity) ──
+// The Trip Score's Route category is derived from the draft's planned
+// distance + duration against a per-activity daily capacity (MODERATE
+// intensity). Intensity scales capacity (low = gentler days, high = bigger
+// days). Missing distance OR duration ⇒ the route cannot be paced — no
+// deduction is emitted and the UI shows the Route row as n/a instead of a
+// fabricated 100/100.
+var ROUTE_CAPACITY_KM_DAY = { walk: 15, hike: 18, run: 30, cycle: 60, custom: 15 };
+var ROUTE_INTENSITY_MULT  = { low: 0.7, mod: 1, high: 1.3 };
+var ROUTE_PENALTY_FACTOR  = 15;   // score points per +100% over capacity
+var ROUTE_PENALTY_CAP     = 30;   // max route-pacing deduction
+
+// ── Safety: dark-hours + overnight scoring ─────────────────────────────
+// The Safety category is real darkness math (user request): a trip that
+// starts in deep night / pre-dawn, or at dusk/dawn, carries a visibility
+// penalty; multi-day trips add overnight exposure. Without a start time
+// the darkness cannot be scored — callers display the Safety row as n/a
+// (canScore:false) instead of a fabricated 100/100.
+var SAFETY_DEEP_NIGHT_PENALTY = 15; // 22:00–06:00 start
+var SAFETY_DUSK_DAWN_PENALTY  = 8;  // 20:00–22:00 / 06:00–07:00 start
+var SAFETY_OVERNIGHT_PENALTY  = 5;  // multi-day exposure
+var SAFETY_NO_HEADLAMP_PENALTY = 10; // darkness + no packed lighting (gearManager-owned)
+var SAFETY_PENALTY_CAP        = 30;
+
+// True when the packed gear list contains a lighting source (headlamp /
+// flashlight / lantern / torch) — mirrors GearPackCore's LAYERS.light
+// keywords. Gear-manager gate: with the plugin disabled the pack cannot be
+// inspected, so this returns null ("unknown") and callers skip the penalty
+// rather than fabricate one.
+function atHeadlampStatus() {
+  try {
+    if (typeof window === 'undefined' || !atIsPluginEnabled('gearManager')) return null;
+    if (!window.appDataStore || typeof window.appDataStore.getGearList !== 'function') return null;
+    var g = window.appDataStore.getGearList();
+    if (!Array.isArray(g)) return null;
+    for (var gi = 0; gi < g.length; gi++) {
+      if (/headlamp|flashlight|lamp|lantern|torch/i.test(String((g[gi] && g[gi].name) || ''))) return true;
+    }
+    return false;
+  } catch (_) { return null; }
+}
+
+// Single source of truth for the Safety (night) deduction — shared by
+// atComputeTripScore, atHydrateScoreCard and the full panel.
+function atComputeSafetyPenalty(draft) {
+  try {
+    draft = draft || {};
+    var startHour = null;
+    if (draft.startDate) {
+      // Date-only start ("2026-08-23", no time part) carries NO start
+      // TIME — midnight must not be assumed, or every date-only trip
+      // would be fabricated as a deep-night start (bug 2026-08). Same
+      // honest rule as a missing startDate: darkness unscorable.
+      var _sdRaw = String(draft.startDate);
+      if (!/\d{4}-\d{2}-\d{2}[T ]/.test(_sdRaw)) return { canScore: false, val: 0, why: '' };
+      var d = new Date(draft.startDate);
+      if (!isNaN(d.getTime())) startHour = d.getHours();
+    }
+    if (startHour == null) return { canScore: false, val: 0, why: '' };
+    var val = 0;
+    var why = '';
+    var hh = startHour;
+    if (hh >= 22 || hh < 6) {
+      val += SAFETY_DEEP_NIGHT_PENALTY;
+      why = 'Start at ' + hh + ':00 — deep-night/pre-dawn visibility −' + SAFETY_DEEP_NIGHT_PENALTY;
+    } else if (hh >= 20 || hh < 7) {
+      val += SAFETY_DUSK_DAWN_PENALTY;
+      why = 'Start at ' + hh + ':00 — dusk/dawn visibility −' + SAFETY_DUSK_DAWN_PENALTY;
+    }
+    var days = Number(draft.durationDays);
+    if (isFinite(days) && days >= 2) {
+      val += SAFETY_OVERNIGHT_PENALTY;
+      why += (why ? ' · ' : '') + 'Overnight trip — hours of darkness −' + SAFETY_OVERNIGHT_PENALTY;
+    }
+    return { canScore: true, val: Math.min(SAFETY_PENALTY_CAP, val), why: why };
+  } catch (_) { return { canScore: false, val: 0, why: '' }; }
+}
+
+// ── Hydration: heat × effort demand scoring ────────────────────────────
+// The Hydration category is real water-demand math: hot conditions raise
+// fluid loss, high-output activities (run/cycle/high intensity) escalate
+// it, and overnight trips add water-logistics load. Without weather temp
+// the demand cannot be scored — callers display the Hydration row as n/a
+// instead of a fabricated 100/100.
+// Penalty tiers map to the nutrition engine's envMult escalation (28°C →
+// 1.3, 35°C → 1.5). 25°C is deliberately excluded: that tier is only a
+// 1.1 mild bump — not a hydration-risk boundary.
+var HYDRATION_HEAT_TIERS       = [ [35, 8], [28, 5] ]; // bases → heat penalty
+var HYDRATION_HIGH_OUTPUT_MULT = 1.25;                          // run / cycle / high intensity
+var HYDRATION_OVERNIGHT_EXTRA  = 2;                             // multi-day logistics
+var HYDRATION_PENALTY_CAP      = 15;
+
+// Water-carry vs demand: when the draft carries a hydrationTarget (L/day)
+// we estimate the day's required litres (activity base × heat × effort) and
+// penalize a target that falls >10% short — "planned 2 L/day < 4.6 L/day".
+var HYDRATION_BASE_L_PER_DAY = { walk: 3, hike: 3.5, run: 5, cycle: 5, custom: 3 };
+var HYDRATION_TEMP_L_MULT    = [ [35, 1.5], [28, 1.3], [25, 1.1] ]; // mirrors nutrition envMult
+var HYDRATION_INT_L_MULT     = { low: 0.8, mod: 1, high: 1.2 };     // mirrors nutrition intensity
+var HYDRATION_CARRY_PEN_CAP  = 10;                                 // max shortfall add-on
+
+function _hydrationRequiredLPerDay(draft, temp) {
+  var act = String(draft.activity || 'hike').toLowerCase();
+  var base = HYDRATION_BASE_L_PER_DAY[act] || HYDRATION_BASE_L_PER_DAY.hike;
+  var mult = 1;
+  for (var tmi = 0; tmi < HYDRATION_TEMP_L_MULT.length; tmi++) {
+    if (temp >= HYDRATION_TEMP_L_MULT[tmi][0]) { mult = HYDRATION_TEMP_L_MULT[tmi][1]; break; }
+  }
+  mult *= (HYDRATION_INT_L_MULT[draft.intensity] || HYDRATION_INT_L_MULT.mod);
+  return Math.round(base * mult * 10) / 10;
+}
+
+// Single source of truth for the Hydration (heat/effort) deduction —
+// shared by atComputeTripScore, atHydrateScoreCard and the full panel.
+function atComputeHydrationPenalty(draft, wData) {
+  try {
+    draft = draft || {};
+    // Whole-trip: use the WARMEST day's temp WITHIN the trip range so a
+    // hot day later in the window drives the demand, not just today's
+    // conditions (heat, not the worst-weather day, raises fluid loss).
+    var temp = atWarmestWeatherTemp(wData, draft);
+    if (temp == null) return { canScore: false, val: 0, why: '' };
+    var base = 0;
+    for (var hzi = 0; hzi < HYDRATION_HEAT_TIERS.length; hzi++) {
+      if (temp >= HYDRATION_HEAT_TIERS[hzi][0]) { base = HYDRATION_HEAT_TIERS[hzi][1]; break; }
+    }
+    var act = String(draft.activity || 'hike').toLowerCase();
+    var highOutput = (draft.intensity === 'high' || act === 'run' || act === 'cycle');
+    var val = Math.round(base * (highOutput ? HYDRATION_HIGH_OUTPUT_MULT : 1));
+    var why = '';
+    if (val > 0) {
+      why = 'Heat ' + Math.round(temp) + '\u00B0C raises fluid demand \u2212' + val + (highOutput ? ' (high-output activity \u00D71.25)' : '');
+    }
+    // Carry-vs-required: a planned target that falls >10% short of the
+    // day's requirement adds to the demand penalty (user request 2026-08).
+    var target = Number(draft.hydrationTarget);
+    if (isFinite(target) && target > 0) {
+      var required = _hydrationRequiredLPerDay(draft, temp);
+      var shortRatio = Math.max(0, 1 - (target / required));
+      if (shortRatio > 0.1) {
+        var carryPen = Math.min(HYDRATION_CARRY_PEN_CAP, Math.round(shortRatio * 10));
+        val += carryPen;
+        why += (why ? ' \u00B7 ' : '') + 'Planned ' + target + ' L/day < required ' + required + ' L/day \u2212' + carryPen;
+      }
+    }
+    var days = Number(draft.durationDays);
+    if (isFinite(days) && days >= 2) {
+      val += HYDRATION_OVERNIGHT_EXTRA;
+      why += (why ? ' \u00B7 ' : '') + 'Overnight water logistics \u2212' + HYDRATION_OVERNIGHT_EXTRA;
+    }
+    return { canScore: true, val: Math.min(HYDRATION_PENALTY_CAP, val), why: why };
+  } catch (_) { return { canScore: false, val: 0, why: '' }; }
+}
+
+// Single source of truth for the Route pacing deduction — shared by
+// atComputeTripScore (canonical), atHydrateScoreCard (hero mirror) and any
+// surface that must display the Route readiness. Returns 0 when the route
+// cannot be scored (missing distance/duration) or when it fits.
+function atComputeRoutePenalty(draft) {
+  try {
+    draft = draft || {};
+    var dist = Number(draft.distance);
+    var days = Number(draft.durationDays);
+    if (!isFinite(dist) || dist <= 0 || !isFinite(days) || days <= 0) return 0;
+    var act = String(draft.activity || 'hike').toLowerCase();
+    var cap = ROUTE_CAPACITY_KM_DAY[act] || ROUTE_CAPACITY_KM_DAY.hike;
+    var mult = ROUTE_INTENSITY_MULT[draft.intensity] || ROUTE_INTENSITY_MULT.mod;
+    var capacity = cap * mult;
+    var needed = dist / days;
+    if (needed <= capacity) return 0;
+    var over = (needed - capacity) / capacity;
+    return Math.min(ROUTE_PENALTY_CAP, Math.round(over * ROUTE_PENALTY_FACTOR));
+  } catch (_) { return 0; }
+}
+
+// ── Seasonal hazards: tick / hunting season scoring ─────────────────────
+// Mirrors the Insights panel's date-based MED advisories (the 🕷️ Tick
+// season / 🏹 Hunting season rows): tick season runs Mar–Oct when the live
+// temp is unknown or above 4°C; hunting season runs Oct–Feb for Spain
+// trips. These are med-level environmental risks, so each active hazard
+// deducts like the other score rows (user request: “med warnings should
+// apply a penalty”). The score is anchored to the TRIP's own startDate (a
+// December trip is not tick season even if today is June) — without a
+// valid start date the hazard cannot be attributed to the trip, so no
+// row is emitted (same honest “unscorable” pattern as Safety). `now` is
+// an optional explicit date for tests/direct callers.
+var SEASON_TICK_PENALTY  = 5; // Mar–Oct, temp unknown or > 4°C
+var SEASON_HUNT_PENALTY  = 5; // Spain, Oct–Feb
+var SEASON_PENALTY_CAP   = 10;
+
+function atComputeSeasonPenalty(draft, wData, now) {
+  try {
+    draft = draft || {};
+    // Trip startDate is authoritative; `now` is an injectable fallback.
+    // Neither present ⇒ the trip window is unknown ⇒ no hazard rows.
+    var ref = null;
+    if (draft.startDate) {
+      var sd = new Date(draft.startDate);
+      if (!isNaN(sd.getTime())) ref = sd;
+    }
+    if (ref == null && now != null) {
+      var n = now instanceof Date ? now : new Date(now);
+      if (!isNaN(n.getTime())) ref = n;
+    }
+    if (ref == null) return { canScore: true, val: 0, hazards: [] };
+    var month = ref.getMonth(); // 0–11
+    // Whole-trip: the tick gate uses the WARMEST day's temp within the
+    // trip's own range — a hot day in the window keeps tick season active
+    // even if today is cold.
+    var temp = atWarmestWeatherTemp(wData, draft);
+    var hazards = [];
+    // Tick season (Mar–Oct, temp unknown or > 4°C) — mirrors the Insights
+    // advisory so the med warning and the penalty can never disagree.
+    if (month >= 2 && month <= 9 && (temp == null || temp > 4)) {
+      hazards.push({
+        icon: '🕷️',
+        label: 'Tick season',
+        val: SEASON_TICK_PENALTY,
+        why: 'Tick season active (Mar–Oct' + (temp == null ? ')' : ', ' + Math.round(temp) + '°C)') + ' — body checks & Permethrin treatment advised −' + SEASON_TICK_PENALTY
+      });
+    }
+    // Hunting season Spain (Oct–Feb) — mirrors the Insights advisory.
+    var isSpain = (draft.origin || '').toLowerCase().indexOf('spain') !== -1 ||
+                  (draft.country || '').toUpperCase() === 'ES';
+    if (isSpain && (month >= 9 || month <= 1)) {
+      hazards.push({
+        icon: '🏹',
+        label: 'Hunting season',
+        val: SEASON_HUNT_PENALTY,
+        why: 'Hunting season active (Spain, Oct–Feb) — stay on marked paths and wear bright colors −' + SEASON_HUNT_PENALTY
+      });
+    }
+    return { canScore: true, val: Math.min(SEASON_PENALTY_CAP, hazards.reduce(function (a, h) { return a + h.val; }, 0)), hazards: hazards };
+  } catch (_) { return { canScore: true, val: 0, hazards: [] }; }
+}
+
+// ── Whole-trip weather aggregation (REAL worst day, trip-window scoped) ─
+// The Trip Score covers the WHOLE trip (user request: multi-day trips must
+// score the overall window, not just today) — but ONLY the trip's own
+// range: the days BETWEEN draft.startDate and startDate + durationDays.
+// Forecast days before the start or after the end are ignored (user
+// request: same range as Trip Insights & Warnings). The payload's `days`
+// array (peak/cold/start slots per day) is reduced to the trip window and
+// then to the SINGLE worst day — the day whose own slots produce the
+// highest total penalty using the same thresholds as the canonical score —
+// returned as `current`. This is deliberately NOT a “worst-per-hazard”
+// fold: combining day 1's wind, day 2's rain and day 3's cold would
+// fabricate a day that never existed and over-penalize (user report:
+// Wind −73 · Rain −20 · Temp −20 all on one 0/100 row). Payloads that
+// cannot be windowed (missing `dt`, missing trip start) fall back to the
+// full range so nothing silently disappears.
+function atTripWindowDays(days, draft) {
+  try {
+    if (!Array.isArray(days) || !days.length) return days;
+    draft = draft || {};
+    var start = new Date(draft.startDate);
+    if (isNaN(start.getTime())) return days; // no trip start → full range
+    var duration = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
+    // Trip days are CALENDAR days: align to local midnight of the start
+    // date so a 10:00 start still includes its own calendar day, and the
+    // window is exactly [startDay, startDay + duration).
+    var dayStart = new Date(start.getTime());
+    dayStart.setHours(0, 0, 0, 0);
+    var startMs = dayStart.getTime();
+    var endMs = startMs + duration * 86400000;
+    var out = [];
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i];
+      if (!d || typeof d.dt !== 'number') return days; // unwindowable payload → full range
+      var ms = d.dt * 1000;
+      if (ms >= startMs && ms < endMs) out.push(d);
+    }
+    // Honest out-of-range behavior (user request: score ONLY the trip's
+    // range): when the draft HAS a start date but NO forecast day falls
+    // inside the window (trip beyond the forecast horizon, or fully in
+    // the past), return an EMPTY window — the callers must NOT fall back
+    // to pre-/post-trip days, or today's weather would masquerade as the
+    // trip's weather.
+    return out;
+  } catch (_) { return days; }
+}
+
+// Human trip-window label for the score/insights badges — e.g. a 3-day trip
+// starting Aug 23 reads “Aug 23 – Aug 25”. Single-day trips read “Aug 23”.
+// Returns null when the draft has no usable start date (badge stays hidden).
+function atTripRangeLabel(draft) {
+  try {
+    draft = draft || {};
+    var start = new Date(draft.startDate);
+    if (isNaN(start.getTime())) return null;
+    var days = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
+    // Local-calendar end date: add days via setDate (DST-safe — a 23:00
+    // start crossing a spring-forward must still land on the right
+    // calendar day, not drift an hour off 86400000 arithmetic).
+    var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (days - 1));
+    var fmt = function (d) {
+      return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate();
+    };
+    var nowYear = new Date().getFullYear();
+    var withYear = start.getFullYear() !== nowYear;
+    var label = fmt(start) + (withYear ? ' ' + start.getFullYear() : '');
+    if (days > 1) {
+      label += ' – ' + fmt(end);
+      if (end.getFullYear() !== start.getFullYear()) label += ' ' + end.getFullYear();
+    }
+    return label;
+  } catch (_) { return null; }
+}
+
+function atAggregateWeather(wData, draft) {
+  try {
+    if (!wData || !wData.current) return wData;
+    if (!Array.isArray(wData.days) || wData.days.length === 0) return wData;
+    var days = atTripWindowDays(wData.days, draft);
+    // Out-of-range trip (user request: score ONLY the trip's range): the
+    // draft HAS a start date but no forecast day falls inside the window.
+    // Returning the raw payload would let TODAY's weather stand in for the
+    // trip's — instead surface an explicit no-weather payload so callers
+    // fall back honestly (heuristic score / n/a rows / no weather advisories).
+    if (days.length === 0 && draft && draft.startDate) {
+      return { current: null, days: [], dayCount: 0, outOfRange: true };
+    }
+    var best = null;
+    var bestTotal = -1;
+    for (var di = 0; di < days.length; di++) {
+      var d = days[di];
+      if (!d || typeof d !== 'object') continue;
+      // Collapse THIS day's slots (start/peak/cold) — within-day maxes are
+      // fine: they describe the same 24h window.
+      var maxTemp = -Infinity, minFeel = Infinity, maxWind = -Infinity, maxRain = -Infinity, maxUvi = -Infinity;
+      function consider(slot) {
+        if (!slot || typeof slot !== 'object') return;
+        var t = Number(slot.temp); if (isFinite(t) && t > maxTemp) maxTemp = t;
+        var f = Number(slot.feel != null ? (typeof slot.feel === 'number' ? slot.feel : parseFloat(String(slot.feel))) : slot.temp);
+        if (isFinite(f) && f < minFeel) minFeel = f;
+        var w = Number(slot.wind); if (isFinite(w) && w > maxWind) maxWind = w;
+        var r = Number(slot.rain); if (isFinite(r) && r > maxRain) maxRain = r;
+        var u = Number(slot.uvi); if (isFinite(u) && u > maxUvi) maxUvi = u;
+      }
+      consider(d.start); consider(d.peak); consider(d.cold);
+      var al = Number(d.actualLow); if (isFinite(al) && al < minFeel) minFeel = al;
+      if (!isFinite(maxTemp)) continue;
+      if (!isFinite(minFeel)) minFeel = maxTemp;
+      if (!isFinite(maxWind)) maxWind = 0;
+      if (!isFinite(maxRain)) maxRain = 0;
+      if (!isFinite(maxUvi)) maxUvi = 0;
+      // Same penalty math as atComputeTripScore's weather block (keep in
+      // sync with WX_THRESH): wind (wind−25)×1.2, rain rain/5, cold/heat
+      // ladder, flat UV 5.
+      var pen = 0;
+      if (maxWind >= WX_THRESH.WIND) pen += Math.round((maxWind - 25) * 1.2);
+      if (maxRain >= WX_THRESH.RAIN) pen += Math.round(maxRain / 5);
+      if (minFeel <= WX_THRESH.COLD || maxTemp >= 35) pen += (maxTemp >= 35 ? 8 : atColdPenalty(minFeel));
+      if (maxUvi >= WX_THRESH.UV) pen += 5;
+      if (pen > bestTotal) { bestTotal = pen; best = { index: di, current: { temp: maxTemp, feel: minFeel, wind: maxWind, rain: maxRain, uvi: maxUvi } }; }
+    }
+    if (!best) return wData;
+    return {
+      current: best.current,
+      days: days,
+      dayCount: days.length,
+      worstDay: best.index
+    };
+  } catch (_) { return wData; }
+}
+
+// Warmest day of the TRIP WINDOW — for the current-based consumers
+// (Hydration demand, tick-season gate). These intentionally stay on the
+// WARMEST day (max temp across all slots in range) because heat, not the
+// worst-weather day, drives fluid demand. Returns null when no numeric
+// temp exists anywhere in the window.
+function atWarmestWeatherTemp(wData, draft) {
+  try {
+    var warm = null;
+    var cur = (wData && wData.current && typeof wData.current.temp === 'number') ? wData.current.temp : null;
+    if (cur != null) warm = cur;
+    var days = atTripWindowDays((wData && Array.isArray(wData.days)) ? wData.days : [], draft);
+    for (var di = 0; di < days.length; di++) {
+      var d = days[di];
+      if (!d || typeof d !== 'object') continue;
+      var slots = [d.start, d.peak, d.cold];
+      for (var si = 0; si < slots.length; si++) {
+        var t = Number(slots[si] && slots[si].temp);
+        if (isFinite(t) && (warm == null || t > warm)) warm = t;
+      }
+    }
+    return warm;
+  } catch (_) { return null; }
+}
+
 // ── Plugin gating boundaries for weather safety surfaces ────────────────
 // The following are factual weather safety and are NOT gated by plugin_insights:
 //   - atHydrateHeroWeather hazard chips (🚩 Wind, ❄️ Cold, ☀️ UV, 🌧️ Rain)
@@ -1067,6 +1456,10 @@ function atComputeTripScore(draft) {
       }
     }
   } catch (_) {}
+  // The score covers ONLY the trip's own range (user request): days
+  // between draft.startDate and startDate + durationDays, collapsed to
+  // the worst real day per hazard threshold.
+  wData = atAggregateWeather(wData, draft);
   var hasLive = !!(wData && wData.current);
 
   var deductions = [];
@@ -1155,8 +1548,8 @@ function atComputeTripScore(draft) {
   try {
     // Gear-manager gate (user request): the packed gear list is
     // gearManager-owned — with the plugin disabled no gear weight can be
-    // derived from it (the trip-designer packWeight goal below is
-    // designer-owned and still applies).
+    // derived from it, and the designer packWeight goal is skipped too
+    // (no gear penalty without the Gear Pack).
     if (atIsPluginEnabled('gearManager') && typeof window !== 'undefined' && window.appDataStore &&
         typeof window.appDataStore.getGearList === 'function') {
       var gearList = window.appDataStore.getGearList();
@@ -1169,8 +1562,12 @@ function atComputeTripScore(draft) {
       }
     }
   } catch (_) {}
-  // Fallback: trip designer planned pack weight (kg).
-  if (gearWeightKg <= 0 && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
+  // Fallback: trip designer planned pack weight (kg). The pack-weight
+  // penalty is gear-owned — with the Gear Pack (gearManager) disabled
+  // there is no gear surface to derive/penalize weight from, so even the
+  // designer goal is skipped (user request 2026-08: no gear penalty when
+  // the gear pack is not available).
+  if (atIsPluginEnabled('gearManager') && gearWeightKg <= 0 && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
     gearWeightKg = draft.packWeight;
   }
   if (gearWeightKg > 0) {
@@ -1202,6 +1599,106 @@ function atComputeTripScore(draft) {
     if (wtPenalty > 0) {
       deductions.push({ icon: '⚖️', label: 'Pack weight', val: wtPenalty, pct: Math.min(100, wtPenalty * 5), why: (crewCount > 1 ? 'Pack ' + gearWeightKg.toFixed(1) + ' kg shared across ' + crewCount + ' crew → ' + effKg.toFixed(1) + ' kg/person · ' : 'Pack ' + gearWeightKg.toFixed(1) + ' kg · ') + wtTier + ' tier −' + wtPenalty });
       weatherScore = Math.max(0, weatherScore - wtPenalty);
+    }
+  }
+
+  // ── Route pacing penalty ────────────────────────────────────────
+  // Feasibility of distance ÷ duration for the activity (user request:
+  // the Route category must be real math, not a hardcoded 100/100).
+  // Missing distance OR duration ⇒ no deduction; the UI shows n/a.
+  var routePenalty = atComputeRoutePenalty(draft);
+  if (routePenalty > 0) {
+    var _rDist = Number(draft.distance);
+    var _rDays = Number(draft.durationDays);
+    var _rAct = String(draft.activity || 'hike');
+    var _rCap = (ROUTE_CAPACITY_KM_DAY[_rAct.toLowerCase()] || ROUTE_CAPACITY_KM_DAY.hike)
+      * (ROUTE_INTENSITY_MULT[draft.intensity] || ROUTE_INTENSITY_MULT.mod);
+    deductions.push({
+      icon: '🗺️',
+      label: 'Route pacing',
+      val: routePenalty,
+      pct: Math.min(100, routePenalty * 5),
+      why: _rDist + ' km over ' + _rDays + ' day' + (_rDays > 1 ? 's' : '') + ' = ' + (_rDist / _rDays).toFixed(1) + ' km/day — ' + _rAct + ' capacity ~' + Math.round(_rCap) + ' km/day −' + routePenalty
+    });
+    weatherScore = Math.max(0, weatherScore - routePenalty);
+  }
+
+  // ── Night / timing safety penalty ────────────────────────────────
+  // The Safety category is real darkness math (user request 2026-08):
+  // late-night / dusk starts and overnight exposure deduct from readiness.
+  // A missing start time makes darkness unscorable — no deduction, and the
+  // UI marks the Safety row n/a instead of pretending 100/100.
+  var safetyInfo = atComputeSafetyPenalty(draft);
+  var nightActive = !!(safetyInfo && safetyInfo.canScore && safetyInfo.val > 0);
+  if (nightActive) {
+    deductions.push({
+      icon: '🌙',
+      label: 'Night safety',
+      val: safetyInfo.val,
+      pct: Math.min(100, safetyInfo.val * 5),
+      why: safetyInfo.why
+    });
+    weatherScore = Math.max(0, weatherScore - safetyInfo.val);
+  }
+
+  // ── Headlamp (stacked onto Safety) ─────────────────────────────
+  // Darkness is only manageable with lighting: when the trip has night
+  // exposure AND the packed gear list carries no headlamp/flashlight,
+  // stack a 'No headlamp' deduction. Gear-manager gate — with the plugin
+  // disabled the pack cannot be inspected, so no penalty is fabricated.
+  if (nightActive) {
+    var lampStatus = atHeadlampStatus();
+    if (lampStatus === false) {
+      deductions.push({
+        icon: '🔦',
+        label: 'No headlamp',
+        val: SAFETY_NO_HEADLAMP_PENALTY,
+        pct: 50,
+        why: 'Night exposure (' + (safetyInfo.why || 'darkness') + ') and no headlamp packed −' + SAFETY_NO_HEADLAMP_PENALTY
+      });
+      weatherScore = Math.max(0, weatherScore - SAFETY_NO_HEADLAMP_PENALTY);
+    }
+  }
+
+  // ── Hydration risk ───────────────────────────────────────
+  // Water-demand risk is real math (user request 2026-08): heat raises
+  // fluid loss, high-output activities escalate it, overnighters add
+  // water logistics. Without weather temp the demand cannot be scored —
+  // no deduction, and the UI marks the Hydration row n/a.
+  // Water-demand risk is real math (user request 2026-08): heat raises
+  // fluid loss, high-output activities escalate it, overnighters add
+  // water logistics. Without weather temp the demand cannot be scored —
+  // no deduction, and the UI marks the Hydration row n/a.
+  var hydInfo = atComputeHydrationPenalty(draft, wData);
+  if (hydInfo && hydInfo.canScore && hydInfo.val > 0) {
+    deductions.push({
+      icon: '💧',
+      label: 'Hydration demand',
+      val: hydInfo.val,
+      pct: Math.min(100, hydInfo.val * 5),
+      why: hydInfo.why
+    });
+    weatherScore = Math.max(0, weatherScore - hydInfo.val);
+  }
+
+  // ── Seasonal hazards (tick / hunting season) ────────────────────
+  // Med-level environmental advisories from the Insights panel (tick
+  // season Mar–Oct, hunting season Spain Oct–Feb) deduct from readiness
+  // (user request: “if med warnings we need to apply some penalty”). Date
+  // comes from the trip's own startDate — the advisory row and this row
+  // share the same rule, so they never disagree.
+  var seasonInfo = atComputeSeasonPenalty(draft, wData);
+  if (seasonInfo && seasonInfo.hazards) {
+    for (var shi = 0; shi < seasonInfo.hazards.length; shi++) {
+      var sh = seasonInfo.hazards[shi];
+      deductions.push({
+        icon: sh.icon,
+        label: sh.label,
+        val: sh.val,
+        pct: Math.min(100, sh.val * 5),
+        why: sh.why
+      });
+      weatherScore = Math.max(0, weatherScore - sh.val);
     }
   }
 
@@ -5051,12 +5548,20 @@ function atHydrateInsightsCard(canvas, draft) {
     if (card.style) card.style.display = 'none';
     return;
   }
-  // Classify severity: HIGH if icon matches critical patterns.
+  // Classify severity — prefer the canonical severity tag (atDeriveAdvisories
+  // always tags it), fall back to the same icon classifier the Insights
+  // widget uses. LOW (green) advisories are counted too (user request:
+  // “include how many greens”).
   var highCount = 0;
   var medCount = 0;
+  var lowCount = 0;
   for (var i = 0; i < advisories.length; i++) {
-    if (/🚩|⚠️|❄️|🐻/.test(advisories[i].icon)) highCount++;
-    else medCount++;
+    var _ai = advisories[i];
+    var _asev = _ai.severity || ((/\uD83D\uDEA9|\u26A0\uFE0F|\u2744\uFE0F|\uD83D\uDC3B|\uD83E\uDDCA|\uD83C\uDF21\uFE0F|\uD83C\uDF27\uFE0F/.test(String(_ai.icon || ''))) ? 'high'
+      : ((/\uD83D\uDCA1|\u2601\uFE0F|\uD83C\uDF24/.test(String(_ai.icon || ''))) ? 'low' : 'med'));
+    if (_asev === 'high') highCount++;
+    else if (_asev === 'med') medCount++;
+    else lowCount++;
   }
   if (card.style) {
     card.style.display = '';
@@ -5068,6 +5573,7 @@ function atHydrateInsightsCard(canvas, draft) {
   // Update counts.
   atSetBind(canvas, 'ov-insight-high', highCount + ' HIGH');
   atSetBind(canvas, 'ov-insight-med', medCount + ' MED');
+  atSetBind(canvas, 'ov-insight-low', lowCount + ' LOW');
   // Update sub text.
   atSetBind(canvas, 'ov-insight-sub',
     advisories.length + ' advisories found for your trip window');
@@ -5139,6 +5645,8 @@ function atHydrateScoreCard(canvas, draft) {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
       var wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
+      // Whole-trip parity: trip-window worst-day aggregation (canonical).
+      wData = atAggregateWeather(wData, draft);
       if (wData && wData.current) {
         var c = wData.current;
         var wind = typeof c.wind === 'number' ? c.wind : 0;
@@ -5175,13 +5683,20 @@ function atHydrateScoreCard(canvas, draft) {
           deductions.push({ icon: '☀️', label: 'UV exposure', val: 5, pct: 50 });
           totalDed += 5;
         }
+        // Hydration demand (mirrors atComputeTripScore) — heat × effort.
+        var _scHyd = atComputeHydrationPenalty(draft, wData);
+        if (_scHyd && _scHyd.canScore && _scHyd.val > 0) {
+          deductions.push({ icon: '💧', label: 'Hydration demand', val: _scHyd.val, pct: Math.min(100, _scHyd.val * 5) });
+          totalDed += _scHyd.val;
+        }
       }
     }
   } catch (_) {}
   } // end weather-plugin gate
   // ── Gear weight deduction (mirrors atComputeTripScore) ────────
   // Gear-manager gate (user request): packed gear list is
-  // gearManager-owned — the designer's packWeight goal still applies.
+  // gearManager-owned. With the plugin disabled the designer's
+  // packWeight goal is skipped too (no gear penalty without the Gear Pack).
   var _scGearKg = 0;
   try {
     if (atIsPluginEnabled('gearManager') && typeof window !== 'undefined' && window.appDataStore &&
@@ -5195,7 +5710,7 @@ function atHydrateScoreCard(canvas, draft) {
       }
     }
   } catch (_) {}
-  if (_scGearKg <= 0 && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
+  if (atIsPluginEnabled('gearManager') && _scGearKg <= 0 && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
     _scGearKg = draft.packWeight;
   }
   if (_scGearKg > 0) {
@@ -5209,7 +5724,34 @@ function atHydrateScoreCard(canvas, draft) {
       totalDed += _scWtPen;
     }
   }
-  // Render deduction items.
+  // ── Route pacing deduction (mirrors atComputeTripScore) ────────
+  var _scRoutePen = atComputeRoutePenalty(draft);
+  if (_scRoutePen > 0) {
+    deductions.push({ icon: '🗺️', label: 'Route pacing', val: _scRoutePen, pct: Math.min(100, _scRoutePen * 5) });
+    totalDed += _scRoutePen;
+  }
+  // ── Night/timing safety deduction (mirrors atTripScore) ──
+  var _scSafety = atComputeSafetyPenalty(draft);
+  var _scNight = !!(_scSafety && _scSafety.canScore && _scSafety.val > 0);
+  if (_scNight) {
+    deductions.push({ icon: '🌙', label: 'Night safety', val: _scSafety.val, pct: Math.min(100, _scSafety.val * 5) });
+    totalDed += _scSafety.val;
+  }
+  // Headlamp mirror (atTripScore parity): darkness + no packed lighting.
+  if (_scNight && atHeadlampStatus() === false) {
+    deductions.push({ icon: '🔦', label: 'No headlamp', val: SAFETY_NO_HEADLAMP_PENALTY, pct: 50 });
+    totalDed += SAFETY_NO_HEADLAMP_PENALTY;
+  }
+  // Seasonal hazards mirror (atTripScore parity): tick/hunting med rows.
+  var _scSeason = atComputeSeasonPenalty(draft, wData);
+  if (_scSeason && _scSeason.hazards) {
+    for (var _shi = 0; _shi < _scSeason.hazards.length; _shi++) {
+      var _sh = _scSeason.hazards[_shi];
+      deductions.push({ icon: _sh.icon, label: _sh.label, val: _sh.val, pct: Math.min(100, _sh.val * 5) });
+      totalDed += _sh.val;
+    }
+  }
+  // Render deductions.
   var list = canvas.querySelector('#ov-score-breakdown');
   if (list && typeof list.innerHTML !== 'undefined') {
     var html = '';
@@ -8022,9 +8564,37 @@ function atReviewHazards() {
       try { window.globalShowToast('✓ Hazards acknowledged · Briefing confirmed', 'You can start the trip when ready.'); } catch (_) {}
     }
   };
+  // Trip-score advice (user request): the dialog must carry the overall
+  // readiness verdict so the user weighs the hazards against the aggregate
+  // score — red hazards alone can still be safe to continue, while a
+  // 10/100 far-from-ready trip says so explicitly. The advice line is
+  // de-duplicated against the verdict (user request): the <60 verdict
+  // already says “Challenging conditions”, so the sub drops the repeated
+  // “Difficult conditions” and keeps only the actionable advice.
+  // messageHtml is the trusted rich-message path: the score line is built
+  // from numbers + fixed verdict constants (NO user input), matching the
+  // ModalsController contract (messageHtml bypasses escaping by design).
+  var scoreHtml = '';
+  try {
+    var _scDraft = atReadTripDraft() || {};
+    var _scInfo = atComputeTripScore(_scDraft);
+    if (_scInfo && typeof _scInfo.score === 'number') {
+      var _scN = _scInfo.score;
+      var _scV = _scN >= 80 ? 'Well dialed' : (_scN >= 60 ? 'Some caution needed' : 'Challenging conditions');
+      var _scS = _scN >= 80 ? 'Strong readiness. No major concerns.'
+        : (_scN >= 60 ? 'Good conditions, but review weather advisories.'
+        : 'Consider postponing or adjusting the route.');
+      // Double <br>s give the score block real breathing room (user
+      // request) — the paragraph, the score line and the advice read as
+      // three distinct sections instead of one run-on sentence.
+      scoreHtml = '<br><br><b>\uD83C\uDFAF Trip Score ' + _scN + '/100 \u2014 ' + _scV + '</b><br><br>' + _scS;
+    }
+  } catch (_) { /* score unavailable — the hazards still list */ }
+  var baseMsg = 'These conditions may affect your route. Review and acknowledge them before continuing.';
   var shown = atShowConfirmDialog({
     title: 'Review serious hazards',
-    message: 'These conditions may affect your route. Review and acknowledge them before continuing.',
+    message: baseMsg,
+    messageHtml: baseMsg + scoreHtml,
     items: items,
     confirmLabel: 'Acknowledge & Continue',
     type: 'danger',
@@ -9426,6 +9996,14 @@ if (typeof window !== 'undefined') {
   window.atRunClosetDriftCheck = atRunClosetDriftCheck;
   window.atComputeWeatherScore = atComputeWeatherScore;
   window.atComputeTripScore = atComputeTripScore;
+  window.atComputeRoutePenalty = atComputeRoutePenalty;
+  window.atComputeSafetyPenalty = atComputeSafetyPenalty;
+  window.atComputeHydrationPenalty = atComputeHydrationPenalty;
+  window.atComputeSeasonPenalty = atComputeSeasonPenalty;
+  window.atAggregateWeather = atAggregateWeather;
+  window.atWarmestWeatherTemp = atWarmestWeatherTemp;
+  window.atTripWindowDays = atTripWindowDays;
+  window.atTripRangeLabel = atTripRangeLabel;
   window.atColdPenalty = atColdPenalty;
   window.atDeployWarningReasons = atDeployWarningReasons;
   window.atHasRedHazards = atHasRedHazards;

@@ -2269,8 +2269,9 @@ try {
           const effectiveMode = mode || 'live';
           const refresh = forceRefresh === true;
           const weatherService = context.ServiceRegistry.getWeatherService();
+          const mockScenario = (locationInfo && typeof locationInfo.mockScenario === 'string') ? locationInfo.mockScenario : 'clear';
           const data = weatherService.getWeatherData(
-            locationInfo, refresh, effectiveMode, 'day', 0
+            locationInfo, refresh, effectiveMode, 'day', 0, 'gt18', mockScenario
           );
           return data || null;
         } catch (e) {

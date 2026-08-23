@@ -1,34 +1,78 @@
 - Hydration & Nutrition widget mini mode 
 
 
-Trip Score widget full right panel we need more detail of each category ,so we know how much and why we apply the penalties 
 
-Check moonlight conditions
-Headlamp with fresh batteries recommended for any night hiking. and other low warnings hosuld be tinted in green and have a green icon
-- 
-Trip Insights & Warnings sort hazard by severity
+
+
 
 there is not way that snowing, at -7º feeling , with wind. and at night only got a penalty of -14 no way+
 
 
 Trip designer - Conditions Preview
-- remove <span class="td-env-status td-env-status-demo" id="td-env-status">Demo</span> 
-- td-insp-head remove tehtat when we click on it but demo mode, it takes you to the preferenes right panel.
-- Conditions Preview add a collapse / expand toggle (canonical)
-- always show this conditions preview card. not only when weather plugin is available
--  🌅 Sunrise 05:56, 🌇 Sunset 20:11, ☀️ Daylight left 13h 4m . can be calculated without weather plugin I reckon. add a line separator. then, place the info avaialble if weather plugin is available. 
+
 
 - if start destination remains teh same as home base and we have cache weather data avialble we can show it there.  if the user uses a different location or start date that we don´t have teh foorecast data for. we need to tell the user and add a refersh button so he can fetch it .  show when the weather was last updated and the location.  . we need to show the min and max temperatures, best depart and arrival times. 
 -  if we have a destination or waypoint. we need a droplist with those. so the waether will be fetched against that location. the user then clicks on refresh and the conditions  condition preview and other weather related elements will need to refresh / fetch data.
+- if multiday the user can tap on class="ic ic-muted" and select the day so the conditions will be applicable to that day.
 
 
 
+Trip Prep & Readiness widget 
+ - <button type="button" class="tp-tool-btn" id="tp-tool-weather"><span 
+aria-hidden="true">🌤️</span> Weather</button> thisi s pushed dwonwards 
 
-remov <div class="td-env-demo-notice" id="td-env-demo-notice" role="status">
-    <span class="td-env-demo-mark" aria-hidden="true">🎭</span>
-    <div class="td-env-demo-copy">
-      <span class="td-env-demo-label" data-bind="env-demo-label">Demo</span>
-      <span class="td-env-demo-text" data-bind="env-demo-text">Add an OpenWeather API key to unlock live temps &amp; wind.</span>
+ - remove <div class="tp-full-box"><div class="tp-full-box-head"><span>🔌 Connected Plugins Matrix</span><span style="font-size:10px;color:var(--text-muted,#64748b);">AUTO-GATED</
+ - class="tp-full-box" is just showing dummy data
+
+ -
+
+
+Score widget
+
+ - remove <div class="ov-score-warn is-critical" id="ov-score-warn" role="status" title="Trip score 0/100 — strongly consider postponing or adjusting the trip">🚫 Advise against</div>
+
+ - class="ov-scorecard-lead" this is not color granded, the full widget shows it corectly color graded
+ - aid="ov-score-breakdown" add a collapse /expand button (canonical) we need to persist it 
+-  data-bind="at-insp-score-value" needs to be color granded too
+- this id="at-ov-score" should be in synched with the trip score in terms of color grading. the tooltip can show some additional info about the score,  perhaps the same text as the trip scoring , the evaluation result.  i.e. Challenging conditions Difficult conditions — consider postponing or adjusting route.
+
+
+ - Customize Trip's Widgets it seems that my notes is mounted in the 📋 Briefing section instead of everythig else´s section
+
+- this should show correctly, but if the active trip is opened, we do not trigger this warning dynamically. only when we open the active trip. it has to do it while the active trip is opened as well. <div class="ov-hero-warn ov-hero-warn--deprecated" id="at-ov-hero-deprecated" role="button" tabindex="0" aria-hidden="false" style="display: flex;" data-wired-deprecated="">
+    <span class="warn-ic" aria-hidden="true">⏰</span>
+    <div class="warn-body">
+      <div class="warn-title" data-bind="at-dep-warn-title">Trip start time passed</div>
+      <div class="warn-count" data-bind="at-dep-warn-sub">Weather and gear logic need an updated start time.</div>
     </div>
-    <button type="button" class="td-env-demo-action" data-bind="env-demo-action">Add API key</button>
-  </div>
+    <span class="warn-arrow" aria-hidden="true">Update Trip →</span>
+  </div> 
+
+
+
+
+
+- Route100/100 Route fits the planned pace → 100/100 . what pace? there is no way to set the pace on theapp 
+
+
+Message: ⚠️ tdEnvRenderDayStrip is not defined
+Location: http://127.0.0.1:3000/ : Line 161233, col 3
+
+Failing snippet:
+Line 161233, col 3
+
+Full stack:
+tdRefreshEnvironmentPreview@http://127.0.0.1:3000/:161233:3
+tdScheduleInspectorRefresh/_tdInspectorTimer<@http://127.0.0.1:3000/:160645:32
+setTimeout handler*tdScheduleInspectorRefresh@http://127.0.0.1:3000/:160640:23
+globalMountTripDesignerView/<@http://127.0.0.1:3000/:156596:31
+setTimeout handler*globalMountTripDesignerView@http://127.0.0.1:3000/:156487:13
+@http://127.0.0.1:3000/:163221:52
+_notify@http://127.0.0.1:3000/:102424:15
+set@http://127.0.0.1:3000/:102330:10
+goUpdateTrip@http://127.0.0.1:3000/:165283:32
+
+
+- Trip Prep & Readiness also need to detect if  start time has passed (is less than ´now´) so we can suggest an action. the recommended start date would need to be updated dynamically as well.
+- Trip Prep & Readiness needs to be aware of the trip score and hazards. so the actions to take could be , go back to the trip designer and choose another day. or if we are clever enough we can suggest a better day without hazards (we have access to the forecast of the next 5 days or something like that)
+- <div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> Weather</button></div> this is pushed donwards. see agents.md

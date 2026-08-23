@@ -488,11 +488,11 @@ export class WeatherService {
     const locKey = name ? name.toLowerCase().trim() : 'unknown';
     const cacheKey = 'ws_' + locKey;
 
-    // Single source of truth: when the provider is disabled (no API key) or
-    // mock mode is requested, resolve the demo scenario through
-    // WeatherDemoState so this DI path can NEVER disagree with the
-    // WeatherInteractor demo fallback (user request: one demo dataset).
-    if (this._provider.disabled || weatherMode === 'mock') {
+    // Single source of truth: when the provider is disabled (no API key) use
+    // WeatherDemoState for scenario resolution. When the caller explicitly
+    // requests mock mode with a scenario (e.g. topbar dropdown), honor the
+    // passed mockScenario instead of overwriting it.
+    if (this._provider.disabled) {
       mockScenario = WeatherDemoState.getDemoScenario(locKey);
     }
 
