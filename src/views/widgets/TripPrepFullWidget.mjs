@@ -233,6 +233,41 @@ function _readEmergencyContact() {
   return { name: '', phone: '' };
 }
 
+// Active crew composition (humans + pets) — the same crew lists and
+// `type:'partner'` convention as TripPrepWidget.readCrewMembers (appDataStore
+// preferred, localStorage fallback; `isActive === false` excluded). The Crew
+// pillar desc reflects the actual trip crew, never a fabricated composition.
+function _readCrewStats() {
+  var members = null;
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getCrewMembers === 'function') {
+      var m = window.appDataStore.getCrewMembers();
+      if (Array.isArray(m)) members = m;
+    }
+  } catch (_) {}
+  if (!members && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var list = [];
+      ['crew_explorers_list', 'crew_partners_list'].forEach(function (key) {
+        var raw = window.localStorage.getItem(key);
+        var parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) list = list.concat(parsed);
+      });
+      members = list;
+    } catch (_) {}
+  }
+  var humans = 0, pets = 0;
+  if (Array.isArray(members)) {
+    for (var i = 0; i < members.length; i++) {
+      var cm = members[i];
+      if (!cm || cm.isActive === false) continue;
+      if (cm.type === 'partner') pets++; else humans++;
+    }
+  }
+  return { humans: humans, pets: pets };
+}
+
 // Trip weather data — mirrors TripPrepWidget.readWeatherData (same service
 // seam + plugin gate) so the weather pillar verdict matches the widget's.
 function _fullWeatherData(draft) {
@@ -418,10 +453,35 @@ function mountTripPrepFull(slotEl, props) {
         : _t(locale, 'dashboard.widget.tripPrepFull.pluginNa', 'Plugin disabled — n/a.'),
       done: wind != null && wind <= 20, na: !pitchOn, act: 'pitch'
     });
+    var crewStats = _readCrewStats();
+    // Locale-aware pet word ('1 pet' / '2 pets' / '1 mascota' / '2 mascotas')
+    // so the {pets} var interpolates grammatically in both locales.
+    var petWord = function (count) {
+      var base = locale === 'es' ? 'mascota' : 'pet';
+      return count + ' ' + base + (count === 1 ? '' : 's');
+    };
+    var crewDesc = _t(locale, 'dashboard.widget.tripPrepFull.crewDesc', 'Crew synced · satellite emergency check ready.');
+    if (crewReady) {
+      // Crew-aware desc (spec §11.5 — same seams as the compact widget):
+      // name the real composition when humans and/or pets are configured.
+      if (crewStats.humans > 1 && crewStats.pets > 0) {
+        crewDesc = _t(locale, 'dashboard.widget.tripPrepFull.crewDescCrewPets',
+          'Crew of {n} · {pets} · emergency contact ready.',
+          { n: crewStats.humans, pets: petWord(crewStats.pets) });
+      } else if (crewStats.humans > 1) {
+        crewDesc = _t(locale, 'dashboard.widget.tripPrepFull.crewDescCrew',
+          'Crew of {n} synced · satellite emergency check ready.',
+          { n: crewStats.humans });
+      } else if (crewStats.pets > 0) {
+        crewDesc = _t(locale, 'dashboard.widget.tripPrepFull.crewDescPets',
+          'Crew synced · {pets} on the trip · satellite emergency check ready.',
+          { pets: petWord(crewStats.pets) });
+      }
+    }
     rows.push({
       icon: '👥', title: _t(locale, 'dashboard.widget.tripPrepFull.crewTitle', 'Crew & Emergency SOS Protocol'),
       desc: crewReady
-        ? _t(locale, 'dashboard.widget.tripPrepFull.crewDesc', 'Crew synced · satellite emergency check ready.')
+        ? crewDesc
         : _t(locale, 'dashboard.widget.tripPrepFull.crewDescPending', 'No emergency contact set — configure one in Profile.'),
       done: crewReady, na: false, act: 'crew'
     });

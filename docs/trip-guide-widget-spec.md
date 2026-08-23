@@ -345,7 +345,8 @@ The 5-Pillar readiness model evaluates:
 1. **Phase pill + readiness %** — identical 5-pillar model as the widget (Route & Timing, Weather Window, Gear, Campsite Pitch, Crew & SOS; plugin-off pillars are n/a). Same data seams (`atDeriveTripState`, `td_gear_checklist`, `td_user_profile` emergency contact, weather service wind) so the two surfaces **can never disagree** — including the Crew cap (no emergency contact ⇒ ≤ 80%).
 2. **Top-blocker line** (`.br-tp-blocker`): the single highest-priority **undone** pillar in the widget's `RULE_PRIORITIES` tier order — route (start passed) → gear → crew → pitch → weather — phrased as the answer to "what's holding me back?" (e.g. `🎒 2 of 3 gear packed`, `📡 Set an emergency contact`, `🚀 Start date passed — update it`). At 100%: `✅ No blockers — ready to depart` (success tint). Amber while a blocker exists.
 3. **Departs** countdown cell (kept — decision-critical at the Brief step).
-4. **Gear** cell `X/Y pkd` (kept — the most common blocker; hidden when `gearManager` is off).
+4. **Crew** cell (👥) — shown only when crew is configured: the real active composition from the same crew lists/seams as the widget's crew-aware rules (§4.2), e.g. `2 · 1 pet` (humans + pets), `2` (humans only), `1 pet` (pets only). Solo + no pets ⇒ no cell.
+5. **Gear** cell `X/Y pkd` (kept — the most common blocker; hidden when `gearManager` is off).
 
 ### 10.3 Interaction contract
 - The whole card is tappable → `globalOpenWidgetFullPanel('TripPrep')` (the interactive panel).
@@ -388,7 +389,7 @@ The 5-Pillar readiness model evaluates:
 | Weather Window | Forecast full panel |
 | Gear Checklist | GearPack full panel |
 | Campsite Pitch | Pitch full panel |
-| Crew & SOS | Profile → Emergency Contact (right-inspector `mountPanel('profile', {section:'emergency'})`, fallback `globalOpenWidgetFullPanel('Profile')`) |
+| Crew & SOS | Profile → Emergency Contact (right-inspector `mountPanel('profile', {section:'emergency'})`, fallback `globalOpenWidgetFullPanel('Profile')`); when green, the pillar desc names the real crew composition (crew count + pets, locale-aware `{pets}` var) from the same crew lists as the widget's `crew_pets`/`crew_size` rules |
 | Active stop / wrap gear | Map / GearPack full panel |
 
 ### 11.4 Advisor Controls
