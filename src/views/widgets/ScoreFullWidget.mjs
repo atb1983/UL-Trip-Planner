@@ -353,7 +353,7 @@
       if (realDeds[rp].label === 'Route pacing' && typeof realDeds[rp].val === 'number') routePenVal = realDeds[rp].val;
     }
     // Older bundles may not emit a Route pacing row even when the canonical
-    // helper scored one — ask it directly (0 = route fits the pace).
+    // helper scored one — ask it directly (0 = route fits the activity capacity).
     if (routePenVal == null && typeof window !== 'undefined' && typeof window.atComputeRoutePenalty === 'function') {
       try { routePenVal = Number(window.atComputeRoutePenalty(draft)) || 0; } catch (_) {}
     }
@@ -617,7 +617,9 @@
       } else {
         var actLabel = draft && draft.activity ? String(draft.activity).charAt(0).toUpperCase() + String(draft.activity).slice(1) : 'Activity';
         var intensityLabel = draft && draft.intensity ? draft.intensity : 'moderate';
-        _fillReason(slotEl, 'at-insp-score-reason-r', 'Route pace fits daily ' + actLabel.toLowerCase() + ' capacity (' + intensityLabel + ' intensity) → ' + routePct + '/100');
+        var _kmPerDay = Number(draft.distance) / Number(draft.durationDays);
+        var _kmText = isFinite(_kmPerDay) ? _kmPerDay.toFixed(1) + ' km/day' : '';
+        _fillReason(slotEl, 'at-insp-score-reason-r', (_kmText ? 'Your route averages ' + _kmText + ' — within ' + actLabel.toLowerCase() + ' capacity' : 'Route fits ' + actLabel.toLowerCase() + ' capacity') + ' (' + intensityLabel + ' intensity) → ' + routePct + '/100');
       }
       // Safety — night exposure + headlamp + seasonal hazards.
       if (safetyCanScore === false) {
