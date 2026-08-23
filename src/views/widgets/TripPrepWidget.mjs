@@ -551,6 +551,23 @@ function mountTripPrepWidget(slotEl, props) {
   // ── Suggestion feed (plugin-gated + data-gated) ──
   var sugs = [];
   if (phase === 'prep') {
+    // start_time_passed: trip start date is in the past
+    var _startPassed = false;
+    try {
+      if (draft && draft.startDate) {
+        var _startMs = Date.parse(draft.startDate);
+        if (!isNaN(_startMs) && _startMs < Date.now()) _startPassed = true;
+      }
+    } catch (_) {}
+    if (_startPassed && !isSuggestionDismissed('start_time_passed')) {
+      sugs.push({
+        cls: 'tp-sug-warn', icon: '⏰', id: 'tp-sug-start-passed',
+        html: _t(locale, 'dashboard.widget.tripPrep.sugStartPassed',
+          'Trip start time has passed. Update your start date to continue.'),
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actUpdateStart', '⏰ Update Start'), actionId: 'tp-act-update-start',
+        dismissId: 'tp-dsm-start-passed', rule: 'start_time_passed'
+      });
+    }
     // weather_shift: needs real rain > 40% at the planned start
     if (isPluginEnabled('weather') && !isSuggestionDismissed('weather_shift')) {
       var startHour = 8;
@@ -816,6 +833,18 @@ function mountTripPrepWidget(slotEl, props) {
   });
 
   wireById('tp-dsm-weather', function () { dismissSuggestionId('weather_shift'); mountTripPrepWidget(slotEl, props); });
+
+  // start_time_passed → open Trip Designer to update start date
+  wireById('tp-act-update-start', function () {
+    dismissSuggestionId('start_time_passed');
+    if (typeof window !== 'undefined' && typeof window.globalReturnToDesigner === 'function') {
+      window.globalReturnToDesigner();
+    } else if (typeof window !== 'undefined' && typeof window.globalReturnToDashboard === 'function') {
+      window.globalReturnToDashboard();
+    }
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-start-passed', function () { dismissSuggestionId('start_time_passed'); mountTripPrepWidget(slotEl, props); });
 
   // gear pack → mark all checklist items packed
   wireById('tp-act-pack', function () {
