@@ -416,7 +416,7 @@
     // same text: “Well dialed / Strong readiness. No major concerns.”)
     var advice = score >= 80 ? 'Well dialed'
       : (score >= 60 ? 'Some caution needed'
-      : 'Challenging conditions');
+      : '\u26A0\uFE0F Challenging conditions');
     var adviceSub = score >= 80 ? 'Strong readiness. No major concerns.'
       : (score >= 60 ? 'Good conditions, but review weather advisories.'
       : 'Difficult conditions \u2014 consider postponing or adjusting route.');

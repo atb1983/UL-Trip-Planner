@@ -261,6 +261,20 @@
     setBind(slotEl, 'at-insp-score-value', sc);
     setBind(slotEl, 'at-insp-score-badge', sc + '/100');
 
+    // Color-grade the panel badge to match the score ring —
+    // same green/amber/red threshold as the widget badge.
+    try {
+      var panelBadge = slotEl.querySelector('[data-bind="at-insp-score-badge"]');
+      if (panelBadge && panelBadge.style && !panelBadge.style.cursor) {
+        var pBg = sc >= 80 ? 'rgba(16,185,129,0.12)' : (sc >= 60 ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)');
+        var pFg = sc >= 80 ? '#34d399' : (sc >= 60 ? '#fbbf24' : '#f87171');
+        var pBd = sc >= 80 ? 'rgba(16,185,129,0.45)' : (sc >= 60 ? 'rgba(245,158,11,0.45)' : 'rgba(239,68,68,0.5)');
+        panelBadge.style.background = pBg;
+        panelBadge.style.color = pFg;
+        panelBadge.style.border = '1px solid ' + pBd;
+      }
+    } catch (_) {}
+
     // Trip-window badge (user request): the score covers ONLY the trip's
     // own range (start → start + duration); the chip states it — same
     // range Trip Insights & Warnings shows. Hidden without a start date.
@@ -278,7 +292,7 @@
       }
     } catch (_) {}
 
-    var scVerdict = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : 'Challenging conditions');
+    var scVerdict = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : '\u26A0\uFE0F Challenging conditions');
     var scSub = sc >= 80 ? 'Strong readiness. No major concerns.' : (sc >= 60 ? 'Good conditions, but review weather advisories.' : 'Difficult conditions \u2014 consider postponing or adjusting route.');
     setBind(slotEl, 'at-insp-score-verdict', scVerdict);
     setBind(slotEl, 'at-insp-score-sub', scSub);
@@ -329,7 +343,7 @@
       sc = Math.min(100, sc + gearDedTotal);
       setBind(slotEl, 'at-insp-score-value', sc);
       setBind(slotEl, 'at-insp-score-badge', sc + '/100');
-      var scV2 = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : 'Challenging conditions');
+      var scV2 = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : '\u26A0\uFE0F Challenging conditions');
       var scS2 = sc >= 80 ? 'Strong readiness. No major concerns.' : (sc >= 60 ? 'Good conditions, but review weather advisories.' : 'Difficult conditions \u2014 consider postponing or adjusting route.');
       setBind(slotEl, 'at-insp-score-verdict', scV2);
       setBind(slotEl, 'at-insp-score-sub', scS2);
