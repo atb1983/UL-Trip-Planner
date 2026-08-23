@@ -566,6 +566,80 @@ async function runTests() {
       'key present: mount fetches via cachedRpc');
   });
 
+  await tester.group('full widget hero carries the unified hazard badge + tooltip', (t) => {
+    // User request: the Forecast Detail hero showed no hazard indicator
+    // where the compact hero does. The hero now carries the same red/yellow
+    // ⚠ as the compact widget when TODAY has hazards, with a tooltip
+    // listing each hazard + its time (same forecastDayHazard detection as
+    // the per-day chips + Hazards section).
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    // Source-level: hero badge CSS + wiring inside _buildHero.
+    t.assert(/\.fcf-hero-warn\{/.test(fullSrc) && /\.fcf-hero-warn\.red\{/.test(fullSrc)
+      && /\.fcf-hero-warn\.yellow\{/.test(fullSrc),
+      'hero hazard badge CSS shipped (fcf-hero-warn red/yellow)');
+    const heroFn = fullSrc.slice(fullSrc.indexOf('function _buildHero'), fullSrc.indexOf('function _buildHero') + 2600);
+    t.assert(/forecastDayHazard\(d0\)/.test(heroFn) && /heroWarnHtml/.test(heroFn),
+      '_buildHero derives the hero badge from forecastDayHazard(today)');
+    t.assert(/title=\"\' \+ _esc\(heroTip\)/.test(heroFn),
+      'hero badge exposes the hazard tooltip (title + aria-label)');
+    // Behavioral: mount the full panel with hazard weather.
+    const hazWeather = {
+      current: { temp: 17, condition: 'Clear' },
+      days: [
+        { actualHigh: 19, actualLow: -1, weekday: 'Tue', start: { condition: 'Rain' },
+          hourly: [
+            { time: '08:00', slot: { temp: 8, rain: 70, wind: 42 } },
+            { time: '14:00', slot: { temp: 19, rain: 5, wind: 10 } },
+            { time: '05:00', slot: { temp: -1, rain: 0, wind: 8 } }
+          ] },
+        { actualHigh: 10, actualLow: -6, weekday: 'Wed', start: { condition: 'Storm' },
+          hourly: [
+            { time: '06:00', slot: { temp: -6, rain: 0, wind: 60 } },
+            { time: '12:00', slot: { temp: 4, rain: 90, wind: 25 } }
+          ] }
+      ]
+    };
+    const ctx = buildSandbox({ keyAvailable: true });
+    vm.runInContext(stripEsm(source), ctx.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctx.sandbox);
+    const slot = buildMockSlot();
+    ctx.sandbox.window.mountForecastFull(slot, {
+      weather: hazWeather,
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    const heroWarn = slot.querySelector('.fcf-hero-warn') || (() => {
+      const m = /<span class="fcf-hero-warn ([a-z]+)" title="([^"]*)" aria-label="([^"]*)">⚠<\/span>/.exec(slot.innerHTML);
+      return m ? {
+        cls: m[1], title: m[2], aria: m[3],
+        classList: { contains: (n) => m[1] === n },
+        getAttribute: (n) => (n === 'title' ? m[2] : n === 'aria-label' ? m[3] : null),
+      } : null;
+    })();
+    t.assert(!!heroWarn, 'hero renders the ⚠ hazard badge when today has hazards');
+    t.assert(heroWarn && heroWarn.cls === 'yellow',
+      'hero badge carries the medium severity tint (yellow), got ' + (heroWarn && heroWarn.cls));
+    t.assert(heroWarn && /Heavy rain/.test(heroWarn.title),
+      'hero badge tooltip lists the detected hazard');
+    t.assert(heroWarn && /08:00/.test(heroWarn.title),
+      'hero badge tooltip includes the hazard time');
+    // Clear day → no hero badge.
+    const clearWeather = {
+      current: { temp: 17, condition: 'Clear' },
+      days: [{ actualHigh: 19, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' },
+        hourly: [{ time: '09:00', slot: { temp: 12, rain: 0, wind: 5 } }] }],
+    };
+    const ctx2 = buildSandbox({ keyAvailable: true });
+    vm.runInContext(stripEsm(source), ctx2.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctx2.sandbox);
+    const slot2 = buildMockSlot();
+    ctx2.sandbox.window.mountForecastFull(slot2, {
+      weather: clearWeather,
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    t.assert(slot2.innerHTML.indexOf('class="fcf-hero-warn') === -1,
+      'clear day: hero renders without the hazard badge');
+  });
+
   await tester.group('Spanish demo copy is localized', (t) => {
     const context = buildSandbox({ locale: 'es' });
     vm.runInContext(stripEsm(source), context.sandbox);

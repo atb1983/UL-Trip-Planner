@@ -1,12 +1,18 @@
 /**
  * TripPrepFullWidget.tests.js — Mission Navigator full inspector tests.
  *
- * Coverage (5 groups):
+ * Coverage (8 groups):
  *   1. Source check — no ESM, window-attached.
- *   2. Mount renders the inspector chrome + prep-phase pillars + badge pct.
- *   3. Phase detection via mission flags (wrap → dead-weight review).
- *   4. Plugin matrix marks disabled plugins (auto-gated).
- *   5. Restore button clears dismissed suggestions and re-renders.
+ *   2. Mount renders the inspector chrome + prep-phase pillars + badge pct
+ *      (0/5 without contact, 20% once the Crew & SOS pillar is green).
+ *   3. Undone pillars are real <button>s that drill into the resolving
+ *      surface (spec §11) — no dead checkboxes.
+ *   4. Plugin-disabled pillars render as n/a rows (no button, no credit).
+ *   5. Start-date-passed route pillar carries the update-it-now desc.
+ *   6. Phase detection via mission flags (wrap → dead-weight review).
+ *   7. Active phase: Trailhead Departure is informational; remaining stops
+ *      are actionable navigate rows driven by the real draft chain.
+ *   8. Restore button clears dismissed suggestions and re-renders.
  *
  * Run:    node src/views/widgets/TripPrepFullWidget.tests.js
  */
@@ -54,13 +60,31 @@ function buildMockSlot() {
     _clickHandlers: {},
     _textByFingerprint: {},
     _classesByFingerprint: {},
+    _actNodes: [],
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._classesByFingerprint = {}; },
+    set innerHTML(v) {
+      this._innerHTML = String(v); this._textByFingerprint = {}; this._classesByFingerprint = {};
+      // Re-scan for actionable pillar rows each render.
+      this._actNodes = [];
+      const re = /data-tp-full-act="([^"]+)"/g;
+      let m;
+      while ((m = re.exec(this._innerHTML)) !== null) {
+        this._actNodes.push(this._mkActNode(m[1]));
+      }
+    },
     addEventListener(type, fn) {
       if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
       this._clickHandlers[type].push(fn);
     },
     querySelector(selector) {
+      // The badge element carries BOTH the class and the data-bind — resolve
+      // the class selector to the same backing node so classList assertions
+      // share the widget's classList.add calls.
+      if (selector === '.tp-full-badge') {
+        const fp = 'data-bind="at-insp-trip-prep-badge"';
+        if (this._innerHTML.indexOf(fp) === -1) return null;
+        return this._mkNode(fp);
+      }
       const idMatch = /^#([a-z0-9-]+)$/i.exec(selector);
       if (idMatch) {
         const fp = 'id="' + idMatch[1] + '"';
@@ -75,7 +99,10 @@ function buildMockSlot() {
       }
       return null;
     },
-    querySelectorAll() { return []; },
+    querySelectorAll(selector) {
+      if (selector === '.tp-full-item-act') return this._actNodes.slice();
+      return [];
+    },
     _mkNode(fp) {
       const self = this;
       const node = {
@@ -84,22 +111,29 @@ function buildMockSlot() {
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         // The full widget writes the section HTML onto #at-insp-trip-prep-body;
-        // fold it into the slot string so string assertions see the content.
-        set innerHTML(v) { self._innerHTML += String(v); },
+        // fold it into the slot string so string assertions see the content
+        // AND re-trigger the act-row scan (assign through the accessor).
+        set innerHTML(v) { self.innerHTML = self._innerHTML + String(v); },
         get innerHTML() { return ''; },
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
         },
         classList: {
-          add: function (name) { self._classesByFingerprint[fp].add(name); },
-          remove: function (name) { self._classesByFingerprint[fp].delete(name); },
-          contains: function (name) { return self._classesByFingerprint[fp].has(name); },
+          add: function (name) { (self._classesByFingerprint[fp] = self._classesByFingerprint[fp] || new Set()).add(name); },
+          remove: function (name) { if (self._classesByFingerprint[fp]) self._classesByFingerprint[fp].delete(name); },
+          contains: function (name) { return !!(self._classesByFingerprint[fp] && self._classesByFingerprint[fp].has(name)); },
         },
         style: {},
         querySelector() { return null; },
         querySelectorAll() { return []; },
       };
+      return node;
+    },
+    _mkActNode(act) {
+      const self = this;
+      const node = this._mkNode('data-tp-full-act="' + act + '"');
+      node.getAttribute = function (name) { return name === 'data-tp-full-act' ? act : null; };
       return node;
     },
   };
@@ -119,6 +153,9 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     console: console,
   };
+  if (opts.overrides && opts.overrides.window) {
+    Object.assign(win, opts.overrides.window);
+  }
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
@@ -128,6 +165,12 @@ function buildSandbox(opts) {
   };
   vm.createContext(sb);
   return { sandbox: sb };
+}
+
+// Fires every click handler captured by the mock (ordered) with a fake event.
+function fireClicks(slot) {
+  const fns = (slot._clickHandlers.click || []).slice();
+  fns.forEach(function (fn) { fn({ stopPropagation: function () {} }); });
 }
 
 async function runTests() {
@@ -144,7 +187,7 @@ async function runTests() {
       'TripPrepFull registered in the WidgetRegistry');
   });
 
-  await tester.group('mount renders inspector chrome + prep radar pillars', (t) => {
+  await tester.group('mount renders inspector chrome + prep radar pillars + badge pct', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -155,10 +198,153 @@ async function runTests() {
       'inspector panel exposes the AT inline-panel contract name');
     t.assert(slot._innerHTML.includes('Go / No-Go Radar'),
       'prep phase shows the pre-trail radar section head');
-    // Prep with no data: route + weather + gear + pitch pending, crew done → 1/5
+    t.assert(slot._innerHTML.includes('Mission Navigator &amp; Readiness'),
+      'title renders with escaped ampersand');
+    // Prep with no data and NO emergency contact: the Crew & SOS pillar is
+    // data-driven (never a fabricated green check) → 0/5 applicable done.
     var badge = slot.querySelector('[data-bind="at-insp-trip-prep-badge"]');
-    t.assert(badge && badge.textContent === '20% Ready',
-      'badge shows 20% Ready (1/5 applicable pillars done)');
+    t.assert(badge && badge.textContent === '0% Ready',
+      'badge shows 0% Ready (0/5 applicable pillars done without an emergency contact)');
+
+    // With an emergency contact configured, the Crew & SOS pillar is green.
+    const lsMockContact = {
+      _store: { td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sbC = buildSandbox({ overrides: { localStorage: lsMockContact } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountTripPrepFull(slotC, {});
+    const badgeC = slotC.querySelector('[data-bind="at-insp-trip-prep-badge"]');
+    t.assert(badgeC && badgeC.textContent === '20% Ready',
+      'badge shows 20% Ready (crew green, route/weather/gear/pitch pending)');
+    t.assert(slotC._innerHTML.includes('satellite emergency check ready'),
+      'crew desc reflects the configured emergency contact');
+  });
+
+  await tester.group('undone pillars are actionable buttons that drill into the resolving surface', (t) => {
+    const lsMock = {
+      _store: {
+        td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+        td_gear_checklist: JSON.stringify({ tent: false, stove: true }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const opened = [];
+    const sb = buildSandbox({
+      overrides: {
+        localStorage: lsMock,
+        window: { globalOpenWidgetFullPanel: function (name) { opened.push(name); } },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripPrepFull(slot, {});
+
+    // Crew is done (static row, no button); gear is undone (button with Fix aria).
+    t.assert(!/data-tp-full-act="crew"/.test(slot._innerHTML),
+      'done pillar (crew) renders static — no drill-down button');
+    t.assert(/data-tp-full-act="gear"/.test(slot._innerHTML),
+      'undone pillar (gear) renders as a real drill-down button');
+    t.assert(/aria-label="Fix: /.test(slot._innerHTML),
+      'drill-down buttons carry the Fix: {title} accessible label');
+
+    const acts = slot._actNodes.map(function (n) { return n.getAttribute('data-tp-full-act'); });
+    t.assert(acts.includes('route') && acts.includes('weather') && acts.includes('gear') &&
+      acts.includes('pitch'),
+      'all undone data pillars are actionable (route/weather/gear/pitch)');
+    fireClicks(slot);
+    t.assert(opened.includes('GearPack'),
+      'clicking the gear pillar opens the GearPack full panel');
+  });
+
+  await tester.group('plugin-disabled pillars render n/a rows (no button, no credit)', (t) => {
+    const lsMock = {
+      getItem: function (key) { return key === 'plugin_gearManager' ? 'false' : null; },
+      setItem: function () {}, removeItem: function () {},
+    };
+    const sb = buildSandbox({ overrides: { localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripPrepFull(slot, {});
+    t.assert(slot._innerHTML.includes('Plugin disabled — n/a.'),
+      'disabled pillar shows the n/a plugin desc');
+    t.assert(!/data-tp-full-act="gear"/.test(slot._innerHTML),
+      'disabled gear pillar is NOT a drill-down button');
+    t.assert(slot._innerHTML.includes('tp-full-item na'),
+      'n/a pillar renders with the muted na row style');
+  });
+
+  await tester.group('start-date-passed route pillar carries the update-it-now desc', (t) => {
+    const lsMock = {
+      _store: { td_shell_designer_draft: JSON.stringify({ origin: 'A', destination: 'B', startDate: '2020-01-01T08:00' }) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripPrepFull(slot, {});
+    t.assert(slot._innerHTML.includes('Start date passed — update it to continue.'),
+      'passed start date surfaces the update-it-now route desc');
+    t.assert(/data-tp-full-act="route"/.test(slot._innerHTML),
+      'passed-start route pillar remains actionable (deep-link to designer)');
+  });
+
+  await tester.group('unacknowledged serious hazards keep the weather pillar undone (never 100%)', (t) => {
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'A', destination: 'B', startDate: new Date(Date.now() + 5 * 86400000).toISOString() }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: true }),
+        td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const weatherSvc = { getWeatherData: function () { return { days: [{ wind: 12 }] }; } };
+
+    // (a) All pillars green but RED hazards are unacknowledged → weather pillar
+    //     is NOT green (4/5 = 80%, amber badge, weather row is actionable).
+    const sbA = buildSandbox({
+      overrides: {
+        localStorage: lsMock,
+        window: { __tdWeatherService: weatherSvc, atHazardsNeedAcknowledgement: function () { return true; } },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountTripPrepFull(slotA, {});
+    const badgeA = slotA.querySelector('[data-bind="at-insp-trip-prep-badge"]');
+    t.assert(badgeA && badgeA.textContent === '80% Ready',
+      'all green but hazards unacknowledged: badge caps at 80% (got ' + (badgeA && badgeA.textContent) + ')');
+    t.assert(badgeA && badgeA.classList.contains('tp-badge-warn'),
+      'hazards unacknowledged: badge carries the amber warn tint');
+    t.assert(slotA._innerHTML.indexOf('Serious hazards need review — confirm in the forecast.') !== -1,
+      'hazards unacknowledged: weather row explains the pending review');
+    t.assert(/data-tp-full-act="weather"/.test(slotA._innerHTML),
+      'hazards unacknowledged: weather row is actionable (drills into Forecast)');
+
+    // (b) Hazards acknowledged → 5/5 = 100% green again.
+    const sbB = buildSandbox({
+      overrides: {
+        localStorage: lsMock,
+        window: { __tdWeatherService: weatherSvc, atHazardsNeedAcknowledgement: function () { return false; } },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountTripPrepFull(slotB, {});
+    const badgeB = slotB.querySelector('[data-bind="at-insp-trip-prep-badge"]');
+    t.assert(badgeB && badgeB.textContent === '100% Ready',
+      'hazards acknowledged: badge returns to 100% (got ' + (badgeB && badgeB.textContent) + ')');
+    t.assert(!/data-tp-full-act="weather"/.test(slotB._innerHTML),
+      'hazards acknowledged: weather row is a static ✓ (no drill-down button)');
   });
 
   await tester.group('phase detection via mission flags (wrap → dead-weight review)', (t) => {
@@ -177,10 +363,15 @@ async function runTests() {
       'wrap phase badge shows Complete');
   });
 
-  await tester.group('active phase: Trailhead Departure milestone renders WITHOUT check button (user request)', (t) => {
+  await tester.group('active phase: trailhead informational, real stops actionable navigate rows', (t) => {
     const lsMock = {
-      getItem: function (key) { return key === 'mission_deployed_at' ? '2026-08-22T10:00:00Z' : null; },
-      setItem: function () {}, removeItem: function () {},
+      _store: {
+        mission_deployed_at: '2026-08-22T10:00:00Z',
+        td_shell_designer_draft: JSON.stringify({ origin: 'Trailhead', destinations: ['Mid Camp'], destination: 'Summit' }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
     };
     const sb = buildSandbox({ overrides: { localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -192,10 +383,13 @@ async function runTests() {
       'Trailhead Departure milestone still present');
     t.assert(!/aria-label="[^"]*Trailhead Departure[^"]*done"/.test(slot._innerHTML) &&
       !/class="tp-full-check"[^>]*aria-label="[^"]*Trailhead Departure/.test(slot._innerHTML),
-      'Trailhead Departure has NO tp-full-check button');
+      'Trailhead Departure is informational (NO tp-full-check button)');
+    t.assert(slot._innerHTML.includes('Mid Camp') && slot._innerHTML.includes('Summit'),
+      'remaining stops come from the REAL draft chain (destinations[] + destination)');
+    const acts = slot._actNodes.map(function (n) { return n.getAttribute('data-tp-full-act'); });
+    t.assert(acts.filter(function (a) { return a === 'map'; }).length === 2,
+      'Mid Camp + Summit are actionable navigate rows (map drill-down)');
   });
-
-
 
   await tester.group('restore button clears dismissed suggestions and re-renders', (t) => {
     const lsMock = {

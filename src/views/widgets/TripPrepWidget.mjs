@@ -48,21 +48,42 @@ var TP_CSS = ''
   // feed (suggestions first, tracker under them) — no side-by-side grid
   // that puts the tracker beside tp-sug-score and friends.
   + '.tp-span-2 .tp-body{display:flex;flex-direction:column;gap:8px}'
-  // Suggestion Feed
-  + '.tp-sug-box{background:linear-gradient(135deg,rgba(6,182,212,0.08) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(6,182,212,0.28);border-left:3px solid var(--accent,#06b6d4);border-radius:var(--radius-sm,8px);padding:6px 9px;display:flex;align-items:center;justify-content:space-between;gap:6px}'
+  // Suggestion Feed (1-by-1 Focused Carousel Card)
+  + '.tp-sug-box{background:linear-gradient(135deg,rgba(6,182,212,0.08) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(6,182,212,0.28);border-left:3px solid var(--accent,#06b6d4);border-radius:var(--radius-sm,8px);padding:8px 10px;display:flex;flex-direction:column;gap:6px;width:100%;box-sizing:border-box}'
   + '.tp-sug-box.tp-sug-warn{background:linear-gradient(135deg,rgba(245,158,11,0.08) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(245,158,11,0.3);border-left-color:var(--warning,#f59e0b)}'
   + '.tp-sug-box.tp-sug-succ{background:linear-gradient(135deg,rgba(16,185,129,0.08) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(16,185,129,0.3);border-left-color:var(--success,#10b981)}'
+  + '.tp-sug-head{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}'
   + '.tp-sug-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}'
   + '.tp-sug-icon{font-size:13px;flex-shrink:0}'
-  + '.tp-sug-text{font-size:11px;color:var(--text-primary,#f8fafc);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tp-sug-title{font-size:11px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:0.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tp-sug-nav{display:flex;align-items:center;gap:4px;flex-shrink:0}'
+  + '.tp-sug-counter{font-size:9.5px;font-weight:700;color:var(--text-muted,#94a3b8);background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);padding:1px 6px;border-radius:99px;font-family:JetBrains Mono,monospace}'
+  + '.tp-sug-nav-btn{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:var(--text-secondary,#cbd5e1);font-size:12px;font-weight:800;cursor:pointer;padding:1px 6px;border-radius:4px;width:auto;margin:0;line-height:1;transition:all 0.15s}'
+  + '.tp-sug-nav-btn:hover{color:#fff;background:rgba(255,255,255,0.15);border-color:var(--accent,#06b6d4)}'
+  + '.tp-sug-nav-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+  + '.tp-sug-body{width:100%}'
+  + '.tp-sug-text{font-size:11.5px;color:var(--text-primary,#f8fafc);line-height:1.35}'
   + '.tp-span-2 .tp-sug-text{white-space:normal}'
-  + '.tp-sug-text strong{font-weight:700;color:#fff}'
-  + '.tp-sug-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}'
+  // Important advice emphasis (freeze/heat/water/pre-trip instructions):
+  // warning amber so the critical instruction stands out (user request).
+  + '.tp-sug-text strong{font-weight:700;color:var(--text-warning,#fbbf24)}'
+  // Departure-Window Diff (comparison dialog inside the weather suggestion)
+  + '.tp-compare{display:flex;flex-direction:column;gap:3px;margin-top:5px;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:6px 8px;background:rgba(0,0,0,0.25)}'
+  + '.tp-compare-title{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;color:var(--text-muted,#94a3b8);margin-bottom:2px}'
+  + '.tp-compare-row{font-size:11px;font-family:JetBrains Mono,monospace;line-height:1.5}'
+  + '.tp-compare-row.tp-compare-orig{color:var(--text-warning,#fbbf24)}'
+  + '.tp-compare-row.tp-compare-rec{color:var(--text-success,#34d399)}'
+  + '.tp-sug-footer{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;padding-top:2px}'
+  + '.tp-sug-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto}'
   + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),var(--accent-blue,#3b82f6));color:#fff;border:none;font-family:Outfit,sans-serif;font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease;margin:0;width:auto}'
   + '.tp-btn-action:hover{transform:translateY(-1px);filter:brightness(1.15)}'
   + '.tp-btn-action.tp-btn-warn{background:linear-gradient(135deg,var(--warning,#f59e0b),#d97706)}'
   + '.tp-btn-action.tp-btn-sec{background:rgba(255,255,255,0.08);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1)}'
   + '.tp-btn-action.tp-btn-succ{background:linear-gradient(135deg,var(--success,#10b981),#059669);color:#fff}'
+  // Hazard-review tint: mirrors the hero confirm-weather CTA's warn-red
+  // gradient (#ef4444→#b91c1c) so the What's-next confirm action matches
+  // the main CTA exactly when serious hazards need review (user request).
+  + '.tp-btn-action.tp-btn-red{background:linear-gradient(135deg,#ef4444,#b91c1c);box-shadow:0 0 12px rgba(239,68,68,0.35);color:#fff}'
   + '.tp-btn-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   // Neutralize the legacy unscoped _forms.css `button { width:100%; margin-top:10px; padding:20px }` / `button { margin-top:25px }` leaks (AGENTS.md §5.2): the ✕ was pushed downwards into the box. Same width:auto/margin:0/box-sizing pattern as .tp-btn-action and the other in-card buttons.
   + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;line-height:1}'
@@ -93,6 +114,12 @@ var TP_CSS = ''
   + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
   + '.tp-metric-item{font-size:10.5px;color:var(--text-secondary,#cbd5e1);display:flex;align-items:center;gap:4px;min-width:0}'
   + '.tp-metric-item strong{font-family:Outfit,sans-serif;font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+  // Tappable metric (weather → Forecast full panel). Neutralizes the legacy
+  // _forms.css button leak (width:100%;margin-top:10px;padding:20px) the same
+  // way .tp-btn-dismiss does.
+  + '.tp-metric-btn{background:transparent;border:none;cursor:pointer;padding:0;margin:0;width:auto;box-sizing:border-box;font-family:inherit}'
+  + '.tp-metric-btn:hover strong{color:var(--accent,#06b6d4)}'
+  + '.tp-metric-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;border-radius:4px}'
   // Wrap stats row
   + '.tp-stats{font-size:10.5px;color:var(--text-secondary,#94a3b8);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}'
   + '.tp-stats strong{color:var(--text-primary,#f8fafc)}'
@@ -100,8 +127,13 @@ var TP_CSS = ''
   + '.tp-whats-next{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);background:linear-gradient(135deg,rgba(6,182,212,0.06) 0%,rgba(255,255,255,0.03) 100%);border:1px solid rgba(6,182,212,0.22);border-radius:var(--radius-sm,8px);padding:7px 10px;flex-wrap:wrap}'
   + '.tp-whats-next.tp-wn-warn{background:linear-gradient(135deg,rgba(245,158,11,0.09) 0%,rgba(0,0,0,0.3) 100%);border-color:rgba(245,158,11,0.35);border-left:3px solid var(--warning,#f59e0b)}'
   + '.tp-whats-next.tp-wn-succ{background:linear-gradient(135deg,rgba(16,185,129,0.08) 0%,rgba(0,0,0,0.3) 100%);border-color:rgba(16,185,129,0.3);border-left:3px solid var(--success,#10b981)}'
-  + '.tp-wn-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}'
+  // "What's next?" text is bold (user request); the hazard-mode box stacks
+  // the red CTA BELOW the text as a full-width row instead of beside it.
+  + '.tp-wn-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1;font-weight:800}'
   + '.tp-wn-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}'
+  + '.tp-whats-next.tp-wn-stack{flex-direction:column;align-items:stretch}'
+  + '.tp-wn-below{display:flex;width:100%}'
+  + '.tp-wn-below .tp-btn-action{width:100%;justify-content:center}'
   // Footer Deep Links
   + '.tp-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid var(--border-subtle,rgba(255,255,255,0.06))}'
   + '.tp-tool-btn{background:rgba(255,255,255,0.04);border:1px solid var(--border-medium,rgba(255,255,255,0.12));color:var(--text-secondary,#cbd5e1);font-size:10px;font-weight:700;padding:3px 7px;border-radius:99px;cursor:pointer;display:flex;align-items:center;gap:3px;transition:all 0.15s;font-family:inherit;margin:0;width:auto}'
@@ -194,6 +226,39 @@ function isPluginEnabled(pluginId) {
   return true;
 }
 
+// Mirror the Active Trip hero confirm-weather CTA state so the "What's
+// next?" briefing actions can never bypass or disagree with it (user
+// request 2026-08): when the hero CTA is in its hazard-review mode
+// (warn-red, "REVIEW HAZARDS & CONTINUE"), the widget must not offer a
+// shortcut Start Trip, and its confirm action adopts the CTA's tint +
+// wording. Primary signal is the AT view's own atHazardsNeedAcknowledgement
+// (exposed on window); the hydrated CTA DOM is the exact-parity fallback
+// (classList + .cta-label text).
+function readCtaHazardMode() {
+  var red = false;
+  var label = '';
+  try {
+    if (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function') {
+      red = !!window.atHazardsNeedAcknowledgement();
+    }
+  } catch (_) {}
+  try {
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      var cta = document.getElementById('at-confirm-weather-cta');
+      if (cta) {
+        var cls = cta.className != null ? String(cta.className) : '';
+        if (cls.indexOf('warn-red') !== -1) red = true;
+        if (red && typeof cta.querySelector === 'function') {
+          var lblEl = cta.querySelector('.cta-label');
+          var txt = lblEl && lblEl.textContent ? String(lblEl.textContent).trim() : '';
+          if (txt) label = txt;
+        }
+      }
+    }
+  } catch (_) {}
+  return { red: red, label: label };
+}
+
 function readGearChecklist() {
   if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
   try {
@@ -216,6 +281,35 @@ function readGearChecklist() {
     }
     return { packed: packed, total: keys.length };
   } catch (_) { return { packed: 0, total: 0 }; }
+}
+
+function readPendingPriorityNotes() {
+  try {
+    var list = [];
+    if (typeof window !== 'undefined' && window.TripDialedStorage &&
+        typeof window.TripDialedStorage.get === 'function') {
+      var v = window.TripDialedStorage.get('td_notes', []);
+      if (Array.isArray(v)) list = v;
+    }
+    if (list.length === 0 && typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_notes');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    }
+    var high = 0;
+    var medium = 0;
+    for (var i = 0; i < list.length; i++) {
+      var note = list[i];
+      if (note && !note.done) {
+        var prio = String(note.priority || 'medium').toLowerCase();
+        if (prio === 'high') high++;
+        else if (prio === 'medium') medium++;
+      }
+    }
+    return { high: high, medium: medium, total: high + medium };
+  } catch (_) { return { high: 0, medium: 0, total: 0 }; }
 }
 
 function readHomeBaseName() {
@@ -249,6 +343,84 @@ function daysUntil(iso) {
   } catch (_) { return null; }
 }
 
+// Emergency contact (td_user_profile → emergencyName/emergencyPhone) — the
+// canonical SOS channel also read by the hero SOS chip and the AT widget.
+function readEmergencyContact() {
+  if (typeof window === 'undefined' || !window.localStorage) return { name: '', phone: '' };
+  try {
+    var raw = window.localStorage.getItem('td_user_profile');
+    if (raw) {
+      var parsed = JSON.parse(raw) || {};
+      return {
+        name: String(parsed.emergencyName || '').trim(),
+        phone: String(parsed.emergencyPhone || '').trim()
+      };
+    }
+  } catch (_) {}
+  return { name: '', phone: '' };
+}
+
+// Raw crew member array (humans `type:'explorer'` + pets `type:'partner'`,
+// the CrewPanel convention). appDataStore preferred, localStorage fallback.
+// Inactive members (`isActive === false`) are excluded.
+function readCrewMembers() {
+  var members = null;
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getCrewMembers === 'function') {
+      var m = window.appDataStore.getCrewMembers();
+      if (Array.isArray(m)) members = m;
+    }
+  } catch (_) {}
+  if (!members && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var list = [];
+      ['crew_explorers_list', 'crew_partners_list'].forEach(function (key) {
+        var raw = window.localStorage.getItem(key);
+        var parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) list = list.concat(parsed);
+      });
+      members = list;
+    } catch (_) {}
+  }
+  if (!Array.isArray(members)) return [];
+  var active = [];
+  for (var i = 0; i < members.length; i++) {
+    var cm = members[i];
+    if (cm && cm.isActive !== false) active.push(cm);
+  }
+  return active;
+}
+
+// Active human crew members (pets `type:'partner'` excluded).
+function readActiveHumans() {
+  var out = [];
+  var members = readCrewMembers();
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].type !== 'partner') out.push(members[i]);
+  }
+  return out;
+}
+
+// Active pet (trail-partner) crew members — the `type:'partner'` convention
+// shared with CrewPanel and the HydrationTracker (pet-aware hydration).
+function readActivePets() {
+  var out = [];
+  var members = readCrewMembers();
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].type === 'partner') out.push(members[i]);
+  }
+  return out;
+}
+
+// Active human crew count (partners/pets excluded). Mirrors the canonical
+// atComputeTripScore semantics: crewCount = 1 (the user) unless active human
+// members are configured. Solo trip ⇒ 1.
+function readCrewCount() {
+  var humans = readActiveHumans().length;
+  return humans > 0 ? humans : 1;
+}
+
 // ── Dismissal persistence (td_guide_dismissed_suggestions, JSON string[]) ──
 function readDismissed() {
   if (typeof window === 'undefined' || !window.localStorage) return [];
@@ -278,6 +450,29 @@ function dismissSuggestionId(id) {
 function restoreAllSuggestions() {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try { window.localStorage.removeItem('td_guide_dismissed_suggestions'); } catch (_) {}
+}
+
+// Trip fingerprint recorded alongside the dismissal list. The dismissal list
+// is a flat, trip-agnostic array, so a FRESH mount (page reload, canvas
+// remount, new tab) has no in-memory baseline and would otherwise inherit the
+// previous trip's dismissals. The persisted fingerprint below is the source
+// of truth for which trip the dismissals belong to: whenever the current
+// trip's identity differs from the recorded one — a new trip or a significant
+// change to origin/destination/start date/duration/activity — the suggestions
+// reset for the new trip (user request 2026-08).
+function readDismissalsTripKey() {
+  if (typeof window === 'undefined' || !window.localStorage) return '';
+  try {
+    return String(window.localStorage.getItem('td_guide_dismissals_trip_key') || '');
+  } catch (_) { return ''; }
+}
+
+function writeDismissalsTripKey(key) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    if (key) window.localStorage.setItem('td_guide_dismissals_trip_key', key);
+    else window.localStorage.removeItem('td_guide_dismissals_trip_key');
+  } catch (_) {}
 }
 
 function dismissedCount() {
@@ -328,6 +523,33 @@ function readWeatherData(draft) {
 }
 
 // Rain probability at a given hour (0-23) from days[0].hourly, else current.
+function padHour(h) {
+  h = Number(h);
+  if (isNaN(h)) h = 0;
+  return (h < 10 ? '0' + h : h) + ':00';
+}
+
+// Nearest clear departure hour (rain <= 40% or no data at that hour) to the
+// original start hour — the departure-window comparison dialog AND the shift
+// action both resolve the recommendation through this single helper.
+function findClearHour(wData, startHour, fallback) {
+  if (!wData || !wData.days || !wData.days[0] || !Array.isArray(wData.days[0].hourly)) {
+    return { hour: fallback, rain: null };
+  }
+  var best = null;
+  var bestDist = Infinity;
+  var hourly = wData.days[0].hourly;
+  for (var i = 0; i < hourly.length; i++) {
+    var hh = new Date((hourly[i].dt || 0) * 1000).getHours();
+    var rr = rainAtStart(wData, hh);
+    if (rr == null || rr <= 40) {
+      var dist = Math.abs(hh - startHour);
+      if (dist < bestDist) { bestDist = dist; best = { hour: hh, rain: rr }; }
+    }
+  }
+  return best || { hour: fallback, rain: null };
+}
+
 function rainAtStart(wData, hour) {
   if (!wData) return null;
   try {
@@ -336,7 +558,10 @@ function rainAtStart(wData, hour) {
       for (var i = 0; i < hourly.length; i++) {
         var h = hourly[i];
         var dt = new Date((h.dt || 0) * 1000).getHours();
-        if (typeof hour === 'number' && dt === hour && typeof h.rain === 'number') return h.rain;
+        // Real weather service shape: hourly[i].slot.rain (the ForecastWidget /
+        // WeatherTimeline convention). Legacy/test shape: hourly[i].rain.
+        var rainVal = (h.slot && typeof h.slot.rain === 'number') ? h.slot.rain : h.rain;
+        if (typeof hour === 'number' && dt === hour && typeof rainVal === 'number') return rainVal;
       }
     }
   } catch (_) {}
@@ -365,6 +590,54 @@ function sunsetMinutes(wData) {
     if (isNaN(ms)) return null;
     var mins = Math.round((ms - Date.now()) / 60000);
     return mins >= 0 ? mins : null;
+  } catch (_) { return null; }
+}
+
+// Real on-trail pace from waypoint check-ins (td_waypoint_checkins) — the
+// same math as SummaryFullWidget's trip stats: distance ÷ elapsed time
+// between the first and last check-in. Returns null until 2+ check-ins
+// exist, so the metric never fabricates a pace.
+function readActivePace(draft) {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    var dist = draft && (typeof draft.distance === 'number' ? draft.distance : null);
+    if (!dist || dist <= 0) return null;
+    var raw = window.localStorage.getItem('td_waypoint_checkins');
+    if (!raw) return null;
+    var checkins = JSON.parse(raw);
+    if (!Array.isArray(checkins) || checkins.length < 2) return null;
+    var first = checkins[0];
+    var last = checkins[checkins.length - 1];
+    if (!first || !last || !first.timestamp || !last.timestamp) return null;
+    var elapsedHours = (new Date(last.timestamp).getTime() - new Date(first.timestamp).getTime()) / 3600000;
+    if (!(elapsedHours > 0)) return null;
+    return (dist / elapsedHours).toFixed(1) + ' km/h';
+  } catch (_) { return null; }
+}
+
+// Local sunset clock time from the weather timeline (days[0] or current).
+function readSunsetTime(wData) {
+  if (!wData) return null;
+  try {
+    var d0 = (wData.days && wData.days[0]) ? wData.days[0] : null;
+    var raw = (d0 && (d0.sunsetRaw || d0.sunset)) || (wData.current && wData.current.sunset);
+    if (!raw) return null;
+    var ms = typeof raw === 'number' ? raw * 1000 : Date.parse(String(raw));
+    if (isNaN(ms)) return null;
+    var d = new Date(ms);
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  } catch (_) { return null; }
+}
+
+// Tracked water carried/consumed on the draft (waterConsumed/waterLiters) —
+// the same fields SummaryFullWidget's trip stats read.
+function readWaterMetric(draft) {
+  if (!draft) return null;
+  try {
+    var w = (draft.waterConsumed != null) ? draft.waterConsumed : draft.waterLiters;
+    if (w == null) return null;
+    return typeof w === 'number' ? w.toFixed(1) + ' L' : String(w);
   } catch (_) { return null; }
 }
 
@@ -420,14 +693,21 @@ function buildReadiness(draft, wData, gc, phase) {
     desc: startPassed ? 'Start date in past — update start date' : hasRoute ? 'Waypoints & departure schedule ready' : 'Add an origin or destination',
     done: !!routeDone, na: false
   });
-  // Atmospheric window (n/a when weather plugin off)
+  // Atmospheric window (n/a when weather plugin off). The pillar is green
+  // only when the forecast is loaded AND no serious (RED) hazards are left
+  // unacknowledged — readCtaHazardMode is the same seam the hero CTA and the
+  // "What's next?" hint use, so readiness can never claim 100% while the
+  // review gate is still open (user request 2026-08).
   if (!isPluginEnabled('weather')) {
     pillars.push({ icon: '🌤️', key: 'weather', title: 'Weather Window', desc: 'Weather plugin disabled — n/a', done: false, na: true });
   } else {
+    var _hazNeedAck = readCtaHazardMode().red;
     pillars.push({
       icon: '🌤️', key: 'weather', title: 'Weather Window',
-      desc: wData ? 'Forecast reviewed for departure & camp windows' : 'Forecast not loaded yet',
-      done: !!wData, na: false
+      desc: _hazNeedAck
+        ? 'Serious hazards need review — confirm in the forecast'
+        : (wData ? 'Forecast reviewed for departure & camp windows' : 'Forecast not loaded yet'),
+      done: !!wData && !_hazNeedAck, na: false
     });
   }
   // Gear pack (n/a when gearManager off)
@@ -455,8 +735,20 @@ function buildReadiness(draft, wData, gc, phase) {
       done: pitchDone, na: false
     });
   }
-  // Crew & SOS (base pillar — always applicable)
-  pillars.push({ icon: '👥', key: 'crew', title: 'Crew & Satellite SOS', desc: 'Emergency protocols & satellite channels ready', done: true, na: false });
+  // Crew & Satellite SOS — data-driven (spec §6.2: "emergency channels
+  // configured"): done only when an emergency contact is set (the same
+  // td_user_profile source as the hero SOS chip). No contact ⇒ pending, so
+  // readiness can never claim 100% without an SOS channel.
+  var _sosContact = readEmergencyContact();
+  var _sosCrew = readCrewCount();
+  var _crewReady = !!(_sosContact.name || _sosContact.phone);
+  pillars.push({
+    icon: '👥', key: 'crew', title: 'Crew & Satellite SOS',
+    desc: _crewReady
+      ? (_sosCrew > 1 ? _sosCrew + ' crew members synced · emergency contact ready' : 'Emergency contact ready · satellite check ready')
+      : 'Set an emergency contact (Profile → Emergency Contact)',
+    done: _crewReady, na: false
+  });
 
   var done = 0, pending = 0;
   for (var i = 0; i < pillars.length; i++) {
@@ -496,21 +788,59 @@ function mountTripPrepWidget(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
   var locale = props.locale || detectLocale();
-  var draft = props.draft || null;
+  var draft = null;
 
-  if (!draft && typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined' && window.localStorage) {
     try {
       var _raw = window.localStorage.getItem('td_shell_designer_draft');
       if (_raw) {
         var _parsed = JSON.parse(_raw);
-        if (_parsed && typeof _parsed === 'object' && (_parsed.origin || _parsed.activity || _parsed.destination)) {
+        if (_parsed && typeof _parsed === 'object' && (_parsed.origin || _parsed.activity || _parsed.destination || _parsed.startDate)) {
           draft = _parsed;
         }
       }
     } catch (_) {}
   }
+  // Fall back to props.draft if localStorage had no draft (e.g. test environments without localStorage draft)
+  if (!draft && props.draft && typeof props.draft === 'object') {
+    draft = props.draft;
+  }
 
-  _wireCardInspectorClick(slotEl);
+  // Detect trip identity change (e.g. discarded old trip, created new trip, or
+  // changed destination/duration). The identity key uses the departure DATE
+  // (YYYY-MM-DD), not the time-of-day: a weather-window shift rewrites the
+  // start hour on the same date and must NOT look like a brand-new trip
+  // (that would wipe dismissals and reset the carousel on every shift).
+  var _startKey = (draft && draft.startDate) ? String(draft.startDate).slice(0, 10) : '';
+  var currentTripKey = draft
+    ? [draft.origin || '', draft.destination || '', _startKey, draft.durationDays || '', draft.activity || ''].join('|')
+    : '__no_trip__';
+
+  // Persist-bound dismissal invalidation (user request): a fresh mount has
+  // no in-memory baseline (slotEl._tpCurrentTripKey is undefined), so the
+  // stored fingerprint decides whether the recorded dismissals still belong
+  // to the current trip. A new trip or a significant condition change
+  // (start date / duration / activity / route) produces a different
+  // fingerprint → the previously shown suggestions reset.
+  var storedTripKey = readDismissalsTripKey();
+  if (storedTripKey && storedTripKey !== currentTripKey) {
+    restoreAllSuggestions();
+    slotEl._tpSugIndex = 0;
+    slotEl._tpCompare = null;
+  }
+  writeDismissalsTripKey(currentTripKey);
+
+  if (slotEl._tpCurrentTripKey !== undefined && slotEl._tpCurrentTripKey !== currentTripKey) {
+    // Trip changed or discarded while mounted: reset carousel index,
+    // comparison state and restore suggestions (dismissals are bound to the
+    // trip identity).
+    slotEl._tpSugIndex = 0;
+    slotEl._tpCompare = null;
+    restoreAllSuggestions();
+  }
+  slotEl._tpCurrentTripKey = currentTripKey;
+
+  _wireLiveSync(slotEl, props);
 
   var phase = detectPhase(draft);
   var span = Number(props.span) || 0;
@@ -594,9 +924,11 @@ function mountTripPrepWidget(slotEl, props) {
     if (startPassed && !isSuggestionDismissed('start_time_passed')) {
       sugs.push({
         cls: 'tp-sug-warn', icon: '⏰', id: 'tp-sug-start-passed',
+        title: _t(locale, 'dashboard.widget.tripPrep.titleStartPassed', 'Departure Time Passed'),
         html: _t(locale, 'dashboard.widget.tripPrep.sugStartPassed',
           'Trip start time has passed. Update your start date to continue.'),
         actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actUpdateStart', '⏰ Update Start'), actionId: 'tp-act-update-start',
+        action2Cls: 'tp-btn-action tp-btn-sec', action2Label: _t(locale, 'dashboard.widget.tripPrep.actEditDate', '🗓️ Edit Date'), action2Id: 'tp-act-sug-edit-date',
         dismissId: 'tp-dsm-start-passed', rule: 'start_time_passed'
       });
     }
@@ -609,62 +941,85 @@ function mountTripPrepWidget(slotEl, props) {
       var rain = rainAtStart(wData, startHour);
       if (rain != null && rain > 30) {
         var _tH = (startHour < 10 ? '0' + startHour : startHour) + ':00';
+        // The recommendation (nearest clear hour) is resolved ONCE here and
+        // carried on the suggestion, so the comparison dialog and the apply
+        // action can never disagree about the recommended start.
+        var _recH = findClearHour(wData, startHour, 6);
         sugs.push({
           cls: 'tp-sug-warn', icon: '🌤️', id: 'tp-sug-weather',
+          title: _t(locale, 'dashboard.widget.tripPrep.titleWeatherShift', 'Weather Window Shift'),
           html: _t(locale, 'dashboard.widget.tripPrep.sugWeather',
             'Rain expected (' + Math.round(rain) + '%). Shift start or verify waterproof gear.',
             { time: _tH, pct: Math.round(rain) }),
           actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actShift', '⚡ Shift'), actionId: 'tp-act-shift',
-          dismissId: 'tp-dsm-weather', rule: 'weather_shift'
+          dismissId: 'tp-dsm-weather', rule: 'weather_shift',
+          compare: { origHour: startHour, origRain: rain, recHour: _recH.hour, recRain: _recH.rain }
         });
       }
     }
     // freezing_hazard: temperature <= 0°C
     if (isPluginEnabled('weather') && !isSuggestionDismissed('freezing_hazard')) {
       var curTemp = (wData && wData.current && typeof wData.current.temp === 'number') ? wData.current.temp : null;
-      var minTemp = (wData && wData.days && wData.days[0] && typeof wData.days[0].tempMin === 'number') ? wData.days[0].tempMin : null;
+      // Day-min forecast: legacy tempMin field, else the real service's cold
+      // slot (WeatherService day shape: cold.slot.temp).
+      var minTemp = null;
+      var _d0f = (wData && wData.days && wData.days[0]) ? wData.days[0] : null;
+      if (_d0f && typeof _d0f.tempMin === 'number') minTemp = _d0f.tempMin;
+      else if (_d0f && _d0f.cold && typeof _d0f.cold.temp === 'number') minTemp = _d0f.cold.temp;
       var lowTemp = curTemp != null ? curTemp : minTemp;
       if (lowTemp != null && lowTemp <= 0) {
         var hasGear = isPluginEnabled('gearManager');
         sugs.push({
           cls: 'tp-sug-warn', icon: '❄️', id: 'tp-sug-freeze',
+          title: _t(locale, 'dashboard.widget.tripPrep.titleFreeze', 'Freezing Conditions'),
           html: hasGear
             ? _t(locale, 'dashboard.widget.tripPrep.sugFreeze',
-                'Freezing conditions expected (' + Math.round(lowTemp) + '°C). Pack thermal insulation & sub-zero gear.')
+                'Freezing conditions expected (' + Math.round(lowTemp) + '°C). Pack thermal insulation & sub-zero gear.',
+                { temp: Math.round(lowTemp) })
             : _t(locale, 'dashboard.widget.tripPrep.sugFreezeAdvice',
-                'Freezing conditions expected (' + Math.round(lowTemp) + '°C). <strong>Pack thermal insulation & sub-zero gear.</strong>'),
+                'Freezing conditions expected (' + Math.round(lowTemp) + '°C). <strong>Pack thermal insulation & sub-zero gear.</strong>',
+                { temp: Math.round(lowTemp) }),
           actionCls: hasGear ? 'tp-btn-action tp-btn-warn' : '',
           actionLabel: hasGear ? _t(locale, 'dashboard.widget.tripPrep.actGear', '🎒 Check Gear') : '',
-          actionId: hasGear ? 'tp-act-pack' : '',
+          actionId: hasGear ? 'tp-act-gear' : '',
           dismissId: 'tp-dsm-freeze', rule: 'freezing_hazard'
         });
       }
     }
     // heat_hazard: temperature >= 30°C
     if (isPluginEnabled('weather') && !isSuggestionDismissed('heat_hazard')) {
-      var maxTemp = (wData && wData.days && wData.days[0] && typeof wData.days[0].tempMax === 'number') ? wData.days[0].tempMax : (wData && wData.current ? wData.current.temp : null);
+      // Day-max forecast: the real service's peak slot (peak.slot.temp),
+      // else the legacy tempMax field, else current.
+      var maxTemp = null;
+      var _d0h = (wData && wData.days && wData.days[0]) ? wData.days[0] : null;
+      if (_d0h && _d0h.peak && typeof _d0h.peak.temp === 'number') maxTemp = _d0h.peak.temp;
+      else if (_d0h && typeof _d0h.tempMax === 'number') maxTemp = _d0h.tempMax;
+      if (maxTemp == null && wData && wData.current && typeof wData.current.temp === 'number') maxTemp = wData.current.temp;
       if (maxTemp != null && maxTemp >= 30) {
-        var hasHydration = isPluginEnabled('hydration');
+        // The Hydration Tracker is a weather-owned surface (there is no
+        // standalone 'hydration' plugin id), so its availability follows the
+        // weather plugin — which this rule already requires.
+        var hasHydration = isPluginEnabled('weather');
         sugs.push({
           cls: 'tp-sug-warn', icon: '☀️', id: 'tp-sug-heat',
+          title: _t(locale, 'dashboard.widget.tripPrep.titleHeat', 'High Heat Alert'),
           html: hasHydration
             ? _t(locale, 'dashboard.widget.tripPrep.sugHeat',
-                'High heat expected (' + Math.round(maxTemp) + '°C). Pack extra hydration & sun protection.')
+                'High heat expected (' + Math.round(maxTemp) + '°C). Pack extra hydration & sun protection.',
+                { temp: Math.round(maxTemp) })
             : _t(locale, 'dashboard.widget.tripPrep.sugHeatAdvice',
-                'High heat expected (' + Math.round(maxTemp) + '°C). <strong>Pack extra hydration & sun protection.</strong>'),
+                'High heat expected (' + Math.round(maxTemp) + '°C). <strong>Pack extra hydration & sun protection.</strong>',
+                { temp: Math.round(maxTemp) }),
           actionCls: hasHydration ? 'tp-btn-action tp-btn-warn' : '',
           actionLabel: hasHydration ? _t(locale, 'dashboard.widget.tripPrep.actHydration', '💧 Hydration') : '',
-          actionId: hasHydration ? 'tp-act-water' : '',
+          // Dedicated id (NOT tp-act-water, which belongs to the active-phase
+          // water_refill rule): each rule's action dismisses ITS OWN rule.
+          actionId: hasHydration ? 'tp-act-hydrate' : '',
           dismissId: 'tp-dsm-heat', rule: 'heat_hazard'
         });
       }
     }
     // score_hazard: low trip score → suggest postponing or adjusting route.
-    // The Trip Score is INSIGHTS-owned — with the insights plugin disabled
-    // the score never renders anywhere (no Insights widget, no mission
-    // score), so the suggestion must not surface it either (user request:
-    // "Trip score 0/100 ... is showing even when trip insights plugin is
-    // not enabled. in this case just don't show the Trip score 0/100").
     if (isPluginEnabled('insights') && !isSuggestionDismissed('score_hazard')) {
       try {
         if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
@@ -672,6 +1027,7 @@ function mountTripPrepWidget(slotEl, props) {
           if (_scoreInfo && typeof _scoreInfo.score === 'number' && _scoreInfo.score < 60) {
             sugs.push({
               cls: 'tp-sug-warn', icon: '⚠️', id: 'tp-sug-score',
+              title: _t(locale, 'dashboard.widget.tripPrep.titleScore', 'Challenging Conditions'),
               html: _t(locale, 'dashboard.widget.tripPrep.sugScoreHazard',
                 'Trip score ' + _scoreInfo.score + '/100 — challenging conditions. Consider a different day or route.',
                 { score: _scoreInfo.score }),
@@ -682,22 +1038,55 @@ function mountTripPrepWidget(slotEl, props) {
         }
       } catch (_) {}
     }
-    // pre_trip_check: paperwork + offline-map recommendation before
-    // departing (user request: "recommend the user to check the
-    // documentation, permissions, visa if necessary, physical map etc. and
-    // if the user wants to add it to the My Notes widget").
+    // priority_notes: high or medium priority open notes pending review.
+    // My Notes is a base/system widget (always available — no plugin gate),
+    // so the rule is purely data-gated on the pending-notes count.
+    if (!isSuggestionDismissed('priority_notes')) {
+      var prioNotes = readPendingPriorityNotes();
+      if (prioNotes.total > 0) {
+        var isHigh = prioNotes.high > 0;
+        var pText = '';
+        if (prioNotes.high > 0 && prioNotes.medium > 0) {
+          pText = _t(locale, 'dashboard.widget.tripPrep.sugNotesHighMed',
+            '{h} high & {m} medium priority note(s) pending. Review before departure.',
+            { h: prioNotes.high, m: prioNotes.medium });
+        } else if (prioNotes.high > 0) {
+          pText = _t(locale, 'dashboard.widget.tripPrep.sugNotesHigh',
+            '{h} high-priority note(s) pending. Review before departure.',
+            { h: prioNotes.high });
+        } else {
+          pText = _t(locale, 'dashboard.widget.tripPrep.sugNotesMed',
+            '{m} open note(s) to check before departure.',
+            { m: prioNotes.medium });
+        }
+        sugs.push({
+          cls: isHigh ? 'tp-sug-warn' : '',
+          icon: isHigh ? '⚠️' : '📝',
+          id: 'tp-sug-notes-prio',
+          title: isHigh
+            ? _t(locale, 'dashboard.widget.tripPrep.titlePriorityNotesHigh', 'Important Notes')
+            : _t(locale, 'dashboard.widget.tripPrep.titlePriorityNotesMed', 'Pending Notes'),
+          html: pText,
+          actionCls: isHigh ? 'tp-btn-action tp-btn-warn' : 'tp-btn-action tp-btn-sec',
+          actionLabel: _t(locale, 'dashboard.widget.tripPrep.actReviewNotes', '📝 Review Notes'),
+          actionId: 'tp-act-review-notes',
+          dismissId: 'tp-dsm-notes-prio',
+          rule: 'priority_notes',
+          weight: isHigh ? 88 : 75
+        });
+      }
+    }
+    // pre_trip_check: paperwork + offline-map recommendation before departing.
+    // My Notes is a base widget, so the "📝 My Notes" action is always offered.
     if (!isSuggestionDismissed('pre_trip_check')) {
-      var hasNotes = isPluginEnabled('notes');
       sugs.push({
         cls: '', icon: '📋', id: 'tp-sug-docs',
-        html: hasNotes
-          ? _t(locale, 'dashboard.widget.tripPrep.sugPreTripCheck',
-              'Before you start: check documentation, permits/visa, and grab a physical map for offline use.')
-          : _t(locale, 'dashboard.widget.tripPrep.sugPreTripCheckAdvice',
-              'Before you start: <strong>check documentation, permits/visa, and grab a physical map for offline use.</strong>'),
-        actionCls: hasNotes ? 'tp-btn-action tp-btn-sec' : '',
-        actionLabel: hasNotes ? _t(locale, 'dashboard.widget.tripPrep.actPreTripCheck', '📝 My Notes') : '',
-        actionId: hasNotes ? 'tp-act-docs' : '',
+        title: _t(locale, 'dashboard.widget.tripPrep.titlePreTrip', 'Pre-Trip Preparation'),
+        html: _t(locale, 'dashboard.widget.tripPrep.sugPreTripCheck',
+          'Before you start: check documentation, permits/visa, and grab a physical map for offline use.'),
+        actionCls: 'tp-btn-action tp-btn-sec',
+        actionLabel: _t(locale, 'dashboard.widget.tripPrep.actPreTripCheck', '📝 My Notes'),
+        actionId: 'tp-act-docs',
         dismissId: 'tp-dsm-docs', rule: 'pre_trip_check'
       });
     }
@@ -705,16 +1094,79 @@ function mountTripPrepWidget(slotEl, props) {
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
       sugs.push({
         cls: '', icon: '🎒', id: 'tp-sug-gear',
+        title: _t(locale, 'dashboard.widget.tripPrep.titleGearPack', 'Gear Packing'),
         html: _t(locale, 'dashboard.widget.tripPrep.sugGear', needsAttention + ' items remaining in checklist.', { n: needsAttention }),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actPack', '⚡ Pack All (' + needsAttention + ')', { n: needsAttention }), actionId: 'tp-act-pack',
         dismissId: 'tp-dsm-gear', rule: 'gear_pack'
       });
+    }
+    // crew_sos: solo trip without a satellite SOS / emergency contact
+    // (adventureTeam owns crew + SOS surfaces; the emergency contact is the
+    // canonical SOS channel from td_user_profile).
+    if (isPluginEnabled('adventureTeam') && !isSuggestionDismissed('crew_sos')) {
+      var _sosContact = readEmergencyContact();
+      var _sosCrew = readCrewCount();
+      if (_sosCrew === 1 && !(_sosContact.name || _sosContact.phone)) {
+        sugs.push({
+          cls: 'tp-sug-warn', icon: '📡', id: 'tp-sug-sos',
+          title: _t(locale, 'dashboard.widget.tripPrep.titleSos', 'Satellite SOS'),
+          html: _t(locale, 'dashboard.widget.tripPrep.sugSos',
+            'Solo trip without a satellite SOS contact. Configure an emergency contact.'),
+          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actSos', '📡 Configure SOS'), actionId: 'tp-act-sos',
+          dismissId: 'tp-dsm-sos', rule: 'crew_sos'
+        });
+      }
+    }
+    // crew_pets: an active pet (trail partner) is on the trip — pet-specific
+    // packing advisory, data-gated on the crew lists (never a fabricated
+    // pet). adventureTeam owns crew surfaces, so it shares the crew_sos gate.
+    if (isPluginEnabled('adventureTeam') && !isSuggestionDismissed('crew_pets')) {
+      var _pets = readActivePets();
+      if (_pets.length > 0) {
+        var _petNames = [];
+        for (var pi = 0; pi < _pets.length; pi++) {
+          var _pn = String(_pets[pi].name || '').trim();
+          if (_pn) _petNames.push(_pn);
+        }
+        var _petTxt = _petNames.length > 0
+          ? _t(locale, 'dashboard.widget.tripPrep.sugCrewPetsNamed',
+            '{names} {verb} on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.',
+            { names: _petNames.join(', '), verb: _petNames.length > 1 ? 'are' : 'is' })
+          : _t(locale, 'dashboard.widget.tripPrep.sugCrewPets',
+            'Your trail partner is on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.');
+        sugs.push({
+          cls: 'tp-sug-succ', icon: '🐕', id: 'tp-sug-pets',
+          title: _t(locale, 'dashboard.widget.tripPrep.titleCrewPets', 'Trail Partner Packing'),
+          html: _petTxt,
+          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actCrew', '👥 Manage Crew'), actionId: 'tp-act-pets',
+          dismissId: 'tp-dsm-pets', rule: 'crew_pets'
+        });
+      }
+    }
+    // crew_size: 2+ active humans — scale water/food/pack weight for
+    // everyone and confirm each member's gear + roles.
+    if (isPluginEnabled('adventureTeam') && !isSuggestionDismissed('crew_size')) {
+      var _humans = readActiveHumans();
+      if (_humans.length >= 2) {
+        sugs.push({
+          cls: 'tp-sug-succ', icon: '👥', id: 'tp-sug-crew',
+          title: _t(locale, 'dashboard.widget.tripPrep.titleCrewSize', 'Crew Coordination'),
+          html: _t(locale, 'dashboard.widget.tripPrep.sugCrewSize',
+            'Crew of {n} — scale water, food, and pack weight for everyone; confirm each member\u2019s gear and roles.',
+            // Canonical count semantics (readCrewCount): the configured
+            // humans ARE the crew total (floor 1).
+            { n: _humans.length }),
+          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actCrew', '👥 Manage Crew'), actionId: 'tp-act-crew-size',
+          dismissId: 'tp-dsm-crew-size', rule: 'crew_size'
+        });
+      }
     }
     // camp_pitch: pitch plugin on; wind data when available
     if (isPluginEnabled('pitch') && !isSuggestionDismissed('camp_pitch')) {
       var wind = peakWind(wData);
       sugs.push({
         cls: 'tp-sug-succ', icon: '🏕️', id: 'tp-sug-pitch',
+        title: _t(locale, 'dashboard.widget.tripPrep.titlePitch', 'Campsite Pitch'),
         html: wind != null && wind > 20
           ? _t(locale, 'dashboard.widget.tripPrep.sugPitchWind', 'Camp wind ' + wind + ' km/h. Check pitch angle.', { wind: wind })
           : _t(locale, 'dashboard.widget.tripPrep.sugPitchVerify', 'Verify your campsite pitch before departure.'),
@@ -733,6 +1185,7 @@ function mountTripPrepWidget(slotEl, props) {
           var isNew = lunarInfo.phaseName === 'New Moon';
           sugs.push({
             cls: 'tp-sug-succ', icon: isNew ? '✨' : '🌕', id: 'tp-sug-celestial',
+            title: _t(locale, 'dashboard.widget.tripPrep.titleCelestial', 'Celestial Outlook'),
             html: isNew
               ? _t(locale, 'dashboard.widget.tripPrep.sugNewMoon', 'New Moon tonight — optimal dark skies for stargazing.')
               : _t(locale, 'dashboard.widget.tripPrep.sugFullMoon', 'Full Moon tonight — bright moonlight along the route.'),
@@ -748,6 +1201,7 @@ function mountTripPrepWidget(slotEl, props) {
       var mins = sunsetMinutes(wData);
       sugs.push({
         cls: 'tp-sug-warn', icon: '🌅', id: 'tp-sug-sunset',
+        title: _t(locale, 'dashboard.widget.tripPrep.titleSunset', 'Sunset Camp Pitch'),
         html: mins != null
           ? _t(locale, 'dashboard.widget.tripPrep.sugSunset', 'Sunset in ' + mins + ' min. Check the camp pitch.', { min: mins })
           : _t(locale, 'dashboard.widget.tripPrep.sugSunsetPlan', 'Plan the sunset camp pitch ahead.'),
@@ -757,9 +1211,10 @@ function mountTripPrepWidget(slotEl, props) {
     }
     // water_refill: map plugin on
     if (isPluginEnabled('map') && !isSuggestionDismissed('water_refill')) {
-      var hasWaterHydration = isPluginEnabled('hydration');
+      var hasWaterHydration = isPluginEnabled('weather');
       sugs.push({
         cls: '', icon: '💧', id: 'tp-sug-water',
+        title: _t(locale, 'dashboard.widget.tripPrep.titleWater', 'Hydration Log'),
         html: hasWaterHydration
           ? _t(locale, 'dashboard.widget.tripPrep.sugWater', 'Stay hydrated — log your next water refill.')
           : _t(locale, 'dashboard.widget.tripPrep.sugWaterAdvice', 'Stay hydrated — <strong>log your next water refill.</strong>'),
@@ -774,6 +1229,7 @@ function mountTripPrepWidget(slotEl, props) {
     if (isPluginEnabled('gearManager') && gc.total > 0 && !isSuggestionDismissed('dead_weight')) {
       sugs.push({
         cls: 'tp-sug-succ', icon: '⚖️', id: 'tp-sug-dead',
+        title: _t(locale, 'dashboard.widget.tripPrep.titleDeadWeight', 'Pack Debrief'),
         html: _t(locale, 'dashboard.widget.tripPrep.sugDead', 'Review your packed gear for next trip.'),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actReviewGear', '⚖️ Review Gear'), actionId: 'tp-act-dead',
         dismissId: 'tp-dsm-dead', rule: 'dead_weight'
@@ -787,23 +1243,30 @@ function mountTripPrepWidget(slotEl, props) {
     score_hazard: 95,
     freezing_hazard: 90,
     weather_shift: 90,
+    priority_notes: 88,
     heat_hazard: 85,
     sunset_pitch: 85,
     gear_pack: 80,
+    crew_sos: 75,
+    crew_pets: 72,
     pre_trip_check: 70,
+    crew_size: 65,
     camp_pitch: 60,
     water_refill: 50,
     celestial_event: 40,
     dead_weight: 30
   };
   sugs.sort(function (a, b) {
-    var pa = RULE_PRIORITIES[a.rule] || 50;
-    var pb = RULE_PRIORITIES[b.rule] || 50;
+    var pa = a.weight || RULE_PRIORITIES[a.rule] || 50;
+    var pb = b.weight || RULE_PRIORITIES[b.rule] || 50;
     return pb - pa;
   });
 
-  // 1-Slot shows only the first suggestion (mockup Mode A)
-  var shownSugs = (span === 2) ? sugs : sugs.slice(0, 1);
+  var totalSugs = sugs.length;
+  var currIdx = (typeof slotEl._tpSugIndex === 'number') ? slotEl._tpSugIndex : 0;
+  if (currIdx >= totalSugs) currIdx = Math.max(0, totalSugs - 1);
+  if (currIdx < 0) currIdx = 0;
+  slotEl._tpSugIndex = currIdx;
 
   var sugHtml = '';
   if (phase === 'idle') {
@@ -811,7 +1274,7 @@ function mountTripPrepWidget(slotEl, props) {
       + '<span aria-hidden="true">✨</span>'
       + '<span data-i18n="dashboard.widget.tripPrep.idleSubtitle">No active trip draft loaded. Open Trip Designer to begin.</span>'
       + '</div>';
-  } else if (shownSugs.length === 0) {
+  } else if (totalSugs === 0) {
     if (phase === 'prep') {
       sugHtml = '';
     } else {
@@ -825,21 +1288,78 @@ function mountTripPrepWidget(slotEl, props) {
         + '</div>';
     }
   } else {
-    for (var s = 0; s < shownSugs.length; s++) {
-      var sg = shownSugs[s];
-      sugHtml += '<div class="tp-sug-box ' + sg.cls + '" id="' + sg.id + '">'
-        + '<div class="tp-sug-left"><span class="tp-sug-icon" aria-hidden="true">' + sg.icon + '</span>'
-        + '<span class="tp-sug-text">' + sg.html + '</span></div>'
-        + '<div class="tp-sug-actions">'
-        + (sg.actionLabel && sg.actionId ? '<button type="button" class="' + sg.actionCls + '" id="' + sg.actionId + '">' + sg.actionLabel + '</button>' : '')
+    var sg = sugs[currIdx];
+    var counterHtml = totalSugs > 1
+      ? '<div class="tp-sug-nav">'
+        + '<span class="tp-sug-counter">' + (currIdx + 1) + ' of ' + totalSugs + '</span>'
+        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-prev" title="' + _t(locale, 'dashboard.widget.tripPrep.prevAria', 'Previous suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.prevAria', 'Previous suggestion') + '">‹</button>'
+        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-next" title="' + _t(locale, 'dashboard.widget.tripPrep.nextAria', 'Next suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.nextAria', 'Next suggestion') + '">›</button>'
         + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '">✕</button>'
-        + '</div></div>';
+        + '</div>'
+      : '<div class="tp-sug-nav">'
+        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '">✕</button>'
+        + '</div>';
+
+    // Departure-window comparison: when the weather suggestion is in compare
+    // mode, swap the action row for Apply Recommended / Keep Original and
+    // append the diff panel to the suggestion body.
+    var compareActive = !!(sg.compare && slotEl._tpCompare);
+    var actionsHtml;
+    if (compareActive) {
+      actionsHtml = '<div class="tp-sug-actions">'
+        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply" title="' + _t(locale, 'dashboard.widget.tripPrep.compare.apply', '⚡ Apply Recommended') + '">' + _t(locale, 'dashboard.widget.tripPrep.compare.apply', '⚡ Apply Recommended') + '</button>'
+        + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-compare-keep" title="' + _t(locale, 'dashboard.widget.tripPrep.compare.keep', 'Keep Original') + '">' + _t(locale, 'dashboard.widget.tripPrep.compare.keep', 'Keep Original') + '</button>'
+        + '</div>';
+    } else {
+      actionsHtml = '<div class="tp-sug-actions">'
+        + (sg.actionLabel && sg.actionId ? '<button type="button" class="' + sg.actionCls + '" id="' + sg.actionId + '">' + sg.actionLabel + '</button>' : '')
+        + (sg.action2Label && sg.action2Id ? '<button type="button" class="' + sg.action2Cls + '" id="' + sg.action2Id + '">' + sg.action2Label + '</button>' : '')
+        + (totalSugs > 1 ? '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-sug-later" title="' + _t(locale, 'dashboard.widget.tripPrep.actLater', 'Maybe Later') + '">' + _t(locale, 'dashboard.widget.tripPrep.actLater', 'Maybe Later') + '</button>' : '')
+        + '</div>';
     }
+
+    var compareHtml = '';
+    if (compareActive && sg.compare) {
+      var _cmp = slotEl._tpCompare;
+      var _origTxt = _t(locale, 'dashboard.widget.tripPrep.compare.original', 'Original Start: {time} · {rain}% Rain',
+        { time: padHour(_cmp.origHour), rain: Math.round(_cmp.origRain) });
+      var _recRainTxt = (_cmp.recRain == null)
+        ? _t(locale, 'dashboard.widget.tripPrep.compare.nodata', 'No data')
+        : (_cmp.recRain <= 0 ? _t(locale, 'dashboard.widget.tripPrep.compare.clear', 'Clear Skies') : Math.round(_cmp.recRain) + '% Rain');
+      var _recTxt = _t(locale, 'dashboard.widget.tripPrep.compare.recommended', 'Recommended Start: {time} · {rainText}',
+        { time: padHour(_cmp.recHour), rainText: _recRainTxt });
+      compareHtml = '<div class="tp-compare">'
+        + '<div class="tp-compare-title">' + _t(locale, 'dashboard.widget.tripPrep.compare.title', 'Departure Window Diff') + '</div>'
+        + '<div class="tp-compare-row tp-compare-orig">' + _origTxt + '</div>'
+        + '<div class="tp-compare-row tp-compare-rec">' + _recTxt + '</div>'
+        + '</div>';
+    }
+
+    sugHtml = '<div class="tp-sug-box ' + sg.cls + '" id="' + sg.id + '">'
+      + '<div class="tp-sug-head">'
+        + '<div class="tp-sug-left">'
+          + '<span class="tp-sug-icon" aria-hidden="true">' + sg.icon + '</span>'
+          + '<strong class="tp-sug-title">' + (sg.title || '') + '</strong>'
+        + '</div>'
+        + counterHtml
+      + '</div>'
+      + '<div class="tp-sug-body">'
+        + '<div class="tp-sug-text">' + sg.html + '</div>'
+        + compareHtml
+      + '</div>'
+      + '<div class="tp-sug-footer">'
+        + actionsHtml
+      + '</div>'
+      + '</div>';
   }
 
   // ── Tracker column (centerpiece per phase) ──
   // "What's next?" hint (user request): the prep tracker names the single
   // most useful next step with actionable 1-tap buttons.
+  // "What's next?" hint (user request): render it ONLY when no suggestions
+  // are showing — next-step guidance must not duplicate an active banner
+  // (spec §5: no duplicate banners). Dismiss/resolve every suggestion first.
+  var showWhatsNext = (phase === 'prep' || phase === 'active' || phase === 'wrap') && totalSugs === 0;
   var whatsNext = '';
   var whatsNextClass = '';
   var whatsNextIcon = '💡';
@@ -862,22 +1382,57 @@ function mountTripPrepWidget(slotEl, props) {
         + '<button type="button" class="tp-btn-action" id="tp-act-wn-pack" title="Pack all items">⚡ Pack All</button>'
         + '</div>';
     } else {
-      whatsNextClass = 'tp-wn-succ';
       whatsNextIcon = '🌤️';
       whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextBrief',
         'What\u2019s next? Review the weather briefing and confirm your forecast.');
-      whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-confirm-weather" title="' + _t(locale, 'dashboard.widget.tripPrep.actConfirmWeather', 'Confirm Forecast') + '">🌤️ ' + _t(locale, 'dashboard.widget.tripPrep.actConfirmWeather', 'Confirm Forecast') + '</button>'
-        + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripPrep.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripPrep.actStartTrip', 'Start Trip') + '</button>'
-        + '</div>';
+      // Hazard-review mode (hero CTA is warn-red "REVIEW HAZARDS &
+      // CONTINUE"): the trip cannot be started until serious hazards are
+      // explicitly acknowledged, so the shortcut Start Trip button is
+      // hidden (no bypassing the review gate) and the confirm action
+      // adopts the CTA's tint + wording so both surfaces agree (user
+      // request 2026-08).
+      var ctaMode = readCtaHazardMode();
+      if (ctaMode.red) {
+        whatsNextClass = 'tp-wn-warn tp-wn-stack';
+        var hazardsLabel = ctaMode.label || _t(locale, 'dashboard.widget.tripPrep.actReviewHazards', 'REVIEW HAZARDS & CONTINUE');
+        // Red CTA renders BELOW the "What's next?" text as a full-width row
+        // (user request) — the single action in this mode.
+        whatsNextActionHtml = '<div class="tp-wn-below">'
+          + '<button type="button" class="tp-btn-action tp-btn-red" id="tp-act-wn-confirm-weather" title="' + _esc(hazardsLabel) + '">🚩 ' + _esc(hazardsLabel) + '</button>'
+          + '</div>';
+      } else {
+        whatsNextClass = 'tp-wn-succ';
+        whatsNextActionHtml = '<div class="tp-wn-actions">'
+          + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-confirm-weather" title="' + _t(locale, 'dashboard.widget.tripPrep.actConfirmWeather', 'Confirm Forecast') + '">🌤️ ' + _t(locale, 'dashboard.widget.tripPrep.actConfirmWeather', 'Confirm Forecast') + '</button>'
+          + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripPrep.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripPrep.actStartTrip', 'Start Trip') + '</button>'
+          + '</div>';
+      }
     }
+  } else if (phase === 'active') {
+    whatsNextClass = 'tp-wn-succ';
+    whatsNextIcon = '🥾';
+    whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextActive',
+      'What\u2019s next? Log route check-ins along the trail or finish your trip.');
+    whatsNextActionHtml = '<div class="tp-wn-actions">'
+      + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripPrep.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripPrep.actCheckin', 'Check In') + '</button>'
+      + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripPrep.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripPrep.actFinishTrip', 'Finish Trip') + '</button>'
+      + '</div>';
+  } else if (phase === 'wrap') {
+    whatsNextClass = 'tp-wn-succ';
+    whatsNextIcon = '🏆';
+    whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextWrap',
+      'What\u2019s next? View your trip debrief summary or start a new adventure.');
+    whatsNextActionHtml = '<div class="tp-wn-actions">'
+      + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-summary" title="' + _t(locale, 'dashboard.widget.tripPrep.actViewSummary', 'View Summary') + '">📊 ' + _t(locale, 'dashboard.widget.tripPrep.actViewSummary', 'View Summary') + '</button>'
+      + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-newtrip" title="' + _t(locale, 'dashboard.widget.tripPrep.actNewTrip', 'New Trip') + '">🧭 ' + _t(locale, 'dashboard.widget.tripPrep.actNewTrip', 'New Trip') + '</button>'
+      + '</div>';
   }
   // The "What's next?" hint lives in the suggestion column (sibling of the
   // all-clear / suggestion boxes, NOT inside the tracker) so it stacks with
   // the rest of the column (user request). Rendered as a soft box matching
   // the .tp-all-clear / .tp-sug-box language.
   var whatsNextHtml = '';
-  if (whatsNext) {
+  if (whatsNext && showWhatsNext) {
     whatsNextHtml = '<div class="tp-whats-next ' + whatsNextClass + '">'
       + '<div class="tp-wn-left"><span aria-hidden="true">' + whatsNextIcon + '</span><span data-bind="tp-whats-next">' + whatsNext + '</span></div>'
       + whatsNextActionHtml
@@ -897,6 +1452,17 @@ function mountTripPrepWidget(slotEl, props) {
       + _t(locale, 'dashboard.widget.tripPrep.idleTracker', 'Route, weather &amp; packing telemetry will appear here when a trip is planned.')
       + '</div></div>';
   } else if (phase === 'prep') {
+    var weatherTxt = wData
+      ? (wData.current && wData.current.condition ? wData.current.condition : _t(locale, 'dashboard.widget.tripPrep.weatherLoaded', 'Loaded'))
+      : '—';
+    // 🌤️ weather metric is tappable → Forecast full panel, but only when the
+    // weather plugin is on (fails closed otherwise — no dead tap target).
+    var weatherMetricHtml = '';
+    if (isPluginEnabled('weather')) {
+      weatherMetricHtml = '<button type="button" class="tp-metric-item tp-metric-btn" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripPrep.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.weatherAria', 'Open weather forecast') + '"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + weatherTxt + '</strong></button>';
+    } else {
+      weatherMetricHtml = '<div class="tp-metric-item"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + weatherTxt + '</strong></div>';
+    }
     trackerHtml = '<div class="tp-tracker-box">'
       + '<div class="tp-bar-row">'
       + '<div class="tp-bar-meta"><span data-i18n="dashboard.widget.tripPrep.readiness">Readiness</span>'
@@ -906,30 +1472,55 @@ function mountTripPrepWidget(slotEl, props) {
       + '<div class="tp-metrics" id="tp-gearcell">'
       + '<div class="tp-metric-item"><span aria-hidden="true">⏰</span> <strong data-bind="tp-departs">' + departs + '</strong></div>'
       + gearMetricHtml
-      + '<div class="tp-metric-item"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + (wData ? (wData.current && wData.current.condition ? wData.current.condition : _t(locale, 'dashboard.widget.tripPrep.weatherLoaded', 'Loaded')) : '—') + '</strong></div>'
+      + weatherMetricHtml
       + '</div>'
       + '</div>';
   } else if (phase === 'active') {
-    // 3-pip waypoint stepper — labels from real draft fields when present
-    var pips = [
-      { label: (draft && draft.origin) || _t(locale, 'dashboard.widget.tripPrep.pipTrailhead', 'Trailhead'), state: 'done' },
-      { label: (draft && draft.destination) || _t(locale, 'dashboard.widget.tripPrep.pipCamp', 'Camp'), state: 'current' },
-      { label: _t(locale, 'dashboard.widget.tripPrep.pipCamp1', 'Camp 1'), state: '' }
-    ];
+    // Waypoint stepper — driven by the real trip chain (origin → middle
+    // stops → destination). A second camp only exists when the route
+    // actually has more than one destination/waypoint; never fabricate one.
+    var pips = [];
+    var _stopList = (draft && Array.isArray(draft.destinations))
+      ? draft.destinations.filter(function (s) { return s != null && String(s).trim() !== ''; })
+      : [];
+    pips.push({ label: (draft && draft.origin) || _t(locale, 'dashboard.widget.tripPrep.pipTrailhead', 'Trailhead'), state: 'done' });
+    for (var s = 0; s < _stopList.length; s++) {
+      pips.push({ label: String(_stopList[s]), state: '' });
+    }
+    if (draft && draft.destination) {
+      pips.push({ label: String(draft.destination), state: '' });
+    }
+    if (pips.length < 2) {
+      // Degenerate draft (active but no destination at all): keep a readable
+      // two-step shape (trailhead → camp) rather than a single dangling pip.
+      pips.push({ label: _t(locale, 'dashboard.widget.tripPrep.pipCamp', 'Camp'), state: '' });
+    }
+    var _doneCount = 0;
     var pipHtml = '';
     for (var p = 0; p < pips.length; p++) {
       var pip = pips[p];
+      // States: departed trailhead (✓), next goal (● glow), rest upcoming (○).
+      if (p === 0) pip.state = 'done';
+      else if (p === 1) pip.state = 'current';
+      else pip.state = '';
+      if (pip.state === 'done') _doneCount++;
       pipHtml += '<button type="button" class="tp-pip ' + pip.state + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripPrep.waypointAria', 'Waypoint {n}: {label}', { n: p + 1, label: pip.label })) + '">'
         + '<span class="tp-pip-dot">' + (pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : '○') + '</span>'
         + '<span class="tp-pip-txt">' + _esc(pip.label) + '</span></button>';
     }
+    var _fillPct = Math.round((_doneCount / pips.length) * 100);
+    // Live on-trail metrics — real data when available, '—' otherwise (never
+    // a fabricated pace/sun/water reading).
+    var paceTxt = readActivePace(draft) || '—';
+    var sunTxt = readSunsetTime(wData) || '—';
+    var waterTxt = readWaterMetric(draft) || '—';
     trackerHtml = '<div class="tp-tracker-box">'
-      + '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:50%;"></div></div>'
+      + '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:' + _fillPct + '%;"></div></div>'
       + pipHtml + '</div>'
       + '<div class="tp-metrics">'
-      + '<div class="tp-metric-item"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-pace">—</strong></div>'
-      + '<div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">—</strong></div>'
-      + '<div class="tp-metric-item"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">—</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-pace">' + paceTxt + '</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">' + sunTxt + '</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>'
       + '</div></div>';
   } else { // wrap
     var stats = readTripStats(draft);
@@ -957,7 +1548,9 @@ function mountTripPrepWidget(slotEl, props) {
     if (isPluginEnabled('gearManager')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-gear"><span aria-hidden="true">🎒</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolGear', 'Gear') + '</button>';
     if (isPluginEnabled('weather')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolWeather', 'Weather') + '</button>';
     if (isPluginEnabled('pitch')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-pitch"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolPitch', 'Pitch') + '</button>';
-    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripPrep.linkBriefing', 'Ready to depart? View in') + ' <a id="tp-link-briefing">' + _t(locale, 'dashboard.widget.tripPrep.linkLaunchBriefing', 'Launch Briefing →') + '</a></span>';
+    // Prep-phase footer link ("Ready to depart? View in Launch Briefing →")
+    // removed (user request 2026-08): briefing access stays available via
+    // the "What's next?" Confirm Forecast action + the 🌤️ Weather tool.
   } else if (phase === 'active') {
     toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-checkin"><span aria-hidden="true">📍</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolCheckin', 'Check-in') + '</button>'
       + '<button type="button" class="tp-tool-btn" id="tp-tool-note"><span aria-hidden="true">📓</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolNote', 'Note') + '</button>'
@@ -995,6 +1588,11 @@ function mountTripPrepWidget(slotEl, props) {
 
   slotEl.innerHTML = applyI18n(tmpl, locale);
 
+  // Card tap → full inspector panel. Wired AFTER the template render: the
+  // listener lives on the persistent slot element (survives innerHTML
+  // replacement in the real DOM) and is skipped for interactive targets.
+  _wireCardInspectorClick(slotEl);
+
   // Set bindings explicitly on slot DOM
   setBind(slotEl, 'tp-pill', pill);
   setBind(slotEl, 'tp-active-name', trailhead);
@@ -1004,6 +1602,10 @@ function mountTripPrepWidget(slotEl, props) {
   setBind(slotEl, 'tp-gearcheck', gearPkd);
   setBind(slotEl, 'tp-whats-next', whatsNext);
   setBind(slotEl, 'tp-progress-pct', (phase === 'prep') ? (readiness.pct + '%') : '—');
+  // Live on-trail metrics (only meaningful in the active phase; '—' otherwise)
+  setBind(slotEl, 'tp-pace', (phase === 'active') ? paceTxt : '—');
+  setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
+  setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripPrep.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripPrep.day', 'Day {n}', { n: 1 }) : phase);
 
@@ -1024,42 +1626,29 @@ function mountTripPrepWidget(slotEl, props) {
     });
   }
 
-  // weather shift → set draft.startTime to the first clear hour
+  // weather shift → open the departure-window comparison (Original vs
+  // Recommended start) instead of applying immediately; Apply/Keep resolve it
+  // (spec §7.1). The recommendation was resolved at rule-build time and is
+  // carried on the suggestion, so the dialog can never disagree with apply.
   wireById('tp-act-shift', function () {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var r = window.localStorage.getItem('td_shell_designer_draft');
-        if (r) {
-          var dObj = JSON.parse(r);
-          var clearHour = 6;
-          if (wData && wData.days && wData.days[0] && Array.isArray(wData.days[0].hourly)) {
-            for (var hi = 0; hi < wData.days[0].hourly.length; hi++) {
-              var hh = new Date((wData.days[0].hourly[hi].dt || 0) * 1000).getHours();
-              var rr = rainAtStart(wData, hh);
-              if (rr == null || rr <= 40) { clearHour = hh; break; }
-            }
-          }
-          dObj.startTime = (clearHour < 10 ? '0' + clearHour : clearHour) + ':00';
-          if (dObj.startDate) {
-            try {
-              var sDate = new Date(dObj.startDate);
-              sDate.setHours(clearHour, 0, 0, 0);
-              var pad = function (n) { return String(n).padStart(2, '0'); };
-              dObj.startDate = sDate.getFullYear() + '-' + pad(sDate.getMonth() + 1) + '-' + pad(sDate.getDate()) + 'T' + pad(clearHour) + ':00';
-            } catch (_) {}
-          }
-          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(dObj));
-          if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
-            window.showToast('Start shifted to ' + dObj.startTime + ' (avoids rain)');
-          }
-        }
-      }
-    } catch (_) {}
-    dismissSuggestionId('weather_shift');
+    var sg = sugs[currIdx] || {};
+    slotEl._tpCompare = (sg.compare && typeof sg.compare === 'object') ? sg.compare : null;
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-act-compare-apply', function () {
+    var cmp = slotEl._tpCompare;
+    applyWeatherShift(slotEl, props, cmp ? cmp.recHour : 6);
+  });
+  wireById('tp-act-compare-keep', function () {
+    slotEl._tpCompare = null;
     mountTripPrepWidget(slotEl, props);
   });
 
-  wireById('tp-dsm-weather', function () { dismissSuggestionId('weather_shift'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-weather', function () {
+    slotEl._tpCompare = null;
+    dismissSuggestionId('weather_shift');
+    mountTripPrepWidget(slotEl, props);
+  });
 
   // celestial_event → open celestial full panel
   wireById('tp-act-celestial', function () {
@@ -1074,6 +1663,47 @@ function mountTripPrepWidget(slotEl, props) {
     mountTripPrepWidget(slotEl, props);
   });
   wireById('tp-dsm-celestial', function () { dismissSuggestionId('celestial_event'); mountTripPrepWidget(slotEl, props); });
+
+  // crew_sos → open User Profile → Emergency Contact (same seam as the hero
+  // SOS chip's setup flow, _atOpenEmergencySetup in ActiveTripView).
+  wireById('tp-act-sos', function () {
+    dismissSuggestionId('crew_sos');
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) {
+          mountTripPrepWidget(slotEl, props);
+          return;
+        }
+      }
+    } catch (_) {}
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Profile');
+    }
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-sos', function () { dismissSuggestionId('crew_sos'); mountTripPrepWidget(slotEl, props); });
+
+  // Crew suggestions (crew_pets / crew_size) → open the Crew panel (the
+  // rail's canonical right-inspector seam; same mountPanel mechanism the
+  // crew_sos action uses). Each action dismisses only its OWN rule.
+  function openCrewPanel(rule) {
+    dismissSuggestionId(rule);
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        if (window.globalRightInspector.mountPanel('crew')) {
+          mountTripPrepWidget(slotEl, props);
+          return;
+        }
+      }
+    } catch (_) {}
+    mountTripPrepWidget(slotEl, props);
+  }
+  wireById('tp-act-pets', function () { openCrewPanel('crew_pets'); });
+  wireById('tp-dsm-pets', function () { dismissSuggestionId('crew_pets'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-act-crew-size', function () { openCrewPanel('crew_size'); });
+  wireById('tp-dsm-crew-size', function () { dismissSuggestionId('crew_size'); mountTripPrepWidget(slotEl, props); });
 
   function openTripDesigner() {
     if (typeof document !== 'undefined') {
@@ -1141,6 +1771,12 @@ function mountTripPrepWidget(slotEl, props) {
     mountTripPrepWidget(slotEl, props);
   });
   wireById('tp-dsm-start-passed', function () { dismissSuggestionId('start_time_passed'); mountTripPrepWidget(slotEl, props); });
+
+  // start_time_passed suggestion: second action routes straight to the Trip
+  // Designer (mirrors the whatsNext "🗓️ Edit Date" deep link).
+  wireById('tp-act-sug-edit-date', function () {
+    openTripDesigner();
+  });
 
   // "What's next?" interactive buttons
   wireById('tp-act-wn-start', function () {
@@ -1223,7 +1859,53 @@ function mountTripPrepWidget(slotEl, props) {
     }
   });
 
+  wireById('tp-act-wn-checkin', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Map');
+    }
+  });
 
+  wireById('tp-act-wn-finish', function () {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.atCompleteActiveTrip === 'function') {
+          window.atCompleteActiveTrip();
+        } else if (typeof window.globalCompleteActiveTrip === 'function') {
+          window.globalCompleteActiveTrip();
+        } else if (window.localStorage) {
+          window.localStorage.setItem('mission_completed_at', new Date().toISOString());
+          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+            window.globalShellMode.set('wrapped');
+          }
+        }
+      }
+    } catch (_) {}
+    mountTripPrepWidget(slotEl, props);
+  });
+
+  wireById('tp-act-wn-summary', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Debrief');
+    } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('summary');
+    }
+  });
+
+  wireById('tp-act-wn-newtrip', function () {
+    openTripDesigner();
+  });
+
+
+
+  // priority_notes → open My Notes right modal panel
+  wireById('tp-act-review-notes', function () {
+    dismissSuggestionId('priority_notes');
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Notes');
+    }
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-notes-prio', function () { dismissSuggestionId('priority_notes'); mountTripPrepWidget(slotEl, props); });
 
   // pre_trip_check → open My Notes so the user can jot the paperwork list
   wireById('tp-act-docs', function () {
@@ -1246,6 +1928,16 @@ function mountTripPrepWidget(slotEl, props) {
     mountTripPrepWidget(slotEl, props);
   });
   wireById('tp-dsm-score', function () { dismissSuggestionId('score_hazard'); mountTripPrepWidget(slotEl, props); });
+
+  // freezing_hazard Check Gear → open GearPack panel
+  wireById('tp-act-gear', function () {
+    dismissSuggestionId('freezing_hazard');
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('GearPack');
+    }
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-freeze', function () { dismissSuggestionId('freezing_hazard'); mountTripPrepWidget(slotEl, props); });
 
   // gear pack → mark all checklist items packed
   wireById('tp-act-pack', function () {
@@ -1288,6 +1980,18 @@ function mountTripPrepWidget(slotEl, props) {
   });
   wireById('tp-dsm-sunset', function () { dismissSuggestionId('sunset_pitch'); mountTripPrepWidget(slotEl, props); });
 
+  // heat_hazard → open the Hydration Tracker and dismiss the HEAT rule
+  // (separate id from water_refill's tp-act-water, so the heat card resolves
+  // itself instead of silently dismissing the active-phase water rule).
+  wireById('tp-act-hydrate', function () {
+    dismissSuggestionId('heat_hazard');
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Hydration');
+    }
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-heat', function () { dismissSuggestionId('heat_hazard'); mountTripPrepWidget(slotEl, props); });
+
   wireById('tp-act-water', function () {
     dismissSuggestionId('water_refill');
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
@@ -1306,6 +2010,26 @@ function mountTripPrepWidget(slotEl, props) {
   });
   wireById('tp-dsm-dead', function () { dismissSuggestionId('dead_weight'); mountTripPrepWidget(slotEl, props); });
 
+  // Suggestion Carousel navigation (1-by-1 focused view)
+  wireById('tp-sug-prev', function () {
+    var cur = (typeof slotEl._tpSugIndex === 'number') ? slotEl._tpSugIndex : 0;
+    var len = sugs.length || 1;
+    slotEl._tpSugIndex = (cur - 1 + len) % len;
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-sug-next', function () {
+    var cur = (typeof slotEl._tpSugIndex === 'number') ? slotEl._tpSugIndex : 0;
+    var len = sugs.length || 1;
+    slotEl._tpSugIndex = (cur + 1) % len;
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-sug-later', function () {
+    var cur = (typeof slotEl._tpSugIndex === 'number') ? slotEl._tpSugIndex : 0;
+    var len = sugs.length || 1;
+    slotEl._tpSugIndex = (cur + 1) % len;
+    mountTripPrepWidget(slotEl, props);
+  });
+
   // Footer tools
   wireById('tp-tool-designer', function () {
     if (typeof window !== 'undefined' && typeof window.globalReturnToDashboard === 'function') {
@@ -1318,6 +2042,12 @@ function mountTripPrepWidget(slotEl, props) {
     }
   });
   wireById('tp-tool-weather', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Forecast');
+    }
+  });
+  // 🌤️ weather metric tap → same Forecast full panel as the footer tool.
+  wireById('tp-metric-weather', function () {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('Forecast');
     }
@@ -1350,45 +2080,6 @@ function mountTripPrepWidget(slotEl, props) {
   });
 
   // Deep links
-  // "Launch Briefing →" lands the user on the conditions-confirm action:
-  // open the briefing panel AND move focus to the #at-confirm-weather-cta
-  // button (the canonical "Confirm conditions briefing" CTA) so Enter
-  // immediately confirms. When the CTA is absent or hidden (weather already
-  // confirmed, or the trip is past the pre-deploy weather step), fall back
-  // to the plain briefing-panel open.
-  wireById('tp-link-briefing', function () {
-    try {
-      if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-        var wxCta = document.getElementById('at-confirm-weather-cta');
-        if (wxCta && wxCta.style && wxCta.style.display !== 'none' && typeof wxCta.focus === 'function') {
-          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel('briefing');
-          }
-          wxCta.focus();
-          return;
-        }
-      }
-    } catch (_) { /* CTA lookup failed — fall through to the panel open */ }
-    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-      window.globalShowPanel('briefing');
-    } else { _openFullPanel(); }
-    // Scroll to + glow the briefing CTA group (hf-btn-group).
-    // The orange glow pulses for 3 seconds then fades.
-    setTimeout(function () {
-      try {
-        if (typeof document === 'undefined') return;
-        var btnGroup = document.querySelector('.hf-btn-group');
-        if (btnGroup) {
-          btnGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          btnGroup.style.transition = 'box-shadow 0.3s ease';
-          btnGroup.style.boxShadow = '0 0 0 3px rgba(245,158,11,0.5), 0 0 12px rgba(245,158,11,0.3)';
-          setTimeout(function () {
-            btnGroup.style.boxShadow = '';
-          }, 3000);
-        }
-      } catch (_) {}
-    }, 300);
-  });
   wireById('tp-link-navigator', function () {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('Map');
@@ -1402,19 +2093,40 @@ function mountTripPrepWidget(slotEl, props) {
     }
   });
 
-  // Wire update start action: set start date to now / fix start time
-  wireById('tp-act-update-start', function () {
+  // Apply the recommended start hour to the draft (1-tap from the
+  // departure-window comparison dialog) and refresh the AT view.
+  function applyWeatherShift(slotEl, props, clearHour) {
+    clearHour = Number(clearHour);
+    if (isNaN(clearHour)) clearHour = 6;
     try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.tdFixPastStart === 'function') {
-          window.tdFixPastStart();
-        } else if (window.globalReturnToDesigner) {
-          window.globalReturnToDesigner();
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var r = window.localStorage.getItem('td_shell_designer_draft');
+        if (r) {
+          var dObj = JSON.parse(r);
+          dObj.startTime = (clearHour < 10 ? '0' + clearHour : clearHour) + ':00';
+          if (dObj.startDate) {
+            try {
+              var sDate = new Date(dObj.startDate);
+              sDate.setHours(clearHour, 0, 0, 0);
+              var pad = function (n) { return String(n).padStart(2, '0'); };
+              dObj.startDate = sDate.getFullYear() + '-' + pad(sDate.getMonth() + 1) + '-' + pad(sDate.getDate()) + 'T' + pad(clearHour) + ':00';
+            } catch (_) {}
+          }
+          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(dObj));
+          if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+            window.showToast('Start shifted to ' + dObj.startTime + ' (avoids rain)');
+          }
         }
       }
     } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalRefreshActiveTripView === 'function') {
+        window.globalRefreshActiveTripView();
+      }
+    } catch (_) {}
+    dismissSuggestionId('weather_shift');
     mountTripPrepWidget(slotEl, props);
-  });
+  }
 
   // Set up live timer so readiness and startPassed update live as time passes
   if (slotEl) {
@@ -1429,6 +2141,70 @@ function mountTripPrepWidget(slotEl, props) {
       }, 30000);
     }
   }
+}
+
+function _wireLiveSync(slotEl, props) {
+  if (!slotEl || slotEl.__tpSyncWired || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  slotEl.__tpSyncWired = true;
+
+  var onSync = function () {
+    if (!slotEl || (typeof slotEl.isConnected === 'boolean' && !slotEl.isConnected)) {
+      _cleanupLiveSync(slotEl);
+      return;
+    }
+    mountTripPrepWidget(slotEl, props);
+  };
+
+  var onStorage = function (e) {
+    if (!e || !e.key || e.key === 'td_shell_designer_draft' || e.key === 'td_active_trip_confirm_state' ||
+        e.key === 'td_gear_checklist' || e.key === 'td_notes' || e.key === 'mission_deployed_at' ||
+        e.key === 'mission_completed_at' || e.key === 'lastApiResult' || e.key === 'td_guide_dismissed_suggestions' ||
+        e.key === 'td_user_profile' || e.key === 'crew_explorers_list' || e.key === 'crew_partners_list' ||
+        e.key === 'td_waypoint_checkins') {
+      onSync();
+    }
+  };
+
+  slotEl.__tpSyncHandler = onSync;
+  slotEl.__tpStorageHandler = onStorage;
+
+  try {
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('trip:changed', onSync);
+    window.addEventListener('trip:updated', onSync);
+    window.addEventListener('td:trip-changed', onSync);
+    window.addEventListener('at:draft_saved', onSync);
+    window.addEventListener('at:active_trip_cleared', onSync);
+    window.addEventListener('notes:changed', onSync);
+    window.addEventListener('td:gear-closet-changed', onSync);
+    window.addEventListener('weather:updated', onSync);
+    window.addEventListener('td:weather-updated', onSync);
+  } catch (_) {}
+}
+
+function _cleanupLiveSync(slotEl) {
+  if (!slotEl || !slotEl.__tpSyncWired || typeof window === 'undefined' || typeof window.removeEventListener !== 'function') return;
+  try {
+    if (slotEl.__tpStorageHandler) window.removeEventListener('storage', slotEl.__tpStorageHandler);
+    if (slotEl.__tpSyncHandler) {
+      window.removeEventListener('trip:changed', slotEl.__tpSyncHandler);
+      window.removeEventListener('trip:updated', slotEl.__tpSyncHandler);
+      window.removeEventListener('td:trip-changed', slotEl.__tpSyncHandler);
+      window.removeEventListener('at:draft_saved', slotEl.__tpSyncHandler);
+      window.removeEventListener('at:active_trip_cleared', slotEl.__tpSyncHandler);
+      window.removeEventListener('notes:changed', slotEl.__tpSyncHandler);
+      window.removeEventListener('td:gear-closet-changed', slotEl.__tpSyncHandler);
+      window.removeEventListener('weather:updated', slotEl.__tpSyncHandler);
+      window.removeEventListener('td:weather-updated', slotEl.__tpSyncHandler);
+    }
+  } catch (_) {}
+  slotEl.__tpSyncWired = false;
+  slotEl.__tpSyncHandler = null;
+  slotEl.__tpStorageHandler = null;
+}
+
+function refreshTripPrepWidget(slotEl, props) {
+  mountTripPrepWidget(slotEl, props);
 }
 
 function unmountTripPrepWidget(slotEl) {
@@ -1446,19 +2222,20 @@ function unmountTripPrepWidget(slotEl) {
       slotEl.__tpFullWired = false;
       slotEl.__tpFullClick = null;
     }
+    _cleanupLiveSync(slotEl);
     slotEl.innerHTML = '';
   }
 }
 
 if (typeof window !== 'undefined') {
   window.mountTripPrepWidget = mountTripPrepWidget;
+  window.refreshTripPrepWidget = refreshTripPrepWidget;
   window.unmountTripPrepWidget = unmountTripPrepWidget;
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
     window.WidgetRegistry.register('TripPrep', {
       mount: mountTripPrepWidget,
+      refresh: refreshTripPrepWidget,
       unmount: unmountTripPrepWidget
     });
   }
 }
-
-export { mountTripPrepWidget, unmountTripPrepWidget };

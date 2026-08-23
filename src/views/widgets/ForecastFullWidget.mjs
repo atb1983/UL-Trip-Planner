@@ -31,7 +31,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   // warning notice.
   var FCF_CSS = ''
     + '.fcf-panel{display:flex;flex-direction:column;gap:12px;padding:2px 0 0;}'
-    + '.fcf-hero{display:flex;align-items:center;gap:14px;padding:14px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(59,130,246,0.06));border:1px solid rgba(6,182,212,0.22);}'
+    + '.fcf-hero{position:relative;display:flex;align-items:center;gap:14px;padding:14px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(59,130,246,0.06));border:1px solid rgba(6,182,212,0.22);}'
     + '.fcf-hero-ico{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;filter:drop-shadow(0 0 14px rgba(6,182,212,0.4));}'
     + '.fcf-hero-ico img{width:100%;height:100%;object-fit:contain;border-radius:8px;}'
     + '.fcf-hero-main{flex:1;min-width:0;}'
@@ -39,6 +39,13 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-grade-freezing{color:#7dd3fc}.fcf-grade-cold{color:#60a5fa}.fcf-grade-mild{color:#2dd4bf}.fcf-grade-warm{color:#fbbf24}.fcf-grade-hot{color:#f87171}'
     + '.fcf-hero-desc{font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:3px;text-transform:capitalize;}'
     + '.fcf-hero-sub{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;margin-top:2px;}'
+    // Hero hazard badge (user request 2026-08): the full panel hero carries
+    // the same red/yellow ⚠ as the compact widget hero when today has
+    // hazards, with a tooltip listing each hazard + its time. Same
+    // forecastDayHazard detection + severity tint as the per-day chips.
+    + '.fcf-hero-warn{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:10px;line-height:1;z-index:1;cursor:default;box-sizing:border-box;}'
+    + '.fcf-hero-warn.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
+    + '.fcf-hero-warn.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
     // Header meta (user request): the "Updated …" line + ⟳ refresh button
     // live right after the title inside .w-h (the meta row under the hero
     // was removed). .fcf-meta-right is inline text; .fcf-refresh-btn is the
@@ -302,6 +309,21 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     var low = (d0 && typeof d0.actualLow === 'number') ? d0.actualLow : null;
     var grade = _tempGrade(temp);
 
+    // Hero hazard badge (user request 2026-08): when TODAY has hazards the
+    // hero carries the same red/yellow ⚠ as the compact widget hero, with
+    // a tooltip listing each hazard + its time. Same forecastDayHazard
+    // detection as the per-day chips + Hazards section, so the hero can
+    // never disagree with them.
+    var heroHaz = null;
+    try { heroHaz = d0 ? forecastDayHazard(d0) : null; } catch (_) { heroHaz = null; }
+    var heroWarnHtml = '';
+    if (heroHaz && heroHaz.severity && heroHaz.hazards.length) {
+      var heroTip = heroHaz.hazards.map(function (hz) {
+        return (hz.time ? hz.time + ' · ' : '') + String(hz.text).replace(/<[^>]+>/g, '');
+      }).join(' · ');
+      heroWarnHtml = '<span class="fcf-hero-warn ' + heroHaz.severity + '" title="' + _esc(heroTip) + '" aria-label="' + _esc(heroTip) + '">⚠</span>';
+    }
+
     return '<div class="fcf-hero">' +
       '<span class="fcf-hero-ico" aria-hidden="true">' + _condEmoji(cond) + '</span>' +
       '<div class="fcf-hero-main">' +
@@ -312,6 +334,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           (high != null && low != null ? (feel != null ? ' · ' : '') + 'Today ' + Math.round(high) + '° / ' + Math.round(low) + '°' : '') +
         '</div>' +
       '</div>' +
+      heroWarnHtml +
     '</div>';
   }
 
