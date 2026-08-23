@@ -29,8 +29,7 @@ aria-hidden="true">🌤️</span> Weather</button> thisi s pushed dwonwards
 
 Score widget
 
- - remove <div class="ov-score-warn is-critical" id="ov-score-warn" role="status" title="Trip score 0/100 — strongly consider postponing or adjusting the trip">🚫 Advise against</div>
-
+ 
  - class="ov-scorecard-lead" this is not color granded, the full widget shows it corectly color graded
  - aid="ov-score-breakdown" add a collapse /expand button (canonical) we need to persist it 
 -  data-bind="at-insp-score-value" needs to be color granded too
@@ -55,24 +54,10 @@ Score widget
 - Route100/100 Route fits the planned pace → 100/100 . what pace? there is no way to set the pace on theapp 
 
 
-Message: ⚠️ tdEnvRenderDayStrip is not defined
-Location: http://127.0.0.1:3000/ : Line 161233, col 3
-
-Failing snippet:
-Line 161233, col 3
-
-Full stack:
-tdRefreshEnvironmentPreview@http://127.0.0.1:3000/:161233:3
-tdScheduleInspectorRefresh/_tdInspectorTimer<@http://127.0.0.1:3000/:160645:32
-setTimeout handler*tdScheduleInspectorRefresh@http://127.0.0.1:3000/:160640:23
-globalMountTripDesignerView/<@http://127.0.0.1:3000/:156596:31
-setTimeout handler*globalMountTripDesignerView@http://127.0.0.1:3000/:156487:13
-@http://127.0.0.1:3000/:163221:52
-_notify@http://127.0.0.1:3000/:102424:15
-set@http://127.0.0.1:3000/:102330:10
-goUpdateTrip@http://127.0.0.1:3000/:165283:32
 
 
 - Trip Prep & Readiness also need to detect if  start time has passed (is less than ´now´) so we can suggest an action. the recommended start date would need to be updated dynamically as well.
 - Trip Prep & Readiness needs to be aware of the trip score and hazards. so the actions to take could be , go back to the trip designer and choose another day. or if we are clever enough we can suggest a better day without hazards (we have access to the forecast of the next 5 days or something like that)
 - <div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> Weather</button></div> this is pushed donwards. see agents.md
+
+- Forecast widget ,highlight the day range of the trip.  and what would happen if the start date is outside the forecast predition?

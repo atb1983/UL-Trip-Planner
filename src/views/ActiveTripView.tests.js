@@ -3403,12 +3403,12 @@ tester.group('Group 24-X — atComputeTripScore gates plugin-owned inputs', func
   // No start date → windowing is impossible → full range used.
   const noStart = sc.sb.window.atAggregateWeather({ current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 }, days: winDays }, { durationDays: 2 });
   tester.assert(noStart && noStart.dayCount === 4, 'no trip start → full forecast range (dayCount 4, got ' + (noStart && noStart.dayCount) + ')');
-  // Label helper: “Aug 23 – Aug 25” for a 3-day trip; “Aug 23” 1-day;
-  // null without a start date (badge stays hidden).
-  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-08-23T10:00', durationDays: 3 }) === 'Aug 23 – Aug 25',
-    'range label joins start→end for multi-day trips');
-  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-08-23T10:00', durationDays: 1 }) === 'Aug 23',
-    'range label is the single day for 1-day trips');
+  // Label helper: "Aug 23 10:00 – Aug 25 18:00" for a 3-day trip;
+  // "Aug 23 10:00 – 18:00" for 1-day; null without a start date.
+  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-08-23T10:00', durationDays: 3 }) === 'Aug 23 10:00 – Aug 25 18:00',
+    'range label joins start→end with times for multi-day trips');
+  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-08-23T10:00', durationDays: 1 }) === 'Aug 23 10:00 – 18:00',
+    'range label includes end time for 1-day trips');
   tester.assert(sc.sb.window.atTripRangeLabel({ durationDays: 3 }) === null,
     'range label is null without a start date (badge hidden)');
 
@@ -3451,7 +3451,7 @@ tester.group('Group 24-X — atComputeTripScore gates plugin-owned inputs', func
     'date-only start → no deep-night deduction on the overall score');
 
   // DST-safe range label arithmetic (local calendar, not 86400000 drift).
-  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-03-07T23:59', durationDays: 2 }) === 'Mar 7 – Mar 8',
+  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-03-07T23:59', durationDays: 2 }) === 'Mar 7 23:59 – Mar 8 18:00',
     'range label end date uses local calendar arithmetic');
 });
 

@@ -480,16 +480,31 @@
     var focusCount = _appendSection(
       menu, _t('dashboard.customize.focus', '🎯 Focus'), grids.focus, vis, true, pluginMap, 'focus', dragState
     );
+    // Active Trip: merge briefing grid widgets into the secondary section
+    // so My Notes appears in "Everything else" instead of a separate
+    // "Briefing" section (user request).
+    var secGrid = grids.sec;
+    if (grids.briefing) {
+      // Create a merged grid that includes both secondary and briefing slots
+      // by temporarily adding briefing slots to the secondary grid for
+      // the customize menu only.
+      var briefingSlots = grids.briefing.querySelectorAll('[data-widget]');
+      var wrapper = document.createElement('div');
+      // Clone secondary slots first (preserving DOM order)
+      var secSlots = secGrid ? secGrid.querySelectorAll('[data-widget]') : [];
+      for (var si = 0; si < secSlots.length; si++) {
+        wrapper.appendChild(secSlots[si].cloneNode(false));
+      }
+      // Then add briefing slots
+      for (var bi = 0; bi < briefingSlots.length; bi++) {
+        wrapper.appendChild(briefingSlots[bi].cloneNode(false));
+      }
+      secGrid = wrapper;
+    }
     var secCount = _appendSection(
-      menu, _t('dashboard.customize.everything', '📂 Everything else'), grids.sec, vis, false, pluginMap, 'secondary', dragState
+      menu, _t('dashboard.customize.everything', '📂 Everything else'), secGrid, vis, false, pluginMap, 'secondary', dragState
     );
-    // Active Trip only: the briefing strip (My Notes) gets its own section
-    // so the widget is discoverable + toggleable from the trip customize
-    // menu (it is not part of the ov focus/secondary grids).
-    var briefCount = _appendSection(
-      menu, _t('dashboard.customize.briefing', '📋 Briefing'), grids.briefing, vis, false, pluginMap, 'briefing', dragState
-    );
-    if (!focusCount && !secCount && !briefCount) {
+    if (!focusCount && !secCount) {
       var empty = document.createElement('div');
       empty.className = 'rail-ctx-title';
       empty.textContent = _t('dashboard.customize.empty', 'No widgets available');

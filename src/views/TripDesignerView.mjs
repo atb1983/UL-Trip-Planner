@@ -722,12 +722,12 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
     </div>
-    <div class="td-env-head-right">
-      <span class="ic ic-muted" data-bind="env-date-label">—</span>
+    <span class="td-env-head-right">
       <button type="button" class="td-env-toggle" id="td-env-toggle" aria-expanded="true" aria-label="Toggle conditions preview" aria-controls="td-env-content">
         <span class="td-env-toggle-ico" aria-hidden="true">▾</span>
       </button>
-    </div>
+      <span class="ic ic-muted" data-bind="env-date-label">—</span>
+    </span>
   </div>
   <div class="td-env-content" id="td-env-content" role="region" aria-label="Conditions details">
 
@@ -10224,6 +10224,26 @@ if (typeof window !== 'undefined') {
   // Reset/new trips; only editable via the ✏️ Custom pack panel.
   window.TripDesignerView.renderCustomActivityOpt = tdRenderCustomActivityOpt;
   window.TripDesignerView.applyCustomActivity = tdApplyCustomActivity;
+
+  // Environment Preview helpers (v2 Conditions card) — exposed on window
+  // so the generated bundle can call them from classic script context.
+  window.tdRefreshEnvironmentPreview = tdRefreshEnvironmentPreview;
+  window.tdEnvRenderDayStrip = tdEnvRenderDayStrip;
+  window.tdEnvRenderBestTimes = tdEnvRenderBestTimes;
+  window.tdEnvRenderFreshness = tdEnvRenderFreshness;
+  window.tdEnvRenderLocationSelector = tdEnvRenderLocationSelector;
+  window.tdEnvRenderRisks = tdEnvRenderRisks;
+  window.tdWireEnvRefresh = tdWireEnvRefresh;
+  window.tdEnvComputeBestTimes = tdEnvComputeBestTimes;
+  window.tdEnvGradeValue = tdEnvGradeValue;
+  window.tdEnvDeriveRisks = tdEnvDeriveRisks;
+  window.tdComputeSunTimes = tdComputeSunTimes;
+  window.tdRemainingDaylightMinutes = tdRemainingDaylightMinutes;
+  window.tdFormatRemainingDaylight = tdFormatRemainingDaylight;
+  window.tdWeatherLive = tdWeatherLive;
+  window.tdWeatherDemoReason = tdWeatherDemoReason;
+  window.tdResolveDemoWeather = tdResolveDemoWeather;
+  window.tdI18nText = tdI18nText;
 
   // P2.10 PR-N: Trip Designer no longer hijacks the canvas slot. DashboardView
   // is the sole canvas owner. TripDesignerView listens for shellMode.onChange
