@@ -385,7 +385,7 @@ function atTripWindowDays(days, draft) {
 }
 
 // Human trip-window label for the score/insights badges — e.g. a 3-day trip
-// starting Aug 23 reads “Aug 23 – Aug 25”. Single-day trips read “Aug 23”.
+// starting Aug 23 reads "Aug 23 06:00 – Aug 25 18:00". Single-day trips read "Aug 23 06:00 – 18:00".
 // Returns null when the draft has no usable start date (badge stays hidden).
 function atTripRangeLabel(draft) {
   try {
@@ -397,15 +397,28 @@ function atTripRangeLabel(draft) {
     // start crossing a spring-forward must still land on the right
     // calendar day, not drift an hour off 86400000 arithmetic).
     var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (days - 1));
+    // End time defaults to 18:00 (end of day) rather than copying start time.
+    // This avoids "Aug 24 08:00 – 08:00" and matches the documented example.
+    end.setHours(18, 0, 0, 0);
     var fmt = function (d) {
       return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate();
     };
+    var fmtTime = function (d) {
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    };
     var nowYear = new Date().getFullYear();
     var withYear = start.getFullYear() !== nowYear;
+    var startTimeStr = fmtTime(start);
+    var endTimeStr = fmtTime(end);
     var label = fmt(start) + (withYear ? ' ' + start.getFullYear() : '');
     if (days > 1) {
-      label += ' – ' + fmt(end);
+      // Multi-day: "Aug 23 06:00 – Aug 25 18:00"
+      label += ' ' + startTimeStr + ' – ' + fmt(end);
       if (end.getFullYear() !== start.getFullYear()) label += ' ' + end.getFullYear();
+      label += ' ' + endTimeStr;
+    } else {
+      // Single-day: "Aug 23 06:00 – 18:00"
+      label += ' ' + startTimeStr + ' – ' + endTimeStr;
     }
     return label;
   } catch (_) { return null; }
@@ -1922,6 +1935,7 @@ function atHydrateOverview(canvas, draft) {
   var wxPluginOn = atIsPluginEnabled('weather');
   var insightsOn = atIsPluginEnabled('insights');
   var scoreRing = canvas.querySelector('#at-ov-score');
+  var scoreNum = canvas.querySelector('#at-ov-score-num');
   if (scoreRing) {
     // Trip Score is insights-owned (user request 2026-08): the hero ring
     // hides with the insights plugin off (same gate as the score widget).
@@ -1947,6 +1961,17 @@ function atHydrateOverview(canvas, draft) {
       scoreRing.style.setProperty('--color', ringColor);
       scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100');
     }
+  }
+  // Color-grade the numeric value inside the ring and add tooltip with
+  // evaluation result (mirrors ScoreFullWidget verdict/sub text).
+  if (scoreNum) {
+    var evalColor = score >= 80 ? 'var(--success,#10b981)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)');
+    scoreNum.style.color = evalColor;
+    var evalText = score >= 80 ? 'Well dialed — Strong readiness. No major concerns.'
+      : (score >= 60 ? 'Some caution needed — Good conditions, but review weather advisories.'
+      : 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.');
+    scoreRing.setAttribute('title', evalText);
+    scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100 — ' + evalText);
   }
   var wxEl = canvas.querySelector('#at-hero-weather');
   if (wxEl && wxEl.style) {
@@ -9248,14 +9273,20 @@ function globalUpdateTripUI(canvas) {
 
   // Hero timer interval: refresh every second when the trip is pre-deploy
   // (countdown) or active (countup). Stop on complete or unmount.
+  // Also refresh the deprecated pre-deploy banner so it appears dynamically
+  // while the trip view is open (not just on mount).
   atClearHeroTimerInterval();
   if (state === 'pre-deploy' || state === 'active') {
     if (typeof setInterval === 'function') {
       atHeroTimerInterval = setInterval(function () {
         try {
           var c = document.getElementById('shell-canvas');
-          if (c && c.contains(canvas)) atHydrateHeroTimer(canvas);
-          else atClearHeroTimerInterval();
+          if (c && c.contains(canvas)) {
+            atHydrateHeroTimer(canvas);
+            atUpdateDeprecatedBanner(canvas);
+          } else {
+            atClearHeroTimerInterval();
+          }
         } catch (_) { atClearHeroTimerInterval(); }
       }, 1000);
     }

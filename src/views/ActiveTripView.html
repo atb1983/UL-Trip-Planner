@@ -2496,6 +2496,42 @@
     line-height: 1.4;
   }
 
+  .ov-score-breakdown-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ov-score-breakdown-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: var(--surface-2, rgba(255,255,255,0.04));
+    border-radius: var(--radius-sm, 6px);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .ov-score-breakdown-toggle:hover {
+    background: var(--surface-3, rgba(255,255,255,0.08));
+    color: var(--text-primary);
+  }
+
+  .ov-score-breakdown-toggle:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .ov-score-breakdown-toggle-ico {
+    font-size: 10px;
+    line-height: 1;
+    transition: transform 0.15s ease;
+  }
+
   .ov-score-breakdown {
     display: flex;
     flex-direction: column;

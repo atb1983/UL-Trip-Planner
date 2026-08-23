@@ -615,7 +615,9 @@
       } else if (rtDed) {
         _fillReason(slotEl, 'at-insp-score-reason-r', (rtDed.why || 'Route pacing −' + rtDed.val) + ' → ' + routePct + '/100');
       } else {
-        _fillReason(slotEl, 'at-insp-score-reason-r', 'Route fits the planned pace → ' + routePct + '/100');
+        var actLabel = draft && draft.activity ? String(draft.activity).charAt(0).toUpperCase() + String(draft.activity).slice(1) : 'Activity';
+        var intensityLabel = draft && draft.intensity ? draft.intensity : 'moderate';
+        _fillReason(slotEl, 'at-insp-score-reason-r', 'Route pace fits daily ' + actLabel.toLowerCase() + ' capacity (' + intensityLabel + ' intensity) → ' + routePct + '/100');
       }
       // Safety — night exposure + headlamp + seasonal hazards.
       if (safetyCanScore === false) {
@@ -664,9 +666,10 @@
     } catch (_) {}
     // ── Color-graded verdict + category values ──────────────────
     // The corner alert is gone (user request): the verdict + sub lines
-    // already carry the advice. Instead the ring, the verdict line and
-    // every category value share one color scale — >=80 green, 60–79
-    // amber, <60 red — so risk reads at a glance.
+    // already carry the advice. Instead the ring, the verdict line,
+    // the main score value and every category value share one color
+    // scale — >=80 green, 60–79 amber, <60 red — so risk reads at a glance.
+    _setGradedColor(slotEl, 'at-insp-score-value', sc);
     _setGradedColor(slotEl, 'at-insp-score-verdict', sc);
     _setGradedColor(slotEl, 'at-insp-score-s1', weatherPct);
     _setGradedColor(slotEl, 'at-insp-score-s2', gearPct);

@@ -446,6 +446,15 @@
     setBind(slotEl, 'ov-scorecard-advice', advice);
     setBind(slotEl, 'ov-scorecard-sub', adviceSub);
 
+    // Color-grade the advice + sub to match the dial —
+    // >=80 success (green), 60-79 warning (amber), <60 critical (red).
+    // Child elements have explicit CSS colors, so set on each directly.
+    var leadColor = score >= 80 ? 'var(--success,#10b981)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)');
+    var adviceEl = slotEl.querySelector('.ov-scorecard-advice');
+    var subEl = slotEl.querySelector('.ov-scorecard-sub');
+    if (adviceEl && adviceEl.style) adviceEl.style.color = leadColor;
+    if (subEl && subEl.style) subEl.style.color = leadColor;
+
     // Trip-window badge (user request): the score covers ONLY the trip's
     // own range (start → start + duration) and the chip states it — same
     // range the Trip Insights & Warnings card shows. Hidden without a
