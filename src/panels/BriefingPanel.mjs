@@ -524,6 +524,41 @@ function _brEmergencyContact() {
   return { name: '', phone: '' };
 }
 
+// Active crew composition (humans + pets) — the same crew lists and
+// `type:'partner'` convention as TripPrepWidget.readCrewMembers, so the card
+// and the widget's crew-aware suggestions never disagree (spec §4.2 crew_pets
+// / crew_size rules).
+function _brCrewStats() {
+  var members = null;
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getCrewMembers === 'function') {
+      var m = window.appDataStore.getCrewMembers();
+      if (Array.isArray(m)) members = m;
+    }
+  } catch (_) {}
+  if (!members && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var list = [];
+      ['crew_explorers_list', 'crew_partners_list'].forEach(function (key) {
+        var raw = window.localStorage.getItem(key);
+        var parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) list = list.concat(parsed);
+      });
+      members = list;
+    } catch (_) {}
+  }
+  var humans = 0, pets = 0;
+  if (Array.isArray(members)) {
+    for (var i = 0; i < members.length; i++) {
+      var cm = members[i];
+      if (!cm || cm.isActive === false) continue;
+      if (cm.type === 'partner') pets++; else humans++;
+    }
+  }
+  return { humans: humans, pets: pets };
+}
+
 // ── Trip Prep readiness verdict ─────────────────────────────────────────
 // Mirrors TripPrepWidget.buildReadiness EXACTLY (5 pillars: Route & Timing,
 // Weather Window, Gear, Campsite Pitch, Crew & SOS; plugin-off pillars are
@@ -601,6 +636,15 @@ function _brTripPrepCompanionHtml(draft) {
   var gearTxt = gear.total > 0
     ? gear.packed + '/' + gear.total + ' pkd'
     : (phase === 'prep' ? 'Pack checklist' : '—');
+  // Crew cell (spec §10.2): reflects the real active crew composition —
+  // humans (canonical count semantics: configured humans ARE the crew) and
+  // pets — so the briefing card and the widget's crew-aware suggestions
+  // agree. Solo + no pets ⇒ no cell (keeps the card compact).
+  var crewStats = _brCrewStats();
+  var crewTxt = '';
+  if (crewStats.humans > 1 && crewStats.pets > 0) crewTxt = crewStats.humans + ' · ' + crewStats.pets + ' pet' + (crewStats.pets > 1 ? 's' : '');
+  else if (crewStats.humans > 1) crewTxt = String(crewStats.humans);
+  else if (crewStats.pets > 0) crewTxt = crewStats.pets + ' pet' + (crewStats.pets > 1 ? 's' : '');
 
   // Phase pill — same labels as TripPrepWidget (Idle / X% Ready / On Trail
   // / Completed).
@@ -635,6 +679,7 @@ function _brTripPrepCompanionHtml(draft) {
     +   blockerHtml
     +   '<div class="br-tp-grid">'
     +     '<div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🚀</span><span class="br-tp-lbl">Departs</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
+    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> Crew</span><strong class="br-tp-val">' + _brEsc(crewTxt) + '</strong></div>' : '')
     +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';

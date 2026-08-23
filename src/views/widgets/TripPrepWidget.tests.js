@@ -1251,6 +1251,39 @@ async function runTests() {
     sbOff.sandbox.window.mountTripPrepWidget(slotOff, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotOff._innerHTML.indexOf('tp-sug-pets') === -1,
       'adventureTeam off: pet card suppressed');
+
+    // (f) Dict path (production via globalT): {names}/{verb}/{n} interpolate —
+    //     never a literal placeholder (same trap as the {temp} regression).
+    const i18nDictPath = Object.assign({}, minimalI18nDict(), {
+      'dashboard.widget.tripPrep.sugCrewPetsNamed': {
+        en: '{names} {verb} on the trip — pack food, fresh water, and paw/heat protection.',
+        es: '{names} {verb} en el viaje — empaca comida y agua fresca.',
+      },
+      'dashboard.widget.tripPrep.sugCrewSize': {
+        en: 'Crew of {n} — scale water, food, and pack weight for everyone.',
+        es: 'Tripulación de {n} — escala agua y comida para todos.',
+      },
+    });
+    const lsDict = mkLs({ crew_partners_list: JSON.stringify([
+      { name: 'Koda', type: 'partner', isActive: true },
+    ]), crew_explorers_list: JSON.stringify([
+      { name: 'Alex', type: 'explorer', isActive: true }, { name: 'Sam', type: 'explorer', isActive: true },
+    ]) });
+    const sbDict = buildSandbox({ overrides: { i18nDict: i18nDictPath, localStorage: lsDict } });
+    vm.runInContext(stripEsm(mjsSrc), sbDict.sandbox);
+    const slotDict = buildMockSlot();
+    sbDict.sandbox.window.mountTripPrepWidget(slotDict, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    t.assert(slotDict._innerHTML.indexOf('Koda is on the trip') !== -1 &&
+      slotDict._innerHTML.indexOf('{names}') === -1 && slotDict._innerHTML.indexOf('{verb}') === -1,
+      'dict path: pet card interpolates the pet name + verb (no literal {names}/{verb})');
+    // Step the carousel to the crew card and verify the dict-driven count.
+    const nextDict = slotDict.querySelector('#tp-sug-next');
+    if (nextDict && nextDict._handlers && nextDict._handlers.click) {
+      (nextDict._handlers.click || []).forEach(function (fn) { fn({}); });
+    }
+    t.assert(slotDict._innerHTML.indexOf('Crew of 2') !== -1 &&
+      slotDict._innerHTML.indexOf('{n}') === -1,
+      'dict path: crew card interpolates the crew count (Crew of 2, no literal {n})');
   });
 
   await tester.group('Crew & SOS pillar is data-driven (readiness caps without an emergency contact)', (t) => {

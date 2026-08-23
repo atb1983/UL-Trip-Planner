@@ -262,6 +262,59 @@ async function runTests() {
       'clicking the gear pillar opens the GearPack full panel');
   });
 
+  await tester.group('crew pillar desc reflects the real crew composition (humans + pets)', (t) => {
+    const mkLs = (extra) => {
+      const store = Object.assign({ td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }) }, extra || {});
+      return {
+        _store: store,
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+    };
+
+    // (a) 2 humans + 1 pet → the pillar names both.
+    const sbA = buildSandbox({ overrides: { localStorage: mkLs({
+      crew_explorers_list: JSON.stringify([{ name: 'Alex', type: 'explorer', isActive: true }, { name: 'Sam', type: 'explorer', isActive: true }]),
+      crew_partners_list: JSON.stringify([{ name: 'Koda', type: 'partner', isActive: true }]),
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountTripPrepFull(slotA, {});
+    t.assert(slotA._innerHTML.indexOf('Crew of 2 · 1 pet · emergency contact ready.') !== -1,
+      'crew of 2 + 1 pet: pillar desc names both (Crew of 2 · 1 pet · emergency contact ready.)');
+
+    // (b) 2 humans, no pets → crew-of-N desc.
+    const sbB = buildSandbox({ overrides: { localStorage: mkLs({
+      crew_explorers_list: JSON.stringify([{ name: 'Alex', type: 'explorer', isActive: true }, { name: 'Sam', type: 'explorer', isActive: true }]),
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountTripPrepFull(slotB, {});
+    t.assert(slotB._innerHTML.indexOf('Crew of 2 synced · satellite emergency check ready.') !== -1,
+      'crew of 2: pillar desc carries the crew count (Crew of 2 synced …)');
+
+    // (c) 1 pet only → pet-on-the-trip desc.
+    const sbC = buildSandbox({ overrides: { localStorage: mkLs({
+      crew_partners_list: JSON.stringify([{ name: 'Koda', type: 'partner', isActive: true }]),
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountTripPrepFull(slotC, {});
+    t.assert(slotC._innerHTML.indexOf('Crew synced · 1 pet on the trip · satellite emergency check ready.') !== -1,
+      '1 pet: pillar desc names the trail partner on the trip');
+
+    // (d) No crew lists → neutral desc (no fabricated composition).
+    const sbD = buildSandbox({ overrides: { localStorage: mkLs({}) } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const slotD = buildMockSlot();
+    sbD.sandbox.window.mountTripPrepFull(slotD, {});
+    t.assert(slotD._innerHTML.indexOf('Crew synced · satellite emergency check ready.') !== -1 &&
+      slotD._innerHTML.indexOf('Crew of ') === -1 &&
+      slotD._innerHTML.indexOf('pet on the trip') === -1,
+      'no crew lists: neutral crew desc, no fabricated composition');
+  });
+
   await tester.group('plugin-disabled pillars render n/a rows (no button, no credit)', (t) => {
     const lsMock = {
       getItem: function (key) { return key === 'plugin_gearManager' ? 'false' : null; },

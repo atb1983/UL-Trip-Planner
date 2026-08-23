@@ -709,6 +709,8 @@ async function runTests() {
       if (draft) store['td_shell_designer_draft'] = draft;
       if (opts.gear) store['td_gear_checklist'] = opts.gear;
       if (opts.profile) store['td_user_profile'] = JSON.stringify(opts.profile);
+      if (opts.explorers) store['crew_explorers_list'] = JSON.stringify(opts.explorers);
+      if (opts.partners) store['crew_partners_list'] = JSON.stringify(opts.partners);
       const win = {
         localStorage: {
           getItem: (k) => (k in store ? store[k] : null),
@@ -826,6 +828,24 @@ async function runTests() {
         'hazards unacknowledged → readiness caps at 80% (identical to the widget)');
       t.assert(html.indexOf('Review serious hazards') !== -1,
         'hazards unacknowledged → blocker names the pending hazard review');
+    }
+
+    // (g) Crew configured (2 humans + 1 pet) → the card adds a Crew cell
+    //     naming the real composition; solo trips render no crew cell.
+    {
+      const win = loadPanel('BriefingPanel.mjs', mkWin(draftJson, {
+        explorers: [{ name: 'Alex', type: 'explorer', isActive: true }, { name: 'Sam', type: 'explorer', isActive: true }],
+        partners: [{ name: 'Koda', type: 'partner', isActive: true }],
+      }));
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('>👥<') !== -1 && html.indexOf('Crew') !== -1 && html.indexOf('2 · 1 pet') !== -1,
+        'crew configured → card shows the Crew cell with the real composition (2 · 1 pet)');
+    }
+    {
+      const win = loadPanel('BriefingPanel.mjs', mkWin(draftJson, {}));
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('2 · 1 pet') === -1 && html.indexOf('>👥<') === -1,
+        'solo trip → no Crew cell');
     }
   });
 
