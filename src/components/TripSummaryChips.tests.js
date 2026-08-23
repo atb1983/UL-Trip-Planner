@@ -162,7 +162,7 @@ tester.group('Group 3 — shared display formatters', function () {
   // Duration type labels mirror the Trip Designer vocabulary.
   tester.assertEq(TSC.formatDurationType(0.5).label, 'Quick Trip', 'sub-day → Quick Trip');
   tester.assertEq(TSC.formatDurationType(1).label, 'Day Trip', '1 day → Day Trip');
-  tester.assertEq(TSC.formatDurationType(2).label, 'Weekend Trip', '2 days → Weekend Trip');
+  tester.assertEq(TSC.formatDurationType(2).label, '2-Day Trip', '2 days → 2-Day Trip');
   tester.assertEq(TSC.formatDurationType(3).label, 'Multi-Day Trek', '3 days → Multi-Day Trek');
   tester.assertEq(TSC.formatDurationType(6).label, 'Extended Trek', '6 days → Extended Trek');
   tester.assertEq(TSC.formatDurationType(0), null, 'zero days → no type');
@@ -198,6 +198,28 @@ tester.group('Group 3 — shared display formatters', function () {
   tester.assertEq(TSC.formatStartBadge('not-a-date'), null, 'malformed start → null');
 });
 
+// ─── Group 3-B: start/range chip formatting ─────────────────────────────────
+tester.group('Group 3-B — start chip shows the trip range when a duration is set', function () {
+  // Multi-day trip (same month) → "Aug 14 – 16" (end day collapses the month).
+  tester.assertEq(TSC.formatStartRange('2026-08-14T06:00', 2), 'Aug 14 – 15', '2-day trip same month → Aug 14 – 15');
+  // Single-day / sub-day trip → collapses to just the start date.
+  tester.assertEq(TSC.formatStartRange('2026-08-14T06:00', 1), 'Aug 14', '1-day trip collapses to start date');
+  tester.assertEq(TSC.formatStartRange('2026-08-14T06:00', 0.5), 'Aug 14', 'sub-day trip collapses to start date');
+  // Range crossing into the next month keeps its own month prefix.
+  tester.assertEq(TSC.formatStartRange('2026-08-30T06:00', 3), 'Aug 30 – Sep 1', 'cross-month range keeps month prefix');
+  // No duration → falls back to the plain start date.
+  tester.assertEq(TSC.formatStartRange('2026-08-14T06:00'), 'Aug 14', 'no duration → plain start date');
+  tester.assertEq(TSC.formatStartRange(''), '', 'no date → empty');
+  // buildChipList feeds the start chip the range when durationDays is present.
+  const list = TSC.buildChipList({ startDate: '2026-08-14T06:00', durationDays: 3 });
+  const startChip = list.filter(function (i) { return i.key === 'start'; })[0];
+  tester.assert(startChip && startChip.label.indexOf('–') !== -1, 'start chip carries a range when a duration is present (got "' + (startChip && startChip.label) + '")');
+  // Without durationDays the start chip stays a single date.
+  const plain = TSC.buildChipList({ startDate: '2026-08-14T06:00' });
+  const plainStart = plain.filter(function (i) { return i.key === 'start'; })[0];
+  tester.assertEq(plainStart.label, 'Aug 14', 'start chip is a single date without a duration');
+});
+
 // ─── Group 4: syncChips hydration ────────────────────────────────────────────
 
 tester.group('Group 4 — syncChips hydrates chips in place + hides empty ones', function () {
@@ -229,7 +251,7 @@ tester.group('Group 4 — syncChips hydrates chips in place + hides empty ones',
 
 // ─── Group 4-B: combined trip-type duration chip ────────────────────────────
 // User request: the AT hero duration chip carries the trip type with the
-// designer's td-rng-type green treatment — '⛺ Weekend Trip · 2d' instead of
+// designer's td-rng-type green treatment — '⛺ 2-Day Trip · 2d' instead of
 // the plain '⏱ 2d' pill. Opt-in via values.durationType.
 
 tester.group('Group 4-B — duration chip combines the trip type (td-rng-type)', function () {
@@ -241,7 +263,7 @@ tester.group('Group 4-B — duration chip combines the trip type (td-rng-type)',
     durationDays: 2,
     durationType: true,
   });
-  tester.assertEq(chips['duration']._txt, 'Weekend Trip · 2d', 'duration chip combines type + length (got "' + chips['duration']._txt + '")');
+  tester.assertEq(chips['duration']._txt, '2-Day Trip · 2d', 'duration chip combines type + length (got "' + chips['duration']._txt + '")');
   tester.assertEq(chips['duration']._ico, '⛺', 'duration chip icon is the type icon (got "' + chips['duration']._ico + '")');
   tester.assert(chips['duration'].classList.contains('td-rng-chip') && chips['duration'].classList.contains('td-rng-type'),
     'duration chip carries the td-rng-chip td-rng-type classes');

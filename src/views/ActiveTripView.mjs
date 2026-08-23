@@ -2313,11 +2313,17 @@ function _atBriefingT(key, fallback) {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
     var title = _atBriefingT('widget.title.notes', 'My Notes');
+    // Collapse/expand toggle (user request): a canonical ▾/▸ head switch
+    // hides the note body, persisted under td_at_brief_notes_visible
+    // (missing key = visible).
+    var toggleAria = _atBriefingT('widget.notes.toggle', 'Show or hide notes');
     var html = '<div class="at-brief-notes">'
       + '<div class="at-brief-notes-head"><span class="at-brief-notes-ico" aria-hidden="true">\u{1F4DD}</span>'
       + '<span class="at-brief-notes-title">' + escapeHtml(title) + '</span>'
       + '<span class="at-brief-notes-count">' + notes.length + '</span>'
-      + '</div>';
+      + '<button type="button" class="at-brief-notes-toggle" aria-expanded="true" aria-label="' + escapeHtml(toggleAria) + '" title="' + escapeHtml(toggleAria) + '">▾</button>'
+      + '</div>'
+      + '<div class="at-brief-notes-body">';
     if (!notes.length) {
       html += '<p class="at-brief-notes-empty">'
         + escapeHtml(_atBriefingT('widget.notes.emptyDesc', 'Add reminders or to-dos for this trip above.'))
@@ -2357,13 +2363,52 @@ function _atBriefingT(key, fallback) {
       }
       html += '</ul>';
     }
-    html += '</div>';
+    html += '</div></div>';
     // Briefing grid slot (main canvas)
     var gridHost = document.getElementById('slot-briefing-notes-at');
-    if (gridHost) gridHost.innerHTML = html;
+    if (gridHost) { gridHost.innerHTML = html; _wireBriefingNotesToggle(gridHost); }
     // Side panel (briefing panel)
     var sideHost = document.getElementById('at-side-briefing-content');
-    if (sideHost) sideHost.innerHTML = html;
+    if (sideHost) { sideHost.innerHTML = html; _wireBriefingNotesToggle(sideHost); }
+  }
+
+  // Collapse/expand wiring for the briefing My Notes section (user request):
+  // reads td_at_brief_notes_visible (missing key = visible), flips
+  // aria-expanded + the ▾/▸ glyph, and hides the body. Wired per host
+  // because the section renders in both the briefing grid slot and the
+  // side panel; stopPropagation keeps any parent tap handlers inert.
+  var AT_BRIEF_NOTES_KEY = 'td_at_brief_notes_visible';
+  function _wireBriefingNotesToggle(host) {
+    try {
+      if (!host || typeof host.querySelector !== 'function') return;
+      var sec = host.querySelector('.at-brief-notes');
+      var btn = sec && typeof sec.querySelector === 'function' ? sec.querySelector('.at-brief-notes-toggle') : null;
+      var body = sec && typeof sec.querySelector === 'function' ? sec.querySelector('.at-brief-notes-body') : null;
+      if (!btn || !body) return;
+      var stored = null;
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) stored = window.localStorage.getItem(AT_BRIEF_NOTES_KEY);
+      } catch (_) {}
+      var expanded = stored === null ? true : stored !== '0';
+      var apply = function (exp) {
+        if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
+        btn.textContent = exp ? '▾' : '▸';
+        body.hidden = !exp;
+      };
+      apply(expanded);
+      if (typeof btn.addEventListener === 'function') {
+        btn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          expanded = !expanded;
+          try {
+            if (typeof window !== 'undefined' && window.localStorage) {
+              window.localStorage.setItem(AT_BRIEF_NOTES_KEY, expanded ? '1' : '0');
+            }
+          } catch (_) { /* storage unavailable — state still applies in-memory */ }
+          apply(expanded);
+        });
+      }
+    } catch (_) { /* best-effort */ }
   }
 
   // Listen for real-time notes changes from NotesWidget/NotesFullWidget
@@ -2396,9 +2441,55 @@ function _atBriefingT(key, fallback) {
 // severe. Real severe conditions (freezing, high wind, heavy rain, heat)
 // surface as high-severity items on their own.
 
+// Weather-only advisory derivation — used when the Trip Insights plugin is
+// disabled (user request 2026-08): the factual weather-safety hazards
+// (wind/cold/rain/UV) must STILL trigger the stepper warning + review
+// flow independently, because they are core trip safety, not narrative
+// advisories. Mirrors the hero-chip thresholds (WX_THRESH) so the stepper,
+// review dialog, and deploy gate can never disagree with the hero. The
+// insights plugin only adds the narrative extras (lunar/seasonal/crew) on
+// top. Weather plugin off / no data → [] (nothing to acknowledge, the
+// Brief step auto-satisfies — same as the pre-existing insights-off state).
+function atDeriveWeatherOnlyAdvisories(draft) {
+  if (!draft) draft = {};
+  var out = [];
+  // Weather-plugin gate (same as the hero chips): without the weather
+  // plugin there is no forecast data to derive hazards from.
+  if (!atIsPluginEnabled('weather')) return out;
+  try {
+    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor) : null;
+    if (!ws || typeof ws.getWeatherData !== 'function') return out;
+    var wData = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+    var cur = (wData && wData.current) ? wData.current : null;
+    if (!cur) return out;
+    var wind = typeof cur.wind === 'number' ? cur.wind : 0;
+    var temp = typeof cur.temp === 'number' ? cur.temp : null;
+    var rain = typeof cur.rain === 'number' ? cur.rain : 0;
+    var uvi = typeof cur.uvi === 'number' ? cur.uvi : 0;
+    if (wind >= WX_THRESH.WIND) {
+      out.push({ icon: '🚩', title: 'High winds — gust risk on exposed ridges', sub: 'Sustained wind ' + Math.round(wind) + ' km/h exceeds the ' + WX_THRESH.WIND + ' km/h safety threshold.', severity: 'high' });
+    }
+    if (temp != null && temp <= WX_THRESH.COLD) {
+      out.push({ icon: '❄️', title: 'Cold snap — pack warm layers', sub: 'Temperature ' + Math.round(temp) + '°C is at or below the ' + WX_THRESH.COLD + '°C cold threshold.', severity: 'high' });
+    }
+    if (rain >= WX_THRESH.RAIN) {
+      out.push({ icon: '🌧️', title: 'Rain likely — pack the shell', sub: 'Rain probability ' + Math.round(rain) + '% exceeds the ' + WX_THRESH.RAIN + '% threshold.', severity: 'high' });
+    }
+    if (uvi >= WX_THRESH.UV) {
+      out.push({ icon: '☀️', title: 'High UV at altitude — use SPF 50+', sub: 'UV index ' + uvi + ' is at or above the ' + WX_THRESH.UV + ' exposure threshold.', severity: 'med' });
+    }
+  } catch (_) { /* weather fetch failed — no weather hazards */ }
+  return out;
+}
+
 function atDeriveAdvisories(draft) {
   if (!draft) draft = {};
-  if (!atIsPluginEnabled('insights')) return [];
+  // Insights plugin OFF → only the factual weather hazards flow (user
+  // request): weather triggers the stepper + review flow independently;
+  // the insights plugin adds the narrative extras on top.
+  if (!atIsPluginEnabled('insights')) {
+    return atDeriveWeatherOnlyAdvisories(draft);
+  }
   // P-CANON: the Trip Insights & Warnings widget is the single source of
   // truth for the advisory list (weather/lunar/seasonal, all severity-
   // tagged). Every consumer — the review-hazards dialog, hero warning
@@ -7139,8 +7230,19 @@ function atHydrateHeaderFromDraft(canvas) {
   // Day chip: the trip day derived from draft.todayDay (defaults to 1,
   // same fallback as the Today card) — the hero Day badge lives in the
   // canonical chip row now (user request), not as a standalone Row-1 pill.
+  // User request: with a duration set, the badge reads "Day 1/2" (day /
+  // total days); when the duration is LESS than a day (quick loop) there
+  // is no day concept, so the badge is hidden entirely.
   var dayNum = draft && draft.todayDay != null ? draft.todayDay : 1;
-  atHydrateHeroStat(canvas, 'day', 'Day ' + dayNum);
+  var dayLabel = 'Day ' + dayNum;
+  if (draft && typeof draft.durationDays === 'number') {
+    if (draft.durationDays >= 1) {
+      dayLabel += '/' + Math.max(1, Math.round(draft.durationDays));
+    } else {
+      dayLabel = ''; // sub-day trip — no Day badge
+    }
+  }
+  atHydrateHeroStat(canvas, 'day', dayLabel);
   atHydrateHeroStat(canvas, 'intensity', intensityVal
     ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
   // Rich hero weather block (condition icon + hi/lo temps + summary +
@@ -7206,7 +7308,7 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
         durationDays: draft.durationDays,
         activityIcon: activityEmoji,
         // User request: the AT hero duration chip carries the trip type
-        // ('⛺ Weekend Trip · 2d') with the designer's td-rng-type green
+        // ('⛺ 2-Day Trip · 2d') with the designer's td-rng-type green
         // treatment instead of the plain '⏱ 2d' pill — one glance tells
         // both the type and the length.
         durationType: true
@@ -9977,6 +10079,8 @@ if (typeof window !== 'undefined') {
   window.atFormatSunHM = atFormatSunHM;
   // P4.4 — exports for advisory/trends/pitches hydrators.
   window.atDeriveAdvisories = atDeriveAdvisories;
+  // Weather-only advisory seam (insights-off path) — exported for tests.
+  window.atDeriveWeatherOnlyAdvisories = atDeriveWeatherOnlyAdvisories;
   // Hero BPW chip (mockup v2) — exported for tests.
   window.atHydrateHeroBpw = atHydrateHeroBpw;
   window.atHydrateHeroTools = atHydrateHeroTools;

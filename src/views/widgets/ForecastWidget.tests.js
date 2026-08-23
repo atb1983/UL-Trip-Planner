@@ -42,7 +42,15 @@ function stripEsm(source) {
     .replace(/^\s*export\s+/gm, '');
 }
 
-const source = fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8');
+// ForecastWidget imports the unified hazard helper (forecastDayHazard) from
+// WeatherTimelineWidget. The VM harness inlines the base module in place of
+// the import (same pattern as WeatherTimelineFullWidget.tests.js) so the
+// helper is REAL in tests — the per-day hazard badge runs the actual unified
+// WT_HAZ detection, not a stub.
+const baseSrc = fs.readFileSync(path.join(__dirname, 'WeatherTimelineWidget.mjs'), 'utf8')
+  .replace(/^\s*export\s*\{[\s\S]*?\}\s*;\s*$/m, '');
+const source = fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8')
+  .replace(/^import\s*\{[\s\S]*?\}\s*from\s*'[^']+'\s*;?\s*/m, baseSrc + '\n');
 
 function makeNode(slot, selector) {
   const node = {
@@ -146,6 +154,8 @@ function buildMockSlot() {
 function minimalI18n() {
   return {
     'widget.title.forecast': { en: 'Forecast', es: 'Pronóstico' },
+    'widget.title.forecastFull': { en: 'Forecast Detail', es: 'Detalle del Pronóstico' },
+    'widget.forecastFull.refresh': { en: 'Refresh forecast', es: 'Actualizar pronóstico' },
     'widget.forecast.status.live': { en: 'Live data', es: 'Datos en directo' },
     'widget.forecast.demo.badge': { en: 'Demo data', es: 'Datos de demo' },
     'widget.forecast.demo.location': { en: 'Set a home location to unlock your local forecast.', es: 'Define una ubicación para desbloquear tu pronóstico local.' },
@@ -209,6 +219,12 @@ const LIVE_WEATHER = {
   current: { temp: 17, condition: 'Clear' },
   days: [{ actualHigh: 19, actualLow: 9, start: { condition: 'Clear' }, hourly: [] }],
 };
+
+// Draft startDate uses the designer's LOCAL "YYYY-MM-DDTHH:MM" convention.
+function dateToLocalISO(d) {
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
 
 async function runTests() {
   const tester = new SimpleTester();
@@ -287,6 +303,94 @@ async function runTests() {
       'card background tap does NOT open the demo dialog');
   });
 
+  await tester.group('per-day hazard badge uses the unified red/yellow system', (t) => {
+    // User request: each forecast day shows a red/yellow warning icon when
+    // it has severe/medium hazards — same WT_HAZ detection as the timeline
+    // widgets (forecastDayHazard is inlined real from WeatherTimelineWidget).
+    const hazWeather = {
+      current: { temp: 17, condition: 'Clear' },
+      days: [
+        { // day 0: medium (rain 70, gusts 42, cold -1)
+          actualHigh: 19, actualLow: -1, weekday: 'Tue', start: { condition: 'Rain' },
+          hourly: [
+            { time: '08:00', slot: { temp: 8, rain: 70, wind: 42 } },
+            { time: '14:00', slot: { temp: 19, rain: 5, wind: 10 } },
+            { time: '05:00', slot: { temp: -1, rain: 0, wind: 8 } }
+          ]
+        },
+        { // day 1: severe (rain 90, gusts 60, cold -6)
+          actualHigh: 10, actualLow: -6, weekday: 'Wed', start: { condition: 'Storm' },
+          hourly: [
+            { time: '06:00', slot: { temp: -6, rain: 0, wind: 60 } },
+            { time: '12:00', slot: { temp: 4, rain: 90, wind: 25 } },
+            { time: '18:00', slot: { temp: 2, rain: 50, wind: 15 } }
+          ]
+        },
+        { // day 2: no hazards
+          actualHigh: 21, actualLow: 8, weekday: 'Thu', start: { condition: 'Clear' },
+          hourly: [
+            { time: '09:00', slot: { temp: 12, rain: 0, wind: 5 } },
+            { time: '15:00', slot: { temp: 21, rain: 0, wind: 8 } }
+          ]
+        }
+      ]
+    };
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: hazWeather });
+    // Day 0: yellow badge visible with a tooltip.
+    const haz0 = slot.querySelector('[data-bind="fc-haz-0"]');
+    t.assert(!!haz0 && haz0.hidden === false && haz0.classList.contains('yellow'),
+      'day 0 (medium) shows a yellow hazard badge');
+    t.assert(!!haz0 && /Heavy rain/.test(haz0.getAttribute('title') || ''),
+      'day 0 tooltip lists the detected hazard');
+    // Day 1: red badge.
+    const haz1 = slot.querySelector('[data-bind="fc-haz-1"]');
+    t.assert(!!haz1 && haz1.hidden === false && haz1.classList.contains('red'),
+      'day 1 (severe) shows a red hazard badge');
+    t.assert(!!haz1 && /Freezing low/.test(haz1.getAttribute('title') || ''),
+      'day 1 tooltip lists the freezing low hazard');
+    // Day 2: no badge.
+    const haz2 = slot.querySelector('[data-bind="fc-haz-2"]');
+    t.assert(!!haz2 && haz2.hidden === true, 'day 2 (clear) keeps the hazard badge hidden');
+    // Hero warning (user request): today (day 0, medium) shows the same
+    // unified yellow ⚠ on the hero strip + tints the rain sub line yellow.
+    const heroWarn = slot.querySelector('[data-bind="fc-hero-warn"]');
+    t.assert(!!heroWarn && heroWarn.hidden === false && heroWarn.classList.contains('yellow'),
+      'hero shows a yellow hazard warning when today has medium hazards');
+    t.assert(!!heroWarn && /Heavy rain/.test(heroWarn.getAttribute('title') || ''),
+      'hero warning tooltip lists the hazard + time');
+    const heroSub = slot.querySelector('[data-bind="fc-hero-sub"]');
+    t.assert(heroSub && /fc-rain-yellow/.test(heroSub.getAttribute('class') || ''),
+      'hero rain sub tints yellow for a medium hazard');
+    // Rain color-grading (user request): the day-card rain read tints with
+    // the day severity — yellow on day 0, red on day 1, default on day 2.
+    const rain0 = slot.querySelector('[data-bind="fc-rain-0"]');
+    const rain1 = slot.querySelector('[data-bind="fc-rain-1"]');
+    const rain2 = slot.querySelector('[data-bind="fc-rain-2"]');
+    t.assert(rain0 && /fc-rain-yellow/.test(rain0.getAttribute('class') || ''), 'day 0 rain tinted yellow');
+    t.assert(rain1 && /fc-rain-red/.test(rain1.getAttribute('class') || ''), 'day 1 rain tinted red');
+    t.assert(!(rain2 && /fc-rain-/.test(rain2.getAttribute('class') || '')), 'day 2 rain keeps the default color');
+    // No-hazard hero keeps the warning hidden.
+    const clearWeather = {
+      current: { temp: 20, condition: 'Clear' },
+      days: [{
+        actualHigh: 24, actualLow: 10, weekday: 'Fri', start: { condition: 'Clear' },
+        hourly: [{ time: '12:00', slot: { temp: 22, rain: 0, wind: 5 } }]
+      }]
+    };
+    const ctx2 = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
+    vm.runInContext(stripEsm(source), ctx2.sandbox);
+    const slot2 = buildMockSlot();
+    ctx2.sandbox.window.mountForecastWidget(slot2, { weather: clearWeather });
+    const heroWarn2 = slot2.querySelector('[data-bind="fc-hero-warn"]');
+    t.assert(!!heroWarn2 && heroWarn2.hidden === true, 'hero warning stays hidden on a clear day');
+  });
+
   await tester.group('configured key keeps live rendering path', (t) => {
     const context = buildSandbox({
       keyAvailable: true,
@@ -320,18 +424,49 @@ async function runTests() {
       'meta line shows an updated-at HH:MM time');
   });
 
-  await tester.group('full widget meta row (fcf-meta-row) has vertical padding', (t) => {
-    // User request: the full forecast's location · updated-at row needs a
-    // bit of top and bottom padding (was padding:0 2px — the text sat flush
-    // against the hero above and the metrics below).
+  await tester.group('full widget header meta: Updated line + ⟳ refresh button live in .w-h', (t) => {
+    // User request: the "Updated …" line moved from the body meta row into
+    // the header, right after the title, with a refresh button to its right
+    // (the .fcf-meta-row under the hero was removed).
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
-    const cssMatch = fullSrc.match(/\.fcf-meta-row\{[^}]*\}/);
-    t.assert(!!cssMatch, 'ForecastFullWidget defines the .fcf-meta-row rule');
-    const paddingMatch = cssMatch && cssMatch[0].match(/padding:([^;}]+)/);
-    t.assert(!!paddingMatch && paddingMatch[1].trim() !== '0 2px',
-      'fcf-meta-row has vertical padding (got "' + (paddingMatch ? paddingMatch[1] : 'none') + '")');
-    t.assert(!!paddingMatch && /\d+px 2px/.test(paddingMatch[1]),
-      'fcf-meta-row vertical padding is a real value like 6px 2px (got "' + (paddingMatch ? paddingMatch[1] : 'none') + '")');
+    t.assert(!/\.fcf-meta-row\{/.test(fullSrc), 'fcf-meta-row rule removed from the source');
+    t.assert(!/class=\"fcf-meta-row\"/.test(fullSrc), 'meta row markup removed from the body');
+    // Updated span + refresh button now render inside the header meta area,
+    // before the location/demo badge (shared _fcfHeaderMeta builder used by
+    // both the full render and the loading shell).
+    const hMatch = fullSrc.match(/function\s+_fcfHeaderMeta/);
+    t.assert(!!hMatch, 'header meta built by the shared _fcfHeaderMeta helper');
+    t.assert(/fcf-meta-right/.test(fullSrc) && /data-fcf-refresh="1"/.test(fullSrc),
+      'Updated line + refresh button markup exist');
+    // Refresh icon (user request): a crisp inline SVG (Feather-style
+    // circular arrows, currentColor-stroked, aria-hidden) replaces the
+    // blurry ⟳ text glyph — the button keeps its accessible label.
+    t.assert(/<svg class="fcf-refresh-ico"/.test(fullSrc) && /aria-hidden="true"/.test(fullSrc),
+      'refresh button carries an inline SVG icon (aria-hidden, not text)');
+    t.assert(/>⟳</.test(fullSrc) === false,
+      'bare ⟳ text glyph removed from the button');
+    t.assert(/\.fcf-refresh-btn \.fcf-refresh-ico\{display:block;?\}/.test(fullSrc),
+      'SVG icon CSS centers the glyph in the round button');
+    // Spinning state (user request): the ⟳ spins while re-fetching — the
+    // loading shell renders it spinning via _fcfHeaderMeta({ spinning:true }),
+    // and the click handler adds the class before the re-mount.
+    const spinCss = fullSrc.match(/\.fcf-refresh-btn\.spinning\{[^}]*\}/);
+    t.assert(!!spinCss && /animation:fcf-spin/.test(spinCss[0]),
+      'refresh button has a spinning state with the fcf-spin keyframe');
+    t.assert(/@keyframes\s+fcf-spin/.test(fullSrc),
+      'fcf-spin keyframes defined in the widget CSS');
+    t.assert(/spinning:\s*true/.test(fullSrc),
+      'loading shell renders the refresh button spinning');
+    t.assert(/classList\.add\('spinning'\)/.test(fullSrc),
+      'click handler adds the spinning class before the re-fetch');
+    // Refresh button carries the canonical round header action styling with
+    // the _forms.css leak neutralized (width auto / margin 0).
+    const btnMatch = fullSrc.match(/\.fcf-refresh-btn\{[^}]*\}/);
+    t.assert(!!btnMatch && /margin:0/.test(btnMatch[0]) && /width:24px/.test(btnMatch[0]),
+      'refresh button CSS neutralizes the legacy button leak');
+    // The canonical refresh hook is exposed for the ⋯ menu + ChromeMounts.
+    t.assert(/refreshForecastFullWidget/.test(fullSrc),
+      'refreshForecastFullWidget hook defined + exported');
   });
 
   await tester.group('full widget trend wrap (fcf-trend-wrap) has top padding', (t) => {
@@ -344,6 +479,91 @@ async function runTests() {
     const paddingMatch = cssMatch && cssMatch[0].match(/padding:([^;}]+)/);
     t.assert(!!paddingMatch && /^14px 10px 10px$/.test((paddingMatch[1] || '').trim()),
       'fcf-trend-wrap has a taller top padding (14px 10px 10px, got "' + (paddingMatch ? paddingMatch[1] : 'none') + '")');
+  });
+
+  await tester.group('full widget hazards section + trip-range highlight', (t) => {
+    // User request: the FULL forecast shows a per-day hazards section (with
+    // the hazard time) using the unified red/yellow system, plus the same
+    // trip day-range highlight as the compact widget.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    t.assert(fullSrc.indexOf("import { _buildDemoWeather, _readTripWindow } from '/js/widgets/ForecastWidget.mjs'") !== -1,
+      'full widget imports the shared trip-window resolver (_readTripWindow)');
+    t.assert(fullSrc.indexOf("import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs'") !== -1,
+      'full widget imports the unified hazard helper (forecastDayHazard)');
+    t.assert(/function _buildHazards/.test(fullSrc), 'full widget defines the hazards-section builder');
+    t.assert(/function _wireHazards/.test(fullSrc), 'full widget wires the hazard tap actions');
+    t.assert(/function _scheduleForecastReminder/.test(fullSrc), 'full widget schedules reminders via NotificationCenter');
+    t.assert(/function _addForecastToCalendar/.test(fullSrc), 'full widget adds hazards to the calendar');
+    t.assert(/globalExecuteCalendarAdd/.test(fullSrc), 'calendar action uses the canonical globalExecuteCalendarAdd seam');
+    t.assert(/body \+= _buildHazards\(wx\);/.test(fullSrc), 'hazards section is appended to the panel body');
+    // Per-day unified red/yellow rows with the hazard time + actions.
+    t.assert(/\.fcf-haz-item\{[^}]*\}/.test(fullSrc), 'hazard row CSS shipped (fcf-haz-item)');
+    t.assert(/\.fcf-haz-item\.red\{/.test(fullSrc), 'severe hazards get the red variant');
+    t.assert(/fcf-haz-time/.test(fullSrc), 'hazard rows carry the time');
+    t.assert(/data-fcf-haz-remind/.test(fullSrc) && /data-fcf-haz-cal/.test(fullSrc),
+      'hazard rows expose Remind + Add-to-calendar actions');
+    // Trip-range highlight on the day rows (same green tint + chip).
+    t.assert(/fcf-day-row\.trip\{/.test(fullSrc), 'day-row trip tint CSS shipped');
+    t.assert(/fcf-trip-chip/.test(fullSrc), 'trip chip shipped in the day head');
+    t.assert(/\(inTrip \? '<span class=\"fcf-trip-chip\"/.test(fullSrc), 'trip chip renders on in-range day rows');
+    // Day-row hazard tint + chip (user request): the panel highlights the
+    // rows with warnings and shows the hazard time on the row itself.
+    t.assert(/haz-yellow/.test(fullSrc) && /haz-red/.test(fullSrc),
+      'day rows get the yellow/red hazard tint classes');
+    t.assert(/\.fcf-day-haz\{/.test(fullSrc), 'day-row hazard chip CSS shipped (fcf-day-haz)');
+    t.assert(/fcf-day-haz\s*\+\s*\(firstTime/.test(fullSrc) || /firstTime\s*\?\s*' <b>'/.test(fullSrc),
+      'day-row hazard chip shows the hazard time');
+    t.assert(fullSrc.indexOf("' fc-rain-'") !== -1 || /fc-rain-' \+ haz\.severity/.test(fullSrc),
+      'day-row rain read color-grades with the hazard severity');
+    t.assert(/\.fcf-day-rain\.fc-rain-red\{/.test(fullSrc) && /\.fcf-day-rain\.fc-rain-yellow\{/.test(fullSrc),
+      'rain red/yellow color-grade CSS shipped');
+    // Demo pre-check (user request: hazards missing in Forecast Detail):
+    // with the provider key unavailable the panel renders the shared demo
+    // forecast (same per-location scenario as the compact widget — which
+    // can carry hazards) instead of fetching the server's 'clear' mock.
+    t.assert(/function _isWeatherDemo/.test(fullSrc),
+      'full widget defines the demo-mode pre-check (_isWeatherDemo)');
+    t.assert(/if \(_isWeatherDemo\(\)\)/.test(fullSrc),
+      'mount pre-checks demo mode before the RPC fetch');
+  });
+
+  await tester.group('full widget demo pre-check: no-key renders demo without fetching', (t) => {
+    // User request: the Forecast Detail panel showed no hazards while other
+    // surfaces did — the panel fetched the server's 'clear' mock (never a
+    // hazard) when the provider key was unavailable. It now mirrors the
+    // compact widget: no key → shared demo forecast (same scenario
+    // resolution → same hazards), no RPC.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const loc = JSON.stringify({ lat: 40.4, lon: -3.7 });
+    // (a) No key → demo pre-check short-circuits before cachedRpc.
+    const ctxDemo = buildSandbox({ keyAvailable: false, storage: { user_location_coords: loc } });
+    // Full widget imports _buildDemoWeather/_readTripWindow from the compact
+    // widget — inline the compact source (timeline module inside) so the demo
+    // render runs the REAL builders instead of a stripped-import ReferenceError.
+    vm.runInContext(stripEsm(source), ctxDemo.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctxDemo.sandbox);
+    ctxDemo.sandbox.window.cachedRpc = function () {
+      ctxDemo.calls.push({ type: 'rpc' });
+      return Promise.resolve({ current: {}, days: [] });
+    };
+    const slotD = buildMockSlot();
+    ctxDemo.sandbox.window.mountForecastFull(slotD, {});
+    t.assert(!ctxDemo.calls.some((c) => c.type === 'rpc'),
+      'no key: mount renders the demo forecast without fetching');
+    t.assert(slotD.innerHTML.indexOf('Demo data') !== -1,
+      'no key: gold demo badge rendered');
+    // (b) Key present → the live fetch path is used.
+    const ctxLive = buildSandbox({ keyAvailable: true, storage: { user_location_coords: loc } });
+    vm.runInContext(stripEsm(source), ctxLive.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctxLive.sandbox);
+    ctxLive.sandbox.window.cachedRpc = function () {
+      ctxLive.calls.push({ type: 'rpc' });
+      return Promise.resolve({ current: {}, days: [] });
+    };
+    const slotL = buildMockSlot();
+    ctxLive.sandbox.window.mountForecastFull(slotL, {});
+    t.assert(ctxLive.calls.some((c) => c.type === 'rpc'),
+      'key present: mount fetches via cachedRpc');
   });
 
   await tester.group('Spanish demo copy is localized', (t) => {
@@ -386,6 +606,121 @@ async function runTests() {
     const tempEl = slotLive.querySelector('[data-bind="fc-hero-temp"]');
     t.assert((tempEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
       'hero temp carries the theme grade class (17° → fc-grade-mild)');
+  });
+
+  await tester.group('trip day-range: highlights in-window days + explains an outside start', (t) => {
+    // User request: the forecast highlights the trip's day range and tells
+    // the user when the start sits outside the forecast window.
+    // Build a synthetic 4-day forecast whose days carry dt timestamps so
+    // _readTripWindow can map them to calendar days.
+    const day0 = new Date();
+    day0.setHours(12, 0, 0, 0);
+    const dt = function (i) { return Math.floor(new Date(day0.getTime() + i * 86400000).getTime() / 1000); };
+    const TRIP_WEATHER = {
+      current: { temp: 17, condition: 'Clear' },
+      days: [0, 1, 2, 3].map(function (i) {
+        return { dt: dt(i), actualHigh: 18 + i, actualLow: 8 + i, start: { condition: 'Clear' }, hourly: [] };
+      }),
+    };
+    // Overlapping trip: start = now, duration 2 days → days 0 and 1 are in.
+    const overlapDraft = JSON.stringify({
+      origin: 'Mock City',
+      startDate: dateToLocalISO(day0),
+      durationDays: 2,
+    });
+    const ctxIn = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        td_shell_designer_draft: overlapDraft,
+      },
+    });
+    vm.runInContext(stripEsm(source), ctxIn.sandbox);
+    const slotIn = buildMockSlot();
+    ctxIn.sandbox.window.mountForecastWidget(slotIn, { weather: TRIP_WEATHER });
+    t.assert(slotIn.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
+      'day 0 (trip start) is highlighted as in-trip');
+    t.assert(slotIn.querySelector('[data-bind="fc-day-1"]').classList.contains('fc-day-trip'),
+      'day 1 (second trip day) is highlighted as in-trip');
+    t.assert(!slotIn.querySelector('[data-bind="fc-day-2"]').classList.contains('fc-day-trip'),
+      'day 2 (day after the last trip day) is NOT highlighted — range is start → last day, not start → next morning');
+    t.assert(!slotIn.querySelector('[data-bind="fc-day-3"]').classList.contains('fc-day-trip'),
+      'day 3 (after the trip) is NOT highlighted');
+    t.assert(slotIn.querySelector('[data-bind="fc-trip-0"]').hidden === false &&
+      slotIn.querySelector('[data-bind="fc-trip-0"]').textContent === 'Trip',
+      'in-trip day carries a Trip chip');
+    const noteIn = slotIn.querySelector('[data-bind="fc-trip-note"]');
+    t.assert(noteIn.hidden === false, 'trip note is visible when the forecast overlaps the trip');
+    t.assert(!noteIn.classList.contains('fc-trip-note--outside'),
+      'overlapping trip does NOT use the outside-warning style');
+    t.assert(/Trip:/.test(slotIn.querySelector('[data-bind="fc-trip-note-text"]').textContent || ''),
+      'note states the trip day range');
+
+    // Outside start: trip starts 10 days from now → all days unhighlighted
+    // + the amber outside note.
+    const far = new Date(day0.getTime() + 10 * 86400000);
+    const outsideDraft = JSON.stringify({
+      origin: 'Mock City',
+      startDate: dateToLocalISO(far),
+      durationDays: 1,
+    });
+    const ctxOut = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        td_shell_designer_draft: outsideDraft,
+      },
+    });
+    vm.runInContext(stripEsm(source), ctxOut.sandbox);
+    const slotOut = buildMockSlot();
+    ctxOut.sandbox.window.mountForecastWidget(slotOut, { weather: TRIP_WEATHER });
+    t.assert(!slotOut.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
+      'no day highlighted when the trip start is outside the forecast');
+    const noteOut = slotOut.querySelector('[data-bind="fc-trip-note"]');
+    t.assert(noteOut.hidden === false &&
+      noteOut.classList.contains('fc-trip-note--outside'),
+      'outside start shows the amber outside-warning note');
+
+    // No draft → note hidden, no highlights.
+    const ctxNone = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), ctxNone.sandbox);
+    const slotNone = buildMockSlot();
+    ctxNone.sandbox.window.mountForecastWidget(slotNone, { weather: TRIP_WEATHER });
+    t.assert(slotNone.querySelector('[data-bind="fc-trip-note"]').hidden === true,
+      'no trip note when there is no draft');
+    t.assert(!slotNone.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
+      'no highlight without a draft');
+
+    // Quick trip (sub-day, e.g. a 2h loop): the range must collapse to the
+    // single start day — 'Trip day: August 23', NOT 'Trip: August 23 –
+    // August 24'. Matches the chip's formatStartRange (same-day → start
+    // only). User request: chip says 'Quick Trip · 2h' but the note read
+    // 'Trip: August 23 – August 24'.
+    const quickDraft = JSON.stringify({
+      origin: 'Mock City',
+      startDate: dateToLocalISO(day0),
+      durationDays: 2 / 24, // 2 hours
+    });
+    const ctxQuick = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        td_shell_designer_draft: quickDraft,
+      },
+    });
+    vm.runInContext(stripEsm(source), ctxQuick.sandbox);
+    const slotQuick = buildMockSlot();
+    ctxQuick.sandbox.window.mountForecastWidget(slotQuick, { weather: TRIP_WEATHER });
+    const quickNote = slotQuick.querySelector('[data-bind="fc-trip-note-text"]');
+    t.assert(quickNote && /^Trip day:/.test(quickNote.textContent || ''),
+      'quick trip note reads "Trip day: …" (single day), not a 2-day range');
+    t.assert(quickNote && !/–/.test(quickNote.textContent || ''),
+      'quick trip note has no en-dash range');
+    t.assert(!slotQuick.querySelector('[data-bind="fc-day-1"]').classList.contains('fc-day-trip'),
+      'quick trip highlights only the start day, not the next day');
   });
 
   await tester.group('unmount clears demo state and listeners', (t) => {

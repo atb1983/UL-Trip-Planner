@@ -8,7 +8,7 @@
  *
  * Tests:
  *   1. Module structure & registration (WeatherTimelineFull)
- *   2. Header chrome — view toggle (List ⇄ Timeline) + title
+ *   2. Header chrome — view toggle (Timeline ⇄ Graph)
  *   3. Day tabs (quick-trip tab hidden)
  *   4. List view — hazard banner + event rows (chronological, time rail)
  *   5. Timeline view — mode toggle, curve, scrub HUD, hourly strip
@@ -111,6 +111,9 @@ function createMockElement(tag) {
       if (selector === '#wtf-view-timeline') return this._viewTimeline || (this._viewTimeline = createMockElement('div'));
       if (selector === '#wtf-hazard') return this._hazard || (this._hazard = createMockElement('div'));
       if (selector === '#wtf-events') return this._events || (this._events = createMockElement('div'));
+      if (selector === '.wtf-filters') return this._filters || (this._filters = createMockElement('div'));
+      if (selector === '.wtf-filters-pop') return this._filtersPop || (this._filtersPop = createMockElement('div'));
+      if (selector === '.wtf-filters-trigger') return this._filtersTrig || (this._filtersTrig = createMockElement('button'));
       if (selector === '[data-wtf-haz-toggle]') return this._hazChip || (this._hazChip = createMockElement('button'));
       if (selector === '[data-bind="wt-demo-meta"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
       return null;
@@ -194,17 +197,26 @@ const tester = new SimpleTester();
     t.assert(registered['WeatherTimelineFull:meta'].pluginId === 'weather', 'Full widget meta declares the weather plugin');
   });
 
-  await tester.group('2. Header Chrome — view toggle + title', (t) => {
+  await tester.group('2. Header Chrome — full-width view toggle, no emoji/title', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineFull(slot);
 
     t.assert(slot.innerHTML.includes('weather-timeline-full-widget'), 'Rendered with weather-timeline-full-widget class');
+    // Titleless header (user request): no w-emoji, no visible w-title; the
+    // Timeline ⇄ Graph toggle spans the full header width.
+    t.assert(!slot.innerHTML.includes('w-emoji'), 'No emoji in the header');
+    t.assert(!/<span class="w-title"[^>]*>Timeline<\/span>/.test(slot.innerHTML),
+      'No visible Timeline title span in the header');
+    t.assert(slot.innerHTML.includes('wtf-sr-title'), 'Title kept as a visually-hidden span (accessible name)');
     t.assert(slot.innerHTML.includes('aria-labelledby="weather-timeline-full-title"'), 'Complies with BaseWidget ARIA labelledBy');
-    t.assert(slot.innerHTML.includes('Timeline'), 'Rendered title in header');
-    t.assert(slot.innerHTML.includes('wtf-view-toggle'), 'Header carries the List ⇄ Timeline view toggle');
+    t.assert(slot.innerHTML.includes('.wtf-view-toggle{display:flex;') && slot.innerHTML.includes('flex:1 1 auto'),
+      'View toggle is a flex child that grows to fill the header width');
+    t.assert(slot.innerHTML.includes('wtf-view-toggle'), 'Header carries the Timeline ⇄ Graph view toggle');
     t.assert(slot.innerHTML.includes('data-wtf-view="list"') && slot.innerHTML.includes('data-wtf-view="timeline"'),
       'View toggle has list + timeline buttons');
+    t.assert(slot.innerHTML.includes('>📋 Timeline<') && slot.innerHTML.includes('>📈 Graph<'),
+      'Toggle labels read Timeline (list view) + Graph (timeline view)');
     t.assert(slot.innerHTML.includes('wtf-body'), 'Body wrapper present');
   });
 
@@ -406,6 +418,226 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('Depart now'), 'Past depart re-pins to a "Depart now" row');
     t.assert(!slot.innerHTML.includes('Recommended depart'), 'No "Recommended depart" row when the planned time is past');
     t.assert(!slot.innerHTML.includes('wtf-phase-label">🌅'), 'No pre-dawn phase when its events are all in the past');
+  });
+
+  await tester.group('7c. Condensed row-filter pills toggle event categories in the list view', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineFull(slot); // DEFAULT_MULTI_DAY: day 1 has 3 hazards
+
+    t.assert(slot.innerHTML.includes('wtf-filters'), 'Filter pill row renders');
+    t.assert((slot.innerHTML.match(/data-wtf-filter=/g) || []).length === 4,
+      'Four condensed filter pills render (hazards / start-return / sun / weather)');
+    t.assert(slot.innerHTML.indexOf('aria-pressed="true"') !== -1, 'Pills default to ON (aria-pressed=true)');
+
+    t.assert(slot.innerHTML.includes('Heaviest rain'), 'precondition: hazard (rain) row present in the list');
+    t.assert(slot.innerHTML.includes('Recommended depart'), 'precondition: start suggestion row present');
+
+    // Toggle the Hazards pill off → hazard rows + banner leave, suggestions stay.
+    const hazPill = createMockElement('button');
+    hazPill.setAttribute('data-wtf-filter', 'hazard');
+    hazPill.closest = (sel) => (sel === '[data-wtf-filter]' ? hazPill : null);
+    slot._filters.trigger('click', { target: hazPill });
+    t.assert(hazPill.getAttribute('aria-pressed') === 'false', 'hazard pill flips to aria-pressed=false');
+    const afterHaz = slot.querySelector('#wtf-events').innerHTML;
+    // Hazard rows carry .warn-row; non-hazard rain rows (days with rain < 60%)
+    // are weather rows and stay — only the warn-row set must be gone.
+    t.assert(afterHaz.indexOf('warn-row') === -1, 'hazards off: every hazard (warn) row removed');
+    t.assert(afterHaz.indexOf('Recommended depart') !== -1, 'hazards off: start suggestion still shown');
+    t.assert(slot.querySelector('#wtf-hazard').innerHTML.indexOf('hazards detected') === -1,
+      'hazards off: hazard banner hidden');
+
+    // Toggle the Start/Return pill off → suggestion rows leave, weather stays.
+    const sugPill = createMockElement('button');
+    sugPill.setAttribute('data-wtf-filter', 'suggestion');
+    sugPill.closest = (sel) => (sel === '[data-wtf-filter]' ? sugPill : null);
+    slot._filters.trigger('click', { target: sugPill });
+    const afterSug = slot.querySelector('#wtf-events').innerHTML;
+    t.assert(afterSug.indexOf('Recommended depart') === -1, 'suggestions off: depart row removed');
+    t.assert(afterSug.indexOf('Heaviest rain') !== -1, 'suggestions off: hazard rows unaffected (already hidden)');
+
+    // Toggle the Sun pill off → sunrise/sunset rows leave.
+    const sunPill = createMockElement('button');
+    sunPill.setAttribute('data-wtf-filter', 'sun');
+    sunPill.closest = (sel) => (sel === '[data-wtf-filter]' ? sunPill : null);
+    slot._filters.trigger('click', { target: sunPill });
+    const afterSun = slot.querySelector('#wtf-events').innerHTML;
+    t.assert(afterSun.indexOf('Dawn / sunrise') === -1, 'sun off: sunrise row removed');
+    t.assert(afterSun.indexOf('Dusk / sunset') === -1, 'sun off: sunset row removed');
+  });
+
+  await tester.group('7d. Hover popover: Remind me (plugin-gated) + Add to calendar', (t) => {
+    // Future day (Fri ≠ today's weekday so no past-filtering; Sep 25 2026 is
+    // always in the future relative to the suite's runtime).
+    const popDay = {
+      1: {
+        date: 'Day 1 · Fri, Sep 25',
+        dawn: '05:42', dusk: '20:09',
+        departTime: '06:30', campTime: '18:15',
+        coldest: { temp: '4.0°C', time: '05:30', label: 'Dawn' },
+        hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
+        hours: Array.from({ length: 24 }, (_, i) => ({
+          h: (i < 10 ? '0' : '') + i, t: 6 + i * 0.6, r: (i % 4) * 5, g: 8 + (i % 3)
+        }))
+      }
+    };
+    const mkAct = (attrs, closestSel) => {
+      const b = createMockElement('button');
+      Object.keys(attrs).forEach((k) => b.setAttribute(k, attrs[k]));
+      b.closest = (sel) => (sel === closestSel ? b : null);
+      return b;
+    };
+
+    // (a) Notifications plugin NOT ready → popover shows only Add to calendar.
+    const sbA = runSandbox();
+    const slotA = createMockElement('div');
+    sbA.sandbox.mountWeatherTimelineFull(slotA, { multiDayData: popDay });
+    t.assert(slotA.innerHTML.includes('wtf-row-pop'), 'future event rows carry the hover popover');
+    t.assert(slotA.innerHTML.includes('data-wtf-cal="1"'), 'popover offers Add to calendar');
+    t.assert(slotA.innerHTML.indexOf('data-wtf-remind=') === -1,
+      'no Remind action when the notifications plugin is unavailable');
+
+    // (b) Calendar action routes to the canonical globalExecuteCalendarAdd seam.
+    const calCalls = [];
+    const sbB = runSandbox({
+      globalExecuteCalendarAdd: function (btn, name, dateStr, meta) { calCalls.push({ name: name, dateStr: dateStr, meta: meta }); },
+      globalShowToast: function () {}
+    });
+    const slotB = createMockElement('div');
+    sbB.sandbox.mountWeatherTimelineFull(slotB, { multiDayData: popDay });
+    const calBtn = mkAct({ 'data-wtf-cal': '1', 'data-wtf-cal-name': 'Recommended depart', 'data-wtf-cal-at': String(Date.now() + 3600000), 'data-wtf-cal-sub': 'Day 1 · 06:30' }, '.wtf-pop-act');
+    slotB.querySelector('#wtf-events').trigger('click', { target: calBtn, preventDefault: function () {}, stopPropagation: function () {} });
+    t.assert(calCalls.length === 1 && calCalls[0].name === 'Recommended depart',
+      'calendar action calls globalExecuteCalendarAdd with the event name');
+    t.assert(calCalls[0].meta && calCalls[0].meta.type === 'trek', 'calendar metadata carries the trek type');
+
+    // (c) Notifications plugin READY → popover adds the Remind action; clicking
+    //     it schedules via NotificationCenter and marks the button scheduled.
+    const scheduledCalls = [];
+    const sbC = runSandbox({
+      NotificationCenter: {
+        scheduleEvent: function (ev) { scheduledCalls.push(ev); return true; },
+        isEventScheduled: function () { return false; }
+      }
+    });
+    const slotC = createMockElement('div');
+    sbC.sandbox.mountWeatherTimelineFull(slotC, { multiDayData: popDay });
+    t.assert(slotC.innerHTML.includes('data-wtf-remind="1"'),
+      'Remind action renders when the notifications plugin is enabled');
+    const remindBtn = mkAct({
+      'data-wtf-remind': '1',
+      'data-wtf-notify-id': 'weather-timeline|Day 1 · Fri, Sep 25|06:30|Recommended depart',
+      'data-wtf-notify-at': String(Date.now() + 3600000),
+      'data-wtf-notify-title': 'Trekking event reminder: Recommended depart',
+      'data-wtf-notify-body': 'Day 1 · 06:30 — Start window opens'
+    }, '.wtf-pop-act');
+    slotC.querySelector('#wtf-events').trigger('click', { target: remindBtn, preventDefault: function () {}, stopPropagation: function () {} });
+    t.assert(scheduledCalls.length === 1, 'Remind action schedules one notification');
+    t.assert(scheduledCalls[0].icon === '⏰', 'scheduled notification carries the ⏰ icon');
+    t.assert(remindBtn.getAttribute('aria-pressed') === 'true' && remindBtn.classList.contains('scheduled'),
+      'remind button flips to the scheduled state after scheduling');
+
+    // (d) Plugin explicitly disabled (plugin_notifications=false) → no Remind.
+    const sbD = runSandbox({
+      NotificationCenter: {
+        scheduleEvent: function () { return true; },
+        isEventScheduled: function () { return false; }
+      },
+      localStorage: {
+        getItem: (k) => (k === 'plugin_notifications' ? 'false' : null),
+        setItem: function () {}, removeItem: function () {}
+      }
+    });
+    const slotD = createMockElement('div');
+    sbD.sandbox.mountWeatherTimelineFull(slotD, { multiDayData: popDay });
+    t.assert(slotD.innerHTML.indexOf('data-wtf-remind=') === -1,
+      'plugin disabled: Remind feature is not offered (calendar still present: ' + (slotD.innerHTML.indexOf('data-wtf-cal="1"') !== -1) + ')');
+    t.assert(slotD.innerHTML.includes('data-wtf-cal="1"'), 'plugin disabled: calendar action remains');
+  });
+
+  await tester.group('7e. Filter row is a ⋯ popover trigger (compact)', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineFull(slot);
+
+    const trig = slot.querySelector('.wtf-filters-trigger');
+    const pop = slot.querySelector('.wtf-filters-pop');
+    t.assert(/class="wtf-filters-trigger" aria-expanded="false" aria-haspopup="true"/.test(slot.innerHTML),
+      '⋯ trigger renders collapsed with popup semantics');
+    t.assert(trig && typeof trig.addEventListener === 'function', 'trigger element is wired for events');
+    t.assert(slot.innerHTML.includes('wtf-filters-pop') && slot.innerHTML.includes('wtf-filters-pop" role="group" aria-label="Show or hide timeline rows" hidden'),
+      'filter popover starts hidden');
+    t.assert((slot.innerHTML.match(/data-wtf-filter=/g) || []).length === 4,
+      'all four filter toggles live inside the popover');
+    t.assert(slot.innerHTML.includes('⋯'), 'compact ⋯ button label renders');
+    // The trigger lives in the header, right after the w-meta badge / hazard
+    // chip (user request: move wtf-filters to the right of w-meta warning).
+    // Use markup-only patterns — the <style> block contains the CSS selectors
+    // (e.g. .wtf-day-tab{) but never class=". The default mount shows the
+    // hazard chip; demo mode shows the w-meta warning badge — either must
+    // precede the trigger.
+    const trigMarkup = 'class="wtf-filters-trigger"';
+    const tabMarkup = 'class="wtf-day-tab';
+    const iTrig = slot.innerHTML.indexOf(trigMarkup);
+    const iBadge = Math.max(slot.innerHTML.indexOf('wt-haz-chip show'), slot.innerHTML.indexOf('w-meta warning'));
+    const iTab = slot.innerHTML.indexOf(tabMarkup);
+    t.assert(iTrig !== -1 && iBadge !== -1 && iTab !== -1, 'precondition: trigger, badge, and day tabs all render');
+    t.assert(iTrig > iBadge && iTrig < iTab,
+      'filter trigger sits after the w-meta badge / hazard chip and before the day tabs (header, not body)');
+    t.assert(iTrig < slot.innerHTML.indexOf('data-day='),
+      'filter trigger no longer renders below the day tabs');
+
+    // Open → close via the trigger.
+    trig.closest = (sel) => (sel === '.wtf-filters-trigger' ? trig : null);
+    slot._filters.trigger('click', { target: trig });
+    t.assert(trig.getAttribute('aria-expanded') === 'true' && pop.hidden === false,
+      'first trigger click opens the filter popover');
+    slot._filters.trigger('click', { target: trig });
+    t.assert(trig.getAttribute('aria-expanded') === 'false' && pop.hidden === true,
+      'second trigger click closes the filter popover');
+  });
+
+  await tester.group('7f. Warning severity: red tint for severe, orange for medium', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    const mkDay = function (rain, wind, cold) {
+      return {
+        date: 'Day 1 · Fri, Aug 21',
+        dawn: '05:42', dusk: '20:09',
+        departTime: '06:30', campTime: '18:15',
+        coldest: { temp: cold + '°C', time: '05:30', label: 'Dawn' },
+        hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
+        hours: [
+          { h: '00', t: 1, r: 0, g: 12 }, { h: '05', t: -2, r: 0, g: 16, extreme: 'cold' },
+          { h: '06', t: 1, r: 5, g: 18, depart: true }, { h: '12', t: 18, r: rain, g: 30 },
+          { h: '14', t: 21, r: rain, g: wind, extreme: 'hot' }, { h: '18', t: 11, r: 15, g: 22, camp: true }
+        ]
+      };
+    };
+    // Medium day: rain 60 (< 80 severe), gusts 40 (< 45), cold -2 (> -3) →
+    // orange only. The full rendered HTML lives in slot.innerHTML (the mock's
+    // #wtf-events element only fills after a filter re-render), so assert on
+    // the markup with class="..." patterns — the <style> block never contains
+    // class=".
+    sandbox.mountWeatherTimelineFull(slot, { multiDayData: { 1: mkDay(60, 40, -2) } });
+    t.assert(slot.innerHTML.indexOf('class="wtf-event-row warn-row"') !== -1,
+      'precondition: hazard rows render');
+    t.assert(slot.innerHTML.indexOf('class="wtf-event-row warn-row warn-row-red"') === -1 && slot.innerHTML.indexOf('class="wtf-ev-dot warn-red"') === -1,
+      'medium hazards: orange warn-row + orange dot, no red');
+    t.assert(slot.innerHTML.indexOf('class="wtf-ev-dot warn"') !== -1,
+      'medium hazards: orange warn dot renders');
+
+    // Severe day: rain 85 / gusts 50 / cold -5 → red tint on rows + dots.
+    const slot2 = createMockElement('div');
+    sandbox.mountWeatherTimelineFull(slot2, { multiDayData: { 1: mkDay(85, 50, -5) } });
+    t.assert(slot2.innerHTML.indexOf('class="wtf-event-row warn-row warn-row-red"') !== -1 && slot2.innerHTML.indexOf('class="wtf-ev-dot warn-red"') !== -1,
+      'severe hazards: reddish warn-row-red + red dots render');
+    t.assert((slot2.innerHTML.match(/class="wtf-ev-dot warn-red"/g) || []).length >= 3,
+      'all three severe events carry the red warn-red dot');
+    t.assert(slot2.innerHTML.indexOf('class="wtf-event-row warn-row warn-row-red"') !== -1,
+      'severe row markup carries both warn-row and warn-row-red');
+    t.assert(slot2.innerHTML.includes('.wtf-event-row.warn-row-red{'),
+      'warn-row-red CSS shipped with the widget');
   });
 
   await tester.group('8. Unmount Cleanup', (t) => {

@@ -31,6 +31,15 @@ var WT_CSS = ''
   // ── Mini body: sparkline stage + stat row ──────────────────────────
   + '.wt-mini-body{display:flex;flex-direction:column;gap:8px;margin-top:2px;}'
   + '[data-widget-state="mini"] .wt-mini-body{display:none!important;}'
+  // ── Mini day tabs (multi-day trips): condensed D1 · Fri switcher ──
+  // Same condensed format + button reset (legacy _forms.css leak) as the
+  // full widget's .wtf-day-tabs.
+  + '.wt-mn-tabs{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding:0 2px;}'
+  + '.wt-mn-tab{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:9px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;background:rgba(255,255,255,0.03);border:1px solid var(--border-strong,rgba(255,255,255,0.13));color:var(--text-secondary,#94a3b8);width:auto;margin:0;flex:0 0 auto;box-sizing:border-box;transition:all 0.15s ease;}'
+  + '.wt-mn-tab:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc);}'
+  + '.wt-mn-tab.active{background:rgba(6,182,212,0.18);border-color:var(--accent,#06b6d4);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,0.18);}'
+  + '.wt-mn-tab .day-dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:0.7;}'
+  + '.wt-mn-tab:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
   + '.mn-stage{position:relative;height:64px;background:linear-gradient(180deg,rgba(255,255,255,0.045) 0%,rgba(255,255,255,0.012) 100%),var(--bg-elevated,#162033);border:1px solid var(--border-strong,rgba(255,255,255,0.13));border-radius:var(--radius-sm,8px);overflow:hidden;display:none;}'
   + '.mn-svg{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;}'
   + '.mn-band{position:absolute;top:0;bottom:0;z-index:2;background:linear-gradient(180deg,rgba(16,185,129,0.13) 0%,rgba(6,182,212,0.04) 100%);border-left:2px dashed var(--success-border,rgba(16,185,129,0.35));border-right:2px dashed var(--purple-border,rgba(168,85,247,0.35));pointer-events:none;transition:left 0.3s ease,width 0.3s ease;}'
@@ -42,6 +51,13 @@ var WT_CSS = ''
   + '.mn-readout{position:absolute;top:5px;right:6px;font-family:var(--font-mono,monospace);font-size:9px;font-weight:700;color:var(--text-primary,#f8fafc);background:rgba(0,0,0,0.72);padding:2px 7px;border-radius:99px;z-index:5;pointer-events:none;}'
   + '.mn-readout[hidden]{display:none;}'
   + '.mn-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}'
+  + '.mn-stats[hidden]{display:none!important;}'
+  // Stats-row visibility switch (header action, persisted) — mirrors the
+  // Forecast trend toggle pattern. The base .widget-action-btn is the
+  // canonical round header icon button; these overrides only add the off
+  // state + neutralize the legacy _forms.css button margin leak.
+  + '.wt-stats-toggle{margin:0;padding:0;box-sizing:border-box;min-width:24px;min-height:24px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}'
+  + '.wt-stats-toggle[aria-checked="false"]{opacity:0.5;border-color:rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-tertiary,#64748b);box-shadow:none;}'
   + '.mn-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:7px;background:rgba(255,255,255,0.02);min-width:0;}'
   + '.mn-stat i{font-style:normal;font-size:12px;line-height:1;}'
   + '.mn-stat b{font-family:var(--font-mono,monospace);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);}'
@@ -63,14 +79,50 @@ var WT_CSS = ''
   + '.mn-next-list{display:flex;flex-direction:column;gap:3px;min-width:0;}'
   + '.mn-next-row{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;border:1px solid var(--border-mockup,rgba(255,255,255,0.06));background:rgba(255,255,255,0.015);min-width:0;}'
   + '.mn-next-time{font-family:var(--font-mono,monospace);font-size:9.5px;font-weight:700;color:var(--text-accent,#22d3ee);flex-shrink:0;font-variant-numeric:tabular-nums;}'
+  // Day chip on each pager row — same condensed day format as the full
+  // widget's day separators/tabs (user request: add the day to the rows).
+  + '.mn-next-day{font-family:var(--font-mono,monospace);font-size:8px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;color:var(--text-tertiary,#64748b);background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:5px;padding:1px 5px;flex-shrink:0;}'
   + '.mn-next-ico{font-size:11px;line-height:1;flex-shrink:0;}'
   + '.mn-next-txt{font-size:10.5px;font-weight:600;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}'
+  // Rail dot per row — same as the full widget's .wtf-ev-dot family so the
+  // mini mirrors the full timeline's event-dot visual language (user
+  // request): red pulsing warn dot on hazard rows, colored dot otherwise.
+  + '.wtf-ev-dot-rail{display:inline-flex;align-items:center;flex-shrink:0;}'
+  + '.wtf-ev-dot{position:relative;z-index:1;align-self:center;width:9px;height:9px;border-radius:50%;background:var(--text-tertiary,#64748b);border:2px solid var(--bg-card,#111a2e);box-shadow:0 0 6px rgba(0,0,0,0.5);flex-shrink:0;}'
+  + '.wtf-ev-dot.cyan{background:var(--accent,#06b6d4);}'
+  + '.wtf-ev-dot.cold{background:var(--ice,#38bdf8);}'
+  + '.wtf-ev-dot.hot{background:var(--warning,#f59e0b);}'
+  + '.wtf-ev-dot.rain{background:var(--ice,#38bdf8);}'
+  + '.wtf-ev-dot.wind{background:var(--purple,#a855f7);}'
+  + '.wtf-ev-dot.depart{background:var(--success,#10b981);}'
+  + '.wtf-ev-dot.camp{background:var(--purple,#a855f7);}'
+  + '.wtf-ev-dot.return{background:var(--success,#10b981);}'
+  // Dot severity mirrors the row tint: orange for medium, red pulse for
+  // severe (user request).
+  + '.wtf-ev-dot.warn{background:var(--warning,#f59e0b);box-shadow:0 0 8px rgba(245,158,11,0.7);}'
+  + '.wtf-ev-dot.warn-red{background:var(--critical,#ef4444);box-shadow:0 0 10px rgba(239,68,68,0.8);animation:wtf-warn-pulse 2.4s ease-in-out infinite;}'
+  + '@keyframes wtf-warn-pulse{0%,100%{box-shadow:0 0 6px rgba(239,68,68,0.5);}50%{box-shadow:0 0 13px rgba(239,68,68,0.95);}}'
   + '.mn-next-row.pin-depart{border-color:rgba(16,185,129,0.28);background:rgba(16,185,129,0.07);}'
   + '.mn-next-row.pin-depart .mn-next-time{color:var(--success,#10b981);}'
   + '.mn-next-row.pin-camp{border-color:rgba(168,85,247,0.28);background:rgba(168,85,247,0.07);}'
   + '.mn-next-row.pin-camp .mn-next-time{color:var(--purple,#a855f7);}'
   + '.mn-next-row.pin-return{border-color:rgba(16,185,129,0.28);background:rgba(16,185,129,0.07);}'
   + '.mn-next-row.pin-return .mn-next-time{color:var(--success,#10b981);}'
+  // Hazard rows in the pager get the same amber treatment as the full
+  // widget's .warn-row (user request: highlight hazards as the full widget
+  // does) — amber tint + warning clock for MEDIUM warnings; severe warnings
+  // get the reddish .warn-red tint instead (user request: red for severe,
+  // orange for medium).
+  + '.mn-next-row.warn{border-color:rgba(245,158,11,0.32);background:linear-gradient(90deg,rgba(245,158,11,0.12) 0%,transparent 70%);}'
+  + '.mn-next-row.warn .mn-next-time{color:var(--warning,#f59e0b);}'
+  + '.mn-next-row.warn .mn-next-txt{color:rgba(253,230,190,0.95);}'
+  + '.mn-next-row.warn-red{border-color:rgba(239,68,68,0.4);background:linear-gradient(90deg,rgba(239,68,68,0.16) 0%,transparent 70%);}'
+  + '.mn-next-row.warn-red .mn-next-time{color:var(--critical,#ef4444);}'
+  + '.mn-next-row.warn-red .mn-next-txt{color:rgba(254,205,205,0.98);}'
+  + '.mn-next-apply{flex-shrink:0;margin:0 0 0 auto;padding:2px 8px;border-radius:999px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.12);color:var(--success,#10b981);font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer;width:auto;box-sizing:border-box;transition:background 0.15s ease,border-color 0.15s ease;}'
+  + '.mn-next-apply:hover{background:rgba(16,185,129,0.22);border-color:rgba(16,185,129,0.55);}'
+  + '.mn-next-apply:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+  + '.mn-next-row.pin-depart .mn-next-apply{border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.12);color:var(--success,#10b981);}'
   // ── Hazard chip (header meta) — the single hazard state on the mini ──
   + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:default;border:1px solid transparent;background:transparent;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;}'
   + '.wt-haz-chip.show{display:inline-flex;}'
@@ -331,7 +383,7 @@ function _futureEvents(d) {
           ico: e.ico,
           title: _t('weatherTimeline.departNow', 'Depart now'),
           sub: _t('weatherTimeline.departNowSub', 'Start as soon as you are ready — the ideal window has passed.'),
-          pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val
+          pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, sev: e.sev, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val
         });
       }
       continue;
@@ -386,7 +438,7 @@ function tempDots(d) {
 }
 
 // ── Hazard thresholds ──
-var WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0 };
+var WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0, rainSevere: 80, windSevere: 45, freezeSevere: -3 };
 
 /** Phase grouping for the list (pre-dawn / morning / afternoon / evening). */
 function phaseFor(time) {
@@ -431,6 +483,12 @@ function buildEvents(d) {
   var freezeWarn = !isNaN(coldestNum) && coldestNum <= WT_HAZ.freeze;
   var rainWarn = rainPeakVal >= WT_HAZ.rainHeavy;
   var windWarn = windPeakVal >= WT_HAZ.windHigh;
+  // Per-event severity: severe (red) vs medium (orange) so the row/dot tint
+  // distinguishes them (user request). Thresholds mirror hazardSeverity's red
+  // line (rain ≥ 80 / wind ≥ 45 / freeze ≤ -3); medium covers warn-but-below.
+  var freezeSev = freezeWarn ? (coldestNum <= WT_HAZ.freezeSevere ? 'red' : 'yellow') : null;
+  var rainSev = rainWarn ? (rainPeakVal >= WT_HAZ.rainSevere ? 'red' : 'yellow') : null;
+  var windSev = windWarn ? (windPeakVal >= WT_HAZ.windSevere ? 'red' : 'yellow') : null;
 
   // Chronological order, one row per event, phase grouped. Ties at the same
   // clock time keep a stable priority. Quick-trip branch: no camping — the
@@ -439,16 +497,16 @@ function buildEvents(d) {
   var isQuick = !!d.quickTrip;
   var ev = [];
   if (!isQuick) {
-    ev.push({ time: d.coldest.time, ico: '🥶', title: 'Coldest dip', sub: 'Freezing low near dawn — layer up before moving.', val: d.coldest.temp, cls: 'temp-cold', dot: 'cold', warn: freezeWarn, cap: freezeWarn ? 'Freeze' : 'Low' });
+    ev.push({ time: d.coldest.time, ico: '🥶', title: 'Coldest dip', sub: 'Freezing low near dawn — layer up before moving.', val: d.coldest.temp, cls: 'temp-cold', dot: 'cold', warn: freezeWarn, sev: freezeSev, cap: freezeWarn ? 'Freeze' : 'Low' });
     ev.push({ time: d.dawn, ico: '🌅', title: 'Dawn / sunrise', sub: 'First light. Trek window opens from here.', val: '', cls: 'empty', dot: 'cyan' });
   }
   ev.push({ time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.', pill: 'start', dot: 'depart', pin: 'depart' });
-  if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn });
-  ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: 'Peak precipitation hour — seek shelter if exposed.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, peakCrit: rainWarn });
+  if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn, sev: rainSev });
+  ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: 'Peak precipitation hour — seek shelter if exposed.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
   if (!isQuick) {
     ev.push({ time: d.hottest.time, ico: '☀️', title: 'Hottest peak', sub: 'Highest sun & storm risk of the day.', val: d.hottest.temp, cls: 'temp-hot', dot: 'hot', cap: 'Peak heat' });
   }
-  ev.push({ time: hh(windPeak), ico: '💨', title: 'Strongest gusts', sub: 'Wind risk for ridgelines & exposed passes.', val: windPeakVal + ' km/h', cls: 'wind', dot: 'wind', cap: 'Peak', warn: windWarn, peakCrit: windWarn });
+  ev.push({ time: hh(windPeak), ico: '💨', title: 'Strongest gusts', sub: 'Wind risk for ridgelines & exposed passes.', val: windPeakVal + ' km/h', cls: 'wind', dot: 'wind', cap: 'Peak', warn: windWarn, sev: windSev, peakCrit: windWarn });
   if (isQuick) {
     ev.push({ time: d.returnTime, ico: '🏁', title: 'Recommended return', sub: 'Back at the trailhead before full dark — no camping.', pill: 'return', dot: 'return', pin: 'return' });
     ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — you are already back.', val: '', cls: 'empty', dot: 'cyan' });
@@ -474,6 +532,53 @@ function hazardSeverity(d) {
   var coldestNum = m ? parseFloat(m[0]) : NaN;
   if (rainMax >= 80 || windMax >= 45 || (!isNaN(coldestNum) && coldestNum <= -3)) return 'red';
   return 'yellow';
+}
+
+/**
+ * Unified hazard detection for a FORECAST day (the shape ForecastWidget /
+ * ForecastFullWidget consume: hourly slots { time, slot: {temp, rain, wind} }),
+ * so every weather surface grades hazards with the SAME WT_HAZ thresholds and
+ * severity logic as the timeline widgets (user request). Maps the forecast
+ * day onto the timeline day shape and reuses buildEvents + hazardSeverity.
+ * Returns { severity: 'red' | 'yellow' | null, hazards: [{ico, text, time}] }.
+ */
+function forecastDayHazard(day) {
+  var out = { severity: null, hazards: [] };
+  if (!day || !Array.isArray(day.hourly) || !day.hourly.length) return out;
+  var hours = [];
+  var coldestNum = null, coldestTime = '';
+  for (var i = 0; i < day.hourly.length; i++) {
+    var hd = day.hourly[i];
+    var s = hd && hd.slot;
+    if (!s) continue;
+    var tStr = hd.time || s.time || '';
+    var hh = String(tStr).slice(0, 2);
+    if (!/^\d{2}$/.test(hh)) hh = (i < 10 ? '0' : '') + i;
+    var t = typeof s.temp === 'number' ? s.temp : null;
+    var r = typeof s.rain === 'number' ? s.rain : 0;
+    var g = typeof s.wind === 'number' ? s.wind : 0;
+    hours.push({ h: hh, t: t, r: r, g: g });
+    if (t !== null && (coldestNum === null || t < coldestNum)) {
+      coldestNum = t;
+      coldestTime = hh + ':00';
+    }
+  }
+  if (!hours.length) return out;
+  var mapped = {
+    hours: hours,
+    coldest: { temp: coldestNum !== null ? coldestNum + '°C' : '', time: coldestTime },
+    dawn: '06:00', dusk: '20:00',
+    departTime: '08:00', campTime: '18:00', returnTime: '19:00',
+    hottest: { temp: '', time: '14:00' }
+  };
+  var b = buildEvents(mapped);
+  if (!b.hazards.length) return out;
+  out.severity = hazardSeverity(mapped);
+  out.hazards = b.hazards.map(function (hz) {
+    var tm = String(hz.text).match(/(?:around|near)\s+(\d{2}:\d{2})/);
+    return { ico: hz.ico, text: hz.text, time: (tm && tm[1]) || '' };
+  });
+  return out;
 }
 
 /** Scrub status — scenario-aware so a quick trip never claims "camp". */
@@ -623,9 +728,32 @@ function _resolveMultiDayData(props) {
       return { 1: quickDay(series, day0.weekday, day0.dateLabel) };
     }
 
+    // Anchor the timeline to the TRIP range, not to today (user request):
+    // a 2-day trip starting tomorrow must show tomorrow + the day after —
+    // never today — and only as many days as the trip lasts. Everything
+    // downstream (hazards, events, stats, day tabs) then reflects the trip
+    // days. Day 0 of the forecast is the current day (days[i].dt = base + i
+    // × 86400), so the start offset is the trip start date's day difference
+    // from that base.
+    var startOffset = 0;
+    var dayCount = 3;
+    if (draft && draft.startDate) {
+      try {
+        var _startMs = Date.parse(draft.startDate);
+        var _baseDt = wData.days[0] && wData.days[0].dt;
+        if (!isNaN(_startMs) && _baseDt) {
+          var _diff = Math.round((_startMs / 1000 - _baseDt) / 86400);
+          startOffset = Math.max(0, Math.min(_diff, wData.days.length - 1));
+        }
+      } catch (_) {}
+      if (typeof draft.durationDays === 'number' && draft.durationDays > 0) {
+        dayCount = Math.max(1, Math.ceil(draft.durationDays));
+      }
+    }
     var result = {};
-    for (var dIdx = 0; dIdx < Math.min(3, wData.days.length); dIdx++) {
-      var d = wData.days[dIdx];
+    var maxDays = Math.min(dayCount, wData.days.length - startOffset);
+    for (var dIdx = 0; dIdx < maxDays; dIdx++) {
+      var d = wData.days[startOffset + dIdx];
       var dayNum = dIdx + 1;
       var hourly = Array.isArray(d.hourly) ? d.hourly : [];
       var hours = [];
@@ -684,18 +812,24 @@ function _renderHeader(isDemo, hazInfo) {
   } else {
     metaHtml = '<span class="w-meta accent">HOURLY TELEMETRY</span>';
   }
+  // Right-aligned header action: show/hide the stats row (canonical round
+  // .widget-action-btn switch, persisted under td_wt_stats_visible — same
+  // pattern as the Forecast trend toggle). aria-checked reflects the live
+  // state and is hydrated on mount.
+  var toggleHtml = '<button type="button" class="widget-action-btn wt-stats-toggle" role="switch" aria-checked="true" aria-label="' + _esc(_t('widget.weatherTimeline.stats.toggle', 'Show or hide the temperature stats row')) + '" title="' + _esc(_t('widget.weatherTimeline.stats.toggle', 'Show or hide the temperature stats row')) + '">📊</button>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
     return window.BaseWidget.header('📊', _t('widget.title.weatherTimeline', 'Timeline'), '', {
       titleId: 'weather-timeline-title',
       i18nKey: 'widget.title.weatherTimeline',
-      metaHtml: metaHtml
+      metaHtml: metaHtml,
+      actionsHtml: toggleHtml
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">' + _t('widget.title.weatherTimeline', 'Timeline') + '</span>' + metaHtml + '</div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">' + _t('widget.title.weatherTimeline', 'Timeline') + '</span>' + metaHtml + '<span class="widget-actions">' + toggleHtml + '</span></div>';
 }
 
-function _renderMiniBody(d) {
+function _renderMiniBody(d, tabsHtml) {
   var path = buildTempPath(d);
   var dots = tempDots(d);
   var endTime = d.quickTrip ? d.returnTime : d.campTime;
@@ -722,6 +856,9 @@ function _renderMiniBody(d) {
     +   '<span class="mn-stat mn-cold"><i aria-hidden="true">🥶</i><b>' + _esc(d.coldest.temp) + '</b><em>Coldest</em></span>'
     +   '<span class="mn-stat mn-hot"><i aria-hidden="true">☀️</i><b>' + _esc(d.hottest.temp) + '</b><em>Hottest</em></span>'
     + '</div>'
+    // Day tabs (multi-day trips only) sit BELOW the stats row, centered
+    // (user request): D1 · Fri / D2 · Sat switch the mini between trip days.
+    + (tabsHtml || '')
     // Next-events pager (user request): the 2-3 upcoming timeline events
     // with ▲/▼ arrows to page through the day's event list.
     + '<div class="mn-next" id="wt-mn-next">'
@@ -732,87 +869,514 @@ function _renderMiniBody(d) {
     + '</div>';
 }
 
+// ── Stats-row visibility toggle (persisted) ──────────────────────────
+// `td_wt_stats_visible` — owned by WeatherTimelineWidget. Shape: '1'
+// (show, the default when the key is absent) or '0' (hide). No migration
+// needed: missing key = visible. Mirrors the Forecast trend toggle pattern.
+var WT_STATS_KEY = 'td_wt_stats_visible';
+function _wtStatsVisible() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    var raw = window.localStorage.getItem(WT_STATS_KEY);
+    return raw === null ? true : raw !== '0';
+  } catch (_) { return true; }
+}
+function _applyStatsVisibility(slotEl) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var vis = _wtStatsVisible();
+    var btn = slotEl.querySelector('.wt-stats-toggle');
+    var row = slotEl.querySelector('.mn-stats');
+    if (btn) btn.setAttribute('aria-checked', vis ? 'true' : 'false');
+    if (row) row.hidden = !vis;
+    // Page size follows the stats visibility: repaint the next-events pager
+    // so it shows 6 rows when the stats row is hidden, 3 when visible.
+    if (slotEl.__wtRepaintNext) {
+      slotEl.__wtRepaintNext();
+    }
+  } catch (_) { /* non-DOM slot (test mock) — skip */ }
+}
+function _wireStatsToggle(slotEl) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    _applyStatsVisibility(slotEl);
+    var btn = slotEl.querySelector('.wt-stats-toggle');
+    if (btn && typeof btn.addEventListener === 'function') {
+      btn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var next = !_wtStatsVisible();
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(WT_STATS_KEY, next ? '1' : '0');
+          }
+        } catch (_) { /* storage unavailable — state still applies in-memory */ }
+        _applyStatsVisibility(slotEl);
+      });
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+// Condensed day label ("Day 1 · Fri, Aug 21" → "D1 · Fri") — same format
+// as the full widget's day tabs.
+function _condenseDayLabel(dateStr) {
+  var s = String(dateStr || '');
+  // Quick-trip days carry no day number — "Quick · Sun, 23/08" — so they
+  // condense to "Sun 23/08" (weekday + date), the same compact shape as
+  // the regular "D1 · Sun" chips (user request: the old "Quick · Sun,
+  // 23/08 · Sun" read was too verbose). "Quick · Today" → "Today".
+  if (/^Quick\s*·/i.test(s)) {
+    var qRest = s.replace(/^Quick\s*·\s*/i, '').trim();
+    var qParts = qRest.split(',');
+    var qWd = (qParts[0] || '').trim() || 'Today';
+    var qDate = (qParts[1] || '').trim();
+    return qWd + (qDate ? ' ' + qDate : '');
+  }
+  var m = s.match(/^(Day\s*\d+|D\d+)/i);
+  var day = m ? m[1].replace(/\s+/g, ' ').replace(/^Day\s*/i, 'D') : s;
+  var sep = s.indexOf('·');
+  var rest = sep >= 0 ? s.slice(sep + 1).trim() : '';
+  var wd = String(rest || '').match(/^[A-Za-z]{3}/);
+  return day + (wd ? ' · ' + wd[0] : '');
+}
+
+// Multi-day tabs for the mini (user request: the normal widget shows the
+// info of multiple days, just as the full widget does). Only rendered when
+// the roster has ≥ 2 non-quick days; quick-trip days are excluded.
+function _renderMiniDayTabs(multiDayData, currentDay) {
+  var keys = Object.keys(multiDayData).filter(function (k) { return !multiDayData[k].quickTrip; });
+  if (keys.length < 2) return '';
+  var html = '<div class="wt-mn-tabs" role="tablist" aria-label="Trekking Day">';
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    var active = k === currentDay ? ' active' : '';
+    html += '<button type="button" class="wt-mn-tab' + active + '" data-wt-day="' + _esc(k) + '" role="tab" aria-selected="' + (active ? 'true' : 'false') + '">'
+      + '<span class="day-dot"></span> ' + _esc(_condenseDayLabel(multiDayData[k].date)) + '</button>';
+  }
+  return html + '</div>';
+}
+
+// Day-tab switching: delegate on the tabs row; re-render the whole mini for
+// the selected day (sparkline, stats, pager, hazard chip, preview).
+function _wireMiniDayTabs(slotEl, multiDayData, currentDay, render) {
+  var row = slotEl.querySelector('.wt-mn-tabs');
+  if (!row || typeof row.addEventListener !== 'function') return;
+  row.addEventListener('click', function (ev) {
+    var btn = ev && ev.target && ev.target.closest ? ev.target.closest('[data-wt-day]') : null;
+    if (!btn) return;
+    var k = btn.getAttribute && btn.getAttribute('data-wt-day');
+    if (!k || !multiDayData[k]) return;
+    if (k === currentDay) return;
+    render(k);
+  });
+}
+
 function mountWeatherTimelineWidget(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
   var multiDayData = _resolveMultiDayData(props);
-  var d = multiDayData[1] || DEFAULT_MULTI_DAY[1];
   var isDemo = _isDemoMode();
+  var currentDay = '1';
 
-  var hazInfo = null;
-  if (!isDemo) {
-    var b = buildEvents(d);
-    if (b.hazards.length) {
-      hazInfo = { count: b.hazards.length, severity: hazardSeverity(d) };
+  function render(dayKey) {
+    currentDay = dayKey || '1';
+    var d = multiDayData[currentDay] || multiDayData[1] || DEFAULT_MULTI_DAY[1];
+
+    var hazInfo = null;
+    if (!isDemo) {
+      var b = buildEvents(d);
+      if (b.hazards.length) {
+        hazInfo = { count: b.hazards.length, severity: hazardSeverity(d) };
+      }
     }
+
+    var headerHtml = _renderHeader(isDemo, hazInfo);
+    var bodyHtml = _renderMiniBody(d, _renderMiniDayTabs(multiDayData, currentDay));
+    // Collapsed state (registry preserves .w-h + .widget-mini-preview):
+    // single-line essential stats (for the selected day).
+    var miniPreview = '<div class="widget-mini-preview">'
+      + '<span class="mp-ico" aria-hidden="true">🚀</span><span class="mp-v">' + _esc(d.departTime) + '</span>'
+      + '<span class="mp-sep" aria-hidden="true">·</span>'
+      + '<span class="mp-ico" aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</span><span class="mp-v">' + _esc(d.quickTrip ? d.returnTime : d.campTime) + '</span>'
+      + '<span class="mp-sep" aria-hidden="true">·</span>'
+      + '<span class="mp-ico" aria-hidden="true">🥶</span><span class="mp-v">' + _esc(d.coldest.temp) + '</span>'
+      + '<span class="mp-sep" aria-hidden="true">·</span>'
+      + '<span class="mp-ico" aria-hidden="true">☀️</span><span class="mp-v">' + _esc(d.hottest.temp) + '</span>'
+      + '</div>';
+
+    var fullHtml = '<style>' + WT_CSS + '</style>';
+    if (typeof window !== 'undefined' && window.BaseWidget &&
+        typeof window.BaseWidget.container === 'function') {
+      fullHtml += window.BaseWidget.container(headerHtml + miniPreview + bodyHtml, 'weather-timeline-widget', {
+        labelledBy: 'weather-timeline-title'
+      });
+    } else {
+      fullHtml += '<div class="widget weather-timeline-widget" role="region" aria-labelledby="weather-timeline-title">'
+        + headerHtml + miniPreview + bodyHtml + '</div>';
+    }
+
+    slotEl.innerHTML = fullHtml;
+    if (isDemo) _wireDemoBadge(slotEl);
+    _wireStatsToggle(slotEl);
+    _wireMiniScrub(slotEl, d);
+    _wireMiniNext(slotEl, multiDayData, currentDay);
+    _wireFullPanelTap(slotEl);
+    _wireMiniDayTabs(slotEl, multiDayData, currentDay, render);
   }
 
-  var headerHtml = _renderHeader(isDemo, hazInfo);
-  var bodyHtml = _renderMiniBody(d);
-  // Collapsed state (registry preserves .w-h + .widget-mini-preview):
-  // single-line essential stats.
-  var miniPreview = '<div class="widget-mini-preview">'
-    + '<span class="mp-ico" aria-hidden="true">🚀</span><span class="mp-v">' + _esc(d.departTime) + '</span>'
-    + '<span class="mp-sep" aria-hidden="true">·</span>'
-    + '<span class="mp-ico" aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</span><span class="mp-v">' + _esc(d.quickTrip ? d.returnTime : d.campTime) + '</span>'
-    + '<span class="mp-sep" aria-hidden="true">·</span>'
-    + '<span class="mp-ico" aria-hidden="true">🥶</span><span class="mp-v">' + _esc(d.coldest.temp) + '</span>'
-    + '<span class="mp-sep" aria-hidden="true">·</span>'
-    + '<span class="mp-ico" aria-hidden="true">☀️</span><span class="mp-v">' + _esc(d.hottest.temp) + '</span>'
-    + '</div>';
+  render('1');
+}
 
-  var fullHtml = '<style>' + WT_CSS + '</style>';
-  if (typeof window !== 'undefined' && window.BaseWidget &&
-      typeof window.BaseWidget.container === 'function') {
-    fullHtml += window.BaseWidget.container(headerHtml + miniPreview + bodyHtml, 'weather-timeline-widget', {
-      labelledBy: 'weather-timeline-title'
-    });
-  } else {
-    fullHtml += '<div class="widget weather-timeline-widget" role="region" aria-labelledby="weather-timeline-title">'
-      + headerHtml + miniPreview + bodyHtml + '</div>';
-  }
-
-  slotEl.innerHTML = fullHtml;
-  if (isDemo) _wireDemoBadge(slotEl);
-  _wireMiniScrub(slotEl, d);
-  _wireMiniNext(slotEl, d);
-  _wireFullPanelTap(slotEl);
+// ── Pager page size ──────────────────────────────────────────────────
+// The next-events pager shows 3 rows by default; when the .mn-stats row is
+// hidden (header toggle), the freed space shows 6 rows instead (user
+// request). Reads the same persisted td_wt_stats_visible key the stats
+// toggle writes, so the page size stays in sync with the hidden row.
+function _wtPageSize() {
+  return _wtStatsVisible() ? 3 : 6;
 }
 
 // Next-events pager (user request): pages through the day's timeline
-// events (future-filtered on today) 3 at a time; ▲/▼ move the window.
-function _renderMiniNextRows(events, offset) {
+// events (future-filtered on today), page-size at a time; ▲/▼ move the
+// window (3 rows by default, 6 when the stats row is hidden).
+function _renderMiniNextRows(events, offset, dayLabel) {
   var rows = '';
-  var page = events.slice(offset, offset + 3);
+  var pageSize = _wtPageSize();
+  var page = events.slice(offset, offset + pageSize);
   for (var i = 0; i < page.length; i++) {
     var e = page[i];
-    var cls = 'mn-next-row' + (e.pin ? ' pin-' + e.pin : '');
+    // Row tint: medium warnings are orange (.warn), severe ones reddish
+    // (.warn-red) — mirrors the full widget's warn-row severity (user
+    // request: red for severe, orange for medium).
+    var warnCls = e.warn ? (e.sev === 'red' ? ' warn warn-red' : ' warn') : '';
+    var cls = 'mn-next-row' + (e.pin ? ' pin-' + e.pin : '') + warnCls;
+    // Apply affordance on the pin rows (Recommended depart / return):
+    // writes the recommended clock time back into the trip draft with a
+    // confirmation (user request — "add an apply button or something (needs
+    // confirmation) so we can update the duration of the trip to the
+    // recommended time. same with the start").
+    // Day chip per row: prefers the per-event day label (multi-day pager
+    // navigation) and falls back to the explicit dayLabel arg.
+    var lbl = (e && e.dayLabel) || dayLabel || '';
+    var applyBtn = (e.pin === 'depart' || e.pin === 'return')
+      ? '<button type="button" class="mn-next-apply" data-wt-apply="' + _esc(e.pin) + '" data-wt-time="' + _esc(e.time) + '" data-wt-day="' + _esc(lbl) + '" data-wt-reason="' + _esc(e.sub || '') + '" aria-label="' + _esc(_t('weatherTimeline.applyAria', 'Apply') + ' ' + e.title + ' ' + e.time) + '">'
+        + _esc(_t('weatherTimeline.applyLabel', 'Apply'))
+        + '</button>'
+      : '';
+    // Rail dot per row — same as the full widget's .wtf-ev-dot (red `warn`
+    // when the event is a hazard, else the event's own dot color) so the
+    // mini mirrors the full timeline's visual language (user request).
+    var dotCls = 'wtf-ev-dot ' + (e.warn ? (e.sev === 'red' ? 'warn-red' : 'warn') : (e.dot || 'cyan'));
     rows += '<div class="' + cls + '" role="listitem">'
+      + (lbl ? '<span class="mn-next-day">' + _esc(lbl) + '</span>' : '')
       + '<span class="mn-next-time">' + _esc(e.time) + '</span>'
+      + '<span class="wtf-ev-dot-rail"><span class="' + dotCls + '"></span></span>'
       + '<span class="mn-next-ico" aria-hidden="true">' + _esc(e.ico) + '</span>'
       + '<span class="mn-next-txt">' + _esc(e.title) + '</span>'
+      + applyBtn
       + '</div>';
   }
   return rows;
 }
 
-function _wireMiniNext(slotEl, d) {
+// Apply a recommended clock time to the trip draft with confirmation
+// (user request: "add an apply button or something (needs confirmation) so
+// we can update the duration of the trip to the recommended time. same
+// with the start"). kind is 'depart' (set the start time) or 'return'
+// (set the return → recompute durationDays). Reads/writes the canonical
+// td_shell_designer_draft key so the ActiveTrip chrome + briefing agree.
+function _wtI18n(key, fallback, vars) {
+  var out = _t(key, fallback);
+  if (vars && typeof out === 'string') {
+    for (var vk in vars) {
+      if (vars.hasOwnProperty(vk)) out = out.split('{' + vk + '}').join(String(vars[vk]));
+    }
+  }
+  return out;
+}
+
+// Local datetime "YYYY-MM-DDTHH:MM" → "Sat, Aug 23 at 07:30" for the
+// apply-confirmation comparison (user request: show the day, not just the
+// clock). Empty string when the input can't be parsed.
+function _fmtTripDateTime(isoStr) {
+  var s = String(isoStr || '');
+  if (!s) return '';
+  var d = new Date(s);
+  if (isNaN(d.getTime())) return '';
+  var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+  var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  return wd + ', ' + mo + ' ' + d.getDate() + ' at ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+
+// Draft startDate with the clock replaced by the given "HH:MM" time (keeps
+// the trip day — the depart recommendation is on the start date).
+function _withTripTime(isoStr, time) {
+  var m = String(isoStr || '').match(/^(\d{4}-\d{2}-\d{2})/);
+  if (!m || !time) return isoStr;
+  return m[1] + 'T' + time;
+}
+
+// Current return datetime from the draft: startDate + durationDays (used to
+// compare against the recommended return in the apply confirmation).
+function _draftReturnIso(draft) {
+  if (!draft || !draft.startDate) return '';
+  var d = new Date(draft.startDate);
+  if (isNaN(d.getTime())) return '';
+  var dur = (typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) ? draft.durationDays : 0;
+  d.setMinutes(d.getMinutes() + Math.round(dur * 24 * 60));
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+    + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+
+// "minutes" → "2h", "1h 30m", "45m" for the apply-confirmation delta badge.
+function _fmtDelta(min) {
+  var abs = Math.abs(min);
+  var h = Math.floor(abs / 60);
+  var m = Math.round(abs % 60);
+  if (h && m) return h + 'h ' + m + 'm';
+  if (h) return h + 'h';
+  return m + 'm';
+}
+
+function _confirmApplyRecommended(slotEl, kind, time, dayLabel, reason) {
+  var apply = function () { _applyRecommendedTime(slotEl, kind, time); };
+  var vars = { time: time };
+  var title = kind === 'return'
+    ? _wtI18n('weatherTimeline.applyReturnTitle', 'Apply recommended return?', vars)
+    : _wtI18n('weatherTimeline.applyDepartTitle', 'Apply recommended start?', vars);
+
+  // Enrich the dialog with the trip's real dates (user request: indicate
+  // the day, compare the user's start/return vs the recommendation, and
+  // explain the reason). The visual layout goes through messageHtml — the
+  // dialog's OPT-IN trusted-markup path — and every user-derived value is
+  // escaped before interpolation. `message` keeps a plain-text twin so
+  // callers that only read `message` stay readable. Falls back to the
+  // plain clock message when the draft (or its startDate) is unavailable.
+  var draft = null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var rawD = window.localStorage.getItem('td_shell_designer_draft');
+      if (rawD) { try { draft = JSON.parse(rawD) || null; } catch (_) {} }
+    }
+  } catch (_) {}
+  var recIso = _withTripTime(draft && draft.startDate, time);
+  var recFull = _fmtTripDateTime(recIso) || (dayLabel ? dayLabel + ' at ' + time : time);
+  var recBold = '<b style="color:var(--accent,#06b6d4);">' + _esc(recFull) + '</b>';
+  var introPlain = kind === 'return'
+    ? _wtI18n('weatherTimeline.applyReturnMsg', 'Set the trip return to {daytime}? The trip duration updates to match.', { daytime: recFull })
+    : _wtI18n('weatherTimeline.applyDepartMsg', 'Set the trip start to {daytime}?', { daytime: recFull });
+  var introHtml = kind === 'return'
+    ? _wtI18n('weatherTimeline.applyReturnMsg', 'Set the trip return to {daytime}? The trip duration updates to match.', { daytime: recBold })
+    : _wtI18n('weatherTimeline.applyDepartMsg', 'Set the trip start to {daytime}?', { daytime: recBold });
+
+  // User vs recommended comparison: the displayed label plus the datetimes
+  // used for the time-delta badge (recommended − user, so a negative delta
+  // means the recommendation is EARLIER).
+  var youLabel = _wtI18n(kind === 'return' ? 'weatherTimeline.applyYourReturn' : 'weatherTimeline.applyYourStart',
+    kind === 'return' ? 'Your return' : 'Your start');
+  var userVal = '';
+  var cmpIso = '';
+  var showCmp = false;
+  if (draft && draft.startDate) {
+    if (kind === 'return') {
+      cmpIso = _draftReturnIso(draft);
+      userVal = _fmtTripDateTime(cmpIso);
+      showCmp = !!(userVal && recFull);
+    } else {
+      cmpIso = draft.startDate;
+      userVal = _fmtTripDateTime(cmpIso);
+      showCmp = !!(userVal && recFull && userVal !== recFull);
+    }
+  }
+  var deltaMin = null;
+  if (showCmp && cmpIso && recIso) {
+    var dA = new Date(recIso);
+    var dB = new Date(cmpIso);
+    if (!isNaN(dA.getTime()) && !isNaN(dB.getTime())) {
+      deltaMin = Math.round((dA - dB) / 60000);
+      if (deltaMin === 0) deltaMin = null;
+    }
+  }
+  var deltaKey = deltaMin === null ? '' : (deltaMin < 0 ? 'weatherTimeline.applyDeltaEarlier' : 'weatherTimeline.applyDeltaLater');
+  var deltaPlain = deltaMin === null ? '' : _wtI18n(deltaKey, (deltaMin < 0 ? '{delta} earlier' : '{delta} later'), { delta: _fmtDelta(deltaMin) });
+
+  // Plain-text message (escaped by the dialog) — same content, no markup.
+  var msg = introPlain;
+  if (showCmp) {
+    msg += '\n' + youLabel + ': ' + userVal + ' · ' + _wtI18n('weatherTimeline.applyRecommendedLabel', 'Recommended') + ': ' + recFull;
+  }
+  if (deltaPlain) msg += '\n⏱️ ' + deltaPlain;
+  if (reason) msg += '\n💡 ' + reason;
+
+  // Rich message (messageHtml — the dialog's trusted-markup opt-in path).
+  var html = '<div style="display:flex;flex-direction:column;gap:10px;text-align:left;">'
+    + '<p style="margin:0;font-size:13px;line-height:1.6;color:var(--text-primary,#e2e8f0);">' + introHtml + '</p>';
+  if (showCmp) {
+    html += '<div style="display:flex;flex-direction:column;gap:6px;">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(148,163,184,0.08);border:1px solid rgba(148,163,184,0.16);">'
+      + '<span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);">' + _esc(youLabel) + '</span>'
+      + '<span style="font-size:13px;font-weight:700;color:var(--text-primary,#e2e8f0);">' + _esc(userVal) + '</span>'
+      + '</div>'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.30);">'
+      + '<span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--accent,#06b6d4);">' + _esc(_wtI18n('weatherTimeline.applyRecommendedLabel', 'Recommended')) + '</span>'
+      + '<span style="font-size:13px;font-weight:800;color:var(--accent,#06b6d4);">' + _esc(recFull) + '</span>'
+      + '</div>'
+      + '</div>';
+  }
+  if (deltaPlain) {
+    html += '<div style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text-secondary,#94a3b8);">'
+      + '<span aria-hidden="true">⏱️</span><span>' + _esc(deltaPlain) + '</span>'
+      + '</div>';
+  }
+  if (reason) {
+    html += '<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:9px;background:rgba(234,179,8,0.08);border:1px solid rgba(234,179,8,0.22);">'
+      + '<span aria-hidden="true" style="font-size:13px;line-height:1.5;">💡</span>'
+      + '<span style="font-size:12px;line-height:1.55;color:var(--text-secondary,#94a3b8);">' + _esc(reason) + '</span>'
+      + '</div>';
+  }
+  html += '</div>';
+
+  if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+    window.globalShowConfirmDialogV2({
+      title: title,
+      message: msg,
+      messageHtml: html,
+      confirmLabel: _t('weatherTimeline.applyConfirm', 'Apply'),
+      cancelLabel: _t('weatherTimeline.applyCancel', 'Cancel'),
+      type: 'primary',
+      onConfirm: apply
+    });
+    return;
+  }
+  if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
+    window.globalShowConfirmDialog(title, msg, _t('weatherTimeline.applyConfirm', 'Apply'), _t('weatherTimeline.applyCancel', 'Cancel'), apply);
+    return;
+  }
+  // No dialog helper (test VM / pre-boot) → apply directly.
+  apply();
+}
+
+function _applyRecommendedTime(slotEl, kind, time) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    var raw = window.localStorage.getItem('td_shell_designer_draft');
+    if (!raw) return;
+    var draft = null;
+    try { draft = JSON.parse(raw); } catch (_) { return; }
+    if (!draft || typeof draft !== 'object') return;
+    var p = String(time || '').split(':');
+    var tMin = (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1] || '0', 10) || 0);
+    if (kind === 'depart') {
+      // Set the start time on the existing start date (keep the day). The
+      // draft stores LOCAL wall-clock time ("YYYY-MM-DDTHH:MM", no Z) —
+      // same convention as TripDesignerView's tdFormatDateToISO — so the
+      // T(HH:MM) readers (quickWindow, the hero, the briefing) see the
+      // clock the user picked.
+      var base = draft.startDate ? new Date(draft.startDate) : new Date();
+      if (isNaN(base.getTime())) base = new Date();
+      var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+      var localStart = new Date(base.getFullYear(), base.getMonth(), base.getDate(),
+        parseInt(p[0], 10) || 0, parseInt(p[1] || '0', 10) || 0, 0);
+      draft.startDate = localStart.getFullYear() + '-' + pad2(localStart.getMonth() + 1) + '-'
+        + pad2(localStart.getDate()) + 'T' + pad2(localStart.getHours()) + ':' + pad2(localStart.getMinutes());
+    } else if (kind === 'return') {
+      // Recompute durationDays so the trip returns at the recommended time.
+      // Sub-day trips: durationDays = (return − start) / 24h. Multi-day:
+      // keep the integer day count and only adjust the fractional tail.
+      var depMin = _draftStartMin(draft);
+      if (depMin < 0) return;
+      var diff = tMin - depMin;
+      if (diff < 0) diff += 24 * 60; // return after midnight
+      var dur = diff / (24 * 60);
+      var cur = (typeof draft.durationDays === 'number') ? draft.durationDays : 1;
+      if (cur < 1) {
+        draft.durationDays = Math.max(1 / 60, Math.round(dur * 100) / 100);
+      } else {
+        draft.durationDays = Math.max(1, Math.floor(cur) + Math.round(dur * 100) / 100);
+      }
+    } else {
+      return;
+    }
+    window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast(_wtI18n(kind === 'return'
+        ? 'weatherTimeline.applyReturnToast'
+        : 'weatherTimeline.applyDepartToast',
+        kind === 'return' ? 'Trip return set to ' + time : 'Trip start set to ' + time,
+        { time: time }));
+    }
+    // Re-render this widget from the updated draft + refresh the Active
+    // Trip chrome so the hero / countdown / briefing all agree.
+    if (slotEl && typeof refreshWeatherTimelineWidget === 'function') {
+      try { refreshWeatherTimelineWidget(slotEl); } catch (_) {}
+    }
+    if (typeof window.globalUpdateTripUI === 'function') {
+      try {
+        var canvas = (typeof document !== 'undefined' && document.getElementById)
+          ? document.getElementById('shell-canvas') : null;
+        if (canvas) window.globalUpdateTripUI(canvas);
+      } catch (_) {}
+    }
+  } catch (_) { /* never break the pager on a draft write */ }
+}
+
+// Start clock of the draft's startDate as minutes since midnight (or -1).
+function _draftStartMin(draft) {
+  var m = String(draft && draft.startDate || '').match(/T(\d{2}):(\d{2})/);
+  if (!m) return -1;
+  return (parseInt(m[1], 10) || 0) * 60 + (parseInt(m[2] || '0', 10) || 0);
+}
+
+// Combined next-events sequence across ALL trip days (user request: the
+// pager moves between days, like the full widget's day navigation). Each
+// event carries its condensed day label for the row chip. Quick-trip days
+// are skipped when the roster has regular days (they stay hidden from the
+// day tabs too); a quick-only trip keeps its single day.
+function _allDaysEvents(multiDayData) {
+  var keys = Object.keys(multiDayData || {}).sort(function (a, b) {
+    return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0);
+  });
+  var hasRegular = keys.some(function (k) { return multiDayData[k] && !multiDayData[k].quickTrip; });
+  var out = [];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    var d = multiDayData[k];
+    if (!d || (d.quickTrip && hasRegular)) continue;
+    var dayLabel = _condenseDayLabel(d.date);
+    var evs = _futureEvents(d);
+    for (var j = 0; j < evs.length; j++) {
+      var e = evs[j];
+      out.push({
+        time: e.time, ico: e.ico, title: e.title, sub: e.sub,
+        pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, sev: e.sev, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val,
+        dayLabel: dayLabel, dayKey: k
+      });
+    }
+  }
+  return out;
+}
+
+function _wireMiniNext(slotEl, multiDayData, currentDay) {
   var listEl = slotEl.querySelector('#wt-mn-next-list');
   if (!listEl) return;
-  var events = _futureEvents(d);
+  var events = _allDaysEvents(multiDayData);
   if (!events.length) {
     var host = slotEl.querySelector('#wt-mn-next');
     if (host) host.hidden = true;
     return;
   }
   var offset = 0;
-  // Start at the first event that is not in the past (today only).
-  var nowMin = _timeToMin(_nowHHMM());
+  // Start at the selected day's first event (multi-day navigation); the
+  // per-day future filtering (_futureEvents) already drops past events of
+  // the current day.
+  var startKey = currentDay || '1';
   for (var i = 0; i < events.length; i++) {
-    if (_timeToMin(events[i].time) >= nowMin || !_isTodayLabel(d && d.date)) { offset = i; break; }
+    if (events[i].dayKey === startKey) { offset = i; break; }
   }
   function paint() {
-    var maxOff = Math.max(0, events.length - 3);
+    var pageSize = _wtPageSize();
+    var maxOff = Math.max(0, events.length - pageSize);
     offset = Math.max(0, Math.min(offset, maxOff));
     listEl.innerHTML = _renderMiniNextRows(events, offset);
     var up = slotEl.querySelector('.mn-next-up');
@@ -820,13 +1384,33 @@ function _wireMiniNext(slotEl, d) {
     if (up) up.disabled = offset <= 0;
     if (down) down.disabled = offset >= maxOff;
   }
+  // Expose the painter so the stats-row toggle can re-render at the new
+  // page size without re-wiring listeners.
+  slotEl.__wtRepaintNext = paint;
+  // Apply buttons (Recommended depart / return rows): delegate on the list
+  // so re-paints (pager) keep working without re-wiring.
+  if (typeof listEl.addEventListener === 'function' && !listEl.__wtApplyWired) {
+    listEl.__wtApplyWired = true;
+    listEl.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      var btn = t && t.closest ? t.closest('[data-wt-apply]') : null;
+      if (!btn) return;
+      var kind = btn.getAttribute && btn.getAttribute('data-wt-apply');
+      var time = btn.getAttribute && btn.getAttribute('data-wt-time');
+      if (!kind || !time) return;
+      var day = btn.getAttribute && btn.getAttribute('data-wt-day');
+      var reason = btn.getAttribute && btn.getAttribute('data-wt-reason');
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      _confirmApplyRecommended(slotEl, kind, time, day, reason);
+    });
+  }
   var up = slotEl.querySelector('.mn-next-up');
   var down = slotEl.querySelector('.mn-next-down');
   if (up && typeof up.addEventListener === 'function') {
-    up.addEventListener('click', function () { offset -= 3; paint(); });
+    up.addEventListener('click', function () { offset -= _wtPageSize(); paint(); });
   }
   if (down && typeof down.addEventListener === 'function') {
-    down.addEventListener('click', function () { offset += 3; paint(); });
+    down.addEventListener('click', function () { offset += _wtPageSize(); paint(); });
   }
   paint();
 }
@@ -959,6 +1543,7 @@ export {
   phaseFor,
   buildEvents,
   hazardSeverity,
+  forecastDayHazard,
   statusFor,
   renderHourlyGrid,
   _timeToMin,

@@ -44,7 +44,10 @@ var TP_CSS = ''
   + '@keyframes tp-pulse{0%,100%{opacity:.95}50%{opacity:.45}}'
   // Body Layout — stacked in 1-slot, split 2-col in 2-slot (width-driven via .tp-span-*)
   + '.tp-body{display:flex;flex-direction:column;gap:8px}'
-  + '.tp-span-2 .tp-body{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;align-items:stretch}'
+  // User request: the tracker box must ALWAYS sit below the suggestion
+  // feed (suggestions first, tracker under them) — no side-by-side grid
+  // that puts the tracker beside tp-sug-score and friends.
+  + '.tp-span-2 .tp-body{display:flex;flex-direction:column;gap:8px}'
   // Suggestion Feed
   + '.tp-sug-box{background:linear-gradient(135deg,rgba(6,182,212,0.08) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(6,182,212,0.28);border-left:3px solid var(--accent,#06b6d4);border-radius:var(--radius-sm,8px);padding:6px 9px;display:flex;align-items:center;justify-content:space-between;gap:6px}'
   + '.tp-sug-box.tp-sug-warn{background:linear-gradient(135deg,rgba(245,158,11,0.08) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(245,158,11,0.3);border-left-color:var(--warning,#f59e0b)}'
@@ -55,16 +58,20 @@ var TP_CSS = ''
   + '.tp-span-2 .tp-sug-text{white-space:normal}'
   + '.tp-sug-text strong{font-weight:700;color:#fff}'
   + '.tp-sug-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}'
-  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),var(--accent-blue,#3b82f6));color:#fff;border:none;font-family:Outfit,sans-serif;font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease}'
+  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),var(--accent-blue,#3b82f6));color:#fff;border:none;font-family:Outfit,sans-serif;font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease;margin:0;width:auto}'
   + '.tp-btn-action:hover{transform:translateY(-1px);filter:brightness(1.15)}'
   + '.tp-btn-action.tp-btn-warn{background:linear-gradient(135deg,var(--warning,#f59e0b),#d97706)}'
   + '.tp-btn-action.tp-btn-sec{background:rgba(255,255,255,0.08);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1)}'
   + '.tp-btn-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px}'
+  // Neutralize the legacy unscoped _forms.css `button { width:100%; margin-top:10px; padding:20px }` / `button { margin-top:25px }` leaks (AGENTS.md §5.2): the ✕ was pushed downwards into the box. Same width:auto/margin:0/box-sizing pattern as .tp-btn-action and the other in-card buttons.
+  + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;line-height:1}'
   + '.tp-btn-dismiss:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.08)}'
   + '.tp-all-clear{background:rgba(0,0,0,0.25);border:1px dashed var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);padding:8px 11px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-secondary,#94a3b8)}'
   // Tracker Box (readiness radar / waypoint stepper / wrap stats)
-  + '.tp-tracker-box{background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;gap:5px}'
+  // User request: the tracker box background was too dark — lighten it to
+  // the same surface as the metrics strip (subtle white tint, not a black
+  // slab).
+  + '.tp-tracker-box{background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;gap:5px}'
   + '.tp-bar-row{display:flex;flex-direction:column;gap:3px}'
   + '.tp-bar-meta{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
   + '.tp-bar-val{font-family:JetBrains Mono,monospace;font-weight:700;color:var(--accent,#06b6d4);font-size:10.5px}'
@@ -88,9 +95,11 @@ var TP_CSS = ''
   // Wrap stats row
   + '.tp-stats{font-size:10.5px;color:var(--text-secondary,#94a3b8);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}'
   + '.tp-stats strong{color:var(--text-primary,#f8fafc)}'
+  // "What's next?" hint inside the prep tracker (user request)
+  + '.tp-whats-next{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:7px 11px}'
   // Footer Deep Links
   + '.tp-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid var(--border-subtle,rgba(255,255,255,0.06))}'
-  + '.tp-tool-btn{background:rgba(255,255,255,0.04);border:1px solid var(--border-medium,rgba(255,255,255,0.12));color:var(--text-secondary,#cbd5e1);font-size:10px;font-weight:700;padding:3px 7px;border-radius:99px;cursor:pointer;display:flex;align-items:center;gap:3px;transition:all 0.15s;font-family:inherit}'
+  + '.tp-tool-btn{background:rgba(255,255,255,0.04);border:1px solid var(--border-medium,rgba(255,255,255,0.12));color:var(--text-secondary,#cbd5e1);font-size:10px;font-weight:700;padding:3px 7px;border-radius:99px;cursor:pointer;display:flex;align-items:center;gap:3px;transition:all 0.15s;font-family:inherit;margin:0;width:auto}'
   + '.tp-tool-btn:hover{background:rgba(255,255,255,0.1);color:#fff;border-color:var(--accent,#06b6d4)}'
   + '.tp-tool-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.tp-link-text{font-size:10.5px;color:var(--text-muted,#64748b);display:flex;align-items:center;gap:3px;white-space:nowrap}'
@@ -228,7 +237,10 @@ function daysUntil(iso) {
     if (isNaN(ms)) return null;
     var diff = ms - Date.now();
     if (diff <= 0) return 0;
-    return Math.max(1, Math.round(diff / 86400000));
+    // Round to the nearest day WITHOUT a floor of 1: a start later today
+    // (e.g. 6h away) must read "Today" (0), not "1d left" (user request:
+    // "it says ⏰ 1d left when actually Start time passed").
+    return Math.round(diff / 86400000);
   } catch (_) { return null; }
 }
 
@@ -501,8 +513,23 @@ function mountTripPrepWidget(slotEl, props) {
   var needsAttention = Math.max(0, gc.total - gc.packed);
   var baseName = readHomeBaseName();
   var d = daysUntil(draft && draft.startDate);
+  // Start-time-passed check (same parse the start_time_passed suggestion
+  // uses): once the start datetime is in the past the countdown must NOT
+  // read "Xd left" (user request: "it says ⏰ 1d left when actually Start
+  // time passed"). It must not read "Departed" either — the trip has NOT
+  // started yet (still in prep), so the metric reads "Start passed" and the
+  // start_time_passed suggestion offers the Update Start action (user
+  // request).
+  var startPassed = false;
+  try {
+    if (draft && draft.startDate) {
+      var _dMs = Date.parse(draft.startDate);
+      if (!isNaN(_dMs) && _dMs < Date.now()) startPassed = true;
+    }
+  } catch (_) {}
   var departs = '—';
-  if (d === 0) departs = _t(locale, 'dashboard.widget.tripPrep.departToday', 'Today');
+  if (startPassed) departs = _t(locale, 'dashboard.widget.tripPrep.startPassed', 'Start passed');
+  else if (d === 0) departs = _t(locale, 'dashboard.widget.tripPrep.departToday', 'Today');
   else if (typeof d === 'number') departs = _t(locale, 'dashboard.widget.tripPrep.departDays', d + 'd left', { d: d });
 
   var trailhead = draft ? (draft.origin ? (draft.destination ? draft.origin + ' → ' + draft.destination : draft.origin) : (draft.destination || '—')) : '—';
@@ -551,15 +578,9 @@ function mountTripPrepWidget(slotEl, props) {
   // ── Suggestion feed (plugin-gated + data-gated) ──
   var sugs = [];
   if (phase === 'prep') {
-    // start_time_passed: trip start date is in the past
-    var _startPassed = false;
-    try {
-      if (draft && draft.startDate) {
-        var _startMs = Date.parse(draft.startDate);
-        if (!isNaN(_startMs) && _startMs < Date.now()) _startPassed = true;
-      }
-    } catch (_) {}
-    if (_startPassed && !isSuggestionDismissed('start_time_passed')) {
+    // start_time_passed: trip start date is in the past (startPassed
+    // computed once above for both the countdown label + this suggestion)
+    if (startPassed && !isSuggestionDismissed('start_time_passed')) {
       sugs.push({
         cls: 'tp-sug-warn', icon: '⏰', id: 'tp-sug-start-passed',
         html: _t(locale, 'dashboard.widget.tripPrep.sugStartPassed',
@@ -587,8 +608,13 @@ function mountTripPrepWidget(slotEl, props) {
         });
       }
     }
-    // score_hazard: low trip score → suggest postponing or adjusting route
-    if (!isSuggestionDismissed('score_hazard')) {
+    // score_hazard: low trip score → suggest postponing or adjusting route.
+    // The Trip Score is INSIGHTS-owned — with the insights plugin disabled
+    // the score never renders anywhere (no Insights widget, no mission
+    // score), so the suggestion must not surface it either (user request:
+    // "Trip score 0/100 ... is showing even when trip insights plugin is
+    // not enabled. in this case just don't show the Trip score 0/100").
+    if (isPluginEnabled('insights') && !isSuggestionDismissed('score_hazard')) {
       try {
         if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
           var _scoreInfo = window.atComputeTripScore(draft);
@@ -604,6 +630,19 @@ function mountTripPrepWidget(slotEl, props) {
           }
         }
       } catch (_) {}
+    }
+    // pre_trip_check: paperwork + offline-map recommendation before
+    // departing (user request: "recommend the user to check the
+    // documentation, permissions, visa if necessary, physical map etc. and
+    // if the user wants to add it to the My Notes widget").
+    if (!isSuggestionDismissed('pre_trip_check')) {
+      sugs.push({
+        cls: '', icon: '📋', id: 'tp-sug-docs',
+        html: _t(locale, 'dashboard.widget.tripPrep.sugPreTripCheck',
+          'Before you start: check documentation, permits/visa, and grab a physical map for offline use.'),
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actPreTripCheck', '📝 My Notes'), actionId: 'tp-act-docs',
+        dismissId: 'tp-dsm-docs', rule: 'pre_trip_check'
+      });
     }
     // gear_pack: real unpacked checklist items
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
@@ -694,6 +733,37 @@ function mountTripPrepWidget(slotEl, props) {
   }
 
   // ── Tracker column (centerpiece per phase) ──
+  // "What's next?" hint (user request): the prep tracker names the single
+  // most useful next step so the card always answers "what do I do now?".
+  var whatsNext = '';
+  if (phase === 'prep') {
+    if (needsAttention > 0) {
+      whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextGear',
+        'What\u2019s next? Pack {n} remaining gear item(s).', { n: needsAttention });
+    } else if (startPassed) {
+      whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextStart',
+        'What\u2019s next? Update your start date to continue.');
+    } else {
+      whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextBrief',
+        'What\u2019s next? Review the weather briefing and confirm your forecast.');
+    }
+  }
+  // The "What's next?" hint lives in the suggestion column (sibling of the
+  // all-clear / suggestion boxes, NOT inside the tracker) so it stacks with
+  // the rest of the column (user request). Rendered as a soft box matching
+  // the .tp-all-clear / .tp-sug-box language.
+  var whatsNextHtml = '';
+  if (whatsNext) {
+    whatsNextHtml = '<div class="tp-whats-next"><span aria-hidden="true">💡</span><span data-bind="tp-whats-next">' + whatsNext + '</span></div>';
+  }
+  // Gear metric only makes sense when the gearManager plugin is on (no
+  // checklist/pack data without it) — hide the 🎒 tp-gearcheck item
+  // otherwise (user request). Same gate the gear pillar + Gear tool button
+  // use.
+  var gearMetricHtml = '';
+  if (isPluginEnabled('gearManager')) {
+    gearMetricHtml = '<div class="tp-metric-item"><span aria-hidden="true">🎒</span> <strong data-bind="tp-gearcheck">' + gearPkd + '</strong></div>';
+  }
   var trackerHtml = '';
   if (phase === 'idle') {
     trackerHtml = '<div class="tp-tracker-box"><div style="font-size:11px;color:var(--text-muted,#64748b);padding:6px 4px;text-align:center;">'
@@ -708,7 +778,7 @@ function mountTripPrepWidget(slotEl, props) {
       + '</div>'
       + '<div class="tp-metrics" id="tp-gearcell">'
       + '<div class="tp-metric-item"><span aria-hidden="true">⏰</span> <strong data-bind="tp-departs">' + departs + '</strong></div>'
-      + '<div class="tp-metric-item"><span aria-hidden="true">🎒</span> <strong data-bind="tp-gearcheck">' + gearPkd + '</strong></div>'
+      + gearMetricHtml
       + '<div class="tp-metric-item"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + (wData ? (wData.current && wData.current.condition ? wData.current.condition : _t(locale, 'dashboard.widget.tripPrep.weatherLoaded', 'Loaded')) : '—') + '</strong></div>'
       + '</div>'
       + '</div>';
@@ -781,7 +851,7 @@ function mountTripPrepWidget(slotEl, props) {
     + '<span class="w-meta ' + pillClass + '" data-bind="tp-pill">' + pill + '</span>'
     + '</div>'
     + '<div class="tp-body">'
-    + '<div style="display:flex;flex-direction:column;gap:6px;">' + sugHtml + '</div>'
+    + '<div style="display:flex;flex-direction:column;gap:6px;">' + sugHtml + whatsNextHtml + '</div>'
     + trackerHtml
     + '</div>'
     + '<div class="tp-footer">'
@@ -805,6 +875,7 @@ function mountTripPrepWidget(slotEl, props) {
   setBind(slotEl, 'tp-trailhead', trailhead);
   setBind(slotEl, 'tp-milestone', milestone);
   setBind(slotEl, 'tp-gearcheck', gearPkd);
+  setBind(slotEl, 'tp-whats-next', whatsNext);
   setBind(slotEl, 'tp-progress-pct', (phase === 'prep') ? (readiness.pct + '%') : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripPrep.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripPrep.day', 'Day {n}', { n: 1 }) : phase);
@@ -863,6 +934,16 @@ function mountTripPrepWidget(slotEl, props) {
     mountTripPrepWidget(slotEl, props);
   });
   wireById('tp-dsm-start-passed', function () { dismissSuggestionId('start_time_passed'); mountTripPrepWidget(slotEl, props); });
+
+  // pre_trip_check → open My Notes so the user can jot the paperwork list
+  wireById('tp-act-docs', function () {
+    dismissSuggestionId('pre_trip_check');
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Notes');
+    }
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-docs', function () { dismissSuggestionId('pre_trip_check'); mountTripPrepWidget(slotEl, props); });
 
   // score_hazard → open Trip Designer to adjust route or day
   wireById('tp-act-adjust', function () {

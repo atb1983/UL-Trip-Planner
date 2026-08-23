@@ -202,6 +202,13 @@ async function runTests() {
       'mount function attached to window.mountTripPrepWidget');
     t.assert(/window\.unmountTripPrepWidget\s*=/.test(mjsSrc),
       'unmount function attached to window.unmountTripPrepWidget');
+    // The dismiss ✕ must neutralize the legacy unscoped _forms.css leaks
+    // (button { width:100%; margin-top:10px; padding:20px } + margin-top:25px)
+    // that pushed it downwards (AGENTS.md §5.2 pattern: width:auto/margin:0).
+    t.assert(/\.tp-btn-dismiss\{[^}]*width:auto;margin:0;box-sizing:border-box/.test(mjsSrc),
+      '.tp-btn-dismiss neutralizes the _forms.css button leak (width:auto;margin:0;box-sizing:border-box)');
+    t.assert(!/\.tp-btn-dismiss\{[^}]*margin-top/.test(mjsSrc),
+      '.tp-btn-dismiss carries no residual margin-top from the _forms.css leak');
   });
 
   await tester.group('card background rides the shared widget contract (normalized)', (t) => {
@@ -409,6 +416,49 @@ async function runTests() {
       'idle: gear metric bind is prep-phase-specific (absent)');
   });
 
+  await tester.group('gear metric hidden when the gearManager plugin is off', (t) => {
+    const i18n = minimalI18nDict();
+    const futureDate = new Date(Date.now() + 5 * 86400000);
+    // YYYY-MM-DDTHH:MM local, matching the draft convention.
+    const pad = (n) => String(n).padStart(2, '0');
+    const startDate = futureDate.getFullYear() + '-' + pad(futureDate.getMonth() + 1) + '-' + pad(futureDate.getDate())
+      + 'T08:00';
+    // (a) gearManager ON (default) → the 🎒 tp-gearcheck metric renders.
+    const sbOn = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
+    const slotOn = buildMockSlot();
+    sbOn.sandbox.window.mountTripPrepWidget(slotOn, {
+      draft: { origin: 'Yosemite', destination: 'Half Dome', activity: 'Hiking', startDate: startDate, durationDays: 2 },
+    });
+    t.assert(slotOn.querySelector('[data-bind="tp-gearcheck"]') !== null,
+      'gearManager on: tp-gearcheck metric renders');
+
+    // (b) gearManager OFF → the tp-gearcheck metric is omitted, but the
+    //     departs/weather metrics and the n/a gear pillar still show.
+    const sbOff = buildSandbox({ overrides: {
+      i18nDict: i18n,
+      localStorage: {
+        getItem: function (key) { return key === 'plugin_gearManager' ? 'false' : null; },
+        setItem: function () {}, removeItem: function () {},
+      },
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
+    const slotOff = buildMockSlot();
+    sbOff.sandbox.window.mountTripPrepWidget(slotOff, {
+      draft: { origin: 'Yosemite', destination: 'Half Dome', activity: 'Hiking', startDate: startDate, durationDays: 2 },
+    });
+    t.assert(slotOff.querySelector('[data-bind="tp-gearcheck"]') === null,
+      'gearManager off: tp-gearcheck metric is omitted');
+    t.assert(slotOff.querySelector('[data-bind="tp-departs"]') !== null,
+      'gearManager off: departs metric still renders');
+    // The gear pillar is excluded from the readiness radar when the plugin is
+    // off: 2 applicable pillars done (route + crew) of 4 → 50% (vs 40% with
+    // the gear pillar applicable).
+    var progressPctOff = slotOff.querySelector('[data-bind="tp-progress-pct"]');
+    t.assert(progressPctOff && progressPctOff.textContent === '50%',
+      'gearManager off: readiness radar skips the gear pillar (50%, got ' + (progressPctOff && progressPctOff.textContent) + ')');
+  });
+
   await tester.group('locale="es" renders Spanish translations', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
@@ -514,6 +564,103 @@ async function runTests() {
 
     t.assert(!slot._innerHTML.includes('tp-sug-weather'),
       'disabled weather plugin does not render weather suggestion even with data');
+  });
+
+  await tester.group('Trip score suggestion is Insights-gated (no score without the insights plugin)', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // Low score available: with insights ON the suggestion must render...
+    sb.sandbox.window.atComputeTripScore = function () { return { score: 30 }; };
+    const slotA = buildMockSlot();
+    sb.sandbox.window.mountTripPrepWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    t.assert(slotA._innerHTML.includes('tp-sug-score'),
+      'insights ON + low score: score suggestion renders');
+    // ...but with the insights plugin DISABLED the score must never appear
+    // (user request: "Trip score 0/100 ... is showing even when trip
+    // insights plugin is not enabled — don't show the Trip score").
+    lsMock._store.plugin_insights = 'false';
+    const slotB = buildMockSlot();
+    sb.sandbox.window.mountTripPrepWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    t.assert(!slotB._innerHTML.includes('tp-sug-score') && !slotB._innerHTML.includes('Trip score'),
+      'insights OFF + low score: score suggestion suppressed (no Trip score mention)');
+  });
+
+  await tester.group('passed start time: countdown reads Start passed, not Xd left / Departed', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {},
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // (a) Start datetime in the past → "Start passed" (user request: it used
+    //     to read "⏰ 1d left" even though the start time had passed, and
+    //     later "Departed" — but the trip has NOT started yet, so it reads
+    //     "Start passed" and the suggestion offers Update Start).
+    const pastDate = new Date(Date.now() - 2 * 86400000).toISOString();
+    const slotA = buildMockSlot();
+    sb.sandbox.window.mountTripPrepWidget(slotA, { draft: { origin: 'Yosemite', startDate: pastDate, durationDays: 3 }, span: 2 });
+    const departsA = slotA.querySelector('[data-bind="tp-departs"]');
+    t.assert(departsA && departsA.textContent === 'Start passed',
+      'passed start: countdown reads Start passed (got ' + (departsA && departsA.textContent) + ')');
+    // (b) Future start still counts down normally.
+    const futureDate = new Date(Date.now() + 5 * 86400000).toISOString();
+    const slotB = buildMockSlot();
+    sb.sandbox.window.mountTripPrepWidget(slotB, { draft: { origin: 'Yosemite', startDate: futureDate, durationDays: 3 }, span: 2 });
+    const departsB = slotB.querySelector('[data-bind="tp-departs"]');
+    t.assert(departsB && departsB.textContent === '5d left',
+      'future start: countdown still shows 5d left (got ' + (departsB && departsB.textContent) + ')');
+  });
+
+  await tester.group('prep phase: paperwork recommendation + What\'s next? hint', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    // (a) Pre-trip paperwork suggestion (docs/permissions/visa/physical map).
+    t.assert(slot._innerHTML.includes('tp-sug-docs')
+      && slot._innerHTML.includes('documentation, permits/visa')
+      && slot._innerHTML.includes('physical map'),
+      'prep: paperwork + offline-map recommendation renders');
+    // (b) "What's next?" hint sits in the suggestion column: it must appear
+    //     AFTER the tp-sug-docs box and BEFORE the tracker box in the DOM
+    //     (sibling of the suggestion boxes, NOT nested inside the tracker).
+    //     Fingerprint on attribute/class occurrences — the bare class names
+    //     also appear in the <style> block.
+    const docsIdx = slot._innerHTML.indexOf('id="tp-sug-docs"');
+    const hintIdx = slot._innerHTML.indexOf('data-bind="tp-whats-next"');
+    const trackerIdx = slot._innerHTML.indexOf('class="tp-tracker-box"');
+    t.assert(docsIdx !== -1 && hintIdx > docsIdx && hintIdx < trackerIdx,
+      'prep: hint is stacked in the suggestion column, after the suggestion box (got hint@' + hintIdx + ' tracker@' + trackerIdx + ')');
+    const whatsNext = slot.querySelector('[data-bind="tp-whats-next"]');
+    t.assert(whatsNext && whatsNext.textContent.indexOf('What\u2019s next') !== -1,
+      'prep: What\'s next hint renders in the suggestion column (got ' + (whatsNext && whatsNext.textContent) + ')');
+    // (c) Its action opens My Notes (and dismisses the suggestion).
+    const docsBtn = slot.querySelector('#tp-act-docs');
+    (docsBtn._clickHandlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    const opened = sb.sandbox.window._openedFullPanels;
+    t.assert(opened.indexOf('Notes') !== -1,
+      'prep: paperwork action opens the My Notes widget');
   });
 
   await tester.group('unmountTripPrepWidget clears the slot', (t) => {

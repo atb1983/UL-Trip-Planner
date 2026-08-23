@@ -522,7 +522,7 @@ var WHO_TEMPLATE = `
           <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.duration">🪄</button>
           <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false">⚡ Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
-          <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ Weekend</button>
+          <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ 2-Day</button>
           <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
         </div>
       </div>
@@ -724,10 +724,11 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
     </div>
     <span class="td-env-head-right">
+      <span class="ic td-env-status" id="td-env-status" hidden>—</span>
       <button type="button" class="td-env-toggle" id="td-env-toggle" aria-expanded="true" aria-label="Toggle conditions preview" aria-controls="td-env-content">
         <span class="td-env-toggle-ico" aria-hidden="true">▾</span>
       </button>
-      <span class="ic ic-muted" data-bind="env-date-label">—</span>
+      <button type="button" class="ic ic-muted td-env-date-btn" id="td-env-date-label" data-bind="env-date-label" aria-label="Select preview day" title="Select preview day">—</button>
     </span>
   </div>
   <div class="td-env-content" id="td-env-content" role="region" aria-label="Conditions details">
@@ -818,8 +819,8 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
   <div class="td-env-empty" id="td-env-empty" role="status" hidden>
     <span class="td-env-empty-ico" aria-hidden="true">🌅</span>
     <div class="td-env-empty-copy">
-      <span class="td-env-empty-title" data-i18n="designer.env.empty.title">Waiting for a start date</span>
-      <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
+      <span class="td-env-empty-title" data-i18n="designer.env.empty.title" data-bind="env-empty-title">Waiting for a start date</span>
+      <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
     </div>
   </div>
   <div class="td-env-demo-notice" id="td-env-demo-notice" role="status" hidden>
@@ -2608,16 +2609,29 @@ function tdResolveHomeMatch(state) {
 }
 
 /**
- * Resolve the location payload for the weather RPC.
+ * Resolve the location payload for the weather RPC — honoring the
+ * forecast-location dropdown (state.envForecastLoc) when the user picked
+ * a destination or waypoint (user request: "the weather will be fetched
+ * against that location").
  * Returns:
- *   - An object { lat, lon, name } when precise coordinates are known —
- *     preferring the user's home coordinates when the trip start matches
- *     the home location (so the forecast is correct even when origin is a
- *     bare label like "My Location" that the provider cannot geocode).
- *   - The raw origin string otherwise (provider geocodes the name).
+ *   - For origin (default): an object { lat, lon, name } when precise
+ *     coordinates are known — preferring the user's home coordinates when
+ *     the trip start matches the home location (so the forecast is correct
+ *     even when origin is a bare label like "My Location" that the provider
+ *     cannot geocode) — else the raw origin string (provider geocodes).
+ *   - For destination/waypoints: the coords object when the field has
+ *     resolved coordinates, else the display-name string.
  */
 function tdResolveForecastLocation(state) {
   if (!state || !state.origin) return null;
+
+  var locKey = tdEnvSelectedLocKey(state);
+  if (locKey !== 'origin') {
+    var payload = tdEnvLocPayload(state, locKey);
+    if (payload) return payload;
+    // Selected location no longer resolvable (cleared field) → fall back
+    // to the origin chain below rather than returning null.
+  }
 
   var homeMatch = tdResolveHomeMatch(state);
   if (homeMatch) {
@@ -2958,6 +2972,8 @@ function globalMountTripDesignerView(canvasEl, props) {
     // disabled it for the blank-slate pass; the next new trip must not
     // inherit that suppression).
     tdAutoNameDisabled = false;
+    // Fresh mount: any preview-day selection belongs to a previous trip.
+    _tdEnvPreviewDay = null;
 
     // Fresh-entry guarantee (user request): a "new trip" must always
     // mount with the compact roadmap — every section collapsed, no
@@ -6395,7 +6411,7 @@ function tdSetDuration(canvasEl, days, source) {
 function tdDurationLabel(days) {
   if (days < 1) return tdResolveBadgeText('designer.when.duration.quick', 'Quick Trip');
   if (days <= 1) return tdResolveBadgeText('designer.when.duration.daytrip', 'Day Trip');
-  if (days <= 2) return tdResolveBadgeText('designer.when.duration.weekend', 'Weekend Trip');
+  if (days <= 2) return tdResolveBadgeText('designer.when.duration.2day', '2-Day Trip');
   if (days <= 4) return tdResolveBadgeText('designer.when.duration.multiday', 'Multi-Day Trek');
   return tdResolveBadgeText('designer.when.duration.extended', 'Extended Trek');
 }
@@ -7862,24 +7878,146 @@ function tdWireEnvDemoCard(canvasEl) {
 /** Day names for the day strip. */
 var TD_ENV_DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
+/**
+ * Preview-day override (multi-day trips): the user can browse conditions
+ * for a later day of the trip WITHOUT mutating the trip's actual start
+ * date — `_tdEnvPreviewDay` holds the ISO date of the day being previewed,
+ * null while the preview follows the trip start. Kept on the module, not
+ * in the persisted state, so selecting a day never leaks into the trip
+ * payload (user request: "tap the day so the conditions will be applicable
+ * to that day").
+ */
+var _tdEnvPreviewDay = null;
+
+/**
+ * Effective preview date for the Conditions Preview card: the day-strip
+ * selection when it still belongs to the current trip (within
+ * [startDate, startDate + duration)), else the trip start. Resets the
+ * stored preview day when the trip start/duration changed so the strip
+ * can never show a day from a previous trip.
+ */
+function tdEnvPreviewDate(state) {
+  if (!state || !state.startDate) { _tdEnvPreviewDay = null; return ''; }
+  if (!_tdEnvPreviewDay) return state.startDate;
+  var tripDay = (state.startDate || '').slice(0, 10);
+  var pDay = String(_tdEnvPreviewDay).slice(0, 10);
+  if (tripDay && pDay && pDay !== tripDay) {
+    var t0 = new Date(tripDay + 'T00:00:00');
+    var p0 = new Date(pDay + 'T00:00:00');
+    if (!isNaN(t0.getTime()) && !isNaN(p0.getTime())) {
+      var diff = Math.round((p0 - t0) / 86400000);
+      var days = (typeof state.durationDays === 'number')
+        ? Math.max(1, Math.ceil(state.durationDays)) : 1;
+      if (diff >= 0 && diff < days) return _tdEnvPreviewDay;
+    }
+  }
+  _tdEnvPreviewDay = null;
+  return state.startDate;
+}
+
+/**
+ * Selected forecast-location key for the Conditions Preview: which of the
+ * trip's places (origin/destination/waypoint) weather is fetched for.
+ * Defaults to 'origin' (the home base). Persisted on the state so the
+ * choice survives re-renders; the trip payload ignores it.
+ */
+function tdEnvSelectedLocKey(state) {
+  return (state && state.envForecastLoc) || 'origin';
+}
+
+/** Display label for a forecast-location key (used in the dropdown + the
+ *  freshness banner). Falls back through the same pill chains the Where
+ *  section uses so the user sees "My Location"/names, never raw coords. */
+function tdEnvSelectedLocLabel(state, key) {
+  key = key || tdEnvSelectedLocKey(state);
+  if (!state) return '';
+  if (key === 'origin') return tdOriginLabel(state) || state.originName || state.origin || '';
+  if (key === 'destination') {
+    return (state.destinationName && !tdLooksLikeCoords(state.destinationName))
+      ? state.destinationName : (state.destination || '');
+  }
+  var m = /^destination-(\d+)$/.exec(key);
+  if (m) {
+    var idx = parseInt(m[1], 10) - 1;
+    var name = (state.destinations && state.destinations[idx]) ? state.destinations[idx] : '';
+    return name || state[key + 'Name'] || '';
+  }
+  return '';
+}
+
+/**
+ * Weather RPC payload for a specific trip field ('origin' | 'destination'
+ * | 'destination-N'): precise coords object when known (so the provider
+ * skips geocoding), else the display name string (provider geocodes).
+ */
+function tdEnvLocPayload(state, key) {
+  if (!state) return null;
+  key = key || tdEnvSelectedLocKey(state);
+  if (key === 'destination') {
+    if (typeof state.destinationLat === 'number' && typeof state.destinationLon === 'number') {
+      return { lat: state.destinationLat, lon: state.destinationLon,
+        name: state.destinationName || state.destination || 'Destination' };
+    }
+    var dName = (state.destinationName && !tdLooksLikeCoords(state.destinationName))
+      ? state.destinationName : state.destination;
+    return dName || null;
+  }
+  var m = /^destination-(\d+)$/.exec(key);
+  if (m) {
+    var idx = parseInt(m[1], 10) - 1;
+    var name = (state.destinations && state.destinations[idx]) ? state.destinations[idx] : '';
+    return name || state[key + 'Name'] || null;
+  }
+  // origin — no payload resolution here; tdResolveForecastLocation handles
+  // the home/coords fallback chain for the start point.
+  return null;
+}
+
+/**
+ * Does the current __tdLastWeatherData hold a real forecast for the
+ * selected location? Real (non-demo) data counts when its throttle key
+ * matches the selected location's key — so a cached home forecast never
+ * masquerades as a destination forecast. The one exception is caller-
+ * supplied data WITHOUT fetch bookkeeping (window.__tdForecastOrigin
+ * unset — direct assignment / legacy consumers / tests): that data is
+ * authoritative by contract and renders live, matching the pre-existing
+ * "caller-supplied data wins" behavior. Every real fetch path
+ * (RPC success + home pre-fill) books __tdForecastOrigin, so once any
+ * fetch has run, mismatches are detected.
+ */
+function tdEnvHasForecastFor(state, wx) {
+  if (!wx || wx.isDemo || wx.demo || typeof wx.temp !== 'number') return false;
+  var fetchedKey = (typeof window !== 'undefined') ? window.__tdForecastOrigin : null;
+  if (!fetchedKey) return true;
+  var locPayload = tdResolveForecastLocation(state);
+  var locKey = (typeof locPayload === 'string')
+    ? String(locPayload).trim().toLowerCase()
+    : (locPayload ? (locPayload.lat + ',' + locPayload.lon).toLowerCase() : '');
+  return !!locKey && fetchedKey === locKey;
+}
+
 /** Render the day selector strip for a multi-day trip. */
 function tdEnvRenderDayStrip(card, state) {
   var strip = card.querySelector('#td-env-day-strip');
   if (!strip) return;
   if (!state.startDate || !state.durationDays) { strip.hidden = true; return; }
-  strip.hidden = false;
+  var days = Math.max(1, Math.ceil((typeof state.durationDays === 'number' ? state.durationDays : 0.1)));
+  // Multi-day only: a 1-day trip has nothing to select between.
+  if (days < 2) { strip.hidden = true; return; }
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) { strip.hidden = true; return; }
-  var days = Math.max(1, Math.ceil((typeof state.durationDays === 'number' ? state.durationDays : 0.1)));
-  var frag = (typeof document !== 'undefined' && document.createElement)
-    ? document.createElement('div')
-    : null;
+  strip.hidden = false;
+  var previewDay = (tdEnvPreviewDate(state) || state.startDate).slice(0, 10);
+  strip.innerHTML = '';
   for (var i = 0; i < days; i++) {
     var d = new Date(start.getTime() + i * 86400000);
+    var dateStr = tdFormatDateToISO(d);
     var chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = 'td-env-day-chip' + (i === 0 ? ' active' : '');
-    chip.setAttribute('data-date', tdFormatDateToISO(d));
+    // Compare on the date part only (dateStr is a full YYYY-MM-DDTHH:mm
+    // datetime, previewDay is the trip's day).
+    chip.className = 'td-env-day-chip' + (dateStr.slice(0, 10) === previewDay ? ' active' : '');
+    chip.setAttribute('data-date', dateStr);
     chip.setAttribute('aria-label', TD_ENV_DAY_NAMES[d.getDay()] + ' ' + d.getDate());
     var nameSpan = document.createElement('span');
     nameSpan.className = 'td-env-day-name';
@@ -7889,72 +8027,147 @@ function tdEnvRenderDayStrip(card, state) {
     numSpan.textContent = d.getDate();
     chip.appendChild(nameSpan);
     chip.appendChild(numSpan);
-    (function (chipEl, dateStr) {
+    (function (chipEl, dayStr) {
       chipEl.addEventListener('click', function () {
+        // Preview-only: switch the conditions to that day without touching
+        // the trip's real start date (user request). The chip that matches
+        // the preview day carries .active on the next render.
+        _tdEnvPreviewDay = dayStr;
         var s = tdGetState();
-        s.startDate = dateStr;
         tdRefreshEnvironmentPreview(null, s);
       });
-    })(chip, tdFormatDateToISO(d));
-    if (frag) frag.appendChild(chip);
-    else strip.appendChild(chip);
-  }
-  strip.innerHTML = '';
-  if (frag && frag.childNodes && frag.childNodes.length) {
-    while (frag.firstChild) strip.appendChild(frag.firstChild);
+    })(chip, dateStr);
+    strip.appendChild(chip);
   }
 }
 
-/** Render the freshness banner. */
+/**
+ * Render the freshness banner. States:
+ *   - real forecast for the SELECTED location → green "Cached · <loc> ·
+ *     Updated X ago · <min>°–<max>°C" (refresh affordance still there).
+ *   - live weather configured but NO real forecast for the selected
+ *     location (data for a different place, or nothing fetched yet) →
+ *     amber "No forecast yet · <loc>" — the user asked to be told and be
+ *     able to hit Refresh (user request: "tell the user and add a refresh
+ *     button so he can fetch it").
+ *   - demo mode → hidden (the demo notice owns the messaging).
+ */
 function tdEnvRenderFreshness(card, state, wx) {
   var fresh = card.querySelector('#td-env-fresh');
   if (!fresh) return;
   var textEl = card.querySelector('[data-bind="env-fresh-text"]');
   if (!state.origin || !state.startDate) { fresh.hidden = true; return; }
+  // Only meaningful when live weather is the mode: in demo mode the demo
+  // notice + badge already explain the state; a cache banner would lie.
+  var hasReal = !!(wx && typeof wx.temp === 'number' && !wx.isDemo && !wx.demo);
+  if (!tdWeatherLive() && !hasReal) { fresh.hidden = true; return; }
   fresh.hidden = false;
-  var loc = state.origin || '';
+  var loc = tdEnvSelectedLocLabel(state) || state.origin || '';
   var when = '';
   if (wx && wx._fetchedAt) {
     var age = Date.now() - wx._fetchedAt;
-    if (age < 600000) when = 'Updated just now';
-    else if (age < 3600000) when = 'Updated ' + Math.floor(age / 60000) + ' min ago';
-    else when = 'Updated ' + Math.floor(age / 3600000) + 'h ago';
+    if (age < 600000) when = tdI18nText('designer.env.fresh.updatedJustNow', 'Updated just now');
+    else if (age < 3600000) {
+      var mins = Math.floor(age / 60000);
+      when = tdI18nText('designer.env.fresh.updatedMin', 'Updated ' + mins + ' min ago').replace('{n}', String(mins));
+    } else {
+      var hrs = Math.floor(age / 3600000);
+      when = tdI18nText('designer.env.fresh.updatedH', 'Updated ' + hrs + 'h ago').replace('{n}', String(hrs));
+    }
   }
   var tempStr = '';
-  if (wx && typeof wx.temp === 'number') {
+  var hasForLoc = tdEnvHasForecastFor(state, wx);
+  if (hasForLoc && typeof wx.temp === 'number') {
     var hi = Math.round(wx.temp + 5);
     var lo = Math.round(wx.temp - 8);
     tempStr = lo + '°–' + hi + '°C';
   }
-  var label = (wx && wx._stale) ? 'Stale' : 'Cached';
-  fresh.className = 'td-env-fresh ' + (wx && wx._stale ? 'stale' : 'cached');
+  var label = '';
+  if (hasForLoc) {
+    label = (wx && wx._stale)
+      ? tdI18nText('designer.env.fresh.stale', 'Stale')
+      : tdI18nText('designer.env.fresh.cached', 'Cached');
+  } else {
+    label = tdI18nText('designer.env.fresh.noForecast', 'No forecast yet');
+  }
+  fresh.className = 'td-env-fresh ' + (hasForLoc && !wx._stale ? 'cached' : 'stale');
   if (textEl) textEl.textContent = [label, loc, when, tempStr].filter(Boolean).join(' · ');
 }
 
-/** Render the location selector row when the forecast location differs
- *  from the cached location or is missing. */
+/**
+ * Render the location selector row. Visible when the trip has more than
+ * one place to fetch weather for (origin + destination/waypoints) or a
+ * non-origin location is selected — the user picks the location the
+ * Conditions Preview will fetch against, then hits Refresh (user request:
+ * "if we have a destination or waypoint we need a droplist with those...
+ * the user then clicks on refresh and the conditions preview and other
+ * weather related elements will need to refresh / fetch data").
+ * Only meaningful in live mode; demo mode keeps the demo notice instead.
+ */
 function tdEnvRenderLocationSelector(card, state) {
   var row = card.querySelector('#td-env-loc-row');
   if (!row) return;
-  if (!state.origin || !state.destination) { row.hidden = true; return; }
-  var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
-  var cachedLoc = (wx && wx.location) ? wx.location : '';
-  if (cachedLoc && cachedLoc !== state.origin && cachedLoc !== state.destination) {
-    row.hidden = false;
-    var sel = card.querySelector('#td-env-loc-select');
-    if (sel && !sel._wired) {
+  if (!state.origin || !state.startDate) { row.hidden = true; return; }
+  if (!tdWeatherLive()) { row.hidden = true; return; }
+  var opts = tdEnvLocOptions(state);
+  if (!opts.length) { row.hidden = true; return; }
+  var sel = card.querySelector('#td-env-loc-select');
+  var selected = tdEnvSelectedLocKey(state);
+  var hasChoice = opts.length > 1 || selected !== 'origin';
+  if (!hasChoice) { row.hidden = true; return; }
+  row.hidden = false;
+  if (sel) {
+    // Rebuild options each render (labels follow origin/dest edits).
+    sel.innerHTML = '';
+    for (var i = 0; i < opts.length; i++) {
+      var opt = document.createElement('option');
+      opt.value = opts[i].key;
+      opt.textContent = opts[i].label;
+      if (opts[i].key === selected) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    if (!sel._wired) {
       sel._wired = true;
       sel.addEventListener('change', function () {
-        var val = sel.value;
-        var target = (val === 'home') ? (state.origin || '') : (state.destination || '');
-        if (target && typeof tdRefreshForecastForLocation === 'function') {
-          tdRefreshForecastForLocation(null, state);
-        }
+        var st = tdGetState();
+        // Preview-only selection: mark the new forecast location; the card
+        // flips to the "No forecast yet" state until the user hits Refresh
+        // (no auto-fetch on dropdown change — deliberate).
+        st.envForecastLoc = sel.value;
+        tdRefreshEnvironmentPreview(null, st);
       });
     }
-  } else {
-    row.hidden = true;
   }
+}
+
+/** Build the dropdown options for the forecast-location selector:
+ *  origin (home base) first, then destination, then any extra waypoints
+ *  (state.destinations). Each entry is { key, label, payload } with the
+ *  label in the mockup's emoji + name shape (🏠 Home — Madrid). */
+function tdEnvLocOptions(state) {
+  var out = [];
+  if (!state) return out;
+  var originLabel = tdEnvSelectedLocLabel(state, 'origin');
+  if (state.origin && originLabel) {
+    out.push({ key: 'origin',
+      label: '🏠 ' + tdI18nText('designer.env.loc.home', 'Home') + ' — ' + originLabel });
+  }
+  if (state.destination) {
+    var dLabel = tdEnvSelectedLocLabel(state, 'destination');
+    if (dLabel) {
+      out.push({ key: 'destination',
+        label: '🏔️ ' + tdI18nText('designer.env.loc.dest', 'Destination') + ' — ' + dLabel });
+    }
+  }
+  if (state.destinations && state.destinations.length) {
+    for (var i = 0; i < state.destinations.length; i++) {
+      var wName = state.destinations[i];
+      if (!wName) continue;
+      out.push({ key: 'destination-' + (i + 1),
+        label: '⛰️ ' + tdI18nText('designer.env.loc.waypoint', 'Waypoint') + ' — ' + wName });
+    }
+  }
+  return out;
 }
 
 /** Compute best depart/arrive times from sun times. */
@@ -8078,7 +8291,8 @@ function tdEnvRenderRisks(card, state) {
   });
 }
 
-/** Refresh button handler for the freshness banner. */
+/** Refresh handlers: freshness-banner button, location-row button, and
+ *  the header date label (tap it to reveal the day selector strip). */
 function tdWireEnvRefresh(card) {
   var btn = card.querySelector('#td-env-refresh');
   if (btn && !btn._wired) {
@@ -8087,6 +8301,34 @@ function tdWireEnvRefresh(card) {
       var state = tdGetState();
       if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
         tdRefreshForecastForLocation(null, state);
+      }
+    });
+  }
+  var locBtn = card.querySelector('#td-env-refresh-btn');
+  if (locBtn && !locBtn._wired) {
+    locBtn._wired = true;
+    locBtn.addEventListener('click', function () {
+      var state = tdGetState();
+      if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
+        tdRefreshForecastForLocation(null, state);
+      }
+    });
+  }
+  var dateBtn = card.querySelector('#td-env-date-label');
+  if (dateBtn && !dateBtn._wired) {
+    dateBtn._wired = true;
+    dateBtn.addEventListener('click', function () {
+      // Tap the header date chip to reveal/point at the day selector strip
+      // (user request: "tap on ic ic-muted and select the day").
+      var strip = (card.querySelector) ? card.querySelector('#td-env-day-strip') : null;
+      if (strip && !strip.hidden) {
+        if (typeof strip.scrollIntoView === 'function') {
+          try { strip.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+        }
+        strip.classList.remove('td-env-day-strip-glow');
+        void strip.offsetWidth; // restart the animation
+        strip.classList.add('td-env-day-strip-glow');
+        setTimeout(function () { strip.classList.remove('td-env-day-strip-glow'); }, 1300);
       }
     });
   }
@@ -8109,18 +8351,51 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
   };
 
-  // Empty-state guidance strip — visible only while NO start date is set
-  // (every row reads "—"). Once a start date exists, sun times + daylight
-  // render and the strip hides; temps & wind then follow (live or demo).
-  var envEmpty = card.querySelector('#td-env-empty');
-  if (envEmpty) envEmpty.hidden = !!state.startDate;
+  // Preview day: the day-strip selection when set (multi-day browsing),
+  // else the trip's actual start. Every condition below (sun times, date
+  // label, best depart/arrive, freshness) reads the preview day so the
+  // card previews THAT day without mutating the trip start date.
+  var prevDate = tdEnvPreviewDate(state) || state.startDate || '';
+  var hasStart = !!state.startDate;
 
-  // Date label (e.g. "Jul 24" or "—")
+  // Empty-state guidance strip — visible while NO start date is set (every
+  // row reads "—"), or while live weather is configured but no forecast
+  // exists for the selected location yet (the user asked to be told + given
+  // a Refresh path: "if the user uses a different location or start date
+  // that we don't have the forecast data for, we need to tell the user and
+  // add a refresh button so he can fetch it"). Demo mode skips the
+  // no-forecast variant — the demo notice owns that messaging.
+  var envEmpty = card.querySelector('#td-env-empty');
+  var wxForEmpty = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+  var emptyTitleEl = card.querySelector('[data-bind="env-empty-title"]');
+  var emptyDescEl = card.querySelector('[data-bind="env-empty-desc"]');
+  if (envEmpty) {
+    if (!hasStart) {
+      envEmpty.hidden = false;
+      if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.title', 'Waiting for a start date');
+      if (emptyDescEl) emptyDescEl.textContent = tdI18nText('designer.env.empty.desc',
+        'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.');
+    } else if (tdWeatherLive() && !tdEnvHasForecastFor(state, wxForEmpty)) {
+      envEmpty.hidden = false;
+      var noFcLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
+      if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.noForecast.title', 'No forecast for this location yet');
+      if (emptyDescEl) {
+        emptyDescEl.textContent = tdI18nText('designer.env.empty.noForecast.desc',
+          'Pick a location and hit Refresh to fetch conditions for {loc}.')
+          .replace('{loc}', noFcLoc);
+      }
+    } else {
+      envEmpty.hidden = true;
+    }
+  }
+
+  // Date label (e.g. "Jul 24" or "—") — shows the PREVIEW day so the
+  // header chip stays in step with the day-strip selection.
   var dateLabel = card.querySelector('[data-bind="env-date-label"]');
   if (dateLabel) {
-    if (state.startDate) {
+    if (prevDate) {
       try {
-        var d = new Date(state.startDate);
+        var d = new Date(prevDate);
         if (!isNaN(d.getTime())) {
           var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
           dateLabel.textContent = months[d.getMonth()] + ' ' + d.getDate();
@@ -8129,11 +8404,11 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     } else { dateLabel.textContent = '\u2014'; }
   }
 
-  // Sun times
+  // Sun times — computed from the preview day.
   var sun = null;
-  if (state.startDate) {
+  if (prevDate) {
     try {
-      var sd = new Date(state.startDate);
+      var sd = new Date(prevDate);
       if (!isNaN(sd.getTime())) sun = tdComputeSunTimes(sd);
     } catch (_) {}
   }
@@ -8153,10 +8428,10 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   if (sun) {
     setText('env-sunrise', fmt(sun.sunrise));
     setText('env-sunset', fmt(sun.sunset));
-    setText('env-daylight', tdFormatRemainingDaylight(sun, state.startDate));
+    setText('env-daylight', tdFormatRemainingDaylight(sun, prevDate));
     // Night start (at or after sunset — 0 daylight remaining): amber-
     // highlight the row + swap to a moon icon so the dark start stands out.
-    setNightStart(tdRemainingDaylightMinutes(sun, state.startDate) === 0);
+    setNightStart(tdRemainingDaylightMinutes(sun, prevDate) === 0);
     // Multi-day trips: under the remaining value, show the full daylight
     // per day as context (e.g. "≈ 14h 52m/day") so a night start doesn't
     // read as "the whole trip is dark".
@@ -8192,7 +8467,12 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   // shows the Demo badge + setup notice instead (the demo fallback is a
   // single source of truth, but it is NOT live weather).
   var hasReal = !!(wx && typeof wx.temp === 'number' && !wx.isDemo && !wx.demo);
-  var weatherLive = tdWeatherLive() || hasReal;
+  // Real data only counts when it belongs to the SELECTED forecast
+  // location: a cached home forecast must never masquerade as a
+  // destination forecast (the freshness banner + empty strip say
+  // "No forecast yet" and point at Refresh instead).
+  var hasForLoc = tdEnvHasForecastFor(state, wx);
+  var weatherLive = tdWeatherLive() || (hasReal && hasForLoc);
   // Demo fallback: prefer a demo payload already cached from the home
   // pre-fill; otherwise resolve the scenario through the weather service.
   var wxDemo = null;
@@ -8200,9 +8480,23 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     wxDemo = (wx && typeof wx.temp === 'number') ? wx : tdResolveDemoWeather();
   }
   var demoReason = tdWeatherDemoReason();
+  // Header status badge (mockup: ic live / ic demo): reflects the mode the
+  // card is actually in — Live when the weather is real (or caller-supplied
+  // authoritative data for the selected location), Demo otherwise. Hidden
+  // until a start date exists so the empty card doesn't claim a status.
   var statusBadge = card.querySelector('#td-env-status');
+  if (statusBadge) {
+    statusBadge.hidden = !hasStart;
+    if (hasStart) {
+      statusBadge.textContent = weatherLive
+        ? tdI18nText('designer.env.live.badge', 'Live')
+        : tdI18nText('designer.env.demo.badge', 'Demo');
+      statusBadge.classList.toggle('live', !!weatherLive);
+      statusBadge.classList.toggle('demo', !weatherLive);
+    }
+  }
   var demoNotice = card.querySelector('#td-env-demo-notice');
-  if (hasReal) {
+  if (hasReal && hasForLoc) {
     var hi = Math.round(wx.temp + 5);
     var lo = Math.round(wx.temp - 8);
     setText('env-temp', lo + '°–' + hi + '°C');
@@ -8212,6 +8506,8 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
       setText('env-wind', '\u2014');
     }
   } else if (weatherLive) {
+    // Live mode but no forecast for the selected location yet — honest
+    // dashes while the "No forecast yet" banner + Refresh guide the user.
     setText('env-temp', '\u2014');
     setText('env-wind', '\u2014');
   } else if (wxDemo) {
@@ -8223,11 +8519,11 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     } else {
       setText('env-wind', '\u2014');
     }
-  } else if (sun && state.startDate) {
+  } else if (sun && prevDate) {
     // Deterministic seasonal sample (presentation only — never persisted,
     // never sent to the server). sun being non-null guarantees the same
-    // startDate already parsed above, so no error handling is needed here.
-    var sd2 = new Date(state.startDate);
+    // preview date already parsed above, so no error handling is needed here.
+    var sd2 = new Date(prevDate);
     var d0 = new Date(sd2.getFullYear(), 0, 0);
     var doy = Math.floor((sd2 - d0) / 86400000);
     var season = Math.sin((doy - 80) / 365 * 2 * Math.PI); // -1 winter … 1 summer
@@ -8238,9 +8534,10 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     setText('env-temp', '\u2014');
     setText('env-wind', '\u2014');
   }
-  // Weather grid visibility: show when we have real weather data or demo data.
+  // Weather grid visibility: show when we have real weather data for the
+  // selected location or demo data.
   var weatherGrid = card.querySelector('#td-env-weather-grid');
-  var showWeather = hasReal || wxDemo || (sun && state.startDate);
+  var showWeather = (hasReal && hasForLoc) || wxDemo || (sun && prevDate);
   if (weatherGrid) weatherGrid.hidden = !showWeather;
 
   // Demo vs live chrome: demo notice (with setup action), tint.
@@ -8270,8 +8567,8 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
       }
     }
   }
-  // Fade-in data rows when real weather arrives.
-  card.classList.toggle('td-env-loaded', hasReal);
+  // Fade-in data rows when real weather for the selected location arrives.
+  card.classList.toggle('td-env-loaded', hasReal && hasForLoc);
 
   // v2: day strip, best times, freshness, location selector, risks, refresh.
   tdEnvRenderDayStrip(card, state);
@@ -8710,6 +9007,11 @@ function tdFetchRealForecast(inspRoot, state) {
   if (prefill) {
     window.__tdLastWeatherData = prefill;
     if (prefill && typeof prefill === 'object') prefill._fetchedAt = Date.now();
+    // Book the throttle keys for the prefill too, so the freshness banner
+    // knows the cached payload IS for the currently-selected location
+    // (otherwise it would read "No forecast yet" right after a home hit).
+    window.__tdForecastOrigin = locKey;
+    window.__tdForecastFetchTime = Date.now();
     tdRefreshEnvironmentPreview(null, state);
     tdRefreshRecommendedWithWeather(state);
   }
@@ -9502,6 +9804,9 @@ function tdClearForm(canvasEl) {
   // name. Suppress auto-naming so the reset refresh pass cannot re-fill a
   // generated name into the blank Details section.
   tdAutoNameDisabled = true;
+  // A cleared form invalidates any preview-day selection (the new trip has
+  // its own days); the Conditions Preview follows the new start date.
+  _tdEnvPreviewDay = null;
   // Reset state.
   const state = tdGetState();
   state.origin = '';
@@ -10303,6 +10608,12 @@ if (typeof window !== 'undefined') {
   window.tdEnvComputeBestTimes = tdEnvComputeBestTimes;
   window.tdEnvGradeValue = tdEnvGradeValue;
   window.tdEnvDeriveRisks = tdEnvDeriveRisks;
+  window.tdEnvPreviewDate = tdEnvPreviewDate;
+  window.tdEnvSelectedLocKey = tdEnvSelectedLocKey;
+  window.tdEnvSelectedLocLabel = tdEnvSelectedLocLabel;
+  window.tdEnvLocPayload = tdEnvLocPayload;
+  window.tdEnvLocOptions = tdEnvLocOptions;
+  window.tdEnvHasForecastFor = tdEnvHasForecastFor;
   window.tdComputeSunTimes = tdComputeSunTimes;
   window.tdRemainingDaylightMinutes = tdRemainingDaylightMinutes;
   window.tdFormatRemainingDaylight = tdFormatRemainingDaylight;

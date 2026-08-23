@@ -22,11 +22,13 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
+import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
+
   'use strict';
 
   // ─── Self-contained widget CSS — design tokens only ───────────
   var FORECAST_CSS = ''
-    + '.fc-hero{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:10px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.05));border:1px solid rgba(6,182,212,0.22);}'
+    + '.fc-hero{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:10px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.05));border:1px solid rgba(6,182,212,0.22);position:relative;}'
     + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));}'
     + '.fc-hero-ico img{width:100%;height:100%;object-fit:contain;border-radius:8px;}'
     + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}'
@@ -48,7 +50,27 @@
     + '.fc-trend-tooltip{position:absolute;top:0;left:0;padding:6px 10px;background:rgba(15,23,42,0.95);border:1px solid rgba(255,255,255,0.15);border-radius:6px;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);pointer-events:none;opacity:0;transition:opacity 0.12s ease;white-space:nowrap;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,0.4);}'
     + '.fc-trend-tooltip.visible{opacity:1;}'
     + '.fc-card-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}'
-    + '.fc-day-card{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 10px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease}'
+    + '.fc-day-card{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 10px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease;position:relative}'
+    // Per-day hazard badge (user request): the unified red/yellow warning
+    // icon on each day card (same WT_HAZ thresholds as the timeline
+    // widgets, via forecastDayHazard). Yellow = medium, red = severe.
+    + '.fc-day-haz{position:absolute;top:3px;right:4px;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;font-size:9px;line-height:1;z-index:1;}'
+    + '.fc-day-haz.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
+    + '.fc-day-haz.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
+    + '.fc-day-haz[hidden]{display:none}'
+    // Hero warning (user request): same unified red/yellow warning icon as
+    // the day cards, on the today hero strip. Red = severe, yellow = medium.
+    + '.fc-hero-warn{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size:10px;line-height:1;z-index:1;}'
+    + '.fc-hero-warn.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
+    + '.fc-hero-warn.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
+    + '.fc-hero-warn[hidden]{display:none}'
+    // Color-graded rain (user request): the rain text tints with the
+    // warning severity — red for severe, yellow for medium — on the hero
+    // sub line and the day-card rain reads.
+    + '.fc-hero-sub.fc-rain-red{color:#ff6b6b;font-weight:800}'
+    + '.fc-hero-sub.fc-rain-yellow{color:var(--warning,#f59e0b);font-weight:800}'
+    + '.fc-day-rain.fc-rain-red{color:#ff6b6b}'
+    + '.fc-day-rain.fc-rain-yellow{color:var(--warning,#f59e0b)}'
     + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25);transform:translateY(-1px)}'
     + '.fc-day-today{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.28)}'
     + '.fc-day-name{font-family:Outfit,sans-serif;font-weight:800;font-size:9px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.4px;line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
@@ -61,6 +83,16 @@
     // last refreshed (location · updated at), right under the day cards.
     + '.fc-meta-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px dashed rgba(255,255,255,0.07);font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.3;}'
     + '.fc-meta-line b{color:var(--text-secondary,#94a3b8);font-weight:700;}'
+    // User request: highlight the trip's day range on the forecast cards +
+    // tell the user when the trip start sits outside the forecast window.
+    // In-range days get a green tint distinct from the cyan Today state.
+    + '.fc-day-trip{border-color:rgba(16,185,129,0.42);background:rgba(16,185,129,0.08)}'
+    + '.fc-day-trip .fc-day-name{color:var(--success,#10b981)}'
+    + '.fc-day-card.fc-day-today.fc-day-trip{border-color:rgba(16,185,129,0.5);background:linear-gradient(180deg,rgba(6,182,212,0.10),rgba(16,185,129,0.10))}'
+    + '.fc-trip-chip{display:inline-flex;align-items:center;gap:2px;margin-top:1px;font-size:7px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--success,#10b981)}'
+    + '.fc-trip-note{display:flex;align-items:center;gap:6px;margin:8px 0 0;padding:7px 10px;border-radius:var(--radius-sm,8px);background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.22);font-size:9.5px;font-weight:600;color:var(--text-secondary,#94a3b8);line-height:1.3;}'
+    + '.fc-trip-note.fc-trip-note--outside{border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);color:var(--warning,#f59e0b);}'
+    + '.fc-trip-note[hidden]{display:none}'
     + '.fc-grade-freezing{color:#7dd3fc}.fc-grade-cold{color:#60a5fa}.fc-grade-mild{color:#2dd4bf}.fc-grade-warm{color:#fbbf24}.fc-grade-hot{color:#f87171}'
     + '.fc-mini-preview{display:none;gap:10px;align-items:center}'
     + '.fc-mp-emoji{display:flex;align-items:center;justify-content:center;width:22px;height:22px;}'
@@ -337,6 +369,7 @@
           '<div class="fc-hero-temp" data-bind="fc-hero-temp">--</div>' +
           '<div class="fc-hero-range" data-bind="fc-hero-range">-- / --</div>' +
         '</div>' +
+        '<span class="fc-hero-warn" data-bind="fc-hero-warn" hidden></span>' +
       '</div>';
 
     // Temperature trend band chart (filled in by _renderData)
@@ -348,12 +381,14 @@
     for (var di = 0; di < 5; di++) {
       var isToday = di === 0;
       cardsHtml +=
-        '<div class="fc-day-card' + (isToday ? ' fc-day-today' : '') + '" data-bind="fc-day-' + di + '">' +
+        '<div class="fc-day-card' + (isToday ? ' fc-day-today' : '') + '" data-bind="fc-day-' + di + '" data-fc-day="' + di + '">' +
+          '<span class="fc-day-haz" data-bind="fc-haz-' + di + '" hidden></span>' +
           '<span class="fc-day-name" data-bind="fc-name-' + di + '">' + dayLabels[di] + '</span>' +
           '<span class="fc-day-emoji" data-bind="fc-emoji-' + di + '">' + _conditionIcon('partly-cloudy', 24) + '</span>' +
           '<span class="fc-day-high fc-grade-mild" data-bind="fc-high-' + di + '">--</span>' +
           '<span class="fc-day-low" data-bind="fc-low-' + di + '">--</span>' +
           '<span class="fc-day-rain" data-bind="fc-rain-' + di + '"></span>' +
+          '<span class="fc-trip-chip" data-bind="fc-trip-' + di + '" hidden></span>' +
         '</div>';
     }
 
@@ -372,11 +407,115 @@
       '<span>📍 <b data-bind="fc-meta-loc">--</b></span>' +
       '<span>Updated <b data-bind="fc-meta-time">--</b></span>' +
     '</div>';
-    var body = h + demoNotice + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>' + metaLine;
+    // Trip-day-range note (user request): filled by _renderData when the
+    // trip draft overlaps the forecast, or warns when the trip start sits
+    // outside the forecast window.
+    var tripNote = '<div class="fc-trip-note" data-bind="fc-trip-note" hidden>' +
+      '<span aria-hidden="true">🎒</span><span data-bind="fc-trip-note-text"></span>' +
+    '</div>';
+    var body = h + demoNotice + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>' + metaLine + tripNote;
     return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
   })();
 
   // ── Fill in real data into the already-rendered template ─────
+  // Trip day-range (user request): resolves the active trip's start date +
+  // duration from the signed-in draft (td_shell_designer_draft), then maps
+  // each forecast day (by its date) to whether it falls inside the trip.
+  // Returns { startLabel, endLabel, inTrip(i), hasTrip, startIsOutside,
+  // overlapping } so the cards can highlight the range and the note can
+  // explain when the trip start is outside the forecast window.
+  function _readTripWindow(days) {
+    var out = { hasTrip: false, startIsOutside: false, overlapping: false, inTrip: function () { return false; } };
+    var draft = null;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        if (raw) { try { draft = JSON.parse(raw) || null; } catch (_) { draft = null; } }
+      }
+    } catch (_) {}
+    if (!draft || !draft.startDate) return out;
+
+    var startMs = new Date(draft.startDate).getTime();
+    if (isNaN(startMs)) return out;
+
+    // Duration in days (fractional sub-day trips count as 1 calendar day).
+    var dur = (typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) ? draft.durationDays : 1;
+    var dayCount = dur >= 1 ? Math.round(dur) : 1;
+    // End is the last trip day itself — start + (dayCount − 1) days — the
+    // same contract as TripSummaryChips.tripEndStart, so the chip's range
+    // ('Aug 23' for a quick/1-day trip, 'Aug 23 – Aug 24' for 2 days) and
+    // the forecast note always agree. (Previously end was +dayCount days,
+    // which stretched a sub-day/1-day trip into a 2-day range.)
+    var endMs = startMs + (dayCount - 1) * 86400000;
+
+    // Map each forecast day to a calendar-day key so future multi-day
+    // windows line up regardless of clock-time drift.
+    var daysDefined = Array.isArray(days) && days.length > 0;
+    var dayKeys = [];
+    if (daysDefined) {
+      for (var i = 0; i < days.length; i++) {
+        var d = days[i] || {};
+        // Prefer an explicit ISO date; fall back to weekday-relative.
+        var key = null;
+        if (d.dateISO) key = _calKeyFromISO(d.dateISO);
+        else if (typeof d.dt === 'number') key = _calKeyFromDate(new Date(d.dt * 1000));
+        if (key === null) {
+          // No reliable date → approximate the window by index (day 0 = the
+          // day containing the trip start when the forecast begins on start
+          // day) so demo/fallback data still highlights a contiguous range.
+          key = _calKeyFromDate(new Date(Date.now() + i * 86400000));
+        }
+        dayKeys.push(key);
+      }
+    }
+
+    var startKey = _calKeyFromDate(new Date(startMs));
+    var endKey = _calKeyFromDate(new Date(endMs - 1));
+
+    var inRange = function (i) {
+      if (!dayKeys[i]) return false;
+      return dayKeys[i] >= startKey && dayKeys[i] <= endKey;
+    };
+    out.hasTrip = true;
+    out.inTrip = inRange;
+
+    if (daysDefined && dayKeys.length > 0) {
+      var anyIn = false;
+      for (var k = 0; k < dayKeys.length; k++) { if (inRange(k)) { anyIn = true; break; } }
+      out.overlapping = anyIn;
+      // The trip has no overlap with the shown forecast window — its start
+      // sits outside the forecast prediction (before or after it).
+      out.startIsOutside = !anyIn;
+    }
+
+    var startD = new Date(startMs);
+    var endD = new Date(endMs - 1);
+    out.startLabel = _shortDayLabel(startD);
+    out.startDateLabel = _fmtDay(startD);
+    out.endDateLabel = _fmtDay(endD);
+    return out;
+  }
+
+  // Calendar-day key "YYYY-MM-DD" (local) for range comparisons.
+  function _calKeyFromDate(d) {
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function _calKeyFromISO(iso) {
+    try {
+      return _calKeyFromDate(new Date(iso));
+    } catch (_) { return null; }
+  }
+  // Short label like "Wed 12" used in the trip chip on highlighted cards.
+  function _fmtDay(d) {
+    var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    return months[d.getMonth()] + ' ' + d.getDate();
+  }
+  function _shortDayLabel(d) {
+    var wd = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    return wd[d.getDay()] + ' ' + d.getDate();
+  }
+
   function _renderData(slotEl, weather) {
     var setText = function (bind, val) {
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
@@ -396,6 +535,10 @@
     }
 
     var days = weather.days.slice(0, 5);
+
+    // Trip day-range (user request): resolve once so the day-card loop and
+    // the note share one truth.
+    var tripWin = _readTripWindow(days);
 
     // Location + updated-at (user request): the forecast is for the home
     // location, refreshed at render time.
@@ -468,6 +611,33 @@
       // (freezing → cold blue … hot → red), same grade scale as the day cards.
       setAttr('fc-hero-temp', 'class', 'fc-hero-temp fc-grade-' + grade);
       setText('fc-hero-range', (hHigh != null ? Math.round(hHigh) + '°' : '--') + ' / ' + (hLow != null ? Math.round(hLow) + '°' : '--'));
+      // Hero warning (user request): the today hero carries the same unified
+      // red/yellow ⚠ as the day cards when today has hazards. The tooltip
+      // lists each hazard with its time. The rain text in the sub line also
+      // tints with the severity (red = severe, yellow = medium).
+      try {
+        var heroHaz = forecastDayHazard(hero);
+        var heroWarnEl = slotEl.querySelector('[data-bind="fc-hero-warn"]');
+        if (heroWarnEl && heroHaz && heroHaz.severity && heroHaz.hazards.length) {
+          var heroTip = heroHaz.hazards.map(function (hz) {
+            return (hz.time ? hz.time + ' · ' : '') + String(hz.text).replace(/<[^>]+>/g, '');
+          }).join(' · ');
+          if (heroWarnEl.classList && heroWarnEl.classList.add) {
+            heroWarnEl.classList.add(heroHaz.severity);
+          } else {
+            heroWarnEl.className = (heroWarnEl.className || '') + ' fc-hero-warn ' + heroHaz.severity;
+          }
+          heroWarnEl.setAttribute('title', heroTip);
+          heroWarnEl.setAttribute('aria-label', heroTip);
+          heroWarnEl.textContent = '⚠';
+          heroWarnEl.hidden = false;
+          // Color-grade the affected rain read in the sub line.
+          var heroSubEl = slotEl.querySelector('[data-bind="fc-hero-sub"]');
+          if (heroSubEl) {
+            setAttr('fc-hero-sub', 'class', 'fc-hero-sub fc-rain-' + heroHaz.severity);
+          }
+        }
+      } catch (_) { /* hero warning is progressive enhancement */ }
     }
 
     // Temperature trend band chart
@@ -551,12 +721,94 @@
       var dayLabel = isToday ? 'Today' : _esc(day.weekday || '');
       var grade2 = _tempGradeClass(high);
 
+      // Trip range highlight (user request).
+      var inTrip = tripWin.hasTrip && tripWin.inTrip(di);
+
+      // Per-day hazard badge (user request): the unified red/yellow warning
+      // icon on each day card — same WT_HAZ detection as the timeline
+      // widgets. Yellow = medium, red = severe. Tooltip lists the hazards.
+      try {
+        var hazInfo = forecastDayHazard(day);
+        var hazEl = slotEl.querySelector('[data-bind="fc-haz-' + di + '"]');
+        if (hazEl && hazInfo && hazInfo.severity && hazInfo.hazards.length) {
+          var hazTip = hazInfo.hazards.map(function (hz) {
+            return (hz.time ? hz.time + ' · ' : '') + String(hz.text).replace(/<[^>]+>/g, '');
+          }).join(' · ');
+          if (hazEl.classList && hazEl.classList.add) {
+            hazEl.classList.add(hazInfo.severity);
+          } else {
+            hazEl.className = (hazEl.className || '') + ' fc-day-haz ' + hazInfo.severity;
+          }
+          hazEl.setAttribute('title', hazTip);
+          hazEl.setAttribute('aria-label', hazTip);
+          hazEl.textContent = '⚠';
+          hazEl.hidden = false;
+        }
+      } catch (_) { /* hazard badge is progressive enhancement */ }
+
       setText('fc-name-' + di, dayLabel);
       setHtml('fc-emoji-' + di, _conditionIcon(middayCond || (day.start && day.start.condition) || '', 24));
       setText('fc-high-' + di, high != null ? Math.round(high) + '°' : '--');
       setAttr('fc-high-' + di, 'class', 'fc-day-high fc-grade-' + grade2);
       setText('fc-low-' + di, low != null ? Math.round(low) + '°' : '--');
       setText('fc-rain-' + di, maxRain > 0 ? Math.round(maxRain) + '% rain' : '');
+      // Color-grade the rain read with the day's hazard severity (user
+      // request): red for severe, yellow for medium — the rain element is
+      // the one affected by the warning.
+      try {
+        if (hazInfo && hazInfo.severity && maxRain > 0) {
+          setAttr('fc-rain-' + di, 'class', 'fc-day-rain fc-rain-' + hazInfo.severity);
+        }
+      } catch (_) {}
+      // Apply the green trip tint + a small chip on in-range day cards.
+      var dayCardEl = slotEl.querySelector('[data-bind="fc-day-' + di + '"]');
+      if (dayCardEl) {
+        if (inTrip) {
+          if (dayCardEl.classList && dayCardEl.classList.add) dayCardEl.classList.add('fc-day-trip');
+          else dayCardEl.className = (dayCardEl.className || '') + ' fc-day-trip';
+        }
+        var chipEl = slotEl.querySelector('[data-bind="fc-trip-' + di + '"]');
+        if (chipEl) {
+          if (inTrip) {
+            chipEl.hidden = false;
+            chipEl.textContent = _t('widget.forecast.tripChip', 'Trip');
+          } else {
+            chipEl.hidden = true;
+            chipEl.textContent = '';
+          }
+        }
+      }
+    }
+
+    // Trip day-range note (user request).
+    var noteEl = slotEl.querySelector('[data-bind="fc-trip-note"]');
+    if (noteEl) {
+      if (tripWin.hasTrip) {
+        if (tripWin.overlapping) {
+          noteEl.hidden = false;
+          if (noteEl.classList) noteEl.classList.remove('fc-trip-note--outside');
+          var textEl = slotEl.querySelector('[data-bind="fc-trip-note-text"]');
+          if (textEl) {
+            var singleDay = (tripWin.startDateLabel === tripWin.endDateLabel);
+            textEl.textContent = singleDay
+              ? _t('widget.forecast.tripNote.single', 'Trip day: {start}').split('{start}').join(tripWin.startDateLabel)
+              : _t('widget.forecast.tripNote.range', 'Trip: {start} – {end}').split('{start}').join(tripWin.startDateLabel).split('{end}').join(tripWin.endDateLabel);
+          }
+        } else if (tripWin.startIsOutside) {
+          noteEl.hidden = false;
+          if (noteEl.classList) noteEl.classList.add('fc-trip-note--outside');
+          var textEl2 = slotEl.querySelector('[data-bind="fc-trip-note-text"]');
+          if (textEl2) {
+            textEl2.textContent = _t('widget.forecast.tripNote.outside', 'Your trip starts {start} — beyond this {days}-day forecast. Re-check closer to departure.')
+              .split('{start}').join(tripWin.startDateLabel)
+              .split('{days}').join(String(days.length || 5));
+          }
+        } else {
+          noteEl.hidden = true;
+        }
+      } else {
+        noteEl.hidden = true;
+      }
     }
   }
 
@@ -1047,4 +1299,4 @@
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { _buildTrendSvg, _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };
+export { _buildTrendSvg, _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };

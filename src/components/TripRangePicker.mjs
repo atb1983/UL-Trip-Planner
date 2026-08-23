@@ -102,7 +102,7 @@
       { row: 'duration', key: 'custom', icon: '✏️', label: 'Custom' },
       { row: 'duration', key: 'quick', icon: '🥾', label: 'Quick' },
       { row: 'duration', key: 'daytrip', icon: '🥇', label: 'Day trip', active: true },
-      { row: 'duration', key: 'weekend', icon: '🗺️', label: 'Weekend' },
+      { row: 'duration', key: 'weekend', icon: '🗺️', label: '2-Day' },
       { row: 'duration', key: '3day', icon: '🏔️', label: '3-day' }
     ];
 

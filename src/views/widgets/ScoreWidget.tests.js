@@ -89,6 +89,14 @@ function buildMockSlot() {
         const initHidden = /^[^>]*\bhidden\b/.test(rest);
         return this._mkNode('#' + id, initHidden);
       }
+      // The breakdown toggle is `class="widget-action-btn sc-bd-toggle"` —
+      // the generic class query below looks for `class="sc-bd-toggle` and
+      // misses it, so the toggle resolves through a dedicated slot (same
+      // pattern as .wt-stats-toggle in WeatherTimelineWidget.tests.js).
+      if (selector === '.sc-bd-toggle') {
+        if (!this._nodesByFp['.sc-bd-toggle']) this._mkNode('.sc-bd-toggle');
+        return this._nodesByFp['.sc-bd-toggle'];
+      }
       const classMatch = /^\.([\w-]+)$/.exec(selector);
       if (classMatch) {
         if (this._innerHTML.indexOf('class="' + classMatch[1]) === -1 && this._innerHTML.indexOf(classMatch[1] + ' ') === -1) return null;
@@ -103,6 +111,7 @@ function buildMockSlot() {
     _mkNode(fp, initHidden) {
       const self = this;
       if (self._nodesByFp[fp]) return self._nodesByFp[fp];
+      const attrs = {};
       const node = {
         _text: self._textByFingerprint[fp] || '',
         _listeners: {},
@@ -114,8 +123,8 @@ function buildMockSlot() {
         style: { setProperty: function() {} },
         addEventListener: function(type, fn) { this._listeners[type] = fn; },
         classList: { add() {}, remove() {}, contains() { return false; } },
-        getAttribute() { return null; },
-        setAttribute() {},
+        getAttribute(k) { return attrs[k] !== undefined ? attrs[k] : null; },
+        setAttribute(k, v) { attrs[k] = String(v); },
       };
       self._nodesByFp[fp] = node;
       return node;
@@ -372,8 +381,70 @@ async function runTests() {
     const chip2 = slot2.querySelector('#ov-score-range');
     t.assert(chip2 && chip2.hidden === true, 'range badge hidden when the draft has no start date');
   });
-
-
+  await tester.group('breakdown collapse toggle: canonical header switch collapses + persists the section', (t) => {
+    // User request: the deductions section can be collapsed to save height.
+    // Canonical .widget-action-btn switch, persisted under
+    // td_sc_breakdown_visible (missing key = visible) — same pattern as the
+    // Forecast trend / timeline stats toggles.
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}' } });
+    sb.sandbox.window.atComputeTripScore = function () {
+      return {
+        score: 77,
+        hasLiveWeather: true,
+        deductions: [
+          { icon: '💨', label: 'Wind impact', val: 18, pct: 100 },
+          { icon: '🌧️', label: 'Rain impact', val: 5, pct: 25 },
+        ],
+      };
+    };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    const btn = slot.querySelector('.sc-bd-toggle');
+    t.assert(!!btn, 'header toggle button rendered');
+    t.assert(slot._innerHTML.indexOf('sc-bd-toggle') !== -1, 'toggle markup in the template');
+    t.assert(btn.getAttribute('aria-checked') === 'true',
+      'toggle defaults to aria-checked=true (missing key = visible)');
+    const sec = slot.querySelector('#ov-score-breakdown');
+    t.assert(!!sec && sec.hidden === false, 'breakdown section visible by default');
+    // Click → hides the section, persists '0', flips aria-checked.
+    const writes = [];
+    const store = sb.sandbox.window.localStorage;
+    // Record + actually persist so _scBdVisible() observes the new state.
+    sb.sandbox.window.localStorage.setItem = function (k, v) { writes.push([k, v]); store[k] = v; };
+    sb.sandbox.window.localStorage.getItem = function (k) { return store[k] != null ? store[k] : null; };
+    btn._listeners.click({ stopPropagation: function () {} });
+    t.assert(btn.getAttribute('aria-checked') === 'false', 'aria-checked flips to false when hidden');
+    t.assert(sec.hidden === true, 'breakdown section hidden after click');
+    t.assert(writes.some(function (w) { return w[0] === 'td_sc_breakdown_visible' && w[1] === '0'; }),
+      'collapse state persisted as 0');
+    // Click again → shows + persists '1'.
+    btn._listeners.click({ stopPropagation: function () {} });
+    t.assert(btn.getAttribute('aria-checked') === 'true', 'aria-checked flips back to true');
+    t.assert(sec.hidden === false, 'breakdown section visible again');
+    t.assert(writes.some(function (w) { return w[0] === 'td_sc_breakdown_visible' && w[1] === '1'; }),
+      'expand state persisted as 1');
+    // Remount with persisted hidden → starts collapsed.
+    const sb2 = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}',
+        td_sc_breakdown_visible: '0'
+      }
+    });
+    sb2.sandbox.window.atComputeTripScore = function () {
+      return { score: 77, hasLiveWeather: true, deductions: [{ icon: '💨', label: 'Wind impact', val: 18, pct: 100 }] };
+    };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb2.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountScoreWidget(slot2);
+    const btn2 = slot2.querySelector('.sc-bd-toggle');
+    const sec2 = slot2.querySelector('#ov-score-breakdown');
+    t.assert(btn2.getAttribute('aria-checked') === 'false',
+      'remount with persisted hidden applies aria-checked=false');
+    t.assert(sec2.hidden === true, 'remount with persisted hidden starts collapsed');
+  });
 
   await tester.group('demo/API-key strategy: live weather keeps the numeric score chip', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });

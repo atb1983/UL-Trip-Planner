@@ -97,6 +97,9 @@ function createMockElement(tag) {
       if (selector === '#wt-mn-next-list') return this._mnNextList || (this._mnNextList = createMockElement('div'));
       if (selector === '.mn-next-up') return this._mnNextUp || (this._mnNextUp = createMockElement('button'));
       if (selector === '.mn-next-down') return this._mnNextDown || (this._mnNextDown = createMockElement('button'));
+      if (selector === '.wt-stats-toggle') return this._wtStatsToggle || (this._wtStatsToggle = createMockElement('button'));
+      if (selector === '.mn-stats') return this._mnStats || (this._mnStats = createMockElement('div'));
+      if (selector === '.wt-mn-tabs') return this._mnTabs || (this._mnTabs = createMockElement('div'));
       if (selector === '[data-bind="wt-demo-meta"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
       return null;
     },
@@ -282,6 +285,255 @@ const tester = new SimpleTester();
     t.assert(!!listEl && listEl.innerHTML.includes('Depart now') === false, 'Paged-away rows leave the list');
   });
 
+  // User request: the normal (mini) widget shows the info of multiple days
+  // just like the full widget — condensed day tabs switch the sparkline,
+  // stats, pager and hazard chip between the trip days.
+  await tester.group('5b. Multi-day tabs switch the mini between trip days', (t) => {
+    const day1 = {
+      date: 'Day 1 · Fri, Aug 21',
+      dawn: '05:42', dusk: '20:09',
+      departTime: '06:00', campTime: '18:15',
+      coldest: { temp: '-1.8°C', time: '05:30', label: 'Dawn' },
+      hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
+      hours: Array.from({ length: 24 }, (_, i) => ({
+        h: (i < 10 ? '0' : '') + i, t: 5 + i * 0.6, r: (i % 5) * 10, g: 8 + (i % 4)
+      }))
+    };
+    const day2 = {
+      date: 'Day 2 · Sat, Aug 22',
+      dawn: '05:50', dusk: '20:00',
+      departTime: '07:30', campTime: '19:15',
+      coldest: { temp: '+2.1°C', time: '06:00', label: 'Dawn' },
+      hottest: { temp: '26.0°C', time: '15:00', label: 'Peak' },
+      hours: Array.from({ length: 24 }, (_, i) => ({
+        h: (i < 10 ? '0' : '') + i, t: 10 + i * 0.5, r: (i % 3) * 8, g: 6 + (i % 3)
+      }))
+    };
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot, { multiDayData: { 1: day1, 2: day2 } });
+
+    t.assert(slot.innerHTML.includes('wt-mn-tabs'), 'Multi-day trip renders the day-tabs row');
+    t.assert(slot.innerHTML.includes('data-wt-day="1"') && slot.innerHTML.includes('data-wt-day="2"'),
+      'One tab per trip day (Day 1 + Day 2)');
+    t.assert(slot.innerHTML.includes('D1 · Fri') && slot.innerHTML.includes('D2 · Sat'),
+      'Tabs use the condensed D1 · Fri format');
+    t.assert(slot.innerHTML.includes('.wt-mn-tabs{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;'),
+      'Day tabs are centered');
+    // Tabs sit BELOW the stats row (multi-day only): the .mn-stats element
+    // must precede the first tab in the DOM.
+    const statsIdx = slot.innerHTML.indexOf('class="mn-stats"');
+    const firstTabIdx = slot.innerHTML.indexOf('data-wt-day="1"');
+    t.assert(statsIdx !== -1 && firstTabIdx > statsIdx,
+      'Day tabs render below the stats row (stats@' + statsIdx + ' tab@' + firstTabIdx + ')');
+    // Day 1 active by default: stats show day-1 values.
+    t.assert(slot.innerHTML.includes('06:00') && slot.innerHTML.includes('-1.8°C'),
+      'Day 1 selected by default (depart 06:00, coldest -1.8°C)');
+
+    // Click the Day 2 tab → the whole mini re-renders for day 2.
+    const day2Tab = createMockElement('button');
+    day2Tab.setAttribute('data-wt-day', '2');
+    day2Tab.closest = (sel) => (sel === '[data-wt-day]' ? day2Tab : null);
+    slot._mnTabs.trigger('click', { target: day2Tab });
+    t.assert(slot.innerHTML.includes('07:30') && slot.innerHTML.includes('+2.1°C') && slot.innerHTML.includes('26.0°C'),
+      'Day 2 selected: stats show day-2 values (depart 07:30, coldest +2.1°C, hottest 26.0°C)');
+    t.assert(/data-wt-day="2"[^>]*class="wt-mn-tab active"/.test(slot.innerHTML) === false
+      || slot.innerHTML.indexOf('D2 · Sat') !== -1, 'Day 2 tab stays rendered after switching');
+
+    // A single-day roster (quick trip) renders NO tabs.
+    const { sandbox: sb1 } = runSandbox();
+    const slot1 = createMockElement('div');
+    sb1.mountWeatherTimelineWidget(slot1, { multiDayData: { 1: Object.assign({}, day1, { quickTrip: true }) } });
+    t.assert(slot1.innerHTML.indexOf('data-wt-day=') === -1, 'Single-day / quick trip: no day tabs');
+  });
+
+  // User request: the mini highlights hazard events in the pager just like
+  // the full widget's .warn-row amber treatment.
+  // User request: the next-events pager moves between days (like the full
+  // widget's day navigation) — paging down flows into the next day's events,
+  // and switching the day tab re-anchors the pager to that day.
+  await tester.group('5c. Pager navigates between days (multi-day)', (t) => {
+    const future = new Date();
+    future.setDate(future.getDate() + 8);
+    const wd1 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future.getDay()];
+    const future2 = new Date();
+    future2.setDate(future2.getDate() + 9);
+    const wd2 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future2.getDay()];
+    const mkDay = (date, depart, camp) => ({
+      date: date, dawn: '05:42', dusk: '20:09',
+      departTime: depart, campTime: camp,
+      coldest: { temp: '3.0°C', time: '05:30', label: 'Dawn' },
+      hottest: { temp: '22.0°C', time: '14:00', label: 'Peak' },
+      hours: [
+        { h: '00', t: 6, r: 0, g: 10 }, { h: '05', t: 4, r: 0, g: 12 },
+        { h: '06', t: 6, r: 5, g: 14, depart: true }, { h: '09', t: 12, r: 5, g: 18 },
+        { h: '12', t: 18, r: 10, g: 22 }, { h: '15', t: 21, r: 15, g: 24 },
+        { h: '18', t: 13, r: 8, g: 16, camp: true }
+      ]
+    });
+    const day1 = mkDay('Day 1 · ' + wd1 + ', Aug 21', '06:30', '18:15');
+    const day2 = mkDay('Day 2 · ' + wd2 + ', Aug 22', '07:30', '19:00');
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot, { multiDayData: { 1: day1, 2: day2 } });
+
+    const listEl = slot.querySelector('#wt-mn-next-list');
+    t.assert(!!listEl && listEl.innerHTML.includes('D1 · ' + wd1),
+      'pager starts at day 1 events (got first row day chip ' + (listEl && listEl.innerHTML.match(/mn-next-day">([^<]+)/) || ['', '?'][1]) + ')');
+
+    // Page down through day 1 until day 2 rows appear.
+    const down = slot.querySelector('.mn-next-down');
+    let guard = 0;
+    while (guard++ < 12 && listEl.innerHTML.indexOf('D2 · ' + wd2) === -1) down.trigger('click');
+    t.assert(listEl.innerHTML.indexOf('D2 · ' + wd2) !== -1,
+      'paging down flows into day 2 events');
+
+    // Switching to the day-2 tab re-anchors the pager to day 2.
+    const day2Tab = createMockElement('button');
+    day2Tab.setAttribute('data-wt-day', '2');
+    day2Tab.closest = (sel) => (sel === '[data-wt-day]' ? day2Tab : null);
+    slot._mnTabs.trigger('click', { target: day2Tab });
+    t.assert(listEl.innerHTML.indexOf('D2 · ' + wd2) !== -1 && listEl.innerHTML.indexOf('D1 · ' + wd1) === -1,
+      'after switching to day 2 the pager starts at day 2 (no day-1 rows on the first page)');
+
+    // Single-day roster: pager behaves as before (no day boundary).
+    const { sandbox: sb1 } = runSandbox();
+    const slot1 = createMockElement('div');
+    sb1.mountWeatherTimelineWidget(slot1, { multiDayData: { 1: day1 } });
+    const listEl1 = slot1.querySelector('#wt-mn-next-list');
+    t.assert(!!listEl1 && listEl1.innerHTML.includes('D1 · ' + wd1),
+      'single-day trip still pages its own events');
+  });
+
+  await tester.group('5d. Hazard rows are highlighted (warn) in the next-events pager', (t) => {
+    const future = new Date();
+    future.setDate(future.getDate() + 8); // different weekday than today → no past-filtering
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future.getDay()];
+    const day = {
+      date: 'Day 1 · ' + wd + ', Aug 21',
+      dawn: '05:42', dusk: '20:09',
+      departTime: '06:30', campTime: '18:15',
+      coldest: { temp: '-1.8°C', time: '05:30', label: 'Dawn' },
+      hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
+      hours: [
+        { h: '00', t: 1, r: 0, g: 12 }, { h: '02', t: 0, r: 0, g: 14 }, { h: '04', t: -1, r: 0, g: 15 }, { h: '05', t: -2, r: 0, g: 16, extreme: 'cold' },
+        { h: '06', t: 1, r: 5, g: 18, depart: true }, { h: '09', t: 9, r: 5, g: 24 }, { h: '12', t: 18, r: 25, g: 36 },
+        { h: '14', t: 21, r: 85, g: 48, extreme: 'hot' }, { h: '15', t: 19, r: 85, g: 45 }, { h: '18', t: 11, r: 15, g: 22, camp: true }
+      ]
+    };
+    const { ctx, sandbox } = runSandbox();
+    // Direct: hazard events carry the warn class in the rendered row markup.
+    const events = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(day) + ').events)', ctx));
+    const html = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(events) + ', 0)', ctx);
+    t.assert(/class="mn-next-row[^"]*\bwarn\b/.test(html),
+      'hazard event rows render with the warn highlight class');
+    // Rail dot per row — same as the full widget's .wtf-ev-dot (user
+    // request): hazard rows carry the red `warn` dot.
+    t.assert(html.indexOf('class="wtf-ev-dot warn"') !== -1,
+      'hazard rows carry the red warn dot (wtf-ev-dot warn)');
+    t.assert((html.match(/class="wtf-ev-dot /g) || []).length >= 1,
+      'every row renders a wtf-ev-dot rail dot');
+    // Day chip on every row (same condensed format as the full widget).
+    const htmlDay = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(events) + ', 0, "D1 · ' + wd + '")', ctx);
+    t.assert((htmlDay.match(/class="mn-next-day"/g) || []).length >= 1,
+      'rows carry the day chip (mn-next-day)');
+    t.assert(htmlDay.indexOf('D1 · ' + wd) !== -1,
+      'day chip uses the condensed full-widget format (D1 · ' + wd + ')');
+    t.assert(events.some(function (e) { return e.title === 'Coldest dip' && e.warn; }),
+      'freezing low event is flagged warn');
+    // Mount: the pager's first page shows the highlighted coldest row.
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot, { multiDayData: { 1: day } });
+    const listEl = slot.querySelector('#wt-mn-next-list');
+    t.assert(!!listEl && listEl.innerHTML.includes('mn-next-row warn'),
+      'pager renders at least one highlighted (warn) hazard row');
+    t.assert(!!listEl && listEl.innerHTML.includes('mn-next-day'),
+      'mounted pager rows show the day chip');
+    // The warn CSS rule exists (amber treatment, mirrors .wtf-event-row.warn-row).
+    t.assert(slot.innerHTML.includes('.mn-next-row.warn{'),
+      'warn row CSS (amber tint) shipped with the widget');
+    // The dot CSS ships with the widget (warn pulse mirrors the full widget).
+    t.assert(slot.innerHTML.includes('.wtf-ev-dot.warn{'),
+      'warn dot CSS (orange, medium) shipped with the widget');
+    t.assert(slot.innerHTML.includes('.wtf-ev-dot.warn-red{'),
+      'warn-red dot CSS (red pulse, severe) shipped with the widget');
+    t.assert(slot.innerHTML.includes('.mn-next-row.warn-red{'),
+      'warn-red row CSS (reddish tint) shipped with the widget');
+    t.assert(slot.innerHTML.includes('@keyframes wtf-warn-pulse'),
+      'warn pulse keyframes shipped with the widget');
+  });
+
+  await tester.group('5e. Warning severity: red tint for severe, orange for medium', (t) => {
+    const future = new Date();
+    future.setDate(future.getDate() + 8); // different weekday than today → no past-filtering
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future.getDay()];
+    const mkSevere = (rain, wind, cold) => ({
+      date: 'Day 1 · ' + wd + ', Aug 21',
+      dawn: '05:42', dusk: '20:09',
+      departTime: '06:30', campTime: '18:15',
+      coldest: { temp: cold + '°C', time: '05:30', label: 'Dawn' },
+      hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
+      hours: [
+        { h: '00', t: 1, r: 0, g: 12 }, { h: '05', t: -2, r: 0, g: 16, extreme: 'cold' },
+        { h: '06', t: 1, r: 5, g: 18, depart: true }, { h: '12', t: 18, r: rain, g: 30 },
+        { h: '14', t: 21, r: rain, g: wind, extreme: 'hot' }, { h: '18', t: 11, r: 15, g: 22, camp: true }
+      ]
+    });
+    const { ctx } = runSandbox();
+    // Medium day: rain 60 (warn, below 80 severe), wind 40 (warn, below 45), cold -2 (warn, above -3).
+    const med = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(mkSevere(60, 40, -2)) + ').events)', ctx));
+    const medHtml = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(med) + ', 0)', ctx);
+    t.assert(medHtml.indexOf('mn-next-row warn') !== -1 && medHtml.indexOf('warn-red') === -1,
+      'medium warnings: orange warn row, no red tint');
+    t.assert(medHtml.indexOf('wtf-ev-dot warn') !== -1 && medHtml.indexOf('warn-red') === -1,
+      'medium warnings: orange warn dot, no red dot');
+    // Severe day: rain 85 (≥ 80), wind 50 (≥ 45), cold -5 (≤ -3) → red.
+    const sev = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(mkSevere(85, 50, -5)) + ').events)', ctx));
+    const sevHtml = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(sev) + ', 0)', ctx);
+    t.assert(sevHtml.indexOf('warn-red') !== -1 && sevHtml.indexOf('wtf-ev-dot warn-red') !== -1,
+      'severe warnings: reddish warn-red rows + red dots');
+    const sevE = sev.filter(function (e) { return e.warn && e.sev === 'red'; });
+    t.assert(sevE.some(function (e) { return e.title === 'Heaviest rain'; }) &&
+      sevE.some(function (e) { return e.title === 'Strongest gusts'; }) &&
+      sevE.some(function (e) { return e.title === 'Coldest dip'; }),
+      'all three severe events carry sev=red');
+    const medE = med.filter(function (e) { return e.warn && e.sev === 'yellow'; });
+    t.assert(medE.length >= 3 && medE.every(function (e) { return e.sev === 'yellow'; }),
+      'medium events carry sev=yellow');
+  });
+
+  // User request: the row day chip for quick-trip days was too verbose
+  // ("Quick · Sun, 23/08 · Sun") — it must condense to just the weekday +
+  // date ("Sun 23/08") like the regular "D1 · Sun" chips.
+  await tester.group('5f. Quick-trip day chip condenses to weekday + date', (t) => {
+    const { ctx } = runSandbox();
+    t.assert(vm.runInContext('_condenseDayLabel("Quick · Sun, 23/08")', ctx) === 'Sun 23/08',
+      'quick-trip date condenses to "Sun 23/08" (got: ' + vm.runInContext('_condenseDayLabel("Quick · Sun, 23/08")', ctx) + ')');
+    t.assert(vm.runInContext('_condenseDayLabel("Quick · Today")', ctx) === 'Today',
+      'quick-trip "Quick · Today" condenses to "Today"');
+    t.assert(vm.runInContext('_condenseDayLabel("Day 1 · Fri, Aug 21")', ctx) === 'D1 · Fri',
+      'regular days keep the condensed D1 · Fri format');
+    // The rendered pager row chip uses the condensed label (multi-day
+    // quick trip: the pager row shows the day chip, not the raw date).
+    const { sandbox } = runSandbox();
+    const quick = {
+      date: 'Quick · Sun, 23/08',
+      quickTrip: true,
+      dawn: '05:45', dusk: '20:03',
+      departTime: '16:00', returnTime: '18:10', campTime: null,
+      coldest: { temp: '+2°C', time: '05:00', label: 'Dawn' },
+      hottest: { temp: '+7°C', time: '14:00', label: 'Peak' },
+      hours: Array.from({ length: 24 }, (_, i) => ({ h: (i < 10 ? '0' : '') + i, t: 5, r: 0, g: 10 }))
+    };
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot, { multiDayData: { 1: quick } });
+    const listEl = slot.querySelector('#wt-mn-next-list');
+    t.assert(!!listEl && listEl.innerHTML.includes('Sun 23/08'),
+      'pager row chip shows the condensed "Sun 23/08" (got: ' + ((listEl && listEl.innerHTML.match(/mn-next-day">([^<]+)/) || ['', '?'][1])) + ')');
+    t.assert(!(listEl && listEl.innerHTML.includes('Quick ·')),
+      'verbose "Quick · …" label is gone from the row chip');
+  });
+
   await tester.group('6. Card tap opens the full timeline in the right panel', (t) => {
     const opened = [];
     const { sandbox } = runSandbox({
@@ -391,6 +643,327 @@ const tester = new SimpleTester();
     const res2 = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx2));
     t.assert(Object.keys(res2).length === 1 && res2['1'].quickTrip === true && res2['1'].departTime === '14:30',
       'no-weather fallback also yields one quickTrip day with the draft window');
+  });
+
+  // User request: the timeline range must follow the TRIP, not today — a
+  // 2-day trip starting tomorrow shows tomorrow + the day after ONLY, and
+  // everything downstream (hazards/events) derives from those days.
+  await tester.group('8b. Multi-day trip anchors the timeline to the trip range (start tomorrow)', (t) => {
+    const base = Math.round(Date.parse('2026-08-20T00:00') / 1000); // local midnight, Unix sec
+    const mkDay = (i, weekday, label) => ({
+      weekday: weekday, dateLabel: label, dt: base + i * 86400,
+      peak: { temp: 20 },
+      // rain ≥ 60% from day 1 so the trip day actually triggers hazards
+      // (WT_HAZ.rainHeavy = 60) — today (day 0) stays dry at 0%.
+      hourly: Array.from({ length: 24 }, (_, h) => ({
+        slot: { temp: 18 + i - h * 0.3, rain: i * 60, wind: 8 + i }
+      }))
+    });
+    const days = [
+      mkDay(0, 'Thu', '20/08'), mkDay(1, 'Fri', '21/08'), mkDay(2, 'Sat', '22/08'),
+      mkDay(3, 'Sun', '23/08'), mkDay(4, 'Mon', '24/08')
+    ];
+    const { ctx } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-21T08:00', durationDays: 2 })
+          : null
+      },
+      __tdWeatherService: { getWeatherData: () => ({ days }) }
+    });
+    const res = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx));
+    const keys = Object.keys(res);
+    t.assert(keys.length === 2, '2-day trip starting tomorrow resolves exactly TWO days (got ' + keys.join(',') + ')');
+    t.assert(res['1'].date.indexOf('Fri') !== -1, 'day 1 = the trip start day (Friday, not today) — got ' + res['1'].date);
+    t.assert(res['1'].date.indexOf('Thu') === -1, 'day 1 is NOT today');
+    t.assert(res['2'].date.indexOf('Sat') !== -1, 'day 2 = the day after the start — got ' + res['2'].date);
+    // The DATA is the trip days: day-1 rain = 30%, day-2 rain = 60% (today
+    // would be 0%). Hazards/events downstream derive from these days.
+    t.assert(res['1'].hours[0].r === 60 && res['2'].hours[0].r === 120,
+      'timeline data comes from the trip days (rain 60/120), not today (0)');
+    const ev1 = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(res['1']) + '))', ctx));
+    t.assert(ev1.hazards.length > 0, 'hazards are computed from the trip start day (day-1 rain 60% triggers hazards)');
+
+    // No durationDays → default 3-day window still anchored to the start day.
+    const { ctx: ctx3 } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-21T08:00' })
+          : null
+      },
+      __tdWeatherService: { getWeatherData: () => ({ days }) }
+    });
+    const res3 = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx3));
+    t.assert(Object.keys(res3).length === 3 && res3['1'].date.indexOf('Fri') !== -1,
+      'no duration: 3-day window anchored to the trip start day (got keys ' + Object.keys(res3).join(',') + ')');
+  });
+
+  // User request: the pin rows (Recommended depart / return) carry an
+  // Apply button (with confirmation) that writes the recommended clock time
+  // back into the trip draft — the return recomputes durationDays, the
+  // depart rewrites the startDate clock.
+  await tester.group('9. Apply button on pin rows writes the recommended time to the draft', (t) => {
+    // Rows render with the apply affordance on pin rows only.
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot);
+    const listEl = slot.querySelector('#wt-mn-next-list');
+    t.assert(!!listEl && listEl.innerHTML.includes('data-wt-apply="depart"'),
+      'Recommended depart row renders the Apply button');
+    t.assert(!!listEl && listEl.innerHTML.includes('mn-next-apply'),
+      'Apply button class present in the pager rows');
+    t.assert(!!listEl && !listEl.innerHTML.includes('data-wt-apply="camp"'),
+      'non-pin rows carry no apply button');
+
+    // Direct helper behavior: quick-trip return applies durationDays.
+    const store = {};
+    const { ctx } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-22T14:30', durationDays: 0.1 })
+          : null,
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; }
+      }
+    });
+    vm.runInContext('_applyRecommendedTime(null, "return", "16:54")', ctx);
+    const draft = JSON.parse(store['td_shell_designer_draft']);
+    t.assert(draft && Math.abs(draft.durationDays - 0.1) < 0.01,
+      'return 16:54 with start 14:30 keeps durationDays ≈ 0.1 (got ' + (draft && draft.durationDays) + ')');
+
+    // Depart apply rewrites the start clock, keeping the date.
+    const store2 = {};
+    const { ctx: ctx2 } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-22T14:30', durationDays: 0.1 })
+          : null,
+        setItem: (k, v) => { store2[k] = String(v); },
+        removeItem: (k) => { delete store2[k]; }
+      }
+    });
+    vm.runInContext('_applyRecommendedTime(null, "depart", "07:00")', ctx2);
+    const draft2 = JSON.parse(store2['td_shell_designer_draft']);
+    t.assert(draft2 && /2026-08-22T07:00/.test(draft2.startDate),
+      'depart apply sets the startDate clock to 07:00 keeping the day (got ' + (draft2 && draft2.startDate) + ')');
+    t.assert(draft2 && draft2.durationDays === 0.1,
+      'depart apply leaves durationDays untouched');
+
+    // No draft in storage → helper no-ops without throwing.
+    const { ctx: ctx3 } = runSandbox({ localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
+    t.assert(vm.runInContext('typeof _applyRecommendedTime(null, "return", "16:00")', ctx3) === 'undefined',
+      'apply helper no-ops cleanly when no draft exists');
+  });
+
+  // User request: the Apply confirmation must indicate the DAY (not just the
+  // clock), compare the user's current start/return vs the recommendation,
+  // and explain the reason (e.g. "won't rain", "won't be dark").
+  await tester.group('9b. Apply confirmation shows the day, user vs recommended, and the reason', (t) => {
+    const mkLocal = (k, v) => ({
+      getItem: (kk) => (kk === k ? v : null),
+      setItem: () => {}, removeItem: () => {}
+    });
+    const draft = { origin: 'Mock City', startDate: '2026-08-22T14:30', durationDays: 0.1 };
+
+    // (a) Depart: dialog shows the recommended day+time, compares the user's
+    // current start vs the recommendation, and includes the reason.
+    const captured = [];
+    const { ctx } = runSandbox({
+      globalShowConfirmDialogV2: function (opts) { captured.push(opts); },
+      localStorage: mkLocal('td_shell_designer_draft', JSON.stringify(draft))
+    });
+    vm.runInContext('_confirmApplyRecommended(null, "depart", "07:00", "D1 · Sat", "Start window opens — beat the midday heat & storms.")', ctx);
+    t.assert(captured.length === 1, 'depart confirmation opens the shared dialog');
+    const richA = captured[0].messageHtml || '';
+    t.assert(richA.indexOf('Sat, Aug 22 at 07:00') !== -1,
+      'depart: rich message shows the recommended DAY with the clock (got: ' + richA.replace(/<[^>]+>/g, ' ').slice(0, 90) + ')');
+    t.assert(richA.indexOf('Your start') !== -1 && richA.indexOf('Sat, Aug 22 at 14:30') !== -1,
+      'depart: rich message shows the user\'s current start date+time in a comparison row');
+    t.assert(richA.indexOf('Recommended') !== -1,
+      'depart: rich message shows the recommended row for comparison');
+    t.assert(richA.indexOf('Start window opens') !== -1,
+      'depart: rich message includes the reason text');
+    t.assert(richA.indexOf('7h 30m earlier') !== -1,
+      'depart: delta badge says the recommendation is 7h 30m EARLIER (got: ' + richA.replace(/<[^>]+>/g, ' ').slice(-120) + ')');
+    const plainA = captured[0].message || '';
+    t.assert(plainA.indexOf('Sat, Aug 22 at 07:00') !== -1 && plainA.indexOf('Your start: ') !== -1,
+      'depart: plain message keeps a readable text twin');
+
+    // (b) Return: compares the user's current return (start + durationDays)
+    // vs the recommendation, with the reason.
+    const captured2 = [];
+    const { ctx: ctx2 } = runSandbox({
+      globalShowConfirmDialogV2: function (opts) { captured2.push(opts); },
+      localStorage: mkLocal('td_shell_designer_draft', JSON.stringify(draft))
+    });
+    vm.runInContext('_confirmApplyRecommended(null, "return", "16:54", "D1 · Sat", "Back at the trailhead before full dark — no camping.")', ctx2);
+    const richB = captured2[0].messageHtml || '';
+    t.assert(richB.indexOf('Your return') !== -1 && richB.indexOf('Sat, Aug 22 at') !== -1,
+      'return: shows the user\'s current return date+time in a comparison row');
+    t.assert(richB.indexOf('Recommended') !== -1 && richB.indexOf('16:54') !== -1,
+      'return: shows the recommended return date+time');
+    t.assert(richB.indexOf('full dark') !== -1,
+      'return: includes the reason text');
+    t.assert(richB.indexOf('⏱️') === -1,
+      'return: no delta badge when the recommended return already matches the user\'s return');
+
+    // (c) No draft / no startDate → plain clock message, no comparison, no crash.
+    const captured3 = [];
+    const { ctx: ctx3 } = runSandbox({
+      globalShowConfirmDialogV2: function (opts) { captured3.push(opts); },
+      localStorage: mkLocal('td_shell_designer_draft', null)
+    });
+    vm.runInContext('_confirmApplyRecommended(null, "depart", "06:00")', ctx3);
+    t.assert(captured3.length === 1 && captured3[0].message.indexOf('06:00') !== -1
+      && captured3[0].message.indexOf('Your start') === -1,
+      'no draft: falls back to the plain clock message without a comparison');
+    t.assert((captured3[0].messageHtml || '').indexOf('Your start') === -1,
+      'no draft: rich message has no comparison rows either');
+  });
+
+  // User request: a canonical header action (round .widget-action-btn
+  // switch, Forecast trend-toggle pattern) shows/hides the .mn-stats row,
+  // persisted under td_wt_stats_visible (missing key = visible).
+  await tester.group('10. Stats-row visibility toggle (header action, persisted)', (t) => {
+    const store = {};
+    const { sandbox } = runSandbox({
+      localStorage: {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; }
+      }
+    });
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot);
+
+    // The toggle lives in the header actions slot (widget-actions), next to
+    // the title — not inside the body.
+    t.assert(slot.innerHTML.includes('wt-stats-toggle'), 'toggle button rendered');
+    t.assert(slot.innerHTML.includes('widget-actions'), 'toggle sits in the header actions slot');
+    t.assert(slot.innerHTML.includes('role="switch"'), 'toggle is an accessible switch');
+
+    const btn = slot.querySelector('.wt-stats-toggle');
+    t.assert(!!btn, 'toggle button resolvable via querySelector');
+    t.assert(btn.getAttribute('aria-checked') === 'true',
+      'toggle defaults to aria-checked=true (missing key = visible)');
+
+    // Click → hides the row, persists '0', flips aria-checked.
+    btn.trigger('click');
+    const row = slot.querySelector('.mn-stats');
+    t.assert(!!row && row.hidden === true, 'click hides the .mn-stats row');
+    t.assert(store['td_wt_stats_visible'] === '0', 'click persists td_wt_stats_visible=0');
+    t.assert(btn.getAttribute('aria-checked') === 'false',
+      'aria-checked flips to false when hidden');
+
+    // Click again → restores, persists '1'.
+    btn.trigger('click');
+    t.assert(!!row && row.hidden === false, 'second click shows the .mn-stats row');
+    t.assert(store['td_wt_stats_visible'] === '1', 'second click persists td_wt_stats_visible=1');
+    t.assert(btn.getAttribute('aria-checked') === 'true', 'aria-checked flips back to true');
+
+    // Pre-set hidden state is applied on mount.
+    const store2 = { 'td_wt_stats_visible': '0' };
+    const { sandbox: sb2 } = runSandbox({
+      localStorage: {
+        getItem: (k) => (k in store2 ? store2[k] : null),
+        setItem: (k, v) => { store2[k] = String(v); },
+        removeItem: (k) => { delete store2[k]; }
+      }
+    });
+    const slot2 = createMockElement('div');
+    sb2.mountWeatherTimelineWidget(slot2);
+    const btn2 = slot2.querySelector('.wt-stats-toggle');
+    const row2 = slot2.querySelector('.mn-stats');
+    t.assert(!!btn2 && btn2.getAttribute('aria-checked') === 'false',
+      'mount with persisted hidden applies aria-checked=false');
+    t.assert(!!row2 && row2.hidden === true, 'mount with persisted hidden hides the row');
+  });
+
+  // User request: when the .mn-stats row is hidden (header toggle) the
+  // next-events pager shows 6 rows instead of the default 3, because the
+  // freed vertical space can hold more timeline rows.
+  await tester.group('11. Pager shows 6 rows when the stats row is hidden', (t) => {
+    // Day with a future weekday (never "today") so EVERY event renders
+    // (no past-filtering) and the row count is fully deterministic.
+    // Build a synthetic day with 8 events via buildEvents from hours that
+    // land on distinct clocks (length derived, not hardcoded).
+    // Use a weekday that differs from "today" so _isTodayLabel() is false
+    // and _futureEvents() returns the full event list deterministically
+    // (otherwise the pager row count depends on the wall clock).
+    const future = new Date();
+    future.setDate(future.getDate() + 8); // +8 d → a different weekday than today
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future.getDay()];
+    const day = {
+      date: 'Day 1 · ' + wd + ', Aug 21',
+      dawn: '05:42', dusk: '21:00',
+      departTime: '06:30', campTime: '18:15',
+      coldest: { temp: '-1.8°C', time: '05:30', label: 'Dawn' },
+      hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
+      hours: [
+        { h: '05', t: -2, r: 0, g: 12 },
+        { h: '06', t: 1, r: 5, g: 14, depart: true },
+        { h: '09', t: 8, r: 50, g: 20 },
+        { h: '13', t: 20, r: 10, g: 44 },
+        { h: '15', t: 19, r: 85, g: 40 },
+        { h: '18', t: 11, r: 15, g: 18, camp: true }
+      ]
+    };
+    const { ctx } = runSandbox();
+    const events = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(day) + ').events)', ctx));
+    t.assert(events.length >= 6, 'synthetic day yields at least 6 events (got ' + events.length + ')');
+
+    // _wtPageSize defaults to 3 when stats are visible.
+    t.assert(vm.runInContext('_wtPageSize()', ctx) === 3, 'default page size is 3 (stats visible)');
+
+    // With the persisted stats key hidden, page size jumps to 6.
+    const hidden = {};
+    const { ctx: ctxHidden } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_wt_stats_visible' ? '0' : null,
+        setItem: (k, v) => { hidden[k] = String(v); },
+        removeItem: (k) => { delete hidden[k]; }
+      }
+    });
+    const hiddenRowCount = JSON.parse(vm.runInContext(
+      'JSON.stringify(_renderMiniNextRows(' + JSON.stringify(events) + ', 0))', ctxHidden));
+    t.assert(vm.runInContext('_wtPageSize()', ctxHidden) === 6, 'page size is 6 when the stats row is hidden');
+
+    // Count the rendered .mn-next-row nodes directly via the returned HTML.
+    const html6 = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(events) + ', 0)', ctxHidden);
+    const rows6 = (html6.match(/class="mn-next-row/g) || []).length;
+    t.assert(rows6 === 6, 'hidden stats renders 6 rows on the first page (got ' + rows6 + ')');
+
+    // With stats visible, the same first page renders only 3 rows.
+    const html3 = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(events) + ', 0)', ctx);
+    const rows3 = (html3.match(/class="mn-next-row/g) || []).length;
+    t.assert(rows3 === 3, 'visible stats renders 3 rows on the first page (got ' + rows3 + ')');
+
+    // Repaint hook: toggling stats visibility repaints the pager list. Mount
+    // a widget, hide the stats via the toggle, and confirm the pager list
+    // holds 6 rows (fewer pager arrows needed).
+    const store = {};
+    const { sandbox } = runSandbox({
+      localStorage: {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; }
+      }
+    });
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot, { multiDayData: { 1: day } });
+    t.assert(typeof slot.__wtRepaintNext === 'function', 'pager exposes a repaint callback');
+    const btn = slot.querySelector('.wt-stats-toggle');
+    btn.trigger('click'); // hide stats
+    t.assert(store['td_wt_stats_visible'] === '0', 'stats hidden after toggle');
+    const listEl2 = slot.querySelector('#wt-mn-next-list');
+    const rowsHidden = (listEl2.innerHTML.match(/class="mn-next-row/g) || []).length;
+    t.assert(rowsHidden === 6, 'pager repaints to 6 rows when stats are hidden (got ' + rowsHidden + ')');
+
+    // Toggle back on → returns to 3 rows.
+    btn.trigger('click');
+    t.assert(store['td_wt_stats_visible'] === '1', 'stats visible again after second toggle');
+    const rowsVisible = (listEl2.innerHTML.match(/class="mn-next-row/g) || []).length;
+    t.assert(rowsVisible === 3, 'pager repaints back to 3 rows when stats are restored (got ' + rowsVisible + ')');
   });
 
   const success = tester.report();

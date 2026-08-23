@@ -314,7 +314,16 @@
       // already shows it, so drop it from the sub to avoid a duplicate.
       labelTxt = String(labelTxt).replace(/ · \d+\.\d{2} L\/h$/, '');
     }
+    // Electrolyte tabs: the widget's own promise is "water target,
+    // electrolytes, and calorie estimate" — the tabs were computed but
+    // never rendered. Surface them in the collapsed card so the mini
+    // carries the same 3 facts as the full planner (user request: "mini
+    // mode needs improvements").
+    var lytesTxt = (Number(hData.lytes) > 0)
+      ? ' · 🧂 ' + hData.lytes + ' ' + _t('widget.hydration.tabsShort', 'tabs')
+      : '';
     var miniSub = nData.cals.toLocaleString() + ' kcal'
+      + lytesTxt
       + ' · ' + _esc(labelTxt)
       + (scen
         ? ' · ' + _t('widget.hydration.compactTotal', 'total')

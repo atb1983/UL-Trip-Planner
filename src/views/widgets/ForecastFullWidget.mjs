@@ -21,7 +21,8 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
+import { _buildDemoWeather, _readTripWindow } from '/js/widgets/ForecastWidget.mjs';
+import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 
   'use strict';
 
@@ -38,11 +39,22 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     + '.fcf-grade-freezing{color:#7dd3fc}.fcf-grade-cold{color:#60a5fa}.fcf-grade-mild{color:#2dd4bf}.fcf-grade-warm{color:#fbbf24}.fcf-grade-hot{color:#f87171}'
     + '.fcf-hero-desc{font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:3px;text-transform:capitalize;}'
     + '.fcf-hero-sub{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;margin-top:2px;}'
-    + '.fcf-meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px;}'
-    + '.fcf-meta-left{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:600;}'
-    + '.fcf-meta-left b{color:var(--text-primary,#f8fafc);font-weight:700;}'
-    + '.fcf-meta-right{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
+    // Header meta (user request): the "Updated …" line + ⟳ refresh button
+    // live right after the title inside .w-h (the meta row under the hero
+    // was removed). .fcf-meta-right is inline text; .fcf-refresh-btn is the
+    // canonical round header action button with the _forms.css leak
+    // neutralized so it doesn't stretch full-width.
+    + '.fcf-meta-right{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;white-space:nowrap;}'
     + '.fcf-meta-right b{color:var(--text-secondary,#94a3b8);font-weight:700;}'
+    + '.fcf-refresh-btn{margin:0;box-sizing:border-box;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:transform .18s ease;}'
+    + '.fcf-refresh-btn .fcf-refresh-ico{display:block;}'
+    + '.fcf-refresh-btn[aria-busy="true"]{opacity:0.6;pointer-events:none;}'
+    // Spinning state (user request): the ⟳ spins while the forecast
+    // re-fetches. Same convention as .cond-refresh-btn.spinning — a
+    // dedicated keyframe so the widget stays self-contained.
+    + '.fcf-refresh-btn.spinning{animation:fcf-spin .9s linear infinite;pointer-events:none;opacity:1;color:var(--accent,#06b6d4);}'
+    + '@keyframes fcf-spin{to{transform:rotate(360deg)}}'
+    + '@media (prefers-reduced-motion:reduce){.fcf-refresh-btn.spinning{animation:none}}'
     + '.fcf-range{font-size:11px;color:var(--text-tertiary,#64748b);font-weight:700;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fcf-range b{color:var(--text-primary,#f8fafc);font-weight:800;}'
     + '.fcf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}'
@@ -59,6 +71,29 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     + '.fcf-day-list{display:flex;flex-direction:column;gap:6px;}'
     + '.fcf-day-row{border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);overflow:hidden;}'
     + '.fcf-day-row.today{border-color:rgba(6,182,212,0.28);background:rgba(6,182,212,0.05);}'
+    // User request: highlight the trip's day range in the full panel too
+    // (same green tint + Trip chip as the compact widget's day cards).
+    + '.fcf-day-row.trip{border-color:rgba(16,185,129,0.42);background:rgba(16,185,129,0.07);}'
+    + '.fcf-day-row.trip .fcf-day-name{color:var(--success,#10b981);}'
+    + '.fcf-trip-chip{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;font-size:8px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--success,#10b981);}'
+    // ── Hazards section (user request) — per-day unified red/yellow warning
+    // rows with the hazard time; tapping a row reveals Remind/Add-to-calendar
+    // actions (remind gated on the notifications plugin).
+    + '.fcf-haz-list{display:flex;flex-direction:column;gap:6px;}'
+    + '.fcf-haz-day{display:flex;flex-direction:column;gap:4px;}'
+    + '.fcf-haz-day-name{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px;}'
+    + '.fcf-haz-item{display:flex;align-items:center;gap:8px;width:100%;margin:0;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid rgba(245,158,11,0.28);background:rgba(245,158,11,0.07);color:var(--text-primary,#f8fafc);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;text-align:left;transition:background .15s ease,filter .15s ease;}'
+    + '.fcf-haz-item.red{border-color:rgba(239,68,68,0.4);background:rgba(239,68,68,0.1);}'
+    + '.fcf-haz-item:hover{filter:brightness(1.15);}'
+    + '.fcf-haz-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+    + '.fcf-haz-ico{font-size:13px;flex-shrink:0;}'
+    + '.fcf-haz-txt{flex:1;min-width:0;line-height:1.35;}'
+    + '.fcf-haz-time{font-family:var(--font-mono,monospace);font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);flex-shrink:0;}'
+    + '.fcf-haz-actions{display:none;gap:6px;padding:6px 10px 8px;}'
+    + '.fcf-haz-item[aria-expanded="true"] + .fcf-haz-actions{display:flex;}'
+    + '.fcf-haz-act{flex-shrink:0;margin:0;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;cursor:pointer;width:auto;box-sizing:border-box;transition:all .15s ease;}'
+    + '.fcf-haz-act:hover{background:rgba(255,255,255,0.1);color:var(--text-primary,#f8fafc);}'
+    + '.fcf-haz-act.scheduled{color:var(--success,#10b981);border-color:rgba(16,185,129,0.4);}'
     // margin:0 neutralizes the legacy _forms.css `button { margin-top: 25px }`
     // leak (AGENTS.md §5.2) — without it the day-head row is pushed down.
     + '.fcf-day-head{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:9px 12px;background:transparent;border:none;cursor:pointer;color:inherit;font-family:inherit;text-align:left;transition:background 0.12s ease;}'
@@ -71,6 +106,17 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     + '.fcf-day-temps{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;flex-shrink:0;}'
     + '.fcf-day-temps .lo{color:var(--text-tertiary,#64748b);font-weight:700;}'
     + '.fcf-day-rain{font-size:10px;color:var(--accent,#06b6d4);font-weight:700;flex-shrink:0;}'
+    // Hazard-tinted day rows (user request): the row shows the unified
+    // red/yellow ⚠ chip + tint so warnings are visible at a glance, and the
+    // rain read color-grades with the severity (red severe / yellow medium).
+    + '.fcf-day-row.haz-yellow{border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.05);}'
+    + '.fcf-day-row.haz-red{border-color:rgba(239,68,68,0.42);background:rgba(239,68,68,0.06);}'
+    + '.fcf-day-haz{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;padding:2px 6px;border-radius:999px;font-size:9px;font-weight:800;line-height:1;}'
+    + '.fcf-day-haz b{font-family:var(--font-mono,monospace);font-weight:800;}'
+    + '.fcf-day-haz.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
+    + '.fcf-day-haz.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
+    + '.fcf-day-rain.fc-rain-red{color:#ff6b6b}'
+    + '.fcf-day-rain.fc-rain-yellow{color:var(--warning,#f59e0b)}'
     + '.fcf-day-chevron{font-size:9px;color:var(--text-tertiary,#64748b);flex-shrink:0;transition:transform 0.2s ease;}'
     + '.fcf-day-row.open .fcf-day-chevron{transform:rotate(180deg);}'
     + '.fcf-hourly{display:none;padding:2px 12px 12px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.06));}'
@@ -97,6 +143,25 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // i18n (mirrors the compact ForecastWidget): resolve via window.i18nDict
+  // (DashboardView inline dict merged into the bridge at runtime).
+  function _t(key, fallback) {
+    try {
+      var dict = typeof window !== 'undefined' && window.i18nDict;
+      var entry = dict && dict[key];
+      if (entry && typeof entry === 'object') return entry[_detectLocale()] || entry.en || fallback;
+    } catch (_) {}
+    return fallback || key;
+  }
+  function _detectLocale() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) {
+        return window.localStorage.getItem('td_locale') === 'es' ? 'es' : 'en';
+      }
+    } catch (_) {}
+    return (typeof navigator !== 'undefined' && /^es(?:-|$)/i.test(navigator.language || '')) ? 'es' : 'en';
   }
 
   var _WEATHER_SVGS = {
@@ -188,6 +253,31 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     } catch (_) { return '--:--'; }
   }
 
+  // Header meta (user request): the "Updated …" line + a refresh button sit
+  // right after the title; the location / demo badge stays at the far right
+  // (the .w-meta pill keeps its margin-left:auto push). Shared by the full
+  // render AND the loading shell, so the ⟳ keeps spinning (hOpts.spinning)
+  // across the re-fetch instead of blinking out.
+  function _fcfHeaderMeta(hOpts) {
+    hOpts = hOpts || {};
+    var locName = hOpts.locName || '';
+    var spinCls = hOpts.spinning ? ' spinning' : '';
+    var busyAttr = hOpts.spinning ? ' aria-busy="true"' : '';
+    var updatedHtml = '<span class="fcf-meta-right">Updated <b>' + _fmtUpdatedAt() + '</b></span>' +
+      '<button type="button" class="widget-action-btn fcf-refresh-btn' + spinCls + '" data-fcf-refresh="1"' + busyAttr +
+      ' aria-label="' + _esc(_t('widget.forecastFull.refresh', 'Refresh forecast')) + '" title="' + _esc(_t('widget.forecastFull.refresh', 'Refresh forecast')) + '">' +
+      // Crisp inline SVG refresh icon (Feather-style circular arrows) —
+      // renders in currentColor so it inherits the button's tint, scales
+      // cleanly, and replaces the blurry ⟳ text glyph.
+      '<svg class="fcf-refresh-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>' +
+      '</button>';
+    var badgeHtml = hOpts.demo
+      // Gold "Demo data" badge (matches the compact widget's demo state).
+      ? '<span class="w-meta warning">' + _esc('Demo data') + '</span>'
+      : '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
+    return updatedHtml + badgeHtml;
+  }
+
   // ── Build the current-conditions hero ─────────────────────────
   function _buildHero(wx) {
     var cur = wx && wx.current;
@@ -272,14 +362,24 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
   }
 
   // ── Per-day rows with expandable hourly strips ────────────────
+  // Trip day-range highlight (user request: same as the compact widget —
+  // days inside the trip window get the green tint + Trip chip).
+  function _tripWindowFor(wx) {
+    try {
+      return _readTripWindow(wx && wx.days);
+    } catch (_) { return null; }
+  }
+
   function _buildDayList(wx) {
     if (!wx || !wx.days || !wx.days.length) return '';
     var days = wx.days.slice(0, 5);
+    var tripWin = _tripWindowFor(wx);
     var html = '<div class="fcf-section-title">5-Day Outlook</div><div class="fcf-day-list">';
 
     for (var di = 0; di < days.length; di++) {
       var day = days[di];
       if (!day) continue;
+      var inTrip = !!(tripWin && tripWin.hasTrip && tripWin.inTrip(di));
 
       var high = (typeof day.actualHigh === 'number') ? day.actualHigh : null;
       var low = (typeof day.actualLow === 'number') ? day.actualLow : null;
@@ -321,13 +421,32 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
         }
       }
 
-      html += '<div class="fcf-day-row' + (isToday ? ' today' : '') + '">' +
+      // Per-day hazard (user request): the full panel tints the day row +
+      // shows a unified red/yellow ⚠ chip (with the hazard time) so you can
+      // see at a glance which days have warnings and when — same
+      // forecastDayHazard detection as the hazards section below.
+      var haz;
+      try { haz = forecastDayHazard(day); } catch (_) { haz = null; }
+      var hazCls = (haz && haz.severity && haz.hazards.length) ? ' haz-' + haz.severity : '';
+      var hazChip = '';
+      if (hazCls) {
+        var hazTip = haz.hazards.map(function (hz) {
+          return (hz.time ? hz.time + ' · ' : '') + String(hz.text).replace(/<[^>]+>/g, '');
+        }).join(' · ');
+        var firstTime = haz.hazards[0].time || '';
+        hazChip = '<span class="fcf-day-haz ' + haz.severity + '" title="' + _esc(hazTip) + '" aria-label="' + _esc(hazTip) + '">⚠' +
+          (firstTime ? ' <b>' + _esc(firstTime) + '</b>' : '') + '</span>';
+      }
+
+      html += '<div class="fcf-day-row' + (isToday ? ' today' : '') + (inTrip ? ' trip' : '') + hazCls + '">' +
         '<button type="button" class="fcf-day-head" aria-expanded="false" aria-controls="fcf-hourly-' + di + '">' +
           '<span class="fcf-day-name">' + _esc(name) + '</span>' +
+          (inTrip ? '<span class="fcf-trip-chip" aria-label="Trip day">🎒 Trip</span>' : '') +
           '<span class="fcf-day-emoji" aria-hidden="true">' + _condEmoji(cond) + '</span>' +
           '<span class="fcf-day-cond">' + _esc(_shortCond(cond) || '--') + '</span>' +
+          (maxRain > 0 ? '<span class="fcf-day-rain' + (hazCls ? ' fc-rain-' + haz.severity : '') + '">🌧️ ' + Math.round(maxRain) + '%</span>' : '') +
+          hazChip +
           '<span class="fcf-day-temps">' + (high != null ? Math.round(high) + '°' : '--') + ' <span class="lo">' + (low != null ? Math.round(low) + '°' : '--') + '</span></span>' +
-          (maxRain > 0 ? '<span class="fcf-day-rain">🌧️ ' + Math.round(maxRain) + '%</span>' : '') +
           '<span class="fcf-day-chevron" aria-hidden="true">▾</span>' +
         '</button>' +
         '<div class="fcf-hourly" id="fcf-hourly-' + di + '" role="region" aria-label="' + _esc(name) + ' hourly forecast">' + hourlyHtml + '</div>' +
@@ -335,6 +454,180 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     }
 
     return html + '</div>';
+  }
+
+  // ── Hazards section (user request) ────────────────────────────
+  // Per-day unified red/yellow warning rows (same forecastDayHazard helper
+  // as the compact widget / timeline widgets) with the hazard time; each
+  // row reveals Remind-me / Add-to-calendar actions on tap.
+  function _hazardAtMs(day, timeStr) {
+    var base = null;
+    if (day && typeof day.dt === 'number') base = new Date(day.dt * 1000);
+    else if (day && day.dateISO) { try { base = new Date(day.dateISO); } catch (_) {} }
+    if (!base || isNaN(base.getTime())) return '';
+    var m = String(timeStr || '').match(/^(\d{2}):(\d{2})/);
+    if (!m) return '';
+    var d = new Date(base.getFullYear(), base.getMonth(), base.getDate(),
+      parseInt(m[1], 10), parseInt(m[2], 10), 0);
+    return String(d.getTime());
+  }
+
+  function _notificationsPluginReady() {
+    try {
+      if (typeof window === 'undefined') return false;
+      if (!window.NotificationCenter || typeof window.NotificationCenter.scheduleEvent !== 'function') return false;
+      var v = window.localStorage && window.localStorage.getItem('plugin_notifications');
+      return v !== 'false';
+    } catch (_) { return false; }
+  }
+
+  function _buildHazards(wx) {
+    if (!wx || !wx.days || !wx.days.length) return '';
+    var days = wx.days.slice(0, 5);
+    var any = false;
+    var html = '<div class="fcf-section-title">⚠️ Hazards</div><div class="fcf-haz-list">';
+    for (var di = 0; di < days.length; di++) {
+      var day = days[di];
+      if (!day) continue;
+      var haz;
+      try { haz = forecastDayHazard(day); } catch (_) { haz = null; }
+      if (!haz || !haz.hazards.length) continue;
+      any = true;
+      var isToday = di === 0;
+      var name = isToday ? 'Today' : (day.weekday || 'Day ' + (di + 1));
+      html += '<div class="fcf-haz-day"><span class="fcf-haz-day-name">' + _esc(name) + '</span>';
+      for (var j = 0; j < haz.hazards.length; j++) {
+        var hz = haz.hazards[j];
+        var txt = String(hz.text).replace(/<[^>]+>/g, '');
+        var atMs = _hazardAtMs(day, hz.time);
+        html += '<button type="button" class="fcf-haz-item ' + haz.severity + '" aria-expanded="false" data-fcf-haz-toggle="1"'
+          + ' data-fcf-haz-name="' + _esc(name + ' · ' + txt) + '"'
+          + ' data-fcf-haz-at="' + atMs + '"'
+          + ' data-fcf-haz-sub="' + _esc(txt) + '">'
+          + '<span class="fcf-haz-ico" aria-hidden="true">⚠️</span>'
+          + '<span class="fcf-haz-txt">' + _esc(txt) + '</span>'
+          + (hz.time ? '<span class="fcf-haz-time">' + _esc(hz.time) + '</span>' : '')
+          + '</button>'
+          + '<div class="fcf-haz-actions" role="group" aria-label="' + _esc(txt) + ' actions">'
+          + (_notificationsPluginReady()
+              ? '<button type="button" class="fcf-haz-act" data-fcf-haz-remind="1">🔔 Remind me</button>'
+              : '')
+          + '<button type="button" class="fcf-haz-act" data-fcf-haz-cal="1">📅 Add to calendar</button>'
+          + '</div>';
+      }
+      html += '</div>';
+    }
+    return any ? html + '</div>' : '';
+  }
+
+  // Remind action: schedule through NotificationCenter (same seam as the
+  // timeline widget). Flips the button to a ✓ scheduled state on success.
+  function _scheduleForecastReminder(item, button) {
+    var nc = typeof window !== 'undefined' ? window.NotificationCenter : null;
+    if (!nc || typeof nc.scheduleEvent !== 'function') return;
+    var atMs = Number(item.getAttribute && item.getAttribute('data-fcf-haz-at'));
+    var name = (item.getAttribute && item.getAttribute('data-fcf-haz-name')) || 'Hazard alert';
+    var sub = (item.getAttribute && item.getAttribute('data-fcf-haz-sub')) || '';
+    var scheduled = nc.scheduleEvent({
+      id: 'forecast-hazard|' + name,
+      atMs: isFinite(atMs) ? atMs : Date.now() + 3600000,
+      title: 'Weather hazard: ' + name,
+      body: sub,
+      icon: '⚠️'
+    });
+    if (!scheduled) return;
+    button.classList.add('scheduled');
+    button.textContent = '✓ Reminder set';
+  }
+
+  // Add-to-calendar: canonical Google Calendar seam with an ICS download
+  // fallback (same pattern as CelestialOutlookPanel / timeline widget).
+  function _addForecastToCalendar(item) {
+    var name = (item.getAttribute && item.getAttribute('data-fcf-haz-name')) || 'Weather hazard';
+    var atMs = Number(item.getAttribute && item.getAttribute('data-fcf-haz-at'));
+    if (!isFinite(atMs)) {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Hazard time unavailable — try another day', 'warning');
+      }
+      return;
+    }
+    var description = (item.getAttribute && item.getAttribute('data-fcf-haz-sub')) || '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalExecuteCalendarAdd === 'function') {
+        window.globalExecuteCalendarAdd(null, name, new Date(atMs).toISOString(), {
+          type: 'weather', description: description, location: ''
+        });
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Event added to calendar', 'success');
+        }
+      } else {
+        _downloadHazardIcs(name, atMs, description);
+      }
+    } catch (_) {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Failed to add event to calendar', 'error');
+      }
+    }
+  }
+
+  function _downloadHazardIcs(name, atMs, description) {
+    try {
+      var dt = new Date(atMs);
+      var pad = function (n) { return n < 10 ? '0' + n : n; };
+      var dtStr = dt.getFullYear() + pad(dt.getMonth() + 1) + pad(dt.getDate()) + 'T' + pad(dt.getHours()) + pad(dt.getMinutes()) + '00';
+      var desc = description ? '\nDESCRIPTION:' + String(description).replace(/\n/g, '\\n') : '';
+      var ics = 'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:' + dtStr + '\nSUMMARY:' + String(name).replace(/[\r\n]/g, ' ') + desc + '\nEND:VEVENT\nEND:VCALENDAR';
+      var blob = new Blob([ics], { type: 'text/calendar' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = String(name).replace(/[^a-z0-9]/gi, '_') + '.ics';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Calendar event downloaded', 'success');
+      }
+    } catch (_) {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Failed to create calendar event', 'error');
+      }
+    }
+  }
+
+  // Wire the hazard rows: tap toggles the actions popover; action clicks
+  // delegate to remind / calendar (no per-row listeners — re-render safe).
+  function _wireHazards(slotEl) {
+    var list = slotEl.querySelector('.fcf-haz-list');
+    if (!list || typeof list.addEventListener !== 'function') return;
+    list.addEventListener('click', function (ev) {
+      var target = ev && ev.target;
+      if (!target || typeof target.closest !== 'function') return;
+      var toggle = target.closest('[data-fcf-haz-toggle]');
+      if (toggle) {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        var open = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+        return;
+      }
+      var remind = target.closest('[data-fcf-haz-remind]');
+      if (remind) {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        var item = remind.closest ? remind.closest('.fcf-haz-item') : null;
+        if (item) _scheduleForecastReminder(item, remind);
+        return;
+      }
+      var cal = target.closest('[data-fcf-haz-cal]');
+      if (cal) {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        var item2 = cal.closest ? cal.closest('.fcf-haz-item') : null;
+        if (item2) _addForecastToCalendar(item2);
+      }
+    });
   }
 
   // ── Render into the slot ──────────────────────────────────────
@@ -355,6 +648,24 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     } catch (_) { /* best-effort */ }
   }
 
+  // Demo-mode detection (mirrors the compact widget's WeatherDemoState
+  // seam): true when the weather provider key is unavailable, so the shared
+  // demo forecast drives both widgets identically.
+  function _isWeatherDemo() {
+    try {
+      if (typeof window !== 'undefined' && window.WeatherDemoState &&
+          typeof window.WeatherDemoState.isWeatherDemo === 'function') {
+        return !!window.WeatherDemoState.isWeatherDemo();
+      }
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        return !!(st && (st.available === false || st.demo === true));
+      }
+    } catch (_) { /* seam unavailable — treat as live */ }
+    return false;
+  }
+
   function _renderDemo(slotEl, homeLocation) {
     if (!slotEl) return;
     var demoWx;
@@ -371,12 +682,8 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     opts = opts || {};
 
     var locName = (homeLocation && homeLocation.name) || '';
-    var metaHtml = opts.demo
-      // Gold "Demo data" badge (matches the compact widget's demo state).
-      ? '<span class="w-meta warning">' + _esc('Demo data') + '</span>'
-      : '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
     var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
-      metaHtml: metaHtml,
+      metaHtml: _fcfHeaderMeta({ demo: opts.demo, locName: locName }),
       i18nKey: 'widget.title.forecastFull'
     });
 
@@ -388,12 +695,6 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
         '</div>'
       : '') +
       _buildHero(wx) +
-      // User request: the full forecast shows WHERE it's for + when it was
-      // refreshed (location · updated at), right under the hero.
-      '<div class="fcf-meta-row">' +
-        '<span class="fcf-meta-left">📍 <b>' + _esc(locName || '--') + '</b></span>' +
-        '<span class="fcf-meta-right">Updated <b>' + _fmtUpdatedAt() + '</b></span>' +
-      '</div>' +
       '<div class="fcf-metrics">' + _buildMetrics(wx) + '</div>';
 
     // Trend chart (shared builder, bigger canvas for the full panel)
@@ -408,9 +709,14 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     }
 
     body += _buildDayList(wx);
+    // Hazards section (user request): per-day unified red/yellow rows with
+    // the hazard time; tapping reveals Remind / Add-to-calendar actions.
+    body += _buildHazards(wx);
 
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' +
       window.BaseWidget.container(headerHtml + '<div class="widget-body">' + body + '</div>', 'forecast-full-widget');
+
+    _wireHazards(slotEl);
 
     // Wire expand/collapse of day rows (event delegation)
     var rows = slotEl.querySelectorAll('.fcf-day-head');
@@ -432,6 +738,29 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
       if (demoBtn && typeof demoBtn.addEventListener === 'function') {
         demoBtn.addEventListener('click', function () { _openFullApiKeySetup(); });
       }
+    }
+
+    // Refresh button (user request): re-fetches the forecast with
+    // forceRefresh through the same canonical refresh hook the compact
+    // widget + ChromeMounts use. Falls back to a direct re-mount. The
+    // button spins (class + aria-busy) while the re-fetch runs — the
+    // loading shell keeps it spinning via _fcfHeaderMeta({ spinning:true }).
+    var refreshBtn = slotEl.querySelector('[data-fcf-refresh]');
+    if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
+      refreshBtn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (refreshBtn.classList) {
+          try { refreshBtn.classList.add('spinning'); } catch (_) {}
+          try { refreshBtn.setAttribute('aria-busy', 'true'); } catch (_) {}
+        }
+        var slot2 = slotEl;
+        if (typeof window !== 'undefined' && typeof window.refreshForecastFullWidget === 'function') {
+          try { window.refreshForecastFullWidget(slot2); return; } catch (_) { /* fall through */ }
+        }
+        if (typeof window !== 'undefined' && typeof window.mountForecastFull === 'function') {
+          try { window.mountForecastFull(slot2, { forceRefresh: true }); } catch (_) { /* best-effort */ }
+        }
+      });
     }
   }
 
@@ -473,8 +802,23 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
       return;
     }
 
-    // Render a loading shell first
-    var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, { i18nKey: 'widget.title.forecastFull' });
+    // Demo pre-check (user request: hazards missing in Forecast Detail):
+    // when the weather provider key is unavailable, render the shared demo
+    // forecast — whose deterministic per-location scenario can include
+    // rainy/windy days — instead of fetching the server's 'clear' mock,
+    // which never crosses a hazard threshold. This keeps the Detail panel's
+    // hazard data identical to the dashboard widget's demo data.
+    if (_isWeatherDemo()) {
+      _renderDemo(slotEl, homeLocation);
+      return;
+    }
+
+    // Render a loading shell first — the header keeps the ⟳ refresh button
+    // (spinning, aria-busy) so the re-fetch state is visible in the header.
+    var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
+      metaHtml: _fcfHeaderMeta({ locName: (homeLocation && homeLocation.name) || '', spinning: true }),
+      i18nKey: 'widget.title.forecastFull'
+    });
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(
       headerHtml + '<div class="fcf-empty">Loading forecast…</div>', 'forecast-full-widget'
     );
@@ -514,6 +858,20 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     } catch (_) {}
   }
 
+  // Refresh hook (user request): re-mounts with forceRefresh so the header
+  // ⟳ button re-fetches live data. Same contract as the compact widget's
+  // refreshForecastWidget — ChromeMounts + the ⋯ menu already look for
+  // window.refresh{WidgetName}Widget.
+  function refreshForecastFullWidget(slotEl, data) {
+    if (!slotEl) return;
+    var props = { forceRefresh: true };
+    if (data) {
+      if (data.homeLocation) props.homeLocation = data.homeLocation;
+      if (data.weather && data.weather.demo === undefined) props.weather = data.weather;
+    }
+    mountForecastFull(slotEl, props);
+  }
+
   function unmountForecastFull(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
@@ -522,6 +880,7 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
   if (typeof window !== 'undefined') {
     window.mountForecastFull = mountForecastFull;
     window.unmountForecastFull = unmountForecastFull;
+    window.refreshForecastFullWidget = refreshForecastFullWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('ForecastFull', {
         mount: mountForecastFull,
@@ -539,4 +898,4 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { mountForecastFull, unmountForecastFull };
+export { mountForecastFull, unmountForecastFull, refreshForecastFullWidget };

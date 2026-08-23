@@ -2504,7 +2504,37 @@
   .ov-score-breakdown {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 5px;
+  }
+
+  .ov-score-breakdown[hidden] {
+    display: none !important;
+  }
+
+  /* Breakdown collapse switch (header action, persisted) — the base
+     .widget-action-btn is the canonical round header icon button; these
+     overrides add the off state + neutralize the legacy _forms.css
+     button margin leak. */
+  .sc-bd-toggle {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    min-width: 24px;
+    min-height: 24px;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .sc-bd-toggle[aria-checked="false"] {
+    opacity: 0.5;
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-tertiary, #64748b);
+    box-shadow: none;
   }
 
   /* Score breakdown rows emitted by ScoreWidget.mjs (mirrors
@@ -2512,34 +2542,37 @@
      aligns identically: icon / label / value / track). Without
      these rules the .sl label and .sv value render as run-on
      inline text ("Model adjustment-5"). */
+  /* Condensed rows (user request): save height without losing the
+     icon / label / value / track info — tighter gap, smaller type,
+     thinner track. */
   .ov-score-subrow {
     display: grid;
-    grid-template-columns: 18px 1fr auto;
+    grid-template-columns: 16px 1fr auto;
     align-items: center;
-    gap: 9px;
+    gap: 7px;
   }
 
   .ov-score-subrow .si {
-    font-size: 14px;
+    font-size: 12px;
     text-align: center;
   }
 
   .ov-score-subrow .sl {
-    font-size: 11px;
+    font-size: 10.5px;
     color: var(--text-secondary);
   }
 
   .ov-score-subrow .sv {
     font-family: 'Sora';
     font-weight: 850;
-    font-size: 12px;
+    font-size: 11px;
     color: #ff7675;
   }
 
   .ov-score-subrow .strack {
     grid-column: 2 / 3;
-    height: 4px;
-    margin-top: 3px;
+    height: 3px;
+    margin-top: 2px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.06);
     overflow: hidden;
@@ -5765,7 +5798,7 @@
     color: #a7f3d0;
   }
   /* Combined trip-type + duration chip (user request): the AT hero
-     duration chip carries the type ('⛺ Weekend Trip · 2d') using the
+     duration chip carries the type ('⛺ 2-Day Trip · 2d') using the
      shared neutral .trip-chip chrome. The old green td-rng-type tint was
      removed (user request: don't tint the duration chip green) — the
      neutral pill matches the Dashboard's canonical chip row. */
@@ -7376,8 +7409,14 @@
     margin-top: 12px;
     padding: 10px 11px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.03);
+    /* Top border tint matches the briefing/activetrip side panels
+       (shell-chroma cyan) — user request: the notes section should read
+       as one of the tinted surfaces, not a plain bordered box. */
+    background:
+      linear-gradient(180deg, rgba(6, 182, 212, 0.07), rgba(6, 182, 212, 0) 30%),
+      rgba(26, 36, 58, 0.78);
     border: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 3px solid var(--shell-chroma, #06b6d4);
   }
   .at-brief-notes-head {
     display: flex;
@@ -7395,6 +7434,40 @@
     letter-spacing: 0.6px;
     text-transform: uppercase;
     color: var(--text-secondary, #94a3b8);
+  }
+  /* Collapse/expand switch in the notes head (user request): same leak-
+     neutralized 22px toggle as .br-card-toggle — margin/width/padding
+     zeroed against the legacy unscoped _forms.css button rules. */
+  .at-brief-notes-toggle {
+    background: transparent;
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+    color: var(--text-secondary, #94a3b8);
+    font-size: 12px;
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    min-height: 22px;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+  }
+  .at-brief-notes-toggle:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-brief-notes-toggle:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: 2px;
+  }
+  .at-brief-notes-body[hidden] {
+    display: none !important;
   }
   .at-brief-notes-count {
     margin-left: auto;
