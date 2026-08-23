@@ -42,9 +42,6 @@
           '<div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">Loading score…</div>' +
           '<div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>' +
         '</div>' +
-        // Score alert overlay (top-right corner) — mirrors the full panel:
-        // amber “Consider” 60–79, red “Advise against” <60.
-        '<div class="ov-score-warn" id="ov-score-warn" role="status" hidden></div>' +
       '</div>' +
       '<div class="ov-score-breakdown" id="ov-score-breakdown">' +
         '<!-- Populated by mount -->' +
@@ -413,26 +410,6 @@
     // grade words, so no surface repeats information). Demo states still
     // override the chip to "Demo data" further down.
     setBind(slotEl, 'ov-scorecard-badge', score + '/100');
-
-    // Score alert overlay (top-right) — below 80 the dial turns
-    // amber/red and this chip warns: 60–79 “consider the trip”,
-    // <60 “strongly advised against”. Hidden in the template.
-    try {
-      var warnEl = slotEl.querySelector('#ov-score-warn');
-      if (warnEl) {
-        if (typeof score === 'number' && score < 60) {
-          warnEl.textContent = '\uD83D\uDEAB Advise against';
-          warnEl.className = 'ov-score-warn is-critical';
-          warnEl.title = 'Trip score ' + score + '/100 — strongly consider postponing or adjusting the trip';
-          warnEl.hidden = false;
-        } else if (typeof score === 'number' && score < 80) {
-          warnEl.textContent = '\u26A0\uFE0F Consider';
-          warnEl.className = 'ov-score-warn is-warn';
-          warnEl.title = 'Trip score ' + score + '/100 — review advisories before committing';
-          warnEl.hidden = false;
-        }
-      }
-    } catch (_) {}
 
     // Advice + sub — mirrors the FULL panel verdict/sub copy exactly
     // (user request: the full version wins — both surfaces must show the
