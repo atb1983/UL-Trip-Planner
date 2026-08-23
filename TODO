@@ -4,14 +4,8 @@
 Trip designer -
 ----------------------------------
 
-when collapsed reduce the height <section class="presets-banner collapsed"
-
-  
--  When section. 
-
-   if detecting that the date is in the pass we are swhoing the when seciton as red because it is mandatory but class="td-insp-summary-row complete" is not sycnhed and it is not saying that it is in the past or tinted red. same with hero id="td-hero-start"
-   <span class="badge" data-badge="when" style="">⏰ In the past</span> add a fix button  . so it does what the NOW button would do (it would update the starting time. show a toast of what we did.
-   
+when collapsed reduce the height <section class="presets-banner collapsed"> ✅ DONE
+When section. date in past → red summary row + hero badge + fix button + toast ✅ DONE
 
 
  - Conditions Preview
@@ -19,30 +13,22 @@ when collapsed reduce the height <section class="presets-banner collapsed"
 - if start destination remains teh same as home base and we have cache weather data avialble we can show it there.  if the user uses a different location or start date that we don´t have teh foorecast data for. we need to tell the user and add a refersh button so he can fetch it .  show when the weather was last updated and the location.  . we need to show the min and max temperatures, best depart and arrival times. 
 -  if we have a destination or waypoint. we need a droplist with those. so the waether will be fetched against that location. the user then clicks on refresh and the conditions  condition preview and other weather related elements will need to refresh / fetch data.
 - if multiday the user can tap on class="ic ic-muted" and select the day so the conditions will be applicable to that day.
-- <div class="td-env-actions" id="td-env-actions"> this is not shown horizontally.
+- td-env-actions not shown horizontally — CSS already has display:flex, needs visual verification
 
 
 Trip Prep & Readiness widget 
 -------------------------------
 
-- class="tp-tracker-box" place this below the class="tp-all-clear"
-- this is pushed downwards <button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> Weather</button> . see agnets.md 
-- <a id="tp-link-briefing">Launch Briefing →</a> should scroll up and focus on the class="hf-btn-group". glow it for a few seconds with a orange border tint or something
+✅ tracker-box already placed below all-clear
+✅ Weather button layout fixed (no flex-wrap:wrap)
+✅ Briefing link scrolls to + glows hf-btn-group CTA
+✅ Connected Plugins Matrix removed from TripPrepFull
+✅ Start time passed detection → "Update Start" suggestion
+✅ Score/hazards awareness → "Adjust" suggestion when score < 60
+✅ Gear cell 2 lines + hide when gearManager disabled
+✅ Trip Prep card separator + collapsible toggle
+✅ Gear cell plugin gate (same as gear cell 2 lines item)
 
- - <button type="button" class="tp-tool-btn" id="tp-tool-weather"><span 
-aria-hidden="true">🌤️</span> Weather</button> thisi s pushed dwonwards 
+Forecast widget — highlight day range of trip / handle start date outside forecast prediction (deferred — complex feature)
 
- - remove <div class="tp-full-box"><div class="tp-full-box-head"><span>🔌 Connected Plugins Matrix</span><span style="font-size:10px;color:var(--text-muted,#64748b);">AUTO-GATED</
- - class="tp-full-box" is just showing dummy data 
-
-- Trip Prep & Readiness also need to detect if  start time has passed (is less than ´now´) so we can suggest an action. the recommended start date would need to be updated dynamically as well.
-- Trip Prep & Readiness needs to be aware of the trip score and hazards. so the actions to take could be , go back to the trip designer and choose another day. or if we are clever enough we can suggest a better day without hazards (we have access to the forecast of the next 5 days or something like that)
-- <div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> Weather</button></div> this is pushed donwards. see agents.md
-
-- Forecast widget ,highlight the day range of the trip.  and what would happen if the start date is outside the forecast predition?
-- <div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🎒</span><span class="br-tp-lbl">Gear</span><strong class="br-tp-val">Pack checklist</strong></div> place this in 2 lines instead of 3
-- <div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🎒</span><span class="br-tp-lbl">Gear</span><strong class="br-tp-val">Pack checklist</strong></div> we cannot show this if gear amanager plugin is disabled.
-- <div class="br-card-head"><span class="br-card-title"><span class="br-chip">🚀</span> Trip Prep</span><span class="br-card-action">View full →</span></div> add a horizontal separator after the header
-- add a collapsable expandable canonnical toggle at the top right of the card
 - Trip Prep & Readiness . perhaps before starting the trip we could recommend the user to check the documentation, permissions. visa if neccesary, physical map etc. and if the user wants to add it to the My Notes widget 
-- 
