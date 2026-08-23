@@ -750,7 +750,7 @@ function mountTripPrepWidget(slotEl, props) {
     + trackerHtml
     + '</div>'
     + '<div class="tp-footer">'
-    + '<div style="display:flex;gap:4px;flex-wrap:wrap;">' + toolsHtml + '</div>'
+    + '<div style="display:flex;gap:4px;align-items:center;overflow:hidden;">' + toolsHtml + '</div>'
     + linkHtml
     + '</div>'
     // Hidden test-contract binds (kept for parity)
