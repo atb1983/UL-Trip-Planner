@@ -512,7 +512,7 @@ function _brTripPrepCompanionHtml(draft) {
     +   '<div class="br-tp-track" aria-hidden="true"><i style="width:' + pct + '%;"></i></div>'
     +   '<div class="br-tp-grid">'
     +     '<div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🚀</span><span class="br-tp-lbl">Departs</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
-    +     '<div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🎒</span><span class="br-tp-lbl">Gear</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>'
+    +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +     (milestone ? '<div class="br-tp-cell br-tp-cell--wide"><span class="br-tp-ico" aria-hidden="true">⛰️</span><span class="br-tp-lbl">Milestone</span><strong class="br-tp-val">' + _brEsc(milestone) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
