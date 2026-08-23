@@ -587,6 +587,24 @@ function mountTripPrepWidget(slotEl, props) {
         });
       }
     }
+    // score_hazard: low trip score → suggest postponing or adjusting route
+    if (!isSuggestionDismissed('score_hazard')) {
+      try {
+        if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
+          var _scoreInfo = window.atComputeTripScore(draft);
+          if (_scoreInfo && typeof _scoreInfo.score === 'number' && _scoreInfo.score < 60) {
+            sugs.push({
+              cls: 'tp-sug-warn', icon: '⚠️', id: 'tp-sug-score',
+              html: _t(locale, 'dashboard.widget.tripPrep.sugScoreHazard',
+                'Trip score ' + _scoreInfo.score + '/100 — challenging conditions. Consider a different day or route.',
+                { score: _scoreInfo.score }),
+              actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actAdjust', '🔄 Adjust'), actionId: 'tp-act-adjust',
+              dismissId: 'tp-dsm-score', rule: 'score_hazard'
+            });
+          }
+        }
+      } catch (_) {}
+    }
     // gear_pack: real unpacked checklist items
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
       sugs.push({
@@ -845,6 +863,18 @@ function mountTripPrepWidget(slotEl, props) {
     mountTripPrepWidget(slotEl, props);
   });
   wireById('tp-dsm-start-passed', function () { dismissSuggestionId('start_time_passed'); mountTripPrepWidget(slotEl, props); });
+
+  // score_hazard → open Trip Designer to adjust route or day
+  wireById('tp-act-adjust', function () {
+    dismissSuggestionId('score_hazard');
+    if (typeof window !== 'undefined' && typeof window.globalReturnToDesigner === 'function') {
+      window.globalReturnToDesigner();
+    } else if (typeof window !== 'undefined' && typeof window.globalReturnToDashboard === 'function') {
+      window.globalReturnToDashboard();
+    }
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-score', function () { dismissSuggestionId('score_hazard'); mountTripPrepWidget(slotEl, props); });
 
   // gear pack → mark all checklist items packed
   wireById('tp-act-pack', function () {
