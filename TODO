@@ -1,63 +1,48 @@
-- Hydration & Nutrition widget mini mode 
+- Hydration & Nutrition widget mini mode needs improvmements.
 
 
+Trip designer -
+----------------------------------
+
+when collapsed reduce the height <section class="presets-banner collapsed"
+
+  
+-  When section. 
+
+   if detecting that the date is in the pass we are swhoing the when seciton as red because it is mandatory but class="td-insp-summary-row complete" is not sycnhed and it is not saying that it is in the past or tinted red. same with hero id="td-hero-start"
+   <span class="badge" data-badge="when" style="">⏰ In the past</span> add a fix button  . so it does what the NOW button would do (it would update the starting time. show a toast of what we did.
+   
 
 
-
-
-there is not way that snowing, at -7º feeling , with wind. and at night only got a penalty of -14 no way+
-
-
-Trip designer - Conditions Preview
-
+ - Conditions Preview
 
 - if start destination remains teh same as home base and we have cache weather data avialble we can show it there.  if the user uses a different location or start date that we don´t have teh foorecast data for. we need to tell the user and add a refersh button so he can fetch it .  show when the weather was last updated and the location.  . we need to show the min and max temperatures, best depart and arrival times. 
 -  if we have a destination or waypoint. we need a droplist with those. so the waether will be fetched against that location. the user then clicks on refresh and the conditions  condition preview and other weather related elements will need to refresh / fetch data.
 - if multiday the user can tap on class="ic ic-muted" and select the day so the conditions will be applicable to that day.
-
+- <div class="td-env-actions" id="td-env-actions"> this is not shown horizontally.
 
 
 Trip Prep & Readiness widget 
+-------------------------------
+
+- class="tp-tracker-box" place this below the class="tp-all-clear"
+- this is pushed downwards <button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> Weather</button> . see agnets.md 
+- <a id="tp-link-briefing">Launch Briefing →</a> should scroll up and focus on the class="hf-btn-group". glow it for a few seconds with a orange border tint or something
+
  - <button type="button" class="tp-tool-btn" id="tp-tool-weather"><span 
 aria-hidden="true">🌤️</span> Weather</button> thisi s pushed dwonwards 
 
  - remove <div class="tp-full-box"><div class="tp-full-box-head"><span>🔌 Connected Plugins Matrix</span><span style="font-size:10px;color:var(--text-muted,#64748b);">AUTO-GATED</
- - class="tp-full-box" is just showing dummy data s
-
- -
-
-
-Score widget
-
- 
- - class="ov-scorecard-lead" this is not color granded, the full widget shows it corectly color graded
- - aid="ov-score-breakdown" add a collapse /expand button (canonical) we need to persist it 
--  data-bind="at-insp-score-value" needs to be color granded too
-- this id="at-ov-score" should be in synched with the trip score in terms of color grading. the tooltip can show some additional info about the score,  perhaps the same text as the trip scoring , the evaluation result.  i.e. Challenging conditions Difficult conditions — consider postponing or adjusting route.
-
-
- - Customize Trip's Widgets it seems that my notes is mounted in the 📋 Briefing section instead of everythig else´s section
-
-- this should show correctly, but if the active trip is opened, we do not trigger this warning dynamically. only when we open the active trip. it has to do it while the active trip is opened as well. <div class="ov-hero-warn ov-hero-warn--deprecated" id="at-ov-hero-deprecated" role="button" tabindex="0" aria-hidden="false" style="display: flex;" data-wired-deprecated="">
-    <span class="warn-ic" aria-hidden="true">⏰</span>
-    <div class="warn-body">
-      <div class="warn-title" data-bind="at-dep-warn-title">Trip start time passed</div>
-      <div class="warn-count" data-bind="at-dep-warn-sub">Weather and gear logic need an updated start time.</div>
-    </div>
-    <span class="warn-arrow" aria-hidden="true">Update Trip →</span>
-  </div> 
-
-
-
-
-
-- Route 100/100 ✅ FIXED — wording now shows actual km/day (e.g. "Your route averages 15.0 km/day — within hiking capacity") instead of misleading "planned pace". No pace input exists; the score compares distance÷days against activity capacity. 
-
-
-
+ - class="tp-full-box" is just showing dummy data 
 
 - Trip Prep & Readiness also need to detect if  start time has passed (is less than ´now´) so we can suggest an action. the recommended start date would need to be updated dynamically as well.
 - Trip Prep & Readiness needs to be aware of the trip score and hazards. so the actions to take could be , go back to the trip designer and choose another day. or if we are clever enough we can suggest a better day without hazards (we have access to the forecast of the next 5 days or something like that)
 - <div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> Weather</button></div> this is pushed donwards. see agents.md
 
 - Forecast widget ,highlight the day range of the trip.  and what would happen if the start date is outside the forecast predition?
+- <div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🎒</span><span class="br-tp-lbl">Gear</span><strong class="br-tp-val">Pack checklist</strong></div> place this in 2 lines instead of 3
+- <div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🎒</span><span class="br-tp-lbl">Gear</span><strong class="br-tp-val">Pack checklist</strong></div> we cannot show this if gear amanager plugin is disabled.
+- <div class="br-card-head"><span class="br-card-title"><span class="br-chip">🚀</span> Trip Prep</span><span class="br-card-action">View full →</span></div> add a horizontal separator after the header
+- add a collapsable expandable canonnical toggle at the top right of the card
+- Trip Prep & Readiness . perhaps before starting the trip we could recommend the user to check the documentation, permissions. visa if neccesary, physical map etc. and if the user wants to add it to the My Notes widget 
+- 

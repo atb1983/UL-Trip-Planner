@@ -113,6 +113,7 @@ var HEADER_TEMPLATE = `
         <span class="td-hero-start-day" id="td-hero-start-day">—</span>
         <span class="td-hero-start-sep" aria-hidden="true">·</span>
         <span class="td-hero-start-time" id="td-hero-start-time">—</span>
+        <button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="display:none;" title="Set start to now">Fix</button>
       </div>
       <!-- The live now-clock was REMOVED (user request): the current date +
            time belongs to the shared shell footer pill (#footer-datetime),
@@ -6777,6 +6778,34 @@ function tdRefreshHeroStart(canvasEl, state) {
     dayEl.textContent = parts.day;
     timeEl.textContent = parts.time;
     badge.hidden = false;
+    // User request: start in the past → tint the hero badge red + fix btn
+    var isPast = tdWhenStartIsPast(state);
+    badge.classList.toggle('td-hero-start-past', isPast);
+    var heroFix = badge.querySelector('#td-hero-fix-past');
+    if (heroFix) heroFix.style.display = isPast ? '' : 'none';
+    if (isPast) {
+      timeEl.textContent = '\u23F0 Past \u2022 ' + parts.time;
+    }
+    // Wire the hero fix button (if present)
+    var heroFixBtn = badge.querySelector('#td-hero-fix-past');
+    if (heroFixBtn && !heroFixBtn.__wired) {
+      heroFixBtn.__wired = true;
+      heroFixBtn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var now = new Date();
+        state.startDate = now.getFullYear() + '-' +
+          String(now.getMonth() + 1).padStart(2, '0') + '-' +
+          String(now.getDate()).padStart(2, '0') + 'T' +
+          String(now.getHours()).padStart(2, '0') + ':' +
+          String(now.getMinutes()).padStart(2, '0');
+        if (typeof window.tdRefreshCompletion === 'function') {
+          window.tdRefreshCompletion(canvasEl, state);
+        }
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Start time updated to now', 'success');
+        }
+      });
+    }
   } else {
     badge.hidden = true;
   }
@@ -8267,7 +8296,7 @@ function tdRefreshInspector(canvasEl) {
     destination: !!state.destination,
     activity: !!state.activity,
     crew: !!state.crew,
-    startDate: !!state.startDate,
+    startDate: !!state.startDate && !tdWhenStartIsPast(state),
     durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
     forecastSource: !!state.forecastSource,
   };
@@ -8354,7 +8383,7 @@ function tdRefreshTripSummary(rootEl, state) {
     destination: !!state.destination,
     activity: !!state.activity,
     crew: !!state.crew,
-    startDate: !!state.startDate,
+    startDate: !!state.startDate && !tdWhenStartIsPast(state),
     durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
     forecastSource: !!state.forecastSource,
   };
@@ -8472,7 +8501,7 @@ function tdRefreshTripSummary(rootEl, state) {
     { key: 'crew',        val: state.crew
                              ? (state.crew.charAt(0).toUpperCase() + state.crew.slice(1))
                              : '',                                  optional: false },
-    { key: 'start',       val: fmtStart(),                         optional: false },
+    { key: 'start',       val: fmtStart(),                         optional: false, past: tdWhenStartIsPast(state) },
     { key: 'duration',    val: fmtDuration(),                      optional: false },
     { key: 'forecast',    val: fmtForecast(),                      optional: false },
   ];
@@ -8489,11 +8518,21 @@ function tdRefreshTripSummary(rootEl, state) {
     if (el.parentNode) el.parentNode.style.display = '';
     var parent = (el.parentNode && el.parentNode.classList) ? el.parentNode : null;
     if (parent) {
-      parent.classList.remove('complete', 'incomplete');
+      parent.classList.remove('complete', 'incomplete', 'past-start');
       var isComplete = !!field.val;
       parent.classList.add(isComplete ? 'complete' : 'incomplete');
+      // User request: a start date in the past turns the summary row red
+      // with a distinct '⏰ In the past' status + fix button.
+      if (field.past) {
+        parent.classList.add('past-start');
+      }
     }
     var text = field.val;
+    // Start date in the past: show '⏰ In the past' + fix button
+    if (field.key === 'start' && field.past && field.val) {
+      el.innerHTML = '\u23F0 In the past <button type="button" class="td-when-fix-btn" id="td-when-fix-past" title="Set start to now">Fix</button>';
+      continue;
+    }
     if (field.optional && !text) text = tdResolveBadgeText('designer.insp.summary.optional', 'Optional');
     else if (!text)             text = tdResolveBadgeText('designer.insp.summary.pending',  'Pending');
     // Crew row — show a mini avatar preview of the people coming on the
@@ -8508,6 +8547,33 @@ function tdRefreshTripSummary(rootEl, state) {
     }
     el.textContent = text;
   }
+  // Wire the 'Fix' button on the start-in-past summary row.
+  // The button sets startDate to now (like the NOW chip) and shows a toast.
+  try {
+    var fixBtn = rootEl.querySelector('#td-when-fix-past');
+    if (fixBtn && !fixBtn.__wired) {
+      fixBtn.__wired = true;
+      fixBtn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (typeof window !== 'undefined') {
+          var now = new Date();
+          var hh = now.getHours();
+          var mm = now.getMinutes();
+          var startStr = now.getFullYear() + '-' +
+            String(now.getMonth() + 1).padStart(2, '0') + '-' +
+            String(now.getDate()).padStart(2, '0') + 'T' +
+            String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+          state.startDate = startStr;
+          if (typeof window.tdRefreshCompletion === 'function') {
+            window.tdRefreshCompletion(canvasEl, state);
+          }
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Start time updated to now', 'success');
+          }
+        }
+      });
+    }
+  } catch (_) {}
   // Counter pill at the top of the summary card.
   var done = tdRequiredComplete(state);
   var totalReq = tdGetActiveRequiredFields().length;
