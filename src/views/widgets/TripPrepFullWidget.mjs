@@ -304,29 +304,8 @@ function mountTripPrepFull(slotEl, props) {
       : _t(locale, 'dashboard.widget.tripPrepFull.advisorRunning', 'All active rule engines are running. Suggestions adapt dynamically to live weather, gear checklist, and trip progress.'))
     + '</div></div>';
 
-  // ── Section 3: connected plugin matrix (auto-gated) ──
-  var plugins = [
-    ['weather', _t(locale, 'dashboard.widget.tripPrepFull.pluginWeather', 'Weather & Solar')],
-    ['pitch', _t(locale, 'dashboard.widget.tripPrepFull.pluginPitch', 'Pitch Guide')],
-    ['gearManager', _t(locale, 'dashboard.widget.tripPrepFull.pluginGear', 'Gear Manager')],
-    ['map', _t(locale, 'dashboard.widget.tripPrepFull.pluginMap', 'Maps & GPS')],
-    ['journal', _t(locale, 'dashboard.widget.tripPrepFull.pluginJournal', 'Trip Journal')],
-    ['crew', _t(locale, 'dashboard.widget.tripPrepFull.pluginCrew', 'Crew Manager')],
-  ];
-  var pluginCards = '';
-  for (var i = 0; i < plugins.length; i++) {
-    var on = _isPluginEnabled(plugins[i][0]);
-    pluginCards += '<div class="tp-full-plugin-card' + (on ? '' : ' disabled') + '">'
-      + '<div class="tp-full-plugin-dot" aria-hidden="true"></div>'
-      + '<span class="tp-full-plugin-name">' + plugins[i][1] + '</span></div>';
-  }
-  var section3Html = '<div class="tp-full-box">'
-    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripPrepFull.pluginHead', '🔌 Connected Plugins Matrix') + '</span>'
-    + '<span style="font-size:10px;color:var(--text-muted,#64748b);">' + _t(locale, 'dashboard.widget.tripPrepFull.pluginAuto', 'AUTO-GATED') + '</span></div>'
-    + '<div class="tp-full-plugin-grid">' + pluginCards + '</div></div>';
-
   var bodyEl = slotEl.querySelector('#at-insp-trip-prep-body');
-  if (bodyEl) bodyEl.innerHTML = section1Html + section2Html + section3Html;
+  if (bodyEl) bodyEl.innerHTML = section1Html + section2Html;
 
   var badgeText = phase === 'prep'
     ? _t(locale, 'dashboard.widget.tripPrepFull.readyPct', pct + '% Ready', { pct: pct })
