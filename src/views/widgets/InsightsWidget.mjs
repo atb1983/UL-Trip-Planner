@@ -29,6 +29,8 @@
         '<span data-bind="ov-insight-high" style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:#ef4444;">--</span>' +
         '<span style="color:var(--text-tertiary,#64748b);">·</span>' +
         '<span data-bind="ov-insight-med" style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:#f59e0b;">--</span>' +
+        '<span style="color:var(--text-tertiary,#64748b);">·</span>' +
+        '<span data-bind="ov-insight-low" style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:#10b981;">--</span>' +
         '<span data-bind="ov-insight-sub" style="margin-left:auto;font-size:10px;color:var(--text-secondary,#94a3b8);">--</span>' +
       '</div>' +
       '<div class="ov-insight-summary" id="ov-insight-summary">' +
@@ -38,9 +40,16 @@
             '<span class="high" id="ov-insight-high" data-bind="ov-insight-high">--</span>' +
             '&nbsp;·&nbsp;' +
             '<span class="med" id="ov-insight-med" data-bind="ov-insight-med">--</span>' +
+            '&nbsp;·&nbsp;' +
+            '<span class="low" id="ov-insight-low" data-bind="ov-insight-low">--</span>' +
           '</div>' +
           '<div class="ov-insight-sub" id="ov-insight-sub" data-bind="ov-insight-sub">Loading advisories…</div>' +
         '</div>' +
+        // Trip-window badge (user request): the analysis covers the trip's
+        // own range — start → start + duration — and the badge states it
+        // (same range the Trip Score uses). Hidden when the draft has no
+        // start date.
+        '<span class="ov-range-chip" id="ov-insight-range" data-bind="ov-insight-range" hidden></span>' +
       '</div>' +
       '<div class="ov-advice-list" id="ov-advice-list">' +
         '<!-- Populated by mount -->' +
@@ -133,7 +142,20 @@
           } catch (_) {}
         }
         var fcSource = (draft && draft.forecastSource) || 'live';
-        return ws.getWeatherData(origin || 'Mock City', false, fcSource);
+        var wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
+        // Score parity + trip-window scoping (user requests): the Trip
+        // Score covers ONLY the trip's own range (start → start + duration)
+        // and reads the worst real day of that range (atAggregateWeather).
+        // The advisory list must read the SAME window data — a rain/wind
+        // day inside the trip shows in both; days outside the trip show in
+        // neither. When the shared helper is not loaded yet (standalone
+        // mounts), fall back to the raw payload — single-day behavior is
+        // unchanged.
+        if (wData && typeof window !== 'undefined' &&
+            typeof window.atAggregateWeather === 'function') {
+          try { return window.atAggregateWeather(wData, draft); } catch (_) { /* keep raw below */ }
+        }
+        return wData;
       }
     } catch (_) {}
     return null;
@@ -301,6 +323,22 @@
       try { delete advisories[si]._adviceOnly; } catch (_) { advisories[si]._adviceOnly = null; }
     }
 
+    // Sort by severity: high -> med -> low
+    var severityOrder = { high: 3, med: 2, low: 1 };
+    advisories.sort(function(a, b) {
+      var sevA = severityOrder[a.severity] || 0;
+      var sevB = severityOrder[b.severity] || 0;
+      return sevB - sevA;
+    });
+
+    // Ensure low-severity advisories (advice/tips) use a green icon
+    // when the original icon is generic (e.g., moon phase check)
+    for (var li = 0; li < advisories.length; li++) {
+      if (advisories[li].severity === 'low' && advisories[li].icon === '\uD83C\uDF12') { // 🌒
+        advisories[li].icon = '\uD83D\uDFE2'; // 🟢 green circle
+      }
+    }
+
     return advisories;
   }
 
@@ -373,6 +411,23 @@
     var hasLive = !!(wData && wData.current);
     var advisories = deriveAdvisories(draft, wData);
 
+    // Trip-window badge (user request): “Aug 23 – Aug 25” from the draft's
+    // start + duration — the exact range the advisories + score cover.
+    // Canonical label from the AT seam; local fallback for standalone.
+    try {
+      var rangeEl = slotEl.querySelector('#ov-insight-range');
+      if (rangeEl) {
+        var rl = null;
+        if (typeof window !== 'undefined' && typeof window.atTripRangeLabel === 'function') {
+          try { rl = window.atTripRangeLabel(draft); } catch (_) {}
+        }
+        if (rl) {
+          rangeEl.textContent = '\uD83D\uDDD3\uFE0F ' + rl;
+          rangeEl.hidden = false;
+        }
+      }
+    } catch (_) {}
+
     // Meta badge — REMOVED (user request: "Trip Insights & Warnings
     // shows LIVE Data — remove that badge"). The card is useful without a
     // weather key (lunar, seasonal, gear-logic advice all render from the
@@ -393,17 +448,21 @@
     }
 
     // Classify severity — prefer the canonical severity tag, fall back to
-    // the icon classifier (advisorySeverity) for legacy payloads.
+    // the icon classifier (advisorySeverity) for legacy payloads. The low
+    // (green) count is shown too (user request: “include how many greens”).
     var highCount = 0;
     var medCount = 0;
+    var lowCount = 0;
     for (var i = 0; i < advisories.length; i++) {
       var sevI = advisories[i].severity || advisorySeverity(advisories[i].icon);
       if (sevI === 'high') highCount++;
       else if (sevI === 'med') medCount++;
+      else lowCount++;
     }
 
     setBind(slotEl, 'ov-insight-high', highCount + ' HIGH');
     setBind(slotEl, 'ov-insight-med', medCount + ' MED');
+    setBind(slotEl, 'ov-insight-low', lowCount + ' LOW');
     setBind(slotEl, 'ov-insight-sub', advisories.length + ' advisories found for your trip window');
 
     // Populate advice list
@@ -413,9 +472,11 @@
       var maxItems = Math.min(advisories.length, 5);
       for (var j = 0; j < maxItems; j++) {
         var a = advisories[j];
-        var cls = (a.severity || advisorySeverity(a.icon)) === 'high' ? 'critical' : 'advisory';
+        var sev = a.severity || advisorySeverity(a.icon);
+        var cls = sev === 'high' ? 'critical' : (sev === 'low' ? 'advisory-low' : 'advisory');
+        var iconColor = sev === 'high' ? '#ef4444' : (sev === 'low' ? '#10b981' : '#f59e0b');
         html += '<div class="ov-advice-item ' + cls + '">' +
-          '<div class="ai" aria-hidden="true">' + (a.icon || '⚠️') + '</div>' +
+          '<div class="ai" aria-hidden="true" style="color:' + iconColor + ';">' + (a.icon || '⚠️') + '</div>' +
           '<div>' +
             '<div class="at">' + (a.title || '') + '</div>' +
             '<div class="as">' + (a.sub || '') + '</div>' +

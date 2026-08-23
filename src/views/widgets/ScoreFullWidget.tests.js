@@ -42,8 +42,9 @@ function buildMockSlot() {
   const slot = {
     _innerHTML: '',
     _textByFingerprint: {},
+    _nodesByFp: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._nodesByFp = {}; },
     querySelector(selector) {
       const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
@@ -54,15 +55,23 @@ function buildMockSlot() {
       const idMatch = /^#([\w-]+)$/.exec(selector);
       if (idMatch) {
         const id = idMatch[1];
-        if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
-        return this._mkNode('#' + id);
+        const tag = 'id="' + id + '"';
+        const idx = this._innerHTML.indexOf(tag);
+        if (idx === -1) return null;
+        // Elements that start with a `hidden` attribute initialize hidden=true
+        // (e.g. the Campsite subrow) — plugin gates hide/unhide via `.hidden`.
+        const rest = this._innerHTML.slice(idx + tag.length);
+        const initHidden = /^[^>]*\bhidden\b/.test(rest);
+        return this._mkNode('#' + id, initHidden);
       }
       return null;
     },
-    _mkNode(fp) {
+    _mkNode(fp, initHidden) {
       const self = this;
+      if (self._nodesByFp[fp]) return self._nodesByFp[fp];
       const node = {
         _text: self._textByFingerprint[fp] || '',
+        hidden: !!initHidden,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         set innerHTML(v) {
@@ -79,6 +88,7 @@ function buildMockSlot() {
         },
         parentNode: {},
       };
+      self._nodesByFp[fp] = node;
       return node;
     },
   };
@@ -95,12 +105,19 @@ function buildSandbox(opts) {
     atComputeTripScore: opts.atComputeTripScore || function() { return { score: 75, deductions: [] }; },
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
     __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
+    _computePitchScore: opts.computePitchScore,
+    atComputeRoutePenalty: opts.atComputeRoutePenalty,
+    atComputeSafetyPenalty: opts.atComputeSafetyPenalty,
+    atComputeHydrationPenalty: opts.atComputeHydrationPenalty,
+    atTripRangeLabel: opts.atTripRangeLabel,
     localStorage: {
       getItem: function(k) { return store[k] != null ? store[k] : null; },
       setItem: function(k, v) { store[k] = String(v); },
     },
   };
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
+  if (typeof opts.atIsPluginEnabled === 'function') sb.atIsPluginEnabled = opts.atIsPluginEnabled;
+  else sb.atIsPluginEnabled = function () { return false; };
   vm.createContext(sb);
   return { sandbox: sb };
 }
@@ -174,8 +191,8 @@ async function runTests() {
     // badge + demo dialog are the only demo signal.
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed',
       'verdict keeps the real score advice (no demo copy)');
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-sub"'] === 'Strong readiness. No major concerns.',
-      'sub keeps the real score sub (no demo copy)');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-sub"'] === 'Strong readiness. No major concerns. \u2022 Add distance & duration to score Route',
+      'sub keeps the real score sub; route honesty note appended (draft has no distance/duration)');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85',
       'score still populated behind the demo badge');
     t.assert(!(slot._textByFingerprint['#at-insp-score-subs|banner'] || ''),
@@ -262,6 +279,544 @@ async function runTests() {
     // the displayed score (72) would imply 100−72=28 — same in this case.
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221228',
       'deduction total equals the sum of the real rows (got ' + slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] + ')');
+  });
+
+  await tester.group('plugin gates: Gear row + Gear penalty hidden when Gear Pack is disabled', (t) => {
+    // User request (2026-08): with the Gear Pack plugin off the Trip Score
+    // panel must not render the Gear subrow nor any Gear penalty. The
+    // canonical result here still carries a stale Pack row (older bundles)
+    // — the panel must drop it from the footer + rows + ring.
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 75; },
+      atComputeTripScore: function() {
+        return {
+          score: 75,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 12, pct: 60, why: 'Sustained wind 34 km/h' },
+            { icon: '⚖️', label: 'Pack weight', val: 13, pct: 65, why: 'Pack weight tier penalty' }
+          ]
+        };
+      },
+      localStorage: { plugin_gearManager: 'false' },
+      weatherService: { getWeatherData: function() { return { current: { temp: 8, wind: 34, rain: 0, uvi: 1 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    const gearRow = slot.querySelector('#at-insp-score-row-s2');
+    t.assert(gearRow && gearRow.hidden === true, 'Gear subrow hidden when Gear Pack is disabled');
+    const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
+    t.assert(rows.indexOf('Pack weight') === -1, 'no Pack weight penalty row with Gear Pack disabled');
+    t.assert(rows.indexOf('Wind impact') !== -1, 'weather deduction rows still shown');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221212',
+      'footer total excludes the gear penalty (got ' + slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '88',
+      'score drops the hidden gear penalty (75 + 13)');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed',
+      'verdict reflects the corrected score');
+  });
+
+  await tester.group('plugin gates: Gear row + Pack penalty kept when the Gear Pack is enabled', (t) => {
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 75; },
+      atComputeTripScore: function() {
+        return {
+          score: 75,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 12, pct: 60, why: 'Sustained wind 34 km/h' },
+            { icon: '⚖️', label: 'Pack weight', val: 13, pct: 65, why: 'Pack weight tier penalty' }
+          ]
+        };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 8, wind: 34, rain: 0, uvi: 1 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    const gearRow = slot.querySelector('#at-insp-score-row-s2');
+    t.assert(gearRow && gearRow.hidden === false, 'Gear subrow visible when Gear Pack is enabled');
+    const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
+    t.assert(rows.indexOf('Pack weight') !== -1, 'Pack weight penalty row rendered when Gear Pack is enabled');
+    t.assert(rows.indexOf('Wind impact') !== -1, 'weather rows still rendered');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221225',
+      'footer total counts the gear penalty (12 + 13)');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '75', 'score unchanged');
+  });
+
+  await tester.group('plugin gates: Campsite quality + pitch blend hidden when the Pitch Guide is disabled', (t) => {
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 80; },
+      atComputeTripScore: function() {
+        return { score: 80, hasLiveWeather: true, deductions: [] };
+      },
+      localStorage: { plugin_pitch: 'false' },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 10, rain: 0, uvi: 2 } }; } },
+      computePitchScore: function() { return 80; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    const pitchWrap = slot.querySelector('#at-insp-score-pitch');
+    t.assert(pitchWrap && pitchWrap.hidden === true, 'pitch blend section stays hidden');
+    const s6Row = slot.querySelector('#at-insp-score-s6');
+    t.assert(s6Row && s6Row.hidden === true, 'Campsite quality subrow stays hidden');
+    t.assert(!slot._textByFingerprint['#at-insp-score-pitch-detail'], 'no pitch blend detail rendered');
+  });
+
+  await tester.group('route row: scored from distance ÷ duration (Route pacing penalty)', (t) => {
+    // User request (2026-08): the Route category must be real planning math.
+    // The canonical score's 'Route pacing' deduction (distance ÷ duration
+    // vs activity capacity) drives the row — no hardcoded 100/100.
+    const draft = { origin: 'Yosemite', distance: 50, durationDays: 1, activity: 'hike', intensity: 'mod' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 62; },
+      atComputeTripScore: function() {
+        return {
+          score: 62,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 23, pct: 100, why: 'Sustained wind 44 km/h' },
+            { icon: '🗺️', label: 'Route pacing', val: 15, pct: 75, why: '50 km over 1 day = 50.0 km/day — hike capacity ~18 km/day −15' }
+          ]
+        };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 6, wind: 44, rain: 0, uvi: 1 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s3"'] === '25/100',
+      'route row reflects the pacing penalty (100 − 15×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s3"'] + ')');
+    const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
+    t.assert(rows.indexOf('Route pacing') !== -1, 'Route pacing deduction row listed');
+    t.assert(rows.indexOf('50.0 km/day') !== -1, 'deduction explains the pacing math');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221238',
+      'footer total counts weather + route (23 + 15)');
+  });
+
+  await tester.group('route row: 100 only when distance + duration fit the activity', (t) => {
+    const draft = { origin: 'Yosemite', distance: 50, durationDays: 5, activity: 'hike', intensity: 'mod' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; },
+      atComputeTripScore: function() {
+        return { score: 85, hasLiveWeather: true, deductions: [] };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 8, rain: 0, uvi: 2 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s3"'] === '100/100',
+      'feasible route (50 km / 5 days hiking) keeps a true 100/100');
+  });
+
+  await tester.group('route row: missing duration cannot be scored (shows —/100 + note)', (t) => {
+    // User request: "if duration is not set we cannot really calculate this"
+    // — the Route row must read n/a instead of a fabricated 100/100.
+    const draft = { origin: 'Yosemite', distance: 50, activity: 'hike', intensity: 'mod' }; // no durationDays
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; },
+      atComputeTripScore: function() {
+        return { score: 85, hasLiveWeather: true, deductions: [] };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 8, rain: 0, uvi: 2 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s3"'] === '\u2014/100',
+      'route row is n/a when duration is missing (got ' + slot._textByFingerprint['data-bind="at-insp-score-s3"'] + ')');
+    t.assert((slot._textByFingerprint['data-bind="at-insp-score-sub"'] || '').indexOf('Add distance & duration to score Route') !== -1,
+      'sub tells the user how to unlock the Route score');
+  });
+
+  await tester.group('safety row: scored from start time (late-night start → penalty)', (t) => {
+    // User request: Safety must reflect night conditions, not a fake 100/100.
+    // The canonical 'Night safety' deduction (or the shared helper) drives
+    // the row — a 23:30 start carries a deep-night visibility penalty.
+    const draft = { origin: 'Yosemite', startDate: '2026-08-23T23:30' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 75; },
+      atComputeTripScore: function() {
+        return {
+          score: 75,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '🌙', label: 'Night safety', val: 15, pct: 75, why: 'Start at 23:00 — deep-night/pre-dawn visibility −15' }
+          ]
+        };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 8, wind: 4, rain: 0, uvi: 1 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '25/100',
+      'safety row reflects the night penalty (100 − 15×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
+    const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
+    t.assert(rows.indexOf('Night safety') !== -1, 'Night safety deduction row listed');
+    t.assert(rows.indexOf('deep-night/pre-dawn visibility') !== -1, 'deduction explains the darkness');
+  });
+
+  await tester.group('safety row: missing start time cannot be scored (shows —/100 + note)', (t) => {
+    // Without a start time the darkness cannot be computed — Safety must
+    // read n/a (—/100) with an honest hint, not a fabricated 100/100.
+    const draft = { origin: 'Yosemite', distance: 20, durationDays: 1 };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; },
+      atComputeTripScore: function() {
+        return { score: 85, hasLiveWeather: true, deductions: [] };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 8, rain: 0, uvi: 2 } }; } },
+      // Shared canonical helper (absent in the demo sandboxes, present here).
+      atComputeSafetyPenalty: function() { return { canScore: false, val: 0, why: '' }; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '\u2014/100',
+      'safety row is n/a when start time is missing (got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
+    t.assert((slot._textByFingerprint['data-bind="at-insp-score-sub"'] || '').indexOf('Add a start time to score Safety') !== -1,
+      'sub tells the user how to unlock the Safety score');
+  });
+
+  await tester.group('safety row: daytime start + helper keeps a true 100/100', (t) => {
+    const draft = { origin: 'Yosemite', startDate: '2026-08-23T10:00' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; },
+      atComputeTripScore: function() {
+        return { score: 85, hasLiveWeather: true, deductions: [] };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 8, rain: 0, uvi: 2 } }; } },
+      atComputeSafetyPenalty: function() { return { canScore: true, val: 0, why: '' }; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '100/100',
+      'daytime start with a scorable start time keeps 100/100');
+  });
+
+  await tester.group('hydration row: scored from heat × effort (hot weather → penalty)', (t) => {
+    // User request: Hydration must reflect water demand, not a fake 100/100.
+    // The canonical 'Hydration demand' deduction drives the row — 34°C heat
+    // raises fluid loss.
+    const draft = { origin: 'Yosemite', distance: 15, durationDays: 1, activity: 'hike', intensity: 'mod' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 72; },
+      atComputeTripScore: function() {
+        return {
+          score: 72,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💧', label: 'Hydration demand', val: 5, pct: 25, why: 'Heat 34°C raises fluid demand −5' }
+          ]
+        };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 34, wind: 8, rain: 0, uvi: 3 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s5"'] === '75/100',
+      'hydration row reflects the demand penalty (100 − 5×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s5"'] + ')');
+    const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
+    t.assert(rows.indexOf('Hydration demand') !== -1, 'Hydration demand deduction row listed');
+    t.assert(rows.indexOf('raises fluid demand') !== -1, 'deduction explains the water math');
+  });
+
+  await tester.group('hydration row: missing live weather cannot be scored (shows —/100 + note)', (t) => {
+    // Without weather temp the water demand cannot be computed — Hydration
+    // must read n/a (—/100) with an honest hint, not a fabricated 100/100.
+    const draft = { origin: 'Yosemite', distance: 20, durationDays: 1, activity: 'hike' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; },
+      atComputeTripScore: function() { return { score: 85, hasLiveWeather: false, deductions: [] }; },
+      weatherService: { getWeatherData: function() { return null; } },
+      atComputeHydrationPenalty: function() { return { canScore: false, val: 0, why: '' }; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s5"'] === '\u2014/100',
+      'hydration row is n/a when live weather is missing (got ' + slot._textByFingerprint['data-bind="at-insp-score-s5"'] + ')');
+    t.assert((slot._textByFingerprint['data-bind="at-insp-score-sub"'] || '').indexOf('Add live weather to score Hydration') !== -1,
+      'sub tells the user how to unlock the Hydration score');
+  });
+
+  await tester.group('safety row folds the No headlamp penalty into Safety', (t) => {
+    // User request: a missing headlamp stacks onto Safety. The canonical
+    // emits Night safety 15 + No headlamp 10 — the Safety row must show
+    // 100 − (15+10)×5 = 0, not ignore the headlamp row.
+    const draft = { origin: 'Yosemite', startDate: '2026-08-23T23:30' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 60; },
+      atComputeTripScore: function() {
+        return {
+          score: 60,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '🌙', label: 'Night safety', val: 15, pct: 75, why: 'Start at 23:00 — deep-night visibility −15' },
+            { icon: '🔦', label: 'No headlamp', val: 10, pct: 50, why: 'No headlamp packed −10' }
+          ]
+        };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 8, wind: 4, rain: 0, uvi: 1 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '0/100',
+      'safety row sums Night safety + No headlamp (100 − 25×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
+    const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
+    t.assert(rows.indexOf('No headlamp') !== -1 && rows.indexOf('Night safety') !== -1,
+      'both deductions listed under Why the score dropped');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221225',
+      'footer total counts both safety rows (15 + 10)');
+  });
+
+  await tester.group('seasonal hazards: tick/hunting fold into Safety, never the Weather bar', (t) => {
+    // User request: med-level advisories (tick season 🕷️, hunting season
+    // 🏹) must apply a penalty. The canonical emits them as deductions —
+    // the Safety row sums them (100 − 10×5 = 50) while the Weather bar
+    // (wind only: 100 − 6×2.2 ≈ 87) must NOT be inflated by them.
+    const draft = { origin: 'Alicante, Spain', startDate: '2026-06-15T10:00' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 60; },
+      atComputeTripScore: function() {
+        return {
+          score: 60,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 6, pct: 48, why: 'Sustained wind 30 km/h exceeds threshold' },
+            { icon: '🕷️', label: 'Tick season', val: 5, pct: 25, why: 'Tick season active (Mar–Oct) — body checks & Permethrin advised −5' },
+            { icon: '🏹', label: 'Hunting season', val: 5, pct: 25, why: 'Hunting season active (Spain, Oct–Feb) — bright colors advised −5' }
+          ]
+        };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 8, rain: 0, uvi: 1 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '50/100',
+      'safety row sums Tick + Hunting season (100 − 10×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s1"'] === '87/100',
+      'weather bar counts only wind (100 − 6×2.2 ≈ 87, got ' + slot._textByFingerprint['data-bind="at-insp-score-s1"'] + ')');
+    const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
+    t.assert(rows.indexOf('Tick season') !== -1 && rows.indexOf('Hunting season') !== -1,
+      'both seasonal hazard rows listed under Why the score dropped');
+    t.assert(rows.indexOf('Permethrin') !== -1, 'tick deduction carries the advisory why');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221216',
+      'footer total counts wind + both season rows (6 + 5 + 5)');
+  });
+
+  await tester.group('seasonal fold: tick season alone scores Safety, off-season leaves 100/100', (t) => {
+    // Tick season is scorable from the trip date alone: row present → the
+    // Safety row subtracts it even when the helper consults no start time.
+    const draft = { origin: 'Yosemite', startDate: '2026-08-15T10:00' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 75; },
+      atComputeTripScore: function() {
+        return {
+          score: 75,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '🕷️', label: 'Tick season', val: 5, pct: 25, why: 'Tick season active (Mar–Oct) −5' }
+          ]
+        };
+      },
+      weatherService: { getWeatherData: function() { return { current: { temp: 18, wind: 8, rain: 0, uvi: 2 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '75/100',
+      'safety row folds in the tick deduction (−5×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
+  });
+
+  await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {
+    // User request: the widget carries the trip range as a badge — same
+    // range the score covers (start → start + duration).
+    const draft = { origin: 'Yosemite', startDate: '2026-08-23T10:00', durationDays: 3 };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; },
+      atComputeTripScore: function() { return { score: 85, hasLiveWeather: true, deductions: [] }; },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 8, rain: 0, uvi: 2 } }; } },
+      atTripRangeLabel: function() { return 'Aug 23 – Aug 25'; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    const chip = slot.querySelector('#at-insp-score-range');
+    t.assert(chip && chip.hidden === false, 'range badge revealed when the draft has a start date');
+    t.assert(slot._textByFingerprint['#at-insp-score-range'] === '\uD83D\uDDD3\uFE0F Aug 23 – Aug 25',
+      'range badge carries the trip window label (got ' + slot._textByFingerprint['#at-insp-score-range'] + ')');
+    // No start date → no range → badge stays hidden.
+    const sb2 = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 3 }; },
+      atComputeWeatherScore: function() { return 85; },
+      atComputeTripScore: function() { return { score: 85, hasLiveWeather: true, deductions: [] }; },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 8, rain: 0, uvi: 2 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountScoreFull(slot2);
+    const chip2 = slot2.querySelector('#at-insp-score-range');
+    t.assert(chip2 && chip2.hidden === true, 'range badge hidden when the draft has no start date');
+  });
+
+  await tester.group('score grading: alert removed, verdict + category values color by threshold', (t) => {
+    // User request: no separate corner alert — the verdict + sub lines
+    // already carry the advice. Instead the ring, the verdict line and
+    // every category value are color-graded: >=80 green (success),
+    // 60–79 amber (warning), <60 red (critical).
+    const mk = (score) => buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', distance: 15, durationDays: 1 }; },
+      atComputeWeatherScore: function() { return score; },
+      atComputeTripScore: function() { return { score: score, hasLiveWeather: true, deductions: [] }; },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 8, rain: 0, uvi: 2 } }; } }
+    });
+    const verdictColor = (slot) => slot._nodesByFp['data-bind="at-insp-score-verdict"'] &&
+      slot._nodesByFp['data-bind="at-insp-score-verdict"'].style.color;
+    // 85 → the alert element no longer exists; verdict graded green.
+    let sb = mk(85);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    let slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot.querySelector('#at-insp-score-alert') === null, 'corner alert element removed from the panel');
+    t.assert(verdictColor(slot) === 'var(--success,#10b981)',
+      'score 85 → verdict graded green (got ' + verdictColor(slot) + ')');
+    // 70 → amber.
+    sb = mk(70);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(verdictColor(slot) === 'var(--warning,#f59e0b)',
+      'score 70 → verdict graded amber (got ' + verdictColor(slot) + ')');
+    // 45 → red.
+    sb = mk(45);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(verdictColor(slot) === 'var(--critical,#ef4444)',
+      'score 45 → verdict graded red (got ' + verdictColor(slot) + ')');
+  });
+
+  await tester.group('score reasons: every category explains its score (worst-day multi-day window)', (t) => {
+    // User request: each at-insp-score row must have a companion reasoning
+    // line below it. The reasons echo the real deduction math AND the trip
+    // window length — the score covers the whole trip (worst day).
+    const draft = { origin: 'Yosemite', distance: 50, durationDays: 3, activity: 'hike', startDate: '2026-08-23T23:30' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 60; },
+      atComputeTripScore: function() {
+        return {
+          score: 60,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 6, pct: 48, why: 'Sustained wind 30 km/h exceeds threshold' },
+            { icon: '⚖️', label: 'Pack weight', val: 10, pct: 50, why: 'Pack 12.0 kg · Standard tier −10' },
+            { icon: '🗺️', label: 'Route pacing', val: 15, pct: 75, why: '50 km over 2 days = 25.0 km/day — hike capacity ~18 km/day −15' },
+            { icon: '🌙', label: 'Night safety', val: 15, pct: 75, why: 'Start at 23:00 — deep-night visibility −15' },
+            { icon: '💧', label: 'Hydration demand', val: 5, pct: 25, why: 'Heat 34°C raises fluid demand −5' }
+          ]
+        };
+      },
+      weatherService: { getWeatherData: function() {
+        return {
+          current: { temp: 12, wind: 30, rain: 0, uvi: 1 },
+          days: [
+            { peak: { temp: 12, wind: 30, rain: 0, uvi: 1 }, cold: { temp: 6, feel: 4 }, start: { temp: 10, wind: 30 } },
+            { peak: { temp: 15, wind: 30, rain: 0, uvi: 1 }, cold: { temp: 8, feel: 6 }, start: { temp: 11, wind: 30 } },
+            { peak: { temp: 18, wind: 12, rain: 0, uvi: 1 }, cold: { temp: 9, feel: 7 }, start: { temp: 12, wind: 12 } }
+          ]
+        };
+      } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    // Weather reason: real wind math + the 3-day window.
+    const wx = slot._textByFingerprint['#at-insp-score-reason-w'] || '';
+    t.assert(wx.indexOf('Wind −6') !== -1, 'weather reason names the wind deduction (−6) — got: ' + wx);
+    t.assert(wx.indexOf('3-day window (worst day)') !== -1, 'weather reason mentions the multi-day window');
+    t.assert(wx.indexOf('→') !== -1, 'weather reason maps math to the score');
+    // Gear reason: pack weight why drives it.
+    const gx = slot._textByFingerprint['#at-insp-score-reason-g'] || '';
+    t.assert(gx.indexOf('Pack') !== -1 && gx.indexOf('Standard tier') !== -1, 'gear reason explains the pack-weight deduction');
+    // Route reason: the pace math.
+    const rx = slot._textByFingerprint['#at-insp-score-reason-r'] || '';
+    t.assert(rx.indexOf('km/day') !== -1 && rx.indexOf('capacity') !== -1, 'route reason explains the pace vs capacity math');
+    // Safety reason: night exposure listed.
+    const sx = slot._textByFingerprint['#at-insp-score-reason-s'] || '';
+    t.assert(sx.indexOf('Night safety −15') !== -1, 'safety reason names the night penalty — got: ' + sx);
+    // Hydration reason: heat math.
+    const hx = slot._textByFingerprint['#at-insp-score-reason-h'] || '';
+    t.assert(hx.indexOf('raises fluid demand') !== -1 && hx.indexOf('→') !== -1, 'hydration reason explains the heat math');
+    // Category values are color-graded by their own score: Safety 25/100
+    // (night −15) is red, Hydration 75/100 (heat −5) is amber, Weather
+    // 87/100 (wind −6) is green.
+    const vColor = (bind) => slot._nodesByFp[bind] && slot._nodesByFp[bind].style.color;
+    t.assert(vColor('data-bind="at-insp-score-s4"') === 'var(--critical,#ef4444)',
+      'Safety 25/100 graded red (got ' + vColor('data-bind="at-insp-score-s4"') + ')');
+    t.assert(vColor('data-bind="at-insp-score-s5"') === 'var(--warning,#f59e0b)',
+      'Hydration 75/100 graded amber (got ' + vColor('data-bind="at-insp-score-s5"') + ')');
+    t.assert(vColor('data-bind="at-insp-score-s1"') === 'var(--success,#10b981)',
+      'Weather 87/100 graded green (got ' + vColor('data-bind="at-insp-score-s1"') + ')');
+    // Campsite reason stays hidden (pitch not scored in this sandbox).
+    const cx = slot.querySelector('#at-insp-score-reason-c');
+    t.assert(cx && cx.hidden === true, 'campsite reason hidden when the pitch blend is not shown');
+    // The weather reason is revealed (hidden=false).
+    t.assert(slot.querySelector('#at-insp-score-reason-w').hidden === false, 'weather reason revealed');
+  });
+
+  await tester.group('plugin gates: Campsite shown when the Pitch Guide is enabled', (t) => {
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 80; },
+      atComputeTripScore: function() {
+        return { score: 80, hasLiveWeather: true, deductions: [] };
+      },
+      localStorage: { plugin_pitch: 'true' },
+      weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 10, rain: 0, uvi: 2 } }; } },
+      computePitchScore: function() { return 80; },
+      // Celestial off in this sandbox — pitch runs with moonIllum null.
+      atIsPluginEnabled: function() { return false; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    const pitchWrap = slot.querySelector('#at-insp-score-pitch');
+    t.assert(pitchWrap && pitchWrap.hidden === false, 'pitch blend section revealed with Pitch Guide enabled');
+    const s6Row = slot.querySelector('#at-insp-score-s6');
+    t.assert(s6Row && s6Row.hidden === false, 'Campsite quality subrow revealed');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s6"'] === '80/100',
+      'campsite quality value set (got ' + slot._textByFingerprint['data-bind="at-insp-score-s6"'] + ')');
+    const detail = slot._textByFingerprint['#at-insp-score-pitch-detail'] || '';
+    t.assert(detail.indexOf('Campsite quality score') !== -1, 'pitch blend detail explains the campsite weight');
   });
 
   await tester.group('unmount clears the slot', (t) => {

@@ -317,17 +317,28 @@ function _renderTopbarWeatherState(container) {
   if (!container) return;
   var weatherPill = container.querySelector('#topbar-weather');
   if (!weatherPill) return;
+  var mockSelect = container.querySelector('#topbar-mock-select');
   if (!_isWeatherPluginEnabled()) {
     weatherPill.classList.add('weather-plugin-disabled');
     weatherPill.hidden = true;
     weatherPill.setAttribute('aria-hidden', 'true');
     weatherPill.setAttribute('tabindex', '-1');
+    if (mockSelect) {
+      mockSelect.classList.add('weather-plugin-disabled');
+      mockSelect.hidden = true;
+      mockSelect.setAttribute('aria-hidden', 'true');
+    }
     return;
   }
   weatherPill.classList.remove('weather-plugin-disabled');
   weatherPill.hidden = false;
   weatherPill.removeAttribute('aria-hidden');
   weatherPill.removeAttribute('tabindex');
+  if (mockSelect) {
+    mockSelect.classList.remove('weather-plugin-disabled');
+    mockSelect.hidden = false;
+    mockSelect.removeAttribute('aria-hidden');
+  }
   var home = _resolveHomeCoords();
   var hasLoc = home && typeof home.lat === 'number' && typeof home.lon === 'number';
 
@@ -1097,19 +1108,30 @@ function globalMountTopbar(container) {
       </div>
       <div class="topbar-right">
          <button type="button" class="topbar-weather-pill" id="topbar-weather" title="View weather details" style="display:none">
-          <span aria-hidden="true" style="margin-right:2px;">${window.UL_ICONS.sun}</span>
-          <span id="tw-sunrise">--:--</span>
-          <span class="tw-sep" aria-hidden="true"></span>
-          <span id="tw-sunset">--:--</span>
-          <span class="tw-sep-dot" aria-hidden="true">·</span>
-          <span aria-hidden="true" style="margin-right:1px;">${window.UL_ICONS.temp}</span>
-          <span id="tw-temp">—°</span>
-          <span class="tw-sep-dot" aria-hidden="true">·</span>
-          <span id="tw-sync">---</span>
-        </button>
-        <button type="button" class="topbar-loc-badge" id="topbar-location" title="Set home base" aria-label="Set home base" style="display:none">
-          <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
-        </button>
+           <span aria-hidden="true" style="margin-right:2px;">${window.UL_ICONS.sun}</span>
+           <span id="tw-sunrise">--:--</span>
+           <span class="tw-sep" aria-hidden="true"></span>
+           <span id="tw-sunset">--:--</span>
+           <span class="tw-sep-dot" aria-hidden="true">·</span>
+           <span aria-hidden="true" style="margin-right:1px;">${window.UL_ICONS.temp}</span>
+           <span id="tw-temp">—°</span>
+           <span class="tw-sep-dot" aria-hidden="true">·</span>
+           <span id="tw-sync">---</span>
+         </button>
+         <select class="topbar-mock-select" id="topbar-mock-select" aria-label="Weather data source" style="display:none">
+           <option value="live">Live</option>
+           <option disabled>──────────</option>
+           <option value="clear">Clear</option>
+           <option value="bad">Bad</option>
+           <option value="cold">Cold</option>
+           <option value="windy">Windy</option>
+           <option value="heat">Heat</option>
+           <option value="extreme">Extreme</option>
+           <option value="night">Night</option>
+         </select>
+         <button type="button" class="topbar-loc-badge" id="topbar-location" title="Set home base" aria-label="Set home base" style="display:none">
+           <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
+         </button>
         <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="Notifications" aria-label="Notifications" style="display:none">
           <span class="topbar-notif-bell" aria-hidden="true">🔔</span>
           <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
@@ -1341,6 +1363,35 @@ function globalMountTopbar(container) {
           if (_tpEl) _renderTopbarWeatherState(_tpEl);
         } catch (_) { /* best-effort */ }
       });
+    }
+  } catch (_) { /* best-effort */ }
+
+  // ── Mock scenario selector — persisted dropdown for dev/test weather data ──
+  // First option is Live (default), then a separator, then the canonical
+  // MockWeatherProvider scenarios. When a mock scenario is selected we store
+  // it in localStorage and force-refresh all mounted Forecast widgets so
+  // the new synthetic data appears immediately.
+  try {
+    var mockSelect = container.querySelector('#topbar-mock-select');
+    if (mockSelect && mockSelect.getAttribute('data-td-mock-wired') !== 'true') {
+      try {
+        var savedScenario = localStorage.getItem('td_weather_mock_scenario');
+        if (savedScenario) mockSelect.value = savedScenario;
+      } catch (_) {}
+      mockSelect.addEventListener('change', function () {
+        var val = mockSelect.value;
+        try { localStorage.setItem('td_weather_mock_scenario', val); } catch (_) {}
+        var slots = document.querySelectorAll('[data-widget="Forecast"], [data-widget="ForecastFull"]');
+        for (var i = 0; i < slots.length; i++) {
+          var wn = slots[i].getAttribute('data-widget');
+          if (wn === 'Forecast' && typeof window.refreshForecastWidget === 'function') {
+            window.refreshForecastWidget(slots[i], { forceRefresh: true });
+          } else if (wn === 'ForecastFull' && typeof window.mountForecastFull === 'function') {
+            window.mountForecastFull(slots[i], { forceRefresh: true });
+          }
+        }
+      });
+      mockSelect.setAttribute('data-td-mock-wired', 'true');
     }
   } catch (_) { /* best-effort */ }
 
@@ -2326,6 +2377,21 @@ function globalMountKeyboardShortcuts() {
     try {
       var _topbarEl = document.getElementById('shell-topbar');
       if (_topbarEl && typeof _renderTopbarWeatherState === 'function') _renderTopbarWeatherState(_topbarEl);
+    } catch (_) { /* best-effort */ }
+    // Keep the mock scenario selector in sync with the weather plugin toggle.
+    try {
+      var _mockSel = document.getElementById('topbar-mock-select');
+      if (_mockSel) {
+        if (weatherOn) {
+          _mockSel.classList.remove('weather-plugin-disabled');
+          _mockSel.hidden = false;
+          _mockSel.removeAttribute('aria-hidden');
+        } else {
+          _mockSel.classList.add('weather-plugin-disabled');
+          _mockSel.hidden = true;
+          _mockSel.setAttribute('aria-hidden', 'true');
+        }
+      }
     } catch (_) { /* best-effort */ }
   }
 

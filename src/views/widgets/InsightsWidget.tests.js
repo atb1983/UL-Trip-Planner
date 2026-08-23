@@ -79,8 +79,14 @@ function buildMockSlot(opts) {
       const idMatch = /^#([\w-]+)$/.exec(selector);
       if (idMatch) {
         const id = idMatch[1];
-        if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
-        return this._mkNode('#' + id);
+        const tag = 'id="' + id + '"';
+        const idx = this._innerHTML.indexOf(tag);
+        if (idx === -1) return null;
+        // Elements starting with a `hidden` attribute initialize hidden=true
+        // (e.g. the trip-window badge) — mount reveals them via `.hidden`.
+        const rest = this._innerHTML.slice(idx + tag.length);
+        const initHidden = /^[^>]*\bhidden\b/.test(rest);
+        return this._mkNode('#' + id, initHidden);
       }
       const classMatch = /^\.([\w-]+)$/.exec(selector);
       if (classMatch) {
@@ -93,10 +99,13 @@ function buildMockSlot(opts) {
       const single = this.querySelector(selector);
       return single ? [single] : [];
     },
-    _mkNode(fp) {
+    _mkNode(fp, initHidden) {
       const self = this;
+      if (!self._nodesByFp) self._nodesByFp = {};
+      if (self._nodesByFp[fp]) return self._nodesByFp[fp];
       const node = {
         _text: self._textByFingerprint[fp] || '',
+        hidden: !!initHidden,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
@@ -107,6 +116,7 @@ function buildMockSlot(opts) {
         getAttribute() { return null; },
         setAttribute() {},
       };
+      self._nodesByFp[fp] = node;
       return node;
     },
   };
@@ -128,6 +138,7 @@ function buildSandbox(opts) {
     console: console,
     __tdWeatherService: opts.weatherService || null,
     PluginKeyAvailability: opts.pluginKeyAvailability || null,
+    atTripRangeLabel: opts.atTripRangeLabel,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal || function() {},
     globalOpenWidgetFullPanel: opts.globalOpenWidgetFullPanel || function() {},
     // TEMPLATE builds through BaseWidget chrome at module load — stub it.
@@ -208,6 +219,90 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Live data') === -1, 'no "Live data" text anywhere in the card');
   });
 
+  await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {
+    // User request: the widget carries the trip range as a badge — same
+    // range the advisories + score cover (start → start + duration).
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      atTripRangeLabel: function() { return 'Aug 23 – Aug 25'; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot, { draft: { origin: 'Test', startDate: '2026-08-23T10:00', durationDays: 3 } });
+    const chip = slot.querySelector('#ov-insight-range');
+    t.assert(chip && chip.hidden === false, 'range badge revealed when the draft has a start date');
+    t.assert(slot._textByFingerprint['#ov-insight-range'] === '\uD83D\uDDD3\uFE0F Aug 23 – Aug 25',
+      'range badge carries the trip window label (got ' + slot._textByFingerprint['#ov-insight-range'] + ')');
+    // No start date → no range → badge stays hidden.
+    const sb2 = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountInsightsWidget(slot2, { draft: { origin: 'Test', durationDays: 3 } });
+    const chip2 = slot2.querySelector('#ov-insight-range');
+    t.assert(chip2 && chip2.hidden === true, 'range badge hidden when the draft has no start date');
+  });
+
+  await tester.group('whole-trip window: warnings read the SAME worst-day data as the score', (t) => {
+    // User report: the score showed “Rain probability 100% … −20” but the
+    // insights listed only wind + freezing — the card read TODAY's current
+    // while the score aggregates the forecast days to the worst real day.
+    // The widget fetch must route through atAggregateWeather (when the
+    // shared helper is loaded) so a rain day later in the trip is warned.
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' },
+      weatherService: {
+        getWeatherData: function() {
+          // Today benign; day 2 of the window has the gale/freeze/rain.
+          return {
+            current: { wind: 5, temp: 15, rain: 0, feel: 15, uvi: 0 },
+            days: [
+              { start: { wind: 5, temp: 12, rain: 0 }, peak: { wind: 6, temp: 16, rain: 0 }, cold: { wind: 4, temp: 6, rain: 0 } },
+              { start: { wind: 60, temp: -8, rain: 90 }, peak: { wind: 72, temp: -10, rain: 100, feel: -22 }, cold: { wind: 50, temp: -14, rain: 80 } }
+            ]
+          };
+        }
+      }
+    });
+    // Mirror of the canonical worst-day fold (same contract the real helper
+    // implements in ActiveTripView.mjs).
+    sb.sandbox.window.atAggregateWeather = function (wData) {
+      if (!wData || !Array.isArray(wData.days) || !wData.days.length) return wData;
+      var best = null, bestPen = -1;
+      for (var i = 0; i < wData.days.length; i++) {
+        var d = wData.days[i];
+        if (!d) continue;
+        var slots = [d.start, d.peak, d.cold];
+        var cur = null;
+        for (var j = 0; j < slots.length; j++) {
+          var s = slots[j];
+          if (!s || typeof s.temp !== 'number') continue;
+          if (!cur) cur = { temp: s.temp, wind: s.wind || 0, rain: s.rain || 0, uvi: s.uvi || 0, feel: s.feel != null ? s.feel : s.temp };
+          else {
+            if (s.temp > cur.temp) cur.temp = s.temp;
+            if ((s.wind || 0) > cur.wind) cur.wind = s.wind;
+            if ((s.rain || 0) > cur.rain) cur.rain = s.rain;
+            if ((s.feel != null ? s.feel : s.temp) < cur.feel) cur.feel = s.feel != null ? s.feel : s.temp;
+            if ((s.uvi || 0) > cur.uvi) cur.uvi = s.uvi;
+          }
+        }
+        if (!cur) continue;
+        var pen = (cur.wind >= 30 ? Math.round((cur.wind - 25) * 1.2) : 0) + (cur.rain >= 30 ? Math.round(cur.rain / 5) : 0) + (cur.temp >= 35 ? 8 : (cur.feel <= 0 ? 20 : 0));
+        if (pen > bestPen) { bestPen = pen; best = { current: cur }; }
+      }
+      return best ? { current: best.current, days: wData.days, dayCount: wData.days.length } : wData;
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot({});
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(list.indexOf('High rain probability 100%') !== -1,
+      'worst-day rain (100%) surfaces in the warnings (got: ' + list.slice(0, 120) + ')');
+    t.assert(list.indexOf('Gale-force winds 72') !== -1,
+      'worst-day gale (72 km/h) still surfaces');
+    t.assert(list.indexOf('Freezing conditions') !== -1,
+      'worst-day freeze (−22°C feels) still surfaces');
+  });
+
   await tester.group('card tap opens the full version in the right inspector', (t) => {
     // User request: tapping the Insights & Warnings card opens the FULL
     // version in the modal right panel — the same globalOpenWidgetFullPanel
@@ -236,7 +331,7 @@ async function runTests() {
       'unmount removes the tap handler');
   });
 
-  await tester.group('mount populates high/med counts from advisories', (t) => {
+  await tester.group('mount populates high/med/low counts from advisories', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -245,6 +340,15 @@ async function runTests() {
       'high count includes HIGH label');
     t.assert(slot._textByFingerprint['data-bind="ov-insight-med"'] && slot._textByFingerprint['data-bind="ov-insight-med"'].indexOf('MED') !== -1,
       'med count includes MED label');
+    // User request: the panel must also count the green (low) advisories.
+    // The moonlight tip falls back to low when lunar data is unavailable,
+    // so the low count is always >=1 in this sandbox.
+    const low = slot._textByFingerprint['data-bind="ov-insight-low"'] || '';
+    t.assert(/[1-9]\d* LOW/.test(low),
+      'low count includes a numeric LOW label (got "' + low + '")');
+    // The summary row carries a green .low span as a third member.
+    t.assert(slot._innerHTML.indexOf('class="low"') !== -1 && slot._innerHTML.indexOf('ov-insight-low') !== -1,
+      'summary count row contains the green low span');
   });
 
   await tester.group('demo mode no longer fabricates a red advisory; list reflects real advisories', (t) => {

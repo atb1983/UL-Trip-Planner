@@ -482,9 +482,22 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     // Fetch via server-side RPC (same path as the compact widget)
     try {
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
+        var locInfo = { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' };
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            var scenario = window.localStorage.getItem('td_weather_mock_scenario');
+            if (scenario && scenario !== 'live') locInfo.mockScenario = scenario;
+          }
+        } catch (_) {}
+        var mode = 'live';
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            var s = window.localStorage.getItem('td_weather_mock_scenario');
+            if (s && s !== 'live') mode = 'mock';
+          }
+        } catch (_) {}
         window.cachedRpc('getWeatherForecast',
-          { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' },
-          'live', false,
+          locInfo, mode, false,
           { forceRefresh: !!props.forceRefresh }
         ).then(function (data) {
           if (data && data.days && data.days.length > 0) {

@@ -722,14 +722,37 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
     </div>
-    <span class="td-env-head-right">
+    <div class="td-env-head-right">
+      <span class="ic ic-muted" data-bind="env-date-label">—</span>
       <button type="button" class="td-env-toggle" id="td-env-toggle" aria-expanded="true" aria-label="Toggle conditions preview" aria-controls="td-env-content">
         <span class="td-env-toggle-ico" aria-hidden="true">▾</span>
       </button>
-      <span class="ic ic-muted" data-bind="env-date-label">—</span>
-    </span>
+    </div>
   </div>
   <div class="td-env-content" id="td-env-content" role="region" aria-label="Conditions details">
+
+    <!-- Freshness banner (v2) -->
+    <div class="td-env-fresh" id="td-env-fresh" hidden>
+      <span class="td-env-fresh-dot" aria-hidden="true"></span>
+      <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
+      <button type="button" class="td-env-refresh-sm" id="td-env-refresh" aria-label="Refresh forecast" title="Refresh">↻</button>
+    </div>
+
+    <!-- Day selector strip (v2) -->
+    <div class="td-env-day-strip" id="td-env-day-strip" hidden>
+      <button type="button" class="td-env-day-chip" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-num">—</span></button>
+    </div>
+
+    <!-- Location selector row (v2, shown when stale / different location) -->
+    <div class="td-env-loc-row" id="td-env-loc-row" hidden>
+      <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
+        <option value="home">🏠 Home</option>
+        <option value="destination">🏔️ Destination</option>
+      </select>
+      <button type="button" class="td-env-refresh" id="td-env-refresh-btn">↻ Refresh</button>
+    </div>
+
+    <!-- Sun times grid -->
     <div class="td-env-grid">
       <div class="td-env-row">
         <span class="td-env-icon" aria-hidden="true">🌅</span>
@@ -750,19 +773,41 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
         </span>
       </div>
     </div>
+
     <div class="td-env-sep" role="separator" aria-hidden="true"></div>
+
+    <!-- Best depart / arrive pills (v2) -->
+    <div class="td-env-actions" id="td-env-actions" hidden>
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply best depart time">
+        🕗 <span data-bind="env-best-depart">—</span>
+      </button>
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply best arrive time">
+        🕕 <span data-bind="env-best-arrive">—</span>
+      </button>
+    </div>
+
+    <!-- Min / Max + Wind (v2 — color-graded) -->
     <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid" hidden>
-      <div class="td-env-row" id="td-env-temp-row">
+      <div class="td-env-row td-env-row-temp" id="td-env-temp-row">
         <span class="td-env-icon" aria-hidden="true">🌡️</span>
-        <span class="td-env-label" data-i18n="designer.env.temp">Avg Temp</span>
-        <span class="td-env-val" data-bind="env-temp">—</span>
+        <span class="td-env-label" data-i18n="designer.env.temp">Min / Max</span>
+        <span class="td-env-val td-env-temp-grad" data-bind="env-temp">—</span>
       </div>
-      <div class="td-env-row" id="td-env-wind-row">
+      <div class="td-env-row td-env-row-wind" id="td-env-wind-row">
         <span class="td-env-icon" aria-hidden="true">🌬️</span>
         <span class="td-env-label" data-i18n="designer.env.wind">Wind</span>
-        <span class="td-env-val" data-bind="env-wind">—</span>
+        <span class="td-env-val td-env-wind-grad" data-bind="env-wind">—</span>
       </div>
     </div>
+
+    <!-- Quick Risks (v2) -->
+    <div class="td-env-risks" id="td-env-risks" hidden>
+      <div class="td-env-risks-head">
+        <span class="td-env-risks-title"><span class="br-chip">🚩</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
+      </div>
+      <div class="br-risks-list" id="td-env-risks-list"></div>
+    </div>
+
   </div>
   <!-- Empty-state guidance: shown only while NO start date is set (every
        value reads "—"). Explains what appears and when, so the dashes read
@@ -7783,6 +7828,240 @@ function tdWireEnvDemoCard(canvasEl) {
   }
 }
 
+/* ── v2 Conditions Preview helpers ─────────────────────────────────────── */
+
+/** Day names for the day strip. */
+var TD_ENV_DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+/** Render the day selector strip for a multi-day trip. */
+function tdEnvRenderDayStrip(card, state) {
+  var strip = card.querySelector('#td-env-day-strip');
+  if (!strip) return;
+  if (!state.startDate || !state.durationDays) { strip.hidden = true; return; }
+  strip.hidden = false;
+  var start = new Date(state.startDate);
+  if (isNaN(start.getTime())) { strip.hidden = true; return; }
+  var days = Math.max(1, Math.ceil((typeof state.durationDays === 'number' ? state.durationDays : 0.1)));
+  var frag = (typeof document !== 'undefined' && document.createElement)
+    ? document.createElement('div')
+    : null;
+  for (var i = 0; i < days; i++) {
+    var d = new Date(start.getTime() + i * 86400000);
+    var chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'td-env-day-chip' + (i === 0 ? ' active' : '');
+    chip.setAttribute('data-date', tdFormatDateToISO(d));
+    chip.setAttribute('aria-label', TD_ENV_DAY_NAMES[d.getDay()] + ' ' + d.getDate());
+    var nameSpan = document.createElement('span');
+    nameSpan.className = 'td-env-day-name';
+    nameSpan.textContent = TD_ENV_DAY_NAMES[d.getDay()];
+    var numSpan = document.createElement('span');
+    numSpan.className = 'td-env-day-num';
+    numSpan.textContent = d.getDate();
+    chip.appendChild(nameSpan);
+    chip.appendChild(numSpan);
+    (function (chipEl, dateStr) {
+      chipEl.addEventListener('click', function () {
+        var s = tdGetState();
+        s.startDate = dateStr;
+        tdRefreshEnvironmentPreview(null, s);
+      });
+    })(chip, tdFormatDateToISO(d));
+    if (frag) frag.appendChild(chip);
+    else strip.appendChild(chip);
+  }
+  strip.innerHTML = '';
+  if (frag && frag.childNodes && frag.childNodes.length) {
+    while (frag.firstChild) strip.appendChild(frag.firstChild);
+  }
+}
+
+/** Render the freshness banner. */
+function tdEnvRenderFreshness(card, state, wx) {
+  var fresh = card.querySelector('#td-env-fresh');
+  if (!fresh) return;
+  var textEl = card.querySelector('[data-bind="env-fresh-text"]');
+  if (!state.origin || !state.startDate) { fresh.hidden = true; return; }
+  fresh.hidden = false;
+  var loc = state.origin || '';
+  var when = '';
+  if (wx && wx._fetchedAt) {
+    var age = Date.now() - wx._fetchedAt;
+    if (age < 600000) when = 'Updated just now';
+    else if (age < 3600000) when = 'Updated ' + Math.floor(age / 60000) + ' min ago';
+    else when = 'Updated ' + Math.floor(age / 3600000) + 'h ago';
+  }
+  var tempStr = '';
+  if (wx && typeof wx.temp === 'number') {
+    var hi = Math.round(wx.temp + 5);
+    var lo = Math.round(wx.temp - 8);
+    tempStr = lo + '°–' + hi + '°C';
+  }
+  var label = (wx && wx._stale) ? 'Stale' : 'Cached';
+  fresh.className = 'td-env-fresh ' + (wx && wx._stale ? 'stale' : 'cached');
+  if (textEl) textEl.textContent = [label, loc, when, tempStr].filter(Boolean).join(' · ');
+}
+
+/** Render the location selector row when the forecast location differs
+ *  from the cached location or is missing. */
+function tdEnvRenderLocationSelector(card, state) {
+  var row = card.querySelector('#td-env-loc-row');
+  if (!row) return;
+  if (!state.origin || !state.destination) { row.hidden = true; return; }
+  var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+  var cachedLoc = (wx && wx.location) ? wx.location : '';
+  if (cachedLoc && cachedLoc !== state.origin && cachedLoc !== state.destination) {
+    row.hidden = false;
+    var sel = card.querySelector('#td-env-loc-select');
+    if (sel && !sel._wired) {
+      sel._wired = true;
+      sel.addEventListener('change', function () {
+        var val = sel.value;
+        var target = (val === 'home') ? (state.origin || '') : (state.destination || '');
+        if (target && typeof tdRefreshForecastForLocation === 'function') {
+          tdRefreshForecastForLocation(null, state);
+        }
+      });
+    }
+  } else {
+    row.hidden = true;
+  }
+}
+
+/** Compute best depart/arrive times from sun times. */
+function tdEnvComputeBestTimes(sun, state) {
+  if (!sun || !state.startDate) return null;
+  var start = new Date(state.startDate);
+  var dayStart = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  var fmt = function (mins) {
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  };
+  return { depart: fmt(sun.sunrise + 15), arrive: fmt(sun.sunset - 30) };
+}
+
+/** Render best depart/arrive pills. */
+function tdEnvRenderBestTimes(card, state, sun) {
+  var actions = card.querySelector('#td-env-actions');
+  if (!actions) return;
+  if (!sun || !state.startDate) { actions.hidden = true; return; }
+  actions.hidden = false;
+  var best = tdEnvComputeBestTimes(sun, state);
+  if (!best) { actions.hidden = true; return; }
+  var departEl = card.querySelector('#td-env-pill-depart');
+  var arriveEl = card.querySelector('#td-env-pill-arrive');
+  if (departEl) {
+    departEl.querySelector('[data-bind="env-best-depart"]').textContent = best.depart;
+    departEl._time = best.depart;
+    departEl.addEventListener('click', function () {
+      var s = tdGetState();
+      var parts = s.startDate.split('T');
+      s.startDate = parts[0] + 'T' + departEl._time + ':00';
+      tdRefreshEnvironmentPreview(null, s);
+    });
+  }
+  if (arriveEl) {
+    arriveEl.querySelector('[data-bind="env-best-arrive"]').textContent = best.arrive;
+    arriveEl._time = best.arrive;
+    arriveEl.addEventListener('click', function () {
+      var s = tdGetState();
+      var parts = s.startDate.split('T');
+      s.startDate = parts[0] + 'T' + arriveEl._time + ':00';
+      tdRefreshEnvironmentPreview(null, s);
+    });
+  }
+}
+
+/** Apply color grading to a temp/wind value element. */
+function tdEnvGradeValue(el, value, type) {
+  if (!el || typeof value !== 'number') return;
+  el.classList.add(type === 'temp' ? 'td-env-temp-grad' : 'td-env-wind-grad');
+}
+
+/** Derive quick risks from the briefing panel advisory seams. */
+function tdEnvDeriveRisks(state) {
+  var out = [];
+  var seen = {};
+  var push = function (a) {
+    if (!a) return;
+    var sev = a.severity;
+    if (sev !== 'high' && sev !== 'med') return;
+    var t = String(a.title || a.label || '').trim();
+    if (!t || seen[t]) return;
+    seen[t] = true;
+    out.push({ icon: a.icon || (sev === 'high' ? '🚩' : '⚠️'), label: t, severity: sev });
+  };
+  try {
+    if (typeof window !== 'undefined' && typeof window.atDeriveAdvisories === 'function' &&
+        typeof window.atReadTripDraft === 'function') {
+      var adv = window.atDeriveAdvisories(window.atReadTripDraft());
+      if (Array.isArray(adv)) {
+        for (var i = 0; i < adv.length; i++) push(adv[i]);
+        if (out.length) return out;
+      }
+    }
+  } catch (_) { /* fall through */ }
+  try {
+    if (typeof window !== 'undefined' && window.InsightsWidgetAdvisories &&
+        typeof window.InsightsWidgetAdvisories.derive === 'function') {
+      var wData = null;
+      if (typeof window.InsightsWidgetAdvisories.fetch === 'function') {
+        try { wData = window.InsightsWidgetAdvisories.fetch(state); } catch (_) {}
+      }
+      var adv2 = window.InsightsWidgetAdvisories.derive(state, wData);
+      if (Array.isArray(adv2)) {
+        for (var j = 0; j < adv2.length; j++) {
+          push({ title: adv2[j].title, icon: adv2[j].icon, severity: adv2[j].severity || 'med' });
+        }
+        if (out.length) return out;
+      }
+    }
+  } catch (_) { /* fall through */ }
+  return out;
+}
+
+/** Render the Quick Risks section. */
+function tdEnvRenderRisks(card, state) {
+  var risks = card.querySelector('#td-env-risks');
+  var list = card.querySelector('#td-env-risks-list');
+  if (!risks || !list) return;
+  if (!state.startDate) { risks.hidden = true; return; }
+  var items = tdEnvDeriveRisks(state);
+  risks.hidden = !items.length;
+  list.innerHTML = '';
+  items.forEach(function (r) {
+    var item = document.createElement('div');
+    item.className = 'br-risk-item';
+    var sevColor = r.severity === 'high' ? 'var(--critical, #ef4444)' : 'var(--warning, #f59e0b)';
+    var sevBg = r.severity === 'high' ? 'rgba(239,68,68,0.06)' : 'rgba(245,158,11,0.06)';
+    item.style.color = sevColor;
+    item.style.background = sevBg;
+    var label = document.createElement('span');
+    label.textContent = (r.icon || '') + ' ' + r.label;
+    var badge = document.createElement('span');
+    badge.className = 'br-risk-badge';
+    badge.textContent = r.severity === 'high' ? 'HIGH' : 'MED';
+    badge.style.color = sevColor;
+    item.appendChild(label);
+    item.appendChild(badge);
+    list.appendChild(item);
+  });
+}
+
+/** Refresh button handler for the freshness banner. */
+function tdWireEnvRefresh(card) {
+  var btn = card.querySelector('#td-env-refresh');
+  if (btn && !btn._wired) {
+    btn._wired = true;
+    btn.addEventListener('click', function () {
+      var state = tdGetState();
+      if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
+        tdRefreshForecastForLocation(null, state);
+      }
+    });
+  }
+}
 function tdRefreshEnvironmentPreview(canvasEl, state) {
   // Allow null canvasEl (called from forecast fetch path which
   // doesn't have a canvasEl reference). In that case, resolve
@@ -7964,6 +8243,14 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   }
   // Fade-in data rows when real weather arrives.
   card.classList.toggle('td-env-loaded', hasReal);
+
+  // v2: day strip, best times, freshness, location selector, risks, refresh.
+  tdEnvRenderDayStrip(card, state);
+  tdEnvRenderBestTimes(card, state, sun);
+  tdEnvRenderFreshness(card, state, wx);
+  tdEnvRenderLocationSelector(card, state);
+  tdEnvRenderRisks(card, state);
+  tdWireEnvRefresh(card);
 }
 
 /** Read form state and update all 4 inspector cards via data-bind selectors. */
@@ -8356,6 +8643,7 @@ function tdFetchRealForecast(inspRoot, state) {
   var prefill = tdPrefillHomeWeather(state);
   if (prefill) {
     window.__tdLastWeatherData = prefill;
+    if (prefill && typeof prefill === 'object') prefill._fetchedAt = Date.now();
     tdRefreshEnvironmentPreview(null, state);
     tdRefreshRecommendedWithWeather(state);
   }
@@ -8374,6 +8662,7 @@ function tdFetchRealForecast(inspRoot, state) {
         if (fcSource) fcSource.textContent = 'Live · Refreshed';
         // Store for use by the Environment Preview card.
         window.__tdLastWeatherData = res;
+        if (res && typeof res === 'object') res._fetchedAt = Date.now();
         // Update throttling bookkeeping.
         window.__tdForecastOrigin = locKey;
         window.__tdForecastFetchTime = now;

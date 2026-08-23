@@ -695,6 +695,39 @@
     margin-bottom: 12px;
   }
 
+  /* Right-side group inside the panel head (range chip + score badge). */
+  .at-insp-head-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    min-width: 0;
+  }
+
+  /* Trip-window range chips — the same “Aug 23 – Aug 25” badge on the
+     Trip Score and Trip Insights & Warnings (compact + full panels).
+     States the exact range the score & advisories evaluate (user
+     request): start → start + duration, nothing outside. */
+  .at-insp-range-chip,
+  .ov-range-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--text-tertiary, #94a3b8);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .at-insp-range-chip[hidden],
+  .ov-range-chip[hidden] {
+    display: none;
+  }
+
   .at-insp-panel-icon {
     font-size: 16px;
   }
@@ -2212,6 +2245,10 @@
     color: #fbbf24;
   }
 
+  .ov-insight-count .low {
+    color: #10b981;
+  }
+
   .ov-insight-sub {
     font-size: 11px;
     color: var(--text-secondary);
@@ -2249,6 +2286,12 @@
     border-left-color: #f59e0b;
     background: rgba(245, 158, 11, 0.06);
     box-shadow: inset 3px 0 0 rgba(245, 158, 11, 0.12);
+  }
+
+  .ov-advice-item.advisory-low {
+    border-left-color: #10b981;
+    background: rgba(16, 185, 129, 0.06);
+    box-shadow: inset 3px 0 0 rgba(16, 185, 129, 0.12);
   }
 
   .ov-advice-item .ai {
@@ -2359,6 +2402,38 @@
     align-items: center;
     gap: 16px;
     margin-bottom: 14px;
+    position: relative;
+  }
+
+  /* Score alert overlay — top-right of the dial row: amber “Consider”
+     (60–79), red “Advise against” (<60). Mirrors the full panel chip. */
+  .ov-score-warn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    right: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+  .ov-score-warn[hidden] {
+    display: none;
+  }
+  .ov-score-warn.is-warn {
+    background: rgba(245, 158, 11, 0.15);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+  }
+  .ov-score-warn.is-critical {
+    background: rgba(239, 68, 68, 0.16);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.5);
   }
 
   .ov-score-dial {
@@ -4774,6 +4849,15 @@
   }
 
   /* ── AT-24: Score detail panel ───────────────────────────────────── */
+  .at-insp-panel[data-panel-name="score"] {
+    position: relative;
+  }
+
+  /* Score grading (user request): the ring, the verdict line and every
+     category value share one color scale — >=80 green, 60–79 amber,
+     <60 red. Colors are applied inline from the shared thresholds in
+     ScoreFullWidget so the mock/test surfaces see the same values. */
+
   .at-insp-score-hero {
     display: flex;
     align-items: center;
@@ -4838,7 +4922,7 @@
     font-family: 'Sora';
     font-weight: 850;
     font-size: 15px;
-    color: var(--success);
+    color: var(--text-primary);
   }
 
   .at-insp-score-sub {
@@ -4854,11 +4938,36 @@
     margin-bottom: 12px;
   }
 
+  /* Companion “why” line under each category score row — the reasoning
+     that produced that category's score (worst-day math on multi-day
+     trips). Muted, bordered-left so it reads as an annotation of the
+     row above it, never as another score row. */
+  .at-insp-score-reason {
+    margin: -2px 0 0 27px;
+    padding: 5px 10px;
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: var(--text-tertiary);
+    background: rgba(255, 255, 255, 0.02);
+    border-left: 2px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0 var(--radius-sm, 8px) var(--radius-sm, 8px) 0;
+  }
+  .at-insp-score-reason[hidden] {
+    display: none;
+  }
+
   .at-insp-score-subrow {
     display: grid;
     grid-template-columns: 18px 1fr auto;
     align-items: center;
     gap: 9px;
+  }
+
+  /* The `hidden` attribute must win over display:grid — the UA [hidden]
+     style is weaker than author display rules, so Gear/Campsite subrows
+     (hidden when their plugin is disabled) would otherwise stay visible. */
+  .at-insp-score-subrow[hidden] {
+    display: none;
   }
 
   .at-insp-score-subrow .si {
@@ -4961,9 +5070,37 @@
     height: 100%;
     border-radius: 999px;
     background: linear-gradient(90deg, #f59e0b, #ef4444);
-  }
+}
 
-  .at-insp-score-base {
+            .at-insp-score-pitch {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                margin-top: 4px;
+                margin-bottom: 12px;
+                padding: 12px 16px;
+                background: rgba(6, 182, 212, 0.06);
+                border: 1px solid rgba(6, 182, 212, 0.18);
+                border-radius: var(--radius, 12px);
+            }
+            .at-insp-score-pitch[hidden] {
+                display: none;
+            }
+            .at-insp-score-pitch .at-insp-score-subhead {
+                font-size: 10px;
+                font-weight: 800;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                color: var(--text-tertiary, #64748b);
+            }
+            .at-insp-score-pitch #at-insp-score-pitch-detail {
+                font-size: 11px;
+                color: var(--text-secondary, #94a3b8);
+                line-height: 1.6;
+                white-space: pre-wrap;
+            }
+
+            .at-insp-score-base {
     display: flex;
     align-items: center;
     justify-content: space-between;

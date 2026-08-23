@@ -3105,8 +3105,9 @@ tester.group('Group 24-W — atDeriveAdvisories feeds the real scenario into Log
 // User request (extended gate fix): like the advisory seam, the canonical
 // trip score must never consume data owned by a disabled plugin — weather
 // (weather), pitch blend (pitch), moon (celestial), packed gear list
-// (gearManager). The trip-designer packWeight goal is designer-owned and
-// still applies with gearManager off.
+// (gearManager). The designer's packWeight goal is a gear-readiness input
+// too: with gearManager off there is no gear surface, so no Pack weight
+// penalty may apply (user request 2026-08).
 tester.group('Group 24-X — atComputeTripScore gates plugin-owned inputs', function () {
   function makeScoreSandbox(lsStore) {
     const win = makeDefaultSandboxWindow();
@@ -3159,14 +3160,299 @@ tester.group('Group 24-X — atComputeTripScore gates plugin-owned inputs', func
   tester.assert(sc.seen.pitchInput === undefined, 'pitch plugin OFF → pitch blend never runs');
   tester.assert(sc.seen.weatherFetched === true, 'pitch plugin OFF → weather still flows (weather plugin on)');
 
-  // gearManager OFF → packed gear list ignored, designer packWeight goal kept.
+  // gearManager OFF → packed gear list ignored AND the designer packWeight
+  // goal is skipped too — no gear surface, no gear penalty (2026-08).
   sc = makeScoreSandbox({ plugin_gearManager: 'false' });
   r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
   tester.assert(sc.seen.gearFetched === undefined, 'gearManager OFF → packed gear list never read');
   tester.assert(!hasDeduction(r.deductions, 'Pack weight'), 'gearManager OFF → no gear-list weight penalty');
   r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, packWeight: 12 });
-  tester.assert(hasDeduction(r.deductions, 'Pack weight'),
-    'gearManager OFF → designer packWeight goal still applies (designer-owned)');
+  tester.assert(!hasDeduction(r.deductions, 'Pack weight'),
+    'gearManager OFF → no Pack weight penalty even with a designer packWeight goal');
+
+  // Route pacing: distance ÷ duration vs the activity's daily capacity.
+  // Over capacity → Route pacing deduction (user request 2026-08 — no more
+  // hardcoded 100/100 Route).
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, distance: 50, activity: 'hike' });
+  tester.assert(hasDeduction(r.deductions, 'Route pacing'),
+    'over-ambitious distance ÷ duration → Route pacing penalty');
+  // Fits within the activity capacity → no deduction (Route 100/100 is honest).
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 5, distance: 50, activity: 'hike' });
+  tester.assert(!hasDeduction(r.deductions, 'Route pacing'),
+    'feasible distance ÷ duration → no Route pacing penalty');
+  // Missing duration → the route cannot be paced (no penalty, UI shows n/a).
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', distance: 50, activity: 'hike' });
+  tester.assert(!hasDeduction(r.deductions, 'Route pacing'),
+    'no duration → route cannot be scored (no penalty)');
+  // Missing distance → the route cannot be scored either.
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 2, activity: 'hike' });
+  tester.assert(!hasDeduction(r.deductions, 'Route pacing'),
+    'no distance → route cannot be scored (no penalty)');
+
+  // Night safety: the Safety category is real darkness math (user request
+  // 2026-08 — no hardcoded 100/100). Late-night start → deduction.
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T23:30' });
+  tester.assert(hasDeduction(r.deductions, 'Night safety'),
+    'late-night start (23:30) → Night safety penalty');
+  // Day start → no deduction.
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T10:00' });
+  tester.assert(!hasDeduction(r.deductions, 'Night safety'),
+    'daytime start (10:00) → no Night safety penalty');
+  // Missing start time → the darkness cannot be scored (no penalty; UI n/a).
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 2 });
+  tester.assert(!hasDeduction(r.deductions, 'Night safety'),
+    'no start time → night safety unscorable (no penalty)');
+  // Multi-day trip adds overnight exposure on top of the late start.
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 2, startDate: '2026-08-23T23:00' });
+  tester.assert(hasDeduction(r.deductions, 'Night safety'),
+    'multi-day + late start → Night safety penalty (deep night + overnight)');
+
+  // Hydration demand: the category is real heat × effort math (user request
+  // 2026-08 — no hardcoded 100/100). Hot weather → hydration penalty.
+  sc = makeScoreSandbox({});
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 34, wind: 10, rain: 0, feel: 34, uvi: 1 } }; } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, activity: 'hike' });
+  tester.assert(hasDeduction(r.deductions, 'Hydration demand'),
+    'hot weather (34°C) → Hydration demand penalty');
+  // Cool day → scorable but zero demand → no row.
+  sc = makeScoreSandbox({});
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 } }; } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, activity: 'hike' });
+  tester.assert(!hasDeduction(r.deductions, 'Hydration demand'),
+    'cool day → no hydration demand penalty (scorable but harmless)');
+  // High-output activity escalates the heat penalty (×1.25).
+  sc = makeScoreSandbox({});
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 35, wind: 10, rain: 0, feel: 35, uvi: 1 } }; } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'high', origin: 'Mock City', crew: 'solo', durationDays: 1, activity: 'run' });
+  tester.assert(hasDeduction(r.deductions, 'Hydration demand'),
+    '35°C + run → hydration penalty (base 8 × 1.25)');
+  // No weather (weather plugin off) → hydration cannot be scored.
+  sc = makeScoreSandbox({ plugin_weather: 'false' });
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  tester.assert(!hasDeduction(r.deductions, 'Hydration demand'),
+    'weather plugin OFF → no hydration demand penalty (unscorable)');
+
+  // ── Carry-vs-required (user request 2026-08) ───────────────────
+  // A planned L/day target that falls >10% short of the day's requirement
+  // adds to the Hydration demand penalty.
+  sc = makeScoreSandbox({});
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 34, wind: 10, rain: 0, feel: 34, uvi: 1 } }; } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, activity: 'hike', hydrationTarget: 2 });
+  // required ≈ 3.5 × 1.3 (34°C) ≈ 4.6 L/day → shortfall ratio ≈ 0.57 → +6
+  tester.assert(hasDeduction(r.deductions, 'Hydration demand'), 'hyd-target present → hydration row');
+  const hydDed = r.deductions.filter(function (d) { return d.label === 'Hydration demand'; })[0];
+  tester.assert(hydDed && hydDed.val === 11, 'heat −5 + shortfall −6 = −11 (got ' + (hydDed && hydDed.val) + ')');
+  tester.assert(hydDed && hydDed.why.indexOf('Planned 2 L/day < required') !== -1,
+    'deduction explains the carry shortfall');
+  // Sufficient target → no extra carry penalty (heat demand only, −5).
+  sc = makeScoreSandbox({});
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 34, wind: 10, rain: 0, feel: 34, uvi: 1 } }; } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, activity: 'hike', hydrationTarget: 5 });
+  const dedSuf = r.deductions.filter(function (d) { return d.label === 'Hydration demand'; })[0];
+  tester.assert(dedSuf && dedSuf.val === 5, 'sufficient target → demand stays −5 (got ' + (dedSuf && dedSuf.val) + ')');
+
+  // ── Headlamp stacked on Safety (user request 2026-08) ─────────
+  // Night exposure + gearManager on + no lighting in the pack → penalty.
+  const lampSandboxGear = function () {
+    return [{ weight: 12000 }, { weight: 3000 }]; // no names → no lamp
+  };
+  sc = makeScoreSandbox({});
+  sc.sb.window.appDataStore.getGearList = lampSandboxGear;
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T23:30' });
+  tester.assert(hasDeduction(r.deductions, 'No headlamp'), 'night + empty pack → No headlamp penalty');
+  // Night + headlamp packed → no penalty.
+  sc = makeScoreSandbox({});
+  sc.sb.window.appDataStore.getGearList = function () { return [{ id: 'h1', name: 'NU25 Headlamp', weight: 45 }]; };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T23:30' });
+  tester.assert(!hasDeduction(r.deductions, 'No headlamp'), 'night + headlamp packed → no headlamp penalty');
+  // gearManager off → pack unknown → no fabricated headlamp penalty.
+  sc = makeScoreSandbox({ plugin_gearManager: 'false' });
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T23:30' });
+  tester.assert(!hasDeduction(r.deductions, 'No headlamp'),
+    'gearManager OFF → no headlamp penalty (pack uninspectable)');
+  // Daytime start → no headlamp penalty either (no darkness).
+  sc = makeScoreSandbox({});
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T10:00' });
+  tester.assert(!hasDeduction(r.deductions, 'No headlamp'), 'daytime start → no headlamp penalty');
+
+  // ── Seasonal hazards (user request: med warnings → penalty) ──
+  // Tick season (Mar–Oct, temp unknown or > 4°C) mirrors the Insights 🕷️
+  // advisory. Anchored to the trip startDate — no startDate ⇒ unscorable.
+  // (The sandbox default forecast is −3°C, which would cancel tick season
+  // — use a warm forecast so the hazard is active.)
+  sc = makeScoreSandbox({});
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 20, wind: 10, rain: 0, feel: 20, uvi: 2 } }; } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-06-15T10:00', distance: 10, activity: 'hike' });
+  tester.assert(hasDeduction(r.deductions, 'Tick season'),
+    'trip in June (tick window) → Tick season penalty');
+  const tickDed = r.deductions.filter(function (d) { return d.label === 'Tick season'; })[0];
+  tester.assert(tickDed && tickDed.val === 5, 'tick season penalty is −5 (got ' + (tickDed && tickDed.val) + ')');
+  // Cold cancels the tick season (temp ≤ 4 °C) — same rule as the advisory.
+  sc = makeScoreSandbox({});
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 2, wind: 10, rain: 0, feel: 0, uvi: 1 } }; } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-06-15T10:00' });
+  tester.assert(!hasDeduction(r.deductions, 'Tick season'),
+    'tick season month but 2 °C → no Tick season row (advisory rule)');
+  // Off-season (January) → no tick season.
+  sc = makeScoreSandbox({});
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-01-15T10:00' });
+  tester.assert(!hasDeduction(r.deductions, 'Tick season'), 'January trip → no Tick season penalty');
+  // Spain + hunting window (Oct–Feb) → hunting season penalty.
+  sc = makeScoreSandbox({});
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Alicante, Spain', crew: 'solo', durationDays: 1, startDate: '2026-11-15T10:00' });
+  tester.assert(hasDeduction(r.deductions, 'Hunting season'),
+    'Spain trip in November → Hunting season penalty');
+  // Spain outside the hunting window → no hunting row.
+  sc = makeScoreSandbox({});
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Alicante, Spain', crew: 'solo', durationDays: 1, startDate: '2026-06-15T10:00' });
+  tester.assert(!hasDeduction(r.deductions, 'Hunting season'), 'Spain trip in June → no Hunting season row');
+  // No start date → the trip window is unknown → no seasonal rows at all.
+  sc = makeScoreSandbox({});
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Alicante, Spain', crew: 'solo', durationDays: 1 });
+  tester.assert(!hasDeduction(r.deductions, 'Tick season') && !hasDeduction(r.deductions, 'Hunting season'),
+    'no start date → seasonal hazards unscorable (no penalty)');
+  // Helper contract: explicit `now` works for direct callers/testers.
+  const sn1 = sc.sb.window.atComputeSeasonPenalty({}, null, new Date(2026, 5, 15));
+  tester.assert(sn1.hazards.length === 1 && sn1.hazards[0].label === 'Tick season',
+    'helper scores tick season for an explicit June date');
+
+  // ── Whole-trip weather: the score covers ALL days (user request) ──
+  // Multi-day trips must score the overall window, not just today — the
+  // canonical collapses the forecast `days` to the WORST day per hazard
+  // (max wind/rain/UV/heat, min felt temp). Today alone is benign; day 2
+  // of the trip is not.
+  sc = makeScoreSandbox({});
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () {
+    return {
+      current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 },
+      days: [
+        { start: { temp: 15, feel: 14, wind: 10, rain: 0, uvi: 1 }, peak: { temp: 20, feel: 20, wind: 10, rain: 0, uvi: 1 }, cold: { temp: 8, feel: 6, wind: 10, rain: 0, uvi: 0 } },
+        { start: { temp: 28, feel: 30, wind: 40, rain: 80, uvi: 8 }, peak: { temp: 37, feel: 39, wind: 40, rain: 80, uvi: 8 }, cold: { temp: 24, feel: 24, wind: 40, rain: 80, uvi: 8 } }
+      ]
+    };
+  } };
+  sc.sb.window.appDataStore.getGearList = function () { return []; };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 2, startDate: '2026-08-23T10:00' });
+  tester.assert(hasDeduction(r.deductions, 'Wind impact'),
+    'multi-day: worst-day wind (40 km/h) drives the score despite benign today');
+  tester.assert(hasDeduction(r.deductions, 'Rain impact'),
+    'multi-day: worst-day rain (80%) drives the score despite benign today');
+  tester.assert(hasDeduction(r.deductions, 'Temp impact'),
+    'multi-day: worst-day heat (37°C) triggers the heat penalty');
+  tester.assert(hasDeduction(r.deductions, 'Hydration demand'),
+    'multi-day: worst-day heat drives the hydration demand');
+  // The aggregation seam: the window collapses to the SINGLE WORST DAY
+  // (day 2: wind 30 → 6, rain 60 → 12, temp 33/feel 20, uvi 6 → 6 vs day
+  // 1's rain 5 → 1) — never a cross-day mix (user report: Wind −73 ·
+  // Rain −20 · Temp −20 all on one row was a “Frankenstein day”).
+  const agg = sc.sb.window.atAggregateWeather({
+    current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 },
+    days: [
+      { peak: { temp: 25, feel: 26, wind: 12, rain: 5, uvi: 2 }, cold: { temp: 10, feel: 8 }, start: { temp: 18, feel: 18 } },
+      { peak: { temp: 33, feel: 35, wind: 30, rain: 60, uvi: 6 }, cold: { temp: 20, feel: 20 }, start: { temp: 26, feel: 27 } }
+    ]
+  });
+  tester.assert(agg.dayCount === 2 && agg.worstDay === 1 && agg.current.temp === 33 && agg.current.wind === 30 && agg.current.rain === 60 && agg.current.uvi === 6 && agg.current.feel === 20,
+    'aggregation picks the worst TOTAL day (day 2: got temp ' + agg.current.temp + ', feel ' + agg.current.feel + ', wind ' + agg.current.wind + ')');
+  // Regression (user report): separate worst hazards across days must NOT
+  // combine. Day 1 has brutal wind, day 2 has rain — the collapse picks
+  // day 1 and must NOT carry day 2's rain.
+  const franken = sc.sb.window.atAggregateWeather({
+    current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 },
+    days: [
+      { peak: { temp: 18, feel: -20, wind: 86, rain: 0, uvi: 0 }, cold: { temp: 6, feel: 2 }, start: { temp: 12, feel: 8 } },
+      { peak: { temp: 20, feel: 20, wind: 12, rain: 100, uvi: 0 }, cold: { temp: 10, feel: 10 }, start: { temp: 15, feel: 15 } }
+    ]
+  });
+  tester.assert(franken.current.wind === 86 && franken.current.rain === 0,
+    'worst-day fold does NOT combine day 1 wind with day 2 rain (got wind ' + franken.current.wind + ', rain ' + franken.current.rain + ')');
+  // Heat consumers stay on the WARMEST day, not the worst-weather day.
+  const warm = sc.sb.window.atWarmestWeatherTemp({
+    current: { temp: 18, feel: 18 },
+    days: [
+      { peak: { temp: 25, wind: 86, feel: -20 }, cold: { temp: 10, feel: 8 }, start: { temp: 18 } },
+      { peak: { temp: 33, wind: 5 }, cold: { temp: 20 }, start: { temp: 26 } }
+    ]
+  });
+  tester.assert(warm === 33, 'warmest-day temp = 33 for the heat consumers (got ' + warm + ')');
+  // Single-day payload (no `days` array) passes through untouched — the
+  // legacy providers/tests keep their exact behavior.
+  const passthrough = sc.sb.window.atAggregateWeather({ current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 } });
+  tester.assert(passthrough && passthrough.current && passthrough.current.temp === 18 && !passthrough.dayCount,
+    'single-day payload (no days array) passes through unchanged (no dayCount)');
+
+  // ── Trip-window scoping (user request): ONLY the trip's range ──
+  // startDate + durationDays bound the score/insights window: days before
+  // the start and after the end are IGNORED, however severe they are.
+  // Day set: Aug 22 (pre, hurricane), Aug 23 + Aug 24 (trip), Aug 25 (post,
+  // extreme gale). Trip = Aug 23 → Aug 24 (2 days).
+  const winDays = [
+    { dt: new Date(2026, 7, 22).getTime() / 1000, start: { temp: 18, wind: 90, rain: 100, feel: 18 }, peak: { temp: 22, wind: 95, rain: 100, feel: 22 }, cold: { temp: 12, feel: 10 } },
+    { dt: new Date(2026, 7, 23).getTime() / 1000, start: { temp: 15, wind: 6, rain: 0, feel: 15 }, peak: { temp: 20, wind: 8, rain: 0, feel: 20 }, cold: { temp: 8, feel: 6 } },
+    { dt: new Date(2026, 7, 24).getTime() / 1000, start: { temp: 16, wind: 40, rain: 60, feel: 14 }, peak: { temp: 21, wind: 42, rain: 70, feel: 21 }, cold: { temp: 9, feel: 7 } },
+    { dt: new Date(2026, 7, 25).getTime() / 1000, start: { temp: 10, wind: 120, rain: 100, feel: -30 }, peak: { temp: 12, wind: 125, rain: 100, feel: -25 }, cold: { temp: 4, feel: -40 } }
+  ];
+  const winAgg = sc.sb.window.atAggregateWeather({
+    current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 },
+    days: winDays
+  }, { startDate: '2026-08-23T10:00', durationDays: 2 });
+  tester.assert(winAgg && winAgg.dayCount === 2 && winAgg.worstDay === 1,
+    'trip window limits the score to start→start+duration (2 days, got dayCount ' + (winAgg && winAgg.dayCount) + ')');
+  tester.assert(winAgg && winAgg.current && winAgg.current.wind === 42 && winAgg.current.rain === 70,
+    'pre-trip Aug 22 (wind 95) and post-trip Aug 25 (wind 125) are IGNORED (got wind ' + (winAgg && winAgg.current && winAgg.current.wind) + ')');
+  // No start date → windowing is impossible → full range used.
+  const noStart = sc.sb.window.atAggregateWeather({ current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 }, days: winDays }, { durationDays: 2 });
+  tester.assert(noStart && noStart.dayCount === 4, 'no trip start → full forecast range (dayCount 4, got ' + (noStart && noStart.dayCount) + ')');
+  // Label helper: “Aug 23 – Aug 25” for a 3-day trip; “Aug 23” 1-day;
+  // null without a start date (badge stays hidden).
+  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-08-23T10:00', durationDays: 3 }) === 'Aug 23 – Aug 25',
+    'range label joins start→end for multi-day trips');
+  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-08-23T10:00', durationDays: 1 }) === 'Aug 23',
+    'range label is the single day for 1-day trips');
+  tester.assert(sc.sb.window.atTripRangeLabel({ durationDays: 3 }) === null,
+    'range label is null without a start date (badge hidden)');
+
+  // ── Out-of-range honesty (bug 2026-08 audit) ────────────────────────
+  // The score covers ONLY the trip's range: when the draft HAS a start
+  // date but NO forecast day falls inside it (trip beyond the 5-day
+  // horizon), the aggregation must NOT fall back to today's/pre-trip
+  // days — it returns an explicit no-weather payload so the score and
+  // advisories degrade honestly instead of claiming a weather read.
+  var farFuture = new Date(Date.now() + 10 * 86400000);
+  var farFutureStr = farFuture.getFullYear() + '-' + String(farFuture.getMonth() + 1).padStart(2, '0') + '-' + String(farFuture.getDate()).padStart(2, '0') + 'T10:00';
+  const farAgg = sc.sb.window.atAggregateWeather({
+    current: { temp: 18, wind: 40, rain: 90, feel: 18, uvi: 8 },
+    days: winDays
+  }, { startDate: farFutureStr, durationDays: 2 });
+  tester.assert(farAgg && farAgg.current === null && farAgg.dayCount === 0 && farAgg.outOfRange === true,
+    'out-of-range trip → empty no-weather payload, not today’s fallback (got dayCount ' + (farAgg && farAgg.dayCount) + ')');
+  // Canonical score honors it: no live weather, no weather-based rows.
+  // Give the sandbox a windowed payload (days with dt) so the same
+  // out-of-range window logic the assertions above exercised applies.
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () {
+    return { current: { temp: 18, wind: 40, rain: 90, feel: 18, uvi: 8 }, days: winDays };
+  } };
+  const farSc = sc.sb.window.atComputeTripScore({
+    intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 2, startDate: farFutureStr
+  });
+  tester.assert(farSc.hasLiveWeather === false && !hasDeduction(farSc.deductions, 'Wind impact') && !hasDeduction(farSc.deductions, 'Rain impact'),
+    'out-of-range trip → score falls back honestly (no weather rows)');
+
+  // ── Date-only startDate (bug 2026-08 audit) ────────────────────────
+  // "2026-08-23" carries no start TIME — midnight must not be assumed or
+  // every date-only trip would be fabricated as a deep-night start.
+  const dOnly = sc.sb.window.atComputeSafetyPenalty({ startDate: '2026-08-23' });
+  tester.assert(dOnly && dOnly.canScore === false,
+    'date-only start → Safety unscorable (no fabricated midnight penalty)');
+  const dOnlySc = sc.sb.window.atComputeTripScore({
+    intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23'
+  });
+  tester.assert(!hasDeduction(dOnlySc.deductions, 'Night safety'),
+    'date-only start → no deep-night deduction on the overall score');
+
+  // DST-safe range label arithmetic (local calendar, not 86400000 drift).
+  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-03-07T23:59', durationDays: 2 }) === 'Mar 7 – Mar 8',
+    'range label end date uses local calendar arithmetic');
 });
 
 // ─── Group 24-B2: deploy warning suppressed once a confirm is done ───────
@@ -9074,6 +9360,24 @@ tester.group('Group 40b2 — review dialog shows red high + yellow med with per-
     'serious (high) hazard listed with the red 🚩 icon (got ' + (reds.length ? reds[0].name : 'none') + ')');
   tester.assert(meds.length >= 1 && /runoff|creek/i.test(meds[0].name),
     'normal (med) advisory listed with its own icon (got ' + (meds.length ? meds[0].name + ' / ' + meds[0].emoji : 'none') + ')');
+
+  // User request: the dialog must ALSO carry the trip score's advice — the
+  // overall readiness verdict under the hazard list, so the user weighs
+  // the hazards against the aggregate score. Trusted messageHtml carries a
+  // fixed-constant verdict. De-duplication (user request): the <60 sub no
+  // longer repeats the verdict's “Difficult conditions” wording — the
+  // score block reads as three spaced-out sections (paragraph → score →
+  // advice) instead of one run-on sentence.
+  tester.assert(opts.messageHtml && /Trip Score \d+\/100/.test(opts.messageHtml),
+    'dialog mentions the trip score verdict (got ' + (opts.messageHtml || '').slice(0, 80) + ')');
+  tester.assert(opts.messageHtml && /Challenging conditions|Some caution needed|Well dialed/.test(opts.messageHtml),
+    'dialog carries the score verdict word (got ' + (opts.messageHtml || '').slice(0, 80) + ')');
+  // Real breathing room between the three sections (double <br>s).
+  tester.assert(opts.messageHtml && opts.messageHtml.indexOf('<br><br><b>') !== -1 && opts.messageHtml.indexOf('</b><br><br>') !== -1,
+    'dialog spaces the score block with double break lines (got ' + (opts.messageHtml || '').slice(0, 120) + ')');
+  // The advice line never restates the verdict's conditions wording.
+  tester.assert(opts.messageHtml && !/Challenging conditions<\/b><br>Difficult conditions/.test(opts.messageHtml),
+    'verdict and advice no longer duplicate the conditions wording');
 });
 
 tester.group('Group 40c — triggers list hides weather conditions when the weather plugin is off', function () {

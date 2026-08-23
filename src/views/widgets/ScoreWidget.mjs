@@ -21,7 +21,8 @@
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('🛡️', 'Trip Score', null, {
       titleId: 'score-title',
-      metaHtml: '<span class="w-meta" id="ov-scorecard-badge" data-bind="ov-scorecard-badge" style="background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>',
+      metaHtml: '<span class="w-meta" id="ov-scorecard-badge" data-bind="ov-scorecard-badge" style="background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>' +
+        '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range" hidden></span>',
       i18nKey: 'widget.title.tripScore'
     });
     return window.BaseWidget.container(
@@ -41,6 +42,9 @@
           '<div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">Loading score…</div>' +
           '<div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>' +
         '</div>' +
+        // Score alert overlay (top-right corner) — mirrors the full panel:
+        // amber “Consider” 60–79, red “Advise against” <60.
+        '<div class="ov-score-warn" id="ov-score-warn" role="status" hidden></div>' +
       '</div>' +
       '<div class="ov-score-breakdown" id="ov-score-breakdown">' +
         '<!-- Populated by mount -->' +
@@ -48,8 +52,7 @@
       '<div class="ov-score-base" id="ov-score-base">' +
         '<span>Base score <b>100</b></span>' +
         '<span>Deductions <b id="ov-score-ded-total" data-bind="ov-score-ded-total" style="color:#ff7675;">--</b></span>' +
-      '</div>' +
-      '<div class="ov-score-window" id="ov-score-window" data-bind="ov-score-window">--</div>',
+      '</div>',
       null,
       { labelledBy: 'score-title' }
     );
@@ -94,6 +97,23 @@
       try { return window.globalT(key) || fallback || key; } catch (_) {}
     }
     return fallback || key;
+  }
+
+  // Plugin enabled check (mirrors ScoreFullWidget / SummaryFullWidget):
+  // the canonical seam is the persisted `plugin_<id>` flag, defaulting to
+  // enabled when nothing is stored.
+  function _pluginEnabled(id) {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled(id);
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_' + id);
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
   }
 
   function _demoReason(wData) {
@@ -263,6 +283,13 @@
             } catch (_) {}
           }
           wData = ws.getWeatherData(origin || 'Mock City', false, 'live');
+          // Score parity + trip-window scoping (user request): the score
+          // covers ONLY the trip's range — window the fallback data the
+          // same way the canonical atComputeTripScore does.
+          if (wData && typeof window !== 'undefined' &&
+              typeof window.atAggregateWeather === 'function') {
+            try { wData = window.atAggregateWeather(wData, draft); } catch (_) {}
+          }
           if (wData && wData.current) {
             hasRealWeather = true;
             var c = wData.current;
@@ -283,7 +310,11 @@
               deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
               totalDed += windPen;
             }
-            if (rain >= 20) {
+            // Rain threshold parity (bug 2026-08 audit): the canonical
+            // WX_THRESH.RAIN is 30 — this fallback must never deduct at
+            // 20% (it did) or the widget score would disagree with the
+            // hero ring and the full panel.
+            if (rain >= 30) {
               var rainPen = Math.round(rain / 5);
               deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
               totalDed += rainPen;
@@ -331,14 +362,34 @@
       }
     }
 
-    // Empty state: no data at all
-    if (score == null) {
-      setBind(slotEl, 'ov-scorecard-num', '--');
-      setBind(slotEl, 'ov-scorecard-badge', 'No data');
-      setBind(slotEl, 'ov-scorecard-advice', draft.origin ? 'No weather data available. Set your home location.' : 'No active trip. Plan a trip to see a score.');
-      setBind(slotEl, 'ov-scorecard-sub', draft.origin ? '--' : '--');
-      setBind(slotEl, 'ov-score-ded-total', '--');
-      setBind(slotEl, 'ov-score-window', '--');
+    // ── Gear-pack gate (user request 2026-08) ─────────────────────
+    // The Pack weight penalty is gearManager-owned: with the Gear Pack
+    // plugin disabled the row is never rendered and the penalty is dropped
+    // from the score (older bundles can still return a Pack weight row).
+    var gearPluginOn = _pluginEnabled('gearManager');
+    if (!gearPluginOn && deductions.length > 0) {
+      var gearHidden = 0;
+      var keptDeds = [];
+      for (var gz = 0; gz < deductions.length; gz++) {
+        if ((deductions[gz].label || '') === 'Pack weight') gearHidden += Number(deductions[gz].val) || 0;
+        else keptDeds.push(deductions[gz]);
+      }
+      if (gearHidden > 0) {
+        deductions = keptDeds;
+        if (typeof score === 'number') {
+          score = Math.min(100, score + gearHidden);
+          totalDed = Math.max(0, 100 - score);
+        }
+      }
+    }
+
+      // Empty state: no data at all
+      if (score == null) {
+        setBind(slotEl, 'ov-scorecard-num', '--');
+        setBind(slotEl, 'ov-scorecard-badge', 'No data');
+        setBind(slotEl, 'ov-scorecard-advice', draft.origin ? 'No weather data available. Set your home location.' : 'No active trip. Plan a trip to see a score.');
+        setBind(slotEl, 'ov-scorecard-sub', draft.origin ? '--' : '--');
+        setBind(slotEl, 'ov-score-ded-total', '--');
       var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
       if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">No data available</div>';
       return;
@@ -355,18 +406,63 @@
       dial.style.setProperty('--sc-color', dialColor);
     }
 
-    // Badge
-    var badgeLabel;
-    if (score >= 80) { badgeLabel = 'Good'; }
-    else if (score >= 60) { badgeLabel = 'Caution'; }
-    else { badgeLabel = 'Danger'; }
-    setBind(slotEl, 'ov-scorecard-badge', badgeLabel);
+    // Badge — the numeric score chip, mirroring the FULL panel's header
+    // chip (user request: the normal widget repeated the grade — a
+    // "Good/Caution/Danger" chip said exactly what the verdict line below
+    // says. The chip now shows 77/100 and the verdict + sub lines own the
+    // grade words, so no surface repeats information). Demo states still
+    // override the chip to "Demo data" further down.
+    setBind(slotEl, 'ov-scorecard-badge', score + '/100');
 
-    // Advice
-    var advice = score >= 80 ? 'Good conditions, no major concerns'
-      : (score >= 60 ? 'Good conditions, with caution'
-      : 'Challenging conditions — review advisories');
+    // Score alert overlay (top-right) — below 80 the dial turns
+    // amber/red and this chip warns: 60–79 “consider the trip”,
+    // <60 “strongly advised against”. Hidden in the template.
+    try {
+      var warnEl = slotEl.querySelector('#ov-score-warn');
+      if (warnEl) {
+        if (typeof score === 'number' && score < 60) {
+          warnEl.textContent = '\uD83D\uDEAB Advise against';
+          warnEl.className = 'ov-score-warn is-critical';
+          warnEl.title = 'Trip score ' + score + '/100 — strongly consider postponing or adjusting the trip';
+          warnEl.hidden = false;
+        } else if (typeof score === 'number' && score < 80) {
+          warnEl.textContent = '\u26A0\uFE0F Consider';
+          warnEl.className = 'ov-score-warn is-warn';
+          warnEl.title = 'Trip score ' + score + '/100 — review advisories before committing';
+          warnEl.hidden = false;
+        }
+      }
+    } catch (_) {}
+
+    // Advice + sub — mirrors the FULL panel verdict/sub copy exactly
+    // (user request: the full version wins — both surfaces must show the
+    // same text: “Well dialed / Strong readiness. No major concerns.”)
+    var advice = score >= 80 ? 'Well dialed'
+      : (score >= 60 ? 'Some caution needed'
+      : 'Challenging conditions');
+    var adviceSub = score >= 80 ? 'Strong readiness. No major concerns.'
+      : (score >= 60 ? 'Good conditions, but review weather advisories.'
+      : 'Difficult conditions \u2014 consider postponing or adjusting route.');
     setBind(slotEl, 'ov-scorecard-advice', advice);
+    setBind(slotEl, 'ov-scorecard-sub', adviceSub);
+
+    // Trip-window badge (user request): the score covers ONLY the trip's
+    // own range (start → start + duration) and the chip states it — same
+    // range the Trip Insights & Warnings card shows. Hidden without a
+    // start date (unscorable window).
+    try {
+      var rangeEl = slotEl.querySelector('#ov-score-range');
+      if (rangeEl) {
+        var rl = null;
+        if (typeof window !== 'undefined' && typeof window.atTripRangeLabel === 'function') {
+          try { rl = window.atTripRangeLabel(draft); } catch (_) {}
+        }
+        if (rl) {
+          rangeEl.textContent = '\uD83D\uDDD3\uFE0F ' + rl;
+          rangeEl.hidden = false;
+        }
+      }
+    } catch (_) {}
 
     // Breakdown (from weather deductions, model-estimate adjustment, or clean)
     var bdEl = slotEl.querySelector('#ov-score-breakdown');
@@ -393,9 +489,10 @@
 
     setBind(slotEl, 'ov-score-ded-total', dedTotalText);
 
-    // Window label
-    var intensityLabels = { low: 'Mild conditions', mod: 'Moderate conditions', high: 'Challenging conditions' };
-    setBind(slotEl, 'ov-score-window', intensityLabels[draft.intensity] || '--');
+    // (The old intensity window row — "Moderate conditions" — was
+    // removed: it repeated the verdict/sub text, and at high intensity it
+    // duplicated "Challenging conditions" verbatim. The full panel, the
+    // canonical surface, has no such row.)
 
     // Demo / API-key strategy (mirrors InsightsWidget): when the score
     // cannot be computed from live weather, the badge reads "Demo data"
