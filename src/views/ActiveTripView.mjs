@@ -635,8 +635,10 @@ var AT_HERO_TEMPLATE = `
        chip row stack on the right, while telemetry and score remain centered
        against that combined block to save vertical space. -->
   <div class="ha-top-grid">
-  <!-- Persistent trip icon: left of the title + chip stack. -->
-  <div class="ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
+  <!-- Persistent trip icon: left of the title + chip stack. Tile visual
+       comes from the canonical .hero-icon primitive; .ha-icon carries
+       only the grid placement. -->
+  <div class="hero-icon ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
   <!-- Row 1: title stack + state badge, to the right of the icon. -->
   <div class="ha-row1">
     <div class="ha-title-stack">
@@ -4874,6 +4876,14 @@ function atOpenLockedStepModal(step) {
           if (briefHost && typeof window.BriefingPanel === 'object' &&
               typeof window.BriefingPanel.getContent === 'function') {
             briefHost.innerHTML = window.BriefingPanel.getContent() || '';
+            // The briefing's compact Start Conditions card is removed — the
+            // full reusable Conditions Preview component (window bridge)
+            // mounts into the data-conditions-preview slot marker, the same
+            // swap the BriefingPanel.mount() path performs.
+            if (typeof window.ConditionsPreview === 'object' &&
+                typeof window.ConditionsPreview.mount === 'function') {
+              try { window.ConditionsPreview.mount(briefHost, {}); } catch (_) {}
+            }
           }
         }
       } catch (_) {}
@@ -4883,7 +4893,7 @@ function atOpenLockedStepModal(step) {
     if (br && typeof br.getContent === 'function' &&
         typeof window.globalShowSharedModal === 'function') {
       var body = '<div class="br-panel">' + (br.getContent() || '') + '</div>';
-      window.globalShowSharedModal({
+      var overlay = window.globalShowSharedModal({
         id: 'at-locked-step-briefing',
         icon: '\u26C5',
         title: 'Conditions Briefing',
@@ -4891,6 +4901,16 @@ function atOpenLockedStepModal(step) {
         localMount: true,
         bodyHtml: body
       });
+      // Same swap as above: mount the full Conditions Preview into the slot
+      // marker the briefing emits (see the mount() path).
+      try {
+        if (overlay && typeof overlay.querySelector === 'function' &&
+            typeof window.ConditionsPreview === 'object' &&
+            typeof window.ConditionsPreview.mount === 'function') {
+          var briefPanel = overlay.querySelector('.br-panel');
+          if (briefPanel) window.ConditionsPreview.mount(briefPanel, {});
+        }
+      } catch (_) {}
       return true;
     }
   }

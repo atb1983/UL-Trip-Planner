@@ -414,6 +414,13 @@ function tdRestorePresetsBannerState(canvasEl) {
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
           <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point">✏️</button>
+          <!-- Destination clear affordance (user request): lets the user
+               remove the end point once set. Mirrors the extra-stop
+               .td-pill-remove pattern — hidden until the pill is filled,
+               then a right-aligned ✕ that clears the destination. Same
+               aria-hidden + tabindex=-1 convention as the pencil (the
+               pill itself stays the keyboard control). -->
+          <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point">✕</button>
           <!-- Chevron affordance: signals the pill opens the location picker
                (aria-hidden — decorative, the pill is the real control). -->
           <span class="td-pill-chevron" aria-hidden="true">▸</span>
@@ -587,7 +594,7 @@ var WHO_TEMPLATE = `
         </div>
       </div>
       <div class="td-details-group">
-        <label class="td-field-label" for="td-notes" data-i18n="designer.details.notes">Notes</label>
+        <label class="td-field-label" for="td-notes" data-i18n="designer.details.additionalDescription">Additional description</label>
         <div class="td-input-wrap td-notes-wrap">
           <span class="td-input-icon" aria-hidden="true">📝</span>
           <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.notesPh" placeholder="e.g. Resupply at White Pass, microspikes for the pass, start before 6am"></textarea>
@@ -722,9 +729,16 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
   <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
     <div class="h">
       <span class="emoji" aria-hidden="true">☀️</span>
-      <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
+      <span class="title" data-i18n="designer.env.title">Conditions</span>
     </div>
     <span class="td-env-head-right">
+      <!-- Demo-data badge (canonical widget pattern): shown when the
+           weather plugin is disabled or its API key is missing, so the
+           card never claims live data. Same gold .plugin-demo-badge +
+           deep-link-to-API-key-config behavior as the dashboard widgets
+           (user request). Filled by tdEnvRenderDemoBadge; wired by
+           tdWireEnvRefresh. -->
+      <span class="td-env-demo-badge" id="td-env-demo-badge" hidden></span>
       <span class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" hidden>Stale</span>
       <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">🌤️</button>
       <button type="button" class="ic ic-muted td-env-date-btn" id="td-env-date-label" data-bind="env-date-label" aria-label="Select preview day" title="Select preview day">—</button>
@@ -733,19 +747,28 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
   </div>
   <div class="td-env-content" role="region" aria-label="Conditions details" id="td-env-content">
 
-    <!-- Freshness + location bar (v2): one component — status dot/text
-         (cached/stale/no forecast) + the forecast-location dropdown + a
-         single refresh. The bar is tinted by the freshness state class
-         (green cached / amber stale / neutral none). Both legacy IDs are
-         preserved on the same element for the render + wire seams. -->
+    <!-- Freshness + location card (v2, one component): a compact two-row
+         panel — status line (dot + freshness text + refresh) on top, and a
+         forecast-location row (label + dropdown) beneath it. The whole card
+         is tinted by the freshness state class (green cached / amber stale /
+         neutral none). Both legacy IDs are preserved on the same element
+         for the render + wire seams. -->
     <div class="td-env-loc-row" id="td-env-loc-row" hidden>
-      <span class="td-env-fresh-dot" aria-hidden="true"></span>
-      <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
-      <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
-        <option value="home">🏠 Home</option>
-        <option value="destination">🏔️ Destination</option>
-      </select>
-      <button type="button" class="td-env-refresh" id="td-env-refresh-btn">↻</button>
+      <div class="td-env-status-row">
+        <span class="td-env-fresh-dot" aria-hidden="true"></span>
+        <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
+        <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
+      </div>
+      <div class="td-env-loc-row-inner">
+        <span class="td-env-loc-lbl">
+          <span aria-hidden="true">📍</span>
+          <span data-i18n="designer.env.loc.lbl">Forecast for</span>
+        </span>
+        <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
+          <option value="home">🏠 Home</option>
+          <option value="destination">🏔️ Destination</option>
+        </select>
+      </div>
     </div>
 
     <!-- Day selector strip (v2) -->
@@ -3882,6 +3905,12 @@ function tdAddExtraDestination(canvasEl) {
       ev.stopPropagation();
       pill.remove();
       tdRenumberExtraDestinations(canvasEl);
+      // Removing a stop invalidates the Conditions Preview's selected
+      // forecast location (a cleared 'destination-N' key must not linger)
+      // — refresh the env card so the dropdown + weather follow the new
+      // stop list (user report: preview not updated after clearing a
+      // destination).
+      if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
     });
   }
 
@@ -3967,11 +3996,43 @@ function tdWireLocationPills(canvasEl) {
     });
   }
 
-  // Destination pill: tap to open picker.
+  // Destination pill clear (user request): ✕ on a filled pill removes the
+  // end point. Same mouse/touch-only convention as the pencil — hidden
+  // until filled, stopPropagation so the pill's open-picker click doesn't
+  // fire. Clearing resets the field + coords and re-renders the pills, the
+  // Conditions Preview (its location dropdown self-heals the selection),
+  // and the completion state.
+  var destClear = canvasEl.querySelector('#td-pill-dest-clear');
+  if (destClear) {
+    destClear.setAttribute('aria-label', tdResolveBadgeText('designer.where.dest.clear', 'Clear end point'));
+    destClear.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      var st = tdGetState();
+      if (st) {
+        st.destination = '';
+        st.destinationName = '';
+        st.destinationLat = null;
+        st.destinationLon = null;
+      }
+      if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, st);
+      if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
+      if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+      if (typeof globalShowToast === 'function') {
+        globalShowToast(tdResolveBadgeText('designer.where.dest.cleared', 'End point cleared'), 'info');
+      }
+    });
+  }
+
+  // Destination pill: tap to open picker. The ✕ clear button sits inside
+  // the pill — clicks on it must not bubble into the open-picker handler
+  // (the clear handler above already stopPropagation'd, but guard the
+  // closest() check for belt-and-suspenders like the extra-stop pills).
   var destPill = canvasEl.querySelector('#td-pill-dest');
   if (destPill) {
     destPill.setAttribute('aria-label', tdResolveBadgeText('designer.where.dest.aria', 'Set end point'));
-    destPill.addEventListener('click', function () {
+    destPill.addEventListener('click', function (ev) {
+      if (ev && ev.target && typeof ev.target.closest === 'function'
+        && ev.target.closest('.td-pill-clear')) return;
       if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
     });
     destPill.addEventListener('keydown', function (e) {
@@ -8314,6 +8375,39 @@ function tdEnvFreshState(state, wx) {
   return 'none';
 }
 
+/** Render the canonical widget-style Demo-data badge into the env card
+ *  header (user request): shown when the weather plugin is disabled or the
+ *  OpenWeather key is missing — the same gold .plugin-demo-badge +
+ *  deep-link strategy every dashboard widget uses (GearPackCore
+ *  _weatherDemoBadge / ActiveTripView atWeatherDemoBadge). The badge is
+ *  keyboard-operable (role=button + tabindex) and its click opens the
+ *  canonical API-key config flow (globalOpenWeatherApiKeyConfig →
+ *  DemoDataDialog.openApiKeyConfig → Preferences apikeys fallback). */
+function tdEnvRenderDemoBadge(card) {
+  if (!card || typeof card.querySelector !== 'function') return;
+  var slot = card.querySelector('#td-env-demo-badge');
+  if (!slot) return;
+  var isDemo = !tdWeatherLive();
+  if (!isDemo) { slot.hidden = true; slot.innerHTML = ''; return; }
+  var badgeKey = '';
+  try {
+    var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+    if (PKA && typeof PKA.computeStatus === 'function') {
+      var st = PKA.computeStatus('weather');
+      badgeKey = st && st.keyName ? String(st.keyName) : '';
+    }
+  } catch (_) { /* best-effort badge key */ }
+  var title = 'Weather API key required for live data — showing demo data. Click to manage API keys'
+    + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+  slot.innerHTML = '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"'
+    + ' aria-label="' + tdI18nText('designer.env.demo.badgeAria', 'Demo data — add API key') + '"'
+    + ' title="' + title + '">'
+    + '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> '
+    + tdI18nText('designer.env.demo.badge', 'Demo data')
+    + '</span>';
+  slot.hidden = false;
+}
+
 function tdEnvRenderFreshness(card, state, wx) {
   // The freshness banner merged with the location selector into ONE bar
   // (user request): the state classes now land on the merged #td-env-loc-row
@@ -8352,8 +8446,15 @@ function tdEnvRenderFreshness(card, state, wx) {
     var lo = Math.round(wx.temp - 8);
     tempStr = lo + '°–' + hi + '°C';
   }
+  var isDemoPayload = !!(wx && (wx.isDemo || wx.demo));
   var label = '';
-  if (stateKey === 'cached') label = tdI18nText('designer.env.fresh.cached', 'Cached');
+  if (isDemoPayload) {
+    // Demo mode (no API key / weather plugin off): the refresh button is
+    // hidden (nothing to refetch) — label the demo scenario explicitly so
+    // the bar never reads as a live cache. Keep the state tint (demo
+    // payloads age like live ones), just own the copy.
+    label = tdI18nText('designer.env.fresh.demo', 'Demo forecast');
+  } else if (stateKey === 'cached') label = tdI18nText('designer.env.fresh.cached', 'Cached');
   else if (stateKey === 'stale') label = tdI18nText('designer.env.fresh.stale', 'Stale');
   else label = tdI18nText('designer.env.fresh.noForecast', 'No forecast yet');
   fresh.className = 'td-env-fresh ' + (stateKey === 'cached' ? 'cached' : 'stale');
@@ -8388,10 +8489,32 @@ function tdEnvRenderLocationSelector(card, state) {
   var opts = tdEnvLocOptions(state);
   if (!opts.length) { return; }
   var sel = card.querySelector('#td-env-loc-select');
+  var locRow = card.querySelector('.td-env-loc-row-inner');
   var selected = tdEnvSelectedLocKey(state);
+  // Self-heal a stale selection: the persisted key can point at a field
+  // that was cleared since (destination removed in the Where section,
+  // route cleared, Reset, or an extra stop removed). When the key no
+  // longer exists among the current options, reset it to the first
+  // available option (origin) so the dropdown, freshness banner, and
+  // payload-coverage checks all follow the live state instead of a
+  // vanished location (user report: preview not updated after clearing
+  // the destination).
+  var selectedExists = false;
+  for (var oi = 0; oi < opts.length; oi++) {
+    if (opts[oi].key === selected) { selectedExists = true; break; }
+  }
+  if (!selectedExists && opts.length) {
+    selected = opts[0].key;
+    if (state) state.envForecastLoc = opts[0].key;
+  }
   var hasChoice = opts.length > 1 || selected !== 'origin';
-  if (!hasChoice) { row.hidden = true; return; }
-  row.hidden = false;
+  // The refresh button lives in the STATUS row (owned by tdWireEnvRefresh:
+  // live weather only). The dropdown row is what hides without a location
+  // choice — the card itself stays visible so the freshness text always
+  // renders.
+  if (locRow) locRow.hidden = !hasChoice;
+  if (sel) sel.hidden = !hasChoice;
+  if (!hasChoice) return;
   if (sel) {
     // Rebuild options each render (labels follow origin/dest edits).
     sel.innerHTML = '';
@@ -8720,20 +8843,15 @@ function tdWireEnvRefresh(card) {
       } catch (_) { /* best-effort */ }
     });
   }
-  var btn = card.querySelector('#td-env-refresh');
+  var btn = card.querySelector('#td-env-refresh-btn');
   if (btn && !btn._wired) {
     btn._wired = true;
+    // The refresh is only meaningful with LIVE weather: in demo mode
+    // tdRefreshForecastForLocation bails (no API key / no live forecast),
+    // so the button would be a dead affordance — hide it and let the
+    // freshness bar read "Demo forecast" instead (audit: dead UI).
+    btn.hidden = !tdWeatherLive();
     btn.addEventListener('click', function () {
-      var state = tdGetState();
-      if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
-        tdRefreshForecastForLocation(null, state);
-      }
-    });
-  }
-  var locBtn = card.querySelector('#td-env-refresh-btn');
-  if (locBtn && !locBtn._wired) {
-    locBtn._wired = true;
-    locBtn.addEventListener('click', function () {
       var state = tdGetState();
       if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
         tdRefreshForecastForLocation(null, state);
@@ -8758,6 +8876,51 @@ function tdWireEnvRefresh(card) {
       }
     });
   }
+  // Demo-data badge → canonical API-key config flow (user request: same
+  // behavior as the widgets). Click OR Enter/Space opens the key config;
+  // stopPropagation keeps the click from collapsing the card (the badge
+  // lives inside the toggle header). The badge content is re-rendered by
+  // tdEnvRenderDemoBadge on every refresh, so the slot is re-wired each
+  // pass (no _wired latch on the dynamic inner badge).
+  var demoSlot = card.querySelector('#td-env-demo-badge');
+  if (demoSlot && !demoSlot._wired) {
+    demoSlot._wired = true;
+    demoSlot.addEventListener('click', function (e) {
+      var badge = e && e.target && e.target.closest ? e.target.closest('.plugin-demo-badge') : null;
+      if (!badge) return;
+      if (e.stopPropagation) e.stopPropagation();
+      if (e.preventDefault) e.preventDefault();
+      tdOpenWeatherApiKeyConfig();
+    });
+    demoSlot.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var badge = e && e.target && e.target.closest ? e.target.closest('.plugin-demo-badge') : null;
+      if (!badge) return;
+      if (e.stopPropagation) e.stopPropagation();
+      if (e.preventDefault) e.preventDefault();
+      tdOpenWeatherApiKeyConfig();
+    });
+  }
+}
+
+/** Canonical OpenWeather API-key config opener for the demo badge — the
+ *  same seam chain the widgets use (globalOpenWeatherApiKeyConfig first,
+ *  then DemoDataDialog.openApiKeyConfig, then the Preferences modal). */
+function tdOpenWeatherApiKeyConfig() {
+  if (typeof window === 'undefined') return;
+  try {
+    if (typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+      window.globalOpenWeatherApiKeyConfig();
+      return;
+    }
+    if (window.DemoDataDialog && typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      window.DemoDataDialog.openApiKeyConfig('openweather');
+      return;
+    }
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('apikeys');
+    }
+  } catch (_) { /* best-effort — badge stays informational */ }
 }
 
 
@@ -9108,10 +9271,12 @@ function tdRefreshEnvironmentPreview(canvasEl, state, cardEl) {
   // Fade-in data rows when real weather for the selected location arrives.
   card.classList.toggle('td-env-loaded', hasReal && hasForLoc);
 
-  // v2: day strip, best times, freshness, location selector, risks, refresh.
+  // v2: day strip, best times, freshness, demo badge, location selector,
+  // risks, refresh.
   tdEnvRenderDayStrip(card, state);
   tdEnvRenderBestTimes(card, state, sun, canvasEl);
   tdEnvRenderFreshness(card, state, wx);
+  tdEnvRenderDemoBadge(card);
   tdEnvRenderLocationSelector(card, state);
   tdEnvRenderRisks(card, state);
   tdWireEnvRefresh(card);
@@ -11238,9 +11403,11 @@ if (typeof window !== 'undefined') {
       } catch (_) { /* fall through */ }
       if (!card) return null;
 
-      // Surface-unique IDs so a briefing card never collides with the
-      // designer's #td-canvas-env in the same document.
-      var uid = 'td-briefing-env';
+      // Surface-unique IDs so a mounted card never collides with the
+      // designer's #td-canvas-env (or another surface's card) in the same
+      // document. Callers pass opts.uid (e.g. the Forecast Full panel uses
+      // 'td-forecast-env'); the briefing default keeps existing behavior.
+      var uid = opts.uid || 'td-briefing-env';
       card.id = uid;
       var toggleHdr = card.querySelector('#td-env-head-toggle');
       if (toggleHdr) toggleHdr.setAttribute('aria-controls', 'td-env-content');

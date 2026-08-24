@@ -57,6 +57,13 @@ function request(port, options, body) {
       if (url.includes('api.openverse.org')) {
         return { status: 200, json: () => ({ results: [{ url: 'https://images.example.com/pants.jpg' }] }) };
       }
+      if (url.includes('wikipedia.org/api/rest_v1/page/summary/')) {
+        return { status: 200, json: () => ({
+          extract: 'Madrid is the capital of Spain.',
+          thumbnail: { source: 'https://upload.wikimedia.org/madrid-thumb.jpg' },
+          content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Madrid' } },
+        }) };
+      }
       return {
         status: 200,
         json: () => ({ type: 'FeatureCollection', features: [{ type: 'Feature' }] }),
@@ -147,6 +154,23 @@ function request(port, options, body) {
     assert.equal(emptyImgSearch.status, 400);
     assert.ok(!JSON.stringify(imgSearch.body).includes('user-secret-route-key'));
 
+    // Wikipedia summary proxy (client WikiService.getSummary now routes
+    // through this endpoint — Wikipedia rejects the browser preflight that
+    // carries a custom User-Agent). Returns only { summary, thumbnail, url }.
+    const wiki = await request(port, { method: 'GET', path: '/api/providers/wikipedia/summary?title=madrid&lang=en' }, {});
+    assert.equal(wiki.status, 200);
+    assert.equal(wiki.body.summary, 'Madrid is the capital of Spain.', 'summary extract returned');
+    assert.equal(wiki.body.thumbnail, 'https://upload.wikimedia.org/madrid-thumb.jpg', 'thumbnail URL returned');
+    assert.equal(wiki.body.url, 'https://en.wikipedia.org/wiki/Madrid', 'article URL returned');
+    assert.ok(calls.some(c => c.url.includes('en.wikipedia.org/api/rest_v1/page/summary/madrid')),
+      'proxy queries the language-correct Wikipedia REST summary');
+
+    // Missing title is rejected by the schema before any upstream call.
+    const beforeEmpty = calls.length;
+    const emptyWiki = await request(port, { method: 'GET', path: '/api/providers/wikipedia/summary?title=&lang=en' }, {});
+    assert.equal(emptyWiki.status, 400);
+    assert.equal(calls.length, beforeEmpty, 'empty title never reaches Wikipedia');
+
     authenticated = false;
     const unauthorized = await request(port, { path: '/api/providers/openrouteservice/route' }, {
       coordinates: [[8.68, 49.41], [8.69, 49.42]],
@@ -155,6 +179,9 @@ function request(port, options, body) {
 
     const unauthorizedImg = await request(port, { method: 'GET', path: '/api/providers/image-search?q=pants' }, {});
     assert.equal(unauthorizedImg.status, 401, 'image-search requires authentication');
+
+    const unauthorizedWiki = await request(port, { method: 'GET', path: '/api/providers/wikipedia/summary?title=madrid' }, {});
+    assert.equal(unauthorizedWiki.status, 401, 'wikipedia summary requires authentication');
 
     console.log('providers.routes.tests.js: all assertions passed');
   } finally {

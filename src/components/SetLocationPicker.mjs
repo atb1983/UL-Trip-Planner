@@ -422,16 +422,6 @@
       + '<span class="sl-validation-text" id="' + id('validation-text') + '"></span>'
       + '<span class="sl-validation-coords" id="' + id('validation-coords') + '"></span>'
       + '</div>'
-      + '<div class="sl-location-info" id="' + id('location-info') + '" style="display:none">'
-      + '<div class="sl-location-info-inner">'
-      + '<img class="sl-location-info-img" id="' + id('location-info-img') + '" alt="" loading="lazy"/>'
-      + '<div class="sl-location-info-body">'
-      + '<div class="sl-location-info-title" id="' + id('location-info-title') + '"></div>'
-      + '<div class="sl-location-info-summary" id="' + id('location-info-summary') + '"></div>'
-      + '<a class="sl-location-info-link" id="' + id('location-info-link') + '" href="#" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>'
-      + '</div>'
-      + '</div>'
-      + '</div>'
       // Location action buttons sit BELOW the validation row with text
       // labels (user request): the input row stays a tight input + ✓
       // verify control, while 📍 My location / 🌍 Pick on map become two
@@ -474,6 +464,21 @@
       + '<button class="sl-chip-group-all" id="' + id('suggested-all') + '" type="button" aria-expanded="false" data-all-label="See all favourites and discovery places" data-less-label="Show fewer favourites and discovery places">All <span aria-hidden="true">→</span></button>'
       + '</div>'
       + '<div class="sl-history" id="' + id('history-suggested') + '"></div>'
+      + '</div>'
+      + '</div>';
+
+    // Location info card (Wikipedia thumbnail + summary) — a root-level
+    // sibling that sits directly ABOVE the map preview (user request: it
+    // used to be buried inside the search input card). Hidden until a
+    // validated location resolves its Wikipedia entry.
+    html += '<div class="sl-location-info" id="' + id('location-info') + '" style="display:none">'
+      + '<div class="sl-location-info-inner">'
+      + '<img class="sl-location-info-img" id="' + id('location-info-img') + '" alt="" loading="lazy"/>'
+      + '<div class="sl-location-info-body">'
+      + '<div class="sl-location-info-title" id="' + id('location-info-title') + '"></div>'
+      + '<div class="sl-location-info-summary" id="' + id('location-info-summary') + '"></div>'
+      + '<a class="sl-location-info-link" id="' + id('location-info-link') + '" href="#" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>'
+      + '</div>'
       + '</div>'
       + '</div>';
 

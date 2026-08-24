@@ -612,13 +612,16 @@ function minimalI18nDict() {
     'designer.where.origin.aria': { en: 'Set start point', es: 'Fijar punto de inicio' },
     'designer.where.origin.edit': { en: 'Edit start point', es: 'Editar punto de inicio' },
     'designer.where.dest.edit': { en: 'Edit end point', es: 'Editar punto final' },
+    'designer.where.dest.clear': { en: 'Clear end point', es: 'Borrar punto final' },
+    'designer.where.dest.cleared': { en: 'End point cleared', es: 'Punto final borrado' },
     'designer.presets.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'designer.where.dest.empty': { en: 'Add end point (optional)', es: 'Añadir punto final (opcional)' },
     'designer.picker.origin.title': { en: 'Set start point', es: 'Fijar punto de inicio' },
     'designer.picker.dest.title': { en: 'Set end point', es: 'Fijar punto final' },
     'designer.picker.stop.title': { en: 'Set stop', es: 'Fijar parada' },
     'designer.env.live.badge': { en: 'Live', es: 'En vivo' },
-    'designer.env.demo.badge': { en: 'Demo', es: 'Demo' },
+    'designer.env.demo.badge': { en: 'Demo data', es: 'Datos de demostración' },
+    'designer.env.demo.badgeAria': { en: 'Demo data — add API key', es: 'Datos de demostración — añadir clave de API' },
     'designer.env.demo.apiKey': { en: 'Add an OpenWeather API key to unlock live temps & wind.', es: 'Añade una API key de OpenWeather para desbloquear temperatura y viento en vivo.' },
     'designer.env.demo.pluginOff': { en: 'The weather plugin is off — enable it to unlock live temps & wind.', es: 'El complemento de clima está desactivado — actívalo para desbloquear temperatura y viento en vivo.' },
     'designer.env.demo.action.apiKey': { en: 'Add API key', es: 'Añadir API key' },
@@ -4266,8 +4269,8 @@ async function runTests() {
     const freshTextD = sbD.canvas.querySelector('[data-bind="env-fresh-text"]');
     t.assert(freshD && freshD.hidden === false && freshD.className.indexOf('cached') !== -1,
       'demo: freshness banner visible + cached (green)');
-    t.assert(freshTextD && freshTextD.textContent.indexOf('Cached') === 0,
-      'demo: banner reads Cached · Mock City (got "' + (freshTextD && freshTextD.textContent) + '")');
+    t.assert(freshTextD && freshTextD.textContent.indexOf('Demo forecast') === 0,
+      'demo: banner reads Demo forecast · Mock City (got "' + (freshTextD && freshTextD.textContent) + '")');
   });
 
   // Group 15c — the 🛡️ tooltip is a body-level overlay: the When section's
@@ -5200,6 +5203,144 @@ async function runTests() {
     const envEmpty2 = sb2.canvas.querySelector('#td-env-empty');
     t.assert(envEmpty2 && envEmpty2.hidden === true,
       'no demo seam + start date: seasonal renders, empty strip stays hidden');
+  });
+
+  // Group 23b3 — Cleared destination self-heals the forecast-location
+  // selection: the dropdown persists its choice on state.envForecastLoc.
+  // When the destination is removed (Where section / route clear / Reset /
+  // stop removal) that key can outlive its field — the selector must reset
+  // to the first available option (origin) so the preview follows the live
+  // state instead of a vanished location (user report).
+  await tester.group('Conditions Preview: cleared destination resets the stale forecast-location selection', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
+    st.startDate = '2026-08-14T06:00';
+    st.destination = 'Yosemite';
+    st.destinationName = 'Yosemite';
+    st.destinationLat = 37.8651;
+    st.destinationLon = -119.5383;
+
+    // (a) Destination selected in the dropdown → key persists while the
+    //     field exists (the state is the source of truth for the selection).
+    st.envForecastLoc = 'destination';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    let sel = sb.canvas.querySelector('#td-env-loc-select');
+    t.assert(st.envForecastLoc === 'destination',
+      'before clear: selection persisted as destination');
+    const locRowBefore = sb.canvas.querySelector('.td-env-loc-row-inner');
+    t.assert(locRowBefore && locRowBefore.hidden === false,
+      'before clear: location row visible (choice exists)');
+
+    // (b) Destination cleared → re-render resets the stale key to origin so
+    //     the preview follows the live state (no ghost 'destination' choice
+    //     left pointing at a vanished field).
+    st.destination = '';
+    st.destinationName = '';
+    st.destinationLat = null;
+    st.destinationLon = null;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    sel = sb.canvas.querySelector('#td-env-loc-select');
+    t.assert(st.envForecastLoc === 'origin',
+      'after clear: stale destination selection reset to origin (got ' + st.envForecastLoc + ')');
+    const locRowAfter = sb.canvas.querySelector('.td-env-loc-row-inner');
+    t.assert(locRowAfter && locRowAfter.hidden === true,
+      'after clear: location row hidden (only one location left)');
+    t.assert(sel && sel.hidden === true,
+      'after clear: dropdown hidden with no location choice');
+
+    // (c) Removing an extra stop with the waypoint selected heals the same
+    //     way — the list never leaves a ghost 'destination-N' key.
+    st.destination = 'Yosemite';
+    st.destinationName = 'Yosemite';
+    st.destinationLat = 37.8651;
+    st.destinationLon = -119.5383;
+    st.destinations = ['Tuolumne Meadows'];
+    st.envForecastLoc = 'destination-1';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(st.envForecastLoc === 'destination-1',
+      'waypoint selected: key persists while the stop exists');
+    const locRowWp = sb.canvas.querySelector('.td-env-loc-row-inner');
+    t.assert(locRowWp && locRowWp.hidden === false,
+      'waypoint selected: location row visible (choice exists)');
+    st.destinations = [];
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(st.envForecastLoc === 'origin',
+      'stop removed: ghost destination-1 selection reset to origin (got ' + st.envForecastLoc + ')');
+  });
+
+  // Group 23b4 — Demo-data badge on the Conditions Preview (canonical widget
+  // pattern): when the weather plugin is disabled or its API key is missing,
+  // the card header shows the gold .plugin-demo-badge (same as the dashboard
+  // widgets); clicking it opens the canonical API-key config flow. With live
+  // weather the badge is hidden.
+  await tester.group('Conditions Preview: demo badge shows in demo mode + deep-links to API-key config', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
+    st.startDate = '2026-08-14T06:00';
+    sb.sandbox.window.__tdLastWeatherData = null;
+    sb.sandbox.window.WeatherDemoState = { getDemoScenario: function () { return 'clear'; } };
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function (loc, refresh, mode, dur, idx, temp, scenario) {
+        return { location: String(loc), isDemo: true, current: { temp: 18, wind: 12, feel: '19°C', condition: 'Clouds' }, days: [] };
+      },
+    };
+
+    // (a) No key + plugin on (default) → demo badge visible with the
+    //     canonical class. The plugin/key gates are module-scope functions
+    //     reading localStorage, so drive them through the real storage.
+    sb.sandbox.window.localStorage.removeItem('td_api_keys');
+    sb.sandbox.window.localStorage.removeItem('openweather_key');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const slot = sb.canvas.querySelector('#td-env-demo-badge');
+    t.assert(slot && slot.hidden === false,
+      'demo mode: demo badge visible (got hidden=' + (slot && slot.hidden) + ')');
+    const inner = slot && slot.querySelector ? slot.querySelector('.plugin-demo-badge') : null;
+    t.assert(inner && inner.getAttribute('role') === 'button' && inner.getAttribute('tabindex') === '0',
+      'demo badge is keyboard-operable (role=button, tabindex=0)');
+    t.assert(inner && inner.getAttribute('data-gp-action') === 'demo-api-keys',
+      'demo badge carries the canonical data-gp-action');
+    t.assert(/Demo data/.test(slot.innerHTML || ''),
+      'demo badge label reads Demo data');
+
+    // (b) Live weather → badge hidden (no demo claim).
+    sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'live-key' }));
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(slot.hidden === true,
+      'live weather: demo badge hidden');
+
+    // (c) Clicking the badge opens the canonical API-key config flow.
+    sb.sandbox.window.localStorage.removeItem('td_api_keys');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const opened = [];
+    sb.sandbox.window.globalOpenWeatherApiKeyConfig = function () { opened.push('config'); };
+    sb.sandbox.tdWireEnvRefresh(sb.canvas.querySelector('#td-canvas-env'));
+    const evt = {
+      target: { closest: function (sel) { return sel === '.plugin-demo-badge' ? {} : null; } },
+      stopPropagation: function () {},
+      preventDefault: function () {},
+    };
+    (slot._clickHandlers['click'] || []).forEach(function (fn) { fn(evt); });
+    t.assert(opened.length === 1 && opened[0] === 'config',
+      'badge click opens the canonical API-key config (got ' + opened.length + ')');
+
+    // (d) Fallback chain: no globalOpenWeatherApiKeyConfig →
+    //     DemoDataDialog.openApiKeyConfig('openweather').
+    delete sb.sandbox.window.globalOpenWeatherApiKeyConfig;
+    const dlgOpened = [];
+    sb.sandbox.window.DemoDataDialog = { openApiKeyConfig: function (k) { dlgOpened.push(k); } };
+    sb.sandbox.tdOpenWeatherApiKeyConfig();
+    t.assert(dlgOpened.length === 1 && dlgOpened[0] === 'openweather',
+      'fallback: DemoDataDialog.openApiKeyConfig(openweather) opens (got ' + dlgOpened.length + ')');
   });
 
   // Group 23c — Weather refetch on location change: the canvas flow triggers
@@ -6821,8 +6962,8 @@ async function runTests() {
     // owns the right-edge push, so the chevron must not auto-margin too.
     t.assert(/id="td-pill-origin"[\s\S]*?id="td-pill-origin-edit"[^>]*>✏️<\/button>[\s\S]*?<span class="td-pill-chevron" aria-hidden="true">▸<\/span>/.test(mjsSrc),
       'origin pill template ends with the chevron span (aria-hidden)');
-    t.assert(/id="td-pill-dest"[\s\S]*?id="td-pill-dest-edit"[^>]*>✏️<\/button>[\s\S]*?<span class="td-pill-chevron" aria-hidden="true">▸<\/span>/.test(mjsSrc),
-      'destination pill template ends with the chevron span (aria-hidden)');
+    t.assert(/id="td-pill-dest"[\s\S]*?id="td-pill-dest-edit"[^>]*>✏️<\/button>[\s\S]*?id="td-pill-dest-clear"[^>]*>✕<\/button>[\s\S]*?<span class="td-pill-chevron" aria-hidden="true">▸<\/span>/.test(mjsSrc),
+      'destination pill template ends with clear ✕ then the chevron span (aria-hidden)');
     t.assert(/\.td-location-pill \.td-pill-chevron \{[^}]*?margin-left: 0;[^}]*?font-size: 12px/.test(htmlSrc),
       'pill chevron overrides the auto-margin (pencil owns the right-edge push)');
     t.assert(/\.td-location-pill:not\(\.filled\) \.td-pill-chevron \{\s*margin-left: auto;/.test(htmlSrc),
@@ -6881,10 +7022,16 @@ async function runTests() {
     // nested interactive element in the a11y tree).
     t.assert(/id="td-pill-dest-edit"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>✏️<\/button>/.test(mjsSrc),
       'destination pill template includes the pencil (aria-hidden, tabindex=-1)');
+    t.assert(/id="td-pill-dest-clear"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>✕<\/button>/.test(mjsSrc),
+      'destination pill template includes the clear ✕ (aria-hidden, tabindex=-1)');
     t.assert(/\.td-location-pill\.filled \.td-pill-edit \{[\s\S]*?display: inline-flex/.test(htmlSrc),
       'pencil is visible only on a filled pill (shared CSS)');
+    t.assert(/\.td-location-pill\.filled \.td-pill-clear \{[\s\S]*?display: inline-flex/.test(htmlSrc),
+      'clear ✕ is visible only on a filled pill (shared CSS)');
     t.assert(/\'designer\.where\.dest\.edit\'\s*:\s*\{ en: 'Edit end point', es: 'Editar punto final' \}/.test(htmlSrc),
       'i18n key for the dest pencil aria-label exists (EN/ES)');
+    t.assert(/\'designer\.where\.dest\.clear\'\s*:\s*\{ en: 'Clear end point', es: 'Borrar punto final' \}/.test(htmlSrc),
+      'i18n key for the dest clear aria-label exists (EN/ES)');
 
     // Runtime: fresh (no destination) → pill unfilled + pencil hidden;
     // set destination → pill filled; pencil click opens the destination
@@ -6916,6 +7063,32 @@ async function runTests() {
     (pill._clickHandlers['click'] || []).forEach(function (fn) { fn({}); });
     t.assert(pillOpened.length === 1 && pillOpened[0] === 'destination',
       'pill click still opens the destination picker (keyboard/AT control intact)');
+
+    // Clear affordance (user request): the ✕ on the filled pill removes
+    // the destination — state zeroed, pills re-rendered unfilled, and the
+    // picker is NOT opened (stopPropagation + the pill's own closest guard).
+    const clearBtn = sb.canvas.querySelector('#td-pill-dest-clear');
+    t.assert(clearBtn && clearBtn.getAttribute('aria-label') === 'Clear end point',
+      'clear ✕ aria-label set from i18n (EN fallback)');
+    const clearOpened = [];
+    sb.sandbox.tdOpenLocationPicker = function (el, field) { clearOpened.push(field); };
+    sb.sandbox.globalShowToast = function () {};
+    const clearEvt = { stopPropagation: function () {} };
+    (clearBtn._clickHandlers['click'] || []).forEach(function (fn) { fn(clearEvt); });
+    t.assert(st.destination === '' && st.destinationName === ''
+      && st.destinationLat === null && st.destinationLon === null,
+      'clear ✕ zeroes destination + coords (got ' + st.destination + '/' + st.destinationLat + ')');
+    t.assert(!pill.classList.contains('filled'),
+      'clear ✕ re-renders the pill unfilled');
+    t.assert(clearOpened.length === 0,
+      'clear ✕ does not open the location picker');
+    // The pill's own click handler ignores clicks that land on the ✕.
+    const guardPillOpened = [];
+    sb.sandbox.tdOpenLocationPicker = function (el, field) { guardPillOpened.push(field); };
+    const target = { closest: function (sel) { return sel === '.td-pill-clear' ? {} : null; } };
+    (pill._clickHandlers['click'] || []).forEach(function (fn) { fn({ target: target }); });
+    t.assert(guardPillOpened.length === 0,
+      'pill click with ✕ target is guarded (no picker open)');
   });
 
   // Group — Origin display normalization (user request): when the start
