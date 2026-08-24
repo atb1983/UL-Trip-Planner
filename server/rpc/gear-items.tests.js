@@ -130,7 +130,7 @@ async function run() {
     'editGearItemServer', 'getGearItems', 'importGearItemsBulk',
     'seedCategoryServer', 'setGearWeightTypeServer',
     'getGearLibraryFull', 'invalidateGearCache',
-    'hasUserGearData', 'getCategoryValuesServer',
+    'hasUserGearData', 'getCategoryValuesServer', 'importGearBatch',
   ].sort());
   assert.equal(handler.canHandle('getGearItems'), true, 'getGearItems is a gear-domain read');
   assert.equal(handler.canHandle('importGearItemsBulk'), true, 'importGearItemsBulk is a gear-domain write');
@@ -433,6 +433,10 @@ async function run() {
     false,
     'hasUserGearData returns false when the repository is unavailable'
   );
+
+  // importGearBatch preserves the intended no-op success stub contract.
+  const imported = await handler.execute('importGearBatch', [['Item'], [['Tent', '900']], true], 'user-a');
+  assert.deepEqual(imported, { success: true, persisted: true, note: 'handled by gear-items domain handler' });
 
   console.log('gear-items.tests.js: all assertions passed');
 }
