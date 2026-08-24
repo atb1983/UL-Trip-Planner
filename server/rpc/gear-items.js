@@ -23,6 +23,11 @@ const GEAR_METHODS = new Set([
   // a direct domain-handler call instead of a context dispatch.
   'getGearLibraryFull',
   'invalidateGearCache',
+  // PR-A8 slice 3 — same migration path. `hasUserGearData` is a real read
+  // across the same repo value sheets; `getCategoryValuesServer` is a
+  // Phase-32 stub that returns [] (no repo call).
+  'hasUserGearData',
+  'getCategoryValuesServer',
 ]);
 
 // The Gear Closet panel + getGearLibraryFull read the per-user Master Gear
@@ -375,6 +380,36 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
           logger.warn('[gear_items] getGearLibraryFull delegate failed, returning empty array:', e && e.message);
           return [];
         }
+      }
+
+      // PR-A8 slice 3 — `hasUserGearData` (dashboard first-run banner). The
+      // original bridged a real repo read; preserve it exactly: any of the
+      // three value sheets having more than the header row means the user has
+      // gear. Repo unavailable or any failure returns false (legacy false-on-
+      // -error contract), never throws.
+      if (method === 'hasUserGearData') {
+        const repo = (typeof gearRepoAccessor === 'function') ? gearRepoAccessor() : null;
+        if (!repo || typeof repo.getClothingValues !== 'function') return false;
+        try {
+          const [clothing, sleep, master] = await Promise.all([
+            repo.getClothingValues(),
+            repo.getSleepValues(),
+            repo.getMasterGearValues(),
+          ]);
+          return (Array.isArray(clothing) && clothing.length > 1)
+            || (Array.isArray(sleep) && sleep.length > 1)
+            || (Array.isArray(master) && master.length > 1);
+        } catch (e) {
+          logger.warn('[gear_items] hasUserGearData delegate failed, returning false:', e && e.message);
+          return false;
+        }
+      }
+
+      // PR-A8 slice 3 — Phase-32 stub. The legacy bridge returned [] for any
+      // input (the sheet-driven category values are loaded client-side). Keep
+      // the same contract; no repo/db call.
+      if (method === 'getCategoryValuesServer') {
+        return [];
       }
 
       const db = getDb();

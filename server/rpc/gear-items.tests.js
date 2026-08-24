@@ -115,6 +115,9 @@ async function run() {
       repoCalls.push(['getGearLibraryFull', ...args]);
       return [{ item: 'Tent', weight: 900 }, { item: 'Pad', weight: 300 }];
     },
+    getClothingValues() { repoCalls.push(['getClothingValues']); return [['Header'], ['Puffy', '300']]; },
+    getSleepValues() { repoCalls.push(['getSleepValues']); return [['Header'], ['Quilt', '500']]; },
+    getMasterGearValues() { repoCalls.push(['getMasterGearValues']); return [['Header']]; },
   };
   const handler = createGearItemsHandler({
     getDb: () => db,
@@ -127,6 +130,7 @@ async function run() {
     'editGearItemServer', 'getGearItems', 'importGearItemsBulk',
     'seedCategoryServer', 'setGearWeightTypeServer',
     'getGearLibraryFull', 'invalidateGearCache',
+    'hasUserGearData', 'getCategoryValuesServer',
   ].sort());
   assert.equal(handler.canHandle('getGearItems'), true, 'getGearItems is a gear-domain read');
   assert.equal(handler.canHandle('importGearItemsBulk'), true, 'importGearItemsBulk is a gear-domain write');
@@ -406,6 +410,28 @@ async function run() {
     await bareHandler.execute('invalidateGearCache', ['Master Gear'], 'user-a'),
     { invalidated: false, reason: 'GearRepository not available' },
     'invalidateGearCache reports unavailable when the repository is missing'
+  );
+
+  // ── PR-A8 slice 3: hasUserGearData + getCategoryValuesServer migrated out
+  // of the legacy VM-context bridge into this domain handler.
+  // hasUserGearData delegates to the three GearRepository value sheets and
+  // returns true when any has more than the header row.
+  const hasGear = await handler.execute('hasUserGearData', [], 'user-a');
+  assert.equal(hasGear, true, 'hasUserGearData is true when any value sheet has data rows');
+  assert.ok(repoCalls.some((c) => c[0] === 'getClothingValues'), 'hasUserGearData reached getClothingValues');
+  assert.ok(repoCalls.some((c) => c[0] === 'getSleepValues'), 'hasUserGearData reached getSleepValues');
+  assert.ok(repoCalls.some((c) => c[0] === 'getMasterGearValues'), 'hasUserGearData reached getMasterGearValues');
+
+  // getCategoryValuesServer is a Phase-32 stub that returns [] (no repo/db call).
+  const categoryValues = await handler.execute('getCategoryValuesServer', ['Clothing'], 'user-a');
+  assert.deepEqual(categoryValues, [], 'getCategoryValuesServer returns [] (Phase-32 stub contract)');
+
+  // Graceful degradation for the slice-3 read: a missing repository must not
+  // throw — the prior bridge returned false rather than 500ing.
+  assert.equal(
+    await bareHandler.execute('hasUserGearData', [], 'user-a'),
+    false,
+    'hasUserGearData returns false when the repository is unavailable'
   );
 
   console.log('gear-items.tests.js: all assertions passed');

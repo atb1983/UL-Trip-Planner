@@ -82,20 +82,12 @@ const LEGACY_RPC_INVENTORY = {
 
   // ── Gear library / repository bridges ──────────────────────────────
   // getGearLibraryFull + invalidateGearCache migrated to server/rpc/gear-items.js
-  // (PR-A8 slice 2) — they are now domain-handled, not VM-context bridged.
-  hasUserGearData: {
-    owner: 'server.js GearRepository bridge',
-    removalTarget: 'server/rpc/gear-items.js read slice',
-    status: 'bridged',
-  },
+  // (PR-A8 slice 2) and hasUserGearData + getCategoryValuesServer migrated
+  // there too (PR-A8 slice 3) — all four are now domain-handled, not
+  // VM-context bridged.
   getGearData: {
     owner: 'server.js MissionPlanner bridge',
     removalTarget: 'server/rpc/planning.js domain handler',
-    status: 'bridged',
-  },
-  getCategoryValuesServer: {
-    owner: 'server.js Phase 32 stub (returns [])',
-    removalTarget: 'server/rpc/gear-items.js read slice or de-allowlist',
     status: 'bridged',
   },
   toggleMultipleItemsPacked: {
