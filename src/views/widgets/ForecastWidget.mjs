@@ -856,7 +856,14 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
               hourly: d.hourly,
               start: d.start || (d.peak ? { condition: d.peak.condition } : null),
               peak: d.peak,
-              cold: d.cold
+              cold: d.cold,
+              // Keep sunrise/sunset so full-surface metric cells (Forecast
+              // Detail) and any astro consumers render them in demo mode
+              // too — the mock provider always supplies them.
+              sunrise: d.sunrise || null,
+              sunset: d.sunset || null,
+              sunriseRaw: d.sunriseRaw || null,
+              sunsetRaw: d.sunsetRaw || null
             };
           });
           return { current: w.current, days: mappedDays, demo: true };
@@ -880,12 +887,17 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           }
         });
       }
+      // Deterministic 06:00 / 20:00 sun times (mirrors the mock provider's
+      // manual-mode constants) so Forecast Detail's Sunrise/Sunset metric
+      // cells never render '--' in the pure-fallback demo path.
       return {
         weekday: demoWeekdays[(today.getDay() + dayIndex) % 7],
         actualHigh: spec.high,
         actualLow: spec.low,
         hourly: hourly,
-        start: { condition: spec.condition }
+        start: { condition: spec.condition },
+        sunrise: '06:00',
+        sunset: '20:00'
       };
     });
     return { current: { temp: 19, condition: 'Partly cloudy' }, days: days, demo: true };

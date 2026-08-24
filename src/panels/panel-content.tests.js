@@ -847,6 +847,19 @@ async function runTests() {
       t.assert(html.indexOf('2 · 1 pet') === -1 && html.indexOf('>👥<') === -1,
         'solo trip → no Crew cell');
     }
+    // (h) adventureTeam plugin OFF + a stored roster → we always fly solo:
+    //     the stored crew members are never consulted (mirrors the widget's
+    //     adventureTeam gate on every crew surface).
+    {
+      const win = loadPanel('BriefingPanel.mjs', mkWin(draftJson, {
+        explorers: [{ name: 'Alex', type: 'explorer', isActive: true }, { name: 'Sam', type: 'explorer', isActive: true }],
+        partners: [{ name: 'Koda', type: 'partner', isActive: true }],
+      }));
+      win._isPluginEnabled = (pid) => pid !== 'adventureTeam';
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('>👥<') === -1 && html.indexOf('Crew') === -1,
+        'adventureTeam off → no Crew cell even with a stored roster (always fly solo)');
+    }
   });
 
   // ─── Skyline (SkytimePanel) round-trip regression ───────────────────
@@ -7701,8 +7714,9 @@ async function runTests() {
       'Quick Risks section renders when the insights plugin is enabled');
     t.assert(html.indexOf("globalOpenWidgetFullPanel('Insights')") !== -1,
       'Quick Risks tap opens the FULL Insights & Warnings version (modal right panel)');
-    t.assert(html.indexOf("globalOpenWidgetFullPanel('Forecast')") !== -1,
-      'Forecast action opens the FULL Forecast version (modal right panel)');
+    t.assert(html.indexOf('data-conditions-preview') !== -1
+      && html.indexOf("globalOpenWidgetFullPanel('Forecast')") === -1,
+      'the static Start Conditions card (with its Forecast deep-link) is removed — the full Conditions Preview component replaces it');
     // Disabled (plugin_insights=false → _isPluginEnabled('insights') false):
     // with NO weather hazards the Quick Risks section is omitted entirely...
     const winOff = loadPanel('BriefingPanel.mjs', makeWin({ plugin_insights: 'false' }), ['NotificationsConfigPanel.mjs']);
@@ -7795,11 +7809,13 @@ async function runTests() {
       'caution-only (med) hazards render the YELLOW ⚠ trigger');
   });
 
-  // ─── BriefingPanel: Quick Risks + Start Conditions collapse toggles ──
-  // (user request): both cards carry the canonical .br-card-toggle ▾/▸
-  // switch (same pattern as the Trip Prep card), hiding their body content
-  // and persisting under td_br_risks_visible / td_br_conditions_visible.
-  await tester.group('BriefingPanel: Quick Risks + Start Conditions collapse toggles', (t) => {
+  // ─── BriefingPanel: Quick Risks collapse toggle ───────────────────
+  // (user request): the card carries the canonical .br-card-toggle ▾/▸
+  // switch (same pattern as the Trip Prep card), hiding its body content
+  // and persisting under td_br_risks_visible. (The compact Start Conditions
+  // card is removed — the full Conditions Preview component owns its own
+  // collapse under td_br_conditions_visible in the bridge.)
+  await tester.group('BriefingPanel: Quick Risks collapse toggle', (t) => {
     const makeWin = (lsState) => {
       const store = Object.assign({}, lsState || {});
       return {
@@ -7817,10 +7833,14 @@ async function runTests() {
     const store = { td_shell_designer_draft: draft };
     const win = loadPanel('BriefingPanel.mjs', makeWin(store), ['NotificationsConfigPanel.mjs']);
     const html = win.BriefingPanel.getContent();
-    t.assert(html.indexOf('Toggle Quick Risks details') !== -1 && html.indexOf('Toggle Start Conditions details') !== -1,
-      'both cards carry accessible collapse toggles');
+    t.assert(html.indexOf('Toggle Quick Risks details') !== -1,
+      'Quick Risks card carries an accessible collapse toggle');
+    t.assert(html.indexOf('data-conditions-preview') !== -1,
+      'Start Conditions surface is now the hidden slot marker for the full Conditions Preview bridge');
+    t.assert(html.indexOf('Toggle Start Conditions details') === -1,
+      'the static compact Start Conditions card is removed');
     t.assert(html.indexOf('aria-expanded="true"') !== -1 && html.indexOf('▾') !== -1,
-      'toggles default to the expanded ▾ state');
+      'toggle defaults to the expanded ▾ state');
 
     // Mount with a mock slot; clicking the toggle collapses the body
     // (everything but the head), persists per card, and re-expands.
@@ -7828,41 +7848,86 @@ async function runTests() {
     const win2 = loadPanel('BriefingPanel.mjs', makeWin(store2), ['NotificationsConfigPanel.mjs']);
     const makeBtn = () => ({ aria: 'true', handlers: {}, setAttribute: function (n, v) { if (n === 'aria-expanded') this.aria = v; }, addEventListener: function (t2, fn) { this.handlers[t2] = fn; }, textContent: '' });
     const btnR = makeBtn();
-    const btnC = makeBtn();
     const head = { classList: { contains: (c) => c === 'br-card-head' } };
     const riskList = { classList: { contains: () => false }, style: { display: '' } };
-    const condGrid = { classList: { contains: () => false }, style: { display: '' } };
     const risksCard = { children: [head, riskList], querySelector: () => btnR };
-    const condCard = { children: [head, condGrid], querySelector: () => btnC };
     const slot = {
       innerHTML: '',
       querySelector: (sel) => {
         if (sel === '.br-card--risks') return risksCard;
-        if (sel === '.br-card--conditions') return condCard;
         return null;
       },
       querySelectorAll: () => [],
     };
     win2.BriefingPanel.mount(slot);
-    t.assert(typeof btnR.handlers.click === 'function' && typeof btnC.handlers.click === 'function',
-      'toggle click handler wired on mount for both cards');
-    t.assert(riskList.style.display === '' && condGrid.style.display === '',
-      'cards start expanded');
+    t.assert(typeof btnR.handlers.click === 'function',
+      'toggle click handler wired on mount for the Quick Risks card');
+    t.assert(riskList.style.display === '',
+      'card starts expanded');
     btnR.handlers.click({ stopPropagation: function () {} });
-    btnC.handlers.click({ stopPropagation: function () {} });
-    t.assert(riskList.style.display === 'none' && condGrid.style.display === 'none',
-      'click collapses both card bodies');
-    t.assert(btnR.aria === 'false' && btnC.aria === 'false',
-      'aria-expanded flips to false on both toggles');
-    t.assert(win2.localStorage.getItem('td_br_risks_visible') === '0' && win2.localStorage.getItem('td_br_conditions_visible') === '0',
-      'collapse state persists per card');
+    t.assert(riskList.style.display === 'none',
+      'click collapses the card body');
+    t.assert(btnR.aria === 'false',
+      'aria-expanded flips to false on the toggle');
+    t.assert(win2.localStorage.getItem('td_br_risks_visible') === '0',
+      'collapse state persists for the Quick Risks card');
     btnR.handlers.click({ stopPropagation: function () {} });
-    btnC.handlers.click({ stopPropagation: function () {} });
-    t.assert(riskList.style.display === '' && condGrid.style.display === '',
-      'second click re-expands both card bodies');
-    t.assert(btnR.aria === 'true' && btnC.aria === 'true' &&
-      win2.localStorage.getItem('td_br_risks_visible') === '1' && win2.localStorage.getItem('td_br_conditions_visible') === '1',
+    t.assert(riskList.style.display === '',
+      'second click re-expands the card body');
+    t.assert(btnR.aria === 'true' &&
+      win2.localStorage.getItem('td_br_risks_visible') === '1',
       'expand state persists');
+  });
+
+  // ─── BriefingPanel: the compact Start Conditions card is REMOVED; the
+  // full window.ConditionsPreview bridge mounts in its place (user request:
+  // the Active Trip briefing should render the full reusable Conditions
+  // Preview component). When the bridge is present the mount delegates to
+  // it; without it (pre-bridge / sandbox) the hidden data-conditions-preview
+  // slot marker stays — the briefing renders no conditions surface.
+  await tester.group('BriefingPanel: mounts the shared ConditionsPreview bridge when present', (t) => {
+    const makeWin = (lsState, extra) => Object.assign({
+      localStorage: {
+        getItem: (k) => ((lsState || {})[k] !== undefined ? (lsState)[k] : null),
+        setItem: (k, v) => { (lsState || {})[k] = String(v); },
+        removeItem: (k) => { delete (lsState || {})[k]; },
+      },
+      __tdDemoMode: false,
+    }, extra || {});
+    const store = { td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', startDate: '2026-08-14T06:00' }) };
+
+    // (a) Bridge present + weather on → mount delegates to it.
+    const calls = [];
+    const winA = loadPanel('BriefingPanel.mjs', makeWin(store, {
+      ConditionsPreview: { mount: function (slot, opts) { calls.push({ slot, opts }); return { _bridgeCard: true }; } },
+    }), ['NotificationsConfigPanel.mjs']);
+
+    const slotA = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
+    winA.BriefingPanel.mount(slotA);
+    t.assert(calls.length === 1,
+      'mount delegates to ConditionsPreview.mount once (got ' + calls.length + ')');
+    t.assert(calls[0] && calls[0].opts && typeof calls[0].opts === 'object',
+      'bridge receives an options object');
+
+    // (b) No bridge → the hidden data-conditions-preview slot marker stays
+    // (no static compact card, no empty conditions surface).
+    const winB = loadPanel('BriefingPanel.mjs', makeWin(store), ['NotificationsConfigPanel.mjs']);
+    const slotB = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
+    winB.BriefingPanel.mount(slotB);
+    t.assert(slotB.innerHTML.indexOf('data-conditions-preview') !== -1,
+      'without the bridge the slot marker for the full Conditions Preview stays');
+    t.assert(slotB.innerHTML.indexOf('Toggle Start Conditions details') === -1,
+      'the static compact Start Conditions card is removed entirely');
+
+    // (c) Weather plugin off → bridge skipped even when present.
+    const callsC = [];
+    const winC = loadPanel('BriefingPanel.mjs', makeWin(store, {
+      ConditionsPreview: { mount: function (slot, opts) { callsC.push(1); return null; } },
+    }), ['NotificationsConfigPanel.mjs']);
+    winC._isPluginEnabled = function () { return false; };
+    winC.BriefingPanel.mount({ innerHTML: '', querySelector: () => null, querySelectorAll: () => [] });
+    t.assert(callsC.length === 0,
+      'bridge skipped when the weather plugin is off');
   });
 
   // ─── BriefingPanel: the Confirm Weather Briefing CTA is removed ───────

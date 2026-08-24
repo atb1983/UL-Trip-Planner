@@ -137,13 +137,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-h-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;}'
     + '.fcf-empty{padding:18px 0;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;}'
     + '.fcf-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px;}'
-    + '.fcf-demo-notice{display:flex;align-items:center;gap:9px;margin:0 0 12px;padding:8px 10px;border:1px solid rgba(241,196,15,0.35);border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(241,196,15,0.12),rgba(245,158,11,0.04));color:var(--text-secondary,#94a3b8);}'
-    + '.fcf-demo-mark{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent);color:var(--warning,#f59e0b);font-size:14px;flex-shrink:0;}'
-    + '.fcf-demo-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}'
-    + '.fcf-demo-text{font-size:10px;font-weight:600;line-height:1.3;}'
-    + '.fcf-demo-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto;min-width:max-content;min-height:44px;box-sizing:border-box;margin:0;padding:8px 10px;border:1px solid color-mix(in srgb,var(--warning,#f59e0b) 45%,transparent);border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 14%,transparent);color:var(--text-primary,#f8fafc);font:800 9px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s ease,transform .15s ease;}'
-    + '.fcf-demo-action:hover{background:color-mix(in srgb,var(--warning,#f59e0b) 24%,transparent);transform:translateY(-1px)}'
-    + '.fcf-demo-action:focus-visible{outline:2px solid var(--warning,#f59e0b);outline-offset:2px}'
     + '@media (prefers-reduced-motion:reduce){.fcf-cell,.fcf-day-head{transition:none!important}.fcf-day-chevron{transition:none!important}}';
 
   function _esc(s) {
@@ -279,8 +272,16 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       '<svg class="fcf-refresh-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>' +
       '</button>';
     var badgeHtml = hOpts.demo
-      // Gold "Demo data" badge (matches the compact widget's demo state).
-      ? '<span class="w-meta warning">' + _esc('Demo data') + '</span>'
+      // Canonical demo-data badge (same .plugin-demo-badge + data-gp-action
+      // contract as the dashboard widgets, Active Trip hero + Conditions
+      // card): gold capsule with ⚠ icon, deep-links to the API-key config.
+      // Wired in _render (click + Enter/Space → _openFullApiKeySetup).
+      ? '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
+        ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"' +
+        ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">' +
+        '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' +
+        _esc(_t('widget.forecastFull.demoBadge', 'Demo data')) +
+        '</span>'
       : '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
     return updatedHtml + badgeHtml;
   }
@@ -710,14 +711,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       i18nKey: 'widget.title.forecastFull'
     });
 
-    var body = (opts.demo
-      ? '<div class="fcf-demo-notice" role="status">' +
-          '<span class="fcf-demo-mark" aria-hidden="true">🎭</span>' +
-          '<div class="fcf-demo-copy"><span class="fcf-demo-text">' + _esc('Add an OpenWeather API key to unlock live forecasts.') + '</span></div>' +
-          '<button type="button" class="fcf-demo-action" data-fcf-demo-action="1">' + _esc('Add API key') + '</button>' +
-        '</div>'
-      : '') +
-      _buildHero(wx) +
+    var body = _buildHero(wx) +
       '<div class="fcf-metrics">' + _buildMetrics(wx) + '</div>';
 
     // Trend chart (shared builder, bigger canvas for the full panel)
@@ -739,6 +733,26 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' +
       window.BaseWidget.container(headerHtml + '<div class="widget-body">' + body + '</div>', 'forecast-full-widget');
 
+    // Conditions card (user request): the shared reusable Conditions
+    // Preview component (the same card the Trip Designer + Briefing render)
+    // mounts at the top of the Forecast Detail panel via the
+    // window.ConditionsPreview bridge — status/freshness row + forecast-
+    // location selector included. The marker is placed as the first child
+    // of the body so the bridge swaps it in place, right under the header.
+    try {
+      if (typeof window !== 'undefined' && typeof window.ConditionsPreview === 'object' &&
+          typeof window.ConditionsPreview.mount === 'function') {
+        var cpMarker = slotEl.querySelector('.widget-body');
+        if (cpMarker && typeof cpMarker.insertAdjacentHTML === 'function') {
+          cpMarker.insertAdjacentHTML('afterbegin', '<div data-conditions-preview="1"></div>');
+        }
+        window.ConditionsPreview.mount(slotEl, {
+          uid: 'td-forecast-env',
+          state: _conditionsState(homeLocation)
+        });
+      }
+    } catch (_) { /* bridge unavailable — the forecast renders without the conditions card */ }
+
     _wireHazards(slotEl);
 
     // Wire expand/collapse of day rows (event delegation)
@@ -755,11 +769,23 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       })(rows[ri]);
     }
 
-    // Demo state: wire the Add API key deep-link.
+    // Demo state: wire the canonical demo badge (same data-gp-action
+    // contract as the dashboard widgets + Conditions card) → API-key config.
     if (opts.demo) {
-      var demoBtn = slotEl.querySelector('[data-fcf-demo-action]');
-      if (demoBtn && typeof demoBtn.addEventListener === 'function') {
-        demoBtn.addEventListener('click', function () { _openFullApiKeySetup(); });
+      var demoBadge = slotEl.querySelector('[data-gp-action="demo-api-keys"]');
+      if (demoBadge && typeof demoBadge.addEventListener === 'function') {
+        var openKeys = function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          _openFullApiKeySetup();
+        };
+        demoBadge.addEventListener('click', openKeys);
+        // Keyboard operation (role=button + tabindex=0): Enter / Space open
+        // the API-key config, same as the click path.
+        demoBadge.addEventListener('keydown', function (ev) {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          openKeys(ev);
+        });
       }
     }
 
@@ -879,6 +905,34 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         });
       }
     } catch (_) {}
+  }
+
+  // Conditions Preview state for the Forecast Detail panel: prefer the
+  // live trip state when the designer/draft exists (origin + destination +
+  // dates), else fall back to the home location so the card always renders
+  // in the standalone forecast surface.
+  function _conditionsState(homeLocation) {
+    var st = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.ConditionsPreview === 'object' &&
+          typeof window.ConditionsPreview._deriveState === 'function') {
+        st = window.ConditionsPreview._deriveState();
+      }
+    } catch (_) {}
+    st = (st && st.origin) ? st : {};
+    return {
+      origin: st.origin || homeLocation.name || 'Home',
+      originName: st.originName || homeLocation.name || 'Home',
+      originLat: (st.originLat != null) ? st.originLat : homeLocation.lat,
+      originLon: (st.originLon != null) ? st.originLon : (homeLocation.lon != null ? homeLocation.lon : homeLocation.lng),
+      destination: st.destination || null,
+      destinationName: st.destinationName || null,
+      destinationLat: st.destinationLat,
+      destinationLon: st.destinationLon,
+      startDate: st.startDate || null,
+      durationDays: st.durationDays,
+      envForecastLoc: st.envForecastLoc || 'origin',
+    };
   }
 
   // Refresh hook (user request): re-mounts with forceRefresh so the header

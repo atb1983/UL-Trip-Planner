@@ -5,7 +5,8 @@
  * Shows a comprehensive trip briefing in the right inspector slot:
  *   1. Route Map       — origin → destination with distance/duration
  *   2. Sun             — sunrise/sunset for trip start date
- *   3. Start Conditions— min/max temp, feels-like, wind, condition
+ *   3. Conditions Preview — the full reusable component (window bridge),
+ *      mounted in place of a data-conditions-preview slot marker
  *   4. Lunar & Celestial— moon phase & illumination, best stargazing night
  *   5. Quick Risks     — severity-badged advisories (HIGH/MED/LOW)
  *
@@ -171,96 +172,6 @@ function _brMoonPhase(date) {
   } catch (_) {
     return { phaseName: '--', illumination: 0, fraction: 0 };
   }
-}
-
-// Try to get weather data
-function _brGetWeather(lat, lon) {
-  if (lat == null || lon == null) return null;
-  try {
-    if (typeof window !== 'undefined' && window.__tdWeatherService &&
-        typeof window.__tdWeatherService.getWeatherData === 'function') {
-      var wd = window.__tdWeatherService.getWeatherData({ lat: lat, lon: lon }, false, 'live');
-      if (wd && wd.current) return wd.current;
-    }
-  } catch (_) {}
-  return null;
-}
-
-// User request: the Start Conditions card now also shows the recommended
-// depart + recommended return (or camp for overnight trips). Times derive
-// from the draft only — the briefing panel doesn't carry hourly data, so
-// we use a stable heuristic that pairs well with the rest of the card:
-//
-//   • Recommended Depart = startDate's HH:MM (or 06:30 AM when unset)
-//   • Recommended Return = end-of-day (18:00) of the last day for
-//     day / multi-day trips
-//   • Recommended Camp   = end-of-day (18:00) of the start day when the
-//     draft is overnight (one push, then you sleep under tarp/tent)
-//
-// Returns an empty string when the card is suppressed (no draft at all)
-// so the caller can drop it cleanly.
-function _brRenderRecommendedTimesHtml(draft, startDate) {
-  if (!draft) return '';
-  var isOvernight = !!(draft.overnight || draft.isOvernight || draft.durationType === 'overnight');
-  var depart = _brFormatTimeOfDay(startDate) || '06:30 AM';
-  var recTime = '';
-  var recLabel = '';
-  if (isOvernight) {
-    recLabel = 'Recommended Camp';
-    recTime = _brCampTimeFromStart(startDate);
-  } else {
-    recLabel = 'Recommended Return';
-    recTime = _brReturnTimeFromDraft(draft, startDate);
-  }
-  if (!recTime) return '';
-  return ''
-    + '<div class="br-cond-times">'
-    +   '<div class="br-cond-time">'
-    +     '<span class="br-cond-time-ico" aria-hidden="true">🚀</span>'
-    +     '<span class="br-cond-time-lbl">Recommended Depart</span>'
-    +     '<span class="br-cond-time-val">' + _brEsc(depart) + '</span>'
-    +   '</div>'
-    +   '<div class="br-cond-time">'
-    +     '<span class="br-cond-time-ico" aria-hidden="true">' + (isOvernight ? '⛺' : '↩️') + '</span>'
-    +     '<span class="br-cond-time-lbl">' + recLabel + '</span>'
-    +     '<span class="br-cond-time-val">' + _brEsc(recTime) + '</span>'
-    +   '</div>'
-    + '</div>';
-}
-
-function _brFormatTimeOfDay(date) {
-  if (!date || isNaN(date.getTime())) return '';
-  try {
-    var h = date.getHours();
-    var m = date.getMinutes();
-    var ampm = h >= 12 ? 'PM' : 'AM';
-    var h12 = h % 12; if (h12 === 0) h12 = 12;
-    return h12 + ':' + (m < 10 ? '0' + m : m) + ' ' + ampm;
-  } catch (_) { return ''; }
-}
-
-// Recommended Camp = end of hiking day on day 1 of an overnight trip.
-// Delegates to TripTimeAdvisor so the sunset-adjusted rule is consistent
-// with TripDesigner + ActiveTrip + WeatherTimeline.
-function _brCampTimeFromStart(startDate) {
-  try {
-    return window.TripTimeAdvisor.recommendedCamp(startDate);
-  } catch (_) {}
-  if (!startDate || isNaN(startDate.getTime())) return '06:00 PM';
-  var camp = new Date(startDate.getTime() + 12 * 3600 * 1000);
-  return _brFormatTimeOfDay(camp) || '06:00 PM';
-}
-
-// Recommended Return = end of last hiking day for day / multi-day trips.
-// Delegates to TripTimeAdvisor for consistent sunset-adjusted end-of-day.
-function _brReturnTimeFromDraft(draft, startDate) {
-  try {
-    return window.TripTimeAdvisor.recommendedReturn(draft, startDate);
-  } catch (_) {}
-  var dur = (draft && typeof draft.durationDays === 'number') ? draft.durationDays : 1;
-  if (!startDate || isNaN(startDate.getTime())) return '06:00 PM';
-  var returnDate = new Date(startDate.getTime() + (dur - 1) * 86400000 + 12 * 3600 * 1000);
-  return _brFormatTimeOfDay(returnDate) || '06:00 PM';
 }
 
 // Derive advisories from draft
@@ -528,7 +439,16 @@ function _brEmergencyContact() {
 // `type:'partner'` convention as TripPrepWidget.readCrewMembers, so the card
 // and the widget's crew-aware suggestions never disagree (spec §4.2 crew_pets
 // / crew_size rules).
+//
+// Crew is adventureTeam-owned (same gate as TripPrepWidget's crew
+// suggestions): with the plugin disabled we always fly solo — the stored
+// crew lists are never consulted, so a stale roster can't inflate the card.
 function _brCrewStats() {
+  try {
+    if (typeof _isPluginEnabled === 'function' && !_isPluginEnabled('adventureTeam')) {
+      return { humans: 1, pets: 0 };
+    }
+  } catch (_) { /* plugin resolution unavailable — fall through to stored lists */ }
   var members = null;
   try {
     if (typeof window !== 'undefined' && window.appDataStore &&
@@ -678,7 +598,7 @@ function _brTripPrepCompanionHtml(draft) {
     +   '<div class="br-tp-track" aria-hidden="true"><i style="width:' + verdict.pct + '%;"></i></div>'
     +   blockerHtml
     +   '<div class="br-tp-grid">'
-    +     '<div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🚀</span><span class="br-tp-lbl">Departs</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
+    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
     +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> Crew</span><strong class="br-tp-val">' + _brEsc(crewTxt) + '</strong></div>' : '')
     +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
@@ -694,7 +614,6 @@ function _brBuildOverview(draft, opts) {
   var destName = _brFormatLocation(draft ? draft.destination : null, 'Destination');
   var startDateStr = '';
   var sunrise = '--:--', sunset = '--:--', daylight = '--';
-  var maxTemp = '--', minTemp = '--', condition = '--', feelsLike = '--', windSpd = '--';
   var moonName = '--', moonIllum = '--';
   var risks = [];
 
@@ -726,38 +645,6 @@ function _brBuildOverview(draft, opts) {
     sunrise = sun.sunrise;
     sunset = sun.sunset;
     daylight = sun.daylight;
-  }
-
-  // Weather data
-  if (draft && coords && typeof coords.lat === 'number') {
-    var w = _brGetWeather(coords.lat, coords.lon);
-    if (w) {
-      maxTemp = (w.tempMax != null ? Math.round(w.tempMax) : (w.temp != null ? Math.round(w.temp) : '--')) + '°C';
-      minTemp = (w.tempMin != null ? Math.round(w.tempMin) : '--') + '°C';
-      condition = w.condition || w.desc || condition;
-      feelsLike = (w.feel != null ? (typeof w.feel === 'number' ? Math.round(w.feel) + '°C' : w.feel) : '--');
-      windSpd = (w.wind != null ? Math.round(w.wind) + ' km/h' : '--');
-    }
-  }
-
-  // Use simulated demo weather when the weather API key is missing
-  // (WeatherDemoState — single source of truth) or demo mode is explicitly
-  // enabled (legacy td_demo_mode flag).
-  var isDemo = false;
-  try {
-    if (typeof window !== 'undefined' && window.WeatherDemoState &&
-        typeof window.WeatherDemoState.isWeatherDemo === 'function') {
-      isDemo = window.WeatherDemoState.isWeatherDemo();
-    }
-  } catch (_) {}
-  if (!isDemo && typeof window !== 'undefined') {
-    isDemo = !!(window.__tdDemoMode || (window.localStorage && window.localStorage.getItem('td_demo_mode') === 'true'));
-  }
-  if (maxTemp === '--' && isDemo && draft) {
-    var intensity = draft.intensity || 'mod';
-    if (intensity === 'low') { maxTemp = '18°C'; minTemp = '6°C'; condition = 'Partly cloudy (Demo)'; feelsLike = '14°C'; windSpd = '32 km/h'; }
-    else if (intensity === 'high') { maxTemp = '10°C'; minTemp = '-2°C'; condition = 'Cloudy (Demo)'; feelsLike = '3°C'; windSpd = '45 km/h'; }
-    else { maxTemp = '15°C'; minTemp = '4°C'; condition = 'Partly cloudy (Demo)'; feelsLike = '12°C'; windSpd = '28 km/h'; }
   }
 
   // Moon phase from start date
@@ -874,35 +761,11 @@ function _brBuildOverview(draft, opts) {
       + '</div>'
     : '';
 
-  // User request (TODO): the Forecast action opens the FULL Forecast
-  // version in the modal right panel (globalOpenWidgetFullPanel resolves
-  // to the ForecastFull registry variant), falling back to the weather
-  // panel when the full-panel helper is absent.
-  var startConditionsHtml = weatherOn
-    ? '<div class="br-card br-card--conditions br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'Forecast\');else if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
-      +   '<div class="br-card-head">'
-      +     '<span class="br-card-title"><span class="br-chip">⛅</span> Start Conditions' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
-      +     '<span class="br-card-action">Forecast →</span>'
-      +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Start Conditions details" title="Collapse/Expand">▾</button>'
-      +   '</div>'
-      +   '<div class="br-cond-grid">'
-      +     '<div class="br-cond-box hot">'
-      +       '<div class="br-cond-label">Max</div>'
-      +       '<div class="br-cond-value hot">' + maxTemp + '</div>'
-      +     '</div>'
-      +     '<div class="br-cond-box cool">'
-      +       '<div class="br-cond-label">Min</div>'
-      +       '<div class="br-cond-value cool">' + minTemp + '</div>'
-      +     '</div>'
-      +   '</div>'
-      // User request: surface the recommended depart + recommended return
-      // (or camp for overnight trips) right inside the conditions card so
-      // the start conditions + time windows live next to each other. Times
-      // derive from the draft (no hourly scan available in this panel).
-      +   _brRenderRecommendedTimesHtml(draft, startDate)
-      +   '<div class="br-cond-desc">' + condition + ' · feels like ' + feelsLike + ' · wind ' + windSpd + '</div>'
-      + '</div>'
-    : '';
+  // User request: the compact Start Conditions card is REMOVED — the full
+  // reusable Conditions Preview component (window.ConditionsPreview bridge)
+  // renders in its place via the data-conditions-preview slot marker below
+  // (see _brMountConditionsPreview). The marker is hidden so a pre-bridge
+  // render (getContent) never flashes an empty card.
 
   var lunarCardHtml = celestialOn
     ? '<div class="br-card br-card--lunar br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'lunar\')">'
@@ -950,8 +813,10 @@ function _brBuildOverview(draft, opts) {
     // 2) Sun
     + sunCardHtml
 
-    // 3) Start Conditions
-    + startConditionsHtml
+    // 3) Conditions Preview — swap target for the full reusable component
+    // (window.ConditionsPreview bridge replaces this marker in place on
+    // mount; hidden so a bridge-less render shows nothing).
+    + '<div class="br-card br-card--conditions" data-conditions-preview="1" hidden></div>'
 
     // 4) Lunar & Celestial
     + lunarCardHtml
@@ -1010,18 +875,35 @@ function _wireBrCardToggle(slotEl, cardSel, key) {
   } catch (_) { /* best-effort */ }
 }
 
-// User request: the briefing's compact Start Conditions card is replaced by
-// the FULL Conditions Preview component (the same card the Trip Designer
-// renders) via the shared window.ConditionsPreview bridge — one reusable
-// component, two surfaces. The static compact card stays in
-// _brBuildOverview()/getContent() as the pre-bridge + test fallback; the
-// bridge swaps it in place on mount. Returns the mounted card or null when
-// the bridge is unavailable / weather is off.
+// User request: the briefing's compact Start Conditions card is REMOVED.
+// The full Conditions Preview component (the same card the Trip Designer
+// renders) mounts via the shared window.ConditionsPreview bridge — one
+// reusable component, two surfaces. _brBuildOverview() emits a hidden
+// data-conditions-preview slot marker in the card's old position; the
+// bridge replaces that marker in place on mount (pre-bridge renders from
+// getContent() show nothing for conditions). Returns the mounted card or
+// null when the bridge is unavailable / weather is off.
+// Resolve the weather plugin flag for the conditions preview. Reads the
+// canonical window._isPluginEnabled property first (the shared include
+// pipeline + panel test harness expose it there), falling back to the bare
+// global for classic-include contexts where only the global binding exists.
+function _brWeatherEnabled() {
+  try {
+    if (typeof window !== 'undefined' && typeof window._isPluginEnabled === 'function') {
+      return !!window._isPluginEnabled('weather');
+    }
+  } catch (_) {}
+  try {
+    if (typeof _isPluginEnabled === 'function') return !!_isPluginEnabled('weather');
+  } catch (_) {}
+  return true;
+}
+
 function _brMountConditionsPreview(slotEl) {
   try {
     if (typeof window === 'undefined' || !window.ConditionsPreview ||
         typeof window.ConditionsPreview.mount !== 'function') return null;
-    if (!_isPluginEnabled('weather')) return null;
+    if (!_brWeatherEnabled()) return null;
     return window.ConditionsPreview.mount(slotEl, {});
   } catch (_) { return null; }
 }
@@ -1058,11 +940,11 @@ function _brMount(slotEl) {
     }
   } catch (_) {}
 
-  // Quick Risks + Start Conditions collapse/expand toggles (user request):
-  // the same canonical .br-card-toggle pattern as the Trip Prep card,
-  // persisted per card.
+  // Quick Risks collapse/expand toggle (user request): the same canonical
+  // .br-card-toggle pattern as the Trip Prep card, persisted per card.
+  // (The Conditions Preview is the full reusable component — its own
+  // collapse state lives in the bridge under td_br_conditions_visible.)
   _wireBrCardToggle(slotEl, '.br-card--risks', 'td_br_risks_visible');
-  _wireBrCardToggle(slotEl, '.br-card--conditions', 'td_br_conditions_visible');
 
   // Wire the Quick Risks head ⚠ trigger → the shared "Review serious
   // hazards" dialog (window.atReviewHazards — the same review flow the

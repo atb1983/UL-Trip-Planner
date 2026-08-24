@@ -412,7 +412,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
     html += '<div class="hist-hero">'
     + '<div class="hist-hero-row">'
     +   '<div class="hist-hero-left">'
-    +     '<div class="hist-hero-icon">📜</div>'
+    +     '<div class="hero-icon">📜</div>'
     +     '<div class="hist-hero-text">'
     +       '<div class="hist-hero-title">' + (S && S.t ? S.t('panel.history.title', 'Trip History') : 'Trip History') + '</div>'
     +       '<div class="hist-hero-sub">Your complete adventure log — every trail, peak & journey</div>'

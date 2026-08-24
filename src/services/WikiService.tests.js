@@ -81,6 +81,29 @@ async function run() {
     assert.ok(lastUrl.indexOf('https://en.wikipedia.org/api/rest_v1/') === 0,
       'invalid lang falls back to en.wikipedia.org');
 
+    // Browser path (window.location present): the summary must route
+    // through the SAME-ORIGIN server proxy — Wikipedia's REST API rejects
+    // a browser preflight that carries a custom User-Agent (CORS: header
+    // 'user-agent' is not allowed), so the client never fetches Wikipedia
+    // directly in a browser.
+    global.window.location = { origin: 'http://127.0.0.1:3000' };
+    let proxyUrl = null;
+    global.fetch = function (url) {
+      fetchCalls += 1;
+      proxyUrl = String(url);
+      return Promise.resolve({
+        ok: true,
+        json() { return Promise.resolve({ summary: 'Madrid is the capital of Spain.', thumbnail: 'https://upload.wikimedia.org/madrid-thumb.jpg', url: 'https://en.wikipedia.org/wiki/Madrid' }); },
+      });
+    };
+    const proxied = await WikiService.getSummary('madrid');
+    assert.ok(proxyUrl.indexOf('http://127.0.0.1:3000/api/providers/wikipedia/summary?title=madrid&lang=en') === 0,
+      'browser fetch targets the same-origin server proxy (got: ' + proxyUrl + ')');
+    assert.ok(proxyUrl.indexOf('wikipedia.org') === -1,
+      'browser fetch never hits Wikipedia directly (CORS User-Agent block)');
+    assert.strictEqual(proxied.summary, 'Madrid is the capital of Spain.', 'proxy summary returned');
+    delete global.window.location;
+
     console.log('WikiService tests passed');
   } finally {
     global.window = previousWindow;

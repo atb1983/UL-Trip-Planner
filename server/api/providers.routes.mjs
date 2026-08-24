@@ -23,6 +23,11 @@ const imageSearchSchema = z.object({
   q: z.string().trim().min(1, 'A search query is required.').max(120, 'Search query is too long.'),
 });
 
+const wikipediaSummarySchema = z.object({
+  title: z.string().trim().min(1, 'A title is required.').max(200, 'Title is too long.'),
+  lang: z.string().trim().regex(/^[a-z]{2,3}(-[a-z]{2,4})?$/i, 'Invalid language code.').max(10).optional().default('en'),
+});
+
 // Provider-key verification endpoints (PR-A3): every verify flow runs
 // through a server-owned adapter so the browser never talks to a provider
 // with a raw key. The upstream call uses the user-typed key directly (the
@@ -185,6 +190,51 @@ export function createProvidersRouter({
     } catch (error) {
       const mapped = providerError(error);
       console.error('[PROVIDER] image search failed:', error && error.code ? error.code : 'unknown');
+      return res.status(mapped.status).json(mapped.body);
+    }
+  });
+
+  // Wikipedia page summary (keyless public REST API) — the browser's
+  // WikiService.getSummary used to fetch Wikipedia DIRECTLY with a custom
+  // User-Agent, which Wikipedia's CORS config rejects at preflight (header
+  // 'user-agent' is not allowed). This proxy keeps the fetch server-side
+  // (proper UA per Wikimedia policy, via externalFetch) and returns only
+  // the { summary, thumbnail, url } fields the UI needs.
+  router.get('/wikipedia/summary', ensureAuthenticated, rateLimit, async (req, res) => {
+    const parsed = wikipediaSummarySchema.safeParse(req.query || {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid Wikipedia summary request.',
+        code: 'PROVIDER_VALIDATION_ERROR',
+      });
+    }
+
+    try {
+      const lang = parsed.data.lang.toLowerCase();
+      const encoded = encodeURIComponent(String(parsed.data.title).replace(/\s+/g, '_'));
+      const endpoint = 'https://' + lang + '.wikipedia.org/api/rest_v1/page/summary/' + encoded;
+      const upstream = await externalFetch(endpoint, {
+        timeoutMs: 10000,
+        maxBytes: 512 * 1024,
+        retries: 0,
+        headers: {
+          'User-Agent': 'TripDialed/1.0 (https://tripdialed.com; contact@tripdialed.com)',
+          'Accept': 'application/json',
+        },
+      });
+      const data = upstream.json();
+      if (!data || typeof data !== 'object' || data.type === 'disambiguation' || !data.extract) {
+        return res.json({ summary: '', thumbnail: '', url: '' });
+      }
+      return res.json({
+        summary: data.extract || '',
+        thumbnail: (data.thumbnail && typeof data.thumbnail.source === 'string') ? data.thumbnail.source : '',
+        url: (data.content_urls && data.content_urls.desktop && typeof data.content_urls.desktop.page === 'string')
+          ? data.content_urls.desktop.page : '',
+      });
+    } catch (error) {
+      const mapped = providerError(error);
+      console.error('[PROVIDER] Wikipedia summary failed:', error && error.code ? error.code : 'unknown');
       return res.status(mapped.status).json(mapped.body);
     }
   });

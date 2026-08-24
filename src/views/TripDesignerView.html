@@ -306,45 +306,81 @@
     margin-bottom: auto;
   }
 
-  /* ── v2: Freshness + location bar (merged component) ────────
-     One row: status dot + text (cached/stale/no forecast) + the
-     forecast-location dropdown + a single refresh button. The bar is
-     tinted by the freshness state class (.cached green / .stale amber /
-     no class → neutral). CSS targets the bar's class (.td-env-loc-row)
-     plus the state classes applied by tdEnvRenderFreshness. */
+  /* ── v2: Freshness + location card (merged component) ───────
+     A compact two-row panel: status line (dot + freshness text + refresh)
+     on top, forecast-location row (label + dropdown) beneath. The whole
+     card is tinted by the freshness state class (.cached green / .stale
+     amber / no class → neutral). CSS targets the bar's class
+     (.td-env-loc-row) plus the state classes applied by
+     tdEnvRenderFreshness. */
   .td-env-loc-row {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 6px;
-    padding: 4px 8px;
-    border-radius: 8px;
+    padding: 7px 8px;
+    border-radius: 10px;
     background: rgba(255,255,255,0.02);
     border: 1px solid rgba(255,255,255,0.06);
-    font-size: 8.5px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    color: var(--td-text-secondary, #94a3b8);
     margin-bottom: 8px;
   }
   .td-env-loc-row[hidden] { display: none; }
   .td-env-loc-row.cached {
     background: rgba(16,185,129,0.08);
-    color: #34d399;
     border-color: rgba(16,185,129,0.18);
   }
   .td-env-loc-row.stale {
     background: rgba(245,158,11,0.08);
-    color: #fbbf24;
     border-color: rgba(245,158,11,0.18);
   }
+  .td-env-status-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 4px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--td-text-secondary, #94a3b8);
+  }
+  .td-env-loc-row.cached .td-env-status-row {
+    color: #34d399;
+  }
+  .td-env-loc-row.stale .td-env-status-row {
+    color: #fbbf24;
+  }
   .td-env-fresh-dot {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: currentColor;
+    box-shadow: 0 0 6px currentColor;
     flex-shrink: 0;
   }
-  .td-env-fresh-text { flex: 1; min-width: 0; }
+  .td-env-fresh-text {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .td-env-loc-row-inner {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .td-env-loc-row-inner[hidden] { display: none; }
+  .td-env-loc-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex: 0 0 auto;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary, #64748b);
+    white-space: nowrap;
+  }
   /* Header Stale chip (mockup: ic demo → stale): amber pill in the card
      header, visible only while the payload is genuinely stale. */
   .td-env-stale-badge {
@@ -360,32 +396,6 @@
     white-space: nowrap;
   }
   .td-env-stale-badge[hidden] { display: none; }
-  .td-env-refresh-sm {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    /* width/height/padding already set — but the legacy unscoped `_forms.css`
-       `button { margin-top: 25px }` leak would shove the icon down inside the
-       freshness banner (AGENTS.md §5.2; same convention as .td-env-demo-action). */
-    margin: 0;
-    border-radius: 5px;
-    border: 1px solid rgba(255,255,255,0.12);
-    background: rgba(255,255,255,0.06);
-    color: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s;
-    flex-shrink: 0;
-  }
-  .td-env-refresh-sm:hover {
-    background: rgba(255,255,255,0.12);
-    border-color: rgba(255,255,255,0.28);
-    color: #f8fafc;
-  }
 
   /* ── v2: Day selector strip ───────────────────────────────── */
   .td-env-day-strip {
@@ -448,13 +458,20 @@
        10px; background: #1a1a1a; font-size: 20px; margin-top: 10px;
        box-sizing: border-box }` leak so the select hugs its row instead
        of stretching and pushing the loc row down (AGENTS.md §5.4; same
-       convention as .td-env-refresh / .tdist-cancel). */
+       convention as .td-env-refresh / .tdist-cancel). The global
+       `select { height: 48px; line-height: 48px }` reskin rule
+       (_overrides.css / Styles.html) is also neutralized here — without
+       it the dropdown keeps a 48px box with the text pushed to the
+       bottom (AGENTS.md §5.2 vertical centering). */
     width: 100%;
     padding: 4px 22px 4px 8px;
     margin: 0;
-    border-radius: 6px;
+    border-radius: 7px;
     background: rgba(255,255,255,0.04);
     font-size: 9.5px;
+    font-weight: 700;
+    line-height: normal;
+    height: auto;
     box-sizing: border-box;
     border: 1px solid rgba(255,255,255,0.10);
     color: var(--td-text-primary, #f8fafc);
@@ -465,34 +482,42 @@
     background-repeat: no-repeat;
     background-position: right 6px center;
   }
+  .td-env-loc-select[hidden] { display: none; }
   .td-env-loc-select:focus-visible {
     border-color: rgba(6,182,212,0.5);
   }
   .td-env-refresh {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 4px 9px;
-    /* width: auto — neutralize the legacy unscoped `_forms.css`
-       `input, select, button { width: 100% }` leak so the refresh button
-       hugs its label instead of stretching across the whole loc row
-       (AGENTS.md §5.4; same convention as .td-env-demo-action). */
-    width: auto;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    /* width/height/margin — neutralize the legacy unscoped `_forms.css`
+       `input, select, button { width: 100%; margin-top: 10px }` leak so the
+       icon button stays compact in the status row (AGENTS.md §5.4; same
+       convention as the retired .td-env-refresh-sm). */
     margin: 0;
-    border-radius: 6px;
-    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.12);
     background: rgba(255,255,255,0.05);
-    color: var(--td-text-secondary, #94a3b8);
-    font-size: 9px;
+    color: inherit;
+    font-size: 11px;
     font-weight: 700;
+    line-height: 1;
     cursor: pointer;
     transition: all 0.15s;
-    white-space: nowrap;
+    flex-shrink: 0;
   }
   .td-env-refresh:hover {
-    background: rgba(255,255,255,0.09);
-    border-color: rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.28);
     color: var(--td-text-primary, #f8fafc);
+    transform: rotate(180deg);
+  }
+  .td-env-refresh:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 1px;
   }
 
   /* ── v2: Best depart / arrive pills ───────────────────────── */
@@ -3255,6 +3280,43 @@
   }
   .td-location-pill .td-pill-edit:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  /* Clear affordance on a FILLED destination pill (user request): hidden
+     until the pill holds a value, then a right-aligned ✕ that removes the
+     end point. Mirrors .td-pill-remove (extra stops) with the same
+     filled-gate + legacy-leak neutralization as the pencil above. */
+  .td-location-pill .td-pill-clear {
+    display: none;
+    margin: 0;              /* neutralize _forms.css button margin leak */
+    margin-left: 2px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: none;
+    color: var(--td-text-tertiary, #64748b);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .td-location-pill.filled .td-pill-clear {
+    display: inline-flex;
+  }
+  .td-location-pill .td-pill-clear:hover {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.28);
+    color: var(--critical, #ef4444);
+  }
+  .td-location-pill .td-pill-clear:focus-visible {
+    outline: 2px solid var(--critical, #ef4444);
     outline-offset: 2px;
   }
 
@@ -7438,7 +7500,9 @@
     'designer.canvas.map.pill.set': { en: '⏳ Set origin', es: '⏳ Define el origen' },
 
     // ── Environment Preview card ────────────────────────────────
-    'designer.env.title': { en: 'Conditions Preview', es: 'Vista previa del clima' },
+    'designer.env.title': { en: 'Conditions', es: 'Condiciones' },
+    'designer.env.demo.badge': { en: 'Demo data', es: 'Datos de demostración' },
+    'designer.env.demo.badgeAria': { en: 'Demo data — add API key', es: 'Datos de demostración — añadir clave de API' },
     'designer.env.empty.title': { en: 'Waiting for a start date', es: 'Esperando una fecha de inicio' },
     'designer.env.empty.desc': { en: 'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.', es: 'Define tu fecha de inicio para ver el amanecer, el atardecer y la luz del día — la temperatura y el viento llegarán cuando cargue el clima de tu ubicación.' },
     'designer.env.empty.noForecast.title': { en: 'No forecast for this location yet', es: 'Aún no hay pronóstico para esta ubicación' },
@@ -7447,9 +7511,11 @@
     'designer.env.fresh.stale': { en: 'Stale', es: 'Desactualizado' },
     'designer.env.stale.badge': { en: 'Stale', es: 'Desactualizado' },
     'designer.env.fresh.noForecast': { en: 'No forecast yet', es: 'Sin pronóstico todavía' },
+    'designer.env.fresh.demo': { en: 'Demo forecast', es: 'Pronóstico de demostración' },
     'designer.env.fresh.updatedJustNow': { en: 'Updated just now', es: 'Actualizado ahora mismo' },
     'designer.env.fresh.updatedMin': { en: 'Updated {n} min ago', es: 'Actualizado hace {n} min' },
     'designer.env.fresh.updatedH': { en: 'Updated {n}h ago', es: 'Actualizado hace {n}h' },
+    'designer.env.loc.lbl': { en: 'Forecast for', es: 'Pronóstico para' },
     'designer.env.loc.home': { en: 'Home', es: 'Casa' },
     'designer.env.loc.dest': { en: 'Destination', es: 'Destino' },
     'designer.env.loc.waypoint': { en: 'Waypoint', es: 'Punto de ruta' },
@@ -7536,6 +7602,8 @@
     'designer.where.origin.aria': { en: 'Set start point', es: 'Fijar punto de inicio' },
     'designer.where.origin.edit': { en: 'Edit start point', es: 'Editar punto de inicio' },
     'designer.where.dest.edit': { en: 'Edit end point', es: 'Editar punto final' },
+    'designer.where.dest.clear': { en: 'Clear end point', es: 'Borrar punto final' },
+    'designer.where.dest.cleared': { en: 'End point cleared', es: 'Punto final borrado' },
     'designer.presets.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'designer.where.dest.empty': { en: 'Add end point (optional)', es: 'Añadir punto final (opcional)' },
     'designer.where.dest.aria': { en: 'Set end point', es: 'Fijar punto final' },
@@ -7603,7 +7671,7 @@
     'designer.details.name': { en: 'Trip Name', es: 'Nombre del viaje' },
     'designer.details.distance': { en: 'Distance', es: 'Distancia' },
     'designer.details.weight': { en: 'Pack Weight', es: 'Peso del Equipo' },
-    'designer.details.notes': { en: 'Notes', es: 'Notas' },
+    'designer.details.additionalDescription': { en: 'Additional description', es: 'Descripción adicional' },
     'designer.details.notesPh': { en: 'e.g. Resupply at White Pass, microspikes for the pass, start before 6am', es: 'p. ej. Reabastece en White Pass, microspikes para el paso, sal antes de las 6am' },
 
     // ── Section 3: When ───────────────────────────────────────────

@@ -156,6 +156,9 @@ function minimalI18n() {
     'widget.title.forecast': { en: 'Forecast', es: 'Pronóstico' },
     'widget.title.forecastFull': { en: 'Forecast Detail', es: 'Detalle del Pronóstico' },
     'widget.forecastFull.refresh': { en: 'Refresh forecast', es: 'Actualizar pronóstico' },
+    'widget.forecastFull.demoBadge': { en: 'Demo data', es: 'Datos de demo' },
+    'widget.forecastFull.demoAria': { en: 'Demo data — add API key', es: 'Datos de demo — añadir clave API' },
+    'widget.forecastFull.demoTitle': { en: 'Weather API key required for live data — showing demo data. Click to manage API keys', es: 'Se requiere la clave API del clima para datos en directo — mostrando datos de demo. Haz clic para gestionar las claves API' },
     'widget.forecast.status.live': { en: 'Live data', es: 'Datos en directo' },
     'widget.forecast.demo.badge': { en: 'Demo data', es: 'Datos de demo' },
     'widget.forecast.demo.location': { en: 'Set a home location to unlock your local forecast.', es: 'Define una ubicación para desbloquear tu pronóstico local.' },
@@ -481,6 +484,40 @@ async function runTests() {
       'fcf-trend-wrap has a taller top padding (14px 10px 10px, got "' + (paddingMatch ? paddingMatch[1] : 'none') + '")');
   });
 
+  await tester.group('demo forecast days keep sunrise/sunset for the full panel metric cells', (t) => {
+    // User report: Forecast Detail showed '--' for Sunrise/Sunset. The
+    // demo builder dropped the sun times when mapping service days and the
+    // pure-fallback path had none — both now preserve/derive them so the
+    // full panel's metric cells always render.
+    const src = fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8');
+    t.assert(/sunrise: d\.sunrise \|\| null,/.test(src) && /sunset: d\.sunset \|\| null,/.test(src),
+      'mapped demo days preserve the service-provided sunrise/sunset');
+    t.assert(/sunrise: '06:00',\s*sunset: '20:00'/.test(src),
+      'pure-fallback demo days derive deterministic sunrise/sunset (06:00 / 20:00)');
+  });
+
+  await tester.group('full widget mounts the shared Conditions Preview card', (t) => {
+    // User request: the Forecast Detail panel is missing the Conditions
+    // card (status/freshness row + forecast-location selector). The full
+    // widget now mounts the shared window.ConditionsPreview bridge at the
+    // top of the body — the same reusable component the Trip Designer +
+    // Briefing render — with a surface-unique uid so a Forecast Detail card
+    // never collides with the briefing card in the same document.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    t.assert(/window\.ConditionsPreview\.mount/.test(fullSrc),
+      'full widget mounts the shared ConditionsPreview bridge');
+    t.assert(/data-conditions-preview="1"/.test(fullSrc),
+      'full widget emits the data-conditions-preview marker for the bridge to swap in place');
+    t.assert(/uid:\s*'td-forecast-env'/.test(fullSrc),
+      'Forecast Detail card uses a surface-unique uid (no id collision with the briefing card)');
+    t.assert(/function _conditionsState/.test(fullSrc),
+      'full widget derives the Conditions card state (trip draft preferred, home fallback)');
+    t.assert(/originLat:\s*\(st\.originLat != null\) \? st\.originLat : homeLocation\.lat/.test(fullSrc),
+      'home location is the origin fallback so the card renders in the standalone forecast surface');
+    t.assert(fullSrc.indexOf("insertAdjacentHTML('afterbegin', '<div data-conditions-preview=\"1\"></div>')") !== -1,
+      'conditions marker is placed as the first body child (card sits under the header)');
+  });
+
   await tester.group('full widget hazards section + trip-range highlight', (t) => {
     // User request: the FULL forecast shows a per-day hazards section (with
     // the hazard time) using the unified red/yellow system, plus the same
@@ -551,7 +588,12 @@ async function runTests() {
     t.assert(!ctxDemo.calls.some((c) => c.type === 'rpc'),
       'no key: mount renders the demo forecast without fetching');
     t.assert(slotD.innerHTML.indexOf('Demo data') !== -1,
-      'no key: gold demo badge rendered');
+      'no key: demo badge rendered');
+    t.assert(slotD.innerHTML.indexOf('plugin-demo-badge') !== -1 &&
+      slotD.innerHTML.indexOf('data-gp-action="demo-api-keys"') !== -1,
+      'no key: the canonical plugin-demo-badge (data-gp-action deep-link) is used');
+    t.assert(slotD.innerHTML.indexOf('fcf-demo-notice') === -1,
+      'no key: the legacy fcf-demo-notice body banner is removed');
     // (b) Key present → the live fetch path is used.
     const ctxLive = buildSandbox({ keyAvailable: true, storage: { user_location_coords: loc } });
     vm.runInContext(stripEsm(source), ctxLive.sandbox);

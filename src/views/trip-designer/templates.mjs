@@ -205,6 +205,13 @@ export const WHERE_TEMPLATE = `
              nested interactive control (the pill itself is the keyboard
              + screen-reader control for the same action, Enter/Space). -->
         <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point">✏️</button>
+        <!-- Destination clear affordance (user request): lets the user
+             remove the end point once set. Mirrors the extra-stop
+             .td-pill-remove pattern — hidden until the pill is filled,
+             then a right-aligned ✕ that clears the destination. Same
+             aria-hidden + tabindex=-1 convention as the pencil (the
+             pill itself stays the keyboard control). -->
+        <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point">✕</button>
         <!-- Chevron affordance: signals the pill opens the location picker
              (aria-hidden — decorative, the pill is the real control). -->
         <span class="td-pill-chevron" aria-hidden="true">▸</span>
@@ -380,7 +387,7 @@ export const DETAILS_TEMPLATE = `
       </div>
     </div>
     <div class="td-details-group">
-      <label class="td-field-label" for="td-notes" data-i18n="designer.details.notes">Notes</label>
+      <label class="td-field-label" for="td-notes" data-i18n="designer.details.additionalDescription">Additional description</label>
       <div class="td-input-wrap td-notes-wrap">
         <span class="td-input-icon" aria-hidden="true">📝</span>
         <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.notesPh" placeholder="e.g. Resupply at White Pass, microspikes for the pass, start before 6am"></textarea>
@@ -502,9 +509,16 @@ export const ENVIRONMENT_PREVIEW_TEMPLATE = `
   <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
     <div class="h">
       <span class="emoji" aria-hidden="true">☀️</span>
-      <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
+      <span class="title" data-i18n="designer.env.title">Conditions</span>
     </div>
     <span class="td-env-head-right">
+      <!-- Demo-data badge (canonical widget pattern): shown when the
+           weather plugin is disabled or its API key is missing, so the
+           card never claims live data. Same gold .plugin-demo-badge +
+           deep-link-to-API-key-config behavior as the dashboard widgets
+           (user request). Filled by tdEnvRenderDemoBadge; wired by
+           tdWireEnvRefresh. -->
+      <span class="td-env-demo-badge" id="td-env-demo-badge" hidden></span>
       <span class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" hidden>Stale</span>
       <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">🌤️</button>
       <button type="button" class="ic ic-muted td-env-date-btn" id="td-env-date-label" data-bind="env-date-label" aria-label="Select preview day" title="Select preview day">—</button>
@@ -513,19 +527,28 @@ export const ENVIRONMENT_PREVIEW_TEMPLATE = `
   </div>
   <div class="td-env-content" role="region" aria-label="Conditions details" id="td-env-content">
 
-    <!-- Freshness + location bar (v2): one component — status dot/text
-         (cached/stale/no forecast) + the forecast-location dropdown + a
-         single refresh. The bar is tinted by the freshness state class
-         (green cached / amber stale / neutral none). Both legacy IDs are
-         preserved on the same element for the render + wire seams. -->
+    <!-- Freshness + location card (v2, one component): a compact two-row
+         panel — status line (dot + freshness text + refresh) on top, and a
+         forecast-location row (label + dropdown) beneath it. The whole card
+         is tinted by the freshness state class (green cached / amber stale /
+         neutral none). Both legacy IDs are preserved on the same element
+         for the render + wire seams. -->
     <div class="td-env-loc-row" id="td-env-loc-row" hidden>
-      <span class="td-env-fresh-dot" aria-hidden="true"></span>
-      <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
-      <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
-        <option value="home">🏠 Home</option>
-        <option value="destination">🏔️ Destination</option>
-      </select>
-      <button type="button" class="td-env-refresh" id="td-env-refresh-btn">↻</button>
+      <div class="td-env-status-row">
+        <span class="td-env-fresh-dot" aria-hidden="true"></span>
+        <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
+        <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
+      </div>
+      <div class="td-env-loc-row-inner">
+        <span class="td-env-loc-lbl">
+          <span aria-hidden="true">📍</span>
+          <span data-i18n="designer.env.loc.lbl">Forecast for</span>
+        </span>
+        <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
+          <option value="home">🏠 Home</option>
+          <option value="destination">🏔️ Destination</option>
+        </select>
+      </div>
     </div>
 
     <!-- Day selector strip (v2) -->

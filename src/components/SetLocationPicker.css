@@ -493,7 +493,18 @@
 }
 
 /* ── Footer actions ─────────────────────────────────────────────── */
-.sl-footer { padding-top: 0; display: flex; flex-direction: column; gap: 6px; }
+.sl-footer {
+  /* Sticky footer: pins the Apply CTA to the bottom of the scrollable
+     drawer/panel (the picker body is the nearest scroll container) so
+     the action is always reachable. Translucent surface + blur matches
+     the .panel-bulk-bar pattern so scrolled content never bleeds
+     through. */
+  position: sticky; bottom: 0; z-index: 10;
+  padding-top: 10px; display: flex; flex-direction: column; gap: 6px;
+  background: rgba(7, 10, 19, 0.82);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
 .sl-apply {
   padding: 10px; border-radius: var(--radius, 12px);
   background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.06));

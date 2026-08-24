@@ -126,7 +126,30 @@ export const WikiService = {
           return null;
         }
       }
-      // Client-side & server-side fetch path (Wikimedia requires a descriptive User-Agent)
+      // Browser path: Wikipedia's REST API rejects a browser preflight that
+      // carries a custom User-Agent (CORS: header 'user-agent' is not
+      // allowed). Route through the server-owned proxy so the fetch is
+      // server-side (proper UA per Wikimedia policy) and the client only
+      // ever talks to its own origin.
+      if (typeof window !== 'undefined' && window.location &&
+          typeof window.location.origin === 'string' && window.location.origin) {
+        return fetch(window.location.origin + '/api/providers/wikipedia/summary?title='
+            + encodeURIComponent(title) + '&lang=' + encodeURIComponent(language), {
+          headers: { 'Accept': 'application/json' },
+          credentials: 'same-origin',
+        })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function (data) {
+            if (!data || !data.summary) return null;
+            return { summary: data.summary, thumbnail: data.thumbnail || '', url: data.url || '' };
+          })
+          .catch(function () { return null; });
+      }
+      // Server-side fetch path (Node): Wikimedia requires a descriptive
+      // User-Agent, which only a non-browser runtime may set.
       return fetch(url, {
         headers: {
           'Accept': 'application/json',

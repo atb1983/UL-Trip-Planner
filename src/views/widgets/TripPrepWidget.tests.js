@@ -774,7 +774,13 @@ async function runTests() {
     t.assert(slotOk._innerHTML.indexOf('id="tp-act-wn-start-trip"') !== -1,
       'no hazards: Start Trip button still renders');
     t.assert(slotOk._innerHTML.indexOf('class="tp-wn-actions"') !== -1,
-      'no hazards: side-by-side actions row preserved (Confirm Forecast + Start Trip)');
+      'no hazards: actions row renders (Confirm Forecast + Start Trip)');
+    // Actions row sits BELOW the "What's next?" text (user request) — the
+    // box stacks: text first, then the action buttons on their own row.
+    const wnTextIdx = slotOk._innerHTML.indexOf('data-bind="tp-whats-next"');
+    const wnActionsIdx = slotOk._innerHTML.indexOf('class="tp-wn-actions"');
+    t.assert(wnTextIdx !== -1 && wnActionsIdx !== -1 && wnActionsIdx > wnTextIdx,
+      'no hazards: actions row renders BELOW the What\'s next text (got text@' + wnTextIdx + ' actions@' + wnActionsIdx + ')');
     t.assert(slotOk._innerHTML.indexOf('id="tp-act-wn-confirm-weather"') !== -1
       && slotOk._innerHTML.indexOf('class="tp-btn-action tp-btn-red"') === -1,
       'no hazards: Confirm Forecast renders without the red hazard tint');

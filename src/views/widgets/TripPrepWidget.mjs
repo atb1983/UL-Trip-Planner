@@ -127,13 +127,14 @@ var TP_CSS = ''
   + '.tp-stats{font-size:10.5px;color:var(--text-secondary,#94a3b8);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}'
   + '.tp-stats strong{color:var(--text-primary,#f8fafc)}'
   // "What's next?" hint inside the prep tracker (user request)
-  + '.tp-whats-next{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);background:linear-gradient(135deg,rgba(6,182,212,0.06) 0%,rgba(255,255,255,0.03) 100%);border:1px solid rgba(6,182,212,0.22);border-radius:var(--radius-sm,8px);padding:7px 10px;flex-wrap:wrap}'
+  + '.tp-whats-next{display:flex;flex-direction:column;align-items:stretch;gap:8px;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);background:linear-gradient(135deg,rgba(6,182,212,0.06) 0%,rgba(255,255,255,0.03) 100%);border:1px solid rgba(6,182,212,0.22);border-radius:var(--radius-sm,8px);padding:7px 10px}'
   + '.tp-whats-next.tp-wn-warn{background:linear-gradient(135deg,rgba(245,158,11,0.09) 0%,rgba(0,0,0,0.3) 100%);border-color:rgba(245,158,11,0.35);border-left:3px solid var(--warning,#f59e0b)}'
   + '.tp-whats-next.tp-wn-succ{background:linear-gradient(135deg,rgba(16,185,129,0.08) 0%,rgba(0,0,0,0.3) 100%);border-color:rgba(16,185,129,0.3);border-left:3px solid var(--success,#10b981)}'
-  // "What's next?" text is bold (user request); the hazard-mode box stacks
-  // the red CTA BELOW the text as a full-width row instead of beside it.
+  // "What's next?" text is bold (user request); the action buttons always
+  // render on their own row BELOW the text (right-aligned), and the
+  // hazard-mode box stacks the red CTA as a full-width row instead.
   + '.tp-wn-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1;font-weight:800}'
-  + '.tp-wn-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}'
+  + '.tp-wn-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-shrink:0;width:100%}'
   + '.tp-whats-next.tp-wn-stack{flex-direction:column;align-items:stretch}'
   + '.tp-wn-below{display:flex;width:100%}'
   + '.tp-wn-below .tp-btn-action{width:100%;justify-content:center}'

@@ -884,6 +884,28 @@
  .at-badge-ico { font-size: 11px; line-height: 1; }
  .at-badge--hard { color: #fca5a5; background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.30); }
 
+ /* ── Canonical hero icon tile (hero headers) ─────────────────────────
+  * Shared icon box for hero headers (Active Trip hero, Trip History,
+  * Widget Gallery, …): cyan→emerald gradient tile + accent border +
+  * soft glow. Size variants .hero-icon--sm / --lg for smaller/larger
+  * surfaces. Replaces the ad hoc .ha-icon / .hist-hero-icon /
+  * .wg-hero-icon copies (AGENTS.md §5.1 — no one-off icon-box
+  * systems; audit:uikit CHECK 7 enforces single-sourcing). */
+ .hero-icon {
+   width: 46px; height: 46px;
+   border-radius: 12px;
+   flex-shrink: 0;
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   font-size: 22px;
+   background: linear-gradient(135deg, rgba(6,182,212,0.22), rgba(16,185,129,0.14));
+   border: 1.5px solid rgba(6,182,212,0.5);
+   box-shadow: 0 0 16px rgba(6,182,212,0.35);
+ }
+ .hero-icon--sm { width: 42px; height: 42px; border-radius: 11px; font-size: 20px; }
+ .hero-icon--lg { width: 52px; height: 52px; border-radius: 14px; font-size: 24px; }
+
  /* ── Canonical trip-summary chip (TripSummaryChips.mjs) ──────────────
   * Single pill look reused by the Trip Designer hero (#td-hero-chips),
   * the Active Trip hero row-2 (#at-hero-chips) and the Dashboard
