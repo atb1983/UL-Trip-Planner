@@ -1,5 +1,5 @@
 /**
- * TripPrepFullWidget.mjs — Extended Mission Navigator & Readiness Inspector.
+ * TripDialerFullWidget.mjs — Extended Mission Navigator & Readiness Inspector.
  * ==============================================================================
  *
  * Rich right-inspector panel for the Trip Guide widget (audited 2026-08-23).
@@ -7,7 +7,7 @@
  * hub; the compact widget owns the interactive suggestion carousel/actions):
  *   1. Phase-aware readiness breakdown:
  *        prep   → 5-Pillar Go / No-Go radar, computed from the SAME data
- *                 seams as TripPrepWidget.buildReadiness (route + weather +
+ *                 seams as TripDialerWidget.buildReadiness (route + weather +
  *                 gear + pitch + crew) so the badge % can never disagree
  *                 with the compact widget's readiness pill.
  *        active → Live waypoint milestones from the real draft stops
@@ -61,15 +61,15 @@ var FULL_CSS = ''
 
 var TEMPLATE =
   '<style>' + FULL_CSS + '</style>' +
-  '<div class="at-insp-panel tp-full-panel" data-panel-name="trip-prep" id="at-insp-trip-prep" role="region" aria-labelledby="at-insp-trip-prep-title">' +
+  '<div class="at-insp-panel tp-full-panel" data-panel-name="trip-dialer" id="at-insp-trip-dialer" role="region" aria-labelledby="at-insp-trip-dialer-title">' +
     '<div class="tp-full-head">' +
-      '<div class="tp-full-title" id="at-insp-trip-prep-title">' +
+      '<div class="tp-full-title" id="at-insp-trip-dialer-title">' +
         '<span aria-hidden="true">🎛️</span>' +
-        '<span data-i18n="dashboard.widget.tripPrepFull.title">Mission Navigator &amp; Readiness</span>' +
+        '<span data-i18n="dashboard.widget.tripDialerFull.title">Mission Navigator &amp; Readiness</span>' +
       '</div>' +
-      '<span class="tp-full-badge" data-bind="at-insp-trip-prep-badge">—</span>' +
+      '<span class="tp-full-badge" data-bind="at-insp-trip-dialer-badge">—</span>' +
     '</div>' +
-    '<div id="at-insp-trip-prep-body"></div>' +
+    '<div id="at-insp-trip-dialer-body"></div>' +
   '</div>';
 
 function setBind(slotEl, key, value) {
@@ -234,7 +234,7 @@ function _readEmergencyContact() {
 }
 
 // Active crew composition (humans + pets) — the same crew lists and
-// `type:'partner'` convention as TripPrepWidget.readCrewMembers (appDataStore
+// `type:'partner'` convention as TripDialerWidget.readCrewMembers (appDataStore
 // preferred, localStorage fallback; `isActive === false` excluded). The Crew
 // pillar desc reflects the actual trip crew, never a fabricated composition.
 function _readCrewStats() {
@@ -268,7 +268,7 @@ function _readCrewStats() {
   return { humans: humans, pets: pets };
 }
 
-// Trip weather data — mirrors TripPrepWidget.readWeatherData (same service
+// Trip weather data — mirrors TripDialerWidget.readWeatherData (same service
 // seam + plugin gate) so the weather pillar verdict matches the widget's.
 function _fullWeatherData(draft) {
   try {
@@ -358,7 +358,7 @@ function _runFullAction(act) {
   if (typeof window === 'undefined') return;
   try {
     if (act === 'route') {
-      // Mirror TripPrepWidget's openTripDesigner: prefer the AT view's
+      // Mirror TripDialerWidget's openTripDesigner: prefer the AT view's
       // designer back-button, then the shell-mode seam.
       if (typeof document !== 'undefined') {
         var btn = document.getElementById('at-btn-back-designer');
@@ -391,7 +391,7 @@ function _runFullAction(act) {
   } catch (_) { /* best-effort drill-down */ }
 }
 
-function mountTripPrepFull(slotEl, props) {
+function mountTripDialerFull(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
   var locale = props.locale || detectLocale();
@@ -419,38 +419,38 @@ function mountTripPrepFull(slotEl, props) {
     var contact = _readEmergencyContact();
     var crewReady = !!(contact.name || contact.phone);
     var routeDesc = startPassed
-      ? _t(locale, 'dashboard.widget.tripPrepFull.routeDescPassed', 'Start date passed — update it to continue.')
+      ? _t(locale, 'dashboard.widget.tripDialerFull.routeDescPassed', 'Start date passed — update it to continue.')
       : hasRoute
-        ? _t(locale, 'dashboard.widget.tripPrepFull.routeDescReady', 'Route ready with waypoints, elevation & campsites.')
-        : _t(locale, 'dashboard.widget.tripPrepFull.routeDescMissing', 'Add an origin or destination.');
-    rows.push({ icon: '🗺️', title: _t(locale, 'dashboard.widget.tripPrepFull.routeTitle', 'Route & Waypoint GPS Loaded'), desc: routeDesc, done: hasRoute && !startPassed, na: false, act: 'route' });
+        ? _t(locale, 'dashboard.widget.tripDialerFull.routeDescReady', 'Route ready with waypoints, elevation & campsites.')
+        : _t(locale, 'dashboard.widget.tripDialerFull.routeDescMissing', 'Add an origin or destination.');
+    rows.push({ icon: '🗺️', title: _t(locale, 'dashboard.widget.tripDialerFull.routeTitle', 'Route & Waypoint GPS Loaded'), desc: routeDesc, done: hasRoute && !startPassed, na: false, act: 'route' });
     rows.push({
-      icon: '🌤️', title: _t(locale, 'dashboard.widget.tripPrepFull.weatherTitle', 'Atmospheric Departure Window'),
+      icon: '🌤️', title: _t(locale, 'dashboard.widget.tripDialerFull.weatherTitle', 'Atmospheric Departure Window'),
       desc: weatherOn
         ? (hazNeedAck
-          ? _t(locale, 'dashboard.widget.tripPrepFull.weatherDescHazards', 'Serious hazards need review — confirm in the forecast.')
+          ? _t(locale, 'dashboard.widget.tripDialerFull.weatherDescHazards', 'Serious hazards need review — confirm in the forecast.')
           : (wData
-            ? _t(locale, 'dashboard.widget.tripPrepFull.weatherDescLoaded', 'Forecast loaded for your departure window.')
-            : _t(locale, 'dashboard.widget.tripPrepFull.weatherDesc', 'Review the forecast for your planned departure hour.')))
-        : _t(locale, 'dashboard.widget.tripPrepFull.pluginNa', 'Plugin disabled — n/a.'),
+            ? _t(locale, 'dashboard.widget.tripDialerFull.weatherDescLoaded', 'Forecast loaded for your departure window.')
+            : _t(locale, 'dashboard.widget.tripDialerFull.weatherDesc', 'Review the forecast for your planned departure hour.')))
+        : _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.'),
       done: !!wData && !hazNeedAck, na: !weatherOn, act: 'weather'
     });
     rows.push({
-      icon: '🎒', title: _t(locale, 'dashboard.widget.tripPrepFull.gearTitle', 'Gear Checklist & Pack Weight'),
+      icon: '🎒', title: _t(locale, 'dashboard.widget.tripDialerFull.gearTitle', 'Gear Checklist & Pack Weight'),
       desc: gearOn
         ? (gc.total > 0
-          ? _t(locale, 'dashboard.widget.tripPrepFull.gearDescPacked', gc.packed + '/' + gc.total + ' items packed', { packed: gc.packed, total: gc.total })
-          : _t(locale, 'dashboard.widget.tripPrepFull.gearDescVerify', 'Verify all essential pack items'))
-        : _t(locale, 'dashboard.widget.tripPrepFull.pluginNa', 'Plugin disabled — n/a.'),
+          ? _t(locale, 'dashboard.widget.tripDialerFull.gearDescPacked', gc.packed + '/' + gc.total + ' items packed', { packed: gc.packed, total: gc.total })
+          : _t(locale, 'dashboard.widget.tripDialerFull.gearDescVerify', 'Verify all essential pack items'))
+        : _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.'),
       done: isGearDone, na: !gearOn, act: 'gear'
     });
     rows.push({
-      icon: '🏕️', title: _t(locale, 'dashboard.widget.tripPrepFull.pitchTitle', 'Campsite Pitch Guide & Wind Model'),
+      icon: '🏕️', title: _t(locale, 'dashboard.widget.tripDialerFull.pitchTitle', 'Campsite Pitch Guide & Wind Model'),
       desc: pitchOn
         ? (wind != null
-          ? _t(locale, 'dashboard.widget.tripPrepFull.pitchDescWind', 'Wind {wind} km/h at camp — verify the pitch.', { wind: wind })
-          : _t(locale, 'dashboard.widget.tripPrepFull.pitchDesc', 'Verify wind orientation and pitch quality score at camp.'))
-        : _t(locale, 'dashboard.widget.tripPrepFull.pluginNa', 'Plugin disabled — n/a.'),
+          ? _t(locale, 'dashboard.widget.tripDialerFull.pitchDescWind', 'Wind {wind} km/h at camp — verify the pitch.', { wind: wind })
+          : _t(locale, 'dashboard.widget.tripDialerFull.pitchDesc', 'Verify wind orientation and pitch quality score at camp.'))
+        : _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.'),
       done: wind != null && wind <= 20, na: !pitchOn, act: 'pitch'
     });
     var crewStats = _readCrewStats();
@@ -460,62 +460,62 @@ function mountTripPrepFull(slotEl, props) {
       var base = locale === 'es' ? 'mascota' : 'pet';
       return count + ' ' + base + (count === 1 ? '' : 's');
     };
-    var crewDesc = _t(locale, 'dashboard.widget.tripPrepFull.crewDesc', 'Crew synced · satellite emergency check ready.');
+    var crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDesc', 'Crew synced · satellite emergency check ready.');
     if (crewReady) {
       // Crew-aware desc (spec §11.5 — same seams as the compact widget):
       // name the real composition when humans and/or pets are configured.
       if (crewStats.humans > 1 && crewStats.pets > 0) {
-        crewDesc = _t(locale, 'dashboard.widget.tripPrepFull.crewDescCrewPets',
+        crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDescCrewPets',
           'Crew of {n} · {pets} · emergency contact ready.',
           { n: crewStats.humans, pets: petWord(crewStats.pets) });
       } else if (crewStats.humans > 1) {
-        crewDesc = _t(locale, 'dashboard.widget.tripPrepFull.crewDescCrew',
+        crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDescCrew',
           'Crew of {n} synced · satellite emergency check ready.',
           { n: crewStats.humans });
       } else if (crewStats.pets > 0) {
-        crewDesc = _t(locale, 'dashboard.widget.tripPrepFull.crewDescPets',
+        crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDescPets',
           'Crew synced · {pets} on the trip · satellite emergency check ready.',
           { pets: petWord(crewStats.pets) });
       }
     }
     rows.push({
-      icon: '👥', title: _t(locale, 'dashboard.widget.tripPrepFull.crewTitle', 'Crew & Emergency SOS Protocol'),
+      icon: '👥', title: _t(locale, 'dashboard.widget.tripDialerFull.crewTitle', 'Crew & Emergency SOS Protocol'),
       desc: crewReady
         ? crewDesc
-        : _t(locale, 'dashboard.widget.tripPrepFull.crewDescPending', 'No emergency contact set — configure one in Profile.'),
+        : _t(locale, 'dashboard.widget.tripDialerFull.crewDescPending', 'No emergency contact set — configure one in Profile.'),
       done: crewReady, na: false, act: 'crew'
     });
   } else if (phase === 'active') {
     var stops = _readTripStops(draft);
     // Trailhead = informational "trip is live" fact (no action, no check).
     rows.push({
-      icon: '🥾', title: _t(locale, 'dashboard.widget.tripPrepFull.actTrailheadTitle', 'Trailhead Departure'),
-      desc: _t(locale, 'dashboard.widget.tripPrepFull.actTrailheadDesc', 'Departed from the trailhead. Trip is live.'),
+      icon: '🥾', title: _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadTitle', 'Trailhead Departure'),
+      desc: _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadDesc', 'Departed from the trailhead. Trip is live.'),
       done: true, noCheck: true
     });
     // Remaining real stops → actionable "navigate there" rows.
-    var wptDesc = _t(locale, 'dashboard.widget.tripPrepFull.actWptDesc', 'Progress tracked on the trail navigator.');
+    var wptDesc = _t(locale, 'dashboard.widget.tripDialerFull.actWptDesc', 'Progress tracked on the trail navigator.');
     for (var si = 1; si < stops.length; si++) {
       rows.push({ icon: '⛰️', title: stops[si].label, desc: wptDesc, done: false, act: 'map' });
     }
   } else {
     rows.push({
-      icon: '🎒', title: _t(locale, 'dashboard.widget.tripPrepFull.wrapGearTitle', 'Packed Gear Review'),
+      icon: '🎒', title: _t(locale, 'dashboard.widget.tripDialerFull.wrapGearTitle', 'Packed Gear Review'),
       desc: gc.total > 0
-        ? _t(locale, 'dashboard.widget.tripPrepFull.wrapGearDesc', gc.packed + '/' + gc.total + ' items carried this trip', { packed: gc.packed, total: gc.total })
-        : _t(locale, 'dashboard.widget.tripPrepFull.wrapGearNone', 'No gear checklist recorded.'),
+        ? _t(locale, 'dashboard.widget.tripDialerFull.wrapGearDesc', gc.packed + '/' + gc.total + ' items carried this trip', { packed: gc.packed, total: gc.total })
+        : _t(locale, 'dashboard.widget.tripDialerFull.wrapGearNone', 'No gear checklist recorded.'),
       done: isGearDone, na: false, act: 'gear'
     });
     rows.push({
-      icon: '📓', title: _t(locale, 'dashboard.widget.tripPrepFull.wrapJournalTitle', 'Trip Journal Sync'),
-      desc: _t(locale, 'dashboard.widget.tripPrepFull.wrapJournalDesc', 'Journey data synchronized with lifetime stats.'),
+      icon: '📓', title: _t(locale, 'dashboard.widget.tripDialerFull.wrapJournalTitle', 'Trip Journal Sync'),
+      desc: _t(locale, 'dashboard.widget.tripDialerFull.wrapJournalDesc', 'Journey data synchronized with lifetime stats.'),
       done: true, noCheck: true
     });
   }
 
-  var sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secPrep', '🛡️ Pre-Trail Go / No-Go Radar');
-  if (phase === 'active') sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secActive', '📍 Live Trail Milestones');
-  else if (phase === 'wrap') sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secWrap', '⚖️ Dead-Weight Gear Review');
+  var sectionHead = _t(locale, 'dashboard.widget.tripDialerFull.secPrep', '🛡️ Pre-Trail Go / No-Go Radar');
+  if (phase === 'active') sectionHead = _t(locale, 'dashboard.widget.tripDialerFull.secActive', '📍 Live Trail Milestones');
+  else if (phase === 'wrap') sectionHead = _t(locale, 'dashboard.widget.tripDialerFull.secWrap', '⚖️ Dead-Weight Gear Review');
 
   var doneCount = 0, applicable = 0, itemsHtml = '';
   for (var ri = 0; ri < rows.length; ri++) {
@@ -532,7 +532,7 @@ function mountTripPrepFull(slotEl, props) {
     // Only UNDONE pillars are drill-down buttons (spec §11); a done pillar
     // with an act maps to the static ✓ row so there is no dead affordance.
     if (row.act && !row.done) {
-      itemsHtml += '<button type="button" class="tp-full-item tp-full-item-act" data-tp-full-act="' + row.act + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripPrepFull.fixAria', 'Fix: {title}', { title: row.title })) + '">'
+      itemsHtml += '<button type="button" class="tp-full-item tp-full-item-act" data-tp-full-act="' + row.act + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialerFull.fixAria', 'Fix: {title}', { title: row.title })) + '">'
         + '<span class="tp-full-check" aria-hidden="true"></span>'
         + '<span class="tp-full-row-main"><span class="tp-full-item-title">' + row.icon + ' ' + _esc(row.title) + '</span>'
         + '<span class="tp-full-item-desc">' + _esc(row.desc) + '</span></span>'
@@ -554,26 +554,26 @@ function mountTripPrepFull(slotEl, props) {
   // ── Section 2: advisor controls (restore dismissed) ──
   var dismissed = _dismissedList();
   var section2Html = '<div class="tp-full-box">'
-    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripPrepFull.advisorHead', '💡 Proactive Advisor Controls') + '</span>'
+    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.advisorHead', '💡 Proactive Advisor Controls') + '</span>'
     + (dismissed.length > 0
-      ? '<button type="button" class="tp-full-restore" id="tp-full-restore">' + _t(locale, 'dashboard.widget.tripPrepFull.restore', 'Restore ({n})', { n: dismissed.length }) + '</button>'
-      : '<span style="font-size:10px;color:var(--text-muted,#64748b);">' + _t(locale, 'dashboard.widget.tripPrepFull.advisorAuto', 'AUTO') + '</span>')
+      ? '<button type="button" class="tp-full-restore" id="tp-full-restore">' + _t(locale, 'dashboard.widget.tripDialerFull.restore', 'Restore ({n})', { n: dismissed.length }) + '</button>'
+      : '<span style="font-size:10px;color:var(--text-muted,#64748b);">' + _t(locale, 'dashboard.widget.tripDialerFull.advisorAuto', 'AUTO') + '</span>')
     + '</div>'
     + '<div class="tp-full-body-text">'
     + (dismissed.length > 0
-      ? _t(locale, 'dashboard.widget.tripPrepFull.advisorDismissed', 'You have dismissed {n} suggestion(s). Click Restore to review them again.', { n: dismissed.length })
-      : _t(locale, 'dashboard.widget.tripPrepFull.advisorRunning', 'All active rule engines are running. Suggestions adapt dynamically to live weather, gear checklist, and trip progress.'))
+      ? _t(locale, 'dashboard.widget.tripDialerFull.advisorDismissed', 'You have dismissed {n} suggestion(s). Click Restore to review them again.', { n: dismissed.length })
+      : _t(locale, 'dashboard.widget.tripDialerFull.advisorRunning', 'All active rule engines are running. Suggestions adapt dynamically to live weather, gear checklist, and trip progress.'))
     + '</div></div>';
 
-  var bodyEl = slotEl.querySelector('#at-insp-trip-prep-body');
+  var bodyEl = slotEl.querySelector('#at-insp-trip-dialer-body');
   if (bodyEl) bodyEl.innerHTML = section1Html + section2Html;
 
   var badgeText = phase === 'prep'
-    ? _t(locale, 'dashboard.widget.tripPrepFull.readyPct', pct + '% Ready', { pct: pct })
+    ? _t(locale, 'dashboard.widget.tripDialerFull.readyPct', pct + '% Ready', { pct: pct })
     : (phase === 'active'
-      ? _t(locale, 'dashboard.widget.tripPrepFull.onTrail', '🟢 On Trail')
-      : _t(locale, 'dashboard.widget.tripPrepFull.complete', '✅ Complete'));
-  setBind(slotEl, 'at-insp-trip-prep-badge', badgeText);
+      ? _t(locale, 'dashboard.widget.tripDialerFull.onTrail', '🟢 On Trail')
+      : _t(locale, 'dashboard.widget.tripDialerFull.complete', '✅ Complete'));
+  setBind(slotEl, 'at-insp-trip-dialer-badge', badgeText);
   var badge = slotEl.querySelector('.tp-full-badge');
   if (badge && badge.classList) {
     if (phase === 'prep' && pct < 100) badge.classList.add('tp-badge-warn');
@@ -596,22 +596,22 @@ function mountTripPrepFull(slotEl, props) {
     restoreBtn.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       _restoreDismissed();
-      mountTripPrepFull(slotEl, props);
+      mountTripDialerFull(slotEl, props);
     });
   }
 }
 
-function unmountTripPrepFull(slotEl) {
+function unmountTripDialerFull(slotEl) {
   if (slotEl) slotEl.innerHTML = '';
 }
 
 if (typeof window !== 'undefined') {
-  window.TripPrepFullTemplate = TEMPLATE;
-  window.mountTripPrepFull = mountTripPrepFull;
-  window.unmountTripPrepFull = unmountTripPrepFull;
+  window.TripDialerFullTemplate = TEMPLATE;
+  window.mountTripDialerFull = mountTripDialerFull;
+  window.unmountTripDialerFull = unmountTripDialerFull;
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-    window.WidgetRegistry.register('TripPrepFull', { mount: mountTripPrepFull, unmount: unmountTripPrepFull });
+    window.WidgetRegistry.register('TripDialerFull', { mount: mountTripDialerFull, unmount: unmountTripDialerFull });
   }
 }
 
-export { TEMPLATE, mountTripPrepFull, unmountTripPrepFull };
+export { TEMPLATE, mountTripDialerFull, unmountTripDialerFull };

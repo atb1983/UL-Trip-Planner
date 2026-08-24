@@ -1,5 +1,5 @@
 /**
- * TripPrepWidget.mjs — Adaptive Mission Guide & Trip Preparation Widget.
+ * TripDialerWidget.mjs — Adaptive Mission Guide & Trip Preparation Widget.
  * =====================================================================
  *
  * Implements the 4-state Mission Guide & Readiness Navigator (1:1 port of
@@ -14,11 +14,11 @@
  * plugin-gated AND data-gated smart suggestions and 1-tap mutations.
  *
  * Contract (unchanged):
- *   window.mountTripPrepWidget(slotEl, props) -> fills slot.innerHTML & wires events
+ *   window.mountTripDialerWidget(slotEl, props) -> fills slot.innerHTML & wires events
  *     props.draft: active designer draft object (or null)
  *     props.locale: 'en' | 'es' (default: detectLocale())
  *     props.span: 1 | 2 (optional, defaults to container-width detection)
- *   window.unmountTripPrepWidget(slotEl) -> clears slot & listeners
+ *   window.unmountTripDialerWidget(slotEl) -> clears slot & listeners
  *
  * Canonical rules (audit):
  *   - Design tokens only (var(--accent) / --success / --warning / --text-* / --radius-*).
@@ -766,7 +766,7 @@ function buildReadiness(draft, wData, gc, phase) {
 // Open inspector panel (shared by header button + card tap)
 function _openFullPanel() {
   if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-    try { window.globalOpenWidgetFullPanel('TripPrep'); } catch (_) {}
+    try { window.globalOpenWidgetFullPanel('TripDialer'); } catch (_) {}
   }
 }
 
@@ -788,7 +788,7 @@ function _wireCardInspectorClick(slotEl) {
 
 // ── Main Mount ───────────────────────────────────────────────────────────────
 
-function mountTripPrepWidget(slotEl, props) {
+function mountTripDialerWidget(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
   var locale = props.locale || detectLocale();
@@ -859,7 +859,7 @@ function mountTripPrepWidget(slotEl, props) {
 
   var gc = readGearChecklist();
   var gearPkd = gc.total > 0
-    ? _t(locale, 'dashboard.widget.tripPrep.gearPkd', gc.packed + '/' + gc.total + ' pkd', { packed: gc.packed, total: gc.total })
+    ? _t(locale, 'dashboard.widget.tripDialer.gearPkd', gc.packed + '/' + gc.total + ' pkd', { packed: gc.packed, total: gc.total })
     : '—';
   var needsAttention = Math.max(0, gc.total - gc.packed);
   var baseName = readHomeBaseName();
@@ -873,9 +873,9 @@ function mountTripPrepWidget(slotEl, props) {
   // request).
   var startPassed = isStartPassed(draft);
   var departs = '—';
-  if (startPassed) departs = _t(locale, 'dashboard.widget.tripPrep.startPassed', 'Start passed');
-  else if (d === 0) departs = _t(locale, 'dashboard.widget.tripPrep.departToday', 'Today');
-  else if (typeof d === 'number') departs = _t(locale, 'dashboard.widget.tripPrep.departDays', d + 'd left', { d: d });
+  if (startPassed) departs = _t(locale, 'dashboard.widget.tripDialer.startPassed', 'Start passed');
+  else if (d === 0) departs = _t(locale, 'dashboard.widget.tripDialer.departToday', 'Today');
+  else if (typeof d === 'number') departs = _t(locale, 'dashboard.widget.tripDialer.departDays', d + 'd left', { d: d });
 
   var trailhead = draft ? (draft.origin ? (draft.destination ? draft.origin + ' → ' + draft.destination : draft.origin) : (draft.destination || '—')) : '—';
   var milestone = '—';
@@ -899,23 +899,23 @@ function mountTripPrepWidget(slotEl, props) {
   // User request: the widget is branded Trip Dialer with the support-robot
   // SVG as its emoji (replaces the per-phase emoji icons). Phase-specific
   // titles (active/wrap) stay descriptive.
-  var headTitle = 'Trip Dialer', headTitleKey = 'dashboard.widget.tripPrep.title';
+  var headTitle = 'Trip Dialer', headTitleKey = 'dashboard.widget.tripDialer.title';
   var pill = '', pillClass = '';
   if (phase === 'idle') {
-    pill = _t(locale, 'dashboard.widget.tripPrep.idle', 'Idle');
+    pill = _t(locale, 'dashboard.widget.tripDialer.idle', 'Idle');
     pillClass = '';
   } else if (phase === 'prep') {
-    pill = _t(locale, 'dashboard.widget.tripPrep.readyPct', readiness.pct + '% Ready', { pct: readiness.pct });
+    pill = _t(locale, 'dashboard.widget.tripDialer.readyPct', readiness.pct + '% Ready', { pct: readiness.pct });
     pillClass = readiness.pct === 100 ? 'success' : 'warning';
   } else if (phase === 'active') {
     headTitle = 'Trail Companion · Day 1 Live';
-    headTitleKey = 'dashboard.widget.tripPrep.activeTitle';
-    pill = _t(locale, 'dashboard.widget.tripPrep.onTrail', '🟢 On Trail');
+    headTitleKey = 'dashboard.widget.tripDialer.activeTitle';
+    pill = _t(locale, 'dashboard.widget.tripDialer.onTrail', '🟢 On Trail');
     pillClass = 'accent tp-badge-pulse';
   } else {
     headTitle = 'Trip Debrief & Wrap-Up';
-    headTitleKey = 'dashboard.widget.tripPrep.wrapTitle';
-    pill = _t(locale, 'dashboard.widget.tripPrep.completed', 'Completed');
+    headTitleKey = 'dashboard.widget.tripDialer.wrapTitle';
+    pill = _t(locale, 'dashboard.widget.tripDialer.completed', 'Completed');
     pillClass = 'success';
   }
 
@@ -927,11 +927,11 @@ function mountTripPrepWidget(slotEl, props) {
     if (startPassed && !isSuggestionDismissed('start_time_passed')) {
       sugs.push({
         cls: 'tp-sug-warn', icon: '⏰', id: 'tp-sug-start-passed',
-        title: _t(locale, 'dashboard.widget.tripPrep.titleStartPassed', 'Departure Time Passed'),
-        html: _t(locale, 'dashboard.widget.tripPrep.sugStartPassed',
+        title: _t(locale, 'dashboard.widget.tripDialer.titleStartPassed', 'Departure Time Passed'),
+        html: _t(locale, 'dashboard.widget.tripDialer.sugStartPassed',
           'Trip start time has passed. Update your start date to continue.'),
-        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actUpdateStart', '⏰ Update Start'), actionId: 'tp-act-update-start',
-        action2Cls: 'tp-btn-action tp-btn-sec', action2Label: _t(locale, 'dashboard.widget.tripPrep.actEditDate', '🗓️ Edit Date'), action2Id: 'tp-act-sug-edit-date',
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actUpdateStart', '⏰ Update Start'), actionId: 'tp-act-update-start',
+        action2Cls: 'tp-btn-action tp-btn-sec', action2Label: _t(locale, 'dashboard.widget.tripDialer.actEditDate', '🗓️ Edit Date'), action2Id: 'tp-act-sug-edit-date',
         dismissId: 'tp-dsm-start-passed', rule: 'start_time_passed'
       });
     }
@@ -950,11 +950,11 @@ function mountTripPrepWidget(slotEl, props) {
         var _recH = findClearHour(wData, startHour, 6);
         sugs.push({
           cls: 'tp-sug-warn', icon: '🌤️', id: 'tp-sug-weather',
-          title: _t(locale, 'dashboard.widget.tripPrep.titleWeatherShift', 'Weather Window Shift'),
-          html: _t(locale, 'dashboard.widget.tripPrep.sugWeather',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleWeatherShift', 'Weather Window Shift'),
+          html: _t(locale, 'dashboard.widget.tripDialer.sugWeather',
             'Rain expected (' + Math.round(rain) + '%). Shift start or verify waterproof gear.',
             { time: _tH, pct: Math.round(rain) }),
-          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actShift', '⚡ Shift'), actionId: 'tp-act-shift',
+          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actShift', '⚡ Shift'), actionId: 'tp-act-shift',
           dismissId: 'tp-dsm-weather', rule: 'weather_shift',
           compare: { origHour: startHour, origRain: rain, recHour: _recH.hour, recRain: _recH.rain }
         });
@@ -974,16 +974,16 @@ function mountTripPrepWidget(slotEl, props) {
         var hasGear = isPluginEnabled('gearManager');
         sugs.push({
           cls: 'tp-sug-warn', icon: '❄️', id: 'tp-sug-freeze',
-          title: _t(locale, 'dashboard.widget.tripPrep.titleFreeze', 'Freezing Conditions'),
+          title: _t(locale, 'dashboard.widget.tripDialer.titleFreeze', 'Freezing Conditions'),
           html: hasGear
-            ? _t(locale, 'dashboard.widget.tripPrep.sugFreeze',
+            ? _t(locale, 'dashboard.widget.tripDialer.sugFreeze',
                 'Freezing conditions expected (' + Math.round(lowTemp) + '°C). Pack thermal insulation & sub-zero gear.',
                 { temp: Math.round(lowTemp) })
-            : _t(locale, 'dashboard.widget.tripPrep.sugFreezeAdvice',
+            : _t(locale, 'dashboard.widget.tripDialer.sugFreezeAdvice',
                 'Freezing conditions expected (' + Math.round(lowTemp) + '°C). <strong>Pack thermal insulation & sub-zero gear.</strong>',
                 { temp: Math.round(lowTemp) }),
           actionCls: hasGear ? 'tp-btn-action tp-btn-warn' : '',
-          actionLabel: hasGear ? _t(locale, 'dashboard.widget.tripPrep.actGear', '🎒 Check Gear') : '',
+          actionLabel: hasGear ? _t(locale, 'dashboard.widget.tripDialer.actGear', '🎒 Check Gear') : '',
           actionId: hasGear ? 'tp-act-gear' : '',
           dismissId: 'tp-dsm-freeze', rule: 'freezing_hazard'
         });
@@ -1005,16 +1005,16 @@ function mountTripPrepWidget(slotEl, props) {
         var hasHydration = isPluginEnabled('weather');
         sugs.push({
           cls: 'tp-sug-warn', icon: '☀️', id: 'tp-sug-heat',
-          title: _t(locale, 'dashboard.widget.tripPrep.titleHeat', 'High Heat Alert'),
+          title: _t(locale, 'dashboard.widget.tripDialer.titleHeat', 'High Heat Alert'),
           html: hasHydration
-            ? _t(locale, 'dashboard.widget.tripPrep.sugHeat',
+            ? _t(locale, 'dashboard.widget.tripDialer.sugHeat',
                 'High heat expected (' + Math.round(maxTemp) + '°C). Pack extra hydration & sun protection.',
                 { temp: Math.round(maxTemp) })
-            : _t(locale, 'dashboard.widget.tripPrep.sugHeatAdvice',
+            : _t(locale, 'dashboard.widget.tripDialer.sugHeatAdvice',
                 'High heat expected (' + Math.round(maxTemp) + '°C). <strong>Pack extra hydration & sun protection.</strong>',
                 { temp: Math.round(maxTemp) }),
           actionCls: hasHydration ? 'tp-btn-action tp-btn-warn' : '',
-          actionLabel: hasHydration ? _t(locale, 'dashboard.widget.tripPrep.actHydration', '💧 Hydration') : '',
+          actionLabel: hasHydration ? _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration') : '',
           // Dedicated id (NOT tp-act-water, which belongs to the active-phase
           // water_refill rule): each rule's action dismisses ITS OWN rule.
           actionId: hasHydration ? 'tp-act-hydrate' : '',
@@ -1030,11 +1030,11 @@ function mountTripPrepWidget(slotEl, props) {
           if (_scoreInfo && typeof _scoreInfo.score === 'number' && _scoreInfo.score < 60) {
             sugs.push({
               cls: 'tp-sug-warn', icon: '⚠️', id: 'tp-sug-score',
-              title: _t(locale, 'dashboard.widget.tripPrep.titleScore', 'Challenging Conditions'),
-              html: _t(locale, 'dashboard.widget.tripPrep.sugScoreHazard',
+              title: _t(locale, 'dashboard.widget.tripDialer.titleScore', 'Challenging Conditions'),
+              html: _t(locale, 'dashboard.widget.tripDialer.sugScoreHazard',
                 'Trip score ' + _scoreInfo.score + '/100 — challenging conditions. Consider a different day or route.',
                 { score: _scoreInfo.score }),
-              actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actAdjust', '🔄 Adjust'), actionId: 'tp-act-adjust',
+              actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actAdjust', '🔄 Adjust'), actionId: 'tp-act-adjust',
               dismissId: 'tp-dsm-score', rule: 'score_hazard'
             });
           }
@@ -1050,15 +1050,15 @@ function mountTripPrepWidget(slotEl, props) {
         var isHigh = prioNotes.high > 0;
         var pText = '';
         if (prioNotes.high > 0 && prioNotes.medium > 0) {
-          pText = _t(locale, 'dashboard.widget.tripPrep.sugNotesHighMed',
+          pText = _t(locale, 'dashboard.widget.tripDialer.sugNotesHighMed',
             '{h} high & {m} medium priority note(s) pending. Review before departure.',
             { h: prioNotes.high, m: prioNotes.medium });
         } else if (prioNotes.high > 0) {
-          pText = _t(locale, 'dashboard.widget.tripPrep.sugNotesHigh',
+          pText = _t(locale, 'dashboard.widget.tripDialer.sugNotesHigh',
             '{h} high-priority note(s) pending. Review before departure.',
             { h: prioNotes.high });
         } else {
-          pText = _t(locale, 'dashboard.widget.tripPrep.sugNotesMed',
+          pText = _t(locale, 'dashboard.widget.tripDialer.sugNotesMed',
             '{m} open note(s) to check before departure.',
             { m: prioNotes.medium });
         }
@@ -1067,11 +1067,11 @@ function mountTripPrepWidget(slotEl, props) {
           icon: isHigh ? '⚠️' : '📝',
           id: 'tp-sug-notes-prio',
           title: isHigh
-            ? _t(locale, 'dashboard.widget.tripPrep.titlePriorityNotesHigh', 'Important Notes')
-            : _t(locale, 'dashboard.widget.tripPrep.titlePriorityNotesMed', 'Pending Notes'),
+            ? _t(locale, 'dashboard.widget.tripDialer.titlePriorityNotesHigh', 'Important Notes')
+            : _t(locale, 'dashboard.widget.tripDialer.titlePriorityNotesMed', 'Pending Notes'),
           html: pText,
           actionCls: isHigh ? 'tp-btn-action tp-btn-warn' : 'tp-btn-action tp-btn-sec',
-          actionLabel: _t(locale, 'dashboard.widget.tripPrep.actReviewNotes', '📝 Review Notes'),
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewNotes', '📝 Review Notes'),
           actionId: 'tp-act-review-notes',
           dismissId: 'tp-dsm-notes-prio',
           rule: 'priority_notes',
@@ -1084,11 +1084,11 @@ function mountTripPrepWidget(slotEl, props) {
     if (!isSuggestionDismissed('pre_trip_check')) {
       sugs.push({
         cls: '', icon: '📋', id: 'tp-sug-docs',
-        title: _t(locale, 'dashboard.widget.tripPrep.titlePreTrip', 'Pre-Trip Preparation'),
-        html: _t(locale, 'dashboard.widget.tripPrep.sugPreTripCheck',
+        title: _t(locale, 'dashboard.widget.tripDialer.titlePreTrip', 'Pre-Trip Preparation'),
+        html: _t(locale, 'dashboard.widget.tripDialer.sugPreTripCheck',
           'Before you start: check documentation, permits/visa, and grab a physical map for offline use.'),
         actionCls: 'tp-btn-action tp-btn-sec',
-        actionLabel: _t(locale, 'dashboard.widget.tripPrep.actPreTripCheck', '📝 My Notes'),
+        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPreTripCheck', '📝 My Notes'),
         actionId: 'tp-act-docs',
         dismissId: 'tp-dsm-docs', rule: 'pre_trip_check'
       });
@@ -1097,9 +1097,9 @@ function mountTripPrepWidget(slotEl, props) {
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
       sugs.push({
         cls: '', icon: '🎒', id: 'tp-sug-gear',
-        title: _t(locale, 'dashboard.widget.tripPrep.titleGearPack', 'Gear Packing'),
-        html: _t(locale, 'dashboard.widget.tripPrep.sugGear', needsAttention + ' items remaining in checklist.', { n: needsAttention }),
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actPack', '⚡ Pack All (' + needsAttention + ')', { n: needsAttention }), actionId: 'tp-act-pack',
+        title: _t(locale, 'dashboard.widget.tripDialer.titleGearPack', 'Gear Packing'),
+        html: _t(locale, 'dashboard.widget.tripDialer.sugGear', needsAttention + ' items remaining in checklist.', { n: needsAttention }),
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPack', '⚡ Pack All (' + needsAttention + ')', { n: needsAttention }), actionId: 'tp-act-pack',
         dismissId: 'tp-dsm-gear', rule: 'gear_pack'
       });
     }
@@ -1112,10 +1112,10 @@ function mountTripPrepWidget(slotEl, props) {
       if (_sosCrew === 1 && !(_sosContact.name || _sosContact.phone)) {
         sugs.push({
           cls: 'tp-sug-warn', icon: '📡', id: 'tp-sug-sos',
-          title: _t(locale, 'dashboard.widget.tripPrep.titleSos', 'Satellite SOS'),
-          html: _t(locale, 'dashboard.widget.tripPrep.sugSos',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleSos', 'Satellite SOS'),
+          html: _t(locale, 'dashboard.widget.tripDialer.sugSos',
             'Solo trip without a satellite SOS contact. Configure an emergency contact.'),
-          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actSos', '📡 Configure SOS'), actionId: 'tp-act-sos',
+          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actSos', '📡 Configure SOS'), actionId: 'tp-act-sos',
           dismissId: 'tp-dsm-sos', rule: 'crew_sos'
         });
       }
@@ -1132,16 +1132,16 @@ function mountTripPrepWidget(slotEl, props) {
           if (_pn) _petNames.push(_pn);
         }
         var _petTxt = _petNames.length > 0
-          ? _t(locale, 'dashboard.widget.tripPrep.sugCrewPetsNamed',
+          ? _t(locale, 'dashboard.widget.tripDialer.sugCrewPetsNamed',
             '{names} {verb} on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.',
             { names: _petNames.join(', '), verb: _petNames.length > 1 ? 'are' : 'is' })
-          : _t(locale, 'dashboard.widget.tripPrep.sugCrewPets',
+          : _t(locale, 'dashboard.widget.tripDialer.sugCrewPets',
             'Your trail partner is on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.');
         sugs.push({
           cls: 'tp-sug-succ', icon: '🐕', id: 'tp-sug-pets',
-          title: _t(locale, 'dashboard.widget.tripPrep.titleCrewPets', 'Trail Partner Packing'),
+          title: _t(locale, 'dashboard.widget.tripDialer.titleCrewPets', 'Trail Partner Packing'),
           html: _petTxt,
-          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actCrew', '👥 Manage Crew'), actionId: 'tp-act-pets',
+          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCrew', '👥 Manage Crew'), actionId: 'tp-act-pets',
           dismissId: 'tp-dsm-pets', rule: 'crew_pets'
         });
       }
@@ -1153,13 +1153,13 @@ function mountTripPrepWidget(slotEl, props) {
       if (_humans.length >= 2) {
         sugs.push({
           cls: 'tp-sug-succ', icon: '👥', id: 'tp-sug-crew',
-          title: _t(locale, 'dashboard.widget.tripPrep.titleCrewSize', 'Crew Coordination'),
-          html: _t(locale, 'dashboard.widget.tripPrep.sugCrewSize',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleCrewSize', 'Crew Coordination'),
+          html: _t(locale, 'dashboard.widget.tripDialer.sugCrewSize',
             'Crew of {n} — scale water, food, and pack weight for everyone; confirm each member\u2019s gear and roles.',
             // Canonical count semantics (readCrewCount): the configured
             // humans ARE the crew total (floor 1).
             { n: _humans.length }),
-          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actCrew', '👥 Manage Crew'), actionId: 'tp-act-crew-size',
+          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCrew', '👥 Manage Crew'), actionId: 'tp-act-crew-size',
           dismissId: 'tp-dsm-crew-size', rule: 'crew_size'
         });
       }
@@ -1169,11 +1169,11 @@ function mountTripPrepWidget(slotEl, props) {
       var wind = peakWind(wData);
       sugs.push({
         cls: 'tp-sug-succ', icon: '🏕️', id: 'tp-sug-pitch',
-        title: _t(locale, 'dashboard.widget.tripPrep.titlePitch', 'Campsite Pitch'),
+        title: _t(locale, 'dashboard.widget.tripDialer.titlePitch', 'Campsite Pitch'),
         html: wind != null && wind > 20
-          ? _t(locale, 'dashboard.widget.tripPrep.sugPitchWind', 'Camp wind ' + wind + ' km/h. Check pitch angle.', { wind: wind })
-          : _t(locale, 'dashboard.widget.tripPrep.sugPitchVerify', 'Verify your campsite pitch before departure.'),
-        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actPitch', '🏕️ Check Pitch'), actionId: 'tp-act-pitch',
+          ? _t(locale, 'dashboard.widget.tripDialer.sugPitchWind', 'Camp wind ' + wind + ' km/h. Check pitch angle.', { wind: wind })
+          : _t(locale, 'dashboard.widget.tripDialer.sugPitchVerify', 'Verify your campsite pitch before departure.'),
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPitch', '🏕️ Check Pitch'), actionId: 'tp-act-pitch',
         dismissId: 'tp-dsm-pitch', rule: 'camp_pitch'
       });
     }
@@ -1188,11 +1188,11 @@ function mountTripPrepWidget(slotEl, props) {
           var isNew = lunarInfo.phaseName === 'New Moon';
           sugs.push({
             cls: 'tp-sug-succ', icon: isNew ? '✨' : '🌕', id: 'tp-sug-celestial',
-            title: _t(locale, 'dashboard.widget.tripPrep.titleCelestial', 'Celestial Outlook'),
+            title: _t(locale, 'dashboard.widget.tripDialer.titleCelestial', 'Celestial Outlook'),
             html: isNew
-              ? _t(locale, 'dashboard.widget.tripPrep.sugNewMoon', 'New Moon tonight — optimal dark skies for stargazing.')
-              : _t(locale, 'dashboard.widget.tripPrep.sugFullMoon', 'Full Moon tonight — bright moonlight along the route.'),
-            actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actCelestial', '🔭 Sky Outlook'), actionId: 'tp-act-celestial',
+              ? _t(locale, 'dashboard.widget.tripDialer.sugNewMoon', 'New Moon tonight — optimal dark skies for stargazing.')
+              : _t(locale, 'dashboard.widget.tripDialer.sugFullMoon', 'Full Moon tonight — bright moonlight along the route.'),
+            actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCelestial', '🔭 Sky Outlook'), actionId: 'tp-act-celestial',
             dismissId: 'tp-dsm-celestial', rule: 'celestial_event'
           });
         }
@@ -1204,11 +1204,11 @@ function mountTripPrepWidget(slotEl, props) {
       var mins = sunsetMinutes(wData);
       sugs.push({
         cls: 'tp-sug-warn', icon: '🌅', id: 'tp-sug-sunset',
-        title: _t(locale, 'dashboard.widget.tripPrep.titleSunset', 'Sunset Camp Pitch'),
+        title: _t(locale, 'dashboard.widget.tripDialer.titleSunset', 'Sunset Camp Pitch'),
         html: mins != null
-          ? _t(locale, 'dashboard.widget.tripPrep.sugSunset', 'Sunset in ' + mins + ' min. Check the camp pitch.', { min: mins })
-          : _t(locale, 'dashboard.widget.tripPrep.sugSunsetPlan', 'Plan the sunset camp pitch ahead.'),
-        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actCampPitch', '🏕️ Camp Pitch'), actionId: 'tp-act-sunset',
+          ? _t(locale, 'dashboard.widget.tripDialer.sugSunset', 'Sunset in ' + mins + ' min. Check the camp pitch.', { min: mins })
+          : _t(locale, 'dashboard.widget.tripDialer.sugSunsetPlan', 'Plan the sunset camp pitch ahead.'),
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCampPitch', '🏕️ Camp Pitch'), actionId: 'tp-act-sunset',
         dismissId: 'tp-dsm-sunset', rule: 'sunset_pitch'
       });
     }
@@ -1217,12 +1217,12 @@ function mountTripPrepWidget(slotEl, props) {
       var hasWaterHydration = isPluginEnabled('weather');
       sugs.push({
         cls: '', icon: '💧', id: 'tp-sug-water',
-        title: _t(locale, 'dashboard.widget.tripPrep.titleWater', 'Hydration Log'),
+        title: _t(locale, 'dashboard.widget.tripDialer.titleWater', 'Hydration Log'),
         html: hasWaterHydration
-          ? _t(locale, 'dashboard.widget.tripPrep.sugWater', 'Stay hydrated — log your next water refill.')
-          : _t(locale, 'dashboard.widget.tripPrep.sugWaterAdvice', 'Stay hydrated — <strong>log your next water refill.</strong>'),
+          ? _t(locale, 'dashboard.widget.tripDialer.sugWater', 'Stay hydrated — log your next water refill.')
+          : _t(locale, 'dashboard.widget.tripDialer.sugWaterAdvice', 'Stay hydrated — <strong>log your next water refill.</strong>'),
         actionCls: hasWaterHydration ? 'tp-btn-action' : '',
-        actionLabel: hasWaterHydration ? _t(locale, 'dashboard.widget.tripPrep.actHydration', '💧 Hydration') : '',
+        actionLabel: hasWaterHydration ? _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration') : '',
         actionId: hasWaterHydration ? 'tp-act-water' : '',
         dismissId: 'tp-dsm-water', rule: 'water_refill'
       });
@@ -1232,9 +1232,9 @@ function mountTripPrepWidget(slotEl, props) {
     if (isPluginEnabled('gearManager') && gc.total > 0 && !isSuggestionDismissed('dead_weight')) {
       sugs.push({
         cls: 'tp-sug-succ', icon: '⚖️', id: 'tp-sug-dead',
-        title: _t(locale, 'dashboard.widget.tripPrep.titleDeadWeight', 'Pack Debrief'),
-        html: _t(locale, 'dashboard.widget.tripPrep.sugDead', 'Review your packed gear for next trip.'),
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actReviewGear', '⚖️ Review Gear'), actionId: 'tp-act-dead',
+        title: _t(locale, 'dashboard.widget.tripDialer.titleDeadWeight', 'Pack Debrief'),
+        html: _t(locale, 'dashboard.widget.tripDialer.sugDead', 'Review your packed gear for next trip.'),
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewGear', '⚖️ Review Gear'), actionId: 'tp-act-dead',
         dismissId: 'tp-dsm-dead', rule: 'dead_weight'
       });
     }
@@ -1275,14 +1275,14 @@ function mountTripPrepWidget(slotEl, props) {
   if (phase === 'idle') {
     sugHtml = '<div class="tp-all-clear">'
       + '<span aria-hidden="true">✨</span>'
-      + '<span data-i18n="dashboard.widget.tripPrep.idleSubtitle">No active trip draft loaded. Open Trip Designer to begin.</span>'
+      + '<span data-i18n="dashboard.widget.tripDialer.idleSubtitle">No active trip draft loaded. Open Trip Designer to begin.</span>'
       + '</div>';
   } else if (totalSugs === 0) {
     if (phase === 'prep') {
       sugHtml = '';
     } else {
-      var clearKey = phase === 'active' ? 'dashboard.widget.tripPrep.allClearActive'
-        : 'dashboard.widget.tripPrep.allClearWrap';
+      var clearKey = phase === 'active' ? 'dashboard.widget.tripDialer.allClearActive'
+        : 'dashboard.widget.tripDialer.allClearWrap';
       var clearText = phase === 'active' ? 'Steady on trail. All systems nominal.'
         : 'Journey complete. Data synchronized with Lifetime Stats.';
       sugHtml = '<div class="tp-all-clear">'
@@ -1295,12 +1295,12 @@ function mountTripPrepWidget(slotEl, props) {
     var counterHtml = totalSugs > 1
       ? '<div class="tp-sug-nav">'
         + '<span class="tp-sug-counter">' + (currIdx + 1) + ' of ' + totalSugs + '</span>'
-        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-prev" title="' + _t(locale, 'dashboard.widget.tripPrep.prevAria', 'Previous suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.prevAria', 'Previous suggestion') + '">‹</button>'
-        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-next" title="' + _t(locale, 'dashboard.widget.tripPrep.nextAria', 'Next suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.nextAria', 'Next suggestion') + '">›</button>'
-        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '">✕</button>'
+        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-prev" title="' + _t(locale, 'dashboard.widget.tripDialer.prevAria', 'Previous suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.prevAria', 'Previous suggestion') + '">‹</button>'
+        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-next" title="' + _t(locale, 'dashboard.widget.tripDialer.nextAria', 'Next suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.nextAria', 'Next suggestion') + '">›</button>'
+        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '">✕</button>'
         + '</div>'
       : '<div class="tp-sug-nav">'
-        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '">✕</button>'
+        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '">✕</button>'
         + '</div>';
 
     // Departure-window comparison: when the weather suggestion is in compare
@@ -1310,29 +1310,29 @@ function mountTripPrepWidget(slotEl, props) {
     var actionsHtml;
     if (compareActive) {
       actionsHtml = '<div class="tp-sug-actions">'
-        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply" title="' + _t(locale, 'dashboard.widget.tripPrep.compare.apply', '⚡ Apply Recommended') + '">' + _t(locale, 'dashboard.widget.tripPrep.compare.apply', '⚡ Apply Recommended') + '</button>'
-        + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-compare-keep" title="' + _t(locale, 'dashboard.widget.tripPrep.compare.keep', 'Keep Original') + '">' + _t(locale, 'dashboard.widget.tripPrep.compare.keep', 'Keep Original') + '</button>'
+        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply" title="' + _t(locale, 'dashboard.widget.tripDialer.compare.apply', '⚡ Apply Recommended') + '">' + _t(locale, 'dashboard.widget.tripDialer.compare.apply', '⚡ Apply Recommended') + '</button>'
+        + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-compare-keep" title="' + _t(locale, 'dashboard.widget.tripDialer.compare.keep', 'Keep Original') + '">' + _t(locale, 'dashboard.widget.tripDialer.compare.keep', 'Keep Original') + '</button>'
         + '</div>';
     } else {
       actionsHtml = '<div class="tp-sug-actions">'
         + (sg.actionLabel && sg.actionId ? '<button type="button" class="' + sg.actionCls + '" id="' + sg.actionId + '">' + sg.actionLabel + '</button>' : '')
         + (sg.action2Label && sg.action2Id ? '<button type="button" class="' + sg.action2Cls + '" id="' + sg.action2Id + '">' + sg.action2Label + '</button>' : '')
-        + (totalSugs > 1 ? '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-sug-later" title="' + _t(locale, 'dashboard.widget.tripPrep.actLater', 'Maybe Later') + '">' + _t(locale, 'dashboard.widget.tripPrep.actLater', 'Maybe Later') + '</button>' : '')
+        + (totalSugs > 1 ? '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-sug-later" title="' + _t(locale, 'dashboard.widget.tripDialer.actLater', 'Maybe Later') + '">' + _t(locale, 'dashboard.widget.tripDialer.actLater', 'Maybe Later') + '</button>' : '')
         + '</div>';
     }
 
     var compareHtml = '';
     if (compareActive && sg.compare) {
       var _cmp = slotEl._tpCompare;
-      var _origTxt = _t(locale, 'dashboard.widget.tripPrep.compare.original', 'Original Start: {time} · {rain}% Rain',
+      var _origTxt = _t(locale, 'dashboard.widget.tripDialer.compare.original', 'Original Start: {time} · {rain}% Rain',
         { time: padHour(_cmp.origHour), rain: Math.round(_cmp.origRain) });
       var _recRainTxt = (_cmp.recRain == null)
-        ? _t(locale, 'dashboard.widget.tripPrep.compare.nodata', 'No data')
-        : (_cmp.recRain <= 0 ? _t(locale, 'dashboard.widget.tripPrep.compare.clear', 'Clear Skies') : Math.round(_cmp.recRain) + '% Rain');
-      var _recTxt = _t(locale, 'dashboard.widget.tripPrep.compare.recommended', 'Recommended Start: {time} · {rainText}',
+        ? _t(locale, 'dashboard.widget.tripDialer.compare.nodata', 'No data')
+        : (_cmp.recRain <= 0 ? _t(locale, 'dashboard.widget.tripDialer.compare.clear', 'Clear Skies') : Math.round(_cmp.recRain) + '% Rain');
+      var _recTxt = _t(locale, 'dashboard.widget.tripDialer.compare.recommended', 'Recommended Start: {time} · {rainText}',
         { time: padHour(_cmp.recHour), rainText: _recRainTxt });
       compareHtml = '<div class="tp-compare">'
-        + '<div class="tp-compare-title">' + _t(locale, 'dashboard.widget.tripPrep.compare.title', 'Departure Window Diff') + '</div>'
+        + '<div class="tp-compare-title">' + _t(locale, 'dashboard.widget.tripDialer.compare.title', 'Departure Window Diff') + '</div>'
         + '<div class="tp-compare-row tp-compare-orig">' + _origTxt + '</div>'
         + '<div class="tp-compare-row tp-compare-rec">' + _recTxt + '</div>'
         + '</div>';
@@ -1371,7 +1371,7 @@ function mountTripPrepWidget(slotEl, props) {
     if (startPassed) {
       whatsNextClass = 'tp-wn-warn';
       whatsNextIcon = '⏰';
-      whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextStart',
+      whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextStart',
         'What\u2019s next? Update your start date to continue.');
       whatsNextActionHtml = '<div class="tp-wn-actions">'
         + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-wn-start" title="Set trip start to now">⚡ Set to Now</button>'
@@ -1379,14 +1379,14 @@ function mountTripPrepWidget(slotEl, props) {
         + '</div>';
     } else if (needsAttention > 0) {
       whatsNextIcon = '🎒';
-      whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextGear',
+      whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextGear',
         'What\u2019s next? Pack {n} remaining gear item(s).', { n: needsAttention });
       whatsNextActionHtml = '<div class="tp-wn-actions">'
         + '<button type="button" class="tp-btn-action" id="tp-act-wn-pack" title="Pack all items">⚡ Pack All</button>'
         + '</div>';
     } else {
       whatsNextIcon = '🌤️';
-      whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextBrief',
+      whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextBrief',
         'What\u2019s next? Review the weather briefing and confirm your forecast.');
       // Hazard-review mode (hero CTA is warn-red "REVIEW HAZARDS &
       // CONTINUE"): the trip cannot be started until serious hazards are
@@ -1397,7 +1397,7 @@ function mountTripPrepWidget(slotEl, props) {
       var ctaMode = readCtaHazardMode();
       if (ctaMode.red) {
         whatsNextClass = 'tp-wn-warn tp-wn-stack';
-        var hazardsLabel = ctaMode.label || _t(locale, 'dashboard.widget.tripPrep.actReviewHazards', 'REVIEW HAZARDS & CONTINUE');
+        var hazardsLabel = ctaMode.label || _t(locale, 'dashboard.widget.tripDialer.actReviewHazards', 'REVIEW HAZARDS & CONTINUE');
         // Red CTA renders BELOW the "What's next?" text as a full-width row
         // (user request) — the single action in this mode.
         whatsNextActionHtml = '<div class="tp-wn-below">'
@@ -1406,28 +1406,28 @@ function mountTripPrepWidget(slotEl, props) {
       } else {
         whatsNextClass = 'tp-wn-succ';
         whatsNextActionHtml = '<div class="tp-wn-actions">'
-          + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-confirm-weather" title="' + _t(locale, 'dashboard.widget.tripPrep.actConfirmWeather', 'Confirm Forecast') + '">🌤️ ' + _t(locale, 'dashboard.widget.tripPrep.actConfirmWeather', 'Confirm Forecast') + '</button>'
-          + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripPrep.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripPrep.actStartTrip', 'Start Trip') + '</button>'
+          + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-confirm-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '">🌤️ ' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '</button>'
+          + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '</button>'
           + '</div>';
       }
     }
   } else if (phase === 'active') {
     whatsNextClass = 'tp-wn-succ';
     whatsNextIcon = '🥾';
-    whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextActive',
+    whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextActive',
       'What\u2019s next? Log route check-ins along the trail or finish your trip.');
     whatsNextActionHtml = '<div class="tp-wn-actions">'
-      + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripPrep.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripPrep.actCheckin', 'Check In') + '</button>'
-      + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripPrep.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripPrep.actFinishTrip', 'Finish Trip') + '</button>'
+      + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
+      + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
       + '</div>';
   } else if (phase === 'wrap') {
     whatsNextClass = 'tp-wn-succ';
     whatsNextIcon = '🏆';
-    whatsNext = _t(locale, 'dashboard.widget.tripPrep.whatsNextWrap',
+    whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextWrap',
       'What\u2019s next? View your trip debrief summary or start a new adventure.');
     whatsNextActionHtml = '<div class="tp-wn-actions">'
-      + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-summary" title="' + _t(locale, 'dashboard.widget.tripPrep.actViewSummary', 'View Summary') + '">📊 ' + _t(locale, 'dashboard.widget.tripPrep.actViewSummary', 'View Summary') + '</button>'
-      + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-newtrip" title="' + _t(locale, 'dashboard.widget.tripPrep.actNewTrip', 'New Trip') + '">🧭 ' + _t(locale, 'dashboard.widget.tripPrep.actNewTrip', 'New Trip') + '</button>'
+      + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-summary" title="' + _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary') + '">📊 ' + _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary') + '</button>'
+      + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-newtrip" title="' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '">🧭 ' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '</button>'
       + '</div>';
   }
   // The "What's next?" hint lives in the suggestion column (sibling of the
@@ -1452,23 +1452,23 @@ function mountTripPrepWidget(slotEl, props) {
   var trackerHtml = '';
   if (phase === 'idle') {
     trackerHtml = '<div class="tp-tracker-box"><div style="font-size:11px;color:var(--text-muted,#64748b);padding:6px 4px;text-align:center;">'
-      + _t(locale, 'dashboard.widget.tripPrep.idleTracker', 'Route, weather &amp; packing telemetry will appear here when a trip is planned.')
+      + _t(locale, 'dashboard.widget.tripDialer.idleTracker', 'Route, weather &amp; packing telemetry will appear here when a trip is planned.')
       + '</div></div>';
   } else if (phase === 'prep') {
     var weatherTxt = wData
-      ? (wData.current && wData.current.condition ? wData.current.condition : _t(locale, 'dashboard.widget.tripPrep.weatherLoaded', 'Loaded'))
+      ? (wData.current && wData.current.condition ? wData.current.condition : _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded'))
       : '—';
     // 🌤️ weather metric is tappable → Forecast full panel, but only when the
     // weather plugin is on (fails closed otherwise — no dead tap target).
     var weatherMetricHtml = '';
     if (isPluginEnabled('weather')) {
-      weatherMetricHtml = '<button type="button" class="tp-metric-item tp-metric-btn" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripPrep.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.weatherAria', 'Open weather forecast') + '"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + weatherTxt + '</strong></button>';
+      weatherMetricHtml = '<button type="button" class="tp-metric-item tp-metric-btn" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + weatherTxt + '</strong></button>';
     } else {
       weatherMetricHtml = '<div class="tp-metric-item"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + weatherTxt + '</strong></div>';
     }
     trackerHtml = '<div class="tp-tracker-box">'
       + '<div class="tp-bar-row">'
-      + '<div class="tp-bar-meta"><span data-i18n="dashboard.widget.tripPrep.readiness">Readiness</span>'
+      + '<div class="tp-bar-meta"><span data-i18n="dashboard.widget.tripDialer.readiness">Readiness</span>'
       + '<span class="tp-bar-val" data-bind="tp-progress-pct">' + readiness.pct + '%</span></div>'
       + '<div class="tp-bar"><i style="width:' + readiness.pct + '%;" data-bind="tp-progress-fill"></i></div>'
       + '</div>'
@@ -1486,7 +1486,7 @@ function mountTripPrepWidget(slotEl, props) {
     var _stopList = (draft && Array.isArray(draft.destinations))
       ? draft.destinations.filter(function (s) { return s != null && String(s).trim() !== ''; })
       : [];
-    pips.push({ label: (draft && draft.origin) || _t(locale, 'dashboard.widget.tripPrep.pipTrailhead', 'Trailhead'), state: 'done' });
+    pips.push({ label: (draft && draft.origin) || _t(locale, 'dashboard.widget.tripDialer.pipTrailhead', 'Trailhead'), state: 'done' });
     for (var s = 0; s < _stopList.length; s++) {
       pips.push({ label: String(_stopList[s]), state: '' });
     }
@@ -1496,7 +1496,7 @@ function mountTripPrepWidget(slotEl, props) {
     if (pips.length < 2) {
       // Degenerate draft (active but no destination at all): keep a readable
       // two-step shape (trailhead → camp) rather than a single dangling pip.
-      pips.push({ label: _t(locale, 'dashboard.widget.tripPrep.pipCamp', 'Camp'), state: '' });
+      pips.push({ label: _t(locale, 'dashboard.widget.tripDialer.pipCamp', 'Camp'), state: '' });
     }
     var _doneCount = 0;
     var pipHtml = '';
@@ -1507,7 +1507,7 @@ function mountTripPrepWidget(slotEl, props) {
       else if (p === 1) pip.state = 'current';
       else pip.state = '';
       if (pip.state === 'done') _doneCount++;
-      pipHtml += '<button type="button" class="tp-pip ' + pip.state + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripPrep.waypointAria', 'Waypoint {n}: {label}', { n: p + 1, label: pip.label })) + '">'
+      pipHtml += '<button type="button" class="tp-pip ' + pip.state + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointAria', 'Waypoint {n}: {label}', { n: p + 1, label: pip.label })) + '">'
         + '<span class="tp-pip-dot">' + (pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : '○') + '</span>'
         + '<span class="tp-pip-txt">' + _esc(pip.label) + '</span></button>';
     }
@@ -1544,30 +1544,30 @@ function mountTripPrepWidget(slotEl, props) {
   var toolsHtml = '';
   var linkHtml = '';
   if (phase === 'idle') {
-    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-designer"><span aria-hidden="true">✨</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolNewDraft', 'New Trip Draft') + '</button>';
-    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripPrep.statusIdle', 'Status: No active journey') + '</span>';
+    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-designer"><span aria-hidden="true">✨</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolNewDraft', 'New Trip Draft') + '</button>';
+    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripDialer.statusIdle', 'Status: No active journey') + '</span>';
   } else if (phase === 'prep') {
     toolsHtml = '';
-    if (isPluginEnabled('gearManager')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-gear"><span aria-hidden="true">🎒</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolGear', 'Gear') + '</button>';
-    if (isPluginEnabled('weather')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolWeather', 'Weather') + '</button>';
-    if (isPluginEnabled('pitch')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-pitch"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolPitch', 'Pitch') + '</button>';
+    if (isPluginEnabled('gearManager')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-gear"><span aria-hidden="true">🎒</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolGear', 'Gear') + '</button>';
+    if (isPluginEnabled('weather')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolWeather', 'Weather') + '</button>';
+    if (isPluginEnabled('pitch')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-pitch"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolPitch', 'Pitch') + '</button>';
     // Prep-phase footer link ("Ready to depart? View in Launch Briefing →")
     // removed (user request 2026-08): briefing access stays available via
     // the "What's next?" Confirm Forecast action + the 🌤️ Weather tool.
   } else if (phase === 'active') {
-    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-checkin"><span aria-hidden="true">📍</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolCheckin', 'Check-in') + '</button>'
-      + '<button type="button" class="tp-tool-btn" id="tp-tool-note"><span aria-hidden="true">📓</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolNote', 'Note') + '</button>'
-      + '<button type="button" class="tp-tool-btn" id="tp-tool-water"><span aria-hidden="true">💧</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolWater', 'Water') + '</button>';
-    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripPrep.linkOpen', 'Open') + ' <a id="tp-link-navigator">' + _t(locale, 'dashboard.widget.tripPrep.linkNavigator', 'Trail Navigator →') + '</a></span>';
+    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-checkin"><span aria-hidden="true">📍</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolCheckin', 'Check-in') + '</button>'
+      + '<button type="button" class="tp-tool-btn" id="tp-tool-note"><span aria-hidden="true">📓</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolNote', 'Note') + '</button>'
+      + '<button type="button" class="tp-tool-btn" id="tp-tool-water"><span aria-hidden="true">💧</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolWater', 'Water') + '</button>';
+    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripDialer.linkOpen', 'Open') + ' <a id="tp-link-navigator">' + _t(locale, 'dashboard.widget.tripDialer.linkNavigator', 'Trail Navigator →') + '</a></span>';
   } else {
-    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-export"><span aria-hidden="true">📤</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolExport', 'Export GPX') + '</button>'
-      + '<button type="button" class="tp-tool-btn" id="tp-tool-journal"><span aria-hidden="true">📓</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolJournal', 'Journal') + '</button>';
-    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripPrep.linkOpen', 'Open') + ' <a id="tp-link-wrap">' + _t(locale, 'dashboard.widget.tripPrep.linkWrap', 'Trip Wrap Hub →') + '</a></span>';
+    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-export"><span aria-hidden="true">📤</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolExport', 'Export GPX') + '</button>'
+      + '<button type="button" class="tp-tool-btn" id="tp-tool-journal"><span aria-hidden="true">📓</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolJournal', 'Journal') + '</button>';
+    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripDialer.linkOpen', 'Open') + ' <a id="tp-link-wrap">' + _t(locale, 'dashboard.widget.tripDialer.linkWrap', 'Trip Wrap Hub →') + '</a></span>';
   }
 
   // ── Assemble template ──
   var tmpl = '<style>' + TP_CSS + '</style>'
-    + '<div class="widget trip-prep-widget tp-widget-shell ' + spanClass + '" role="region" aria-labelledby="tp-title">'
+    + '<div class="widget trip-dialer-widget tp-widget-shell ' + spanClass + '" role="region" aria-labelledby="tp-title">'
     + '<div class="w-h">'
     + '<span class="w-emoji" aria-hidden="true"><img class="w-emoji-img" src="assets/support robot.svg" alt="" draggable="false"></span>'
     + '<span class="w-title" id="tp-title" data-i18n="' + headTitleKey + '">' + headTitle + '</span>'
@@ -1585,8 +1585,8 @@ function mountTripPrepWidget(slotEl, props) {
     + '<div style="display:none;" data-bind="tp-active-name">' + trailhead + '</div>'
     + '<div style="display:none;" data-bind="tp-trailhead">' + trailhead + '</div>'
     + '<div style="display:none;" data-bind="tp-milestone">' + milestone + '</div>'
-    + '<div style="display:none;" data-bind="tp-base">' + _t(locale, 'dashboard.widget.tripPrep.base', 'Base: {name}', { name: baseName || '—' }) + '</div>'
-    + '<div style="display:none;" data-bind="tp-day">' + (phase === 'active' ? _t(locale, 'dashboard.widget.tripPrep.day', 'Day {n}', { n: 1 }) : phase) + '</div>'
+    + '<div style="display:none;" data-bind="tp-base">' + _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }) + '</div>'
+    + '<div style="display:none;" data-bind="tp-day">' + (phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase) + '</div>'
     + '</div>';
 
   slotEl.innerHTML = applyI18n(tmpl, locale);
@@ -1609,8 +1609,8 @@ function mountTripPrepWidget(slotEl, props) {
   setBind(slotEl, 'tp-pace', (phase === 'active') ? paceTxt : '—');
   setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
   setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
-  setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripPrep.base', 'Base: {name}', { name: baseName || '—' }));
-  setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripPrep.day', 'Day {n}', { n: 1 }) : phase);
+  setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
+  setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);
 
   var fillEl = slotEl.querySelector('[data-bind="tp-progress-fill"]');
   if (fillEl && fillEl.style) fillEl.style.width = readiness.pct + '%';
@@ -1636,7 +1636,7 @@ function mountTripPrepWidget(slotEl, props) {
   wireById('tp-act-shift', function () {
     var sg = sugs[currIdx] || {};
     slotEl._tpCompare = (sg.compare && typeof sg.compare === 'object') ? sg.compare : null;
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-act-compare-apply', function () {
     var cmp = slotEl._tpCompare;
@@ -1644,13 +1644,13 @@ function mountTripPrepWidget(slotEl, props) {
   });
   wireById('tp-act-compare-keep', function () {
     slotEl._tpCompare = null;
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
 
   wireById('tp-dsm-weather', function () {
     slotEl._tpCompare = null;
     dismissSuggestionId('weather_shift');
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
 
   // celestial_event → open celestial full panel
@@ -1663,9 +1663,9 @@ function mountTripPrepWidget(slotEl, props) {
         window.globalOpenWidgetFullPanel('Celestial');
       }
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-celestial', function () { dismissSuggestionId('celestial_event'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-celestial', function () { dismissSuggestionId('celestial_event'); mountTripDialerWidget(slotEl, props); });
 
   // crew_sos → open User Profile → Emergency Contact (same seam as the hero
   // SOS chip's setup flow, _atOpenEmergencySetup in ActiveTripView).
@@ -1675,7 +1675,7 @@ function mountTripPrepWidget(slotEl, props) {
       if (typeof window !== 'undefined' && window.globalRightInspector &&
           typeof window.globalRightInspector.mountPanel === 'function') {
         if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) {
-          mountTripPrepWidget(slotEl, props);
+          mountTripDialerWidget(slotEl, props);
           return;
         }
       }
@@ -1683,9 +1683,9 @@ function mountTripPrepWidget(slotEl, props) {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('Profile');
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-sos', function () { dismissSuggestionId('crew_sos'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-sos', function () { dismissSuggestionId('crew_sos'); mountTripDialerWidget(slotEl, props); });
 
   // Crew suggestions (crew_pets / crew_size) → open the Crew panel (the
   // rail's canonical right-inspector seam; same mountPanel mechanism the
@@ -1696,17 +1696,17 @@ function mountTripPrepWidget(slotEl, props) {
       if (typeof window !== 'undefined' && window.globalRightInspector &&
           typeof window.globalRightInspector.mountPanel === 'function') {
         if (window.globalRightInspector.mountPanel('crew')) {
-          mountTripPrepWidget(slotEl, props);
+          mountTripDialerWidget(slotEl, props);
           return;
         }
       }
     } catch (_) {}
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   }
   wireById('tp-act-pets', function () { openCrewPanel('crew_pets'); });
-  wireById('tp-dsm-pets', function () { dismissSuggestionId('crew_pets'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-pets', function () { dismissSuggestionId('crew_pets'); mountTripDialerWidget(slotEl, props); });
   wireById('tp-act-crew-size', function () { openCrewPanel('crew_size'); });
-  wireById('tp-dsm-crew-size', function () { dismissSuggestionId('crew_size'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-crew-size', function () { dismissSuggestionId('crew_size'); mountTripDialerWidget(slotEl, props); });
 
   function openTripDesigner() {
     if (typeof document !== 'undefined') {
@@ -1771,9 +1771,9 @@ function mountTripPrepWidget(slotEl, props) {
   wireById('tp-act-update-start', function () {
     setStartDateToNow();
     dismissSuggestionId('start_time_passed');
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-start-passed', function () { dismissSuggestionId('start_time_passed'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-start-passed', function () { dismissSuggestionId('start_time_passed'); mountTripDialerWidget(slotEl, props); });
 
   // start_time_passed suggestion: second action routes straight to the Trip
   // Designer (mirrors the whatsNext "🗓️ Edit Date" deep link).
@@ -1785,7 +1785,7 @@ function mountTripPrepWidget(slotEl, props) {
   wireById('tp-act-wn-start', function () {
     setStartDateToNow();
     dismissSuggestionId('start_time_passed');
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
 
   wireById('tp-act-wn-designer', function () {
@@ -1814,7 +1814,7 @@ function mountTripPrepWidget(slotEl, props) {
       }
     } catch (_) {}
     dismissSuggestionId('gear_pack');
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
 
   wireById('tp-act-wn-confirm-weather', function () {
@@ -1883,7 +1883,7 @@ function mountTripPrepWidget(slotEl, props) {
         }
       }
     } catch (_) {}
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
 
   wireById('tp-act-wn-summary', function () {
@@ -1906,9 +1906,9 @@ function mountTripPrepWidget(slotEl, props) {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('Notes');
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-notes-prio', function () { dismissSuggestionId('priority_notes'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-notes-prio', function () { dismissSuggestionId('priority_notes'); mountTripDialerWidget(slotEl, props); });
 
   // pre_trip_check → open My Notes so the user can jot the paperwork list
   wireById('tp-act-docs', function () {
@@ -1916,9 +1916,9 @@ function mountTripPrepWidget(slotEl, props) {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('Notes');
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-docs', function () { dismissSuggestionId('pre_trip_check'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-docs', function () { dismissSuggestionId('pre_trip_check'); mountTripDialerWidget(slotEl, props); });
 
   // score_hazard → open Trip Designer to adjust route or day
   wireById('tp-act-adjust', function () {
@@ -1928,9 +1928,9 @@ function mountTripPrepWidget(slotEl, props) {
     } else if (typeof window !== 'undefined' && typeof window.globalReturnToDashboard === 'function') {
       window.globalReturnToDashboard();
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-score', function () { dismissSuggestionId('score_hazard'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-score', function () { dismissSuggestionId('score_hazard'); mountTripDialerWidget(slotEl, props); });
 
   // freezing_hazard Check Gear → open GearPack panel
   wireById('tp-act-gear', function () {
@@ -1938,9 +1938,9 @@ function mountTripPrepWidget(slotEl, props) {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('GearPack');
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-freeze', function () { dismissSuggestionId('freezing_hazard'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-freeze', function () { dismissSuggestionId('freezing_hazard'); mountTripDialerWidget(slotEl, props); });
 
   // gear pack → mark all checklist items packed
   wireById('tp-act-pack', function () {
@@ -1961,10 +1961,10 @@ function mountTripPrepWidget(slotEl, props) {
         }
       }
     } catch (_) {}
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
 
-  wireById('tp-dsm-gear', function () { dismissSuggestionId('gear_pack'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-gear', function () { dismissSuggestionId('gear_pack'); mountTripDialerWidget(slotEl, props); });
 
   function openPitchPanel() {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
@@ -1975,13 +1975,13 @@ function mountTripPrepWidget(slotEl, props) {
   }
 
   wireById('tp-act-pitch', function () {
-    dismissSuggestionId('camp_pitch'); openPitchPanel(); mountTripPrepWidget(slotEl, props);
+    dismissSuggestionId('camp_pitch'); openPitchPanel(); mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-pitch', function () { dismissSuggestionId('camp_pitch'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-pitch', function () { dismissSuggestionId('camp_pitch'); mountTripDialerWidget(slotEl, props); });
   wireById('tp-act-sunset', function () {
-    dismissSuggestionId('sunset_pitch'); openPitchPanel(); mountTripPrepWidget(slotEl, props);
+    dismissSuggestionId('sunset_pitch'); openPitchPanel(); mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-sunset', function () { dismissSuggestionId('sunset_pitch'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-sunset', function () { dismissSuggestionId('sunset_pitch'); mountTripDialerWidget(slotEl, props); });
 
   // heat_hazard → open the Hydration Tracker and dismiss the HEAT rule
   // (separate id from water_refill's tp-act-water, so the heat card resolves
@@ -1991,46 +1991,46 @@ function mountTripPrepWidget(slotEl, props) {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('Hydration');
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-heat', function () { dismissSuggestionId('heat_hazard'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-heat', function () { dismissSuggestionId('heat_hazard'); mountTripDialerWidget(slotEl, props); });
 
   wireById('tp-act-water', function () {
     dismissSuggestionId('water_refill');
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('Hydration');
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-water', function () { dismissSuggestionId('water_refill'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-water', function () { dismissSuggestionId('water_refill'); mountTripDialerWidget(slotEl, props); });
 
   wireById('tp-act-dead', function () {
     dismissSuggestionId('dead_weight');
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('GearPack');
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-dsm-dead', function () { dismissSuggestionId('dead_weight'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-dsm-dead', function () { dismissSuggestionId('dead_weight'); mountTripDialerWidget(slotEl, props); });
 
   // Suggestion Carousel navigation (1-by-1 focused view)
   wireById('tp-sug-prev', function () {
     var cur = (typeof slotEl._tpSugIndex === 'number') ? slotEl._tpSugIndex : 0;
     var len = sugs.length || 1;
     slotEl._tpSugIndex = (cur - 1 + len) % len;
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-sug-next', function () {
     var cur = (typeof slotEl._tpSugIndex === 'number') ? slotEl._tpSugIndex : 0;
     var len = sugs.length || 1;
     slotEl._tpSugIndex = (cur + 1) % len;
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-sug-later', function () {
     var cur = (typeof slotEl._tpSugIndex === 'number') ? slotEl._tpSugIndex : 0;
     var len = sugs.length || 1;
     slotEl._tpSugIndex = (cur + 1) % len;
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   });
 
   // Footer tools
@@ -2128,7 +2128,7 @@ function mountTripPrepWidget(slotEl, props) {
       }
     } catch (_) {}
     dismissSuggestionId('weather_shift');
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   }
 
   // Set up live timer so readiness and startPassed update live as time passes
@@ -2140,7 +2140,7 @@ function mountTripPrepWidget(slotEl, props) {
           if (slotEl._tpTimer) { try { clearInterval(slotEl._tpTimer); } catch (_) {} slotEl._tpTimer = null; }
           return;
         }
-        mountTripPrepWidget(slotEl, props);
+        mountTripDialerWidget(slotEl, props);
       }, 30000);
     }
   }
@@ -2155,7 +2155,7 @@ function _wireLiveSync(slotEl, props) {
       _cleanupLiveSync(slotEl);
       return;
     }
-    mountTripPrepWidget(slotEl, props);
+    mountTripDialerWidget(slotEl, props);
   };
 
   var onStorage = function (e) {
@@ -2206,11 +2206,11 @@ function _cleanupLiveSync(slotEl) {
   slotEl.__tpStorageHandler = null;
 }
 
-function refreshTripPrepWidget(slotEl, props) {
-  mountTripPrepWidget(slotEl, props);
+function refreshTripDialerWidget(slotEl, props) {
+  mountTripDialerWidget(slotEl, props);
 }
 
-function unmountTripPrepWidget(slotEl) {
+function unmountTripDialerWidget(slotEl) {
   if (slotEl) {
     if (slotEl._tpTimer) {
       try { clearInterval(slotEl._tpTimer); } catch (_) {}
@@ -2231,14 +2231,14 @@ function unmountTripPrepWidget(slotEl) {
 }
 
 if (typeof window !== 'undefined') {
-  window.mountTripPrepWidget = mountTripPrepWidget;
-  window.refreshTripPrepWidget = refreshTripPrepWidget;
-  window.unmountTripPrepWidget = unmountTripPrepWidget;
+  window.mountTripDialerWidget = mountTripDialerWidget;
+  window.refreshTripDialerWidget = refreshTripDialerWidget;
+  window.unmountTripDialerWidget = unmountTripDialerWidget;
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-    window.WidgetRegistry.register('TripPrep', {
-      mount: mountTripPrepWidget,
-      refresh: refreshTripPrepWidget,
-      unmount: unmountTripPrepWidget
+    window.WidgetRegistry.register('TripDialer', {
+      mount: mountTripDialerWidget,
+      refresh: refreshTripDialerWidget,
+      unmount: unmountTripDialerWidget
     });
   }
 }

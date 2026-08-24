@@ -305,6 +305,14 @@
     margin-top: auto;
     margin-bottom: auto;
   }
+  /* The demo-badge slot is an inline span; make it a flex container so
+     the .plugin-demo-badge inside centers vertically on the slot's line
+     box instead of sitting on the baseline (user report: not centred). */
+  .td-env-demo-badge {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+  }
 
   /* ── v2: Freshness + location card (merged component) ───────
      A compact two-row panel: status line (dot + freshness text + refresh)
@@ -1586,8 +1594,11 @@
     padding-bottom: 0;
   }
 
+  /* Layout only — the tile visual (gradient/border/glow/size) is the
+     canonical .hero-icon primitive in src/styles/Styles.html; the world
+     robot SVG rides inside as .td-peak-img. */
   .designer-card .peak {
-    font-size: 28px;
+    font-size: 0;
     line-height: 1;
   }
 
@@ -1669,7 +1680,7 @@
     white-space: nowrap;
   }
   .td-hero-start-count[hidden] { display: none; }
-  .td-peak-img { width: 80px; height: 80px; object-fit: contain; }
+  .td-peak-img { width: 34px; height: 34px; object-fit: contain; }
   .td-hero-start-day {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
@@ -7539,6 +7550,12 @@
     'designer.env.rain.na': { en: 'n/a', es: 'n/d' },
     'designer.env.recDepartLabel': { en: 'Recommended start', es: 'Inicio recomendado' },
     'designer.env.recArriveLabel': { en: 'Recommended return', es: 'Regreso recomendado' },
+    // Day context on the recommended-start/return pills: when the safest
+    // window lands on a later calendar day (e.g. "too late today — wait for
+    // tomorrow's sunrise") the pill value appends the relative day so the
+    // user knows which day the time applies to.
+    'designer.env.day.tomorrow': { en: 'tomorrow', es: 'mañana' },
+    'designer.env.day.inDays': { en: 'in {n} days', es: 'en {n} días' },
     // Demo strategy (docs/widget-readiness-demo-strategy.md): the Conditions
     // Preview shows a Demo badge + setup notice when the weather plugin is
     // off or no OpenWeather key is configured.

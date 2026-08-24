@@ -2944,6 +2944,49 @@ async function runTests() {
       'past-start guard: designer.badge.pastStart has EN + ES in the HTML dict');
   });
 
+  // Regression (user report): the 'Fix' button on a past start showed a
+  // toast but never really fixed the trip. Every Fix surface must route
+  // through tdFixPastStart, which updates the canonical state store
+  // (tdStateStore.batch — the old tdSetState seam never existed), persists
+  // the draft, and refreshes all surfaces. Assert the hero Fix button
+  // actually moves the start into the future + persists the draft.
+  await tester.group('past-start fix button: sets a future start + persists the draft', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    const toasts = [];
+    sb.win.globalShowToast = function (msg, kind) { toasts.push({ msg: String(msg), kind: kind }); };
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = new Date(Date.now() - 3600000).toISOString();
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    // The hero Fix button must exist + be wired (tdRefreshWhenSummary).
+    const heroFix = sb.canvas.querySelector('#td-hero-fix-past');
+    t.assert(heroFix !== null, 'past-start fix: hero Fix button present');
+    t.assert(heroFix && (heroFix._clickHandlers.click || []).length > 0,
+      'past-start fix: hero Fix button is wired to a click handler');
+    const before = Date.parse(st.startDate);
+    (heroFix._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const after = Date.parse(st.startDate);
+    t.assert(before < Date.now() && after > Date.now() - 1000,
+      'past-start fix: startDate moved from the past to now (' + new Date(after).toISOString() + ')');
+    const draft = sb.win.localStorage.getItem('td_shell_designer_draft');
+    const draftObj = draft ? JSON.parse(draft) : null;
+    t.assert(draftObj && draftObj.startDate && Date.parse(draftObj.startDate) > Date.now() - 1000,
+      'past-start fix: draft persisted with the future start');
+    t.assert(draftObj && draftObj.startSource === 'now',
+      'past-start fix: draft marks the start as now-sourced');
+    t.assert(toasts.length > 0 && /Start time set to/.test(toasts[0].msg),
+      'past-start fix: success toast shown with the new time');
+  });
+
   // Group 23b6 — Range picker past-start clamp (user request): the
   // 📐 Start & End timeline starts at today-midnight, so it can offer
   // earlier-today starts. tdApplyInlineRange clamps a past confirmed start
@@ -4036,6 +4079,69 @@ async function runTests() {
       'arrive pill tap → startDate = recommended return ISO (got ' + st.startDate + ')');
     t.assert(heroTime && heroTime.textContent === String(recArriveIso).slice(11, 16),
       'hero start time reflects the applied recommended return (got ' + (heroTime && heroTime.textContent) + ')');
+  });
+
+  // Group 15b2b — Recommended-start/return pills carry the relative DAY
+  // when the window lands on a later calendar day (user request: "it is
+  // recommending time and departure but for tomorrow, we need to mention
+  // this to the user"). The recommended start rolls to TOMORROW's sunrise
+  // when it's already too late today (tdRecommendedStartInfo), so a bare
+  // "06:57" would silently point at the wrong day. Today stays suffix-free
+  // (the plain time is unambiguous); tomorrow / in-2-days / the date are
+  // appended to the pill value + mirrored in the aria-label.
+  await tester.group('Conditions Preview: recommend pills show the relative day', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const dayDiff = (iso) => {
+      const d = new Date(iso);
+      const now = new Date();
+      return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() -
+        new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+    };
+
+    // (a) Pure helper: today / invalid → '' (no suffix), tomorrow / in-2-days
+    //     → the relative words, matching the i18n vocabulary.
+    const rel = sb.sandbox.tdEnvRelativeDayLabel;
+    t.assert(rel && typeof rel === 'function', 'relative-day helper exists');
+    t.assert(rel(sb.sandbox.tdFormatDateToISO(new Date())) === '',
+      'today → no day suffix (bare time is unambiguous)');
+    t.assert(rel('garbage') === '', 'invalid date → no suffix');
+    t.assert(rel(sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 86400000))) === 'tomorrow',
+      'tomorrow → "tomorrow"');
+    t.assert(rel(sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 2 * 86400000))) === 'in 2 days',
+      'in 2 days → "in 2 days"');
+
+    // (b) Integration: start tomorrow → the depart pill value carries
+    //     " · tomorrow" after the HH:MM, and the aria-label mirrors it.
+    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 86400000));
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const recStartIso = sb.sandbox.tdRecommendedStartInfo(st).iso;
+    t.assert(dayDiff(recStartIso) === 1,
+      'precondition: recommended start for a tomorrow base lands tomorrow (got diff ' + dayDiff(recStartIso) + ')');
+    const departPill = sb.canvas.querySelector('#td-env-pill-depart');
+    const departVal = departPill && departPill.querySelector('[data-bind="env-best-depart"]');
+    t.assert(departVal && String(departVal.textContent).split(' · ')[0].length === 5 &&
+      String(departVal.textContent).indexOf(' · tomorrow') !== -1,
+      'depart pill shows HH:MM · tomorrow (got "' + (departVal && departVal.textContent) + '")');
+    t.assert(departPill && departPill.getAttribute('aria-label').indexOf('tomorrow') !== -1,
+      'depart pill aria-label mentions tomorrow (got "' + (departPill && departPill.getAttribute('aria-label')) + '")');
+
+    // (c) The return pill mirrors its own day (tomorrow + recommended
+    //     duration → tomorrow or in 2 days, never a bare time).
+    const recDur = sb.sandbox.tdRecommendedDurationInfo(st);
+    const recArriveIso = sb.sandbox.tdFormatDateToISO(
+      new Date(new Date(recStartIso).getTime() + recDur.days * 86400000));
+    const arriveDiff = dayDiff(recArriveIso);
+    const expectedSuffix = arriveDiff === 1 ? 'tomorrow' : 'in 2 days';
+    const arrivePill = sb.canvas.querySelector('#td-env-pill-arrive');
+    const arriveVal = arrivePill && arrivePill.querySelector('[data-bind="env-best-arrive"]');
+    t.assert(arriveVal && String(arriveVal.textContent).indexOf(' · ' + expectedSuffix) !== -1,
+      'arrive pill shows the relative day for its return date (got "' + (arriveVal && arriveVal.textContent) + '")');
+    t.assert(arrivePill && arrivePill.getAttribute('aria-label').indexOf(expectedSuffix) !== -1,
+      'arrive pill aria-label mirrors the return day');
   });
 
   // Group 15b3 — Quick Risks chips: each derived advisory renders as a

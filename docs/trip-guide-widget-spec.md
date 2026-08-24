@@ -1,12 +1,14 @@
 # Trip Guide & Mission Navigator — Specification & Behavior
 
-**Document Status:** Living specification (re-synced 2026-08-23 to the shipped implementation)
-**Mockup Reference:** [`proposal/trip_guide_companion_mockup.html`](../proposal/trip_guide_companion_mockup.html) (1:1 port, audited 2026-08-22)
+**Document Status:** Living specification (re-synced 2026-08-24 to the shipped implementation)
+**Mockup References:**
+- [`proposal/trip_guide_companion_mockup.html`](../proposal/trip_guide_companion_mockup.html) — Active-Trip TripDialerWidget (1-Slot & 2-Slot, audited 2026-08-22)
+- [`proposal/trip_guide_dashboard_v2_mockup.html`](../proposal/trip_guide_dashboard_v2_mockup.html) — Dashboard v2 TripDialerWidget (onboarding/data-gap suggestions, new 2026-08-24)**
 **Target Files:**
-- Focus Widget: `src/views/widgets/TripPrepWidget.mjs` (adaptive 1-Slot Compact & 2-Slot Wide variants)
-- Inspector Panel: `src/views/widgets/TripPrepFullWidget.mjs` (right-inspector Full variant)
+- Focus Widget: `src/views/widgets/TripDialerWidget.mjs` (adaptive 1-Slot Compact & 2-Slot Wide variants)
+- Inspector Panel: `src/views/widgets/TripDialerFullWidget.mjs` (right-inspector Full variant)
 - Rule Engine: co-located inside the widget modules (see §9 — window-attached modules by contract, rule matrix lives inline)
-- Metadata & Catalogue: `src/widgets/widget-catalogue.mjs`, `src/views/widgets/WidgetCatalogue.mjs`
+   - Metadata & Catalogue: `src/widgets/widget-catalogue.mjs`, `src/views/widgets/WidgetCatalogue.mjs` (Active-Trip v1) / `src/views/DashboardView.mjs` (Dashboard v2 mounting via `WidgetRegistry.mountSlots`)
 
 ---
 
@@ -263,7 +265,7 @@ When multiple triggers fire simultaneously, suggestions sort deterministically b
 
 ### 6.1 Compact Card vs. Expanded Sheet
 - **Compact Widget Card:** Renders the unified aggregate progress bar (`pct%`), the top status badge pill (`Idle` | `N% Ready` | `🟢 On Trail` | `Completed`), and the interactive suggestion carousel/actions/dismissal.
-- **Expanded Right-Inspector Sheet (`TripPrepFullWidget`):** The **read-only readiness breakdown + drill-down hub** (see §11). Renders the granular 5-Pillar checklist breakdown (`Route & Timing`, `Weather Window`, `Gear Checklist`, `Campsite Pitch`, `Crew & SOS`), phase-aware sections, and — for every **undone** pillar — a real button that drills into the surface that resolves it. No dead checkboxes: status is a static ✓/○/– marker, never a fake toggle.
+- **Expanded Right-Inspector Sheet (`TripDialerFullWidget`):** The **read-only readiness breakdown + drill-down hub** (see §11). Renders the granular 5-Pillar checklist breakdown (`Route & Timing`, `Weather Window`, `Gear Checklist`, `Campsite Pitch`, `Crew & SOS`), phase-aware sections, and — for every **undone** pillar — a real button that drills into the surface that resolves it. No dead checkboxes: status is a static ✓/○/– marker, never a fake toggle.
 
 ### 6.2 Mathematical Invariant Rule
 The 5-Pillar readiness model evaluates:
@@ -319,9 +321,9 @@ The 5-Pillar readiness model evaluates:
 - **Design tokens only:** `var(--accent)`, `var(--success)`, `var(--warning)`, `var(--text-*)`, `var(--radius-*)`, Outfit/Inter/JetBrains Mono.
 - **Shared card contract:** Shell conforms to `.widget`/`--widget-card-bg` system with the shared top-accent line (no custom `::before` override).
 - **No inline `onclick`:** All interactions wired via `addEventListener` after DOM mount.
-- **i18n:** Every user-facing string goes through `window.globalT` / `window.i18nDict` with EN + ES entries (`dashboard.widget.tripPrep.*`, `dashboard.widget.tripPrepFull.*`). Keys live in `js/i18n-dict.mjs` (bridge, flat) and the AT view dict (`src/views/DashboardView.html`, object form).
+- **i18n:** Every user-facing string goes through `window.globalT` / `window.i18nDict` with EN + ES entries (`dashboard.widget.tripDialer.*`, `dashboard.widget.tripDialerFull.*`). Keys live in `js/i18n-dict.mjs` (bridge, flat) and the AT view dict (`src/views/DashboardView.html`, object form).
 - **a11y:** Keyboard focus, semantic `<button type="button">`, `aria-label`, and `prefers-reduced-motion` compliance.
-- **Co-located Rule Engine:** Maintains import-free, window-attached compatibility with test suites (`TripPrepWidget.tests.js`, `TripPrepFullWidget.tests.js`).
+- **Co-located Rule Engine:** Maintains import-free, window-attached compatibility with test suites (`TripDialerWidget.tests.js`, `TripDialerFullWidget.tests.js`).
 - **Suggestion carousel state** (`_tpSugIndex`) and **comparison state** (`_tpCompare`) live on the slot element, so re-mounts preserve position and multiple widget instances stay independent.
 
 ---
@@ -332,9 +334,9 @@ The 5-Pillar readiness model evaluates:
 
 ### 10.1 Division of labor
 
-| Concern | TripPrepWidget (owns it) | Briefing card (must NOT duplicate) |
+| Concern | TripDialerWidget (owns it) | Briefing card (must NOT duplicate) |
 |---|---|---|
-| Suggestion carousel + 1-tap actions + dismissal | ✅ driver | ✗ none (tapping the card opens the TripPrep full panel) |
+| Suggestion carousel + 1-tap actions + dismissal | ✅ driver | ✗ none (tapping the card opens the TripDialer full panel) |
 | Live tracker, waypoint stepper, metrics | ✅ driver | ✗ none |
 | Readiness % + phase pill | ✅ compact card + full inspector | ✅ **same %** — read-only verdict line |
 | "What's holding me back?" synthesis | full inspector pillar list | ✅ **top blocker only** (single highest-priority undone pillar) |
@@ -349,7 +351,7 @@ The 5-Pillar readiness model evaluates:
 5. **Gear** cell `X/Y pkd` (kept — the most common blocker; hidden when `gearManager` is off).
 
 ### 10.3 Interaction contract
-- The whole card is tappable → `globalOpenWidgetFullPanel('TripPrep')` (the interactive panel).
+- The whole card is tappable → `globalOpenWidgetFullPanel('TripDialer')` (the interactive panel).
 - Collapse/expand toggle only; no other controls. No suggestion actions, no dismiss ✕, no "Apply" — all of those are widget surfaces.
 - Card hidden when no draft exists.
 
@@ -359,13 +361,13 @@ The 5-Pillar readiness model evaluates:
 
 ---
 
-## 11. Full Right-Inspector Panel Contract (`TripPrepFullWidget`)
+## 11. Full Right-Inspector Panel Contract (`TripDialerFullWidget`)
 
-**Role:** The Full panel is the **read-only breakdown + drill-down hub**. The compact widget owns the interactive suggestion carousel/actions/dismissal; the Full panel answers "where exactly do I stand, and what do I tap to fix it?" It must **never duplicate the carousel, its actions, or dismissal** — those live in the compact widget only. The panel is opened via `globalOpenWidgetFullPanel('TripPrep')` from the compact card's 🎛️ inspector button and the Briefing companion card.
+**Role:** The Full panel is the **read-only breakdown + drill-down hub**. The compact widget owns the interactive suggestion carousel/actions/dismissal; the Full panel answers "where exactly do I stand, and what do I tap to fix it?" It must **never duplicate the carousel, its actions, or dismissal** — those live in the compact widget only. The panel is opened via `globalOpenWidgetFullPanel('TripDialer')` from the compact card's 🎛️ inspector button and the Briefing companion card.
 
 ### 11.1 Division of labor vs. the compact widget
 
-| Concern | TripPrepWidget (compact, owns it) | TripPrepFullWidget (must NOT duplicate) |
+| Concern | TripDialerWidget (compact, owns it) | TripDialerFullWidget (must NOT duplicate) |
 |---|---|---|
 | Suggestion carousel, 1-tap apply, dismiss ✕, "Maybe Later" | ✅ driver | ✗ none |
 | Departure-window comparison dialog (`[⚡ Shift]`) | ✅ driver | ✗ none |
@@ -399,4 +401,161 @@ The 5-Pillar readiness model evaluates:
 - **Same 5-pillar model and seams as the compact widget** (`buildReadiness` parity): `atDeriveTripState` (phase), `td_shell_designer_draft` (route/start), weather service wind (pitch), `td_gear_checklist` (gear), `td_user_profile` emergency contact (crew). A change to one surface's model must be mirrored in the other two (widget / Full panel / Briefing card).
 - **No fabricated facts:** no demo permit numbers, no fake milestones, no hardcoded crew — every row is data- or plugin-gated.
 - **No dead affordances:** a done or n/a pillar is never a button; an undone pillar is always one.
-- i18n via `dashboard.widget.tripPrepFull.*` flat keys (EN + ES, plain-text with `{var}` interpolation, no HTML in the dict).
+- **No dead affordances:** a done or n/a pillar is never a button; an undone pillar is always one.
+- i18n via `dashboard.widget.tripDialerFull.*` flat keys (EN + ES, plain-text with `{var}` interpolation, no HTML in the dict).
+
+---
+
+## 12. Dashboard (v2) — `mountTripDialerDashboardWidget`
+
+**New surface (v2):** an optional Dashboard-scoped companion to the Active-Trip `TripDialerWidget`. Where §§3–11 describe the trip-lifecycle widget that anchors the Active-Trip workspace (`slot-trip-dialer-at`), this v2 renders readiness suggestions directly in the **dashboard widget grid** when the user is *not* mid-trip — surfacing onboarding and data-gaps as actionable 1-tap pills driven by the same plugin/data-gating philosophy.
+
+### 12.1 Mount Contract
+
+```js
+window.mountTripDialerDashboardWidget(slotEl, props)   // fills slotEl.innerHTML & wires events
+window.unmountTripDialerDashboardWidget(slotEl)        // clears slot & listeners
+```
+
+- **`props.draft`** *(optional)*: a trip designer draft if one exists. When present, the v2 collapses to a compact "Continue planning →" card pointing at the draft rather than emitting onboarding suggestions (the Active-Trip widget remains the authority once a trip is deployed).
+- **`props.locale`**: `'en' | 'es'` (default: `detectLocale()`).
+- No `span` prop — the Dashboard grid manages its own `grid-span-*` class via `WidgetRegistry.reconcileSlots`.
+- Registered in `src/widgets/widget-catalogue.mjs` as `slot-trip-dialer-dashboard` with `dashboardSlot` populated (the catalogue currently has `dashboardSlot: null` for the AT-only `slot-trip-dialer-at` entry — the v2 entry gets a real dashboard slot).
+- Widget visibility is governed by `td_widget_visibility` (read via `WidgetPersistence.load()`) in the same way as every other dashboard widget — the user can hide it from the Widgets panel just like `Forecast` or `LifetimeStats`.
+
+### 12.2 Data Sources (all read-only, plugin-gated)
+
+| Source | Key / Seam | Reader | Plugin Gate |
+|---|---|---|---|
+| Gear closet (item count) | `td_gear_closet` / `window.appDataStore.getGearCount()` | `readGearItemCount()` | `gearManager` |
+| Favourite locations | `td_favourite_places` / `appDataStore.getFavourites()` | `readFavouritesCount()` | `locations` |
+| Saved routes | `td_saved_routes` | `readSavedRoutesCount()` | `map` |
+| Home location | `user_location_name` / `td_home_location` / `user_location_coords` | `readHomeLocation()` | `geolocation` |
+| Achievements | `td_achievements` | `readAchievementCount()` | `achievements` |
+| Tips viewed | `td_tips_viewed` | `readTipsViewed()` | `tips` |
+| Recent trips logged | `td_trip_history` / `lastApiResult` | `readTripCount()` | `history` |
+| Draft in progress | `td_shell_designer_draft` (staleness-checked via `globalGetDesignerDraft()`) | `readDesignerDraft()` | `system` |
+
+Each helper is **purely defensive** — missing localStorage, a disabled plugin, or an unavailable service returns `null`/`0` and the corresponding rule **stays silent** (never fabricates a measurement). The pattern mirrors `readGearChecklist()` / `readEmergencyContact()` in `TripDialerWidget.mjs` (lines 266–365).
+
+### 12.3 Suggestion Priority Matrix (Dashboard v2)
+
+When multiple triggers fire, suggestions sort deterministically by severity tier. The v2 reuses the **same three suggestion surface classes** as the Active-Trip widget: `.tp-sug-box` (info), `.tp-sug-warn` (amber warning), `.tp-sug-succ` (success/positive) — no new CSS classes are introduced.
+
+| Tier | Rule ID | Priority | Plugin | Trigger | Style | Action |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Tier 1 (Blocking / Safety)** | `no_home_location` | 100 | `geolocation` | No home location configured (`user_location_name` empty AND `user_location_coords` absent) | Warning `.tp-sug-warn` | `[📍 Set Home]` → opens location picker |
+| **Tier 2 (Data Gap)** | `gear_closet_empty` | 90 | `gearManager` | `getGearCount()` === 0 | Warning `.tp-sug-warn` | `[🎒 Add Items]` / `[⬆️ Import]` |
+| **Tier 2 (Data Gap)** | `favourites_empty` | 88 | `locations` | `getFavourites().length` === 0 | Info `.tp-sug-box` | `[🌟 Add Favourite]` → opens Favourites panel |
+| **Tier 2 (Data Gap)** | `no_saved_routes` | 85 | `map` | `td_saved_routes` is empty or absent | Info `.tp-sug-box` | `[🗺️ Save a Route]` → opens Saved Routes panel |
+| **Tier 3 (Onboarding)** | `tips_not_started` | 70 | `tips` | `td_tips_viewed` is absent (user never opened Tips) | Info `.tp-sug-box` | `[💡 View Tips]` → opens Tips panel |
+| **Tier 3 (Onboarding)** | `achievements_unlocked` | 60 | `achievements` | 3+ achievements in `td_achievements` | Success `.tp-sug-succ` | `[🏅 View Achievements]` → opens Achievements panel |
+| **Tier 3 (Prep)** | `draft_in_progress` | 50 | `system` | `td_shell_designer_draft` exists + not stale (see `globalGetDesignerDraft()` staleness window) | Info `.tp-sug-box` | `[🧭 Continue Planning]` → opens Trip Designer |
+| **Tier 4 (Contextual)** | `nearby_celestial_event` | 40 | `celestial` | `atComputeLunarPhase()` returns New/Full Moon **or** `NearEventsFullWidget` has events within 7 days | Success `.tp-sug-succ` | `[🔭 Sky Outlook]` → opens Near Events full panel |
+
+> **Design rationale:** these are *onboarding/data-gap* signals, not trip-lifecycle hazards. They fire only on the Dashboard (no active deployed trip). On the Active-Trip canvas the original §4 rule set owns suggestions exclusively — the v2 never renders there.
+
+### 12.4 Rule-by-Rule Breakdown
+
+#### Plugin: `geolocation` — Rule `no_home_location`
+- **Trigger:** `user_location_name` is empty/whitespace AND `user_location_coords` is absent (no home base configured).
+- **Visual:** Warning amber banner (`.tp-sug-warn`, 📍 icon).
+- **Actions:** `[📍 Set Home]` opens the location picker (the same home-location flow the Dashboard hero chips and `NearEventsFullWidget` use — no duplicated GPS wrapper per AGENTS.md §4.6); `[✕ Dismiss]` silences for the session.
+- **Plugin-off:** rule is silent (no home location can still be set without the geolocation plugin's GPS; the location picker is the fallback).
+
+#### Plugin: `gearManager` — Rule `gear_closet_empty`
+- **Trigger:** `window.appDataStore.getGearCount()` returns `0` (or `td_gear_closet` is empty/absent).
+- **Visual:** Warning amber banner (`.tp-sug-warn`, 🎒 icon).
+- **Actions:** `[🎒 Add Items]` opens the Gear Closet panel; `[⬆️ Import]` opens the gear import dialog (the same `ImportDialog` surface `src/components/ImportDialog.html` provides). `[✕ Dismiss]` silences.
+- **Plugin-off:** rule is silent.
+
+#### Plugin: `locations` — Rule `favourites_empty`
+- **Trigger:** `window.appDataStore.getFavourites()` returns an empty array (after preload completes).
+- **Visual:** Info banner (`.tp-sug-box`, 🌟 icon).
+- **Actions:** `[🌟 Add Favourite]` opens the Favourites panel (`FavouritesPanel.mjs`, `mountPanel('favourites')`). `[✕ Dismiss]` silences.
+- **Plugin-off:** rule is silent.
+
+#### Plugin: `map` — Rule `no_saved_routes`
+- **Trigger:** `td_saved_routes` key is empty or absent (same data source as `SavedRoutesWidget.mjs` line 82).
+- **Visual:** Info banner (`.tp-sug-box`, 🗺️ icon).
+- **Actions:** `[🗺️ Save a Route]` opens the Saved Routes panel (`mountPanel('saved-routes')`). `[✕ Dismiss]` silences.
+- **Plugin-off:** rule is silent.
+
+#### Plugin: `tips` — Rule `tips_not_started`
+- **Trigger:** `td_tips_viewed` is absent from localStorage (the user has never interacted with the Tips widget).
+- **Visual:** Info banner (`.tp-sug-box`, 💡 icon).
+- **Actions:** `[💡 View Tips]` opens the Tips panel. `[✕ Dismiss]` silences.
+- **Plugin-off:** rule is silent.
+
+#### Plugin: `achievements` — Rule `achievements_unlocked`
+- **Trigger:** `td_achievements` contains 3+ unlocked achievements (a meaningful threshold — the first few unlocks happen naturally during onboarding, so this fires when the user is meaningfully engaged).
+- **Visual:** Success banner (`.tp-sug-succ`, 🏅 icon).
+- **Actions:** `[🏅 View Achievements]` opens the Achievements panel (`mountPanel('achievements')`). `[✕ Dismiss]` silences.
+- **Plugin-off:** rule is silent.
+
+#### Plugin: `system` — Rule `draft_in_progress`
+- **Trigger:** `globalGetDesignerDraft()` returns a non-null, non-stale draft (respects the same 30-day staleness check as `DashboardView.mjs` line 61–65).
+- **Visual:** Info banner (`.tp-sug-box`, 🧭 icon).
+- **Actions:** `[🧭 Continue Planning]` routes to the Trip Designer (mirrors `openTripDesigner()` in `TripDialerWidget.mjs` lines 1711–1729 — `at-btn-back-designer` click or `globalShellMode.set('designing')`). `[✕ Dismiss]` silences.
+- **Note:** when a draft exists, the v2 widget renders *only* this card (no onboarding suggestions) so the grid isn't cluttered with both "add gear" and "continue planning."
+
+#### Plugin: `celestial` — Rule `nearby_celestial_event`
+- **Trigger:** `window.atComputeLunarPhase(draft)` returns `phaseName === 'New Moon'` or `'Full Moon'` (same seam as the Active-Trip `celestial_event` rule, §4.2) **or** the Near Events widget's 7-day event window (computed via the same `getMoonEvents` + API event merge in `NearEventsFullWidget.mjs` lines 145–168) has events.
+- **Visual:** Success banner (`.tp-sug-succ`, ✨/🌕 icon).
+- **Actions:** `[🔭 Sky Outlook]` opens the Near Events full panel (`mountNearEventsFull` / `globalOpenWidgetFullPanel('NearEvents')`). `[✕ Dismiss]` silences.
+- **Plugin-off:** rule is silent.
+
+### 12.5 Suggestion Carousel & Dismissal
+
+- The v2 renders a **single focused suggestion at a time** (highest priority), with `1 of N` counter + `‹`/`›` navigation + inline `[✕ Dismiss]` — reusing the **exact same carousel DOM pattern** as the Active-Trip widget (§4.1, `.tp-sug-nav` / `.tp-sug-counter` / `.tp-sug-nav-btn`).
+- Dismissal persistence uses a **separate** key from the Active-Trip widget to avoid cross-context invalidation: `td_guide_dashboard_dismissed` (JSON `string[]`), scoped by the user-level identity (not a trip key, since the dashboard is trip-agnostic). Written on every dismiss; cleared only when the user manually restores via a future "Reset onboarding suggestions" action.
+- State (`_tpDashSugIndex`) lives on the slot element, consistent with `_tpSugIndex` on the AT widget.
+
+### 12.6 Mount Path & Lifecycle
+
+1. **Catalogue entry:** `src/widgets/widget-catalogue.mjs` — new entry `{ id: 'slot-trip-dialer-dashboard', label: 'Trip Dialer (Dashboard)', icon: '🤖', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'system', dashboardSlot: 'slot-trip-dialer-dashboard', desc: 'Dashboard-level readiness & onboarding suggestions — gear gaps, empty favourites, saved routes, and more.' }`
+   - This replaces the current AT-only exclusion comment (`dashboardSlot: null` — the v2 gets a real dashboard slot).
+
+2. **Grid slot:** A new `<div id="slot-trip-dialer-dashboard" data-widget="TripDialerDashboard" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal">` is added to `WIDGET_GRID_TEMPLATE` in `DashboardView.mjs` within `#dw-focus-grid`.
+
+3. **Mounting:** `WidgetRegistry.mountSlots()` calls `window.mountTripDialerDashboardWidget(slotEl, { locale })` — the same registry seam `TripDialerWidget` uses in the AT view.
+
+4. **Reactive sync:** subscribes to `appDataStore` keyed channels (`'gear'`, `'favourites'`) so dismissal state and item counts update live without a full re-render — mirroring `GearClosetWidget.mjs`'s subscribe pattern (lines 250–281).
+
+5. **Unmount:** `unmountTripDialerDashboardWidget(slotEl)` clears `slotEl.innerHTML` and detaches the subscriber, matching the Active-Trip widget's `unmountTripDialerWidget` contract.
+
+6. **Draft detection:** reads the draft via `globalGetDesignerDraft()` (the staleness-aware reader in `DashboardView.mjs` lines 51–68) so a 30-day-old stale draft does not surface a "Continue Planning" card.
+
+### 12.7 Consistency Invariants (Dashboard v2 vs. Active-Trip Widget)
+
+- **No duplicated suggestions:** the v2 fires only when the user is on the Dashboard with no active trip. When an Active Trip is in progress, the AT `TripDialerWidget` (§3–11) owns all suggestions exclusively. The two widgets never render simultaneously.
+- **Shared CSS surface classes:** `.tp-sug-box`, `.tp-sug-warn`, `.tp-sug-succ` are defined in `TP_CSS` inside `TripDialerWidget.mjs` (lines 36–151). The v2 reuses these verbatim — no new CSS file or inline styles are introduced.
+- **Shared i18n prefix** `dashboard.widget.tripDialer.*` with new keys for the dashboard-only rules (§12.8).
+- **Same dismissal seam** (`dismissSuggestionId` pattern) with a separate storage key to avoid cross-contamination.
+
+### 12.8 i18n Key Index (Dashboard v2 additions)
+
+All keys follow the flat-key pattern in `DashboardView.html`'s i18n dict (§9, `dashboard.widget.tripDialer.*`):
+
+| Key | EN | ES |
+|---|---|---|
+| `dashboard.widget.tripDialerDash.title` | Trip Dialer | Sintonizador de Viaje |
+| `dashboard.widget.tripDialerDash.emptyGearCloset` | Your gear closet is empty. Add items or import to track what you carry. | Tu armario de equipo está vacío. Añade artículos o importa para rastrear lo que llevas. |
+| `dashboard.widget.tripDialerDash.actAddGear` | 🎒 Add Items | 🎒 Añadir Artículos |
+| `dashboard.widget.tripDialerDash.actImportGear` | ⬆️ Import | ⬆️ Importar |
+| `dashboard.widget.tripDialerDash.emptyFavourites` | You have no favourite locations saved. Add places to build your go-to spots. | No tienes ubicaciones favoritas guardadas. Añade lugares para crear tus puntos habituales. |
+| `dashboard.widget.tripDialerDash.actAddFavourite` | 🌟 Add Favourite | 🌟 Añadir Favorito |
+| `dashboard.widget.tripDialerDash.noSavedRoutes` | No saved routes yet. Save routes to plan future adventures. | Aún no tienes rutas guardadas. Guarda rutas para planificar futuras aventuras. |
+| `dashboard.widget.tripDialerDash.actSaveRoute` | 🗺️ Save a Route | 🗺️ Guardar Ruta |
+| `dashboard.widget.tripDialerDash.noTipsViewed` | Haven't checked the travel tips yet? Quick safety & prep advice inside. | ¿Aún no has revisado los consejos de viaje? Consejos rápidos de seguridad y preparación dentro. |
+| `dashboard.widget.tripDialerDash.actViewTips` | 💡 View Tips | 💡 Ver Consejos |
+| `dashboard.widget.tripDialerDash.achievementsUnlocked` | {n} achievements unlocked. Check your progress and what's next. | Has desbloqueado {n} logros. Revisa tu progreso y qué sigue. |
+| `dashboard.widget.tripDialerDash.actViewAchievements` | 🏅 View Achievements | 🏅 Ver Logros |
+| `dashboard.widget.tripDialerDash.draftInProgress` | You have a trip draft in progress. Continue planning when you're ready. | Tienes un borrador de viaje en progreso. Continúa planificando cuando estés listo. |
+| `dashboard.widget.tripDialerDash.actContinuePlanning` | 🧭 Continue Planning | 🧭 Continuar Planificando |
+| `dashboard.widget.tripDialerDash.noHomeLocation` | No home location is set. Set your base for weather, sunrise, and trip insights. | No se ha configurado tu ubicación base. Configura tu base para el clima, amaneceres y perspectivas de viaje. |
+| `dashboard.widget.tripDialerDash.actSetHome` | 📍 Set Home | 📍 Configurar Base |
+| `dashboard.widget.tripDialerDash.nearbyCelestialEventNew` | New Moon tonight — optimal dark skies for stargazing. | Luna Nueva esta noche — cielos oscuros óptimos para observar estrellas. |
+| `dashboard.widget.tripDialerDash.nearbyCelestialEventFull` | Full Moon tonight — bright moonlight along the route. | Luna Llena esta noche — luz de luna brillante a lo largo de la ruta. |
+| `dashboard.widget.tripDialerDash.actSkyOutlook` | 🔭 Sky Outlook | 🔭 Perspectiva del Cielo |
+| `dashboard.widget.tripDialerDash.allClearDashboard` | All set on the dashboard. Ready to plan your next adventure? | Todo listo en el panel. ¿Listo para planificar tu próxima aventura? |

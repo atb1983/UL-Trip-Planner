@@ -2135,12 +2135,12 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   profileSandboxWindow.globalActiveTripOnModeChange('deployed');
   tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('HydrationTracker') !== -1,
     'at-pre-deploy profile includes HydrationTracker (official hydration widget, mounts on the conditions step)');
-  // User request: the Trip Prep widget (slot-trip-prep on the dashboard)
+  // User request: the Trip Prep widget (slot-trip-dialer on the dashboard)
   // must also appear on the Active Trip canvas — the pre-deploy and active
   // AT profiles must include it or mountProfile clears the slot before the
   // step layout can show it.
-  tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('TripPrep') !== -1,
-    'at-pre-deploy profile includes TripPrep (planning card shown on the AT canvas)');
+  tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('TripDialer') !== -1,
+    'at-pre-deploy profile includes TripDialer (planning card shown on the AT canvas)');
   const activeProfiles = [];
   const activeProfileWin = makeDefaultSandboxWindow();
   activeProfileWin.WidgetRegistry = {
@@ -2152,8 +2152,8 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   activeProfileWin.globalShellMode = { currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; } };
   runOrchestratorInSandbox(activeProfileWin);
   activeProfileWin.globalActiveTripOnModeChange('deployed');
-  tester.assert(activeProfiles.length > 0 && activeProfiles[0].indexOf('TripPrep') !== -1,
-    'at-active profile includes TripPrep (planning card shown while the trip is live)');
+  tester.assert(activeProfiles.length > 0 && activeProfiles[0].indexOf('TripDialer') !== -1,
+    'at-active profile includes TripDialer (planning card shown while the trip is live)');
 });
 
 tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus grid on the gear step', function () {
@@ -7040,9 +7040,9 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   const focusGrid = mkGrid('ov-focus-grid');
   const secGrid = mkGrid('ov-secondary-grid');
   // Focus template order (AT_FOCUS_TEMPLATE_ORDER) with the 4 pre-deploy
-  // widgets present; GearPack last (span-2). TripPrep is the highest-
+  // widgets present; GearPack last (span-2). TripDialer is the highest-
   // priority Focus widget (user request) and leads every step's Focus list.
-  const slotIds = ['slot-trip-prep-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  const slotIds = ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
     'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'];
   const slots = {};
@@ -7085,7 +7085,7 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   setConfirmState({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
   sandbox.window.atApplyStepWidgetLayout(canvas);
   const gearFocusIds = focusGrid._children.map(function (s) { return s.id; });
-  tester.assert(gearFocusIds.indexOf('slot-trip-prep-at') === 0,
+  tester.assert(gearFocusIds.indexOf('slot-trip-dialer-at') === 0,
     'weather step (wx confirmed): Trip Prep leads the Focus grid');
   tester.assert(gearFocusIds.indexOf('slot-gearpack-at') === -1
     && gearFocusIds.indexOf('slot-hydration-at') === -1
@@ -7105,7 +7105,7 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   tester.assert(focusIds.indexOf('slot-today-at') === -1 && focusIds.indexOf('slot-pitch-at') === -1
     && focusIds.indexOf('slot-gearpack-at') === -1 && focusIds.indexOf('slot-hydration-at') === -1,
     'confirmed + packed pre-deploy: no depart/gear Focus layout (stays on the Brief step)');
-  tester.assert(focusIds.indexOf('slot-trip-prep-at') === 0,
+  tester.assert(focusIds.indexOf('slot-trip-dialer-at') === 0,
     'confirmed + packed pre-deploy: Trip Prep leads the Focus grid');
   // User request: the 3rd (depart) step puts the ActiveTrip widget FIRST in
   // Focus — the launch card is the step's primary surface.
@@ -7118,7 +7118,7 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   const focusIds2 = focusGrid._children.map(function (s) { return s.id; });
   tester.assert(focusIds2.indexOf('slot-weather-at') !== -1 && focusIds2.indexOf('slot-insights-at') !== -1 && focusIds2.indexOf('slot-score-at') !== -1,
     'weather step: weather, insights, score in Focus');
-  tester.assert(focusIds2.indexOf('slot-trip-prep-at') === 0,
+  tester.assert(focusIds2.indexOf('slot-trip-dialer-at') === 0,
     'weather step: Trip Prep leads the Focus grid');
 });
 

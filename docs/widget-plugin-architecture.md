@@ -36,8 +36,8 @@ so the rules below are machine-checked, not just documentation.
 | Term | Meaning |
 |---|---|
 | **Plugin** | A toggleable feature module declared in `fixtures/plugin-surfaces.json5` (id, tier, label, icon, surfaces, notifications). Persisted as `plugin_<id>` in localStorage. |
-| **Widget** | A dashboard/active-trip card. Two flavours: the compact grid widget (e.g. `TripPrepWidget`) and its `*Full` inspector variant (e.g. `TripPrepFullWidget`). |
-| **Slot** | The DOM id a widget mounts into (`slot-trip-prep`, `slot-forecast`, …). The canonical key used for visibility persistence (`td_widget_visibility`) and plugin ownership. |
+| **Widget** | A dashboard/active-trip card. Two flavours: the compact grid widget (e.g. `TripDialerWidget`) and its `*Full` inspector variant (e.g. `TripDialerFullWidget`). |
+| **Slot** | The DOM id a widget mounts into (`slot-trip-dialer`, `slot-forecast`, …). The canonical key used for visibility persistence (`td_widget_visibility`) and plugin ownership. |
 | **Surface** | A declared place where a plugin appears: `sidebar` (rail tab), `widget` (grid slot), `active` (AT inspector panel), `designer`, `inspector`, `badge`. |
 | **Widget catalogue** | `src/widgets/widget-catalogue.mjs` → `window.__WIDGETS_CATALOGUE`. The **data source of the Widget Gallery** (label, icon, accent, category, `pluginId`, tier). |
 | **Registry metadata** | `src/views/widgets/WidgetCatalogue.mjs` → `WidgetRegistry.registerMeta(...)`. Display metadata for the inspector/panel surfaces. **Not** the gallery source. |
@@ -122,7 +122,7 @@ Defaults: plugins are **enabled unless explicitly disabled**
 condensed Widgets panel via `WidgetPanel.mjs`). Each entry:
 
 ```js
-{ id: 'slot-trip-prep', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1',
+{ id: 'slot-trip-dialer', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1',
   category: 'planning', type: 'grid', pluginId: 'system',
   desc: 'Pre-trip checklist, packing summary, and route overview.' }
 ```
@@ -191,7 +191,7 @@ Consequences that matter day-to-day:
 7. **Tests** — widget tests + a regression assertion in the appropriate suite.
 
 **If the widget should always be on** (no toggle), declare it on the `system`
-plugin (like `slot-trip-prep`, `slot-support`) — do not invent a plugin id
+plugin (like `slot-trip-dialer`, `slot-support`) — do not invent a plugin id
 that doesn't exist in the catalog. Trip Score is NOT system-owned: it derives
 from the same advisories as Trip Insights & Warnings, so it gates on the
 `insights` plugin (2026-08 user request).
@@ -270,7 +270,7 @@ plugin requires updating both sources — the audit will tell you which.
 
 | Widget | Was | Now (authority) |
 |---|---|---|
-| `slot-trip-prep` (Trip Prep) | `tripPrep` ❌ | `system` |
+| `slot-trip-dialer` (Trip Prep) | `tripDialer` ❌ | `system` |
 | `slot-support` (Support the App) | `donate` ❌ | `system` |
 
 Same class in **`src/views/widgets/WidgetCatalogue.mjs`** (the `WidgetRegistry`

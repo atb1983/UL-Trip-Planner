@@ -754,7 +754,7 @@
   }
 
   /* AT-20: Trip Preparation full inspector widget */
-  .at-insp-trip-prep-progress {
+  .at-insp-trip-dialer-progress {
     height: 8px;
     background: rgba(255, 255, 255, 0.06);
     border-radius: 99px;
@@ -762,7 +762,7 @@
     margin-bottom: 14px;
   }
 
-  .at-insp-trip-prep-bar {
+  .at-insp-trip-dialer-bar {
     height: 100%;
     width: 0;
     background: linear-gradient(90deg, var(--shell-chroma, #06b6d4), var(--accent, #22d3ee));
@@ -770,13 +770,13 @@
     transition: width 0.4s ease;
   }
 
-  .at-insp-trip-prep-tasks {
+  .at-insp-trip-dialer-tasks {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
 
-  .at-insp-trip-prep-task {
+  .at-insp-trip-dialer-task {
     display: flex;
     align-items: flex-start;
     gap: 10px;
@@ -786,12 +786,12 @@
     border: 1px solid rgba(255, 255, 255, 0.05);
   }
 
-  .at-insp-trip-prep-task.done {
+  .at-insp-trip-dialer-task.done {
     background: rgba(34, 197, 94, 0.08);
     border-color: rgba(34, 197, 94, 0.18);
   }
 
-  .at-insp-trip-prep-task .tp-check {
+  .at-insp-trip-dialer-task .tp-check {
     flex-shrink: 0;
     width: 18px;
     font-size: 14px;
@@ -799,30 +799,30 @@
     text-align: center;
   }
 
-  .at-insp-trip-prep-task .tp-icon {
+  .at-insp-trip-dialer-task .tp-icon {
     flex-shrink: 0;
     font-size: 16px;
     line-height: 1.4;
   }
 
-  .at-insp-trip-prep-task .tp-body {
+  .at-insp-trip-dialer-task .tp-body {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
 
-  .at-insp-trip-prep-task .tp-title {
+  .at-insp-trip-dialer-task .tp-title {
     font-family: 'Sora', sans-serif;
     font-weight: 700;
     font-size: 12.5px;
     color: var(--text-primary, #f8fafc);
   }
 
-  .at-insp-trip-prep-task.done .tp-title {
+  .at-insp-trip-dialer-task.done .tp-title {
     color: var(--text-secondary, #94a3b8);
   }
 
-  .at-insp-trip-prep-task .tp-detail {
+  .at-insp-trip-dialer-task .tp-detail {
     font-size: 11px;
     line-height: 1.4;
     color: var(--text-secondary, #94a3b8);

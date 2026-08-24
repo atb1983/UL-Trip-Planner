@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   190_000, // raised 175K → 190K for the Trip Prep guide + weather-timeline catalog expansion (dashboard.widget.tripPrep.* / weatherTimeline.* / widget.notes.* / widget.hydration.* / widget.forecast.* / widget.score.* keys, EN+ES); baseline ≈182K
+  charcountMax:   190_000, // raised 175K → 190K for the Trip Dialer guide + weather-timeline catalog expansion (dashboard.widget.tripDialer.* / weatherTimeline.* / widget.notes.* / widget.hydration.* / widget.forecast.* / widget.score.* keys, EN+ES); baseline ≈182K
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence

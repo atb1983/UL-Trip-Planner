@@ -619,7 +619,7 @@ async function runTests() {
 
     wr.registerMeta('Insights', { label: 'Trip Insights', pluginId: 'insights', dependsOn: ['weather', 'celestial'] });
     wr.registerMeta('Score', { label: 'Trip Score', pluginId: 'insights', dependsOn: ['weather', 'gearManager'] });
-    wr.registerMeta('TripPrep', { label: 'Mission Guide', pluginId: 'system', dependsOn: ['weather', 'gearManager'] });
+    wr.registerMeta('TripDialer', { label: 'Mission Guide', pluginId: 'system', dependsOn: ['weather', 'gearManager'] });
     wr.registerMeta('Notes', { label: 'My Notes', pluginId: 'system' });
 
     t.assert(wr.pluginHasDependents('weather') === true, 'weather has dependents');
@@ -628,13 +628,13 @@ async function runTests() {
     t.assert(wr.pluginHasDependents('map') === false, 'unrelated plugin has no dependents');
 
     var weatherDeps = wr.getPluginDependents('weather').sort();
-    t.assert(weatherDeps.indexOf('Insights') !== -1 && weatherDeps.indexOf('Score') !== -1 && weatherDeps.indexOf('TripPrep') !== -1,
+    t.assert(weatherDeps.indexOf('Insights') !== -1 && weatherDeps.indexOf('Score') !== -1 && weatherDeps.indexOf('TripDialer') !== -1,
       'getPluginDependents(weather) returns every weather-reading widget');
     t.assert(weatherDeps.indexOf('Notes') === -1, 'Notes (no dependsOn) is not a weather dependent');
 
     var gearDeps = wr.getPluginDependents('gearManager').sort();
-    t.assert(gearDeps.length === 2 && gearDeps.indexOf('Score') !== -1 && gearDeps.indexOf('TripPrep') !== -1,
-      'getPluginDependents(gearManager) returns Score + TripPrep only');
+    t.assert(gearDeps.length === 2 && gearDeps.indexOf('Score') !== -1 && gearDeps.indexOf('TripDialer') !== -1,
+      'getPluginDependents(gearManager) returns Score + TripDialer only');
 
     // getPluginDependents is a fresh array each call (callers can sort).
     t.assert(wr.getPluginDependents('weather') !== wr.getPluginDependents('weather'),

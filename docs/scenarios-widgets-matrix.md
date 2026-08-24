@@ -44,7 +44,7 @@ This is the unified, non-contradictory target UX specification for all scenarios
   - ❌ `slot-last-adventure` — *Hidden*: Showing an empty "Last Adventure" card with 0 trips is confusing.
   - ❌ `slot-history` — *Hidden*: No past trip history exists yet.
   - ❌ `slot-stats` — *Hidden*: Cumulative statistics are zero; summarized in hero chips instead.
-  - ❌ `slot-trip-prep` — *Hidden*: No trip has been drafted or planned yet.
+  - ❌ `slot-trip-dialer` — *Hidden*: No trip has been drafted or planned yet.
   - ❌ `slot-pitch` — *Hidden*: Campsite pitch simulation requires a destination.
   - ❌ `slot-elevation` — *Hidden*: No elevation profile exists without a route.
   - ❌ `slot-gearpack` & `slot-pack-weight` — *Hidden*: Layering & pack weight calculations require an active destination and dates.
@@ -57,7 +57,7 @@ This is the unified, non-contradictory target UX specification for all scenarios
 * **Profile**: `at-dashboard-active` (Active trip draft or in-flight mission).
 * **Hero**: Active Trip context (e.g. `"ACTIVE TRIP · SIERRA HIGH ROUTE"`, countdown / daylight left), prominent `"Resume Trip"` CTA.
 * **🎯 Focus Section (`#dw-focus-grid`) — In Priority Order** *(Expanded)*:
-  1. `slot-trip-prep` — **Trip Prep & Active Mission** (Priority 1: Active mission status card with step progress & `"Resume Mission"` button)
+  1. `slot-trip-dialer` — **Trip Prep & Active Mission** (Priority 1: Active mission status card with step progress & `"Resume Mission"` button)
   2. `slot-forecast` — **Weather Window** (Priority 2: Destination weather & conditions timeline)
   3. `slot-insights` — **Trip Insights & Warnings** (Priority 3: Active advisories & weather warnings)
   4. `slot-score` — **Trip Score** (Priority 4: Current mission readiness score)
@@ -107,7 +107,7 @@ This is the unified, non-contradictory target UX specification for all scenarios
 
 * **🚫 Hidden Widgets**:
   - ❌ `slot-journal` — *Hidden*: Completed journal entries are embedded directly inside the `Last Adventure` card and the `Trip History` detail drawer. A separate generic journal widget adds unnecessary visual noise on the dashboard.
-  - ❌ `slot-trip-prep` — *Hidden*: No active trip in progress.
+  - ❌ `slot-trip-dialer` — *Hidden*: No active trip in progress.
   - ❌ `slot-pitch` — *Hidden*: Pitch simulation is specific to a planned route.
   - ❌ `slot-gearpack` & `slot-pack-weight` — *Hidden*: Layering & pack weights are contextual to an active or planned trip.
   - ❌ `slot-score` & `slot-insights` — *Hidden*: Real-time readiness scoring requires an active route.

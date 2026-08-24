@@ -521,7 +521,7 @@ export class InspectorSlot {
         'ScoreFull': 'Trip Score',
         // Trip Dialer full panel (opened via the Active Trip dashboard
         // widget's expand) — matches the panel head title.
-        'TripPrepFull': 'Trip Dialer',
+        'TripDialerFull': 'Trip Dialer',
         // WeatherTimeline full panel (opened via the dashboard widget's
         // expand) — matches the widget title, not the raw registry name.
         'WeatherTimelineFull': 'Timeline',

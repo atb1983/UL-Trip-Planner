@@ -693,11 +693,11 @@ async function runTests() {
 
   // ─── BriefingPanel Trip Prep companion card (spec §10) ───────────────
   // The AT side briefing renders a READ-ONLY "pre-flight verdict" card: the
-  // same 5-pillar readiness % as TripPrepWidget (never disagrees), the
+  // same 5-pillar readiness % as TripDialerWidget (never disagrees), the
   // single highest-priority undone pillar as the top-blocker line, and the
   // depart countdown + gear stat. It deliberately has NO suggestions and NO
   // actions — those belong to the widget. Tapping the card drills into the
-  // TripPrep full panel.
+  // TripDialer full panel.
   await tester.group('BriefingPanel: Trip Prep companion card shows a go/no-go verdict + top blocker', (t) => {
     const draftJson = JSON.stringify({
       origin: 'Sierra', destination: 'Bighorn', activity: 'hike',
@@ -748,8 +748,8 @@ async function runTests() {
       t.assert(html.indexOf('On Trail') === -1 && html.indexOf('Completed') === -1,
         'pre-deploy trip shows a readiness pill, not On Trail / Completed');
       t.assert(html.indexOf('globalOpenWidgetFullPanel') !== -1
-        && html.indexOf("('TripPrep')") !== -1,
-        'companion card opens the TripPrep full panel on tap');
+        && html.indexOf("('TripDialer')") !== -1,
+        'companion card opens the TripDialer full panel on tap');
     }
 
     // (b) Everything ready (route + weather + full gear + calm wind +

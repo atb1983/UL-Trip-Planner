@@ -21,7 +21,7 @@
       { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
       // User request: Trip Preparation is an Active-Trip widget ONLY —
       // no dashboard slot, so no gallery entry here (the AT mounts it in
-      // slot-trip-prep-at via its own profiles, not the dashboard catalogue).
+      // slot-trip-dialer-at via its own profiles, not the dashboard catalogue).
       { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Timeline of completed trips with activity, distance, and stats.' },
       // User request: Trip Journal is an Active-Trip widget ONLY — no
       // dashboard slot, so no gallery entry here (the AT mounts it in
@@ -75,7 +75,7 @@
       // gates (atSlotPluginHidden) where one exists.
       { id: 'slot-journal-at', label: 'Trip Journal', icon: '📓', accent: '#06b6d4', category: 'trips', type: 'grid', pluginId: 'journal', dashboardSlot: null, tripSlot: 'slot-journal-at', desc: 'Trip notes, quick reminders, and a trail log.' },
       { id: 'slot-gearpack-at', label: 'Gear Pack', icon: '🎒', accent: '#f59e0b', category: 'gear', type: 'grid', pluginId: 'gearManager', dashboardSlot: null, tripSlot: 'slot-gearpack-at', desc: 'Live pack weight, worn vs carried, and missing essentials.' },
-      { id: 'slot-trip-prep-at', label: 'Trip Dialer', icon: '🤖', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-trip-prep-at', desc: 'Pre-trip checklist and departure readiness.' },
+      { id: 'slot-trip-dialer-at', label: 'Trip Dialer', icon: '🤖', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-trip-dialer-at', desc: 'Pre-trip checklist and departure readiness.' },
       { id: 'slot-elevation-at', label: 'Elevation Profile', icon: '⛰️', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'map', dashboardSlot: null, tripSlot: 'slot-elevation-at', desc: 'Route elevation profile with ascent and descent grading.' },
       { id: 'slot-debrief-at', label: 'Trip Debrief', icon: '🗒️', accent: '#10b981', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-debrief-at', desc: 'Post-trip recap and wrap-up summary.' },
       { id: 'slot-timer-at', label: 'Timer', icon: '⏱️', accent: '#38bdf8', category: 'activity', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-timer-at', desc: 'Trip timer and pace tracking.' },

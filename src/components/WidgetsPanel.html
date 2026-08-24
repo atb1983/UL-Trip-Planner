@@ -2135,7 +2135,7 @@
       'slot-tips': 'Tips',
       // User request: Trip Preparation is an Active-Trip widget ONLY — no
       // dashboard slot, so no preview mount entry here (the AT mounts it
-      // in slot-trip-prep-at via its own profiles, not the customize panel).
+      // in slot-trip-dialer-at via its own profiles, not the customize panel).
       'slot-history': 'TripHistory',
       'slot-lunar-phase': 'LunarPhase',
       // slot-gear-checklist has NO registered widget (no GearChecklistWidget
@@ -2724,7 +2724,7 @@
           + '</div>';
       }
 
-      if (w.id.indexOf('trip-prep') >= 0) {
+      if (w.id.indexOf('trip-dialer') >= 0) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:60%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">60%</span></div>'
           + '<div class="wg-pv-grid" style="grid-template-columns:1fr 1fr">'

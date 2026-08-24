@@ -16,7 +16,7 @@
  *   • Gap summary chip — X gaps · Y suggestions from the SUGGEST catalog.
  *
  * Tapping the card opens `GearOptimizerFull` via `globalOpenWidgetFullPanel`
- * (mirrors the TripPrepWidget pattern — step 2 of the existing resolution
+ * (mirrors the TripDialerWidget pattern — step 2 of the existing resolution
  * chain in DashboardView).
  *
  * Data source: `window.cachedGearItems` (same path GearClosetPanel reads —
@@ -32,7 +32,7 @@
 
   'use strict';
 
-  // ═══ i18n (inline flat-key, EN/ES — matches GearClosetPanel/TripPrepWidget) ═══
+  // ═══ i18n (inline flat-key, EN/ES — matches GearClosetPanel/TripDialerWidget) ═══
   var I18N = {
     title:        { en: 'Gear Optimizer',     es: 'Optimizador de Equipo' },
     savingsH:     { en: 'You could save',     es: 'Podrías ahorrar' },
@@ -277,7 +277,7 @@
     return { coveredCount: coveredCount, gapCount: gapCount, suggestCount: suggestCount };
   }
 
-  // ═══ Locale helper (mirrors TripPrepWidget) ══════════════════════════════
+  // ═══ Locale helper (mirrors TripDialerWidget) ══════════════════════════════
   function _locale() {
     try {
       return (typeof window !== 'undefined' && window.localStorage &&
@@ -546,7 +546,7 @@
   var _gowStorageHandler = null;
   var _gowClosetHandler = null;
 
-  // ═══ Window attachment (sanctioned pattern — TripPrepWidget/HydrationTracker) ═
+  // ═══ Window attachment (sanctioned pattern — TripDialerWidget/HydrationTracker) ═
   if (typeof window !== 'undefined') {
     window.mountGearOptimizerWidget = mountGearOptimizerWidget;
     window.unmountGearOptimizerWidget = unmountGearOptimizerWidget;

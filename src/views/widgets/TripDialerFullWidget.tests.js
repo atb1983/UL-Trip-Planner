@@ -1,5 +1,5 @@
 /**
- * TripPrepFullWidget.tests.js — Mission Navigator full inspector tests.
+ * TripDialerFullWidget.tests.js — Mission Navigator full inspector tests.
  *
  * Coverage (8 groups):
  *   1. Source check — no ESM, window-attached.
@@ -14,7 +14,7 @@
  *      are actionable navigate rows driven by the real draft chain.
  *   8. Restore button clears dismissed suggestions and re-renders.
  *
- * Run:    node src/views/widgets/TripPrepFullWidget.tests.js
+ * Run:    node src/views/widgets/TripDialerFullWidget.tests.js
  */
 
 'use strict';
@@ -51,11 +51,11 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripPrepFullWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripDialerFullWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
-    id: 'at-insp-trip-prep',
+    id: 'at-insp-trip-dialer',
     _innerHTML: '',
     _clickHandlers: {},
     _textByFingerprint: {},
@@ -81,7 +81,7 @@ function buildMockSlot() {
       // the class selector to the same backing node so classList assertions
       // share the widget's classList.add calls.
       if (selector === '.tp-full-badge') {
-        const fp = 'data-bind="at-insp-trip-prep-badge"';
+        const fp = 'data-bind="at-insp-trip-dialer-badge"';
         if (this._innerHTML.indexOf(fp) === -1) return null;
         return this._mkNode(fp);
       }
@@ -110,7 +110,7 @@ function buildMockSlot() {
         _clickHandlers: self._clickHandlers,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
-        // The full widget writes the section HTML onto #at-insp-trip-prep-body;
+        // The full widget writes the section HTML onto #at-insp-trip-dialer-body;
         // fold it into the slot string so string assertions see the content
         // AND re-trigger the act-row scan (assign through the accessor).
         set innerHTML(v) { self.innerHTML = self._innerHTML + String(v); },
@@ -176,25 +176,25 @@ function fireClicks(slot) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('TripPrepFullWidget.mjs: static source check (no ESM, window-attached)', (t) => {
+  await tester.group('TripDialerFullWidget.mjs: static source check (no ESM, window-attached)', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'TripPrepFullWidget.mjs has NO `import ...;` statements');
-    t.assert(/window\.mountTripPrepFull\s*=/.test(mjsSrc),
-      'mount function attached to window.mountTripPrepFull');
-    t.assert(/window\.unmountTripPrepFull\s*=/.test(mjsSrc),
-      'unmount function attached to window.unmountTripPrepFull');
-    t.assert(/WidgetRegistry\.register\('TripPrepFull'/.test(mjsSrc),
-      'TripPrepFull registered in the WidgetRegistry');
+      'TripDialerFullWidget.mjs has NO `import ...;` statements');
+    t.assert(/window\.mountTripDialerFull\s*=/.test(mjsSrc),
+      'mount function attached to window.mountTripDialerFull');
+    t.assert(/window\.unmountTripDialerFull\s*=/.test(mjsSrc),
+      'unmount function attached to window.unmountTripDialerFull');
+    t.assert(/WidgetRegistry\.register\('TripDialerFull'/.test(mjsSrc),
+      'TripDialerFull registered in the WidgetRegistry');
   });
 
   await tester.group('mount renders inspector chrome + prep radar pillars + badge pct', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepFull(slot, {});
-    t.assert(slot._innerHTML.includes('at-insp-trip-prep'),
+    sb.sandbox.window.mountTripDialerFull(slot, {});
+    t.assert(slot._innerHTML.includes('at-insp-trip-dialer'),
       'inspector panel chrome mounted');
-    t.assert(slot._innerHTML.includes('data-panel-name="trip-prep"'),
+    t.assert(slot._innerHTML.includes('data-panel-name="trip-dialer"'),
       'inspector panel exposes the AT inline-panel contract name');
     t.assert(slot._innerHTML.includes('Go / No-Go Radar'),
       'prep phase shows the pre-trail radar section head');
@@ -202,7 +202,7 @@ async function runTests() {
       'title renders with escaped ampersand');
     // Prep with no data and NO emergency contact: the Crew & SOS pillar is
     // data-driven (never a fabricated green check) → 0/5 applicable done.
-    var badge = slot.querySelector('[data-bind="at-insp-trip-prep-badge"]');
+    var badge = slot.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
     t.assert(badge && badge.textContent === '0% Ready',
       'badge shows 0% Ready (0/5 applicable pillars done without an emergency contact)');
 
@@ -216,8 +216,8 @@ async function runTests() {
     const sbC = buildSandbox({ overrides: { localStorage: lsMockContact } });
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot();
-    sbC.sandbox.window.mountTripPrepFull(slotC, {});
-    const badgeC = slotC.querySelector('[data-bind="at-insp-trip-prep-badge"]');
+    sbC.sandbox.window.mountTripDialerFull(slotC, {});
+    const badgeC = slotC.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
     t.assert(badgeC && badgeC.textContent === '20% Ready',
       'badge shows 20% Ready (crew green, route/weather/gear/pitch pending)');
     t.assert(slotC._innerHTML.includes('satellite emergency check ready'),
@@ -243,7 +243,7 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepFull(slot, {});
+    sb.sandbox.window.mountTripDialerFull(slot, {});
 
     // Crew is done (static row, no button); gear is undone (button with Fix aria).
     t.assert(!/data-tp-full-act="crew"/.test(slot._innerHTML),
@@ -280,7 +280,7 @@ async function runTests() {
     }) } });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
-    sbA.sandbox.window.mountTripPrepFull(slotA, {});
+    sbA.sandbox.window.mountTripDialerFull(slotA, {});
     t.assert(slotA._innerHTML.indexOf('Crew of 2 · 1 pet · emergency contact ready.') !== -1,
       'crew of 2 + 1 pet: pillar desc names both (Crew of 2 · 1 pet · emergency contact ready.)');
 
@@ -290,7 +290,7 @@ async function runTests() {
     }) } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
-    sbB.sandbox.window.mountTripPrepFull(slotB, {});
+    sbB.sandbox.window.mountTripDialerFull(slotB, {});
     t.assert(slotB._innerHTML.indexOf('Crew of 2 synced · satellite emergency check ready.') !== -1,
       'crew of 2: pillar desc carries the crew count (Crew of 2 synced …)');
 
@@ -300,7 +300,7 @@ async function runTests() {
     }) } });
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot();
-    sbC.sandbox.window.mountTripPrepFull(slotC, {});
+    sbC.sandbox.window.mountTripDialerFull(slotC, {});
     t.assert(slotC._innerHTML.indexOf('Crew synced · 1 pet on the trip · satellite emergency check ready.') !== -1,
       '1 pet: pillar desc names the trail partner on the trip');
 
@@ -308,7 +308,7 @@ async function runTests() {
     const sbD = buildSandbox({ overrides: { localStorage: mkLs({}) } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
-    sbD.sandbox.window.mountTripPrepFull(slotD, {});
+    sbD.sandbox.window.mountTripDialerFull(slotD, {});
     t.assert(slotD._innerHTML.indexOf('Crew synced · satellite emergency check ready.') !== -1 &&
       slotD._innerHTML.indexOf('Crew of ') === -1 &&
       slotD._innerHTML.indexOf('pet on the trip') === -1,
@@ -323,7 +323,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepFull(slot, {});
+    sb.sandbox.window.mountTripDialerFull(slot, {});
     t.assert(slot._innerHTML.includes('Plugin disabled — n/a.'),
       'disabled pillar shows the n/a plugin desc');
     t.assert(!/data-tp-full-act="gear"/.test(slot._innerHTML),
@@ -342,7 +342,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepFull(slot, {});
+    sb.sandbox.window.mountTripDialerFull(slot, {});
     t.assert(slot._innerHTML.includes('Start date passed — update it to continue.'),
       'passed start date surfaces the update-it-now route desc');
     t.assert(/data-tp-full-act="route"/.test(slot._innerHTML),
@@ -372,8 +372,8 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
-    sbA.sandbox.window.mountTripPrepFull(slotA, {});
-    const badgeA = slotA.querySelector('[data-bind="at-insp-trip-prep-badge"]');
+    sbA.sandbox.window.mountTripDialerFull(slotA, {});
+    const badgeA = slotA.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
     t.assert(badgeA && badgeA.textContent === '80% Ready',
       'all green but hazards unacknowledged: badge caps at 80% (got ' + (badgeA && badgeA.textContent) + ')');
     t.assert(badgeA && badgeA.classList.contains('tp-badge-warn'),
@@ -392,8 +392,8 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
-    sbB.sandbox.window.mountTripPrepFull(slotB, {});
-    const badgeB = slotB.querySelector('[data-bind="at-insp-trip-prep-badge"]');
+    sbB.sandbox.window.mountTripDialerFull(slotB, {});
+    const badgeB = slotB.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
     t.assert(badgeB && badgeB.textContent === '100% Ready',
       'hazards acknowledged: badge returns to 100% (got ' + (badgeB && badgeB.textContent) + ')');
     t.assert(!/data-tp-full-act="weather"/.test(slotB._innerHTML),
@@ -408,10 +408,10 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepFull(slot, {});
+    sb.sandbox.window.mountTripDialerFull(slot, {});
     t.assert(slot._innerHTML.includes('Dead-Weight'),
       'completed mission renders the dead-weight gear review section');
-    var badge = slot.querySelector('[data-bind="at-insp-trip-prep-badge"]');
+    var badge = slot.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
     t.assert(badge && badge.textContent === '✅ Complete',
       'wrap phase badge shows Complete');
   });
@@ -429,7 +429,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepFull(slot, {});
+    sb.sandbox.window.mountTripDialerFull(slot, {});
     t.assert(slot._innerHTML.includes('Live Trail Milestones'),
       'deployed mission renders the live milestones section');
     t.assert(slot._innerHTML.includes('Trailhead Departure'),
@@ -454,7 +454,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepFull(slot, {});
+    sb.sandbox.window.mountTripDialerFull(slot, {});
     t.assert(slot._innerHTML.includes('tp-full-restore'),
       'restore control rendered when suggestions are dismissed');
     t.assert(slot._innerHTML.includes('Restore (1)'),
@@ -466,13 +466,13 @@ async function runTests() {
       'restore clears the dismissed-suggestions storage key');
   });
 
-  await tester.group('unmountTripPrepFull clears the slot', (t) => {
+  await tester.group('unmountTripDialerFull clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepFull(slot, {});
+    sb.sandbox.window.mountTripDialerFull(slot, {});
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
-    sb.sandbox.window.unmountTripPrepFull(slot);
+    sb.sandbox.window.unmountTripDialerFull(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
   });
 

@@ -11,7 +11,7 @@
  *      - TripHistoryWidget   (consolidates Recent Activity + Last Adventure)
  *      - TipsWidget          (onboarding cards)
  *      - SponsorWidget       (support card)
- *      - TripPrepWidget (active-trip state)
+ *      - TripDialerWidget (active-trip state)
  *
  * Widget SRP: each widget is its own file (SRP + OCP per roadmap line
  * 223-228). Adding a widget = drop a new .mjs file + 1-line call
@@ -36,7 +36,7 @@
  *
  * Tests: src/views/DashboardView.tests.js
  *         src/views/widgets/{InspirationWidget,LifetimeStatsWidget,TripHistoryWidget,
- *                            TipsWidget,SponsorWidget,TripPrepWidget,TripQuickWidget}.tests.js
+ *                            TipsWidget,SponsorWidget,TripDialerWidget,TripQuickWidget}.tests.js
  */
 
 // ─── Templates ──────────────────────────────────────────────────────────────
@@ -472,8 +472,8 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
       <div id="slot-notes" data-widget="Notes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
       <!-- User request: Trip Preparation is an Active-Trip widget ONLY — no
-           dashboard slot (the AT mounts it in slot-trip-prep-at / via the
-           TripPrepFull inspector panel with trip context). -->
+           dashboard slot (the AT mounts it in slot-trip-dialer-at / via the
+           TripDialerFull inspector panel with trip context). -->
 
       <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="slate"></div>
       <!-- User request: Trip Journal is an Active-Trip widget ONLY — no
@@ -542,7 +542,7 @@ var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-
   'slot-achievements', 'slot-map', 'slot-near-events'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
-// hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
+// hidden from the dashboard. System-tier slots (trip-dialer, trip-quick) are
 // omitted because they are always-on.
 // NOTE: this static map is only a FALLBACK — at runtime the authoritative
 // slot→plugin ownership comes from window.pluginList (generated from
