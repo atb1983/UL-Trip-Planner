@@ -111,6 +111,10 @@ async function run() {
       repoCalls.push(['invalidateCache', sheetName]);
       return { invalidated: true, sheets: [sheetName] };
     },
+    getGearLibraryFull(...args) {
+      repoCalls.push(['getGearLibraryFull', ...args]);
+      return [{ item: 'Tent', weight: 900 }, { item: 'Pad', weight: 300 }];
+    },
   };
   const handler = createGearItemsHandler({
     getDb: () => db,
@@ -122,6 +126,7 @@ async function run() {
     'addGearItemServer', 'bulkModifyGearLibraryCsvServer', 'deleteGearItemServer',
     'editGearItemServer', 'getGearItems', 'importGearItemsBulk',
     'seedCategoryServer', 'setGearWeightTypeServer',
+    'getGearLibraryFull', 'invalidateGearCache',
   ].sort());
   assert.equal(handler.canHandle('getGearItems'), true, 'getGearItems is a gear-domain read');
   assert.equal(handler.canHandle('importGearItemsBulk'), true, 'importGearItemsBulk is a gear-domain write');
@@ -380,6 +385,28 @@ async function run() {
   assert.equal(subRow2[subIdx], 'Clothing 🧥>Camp Layer', 'edit updates the subcategory cell');
   const subDto2 = (await handler.execute('getGearItems', [], 'user-a')).find((i) => i.name === 'Alpha Merino Hoody');
   assert.deepEqual(subDto2.subcategory, ['Clothing 🧥>Camp Layer'], 'edit normalizes a string subcategory into the DTO array');
+
+  // ── PR-A8 slice 2: getGearLibraryFull + invalidateGearCache migrated out of
+  // the legacy VM-context bridge into this domain handler. They delegate to the
+  // GearRepository instance, preserving the prior behavior (and the defensive
+  // [] fallback when the repository is unavailable).
+  const library = await handler.execute('getGearLibraryFull', [], 'user-a');
+  assert.deepEqual(library, [{ item: 'Tent', weight: 900 }, { item: 'Pad', weight: 300 }], 'getGearLibraryFull delegates to GearRepository.getGearLibraryFull');
+  assert.ok(repoCalls.some((c) => c[0] === 'getGearLibraryFull'), 'getGearLibraryFull reached the repository');
+
+  const cacheResult = await handler.execute('invalidateGearCache', ['Master Gear'], 'user-a');
+  assert.deepEqual(cacheResult, { invalidated: true, sheets: ['Master Gear'] }, 'invalidateGearCache delegates to repository.invalidateCache');
+  assert.ok(repoCalls.some((c) => c[0] === 'invalidateCache' && c[1] === 'Master Gear'), 'invalidateGearCache reached the repository with the sheet name');
+
+  // Graceful degradation: a missing repository method must not throw — the
+  // prior bridge returned [] / a not-available object rather than 500ing.
+  const bareHandler = createGearItemsHandler({ getDb: () => db, getGearRepository: () => null });
+  assert.deepEqual(await bareHandler.execute('getGearLibraryFull', [], 'user-a'), [], 'getGearLibraryFull returns [] when the repository is unavailable');
+  assert.deepEqual(
+    await bareHandler.execute('invalidateGearCache', ['Master Gear'], 'user-a'),
+    { invalidated: false, reason: 'GearRepository not available' },
+    'invalidateGearCache reports unavailable when the repository is missing'
+  );
 
   console.log('gear-items.tests.js: all assertions passed');
 }
