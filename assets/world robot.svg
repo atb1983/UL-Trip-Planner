@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500" width="100%" height="100%">
+  <defs>
+    <!-- Robot Chassis Pearl Gradient -->
+    <linearGradient id="robotChassisGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Metal Bolt Hardware -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Screen Dark Navy -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Globe Ocean Blue Gradient -->
+    <linearGradient id="oceanGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="60%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+
+    <!-- Globe Landmass Green Gradient -->
+    <linearGradient id="landGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#86EFAC"/>
+      <stop offset="60%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+
+    <!-- Globe Brass Stand Gradient -->
+    <linearGradient id="standGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="45%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+
+    <!-- Globe Sphere Clip Path -->
+    <clipPath id="globeClip">
+      <circle cx="0" cy="0" r="88"/>
+    </clipPath>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= GROUND SHADOWS ================= -->
+  <ellipse cx="205" cy="425" rx="110" ry="14" fill="#0F172A" opacity="0.16"/>
+  <ellipse cx="440" cy="425" rx="75" ry="12" fill="#0F172A" opacity="0.16"/>
+
+  <!-- ================= ROBOT HEAD (Left) ================= -->
+  <g id="robot-head" transform="translate(205, 270)">
+    <!-- 3 Trailing Antennas -->
+    <!-- Left Antenna -->
+    <line x1="-50" y1="-65" x2="-85" y2="-120" class="stroke-bold"/>
+    <circle cx="-88" cy="-124" r="12" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-91" cy="-127" r="3" fill="#FFFFFF"/>
+
+    <!-- Center Antenna -->
+    <line x1="0" y1="-75" x2="0" y2="-140" class="stroke-bold"/>
+    <circle cx="0" cy="-147" r="15" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-3" cy="-151" r="4" fill="#FFFFFF"/>
+
+    <!-- Right Antenna -->
+    <line x1="50" y1="-65" x2="85" y2="-120" class="stroke-bold"/>
+    <circle cx="88" cy="-124" r="12" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="85" cy="-127" r="3" fill="#FFFFFF"/>
+
+    <!-- Side Bolt Ears -->
+    <rect x="-135" y="-30" width="20" height="52" rx="7" fill="url(#metalJoint)" class="stroke-bold"/>
+    <rect x="115" y="-30" width="20" height="52" rx="7" fill="url(#metalJoint)" class="stroke-bold"/>
+
+    <!-- Outer Chassis Shell -->
+    <rect x="-120" y="-70" width="240" height="185" rx="60" fill="url(#robotChassisGrad)" class="stroke-bold"/>
+    <path d="M -80 -48 Q 0 -64 80 -48" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+
+    <!-- Dark Visor Screen -->
+    <rect x="-95" y="-45" width="190" height="135" rx="40" fill="url(#screenGrad)" class="stroke-mid"/>
+    <path d="M -70 -28 Q 0 -40 70 -28" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.18"/>
+
+    <!-- Left Eye (Curious / Glancing Right toward Globe) -->
+    <g id="eye-left">
+      <ellipse cx="-45" cy="12" rx="20" ry="24" fill="url(#glowCyan)"/>
+      <circle cx="-40" cy="4" r="7.5" fill="#FFFFFF"/>
+      <circle cx="-32" cy="18" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Right Eye -->
+    <g id="eye-right">
+      <ellipse cx="45" cy="12" rx="20" ry="24" fill="url(#glowCyan)"/>
+      <circle cx="50" cy="4" r="7.5" fill="#FFFFFF"/>
+      <circle cx="58" cy="18" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Cheek Blushes -->
+    <ellipse cx="-70" cy="42" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+    <ellipse cx="70" cy="42" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+    <!-- Friendly Smile -->
+    <path d="M -14 42 Q 0 54 14 42" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= WORLD GLOBE (Right) ================= -->
+  <g id="world-globe" transform="translate(440, 275)">
+    <!-- Stand Base -->
+    <ellipse cx="0" cy="142" rx="48" ry="12" fill="url(#standGrad)" class="stroke-bold"/>
+    <path d="M -30 140 Q 0 132 30 140" fill="none" stroke="#FEF08A" stroke-width="3.5" stroke-linecap="round"/>
+
+    <!-- Vertical Spindle Pillar -->
+    <rect x="-8" y="90" width="16" height="52" rx="4" fill="url(#standGrad)" class="stroke-mid"/>
+
+    <!-- C-Shaped Semi-Meridian Arm -->
+    <path d="M 0 -115 C 80 -115 125 -30 125 0 C 125 70 65 110 0 110" fill="none" stroke="url(#standGrad)" stroke-width="15" stroke-linecap="round" class="stroke-bold"/>
+
+    <!-- Axis Pins -->
+    <circle cx="0" cy="-115" r="7" fill="url(#metalJoint)" class="stroke-thin"/>
+    <circle cx="0" cy="110" r="7" fill="url(#metalJoint)" class="stroke-thin"/>
+
+    <!-- Globe Sphere Assembly (Tilted at 23.5 deg) -->
+    <g transform="rotate(23.5)">
+      <!-- Ocean Sphere -->
+      <circle cx="0" cy="0" r="88" fill="url(#oceanGrad)" class="stroke-bold"/>
+
+      <!-- Continents (Clipped to Sphere) -->
+      <g clip-path="url(#globeClip)">
+        <!-- Latitude / Longitude Lines -->
+        <ellipse cx="0" cy="0" rx="88" ry="34" fill="none" stroke="#93C5FD" stroke-width="2" opacity="0.35"/>
+        <line x1="0" y1="-88" x2="0" y2="88" stroke="#93C5FD" stroke-width="2" opacity="0.35"/>
+        <line x1="-88" y1="0" x2="88" y2="0" stroke="#93C5FD" stroke-width="2" opacity="0.35"/>
+
+        <!-- Eurasia & Africa -->
+        <path d="M -35 -75 Q -5 -60 5 -45 Q 25 -50 45 -30 Q 30 -10 40 10 Q 55 5 60 25 Q 40 45 15 35 Q -10 45 -5 65 Q -25 70 -35 50 Q -30 20 -48 10 Q -55 -25 -35 -45 Z" fill="url(#landGrad)" stroke="#0F172A" stroke-width="3.5" stroke-linejoin="round"/>
+
+        <!-- Americas / Left Landmass -->
+        <path d="M -85 -30 Q -65 -45 -50 -25 Q -60 10 -75 25 Q -88 5 -85 -30 Z" fill="url(#landGrad)" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+
+        <!-- Australia / Island -->
+        <path d="M 35 45 Q 55 40 58 55 Q 45 68 32 60 Z" fill="url(#landGrad)" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+
+        <!-- Specular Surface Shine -->
+        <path d="M -55 -60 A 70 70 0 0 1 35 -60" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.4"/>
+      </g>
+
+      <!-- Outer Ring Border for Globe -->
+      <circle cx="0" cy="0" r="88" fill="none" class="stroke-bold"/>
+    </g>
+  </g>
+</svg>

@@ -255,7 +255,12 @@ import { WikiService } from '/js/services/WikiService.mjs';
   function _renderPopulated(slotEl, name, lat, lon, cache, loading, error) {
     slotEl.innerHTML = POPULATED_TEMPLATE;
     setText(slotEl, 'map-name', name);
-    setText(slotEl, 'map-coords', lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°');
+    // Guard: a name-only home can carry null coords — show the name, never
+    // crash on lat.toFixed (lat is null).
+    setText(slotEl, 'map-coords',
+      (typeof lat === 'number' && typeof lon === 'number')
+        ? lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°'
+        : '');
 
     var summaryEl = slotEl.querySelector('[data-bind="map-summary"]');
     if (summaryEl) {
@@ -283,7 +288,8 @@ import { WikiService } from '/js/services/WikiService.mjs';
     if (!slotEl) return;
 
     var home = _readHomeCoords();
-    var coords = home ? { lat: home.lat, lon: home.lon } : null;
+    var coords = (home && typeof home.lat === 'number' && typeof home.lon === 'number')
+      ? { lat: home.lat, lon: home.lon } : null;
     var name = home ? (home.name || '') : '';
 
     if (!coords || !name) {

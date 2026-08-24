@@ -47,7 +47,7 @@ Legend: `[x]` complete · `[~]` partial · `[ ]` open
 - [ ] **Logging standardization lands** — `audit:console` passes, ESLint gate enforces allowlist, no sensitive fields in logs (S). Evidence: PR-R5.8 acceptance criteria.
 - [x] **Remaining legacy exceptions have owners and sunset plans** — `docs/legacy-manifest.json` + inventories landed (PR-R3.5); repo-wide growth is now blocked in `check:gates` via `audit:gas-style`, `audit:backup-artifacts`, and `audit:window-namespace:gate`/`gate-repo` (PR-R3.2/R3.5 done).
 - [x] **Backup artifacts removed or justified; generated mirrors have verified generators** — backup-artifact audit is clean (0 backup files in source tree) and wired into `check:gates` + `check:all`; `check:mirror-pairs` verifies generated mirrors (PR-R3.6 done).
-- [x] **Legacy compatibility paths have one owner, caller inventory, and removal condition** — `docs/legacy-manifest.json` + `server/rpc/legacy.js` inventory landed with owner/removal metadata (PR-R3.5 done); ongoing migration is tracked in the roadmap, not a release blocker.
+- [x] **Legacy compatibility paths have one owner, caller inventory, and removal condition** — `docs/legacy-manifest.json` landed with owner/removal metadata (PR-R3.5 done); the `server/rpc/legacy.js` VM-context inventory was fully migrated to domain handlers and deleted (PR-A8 done).
 
 ## Test baseline
 

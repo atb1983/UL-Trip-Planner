@@ -219,16 +219,24 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('Weight breakdown'), 'weight distribution section rendered');
   });
 
-  await tester.group('empty state shows actionable CTA buttons (Add Item, Import, Defaults)', (t) => {
+  await tester.group('empty state shows the Open Gear Closet CTA (panel mount)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    const mounted = [];
+    sb.sandbox.window.globalRightInspector = {
+      mountPanel(panelId) { mounted.push(panelId); return true; },
+    };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearClosetWidget(slot);
-    t.assert(slot._innerHTML.includes('gc-add-item-btn'), 'Add Item button exists');
-    t.assert(slot._innerHTML.includes('gc-import-csv-btn'), 'Import CSV button exists');
-    t.assert(slot._innerHTML.includes('gc-load-defaults-btn'), 'Load Defaults button exists');
+    t.assert(slot._innerHTML.includes('gc-open-closet-btn'), 'Open Gear Closet button exists');
     t.assert(slot._innerHTML.includes('Gear closet is empty'), 'empty state title rendered');
+    const btn = slot.querySelector('#gc-open-closet-btn');
+    t.assert(!!btn, 'CTA reachable via querySelector');
+    t.assert(Array.isArray(slot._clickHandlers.click) && slot._clickHandlers.click.length > 0,
+      'CTA is wired to a click listener');
+    slot._clickHandlers.click[0]({});
+    t.assert(mounted.indexOf('gear-closet') !== -1, 'CTA click mounts the gear-closet panel');
   });
 
   await tester.group('Phase 3: subscribes to keyed gear notifications and re-syncs count', (t) => {
@@ -280,14 +288,14 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearClosetWidget(slot);
-    t.assert(slot._innerHTML.includes('gc-add-item-btn'), 'precondition: empty branch rendered');
+    t.assert(slot._innerHTML.includes('gc-open-closet-btn'), 'precondition: empty branch rendered');
     // Gear changes from 0 -> 3 items (storage + count both updated, as the
     // GearClosetPanel does before notifying). The targeted count sync cannot
     // cross the empty/populated structural boundary, so the widget re-mounts.
     gearCount = 3;
     storage.td_gear_closet = JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }, { name: 'Stove' }]);
     store.subFn(slot);
-    t.assert(slot._innerHTML.indexOf('gc-add-item-btn') === -1,
+    t.assert(slot._innerHTML.indexOf('gc-open-closet-btn') === -1,
       'flip re-renders into the populated branch (empty CTA gone)');
     t.assert(slot._innerHTML.includes('3 items'),
       'flip renders the fresh item count');

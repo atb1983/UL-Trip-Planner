@@ -38,6 +38,11 @@ src/utils/ver.html
 
 
 public/.gitkeep
+
+# Playwright E2E artifacts (PR-A12) — trace/video/screenshot output from
+# `npm run test:e2e`. Gitignored generated output, never committed.
+test-results/
+playwright-report/
 .freebuff/desktop-v2.db
 .freebuff/desktop-v2.db-wal
 .freebuff/desktop-v2.db

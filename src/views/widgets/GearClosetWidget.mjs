@@ -267,7 +267,7 @@
               count = readItems().length;
             }
           } catch (_) {}
-          var emptyShown = typeof slotEl.querySelector === 'function' && !!slotEl.querySelector('#gc-add-item-btn');
+          var emptyShown = typeof slotEl.querySelector === 'function' && !!slotEl.querySelector('#gc-open-closet-btn');
           if ((count === 0) !== emptyShown) {
             var wasMini = slotEl.getAttribute && slotEl.getAttribute('data-widget-state') === 'mini';
             try { mountGearClosetWidget(slotEl, { locale: detectLocale() }); } catch (_) { /* best-effort */ }
@@ -282,35 +282,15 @@
       } catch (_) { /* best-effort */ }
     }
 
-    // Wire CTA button(s)
-    function openGearCloset() {
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        try { window.globalRightInspector.mountPanel('gear-closet'); } catch (_) {}
-      }
-    }
-    var addBtn = slotEl.querySelector('#gc-add-item-btn');
-    if (addBtn && typeof addBtn.addEventListener === 'function') {
-      addBtn.addEventListener('click', function () {
-        if (typeof window.globalOpenNewItemEditor === 'function') {
-          window.globalOpenNewItemEditor();
-        } else { openGearCloset(); }
-      });
-    }
-    var importBtn = slotEl.querySelector('#gc-import-csv-btn');
-    if (importBtn && typeof importBtn.addEventListener === 'function') {
-      importBtn.addEventListener('click', function () {
-        if (typeof window.globalOpenImportDialog === 'function') {
-          window.globalOpenImportDialog();
-        } else { openGearCloset(); }
-      });
-    }
-    var defaultsBtn = slotEl.querySelector('#gc-load-defaults-btn');
-    if (defaultsBtn && typeof defaultsBtn.addEventListener === 'function') {
-      defaultsBtn.addEventListener('click', function () {
-        if (typeof window.globalLoadSampleGearData === 'function') {
-          window.globalLoadSampleGearData();
-        } else { openGearCloset(); }
+    // Wire the empty-state CTA (the single "Open Gear Closet" button;
+    // the three button-per-action CTAs were consolidated into the panel).
+    var openBtn = slotEl.querySelector('#gc-open-closet-btn');
+    if (openBtn && typeof openBtn.addEventListener === 'function') {
+      openBtn.addEventListener('click', function () {
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          try { window.globalRightInspector.mountPanel('gear-closet'); } catch (_) {}
+        }
       });
     }
   }

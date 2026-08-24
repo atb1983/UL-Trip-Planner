@@ -118,7 +118,7 @@
         // Active-Trip-only widgets surfaced in the gallery for per-surface
         // visibility (2026-08): these mount on the AT canvas via their
         // slot-*-at slots; the gallery card's Dashboard switch shows n/a.
-        { slot: 'slot-trip-prep-at', span: 1, tint: 'teal',  label: 'Trip Preparation', focus: ['active'] },
+        { slot: 'slot-trip-prep-at', span: 1, tint: 'teal',  label: 'Trip Dialer', focus: ['active'] },
         { slot: 'slot-debrief-at',   span: 1, tint: 'green', label: 'Trip Debrief',     focus: ['active'] },
         { slot: 'slot-timer-at',     span: 1, tint: 'blue',  label: 'Timer',            focus: ['active'] },
         { slot: 'slot-today-at',     span: 1, tint: 'cyan',  label: 'Today',            focus: ['active'] },

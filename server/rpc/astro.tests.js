@@ -18,8 +18,8 @@ const { ASTRO_METHODS, createAstroHandler } = require('./astro');
 
 async function run() {
   // ── 1. Method set + canHandle ─────────────────────────────────────
-  assert.deepEqual([...ASTRO_METHODS].sort(), ['getLunarForecastData'],
-    'ASTRO_METHODS owns exactly getLunarForecastData (PR-A8 migration)');
+  assert.deepEqual([...ASTRO_METHODS].sort(), ['getAstroEventsData', 'getLunarForecastData'],
+    'ASTRO_METHODS owns the astro DATA methods (PR-A8 slice 7)');
 
   const fakePresenter = {
     getLunarForecastData(locationInfo, mode) {
@@ -29,14 +29,25 @@ async function run() {
         forecast: [{ date: '2026-08-10', phase: 0.5 }],
       };
     },
+    getForecast(locationInfo, mode, forceRefresh) {
+      return {
+        events: [{ id: 'e1' }],
+        location: (locationInfo && locationInfo.name) || (locationInfo || 'Madrid'),
+        weatherMode: mode || 'live',
+        coords: { lat: 40.41, lon: -3.70 },
+        lastUpdated: 1700000000000,
+      };
+    },
   };
-  const handler = createAstroHandler({ getLunarPresenter: () => fakePresenter });
+  const handler = createAstroHandler({ getLunarPresenter: () => fakePresenter, getAstroPresenter: () => fakePresenter });
 
   assert.equal(handler.canHandle('getLunarForecastData'), true);
+  assert.equal(handler.canHandle('getAstroEventsData'), true,
+    'astro-events data is claimed by the astro handler (PR-A8 slice 7)');
   assert.equal(handler.canHandle('showLunarPhaseDialog'), false,
-    'dialog render bridges stay legacy — not claimed by the astro handler');
-  assert.equal(handler.canHandle('getAstroEventsData'), false,
-    'astro-events stays in the legacy inventory');
+    'dialog render bridges stay with the render handler — not the astro data handler');
+  assert.equal(handler.canHandle('showAstroEventsDialog'), false,
+    'dialog render bridges stay with the render handler');
 
   // ── 2. Delegation ─────────────────────────────────────────────────
   const result = await handler.execute(
@@ -53,6 +64,17 @@ async function run() {
   const result1 = await handler.execute('getLunarForecastData', ['Toledo', 'mock'], 'user-b');
   assert.equal(result1.location, 'Toledo', 'string location forwarded');
   assert.equal(result1.weatherMode, 'mock', 'mock mode forwarded');
+
+  // ── 2b. getAstroEventsData delegation + failure ─────────────────
+  const events = await handler.execute('getAstroEventsData', ['Daimiel', 'live'], 'user-a');
+  assert.ok(Array.isArray(events.events) && events.events.length === 1, 'events array returned');
+  assert.equal(events.location, 'Daimiel', 'location forwarded to astro presenter');
+  assert.equal(events.coords.lat, 40.41, 'default coords shape');
+  assert.ok(events.lastUpdated, 'lastUpdated present');
+
+  const eventsMissingHandler = createAstroHandler({ getLunarPresenter: () => fakePresenter, getAstroPresenter: () => null });
+  const eventsFallback = await eventsMissingHandler.execute('getAstroEventsData', [], 'user-a');
+  assert.deepEqual(eventsFallback, { error: 'Could not load celestial events.' }, 'missing astro presenter returns graceful error');
 
   // ── 3. Fail-closed ────────────────────────────────────────────────
   const missingHandler = createAstroHandler({ getLunarPresenter: () => null });

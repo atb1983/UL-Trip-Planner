@@ -107,7 +107,24 @@ function createMockElement(tag) {
   };
 }
 
-function runSandbox(customGlobals = {}) {
+/** Deterministic Date for pager tests: `new Date()` returns FIXED_NOW
+ *  (same weekday as the fixture labels), while parsed/parameted dates
+ *  behave normally. Keeps the today-filtering + re-pin behaviour stable
+ *  regardless of the wall clock the suite runs at. */
+function makeFixedDate(iso) {
+  const RealDate = Date;
+  const now = new RealDate(iso);
+  function FixedDate(...args) {
+    if (args.length === 0) return new RealDate(now.getTime());
+    return new RealDate(...args);
+  }
+  FixedDate.now = () => now.getTime();
+  FixedDate.parse = (s) => RealDate.parse(s);
+  FixedDate.UTC = (...a) => RealDate.UTC(...a);
+  return FixedDate;
+}
+
+function runSandbox(customGlobals = {}, opts = {}) {
   const registered = {};
   const mockBaseWidget = {
     header: (emoji, title, meta, opts) => {
@@ -137,6 +154,7 @@ function runSandbox(customGlobals = {}) {
       createElement: (tag) => createMockElement(tag)
     }
   };
+  if (opts.fixedNow) sandbox.Date = makeFixedDate(opts.fixedNow);
   sandbox.window.window = sandbox.window;
   sandbox.window.document = sandbox.document;
 
@@ -253,28 +271,43 @@ const tester = new SimpleTester();
     // User request: a component below .mn-stats shows the next 2-3 events
     // with ▲/▼ pager arrows. On TODAY's label, past events are dropped and
     // a past depart re-pins to "Depart now" (never recommend the past).
-    const todayShort = new Date().toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
-    const todayDay = {
-      1: {
-        date: 'Day 1 · ' + todayShort + ', Aug 21',
-        dawn: '05:42', dusk: '20:09',
-        departTime: '00:01', campTime: '18:15',
-        coldest: { temp: '-1.8°C', time: '12:00', label: 'Dawn' },
-        hottest: { temp: '21.4°C', time: '13:00', label: 'Peak' },
+    // Deterministic: the sandbox Date is frozen to 2026-08-21 09:40 (Fri),
+    // so "today" filtering + re-pin never depend on the wall clock.
+    const fixedNow = new Date('2026-08-21T09:40:00'); // local
+    const todayShort = fixedNow.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+    const tomorrowShort = new Date(fixedNow.getTime() + 86400000)
+      .toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+    function mkPagerDay(date, depart, camp, dusk) {
+      return {
+        date: date, dawn: '05:42', dusk: dusk,
+        departTime: depart, campTime: camp,
+        coldest: { temp: '-1.8°C', time: '06:00', label: 'Dawn' },
+        hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
         hours: Array.from({ length: 12 }, (_, i) => ({
           h: (12 + i < 10 ? '0' : '') + (12 + i), t: 5 + i, r: 0, g: 10
         }))
-      }
+      };
+    }
+    const todayDay = {
+      1: mkPagerDay('Day 1 · ' + todayShort + ', Aug 21', '00:01', '18:15', '20:09'),
+      // Second trip day: past depart re-pins on day 1 only — day 2 is not
+      // "today", so it keeps its full event list (paging continues).
+      2: mkPagerDay('Day 2 · ' + tomorrowShort + ', Aug 22', '07:30', '19:00', '20:00')
     };
-    const { sandbox } = runSandbox();
+    const { sandbox } = runSandbox({}, { fixedNow: '2026-08-21T09:40:00' });
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineWidget(slot, { multiDayData: todayDay });
 
     t.assert(slot.innerHTML.includes('wt-mn-next'), 'Next-events pager container rendered below the stats');
     const listEl = slot.querySelector('#wt-mn-next-list');
     t.assert(!!listEl && listEl.innerHTML.includes('Depart now'), 'Pager list shows the re-pinned Depart now row');
+    // Day 1 today (now 09:40) keeps: Depart now, Heaviest rain, Strongest
+    // gusts, Hottest peak, Recommended camp, Dusk — camp is NOT on the
+    // 3-row first page.
     t.assert(!!listEl && listEl.innerHTML.includes('Recommended camp') === false,
       'First page holds 3 rows — camp sits on a later page');
+    t.assert(!!listEl && listEl.innerHTML.includes('D2 · ') === false,
+      'First page does not leak day 2 rows');
     const up = slot.querySelector('.mn-next-up');
     const down = slot.querySelector('.mn-next-down');
     t.assert(up && up.disabled === true, 'Up arrow disabled at the first page');

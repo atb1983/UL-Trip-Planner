@@ -99,7 +99,28 @@ function _mkEl(tag) {
       this._listeners[type].push(fn);
     },
     removeEventListener() {},
-    querySelectorAll() { return []; },
+    querySelectorAll(sel) {
+      // Real-DOM behavior for the briefing-merge wrapper: [data-widget]
+      // walks live children (clones land there in the merge path).
+      if (sel === '[data-widget]') {
+        return this._children.filter(c =>
+          typeof c.getAttribute === 'function' && c.getAttribute('data-widget'));
+      }
+      return [];
+    },
+    cloneNode(deep) {
+      const el = _mkEl(this.tagName);
+      el.className = this.className;
+      el.id = this.id;
+      el._attrs = Object.assign({}, this._attrs);
+      el._html = String(this._html || '');
+      el._text = String(this._text || '');
+      el._listeners = {};
+      if (deep) {
+        this._children.forEach(c => el.appendChild(c.cloneNode(true)));
+      }
+      return el;
+    },
     get textContent() { return this._text; },
     set textContent(v) { this._text = String(v); },
     get innerHTML() { return this._html; },
@@ -466,7 +487,8 @@ async function runTests() {
   await tester.group('Active Trip list includes the briefing strip (My Notes)', (t) => {
     // User request: My Notes mounts in #at-briefing-grid, outside the ov
     // focus/secondary grids — the trip customize menu must still list +
-    // toggle it (as a third "Briefing" section).
+    // toggle it. The briefing slots are merged into the "Everything else"
+    // section (merge landed after the original separate-Briefing version).
     const { sandbox, doc, storage } = buildSandbox({ noGrids: true });
     doc._byId['ov-focus-grid'] = _mkGrid('ov-focus-grid', [_mkSlot('slot-insights-at', 'Insights')]);
     doc._byId['ov-secondary-grid'] = _mkGrid('ov-secondary-grid', [_mkSlot('slot-weather-at', 'Weather')]);
@@ -486,7 +508,8 @@ async function runTests() {
     const labels = items.map(c => c.getAttribute('data-widget'));
     t.assert(labels.indexOf('Notes') !== -1, 'My Notes row appears in the trip customize list (got: ' + labels.join(', ') + ')');
     const notesRow = items.find(c => c.getAttribute('data-widget') === 'Notes');
-    t.assert(notesRow.getAttribute('data-dwc-section') === 'briefing', 'Notes row belongs to the Briefing section');
+    t.assert(notesRow.getAttribute('data-dwc-section') === 'secondary',
+      'Notes row is merged into the Everything else section');
     t.assert(notesRow._children.some(c => c.className === 'rail-ctx-label' && c.textContent === 'My Notes'),
       'Notes row shows the My Notes label');
     // Toggling the briefing slot persists under its namespaced id.

@@ -860,9 +860,10 @@
       + '</div></div>'
       + '</div></div>'
       + '<div class="sky-hero-home' + (hasHome ? '' : ' sky-hero-home-unset') + '" id="sky-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.sky.homeBase', 'Home base') + ': ' + (home.name || '') : S.t('panel.sky.setHomeBase', 'Set home base')) + '">'
-      + '<div class="sky-hero-home-label">' + S.t('panel.sky.homeBase', 'Home Base') + '</div>'
-      + '<b class="sky-hero-home-val">' + (hasHome ? _esc(home.name || home.lat.toFixed(2) + ', ' + home.lon.toFixed(2))      : S.t('panel.sky.setHome', 'Set home →'))
-      + '</b>'
+      + '<div class="sky-hero-home-label">' + S.t('panel.sky.homeBase', 'Home Base') + '</div>'      + '<b class="sky-hero-home-val">' + (hasHome
+        ? _esc(home.name || ((typeof home.lat === 'number' && typeof home.lon === 'number')
+            ? home.lat.toFixed(2) + ', ' + home.lon.toFixed(2) : ''))
+        : S.t('panel.sky.setHome', 'Set home →')) + '</b>'
       + '</div>'+      '<div class="sky-hero-ring" title="Moon illumination: ' + sky.moonIllum + '% — phase: ' + _esc(sky.moonPhase) + '. The ring arc shows how brightly the moon lights the night sky." aria-label="Moon phase: ' + _esc(sky.moonPhase) + '">'
       + '<svg viewBox="0 0 56 56">'
       + '<circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>'

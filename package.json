@@ -71,7 +71,10 @@
     "audit:dashboard-ux": "node scripts/audit-dashboard-ux.mjs",
     "build:theme": "node scripts/build-theme-css.mjs",
     "build:plugins": "node scripts/build-plugin-catalog.mjs",
-    "sync:styles": "node scripts/rebuild-styles.mjs"
+    "sync:styles": "node scripts/rebuild-styles.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install",
+    "test:e2e:harness": "node e2e/harness.mjs"
   },
   "keywords": [
     "trip-planner",
@@ -104,6 +107,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.62.1",
     "autoprefixer": "^10.5.4",
     "concurrently": "^9.0.1",
     "eslint": "^10.6.0",

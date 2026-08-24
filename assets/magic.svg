@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
+  <defs>
+    <!-- Wand Shaft Gradient -->
+    <linearGradient id="wandGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284C7"/>
+      <stop offset="60%" stop-color="#38BDF8"/>
+      <stop offset="60.1%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+
+    <!-- Sparkle Yellow/Gold Gradient -->
+    <linearGradient id="starGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Wand Shaft -->
+  <path d="M3 21L14.5 9.5" 
+        stroke="url(#wandGrad)" 
+        stroke-width="2.5" 
+        stroke-linecap="round"/>
+  <path d="M3 21L14.5 9.5" 
+        stroke="#0F172A" 
+        stroke-width="1.25" 
+        stroke-linecap="round"/>
+
+  <!-- Main Magic Star Sparkle (Top-Right) -->
+  <path d="M19 2C19 4.5 21 6.5 23 6.5C21 6.5 19 8.5 19 11C19 8.5 17 6.5 15 6.5C17 6.5 19 4.5 19 2Z" 
+        fill="url(#starGrad)" 
+        stroke="#0F172A" 
+        stroke-width="1" 
+        stroke-linejoin="round"/>
+
+  <!-- Secondary Sparkle (Upper-Left) -->
+  <path d="M10 2.5C10 4 11.5 5 12.5 5C11.5 5 10 6 10 7.5C10 6 8.5 5 7.5 5C8.5 5 10 4 10 2.5Z" 
+        fill="#38BDF8" 
+        stroke="#0F172A" 
+        stroke-width="0.75" 
+        stroke-linejoin="round"/>
+
+  <!-- Mini Burst Dot (Right) -->
+  <circle cx="21" cy="14" r="1" fill="#F59E0B" stroke="#0F172A" stroke-width="0.5"/>
+</svg>

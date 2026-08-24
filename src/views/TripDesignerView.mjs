@@ -93,7 +93,7 @@ var TD_HERO_RING_MARKUP =
 var HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
   <div class="row1">
-    <div class="peak" aria-hidden="true">🌍</div>
+    <div class="peak" aria-hidden="true"><img class="td-peak-img" src="assets/world robot.svg" alt="" draggable="false"></div>
     <div class="td-header-content">
       <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
       <div class="sub">
@@ -109,10 +109,11 @@ var HEADER_TEMPLATE = `
          surface the Active Trip hero reuses). Hidden until a start is set. -->
     <div class="td-hero-end">
       <div class="td-hero-start" id="td-hero-start" hidden>
-        <span class="td-hero-start-ico" aria-hidden="true">🚀</span>
+        <span class="td-hero-start-ico" aria-hidden="true"><img class="td-hero-start-ico-img" src="assets/start trip.svg" alt="" draggable="false"></span>
         <span class="td-hero-start-day" id="td-hero-start-day">—</span>
         <span class="td-hero-start-sep" aria-hidden="true">·</span>
         <span class="td-hero-start-time" id="td-hero-start-time">—</span>
+        <span class="td-hero-start-count" id="td-hero-start-count" hidden></span>
         <button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="display:none;" title="Set start to now">Fix</button>
       </div>
       <!-- The live now-clock was REMOVED (user request): the current date +
@@ -510,7 +511,7 @@ var WHO_TEMPLATE = `
         <div class="td-when-group-label">Trip Start</div>
         <div class="td-when-segments" role="group" aria-label="Quick start">
           <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.start">🪄</button>
-          <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ NOW</button>
+          <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ SOON</button>
           <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
           <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
           <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false">📅 +2d</button>
@@ -717,27 +718,34 @@ var MAP_PREVIEW_CANVAS_PLACEHOLDER =
 // based on the trip's start date. Temperature/weather sections show "—"
 // until forecast data is available (future PR: wire real weather API).
 var ENVIRONMENT_PREVIEW_TEMPLATE = `
-<div class="td-insp-card td-canvas-env-card" id="td-canvas-env" aria-label="Environment preview">
-  <div class="td-insp-head">
+<div class="td-insp-card td-canvas-env-card" id="td-canvas-env">
+  <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
     <div class="h">
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
     </div>
     <span class="td-env-head-right">
-      <span class="ic td-env-status" id="td-env-status" hidden>—</span>
-      <button type="button" class="td-env-toggle" id="td-env-toggle" aria-expanded="true" aria-label="Toggle conditions preview" aria-controls="td-env-content">
-        <span class="td-env-toggle-ico" aria-hidden="true">▾</span>
-      </button>
+      <span class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" hidden>Stale</span>
+      <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">🌤️</button>
       <button type="button" class="ic ic-muted td-env-date-btn" id="td-env-date-label" data-bind="env-date-label" aria-label="Select preview day" title="Select preview day">—</button>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
   </div>
-  <div class="td-env-content" id="td-env-content" role="region" aria-label="Conditions details">
+  <div class="td-env-content" role="region" aria-label="Conditions details" id="td-env-content">
 
-    <!-- Freshness banner (v2) -->
-    <div class="td-env-fresh" id="td-env-fresh" hidden>
+    <!-- Freshness + location bar (v2): one component — status dot/text
+         (cached/stale/no forecast) + the forecast-location dropdown + a
+         single refresh. The bar is tinted by the freshness state class
+         (green cached / amber stale / neutral none). Both legacy IDs are
+         preserved on the same element for the render + wire seams. -->
+    <div class="td-env-loc-row" id="td-env-loc-row" hidden>
       <span class="td-env-fresh-dot" aria-hidden="true"></span>
       <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
-      <button type="button" class="td-env-refresh-sm" id="td-env-refresh" aria-label="Refresh forecast" title="Refresh">↻</button>
+      <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
+        <option value="home">🏠 Home</option>
+        <option value="destination">🏔️ Destination</option>
+      </select>
+      <button type="button" class="td-env-refresh" id="td-env-refresh-btn">↻</button>
     </div>
 
     <!-- Day selector strip (v2) -->
@@ -745,69 +753,122 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <button type="button" class="td-env-day-chip" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-num">—</span></button>
     </div>
 
-    <!-- Location selector row (v2, shown when stale / different location) -->
-    <div class="td-env-loc-row" id="td-env-loc-row" hidden>
-      <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
-        <option value="home">🏠 Home</option>
-        <option value="destination">🏔️ Destination</option>
-      </select>
-      <button type="button" class="td-env-refresh" id="td-env-refresh-btn">↻ Refresh</button>
-    </div>
-
-    <!-- Sun times grid -->
-    <div class="td-env-grid">
-      <div class="td-env-row">
-        <span class="td-env-icon" aria-hidden="true">🌅</span>
-        <span class="td-env-label" data-i18n="designer.env.sunrise">Sunrise</span>
-        <span class="td-env-val" data-bind="env-sunrise">—</span>
-      </div>
-      <div class="td-env-row">
-        <span class="td-env-icon" aria-hidden="true">🌇</span>
-        <span class="td-env-label" data-i18n="designer.env.sunset">Sunset</span>
-        <span class="td-env-val" data-bind="env-sunset">—</span>
-      </div>
-      <div class="td-env-row td-env-row-daylight" id="td-env-daylight-row">
-        <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
-        <span class="td-env-label" data-i18n="designer.env.daylight">Daylight</span>
-        <span class="td-env-val-col">
+    <!-- Sun path (user request: combine sunrise / sunset / daylight left
+         into one visual row — the arc shows the daylight window, the
+         marker shows where the start lands in it). -->
+    <div class="td-env-sun-card" id="td-env-sun-card">
+      <div class="td-env-sun-head">
+        <span class="td-env-sun-lbl">
+          <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
+          <span data-i18n="designer.env.daylight">Daylight left</span>
+        </span>
+        <span class="td-env-sun-val-col">
           <span class="td-env-val" data-bind="env-daylight">—</span>
           <span class="td-env-sub" data-bind="env-daylight-sub" hidden>—</span>
         </span>
+      </div>
+      <div class="td-env-sun-path" id="td-env-sun-path">
+        <span class="td-env-sun-arc" aria-hidden="true"></span>
+        <span class="td-env-sun-marker" id="td-env-sun-marker" aria-hidden="true">☀️</span>
+      </div>
+      <div class="td-env-sun-times">
+        <span class="td-env-sun-time"><span aria-hidden="true">🌅</span><span data-i18n="designer.env.sunrise">Sunrise</span> <span class="td-env-sun-time-val" data-bind="env-sunrise">—</span></span>
+        <span class="td-env-sun-time"><span aria-hidden="true">🌇</span><span data-i18n="designer.env.sunset">Sunset</span> <span class="td-env-sun-time-val" data-bind="env-sunset">—</span></span>
       </div>
     </div>
 
     <div class="td-env-sep" role="separator" aria-hidden="true"></div>
 
-    <!-- Best depart / arrive pills (v2) -->
+    <!-- Recommended start / return pills (user request): the depart +
+         arrive values mirror the 🛡️ Recommended WHEN chips — the safest
+         start and the safest return (start + recommended duration). -->
     <div class="td-env-actions" id="td-env-actions" hidden>
-      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply best depart time">
-        🕗 <span data-bind="env-best-depart">—</span>
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
+        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
+        </span>
       </button>
-      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply best arrive time">
-        🕕 <span data-bind="env-best-arrive">—</span>
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time">
+        <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended return</span>
+          <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
+        </span>
       </button>
     </div>
 
-    <!-- Min / Max + Wind (v2 — color-graded) -->
+    <!-- Weather detail rows (user request): current temp + min/max over
+         the trip range, max wind over the range, and rain over the range. -->
     <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid" hidden>
-      <div class="td-env-row td-env-row-temp" id="td-env-temp-row">
-        <span class="td-env-icon" aria-hidden="true">🌡️</span>
-        <span class="td-env-label" data-i18n="designer.env.temp">Min / Max</span>
-        <span class="td-env-val td-env-temp-grad" data-bind="env-temp">—</span>
+      <!-- Condition banner (user request: show the data the weather
+           service actually provides, color-graded) -->
+      <div class="td-env-wx-banner" id="td-env-wx-banner">
+        <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">🌡️</span>
+        <span class="td-env-wx-main">
+          <span class="td-env-wx-temp" data-bind="env-temp-now">—</span>
+          <span class="td-env-wx-feel" data-bind="env-feel"></span>
+        </span>
+        <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
       </div>
-      <div class="td-env-row td-env-row-wind" id="td-env-wind-row">
-        <span class="td-env-icon" aria-hidden="true">🌬️</span>
-        <span class="td-env-label" data-i18n="designer.env.wind">Wind</span>
-        <span class="td-env-val td-env-wind-grad" data-bind="env-wind">—</span>
+      <!-- Color-graded stat tiles -->
+      <div class="td-env-wx-tiles">
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">🌗</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.temp">Min / Max</span>
+            <span class="td-env-wx-tile-val td-env-temp-grad" data-bind="env-temp">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">🌬️</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
+            <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">💧</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.humidity">Humidity</span>
+            <span class="td-env-wx-tile-val" data-bind="env-humidity">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">🌧️</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
+            <span class="td-env-wx-tile-val" data-bind="env-rain">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">☀️</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.uvi">UV index</span>
+            <span class="td-env-wx-tile-val" data-bind="env-uvi">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">☁️</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.clouds">Clouds</span>
+            <span class="td-env-wx-tile-val" data-bind="env-clouds">—</span>
+          </span>
+        </div>
       </div>
     </div>
 
-    <!-- Quick Risks (v2) -->
-    <div class="td-env-risks" id="td-env-risks" hidden>
-      <div class="td-env-risks-head">
-        <span class="td-env-risks-title"><span class="br-chip">🚩</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
+    <!-- Quick Risks (v2) — card component with canonical chevron +
+         .collapsed toggle (same pattern as the form sections / env card). -->
+    <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>
+      <div class="td-risk-card-h" id="td-env-risks-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-risks-body">
+        <span class="td-risk-card-title"><span class="br-chip" aria-hidden="true">🚩</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
+        <span class="td-sec-chevron" aria-hidden="true">▾</span>
       </div>
-      <div class="br-risks-list" id="td-env-risks-list"></div>
+      <div class="td-risk-card-body" id="td-env-risks-body">
+        <div class="br-risks-list" id="td-env-risks-list"></div>
+      </div>
     </div>
 
   </div>
@@ -822,14 +883,6 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-empty-title" data-i18n="designer.env.empty.title" data-bind="env-empty-title">Waiting for a start date</span>
       <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
     </div>
-  </div>
-  <div class="td-env-demo-notice" id="td-env-demo-notice" role="status" hidden>
-    <span class="td-env-demo-mark" aria-hidden="true">🎭</span>
-    <div class="td-env-demo-copy">
-      <span class="td-env-demo-label" data-i18n="designer.env.demo.badge" data-bind="env-demo-label">Demo data</span>
-      <span class="td-env-demo-text" data-bind="env-demo-text"></span>
-    </div>
-    <button type="button" class="td-env-demo-action" data-bind="env-demo-action"></button>
   </div>
 </div>
 `;
@@ -3227,8 +3280,6 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdRenumberSections(canvasEl);
   tdWireWhen(canvasEl);
   tdWireDetails(canvasEl);
-  // Conditions Preview demo-mode interactions (weather plugin off / no API key).
-  tdWireEnvDemoCard(canvasEl);
   // Wire section header clicks (chevron ▾ toggles collapse/expand).
   tdWireSectionHeaders(canvasEl);
   // Wire Trip Summary row clicks (tap to expand form sections).
@@ -5512,6 +5563,24 @@ function tdSetStartSegment(canvasEl, segment) {
   state.startDate = (segment === 'recommended')
     ? tdRecommendedStartInfo(state).iso
     : tdStartISOForSegment(segment);
+  tdApplyStartISO(canvasEl, null);
+}
+
+/** Apply a concrete start ISO to the trip with the same post-apply refresh
+ *  chain the 🛡️ Recommended WHEN chip runs — hero start + countdown, When
+ *  chips (aria-pressed), inspector, Conditions Preview, completion. Both the
+ *  env recommend pills and the WHEN chips route through this so a tap
+ *  updates the whole trip identically (user request: env pill tap == WHEN
+ *  chip tap). Pass iso=null to keep state.startDate as-is (the chip paths
+ *  already set it). */
+function tdApplyStartISO(canvasEl, iso) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var state = tdGetState();
+  if (iso) {
+    state.startDate = iso;
+    state.startSource = '';
+  }
+  tdCloseInlineRangePicker(canvasEl);
   tdHideRecommendedTip(canvasEl);
   tdRefreshWhenSummary(canvasEl);
   tdRefreshCompletion(canvasEl, state);
@@ -5726,8 +5795,10 @@ function tdRelativeStart(startDate) {
   var diffDays = Math.round(diffMs / 86400000);
   var diffHours = Math.round(diffMs / 3600000);
 
+  // User request: departure-relative "now" reads SOON (the ⚡ chip + the
+  // ⏳ rel chip both use this vocabulary).
   if (diffHours < 0) return 'started ' + Math.abs(diffHours) + 'h ago';
-  if (diffHours === 0) return 'starts now';
+  if (diffHours === 0) return 'starts soon';
   if (diffHours < 24) return 'starts in ' + diffHours + 'h';
   if (diffDays === 0) return 'starts today';
   if (diffDays === 1) return 'starts tomorrow';
@@ -6845,13 +6916,20 @@ function tdRefreshHeroChips(canvasEl, state) {
   // the Trip Designer, Active Trip and Dashboard. Location shows the
   // origin when the user has entered one (user request).
   if (window.TripSummaryChips && typeof window.TripSummaryChips.syncChips === 'function') {
+    // durationType: the hero duration chip renders the combined
+    // '⚡ Quick Trip · 2h' trip-type pill (same as the When range pill) —
+    // user request. rel: the compact relative-departure chip ('SOON' /
+    // 'in 3h' / 'in 5d') rides the hero row too.
+    var relLabel = tdRelativeStartCompact(state.startDate);
     window.TripSummaryChips.syncChips(container, {
       location: state.origin,
       activity: state.activity,
       customActivityName: state.customActivityName,
       crew: state.crew,
       startDate: state.startDate,
-      durationDays: state.durationDays
+      durationDays: state.durationDays,
+      durationType: true,
+      rel: relLabel || undefined
     });
     return;
   }
@@ -6879,6 +6957,56 @@ function tdHeroStartParts(iso) {
     return { day: 'Departing', time: String(h).padStart(2, '0') + ':' + mins };
   } catch (_) { return null; }
 }
+
+// Standardized departure countdown (user request): one human-scale unit —
+// seconds under a minute, minutes under an hour, hours under a day, days
+// under a month, months beyond. Never "200 hours" for a 5-day wait and
+// never "0.01 days" for a 10-minute one. Empty when the start is missing
+// or already in the past.
+function tdCountdownLabel(iso) {
+  if (!iso) return '';
+  var diffMs = new Date(iso).getTime() - Date.now();
+  if (!isFinite(diffMs) || diffMs <= 0) return '';
+  var s = Math.floor(diffMs / 1000);
+  if (s < 60) return Math.max(1, s) + 's';
+  var m = Math.floor(s / 60);
+  if (m < 60) return m + 'm';
+  var h = Math.floor(m / 60);
+  if (h < 24) return h + 'h';
+  var d = Math.floor(h / 24);
+  if (d < 30) return d + 'd';
+  return Math.floor(d / 30) + 'mo';
+}
+
+// Live countdown ticker: browser-only (gated on requestAnimationFrame so
+// the vm sandbox tests never leave a timer open). Re-reads every visible
+// #td-hero-start-count node every 30s so the badge counts down to
+// departure without waiting for a state change. Stopped on unmount.
+var tdDepartureTickerHandle = null;
+function tdEnsureDepartureTicker() {
+  if (tdDepartureTickerHandle !== null) return;
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
+  tdDepartureTickerHandle = setInterval(function () {
+    try {
+      var nodes = document.querySelectorAll('#td-hero-start-count');
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        var badge = node.closest ? node.closest('#td-hero-start') : null;
+        if (!badge || badge.hidden || !badge.isConnected) continue;
+        var isoEl = node.__tdCountdownIso;
+        if (!isoEl) continue;
+        var label = tdCountdownLabel(isoEl);
+        if (label && !node.hidden) node.textContent = label;
+      }
+    } catch (_) { /* best-effort */ }
+  }, 30000);
+}
+function tdStopDepartureTicker() {
+  if (tdDepartureTickerHandle !== null) {
+    try { clearInterval(tdDepartureTickerHandle); } catch (_) {}
+    tdDepartureTickerHandle = null;
+  }
+}
 function tdRefreshHeroStart(canvasEl, state) {
   if (!canvasEl || !state) return;
   var badge = canvasEl.querySelector('#td-hero-start');
@@ -6903,6 +7031,20 @@ function tdRefreshHeroStart(canvasEl, state) {
     if (heroFix) heroFix.style.display = isPast ? '' : 'none';
     if (isPast) {
       timeEl.textContent = '\u23F0 Past \u2022 ' + parts.time;
+    }
+    // Departure countdown (user request): 'in 5d' / 'in 3h' / 'in 10m' —
+    // hidden once the start passes (the Fix button owns that state).
+    var countEl = badge.querySelector('#td-hero-start-count');
+    if (countEl) {
+      var countLabel = isPast ? '' : tdCountdownLabel(state.startDate);
+      countEl.hidden = !countLabel;
+      if (countLabel) {
+        countEl.textContent = countLabel;
+        countEl.__tdCountdownIso = state.startDate;
+        tdEnsureDepartureTicker();
+      } else {
+        delete countEl.__tdCountdownIso;
+      }
     }
     // Wire the hero fix button (if present)
     var heroFixBtn = badge.querySelector('#td-hero-fix-past');
@@ -7861,12 +8003,6 @@ function tdWeatherLive() {
   return false;
 }
 
-/** Why the Conditions Preview is in demo mode — 'plugin-off' or 'api-key'. */
-function tdWeatherDemoReason() {
-  if (typeof window !== 'undefined' && !tdIsPluginEnabled('weather')) return 'plugin-off';
-  return 'api-key';
-}
-
 /**
  * Resolve the unified demo weather for the Conditions Preview card.
  * Same seam + scenario as every other weather surface (ForecastWidget,
@@ -7885,6 +8021,20 @@ function tdResolveDemoWeather() {
     try {
       var st = (typeof tdGetState === 'function') ? tdGetState() : null;
       if (st && st.origin) origin = st.origin;
+      // Honor the forecast-location dropdown: demo weather resolves for the
+      // SELECTED location (origin / destination / waypoint) so switching the
+      // loc-row dropdown changes the preview in demo mode too (mockup v2:
+      // '🏠 Home — Lisbon' / '🏔️ Destination — Yosemite' / waypoints).
+      if (st && typeof tdEnvSelectedLocKey === 'function' && typeof tdResolveForecastLocation === 'function') {
+        var selKey = tdEnvSelectedLocKey(st);
+        if (selKey !== 'origin') {
+          var payload = tdEnvLocPayload(st, selKey);
+          if (typeof payload === 'string' && payload.trim()) origin = payload.trim();
+          else if (payload && typeof payload.lat === 'number' && typeof payload.lon === 'number') {
+            origin = payload.lat + ',' + payload.lon;
+          }
+        }
+      }
     } catch (_) { /* state store unavailable */ }
     var locKey = origin || 'Mock City';
     var scenario = 'clear';
@@ -7895,87 +8045,41 @@ function tdResolveDemoWeather() {
     } catch (_) { /* scenario seam unavailable — clear default */ }
     var w = ws.getWeatherData(locKey, true, 'mock', 'day', 0, 'gt18', scenario);
     var cur = (w && w.current) ? w.current : null;
-    if (!cur || typeof cur.temp !== 'number') return null;
+    if (!cur) return null;
+    // The mock provider's normalized slot carries the full demo field set
+    // (temp/feel/wind/deg/humidity/rain/uvi/clouds/condition/thermalIcon) —
+    // surface it all so the Conditions Preview grid shows the complete
+    // scenario data, exactly like the live payload.
+    var temp = (typeof cur.temp === 'number') ? cur.temp
+      : (cur.main && typeof cur.main.temp === 'number' ? cur.main.temp : null);
+    if (temp === null) return null;
     return {
-      temp: cur.temp,
-      wind: (typeof cur.wind === 'number') ? cur.wind : null,
-      condition: cur.condition || '',
-      isDemo: true
+      temp: temp,
+      feel: (typeof cur.feel === 'number') ? cur.feel
+        : (cur.main && typeof cur.main.feels_like === 'number' ? cur.main.feels_like : null),
+      wind: (typeof cur.wind === 'number') ? cur.wind
+        : (cur.wind && typeof cur.wind.speed === 'number' ? cur.wind.speed : null),
+      windDeg: (typeof cur.windDeg === 'number') ? cur.windDeg
+        : (cur.wind && typeof cur.wind.deg === 'number' ? cur.wind.deg : null),
+      humidity: (typeof cur.humidity === 'number') ? cur.humidity
+        : (cur.main && typeof cur.main.humidity === 'number' ? cur.main.humidity : null),
+      rain: (typeof cur.rain === 'number') ? cur.rain
+        : (cur.main && typeof cur.main.pop === 'number' ? cur.main.pop * 100 : null),
+      uvi: (typeof cur.uvi === 'number') ? cur.uvi : null,
+      clouds: (typeof cur.clouds === 'number') ? cur.clouds
+        : (cur.clouds && typeof cur.clouds.all === 'number' ? cur.clouds.all : null),
+      condition: cur.condition || (cur.weather && cur.weather[0] && cur.weather[0].main) || '',
+      icon: cur.thermalIcon || (cur.weather && cur.weather[0] && cur.weather[0].icon) || '',
+      isDemo: true,
+      // Which forecast location this demo payload covers (the loc-row
+      // dropdown key) — lets the no-forecast empty state tell a demo
+      // payload for the selected location apart from one for another place.
+      _locKey: locKey
     };
   } catch (_) { /* weather seam unavailable — fall through to seasonal */ }
   return null;
 }
 
-/** Demo-mode activation: localized warning toast + route to the owning setup
- *  surface (Preferences → API Keys, or → Plugins when the plugin is off). */
-function tdOpenEnvSetup(opts) {
-  if (typeof window === 'undefined') return;
-  var reason = tdWeatherDemoReason();
-  // The demo-action button navigates DIRECTLY to the setup panel — no
-  // toast (user request: it should take you to the API-key/plugin
-  // configuration, and toasts interfere with the sticky bar). The card
-  // click keeps the explanatory warning toast as the secondary
-  // affordance; opts.silent === true (button path) skips it.
-  if (!(opts && opts.silent)) {
-    var msg = (reason === 'plugin-off')
-      ? tdI18nText('designer.env.demo.toast.pluginOff', 'Demo weather — the weather plugin is off. Enable it for live conditions.')
-      : tdI18nText('designer.env.demo.toast.apiKey', 'Demo weather — add an OpenWeather API key to see live conditions.');
-    if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast(msg, 'warning'); } catch (_) {}
-    }
-  }
-  try {
-    if (reason === 'plugin-off') {
-      if (typeof window.globalOpenPreferencesModal === 'function') window.globalOpenPreferencesModal('plugins');
-      else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
-      }
-      return;
-    }
-    if (typeof window.globalOpenPreferencesModal === 'function') window.globalOpenPreferencesModal('apikeys');
-    else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-      window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
-    }
-  } catch (_) {}
-}
-
-/** Conditions Preview demo-mode interactions: the explicit setup button is
- *  the primary target so keyboard/AT users have a real control. The card
- *  itself is no longer actionable (user request). */
-function tdWireEnvDemoCard(canvasEl) {
-  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
-  var action = canvasEl.querySelector('[data-bind="env-demo-action"]');
-  if (action && typeof action.addEventListener === 'function') {
-    action.addEventListener('click', function (e) {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      tdOpenEnvSetup({ silent: true });
-    });
-  }
-  var card = canvasEl.querySelector('#td-canvas-env');
-  if (card && typeof card.addEventListener === 'function') {
-    card.addEventListener('click', function (e) {
-      tdOpenEnvSetup({ silent: false });
-    });
-  }
-  // Wire the collapse/expand toggle.
-  var toggle = canvasEl.querySelector('#td-env-toggle');
-  var content = canvasEl.querySelector('#td-env-content');
-  if (toggle && content && typeof toggle.addEventListener === 'function') {
-    toggle.addEventListener('click', function (e) {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      var expanded = toggle.getAttribute('aria-expanded') === 'true';
-      toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
-      content.hidden = expanded;
-      if (card) card.classList.toggle('collapsed', expanded);
-    });
-    toggle.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        toggle.click();
-      }
-    });
-  }
-}
 
 /* ── v2 Conditions Preview helpers ─────────────────────────────────────── */
 
@@ -8100,10 +8204,38 @@ function tdEnvHasForecastFor(state, wx) {
   return !!locKey && fetchedKey === locKey;
 }
 
+/** Does the current weather payload (real OR demo) cover the SELECTED
+ *  forecast location? Real payloads use the same key match as
+ *  tdEnvHasForecastFor; demo payloads carry the resolved _locKey tag set by
+ *  tdResolveDemoWeather. A payload for the home base must never masquerade
+ *  as a destination forecast — that mismatch drives the loc-row dropdown
+ *  + empty state ('pick a location and hit Refresh'). */
+function tdEnvPayloadCoversSelected(state, wx) {
+  if (!state || !wx || typeof wx.temp !== 'number') return false;
+  if (wx.isDemo || wx.demo) {
+    // Demo payload: covered only when it was resolved FOR the selected
+    // location (untagged legacy payloads are treated as covering — they
+    // predate the loc-row and match the pre-existing demo behavior).
+    if (wx._locKey) {
+      var locPayload = tdResolveForecastLocation(state);
+      var locKey = (typeof locPayload === 'string')
+        ? String(locPayload).trim().toLowerCase()
+        : (locPayload ? (locPayload.lat + ',' + locPayload.lon).toLowerCase() : '');
+      return !!locKey && String(wx._locKey).toLowerCase() === locKey;
+    }
+    return true;
+  }
+  return tdEnvHasForecastFor(state, wx);
+}
+
 /** Render the day selector strip for a multi-day trip. */
 function tdEnvRenderDayStrip(card, state) {
   var strip = card.querySelector('#td-env-day-strip');
   if (!strip) return;
+  // The chip tap re-renders THIS card (not the document's #td-canvas-env,
+  // which may be a different instance when the same preview is mounted on
+  // another surface via window.ConditionsPreview).
+  var previewCard = card;
   if (!state.startDate || !state.durationDays) { strip.hidden = true; return; }
   var days = Math.max(1, Math.ceil((typeof state.durationDays === 'number' ? state.durationDays : 0.1)));
   // Multi-day only: a 1-day trip has nothing to select between.
@@ -8138,7 +8270,7 @@ function tdEnvRenderDayStrip(card, state) {
         // the preview day carries .active on the next render.
         _tdEnvPreviewDay = dayStr;
         var s = tdGetState();
-        tdRefreshEnvironmentPreview(null, s);
+        tdRefreshEnvironmentPreview(null, s, previewCard);
       });
     })(chip, dateStr);
     strip.appendChild(chip);
@@ -8156,16 +8288,50 @@ function tdEnvRenderDayStrip(card, state) {
  *     button so he can fetch it").
  *   - demo mode → hidden (the demo notice owns the messaging).
  */
+/** Freshness state of the Conditions Preview weather payload (mockup
+ *  contract: `.td-env-fresh.cached` green / `.td-env-fresh.stale` amber +
+ *  the header Stale badge). Same 5h staleness threshold as the refetch
+ *  throttle, measured from the payload's own _fetchedAt when present (else
+ *  the fetch bookkeeping). 'cached' = real forecast for the selected
+ *  location under 5h old; 'stale' = real forecast older than 5h (or a demo
+ *  payload older than 5h); 'none' = no usable payload. */
+function tdEnvFreshState(state, wx) {
+  if (!state || !state.origin || !state.startDate) return 'none';
+  var hasReal = !!(wx && typeof wx.temp === 'number' && !wx.isDemo && !wx.demo);
+  if (hasReal && tdEnvHasForecastFor(state, wx)) {
+    return (typeof wx._fetchedAt === 'number' && (Date.now() - wx._fetchedAt) > 5 * 60 * 60 * 1000) ? 'stale' : 'cached';
+  }
+  // Demo / seasonal payload: it represents the current preview, so fresh
+  // (< 5h) reads as cached, older as stale — never "no forecast". Scoped
+  // to demo-marked payloads only: a real payload that merely lacks a
+  // forecast for the selected location must stay 'none' (no forecast).
+  if (wx && (wx.isDemo || wx.demo)) {
+    if (typeof wx._fetchedAt === 'number') {
+      return (Date.now() - wx._fetchedAt) > 5 * 60 * 60 * 1000 ? 'stale' : 'cached';
+    }
+    return 'none';
+  }
+  return 'none';
+}
+
 function tdEnvRenderFreshness(card, state, wx) {
-  var fresh = card.querySelector('#td-env-fresh');
+  // The freshness banner merged with the location selector into ONE bar
+  // (user request): the state classes now land on the merged #td-env-loc-row
+  // element (the legacy #td-env-fresh ID is retired with the old banner).
+  var fresh = card.querySelector('#td-env-loc-row');
   if (!fresh) return;
   var textEl = card.querySelector('[data-bind="env-fresh-text"]');
-  if (!state.origin || !state.startDate) { fresh.hidden = true; return; }
-  // Only meaningful when live weather is the mode: in demo mode the demo
-  // notice + badge already explain the state; a cache banner would lie.
-  var hasReal = !!(wx && typeof wx.temp === 'number' && !wx.isDemo && !wx.demo);
-  if (!tdWeatherLive() && !hasReal) { fresh.hidden = true; return; }
+  var badge = card.querySelector('#td-env-stale-badge');
+  if (!state.origin || !state.startDate) {
+    fresh.hidden = true;
+    if (badge) badge.hidden = true;
+    return;
+  }
+  // The freshness banner is shown in every mode (live cached/stale, demo,
+  // seasonal) — the mockup renders it for all three scenarios. The state
+  // class drives the green/amber look.
   fresh.hidden = false;
+  var stateKey = tdEnvFreshState(state, wx);
   var loc = tdEnvSelectedLocLabel(state) || state.origin || '';
   var when = '';
   if (wx && wx._fetchedAt) {
@@ -8187,14 +8353,16 @@ function tdEnvRenderFreshness(card, state, wx) {
     tempStr = lo + '°–' + hi + '°C';
   }
   var label = '';
-  if (hasForLoc) {
-    label = (wx && wx._stale)
-      ? tdI18nText('designer.env.fresh.stale', 'Stale')
-      : tdI18nText('designer.env.fresh.cached', 'Cached');
-  } else {
-    label = tdI18nText('designer.env.fresh.noForecast', 'No forecast yet');
+  if (stateKey === 'cached') label = tdI18nText('designer.env.fresh.cached', 'Cached');
+  else if (stateKey === 'stale') label = tdI18nText('designer.env.fresh.stale', 'Stale');
+  else label = tdI18nText('designer.env.fresh.noForecast', 'No forecast yet');
+  fresh.className = 'td-env-fresh ' + (stateKey === 'cached' ? 'cached' : 'stale');
+  // Header Stale badge (mockup: ic demo → stale chip): shown only while the
+  // payload is genuinely stale, hidden for cached / no-forecast.
+  if (badge) {
+    badge.hidden = stateKey !== 'stale';
+    badge.textContent = tdI18nText('designer.env.stale.badge', 'Stale');
   }
-  fresh.className = 'td-env-fresh ' + (hasForLoc && !wx._stale ? 'cached' : 'stale');
   if (textEl) textEl.textContent = [label, loc, when, tempStr].filter(Boolean).join(' · ');
 }
 
@@ -8206,15 +8374,19 @@ function tdEnvRenderFreshness(card, state, wx) {
  * "if we have a destination or waypoint we need a droplist with those...
  * the user then clicks on refresh and the conditions preview and other
  * weather related elements will need to refresh / fetch data").
- * Only meaningful in live mode; demo mode keeps the demo notice instead.
+ * Shown in every mode (live + demo): demo weather resolves per selected
+ * location, so the dropdown is meaningful without an API key too.
  */
 function tdEnvRenderLocationSelector(card, state) {
   var row = card.querySelector('#td-env-loc-row');
   if (!row) return;
   if (!state.origin || !state.startDate) { row.hidden = true; return; }
-  if (!tdWeatherLive()) { row.hidden = true; return; }
+  // The row is the merged freshness + location bar — its visibility is
+  // owned by tdEnvRenderFreshness (the status text must show even when
+  // there is no location choice). This function only manages the dropdown
+  // + refresh inside it.
   var opts = tdEnvLocOptions(state);
-  if (!opts.length) { row.hidden = true; return; }
+  if (!opts.length) { return; }
   var sel = card.querySelector('#td-env-loc-select');
   var selected = tdEnvSelectedLocKey(state);
   var hasChoice = opts.length > 1 || selected !== 'origin';
@@ -8288,34 +8460,102 @@ function tdEnvComputeBestTimes(sun, state) {
 }
 
 /** Render best depart/arrive pills. */
-function tdEnvRenderBestTimes(card, state, sun) {
+function tdEnvRenderBestTimes(card, state, sun, canvasEl) {
+  // Thread the canvas root onto the card so the pill tap handlers can run
+  // the full post-apply refresh chain (tdApplyStartISO) on it. Resolved
+  // here (once per render) rather than in the handler so re-renders keep
+  // the freshest reference.
+  if (card && canvasEl) card.canvasRoot = canvasEl;
+  else if (card && typeof document !== 'undefined' && document.getElementById) {
+    try {
+      card.canvasRoot = document.getElementById('shell-canvas')
+        || document.getElementById('td-canvas') || null;
+    } catch (_) {}
+  }
   var actions = card.querySelector('#td-env-actions');
   if (!actions) return;
   if (!sun || !state.startDate) { actions.hidden = true; return; }
   actions.hidden = false;
+  var fmt = function (mins) {
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  };
+  // User request: the pills mirror the 🛡️ Recommended WHEN chips — the
+  // safest start (tdRecommendedStartInfo) and the safest return
+  // (start + recommended duration). Falls back to the sun-based best
+  // times when no recommendation resolves (defensive; the recommendation
+  // engine is sun-driven so it normally always resolves).
+  var departIso = null, arriveIso = null;
+  try {
+    var recStart = tdRecommendedStartInfo(state);
+    if (recStart && recStart.iso) {
+      var recDate = new Date(recStart.iso);
+      if (!isNaN(recDate.getTime())) departIso = recStart.iso;
+    }
+    var recDur = tdRecommendedDurationInfo(state);
+    if (departIso && recDur && typeof recDur.days === 'number' && recDur.days > 0) {
+      var ret = new Date(new Date(departIso).getTime() + recDur.days * 86400000);
+      if (!isNaN(ret.getTime())) arriveIso = tdFormatDateToISO(ret);
+    }
+  } catch (_) { /* fall through to sun best times */ }
   var best = tdEnvComputeBestTimes(sun, state);
   if (!best) { actions.hidden = true; return; }
+  var departLabel = best.depart, arriveLabel = best.arrive;
+  var departApply = null, arriveApply = null;
+  if (departIso) {
+    var dd = new Date(departIso);
+    departLabel = fmt(dd.getHours() * 60 + dd.getMinutes());
+    departApply = departIso;
+  }
+  if (arriveIso) {
+    var ad = new Date(arriveIso);
+    arriveLabel = fmt(ad.getHours() * 60 + ad.getMinutes());
+    arriveApply = arriveIso;
+  }
   var departEl = card.querySelector('#td-env-pill-depart');
   var arriveEl = card.querySelector('#td-env-pill-arrive');
+  // Tapping either pill updates the trip exactly like the 🛡️ Recommended
+  // WHEN chip: apply the ISO and run the same full refresh chain (hero
+  // start + countdown, When chip pressed states, inspector, Conditions
+  // Preview, completion) via tdApplyStartISO, so every surface syncs, not
+  // just this card. The canvas is threaded down from
+  // tdRefreshEnvironmentPreview(canvasEl, …) so the chain runs on the same
+  // root the rest of the designer refreshes use.
+  var canvas = (typeof card.canvasRoot === 'object' && card.canvasRoot) ? card.canvasRoot : null;
   if (departEl) {
-    departEl.querySelector('[data-bind="env-best-depart"]').textContent = best.depart;
-    departEl._time = best.depart;
-    departEl.addEventListener('click', function () {
-      var s = tdGetState();
-      var parts = s.startDate.split('T');
-      s.startDate = parts[0] + 'T' + departEl._time + ':00';
-      tdRefreshEnvironmentPreview(null, s);
-    });
+    var departVal = departEl.querySelector('[data-bind="env-best-depart"]');
+    if (departVal) departVal.textContent = departLabel;
+    departEl._applyIso = departApply;
+    if (!departEl._envPillWired) {
+      departEl._envPillWired = true;
+      departEl.addEventListener('click', function () {
+        var s = tdGetState();
+        var iso = departEl._applyIso;
+        if (!iso && s && s.startDate) {
+          var parts = String(s.startDate).split('T');
+          iso = parts[0] + 'T' + departLabel + ':00';
+        }
+        if (canvas) tdApplyStartISO(canvas, iso);
+      });
+    }
   }
   if (arriveEl) {
-    arriveEl.querySelector('[data-bind="env-best-arrive"]').textContent = best.arrive;
-    arriveEl._time = best.arrive;
-    arriveEl.addEventListener('click', function () {
-      var s = tdGetState();
-      var parts = s.startDate.split('T');
-      s.startDate = parts[0] + 'T' + arriveEl._time + ':00';
-      tdRefreshEnvironmentPreview(null, s);
-    });
+    var arriveVal = arriveEl.querySelector('[data-bind="env-best-arrive"]');
+    if (arriveVal) arriveVal.textContent = arriveLabel;
+    arriveEl._applyIso = arriveApply;
+    if (!arriveEl._envPillWired) {
+      arriveEl._envPillWired = true;
+      arriveEl.addEventListener('click', function () {
+        var s = tdGetState();
+        var iso = arriveEl._applyIso;
+        if (!iso && s && s.startDate) {
+          var parts = String(s.startDate).split('T');
+          iso = parts[0] + 'T' + arriveLabel + ':00';
+        }
+        if (canvas) tdApplyStartISO(canvas, iso);
+      });
+    }
   }
 }
 
@@ -8367,7 +8607,10 @@ function tdEnvDeriveRisks(state) {
   return out;
 }
 
-/** Render the Quick Risks section. */
+/** Render the Quick Risks section — visual severity chips (user request:
+ *  "less detail, more visual, combine into nice chunk boxes"). Each risk is
+ *  a colored chip box: icon in a tinted roundel + label + severity tag.
+ *  Labels are escaped (innerHTML output boundary). */
 function tdEnvRenderRisks(card, state) {
   var risks = card.querySelector('#td-env-risks');
   var list = card.querySelector('#td-env-risks-list');
@@ -8375,29 +8618,108 @@ function tdEnvRenderRisks(card, state) {
   if (!state.startDate) { risks.hidden = true; return; }
   var items = tdEnvDeriveRisks(state);
   risks.hidden = !items.length;
-  list.innerHTML = '';
-  items.forEach(function (r) {
-    var item = document.createElement('div');
-    item.className = 'br-risk-item';
-    var sevColor = r.severity === 'high' ? 'var(--critical, #ef4444)' : 'var(--warning, #f59e0b)';
-    var sevBg = r.severity === 'high' ? 'rgba(239,68,68,0.06)' : 'rgba(245,158,11,0.06)';
-    item.style.color = sevColor;
-    item.style.background = sevBg;
-    var label = document.createElement('span');
-    label.textContent = (r.icon || '') + ' ' + r.label;
-    var badge = document.createElement('span');
-    badge.className = 'br-risk-badge';
-    badge.textContent = r.severity === 'high' ? 'HIGH' : 'MED';
-    badge.style.color = sevColor;
-    item.appendChild(label);
-    item.appendChild(badge);
-    list.appendChild(item);
-  });
+  // Collapse/expand toggle — canonical chevron + .collapsed pattern
+  // (user request: wrap the risks in a card with a toggle).
+  var toggleHdr = card.querySelector('#td-env-risks-toggle');
+  if (toggleHdr && !toggleHdr._wired) {
+    toggleHdr._wired = true;
+    toggleHdr.addEventListener('click', function () {
+      tdToggleRisksCard(risks);
+    });
+    toggleHdr.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        tdToggleRisksCard(risks);
+      }
+    });
+  }
+  var sev = function (s) {
+    return s === 'high'
+      ? { key: 'high', color: '#f87171', bg: 'rgba(239,68,68,0.14)', border: 'rgba(239,68,68,0.38)', tag: 'HIGH', tagBg: 'rgba(239,68,68,0.24)' }
+      : { key: 'med', color: '#fbbf24', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.34)', tag: 'MED', tagBg: 'rgba(245,158,11,0.20)' };
+  };
+  var esc = function (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  var html = items.map(function (r) {
+    var v = sev(r.severity);
+    return '<div class="td-risk-chip" data-sev="' + v.key + '"'
+      + ' style="--rk-c:' + v.color + ';--rk-bg:' + v.bg + ';--rk-bd:' + v.border + '">'
+      + '<span class="td-risk-ico" aria-hidden="true">' + esc(r.icon || (v.key === 'high' ? '🚩' : '⚠️')) + '</span>'
+      + '<span class="td-risk-txt">' + esc(r.label) + '</span>'
+      + '<span class="td-risk-tag">' + v.tag + '</span>'
+      + '</div>';
+  }).join('');
+  list.innerHTML = html;
 }
 
 /** Refresh handlers: freshness-banner button, location-row button, and
  *  the header date label (tap it to reveal the day selector strip). */
+/** Toggle the Quick Risks card's collapsed state + sync the header
+ *  aria-expanded (canonical chevron + .collapsed pattern). */
+function tdToggleRisksCard(card) {
+  if (!card || !card.classList) return;
+  var collapsed = card.classList.toggle('collapsed');
+  var hdr = card.querySelector ? card.querySelector('#td-env-risks-toggle') : null;
+  if (hdr && typeof hdr.setAttribute === 'function') {
+    hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+}
+
+/** Toggle the Conditions Preview card's collapsed state + sync the header
+ *  aria-expanded (canonical chevron + .collapsed pattern — replaces the
+ *  retired native <details>/<summary> collapsible). */
+function tdToggleEnvCard(card) {
+  if (!card || !card.classList) return;
+  var collapsed = card.classList.toggle('collapsed');
+  var hdr = card.querySelector ? card.querySelector('#td-env-head-toggle') : null;
+  if (hdr && typeof hdr.setAttribute === 'function') {
+    hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+}
+
 function tdWireEnvRefresh(card) {
+  // Collapse/expand toggle — canonical chevron + .collapsed pattern (the
+  // card used to be a native <details>/<summary>; removed so only the
+  // shared .td-sec-chevron toggle exists, matching the form sections).
+  var toggleHdr = card.querySelector('#td-env-head-toggle');
+  if (toggleHdr && !toggleHdr._wired) {
+    toggleHdr._wired = true;
+    toggleHdr.addEventListener('click', function (e) {
+      // Ignore clicks that land on the inner action buttons (forecast /
+      // date) — they own their own handlers.
+      if (e && e.target && e.target.closest && e.target.closest('button')) return;
+      tdToggleEnvCard(card);
+    });
+    toggleHdr.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        tdToggleEnvCard(card);
+      }
+    });
+  }
+  // Weather icon → open the full forecast as a right-side panel (user
+  // request): the canonical globalOpenWidgetFullPanel seam mounts the
+  // ForecastFull widget in the right inspector; falls back to mounting
+  // ForecastFull directly when that seam is absent.
+  var fcBtn = card.querySelector('#td-env-forecast-btn');
+  if (fcBtn && !fcBtn._wired) {
+    fcBtn._wired = true;
+    fcBtn.addEventListener('click', function () {
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+          window.globalOpenWidgetFullPanel('Forecast');
+          return;
+        }
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('ForecastFull');
+        }
+      } catch (_) { /* best-effort */ }
+    });
+  }
   var btn = card.querySelector('#td-env-refresh');
   if (btn && !btn._wired) {
     btn._wired = true;
@@ -8439,11 +8761,17 @@ function tdWireEnvRefresh(card) {
 }
 
 
-function tdRefreshEnvironmentPreview(canvasEl, state) {
-  // Allow null canvasEl (called from forecast fetch path which
-  // doesn't have a canvasEl reference). In that case, resolve
-  // the card from the document root.
-  var card = (canvasEl && canvasEl.querySelector) ? canvasEl.querySelector('#td-canvas-env') : null;
+function tdRefreshEnvironmentPreview(canvasEl, state, cardEl) {
+  // Explicit card wins (reusable component seam — the Briefing panel mounts
+  // its own clone via window.ConditionsPreview and passes it here so the
+  // render pipeline never touches the designer's #td-canvas-env instance).
+  var card = cardEl || null;
+  if (!card && canvasEl && canvasEl.querySelector) {
+    // Allow null canvasEl (called from forecast fetch path which
+    // doesn't have a canvasEl reference). In that case, resolve
+    // the card from the document root.
+    card = canvasEl.querySelector('#td-canvas-env');
+  }
   if (!card && typeof document !== 'undefined' && document.querySelector) {
     card = document.querySelector('#td-canvas-env');
   }
@@ -8473,6 +8801,15 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   // no-forecast variant — the demo notice owns that messaging.
   var envEmpty = card.querySelector('#td-env-empty');
   var wxForEmpty = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+  // The demo payload the card would render (same seam as the grid below):
+  // in demo mode __tdLastWeatherData is null but demo data still renders,
+  // so the empty strip must not fire just because there's no real payload.
+  var wxDemoForEmpty = null;
+  var hasRealForEmpty = !!(wxForEmpty && typeof wxForEmpty.temp === 'number' && !wxForEmpty.isDemo && !wxForEmpty.demo);
+  var weatherLiveForEmpty = tdWeatherLive() || (hasRealForEmpty && tdEnvHasForecastFor(state, wxForEmpty));
+  if (!hasRealForEmpty && !weatherLiveForEmpty) {
+    wxDemoForEmpty = (wxForEmpty && typeof wxForEmpty.temp === 'number') ? wxForEmpty : tdResolveDemoWeather();
+  }
   var emptyTitleEl = card.querySelector('[data-bind="env-empty-title"]');
   var emptyDescEl = card.querySelector('[data-bind="env-empty-desc"]');
   if (envEmpty) {
@@ -8481,7 +8818,17 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
       if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.title', 'Waiting for a start date');
       if (emptyDescEl) emptyDescEl.textContent = tdI18nText('designer.env.empty.desc',
         'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.');
-    } else if (tdWeatherLive() && !tdEnvHasForecastFor(state, wxForEmpty)) {
+    } else if ((tdWeatherLive()
+          || (wxDemoForEmpty && typeof wxDemoForEmpty.temp === 'number'))
+        && !tdEnvPayloadCoversSelected(state, wxForEmpty)
+        && !tdEnvPayloadCoversSelected(state, wxDemoForEmpty)) {
+      // No forecast for the selected location — real payload for another
+      // place, or no demo payload covering it either (mockup v2 loc-row:
+      // switching the dropdown shows the empty state until Refresh). Shown
+      // in live AND demo mode — the demo notice is gone, so this strip owns
+      // the 'pick a location and hit Refresh' messaging. When neither a
+      // live key nor a demo seam exists, the seasonal sample renders below
+      // instead, so the strip stays hidden (pre-existing behavior).
       envEmpty.hidden = false;
       var noFcLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
       if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.noForecast.title', 'No forecast for this location yet');
@@ -8525,16 +8872,34 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   };
 
   var daylightSubEl = card.querySelector('[data-bind="env-daylight-sub"]');
-  var daylightRow = card.querySelector('#td-env-daylight-row');
+  var sunCard = card.querySelector('#td-env-sun-card');
+  var sunMarker = card.querySelector('#td-env-sun-marker');
   var daylightIcon = card.querySelector('[data-bind="env-daylight-icon"]');
   var setNightStart = function (night) {
-    if (daylightRow) daylightRow.classList.toggle('td-env-night', !!night);
+    if (sunCard) sunCard.classList.toggle('td-env-night', !!night);
     if (daylightIcon) daylightIcon.textContent = night ? '🌙' : '☀️';
+  };
+  // Position the sun/moon marker along the arc: the trip start (or preview
+  // day) mapped onto the sunrise→sunset window, clamped to the edges.
+  var setSunMarker = function () {
+    if (!sunMarker) return;
+    var pct = 50;
+    if (sun) {
+      var d = new Date(prevDate);
+      if (!isNaN(d.getTime())) {
+        var startMin = d.getHours() * 60 + d.getMinutes();
+        var span = Math.max(1, sun.sunset - sun.sunrise);
+        pct = Math.min(100, Math.max(0, Math.round(((startMin - sun.sunrise) / span) * 100)));
+      }
+    }
+    sunMarker.style.setProperty('--sp', pct + '%');
+    sunMarker.style.left = pct + '%';
   };
   if (sun) {
     setText('env-sunrise', fmt(sun.sunrise));
     setText('env-sunset', fmt(sun.sunset));
     setText('env-daylight', tdFormatRemainingDaylight(sun, prevDate));
+    setSunMarker();
     // Night start (at or after sunset — 0 daylight remaining): amber-
     // highlight the row + swap to a moon icon so the dark start stands out.
     setNightStart(tdRemainingDaylightMinutes(sun, prevDate) === 0);
@@ -8558,6 +8923,7 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     setText('env-daylight', '\u2014');
     if (daylightSubEl) daylightSubEl.hidden = true;
     setNightStart(false);
+    setSunMarker();
   }
 
   // Weather availability + demo strategy (docs/widget-readiness-demo-strategy.md):
@@ -8580,52 +8946,64 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   var hasForLoc = tdEnvHasForecastFor(state, wx);
   var weatherLive = tdWeatherLive() || (hasReal && hasForLoc);
   // Demo fallback: prefer a demo payload already cached from the home
-  // pre-fill; otherwise resolve the scenario through the weather service.
+  // pre-fill — but ONLY when it covers the SELECTED forecast location (a
+  // cached home-base demo must never masquerade as a destination forecast
+  // now that the loc-row dropdown works in demo mode). Otherwise resolve
+  // the scenario through the weather service for the selected location.
   var wxDemo = null;
   if (!hasReal && !weatherLive) {
-    wxDemo = (wx && typeof wx.temp === 'number') ? wx : tdResolveDemoWeather();
+    wxDemo = (wx && typeof wx.temp === 'number' && tdEnvPayloadCoversSelected(state, wx))
+      ? wx : tdResolveDemoWeather();
   }
-  var demoReason = tdWeatherDemoReason();
-  // Header status badge (mockup: ic live / ic demo): reflects the mode the
-  // card is actually in — Live when the weather is real (or caller-supplied
-  // authoritative data for the selected location), Demo otherwise. Hidden
-  // until a start date exists so the empty card doesn't claim a status.
-  var statusBadge = card.querySelector('#td-env-status');
-  if (statusBadge) {
-    statusBadge.hidden = !hasStart;
-    if (hasStart) {
-      statusBadge.textContent = weatherLive
-        ? tdI18nText('designer.env.live.badge', 'Live')
-        : tdI18nText('designer.env.demo.badge', 'Demo');
-      statusBadge.classList.toggle('live', !!weatherLive);
-      statusBadge.classList.toggle('demo', !weatherLive);
+  // Deterministic day-of-year seed for the demo rain + seasonal fallback.
+  var demoDoy = 0;
+  if (prevDate) {
+    var _sd2 = new Date(prevDate);
+    if (!isNaN(_sd2.getTime())) {
+      var _d0 = new Date(_sd2.getFullYear(), 0, 0);
+      demoDoy = Math.floor((_sd2 - _d0) / 86400000);
     }
   }
-  var demoNotice = card.querySelector('#td-env-demo-notice');
-  if (hasReal && hasForLoc) {
-    var hi = Math.round(wx.temp + 5);
-    var lo = Math.round(wx.temp - 8);
-    setText('env-temp', lo + '°–' + hi + '°C');
-    if (typeof wx.wind === 'number') {
-      setText('env-wind', Math.round(wx.wind) + ' km/h');
-    } else {
-      setText('env-wind', '\u2014');
-    }
-  } else if (weatherLive) {
+  // Unify the payload sources into one shape, then render EVERY field the
+  // weather service provides (user request): condition + icon, current
+  // temp + feels-like, min/max range, wind + direction, humidity, rain,
+  // UV, clouds — color-graded by value. Missing fields render an honest
+  // dash; demo/seasonal payloads fill everything deterministically.
+  var unify = function (src) {
+    var cur = (src && src.current && typeof src.current === 'object') ? src.current : src;
+    var main = (cur && cur.main && typeof cur.main === 'object') ? cur.main : cur;
+    var num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+    // feels-like arrives as a string ('34°C') from the RPC / as a number from
+    // the mock slot — parse both into a numeric °C.
+    var feelNum = function (v) {
+      if (v == null) return null;
+      if (typeof v === 'number' && isFinite(v)) return v;
+      var m = String(v).match(/[-+]?\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : null;
+    };
+    var temp = num(cur.temp != null ? cur.temp : main.temp);
+    return {
+      temp: temp,
+      feel: feelNum(cur.feel != null ? cur.feel : main.feels_like),
+      wind: num(cur.wind != null ? cur.wind : (cur.wind && cur.wind.speed)),
+      windDeg: num(cur.windDeg != null ? cur.windDeg : (cur.wind && cur.wind.deg)),
+      humidity: num(cur.humidity != null ? cur.humidity : main.humidity),
+      rain: num(cur.rain != null ? cur.rain : (main.pop != null ? main.pop * 100 : null)),
+      uvi: num(cur.uvi != null ? cur.uvi : (main.uvi != null ? main.uvi : null)),
+      clouds: num(cur.clouds != null ? cur.clouds : (cur.clouds && cur.clouds.all)),
+      condition: String(cur.condition || (cur.weather && cur.weather[0] && cur.weather[0].main) || ''),
+      icon: String(cur.thermalIcon || (cur.weather && cur.weather[0] && cur.weather[0].icon) || ''),
+    };
+  };
+  var wxAll = null;
+  if (hasReal && hasForLoc) wxAll = unify(wx);
+  else if (weatherLive) {
     // Live mode but no forecast for the selected location yet — honest
-    // dashes while the "No forecast yet" banner + Refresh guide the user.
-    setText('env-temp', '\u2014');
-    setText('env-wind', '\u2014');
-  } else if (wxDemo) {
-    var dHi = Math.round(wxDemo.temp + 5);
-    var dLo = Math.round(wxDemo.temp - 8);
-    setText('env-temp', dLo + '°–' + dHi + '°C');
-    if (typeof wxDemo.wind === 'number') {
-      setText('env-wind', Math.round(wxDemo.wind) + ' km/h');
-    } else {
-      setText('env-wind', '\u2014');
-    }
-  } else if (sun && prevDate) {
+    // dashes while the "No forecast yet" banner + Refresh guide the user
+    // (never substitute the home/demo payload for the selected location).
+    wxAll = null;
+  } else if (wxDemo) wxAll = unify(wxDemo);
+  else if (sun && prevDate) {
     // Deterministic seasonal sample (presentation only — never persisted,
     // never sent to the server). sun being non-null guarantees the same
     // preview date already parsed above, so no error handling is needed here.
@@ -8634,11 +9012,88 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     var doy = Math.floor((sd2 - d0) / 86400000);
     var season = Math.sin((doy - 80) / 365 * 2 * Math.PI); // -1 winter … 1 summer
     var demoAvg = Math.round(8 + season * 10);
-    setText('env-temp', (demoAvg - 8) + '°–' + (demoAvg + 5) + '°C');
-    setText('env-wind', (6 + (doy % 14)) + ' km/h');
+    wxAll = { temp: demoAvg, feel: null, wind: 6 + (doy % 14), windDeg: null,
+      humidity: 50 + (doy % 30), rain: doy % 19, uvi: Math.max(0, 4 + season * 5),
+      clouds: 20 + (doy % 60), condition: demoAvg >= 20 ? 'Clear' : 'Clouds', icon: '' };
+  }
+  var setGrad = function (bind, grad, color) {
+    var el = card.querySelector('[data-bind="' + bind + '"]');
+    if (el) {
+      el.setAttribute('data-grad', grad || '');
+      if (color) el.style.setProperty('--gx', color);
+    }
+  };
+  var tempColor = function (t) {
+    if (t <= 0) return '#7dd3fc';
+    if (t <= 10) return '#67e8f9';
+    if (t <= 20) return '#6ee7b7';
+    if (t <= 28) return '#fcd34d';
+    return '#f87171';
+  };
+  var windColor = function (w) {
+    if (w < 12) return '#6ee7b7';
+    if (w < 25) return '#fcd34d';
+    if (w < 40) return '#fb923c';
+    return '#f87171';
+  };
+  var rainColor = function (r) {
+    if (r <= 0) return '#93c5fd';
+    if (r < 5) return '#60a5fa';
+    if (r < 15) return '#38bdf8';
+    return '#2563eb';
+  };
+  var uviColor = function (u) {
+    if (u < 3) return '#6ee7b7';
+    if (u < 6) return '#fcd34d';
+    if (u < 8) return '#fb923c';
+    return '#f87171';
+  };
+  var na = tdI18nText('designer.env.rain.na', 'n/a');
+  if (wxAll && wxAll.temp !== null) {
+    var hi2 = Math.round(wxAll.temp + 5);
+    var lo2 = Math.round(wxAll.temp - 8);
+    var condTxt = wxAll.condition;
+    if (condTxt) {
+      setText('env-cond', condTxt);
+      setText('env-cond-ico', wxAll.icon || (condTxt === 'Rain' ? '🌧️'
+        : (condTxt === 'Snow' ? '🌨️' : (condTxt === 'Thunderstorm' ? '⛈️'
+        : (condTxt === 'Clouds' ? '☁️' : '☀️')))));
+    }
+    setText('env-temp-now', Math.round(wxAll.temp) + '°C');
+    setText('env-temp', lo2 + '°–' + hi2 + '°C');
+    setText('env-feel', wxAll.feel !== null
+      ? tdI18nText('designer.env.feel', 'feels like') + ' ' + Math.round(wxAll.feel) + '°C'
+      : '');
+    setText('env-wind', wxAll.wind !== null
+      ? Math.round(wxAll.wind) + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
+      : '\u2014');
+    setText('env-humidity', wxAll.humidity !== null ? Math.round(wxAll.humidity) + '%' : '\u2014');
+    setText('env-rain', wxAll.rain !== null
+      ? Math.round(wxAll.rain) + ' mm'
+      : na);
+    setText('env-uvi', wxAll.uvi !== null ? Math.round(wxAll.uvi) : '\u2014');
+    setText('env-clouds', wxAll.clouds !== null ? Math.round(wxAll.clouds) + '%' : '\u2014');
+    setGrad('env-temp', 'temp', tempColor(wxAll.temp));
+    setGrad('env-wind', 'wind', wxAll.wind !== null ? windColor(wxAll.wind) : null);
+    setGrad('env-rain', 'rain', wxAll.rain !== null ? rainColor(wxAll.rain) : null);
+    setGrad('env-uvi', 'uvi', wxAll.uvi !== null ? uviColor(wxAll.uvi) : null);
+    setGrad('env-humidity', 'hum', wxAll.humidity !== null ? (wxAll.humidity > 80 ? '#38bdf8' : '#7dd3fc') : null);
+    setGrad('env-clouds', 'cld', wxAll.clouds !== null ? (wxAll.clouds > 60 ? '#cbd5e1' : '#94a3b8') : null);
   } else {
+    // No data — honest dashes everywhere.
+    setText('env-temp-now', '\u2014');
     setText('env-temp', '\u2014');
     setText('env-wind', '\u2014');
+    setText('env-rain', '\u2014');
+    setText('env-feel', '');
+    setText('env-humidity', '\u2014');
+    setText('env-uvi', '\u2014');
+    setText('env-clouds', '\u2014');
+    setText('env-cond', '');
+    setText('env-cond-ico', '🌡️');
+    setGrad('env-temp', '', null); setGrad('env-wind', '', null);
+    setGrad('env-rain', '', null); setGrad('env-uvi', '', null);
+    setGrad('env-humidity', '', null); setGrad('env-clouds', '', null);
   }
   // Weather grid visibility: show when we have real weather data for the
   // selected location or demo data.
@@ -8646,39 +9101,16 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   var showWeather = (hasReal && hasForLoc) || wxDemo || (sun && prevDate);
   if (weatherGrid) weatherGrid.hidden = !showWeather;
 
-  // Demo vs live chrome: demo notice (with setup action), tint.
+  // Demo vs live chrome: tint the card so demo data reads as a preview
+  // (the badge/notice were removed per user request; the tiles carry their
+  // own color grading).
   card.classList.toggle('td-env-demo', !weatherLive);
-  var tempRow = card.querySelector('#td-env-temp-row');
-  var windRow = card.querySelector('#td-env-wind-row');
-  if (tempRow) tempRow.classList.toggle('td-env-row-demo', !weatherLive);
-  if (windRow) windRow.classList.toggle('td-env-row-demo', !weatherLive);
-  if (demoNotice) {
-    if (weatherLive) {
-      demoNotice.hidden = true;
-    } else {
-      demoNotice.hidden = false;
-      var demoLabelEl = card.querySelector('[data-bind="env-demo-label"]');
-      var demoTextEl = card.querySelector('[data-bind="env-demo-text"]');
-      var demoActionEl = card.querySelector('[data-bind="env-demo-action"]');
-      if (demoLabelEl) demoLabelEl.textContent = tdI18nText('designer.env.demo.badge', 'Demo data');
-      if (demoTextEl) {
-        demoTextEl.textContent = (demoReason === 'plugin-off')
-          ? tdI18nText('designer.env.demo.pluginOff', 'The weather plugin is off — enable it to unlock live temps & wind.')
-          : tdI18nText('designer.env.demo.apiKey', 'Add an OpenWeather API key to unlock live temps & wind.');
-      }
-      if (demoActionEl) {
-        demoActionEl.textContent = (demoReason === 'plugin-off')
-          ? tdI18nText('designer.env.demo.action.pluginOff', 'Enable plugin')
-          : tdI18nText('designer.env.demo.action.apiKey', 'Add API key');
-      }
-    }
-  }
   // Fade-in data rows when real weather for the selected location arrives.
   card.classList.toggle('td-env-loaded', hasReal && hasForLoc);
 
   // v2: day strip, best times, freshness, location selector, risks, refresh.
   tdEnvRenderDayStrip(card, state);
-  tdEnvRenderBestTimes(card, state, sun);
+  tdEnvRenderBestTimes(card, state, sun, canvasEl);
   tdEnvRenderFreshness(card, state, wx);
   tdEnvRenderLocationSelector(card, state);
   tdEnvRenderRisks(card, state);
@@ -10596,6 +11028,8 @@ function tdRestoreRadioGroup(canvasEl, selector, attr, value) {
 
 function globalUnmountTripDesignerView(canvasEl) {
   if (!canvasEl) return;
+  // Stop the departure countdown ticker (browser-only interval).
+  tdStopDepartureTicker();
   // Release the canonical location picker instance (rescues the shared map
   // modal) if the drawer is open when the view unmounts.
   if (_tdPickerApi && typeof _tdPickerApi.destroy === 'function') {
@@ -10724,11 +11158,115 @@ if (typeof window !== 'undefined') {
   window.tdRemainingDaylightMinutes = tdRemainingDaylightMinutes;
   window.tdFormatRemainingDaylight = tdFormatRemainingDaylight;
   window.tdWeatherLive = tdWeatherLive;
-  window.tdWeatherDemoReason = tdWeatherDemoReason;
   window.tdResolveDemoWeather = tdResolveDemoWeather;
   window.tdI18nText = tdI18nText;
   window.tdRefreshWhenSummary = tdRefreshWhenSummary;
   window.tdFixPastStart = tdFixPastStart;
+
+  // Reusable Conditions Preview component (window bridge): the full
+  // designer Conditions Preview card, mounted into any slot. Used by the
+  // Briefing panel (replaces its compact Start Conditions card) and by the
+  // designer itself. The card is a clone of ENVIRONMENT_PREVIEW_TEMPLATE
+  // with surface-unique IDs so a briefing instance never collides with the
+  // designer's #td-canvas-env card in the same document. Collapse state
+  // persists under the briefing's canonical td_br_conditions_visible key.
+  window.ConditionsPreview = {
+    BR_CONDITIONS_KEY: 'td_br_conditions_visible',
+    /** Read the trip draft the briefing panel uses (same localStorage key). */
+    _readDraft: function () {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return null;
+        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        if (!raw) return null;
+        var d = JSON.parse(raw);
+        return (d && typeof d === 'object') ? d : null;
+      } catch (_) { return null; }
+    },
+    /** Map the briefing draft + stored coords onto the designer state shape
+     *  the render pipeline consumes (origin/start/destination + coords). */
+    _deriveState: function () {
+      // Prefer the live designer state when the designer is mounted (same
+      // trip — the briefing and designer share the draft), else derive from
+      // the draft + stored coords so the card still renders standalone.
+      if (typeof window !== 'undefined' && typeof window.tdGetState === 'function') {
+        try {
+          var live = window.tdGetState();
+          if (live && live.origin) return live;
+        } catch (_) { /* fall through */ }
+      }
+      var d = this._readDraft() || {};
+      var st = {
+        origin: d.origin || null,
+        originName: d.originName || d.origin || null,
+        originLat: (typeof d.originLat === 'number') ? d.originLat : null,
+        originLon: (typeof d.originLon === 'number') ? d.originLon : null,
+        originObj: (d.originObj && typeof d.originObj.lat === 'number') ? d.originObj : null,
+        destination: d.destination || null,
+        destinationName: d.destinationName || d.destination || null,
+        destinationLat: (typeof d.destinationLat === 'number') ? d.destinationLat : null,
+        destinationLon: (typeof d.destinationLon === 'number') ? d.destinationLon : null,
+        startDate: d.startDate || null,
+        durationDays: (typeof d.durationDays === 'number') ? d.durationDays : null,
+        envForecastLoc: d.envForecastLoc || null,
+      };
+      // Fall back to stored home coords when the draft has no origin coords.
+      if ((st.originLat == null || st.originLon == null) && typeof window !== 'undefined' && window.localStorage) {
+        try {
+          var raw = window.localStorage.getItem('user_location_coords');
+          var c = raw ? JSON.parse(raw) : null;
+          if (c && typeof c.lat === 'number' && typeof c.lon === 'number' && !st.originLat && !st.originLon) {
+            st.originLat = c.lat; st.originLon = c.lon;
+          }
+        } catch (_) {}
+      }
+      return st;
+    },
+    /** Mount (or re-render) the full Conditions Preview into slotEl. */
+    mount: function (slotEl, opts) {
+      if (!slotEl || typeof slotEl.querySelector !== 'function') return null;
+      opts = opts || {};
+      var state = opts.state || this._deriveState();
+      if (!state || !state.origin) return null;
+
+      var card = null;
+      try {
+        if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+          var host = document.createElement('div');
+          host.innerHTML = ENVIRONMENT_PREVIEW_TEMPLATE;
+          card = host.firstElementChild;
+        }
+      } catch (_) { /* fall through */ }
+      if (!card) return null;
+
+      // Surface-unique IDs so a briefing card never collides with the
+      // designer's #td-canvas-env in the same document.
+      var uid = 'td-briefing-env';
+      card.id = uid;
+      var toggleHdr = card.querySelector('#td-env-head-toggle');
+      if (toggleHdr) toggleHdr.setAttribute('aria-controls', 'td-env-content');
+
+      var oldCard = slotEl.querySelector('.td-canvas-env-card, #td-canvas-env, [data-conditions-preview]');
+      if (oldCard && oldCard.parentNode) oldCard.parentNode.replaceChild(card, oldCard);
+      else slotEl.appendChild(card);
+
+      // Full render pipeline — the same card-parameterized seam the
+      // designer uses; renders sun, weather, freshness, best times, risks.
+      var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;
+      tdRefreshEnvironmentPreview(canvasRoot, state, card);
+      tdWireEnvRefresh(card);
+
+      // Persisted collapse state (briefing's canonical key): a previously
+      // collapsed card stays collapsed across refreshes.
+      var collapsed = false;
+      try {
+        collapsed = (typeof window !== 'undefined' && window.localStorage &&
+          window.localStorage.getItem(this.BR_CONDITIONS_KEY) === '0');
+      } catch (_) {}
+      if (collapsed && card.classList && !card.classList.contains('collapsed')) tdToggleEnvCard(card);
+      else if (!collapsed && card.classList && card.classList.contains('collapsed')) tdToggleEnvCard(card);
+      return card;
+    },
+  };
 
   // P2.10 PR-N: Trip Designer no longer hijacks the canvas slot. DashboardView
   // is the sole canvas owner. TripDesignerView listens for shellMode.onChange

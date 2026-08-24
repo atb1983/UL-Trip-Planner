@@ -23,8 +23,13 @@ const PROJECT_ROOT = resolve(import.meta.dirname, '..');
 
 // Patterns that should never appear in the source tree
 const FORBIDDEN = [
-  /\.bak$/,
+  /\.bak\d*$/,    // .bak, .bak2, .bakN (GearOptimizerFullWidget.mjs.bak2 was missed
+                   // by the old exact \.bak$ — the numeric suffix is just as much
+                   // a backup artifact and must never return)
   /\.backup\d*$/,
+  /\.orig$/,
+  /\.old$/,
+  /\.legacy$/,
   /~$/,
 ];
 

@@ -2411,8 +2411,13 @@ function _atBriefingT(key, fallback) {
     } catch (_) { /* best-effort */ }
   }
 
-  // Listen for real-time notes changes from NotesWidget/NotesFullWidget
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  // Listen for real-time notes changes from NotesWidget/NotesFullWidget.
+  // REGISTERED ONCE (module-level guard): atHydrateBriefingNotes runs on
+  // every mount + on each notes:changed, so an unguarded inline listener
+  // would stack a new one per call (listener leak). Named handler so any
+  // future teardown can removeEventListener it.
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !_atNotesListenerWired) {
+    _atNotesListenerWired = true;
     window.addEventListener('notes:changed', function () {
       try { atHydrateBriefingNotes(); } catch (_) {}
     });
@@ -4176,6 +4181,7 @@ function atShowSocialShareCard() {
 
 var _atMoreDocHandler = null;
 var _atPluginToggledUnsub = null;
+var _atNotesListenerWired = false; // notes:changed listener registered once (see atHydrateBriefingNotes)
 function atWireHeaderMore(canvas) {
   if (!canvas) return;
   var moreBtn = canvas.querySelector('#at-trip-more-btn');
@@ -5076,6 +5082,16 @@ function atHydrateDeployBtn(canvas) {
   var state = atDeriveTripState();
   var cs = tdTripConfirmState || atLoadConfirmState();
   var wxConfirmed = !!(cs && cs.weatherConfirmed);
+  // Leaving the complete state (reset/discard, or a fresh trip) re-arms the
+  // celebratory morph + timer so a NEW completion celebrates again — the CTA
+  // must not stay stuck on RETURN TO DASHBOARD.
+  if (state !== 'complete') {
+    if (atCompleteCtaMorphed) atCompleteCtaMorphed = false;
+    if (atCompleteCtaTimer) {
+      try { clearTimeout(atCompleteCtaTimer); } catch (_) {}
+      atCompleteCtaTimer = null;
+    }
+  }
   // The Brief step is auto-satisfied with zero hazards — no confirm CTA,
   // deploy is available immediately (user request: skip the weather step
   // when there is nothing to acknowledge).
@@ -5186,7 +5202,12 @@ function atHydrateDeployBtn(canvas) {
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;
     if (hintTarget) {
-      if (wxConfirmed && !redPending && ackSummary) {
+      if (state === 'complete') {
+        // Completed trips own the footer hint: the celebratory wrap copy
+        // wins over any acknowledged-warnings summary (the icon logic below
+        // already checks complete first; the text must agree).
+        hintTarget.textContent = hintText;
+      } else if (wxConfirmed && !redPending && ackSummary) {
         // Acknowledged-warnings state (user request): the footer hint
         // carries the acknowledged advisory summary instead of the old
         // "No major concerns" line, and tapping the summary re-opens the

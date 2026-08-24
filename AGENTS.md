@@ -1,8 +1,8 @@
 # AGENTS.md — Trip Dialed Engineering Rules
 
-**Purpose:** This file is the operating manual for AI coding agents and human contributors working in this repository.
+**Purpose:** Operating manual for AI coding agents and humans working in this repository.
 
-**Read this before editing code.** The rules below are designed for the actual Trip Dialed architecture: an Express/MongoDB backend, a Vite-assisted legacy HTML pipeline, browser modules, GAS-style include directives, a workspace shell, panels, widgets, and generated `public/` output.
+**Read this before editing code.** This documents the actual Trip Dialed architecture: an Express/MongoDB backend, a Vite-assisted legacy HTML pipeline, browser modules, GAS-style include directives, a workspace shell, panels, widgets, and generated `public/` output.
 
 > **Authority order when documents disagree:**
 > 1. Explicit user request
@@ -17,15 +17,15 @@
 
 ## 0. Non-negotiable operating rules
 
-1. **Do not edit generated output.** Never manually edit files under `public/`.
-2. **Do not expose secrets.** Never print, commit, copy into client code, or include in a response any secret, token, API key, password, session secret, or private environment value. The only temporary exception is the existing, tightly scoped API-key migration surface described in §3.4; do not add consumers or broaden it.
-3. **Do not weaken security to make tests pass.** Fix the contract, test fixture, or implementation deliberately and document the reason.
-4. **Do not make broad destructive changes.** Never reset, stash, overwrite, stage, commit, rename, or delete changes you did not create.
-5. **Inspect Git state before consequential work.** The checkout is shared with users and other agents.
-6. **Do not commit or push unless explicitly requested.** A user asking for implementation does not automatically ask for a commit.
-7. **Keep changes scoped.** Do not mix unrelated cleanup with a feature or security fix.
-8. **Run relevant validation before declaring success.** Report any failing check honestly.
-9. **Preserve the legacy boundary during migration.** New code must not increase dependence on undocumented globals or legacy template behavior.
+1. **Never edit generated output** under `public/`. Edit source and run the build/sync.
+2. **Never expose secrets** — no secret/token/API key/password/session secret/env value printed, committed, or in client code. The only exception is the existing tightly scoped API-key migration surface (§3.4); do not broaden it.
+3. **Do not weaken security to make tests pass.** Fix the contract, fixture, or implementation deliberately and document why.
+4. **No broad destructive changes.** Never reset, stash-force, overwrite, stage, commit, rename, or delete changes you did not create.
+5. **Inspect Git state before consequential work** — the checkout is shared.
+6. **Do not commit or push unless explicitly requested.** Implementation ≠ commit. (§10 has the autonomous-commit allowance.)
+7. **Keep changes scoped** — no unrelated cleanup mixed into a feature or security fix.
+8. **Run relevant validation before declaring success** and report failures honestly (§6).
+9. **Preserve the legacy boundary** — new code must not increase dependence on undocumented globals or legacy template behavior.
 10. **Prefer a small tested vertical slice over a large speculative refactor.**
 
 ---
@@ -36,244 +36,114 @@
 
 | Area | Responsibility |
 |---|---|
-| `server/` | Express server, bootstrap (`server/bootstrap/`), authentication (`server/auth/`), RPC transport + domain handlers (`server/rpc/`), security middleware (`server/csrf.js`, `server/rate-limit.js`, `server/request-context.js`, `server/security-baseline.js`), persistence helpers (`server/account-deletion.js`, `server/mongo-indexes.js`, `server/db-lifecycle.js`), and legacy runtime/build helpers (`server/legacy/`, `server/rpc/legacy.js`) |
+| `server/` | Express server; bootstrap (`server/bootstrap/`), auth (`server/auth/`), RPC transport + domain handlers (`server/rpc/`, see §3.5), security middleware (`server/csrf.js`, `rate-limit.js`, `request-context.js`, `security-baseline.js`), persistence helpers (`server/account-deletion.js`, `mongo-indexes.js`, `db-lifecycle.js`), guarded template executor (`server/legacy/render-template.mjs`) |
 | `src/` | Canonical application source: shell, views, panels, widgets, services, repositories, stores, styles |
 | `js/` | Shared browser modules and compatibility-facing client services |
-| `fixtures/` | Configuration/data source files and schemas; review as potentially public before adding data |
-| `scripts/` | Build, migration, audit, validation, and maintenance tooling |
-| `docs/` | Engineering documentation, remediation plans, runbooks, and decomposition plans |
-| `proposal/` | UX mockups, audits, design proposals, and implementation checklists |
-| `desktop/` | Electron desktop shell (Phases 0/1 of `docs/desktop-app-plan.md`). Has its **own `package.json`**: Electron/packaging tooling live there only, never in the web dependency tree. Excluded from root `eslint` (global ignores) and web gates (`check:all`, root `npm audit`, root `npm test`); it runs its own `npm test` (pure-logic tests, no Electron binary needed) and has its own CI job (`.github/workflows/desktop.yml`) |
-| `mobile/` | Capacitor mobile shell (`docs/mobile-app-plan.md`). Has its **own dependency tree** (`mobile/node_modules`, `mobile/package.json`): Capacitor/native tooling live there only. Excluded from root `eslint` (global ignores) and web gates; has its own CI workflows (`.github/workflows/mobile.yml`, `.github/workflows/android-release.yml`) |
+| `fixtures/` | Config/data source files and schemas; review as potentially public before adding |
+| `scripts/` | Build, migration, audit, validation, maintenance tooling |
+| `docs/` | Engineering docs, remediation plans, runbooks, decomposition plans |
+| `proposal/` | UX mockups, audits, design proposals, implementation checklists |
+| `desktop/` | Electron shell (`docs/desktop-app-plan.md`). **Own `package.json`** — Electron/packaging tooling only; excluded from root eslint + web gates; runs its own `npm test` + CI (`.github/workflows/desktop.yml`) |
+| `mobile/` | Capacitor shell (`docs/mobile-app-plan.md`). **Own dependency tree** (`mobile/node_modules`, `mobile/package.json`); excluded from root gates; own CI (`.github/workflows/mobile.yml`, `android-release.yml`) |
 | `public/` | Generated build output; never edit manually |
-| `.freebuff/` | Local Freebuff/Desktop state; never include in product changes |
+| `.freebuff/` | Local Freebuff/Desktop state; never in product changes |
 
 ### 1.2 Generated output policy
 
-`public/` is generated by the build pipeline. Edit the source instead:
+`public/` is generated by the build pipeline. The canonical mapping is enforced by `scripts/check-mirror-pairs.mjs` + the fragment map in `vite.config.mjs`. Key source-of-truth pairs:
 
-| Generated output | Edit the source of truth |
+| Generated | Source of truth |
 |---|---|
-| `public/index.html` | `src/views/index-shell.html` and its included source files |
+| `public/index.html` | `src/views/index-shell.html` and its includes |
 | `public/landing.html` | `src/views/Landing.html` |
 | `public/modals.html` | `src/controllers/ModalsController.html` |
 | `public/environment.html` | `src/views/EnvironmentView.html` |
 | `public/import-dialog.html` | `src/components/ImportDialog.html` |
-| `public/fragments/*` | The corresponding source under `src/` and the fragment map in `vite.config.mjs` |
-| `public/js/*` | The canonical source under `js/` or the explicitly mirrored `src/` module; verify each pair in `vite.config.mjs` and `scripts/check-mirror-pairs.mjs` |
+| `public/fragments/*` | Source under `src/` + fragment map in `vite.config.mjs` |
+| `public/js/*` | `js/` or mirrored `src/` module (verify each pair in `vite.config.mjs` + `check-mirror-pairs.mjs`) |
 | `public/Config.mjs` | `src/utils/Config.mjs` |
 | `public/Theme.mjs` | `src/utils/Theme.mjs` |
 | `public/PluginsPresenter.js` | `src/presenters/PluginsPresenter.js` |
-| `public/styles/theme.css` | `src/utils/Theme.mjs` and `scripts/build-theme-css.mjs` |
-| generated plugin catalogue | `fixtures/plugin-surfaces.json5` and `scripts/build-plugin-catalog.mjs` |
+| `public/styles/theme.css` | `src/utils/Theme.mjs` + `scripts/build-theme-css.mjs` |
+| generated plugin catalogue | `fixtures/plugin-surfaces.json5` + `scripts/build-plugin-catalog.mjs` |
 
-After editing a source HTML/style/config file, run the relevant build/sync command and verify the generated result. Never use a generated file as the place to “quickly patch” behavior.
+Never use a generated file to "quickly patch" behavior. After editing a source HTML/style/config file, run the narrowest sync/build (`npm run sync:styles`, `npm run build:plugins`, `npm run build:theme` where applicable), then `npm run build` to verify the generated artifact. Inspect `git status`/`git diff` afterward; keep only generated changes caused by your source edit; do not clean/revert unrelated work.
 
 ### 1.3 Include-pipeline rules
 
-Source HTML uses Google Apps Script-style directives such as:
+Source HTML uses GAS-style build-time directives (`<?!= include('src/components/Example'); ?>`) — **not** a browser import. When editing included HTML/script blocks:
 
-```html
-<?!= include('src/components/Example'); ?>
-```
+- Check include order in `src/views/index-shell.html`.
+- No nested `<script>` tags inside an inlined script block.
+- Don't put a `https://` URL on the same line as an HTML `<` (the legacy comment walker processes that line); split the line.
+- No HTML comments inside JS blocks — use `/* ... */`.
+- Treat `innerHTML` as an output boundary: **escape every user-controlled value**; prefer `textContent`/DOM construction/existing escaping helper when markup isn't required (§3.6).
+- If changing scanners, use depth-aware script parsing — never a non-greedy regex that stops at the first nested `</script>`.
+- Inline `<style>`/`<script>` blocks are an established legacy HtmlService exception. Do not expand them in new code; keep edits scoped and extract to a source `.css`/`.mjs` module when the include/build path supports it.
 
-This is a build-time include mechanism, not a browser import.
-
-When editing included HTML or script blocks:
-
-- Check the include order in `src/views/index-shell.html`.
-- Do not add nested `<script>` tags inside an already inlined script block.
-- Do not place a `https://` URL on the same line as an HTML `<` element when that line is processed by the legacy comment walker; split the line.
-- Do not put HTML comments inside JavaScript blocks. Use `/* ... */` comments.
-- Treat `innerHTML` as an output boundary: escape every user-controlled value before interpolation.
-- Prefer `textContent`, DOM construction, or an existing escaping helper when markup is not required.
-- If changing scanners, use depth-aware script parsing; never use a non-greedy regex that stops at the first nested `</script>`.
-- Inline `<style>` and `<script>` blocks are an established legacy HtmlService exception. Do not expand them in new code; when editing an existing block, keep the change scoped and extract to a source `.css`/`.mjs` module when the current include/build path supports it.
-
-Canonical related tools:
-
-- `server/build-legacy-pipeline.js`
-- `server/legacy/template-strip-helpers.mjs` (legacy include/comment pre-processor; moved under `server/legacy/` in PR-R1.4)
-- `scripts/audit-script-html-comments.mjs`
-- `scripts/check-parse5-fragile.mjs`
-- `scripts/audit-html-orphans.mjs`
+Canonical tools: `server/build-legacy-pipeline.js`, `server/legacy/template-strip-helpers.mjs`, `scripts/audit-script-html-comments.mjs`, `scripts/check-parse5-fragile.mjs`, `scripts/audit-html-orphans.mjs`.
 
 ---
 
 ## 2. Change-safety workflow
 
-### 2.1 Before editing
+**Before editing:** read this file + closest source/tests; check `git status --short --branch`; identify pre-existing modifications; find all references before changing an exported symbol, route, storage key, RPC method, panel contract, or global; check the relevant proposal/audit for known contracts; decide the smallest safe change and validation command.
 
-1. Read this file and the closest source/test files.
-2. Check `git status --short --branch`.
-3. Identify pre-existing modifications and do not overwrite them.
-4. Find all references before changing an exported symbol, route, storage key, RPC method, panel contract, or global.
-5. Check the relevant proposal/audit document for known contracts.
-6. Decide the smallest safe change and the validation command before writing code.
+**While editing:** use existing helpers/components/stores/repositories/presenters/design tokens; keep route handlers thin + UI modules bounded; preserve public behavior unless the request changes it; update tests with behavior changes; add migration logic for persisted-state changes — **never silently rename a user data key**; keep comments on current contracts (no historical phase diaries); document exceptions at the call site + in the relevant audit/roadmap.
 
-### 2.2 While editing
+**After editing** — run the applicable suite (§6.3):
+- `npm test`, `npm run lint`, and relevant audits (`audit:uikit`, `audit:dashboard-ux`, `audit:server-routes`, `audit:gas-style`, `audit:html-orphans`, `audit:console`, `audit:window-namespace`, etc.)
+- Do not claim a command exists unless it appears in `package.json`. `check:all` is the composite broad gate; there is no `audit:all`.
 
-- Use existing helpers, components, stores, repositories, presenters, and design tokens.
-- Keep route handlers thin and UI modules bounded.
-- Preserve public behavior unless the request explicitly changes it.
-- Add or update tests with behavior changes.
-- Add migration logic for persisted-state/key changes; never silently rename a user data key.
-- Keep comments focused on current contracts and constraints. Do not append another historical phase diary to a source file.
-- If a rule needs an exception, document the exception at the call site and in the relevant audit/roadmap.
+For a **security change**: add a regression test; test unauthenticated/unauthorized/malformed/cross-user cases; confirm secrets absent from responses + logs; state deployment/config requirements.
+For a **UI change**: run UI-kit/dashboard audits; verify keyboard focus, touch target size, responsive behavior, loading/empty/error states, reduced motion; confirm new text has English + Spanish i18n entries.
 
-### 2.3 After editing
-
-Run, as applicable:
-
-```bash
-npm test
-npm run lint
-npm run check:html-orphans
-npm run check:html-scripts
-npm run audit:parse5-fragile
-npm run check:mirror-pairs
-npm run audit:gas-style
-npm run audit:server-routes
-npm run audit:uikit
-npm run audit:dashboard-ux
-npm run audit:localstorage-namespace
-npm run audit:window-namespace
-npm run audit:test-coverage
-npm run build
-```
-
-Do not claim that a command exists unless it appears in `package.json`. The repository currently has `check:all`, but it is a composite command; there is no `audit:all` script unless one is added explicitly.
-
-For a source HTML/style/config edit:
-
-1. Run the narrowest relevant sync/build command first (`npm run sync:styles`, `npm run build:plugins`, or `npm run build:theme` where applicable).
-2. Run `npm run build` when the final generated artifact or full include pipeline must be verified. `build` runs pre/post asset and generated-file steps; inspect `git status` and `git diff` afterward, keep only generated changes caused by your source edit, and do not automatically clean, revert, or overwrite unrelated work from other contributors.
-3. Confirm the source change appears in the generated output.
-4. Do not keep manual edits made to `public/`.
-
-For a security change:
-
-1. Add a regression test.
-2. Test unauthenticated, unauthorized, malformed, and cross-user cases.
-3. Confirm secrets are absent from response bodies and logs.
-4. State any deployment/configuration requirement.
-
-For a UI change:
-
-1. Run the relevant UI-kit/dashboard audits.
-2. Verify keyboard focus, touch target size, responsive behavior, loading/empty/error states, and reduced motion.
-3. Confirm new text has English and Spanish translation entries according to the project’s current i18n pattern.
-
-### 2.4 Review and reporting
-
-Before finalizing a meaningful change, review the diff and answer:
-
-- What files did I change?
-- Did I touch any pre-existing user work?
-- What behavior changed?
-- Which tests/audits ran, and what failed?
-- Did I edit a source file rather than generated output?
-- Are there security, migration, rollback, or deployment notes?
+**Review before finalizing:** What changed? Did I touch pre-existing user work? What behavior changed? Which tests/audits ran and what failed? Did I edit source, not generated output? Any security/migration/rollback/deployment notes?
 
 ---
 
 ## 3. Security rules — fail closed
 
-This application handles accounts, sessions, locations, trip history, gear data, user feedback, and third-party API credentials. Treat all of these as sensitive.
+This app handles accounts, sessions, locations, trip history, gear data, feedback, and third-party API credentials. **Treat all as sensitive.**
 
-### 3.1 Secrets and configuration
+### 3.1 Secrets & configuration
 
-- Never commit `.env`, credentials, private keys, tokens, or real API keys.
-- If a secret file is tracked or may have entered Git history, stop and flag it. Rotate the affected credentials before assuming the repository is safe.
-- Keep `.env.example` limited to variable names and safe placeholders.
-- Validate required production configuration at startup.
-- Do not use a hardcoded production fallback for `SESSION_SECRET`, database credentials, OAuth secrets, mail credentials, or encryption keys.
-- Optional integrations may be absent only when the feature is explicitly disabled or the environment documents the fallback.
-- Do not log full environment values, connection strings, cookies, authorization headers, reset tokens, API keys, or password-reset URLs.
-- Use redacted previews only when diagnostics genuinely require them.
+- Never commit `.env` or credentials; keep `.env.example` to var names + safe placeholders. If a secret file is tracked/has entered history, stop and flag; rotate before assuming safety.
+- Validate required production config at startup; no hardcoded production fallback for `SESSION_SECRET`, DB creds, OAuth secrets, mail creds, or encryption keys.
+- Never log full env values, connection strings, cookies, auth headers, reset tokens, API keys, or password-reset URLs (redacted previews only when diagnostics require).
 
-### 3.2 Sessions, authentication, and authorization
+### 3.2 Sessions & auth
 
-For production cookie sessions, explicitly configure and test:
+- Production cookie sessions: `httpOnly`, `secure` in HTTPS, bounded expiry, appropriate `sameSite`, correct proxy trust, persistent protected store.
+- Every protected route verifies **both** authenticated **and** authorized. Do not rely on client-side visibility, `isDeveloper`, plugin flags, or hidden UI as authorization.
+- Generic login/reset responses where enumeration matters; rate-limit login/registration/verify/reset/feedback/API-key-verify/expensive RPC.
+- Hash passwords (established lib + safe cost) and reset/verification tokens before storage; invalidate sessions after password/security changes; configure OAuth callback URLs per environment.
 
-- `httpOnly: true`
-- `secure: true` in HTTPS production
-- appropriate `sameSite` behavior
-- bounded expiration
-- correct proxy trust when deployed behind a proxy
-- a persistent, protected session store
+### 3.3 CSRF, origins, request limits
 
-Every protected route must verify both:
+- Cookie-authenticated browser mutations get CSRF tokens (or documented equivalent). Login initiation, OAuth callbacks, token-authenticated non-browser clients have separate documented flows.
+- `GET`/`HEAD` are read-only. Logout + every mutation is `POST`/`DELETE` with CSRF/origin protection. **Legacy exception:** `GET /api/auth/logout` redirect in `server/server.js` — do not add callers; migrate to `POST /api/auth/logout` in a dedicated auth-hardening change.
+- Validate `Origin`/`Referer` as defense in depth for sensitive routes. Do not disable CSRF for iframes/modals — design token acquisition explicitly.
+- Keep global JSON body limit small; add larger limits only to specific import routes. Bound arrays/strings/rows/notes/nested objects with schemas; add timeouts + cancellation to external/expensive work.
 
-1. the user is authenticated; and
-2. the user is authorized to access the requested resource.
+### 3.4 API keys & sensitive data
 
-Do not rely on client-side visibility, `isDeveloper`, plugin flags, or hidden UI controls as authorization.
+- Return only masked status to the UI, never raw keys; no dev keys to the browser; prefer server-side provider calls.
+- Secret fields excluded by default from DB queries; explicitly selected only inside the owning service.
+- User-supplied provider keys encrypted at rest (`server/api-key-crypto.js`, AES-256-GCM, `API_KEY_ENCRYPTION_KEY`), exposed only as masked DTO (`server/api-keys-dto.js`); `apiKeys` schema is `select: false`.
+- **Target state:** raw API keys are never stored in broad browser globals; server-owned `/api/providers/*` adapters mask them. The `window.currentPluginsApiKeys` raw-key global is retired (PR-A3) — do not reintroduce it.
+- Encrypt user-supplied credentials at rest where the threat model requires. Use explicit DTOs/projections — never serialize a whole user document. Tests assert secrets absent from responses.
 
-Authentication rules:
+### 3.5 RPC & template execution
 
-- Use generic login/reset responses where account enumeration matters.
-- Rate-limit login, registration, verification, password reset, feedback, API-key verification, and expensive RPC operations.
-- Hash passwords with the established password-hashing library and safe cost settings.
-- Hash reset/verification tokens before storage.
-- Invalidate sessions or sensitive tokens after password/account security changes as appropriate.
-- Keep OAuth callback URLs configured per environment; do not hardcode local URLs for production.
+- The RPC registry is an allowlist, not a substitute for authz or validation. Every method security verified: explicit registration, precise Zod schemas (no `z.any()`/`z.array(z.any())`), ownership enforced in handler/service, stable safe error codes to clients.
+- **Current RPC structure:** domain handlers live in `server/rpc/` (`logic-rules`, `gear-items`, `crew`, `favourites`, `trip-state`, `gear-logic`, `astro`, `location`, `weather`, `render`, `journal`, `user`, `misc`) — pure functions over `(args, userId, db)`/injected services; the transport (`/api/rpc`) owns allowlist, schema validation, auth, handler invocation, error mapping. **The legacy `context[method]` VM bridge is RETIRED (PR-A8, 43→0)** — `server/rpc/legacy.js` + `rpc-methods.mjs` are deleted; a fail-closed 500 awaits any allowlisted method without a domain claim; `server/rpc/legacy.tests.js` enforces this. Do not add methods to a legacy bridge — migrate to a domain handler.
+- No new dynamic code execution (`eval`/`new Function`/VM evaluation) in app paths. Existing legacy template/config evaluators are temporary compatibility boundaries — never pass request-controlled values into them. If replacing a parser, use a real parser or a strictly constrained non-executing parser.
+- Per-request identity: **AsyncLocalStorage** (`server/user-context.js`: `runWithUser`/`getCurrentUser`; browser-safe `Utils/UserContext.mjs` is bridge-only). Do not read/write a mutable global user mirror on migrated paths.
 
-### 3.3 CSRF, origins, and request limits
+### 3.6 Output escaping & browser safety
 
-Because the application uses cookie-authenticated browser requests:
-
-- Protect authenticated state-changing browser routes with CSRF tokens or a documented equivalent. Login initiation, OAuth callbacks, and explicitly token-authenticated non-browser clients need a separate documented flow rather than blindly sharing the browser mutation check.
-- `GET` and `HEAD` requests must be read-only. Logout and every other state-changing action must use `POST`/`DELETE` (or another non-safe method) and receive the appropriate CSRF/origin protection. The existing `GET /api/auth/logout` redirect in `server/server.js` is a documented legacy exception: do not add new callers; migrate it to the existing `POST /api/auth/logout` flow in a dedicated auth-hardening change.
-- Use `Origin`/`Referer` validation as defense in depth for sensitive mutation routes.
-- Do not disable CSRF checks just because a request comes from an iframe or modal; design the token acquisition/forwarding flow explicitly.
-- Keep the global JSON body limit small. Add larger limits only to specific import routes that require them.
-- Bound arrays, strings, file rows, notes, and nested objects with schemas.
-- Add timeouts and cancellation to external requests and expensive RPC work.
-
-### 3.4 API keys and sensitive data
-
-- Do not return raw API keys when the UI only needs configured/masked status.
-- Do not return developer environment keys to the browser.
-- Prefer server-side provider calls when feasible.
-- Mark secret fields excluded by default from database queries and explicitly select them only inside the owning service.
-- User-supplied provider keys are encrypted at rest with `server/api-key-crypto.js` (AES-256-GCM, `API_KEY_ENCRYPTION_KEY`) and exposed to the browser only as a masked status DTO (`server/api-keys-dto.js`). The `apiKeys` schema field is `select: false`; server-side consumers explicitly `.select('+apiKeys')` at the owning seam.
-- **Target state:** do not store raw API keys in a broad global such as `window.currentPluginsApiKeys`; prefer server-side provider calls.
-- **Migration exception closed (PR-A3):** the `window.currentPluginsApiKeys` raw-key browser global has no remaining writers or consumers; provider verification and map routing run through the server-owned `/api/providers/*` adapters, and the browser only ever receives the masked status DTO. Do not reintroduce a raw-key browser global; new provider calls must go through a server-owned adapter.
-- Encrypt user-supplied credentials at rest when the deployment threat model requires it.
-- Use explicit DTOs/projections; never serialize a whole user document by accident.
-- Tests must assert that passwords, reset tokens, API keys, internal diagnostics, and other secrets do not appear in responses.
-
-### 3.5 RPC and template execution
-
-The RPC registry is an allowlist, not a substitute for authorization or input validation.
-
-- Every RPC method must be explicitly registered.
-- Prefer precise Zod schemas over `z.any()` or `z.array(z.any())`.
-- Every write RPC must enforce ownership/authorization in its handler or service.
-- RPC errors returned to clients must use stable safe codes, not raw internal exception messages.
-- Do not add new dynamic code execution (`eval`, `new Function`, VM evaluation) to application paths.
-- Existing legacy template/config evaluators are temporary compatibility boundaries. Do not pass request-controlled values into them.
-- If replacing a parser, use a real parser or a strictly constrained non-executing parser.
-
-Current RPC structure (landed):
-
-- Domain handlers live in `server/rpc/` (`logic-rules.js`, `gear-items.js`, `crew.js`, `favourites.js`, `trip-state.js`, `gear-logic.js`) and receive an explicit authenticated `userId` plus a database/service boundary — they never depend on Express `req`/`res`.
-- `server/rpc/legacy.js` is the **only** key to the legacy VM-context dispatch (`context[method]`): it holds a documented inventory (`LEGACY_RPC_INVENTORY`) of every still-bridged method with owner/removal status. Do not add new methods to it; migrate to a domain handler instead.
-- The transport (`/api/rpc`) owns allowlist, schema validation, authentication, handler invocation, and error mapping; methods neither claimed by a domain handler nor inventoried fail closed.
-- Per-request user identity is resolved via AsyncLocalStorage (`server/user-context.js`: `runWithUser`/`getCurrentUser`; browser-safe `Utils/UserContext.mjs`). Do not read or write a mutable global user mirror on migrated paths.
-
-### 3.6 Output escaping and browser safety
-
-At every output boundary:
-
-- Escape user input before HTML, email HTML, attributes, URLs, logs, or generated scripts.
-- Validate URL protocols and reject unsafe schemes.
-- Use `rel="noopener noreferrer"` with user-controlled/new-tab links.
-- Do not interpolate user data into inline event handlers.
-- Prefer `textContent` and DOM APIs over `innerHTML`.
-- If `innerHTML` is required, use a reviewed escaping/sanitization helper and add an XSS regression test.
-- Do not add third-party scripts or CDN assets without reviewing supply-chain, privacy, CSP, and integrity implications.
+At every output boundary: escape user input for HTML, email HTML, attributes, URLs, logs, generated scripts; validate URL protocols; use `rel="noopener noreferrer"` for user-controlled/new-tab links; never interpolate user data into inline event handlers; prefer `textContent`/DOM APIs over `innerHTML` (use reviewed escaping + XSS regression test when innerHTML is needed); don't add third-party scripts/CDN assets without supply-chain, privacy, CSP, integrity review.
 
 ---
 
@@ -281,140 +151,42 @@ At every output boundary:
 
 ### 4.1 Layer ownership
 
-Current state (landed in the remediation roadmap, §1.1):
+**Server:** `/api` = thin routes (auth, validate, call service, serialize DTO — no business logic/db workflows); `services/` = use cases, authorization decisions, external calls, business rules; `repositories/` = queries, projections, indexes, persistence; presenters/DTOs define what leaves the server.
+**Browser:** `src/` = canonical source; `js/` = shared browser modules/compatibility services; `src/shell/` = chrome + registry/slot architecture; `src/views/|panels/|widgets/` = view orchestration, panels, widgets.
+**Rules:** no new ad hoc `window.*` globals (legacy globals must be allowlisted with owner + removal target); no feature depends on accidental include order (test or explicit boot contract if order is required).
 
-```text
-server/
-  bootstrap/       config, database, middleware, development server (all landed)
-  auth/            auth.routes, auth.service, passport, auth.schemas (landed)
-  rpc/             transport + domain handlers: logic-rules, gear-items, crew,
-                   favourites, trip-state, gear-logic; legacy.js = documented VM-context
-                   bridge inventory (landed)
-  security/        csrf.js, rate-limit.js, request-context.js, security-baseline.js (landed)
-  services/        email-service.js, api-key-crypto.js, external-http.js (landed)
-  repositories/    account-deletion.js, mongo-indexes.js, db-lifecycle.js (landed)
-  legacy/          render-template.mjs, template-strip-helpers.mjs (guarded, landed)
+### 4.2 God files & decomposition
 
-src/
-  shell/           application chrome, TripDialedBridge.mjs (global containment)
-  widgets/         ids.mjs = canonical widget ID + WidgetPersistence boundary
-  views/  panels/  services/  repositories/  stores/  presenters/  legacy/  styles/
+Do not expand god files. Extraction sequence: 1) state/data, 2) pure renderers, 3) event wiring/UI behavior, 4) thin index/mount. Plan: `docs/god-file-decomposition-plan.md`. For a decomposition PR: preserve behavior first; one responsibility per extract; stable public contract; seam tests before moving logic; find all references before renaming; remove obsolete backup copies only when explicitly in scope. A file-size warning isn't a license to split blindly — a documented temporary legacy boundary may get an exception; a growing feature god file should not.
 
-js/
-  api.service.mjs (CSRF token echo + same-origin transport)
-  app-cache.mjs / cached-rpc.mjs (per-method cache privacy policy)
-  trip-dialed-storage.mjs (versioned storage namespace adapter)
-```
+### 4.3 State & persistence
 
-Target direction (remaining migration):
-
-```text
-server/
-  api/             thin REST route modules (feedback/health/trips landed; gear deferred)
-  services/        use cases and external providers
-  repositories/    database access and projections
-  security/        redaction, validation, headers
-
-src/
-  app/             app-shell, app-state, app-events (not yet extracted)
-  panels/          inspector panels and panel-specific CSS
-  widgets/         registry, persistence, widget implementations
-```
-
-Rules:
-
-- Route modules authenticate, validate, call a service, and serialize a DTO. They do not contain business logic or large database workflows.
-- Services own use cases, authorization decisions, external calls, and business rules.
-- Repositories own database queries, projections, indexes, and persistence details.
-- Presenters/DTOs define what leaves the server.
-- Views orchestrate screen state; panels and widgets own their local presentation/interaction.
-- New code must not add ad hoc `window.*` globals.
-- Legacy globals must be documented in an allowlist with an owner and removal target.
-- No new feature should depend on accidental include order; if include order is required, add a test or an explicit boot contract.
-
-### 4.2 God files and decomposition
-
-Do not expand files already identified as god files. Use the existing extraction sequence:
-
-1. state/data access
-2. pure renderers
-3. event wiring/UI behavior
-4. thin index/mount module
-
-Relevant plan: `docs/god-file-decomposition-plan.md`.
-
-For a decomposition PR:
-
-- preserve behavior first;
-- extract one responsibility at a time;
-- keep the public contract stable;
-- add seam tests before moving complex logic;
-- avoid renaming exported symbols without finding all references;
-- remove obsolete backup copies from source directories only when explicitly in scope.
-
-A file-size warning is not a reason to split blindly. A module with a clear temporary legacy boundary may receive a documented exception; a growing feature god file should not.
-
-### 4.3 State and persistence
-
-- Use one canonical store/repository/adapter per domain.
-- Do not read and write the same localStorage key through multiple incompatible ID systems.
-- The canonical widget visibility contract is `td_widget_visibility` (JSON `{ [slotId]: boolean }`). The sanctioned persistence boundary is `WidgetPersistence` from `src/widgets/ids.mjs`; migrate direct consumers onto it rather than reading the raw key. `td_widget_placement` is legacy/backup-only and is not a supported current contract.
-- Versioned browser storage goes through `js/trip-dialed-storage.mjs` (`TripDialedStorage`, `tripdialed.storage.v1.*` keys) with legacy flat-key fallback; the app-owned reset is `resetOwned()` — do not add new `localStorage.clear()` call sites except deliberately nuclear reset flows.
-- All persisted keys need a documented namespace, owner, value shape, migration strategy, and removal plan.
-- Never silently change the meaning of an existing key.
-- Add migration tests for old values, malformed values, missing values, and version upgrades.
-- Keep sensitive data out of localStorage unless the threat model explicitly accepts it.
-- Prefer centralized storage helpers over direct `localStorage` calls in feature modules.
+- One canonical store/repository/adapter per domain; no multiple incompatible ID systems on the same key.
+- **Widget visibility:** `td_widget_visibility` (JSON `{ [slotId]: boolean }`) is the canonical contract; go through `WidgetPersistence` (`src/widgets/ids.mjs`) — do not read the raw key or add a second adapter/ID scheme. `td_widget_placement` is legacy/backup-only, not a supported contract.
+- Versioned browser storage: `js/trip-dialed-storage.mjs` (`TripDialedStorage`, `tripdialed.storage.v1.*` keys, legacy flat-key fallback); app-owned reset is `resetOwned()` — no new `localStorage.clear()` call sites except deliberately nuclear flows.
+- Every persisted key needs a documented namespace/owner/shape/migration/removal plan; never silently change a key's meaning; add migration tests for old/malformed/missing/upgraded values; keep sensitive data out of localStorage unless the threat model accepts it; prefer centralized storage helpers over direct `localStorage` calls.
 
 ### 4.4 Panel contract
 
-New or migrated inspector panels should follow a consistent contract:
-
 ```js
-{
-  id,
-  mount(slot, props),
-  refresh(slot, props),
-  unmount(slot),
-  onModeChange?(mode)
-}
+{ id, mount(slot, props), refresh(slot, props), unmount(slot), onModeChange?(mode) }
 ```
 
-The shell owns:
+The shell owns header/title chrome, close/fullscreen, positioning/responsive, padding/scroll, focus trap/restoration, shared loading/error/empty wrappers. Panels own domain content + interaction — no duplicated shell chrome or a second fullscreen implementation without a documented reason.
 
-- panel header and title chrome
-- close/fullscreen controls
-- sheet positioning and responsive behavior
-- outer padding and scroll container
-- focus trap and focus restoration
-- shared loading/error/empty wrappers
+### 4.5 Logging & observability
 
-Panels own domain content and interaction, not duplicated shell chrome. Do not introduce a second fullscreen implementation for a panel without a documented reason.
-
-### 4.5 Logging and observability contract
-
-Logging is standardized into explicit seams with redaction. Bare `console.log`/`console.debug`/`console.info` calls in production source are banned: `npm run audit:console` is a **blocking gate** (wired into `check:all` and `check:gates`) and ESLint enforces the same ban on `src/**/*.mjs` via `no-restricted-syntax`. The only exceptions are the sanctioned seams (`src/utils/Logger.mjs`, `src/utils/BootLog.mjs`), a documented `// console-seam` line marker for code that must log before Logger loads (the index-shell boot-log mirror), and `console.warn`/`console.error`, which remain the accepted operational channels. Browser modules log via `globalThis._Logger?.info/debug(...)`.
-
-- Server security events (rate-limit rejections, CSRF failures) → `logSecurityEvent` in `server/request-context.js`; each request carries a UUID exposed as `X-Request-Id`.
-- Server operational errors → `logOperationalEvent` in `server/operational-log.js` (structured `[OPERATIONAL]` JSON, injectable sinks, redaction).
-- Browser logging → `src/utils/Logger.mjs` (module prefix, environment-aware levels, redaction helpers). Boot milestones stay in `src/utils/BootLog.mjs`.
-- No log line may contain passwords, tokens, API keys, raw coordinates, user IDs, query strings, or full request/response bodies. Test redaction explicitly.
-- External provider calls use the unified transport `server/external-http.js` (bounded timeout, response-size cap, idempotent-only retries with jitter, redacted URL logging — protocol+host+path only). Do not introduce ad hoc fetch/curl request paths.
+- Bare `console.log`/`debug`/`info` in production source is banned: `npm run audit:console` is a **blocking gate** (in `check:all`/`check:gates`) + ESLint bans it in `src/**/*.mjs`. Sanctioned seams: `src/utils/Logger.mjs`, `src/utils/BootLog.mjs`, a documented `// console-seam` marker where logging must precede Logger load (index-shell boot-log mirror), and `console.warn`/`console.error`. Browser modules log via `globalThis._Logger?.info/debug(...)`.
+- Server security events (rate-limit/CSRF) → `logSecurityEvent` (`server/request-context.js`, `X-Request-Id` per request); server operational errors → `logOperationalEvent` (`server/operational-log.js`, structured `[OPERATIONAL]` JSON, injectable sinks, redaction).
+- No log line may contain passwords, tokens, API keys, raw coordinates, user IDs, query strings, or full request/response bodies — test redaction explicitly.
+- External provider calls use `server/external-http.js` (bounded timeout, size cap, idempotent-only retries with jitter, redacted URL logging). No ad hoc fetch/curl.
 
 ### 4.6 Legacy migration boundary
 
-**Policy: the GAS-style architecture is sunset-bound and no new GAS-style code may be added.** The Google Apps Script-style template/include pipeline (`<?!= include ?>` scriptlets), the VM-context global dispatch (`context[method]`), and ad hoc `window.*` bridges are temporary compatibility infrastructure, not a target architecture. They are not a reason to add more monolithic code.
+**Policy: the GAS-style architecture is sunset-bound — no new GAS-style code.** The scriptlet include pipeline, VM-context dispatch, and ad hoc `window.*` bridges are temporary compatibility infrastructure, not target architecture.
 
-This policy is enforced mechanically by `npm run audit:gas-style` (wired into `check:all`/`check:gates`): scriptlet includes outside `<script type="module">` blocks and classic executable `<script>` blocks are counted per file against `scripts/gas-style-baseline.json`, and the gate fails when a count grows or a new file introduces them. Module-block `.mjs` includes (the sanctioned ESM include path) are tracked but not gated. After a deliberate migration lowers counts, regenerate the baseline with `node scripts/audit-gas-style.mjs --update`.
-
-For new work:
-
-- use ESM where the current build path supports it;
-- do not add new scriptlet-include dependencies, new VM-context RPC dispatch, new undocumented globals, or new classic-script `<script src>` bridges in feature code;
-- if the include pipeline prevents imports, use the smallest documented bridge and record it in the legacy inventories (e.g. `server/rpc/legacy.js`) rather than extending the pattern;
-- do not broaden `fs` allowlists or static serving to make a module “just work”;
-- do not expose the project root, `.git`, `.env`, scripts, or arbitrary fixtures through development serving;
-- record migration work in the remediation roadmap rather than adding another historical phase comment.
+- Enforced by `npm run audit:gas-style` (in `check:all`/`check:gates`): scriptlet includes outside `<script type="module">` + classic executable scripts are counted per file against `scripts/gas-style-baseline.json`; gate fails on growth/new files. Module-block `.mjs` includes (sanctioned ESM path) are tracked, not gated. After a deliberate reduction, regenerate with `node scripts/audit-gas-style.mjs --update`.
+- For new work: use ESM; no new scriptlet include deps, VM-context dispatch, undocumented globals, or classic `<script src>` bridges; if the include pipeline blocks imports, use the smallest documented bridge and record it (e.g. `server/rpc/legacy.js` inventory — now retired) rather than extending the pattern; never broaden `fs` allowlists or static serving; never expose project root/`.git`/`.env`/scripts/fixtures through dev serving; record migration work in the roadmap.
 
 ---
 
@@ -422,79 +194,23 @@ For new work:
 
 ### 5.1 Design system
 
-Canonical design tokens live in `src/styles/styles/_tokens.css`. Reusable styles belong in the appropriate source partial under `src/styles/styles/`; run `npm run sync:styles` when changing the generated `src/styles/Styles.html` composition.
-
-Use:
-
-- `var(--accent)`, `var(--success)`, `var(--warning)`, `var(--critical)`;
-- `var(--text-primary)`, `var(--text-secondary)`, `var(--text-tertiary)`;
-- shared radius, border, surface, and shadow tokens;
-- Inter/system fallbacks for body text;
-- Outfit for headings and numeric emphasis;
-- existing `.ul-*`, panel, widget, and shell primitives where available.
-
-Do not introduce the retired flat palette or a new one-off button/card/toggle system. When touching legacy UI, migrate the edited area toward the current tokens instead of extending legacy styling.
+Canonical design tokens live in `src/styles/styles/_tokens.css`; use `var(--accent/--success/--warning/--critical)`, `var(--text-primary/secondary/tertiary)`, shared radius/border/surface/shadow tokens; Inter/system for body, Outfit for headings/numeric emphasis; existing `.ul-*`/panel/widget/shell primitives. Run `npm run sync:styles` when changing `src/styles/Styles.html` composition. Do not introduce the retired flat palette or new one-off systems; when touching legacy UI, migrate the area toward current tokens.
 
 ### 5.2 Accessibility baseline
 
-Every interactive UI change must consider:
+Every interactive UI change must consider: keyboard operation (Enter/Space for custom controls); visible `:focus-visible`; accessible name for icon-only controls; `aria-expanded/pressed/selected/current` or `role="switch"` where applicable; **44×44px touch target** (unless documented exception); native semantic controls first (`<button>`/`<a>`/forms — add tabindex/keydown only for custom interactive elements); loading/empty/error/disabled/permission states; `aria-live` for async status/errors; no color-only communication; logical heading hierarchy + landmarks; alt text (informative) / empty alt (decorative); focus trap + restoration for dialogs/sheets; `prefers-reduced-motion`; readability at 200% zoom + narrow widths.
 
-- keyboard operation, including Enter/Space for custom controls;
-- visible `:focus-visible` state;
-- accessible name for icon-only controls;
-- `aria-expanded`, `aria-pressed`, `aria-selected`, `aria-current`, or `role="switch"` where applicable;
-- at least 44×44px touch target unless a documented exception is unavoidable;
-- native semantic controls first: native `<button>`, `<a>`, and form controls already provide keyboard behavior; add `tabindex`/keydown handling only for custom interactive elements;
-- loading, empty, error, disabled, and permission-denied states;
-- `aria-live` for asynchronous status/errors where appropriate;
-- no color-only state communication;
-- logical heading hierarchy and landmarks;
-- alt text for informative images and empty alt for decorative images;
-- focus trap and restoration for dialogs/sheets;
-- reduced motion via `prefers-reduced-motion`;
-- readability at 200% text zoom and narrow mobile widths.
+### 5.3 Forms & dialogs
 
-### 5.3 Forms and dialogs
-
-- Use the project’s existing form and modal helpers when available; verify the helper exists before referencing it. If a desired helper or primitive does not exist, use the nearest established implementation and document a follow-up rather than inventing a conflicting global pattern.
-- Do not add new `alert()`, `confirm()`, or `prompt()` calls.
-- Use the shared confirmation dialog, toast, inline validation, or a modal form.
-- Validate on the client for feedback and on the server for security.
-- Show submission, success, error, and retry states.
-- Do not put user-controlled values inside inline `onclick` strings.
-
-Existing legacy violations should be migrated incrementally; they are not a license for new violations.
+Use existing form/modal helpers when they exist (verify before referencing). No new `alert()`/`confirm()`/`prompt()`. Use the shared confirmation dialog, toast, inline validation, or modal form. Validate on client for feedback, server for security. Show submit/success/error/retry states. Never put user-controlled values in inline `onclick` strings (legacy violations migrate incrementally).
 
 ### 5.4 Responsive behavior
 
-The current shell is desktop-oriented. New work must not make mobile behavior worse.
-
-At minimum, check:
-
-- 320px/375px phone layouts;
-- tablet widths;
-- standard laptop and wide desktop;
-- rail and inspector collision;
-- horizontal overflow;
-- long translated strings;
-- touch targets and keyboard focus;
-- full-screen mobile sheet behavior.
-
-The target direction is desktop rail/canvas/inspector, tablet slide-over inspector, and mobile full-screen panel/navigation behavior.
+Desktop-first shell, must not worsen mobile. Check 320/375px phones, tablet mid-widths, laptop/wide desktop, rail/inspector collision, horizontal overflow, long translated strings, touch targets + focus, full-screen mobile sheet. Target: desktop rail/canvas/inspector; tablet slide-over inspector; mobile full-screen panels/nav (bottom tab bar — shipped in PR-A13).
 
 ### 5.5 i18n
 
-The current source-of-truth pattern is inline flat-key `i18nDict` entries with English and Spanish values. Follow the current repository pattern for new strings; do not invent an external locale loader during an unrelated feature.
-
-Every new user-facing string should:
-
-- have a stable flat key;
-- be added to both supported locales;
-- avoid concatenation that breaks word order;
-- support variable interpolation through the established helper;
-- include translated accessible labels, placeholders, titles, and empty/error messages.
-
-Do not edit generated i18n mirrors manually.
+Current source-of-truth: inline flat-key `i18nDict` entries with English + Spanish values — follow that pattern; don't invent an external loader during unrelated work. Every user-facing string needs a stable flat key, both locales, no word-order-breaking concatenation, variable interpolation via the established helper, and translated accessible labels/placeholders/titles/empty/error copies. Never edit generated i18n mirrors (`public/`) manually.
 
 ---
 
@@ -502,189 +218,81 @@ Do not edit generated i18n mirrors manually.
 
 ### 6.1 Test behavior at the right layer
 
-- Pure utility/business logic → unit tests.
-- Repository/service behavior → focused integration-style tests with controlled dependencies.
-- Route/auth/security behavior → request/contract tests, including unauthorized and cross-user cases.
-- Panel/widget behavior → mount/unmount, state, accessibility, and persistence tests.
-- Build/include behavior → structural/build audits.
-- Critical user journeys → browser/E2E coverage when a real DOM/browser is required.
+- Pure logic → unit tests.
+- Repository/service → focused integration tests with controlled deps.
+- Route/auth/security → request/contract tests (incl. unauthorized + cross-user).
+- Panel/widget → mount/unmount, state, accessibility, persistence tests.
+- Build/include → structural/build audits.
+- Critical user journeys → browser/E2E when a real DOM/browser is needed.
 
-Do not replace a missing integration test with a string assertion if the behavior depends on a browser, database, cookie, or network boundary.
+Do not replace a missing integration test with a string assertion if the behavior depends on a browser/database/cookie/network.
 
 ### 6.2 Required regression coverage
 
-Add tests for:
-
-- authentication and authorization failures;
-- CSRF/origin behavior;
-- rate-limit behavior;
-- DTO redaction and API-key secrecy;
-- RPC allowlist, schema, and ownership checks;
-- XSS escaping at HTML/email output boundaries;
-- storage migrations and malformed persisted state;
-- panel cleanup of timers/listeners;
-- focus restoration and responsive mode where practical;
-- loading/empty/error/offline states for data-fetching UI.
-
-Prioritize currently identified high-risk uncovered utilities and the failing test baseline before broadening feature scope.
+Add tests for: auth + authorization failures; CSRF/origin; rate-limit; DTO redaction + API-key secrecy; RPC allowlist/schema/ownership; XSS at HTML/email boundaries; storage migrations + malformed state; panel cleanup (timers/listeners); focus restoration + responsive where practical; loading/empty/error/offline states. Center the currently-identified fragile utilities before broadening scope.
 
 ### 6.3 Validation levels
 
-**Fast changed-file validation:**
-
+**Fast (changed file/dir):**
 ```bash
-node scripts/ai-validate.mjs path/to/changed/file
+node scripts/ai-validate.mjs <path>   # real file/dir path REQUIRED, never no-arg
 node scripts/audit-html-orphans.mjs
 node scripts/check-inline-scripts.mjs
 ```
 
-Use `ai-validate.mjs` only with a real file or directory path. Do not invoke it without a target.
+**Feature:** `npm test`, `npm run lint`, `npm run audit:uikit`, `npm run audit:dashboard-ux`, `npm run audit:server-routes`.
 
-**Feature validation:**
+**Source/build:** `npm run validate-config -- --validate-only`, `npm run check:mirror-pairs`, `npm run audit:parse5-fragile`, `npm run build` + `check:html-orphans`/`check:html-scripts`/`audit:parse5-fragile`/`audit:mirror-pairs`/`audit:gas-style`.
 
-```bash
-npm test
-npm run lint
-npm run audit:uikit
-npm run audit:dashboard-ux
-npm run audit:server-routes
-```
-
-**Source/build validation:**
-
-```bash
-npm run validate-config -- --validate-only
-npm run check:mirror-pairs
-npm run audit:parse5-fragile
-npm run build
-```
-
-**Broad validation:**
-
-```bash
-npm run check:all
-```
-
-A reporter that exits zero by design is not a blocking gate. Record warnings separately from failures.
+**Broad:** `npm run check:all` (composite). A reporter that exits zero by design is not a blocking gate — record warnings separately.
 
 ### 6.4 Test baseline rule
 
-Do not declare work complete with a newly introduced failing test. If the branch begins with a pre-existing failure:
-
-- identify it explicitly;
-- avoid attributing it to your change without evidence;
-- run the focused relevant test before and after;
-- report the baseline failure in the final summary;
-- create or reference a follow-up when it blocks confidence.
+Do not declare done with a newly introduced failing test. If the branch starts with a pre-existing failure: identify it explicitly; don't attribute without evidence; run the focused test before/after; report the baseline in the final summary; create/ref a follow-up when it blocks confidence.
 
 ---
 
 ## 7. Documentation, ADRs, and PR discipline
 
-### 7.1 When to update documentation
+### 7.1 When to update docs
 
-Update documentation when a change introduces or changes:
-
-- a security boundary;
-- a persistence key or migration;
-- a public route/RPC method;
-- a panel/widget contract;
-- a build/source-of-truth rule;
-- a new global bridge;
-- a production operational requirement;
-- a user-facing architectural pattern.
-
-Use:
-
-- `docs/architecture-security-ux-remediation-roadmap.md` for remediation sequencing;
-- `docs/god-file-decomposition-plan.md` for extraction work;
-- `proposal/` for UX/mockup/audit proposals;
-- a new `docs/runbooks/*.md` file for operational procedures;
-- a short ADR when a decision has meaningful future cost.
-
-Do not add speculative historical notes to `AGENTS.md`. Keep this file normative and current.
+Update when a change introduces/changes: a security boundary; a persistence key or migration; a public route/RPC method; a panel/widget contract; a build/source-of-truth rule; a new global bridge; a production operational requirement; a user-facing architectural pattern. Use `docs/architecture-security-ux-remediation-roadmap.md` for sequencing, `docs/god-file-decomposition-plan.md` for extraction, `proposal/` for mockups, new `docs/runbooks/*.md` for ops, a short ADR for decisions with meaningful future cost. Don't add speculative historical notes to this file.
 
 ### 7.2 PR shape
 
-Every implementation PR should state:
-
-- problem and user/operational impact;
-- scope and non-goals;
-- files/modules changed;
-- data/security implications;
-- migration/backward-compatibility behavior;
-- tests and audits run;
-- known failures or warnings;
-- rollback plan;
-- follow-up work intentionally deferred.
-
-Security PRs must include threat impact and regression tests. Persistence migrations must include old/new examples and rollback or recovery behavior.
+State: problem + user/operational impact; scope + non-goals; files changed; data/security implications; migration/backward-compat; tests/audits run; known failures/warnings; rollback plan; intentional follow-ups. Security PRs: threat impact + regression tests. Persistence migrations: old/new examples + rollback/recovery.
 
 ---
 
 ## 8. Historical decisions that remain active
 
-These are concise current contracts. If source code disagrees, verify the source and update this section rather than guessing.
+Concise current contracts — if source disagrees, verify source and update here, not in source comments.
 
-- The workspace shell is the canonical shell. Do not reintroduce a separate `setup-view`-style application shell or old-shell feature flag.
-- New shell surfaces must be children of `#shell` and mounted through the shell registry/slot architecture.
-- New strings follow the current inline English/Spanish i18n pattern until a dedicated i18n migration is approved.
-- New geolocation-trigger UI must reuse the existing high-accuracy home-location flow rather than duplicating a GPS/reverse-geocode wrapper.
-- Design-token source files, not generated style output, are canonical.
-- **Current widget persistence contract:** visibility is stored under `td_widget_visibility` as a JSON object shaped like `{ [slotId]: boolean }`, keyed by the existing slot/widget IDs. `td_widget_placement` is legacy/backup-only and is not a supported current contract. The sanctioned boundary is `WidgetPersistence` from `src/widgets/ids.mjs` (write/read/toggle through it; do not add new direct `td_widget_visibility` consumers). Do not introduce another visibility or placement key, ID scheme, or a second adapter.
-- **Per-request user identity uses AsyncLocalStorage.** `server/user-context.js` (`runWithUser`/`getCurrentUser`) is authoritative for server request paths; `Utils/UserContext.mjs` is the browser-safe accessor and is bridge-only. The legacy `globalThis.currentUser`/`context.currentUser` mirrors were **retired (PR-A4)** — no server request path may write them, and `Utils/UserContext.mjs` must not read them. Browser UI identity comes from `window.__userIdentity` (set from `/api/auth/check`), never an ambient `currentUser` global.
-- **RPC domain handlers are the migration target.** New or migrated RPC methods belong in a `server/rpc/*.js` domain handler with an explicit `userId`/database boundary, not in the legacy VM-context bridge (`server/rpc/legacy.js` inventory).
-- **Logging goes through the approved seams** (`logSecurityEvent`, `logOperationalEvent`, `Logger.mjs`, `BootLog.mjs`) with redaction; `npm run audit:console` is a blocking gate and ESLint bans bare `console.log`/`debug`/`info` in `src/**/*.mjs`.
-- **Services are plain ESM modules and do NOT attach to `window.ServiceName`.** The app has no legacy consumers, so services in `src/services/` export named objects only (e.g. `WikiService`, `SkyDataService`). They are mirrored to `public/js/services/` at build time and consumed via real imports (`/js/services/<Name>.mjs`); in-shell consumers reference the imported binding through the shared module-block scope. The sanctioned exceptions are `window.ConnectionMonitor` (set by `src/services/ConnectionMonitor.mjs`), `window.GearTaxonomy` (set by `src/services/GearTaxonomy.mjs`), and `window.GearKit` (set by `src/services/GearKit.mjs`). ConnectionMonitor is a stateful singleton consumed by in-block `ChromeMounts` and classic/pre-boot surfaces that cannot import it; GearTaxonomy is the canonical gear category/subcategory enum (see §8 below) read by classic include-pipeline consumers (GearClosetPanel, GearEditDialog) that cannot `import`; GearKit is the canonical gear recommendation vocabulary (temperature bands + grading, best-for matcher, SUGGEST catalog, layer classifier, weight formatting, badge semantics, the badge-chip label helpers `tempBadgeLabel`/`actBadgeLabel`, and the strategy-plan seam: `strategyPlan(mode, opts)` — the single data fetch with the same three modes (`manual`/`recommended`/`ultralight`) + weather + activity, backed by `normWeather`/`requiredLayersForBand`/`suggestFor`; plus the per-activity render metadata `actMeta(id)` (icon, label, sub-activity name, description, tint color, css class — the optimizer's activity picker derives its rows from it)) shared by the Gear Optimizer panel, the Gear Pack widget AND the Gear Closet detail chips (GearClosetPanel derives its temp/activity chip labels from the kit; GearEditDialog's temp pills and `getTempStyles`/LogicTuner badges use the kit's TEMPS palette) so every surface grades temperatures, colors badges, labels bands and resolves weather-adjusted required layers + suggestions identically — the optimizer's matrix cells and the pack's missing-mandatory list must consume the shared spec (`requiredLayersForBand`/`strategyPlan`), never a hand-rolled override — the Gear Optimizer panel (classic include), GearClosetPanel and GearEditDialog are classic include-pipeline consumers that cannot `import`; GearPackCore reads the same bridge for parity (the pack's own decomposition imports its logic via `/js/widgets/GearPackCore.mjs` but keeps the shared vocabulary on the bridge). All three bridges are recorded in `scripts/window-namespace-repo-baseline.json`. Do not add another service window bridge; route new consumers through `/js/services/` imports (or the shared module scope when both sides are in the same shell module block).
-- The legacy template/include runtime is temporary compatibility infrastructure; do not expand its security or global-state surface.
+- **Shell:** the workspace shell is canonical; new surfaces are children of `#shell` via the shell registry/slot architecture; don't reintroduce a `setup-view` shell or old feature flag.
+- **Identity:** AsyncLocalStorage (`server/user-context.js`) is the sole server request identity; `Utils/UserContext.mjs` is bridge-only; `globalThis.currentUser`/`context.currentUser` mirrors retired (PR-A4); browser UI identity = `window.__userIdentity` from `/api/auth/check`.
+- **RPC:** 13 domain handlers in `server/rpc/` are the ONLY dispatch path; legacy VM-context bridge retired (PR-A8) and must not be recreated.
+- **Widget persistence:** `td_widget_visibility` via `WidgetPersistence` (`src/widgets/ids.mjs`); no new visibility/placement key, ID scheme, or second adapter.
+- **Logging:** approved seams only (`Logger.mjs`, `BootLog.mjs`, `logSecurityEvent`, `logOperationalEvent`) with redaction; `audit:console` is a blocking gate; ESLint bans bare `console.log/debug/info` in `src/**/*.mjs`.
+- **Services:** plain ESM modules with named exports, mirrored to + consumed via imports (`/js/services/<Name>.mjs`); **sanctioned window bridges** (recorded in `scripts/window-namespace-repo-baseline.json`): `window.ConnectionMonitor` (stateful singleton for classic/pre-boot ChromeMounts), `window.GearTaxonomy` (gear category/subcategory enum for classic include consumers: GearClosetPanel, GearEditDialog), `window.GearKit` (canonical gear vocabulary — temperature bands + grading, best-for matcher, SUGGEST catalog, layer classifier, weight formatting, badge semantics + helpers `tempBadgeLabel`/`actBadgeLabel`; strategy-plan seam `strategyPlan(mode, opts)` (modes `manual`/`recommended`/`ultralight` + weather + activity, backed by `normWeather`/`requiredLayersForBand`/`suggestFor`); per-activity render metadata `actMeta(id)`; shared identically across Gear Optimizer panel, Gear Pack widget, Gear Closet detail chips, GearEditDialog pills + `getTempStyles`/LogicTuner badges, GearPackCore. Never hand-roll an override in these surfaces. Do not add another window bridge.)
+- **Design tokens:** source files canonical, not generated style output.
+- **Geolocation UI:** reuse the existing high-accuracy home-location flow; don't duplicate GPS/reverse-geocode wrappers.
+- **Terminology (PR-R4.4):** "Gear Closet" is canonical (not "Gear Library"); implementation filenames/API identifiers unchanged; UX-consistency doc: `docs/terminology-ux-consistency-audit.md`.
+- **Preview link decisions:** `Target direction` for new flows only; see roadmap for what's deliberately deferred (e.g. request-time template retirement PR-A9 skipped for current scope).
+- The legacy template/include runtime remains temporary compatibility infra; do not expand its security or global-state surface.
 
 ---
 
 ## 9. Final agent checklist
 
-Before saying “done”:
+Before saying "done":
 
-### Safety
-
-- [ ] `git status` checked before editing.
-- [ ] Pre-existing changes were not overwritten.
-- [ ] No secret, token, credential, or private environment value was exposed.
-- [ ] No generated `public/` file was manually edited.
-- [ ] No unrelated file cleanup was mixed into the change.
-
-### Architecture
-
-- [ ] Correct layer owns the behavior.
-- [ ] Existing helper/contract/store/repository was reused where possible.
-- [ ] No undocumented global, duplicate persistence key, or accidental include-order dependency was added.
-- [ ] File size and responsibility remain reasonable.
-
-### Security
-
-- [ ] Inputs are bounded and validated server-side.
-- [ ] Authentication and authorization are both enforced.
-- [ ] CSRF/origin and rate-limit implications were considered.
-- [ ] Output is escaped at HTML/email/URL boundaries.
-- [ ] Sensitive values are projected/redacted.
-
-### UI/UX
-
-- [ ] Tokens and existing primitives are used.
-- [ ] Keyboard, focus, ARIA, target size, reduced motion, and responsive behavior were checked.
-- [ ] Loading, empty, error, and offline/permission states exist where relevant.
-- [ ] New strings have English/Spanish coverage.
-- [ ] No new native dialog, inline event handler, or inline style was added; any edited legacy exception is scoped and documented.
-
-### Validation
-
-- [ ] Focused tests pass.
-- [ ] Relevant audits pass.
-- [ ] `npm test`/`npm run lint` status is known and reported.
-- [ ] Build/sync was run for source HTML/style/config changes.
-- [ ] Documentation/ADR/roadmap was updated when the contract changed.
-
-If a checklist item cannot be satisfied, explain why, identify the risk, and record the follow-up instead of silently ignoring it.
+- **Safety:** git status checked; no pre-existing changes overwritten; no secrets exposed; no `public/` edited; no unrelated cleanup.
+- **Architecture:** correct layer owns the behavior; existing helper/store/repo reused; no undocumented global, duplicate key, or include-order dependency; file scope sensible.
+- **Security:** server-side bounding + validation; authN + authZ both enforced; CSRF/origin + rate-limit considered; all outputs escaped; sensitive values projected/redacted.
+- **UI/UX:** tokens/primitives used; keyboard/focus/ARIA/targets/reduced-motion/responsiveness checked; state coverage (loading/empty/error/permission); EN+ES strings; no new native dialogs/inline handlers/inline styles (document any legacy exception).
+- **Validation:** focused tests pass; relevant audits pass; `npm test`/`npm run lint` status known + reported; build/sync run for source HTML/style/config edits; docs/roadmap updated when contracts changed.
+- Explain, flag, and record any checklist item you can't satisfy.
 
 ## 10. Autonomous commits
 
-After completing a task and verifying the change (tests, lint, build as applicable), the agent may commit the changes directly to git without waiting for explicit user confirmation. The commit message should follow the repo's existing concise style and describe the change accurately.
+After completing a task and verifying the change (tests, lint, build as applicable), the agent may commit the changes directly without waiting for explicit confirmation. Match the repo's concise commit-message style and describe the change accurately.

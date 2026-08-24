@@ -102,34 +102,142 @@
     margin-top: 4px;
   }
 
-  .td-env-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 10px;
+  /* ── Sun path card (user request: sunrise + sunset + daylight left in
+     one visual row) ─────────────────────────────────────────────────── */
+  .td-env-sun-card {
+    margin-top: 6px;
+    padding: 8px 10px 7px;
     background: rgba(255, 255, 255, 0.03);
-    border-radius: 8px;
+    border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.05);
-    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .td-env-sun-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+  .td-env-sun-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--td-text-tertiary, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .td-env-sun-lbl .td-env-icon { font-size: 13px; }
+  .td-env-sun-val-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.15;
+  }
+  .td-env-sun-val-col .td-env-val { font-size: 15px; }
+  .td-env-sun-val-col .td-env-sub { margin-top: 1px; }
+
+  /* The arc: a day-sky gradient dome over the horizon (pure CSS, no SVG). */
+  .td-env-sun-path {
+    position: relative;
+    height: 44px;
+    margin-top: 2px;
+    border-radius: 10px;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 50% 118%, rgba(6,182,212,0.16), transparent 62%),
+      linear-gradient(180deg, rgba(88,28,135,0.34), rgba(6,182,212,0.10) 62%, rgba(6,182,212,0.22));
+  }
+  .td-env-sun-arc {
+    position: absolute;
+    left: 2%;
+    right: 2%;
+    top: 5px;
+    height: 34px;
+    border-radius: 50% 50% 0 0;
+    border: 1.5px solid transparent;
+    border-bottom: none;
+    border-top-color: rgba(255, 213, 128, 0.85);
+    background: linear-gradient(90deg,
+      rgba(251,191,36,0.22),
+      rgba(34,211,238,0.30) 52%,
+      rgba(167,139,250,0.38));
+    background-clip: padding-box;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .td-env-sun-path::after {
+    /* Horizon line: warm glow on the left (dawn) fading to cool dusk. */
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 6px;
+    background: linear-gradient(90deg,
+      rgba(251,191,36,0.28), rgba(34,211,238,0.20) 55%, rgba(167,139,250,0.30));
+    filter: blur(0.5px);
+    pointer-events: none;
   }
 
-  .td-env-row:hover {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.10);
+  /* Sun / moon marker — `--sp` (percent along the arc) is set from JS. */
+  .td-env-sun-marker {
+    --sp: 50%;
+    position: absolute;
+    left: var(--sp);
+    top: 5px;
+    transform: translate(-50%, -40%);
+    font-size: 15px;
+    line-height: 1;
+    filter: drop-shadow(0 0 8px rgba(251,191,36,0.55));
+    transition: left 0.4s ease;
+    pointer-events: none;
+    z-index: 2;
   }
 
-  /* Night start (after sunset): the Daylight row glows amber with a moon */
-  .td-env-row.td-env-row-daylight.td-env-night {
-    background: color-mix(in srgb, var(--td-warning, #f59e0b) 12%, rgba(255, 255, 255, 0.03));
-    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 40%, transparent);
+  /* Night start (after sunset): amber glow + moon tint, marker turns lunar. */
+  #td-env-sun-card.td-env-night .td-env-sun-path {
+    background:
+      radial-gradient(120% 90% at 50% 118%, rgba(245,158,11,0.18), transparent 62%),
+      linear-gradient(180deg, rgba(15,23,42,0.45), rgba(245,158,11,0.08) 70%, rgba(245,158,11,0.22));
   }
-
-  .td-env-row.td-env-row-daylight.td-env-night .td-env-val {
+  #td-env-sun-card.td-env-night .td-env-sun-marker {
+    filter: drop-shadow(0 0 8px rgba(192,132,252,0.65));
+  }
+  #td-env-sun-card.td-env-night .td-env-sun-val-col .td-env-val {
     color: var(--td-warning, #f59e0b);
   }
-
-  .td-env-row.td-env-row-daylight.td-env-night .td-env-sub {
+  #td-env-sun-card.td-env-night .td-env-sun-val-col .td-env-sub {
     color: color-mix(in srgb, var(--td-warning, #f59e0b) 75%, var(--td-text-tertiary, #64748b));
+  }
+
+  .td-env-sun-times {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 5px;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--td-text-tertiary, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .td-env-sun-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .td-env-sun-time-val {
+    font-family: 'Outfit', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--td-text-primary, #f8fafc);
   }
 
   .td-env-icon {
@@ -198,28 +306,36 @@
     margin-bottom: auto;
   }
 
-  /* ── v2: Freshness banner ──────────────────────────────────── */
-  .td-env-fresh {
+  /* ── v2: Freshness + location bar (merged component) ────────
+     One row: status dot + text (cached/stale/no forecast) + the
+     forecast-location dropdown + a single refresh button. The bar is
+     tinted by the freshness state class (.cached green / .stale amber /
+     no class → neutral). CSS targets the bar's class (.td-env-loc-row)
+     plus the state classes applied by tdEnvRenderFreshness. */
+  .td-env-loc-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 6px;
     padding: 4px 8px;
-    border-radius: 6px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
     font-size: 8.5px;
     font-weight: 700;
     letter-spacing: 0.4px;
+    color: var(--td-text-secondary, #94a3b8);
+    margin-bottom: 8px;
   }
-  .td-env-fresh[hidden] { display: none; }
-  .td-env-fresh.cached {
+  .td-env-loc-row[hidden] { display: none; }
+  .td-env-loc-row.cached {
     background: rgba(16,185,129,0.08);
     color: #34d399;
-    border: 1px solid rgba(16,185,129,0.18);
+    border-color: rgba(16,185,129,0.18);
   }
-  .td-env-fresh.stale {
+  .td-env-loc-row.stale {
     background: rgba(245,158,11,0.08);
     color: #fbbf24;
-    border: 1px solid rgba(245,158,11,0.18);
+    border-color: rgba(245,158,11,0.18);
   }
   .td-env-fresh-dot {
     width: 5px;
@@ -229,6 +345,21 @@
     flex-shrink: 0;
   }
   .td-env-fresh-text { flex: 1; min-width: 0; }
+  /* Header Stale chip (mockup: ic demo → stale): amber pill in the card
+     header, visible only while the payload is genuinely stale. */
+  .td-env-stale-badge {
+    background: rgba(245,158,11,0.12);
+    border-color: rgba(245,158,11,0.35);
+    color: #fbbf24;
+    font-size: 8.5px;
+    font-weight: 850;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 99px;
+    white-space: nowrap;
+  }
+  .td-env-stale-badge[hidden] { display: none; }
   .td-env-refresh-sm {
     display: inline-flex;
     align-items: center;
@@ -305,33 +436,27 @@
     font-weight: 800;
   }
 
-  /* ── v2: Location selector row ────────────────────────────── */
-  .td-env-loc-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 8px;
-    border-radius: 8px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
-    margin-bottom: 8px;
-  }
-  .td-env-loc-row[hidden] { display: none; }
+  /* ── v2: Forecast-location dropdown (inside the merged freshness +
+     location bar above) ─────────────────────────────────────── */
   .td-env-loc-select {
     flex: 1;
     min-width: 0;
     appearance: none;
     -webkit-appearance: none;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.10);
-    border-radius: 6px;
+    /* Neutralize the legacy unscoped `_forms.css`
+       `input, select, button { width: 100%; padding: 20px; border-radius:
+       10px; background: #1a1a1a; font-size: 20px; margin-top: 10px;
+       box-sizing: border-box }` leak so the select hugs its row instead
+       of stretching and pushing the loc row down (AGENTS.md §5.4; same
+       convention as .td-env-refresh / .tdist-cancel). */
+    width: 100%;
     padding: 4px 22px 4px 8px;
-    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
-       `input, select, button { margin-top: 10px }` leak so the select
-       stays vertically centered in the loc row. */
     margin: 0;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.04);
     font-size: 9.5px;
-    font-weight: 700;
+    box-sizing: border-box;
+    border: 1px solid rgba(255,255,255,0.10);
     color: var(--td-text-primary, #f8fafc);
     font-family: inherit;
     cursor: pointer;
@@ -386,11 +511,15 @@
   .td-env-pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    justify-content: center;
+    gap: 5px;
+    /* User request: widen the pills to use the available row space — each
+       pill flexes to share the strip evenly instead of hugging its label. */
+    flex: 1 1 0;
     width: auto;
     margin: 0;
-    padding: 3px 8px;
-    border-radius: 5px;
+    padding: 4px 9px;
+    border-radius: 7px;
     font-size: 8.5px;
     font-weight: 800;
     letter-spacing: 0.4px;
@@ -398,6 +527,30 @@
     cursor: pointer;
     transition: filter 0.15s, transform 0.15s;
     border: 1px solid transparent;
+  }
+  /* Pill copy: small label above the value (user request — the pills now
+     read "Recommended start" / "Recommended return" with the time value). */
+  .td-env-pill-ico { font-size: 11px; line-height: 1; }
+  .td-env-pill-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    line-height: 1.1;
+  }
+  .td-env-pill-label {
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+  .td-env-pill-val {
+    font-family: 'Outfit', sans-serif;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
   }
   .td-env-pill:hover {
     filter: brightness(1.25);
@@ -417,25 +570,144 @@
     border-color: rgba(168,85,247,0.28);
   }
 
-  /* ── v2: Color-graded temp / wind values ──────────────────── */
-  .td-env-row-temp .td-env-temp-grad,
-  .td-env-row-wind .td-env-wind-grad {
-    font-weight: 800;
-  }
-
-  /* ── v2: Quick Risks section ──────────────────────────────── */
-  .td-env-risks {
-    border-top: 1px solid rgba(255,255,255,0.06);
-    padding-top: 10px;
-  }
-  .td-env-risks[hidden] { display: none; }
-  .td-env-risks-head {
+  /* ── v2: Weather grid — condition banner + color-graded stat tiles ─── */
+  .td-env-wx-banner {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-bottom: 6px;
+    gap: 10px;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: linear-gradient(120deg, rgba(6,182,212,0.14), rgba(167,139,250,0.10));
+    border: 1px solid rgba(6,182,212,0.22);
   }
-  .td-env-risks-title {
+  .td-env-wx-cond {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    border-radius: 50%;
+    background: rgba(6,182,212,0.16);
+    border: 1px solid rgba(6,182,212,0.32);
+  }
+  .td-env-wx-main {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    line-height: 1.1;
+  }
+  .td-env-wx-temp {
+    font-family: 'Outfit', sans-serif;
+    font-size: 21px;
+    font-weight: 850;
+    letter-spacing: -0.6px;
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-env-wx-feel {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--td-text-tertiary, #94a3b8);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .td-env-wx-cond-txt {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--td-text-secondary, #cbd5e1);
+    overflow-wrap: break-word;
+  }
+  .td-env-wx-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 6px;
+  }
+  @media (max-width: 400px) {
+    .td-env-wx-tiles { grid-template-columns: 1fr; }
+  }
+  .td-env-wx-tile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    min-width: 0;
+  }
+  .td-env-wx-tile-ico {
+    flex: 0 0 auto;
+    font-size: 13px;
+  }
+  .td-env-wx-tile-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    line-height: 1.15;
+  }
+  .td-env-wx-tile-lbl {
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-env-wx-tile-val {
+    font-family: 'Outfit', sans-serif;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--td-text-primary, #f8fafc);
+    white-space: nowrap;
+  }
+  /* Color grading: temp (cool→warm), wind (calm→gale), rain (dry→heavy),
+     UV (low→extreme). Applied via --gx/--gb custom props set from JS. */
+  .td-env-wx-tile-val[data-grad="temp"] { color: var(--gx, #67e8f9); }
+  .td-env-wx-tile-val[data-grad="wind"] { color: var(--gx, #6ee7b7); }
+  .td-env-wx-tile-val[data-grad="rain"] { color: var(--gx, #60a5fa); }
+  .td-env-wx-tile-val[data-grad="uvi"] { color: var(--gx, #fcd34d); }
+  .td-env-wx-tile-val[data-grad="hum"] { color: var(--gx, #38bdf8); }
+  .td-env-wx-tile-val[data-grad="cld"] { color: var(--gx, #94a3b8); }
+
+  /* ── v2: Quick Risks card (user request: wrap in a card component + add
+     a collapsible/expandable toggle — canonical chevron + .collapsed
+     pattern, same as the form sections / env card header). Reuses
+     .td-insp-card chrome but with a tighter compact padding. */
+  .td-risk-card {
+    padding: 8px 10px 10px;
+    margin-top: 10px;
+  }
+  .td-risk-card[hidden] { display: none; }
+  .td-risk-card-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .td-risk-card-h:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  .td-risk-card-h:hover .td-sec-chevron {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+  }
+  .td-risk-card-title {
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.8px;
@@ -445,170 +717,124 @@
     align-items: center;
     gap: 5px;
   }
-  .br-risks-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+  .td-risk-card.collapsed .td-sec-chevron {
+    transform: rotate(-90deg);
+    color: var(--td-text-tertiary, #64748b);
   }
-  .br-risk-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 5px 8px;
-    border-radius: 6px;
-    font-size: 9px;
-    font-weight: 700;
-  }
-  .br-risk-badge {
-    font-size: 7.5px;
-    font-weight: 900;
-    letter-spacing: 0.6px;
-    padding: 1px 5px;
-    border-radius: 4px;
-    flex-shrink: 0;
-  }
-
-  .td-env-status {
-    font-size: 8.5px;
-    font-weight: 850;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    padding: 2px 6px;
-    border-radius: 5px;
-    white-space: nowrap;
-  }
-  .td-env-status-live {
-    background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
-    color: var(--td-success, #10b981);
-    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
-  }
-  .td-env-status-demo {
-    background: color-mix(in srgb, var(--td-warning, #f59e0b) 16%, transparent);
-    color: var(--td-warning, #f59e0b);
-    border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 35%, transparent);
-  }
-
-  .td-canvas-env-card.td-env-demo {
-    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 30%, transparent);
-  }
-  .td-env-row.td-env-row-demo {
-    opacity: 0.72;
-    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 22%, transparent);
-  }
-
-  .td-env-demo-notice {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-    padding: 8px 10px;
-    background: color-mix(in srgb, var(--td-warning, #f59e0b) 10%, rgba(255, 255, 255, 0.03));
-    border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 28%, transparent);
-    border-radius: 8px;
-  }
-  .td-env-demo-notice[hidden] {
+  .td-risk-card.collapsed .td-risk-card-body {
     display: none;
   }
-  .td-env-demo-mark {
-    flex-shrink: 0;
-    font-size: 14px;
+  .td-risk-card-body {
+    margin-top: 8px;
   }
-  .td-env-demo-copy {
-    flex: 1;
-    min-width: 0;
+  .br-risks-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  @media (max-width: 400px) {
+    .br-risks-list { grid-template-columns: 1fr; }
+  }
+  .td-risk-chip {
+    --rk-c: #fbbf24;
+    --rk-bg: rgba(245,158,11,0.12);
+    --rk-bd: rgba(245,158,11,0.34);
     display: flex;
-    flex-direction: column;
-    gap: 1px;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 8px;
+    border-radius: 10px;
+    background: var(--rk-bg);
+    border: 1px solid var(--rk-bd);
+    min-width: 0;
   }
-  .td-env-demo-label {
-    font-size: 8.5px;
-    font-weight: 850;
-    letter-spacing: 0.65px;
-    text-transform: uppercase;
-    color: var(--td-warning, #f59e0b);
-  }
-  .td-env-demo-text {
-    font-size: 9.5px;
-    color: var(--td-text-secondary, #94a3b8);
-    line-height: 1.35;
-    font-weight: 600;
-  }
-  .td-env-demo-action {
+  .td-risk-ico {
     flex: 0 0 auto;
-    /* Vertically center in the notice row (user request): neutralize the
-       legacy unscoped `_forms.css` `button { margin-top: 25px }` leak so
-       the button sits centered against the notice copy (same convention
-       as .presets-banner .td-preset), and pin align-self to center. */
-    margin: 0;
-    align-self: center;
-    /* width: auto — neutralize the legacy unscoped `_forms.css`
-       `input, select, button { width: 100% }` leak so the button hugs its
-       label instead of stretching across the whole notice row (AGENTS.md
-       §5.4; same convention as .presets-banner .td-preset). */
-    width: auto;
-    min-height: 44px;
-    padding: 6px 10px;
-    border-radius: 7px;
-    cursor: pointer;
-    white-space: nowrap;
-    font: 800 9px/1 Inter, system-ui, sans-serif;
-    border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 45%, transparent);
-    background: color-mix(in srgb, var(--td-warning, #f59e0b) 14%, transparent);
-    color: var(--td-text-primary, #f8fafc);
-    transition: background 0.15s ease, transform 0.15s ease;
-  }
-  .td-env-demo-action:hover {
-    background: color-mix(in srgb, var(--td-warning, #f59e0b) 24%, transparent);
-    transform: translateY(-1px);
-  }
-  .td-env-demo-action:focus-visible {
-    outline: 2px solid var(--td-warning, #f59e0b);
-    outline-offset: 2px;
-  }
-
-  /* Conditions Preview toggle (collapse/expand) */
-  .td-env-toggle {
+    width: 22px;
+    height: 22px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
-       `button { margin-top: 25px }` leak so the toggle stays centered in
-       the card header. */
-    margin: 0;
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--td-text-secondary, #94a3b8);
-    cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    flex-shrink: 0;
+    font-size: 11px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--rk-c) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rk-c) 40%, transparent);
   }
-  .td-env-toggle:hover {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(255, 255, 255, 0.22);
+  .td-risk-txt {
+    flex: 1;
+    min-width: 0;
+    font-size: 9.5px;
+    font-weight: 750;
+    line-height: 1.25;
     color: var(--td-text-primary, #f8fafc);
+    overflow-wrap: break-word;
   }
-  .td-env-toggle:focus-visible {
+  .td-risk-tag {
+    flex: 0 0 auto;
+    font-size: 7px;
+    font-weight: 900;
+    letter-spacing: 0.7px;
+    padding: 2px 5px;
+    border-radius: 99px;
+    color: var(--rk-c);
+    background: color-mix(in srgb, var(--rk-c) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rk-c) 35%, transparent);
+  }
+
+  /* Weather icon → full forecast panel (user request). Neutralizes the
+     legacy unscoped `_forms.css` `button { width: 100%; margin-top: 25px }`
+     leak (same pattern as td-when-fix-btn / td-env-date-btn) so the icon
+     hugs its content in the header row instead of stretching + dropping. */
+  .td-env-forecast-btn {
+    width: auto;
+    margin: 0;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    align-self: center;
+    cursor: pointer;
+    border: none;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    padding: 2px 4px;
+    font-size: 12px;
+    line-height: 1;
+    transition: background 0.15s, transform 0.15s;
+  }
+  .td-env-forecast-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    transform: translateY(-1px);
+  }
+  .td-env-forecast-btn:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
   }
-  .td-env-toggle-ico {
-    font-size: 10px;
-    line-height: 1;
-    transition: transform 0.2s ease;
+  .td-canvas-env-card.td-env-demo {
+    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 30%, transparent);
   }
-  .td-env-toggle[aria-expanded="false"] .td-env-toggle-ico {
+
+  /* Conditions Preview toggle (collapse/expand) — uses the shared
+     .td-sec-chevron chip + .collapsed class (same canonical pattern as the
+     form sections + presets banner; no native <details>/<summary>). The
+     header is the role=button toggle wired by tdWireEnvRefresh. */
+  .td-canvas-env-card .td-env-head-toggle {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .td-canvas-env-card .td-env-head-toggle:hover .td-sec-chevron {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+  }
+  .td-canvas-env-card .td-env-head-toggle:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  .td-canvas-env-card.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
+    color: var(--td-text-tertiary, #64748b);
   }
   .td-canvas-env-card.collapsed .td-env-content {
     display: none;
-  }
-  .td-canvas-env-card.collapsed .td-env-toggle[aria-expanded="false"] .td-env-toggle-ico {
-    transform: rotate(-90deg);
   }
 
   /* Header date label is a tappable button: tapping it reveals/glows the
@@ -1116,6 +1342,10 @@
      request: "we can collapse a bit further"). */
   .presets-banner.collapsed .presets-banner-h {
     margin-bottom: 0;
+    /* The 28px min-height exists to give the expanded header presence;
+       collapsed it only wraps the title/picked chip, so let it shrink to
+       the actual content height (user request: reduce collapsed height). */
+    min-height: 0;
   }
 
   .presets-banner.collapsed .td-presets {
@@ -1399,6 +1629,22 @@
   }
   .td-hero-start[hidden] { display: none; }
   .td-hero-start-ico { font-size: 14px; line-height: 1; }
+  .td-hero-start-ico-img { width: 15px; height: 15px; object-fit: contain; vertical-align: middle; }
+  /* Departure countdown (user request) — amber accent so it reads as a
+     time-until-departure hint, distinct from the green Departing word. */
+  .td-hero-start-count {
+    font-family: 'Outfit', sans-serif;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 99px;
+    padding: 1px 7px;
+    white-space: nowrap;
+  }
+  .td-hero-start-count[hidden] { display: none; }
+  .td-peak-img { width: 80px; height: 80px; object-fit: contain; }
   .td-hero-start-day {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
@@ -4626,6 +4872,10 @@
     gap: 4px;
     flex-wrap: nowrap;
   }
+  /* width:auto + margin:0 neutralize the legacy unscoped _forms.css
+     `button { width:100%; margin-top:10px/25px; padding:20px }` leak
+     (AGENTS.md §5.2) so the Fix pill fits its content instead of being
+     pushed downwards/stretched. */
   .td-when-fix-btn {
     display: inline-flex;
     align-items: center;
@@ -4642,7 +4892,9 @@
     padding: 2px 7px;
     border-radius: 99px;
     cursor: pointer;
-    margin-left: 6px;
+    margin: 0 0 0 6px;
+    width: auto;
+    box-sizing: border-box;
     white-space: nowrap;
     flex-shrink: 0;
   }
@@ -5825,26 +6077,26 @@
       box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
     }
 
-    /* 🛡️ Recommended chips — safest-departure/duration suggestion. Green
-       tint mirrors the suggested-preset accent so it reads as "advice"
-       rather than a user pick; pressed state uses the same green so the
-       active recommendation is visually distinct from preset chips. */
+    /* 🛡️ Recommended chips — safest-departure/duration suggestion. Purple
+       tint mirrors the Surprise Me preset (var(--td-accent-purple, #a78bfa)
+       text #c4b5fd) so it reads as "magic advice" rather than a user pick
+       (user request); pressed state keeps the same purple family. */
     .td-when-chip.td-when-chip-rec {
-      background: color-mix(in srgb, var(--td-success, #10b981) 8%, transparent);
-      border-color: color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
-      color: #6ee7b7;
+      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 8%, transparent);
+      border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent);
+      color: #c4b5fd;
       position: relative;
     }
     .td-when-chip.td-when-chip-rec:hover {
-      background: color-mix(in srgb, var(--td-success, #10b981) 14%, transparent);
-      border-color: color-mix(in srgb, var(--td-success, #10b981) 55%, transparent);
-      color: #a7f3d0;
+      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 14%, transparent);
+      border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 55%, transparent);
+      color: #e9d5ff;
     }
     .td-when-chip.td-when-chip-rec[aria-pressed="true"] {
-      background: color-mix(in srgb, var(--td-success, #10b981) 20%, transparent);
-      border-color: color-mix(in srgb, var(--td-success, #10b981) 70%, transparent);
-      color: #a7f3d0;
-      box-shadow: 0 0 14px color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
+      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 20%, transparent);
+      border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 70%, transparent);
+      color: #e9d5ff;
+      box-shadow: 0 0 14px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent);
     }
 
     /* Recommended-chip reason tooltip — explains WHY the suggested
@@ -5857,7 +6109,7 @@
       max-width: 300px;
       padding: 9px 12px;
       background: linear-gradient(160deg, rgba(22, 32, 56, 0.97) 0%, rgba(8, 14, 30, 0.98) 100%);
-      border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 40%, transparent);
+      border: 1px solid color-mix(in srgb, var(--td-accent-purple, #a78bfa) 40%, transparent);
       border-radius: 10px;
       color: var(--td-text-primary, #f8fafc);
       font-family: 'Inter', system-ui, sans-serif;
@@ -5865,7 +6117,7 @@
       font-weight: 600;
       line-height: 1.45;
       letter-spacing: 0.2px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--td-success, #10b981) 18%, transparent);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 18%, transparent);
       pointer-events: none;
       white-space: normal;
       opacity: 0;
@@ -7193,6 +7445,7 @@
     'designer.env.empty.noForecast.desc': { en: 'Pick a location and hit Refresh to fetch conditions for {loc}.', es: 'Elige una ubicación y pulsa Actualizar para obtener las condiciones de {loc}.' },
     'designer.env.fresh.cached': { en: 'Cached', es: 'En caché' },
     'designer.env.fresh.stale': { en: 'Stale', es: 'Desactualizado' },
+    'designer.env.stale.badge': { en: 'Stale', es: 'Desactualizado' },
     'designer.env.fresh.noForecast': { en: 'No forecast yet', es: 'Sin pronóstico todavía' },
     'designer.env.fresh.updatedJustNow': { en: 'Updated just now', es: 'Actualizado ahora mismo' },
     'designer.env.fresh.updatedMin': { en: 'Updated {n} min ago', es: 'Actualizado hace {n} min' },
@@ -7209,8 +7462,17 @@
     'designer.env.daylight': { en: 'Daylight left', es: 'Luz diurna restante' },
     'designer.env.afterSunset': { en: 'after sunset', es: 'después de la puesta de sol' },
     'designer.env.perDay': { en: '/day', es: '/día' },
-    'designer.env.temp': { en: 'Avg Temp', es: 'Temp media' },
+    'designer.env.temp': { en: 'Min / Max', es: 'Mín / Máx' },
+    'designer.env.now': { en: 'Now', es: 'Ahora' },
     'designer.env.wind': { en: 'Wind', es: 'Viento' },
+    'designer.env.humidity': { en: 'Humidity', es: 'Humedad' },
+    'designer.env.uvi': { en: 'UV index', es: 'Índice UV' },
+    'designer.env.clouds': { en: 'Clouds', es: 'Nubes' },
+    'designer.env.feel': { en: 'feels like', es: 'sensación' },
+    'designer.env.rain': { en: 'Rain', es: 'Lluvia' },
+    'designer.env.rain.na': { en: 'n/a', es: 'n/d' },
+    'designer.env.recDepartLabel': { en: 'Recommended start', es: 'Inicio recomendado' },
+    'designer.env.recArriveLabel': { en: 'Recommended return', es: 'Regreso recomendado' },
     // Demo strategy (docs/widget-readiness-demo-strategy.md): the Conditions
     // Preview shows a Demo badge + setup notice when the weather plugin is
     // off or no OpenWeather key is configured.

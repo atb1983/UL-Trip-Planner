@@ -40,6 +40,9 @@ var TP_CSS = ''
   // title/emoji scale, in-header ⋯ trigger). No custom .tp-header styles,
   // and no ::before override — the shared .widget::before top-accent line
   // applies so the card matches its grid siblings (user request).
+  // Trip Dialer brand emoji: the support-robot SVG replaces the emoji
+  // glyph in the shared .w-emoji slot (user request).
+  + '.tp-widget-shell .w-emoji-img{width:17px;height:17px;object-fit:contain;vertical-align:middle}'
   + '.tp-widget-shell .w-meta.tp-badge-pulse{animation:tp-pulse 2s infinite}'
   + '@keyframes tp-pulse{0%,100%{opacity:.95}50%{opacity:.45}}'
   // Body Layout — stacked in 1-slot, split 2-col in 2-slot (width-driven via .tp-span-*)
@@ -892,24 +895,23 @@ function mountTripPrepWidget(slotEl, props) {
   // ── Phase header meta ──
   // Pill class maps to the canonical .w-meta modifiers (success/warning/
   // accent) so the badge matches the other widgets' chrome.
-  var headIcon = '🚀', headTitle = 'Trip Prep & Readiness', headTitleKey = 'dashboard.widget.tripPrep.title';
+  // User request: the widget is branded Trip Dialer with the support-robot
+  // SVG as its emoji (replaces the per-phase emoji icons). Phase-specific
+  // titles (active/wrap) stay descriptive.
+  var headTitle = 'Trip Dialer', headTitleKey = 'dashboard.widget.tripPrep.title';
   var pill = '', pillClass = '';
   if (phase === 'idle') {
-    headIcon = '🚀';
     pill = _t(locale, 'dashboard.widget.tripPrep.idle', 'Idle');
     pillClass = '';
   } else if (phase === 'prep') {
-    headIcon = '🚀';
     pill = _t(locale, 'dashboard.widget.tripPrep.readyPct', readiness.pct + '% Ready', { pct: readiness.pct });
     pillClass = readiness.pct === 100 ? 'success' : 'warning';
   } else if (phase === 'active') {
-    headIcon = '🥾';
     headTitle = 'Trail Companion · Day 1 Live';
     headTitleKey = 'dashboard.widget.tripPrep.activeTitle';
     pill = _t(locale, 'dashboard.widget.tripPrep.onTrail', '🟢 On Trail');
     pillClass = 'accent tp-badge-pulse';
   } else {
-    headIcon = '🏁';
     headTitle = 'Trip Debrief & Wrap-Up';
     headTitleKey = 'dashboard.widget.tripPrep.wrapTitle';
     pill = _t(locale, 'dashboard.widget.tripPrep.completed', 'Completed');
@@ -1566,7 +1568,7 @@ function mountTripPrepWidget(slotEl, props) {
   var tmpl = '<style>' + TP_CSS + '</style>'
     + '<div class="widget trip-prep-widget tp-widget-shell ' + spanClass + '" role="region" aria-labelledby="tp-title">'
     + '<div class="w-h">'
-    + '<span class="w-emoji" aria-hidden="true">' + headIcon + '</span>'
+    + '<span class="w-emoji" aria-hidden="true"><img class="w-emoji-img" src="assets/support robot.svg" alt="" draggable="false"></span>'
     + '<span class="w-title" id="tp-title" data-i18n="' + headTitleKey + '">' + headTitle + '</span>'
     + '<span class="w-meta ' + pillClass + '" data-bind="tp-pill">' + pill + '</span>'
     + '</div>'

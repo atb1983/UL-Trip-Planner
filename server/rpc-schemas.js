@@ -129,12 +129,12 @@ const importGearBatch = z.tuple([
   z.array(z.array(z.string().max(5000))).max(100000),
   z.boolean()
 ]);
-// PR-R1.3: real caller (gearClosetDialogs.mjs) sends [inputData] where
-// inputData is a non-empty STRING (trimmed pack-wizard file data). The
-// previous z.tuple([z.array(z.any())]) rejected every real call — a live
-// bug. Bound is generous: /api/rpc body limit is 5mb, so a string this
-// large is already impossible to transport.
-const importFullPackWizardLibrary = z.tuple([z.string().min(1).max(4000000)]);
+// PR-A8 slice 7: `importFullPackWizardLibrary` DE-ALLOWLISTED. It had no
+// server-side implementation (inventory status 'missing' — the RPC always
+// failed closed with METHOD_NOT_REGISTERED). The client
+// (gearClosetDialogs.mjs) already .catch()es the failure and shows a
+// toast + closes the import dialog, so removing the allowlist entry makes
+// the failure explicit instead of pretending there is a bridge.
 const setGearWeightTypeServer = z.tuple([z.string(), z.string().optional()]);
 const bulkModifyGearLibraryCsvServer = z.tuple([
   z.array(z.string().max(500)).max(5000),
@@ -351,7 +351,6 @@ const rpcSchemas = {
   getGearLibraryFull,
   seedCategoryServer,
   importGearBatch,
-  importFullPackWizardLibrary,
   setGearWeightTypeServer,
   bulkModifyGearLibraryCsvServer,
   deleteGearItemServer,

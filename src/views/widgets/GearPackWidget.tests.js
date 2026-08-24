@@ -5768,8 +5768,8 @@ async function runTests() {
 
     t.assert(slotA._innerHTML.indexOf('Demo data') !== -1,
       'weather plugin disabled → Demo data badge rendered');
-    t.assert(slotA._innerHTML.indexOf('Weather plugin disabled') !== -1,
-      'weather briefing explains weather plugin is disabled');
+    t.assert(slotA._innerHTML.indexOf('Weather off') !== -1,
+      'weather briefing explains weather plugin is disabled (condensed: Weather off)');
     // Condensed advisory (user request: "we already have the demo badge"):
     // no CTA button inside the banner — the demo badge is the action.
     t.assert(slotA._innerHTML.indexOf('data-gp-action="enable-weather-plugin"') === -1
@@ -5810,8 +5810,8 @@ async function runTests() {
 
     t.assert(slotB._innerHTML.indexOf('Demo data') !== -1,
       'API key missing → Demo data badge rendered');
-    t.assert(slotB._innerHTML.indexOf('Weather API key missing') !== -1,
-      'weather briefing explains API key is missing');
+    t.assert(slotB._innerHTML.indexOf('No weather key') !== -1,
+      'weather briefing explains API key is missing (condensed: No weather key)');
     // Condensed advisory: the demo badge (opens the shared demo dialog →
     // API-key deep link) replaces the old inline Configure API Key button.
     t.assert(slotB._innerHTML.indexOf('data-gp-action="add-weather-key"') === -1

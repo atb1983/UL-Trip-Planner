@@ -9,14 +9,16 @@ The Trip Dialed codebase is in a healthy but incomplete transition. The high-val
 - **DONE — PR-A2:** executable legacy manifest + source-to-generated mapping validation.
 - **DONE — PR-A3:** raw API-key provider boundary (browser only ever receives masked status DTO).
 - **DONE — PR-A4:** server `currentUser` mirror retired; identity flows through AsyncLocalStorage only.
-- **DONE — PR-A8:** legacy RPC inventory burn-down (43 → 32 documented methods; 6 location + gear + astro RPCs migrated to domain handlers).
+- **DONE — PR-A8:** legacy RPC inventory burn-down **COMPLETE (43 → 0)**. All 43 legacy-bridged RPCs migrated to domain handlers; `server/rpc/legacy.js` (the VM-context inventory) and the orphaned `server/rpc/rpc-methods.mjs` are **deleted**. The RPC transport now dispatches exclusively through domain handlers (`logic-rules`, `gear-items`, `crew`, `favourites`, `trip-state`, `gear-logic`, `astro`, `location`, `weather`, `render`, `journal`, `user`, `misc`).
 - **DONE — PR-A10 (slice 1):** `index-shell.html` include graph documented and proven acyclic (194 files / 196 edges / 0 cycles) with a regression gate.
 - **DONE — PR-A11:** output-boundary/XSS audit (5 sink surfaces hardened; blocking gates in `npm test`).
 - **DONE — PR-A14:** widget↔plugin ownership contract + gallery visibility guard.
 - **DONE — PR-A7:** map convergence complete — `mapLeaflet.openMap` is the deep entrypoint; the `globalOpenMapView` deprecated alias is removed (task 5 done) and enforced by the `audit:map-entrypoint` regression gate (wired into `check:all`/`check:gates`).
 - **DONE — PR-A6 (partial):** legacy result-view renderer retired; a small `NavigationController` mode-neutral Environment compatibility adapter remains by design (see §6).
+- **IN TREE — PR-A12 slice 1:** Playwright wired, `e2e/harness.mjs` authenticated-shell contract fixture, 9 real-browser smoke specs (desktop + mobile), `npm run test:e2e`, CI job. See §6.
+- **IN TREE — PR-A13 (bulk):** mobile shell hardening — rail → bottom tab bar at ≤480px, safe-area insets, 44px touch targets, 320/375px handling in `src/styles/styles/_mobile-shell.css` + `Shell.html`/`Rail.html`; verified by the new mobile E2E specs. See §6.
 
-Remaining open work: **PR-A5, PR-A6 (finish adapter), PR-A10 (deeper), PR-A12, PR-A13**. **PR-A9 (request-time template retire) is skipped** for the current scope.
+Remaining open work: **PR-A5, PR-A6 (finish adapter), PR-A10 (deeper), PR-A12 (deeper slices), PR-A13 (visual QA + polish)**. **PR-A12 slice 1** and **PR-A13 (bulk)** are in the tree (uncommitted, 2026-08-24). **PR-A9 (request-time template retire) is skipped** for the current scope.
 
 ## 2. Current architecture
 
@@ -34,7 +36,7 @@ server/legacy/         guarded template evaluator and include helpers
 
 `server/server.js` is still ~3,350 lines and owns composition, compatibility-context setup, legacy script loading, RPC transport integration, and legacy handler wiring. The next server refactor should extract one deep module at a time around real seams (startup, legacy compatibility loading, RPC transport, provider credential access) — not a blind file split.
 
-RPC dispatch: `/api/rpc` owns allowlist, schema validation, auth, and error mapping. Domain handlers in `server/rpc/` (`logic-rules`, `gear-items`, `crew`, `favourites`, `trip-state`, `gear-logic`, `astro`, `location`) are pure functions over `(args, userId, db)`. `server/rpc/legacy.js` is the only key to the legacy `context[method]` bridge and holds the documented `LEGACY_RPC_INVENTORY` (32 methods). Migrate a method = add to a domain handler + dispatch branch, then remove from the inventory + update the completeness gate in `server/rpc/legacy.tests.js`.
+RPC dispatch: `/api/rpc` owns allowlist, schema validation, auth, and error mapping. Domain handlers in `server/rpc/` (`logic-rules`, `gear-items`, `crew`, `favourites`, `trip-state`, `gear-logic`, `astro`, `location`, `weather`, `render`, `journal`, `user`, `misc`) are pure functions over `(args, userId, db)` (or injected service accessors). **The legacy `context[method]` bridge is retired** — every allowlisted method is claimed by exactly one domain handler (gate: `server/rpc/legacy.tests.js` asserts full coverage and that `server/rpc/legacy.js` stays deleted).
 
 Per-request identity: `server/user-context.js` (`runWithUser`/`getCurrentUser`, AsyncLocalStorage) is authoritative; `Utils/UserContext.mjs` is the bridge-only browser accessor. No server path writes `globalThis.currentUser`/`context.currentUser`/`window.currentUser` (gate: `scripts/audit-current-user-mirror.tests.js`).
 
@@ -79,9 +81,9 @@ No server request path writes `currentUser`. **Minor residual:** a few classic i
 
 `server/legacy/render-template.mjs` is an intentionally guarded compatibility module (not unrestricted `eval`) with tests. It remains a dynamic template execution seam used by server-rendered pages including `DialogSavedLocation`, Astro, and Lunar dialogs. Posture: trusted build/template inputs only, no request-controlled expressions, deny-list + parser tests retained, usage measured, request-time consumers migrated away, module deleted only after final template routes disappear.
 
-### 3.5 Legacy RPC bridge
+### 3.5 Legacy RPC bridge — RETIRED (PR-A8 complete)
 
-`server/rpc/legacy.js` is correctly documented as the only key to legacy `context[method]` dispatch. Still a broad trust/locality problem — every entry needs one owner, one replacement target, an authorization test, an input schema, a removal condition, and usage evidence. Contained but a migration blocker for a fully modern server.
+The VM-context bridge (`context[method]` dispatch) is **gone**. All 43 formerly-bridged methods now run through domain handlers with explicit `(args, userId, deps)` boundaries. `server/rpc/legacy.js` and `server/rpc/rpc-methods.mjs` are deleted; the transport's fail-closed 500 for an unclaimed allowlisted method is the only remaining path. `server/rpc/legacy.tests.js` is now a coverage gate (full allowlist ÷ domain-claim parity + a guard that the bridge file stays deleted).
 
 ### 3.6 HTML and browser output
 
@@ -119,13 +121,13 @@ Renderers retired and callers migrated to `globalEnterTripMode()` (landed 2026-0
 
 Slice 1 done (graph doc + acyclic regression gate). Remaining: move subsystems one at a time to real ESM imports; replace include-order reliance with explicit boot contracts; reduce classic scripts and module-block includes; lower the GAS/classic baseline after each slice. **Exit:** `index-shell.html` is a thin entry composition module, not the runtime linker.
 
-### PR-A12 — Browser/E2E release gate _(P1, medium, open)_
+### **PR-A12 — Browser/E2E release gate _(P1, medium, slice 1 + 2 done; more open)_**
 
-Add real-browser coverage for login/logout isolation, CSRF/cookie behavior through deployed topology, cross-user cache isolation, mobile inspector/focus/offline/reconnect/file-import; record artifacts; separate unit/integration/audit/E2E commands; keep `npm test` as the fast baseline (not browser coverage).
+Slices 1–2 done (2026-08-24): Playwright wired (`@playwright/test` dev dep, `playwright.config.mjs`, `e2e/`), a minimal authenticated-stub harness (`e2e/harness.mjs` — serves the built `public/` with real auth/CSRF/preferences contract, no Mongo), real-browser smoke specs (`shell.spec.mjs`, `mobile.spec.mjs`), `npm run test:e2e`, and a CI job (`ci.yml` → e2e) that builds + installs Chromium + runs the suite. Slice 2 added `network.spec.mjs`: offline short-circuit (ConnectionMonitor → OFFLINE), CSRF token + non-HttpOnly cookie mirror, and `/api/auth/check` → `window.__userIdentity` (with no secrets in the DTO). 12 tests green on desktop + mobile projects. The harness is a shell-contract fixture, not a backend substitute — slices that need real RPC/database behavior must extend it deliberately (or boot the real server against a test DB). Remaining: login/logout isolation, cross-user cache isolation, file-import, real-topology CSRF/cookie assertions.
 
-### PR-A13 — Complete mobile shell before Capacitor store work _(P2, medium, open)_
+### PR-A13 — Complete mobile shell before Capacitor store work _(P2, medium, largely done — visual QA + remaining polish open)_
 
-Bottom nav at phone widths, safe-area insets, 44px shell controls, predictable back/focus, offline/error/retry surfaces, 320/375/768px + landscape matrix. Exit: web mobile experience reliable before packaging.
+Landed in the tree (uncommitted): bottom-tab-bar rail at ≤480px (Shell.html grid reflow + rail neutralization of desktop sidebar states), safe-area insets (top/bottom/notch), 44px touch targets on shell chrome + rail tabs, 320/375px handling, reduced-motion. E2E now verifies the ≤480px reflow, no horizontal overflow at 375px, and the 44px tab floor in a real browser (mobile project). Remaining: tablet 768–481px behavior review, landscape, offline/error/retry surfaces, back-button/focus polish, then re-audit against `docs/mobile-app-plan.md` Phase 1 exit criteria.
 
 ### PR-A9 — Retire request-time template evaluation _(P1, high) — SKIPPED for current scope_
 
@@ -148,11 +150,11 @@ From the 2026-08-23 client/server static analysis. **Done (2026-08-24):** gate `
 → PR-A5   DialogSavedLocation migration
 ✅ PR-A7   map convergence (done — alias removed, gate added)
 🚧 PR-A6   retire legacy result-view orchestration (adapter intentionally retained)
-✅ PR-A8   legacy RPC burn-down (done; 32 methods)
+✅ PR-A8   legacy RPC burn-down (COMPLETE — 43 → 0; bridge deleted, pure domain handlers)
 ⏸ PR-A9   request-time template retirement (skipped for scope)
 🚧 PR-A10  index-shell/GAS reduction (deeper slices deferred)
-→ PR-A12   browser/E2E release gate
-→ PR-A13   mobile shell hardening
+🚧 PR-A12  browser/E2E release gate (slices 1–2 done: harness + 12 specs incl. offline/CSRF + CI; more open)
+🚧 PR-A13  mobile shell hardening (bottom-bar/safe-area/44px landed; visual QA + tablet/landscape/offline open)
 ✅ PR-A14  widget↔plugin ownership + gallery guard (done)
 ```
 
@@ -178,11 +180,13 @@ Migration-complete when:
 ## 10. References
 
 - `AGENTS.md`
+- `e2e/harness.mjs`, `e2e/shell.spec.mjs`, `e2e/mobile.spec.mjs`, `playwright.config.mjs` (PR-A12 slice 1)
+- `src/styles/styles/_mobile-shell.css`, `src/shell/chrome/Shell.html`, `src/shell/chrome/Rail.html` (PR-A13)
 - `docs/legacy-manifest.json`
 - `docs/runbooks/release-blocker-checklist.md`
 - `docs/threat-model.md`
 - `docs/god-file-decomposition-plan.md`
 - `docs/mobile-shell-audit.md`
 - `src/views/index-shell.html`, `src/views/DialogSavedLocation.html`, `src/components/MapView.html`, `src/legacy/*`
-- `server/server.js`, `server/rpc/legacy.js`, `server/legacy/render-template.mjs`
+- `server/server.js`, `server/rpc/` (13 domain handlers), `server/legacy/render-template.mjs`
 - `scripts/audit-gas-style.mjs`, `scripts/audit-window-namespace.mjs`, `scripts/audit-html-orphans.mjs`, `scripts/check-index-shell-graph.mjs`, `scripts/audit-map-entrypoint.mjs`

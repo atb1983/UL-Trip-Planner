@@ -277,7 +277,13 @@ async function runTests() {
     t.assert(dur('2026-08-08T18:00', '2026-08-08T06:00') === 0, 'end before start → 0');
 
     const fmt = w._tripRangeFormatShort;
-    t.assert(/^\+2d 06:15$/.test(fmt('2026-08-10T06:15')) || /^\+2d \d\d:15$/.test(fmt('2026-08-10T06:15')),
+    // Date-relative: 2 days out from the test's own "now" (the earlier
+    // minutesOf assertion built `twoDaysOut` the same way) — do not
+    // hardcode a calendar date that goes stale.
+    const fmtIso = twoDaysOut.getFullYear() + '-' +
+      String(twoDaysOut.getMonth() + 1).padStart(2, '0') + '-' +
+      String(twoDaysOut.getDate()).padStart(2, '0') + 'T06:15';
+    t.assert(/^\+2d 06:15$/.test(fmt(fmtIso)) || /^\+2d \d\d:15$/.test(fmt(fmtIso)),
       'short format labels +2d HH:MM');
   });
 

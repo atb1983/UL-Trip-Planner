@@ -69,7 +69,9 @@ export function tdTryInitLeafletMap(rootEl, state) {
   // Update overlay text
   const coordsEl = container.querySelector('[data-bind="insp-map-coords"]');
   const zoomEl = container.querySelector('[data-bind="insp-map-zoom"]');
-  if (coordsEl) coordsEl.textContent = `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
+  if (coordsEl) coordsEl.textContent = (typeof loc.lat === 'number' && typeof loc.lon === 'number')
+    ? `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`
+    : '';
   if (zoomEl) zoomEl.textContent = `Zoom ${map.getZoom()}`;
 
   // Show pin

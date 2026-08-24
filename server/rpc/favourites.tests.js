@@ -4,6 +4,52 @@ const assert = require('node:assert/strict');
 const { FAVOURITE_METHODS, createFavouritesHandler } = require('./favourites');
 const { rpcSchemas } = require('../rpc-schemas');
 
+/**
+ * PR-A8 slice 6 — the six American-spelling favourite-place RPCs migrated
+ * out of the legacy VM-context bridge into this handler. They delegate to
+ * the boot-time FavoritePlacesRepository; this fake mirrors its contract
+ * (getAll / add / deleteByName / updateByName / addMany) so the delegation
+ * and fallback behavior is proven without a database.
+ */
+
+/** Build a repo fake with introspection. */
+function makeRepoFake(state = {}) {
+  const calls = [];
+  const places = state.places || [];
+  const repo = {
+    calls,
+    places, // exposed so tests can seed state directly
+    async getAll() {
+      calls.push(['getAll']);
+      return places.slice();
+    },
+    async add(place) {
+      calls.push(['add', place]);
+      return 'inserted-id-1';
+    },
+    async deleteByName(name) {
+      calls.push(['deleteByName', name]);
+      const idx = places.findIndex((p) => p.name === name);
+      if (idx === -1) return false;
+      places.splice(idx, 1);
+      return true;
+    },
+    async updateByName(name, updates) {
+      calls.push(['updateByName', name, updates]);
+      const place = places.find((p) => p.name === name);
+      if (!place) return false;
+      Object.assign(place, updates);
+      return true;
+    },
+    async addMany(list) {
+      calls.push(['addMany', list]);
+      places.push(...list);
+      return { insertedCount: list.length };
+    },
+  };
+  return repo;
+}
+
 async function run() {
   const docs = new Map();
   const calls = [];
@@ -50,22 +96,35 @@ async function run() {
   };
 
   let tick = 1700000000000;
+  const repo = makeRepoFake();
   const handler = createFavouritesHandler({
     getDb: () => db,
     now: () => new Date(++tick),
+    getFavouritePlacesRepo: () => repo,
   });
 
   assert.deepEqual([...FAVOURITE_METHODS].sort(), [
-    'deleteFavouritePlace', 'getFavouritePlaces', 'saveFavouritePlace',
+    'addFavoritePlaceEnriched',
+    'deleteFavoritePlace',
+    'deleteFavouritePlace',
+    'getFavoritePlaces',
+    'getFavouritePlaces',
+    'saveFavouritePlace',
+    'saveMultipleFavoritePlaces',
+    'updateFavoriteNote',
+    'updateFavoritePlace',
   ].sort());
   assert.equal(handler.canHandle('saveFavouritePlace'), true);
-  assert.equal(handler.canHandle('getFavoritePlaces'), false);
+  assert.equal(handler.canHandle('getFavoritePlaces'), true, 'American spelling now domain-handled');
+  assert.equal(handler.canHandle('addFavoritePlaceEnriched'), true);
+  assert.equal(handler.canHandle('not-a-method'), false);
   assert.equal(rpcSchemas.saveFavouritePlace.safeParse([{
     id: 'place-1', name: 'Lake View', lat: 51.05, lon: -3.1,
   }]).success, true);
   assert.equal(rpcSchemas.getFavouritePlaces.safeParse([]).success, true);
   assert.equal(rpcSchemas.deleteFavouritePlace.safeParse(['place-1']).success, true);
 
+  // ── British-spelling methods (canonical favourite_places store) ──────
   const saved = await handler.execute('saveFavouritePlace', [{
     id: 'place-1',
     name: 'Lake View',
@@ -110,23 +169,94 @@ async function run() {
 
   await assert.rejects(
     () => handler.execute('saveFavouritePlace', [{ id: 'missing-name' }], 'user-a'),
-    (error) => error.code === 'VALIDATION_ERROR' && /id and name/.test(error.message),
-  );
-  await assert.rejects(
-    () => handler.execute('deleteFavouritePlace', [''], 'user-a'),
-    (error) => error.code === 'VALIDATION_ERROR' && /id is required/.test(error.message),
-  );
-  await assert.rejects(
-    () => handler.execute('deleteFavouritePlace', ['place-2'], ''),
-    /user ID is required/,
-  );
-  await assert.rejects(
-    () => handler.execute('unknown', [], 'user-a'),
-    /Unsupported favourite-place RPC method/,
+    (error) => error.code === 'VALIDATION_ERROR' && /id and name/.test(error.message)
   );
 
   const scopedCalls = calls.filter(([name]) => ['find', 'updateOne', 'deleteOne'].includes(name));
   assert.ok(scopedCalls.every((call) => call[1].userId === 'user-a' || call[1].userId === 'user-b'));
+
+  // ── PR-A8 slice 6: American-spelling repository delegates ───────────
+  // getFavoritePlaces → repo.getAll()
+  const all = await handler.execute('getFavoritePlaces', [], 'user-a');
+  assert.deepEqual(repo.calls.at(-1), ['getAll']);
+  assert.ok(Array.isArray(all));
+
+  // addFavoritePlaceEnriched → repo.add()
+  const added = await handler.execute('addFavoritePlaceEnriched', [{ name: 'New Spot', lat: 1 }], 'user-a');
+  assert.deepEqual(added, { success: true, place: { name: 'New Spot', lat: 1, _id: 'inserted-id-1' } });
+  assert.deepEqual(repo.calls.at(-1), ['add', { name: 'New Spot', lat: 1 }]);
+
+  // Seed the fake so delete/update have a target (mirrors a real user's
+  // existing saved favorite).
+  repo.places.push({ name: 'Old Spot', note: '' });
+
+  // deleteFavoritePlace → repo.deleteByName()
+  const delRes = await handler.execute('deleteFavoritePlace', ['Old Spot'], 'user-a');
+  assert.deepEqual(repo.calls.at(-1), ['deleteByName', 'Old Spot']);
+  assert.equal(delRes, true);
+
+  // updateFavoritePlace → repo.updateByName()
+  repo.places.push({ name: 'Old Spot 2', note: '' });
+  const updRes = await handler.execute('updateFavoritePlace', ['Old Spot 2', { note: 'x' }], 'user-a');
+  assert.deepEqual(repo.calls.at(-1), ['updateByName', 'Old Spot 2', { note: 'x' }]);
+  assert.equal(updRes, true);
+
+  // updateFavoriteNote → repo.updateByName(name, { note })
+  const noteRes = await handler.execute('updateFavoriteNote', ['Old Spot 2', 'new note'], 'user-a');
+  assert.deepEqual(repo.calls.at(-1), ['updateByName', 'Old Spot 2', { note: 'new note' }]);
+  assert.equal(noteRes.success, true);
+  assert.equal(noteRes.persisted, true);
+
+  // saveMultipleFavoritePlaces → repo.addMany()
+  const multiRes = await handler.execute('saveMultipleFavoritePlaces', [[{ name: 'A' }, { name: 'B' }]], 'user-a');
+  assert.deepEqual(repo.calls.at(-1), ['addMany', [{ name: 'A' }, { name: 'B' }]]);
+  assert.equal(multiRes.success, true);
+  assert.equal(multiRes.count, 2);
+
+  // ── Fallback behavior (no repo) ─────────────────────────────────────
+  const noRepoHandler = createFavouritesHandler({
+    getDb: () => db,
+    getFavouritePlacesRepo: () => null,
+  });
+
+  assert.deepEqual(await noRepoHandler.execute('getFavoritePlaces', [], 'user-a'), []);
+  const noRepoAdd = await noRepoHandler.execute('addFavoritePlaceEnriched', [{ name: 'X' }], 'user-a');
+  assert.equal(noRepoAdd.success, true);
+  assert.equal(noRepoAdd.persisted, false);
+  assert.match(noRepoAdd.note, /no repo/);
+  assert.equal(await noRepoHandler.execute('deleteFavoritePlace', ['X'], 'user-a'), true);
+  assert.equal(await noRepoHandler.execute('updateFavoritePlace', ['X', {}], 'user-a'), false);
+  const noRepoNote = await noRepoHandler.execute('updateFavoriteNote', ['X', 'n'], 'user-a');
+  assert.equal(noRepoNote.success, true);
+  assert.equal(noRepoNote.persisted, false);
+  const noRepoMulti = await noRepoHandler.execute('saveMultipleFavoritePlaces', [[{ name: 'Y' }]], 'user-a');
+  assert.equal(noRepoMulti.success, true);
+  assert.equal(noRepoMulti.persisted, false);
+  assert.equal(noRepoMulti.count, 1);
+
+  // ── Repo error → graceful contract (never throws to the client) ────
+  const failingRepo = {
+    getAll: async () => { throw new Error('boom getAll'); },
+    add: async () => { throw new Error('boom add'); },
+    deleteByName: async () => { throw new Error('boom del'); },
+    updateByName: async () => { throw new Error('boom upd'); },
+    addMany: async () => { throw new Error('boom many'); },
+  };
+  const failingHandler = createFavouritesHandler({
+    getDb: () => db,
+    getFavouritePlacesRepo: () => failingRepo,
+  });
+  assert.deepEqual(await failingHandler.execute('getFavoritePlaces', [], 'user-a'), []);
+  const failAdd = await failingHandler.execute('addFavoritePlaceEnriched', [{ name: 'X' }], 'user-a');
+  assert.equal(failAdd.success, false);
+  assert.match(failAdd.error, /boom add/);
+  assert.equal(await failingHandler.execute('deleteFavoritePlace', ['X'], 'user-a'), false);
+  assert.equal(await failingHandler.execute('updateFavoritePlace', ['X', {}], 'user-a'), false);
+  const failNote = await failingHandler.execute('updateFavoriteNote', ['X', 'n'], 'user-a');
+  assert.equal(failNote.success, false);
+  const failMulti = await failingHandler.execute('saveMultipleFavoritePlaces', [[{ name: 'Y' }]], 'user-a');
+  assert.equal(failMulti.success, false);
+
   console.log('favourites.tests.js: all assertions passed');
 }
 

@@ -4081,6 +4081,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   }
 
   function unmountGearPackWidget(slotEl) {
+    // If the Edit Pack modal is open (teleported to <body> with a document
+    // keydown Escape listener), close it FIRST — _closeEditPackModal removes
+    // the body node AND removes the keydown listener, so unmounting mid-edit
+    // can never leak a global listener or an orphaned modal.
+    if (_gpEditModalEl) {
+      try { _closeEditPackModal(slotEl, null, null); } catch (_) { /* best-effort */ }
+    }
     if (slotEl) slotEl.innerHTML = '';
     // If the swap dialog is open (teleported to <body>), the card wipe above
     // can't reach it — detach it explicitly so no orphaned modal survives.

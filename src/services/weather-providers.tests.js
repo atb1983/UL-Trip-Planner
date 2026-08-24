@@ -255,7 +255,36 @@ async function runTests() {
     t.assert(result === 'Unknown Location', `reverseGeocode returns "Unknown Location" when disabled (got "${result}")`);
   });
 
-  // ─── 9. Static source check: no `|| {}` / `?? {}` defensive fallbacks ──────
+  // ─── 9. BaseWeatherProvider.reverseGeocode: null/undefined coords guard ───
+  await tester.group('BaseWeatherProvider.reverseGeocode: never crashes on null coords (lat is null)', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { BaseWeatherProvider } = sb;
+
+    const provider = new BaseWeatherProvider();
+    // Regression: a stored home location with lat: null previously crashed
+    // with "can't access property toFixed, lat is null" (PR: null-lat guard).
+    const cases = [
+      { lat: null, lon: 40.41 },
+      { lat: 40.41, lon: null },
+      { lat: undefined, lon: 40.41 },
+      { lat: '40.41', lon: -3.70 }, // non-number strings must not reach toFixed
+      { lat: NaN, lon: -3.70 },
+      { lat: Infinity, lon: -3.70 },
+    ];
+    for (const c of cases) {
+      let threw = false;
+      let out = null;
+      try { out = provider.reverseGeocode(c.lat, c.lon); } catch (e) { threw = true; }
+      t.assert(!threw, `reverseGeocode(${c.lat}, ${c.lon}) must not throw (got ${threw})`);
+      t.assert(out === 'Unknown Location', `reverseGeocode(${c.lat}, ${c.lon}) returns "Unknown Location" (got "${out}")`);
+    }
+    // Valid coords still format normally.
+    t.assert(provider.reverseGeocode(40.41, -3.70) === '40.4100, -3.7000',
+      'valid coords still format to "lat, lon"');
+  });
+
+  // ─── 10. Static source check: no `|| {}` / `?? {}` defensive fallbacks ─────
   await tester.group('static source check: no `|| {}` / `?? {}` defensive fallbacks (loud-failure contract)', (t) => {
     // Mirror build-theme-css.tests.js's static check. Any future refactor
     // that adds a defensive fallback (e.g. `Object.entries(THEME.DARK ?? {})`)

@@ -519,9 +519,9 @@ export class InspectorSlot {
         // widget's expand) must read "Trip Score", not the raw registry
         // name "ScoreFull" (the panel head already says Trip Score).
         'ScoreFull': 'Trip Score',
-        // Trip Prep full panel (opened via the Active Trip dashboard
+        // Trip Dialer full panel (opened via the Active Trip dashboard
         // widget's expand) — matches the panel head title.
-        'TripPrepFull': 'Trip Preparation',
+        'TripPrepFull': 'Trip Dialer',
         // WeatherTimeline full panel (opened via the dashboard widget's
         // expand) — matches the widget title, not the raw registry name.
         'WeatherTimelineFull': 'Timeline',

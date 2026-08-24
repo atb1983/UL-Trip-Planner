@@ -49,6 +49,12 @@ export class BaseWeatherProvider {
    * @returns {string}
    */
   reverseGeocode(lat, lon) {
+    // Guard: callers can pass a name-only location whose coords are null
+    // (e.g. a stored home with lat: null). Never crash on `lat.toFixed`.
+    if (typeof lat !== 'number' || !Number.isFinite(lat)
+      || typeof lon !== 'number' || !Number.isFinite(lon)) {
+      return 'Unknown Location';
+    }
     return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
   }
 }
