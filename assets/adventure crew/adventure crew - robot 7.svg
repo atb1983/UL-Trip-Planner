@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Purple Head Chassis Gradient -->
+    <linearGradient id="headPurpleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D8B4FE"/>
+      <stop offset="50%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#7E22CE"/>
+    </linearGradient>
+
+    <!-- Metal Bolt Accents -->
+    <linearGradient id="metalAccents" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <!-- Visor Screen Deep Midnight Purple Gradient -->
+    <linearGradient id="visorScreenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2E1065"/>
+      <stop offset="100%" stop-color="#0F051D"/>
+    </linearGradient>
+
+    <!-- Lavender/Neon Violet Glowing Eye and Antenna Beacon -->
+    <linearGradient id="purpleGlowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F5D0FE"/>
+      <stop offset="50%" stop-color="#E879F9"/>
+      <stop offset="100%" stop-color="#C026D3"/>
+    </linearGradient>
+
+    <!-- Soft Pink-Violet Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F472B6"/>
+      <stop offset="100%" stop-color="#DB2777"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #2E1065; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #2E1065; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #2E1065; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <g id="robot-head-purple" transform="translate(250, 260)">
+    <!-- Base Shadow -->
+    <ellipse cx="0" cy="180" rx="140" ry="16" fill="#2E1065" opacity="0.18"/>
+
+    <!-- 3 Antennas -->
+    <!-- Left Antenna -->
+    <line x1="-70" y1="-85" x2="-125" y2="-160" class="stroke-bold"/>
+    <circle cx="-128" cy="-165" r="16" fill="url(#purpleGlowGrad)" class="stroke-mid"/>
+    <circle cx="-133" cy="-170" r="4.5" fill="#FFFFFF"/>
+
+    <!-- Center Antenna -->
+    <line x1="0" y1="-95" x2="0" y2="-185" class="stroke-bold"/>
+    <circle cx="0" cy="-195" r="20" fill="url(#purpleGlowGrad)" class="stroke-mid"/>
+    <circle cx="-5" cy="-201" r="5.5" fill="#FFFFFF"/>
+
+    <!-- Right Antenna -->
+    <line x1="70" y1="-85" x2="125" y2="-160" class="stroke-bold"/>
+    <circle cx="128" cy="-165" r="16" fill="url(#purpleGlowGrad)" class="stroke-mid"/>
+    <circle cx="123" cy="-170" r="4.5" fill="#FFFFFF"/>
+
+    <!-- Side Ear Hardware Bolts -->
+    <rect x="-185" y="-45" width="28" height="70" rx="9" fill="url(#metalAccents)" class="stroke-bold"/>
+    <rect x="157" y="-45" width="28" height="70" rx="9" fill="url(#metalAccents)" class="stroke-bold"/>
+
+    <!-- Outer Head Chassis (Purple) -->
+    <rect x="-165" y="-90" width="330" height="250" rx="80" fill="url(#headPurpleGrad)" class="stroke-bold"/>
+    <path d="M -110 -62 Q 0 -82 110 -62" fill="none" stroke="#F3E8FF" stroke-width="8" stroke-linecap="round"/>
+
+    <!-- Visor Screen -->
+    <rect x="-130" y="-55" width="260" height="180" rx="52" fill="url(#visorScreenGrad)" class="stroke-mid"/>
+    <path d="M -95 -35 Q 0 -50 95 -35" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.18"/>
+
+    <!-- Left Eye -->
+    <g id="eye-left">
+      <ellipse cx="-65" cy="22" rx="28" ry="34" fill="url(#purpleGlowGrad)"/>
+      <circle cx="-74" cy="10" r="10.5" fill="#FFFFFF"/>
+      <circle cx="-56" cy="35" r="5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Right Eye -->
+    <g id="eye-right">
+      <ellipse cx="65" cy="22" rx="28" ry="34" fill="url(#purpleGlowGrad)"/>
+      <circle cx="56" cy="10" r="10.5" fill="#FFFFFF"/>
+      <circle cx="74" cy="35" r="5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Soft Pink-Violet Blushes -->
+    <ellipse cx="-96" cy="62" rx="14" ry="7.5" fill="url(#blushGlow)" opacity="0.95"/>
+    <ellipse cx="96" cy="62" rx="14" ry="7.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+    <!-- Smile -->
+    <path d="M -20 62 Q 0 78 20 62" fill="none" stroke="#E879F9" stroke-width="7" stroke-linecap="round"/>
+  </g>
+</svg>

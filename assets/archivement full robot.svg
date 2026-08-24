@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%">
+  <defs>
+    <!-- Metal & Shading Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EDF2F7"/>
+      <stop offset="100%" stop-color="#CBD5E0"/>
+    </linearGradient>
+
+    <linearGradient id="darkMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#718096"/>
+      <stop offset="100%" stop-color="#4A5568"/>
+    </linearGradient>
+
+    <linearGradient id="screenDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1A202C"/>
+      <stop offset="100%" stop-color="#2D3748"/>
+    </linearGradient>
+
+    <linearGradient id="cyanGaze" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00F2FE"/>
+      <stop offset="100%" stop-color="#4FACFE"/>
+    </linearGradient>
+
+    <!-- Trophy Gold Gradients -->
+    <linearGradient id="goldBright" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#EAB308"/>
+    </linearGradient>
+
+    <linearGradient id="goldDeep" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+
+    <linearGradient id="ribbonRed" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="100%" stop-color="#B91C1C"/>
+    </linearGradient>
+
+    <linearGradient id="ribbonBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+
+    <!-- Star Template -->
+    <g id="mini-star">
+      <polygon points="0,-12 3.6,-3.7 11.4,-3.7 5.1,1.4 7.5,9.7 0,4.6 -7.5,9.7 -5.1,1.4 -11.4,-3.7 -3.6,-3.7" 
+               fill="url(#goldBright)" stroke="#1E293B" stroke-width="2.5" stroke-linejoin="round"/>
+    </g>
+  </defs>
+
+  <style>
+    .stroke-heavy { stroke: #1E293B; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid { stroke: #1E293B; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-fine { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= BACKGROUND: LAUREL WREATH, STARS & SUNBURST ================= -->
+  <g id="achievements-backdrop">
+    <!-- Achievement Radiance Rays -->
+    <g stroke="url(#goldBright)" stroke-width="4" stroke-linecap="round" opacity="0.6">
+      <line x1="300" y1="50" x2="300" y2="30"/>
+      <line x1="220" y1="65" x2="210" y2="45"/>
+      <line x1="380" y1="65" x2="390" y2="45"/>
+      <line x1="150" y1="105" x2="135" y2="90"/>
+      <line x1="450" y1="105" x2="465" y2="90"/>
+    </g>
+
+    <!-- Golden Laurel Wreath (Left Side) -->
+    <path d="M 300 470 C 130 460 80 320 100 210 C 110 145 170 90 240 75" 
+          fill="none" class="stroke-heavy"/>
+    <!-- Laurel Leaves Gold (Left) -->
+    <path d="M 125 155 C 95 145 90 175 115 185 C 140 195 145 165 125 155 Z" fill="url(#goldBright)" class="stroke-mid"/>
+    <path d="M 90 225 C 60 225 60 255 85 265 C 110 275 120 245 90 225 Z" fill="url(#goldBright)" class="stroke-mid"/>
+    <path d="M 85 305 C 55 315 60 345 85 355 C 110 365 120 335 85 305 Z" fill="url(#goldBright)" class="stroke-mid"/>
+    <path d="M 110 380 C 85 400 100 430 125 430 C 150 430 150 400 110 380 Z" fill="url(#goldBright)" class="stroke-mid"/>
+    <path d="M 180 105 C 160 80 135 95 145 120 C 155 145 185 135 180 105 Z" fill="url(#goldBright)" class="stroke-mid"/>
+
+    <!-- Golden Laurel Wreath (Right Side) -->
+    <path d="M 300 470 C 470 460 520 320 500 210 C 490 145 430 90 360 75" 
+          fill="none" class="stroke-heavy"/>
+    <!-- Laurel Leaves Gold (Right) -->
+    <path d="M 475 155 C 505 145 510 175 485 185 C 460 195 455 165 475 155 Z" fill="url(#goldBright)" class="stroke-mid"/>
+    <path d="M 510 225 C 540 225 540 255 515 265 C 490 275 480 245 510 225 Z" fill="url(#goldBright)" class="stroke-mid"/>
+    <path d="M 515 305 C 545 315 540 345 515 355 C 490 365 480 335 515 305 Z" fill="url(#goldBright)" class="stroke-mid"/>
+    <path d="M 490 380 C 515 400 500 430 475 430 C 450 430 450 400 490 380 Z" fill="url(#goldBright)" class="stroke-mid"/>
+    <path d="M 420 105 C 440 80 465 95 455 120 C 445 145 415 135 420 105 Z" fill="url(#goldBright)" class="stroke-mid"/>
+
+    <!-- Flanking Badges / Rosettes -->
+    <!-- Left Rosette Medal -->
+    <g id="medal-left" transform="translate(130, 260)">
+      <path d="M -10 15 L -20 50 L -5 45 L 0 50 L -5 15 Z" fill="url(#ribbonBlue)" class="stroke-fine"/>
+      <path d="M 10 15 L 20 50 L 5 45 L 0 50 L 5 15 Z" fill="url(#ribbonBlue)" class="stroke-fine"/>
+      <circle cx="0" cy="0" r="24" fill="url(#goldBright)" class="stroke-mid"/>
+      <circle cx="0" cy="0" r="16" fill="url(#goldDeep)" class="stroke-fine"/>
+      <use href="#mini-star" x="0" y="0" transform="scale(0.85)"/>
+    </g>
+
+    <!-- Right Rosette Medal -->
+    <g id="medal-right" transform="translate(470, 260)">
+      <path d="M -10 15 L -20 50 L -5 45 L 0 50 L -5 15 Z" fill="url(#ribbonRed)" class="stroke-fine"/>
+      <path d="M 10 15 L 20 50 L 5 45 L 0 50 L 5 15 Z" fill="url(#ribbonRed)" class="stroke-fine"/>
+      <circle cx="0" cy="0" r="24" fill="url(#goldBright)" class="stroke-mid"/>
+      <circle cx="0" cy="0" r="16" fill="url(#goldDeep)" class="stroke-fine"/>
+      <use href="#mini-star" x="0" y="0" transform="scale(0.85)"/>
+    </g>
+
+    <!-- Floating Achievement Stars -->
+    <use href="#mini-star" x="140" y="125" transform="scale(1.2)"/>
+    <use href="#mini-star" x="460" y="125" transform="scale(1.2)"/>
+    <use href="#mini-star" x="300" y="45" transform="scale(1.5)"/>
+  </g>
+
+  <!-- ================= ROBOT CHARACTER ================= -->
+  <g id="robot-achiever">
+    <!-- Side Head Hardware -->
+    <rect x="180" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+    <rect x="400" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Antenna With Golden Star Top -->
+    <line x1="300" y1="130" x2="300" y2="85" class="stroke-heavy"/>
+    <polygon points="300,60 306,75 322,75 309,85 314,100 300,90 286,100 291,85 278,75 294,75" 
+             fill="url(#goldBright)" class="stroke-mid"/>
+
+    <!-- Crown / Tiara On Robot Head -->
+    <path d="M 245 130 L 260 105 L 300 120 L 340 105 L 355 130 Z" 
+          fill="url(#goldBright)" class="stroke-mid"/>
+    <circle cx="260" cy="105" r="4" fill="#EF4444"/>
+    <circle cx="300" cy="120" r="4.5" fill="#3B82F6"/>
+    <circle cx="340" cy="105" r="4" fill="#EF4444"/>
+
+    <!-- Arms -->
+    <path d="M 210 350 Q 180 375 190 405 Q 200 425 220 395" fill="url(#bodyGrad)" class="stroke-mid"/>
+    <path d="M 390 350 Q 420 375 410 405 Q 400 425 380 395" fill="url(#bodyGrad)" class="stroke-mid"/>
+
+    <!-- Torso Body -->
+    <rect x="220" y="325" width="160" height="115" rx="28" fill="url(#bodyGrad)" class="stroke-heavy"/>
+
+    <!-- Chest Screen with Level Up / '1st' Trophy Badge -->
+    <rect x="250" y="348" width="100" height="60" rx="16" fill="url(#screenDark)" class="stroke-fine"/>
+    <polygon points="300,360 304,370 315,370 306,377 310,387 300,381 290,387 294,377 285,370 296,370" 
+             fill="url(#goldBright)"/>
+
+    <!-- Neck Assembly -->
+    <rect x="275" y="305" width="50" height="25" rx="6" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Head Box -->
+    <rect x="195" y="130" width="210" height="180" rx="50" fill="url(#bodyGrad)" class="stroke-heavy"/>
+    <!-- Head Glass Reflection -->
+    <path d="M 225 150 Q 300 138 375 150" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- Dark Face Display -->
+    <rect x="215" y="155" width="170" height="130" rx="35" fill="url(#screenDark)" class="stroke-mid"/>
+
+    <!-- Left Eye -->
+    <g id="left-eye">
+      <ellipse cx="260" cy="215" rx="22" ry="26" fill="url(#cyanGaze)"/>
+      <circle cx="252" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="268" cy="226" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Right Eye -->
+    <g id="right-eye">
+      <ellipse cx="340" cy="215" rx="22" ry="26" fill="url(#cyanGaze)"/>
+      <circle cx="332" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="348" cy="226" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Rosy Cheeks -->
+    <ellipse cx="236" cy="248" rx="8" ry="4" fill="#FC8181" opacity="0.8"/>
+    <ellipse cx="364" cy="248" rx="8" ry="4" fill="#FC8181" opacity="0.8"/>
+
+    <!-- Joyful Smile -->
+    <path d="M 286 244 Q 300 258 314 244" fill="none" stroke="#00F2FE" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= FOREGROUND: TROPHY & SASH RIBBON ================= -->
+  <g id="foreground-trophy" transform="translate(0, 30)">
+    <!-- Champion Sash Across Bottom -->
+    <path d="M 190 460 Q 300 480 410 460 L 420 495 Q 300 515 180 495 Z" fill="url(#ribbonRed)" class="stroke-mid"/>
+    <!-- Sash Gold Trim -->
+    <path d="M 188 465 Q 300 485 412 465" fill="none" stroke="url(#goldBright)" stroke-width="3"/>
+    <path d="M 182 490 Q 300 510 418 490" fill="none" stroke="url(#goldBright)" stroke-width="3"/>
+
+    <!-- Golden Center Trophy Cup -->
+    <g id="trophy-cup" transform="translate(300, 440)">
+      <!-- Trophy Handles -->
+      <path d="M -30 -15 C -50 -15 -50 15 -25 15" fill="none" stroke="url(#goldDeep)" class="stroke-mid"/>
+      <path d="M 30 -15 C 50 -15 50 15 25 15" fill="none" stroke="url(#goldDeep)" class="stroke-mid"/>
+      <!-- Main Cup Body -->
+      <path d="M -30 -25 L 30 -25 L 25 5 C 20 25 0 30 0 30 C 0 30 -20 25 -25 5 Z" fill="url(#goldBright)" class="stroke-mid"/>
+      <!-- Trophy Stem & Pedestal Base -->
+      <rect x="-8" y="30" width="16" height="12" fill="url(#goldDeep)" class="stroke-fine"/>
+      <path d="M -22 42 L 22 42 L 26 55 L -26 55 Z" fill="url(#darkMetal)" class="stroke-mid"/>
+      <!-- Number '1' on Trophy -->
+      <path d="M -3 -8 L 0 -12 L 0 8 M -5 8 L 5 8" stroke="#78350F" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

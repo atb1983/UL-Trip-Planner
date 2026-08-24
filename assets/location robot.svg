@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Clean Minimalist Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <linearGradient id="metalDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <linearGradient id="screenDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <linearGradient id="cyanEye" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <linearGradient id="pinRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="100%" stop-color="#DC2626"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <g id="robot-face-portrait">
+    <!-- Side Ear Hardware Bolts -->
+    <rect x="75" y="215" width="25" height="60" rx="8" fill="url(#metalDark)" class="stroke-bold"/>
+    <rect x="400" y="215" width="25" height="60" rx="8" fill="url(#metalDark)" class="stroke-bold"/>
+
+    <!-- Top Center Antenna -->
+    <line x1="250" y1="110" x2="250" y2="45" class="stroke-bold"/>
+    <circle cx="250" cy="38" r="15" fill="url(#cyanEye)" class="stroke-mid"/>
+    <circle cx="245" cy="33" r="4.5" fill="#FFFFFF"/>
+
+    <!-- Main Head Outer Chassis -->
+    <rect x="95" y="110" width="310" height="270" rx="75" fill="url(#bodyGrad)" class="stroke-bold"/>
+    
+    <!-- Outer Shell Gloss Highlight Arc -->
+    <path d="M 145 138 Q 250 120 355 138" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity="0.8"/>
+
+    <!-- Dark Display Visor Screen -->
+    <rect x="125" y="145" width="250" height="200" rx="52" fill="url(#screenDark)" class="stroke-mid"/>
+
+    <!-- Visor Inner Glass Reflection -->
+    <path d="M 155 168 Q 250 152 345 168" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.15"/>
+
+    <!-- Left Eye -->
+    <g id="left-eye">
+      <ellipse cx="190" cy="235" rx="28" ry="34" fill="url(#cyanEye)"/>
+      <circle cx="180" cy="222" r="10" fill="#FFFFFF"/>
+      <circle cx="202" cy="248" r="4.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Right Eye -->
+    <g id="right-eye">
+      <ellipse cx="310" cy="235" rx="28" ry="34" fill="url(#cyanEye)"/>
+      <circle cx="300" cy="222" r="10" fill="#FFFFFF"/>
+      <circle cx="322" cy="248" r="4.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Dual Cheerful Blush Sensors -->
+    <ellipse cx="158" cy="282" rx="12" ry="6.5" fill="#38BDF8" opacity="0.45"/>
+    <ellipse cx="342" cy="282" rx="12" ry="6.5" fill="#38BDF8" opacity="0.45"/>
+
+    <!-- Sweet Minimalist Smile -->
+    <path d="M 232 284 Q 250 300 268 284" fill="none" stroke="#38BDF8" stroke-width="6" stroke-linecap="round"/>
+
+    <!-- ================= TOP RIGHT LOCATION PIN ================= -->
+    <g id="top-right-pin" transform="translate(390, 85) rotate(12)">
+      <!-- Map Pin Teardrop Body -->
+      <path d="M 0 -38 C 22 -38 34 -20 34 0 C 34 22 14 42 0 62 C -14 42 -34 22 -34 0 C -34 -20 -22 -38 0 -38 Z" 
+            fill="url(#pinRed)" class="stroke-mid"/>
+
+      <!-- Center Cutout Hole -->
+      <circle cx="0" cy="0" r="12" fill="#F8FAFC" class="stroke-mid"/>
+
+      <!-- Pin Soft Highlight -->
+      <path d="M -16 -18 C -10 -28 5 -30 14 -24" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.6"/>
+    </g>
+  </g>
+</svg>

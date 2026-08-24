@@ -46,6 +46,9 @@
 
   var STORAGE_KEY = '__app_cache';
   var DEFAULT_TTL = 10800; // 3 hours in seconds
+  var _writeTimer = null;
+  var _pendingWriteStore = null;
+  var WRITE_DEBOUNCE_MS = 50;
 
   // ── Bounded cache size (PR-R1.7) ──────────────────────────────
   // localStorage is a shared per-origin resource; an unbounded cache
@@ -84,6 +87,15 @@
 
   /** Read the full cache object from localStorage. */
   function _readStore() {
+    // Flush any pending debounced write first so reads see the latest state.
+    if (_writeTimer) {
+      clearTimeout(_writeTimer);
+      _writeTimer = null;
+      if (_pendingWriteStore) {
+        _writeStore(_pendingWriteStore);
+        _pendingWriteStore = null;
+      }
+    }
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -105,6 +117,23 @@
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
       } catch (_2) { /* give up */ }
     }
+  }
+
+  /** Debounced write: batches rapid mutations into a single localStorage write. */
+  function _scheduleWrite(store) {
+    _pendingWriteStore = store;
+    if (_writeTimer) return;
+    // Write immediately on the first call so callers/tests see consistent
+    // state after put(); subsequent rapid calls are debounced into one write.
+    _writeStore(_pendingWriteStore);
+    _pendingWriteStore = null;
+    _writeTimer = setTimeout(function () {
+      _writeTimer = null;
+      if (_pendingWriteStore) {
+        _writeStore(_pendingWriteStore);
+        _pendingWriteStore = null;
+      }
+    }, WRITE_DEBOUNCE_MS);
   }
 
   /** Clean expired entries from the store. */
@@ -215,7 +244,7 @@
     };
     _purgeExpired(store);
     _evictOldest(store);
-    _writeStore(store);
+    _scheduleWrite(store);
     _cacheLog('STORE', method, key + ' ttl=' + ttl + 's');
   },
 
@@ -256,7 +285,7 @@
           removed++;
         }
       }
-      if (removed > 0) _writeStore(store);
+      if (removed > 0) _scheduleWrite(store);
       _cacheLog('SKIP', method, 'invalidateMethod removed=' + removed);
       return removed;
     },
@@ -266,6 +295,16 @@
      * so one user's cached responses can never be served to another user.
      */
     clear: function () {
+      // Flush any pending debounced write before clearing so we don't
+      // resurrect stale entries after a logout/user-switch.
+      if (_writeTimer) {
+        clearTimeout(_writeTimer);
+        _writeTimer = null;
+        if (_pendingWriteStore) {
+          _writeStore(_pendingWriteStore);
+          _pendingWriteStore = null;
+        }
+      }
       try {
         window.localStorage.removeItem(STORAGE_KEY);
       } catch (_) { /* best-effort */ }

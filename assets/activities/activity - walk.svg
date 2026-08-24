@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Clean Minimalist Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <linearGradient id="metalDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <linearGradient id="screenDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <linearGradient id="cyanEye" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <linearGradient id="goldCore" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= GROUND SHADOW ================= -->
+  <g id="ground-shadows">
+    <ellipse cx="210" cy="455" rx="36" ry="8" fill="#0F172A" opacity="0.12"/>
+    <ellipse cx="295" cy="455" rx="40" ry="8" fill="#0F172A" opacity="0.15"/>
+  </g>
+
+  <!-- ================= RELAXED WALKING ROBOT ================= -->
+  <g id="relaxed-walker">
+
+    <!-- 1. BACK ARM (Left: Gentle backward swing) -->
+    <g id="back-arm">
+      <path d="M 225 275 Q 200 310 185 345" fill="none" stroke="url(#metalDark)" stroke-width="14" stroke-linecap="round" class="stroke-bold"/>
+      <circle cx="185" cy="345" r="8" fill="url(#metalDark)" class="stroke-mid"/>
+    </g>
+
+    <!-- 2. BACK LEG (Left: Stepping back on heel/toe) -->
+    <g id="back-leg">
+      <path d="M 225 350 Q 205 390 195 435" fill="none" stroke="url(#metalDark)" stroke-width="15" stroke-linecap="round" class="stroke-bold"/>
+      <ellipse cx="192" cy="442" rx="14" ry="7" fill="url(#metalDark)" class="stroke-mid" transform="rotate(18 192 442)"/>
+    </g>
+
+    <!-- 3. NECK BEARING (Solid Head-to-Torso Connection) -->
+    <rect x="228" y="235" width="44" height="24" rx="6" fill="url(#metalDark)" class="stroke-bold"/>
+
+    <!-- 4. TORSO BODY -->
+    <g id="torso">
+      <rect x="195" y="250" width="110" height="105" rx="30" fill="url(#bodyGrad)" class="stroke-bold"/>
+      
+      <!-- Minimalist Chest Screen -->
+      <rect x="228" y="275" width="44" height="44" rx="12" fill="url(#screenDark)" class="stroke-mid"/>
+      <polygon points="250,286 253,293 261,293 255,298 257,305 250,301 243,305 245,298 239,293 247,293" fill="url(#goldCore)"/>
+    </g>
+
+    <!-- 5. HEAD & VISOR (Upright, Clean & Relaxed) -->
+    <g id="head-clean">
+      <!-- Head Shell -->
+      <rect x="175" y="105" width="160" height="135" rx="42" fill="url(#bodyGrad)" class="stroke-bold"/>
+      
+      <!-- Clean Highlight -->
+      <path d="M 200 120 Q 255 110 310 120" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+
+      <!-- Ear Bolt (Back) -->
+      <rect x="165" y="155" width="12" height="30" rx="4" fill="url(#metalDark)" class="stroke-mid"/>
+
+      <!-- Antenna -->
+      <line x1="250" y1="105" x2="245" y2="65" class="stroke-bold"/>
+      <circle cx="245" cy="58" r="9" fill="url(#cyanEye)" class="stroke-mid"/>
+
+      <!-- Dark Screen Visor -->
+      <rect x="200" y="130" width="125" height="95" rx="28" fill="url(#screenDark)" class="stroke-mid"/>
+
+      <!-- LEFT EYE (Far side, 3/4 perspective) -->
+      <g id="left-eye">
+        <ellipse cx="236" cy="172" rx="14" ry="18" fill="url(#cyanEye)"/>
+        <circle cx="240" cy="165" r="4.5" fill="#FFFFFF"/>
+        <circle cx="230" cy="179" r="2.2" fill="#FFFFFF"/>
+      </g>
+
+      <!-- RIGHT EYE (Near side) -->
+      <g id="right-eye">
+        <ellipse cx="282" cy="172" rx="16" ry="20" fill="url(#cyanEye)"/>
+        <circle cx="287" cy="164" r="5.5" fill="#FFFFFF"/>
+        <circle cx="275" cy="180" r="2.8" fill="#FFFFFF"/>
+      </g>
+
+      <!-- Relaxed Dual Blushes -->
+      <ellipse cx="224" cy="196" rx="6" ry="3.5" fill="#38BDF8" opacity="0.5"/>
+      <ellipse cx="294" cy="196" rx="7" ry="4" fill="#38BDF8" opacity="0.5"/>
+
+      <!-- Gentle Content Smile -->
+      <path d="M 252 198 Q 264 207 276 198" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <!-- 6. FRONT LEG (Right: Stepping comfortably forward) -->
+    <g id="front-leg">
+      <path d="M 265 350 Q 285 390 300 435" fill="none" stroke="url(#bodyGrad)" stroke-width="15" stroke-linecap="round" class="stroke-bold"/>
+      <ellipse cx="304" cy="442" rx="15" ry="8" fill="url(#metalDark)" class="stroke-mid" transform="rotate(-6 304 442)"/>
+    </g>
+
+    <!-- 7. FRONT ARM (Right: Gentle forward stroll swing) -->
+    <g id="front-arm">
+      <path d="M 275 275 Q 295 310 310 345" fill="none" stroke="url(#bodyGrad)" stroke-width="14" stroke-linecap="round" class="stroke-bold"/>
+      <circle cx="310" cy="345" r="8" fill="url(#metalDark)" class="stroke-mid"/>
+    </g>
+
+  </g>
+</svg>

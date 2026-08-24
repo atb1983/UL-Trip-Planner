@@ -1,0 +1,133 @@
+'use strict';
+
+/**
+ * Static file serving routes.
+ * Extracted from server.js to keep the entrypoint thin.
+ */
+
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+/**
+ * Register static file serving routes.
+ *
+ * @param {Object} app - Express application
+ * @param {Object} deps - Dependencies
+ * @param {Function} deps.ensureAuthenticated - Auth middleware
+ * @param {Object} deps.runtimeConfig - Runtime configuration
+ * @param {Function} deps.renderTemplate - Template renderer
+ * @param {Function} deps.bootLog - Boot logging function
+ */
+export function registerStaticRoutes(app, { ensureAuthenticated, runtimeConfig, renderTemplate, bootLog }) {
+  // Serve root - authenticated users get the built bundle, unauthenticated get landing page
+  app.get('/', async (req, res, next) => {
+    try {
+      if (req.isAuthenticated()) {
+        const bundlePath = join(__dirname, '..', '..', 'public', 'index.html');
+        return res.sendFile(bundlePath, (err) => {
+          if (err && !res.headersSent) {
+            console.error('[dev] Failed to send public/index.html:', err.message);
+            res.status(500).send(`Build bundle not found at ${bundlePath}. Run \`npm run build:legacy\` first.`);
+          }
+        });
+      }
+      let html = renderTemplate('src/views/Landing');
+      if (global.__viteDevServer) {
+        html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+      }
+      res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+    } catch (err) {
+      if (global.__viteDevServer) global.__viteDevServer.ssrFixStacktrace(err);
+      res.status(500).send('Failed to render page: ' + err.message);
+    }
+  });
+
+  // Serve CSV files from root (authenticated)
+  app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
+    const decodedPath = decodeURIComponent(req.path);
+    const filePath = join(__dirname, '..', '..', decodedPath);
+    bootLog('CSV', `> [CSV] Request path: "${req.path}" | Decoded: "${decodedPath}" | Filepath: "${filePath}"`);
+    if (readFileSync(filePath, { encoding: 'utf8', flag: 'r' }).length >= 0) {
+      // File exists (readFileSync would throw if not)
+      res.sendFile(filePath);
+    } else {
+      console.warn(`> [CSV] File not found: "${filePath}"`);
+      res.status(404).send('CSV file not found');
+    }
+  });
+
+  // Serve login page
+  app.get('/login.html', async (req, res) => {
+    if (req.isAuthenticated()) {
+      return res.redirect('/');
+    }
+    try {
+      let html = readFileSync(join(__dirname, '..', '..', 'src', 'auth', 'Login.html'), 'utf8');
+      if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+      res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+    } catch (err) {
+      res.status(500).send('Failed to render login page: ' + err.message);
+    }
+  });
+
+  // Serve forgot-password page
+  app.get('/forgot-password.html', async (req, res) => {
+    if (req.isAuthenticated()) {
+      return res.redirect('/');
+    }
+    try {
+      let html = readFileSync(join(__dirname, '..', '..', 'src', 'auth', 'ForgotPassword.html'), 'utf8');
+      if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+      res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+    } catch (err) {
+      res.status(500).send('Failed to render forgot password page: ' + err.message);
+    }
+  });
+
+  // Serve reset-password page
+  app.get('/reset-password.html', async (req, res) => {
+    if (req.isAuthenticated()) {
+      return res.redirect('/');
+    }
+    try {
+      let html = readFileSync(join(__dirname, '..', '..', 'src', 'auth', 'ResetPassword.html'), 'utf8');
+      if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+      res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+    } catch (err) {
+      res.status(500).send('Failed to render reset password page: ' + err.message);
+    }
+  });
+
+  // Serve terms page
+  app.get('/terms.html', async (req, res) => {
+    try {
+      let html = readFileSync(join(__dirname, '..', '..', 'src', 'views', 'Terms.html'), 'utf8');
+      if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+      res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+    } catch (err) {
+      res.status(500).send('Failed to render terms page: ' + err.message);
+    }
+  });
+
+  // Serve ApiKeyManager compatibility script
+  app.get('/ApiKeyManager.js', ensureAuthenticated, (req, res) => {
+    const sourcePath = join(__dirname, '..', '..', 'src', 'legacy', 'ApiKeyManager.mjs');
+    try {
+      const source = readFileSync(sourcePath, 'utf8');
+      const classicSource = source.replace(/^\s*export\s+/gm, '');
+      res.type('application/javascript').send(classicSource);
+    } catch (_) {
+      res.status(404).send('ApiKeyManager compatibility script is unavailable.');
+    }
+  });
+
+  // Serve PluginsPresenter client script
+  app.get('/src/presenters/PluginsPresenter.js', ensureAuthenticated, (req, res) => {
+    res.sendFile(join(__dirname, '..', '..', 'src', 'presenters', 'PluginsPresenter.js'));
+  });
+}

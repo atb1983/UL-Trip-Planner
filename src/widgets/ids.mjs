@@ -112,8 +112,16 @@
         }
       }
 
-      // Write version marker
-      try { localStorage.setItem(VIS_VERSION_KEY, String(CURRENT_VERSION)); } catch (_) {}
+      // Remove legacy td_widget_placement key if present (no longer supported).
+      try { localStorage.removeItem('td_widget_placement'); } catch (_) {}
+
+      // Write version marker only when it differs (avoids redundant write).
+      try {
+        var currentVersion = localStorage.getItem(VIS_VERSION_KEY);
+        if (currentVersion !== String(CURRENT_VERSION)) {
+          localStorage.setItem(VIS_VERSION_KEY, String(CURRENT_VERSION));
+        }
+      } catch (_) {}
 
       return state;
     }

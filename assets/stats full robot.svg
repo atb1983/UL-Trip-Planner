@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%">
+  <defs>
+    <!-- Shading & Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EDF2F7"/>
+      <stop offset="100%" stop-color="#CBD5E0"/>
+    </linearGradient>
+
+    <linearGradient id="darkMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#718096"/>
+      <stop offset="100%" stop-color="#4A5568"/>
+    </linearGradient>
+
+    <linearGradient id="screenDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1A202C"/>
+      <stop offset="100%" stop-color="#2D3748"/>
+    </linearGradient>
+
+    <linearGradient id="cyanGaze" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00F2FE"/>
+      <stop offset="100%" stop-color="#4FACFE"/>
+    </linearGradient>
+
+    <linearGradient id="chartBar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4EBA6F"/>
+      <stop offset="100%" stop-color="#2ECC71"/>
+    </linearGradient>
+
+    <linearGradient id="accentYellow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .stroke-heavy { stroke: #1A202C; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid { stroke: #1A202C; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-fine { stroke: #1A202C; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= BACKGROUND WREATH: ANALYTICS THEME ================= -->
+  <g id="stats-wreath">
+    <!-- Main Decorative Arc Wreath (Left Side) -->
+    <path d="M 300 480 C 130 470 70 330 90 220 C 105 140 170 80 250 65" 
+          fill="none" class="stroke-heavy"/>
+    
+    <!-- analytics Leaves (Left) -->
+    <path d="M 125 150 C 95 140 90 170 115 180 C 140 190 145 160 125 150 Z" fill="url(#chartBar)" class="stroke-mid"/>
+    <path d="M 85 220 C 55 220 55 250 80 260 C 105 270 115 240 85 220 Z" fill="url(#chartBar)" class="stroke-mid"/>
+    <path d="M 75 300 C 45 310 50 340 75 350 C 100 360 110 330 75 300 Z" fill="url(#chartBar)" class="stroke-mid"/>
+    <path d="M 100 380 C 75 400 90 430 115 430 C 140 430 140 400 100 380 Z" fill="url(#chartBar)" class="stroke-mid"/>
+    <path d="M 180 100 C 160 75 135 90 145 115 C 155 140 185 130 180 100 Z" fill="url(#chartBar)" class="stroke-mid"/>
+
+    <!-- analytics Chart & Gauge Dials Flanking -->
+    <g transform="translate(130, 240)">
+      <circle cx="0" cy="0" r="48" fill="url(#accentYellow)" class="stroke-mid"/>
+      <circle cx="0" cy="0" r="38" fill="#FFFFFF" class="stroke-fine"/>
+      <!-- Gauge Needle -->
+      <polygon points="0,-32 6,0 0,6 -6,0" fill="#E53E3E"/>
+      <circle cx="0" cy="0" r="4" fill="#1A202C"/>
+    </g>
+
+    <!-- Main Decorative Arc Wreath (Right Side) -->
+    <path d="M 300 480 C 470 470 530 330 510 220 C 495 140 430 80 350 65" 
+          fill="none" class="stroke-heavy"/>
+    
+    <!-- analytics Leaves (Right) -->
+    <path d="M 475 150 C 505 140 510 170 485 180 C 460 190 455 160 475 150 Z" fill="url(#chartBar)" class="stroke-mid"/>
+    <path d="M 515 220 C 545 220 545 250 520 260 C 495 270 485 240 515 220 Z" fill="url(#chartBar)" class="stroke-mid"/>
+    <path d="M 525 300 C 555 310 550 340 525 350 C 500 360 490 330 525 300 Z" fill="url(#chartBar)" class="stroke-mid"/>
+    <path d="M 500 380 C 525 400 510 430 485 430 C 460 430 460 400 500 380 Z" fill="url(#chartBar)" class="stroke-mid"/>
+    <path d="M 420 100 C 440 75 465 90 455 115 C 445 140 415 130 420 100 Z" fill="url(#chartBar)" class="stroke-mid"/>
+
+    <!-- analytics Chart Bar Icon Flanking (Right) -->
+    <g transform="translate(470, 240)">
+      <circle cx="0" cy="0" r="48" fill="url(#accentYellow)" class="stroke-mid"/>
+      <circle cx="0" cy="0" r="38" fill="#FFFFFF" class="stroke-fine"/>
+      <!-- analytics Icon Inside -->
+      <rect x="-24" y="0" width="12" height="28" fill="url(#chartBar)" rx="3"/>
+      <rect x="-6" y="-12" width="12" height="40" fill="url(#chartBar)" rx="3"/>
+      <rect x="12" y="-20" width="12" height="48" fill="url(#chartBar)" rx="3"/>
+    </g>
+    
+    <!-- Background Graph Grid Silhouette Behind Robot Chest -->
+    <line x1="180" y1="410" x2="420" y2="410" stroke="#1A202C" stroke-width="2.5" opacity="0.3"/>
+    <line x1="180" y1="370" x2="420" y2="370" stroke="#1A202C" stroke-width="2.5" opacity="0.3"/>
+    <line x1="180" y1="330" x2="420" y2="330" stroke="#1A202C" stroke-width="2.5" opacity="0.3"/>
+  </g>
+
+  <!-- ================= ROBOT CHARACTER ================= -->
+  <g id="robot-analyst">
+    <!-- Side Head Hardware -->
+    <rect x="180" y="215" width="20" height="40" rx="6" fill="url(#darkMetal)" class="stroke-mid"/>
+    <rect x="400" y="215" width="20" height="40" rx="6" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Top Antenna With Spark Core -->
+    <line x1="300" y1="150" x2="300" y2="105" class="stroke-heavy"/>
+    <circle cx="300" cy="95" r="14" fill="#00F2FE" class="stroke-mid"/>
+    <circle cx="295" cy="90" r="4" fill="#FFFFFF"/>
+
+    <!-- Robot Arms -->
+    <path d="M 210 370 Q 180 395 190 425 Q 200 445 220 415" fill="url(#bodyGrad)" class="stroke-mid"/>
+    <path d="M 390 370 Q 420 395 410 425 Q 400 445 380 415" fill="url(#bodyGrad)" class="stroke-mid"/>
+
+    <!-- Torso Body -->
+    <rect x="220" y="345" width="160" height="115" rx="30" fill="url(#bodyGrad)" class="stroke-heavy"/>
+    
+    <!-- Chest Screen with Live Upward Arrow Data -->
+    <rect x="250" y="365" width="100" height="60" rx="16" fill="url(#screenDark)" class="stroke-fine"/>
+    <path d="M 300 410 L 300 370 L 290 380 M 300 370 L 310 380" stroke="#4EBA6F" stroke-width="6" stroke-linecap="round"/>
+
+    <!-- Neck Connector -->
+    <rect x="275" y="325" width="50" height="25" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Robot Head Outline -->
+    <rect x="195" y="150" width="210" height="180" rx="50" fill="url(#bodyGrad)" class="stroke-heavy"/>
+
+    <!-- Head HighlightReflection -->
+    <path d="M 225 170 Q 300 158 375 170" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.6"/>
+
+    <!-- Face Screen -->
+    <rect x="215" y="175" width="170" height="130" rx="35" fill="url(#screenDark)" class="stroke-mid"/>
+
+    <!-- Left Eye -->
+    <ellipse cx="260" cy="235" rx="22" ry="26" fill="url(#cyanGaze)"/>
+    <circle cx="252" cy="225" r="7.5" fill="#FFFFFF"/>
+    <circle cx="268" cy="246" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye -->
+    <ellipse cx="340" cy="235" rx="22" ry="26" fill="url(#cyanGaze)"/>
+    <circle cx="332" cy="225" r="7.5" fill="#FFFFFF"/>
+    <circle cx="348" cy="246" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Cheeks (Blush) -->
+    <ellipse cx="236" cy="268" rx="8" ry="4" fill="#FC8181" opacity="0.8"/>
+    <ellipse cx="364" cy="268" rx="8" ry="4" fill="#FC8181" opacity="0.8"/>
+
+    <!-- Upward Smiley Mouth -->
+    <path d="M 288 266 Q 300 276 312 266" fill="none" stroke="#00F2FE" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= FOREGROUND FOLIAGE & CHARTS ================= -->
+  <g id="stats-data-foreground">
+    <!-- analytics Chart Bar Icon Center Bottom -->
+    <g transform="translate(300, 480)">
+      <!-- analytics Icon Base/Axix -->
+      <polygon points="-40,10 40,10 40,0 -40,0" fill="#1A202C"/>
+      <!-- analytics Bars -->
+      <rect x="-32" y="-12" width="16" height="28" rx="4" fill="url(#chartBar)" class="stroke-fine"/>
+      <rect x="16" y="-32" width="16" height="48" rx="4" fill="url(#chartBar)" class="stroke-fine"/>
+      <rect x="-8" y="-52" width="16" height="68" rx="4" fill="url(#accentYellow)" class="stroke-fine"/>
+    </g>
+  </g>
+</svg>

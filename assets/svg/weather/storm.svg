@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <!-- Storm / Dark Cloud Gradient -->
+    <linearGradient id="stormCloudGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Lightning Bolt Yellow-Amber Gradient -->
+    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <!-- Cloud Base Shape -->
+    <g id="storm-cloud-base">
+      <path d="M 45 40 
+               A 25 25 0 0 1 88 18 
+               A 35 35 0 0 1 142 22 
+               A 24 24 0 0 1 165 40 
+               A 22 22 0 0 1 155 78 
+               L 45 78 
+               A 20 20 0 0 1 45 40 Z" 
+            class="stroke-dark"/>
+      <!-- Specular Highlight Curve -->
+      <path d="M 52 38 A 20 20 0 0 1 85 22 A 30 30 0 0 1 135 26" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.3"/>
+    </g>
+  </defs>
+
+  <style>
+    .stroke-dark { stroke: #0F172A; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Dark Storm Cloud -->
+  <g transform="translate(-25, 5)" fill="url(#stormCloudGrad)">
+    <use href="#storm-cloud-base"/>
+  </g>
+
+  <!-- Angular Lightning Bolt -->
+  <polygon points="72,84 96,84 78,102 94,102 62,128 74,108 64,108" fill="url(#boltGrad)" class="stroke-dark"/>
+</svg>

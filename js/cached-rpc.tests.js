@@ -133,7 +133,9 @@ function loadCachedRpcInSandbox(opts) {
   var ctx = require('vm').createContext({
     window: windowObj,
     Date: Date,
-    console: console
+    console: console,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout
   });
   require('vm').runInContext(src, ctx);
   if (!ctx.window.cachedRpc) throw new Error('cached-rpc.mjs IIFE did not set window.cachedRpc');

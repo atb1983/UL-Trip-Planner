@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%">
+  <defs>
+    <!-- Shading & Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EDF2F7"/>
+      <stop offset="100%" stop-color="#CBD5E0"/>
+    </linearGradient>
+
+    <linearGradient id="darkMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#718096"/>
+      <stop offset="100%" stop-color="#4A5568"/>
+    </linearGradient>
+
+    <linearGradient id="screenDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1A202C"/>
+      <stop offset="100%" stop-color="#2D3748"/>
+    </linearGradient>
+
+    <linearGradient id="cyanGaze" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00F2FE"/>
+      <stop offset="100%" stop-color="#4FACFE"/>
+    </linearGradient>
+
+    <linearGradient id="sunGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <linearGradient id="portalArc" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Sparkle Template -->
+    <g id="sparkle">
+      <path d="M 0 -12 Q 0 0 12 0 Q 0 0 0 12 Q 0 0 -12 0 Q 0 0 0 -12 Z" 
+            fill="#FDE047" stroke="#1A202C" stroke-width="2.5"/>
+    </g>
+  </defs>
+
+  <style>
+    .stroke-heavy { stroke: #1A202C; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid { stroke: #1A202C; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-fine { stroke: #1A202C; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= BACKGROUND: WELCOME ARCH & CELEBRATION ================= -->
+  <g id="welcome-portal">
+    <!-- Glowing Portal / Welcome Gateway Frame -->
+    <path d="M 130 460 L 130 230 C 130 110 470 110 470 230 L 470 460" 
+          fill="none" stroke="url(#portalArc)" stroke-width="20" opacity="0.35"/>
+    <path d="M 130 460 L 130 230 C 130 110 470 110 470 230 L 470 460" 
+          fill="none" stroke="#1A202C" stroke-width="4.5" stroke-dasharray="10 14"/>
+
+    <!-- Festive Welcome Bunting Flags -->
+    <path d="M 120 175 Q 210 235 300 195 Q 390 235 480 175" fill="none" stroke="#1A202C" stroke-width="4"/>
+    <polygon points="150,190 175,193 162,223" fill="#38BDF8" class="stroke-fine"/>
+    <polygon points="200,200 225,202 212,232" fill="#FDE047" class="stroke-fine"/>
+    <polygon points="250,200 275,198 262,230" fill="#4ADE80" class="stroke-fine"/>
+    <polygon points="325,198 350,200 338,230" fill="#38BDF8" class="stroke-fine"/>
+    <polygon points="375,202 400,200 388,232" fill="#FDE047" class="stroke-fine"/>
+    <polygon points="425,193 450,190 438,223" fill="#4ADE80" class="stroke-fine"/>
+
+    <!-- Radiance / Greeting Sunburst Rays -->
+    <g stroke="url(#sunGold)" stroke-width="4.5" stroke-linecap="round" opacity="0.8">
+      <line x1="300" y1="60" x2="300" y2="35"/>
+      <line x1="230" y1="75" x2="215" y2="55"/>
+      <line x1="370" y1="75" x2="385" y2="55"/>
+      <line x1="165" y1="110" x2="148" y2="95"/>
+      <line x1="435" y1="110" x2="452" y2="95"/>
+    </g>
+
+    <!-- Welcome Sparkles & Confetti Dots -->
+    <use href="#sparkle" x="115" y="125" transform="scale(1.2)"/>
+    <use href="#sparkle" x="485" y="125" transform="scale(1.2)"/>
+    <use href="#sparkle" x="105" y="300" transform="scale(0.85)"/>
+    <use href="#sparkle" x="495" y="300" transform="scale(0.85)"/>
+    <circle cx="165" cy="115" r="5" fill="#38BDF8"/>
+    <circle cx="435" cy="115" r="5" fill="#FDE047"/>
+    <circle cx="95" cy="225" r="4.5" fill="#4ADE80"/>
+    <circle cx="505" cy="225" r="4.5" fill="#38BDF8"/>
+  </g>
+
+  <!-- ================= ROBOT CHARACTER (MECHANICAL CLAMP HAND) ================= -->
+  <g id="robot-avatar">
+    <!-- Side Head Bolts -->
+    <rect x="180" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+    <rect x="400" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Antenna with Glowing Gold Orb -->
+    <line x1="300" y1="130" x2="300" y2="85" class="stroke-heavy"/>
+    <circle cx="300" cy="75" r="14" fill="url(#sunGold)" class="stroke-mid"/>
+    <circle cx="295" cy="70" r="4" fill="#FFFFFF"/>
+
+    <!-- Left Resting Arm -->
+    <g id="left-arm">
+      <path d="M 210 350 Q 175 375 190 410 Q 205 430 220 400" fill="url(#bodyGrad)" class="stroke-mid"/>
+      <!-- Left Robotic Claw Cap -->
+      <circle cx="190" cy="415" r="10" fill="url(#darkMetal)" class="stroke-mid"/>
+    </g>
+
+    <!-- Right Waving Robotic Arm (Mechanical 2-Prong Claw) -->
+    <g id="waving-robot-arm">
+      <!-- Arm segment -->
+      <path d="M 380 345 Q 430 330 435 275 Q 440 245 425 240 Q 410 248 405 285 Q 390 325 365 340 Z" 
+            fill="url(#bodyGrad)" class="stroke-mid"/>
+      
+      <!-- Wrist Joint Ball -->
+      <circle cx="430" cy="245" r="11" fill="url(#darkMetal)" class="stroke-mid"/>
+
+      <!-- Mechanical 2-Prong Robotic Gripper / Claw -->
+      <!-- Left Claw Arc -->
+      <path d="M 423 240 C 415 220 422 205 432 205 C 428 215 428 230 431 238 Z" 
+            fill="url(#bodyGrad)" class="stroke-fine"/>
+      <!-- Right Claw Arc -->
+      <path d="M 437 240 C 445 220 438 205 428 205 C 432 215 432 230 429 238 Z" 
+            fill="url(#bodyGrad)" class="stroke-fine"/>
+      
+      <!-- Wave Motion Curves -->
+      <path d="M 458 195 C 468 205 468 225 458 235" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+      <path d="M 470 188 C 484 205 484 235 470 250" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <!-- Torso Body -->
+    <rect x="220" y="325" width="160" height="115" rx="28" fill="url(#bodyGrad)" class="stroke-heavy"/>
+
+    <!-- Chest Screen with Glowing Golden Star Beacon -->
+    <rect x="250" y="348" width="100" height="60" rx="16" fill="url(#screenDark)" class="stroke-fine"/>
+    <polygon points="300,360 304,370 315,370 306,377 310,387 300,381 290,387 294,377 285,370 296,370" 
+             fill="url(#sunGold)"/>
+
+    <!-- Neck Connector -->
+    <rect x="275" y="305" width="50" height="25" rx="6" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Head Box -->
+    <rect x="195" y="130" width="210" height="180" rx="50" fill="url(#bodyGrad)" class="stroke-heavy"/>
+    <!-- Head Glass Reflection -->
+    <path d="M 225 150 Q 300 138 375 150" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- Dark Face Display -->
+    <rect x="215" y="155" width="170" height="130" rx="35" fill="url(#screenDark)" class="stroke-mid"/>
+
+    <!-- Eyes (Both Cute Glowing Circles) -->
+    <!-- Left Eye -->
+    <g id="left-eye">
+      <ellipse cx="260" cy="215" rx="22" ry="26" fill="url(#cyanGaze)"/>
+      <circle cx="252" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="268" cy="226" r="3.5" fill="#FFFFFF"/>
+    </g>
+    
+    <!-- Right Eye -->
+    <g id="right-eye">
+      <ellipse cx="340" cy="215" rx="22" ry="26" fill="url(#cyanGaze)"/>
+      <circle cx="332" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="348" cy="226" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Cheeks (Blush) -->
+    <ellipse cx="236" cy="248" rx="9" ry="5" fill="#38BDF8" opacity="0.5"/>
+    <ellipse cx="364" cy="248" rx="9" ry="5" fill="#38BDF8" opacity="0.5"/>
+
+    <!-- Big Cheerful Smile -->
+    <path d="M 284 245 Q 300 262 316 245" fill="none" stroke="#00F2FE" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= FOREGROUND: ENTRY PEDESTAL ================= -->
+  <g id="welcome-base" transform="translate(300, 465)">
+    <rect x="-140" y="-10" width="280" height="40" rx="10" fill="url(#sunGold)" class="stroke-heavy"/>
+    <rect x="-125" y="-3" width="250" height="26" rx="5" fill="none" stroke="#1A202C" stroke-width="3" stroke-dasharray="6 6"/>
+    <use href="#sparkle" x="0" y="10" transform="scale(0.85)"/>
+  </g>
+</svg>
