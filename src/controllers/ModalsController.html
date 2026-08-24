@@ -2305,15 +2305,6 @@
       window.MapService = window.MapService || {};
       window.MapService.open = guardedOpen;
     }
-    // PR-A7 slice 2: deprecated compatibility alias — only the legacy
-    // DialogSavedLocation surface (scheduled for removal) still calls
-    // window.globalOpenMapView. All active callers use MapService.open.
-    // Delete this block with that dialog (docs/legacy-manifest.json).
-    if (typeof window.globalOpenMapView !== 'function') {
-      window.globalOpenMapView = function legacyGlobalOpenMapView(a1, a2, a3) {
-        return window.MapService.open(a1, a2, a3);
-      };
-    }
   })();
 
   // ═══════════════════════════════════════════════════════════════════════════

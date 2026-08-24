@@ -1251,11 +1251,11 @@
         if (typeof window.globalShowToast === 'function') window.globalShowToast('No favorites with valid coordinates to show on the map.', 'error');
         return;
       }
-      if (typeof window.parent.globalOpenMapView !== 'function') {
+      if (typeof window.parent.MapService.open !== 'function') {
         if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
         return;
       }
-      window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'My favorites' });
+      window.parent.MapService.open({ mode: 'multi', points: points, title: 'My favorites' });
       if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();
     };
 
@@ -1270,7 +1270,7 @@
      * @param {number} lon
      * @param {string} name - raw name; stored in a `data-bk-name` payload
      *   attribute (escaped with _attrHtml) so the delegated listener can
-     *   read it back and pass it to `globalOpenMapView`.
+      *   read it back and pass it to `MapService.open`.
      * @param {boolean} isProUser - when false, returns '' (button hidden)
      * @returns {string} the button HTML, or '' if the user isn't Pro
      */
@@ -2098,7 +2098,7 @@
           if (typeof window.globalShowToast === 'function') window.globalShowToast('No discovery results with valid coordinates.', 'error');
           return;
         }
-        if (typeof window.parent.globalOpenMapView !== 'function') {
+        if (typeof window.parent.MapService.open !== 'function') {
           if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
           return;
         }
@@ -2117,7 +2117,7 @@
         // mounted on the parent and survives. See the comment in
         // `_renderInAppMapBtn` for the iframe-setTimeout race
         // rationale.
-        window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'Discovery results' });
+        window.parent.MapService.open({ mode: 'multi', points: points, title: 'Discovery results' });
         if (typeof window.parent.globalCloseWebAppModal === 'function') {
           window.parent.closeTopmostModal();
         }
@@ -2675,8 +2675,8 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         // call, leaving the user staring at nothing. A direct
         // synchronous call matches the proven per-card 🌍 button
         // pattern (src/components/MapView.html expects this same call).
-        if (window.parent && typeof window.parent.globalOpenMapView === 'function') {
-          window.parent.globalOpenMapView(lat, lon, name);
+        if (window.parent && typeof window.parent.MapService.open === 'function') {
+          window.parent.MapService.open(lat, lon, name);
           // Close the saved dialog so the map modal isn't masked
           // by the dialog's overlay chrome. The map modal stays
           // open because it lives on its own #map-view-modal overlay.
@@ -3478,8 +3478,8 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           case 'save-discovery': if (A) A.globalSaveSelectedDiscovery(); break;
           case 'open-map-view': {
             e.stopPropagation();
-            if (window.parent && typeof window.parent.globalOpenMapView === 'function') {
-              window.parent.globalOpenMapView(ds.bkLat, ds.bkLon, ds.bkName);
+            if (window.parent && typeof window.parent.MapService.open === 'function') {
+              window.parent.MapService.open(ds.bkLat, ds.bkLon, ds.bkName);
             }
             if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();
             break;

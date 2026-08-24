@@ -85,7 +85,7 @@
       // src/presenters/PluginsPresenter.js:116 pattern (close; setTimeout(open, 60)) —
       // a synchronous close+open would land the map on top of a
       // dialog overlay that's still mid-fade for one frame.
-      return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView('${lat}', '${lon}', ${safeName}); if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();" title="View in app map (Pro)">\ud83d\uddfa\ud83d\uddfa</div>`;
+      return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.MapService.open('${lat}', '${lon}', ${safeName}); if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();" title="View in app map (Pro)">\ud83d\uddfa\ud83d\uddfa</div>`;
     };
   }
 

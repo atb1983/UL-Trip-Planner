@@ -258,7 +258,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
    *
    * This is the shared entry point for reference-location surfaces such as
    * Favourites and Discovery. It deliberately uses the Inspector navigation
-   * stack rather than the legacy globalOpenMapView modal, so the MapPanel can
+    * stack rather than the legacy map modal, so the MapPanel can
    * hydrate markers, frame all supplied points, and provide a working back
    * action. Returns false when the route or payload is unavailable.
    */
