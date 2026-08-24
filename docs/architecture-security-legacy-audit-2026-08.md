@@ -620,7 +620,7 @@ Tasks:
   | `SetLocationPicker.mjs`, `LocationInput.html`, `ModalsController.html`, `MapView.html` (system menu) | migrated (`MapService.open`) |
   | `DialogSavedLocation.html`, `savedLocationView.js` | deprecated alias only (surface scheduled for removal) |
 
-### PR-A8 — Legacy RPC inventory burn-down 🚧 (slice 1 landed 2026-08-10)
+### PR-A8 — Legacy RPC inventory burn-down 🚧 (slices 1–2 landed 2026-08-24)
 
 **Priority:** P1 server architecture  
 **Risk:** Medium/High 
@@ -641,7 +641,8 @@ Tasks:
 
 - **First migration ✅:** `getLunarForecastData` moved from the legacy inventory (status `missing` — only the `LunarPhasePresenter` OBJECT is mirrored onto context, never a bare `context.getLunarForecastData`, so the legacy dispatcher failed closed with METHOD_NOT_REGISTERED on every call) into a new domain handler `server/rpc/astro.js` (`ASTRO_METHODS`). The handler delegates to the same `LunarPhasePresenter` the `showLunarPhaseDialog` render bridge uses, preserving the `{ forecast, location, weatherMode }` result contract; wired into the `/api/rpc` dispatch chain before legacy; the inventory entry was deleted immediately (43 → 42 documented legacy methods); the completeness gate (`legacy.tests.js`) now includes `ASTRO_METHODS`; new `server/rpc/astro.tests.js` covers delegation, 1-arg/2-arg forms, and fail-closed behavior; `LunarForecastPanel._fetchLunarLocationData` now consumes the object shape (`data.forecast`) so location-aware moonrise/set finally renders.
 - **Remaining `missing` entries (all with live callers — migrate, don't de-allowlist):** `importGearBatch` + `importFullPackWizardLibrary` (gearClosetDialogs), `updateFavoriteNote` (DialogSavedLocation — scheduled for removal), `getIpLocation` (DialogSavedLocation — scheduled for removal), `getEnrichedRecentLocations` + `deleteRecentLocation` (RecentLocations).
-- **Next candidates:** gear-library read slices (`getGearLibraryFull`, `hasUserGearData`, `getCategoryValuesServer`, `invalidateGearCache`, `importGearBatch`), then location (`reverseGeocode`, `validateLocation`, `fetchNearbyLocations`, `getIpLocation`, `getEnrichedRecentLocations`, `deleteRecentLocation`).
+  - **Slice 2 evidence (landed 2026-08-24):** `getGearLibraryFull` + `invalidateGearCache` migrated out of the legacy VM-context bridge (`server/rpc/legacy.js`) into `server/rpc/gear-items.js` (the `removalTarget` named in the original roadmap). They now run as direct domain-handler calls that delegate to the boot-time `GearRepository` instance — identical behavior to the old `context[method]` bridges, including the defensive `[]` / `not available` fallbacks — instead of crossing the legacy dispatch boundary. The corresponding `context.getGearLibraryFull` / `context.invalidateGearCache` boot shims in `server.js` were removed (no direct callers existed outside the RPC path). The legacy inventory is now **41 documented methods**; `gear-items.tests.js` covers delegation + graceful degradation, and the completeness gate (legacy.tests.js) still asserts every allowlisted method is claimed by exactly one handler.
+  - **Next candidates:** gear-library read slices (`hasUserGearData`, `getCategoryValuesServer`, `importGearBatch`), then location (`reverseGeocode`, `validateLocation`, `fetchNearbyLocations`, `getIpLocation`, `getEnrichedRecentLocations`, `deleteRecentLocation`).
 
 ### PR-A9 — Retire request-time template evaluation
 
@@ -831,7 +832,7 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 6. PR-A5  DialogSavedLocation migration
 7. 🚧 PR-A7  map convergence (slices 1–2 landed 2026-08-10 — deep interface `mapLeaflet.openMap` + `MapService.open` named surface; `globalOpenMapView` reduced to a deprecated alias for the legacy DialogSavedLocation surface; fragment deletion pending)
 8. 🚧 PR-A6  retire the remaining legacy result-view orchestration (null-safe compatibility slice landed 2026-08-06)
-9. 🚧 PR-A8  legacy RPC burn-down (slice 1 landed 2026-08-10 — getLunarForecastData migrated to server/rpc/astro.js, 43 → 42 documented legacy methods, regression tests green)
+9. 🚧 PR-A8  legacy RPC burn-down (slices 1–2 landed 2026-08-24 — getLunarForecastData → server/rpc/astro.js; getGearLibraryFull + invalidateGearCache → server/rpc/gear-items.js; 41 documented legacy methods, regression tests green)
 10. PR-A9 request-time template evaluator retirement
 11. PR-A10 index-shell/GAS reduction
 12. PR-A12 browser/E2E release gate

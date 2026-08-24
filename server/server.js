@@ -578,17 +578,6 @@ async function startServer() {
   context.GearRepositoryInstance = gearRepository;      globalThis.GearRepositoryInstance = gearRepository;
       context.dao = { gear: gearRepository };
 
-  // Register invalidateGearCache RPC — clears the server-side gear
-  // cache for a specific sheet (or all sheets) after import/update.
-  // Used by GearDataImporter client-side to keep caches coherent.
-  context.invalidateGearCache = async function invalidateGearCache(sheetName) {
-    var repo = context.GearRepositoryInstance || globalThis.GearRepositoryInstance;
-    if (!repo || typeof repo.invalidateCache !== 'function') {
-      return { invalidated: false, reason: 'GearRepository not available' };
-    }
-    return repo.invalidateCache(sheetName);
-  };
-
     // Phase 18: Bridge a minimal `ServiceRegistry` onto the VM context.
     // Boot-crash chain that this fixes:
     //   1. GearLogicService.js is a CLASSIC SCRIPT (still on disk in its
@@ -1311,19 +1300,6 @@ try {
     //                 empty-data UI branch (no rows to render vs. hard error),
     //                 so a boot-time race or MDB transient doesn't strand the
     //                 user with a hard fail.
-    if (typeof context.getGearLibraryFull !== 'function') {
-      const getGearLibraryFull = async (..._args) => {
-        try {
-          if (!context.GearRepositoryInstance) return [];
-          return await context.GearRepositoryInstance.getGearLibraryFull(..._args);
-        } catch (e) {
-          console.warn('[Phase 33] getGearLibraryFull canonical-delegate failed, returning empty array:', e.message);
-          return [];
-        }
-      };
-      context.getGearLibraryFull = getGearLibraryFull;
-      globalThis.getGearLibraryFull = getGearLibraryFull;
-    }
 
     // 1) getLastUpdatedTimestamp — called from HTML templates via
     //    `<?!= getLastUpdatedTimestamp() ?>`. The original (GAS-time) impl
