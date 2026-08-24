@@ -4175,6 +4175,7 @@ function atShowSocialShareCard() {
 }
 
 var _atMoreDocHandler = null;
+var _atPluginToggledUnsub = null;
 function atWireHeaderMore(canvas) {
   if (!canvas) return;
   var moreBtn = canvas.querySelector('#at-trip-more-btn');
@@ -8209,6 +8210,15 @@ function globalUnmountActiveTripView() {
     document.removeEventListener('click', _atMoreDocHandler);
     _atMoreDocHandler = null;
   }
+  // Unregister the plugin:toggled listener to avoid leaking across view transitions.
+  if (_atPluginToggledUnsub) {
+    try { _atPluginToggledUnsub(); } catch (_) {}
+    _atPluginToggledUnsub = null;
+  }
+  // Clear the event bus so no orphaned widget listeners survive a view switch.
+  if (typeof window.globalAppEventBus === 'object' && typeof window.globalAppEventBus.clear === 'function') {
+    try { window.globalAppEventBus.clear(); } catch (_) {}
+  }
   // Clear the canvas.
   const canvas = document.getElementById('shell-canvas');
   if (canvas) canvas.innerHTML = '';
@@ -8334,7 +8344,7 @@ function atInit() {
     } catch (_) { /* best-effort — never break a plugin toggle */ }
   };
   if (window.globalAppEventBus && typeof window.globalAppEventBus.on === 'function') {
-    try { window.globalAppEventBus.on('plugin:toggled', _atReapplyPluginLayout); } catch (_) {}
+    try { _atPluginToggledUnsub = window.globalAppEventBus.on('plugin:toggled', _atReapplyPluginLayout); } catch (_) {}
   }
   if (typeof window.addEventListener === 'function') {
     try {

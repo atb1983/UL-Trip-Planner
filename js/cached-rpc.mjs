@@ -38,6 +38,10 @@
 
   var DEFAULT_TTL = 10800; // 3 hours (10800s)
   var OPTS_KEYS = ['forceRefresh', 'ttl'];
+  var PENDING_TIMEOUT = 30000;
+  if (typeof window !== 'undefined' && window.__cacheLogEnabled === undefined) {
+    window.__cacheLogEnabled = false;
+  }
 
   // ── In-flight request deduplication ───────────────────────────
   // When multiple callers request the same (method + params) concurrently,
@@ -78,6 +82,7 @@
   /** Extract a short caller label from the call stack (skip cachedRpc internals). */
   function _callerLabel() {
     var caller = '';
+    if (!window.__cacheLogEnabled) return caller;
     if (typeof new Error().stack !== 'string') return caller;
     var stack = new Error().stack;
     var lines = stack.split('\n');
@@ -222,6 +227,11 @@
     });
 
     _pending[dedupKey] = promise;
+    setTimeout(function () {
+      if (_pending[dedupKey] === promise) {
+        delete _pending[dedupKey];
+      }
+    }, PENDING_TIMEOUT);
     return promise;
   }
 

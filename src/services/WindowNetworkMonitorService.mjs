@@ -55,6 +55,7 @@ const DEFAULT_MODE = { allowMobileData: true };
 const FLUSH_INTERVAL_MS = 5000;
 const SAMPLE_INTERVAL_MS = 1000;
 const NETWORK_GATED_CODE = 'NETWORK_GATED';
+const MAX_BODY_READ_BYTES = 1048576; // 1 MiB — above this, use Content-Length or skip body read
 
 // Per-session in-memory totals (zeroed on stop/resetSession).
 const _session = {
@@ -253,10 +254,28 @@ function _installFetchHook() {
         // ASYNC clone — MUST NOT await before returning the original
         // response, else TTFB regresses and streaming breaks. The
         // duplicate body read happens off the caller's hot path.
+        // Gate large bodies: prefer Content-Length when present, otherwise
+        // skip the body read for responses > 1 MiB to avoid main-thread
+        // arrayBuffer() jank on image/file downloads.
         try {
-          const clone = response.clone();
-          clone.arrayBuffer().then(buf => _recordSample((buf && buf.byteLength) || 0, upBytes))
-                              .catch(() => _recordSample(0, upBytes));
+          var contentLength = 0;
+          var headers = response.headers;
+          if (headers && typeof headers.get === 'function') {
+            var rawLen = headers.get('Content-Length');
+            if (rawLen) {
+              var parsedLen = parseInt(rawLen, 10);
+              if (parsedLen > 0) contentLength = parsedLen;
+            }
+          }
+          if (contentLength > MAX_BODY_READ_BYTES) {
+            _recordSample(0, upBytes);
+          } else if (contentLength > 0) {
+            _recordSample(contentLength, upBytes);
+          } else {
+            const clone = response.clone();
+            clone.arrayBuffer().then(buf => _recordSample((buf && buf.byteLength) || 0, upBytes))
+                                .catch(() => _recordSample(0, upBytes));
+          }
         } catch (_) {
           // clone() synchronous throw (body locked by upstream path).
           // Mirror the async arrayBuffer-reject path so upBytes remains

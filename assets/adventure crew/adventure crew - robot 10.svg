@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Soft Baby Blue / Pearl White Chassis -->
+    <linearGradient id="childChassisGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+
+    <!-- Playful Yellow Propeller Beanie -->
+    <linearGradient id="beanieCapGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#EAB308"/>
+    </linearGradient>
+
+    <linearGradient id="propellerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="100%" stop-color="#DC2626"/>
+    </linearGradient>
+
+    <!-- Metal Bolt Hardware -->
+    <linearGradient id="metalAccents" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Screen Deep Dark Navy -->
+    <linearGradient id="childScreenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <!-- Ultra Bright Sparkly Cyan Eyes -->
+    <linearGradient id="cyanSparkleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Extra Soft Pink Chubby Cheeks -->
+    <radialGradient id="childBlushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <g id="child-robot-head" transform="translate(250, 275)">
+    <!-- Base Ambient Shadow -->
+    <ellipse cx="0" cy="175" rx="145" ry="16" fill="#0F172A" opacity="0.12"/>
+
+    <!-- Left Wobbly Spring Antenna -->
+    <g id="spring-antenna-left" transform="translate(-75, -80)">
+      <path d="M 0 0 Q -15 -20 0 -35 Q -20 -50 -5 -70" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="-5" cy="-75" r="14" fill="url(#cyanSparkleGrad)" class="stroke-mid"/>
+      <circle cx="-8" cy="-78" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Right Wobbly Spring Antenna -->
+    <g id="spring-antenna-right" transform="translate(75, -80)">
+      <path d="M 0 0 Q 15 -20 0 -35 Q 20 -50 5 -70" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="5" cy="-75" r="14" fill="url(#cyanSparkleGrad)" class="stroke-mid"/>
+      <circle cx="2" cy="-78" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Little Propeller Beanie Center Piece -->
+    <g id="propeller-beanie" transform="translate(0, -95)">
+      <!-- Mini Yellow Cap Base -->
+      <path d="M -32 0 Q 0 -18 32 0 Z" fill="url(#beanieCapGrad)" class="stroke-mid"/>
+      <!-- Pin Spindle -->
+      <line x1="0" y1="-8" x2="0" y2="-32" class="stroke-bold"/>
+      <!-- Spinning Red Propeller Blades -->
+      <ellipse cx="-24" cy="-32" rx="20" ry="7" fill="url(#propellerGrad)" class="stroke-mid" transform="rotate(-10 -24 -32)"/>
+      <ellipse cx="24" cy="-32" rx="20" ry="7" fill="url(#propellerGrad)" class="stroke-mid" transform="rotate(10 24 -32)"/>
+      <circle cx="0" cy="-32" r="6" fill="#FEF08A" class="stroke-thin"/>
+    </g>
+
+    <!-- Side Little Bolt Ears -->
+    <rect x="-182" y="-30" width="26" height="60" rx="10" fill="url(#metalAccents)" class="stroke-bold"/>
+    <rect x="156" y="-30" width="26" height="60" rx="10" fill="url(#metalAccents)" class="stroke-bold"/>
+
+    <!-- Chubby Head Chassis -->
+    <rect x="-165" y="-85" width="330" height="245" rx="88" fill="url(#childChassisGrad)" class="stroke-bold"/>
+    <path d="M -110 -58 Q 0 -76 110 -58" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+
+    <!-- Big Wide Visor Screen -->
+    <rect x="-132" y="-50" width="264" height="175" rx="58" fill="url(#childScreenGrad)" class="stroke-mid"/>
+    <path d="M -90 -30 Q 0 -44 90 -30" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.18"/>
+
+    <!-- Huge Sparkly Anime/Child Eyes -->
+    <g id="child-eye-left">
+      <ellipse cx="-64" cy="18" rx="30" ry="36" fill="url(#cyanSparkleGrad)"/>
+      <circle cx="-74" cy="4" r="12" fill="#FFFFFF"/>
+      <circle cx="-52" cy="34" r="6" fill="#FFFFFF"/>
+      <circle cx="-70" cy="36" r="3" fill="#FFFFFF" opacity="0.8"/>
+    </g>
+
+    <g id="child-eye-right">
+      <ellipse cx="64" cy="18" rx="30" ry="36" fill="url(#cyanSparkleGrad)"/>
+      <circle cx="54" cy="4" r="12" fill="#FFFFFF"/>
+      <circle cx="76" cy="34" r="6" fill="#FFFFFF"/>
+      <circle cx="58" cy="36" r="3" fill="#FFFFFF" opacity="0.8"/>
+    </g>
+
+    <!-- Big Chubby Cheerful Blushes -->
+    <ellipse cx="-98" cy="62" rx="16" ry="9" fill="url(#childBlushGlow)" opacity="0.95"/>
+    <ellipse cx="98" cy="62" rx="16" ry="9" fill="url(#childBlushGlow)" opacity="0.95"/>
+
+    <!-- Playful Open-Mouth Happy Smile -->
+    <g id="child-smile" transform="translate(0, 60)">
+      <path d="M -18 0 Q 0 28 18 0 Z" fill="#38BDF8" class="stroke-thin"/>
+      <!-- Tiny Tongue -->
+      <path d="M -8 10 Q 0 24 8 10 Z" fill="#FB7185"/>
+    </g>
+  </g>
+</svg>

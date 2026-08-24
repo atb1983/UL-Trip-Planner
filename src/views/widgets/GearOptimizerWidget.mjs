@@ -502,15 +502,17 @@
       if (typeof window !== 'undefined') {
         if (!_gowDocWired) {
           _gowDocWired = true;
-          window.addEventListener('storage', function (e) {
+          _gowStorageHandler = function (e) {
             if (e && e.key && (e.key.indexOf('td_gear') === 0 ||
                 e.key.indexOf('trip_dialed_master_gear') === 0)) {
               _refresh(_gowCurrentSlot);
             }
-          });
-          window.addEventListener('td:gear-closet-changed', function () {
+          };
+          _gowClosetHandler = function () {
             _refresh(_gowCurrentSlot);
-          });
+          };
+          window.addEventListener('storage', _gowStorageHandler);
+          window.addEventListener('td:gear-closet-changed', _gowClosetHandler);
         }
         _gowCurrentSlot = slotEl;
       }
@@ -524,10 +526,25 @@
       // Each individual slot just clears its DOM.
       slotEl.innerHTML = '';
     } catch (_) { /* best-effort */ }
+    // Remove global listeners if this was the last mount.
+    if (_gowDocWired && typeof window !== 'undefined') {
+      if (_gowStorageHandler) {
+        try { window.removeEventListener('storage', _gowStorageHandler); } catch (_) {}
+      }
+      if (_gowClosetHandler) {
+        try { window.removeEventListener('td:gear-closet-changed', _gowClosetHandler); } catch (_) {}
+      }
+      _gowDocWired = false;
+      _gowStorageHandler = null;
+      _gowClosetHandler = null;
+    }
+    _gowCurrentSlot = null;
   }
 
   var _gowDocWired = false;
   var _gowCurrentSlot = null;
+  var _gowStorageHandler = null;
+  var _gowClosetHandler = null;
 
   // ═══ Window attachment (sanctioned pattern — TripPrepWidget/HydrationTracker) ═
   if (typeof window !== 'undefined') {

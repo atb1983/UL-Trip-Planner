@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%">
+  <defs>
+    <!-- Shading & Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EDF2F7"/>
+      <stop offset="100%" stop-color="#CBD5E0"/>
+    </linearGradient>
+
+    <linearGradient id="darkMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#718096"/>
+      <stop offset="100%" stop-color="#4A5568"/>
+    </linearGradient>
+
+    <linearGradient id="screenDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1A202C"/>
+      <stop offset="100%" stop-color="#2D3748"/>
+    </linearGradient>
+
+    <linearGradient id="cyanGaze" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00F2FE"/>
+      <stop offset="100%" stop-color="#4FACFE"/>
+    </linearGradient>
+
+    <linearGradient id="parchment" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+
+    <linearGradient id="leatherCover" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#92400E"/>
+      <stop offset="100%" stop-color="#78350F"/>
+    </linearGradient>
+
+    <linearGradient id="brassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <linearGradient id="tealBook" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#115E59"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .stroke-heavy { stroke: #1E293B; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid { stroke: #1E293B; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-fine { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= BACKGROUND: MAP & VINTAGE COMPASS ================= -->
+  <g id="journal-backdrop">
+    <!-- Unfolded Map Sheet -->
+    <path d="M 120 170 L 210 145 L 300 165 L 390 145 L 480 170 L 470 380 L 390 355 L 300 375 L 210 355 L 130 380 Z" 
+          fill="url(#parchment)" class="stroke-mid"/>
+    
+    <!-- Map Crease Lines -->
+    <line x1="210" y1="145" x2="210" y2="355" stroke="#D97706" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <line x1="300" y1="165" x2="300" y2="375" stroke="#D97706" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <line x1="390" y1="145" x2="390" y2="355" stroke="#D97706" stroke-width="2.5" stroke-dasharray="6 6"/>
+
+    <!-- Map Topo / Trail Lines -->
+    <path d="M 150 200 Q 180 230 160 270 Q 140 310 170 340" fill="none" stroke="#D97706" stroke-width="3" stroke-dasharray="4 6"/>
+    <path d="M 430 190 Q 460 220 440 260 Q 420 300 450 330" fill="none" stroke="#D97706" stroke-width="3" stroke-dasharray="4 6"/>
+
+    <!-- Map Route Waypoint 'X' -->
+    <path d="M 160 240 L 175 255 M 175 240 L 160 255" stroke="#DC2626" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Large Navigational Compass Ring (Left) -->
+    <g id="compass-dial" transform="translate(130, 240)">
+      <circle cx="0" cy="0" r="48" fill="url(#brassGrad)" class="stroke-mid"/>
+      <circle cx="0" cy="0" r="38" fill="#FEF3C7" class="stroke-fine"/>
+      <!-- Compass Star Needle -->
+      <polygon points="0,-32 7,0 0,6 -7,0" fill="#DC2626"/>
+      <polygon points="0,32 7,0 0,-6 -7,0" fill="#4B5563"/>
+      <circle cx="0" cy="0" r="4" fill="#1E293B"/>
+    </g>
+
+    <!-- Brass Astrolabe / Protractor Arc (Right) -->
+    <g id="protractor-dial" transform="translate(470, 240)">
+      <circle cx="0" cy="0" r="48" fill="url(#brassGrad)" class="stroke-mid"/>
+      <circle cx="0" cy="0" r="38" fill="#FEF3C7" class="stroke-fine"/>
+      <!-- Degree Markings -->
+      <line x1="0" y1="-38" x2="0" y2="-28" stroke="#1E293B" stroke-width="3"/>
+      <line x1="0" y1="38" x2="0" y2="28" stroke="#1E293B" stroke-width="3"/>
+      <line x1="-38" y1="0" x2="-28" y2="0" stroke="#1E293B" stroke-width="3"/>
+      <line x1="38" y1="0" x2="28" y2="0" stroke="#1E293B" stroke-width="3"/>
+      <!-- Small Compass Needle -->
+      <polygon points="0,-28 5,0 -5,0" fill="#DC2626"/>
+      <polygon points="0,28 5,0 -5,0" fill="#4B5563"/>
+      <circle cx="0" cy="0" r="3" fill="#1E293B"/>
+    </g>
+
+    <!-- Vintage Fountain Pen (Tucked behind, Top-Right) -->
+    <g id="fountain-pen" transform="translate(425, 75) rotate(40)">
+      <rect x="-8" y="0" width="16" height="85" rx="3" fill="url(#tealBook)" class="stroke-fine"/>
+      <rect x="-9" y="30" width="18" height="6" rx="2" fill="url(#brassGrad)" class="stroke-fine"/>
+      <polygon points="-7,85 7,85 0,115" fill="url(#brassGrad)" class="stroke-fine"/>
+      <line x1="0" y1="92" x2="0" y2="108" stroke="#1E293B" stroke-width="2"/>
+    </g>
+
+    <!-- Classical Dip Feather Quill (Top-Left) -->
+    <g id="quill-pen" transform="translate(175, 75) rotate(-35)">
+      <path d="M 0 110 Q -25 45 -5 0 Q 20 40 0 110 Z" fill="#F8FAFC" class="stroke-mid"/>
+      <line x1="0" y1="110" x2="-2" y2="10" class="stroke-fine" stroke="#CBD5E0"/>
+      <polygon points="-2,110 2,110 0,125" fill="url(#brassGrad)" class="stroke-fine"/>
+    </g>
+  </g>
+
+  <!-- ================= ROBOT CHARACTER ================= -->
+  <g id="robot-chronicler">
+    <!-- Side Head Bolts -->
+    <rect x="180" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+    <rect x="400" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Antenna with Nib Finial -->
+    <line x1="300" y1="130" x2="300" y2="85" class="stroke-heavy"/>
+    <polygon points="293,85 307,85 300,65" fill="url(#brassGrad)" class="stroke-mid"/>
+    <circle cx="300" cy="78" r="2.5" fill="#1E293B"/>
+
+    <!-- Arms -->
+    <path d="M 210 350 Q 180 375 190 405 Q 200 425 220 395" fill="url(#bodyGrad)" class="stroke-mid"/>
+    <path d="M 390 350 Q 420 375 410 405 Q 400 425 380 395" fill="url(#bodyGrad)" class="stroke-mid"/>
+
+    <!-- Torso Body -->
+    <rect x="220" y="325" width="160" height="115" rx="28" fill="url(#bodyGrad)" class="stroke-heavy"/>
+
+    <!-- Chest Screen with Bookmark / Journal Icon -->
+    <rect x="250" y="348" width="100" height="60" rx="16" fill="url(#screenDark)" class="stroke-fine"/>
+    <path d="M 285 360 L 315 360 L 315 398 L 300 388 L 285 398 Z" fill="url(#brassGrad)" class="stroke-fine"/>
+
+    <!-- Neck Connector -->
+    <rect x="275" y="305" width="50" height="25" rx="6" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Head Shell -->
+    <rect x="195" y="130" width="210" height="180" rx="50" fill="url(#bodyGrad)" class="stroke-heavy"/>
+    <path d="M 225 150 Q 300 138 375 150" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- Face Screen -->
+    <rect x="215" y="155" width="170" height="130" rx="35" fill="url(#screenDark)" class="stroke-mid"/>
+
+    <!-- Left Eye -->
+    <g id="left-eye">
+      <ellipse cx="260" cy="215" rx="22" ry="26" fill="url(#cyanGaze)"/>
+      <circle cx="252" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="268" cy="226" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Right Eye -->
+    <g id="right-eye">
+      <ellipse cx="340" cy="215" rx="22" ry="26" fill="url(#cyanGaze)"/>
+      <circle cx="332" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="348" cy="226" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Cheeks (Blush) -->
+    <ellipse cx="236" cy="248" rx="8" ry="4" fill="#FC8181" opacity="0.8"/>
+    <ellipse cx="364" cy="248" rx="8" ry="4" fill="#FC8181" opacity="0.8"/>
+
+    <!-- Smile -->
+    <path d="M 288 246 Q 300 256 312 246" fill="none" stroke="#00F2FE" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= FOREGROUND: OPEN JOURNAL & STACKED BOOKS ================= -->
+  <g id="open-journal-stack" transform="translate(0, 40)">
+    <!-- Base Closed Book (Bottom of stack) -->
+    <rect x="160" y="445" width="280" height="35" rx="8" fill="url(#leatherCover)" class="stroke-heavy"/>
+    <rect x="180" y="452" width="250" height="20" fill="#FEF3C7" class="stroke-fine"/>
+    <line x1="220" y1="452" x2="220" y2="472" stroke="#1E293B" stroke-width="3"/>
+
+    <!-- Open Field Journal Spread -->
+    <!-- Cover Base -->
+    <path d="M 140 435 Q 300 450 460 435 L 465 425 Q 300 440 135 425 Z" fill="url(#tealBook)" class="stroke-mid"/>
+
+    <!-- Left Open Page -->
+    <path d="M 145 425 Q 220 415 295 428 L 295 385 Q 220 372 145 382 Z" fill="url(#parchment)" class="stroke-mid"/>
+    <!-- Page Text Lines (Left) -->
+    <line x1="165" y1="392" x2="275" y2="397" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="165" y1="403" x2="275" y2="408" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="165" y1="414" x2="245" y2="419" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Right Open Page -->
+    <path d="M 455 425 Q 380 415 305 428 L 305 385 Q 380 372 455 382 Z" fill="url(#parchment)" class="stroke-mid"/>
+    <!-- Page Text Lines & Sketch (Right) -->
+    <line x1="325" y1="397" x2="435" y2="392" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="325" y1="408" x2="435" y2="403" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+    <polygon points="380,414 395,420 365,420" fill="none" stroke="#D97706" stroke-width="2"/>
+
+    <!-- Center Spine Binding & Bookmark Ribbon -->
+    <line x1="300" y1="380" x2="300" y2="432" stroke="#1E293B" stroke-width="4"/>
+    <path d="M 300 430 Q 305 460 325 470 L 335 460 L 320 450" fill="#DC2626" class="stroke-fine"/>
+  </g>
+</svg>

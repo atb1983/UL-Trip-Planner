@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%">
+  <defs>
+    <!-- Shading & Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EDF2F7"/>
+      <stop offset="100%" stop-color="#CBD5E0"/>
+    </linearGradient>
+
+    <linearGradient id="darkMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#718096"/>
+      <stop offset="100%" stop-color="#4A5568"/>
+    </linearGradient>
+
+    <linearGradient id="screenDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1A202C"/>
+      <stop offset="100%" stop-color="#2D3748"/>
+    </linearGradient>
+
+    <linearGradient id="cyanGaze" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00F2FE"/>
+      <stop offset="100%" stop-color="#4FACFE"/>
+    </linearGradient>
+
+    <linearGradient id="importGreen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+
+    <linearGradient id="folderBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+
+    <linearGradient id="dataTray" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+
+    <!-- Data Packet Template -->
+    <g id="data-packet">
+      <rect x="-10" y="-5" width="20" height="10" rx="3" fill="#38BDF8" stroke="#1A202C" stroke-width="2"/>
+    </g>
+  </defs>
+
+  <style>
+    .stroke-heavy { stroke: #1A202C; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid { stroke: #1A202C; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-fine { stroke: #1A202C; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= BACKGROUND: DATA STREAM, SYNC ARCS & INGESTION ================= -->
+  <g id="data-import-backdrop">
+    <!-- Outer Ingestion Data Circuit Orbit -->
+    <circle cx="300" cy="270" r="185" fill="none" stroke="#60A5FA" stroke-width="12" opacity="0.25"/>
+    <circle cx="300" cy="270" r="185" fill="none" stroke="#1A202C" stroke-width="4.5" stroke-dasharray="12 18"/>
+
+    <!-- Left Data Inflow Pipe / Curved Arrow Stream -->
+    <path d="M 120 180 C 90 280 140 400 220 440" fill="none" stroke="url(#importGreen)" stroke-width="8" stroke-linecap="round"/>
+    <polygon points="230,443 212,430 222,450" fill="#22C55E"/>
+
+    <!-- Right Data Inflow Pipe / Curved Arrow Stream -->
+    <path d="M 480 180 C 510 280 460 400 380 440" fill="none" stroke="url(#importGreen)" stroke-width="8" stroke-linecap="round"/>
+    <polygon points="370,443 388,430 378,450" fill="#22C55E"/>
+
+    <!-- Top Floating Cloud / Source Data Server -->
+    <g id="cloud-source" transform="translate(300, 75)">
+      <!-- Cloud Body -->
+      <path d="M -45 10 C -55 10 -60 0 -50 -10 C -50 -25 -30 -30 -20 -20 C -10 -35 20 -35 30 -20 C 45 -30 60 -15 55 0 C 65 10 55 20 40 20 L -40 20 Z" 
+            fill="#EDF2F7" class="stroke-mid"/>
+      <!-- Download / Import Arrow from Cloud -->
+      <path d="M 0 5 L 0 35 M -10 25 L 0 35 L 10 25" stroke="url(#importGreen)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Floating Document File Cards (Left & Right) -->
+    <!-- Left Document / JSON / CSV Card -->
+    <g id="file-card-left" transform="translate(130, 240) rotate(-15)">
+      <rect x="-24" y="-32" width="48" height="64" rx="6" fill="#FFFFFF" class="stroke-mid"/>
+      <path d="M 10 -32 L 24 -18 L 10 -18 Z" fill="url(#folderBlue)" class="stroke-fine"/>
+      <line x1="-14" y1="-12" x2="12" y2="-12" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+      <line x1="-14" y1="0" x2="14" y2="0" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+      <line x1="-14" y1="12" x2="4" y2="12" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+    </g>
+
+    <!-- Right Database / Disk Cylinder -->
+    <g id="database-right" transform="translate(470, 240) rotate(15)">
+      <rect x="-22" y="-20" width="44" height="46" fill="url(#folderBlue)" class="stroke-mid"/>
+      <ellipse cx="0" cy="-20" rx="22" ry="10" fill="#93C5FD" class="stroke-mid"/>
+      <ellipse cx="0" cy="0" rx="22" ry="10" fill="none" stroke="#1A202C" stroke-width="4"/>
+      <ellipse cx="0" cy="24" rx="22" ry="10" fill="url(#folderBlue)" class="stroke-mid"/>
+      <circle cx="-10" cy="12" r="2.5" fill="#4ADE80"/>
+      <circle cx="-10" cy="-8" r="2.5" fill="#4ADE80"/>
+    </g>
+
+    <!-- Floating Data Bits -->
+    <use href="#data-packet" x="140" y="140" transform="rotate(25 140 140)"/>
+    <use href="#data-packet" x="460" y="140" transform="rotate(-25 460 140)"/>
+    <circle cx="100" cy="320" r="5" fill="#22C55E"/>
+    <circle cx="500" cy="320" r="5" fill="#22C55E"/>
+  </g>
+
+  <!-- ================= ROBOT CHARACTER ================= -->
+  <g id="robot-importer">
+    <!-- Side Head Hardware -->
+    <rect x="180" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+    <rect x="400" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Antenna Receiver with Downward Inflow Pulse -->
+    <line x1="300" y1="130" x2="300" y2="90" class="stroke-heavy"/>
+    <circle cx="300" cy="85" r="14" fill="url(#importGreen)" class="stroke-mid"/>
+    <circle cx="295" cy="80" r="4" fill="#FFFFFF"/>
+
+    <!-- Left Arm Resting / Holding Base -->
+    <g id="left-arm">
+      <path d="M 210 350 Q 175 375 190 410 Q 205 430 220 400" fill="url(#bodyGrad)" class="stroke-mid"/>
+      <circle cx="190" cy="415" r="10" fill="url(#darkMetal)" class="stroke-mid"/>
+    </g>
+
+    <!-- Right Arm Resting / Holding Base -->
+    <g id="right-arm">
+      <path d="M 390 350 Q 425 375 410 410 Q 395 430 380 400" fill="url(#bodyGrad)" class="stroke-mid"/>
+      <circle cx="410" cy="415" r="10" fill="url(#darkMetal)" class="stroke-mid"/>
+    </g>
+
+    <!-- Torso Body -->
+    <rect x="220" y="325" width="160" height="115" rx="28" fill="url(#bodyGrad)" class="stroke-heavy"/>
+
+    <!-- Chest Screen with Dynamic Download Progress Bar & Down-Arrow -->
+    <rect x="250" y="348" width="100" height="60" rx="16" fill="url(#screenDark)" class="stroke-fine"/>
+    
+    <!-- Big Glowing Downward Import Arrow inside screen -->
+    <path d="M 300 358 L 300 384 M 290 374 L 300 384 L 310 374" 
+          stroke="url(#importGreen)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    
+    <!-- Mini Progress Track inside screen -->
+    <rect x="268" y="394" width="64" height="6" rx="3" fill="#334155"/>
+    <rect x="268" y="394" width="45" height="6" rx="3" fill="url(#importGreen)"/>
+
+    <!-- Neck Assembly -->
+    <rect x="275" y="305" width="50" height="25" rx="6" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Head Box -->
+    <rect x="195" y="130" width="210" height="180" rx="50" fill="url(#bodyGrad)" class="stroke-heavy"/>
+    <!-- Head Glass Highlight -->
+    <path d="M 225 150 Q 300 138 375 150" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- Dark Face Display -->
+    <rect x="215" y="155" width="170" height="130" rx="35" fill="url(#screenDark)" class="stroke-mid"/>
+
+    <!-- Left Eye -->
+    <g id="left-eye">
+      <ellipse cx="260" cy="215" rx="22" ry="26" fill="url(#cyanGaze)"/>
+      <circle cx="252" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="268" cy="226" r="3.5" fill="#FFFFFF"/>
+    </g>
+    
+    <!-- Right Eye -->
+    <g id="right-eye">
+      <ellipse cx="340" cy="215" rx="22" ry="26" fill="url(#cyanGaze)"/>
+      <circle cx="332" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="348" cy="226" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Cheeks (Blush) -->
+    <ellipse cx="236" cy="248" rx="9" ry="5" fill="#38BDF8" opacity="0.5"/>
+    <ellipse cx="364" cy="248" rx="9" ry="5" fill="#38BDF8" opacity="0.5"/>
+
+    <!-- Happy Smile -->
+    <path d="M 284 245 Q 300 260 316 245" fill="none" stroke="#00F2FE" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= FOREGROUND: DATA INTAKE TRAY / RECEPTACLE ================= -->
+  <g id="intake-tray-foreground" transform="translate(300, 465)">
+    <!-- Base Tray Bracket -->
+    <path d="M -110 -15 L -80 15 L 80 15 L 110 -15" fill="none" stroke="url(#dataTray)" stroke-width="14" class="stroke-heavy"/>
+    <rect x="-70" y="5" width="140" height="14" rx="4" fill="url(#importGreen)" class="stroke-fine"/>
+
+    <!-- Download Arrow Into Tray Center -->
+    <g transform="translate(0, -10)">
+      <circle cx="0" cy="0" r="18" fill="url(#screenDark)" class="stroke-mid"/>
+      <path d="M 0 -8 L 0 8 M -6 2 L 0 8 L 6 2" stroke="url(#importGreen)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

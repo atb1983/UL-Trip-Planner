@@ -86,6 +86,76 @@ function canonicalRepoPath(value, projectRoot) {
   return path.relative(resolvedRoot, path.resolve(resolvedRoot, value)).replaceAll('\\', '/');
 }
 
+// ---------------------------------------------------------------------------
+// Live dependency reference scan (PR-A2: removed-entry reappearance check)
+// ---------------------------------------------------------------------------
+// Walks the source tree (not docs/tests/generated output) and collects every
+// `include('X')`, `import ... 'X'`, and `require('X')` target. A removed
+// manifest path that still appears here is a regression: the legacy surface
+// was supposedly retired, yet a file still depends on it.
+const REF_SCAN_DIRS = ['src', 'js', 'server', 'Utils'];
+const REF_SCAN_SKIP = new Set(['node_modules', '.git', 'public', 'dist', '.kilo', 'mobile', 'desktop', '.next', 'tmp', 'build']);
+const INCLUDE_TARGET_RE = /<\?!= include\(['"]([^'"]+)['"]\)/g;
+const IMPORT_TARGET_RE = /\bimport\s+(?:[^;]*?\s+from\s+)?['"]([^'"]+)['"]/g;
+const REQUIRE_TARGET_RE = /\brequire\(\s*['"]([^'"]+)['"]\s*\)/g;
+
+function collectReferencedTargets(projectRoot) {
+  const raw = new Set();
+  for (const dir of REF_SCAN_DIRS.map((d) => path.join(projectRoot, d))) {
+    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) walkReferenced(dir, raw);
+  }
+  return raw;
+}
+
+function walkReferenced(dir, raw) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (REF_SCAN_SKIP.has(e.name)) continue;
+      walkReferenced(full, raw);
+    } else if (e.isFile() && /\.(js|mjs|html)$/.test(e.name)) {
+      let content;
+      try {
+        content = fs.readFileSync(full, 'utf8');
+      } catch {
+        continue;
+      }
+      for (const m of content.matchAll(INCLUDE_TARGET_RE)) raw.add(m[1]);
+      for (const m of content.matchAll(IMPORT_TARGET_RE)) raw.add(m[1]);
+      for (const m of content.matchAll(REQUIRE_TARGET_RE)) raw.add(m[1]);
+    }
+  }
+}
+
+/**
+ * Pure reappearance check. Returns violations for any removed entry whose path
+ * still shows up as a live dependency target (exact path or path-without-ext).
+ * @param {Array<object>} removed
+ * @param {Set<string>} referenced  raw include/import/require targets
+ * @returns {string[]}
+ */
+export function detectReappearance(removed, referenced) {
+  const errors = [];
+  const referencedNoExt = new Set([...referenced].map((t) => t.replace(/\.(html|mjs|js)$/i, '')));
+  for (const [index, entry] of removed.entries()) {
+    if (!isPlainObject(entry)) continue;
+    const p = entry.path;
+    if (typeof p !== 'string' || p.trim() === '') continue;
+    const pNorm = p.replaceAll('\\', '/');
+    const pNoExt = pNorm.replace(/\.(html|mjs|js)$/i, '');
+    if (referenced.has(pNorm) || referencedNoExt.has(pNoExt)) {
+      errors.push(`removed[${index}]: removed path reappears as a live dependency reference: ${p}`);
+    }
+  }
+  return errors;
+}
+
 /**
  * Read the build declarations rather than trusting the manifest to describe
  * them correctly. The two build pipelines intentionally share these source /

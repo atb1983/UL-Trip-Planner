@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Blue Chassis Gradients -->
+    <linearGradient id="petBlueGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#93C5FD"/>
+      <stop offset="45%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+
+    <linearGradient id="petDarkBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E40AF"/>
+    </linearGradient>
+
+    <!-- Metal Bolt Hardware -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <!-- Screen Face Visor -->
+    <linearGradient id="petScreenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Collar Band -->
+    <linearGradient id="collarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <g id="pet-robot-blue" transform="translate(250, 240)">
+    <!-- Ground Shadow -->
+    <ellipse cx="0" cy="225" rx="145" ry="18" fill="#0F172A" opacity="0.2"/>
+
+    <!-- Tail Antenna (Wagging) -->
+    <g id="tail" transform="translate(105, 120) rotate(25)">
+      <path d="M 0 0 Q 45 -30 35 -75" fill="none" class="stroke-bold"/>
+      <circle cx="35" cy="-80" r="13" fill="url(#glowCyan)" class="stroke-mid"/>
+      <circle cx="31" cy="-84" r="3.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Back Paws / Feet -->
+    <g id="back-paws">
+      <ellipse cx="-95" cy="205" rx="28" ry="18" fill="url(#petDarkBlue)" class="stroke-bold"/>
+      <ellipse cx="95" cy="205" rx="28" ry="18" fill="url(#petDarkBlue)" class="stroke-bold"/>
+    </g>
+
+    <!-- Rounded Chubby Pet Body -->
+    <g id="body">
+      <ellipse cx="0" cy="140" rx="105" ry="85" fill="url(#petBlueGrad)" class="stroke-bold"/>
+      <path d="M -60 100 Q 0 85 60 100" fill="none" stroke="#BFDBFE" stroke-width="6" stroke-linecap="round"/>
+
+      <!-- Belly Screen -->
+      <ellipse cx="0" cy="148" rx="60" ry="46" fill="url(#petScreenGrad)" class="stroke-mid"/>
+      <!-- Glowing Paw Print Icon on Belly -->
+      <g id="belly-paw" transform="translate(0, 150) scale(0.85)">
+        <ellipse cx="0" cy="4" rx="14" ry="11" fill="url(#glowCyan)"/>
+        <circle cx="-13" cy="-11" r="5" fill="url(#glowCyan)"/>
+        <circle cx="-5" cy="-17" r="5" fill="url(#glowCyan)"/>
+        <circle cx="5" cy="-17" r="5" fill="url(#glowCyan)"/>
+        <circle cx="13" cy="-11" r="5" fill="url(#glowCyan)"/>
+      </g>
+    </g>
+
+    <!-- Front Paws -->
+    <g id="front-paws">
+      <ellipse cx="-42" cy="214" rx="24" ry="16" fill="url(#petBlueGrad)" class="stroke-bold"/>
+      <circle cx="-42" cy="218" r="4" fill="url(#glowCyan)"/>
+      <ellipse cx="42" cy="214" rx="24" ry="16" fill="url(#petBlueGrad)" class="stroke-bold"/>
+      <circle cx="42" cy="218" r="4" fill="url(#glowCyan)"/>
+    </g>
+
+    <!-- Tech Collar & Bell Tag -->
+    <g id="collar">
+      <rect x="-65" y="42" width="130" height="18" rx="9" fill="url(#collarGrad)" class="stroke-mid"/>
+      <!-- Collar Tag -->
+      <circle cx="0" cy="64" r="10" fill="url(#glowCyan)" class="stroke-thin"/>
+      <circle cx="-2" cy="62" r="2.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Floppy Robot Pup Ears -->
+    <!-- Left Ear -->
+    <g id="ear-left" transform="translate(-95, -75) rotate(-22)">
+      <rect x="-18" y="0" width="36" height="85" rx="18" fill="url(#petDarkBlue)" class="stroke-bold"/>
+      <circle cx="0" cy="18" r="7" fill="url(#metalJoint)" class="stroke-thin"/>
+      <rect x="-8" y="40" width="16" height="30" rx="8" fill="url(#glowCyan)"/>
+    </g>
+
+    <!-- Right Ear -->
+    <g id="ear-right" transform="translate(95, -75) rotate(22)">
+      <rect x="-18" y="0" width="36" height="85" rx="18" fill="url(#petDarkBlue)" class="stroke-bold"/>
+      <circle cx="0" cy="18" r="7" fill="url(#metalJoint)" class="stroke-thin"/>
+      <rect x="-8" y="40" width="16" height="30" rx="8" fill="url(#glowCyan)"/>
+    </g>
+
+    <!-- Pet Robot Head -->
+    <g id="head">
+      <!-- Head Top Antenna -->
+      <line x1="0" y1="-80" x2="0" y2="-120" class="stroke-bold"/>
+      <circle cx="0" cy="-126" r="14" fill="url(#glowCyan)" class="stroke-mid"/>
+      <circle cx="-4" cy="-130" r="3.5" fill="#FFFFFF"/>
+
+      <!-- Outer Head Shell -->
+      <rect x="-120" y="-80" width="240" height="175" rx="65" fill="url(#petBlueGrad)" class="stroke-bold"/>
+      <path d="M -75 -58 Q 0 -72 75 -58" fill="none" stroke="#BFDBFE" stroke-width="6" stroke-linecap="round"/>
+
+      <!-- Visor Screen -->
+      <rect x="-96" y="-55" width="192" height="130" rx="42" fill="url(#petScreenGrad)" class="stroke-mid"/>
+
+      <!-- Expressive Puppy Eyes -->
+      <g id="eye-left">
+        <ellipse cx="-45" cy="-2" rx="22" ry="26" fill="url(#glowCyan)"/>
+        <circle cx="-52" cy="-10" r="8" fill="#FFFFFF"/>
+        <circle cx="-37" cy="10" r="3.5" fill="#FFFFFF"/>
+      </g>
+
+      <g id="eye-right">
+        <ellipse cx="45" cy="-2" rx="22" ry="26" fill="url(#glowCyan)"/>
+        <circle cx="38" cy="-10" r="8" fill="#FFFFFF"/>
+        <circle cx="53" cy="10" r="3.5" fill="#FFFFFF"/>
+      </g>
+
+      <!-- Cute Puppy Nose -->
+      <ellipse cx="0" cy="30" rx="8" ry="5.5" fill="url(#glowCyan)"/>
+
+      <!-- Blushes -->
+      <ellipse cx="-70" cy="32" rx="10" ry="5.5" fill="#F87171" opacity="0.9"/>
+      <ellipse cx="70" cy="32" rx="10" ry="5.5" fill="#F87171" opacity="0.9"/>
+
+      <!-- Pet Puppy Curved Mouth -->
+      <path d="M -16 42 Q -8 52 0 44 Q 8 52 16 42" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

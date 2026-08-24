@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="100%" height="100%">
+  <defs>
+    <!-- Full Height Sky Gradient -->
+    <linearGradient id="wallSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="35%" stop-color="#2563EB"/>
+      <stop offset="70%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <!-- Mountain Gradients -->
+    <linearGradient id="mountBack" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#93C5FD" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#1E40AF" stop-opacity="0.8"/>
+    </linearGradient>
+
+    <linearGradient id="mountMid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#BFDBFE" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#1E3A8A" stop-opacity="0.9"/>
+    </linearGradient>
+
+    <linearGradient id="mountFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#172554" stop-opacity="0.98"/>
+    </linearGradient>
+
+    <!-- Sun Glow Gradient -->
+    <radialGradient id="sunGlow" cx="45%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="45%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#EAB308"/>
+    </radialGradient>
+
+    <!-- Hills and Ground Gradients -->
+    <linearGradient id="hillBackGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <linearGradient id="hillFrontGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Robot Colors -->
+    <linearGradient id="botChassis" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <linearGradient id="botScreen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <linearGradient id="botJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <linearGradient id="botCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <linearGradient id="leafGreen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#16A34A"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .stroke-dark { stroke: #0F172A; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- 1. SKY BASE -->
+  <rect x="0" y="0" width="1920" height="1080" fill="url(#wallSky)"/>
+
+  <!-- 2. SKY STARS -->
+  <g id="stars" opacity="0.8">
+    <circle cx="180" cy="140" r="2.5" fill="#FFFFFF"/>
+    <circle cx="320" cy="90" r="1.5" fill="#FFFFFF" opacity="0.6"/>
+    <circle cx="480" cy="160" r="2" fill="#FFFFFF"/>
+    <circle cx="750" cy="80" r="3" fill="#FFFFFF"/>
+    <circle cx="980" cy="140" r="2" fill="#FFFFFF" opacity="0.7"/>
+    <circle cx="1220" cy="90" r="2.5" fill="#FFFFFF"/>
+    <circle cx="1450" cy="130" r="1.5" fill="#FFFFFF"/>
+    <circle cx="1680" cy="80" r="3" fill="#FFFFFF"/>
+    <circle cx="1820" cy="150" r="2" fill="#FFFFFF" opacity="0.6"/>
+  </g>
+
+  <!-- Sun -->
+  <circle cx="1450" cy="260" r="70" fill="url(#sunGlow)"/>
+
+  <!-- 3. MOUNTAINS -->
+  <polygon points="1350,200 1750,700 950,700" fill="url(#mountBack)"/>
+  <polygon points="650,240 1050,720 250,720" fill="url(#mountBack)"/>
+  <polygon points="1080,210 1500,750 660,750" fill="url(#mountMid)"/>
+  <polygon points="420,290 820,780 20,780" fill="url(#mountFront)"/>
+  <polygon points="1560,320 1920,800 1200,800" fill="url(#mountFront)"/>
+
+  <!-- 4. GROUND HILLS -->
+  <path d="M 0 680 Q 500 600 1000 690 T 1920 660 L 1920 1080 L 0 1080 Z" fill="url(#hillBackGrad)"/>
+  <path d="M 0 790 Q 580 720 1180 810 Q 1580 870 1920 800 L 1920 1080 L 0 1080 Z" fill="url(#hillFrontGrad)"/>
+
+  <!-- Perspective Floor Grid -->
+  <g id="ground-grid" opacity="0.15" stroke="#38BDF8" stroke-width="2">
+    <line x1="200" y1="940" x2="650" y2="940"/>
+    <line x1="100" y1="1000" x2="750" y2="1000"/>
+    <line x1="0" y1="1070" x2="850" y2="1070"/>
+    <line x1="320" y1="890" x2="160" y2="1080"/>
+    <line x1="420" y1="890" x2="360" y2="1080"/>
+    <line x1="520" y1="890" x2="560" y2="1080"/>
+  </g>
+
+  <!-- 5. FULL COMPLETE ROBOT -->
+  <g id="full-robot-character" transform="translate(420, 520)">
+    <!-- Shadow -->
+    <ellipse cx="0" cy="460" rx="140" ry="18" fill="#020617" opacity="0.8"/>
+
+    <!-- Left Leg -->
+    <g id="leg-left">
+      <rect x="-82" y="290" width="36" height="120" rx="18" fill="url(#botChassis)" class="stroke-dark"/>
+      <circle cx="-64" cy="350" r="14" fill="url(#botJoint)" class="stroke-mid"/>
+      <ellipse cx="-70" cy="435" rx="36" ry="18" fill="url(#botChassis)" class="stroke-dark"/>
+      <rect x="-88" y="440" width="36" height="8" rx="4" fill="url(#botCyan)"/>
+    </g>
+
+    <!-- Right Leg -->
+    <g id="leg-right">
+      <rect x="46" y="290" width="36" height="120" rx="18" fill="url(#botChassis)" class="stroke-dark"/>
+      <circle cx="64" cy="350" r="14" fill="url(#botJoint)" class="stroke-mid"/>
+      <ellipse cx="70" cy="435" rx="36" ry="18" fill="url(#botChassis)" class="stroke-dark"/>
+      <rect x="52" y="440" width="36" height="8" rx="4" fill="url(#botCyan)"/>
+    </g>
+
+    <!-- Pelvis -->
+    <path d="M -75 270 Q 0 310 75 270 L 60 310 Q 0 330 -60 310 Z" fill="url(#botJoint)" class="stroke-dark"/>
+
+    <!-- Torso -->
+    <g id="torso">
+      <rect x="-105" y="125" width="210" height="165" rx="54" fill="url(#botChassis)" class="stroke-dark"/>
+      <path d="M -65 145 Q 0 132 65 145" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+      <rect x="-72" y="160" width="144" height="102" rx="30" fill="url(#botScreen)" class="stroke-mid"/>
+      <g id="leaf-icon" transform="translate(0, 212)">
+        <path d="M 0 14 C -22 10 -28 -18 0 -28 C 2 -18 2 0 0 14 Z" fill="url(#leafGreen)" class="stroke-thin" transform="rotate(-20)"/>
+        <path d="M 0 14 C 22 10 28 -18 0 -28 C -2 -18 -2 0 0 14 Z" fill="url(#leafGreen)" class="stroke-thin" transform="rotate(20)"/>
+        <line x1="0" y1="12" x2="0" y2="22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+      </g>
+    </g>
+
+    <!-- Left Arm -->
+    <g id="arm-left">
+      <path d="M -95 150 Q -150 190 -135 260" fill="none" stroke="url(#botChassis)" stroke-width="28" stroke-linecap="round" class="stroke-dark"/>
+      <circle cx="-95" cy="150" r="12" fill="url(#botJoint)" class="stroke-mid"/>
+      <circle cx="-135" cy="260" r="18" fill="url(#botJoint)" class="stroke-mid"/>
+      <path d="M -152 250 C -152 278 -118 278 -118 250" fill="none" stroke="#0F172A" stroke-width="6.5" stroke-linecap="round"/>
+    </g>
+
+    <!-- Right Arm -->
+    <g id="arm-right">
+      <path d="M 95 150 Q 150 190 135 260" fill="none" stroke="url(#botChassis)" stroke-width="28" stroke-linecap="round" class="stroke-dark"/>
+      <circle cx="95" cy="150" r="12" fill="url(#botJoint)" class="stroke-mid"/>
+      <circle cx="135" cy="260" r="18" fill="url(#botJoint)" class="stroke-mid"/>
+      <path d="M 118 250 C 118 278 152 278 152 250" fill="none" stroke="#0F172A" stroke-width="6.5" stroke-linecap="round"/>
+    </g>
+
+    <!-- Neck Connector -->
+    <rect x="-30" y="105" width="60" height="28" rx="8" fill="url(#botJoint)" class="stroke-dark"/>
+
+    <!-- Head -->
+    <g id="head">
+      <!-- 3 Antennas -->
+      <line x1="-64" y1="-20" x2="-110" y2="-80" class="stroke-dark"/>
+      <circle cx="-114" cy="-84" r="14" fill="url(#botCyan)" class="stroke-mid"/>
+      <circle cx="-118" cy="-88" r="4" fill="#FFFFFF"/>
+
+      <line x1="0" y1="-24" x2="0" y2="-102" class="stroke-dark"/>
+      <circle cx="0" cy="-110" r="18" fill="url(#botCyan)" class="stroke-mid"/>
+      <circle cx="-5" cy="-115" r="5" fill="#FFFFFF"/>
+
+      <line x1="64" y1="-20" x2="110" y2="-80" class="stroke-dark"/>
+      <circle cx="114" cy="-84" r="14" fill="url(#botCyan)" class="stroke-mid"/>
+      <circle cx="110" cy="-88" r="4" fill="#FFFFFF"/>
+
+      <!-- Side Ear Bolts -->
+      <rect x="-158" y="12" width="24" height="60" rx="8" fill="url(#botJoint)" class="stroke-dark"/>
+      <rect x="134" y="12" width="24" height="60" rx="8" fill="url(#botJoint)" class="stroke-dark"/>
+
+      <!-- Head Shell -->
+      <rect x="-140" y="-26" width="280" height="225" rx="70" fill="url(#botChassis)" class="stroke-dark"/>
+      <path d="M -90 2 Q 0 -16 90 2" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+
+      <!-- Screen -->
+      <rect x="-110" y="8" width="220" height="160" rx="46" fill="url(#botScreen)" class="stroke-mid"/>
+
+      <!-- Left Eye -->
+      <g id="face-left-eye">
+        <ellipse cx="-54" cy="74" rx="26" ry="32" fill="url(#botCyan)"/>
+        <circle cx="-62" cy="62" r="10" fill="#FFFFFF"/>
+        <circle cx="-44" cy="86" r="4.5" fill="#FFFFFF"/>
+      </g>
+
+      <!-- Right Eye -->
+      <g id="face-right-eye">
+        <ellipse cx="54" cy="74" rx="26" ry="32" fill="url(#botCyan)"/>
+        <circle cx="46" cy="62" r="10" fill="#FFFFFF"/>
+        <circle cx="64" cy="86" r="4.5" fill="#FFFFFF"/>
+      </g>
+
+      <!-- Blushes -->
+      <ellipse cx="-82" cy="110" rx="13" ry="7" fill="#F87171" opacity="0.9"/>
+      <ellipse cx="82" cy="110" rx="13" ry="7" fill="#F87171" opacity="0.9"/>
+
+      <!-- Smile -->
+      <path d="M -18 112 Q 0 128 18 112" fill="none" stroke="#38BDF8" stroke-width="6.5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

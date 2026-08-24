@@ -742,6 +742,7 @@ var _dwCollapsed = {};
 // Once-only guard for the plugin-toggle grid refresh (module init wires
 // the bus + storage listeners exactly once — the bus accumulates).
 var _dashPluginRefreshWired = false;
+var _dashPluginToggledUnsub = null;
 (function _loadDwCollapse() {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -2952,6 +2953,11 @@ function globalUnmountDashboardView(canvasEl) {
     try { clearTimeout(canvasEl._dashCtaAttentionTimer); } catch (_) {}
     canvasEl._dashCtaAttentionTimer = null;
   }
+  // Unregister the plugin:toggled listener to avoid leaking across view transitions.
+  if (_dashPluginToggledUnsub) {
+    try { _dashPluginToggledUnsub(); } catch (_) {}
+    _dashPluginToggledUnsub = null;
+  }
   // ── Detach ⋯ action menu from each widget slot ──────────────────
   // Must run BEFORE unmounting (so menu elements are still accessible).
   if (typeof window.widgetActionMenu === 'object' &&
@@ -3084,7 +3090,7 @@ if (typeof window !== 'undefined') {
     };
     if (typeof window !== 'undefined' && window.globalAppEventBus &&
         typeof window.globalAppEventBus.on === 'function') {
-      try { window.globalAppEventBus.on('plugin:toggled', _dashReapplyPluginLayout); } catch (_) {}
+      try { _dashPluginToggledUnsub = window.globalAppEventBus.on('plugin:toggled', _dashReapplyPluginLayout); } catch (_) {}
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       try {

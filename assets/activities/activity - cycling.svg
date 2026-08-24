@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Clean Minimalist Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+
+    <linearGradient id="darkMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+
+    <linearGradient id="screenDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <linearGradient id="cyanEye" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <linearGradient id="bikeFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+
+    <linearGradient id="packAmber" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <linearGradient id="matTeal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <linearGradient id="scarfRed" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= GROUND SHADOW & SPEED LINES ================= -->
+  <g id="ground-speed">
+    <ellipse cx="140" cy="445" rx="42" ry="7" fill="#0F172A" opacity="0.15"/>
+    <ellipse cx="360" cy="445" rx="42" ry="7" fill="#0F172A" opacity="0.15"/>
+    <!-- Motion / Speed Lines Behind Bike -->
+    <line x1="50" y1="440" x2="85" y2="440" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round"/>
+    <line x1="30" y1="428" x2="65" y2="428" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
+    <line x1="45" y1="360" x2="80" y2="360" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= BACKPACK (Mounted Behind Robot) ================= -->
+  <g id="backpack-cyclist">
+    <!-- Rolled Mat Top -->
+    <rect x="95" y="210" width="50" height="20" rx="6" fill="url(#matTeal)" class="stroke-mid"/>
+    <line x1="110" y1="210" x2="110" y2="230" stroke="#0F172A" stroke-width="3"/>
+    <line x1="128" y1="210" x2="128" y2="230" stroke="#0F172A" stroke-width="3"/>
+
+    <!-- Main Pack Bag -->
+    <rect x="105" y="228" width="55" height="70" rx="15" fill="url(#packAmber)" class="stroke-bold"/>
+    <rect x="98" y="255" width="15" height="30" rx="5" fill="#B45309" class="stroke-mid"/>
+  </g>
+
+  <!-- ================= BICYCLE ================= -->
+  <g id="minimal-bike">
+    <!-- Rear Wheel -->
+    <circle cx="140" cy="395" r="48" fill="none" stroke="#0F172A" stroke-width="9"/>
+    <circle cx="140" cy="395" r="48" fill="none" stroke="#F8FAFC" stroke-width="3.5"/>
+    <circle cx="140" cy="395" r="8" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Front Wheel -->
+    <circle cx="360" cy="395" r="48" fill="none" stroke="#0F172A" stroke-width="9"/>
+    <circle cx="360" cy="395" r="48" fill="none" stroke="#F8FAFC" stroke-width="3.5"/>
+    <circle cx="360" cy="395" r="8" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Bike Frame Diamond Geometry -->
+    <!-- Rear Stay: Hub to Seatpost -->
+    <line x1="140" y1="395" x2="230" y2="330" stroke="url(#bikeFrame)" stroke-width="8" class="stroke-bold"/>
+    <!-- Chainstay: Hub to Bottom Bracket -->
+    <line x1="140" y1="395" x2="245" y2="405" stroke="url(#bikeFrame)" stroke-width="8" class="stroke-bold"/>
+    <!-- Seat Tube: Seatpost to Bottom Bracket -->
+    <line x1="230" y1="330" x2="245" y2="405" stroke="url(#bikeFrame)" stroke-width="8" class="stroke-bold"/>
+    <!-- Top Tube: Seatpost to Head Tube -->
+    <line x1="230" y1="330" x2="330" y2="310" stroke="url(#bikeFrame)" stroke-width="8" class="stroke-bold"/>
+    <!-- Down Tube: Bottom Bracket to Head Tube -->
+    <line x1="245" y1="405" x2="330" y2="310" stroke="url(#bikeFrame)" stroke-width="8" class="stroke-bold"/>
+    <!-- Front Fork: Head Tube to Front Hub -->
+    <line x1="330" y1="310" x2="360" y2="395" stroke="url(#bikeFrame)" stroke-width="8" class="stroke-bold"/>
+
+    <!-- Handlebar Stem & Grip -->
+    <line x1="330" y1="310" x2="338" y2="280" stroke="#0F172A" stroke-width="7" stroke-linecap="round"/>
+    <path d="M 325 278 Q 345 270 355 285" fill="none" stroke="#0F172A" stroke-width="7" stroke-linecap="round"/>
+
+    <!-- Minimalist Bike Saddle -->
+    <path d="M 205 325 Q 235 320 250 328" fill="none" stroke="#0F172A" stroke-width="10" stroke-linecap="round"/>
+
+    <!-- Crankset & Chainring -->
+    <circle cx="245" cy="405" r="14" fill="url(#darkMetal)" class="stroke-mid"/>
+  </g>
+
+  <!-- ================= CYCLING ROBOT ================= -->
+  <g id="cyclist-robot">
+    
+    <!-- TORSO (Forward-Leaning Riding Stance) -->
+    <g transform="rotate(12 225 280)">
+      <rect x="175" y="245" width="100" height="95" rx="32" fill="url(#bodyGrad)" class="stroke-bold"/>
+      
+      <!-- Backpack Front Straps -->
+      <path d="M 195 250 Q 205 290 198 335" fill="none" stroke="#D97706" stroke-width="8" stroke-linecap="round"/>
+      <rect x="198" y="290" width="9" height="7" rx="2" fill="#FEF08A" class="stroke-thin"/>
+
+      <!-- Windblown Adventure Scarf -->
+      <g id="cycling-scarf">
+        <path d="M 180 235 C 215 245 255 240 275 230 C 280 245 265 255 225 255 C 195 255 178 248 180 235 Z" 
+              fill="url(#scarfRed)" class="stroke-mid"/>
+        <!-- Scarf Flying Backwards with Wind -->
+        <path d="M 180 242 Q 140 248 120 235 Q 145 262 175 258 Z" fill="url(#scarfRed)" class="stroke-mid"/>
+      </g>
+    </g>
+
+    <!-- HEAD (Large Cute Proportions - Angled into the Wind) -->
+    <g id="head-cycling" transform="rotate(6 265 160)">
+      <!-- Head Box Shell -->
+      <rect x="195" y="95" width="155" height="135" rx="44" fill="url(#bodyGrad)" class="stroke-bold"/>
+      <!-- Soft Shine -->
+      <path d="M 220 110 Q 268 100 315 110" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+
+      <!-- Ear Bolt (Back) -->
+      <rect x="183" y="142" width="14" height="32" rx="4" fill="url(#darkMetal)" class="stroke-mid"/>
+
+      <!-- Trailing Spring Antenna (Bent Back by Speed) -->
+      <path d="M 260 95 Q 240 75 255 60 Q 235 45 242 32" fill="none" class="stroke-bold"/>
+      <circle cx="240" cy="28" r="10" fill="url(#cyanEye)" class="stroke-mid"/>
+      <circle cx="237" cy="25" r="3" fill="#FFFFFF"/>
+
+      <!-- Dark Face Visor -->
+      <rect x="235" y="115" width="105" height="98" rx="28" fill="url(#screenDark)" class="stroke-mid"/>
+
+      <!-- Big Kawaii Focused/Excited Eye -->
+      <g id="cycling-eye">
+        <ellipse cx="295" cy="158" rx="19" ry="23" fill="url(#cyanEye)"/>
+        <!-- Catchlights -->
+        <circle cx="302" cy="149" r="7" fill="#FFFFFF"/>
+        <circle cx="288" cy="168" r="3.5" fill="#FFFFFF"/>
+      </g>
+
+      <!-- Cheerful Wind Blush -->
+      <ellipse cx="265" cy="186" rx="7.5" ry="4" fill="#38BDF8" opacity="0.6"/>
+
+      <!-- Determined Happy Smile -->
+      <path d="M 292 190 Q 306 200 320 190" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+    </g>
+
+    <!-- PEDALING LEG (Downstroke on Pedals) -->
+    <g id="leg-pedal">
+      <!-- Thigh -->
+      <path d="M 225 340 L 260 380" stroke="url(#bodyGrad)" stroke-width="18" stroke-linecap="round" class="stroke-bold"/>
+      <!-- Knee Joint -->
+      <circle cx="260" cy="380" r="7" fill="url(#darkMetal)" class="stroke-mid"/>
+      <!-- Shin to Crank Pedal -->
+      <path d="M 260 380 L 252 425" stroke="url(#bodyGrad)" stroke-width="16" stroke-linecap="round" class="stroke-bold"/>
+      <!-- Foot / Shoe on Pedal -->
+      <ellipse cx="250" cy="428" rx="14" ry="7" fill="url(#darkMetal)" class="stroke-mid"/>
+      <!-- Pedal Bar -->
+      <line x1="240" y1="428" x2="260" y2="428" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <!-- ARM & HANDLEBAR GRIP -->
+    <g id="arm-cycling">
+      <!-- Arm Extending Forward to Grips -->
+      <path d="M 250 280 Q 295 282 342 282" fill="none" stroke="url(#bodyGrad)" stroke-width="18" stroke-linecap="round" class="stroke-bold"/>
+      <!-- Round Claw Hand Clamping Handlebar -->
+      <circle cx="342" cy="282" r="9" fill="url(#darkMetal)" class="stroke-mid"/>
+    </g>
+
+  </g>
+</svg>

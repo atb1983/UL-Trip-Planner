@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Clean Minimalist Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+
+    <linearGradient id="darkMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+
+    <linearGradient id="screenDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <linearGradient id="cyanEye" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <linearGradient id="packAmber" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <linearGradient id="matTeal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+
+    <linearGradient id="scarfRed" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= GROUND SHADOW & STRIDE LINES ================= -->
+  <g id="ground-minimal">
+    <ellipse cx="205" cy="445" rx="30" ry="7" fill="#0F172A" opacity="0.12"/>
+    <ellipse cx="310" cy="445" rx="35" ry="7" fill="#0F172A" opacity="0.15"/>
+    <line x1="120" y1="445" x2="155" y2="445" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round"/>
+    <line x1="105" y1="435" x2="130" y2="435" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= BACKPACK (Behind Robot) ================= -->
+  <g id="pack-chibi">
+    <!-- Rolled Mat Top -->
+    <rect x="135" y="215" width="55" height="22" rx="7" fill="url(#matTeal)" class="stroke-mid"/>
+    <line x1="152" y1="215" x2="152" y2="237" stroke="#0F172A" stroke-width="3"/>
+    <line x1="172" y1="215" x2="172" y2="237" stroke="#0F172A" stroke-width="3"/>
+
+    <!-- Main Pack Bag -->
+    <rect x="145" y="235" width="60" height="75" rx="16" fill="url(#packAmber)" class="stroke-bold"/>
+    <!-- Pack Pocket -->
+    <rect x="138" y="265" width="16" height="35" rx="6" fill="#B45309" class="stroke-mid"/>
+  </g>
+
+  <!-- ================= CUTE ROBOT HIKER ================= -->
+  <g id="chibi-robot-walker">
+    
+    <!-- BACK LEG (Left - Stepping Back) -->
+    <g id="leg-back">
+      <path d="M 215 365 L 190 415" stroke="url(#darkMetal)" stroke-width="18" stroke-linecap="round" class="stroke-bold"/>
+      <ellipse cx="185" cy="425" rx="16" ry="10" fill="url(#darkMetal)" class="stroke-mid"/>
+    </g>
+
+    <!-- BACK ARM (Swinging Back) -->
+    <g id="arm-back">
+      <path d="M 220 305 Q 185 330 195 360" fill="none" stroke="url(#bodyGrad)" stroke-width="18" stroke-linecap="round" class="stroke-bold"/>
+      <circle cx="195" cy="360" r="8" fill="url(#darkMetal)" class="stroke-mid"/>
+    </g>
+
+    <!-- TORSO (Curved Chibi Bean Shape) -->
+    <rect x="200" y="265" width="105" height="110" rx="34" fill="url(#bodyGrad)" class="stroke-bold"/>
+
+    <!-- Backpack Front Straps -->
+    <path d="M 220 270 Q 235 315 228 365" fill="none" stroke="#D97706" stroke-width="9" stroke-linecap="round"/>
+    <rect x="223" y="315" width="10" height="8" rx="2" fill="#FEF08A" class="stroke-thin"/>
+
+    <!-- Cozy Adventure Scarf / Bandana -->
+    <g id="adventure-scarf">
+      <path d="M 200 255 C 240 265 285 260 305 250 C 310 265 295 275 250 275 C 215 275 195 268 200 255 Z" 
+            fill="url(#scarfRed)" class="stroke-mid"/>
+      <!-- Scarf Tails Flapping Behind -->
+      <path d="M 205 265 Q 180 275 170 295 Q 185 295 200 280 Z" fill="url(#scarfRed)" class="stroke-mid"/>
+    </g>
+
+    <!-- HEAD (Large Cute Proportions) -->
+    <g id="head-chibi">
+      <!-- Head Box Shell -->
+      <rect x="195" y="105" width="165" height="145" rx="46" fill="url(#bodyGrad)" class="stroke-bold"/>
+      <!-- Soft Shine -->
+      <path d="M 225 122 Q 275 112 325 122" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+
+      <!-- Ear Bolt (Back) -->
+      <rect x="183" y="155" width="14" height="34" rx="4" fill="url(#darkMetal)" class="stroke-mid"/>
+
+      <!-- Bouncy Spring Antenna -->
+      <path d="M 270 105 Q 260 80 280 68 Q 265 52 275 40" fill="none" class="stroke-bold"/>
+      <circle cx="275" cy="35" r="11" fill="url(#cyanEye)" class="stroke-mid"/>
+      <circle cx="272" cy="32" r="3.5" fill="#FFFFFF"/>
+
+      <!-- Dark Face Visor -->
+      <rect x="240" y="125" width="110" height="105" rx="32" fill="url(#screenDark)" class="stroke-mid"/>
+
+      <!-- Big Kawaii Eye (Side Angle) -->
+      <g id="kawaii-eye">
+        <ellipse cx="305" cy="172" rx="20" ry="25" fill="url(#cyanEye)"/>
+        <!-- Big Cute Highlights -->
+        <circle cx="312" cy="162" r="7.5" fill="#FFFFFF"/>
+        <circle cx="297" cy="182" r="4" fill="#FFFFFF"/>
+      </g>
+
+      <!-- Cheerful Blush -->
+      <ellipse cx="270" cy="202" rx="8" ry="4.5" fill="#38BDF8" opacity="0.6"/>
+
+      <!-- Sweet Little Smile -->
+      <path d="M 305 206 Q 318 216 330 206" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+    </g>
+
+    <!-- FRONT LEG (Right - Striding Forward) -->
+    <g id="leg-front">
+      <path d="M 265 365 L 295 415" stroke="url(#bodyGrad)" stroke-width="18" stroke-linecap="round" class="stroke-bold"/>
+      <ellipse cx="305" cy="425" rx="18" ry="10" fill="url(#darkMetal)" class="stroke-mid"/>
+    </g>
+
+    <!-- FRONT ARM & TREKKING POLE (Swinging Forward) -->
+    <g id="arm-front-pole">
+      <!-- Minimalist Trekking Pole -->
+      <line x1="335" y1="285" x2="310" y2="445" stroke="#64748B" stroke-width="5" stroke-linecap="round" class="stroke-mid"/>
+      <!-- Pole Grip -->
+      <rect x="328" y="295" width="9" height="22" rx="3" fill="#0F172A"/>
+      <!-- Pole Basket Ring -->
+      <line x1="308" y1="428" x2="322" y2="425" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+
+      <!-- Front Arm Reaching to Grip Pole -->
+      <path d="M 270 295 Q 315 305 330 325" fill="none" stroke="url(#bodyGrad)" stroke-width="18" stroke-linecap="round" class="stroke-bold"/>
+      <!-- Cute Round Claw Hand -->
+      <circle cx="330" cy="325" r="9" fill="url(#darkMetal)" class="stroke-mid"/>
+    </g>
+
+  </g>
+</svg>

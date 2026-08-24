@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Pearl White Chassis Gradient -->
+    <linearGradient id="headPearlGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Rose / Coral Pink Accent Gradient -->
+    <linearGradient id="pinkAccentGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDA4AF"/>
+      <stop offset="50%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+
+    <!-- Metal Bolt Hardware -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+
+    <!-- Deep Visor Screen -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <g id="feminine-robot-head" transform="translate(250, 270)">
+    <!-- Base Shadow -->
+    <ellipse cx="0" cy="180" rx="140" ry="16" fill="#0F172A" opacity="0.15"/>
+
+    <!-- Side Pearl / Bun Ear Accents -->
+    <circle cx="-172" cy="-10" r="22" fill="url(#pinkAccentGrad)" class="stroke-bold"/>
+    <circle cx="-177" cy="-15" r="5" fill="#FFFFFF"/>
+    <circle cx="172" cy="-10" r="22" fill="url(#pinkAccentGrad)" class="stroke-bold"/>
+    <circle cx="167" cy="-15" r="5" fill="#FFFFFF"/>
+
+    <!-- Antennas with Pink Ribbon Bow -->
+    <line x1="0" y1="-95" x2="0" y2="-175" class="stroke-bold"/>
+    <circle cx="0" cy="-185" r="18" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-4" cy="-190" r="4.5" fill="#FFFFFF"/>
+
+    <!-- Ribbon Bow on Top Antenna -->
+    <g id="ribbon-bow" transform="translate(0, -115)">
+      <ellipse cx="-22" cy="-6" rx="18" ry="12" fill="url(#pinkAccentGrad)" class="stroke-mid" transform="rotate(-15)"/>
+      <ellipse cx="22" cy="-6" rx="18" ry="12" fill="url(#pinkAccentGrad)" class="stroke-mid" transform="rotate(15)"/>
+      <circle cx="0" cy="-6" r="9" fill="url(#pinkAccentGrad)" class="stroke-mid"/>
+      <circle cx="-2" cy="-9" r="2.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Outer Head Shell -->
+    <rect x="-165" y="-95" width="330" height="255" rx="82" fill="url(#headPearlGrad)" class="stroke-bold"/>
+    <path d="M -110 -65 Q 0 -85 110 -65" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+
+    <!-- Dark Screen Visor -->
+    <rect x="-132" y="-58" width="264" height="185" rx="54" fill="url(#screenGrad)" class="stroke-mid"/>
+    <path d="M -95 -35 Q 0 -50 95 -35" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.18"/>
+
+    <!-- Expressive Eyes with Eyelashes -->
+    <!-- Left Eye -->
+    <g id="eye-left">
+      <!-- Lashes -->
+      <path d="M -88 -6 L -98 -16 M -68 -12 L -70 -24 M -48 -6 L -42 -16" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="-68" cy="20" rx="26" ry="32" fill="url(#glowCyan)"/>
+      <circle cx="-76" cy="10" r="10" fill="#FFFFFF"/>
+      <circle cx="-58" cy="34" r="4.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Right Eye -->
+    <g id="eye-right">
+      <!-- Lashes -->
+      <path d="M 88 -6 L 98 -16 M 68 -12 L 70 -24 M 48 -6 L 42 -16" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="68" cy="20" rx="26" ry="32" fill="url(#glowCyan)"/>
+      <circle cx="60" cy="10" r="10" fill="#FFFFFF"/>
+      <circle cx="78" cy="34" r="4.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Soft Pink Blushes -->
+    <ellipse cx="-98" cy="62" rx="14" ry="7.5" fill="url(#blushGlow)" opacity="0.95"/>
+    <ellipse cx="98" cy="62" rx="14" ry="7.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+    <!-- Cute Smile -->
+    <path d="M -18 62 Q 0 78 18 62" fill="none" stroke="#38BDF8" stroke-width="6.5" stroke-linecap="round"/>
+  </g>
+</svg>

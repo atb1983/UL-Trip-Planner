@@ -107,7 +107,9 @@ function loadAppCacheInSandbox(localStorageMock) {
   var ctx = require('vm').createContext({
     window: { localStorage: localStorageMock },
     Date: Date,
-    console: console
+    console: console,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout
   });
   require('vm').runInContext(src, ctx);
   if (!ctx.window.AppCache) throw new Error('app-cache.mjs IIFE did not set window.AppCache');

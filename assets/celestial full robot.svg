@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%">
+  <defs>
+    <!-- Shading & Metal Gradients -->
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EDF2F7"/>
+      <stop offset="100%" stop-color="#CBD5E0"/>
+    </linearGradient>
+
+    <linearGradient id="darkMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#718096"/>
+      <stop offset="100%" stop-color="#4A5568"/>
+    </linearGradient>
+
+    <linearGradient id="deepSpace" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="50%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#311042"/>
+    </linearGradient>
+
+    <linearGradient id="cyanGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00F2FE"/>
+      <stop offset="100%" stop-color="#4FACFE"/>
+    </linearGradient>
+
+    <linearGradient id="goldMoon" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <linearGradient id="saturnGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F472B6"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+
+    <!-- Star Template -->
+    <g id="sparkle-star">
+      <path d="M 0 -10 Q 0 0 10 0 Q 0 0 0 10 Q 0 0 -10 0 Q 0 0 0 -10 Z" 
+            fill="#FDE047" stroke="#0F172A" stroke-width="2"/>
+    </g>
+  </defs>
+
+  <style>
+    .stroke-heavy { stroke: #0F172A; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid { stroke: #0F172A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-fine { stroke: #0F172A; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= BACKGROUND: CELESTIAL ORBIT & COSMOS ================= -->
+  <g id="cosmos-backdrop">
+    <!-- Cosmic Nebula Arc Base -->
+    <circle cx="300" cy="270" r="185" fill="none" stroke="url(#deepSpace)" stroke-width="36" opacity="0.3"/>
+    <circle cx="300" cy="270" r="185" fill="none" stroke="#6366F1" stroke-width="4" stroke-dasharray="6 14" opacity="0.7"/>
+
+    <!-- Orbital Trajectory Rings -->
+    <ellipse cx="300" cy="270" rx="210" ry="85" fill="none" stroke="#38BDF8" stroke-width="4" stroke-dasharray="8 12" transform="rotate(-25 300 270)"/>
+    <ellipse cx="300" cy="270" rx="210" ry="85" fill="none" stroke="#F472B6" stroke-width="3.5" stroke-dasharray="6 10" transform="rotate(35 300 270)"/>
+
+    <!-- Crescent Moon (Top-Left) -->
+    <path d="M 160 110 A 32 32 0 0 0 135 155 A 25 25 0 0 1 155 120 A 25 25 0 0 1 160 110 Z" 
+          fill="url(#goldMoon)" class="stroke-mid"/>
+
+    <!-- Ringed Planet / Saturn (Top-Right) -->
+    <g id="saturn-planet" transform="translate(455, 140) rotate(-20)">
+      <ellipse cx="0" cy="0" rx="36" ry="9" fill="none" stroke="url(#saturnGrad)" stroke-width="6" class="stroke-fine"/>
+      <circle cx="0" cy="0" r="20" fill="url(#saturnGrad)" class="stroke-mid"/>
+      <path d="M -30 2 A 36 9 0 0 0 30 2" fill="none" stroke="#0F172A" stroke-width="4"/>
+    </g>
+
+    <!-- Small Crater Moon (Mid-Left) -->
+    <g id="crater-moon" transform="translate(105, 275)">
+      <circle cx="0" cy="0" r="18" fill="#CBD5E0" class="stroke-mid"/>
+      <circle cx="-5" cy="-4" r="4" fill="#94A3B8"/>
+      <circle cx="5" cy="5" r="3" fill="#94A3B8"/>
+      <circle cx="-2" cy="7" r="2" fill="#94A3B8"/>
+    </g>
+
+    <!-- Ice Planet with Rings (Mid-Right) -->
+    <g id="ice-planet" transform="translate(485, 290) rotate(15)">
+      <ellipse cx="0" cy="0" rx="28" ry="7" fill="none" stroke="#38BDF8" stroke-width="4" class="stroke-fine"/>
+      <circle cx="0" cy="0" r="16" fill="url(#cyanGlow)" class="stroke-mid"/>
+    </g>
+
+    <!-- Sparkle Stars -->
+    <use href="#sparkle-star" x="220" y="80" transform="scale(1.3)"/>
+    <use href="#sparkle-star" x="380" y="75" transform="scale(1)"/>
+    <use href="#sparkle-star" x="120" y="200" transform="scale(0.8)"/>
+    <use href="#sparkle-star" x="480" y="220" transform="scale(1.1)"/>
+    <use href="#sparkle-star" x="430" y="380" transform="scale(0.9)"/>
+    <use href="#sparkle-star" x="170" y="370" transform="scale(1)"/>
+    <use href="#sparkle-star" x="300" y="45" transform="scale(1.4)"/>
+  </g>
+
+  <!-- ================= ROBOT CHARACTER ================= -->
+  <g id="robot-stargazer">
+    <!-- Side Head Bolts -->
+    <rect x="180" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+    <rect x="400" y="195" width="20" height="40" rx="5" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Antenna With Glowing Cosmic Beacon -->
+    <line x1="300" y1="130" x2="300" y2="85" class="stroke-heavy"/>
+    <circle cx="300" cy="75" r="14" fill="url(#cyanGlow)" class="stroke-mid"/>
+    <circle cx="295" cy="70" r="4" fill="#FFFFFF"/>
+
+    <!-- Arms -->
+    <path d="M 210 350 Q 180 375 190 405 Q 200 425 220 395" fill="url(#bodyGrad)" class="stroke-mid"/>
+    <path d="M 390 350 Q 420 375 410 405 Q 400 425 380 395" fill="url(#bodyGrad)" class="stroke-mid"/>
+
+    <!-- Torso Body -->
+    <rect x="220" y="325" width="160" height="115" rx="28" fill="url(#bodyGrad)" class="stroke-heavy"/>
+
+    <!-- Chest Screen with Mini Constellation -->
+    <rect x="250" y="348" width="100" height="60" rx="16" fill="url(#deepSpace)" class="stroke-fine"/>
+    <g id="mini-constellation" stroke="#38BDF8" stroke-width="2" fill="#FDE047">
+      <line x1="275" y1="388" x2="295" y2="368"/>
+      <line x1="295" y1="368" x2="315" y2="378"/>
+      <line x1="315" y1="378" x2="328" y2="362"/>
+      <circle cx="275" cy="388" r="3"/>
+      <circle cx="295" cy="368" r="3.5"/>
+      <circle cx="315" cy="378" r="3"/>
+      <circle cx="328" cy="362" r="3.5"/>
+    </g>
+
+    <!-- Neck Assembly -->
+    <rect x="275" y="305" width="50" height="25" rx="6" fill="url(#darkMetal)" class="stroke-mid"/>
+
+    <!-- Head Box -->
+    <rect x="195" y="130" width="210" height="180" rx="50" fill="url(#bodyGrad)" class="stroke-heavy"/>
+    <!-- Head Glass Highlight -->
+    <path d="M 225 150 Q 300 138 375 150" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- Dark Space Face Display -->
+    <rect x="215" y="155" width="170" height="130" rx="35" fill="url(#deepSpace)" class="stroke-mid"/>
+
+    <!-- Left Eye (Deep Space + Starlight) -->
+    <g id="left-eye">
+      <ellipse cx="260" cy="215" rx="22" ry="26" fill="url(#cyanGlow)"/>
+      <circle cx="252" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="268" cy="226" r="3.5" fill="#FFFFFF"/>
+      <!-- Tiny Planet in Left Eye -->
+      <ellipse cx="268" cy="210" rx="3.5" ry="1.5" fill="none" stroke="#FFFFFF" stroke-width="1"/>
+    </g>
+
+    <!-- Right Eye (Deep Space + Starlight) -->
+    <g id="right-eye">
+      <ellipse cx="340" cy="215" rx="22" ry="26" fill="url(#cyanGlow)"/>
+      <circle cx="332" cy="205" r="7.5" fill="#FFFFFF"/>
+      <circle cx="348" cy="226" r="3.5" fill="#FFFFFF"/>
+      <!-- Tiny Sparkle in Right Eye -->
+      <circle cx="330" cy="225" r="2" fill="#FDE047"/>
+    </g>
+
+    <!-- Rosy Cheeks -->
+    <ellipse cx="236" cy="248" rx="8" ry="4" fill="#F472B6" opacity="0.8"/>
+    <ellipse cx="364" cy="248" rx="8" ry="4" fill="#F472B6" opacity="0.8"/>
+
+    <!-- Cute Smile -->
+    <path d="M 288 246 Q 300 256 312 246" fill="none" stroke="#00F2FE" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= FOREGROUND: SOLAR ORRERY BASE ================= -->
+  <g id="orrery-foreground" transform="translate(300, 465)">
+    <!-- Orrery Planet Orbit Ellipses -->
+    <ellipse cx="0" cy="0" rx="140" ry="32" fill="url(#deepSpace)" class="stroke-mid"/>
+    <ellipse cx="0" cy="0" rx="105" ry="24" fill="none" stroke="#475569" stroke-width="2.5" stroke-dasharray="4 6"/>
+    <ellipse cx="0" cy="0" rx="70" ry="16" fill="none" stroke="#475569" stroke-width="2.5" stroke-dasharray="4 6"/>
+
+    <!-- Central Glowing Sun -->
+    <circle cx="0" cy="0" r="16" fill="url(#goldMoon)" class="stroke-mid"/>
+    <g stroke="#F59E0B" stroke-width="3" stroke-linecap="round">
+      <line x1="0" y1="-22" x2="0" y2="-18"/>
+      <line x1="0" y1="22" x2="0" y2="18"/>
+      <line x1="-22" y1="0" x2="-18" y2="0"/>
+      <line x1="22" y1="0" x2="18" y2="0"/>
+    </g>
+
+    <!-- Inner Orbit Planet -->
+    <circle cx="-65" cy="-6" r="6" fill="#F97316" class="stroke-fine"/>
+
+    <!-- Middle Orbit Planet (Earth-like) -->
+    <circle cx="85" cy="14" r="8" fill="#38BDF8" class="stroke-fine"/>
+
+    <!-- Outer Orbit Planet -->
+    <circle cx="-120" cy="12" r="7" fill="#A855F7" class="stroke-fine"/>
+    <circle cx="125" cy="-8" r="5.5" fill="#E2E8F0" class="stroke-fine"/>
+  </g>
+</svg>
