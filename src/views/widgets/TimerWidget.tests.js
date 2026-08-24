@@ -173,6 +173,27 @@ async function runTests() {
     sb.sandbox.window.unmountTimerWidget(slot);
   });
 
+  await tester.group('resumed trip without confirm-state key falls back to mission flags', (t) => {
+    // User report: "If I start a trip and I close the app, next time I open
+    // it it shows Not started yet". When td_active_trip_confirm_state is
+    // missing/stale after a reload but the trip WAS deployed
+    // (mission_deployed_at persists in localStorage), the timer must derive
+    // 'active' from the legacy flag exactly like atDeriveTripState and
+    // TripDialerWidget.detectPhase do — otherwise the timer is the only
+    // surface claiming the trip never started.
+    const deployTime = Date.now() - 61000; // ~1m 1s ago
+    const sb = buildSandbox({ storage: { 'mission_deployed_at': String(deployTime) } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTimerWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-timer"'] !== '--:--:--' &&
+      slot._textByFingerprint['data-bind="ov-timer"'].indexOf(':') !== -1,
+      'deployed trip with missing confirm-state key renders an elapsed timer (not "Not started yet")');
+    t.assert(slot._textByFingerprint['data-bind="ov-timer-sub"'] === 'Elapsed since deployment',
+      'sub text is "Elapsed since deployment" via the mission-flag fallback');
+    sb.sandbox.window.unmountTimerWidget(slot);
+  });
+
   return tester.report();
 }
 

@@ -392,14 +392,27 @@ function atTripRangeLabel(draft) {
     draft = draft || {};
     var start = new Date(draft.startDate);
     if (isNaN(start.getTime())) return null;
-    var days = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
-    // Local-calendar end date: add days via setDate (DST-safe — a 23:00
-    // start crossing a spring-forward must still land on the right
-    // calendar day, not drift an hour off 86400000 arithmetic).
-    var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (days - 1));
-    // End time defaults to 18:00 (end of day) rather than copying start time.
-    // This avoids "Aug 24 08:00 – 08:00" and matches the documented example.
-    end.setHours(18, 0, 0, 0);
+    var durDays = Number(draft.durationDays);
+    var wholeDays = Math.max(1, Math.round(durDays) || 1);
+    // Sub-day trips (Quick Trip · 2h, durationDays < 1): the end is
+    // start + duration, NOT a hardcoded "end of day" — otherwise a
+    // 20:23 start would read "Aug 24 20:23 – 18:00" with the end BEFORE
+    // the start (user report). The fractional end is computed on the
+    // clock; the date part uses the same DST-safe calendar math below.
+    var fracDays = (isFinite(durDays) && durDays > 0 && durDays < 1) ? durDays : 0;
+    var end;
+    if (fracDays) {
+      end = new Date(start.getTime() + fracDays * 86400000);
+    } else {
+      // Local-calendar end date: add whole days via setDate (DST-safe — a
+      // 23:00 start crossing a spring-forward must still land on the right
+      // calendar day, not drift an hour off 86400000 arithmetic).
+      end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (wholeDays - 1));
+      // End time defaults to 18:00 (end of day) rather than copying start
+      // time — avoids "Aug 24 08:00 – 08:00" and matches the documented
+      // example (whole-day trips end at end-of-day).
+      end.setHours(18, 0, 0, 0);
+    }
     var fmt = function (d) {
       return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate();
     };
@@ -411,14 +424,17 @@ function atTripRangeLabel(draft) {
     var startTimeStr = fmtTime(start);
     var endTimeStr = fmtTime(end);
     var label = fmt(start) + (withYear ? ' ' + start.getFullYear() : '');
-    if (days > 1) {
+    var sameDay = end.getFullYear() === start.getFullYear() &&
+      end.getMonth() === start.getMonth() && end.getDate() === start.getDate();
+    if (sameDay) {
+      // Same calendar day: "Aug 24 20:23 – 22:23" (sub-day trips land
+      // here too — the end time now reflects the real duration, not 18:00).
+      label += ' ' + startTimeStr + ' – ' + endTimeStr;
+    } else {
       // Multi-day: "Aug 23 06:00 – Aug 25 18:00"
       label += ' ' + startTimeStr + ' – ' + fmt(end);
       if (end.getFullYear() !== start.getFullYear()) label += ' ' + end.getFullYear();
       label += ' ' + endTimeStr;
-    } else {
-      // Single-day: "Aug 23 06:00 – 18:00"
-      label += ' ' + startTimeStr + ' – ' + endTimeStr;
     }
     return label;
   } catch (_) { return null; }
@@ -638,7 +654,9 @@ var AT_HERO_TEMPLATE = `
   <!-- Persistent trip icon: left of the title + chip stack. Tile visual
        comes from the canonical .hero-icon primitive; .ha-icon carries
        only the grid placement. -->
-  <div class="hero-icon ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
+  <!-- User request: the hero icon is the nature-robot SVG (static image —
+       the per-activity emoji derivation was retired with the 🏔️ glyph). -->
+  <div class="hero-icon ha-icon" aria-hidden="true"><img class="ha-icon-img" src="assets/nature robot icon.svg" alt="" draggable="false"></div>
   <!-- Row 1: title stack + state badge, to the right of the icon. -->
   <div class="ha-row1">
     <div class="ha-title-stack">
@@ -1029,7 +1047,7 @@ var AT_HERO_TEMPLATE = `
 // below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + (window.NotesFullTemplate || '') + '</div>';
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + (window.NotesFullTemplate || '') + '</div>';
 
 // AT_OVERVIEW_TEMPLATE REMOVED — merged into AT_HERO_TEMPLATE above.
 
@@ -1926,10 +1944,6 @@ function atHydrateOverview(canvas, draft) {
   var originName = atFormatLocation(draft.origin, 'Adventure');
   var durationDays = (typeof draft.durationDays === 'number') ? draft.durationDays : 1;
   var titleStr = originName + ' · ' + durationDays + ' ' + (durationDays === 1 ? 'day' : 'days');
-  // Icon — derive from activity.
-  var activityIcons = { walk: '🚶', hike: '🏔️', run: '🏃', cycle: '🚴' };
-  var ovIcon = (draft.activity && activityIcons[draft.activity]) ? activityIcons[draft.activity] : '🏔️';
-  atSetBind(canvas, 'at-ov-icon', ovIcon);
   // Score: canonical trip score — SAME algorithm as the Trip Score widget
   // (user request: the hero ring must match the widget).
   var score = atComputeTripScore(draft).score;
@@ -3143,7 +3157,7 @@ function atWireJournalSidebar() {
 // ── AT-20: Inspector panel hydration (hydra / gear / map) ────────────
 // atHydrateInspectorPanels() removed — hydration moved to *FullWidget mount functions
 // (WeatherFull, InsightsFull, ScoreFull, TodayFull, TimerFull,
-// CelestialFull, HydrationFull, GearFull, MapFull, DebriefFull, PitchFull).
+// CelestialFull, HydrationTrackerFull, GearFull, MapFull, DebriefFull, PitchFull).
 // ── Canvas-head navigation badge (← Dashboard / ← Trip Designer) ──
 // Mirrors TripDesignerView's td-btn-back wiring: clicking flips
 // globalShellMode so the owning view re-mounts. Guarded against double
@@ -6422,27 +6436,12 @@ function atWireHydrationFocusCard(canvas) {
   if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-hydro') !== null) return;
   btn.setAttribute('data-wired-hydro', '');
   btn.addEventListener('click', function () {
-    // User request (bug fix): open the hydration FULL widget in the modal
-    // right panel via the canonical globalOpenWidgetFullPanel route — the
-    // old globalShowPanel('hydration') resolved nowhere ('hydration' is
-    // not a registered panel / AT side-panel), so the tap was a no-op.
+    // User request (2026-08): the legacy Hydration FULL widget is retired —
+    // open the canonical Hydration Tracker Full via the registry route
+    // (the old globalShowPanel('hydration') resolved nowhere).
     try {
       if (typeof window.globalOpenWidgetFullPanel === 'function') {
-        if (window.globalOpenWidgetFullPanel('Hydration')) return;
-      }
-    } catch (_) { /* fall through */ }
-    try {
-      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function' &&
-          typeof window.mountHydrationFull === 'function') {
-        var fullName = 'HydrationFull';
-        if (typeof window.globalRightInspector.getPanel !== 'function' ||
-            !window.globalRightInspector.getPanel(fullName)) {
-          window.globalRightInspector.registerPanel(fullName, {
-            mount: function (slotEl2, props2) { window.mountHydrationFull(slotEl2, props2 || {}); },
-            unmount: function (slotEl2) { if (typeof window.unmountHydrationFull === 'function') window.unmountHydrationFull(slotEl2); }
-          });
-        }
-        window.globalRightInspector.mountPanel(fullName);
+        window.globalOpenWidgetFullPanel('HydrationTracker');
       }
     } catch (_) { /* best-effort */ }
   });
@@ -7108,7 +7107,6 @@ function globalActiveTripOnModeChange(mode) {
     try { canvas.querySelector('[data-widget="Today"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Timer"]').innerHTML = '…'; } catch (_) {}
 
-    try { canvas.querySelector('[data-widget="Hydration"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Pitch"]').innerHTML = '…'; } catch (_) {}
   }
   // AT-31/32: Sync all UI from confirm state.
@@ -7139,7 +7137,9 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountScoreFull) window.mountScoreFull(document.getElementById('at-insp-score')); } catch (_) {}
   try { if (window.mountCelestialFull) window.mountCelestialFull(document.getElementById('at-insp-celestial')); } catch (_) {}
   try { if (window.mountTimerFull) window.mountTimerFull(document.getElementById('at-insp-timer')); } catch (_) {}
-  try { if (window.mountHydrationFull) window.mountHydrationFull(document.getElementById('at-insp-hydration')); } catch (_) {}
+  // User request (2026-08): the legacy Hydration panel (at-insp-hydration /
+  // HydrationFullWidget) is REMOVED — the Hydration Tracker Full is the
+  // canonical hydration surface and the only one mounted.
   try { if (window.mountHydrationTrackerFull) window.mountHydrationTrackerFull(document.getElementById('at-insp-hydration-tracker')); } catch (_) {}
   try { if (window.mountPackWeightSummaryFull) window.mountPackWeightSummaryFull(document.getElementById('at-insp-pack-weight')); } catch (_) {}
   try { if (window.mountElevationProfileFull) window.mountElevationProfileFull(document.getElementById('at-insp-elevation')); } catch (_) {}

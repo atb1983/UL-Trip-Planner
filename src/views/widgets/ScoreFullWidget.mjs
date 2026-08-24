@@ -46,10 +46,17 @@
         '<div class="at-insp-score-subhead">\u26A0\uFE0F Why the score dropped</div>' +
         '<div id="at-insp-score-dedlist"></div>' +
       '</div>' +
-      // Pitch blend info (when applicable)
-      '<div class="at-insp-score-pitch" id="at-insp-score-pitch" hidden style="padding:0 16px;">' +
-        '<div class="at-insp-score-subhead">\uD83C\uDF92 Pitch quality blend (15%)</div>' +
-        '<div id="at-insp-score-pitch-detail"></div>' +
+      // Pitch blend info (when applicable). User request (2026-08): styled
+      // like the deduction rows (same .at-insp-score-dedrow chrome — icon +
+      // label + value head, why-line beneath) instead of a one-off box, so
+      // the panel's rows all read the same.
+      '<div class="at-insp-score-dedrow at-insp-score-pitch" id="at-insp-score-pitch" hidden>' +
+        '<div class="at-insp-score-dedhead">' +
+          '<span class="si" aria-hidden="true">\uD83C\uDF92</span>' +
+          '<span class="sl">Pitch quality blend (15%)</span>' +
+          '<span class="sv" data-bind="at-insp-score-pitch-total">--</span>' +
+        '</div>' +
+        '<div class="at-insp-score-dedwhy" id="at-insp-score-pitch-detail"></div>' +
       '</div>' +
       '<div class="at-insp-score-base">' +
         '<span>Base score <b>100</b></span>' +
@@ -514,14 +521,17 @@
       } catch (_) {}
       if (pitchScore != null) {
         var weatherScore = Math.round((sc - pitchScore * 0.15) / 0.85);
-        var pitchDetail = 'Weather safety score: ' + weatherScore + '/100 (85% weight)\n' +
-          'Campsite quality score: ' + pitchScore + '/100 (15% weight)\n' +
-          'Blended: ' + sc + '/100';
+        var pitchDetail = 'Weather safety ' + weatherScore + '/100 (85% weight) \u00B7 Campsite quality ' + pitchScore + '/100 (15% weight)';
         try {
           var pitchEl = slotEl.querySelector('#at-insp-score-pitch-detail');
           var pitchWrap = slotEl.querySelector('#at-insp-score-pitch');
+          var pitchTotalEl = slotEl.querySelector('[data-bind="at-insp-score-pitch-total"]');
           if (pitchEl && pitchWrap) {
             pitchEl.textContent = pitchDetail;
+            if (pitchTotalEl) {
+              pitchTotalEl.textContent = sc + '/100';
+              try { pitchTotalEl.style.color = 'var(--accent, #06b6d4)'; } catch (_) {}
+            }
             pitchWrap.hidden = false;
           }
         } catch (_) {}

@@ -2,6 +2,18 @@
 
 - feature detect if OFFLINE. show a modal dialog  with a retry utton or soemthing as currently we cannot run or play with  app if it´s offline
 
+
+- id="td-env-sun-card"  if no daylight remaining, we need a versio nof this card but for the moon. we oculd say how much darklness is left. ( we need nice icons and stuf)
+
+- if weather hazard are detected.  and trip insight is disables. teh active trip´s hero should bheave the same in terms ofshowing the hazards in the same way . becuases hazars is independent of trip insights
+
+- Customize Trip's Widgets is not showing currectly the widgets mounted in the canvas
+
+
+
+------
+
+
 - probably 📋
 Pre-Trip Preparation
 Before you start: check documentation, permits/visa, and grab a physical map for offline use.
@@ -12,18 +24,59 @@ Before you start: check documentation, permits/visa, and grab a physical map for
 - id="at-insp-hydration" thisi s a legacy hidratiation panel , we need to remove it . the correct one is Hydration Tracker Full
 
 
-- TripPrepWidget  TripPrepFull should be renamed  to TripDialer
+- If I start a trip and I close the app, next time I open it it shows  Not started yet . I think it is realted to the timer
 
-we need to trip-guide-widget-spec.md update this document in case that is a bit updated with teh current funtionality.
+- mae <div class="peak hero-icon hero-icon--lg" aria-hidden="true"><img class="td-peak-img" src="assets/world robot.svg" alt="" draggable="false"></div> bigger (trip designer)
 
-we need to exaand the funtionality
-can we have a v2 of the TripPrepWidget that we can also placed in the Dashboard? so it gives you suggestions about the near by events (we have that funtionality already, give you suggestions such as if gear closet is 0 we suggest to add a new intem or import it etc.) or if favourites is 0 we suggest to add one etc) again it has to be based on the plugins we already. add a new section that is Dashboard and have elemnts such as "
-#### Plugin: `adventureTeam` (Crew & Satellite SOS)
-- **Rule `crew_sos` (Solo Trip Without Satellite SOS):**
-  - **Phase:** `prep`
-  - **Trigger:** Solo trip (`readCrewCount() === 1` — no active human crew beyond the user, mirroring `atComputeTripScore` semantics) **and** no emergency contact configured (`td_user_profile.emergencyName`/`emergencyPhone` empty).
-  - **Visual:** Warning banner (`.tp-sug-warn`, 📡 icon).
-  - **User Options & Actions:**
-    - `[📡 Configure SOS]`: Opens User Profile → Emergency Contact (the same seam as the hero SOS chip's setup flow).
-    - `[✕ Dismiss]`: Acknowledges the missing channel.
-"  for eaach plugin 
+
+<span class="td-env-demo-badge" id="td-env-demo-badge"><span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0" aria-label="Demo data — add API key" title="Weather API key required for live data — showing demo data. Click to manage API keys (openweather)."><span class="plugin-demo-badge-icon" aria-hidden="true">⚠️</span> Demo</span></span> is not vertically centered in relation to id="td-env-forecast-btn"
+
+
+<div class="hero-icon ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
+ change hte icon to nature robot icon.
+
+
+ remove <button type="button" class="widget-action-btn fcf-refresh-btn" data-fcf-refresh="1" aria-label="Refresh forecast" title="Refresh forecast"><svg class="fcf-refresh-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg></button>, remove <span class="fcf-meta-right">Updated <b>20:05</b></span>
+
+ GET
+http://127.0.0.1:3000/assets/svg/neo.svg
+[HTTP/1.1 404 Not Found 136ms]
+
+	
+GET
+	http://127.0.0.1:3000/assets/svg/neo.svg
+Status
+404
+Not Found
+VersionHTTP/1.1
+
+
+remove : <div class="br-card br-card--risks br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel('Insights');else if(window.globalShowPanel)window.globalShowPanel('insights')"><div class="br-card-head"><span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks</span><button type="button" class="br-review-hazards red" data-br-review-hazards="1" aria-label="Review serious hazards" title="Review serious hazards">⚠</button><button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Quick Risks details" title="Collapse/Expand">▾</button></div><div class="br-risks-list"><div class="br-risk-item" style="color:var(--critical, #ef4444);background:rgba(239,68,68,0.06)"><span>❄️ Cold temperatures — feels like 1°C</span><span class="br-risk-badge" style="color:var(--critical, #ef4444)">HIGH</span></div><div class="br-risk-item" style="color:var(--critical, #ef4444);background:rgba(239,68,68,0.06)"><span>🌧️ High rain probability 75%</span><span class="br-risk-badge" style="color:var(--critical, #ef4444)">HIGH</span></div><div class="br-risk-item" style="color:var(--warning, #f59e0b);background:rgba(245,158,11,0.06)"><span>🌬️ Strong winds 25 km/h</span><span class="br-risk-badge" style="color:var(--warning, #f59e0b)">MED</span></div><div class="br-risk-item" style="color:var(--warning, #f59e0b);background:rgba(245,158,11,0.06)"><span>🕷️ Tick season is active</span><span class="br-risk-badge" style="color:var(--warning, #f59e0b)">MED</span></div></div></div>
+
+
+
+- <div class="at-insp-score-pitch" id="at-insp-score-pitch" style="padding:0 16px;"><div class="at-insp-score-subhead">🎒 Pitch quality blend (15%)</div><div id="at-insp-score-pitch-detail">Weather safety score: 51/100 (85% weight)
+Campsite quality score: 67/100 (15% weight)
+Blended: 53/100</div></div>.  doest match the other rows such as class="at-insp-score-dedrow".
+
+
+- active trip id="at-canvas-side" don´t have an independent scroll for this canvas
+
+- active trip I create a trip that is a solo trip but then I see .
+<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> Crew</span><strong class="br-tp-val">2</strong></div> . where we only show the active users (selected ones for the trip)
+
+class="tp-sug-text" .  id="tp-act-adjust" the adjust is not working . it should suggest a better window (we have already a dialog for this (i.e. when recommending a better start) . or a Edit button (goes to the trip design)
+
+
+- remove <div class="br-card br-card--sun"><div class="br-card-head"><span class="br-card-title"><span class="br-chip">☀️</span> Sun<span class="br-card-sub"> · Aug 24</span></span></div><div class="br-sun-row"><span class="br-sun-item"><span class="br-sun-ico">🌅</span> <span class="br-sun-val amber">07:40</span></span><span class="br-sun-sep" aria-hidden="true">→</span><span class="br-sun-item"><span class="br-sun-ico">🌇</span> <span class="br-sun-val purple">20:51</span></span><span class="br-sun-daylight">☀️ 13h 11m</span></div></div>
+
+- Before you start: check documentation, permits/visa, and grab a physical map for offline use., the my notes option could be Add to My notes (and it adds the suggestions items to my notes).
+
+
+- when we get What’s next? Update your start date to continue.
+  What’s next? needs to be bold and add a break line after.
+
+
+-  Ranges. I m getting Aug 24 20:23 – 18:00 when trip is a Quick Trip · 2h.  this is wrong.
+
+

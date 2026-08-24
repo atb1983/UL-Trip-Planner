@@ -120,43 +120,6 @@ function _brHaversineKm(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
-// Compute sunrise/sunset (approx) for a given date + coords
-function _brSunTimes(lat, lon, date) {
-  try {
-    var rad = Math.PI / 180;
-    var start = new Date(date.getFullYear(), 0, 0);
-    var dayOfYear = Math.floor((date - start) / 86400000);
-    var decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
-    var latRad = lat * rad;
-    var declRad = decl * rad;
-    var cosHA = -Math.tan(latRad) * Math.tan(declRad);
-    var haHours;
-    if (cosHA < -1) haHours = 0;
-    else if (cosHA > 1) haHours = 12;
-    else haHours = Math.acos(cosHA) / rad / 15;
-    var tzOffset = -date.getTimezoneOffset() / 60;
-    var sunriseH = 12 - haHours + (tzOffset - lon / 15);
-    var sunsetH = 12 + haHours + (tzOffset - lon / 15);
-    var fmt = function (h) {
-      while (h < 0) h += 24; while (h >= 24) h -= 24;
-      var hours = Math.floor(h);
-      var mins = Math.round((h - hours) * 60);
-      return (hours < 10 ? '0' : '') + hours + ':' + (mins < 10 ? '0' : '') + mins;
-    };
-    var daylightH = sunsetH - sunriseH;
-    if (daylightH < 0) daylightH += 24;
-    var dh = Math.floor(daylightH);
-    var dm = Math.round((daylightH - dh) * 60);
-    return {
-      sunrise: fmt(sunriseH),
-      sunset: fmt(sunsetH),
-      daylight: dh + 'h ' + dm + 'm'
-    };
-  } catch (_) {
-    return { sunrise: '--:--', sunset: '--:--', daylight: '--' };
-  }
-}
-
 // Compute lunar phase for a given date
 function _brMoonPhase(date) {
   try {
@@ -172,165 +135,6 @@ function _brMoonPhase(date) {
   } catch (_) {
     return { phaseName: '--', illumination: 0, fraction: 0 };
   }
-}
-
-// Derive advisories from draft
-function _brDeriveAdvisories(draft) {
-  if (!draft) return [];
-  var intensity = draft.intensity || 'mod';
-  var month = null;
-  try {
-    if (draft.startDate) {
-      var parts = String(draft.startDate).split('T');
-      var ymd = (parts[0] || '').split('-').map(function (s) { return parseInt(s, 10); });
-      if (ymd.length >= 2) month = ymd[1];
-    }
-  } catch (_) {}
-  var crew = draft.crew || 'solo';
-  var out = [];
-
-  if (intensity === 'high') {
-    out.push({ icon: '🚩', label: 'High wind on ridges', severity: 'high' });
-  } else if (intensity === 'mod') {
-    out.push({ icon: '🌬️', label: 'Moderate gusts forecast', severity: 'med' });
-  } else {
-    out.push({ icon: '🌤', label: 'Mild conditions', severity: 'low' });
-  }
-
-  if (month && (month === 12 || month <= 2)) {
-    out.push({ icon: '⚠️', label: 'Black-ice risk on trail', severity: 'high' });
-  } else if (month && (month >= 3 && month <= 5)) {
-    out.push({ icon: '🌊', label: 'Spring runoff — high creek crossings', severity: 'med' });
-  } else if (month && (month >= 6 && month <= 9)) {
-    out.push({ icon: '☀️', label: 'UV exposure peak hours', severity: 'med' });
-  } else {
-    out.push({ icon: '❄️', label: 'Cold snap possible at elevation', severity: 'med' });
-  }
-
-  if (draft.durationDays >= 5) {
-    out.push({ icon: '🎒', label: 'Multi-day resupply planning', severity: 'low' });
-  }
-  if (crew === 'team' || crew === 'group') {
-    out.push({ icon: '🐻', label: 'Bear canister required', severity: 'med' });
-  }
-
-  return out.slice(0, 4);
-}
-
-// User request: the Quick Risks card must show the SAME hazard list as
-// the review-hazards dialog (atReviewHazards in ActiveTripView): the
-// canonical atDeriveAdvisories seam over the live trip draft, filtered to
-// the high (serious) + med (advisory) tiers, deduped by title. When that
-// seam is unavailable it falls back to the Trip Insights & Warnings
-// widget's derivation (window.InsightsWidgetAdvisories), then to the
-// local heuristic below. Every fallback produces the same {icon,label,
-// severity} shape so the card can never render an empty list when hazards
-// exist.
-function _brSeverityFromIcon(icon) {
-  // Keep in sync with advisorySeverity in InsightsWidget.mjs — the
-  // canonical classifier for InsightsWidgetAdvisories consumers.
-  var i = String(icon || '');
-  if (/🚩|⚠️|❄️|🐻|🧊|🌡️|🌧️|🌡/.test(i)) return 'high';
-  if (/💡|☁️|🌤/.test(i)) return 'low';
-  return 'med';
-}
-
-function _brResolveRisks(draft) {
-  var out = [];
-  var seen = {};
-  var push = function (a) {
-    if (!a) return;
-    var sev = a.severity;
-    if (sev !== 'high' && sev !== 'med') return;
-    var t = String(a.title || a.label || '').trim();
-    if (!t || seen[t]) return;
-    seen[t] = true;
-    out.push({ icon: a.icon || (sev === 'high' ? '🚩' : '⚠️'), label: t, severity: sev });
-  };
-  try {
-    // Same source as the review dialog: canonical AT advisory derivation.
-    if (typeof window !== 'undefined' && typeof window.atDeriveAdvisories === 'function' &&
-        typeof window.atReadTripDraft === 'function') {
-      var adv = window.atDeriveAdvisories(window.atReadTripDraft());
-      if (Array.isArray(adv)) {
-        for (var i = 0; i < adv.length; i++) push(adv[i]);
-        if (out.length) return out;
-      }
-    }
-  } catch (_) { /* fall through to the Insights seam */ }
-  try {
-    if (typeof window !== 'undefined' && window.InsightsWidgetAdvisories &&
-        typeof window.InsightsWidgetAdvisories.derive === 'function') {
-      var wData = null;
-      if (typeof window.InsightsWidgetAdvisories.fetch === 'function') {
-        try { wData = window.InsightsWidgetAdvisories.fetch(draft); } catch (_) {}
-      }
-      var adv2 = window.InsightsWidgetAdvisories.derive(draft, wData);
-      if (Array.isArray(adv2)) {
-        for (var j = 0; j < adv2.length; j++) {
-          push({ title: adv2[j].title, icon: adv2[j].icon, severity: _brSeverityFromIcon(adv2[j].icon) });
-        }
-        if (out.length) return out;
-      }
-    }
-  } catch (_) { /* fall through to the local heuristic */ }
-  var local = _brDeriveAdvisories(draft);
-  for (var k = 0; k < local.length; k++) push(local[k]);
-  return out;
-}
-
-// Weather-only hazards for the Quick Risks card when the insights plugin
-// is OFF (user request): factual weather safety (Wind/Cold/UV/Rain) is
-// core trip safety and must surface even without the insights plugin — but
-// without the insights widget/score and without insights narrative ("the
-// only thing is that we don't have the trip insights widget nor the score.
-// so don't mention features from that plugin if it is disabled"). Mirrors
-// the ActiveTripView hero hazard chips (WX_THRESH) + the same weather seam
-// so the briefing and the hero can never disagree.
-var _BR_WX_THRESH = { WIND: 30, RAIN: 30, COLD: 2, UV: 8 };
-function _brWeatherRisks(draft) {
-  var out = [];
-  try {
-    if (typeof window === 'undefined' || !window.__tdWeatherService ||
-        typeof window.__tdWeatherService.getWeatherData !== 'function') return out;
-    var origin = (draft && draft.origin) || 'Mock City';
-    var fcSource = (draft && draft.forecastSource) || 'live';
-    var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
-    var cur = (wData && wData.current) ? wData.current : null;
-    if (!cur) return out;
-    var wind = cur.wind != null ? Math.round(cur.wind) : null;
-    var temp = cur.temp != null ? Math.round(cur.temp) : null;
-    if (wind != null && wind >= _BR_WX_THRESH.WIND) {
-      out.push({ icon: '🚩', label: 'High winds — gust risk on exposed ridges', severity: 'high' });
-    }
-    if (temp != null && temp <= _BR_WX_THRESH.COLD) {
-      out.push({ icon: '❄️', label: 'Multi-day cold snap — pack warm layers', severity: 'high' });
-    }
-    if (cur.uvi != null && cur.uvi >= _BR_WX_THRESH.UV) {
-      out.push({ icon: '☀️', label: 'High UV at altitude — use SPF 50+', severity: 'med' });
-    }
-    if (cur.rain != null && cur.rain >= _BR_WX_THRESH.RAIN) {
-      out.push({ icon: '🌧️', label: 'Rain likely — pack the shell', severity: 'high' });
-    }
-  } catch (e) { /* never block the briefing render on weather issues */ }
-  return out;
-}
-
-function _brSeverityClass(s) {
-  if (s === 'high') return 'color:var(--critical, #ef4444);background:rgba(239,68,68,0.06)';
-  if (s === 'med')  return 'color:var(--warning, #f59e0b);background:rgba(245,158,11,0.06)';
-  return 'color:var(--accent);background:rgba(6,182,212,0.06)';
-}
-
-function _brSeverityBadge(s) {
-  if (s === 'high') return 'HIGH';
-  if (s === 'med')  return 'MED';
-  return 'LOW';
-}
-function _brSeverityColor(s) {
-  if (s === 'high') return 'var(--critical, #ef4444)';
-  if (s === 'med')  return 'var(--warning, #f59e0b)';
-  return 'var(--accent)';
 }
 
 // ── Trip Prep companion card ───────────────────────────────────────────
@@ -435,15 +239,22 @@ function _brEmergencyContact() {
   return { name: '', phone: '' };
 }
 
-// Active crew composition (humans + pets) — the same crew lists and
-// `type:'partner'` convention as TripDialerWidget.readCrewMembers, so the card
-// and the widget's crew-aware suggestions never disagree (spec §4.2 crew_pets
-// / crew_size rules).
+// Active crew composition (humans + pets) — the SAME crew lists and
+// `type:'partner'` convention as TripDialerWidget.readCrewMembers, so the
+// card and the widget's crew-aware suggestions never disagree (spec §4.2
+// crew_pets / crew_size rules).
 //
-// Crew is adventureTeam-owned (same gate as TripDialerWidget's crew
-// suggestions): with the plugin disabled we always fly solo — the stored
-// crew lists are never consulted, so a stale roster can't inflate the card.
-function _brCrewStats() {
+// User request (2026-08): count ONLY the crew members SELECTED for this
+// trip — the trip draft's `crew` field is a comma-separated list of the
+// member IDs the user picked in the designer's Who section (a solo trip
+// stores a single id / 'solo' / 'alex'). Counting the whole roster instead
+// inflated the cell ("Crew 2" on a solo trip when 2 members were
+// configured in the app). Roster ids not selected by the trip are never
+// counted. Crew is adventureTeam-owned (same gate as TripDialerWidget's
+// crew suggestions): with the plugin disabled we always fly solo — the
+// stored crew lists are never consulted, so a stale roster can't inflate
+// the card.
+function _brCrewStats(draft) {
   try {
     if (typeof _isPluginEnabled === 'function' && !_isPluginEnabled('adventureTeam')) {
       return { humans: 1, pets: 0 };
@@ -468,15 +279,34 @@ function _brCrewStats() {
       members = list;
     } catch (_) {}
   }
+  // Trip-selected member ids (the designer's Who section writes the pick
+  // as a comma-separated id list; 'solo'/'alex' legacy defaults mean the
+  // user alone).
+  var selected = [];
+  var rawCrew = (draft && draft.crew) ? String(draft.crew) : '';
+  rawCrew.split(',').forEach(function (id) {
+    id = String(id || '').trim();
+    if (id) selected.push(id);
+  });
   var humans = 0, pets = 0;
   if (Array.isArray(members)) {
-    for (var i = 0; i < members.length; i++) {
-      var cm = members[i];
+    var byId = {};
+    for (var mi = 0; mi < members.length; mi++) {
+      var cm = members[mi];
       if (!cm || cm.isActive === false) continue;
-      if (cm.type === 'partner') pets++; else humans++;
+      byId[String(cm.id || cm.name || '').trim()] = cm;
     }
+    for (var si = 0; si < selected.length; si++) {
+      var sm = byId[selected[si]];
+      if (!sm) { humans++; continue; } // unknown id — count as a human
+      if (sm.type === 'partner') pets++; else humans++;
+    }
+  } else if (selected.length) {
+    // No roster available — the selected ids ARE the crew (partners are
+    // unknown without the roster, so count ids as humans conservatively).
+    humans = selected.length;
   }
-  return { humans: humans, pets: pets };
+  return { humans: humans > 0 ? humans : 1, pets: pets };
 }
 
 // ── Trip Prep readiness verdict ─────────────────────────────────────────
@@ -560,7 +390,7 @@ function _brTripDialerCompanionHtml(draft) {
   // humans (canonical count semantics: configured humans ARE the crew) and
   // pets — so the briefing card and the widget's crew-aware suggestions
   // agree. Solo + no pets ⇒ no cell (keeps the card compact).
-  var crewStats = _brCrewStats();
+  var crewStats = _brCrewStats(draft);
   var crewTxt = '';
   if (crewStats.humans > 1 && crewStats.pets > 0) crewTxt = crewStats.humans + ' · ' + crewStats.pets + ' pet' + (crewStats.pets > 1 ? 's' : '');
   else if (crewStats.humans > 1) crewTxt = String(crewStats.humans);
@@ -612,20 +442,14 @@ function _brBuildOverview(draft, opts) {
 
   var originName = _brFormatLocation(draft ? draft.origin : null, 'Origin');
   var destName = _brFormatLocation(draft ? draft.destination : null, 'Destination');
-  var startDateStr = '';
-  var sunrise = '--:--', sunset = '--:--', daylight = '--';
   var moonName = '--', moonIllum = '--';
-  var risks = [];
 
   // Parse start date
   var startDate = null;
   if (draft && draft.startDate) {
     try {
       startDate = new Date(draft.startDate);
-      if (!isNaN(startDate.getTime())) {
-        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        startDateStr = months[startDate.getUTCMonth()] + ' ' + startDate.getUTCDate();
-      } else {
+      if (isNaN(startDate.getTime())) {
         startDate = null;
       }
     } catch (_) { startDate = null; }
@@ -638,15 +462,6 @@ function _brBuildOverview(draft, opts) {
     else if (durTxt) durStr = durTxt;
   }
 
-  // Sun times from origin coords
-  var coords = _brReadCoords();
-  if (startDate && coords) {
-    var sun = _brSunTimes(coords.lat, coords.lon, startDate);
-    sunrise = sun.sunrise;
-    sunset = sun.sunset;
-    daylight = sun.daylight;
-  }
-
   // Moon phase from start date
   if (startDate) {
     var moon = _brMoonPhase(startDate);
@@ -654,87 +469,20 @@ function _brBuildOverview(draft, opts) {
     moonIllum = moon.illumination + '%';
   }
 
-  // Advisories — shared with the Trip Insights & Warnings widget
-  // (window.InsightsWidgetAdvisories, with a local heuristic fallback).
-  if (draft) risks = _brResolveRisks(draft);
-
   var routeFrom = originName;
   var routeTo = destName;
 
   var mapOn = _isPluginEnabled('map');
-  var weatherOn = _isPluginEnabled('weather');
   var celestialOn = _isPluginEnabled('celestial');
-  // User request: the Quick Risks section is the Trip Insights & Warnings
-  // surface — but ONLY the insights-owned parts (narrative advisories,
-  // mission score) disappear with the plugin. Factual weather hazards
-  // (Wind/Cold/UV/Rain) still show because weather safety is core trip
-  // safety, not insights-owned (see _brWeatherRisks).
-  var insightsOn = _isPluginEnabled('insights');
 
-  // Review-hazards trigger in the card head (user request): same unified
-  // red/yellow ⚠ affordance as the Forecast hero warning — red when serious
-  // (high) hazards exist, yellow when only caution (med) advisories exist.
-  // Tapping it opens the shared "Review serious hazards" dialog
-  // (window.atReviewHazards), the same review flow the hero footer CTA
-  // uses — regardless of the insights plugin (weather hazards are core
-  // trip safety, see atDeriveWeatherOnlyAdvisories).
-  var risksHigh = 0;
-  var risksMed = 0;
-  var riskList = insightsOn ? risks : (_brWeatherRisks(draft));
-  for (var rk = 0; rk < riskList.length; rk++) {
-    if (riskList[rk].severity === 'high') risksHigh++;
-    else if (riskList[rk].severity === 'med') risksMed++;
-  }
-  var reviewTxt = 'Review serious hazards';
-  var reviewTriggerHtml = (risksHigh > 0 || risksMed > 0)
-    ? '<button type="button" class="br-review-hazards ' + (risksHigh > 0 ? 'red' : 'yellow') + '" data-br-review-hazards="1" aria-label="' + _brEsc(reviewTxt) + '" title="' + _brEsc(reviewTxt) + '">⚠</button>'
-    : '';
-
-  // Quick Risks card HTML. Insights ON → full advisory list (tappable).
-  // Insights OFF + weather ON → weather-only hazards (not tappable, no
-  // score/narrative mentions). Neither → no card. The head always carries
-  // the review trigger when hazards exist.
-  var risksCardHtml = '';
-  if (insightsOn) {
-    risksCardHtml = '<div class="br-card br-card--risks br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'Insights\');else if(window.globalShowPanel)window.globalShowPanel(\'insights\')">'
-      + '<div class="br-card-head">'
-      + '<span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks</span>'
-      + reviewTriggerHtml
-      + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Quick Risks details" title="Collapse/Expand">▾</button>'
-      + '</div>'
-      + '<div class="br-risks-list">'
-      + (risks.length > 0
-        ? risks.map(function (r) {
-            return '<div class="br-risk-item" style="' + _brSeverityClass(r.severity) + '">'
-              + '<span>' + r.icon + ' ' + r.label + '</span>'
-              + '<span class="br-risk-badge" style="color:' + _brSeverityColor(r.severity) + '">' + _brSeverityBadge(r.severity) + '</span>'
-              + '</div>';
-          }).join('')
-        : '<div class="br-risk-item" style="color:var(--text-secondary);background:rgba(255,255,255,0.02)"><span>ℹ️ No advisories for this trip</span></div>')
-      + '</div>'
-      + '</div>';
-  } else if (weatherOn) {
-    var wxRisks = _brWeatherRisks(draft);
-    if (wxRisks.length) {
-      risksCardHtml = '<div class="br-card br-card--risks">'
-        + '<div class="br-card-head">'
-        + '<span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks<span class="br-card-sub"> weather</span></span>'
-        + reviewTriggerHtml
-        + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Quick Risks details" title="Collapse/Expand">▾</button>'
-        + '</div>'
-        + '<div class="br-risks-list">'
-        + wxRisks.map(function (r) {
-            return '<div class="br-risk-item" style="' + _brSeverityClass(r.severity) + '">'
-              + '<span>' + r.icon + ' ' + r.label + '</span>'
-              + '<span class="br-risk-badge" style="color:' + _brSeverityColor(r.severity) + '">' + _brSeverityBadge(r.severity) + '</span>'
-              + '</div>';
-          }).join('')
-        + '</div>'
-        + '</div>';
-    }
-  }
-
-  // User request: a Trip Prep companion card — the most important parts of
+  // User request (2026-08): the Quick Risks + standalone Sun cards are
+  // REMOVED from the briefing — the reusable Conditions Preview component
+  // (the data-conditions-preview slot below) carries its own Quick Risks
+  // section + sunrise/sunset/daylight rows, so both cards would duplicate
+  // it. The review-hazards dialog stays reachable from the hero footer
+  // CTA; the risks advisory seam (_brResolveRisks / _brWeatherRisks and
+  // the severity helpers only the card consumed) is deleted with it.
+  // A Trip Prep companion card — the most important parts of
   // the Trip Preparation widget (phase pill, readiness bar, depart
   // countdown, gear check, milestone) rendered as a briefing card so the
   // side panel reads as a companion to the Focus-grid TripDialer widget.
@@ -747,25 +495,11 @@ function _brBuildOverview(draft, opts) {
     ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
     : '';
 
-  var sunCardHtml = celestialOn
-    ? '<div class="br-card br-card--sun">'
-      +   '<div class="br-card-head">'
-      +     '<span class="br-card-title"><span class="br-chip">☀️</span> Sun' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
-      +   '</div>'
-      +   '<div class="br-sun-row">'
-      +     '<span class="br-sun-item"><span class="br-sun-ico">🌅</span> <span class="br-sun-val amber">' + sunrise + '</span></span>'
-      +     '<span class="br-sun-sep" aria-hidden="true">→</span>'
-      +     '<span class="br-sun-item"><span class="br-sun-ico">🌇</span> <span class="br-sun-val purple">' + sunset + '</span></span>'
-      +     '<span class="br-sun-daylight">☀️ ' + daylight + '</span>'
-      +   '</div>'
-      + '</div>'
-    : '';
-
-  // User request: the compact Start Conditions card is REMOVED — the full
-  // reusable Conditions Preview component (window.ConditionsPreview bridge)
-  // renders in its place via the data-conditions-preview slot marker below
-  // (see _brMountConditionsPreview). The marker is hidden so a pre-bridge
-  // render (getContent) never flashes an empty card.
+  // The compact Start Conditions card is REMOVED — the full reusable
+  // Conditions Preview component (window.ConditionsPreview bridge) renders
+  // in its place via the data-conditions-preview slot marker below (see
+  // _brMountConditionsPreview). The marker is hidden so a pre-bridge render
+  // (getContent) never flashes an empty card.
 
   var lunarCardHtml = celestialOn
     ? '<div class="br-card br-card--lunar br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'lunar\')">'
@@ -810,24 +544,13 @@ function _brBuildOverview(draft, opts) {
     + '</div>'
     : '')
 
-    // 2) Sun
-    + sunCardHtml
-
-    // 3) Conditions Preview — swap target for the full reusable component
+    // 2) Conditions Preview — swap target for the full reusable component
     // (window.ConditionsPreview bridge replaces this marker in place on
     // mount; hidden so a bridge-less render shows nothing).
     + '<div class="br-card br-card--conditions" data-conditions-preview="1" hidden></div>'
 
     // 4) Lunar & Celestial
     + lunarCardHtml
-
-    // 5) Quick Risks. With the insights plugin ON: the FULL advisory list
-    // (same hazard list as the review-hazards dialog — no "View details"
-    // action, the card carries the whole list), tappable → the FULL
-    // Insights & Warnings version in the modal right panel. With insights
-    // OFF but weather ON: only the factual weather hazards render (no
-    // score, no insights narrative, no tap-through) — see _brWeatherRisks.
-    + risksCardHtml
 
     + '</div>';
 }
@@ -940,31 +663,6 @@ function _brMount(slotEl) {
     }
   } catch (_) {}
 
-  // Quick Risks collapse/expand toggle (user request): the same canonical
-  // .br-card-toggle pattern as the Trip Prep card, persisted per card.
-  // (The Conditions Preview is the full reusable component — its own
-  // collapse state lives in the bridge under td_br_conditions_visible.)
-  _wireBrCardToggle(slotEl, '.br-card--risks', 'td_br_risks_visible');
-
-  // Wire the Quick Risks head ⚠ trigger → the shared "Review serious
-  // hazards" dialog (window.atReviewHazards — the same review flow the
-  // hero footer CTA opens). stopPropagation keeps the insights card's
-  // own tap-to-full-panel onclick from also firing.
-  try {
-    var reviewTriggers = slotEl.querySelectorAll('[data-br-review-hazards]');
-    for (var rt = 0; rt < reviewTriggers.length; rt++) {
-      (function (triggerBtn) {
-        triggerBtn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          if (typeof window !== 'undefined' && typeof window.atReviewHazards === 'function') {
-            try { window.atReviewHazards(); } catch (_) {}
-          } else if (typeof window !== 'undefined' && typeof window.globalReviewHazards === 'function') {
-            try { window.globalReviewHazards(); } catch (_) {}
-          }
-        });
-      })(reviewTriggers[rt]);
-    }
-  } catch (_) {}
 }
 
 function _brUnmount() { /* no-op */ }

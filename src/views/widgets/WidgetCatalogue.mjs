@@ -206,6 +206,9 @@
     pluginId: 'map', tier: 'pro', galleryFeatured: true
   });
 
+  // User request (2026-08): the legacy Hydration widget (HydrationWidget /
+  // HydrationFullWidget) is RETIRED — HydrationTracker is the canonical
+  // hydration surface and the only one registered.
   WR.registerMeta('HydrationTracker', {
     label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6',
     category: 'activity', type: 'grid',
@@ -318,12 +321,6 @@
     category: 'gear', type: 'grid',
     desc: 'Pack weight breakdown and worn/carried gear summary.',
     pluginId: 'gearManager'
-  });
-
-  WR.registerMeta('Hydration', {
-    label: 'Hydration Tracker', icon: '💧', accent: '#06b6d4',
-    category: 'activity', type: 'grid',
-    desc: 'Water consumption log with daily intake target tracking.'
   });
 
   WR.registerMeta('Map', {

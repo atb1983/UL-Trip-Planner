@@ -134,6 +134,8 @@ var TP_CSS = ''
   // render on their own row BELOW the text (right-aligned), and the
   // hazard-mode box stacks the red CTA as a full-width row instead.
   + '.tp-wn-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1;font-weight:800}'
+  + '.tp-wn-title{font-weight:800;color:var(--text-primary,#f8fafc);font-size:11px;text-transform:uppercase;letter-spacing:0.5px}'
+  + '.tp-wn-msg{font-weight:600;color:var(--text-secondary,#94a3b8);line-height:1.4}'
   + '.tp-wn-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-shrink:0;width:100%}'
   + '.tp-whats-next.tp-wn-stack{flex-direction:column;align-items:stretch}'
   + '.tp-wn-below{display:flex;width:100%}'
@@ -1080,15 +1082,18 @@ function mountTripDialerWidget(slotEl, props) {
       }
     }
     // pre_trip_check: paperwork + offline-map recommendation before departing.
-    // My Notes is a base widget, so the "📝 My Notes" action is always offered.
-    if (!isSuggestionDismissed('pre_trip_check')) {
+    // User request (2026-08): gated to trips longer than a quick outing —
+    // the paperwork/permits/map ritual is overkill for a 2-3h Quick Trip
+    // (durationDays < 0.2 ≈ 5h), so it only suggests for real trips.
+    var isQuickTrip = !!(draft && typeof draft.durationDays === 'number' && draft.durationDays < 0.2);
+    if (!isSuggestionDismissed('pre_trip_check') && !isQuickTrip) {
       sugs.push({
         cls: '', icon: '📋', id: 'tp-sug-docs',
         title: _t(locale, 'dashboard.widget.tripDialer.titlePreTrip', 'Pre-Trip Preparation'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugPreTripCheck',
           'Before you start: check documentation, permits/visa, and grab a physical map for offline use.'),
         actionCls: 'tp-btn-action tp-btn-sec',
-        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPreTripCheck', '📝 My Notes'),
+        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actAddToNotes', '📝 Add to My notes'),
         actionId: 'tp-act-docs',
         dismissId: 'tp-dsm-docs', rule: 'pre_trip_check'
       });
@@ -1372,7 +1377,7 @@ function mountTripDialerWidget(slotEl, props) {
       whatsNextClass = 'tp-wn-warn';
       whatsNextIcon = '⏰';
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextStart',
-        'What\u2019s next? Update your start date to continue.');
+        'Update your start date to continue.');
       whatsNextActionHtml = '<div class="tp-wn-actions">'
         + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-wn-start" title="Set trip start to now">⚡ Set to Now</button>'
         + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-designer" title="Open Trip Designer">🗓️ Edit Date</button>'
@@ -1380,14 +1385,14 @@ function mountTripDialerWidget(slotEl, props) {
     } else if (needsAttention > 0) {
       whatsNextIcon = '🎒';
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextGear',
-        'What\u2019s next? Pack {n} remaining gear item(s).', { n: needsAttention });
+        'Pack {n} remaining gear item(s).', { n: needsAttention });
       whatsNextActionHtml = '<div class="tp-wn-actions">'
         + '<button type="button" class="tp-btn-action" id="tp-act-wn-pack" title="Pack all items">⚡ Pack All</button>'
         + '</div>';
     } else {
       whatsNextIcon = '🌤️';
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextBrief',
-        'What\u2019s next? Review the weather briefing and confirm your forecast.');
+        'Review the weather briefing and confirm your forecast.');
       // Hazard-review mode (hero CTA is warn-red "REVIEW HAZARDS &
       // CONTINUE"): the trip cannot be started until serious hazards are
       // explicitly acknowledged, so the shortcut Start Trip button is
@@ -1415,7 +1420,7 @@ function mountTripDialerWidget(slotEl, props) {
     whatsNextClass = 'tp-wn-succ';
     whatsNextIcon = '🥾';
     whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextActive',
-      'What\u2019s next? Log route check-ins along the trail or finish your trip.');
+      'Log route check-ins along the trail or finish your trip.');
     whatsNextActionHtml = '<div class="tp-wn-actions">'
       + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
       + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
@@ -1424,7 +1429,7 @@ function mountTripDialerWidget(slotEl, props) {
     whatsNextClass = 'tp-wn-succ';
     whatsNextIcon = '🏆';
     whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextWrap',
-      'What\u2019s next? View your trip debrief summary or start a new adventure.');
+      'View your trip debrief summary or start a new adventure.');
     whatsNextActionHtml = '<div class="tp-wn-actions">'
       + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-summary" title="' + _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary') + '">📊 ' + _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary') + '</button>'
       + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-newtrip" title="' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '">🧭 ' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '</button>'
@@ -1436,8 +1441,14 @@ function mountTripDialerWidget(slotEl, props) {
   // the .tp-all-clear / .tp-sug-box language.
   var whatsNextHtml = '';
   if (whatsNext && showWhatsNext) {
+    // User request (2026-08): "What's next?" is its own BOLD label on the
+    // first line; the actionable hint text sits on the line BELOW it (the
+    // action buttons row after that). The label is a dedicated i18n key so
+    // the message strings stay prefix-free.
+    var whatsNextTitle = _esc(_t(locale, 'dashboard.widget.tripDialer.whatsNextLabel', 'What\u2019s next?'));
     whatsNextHtml = '<div class="tp-whats-next ' + whatsNextClass + '">'
-      + '<div class="tp-wn-left"><span aria-hidden="true">' + whatsNextIcon + '</span><span data-bind="tp-whats-next">' + whatsNext + '</span></div>'
+      + '<div class="tp-wn-left"><span aria-hidden="true">' + whatsNextIcon + '</span><span class="tp-wn-title">' + whatsNextTitle + '</span></div>'
+      + '<div class="tp-wn-msg" data-bind="tp-whats-next">' + whatsNext + '</div>'
       + whatsNextActionHtml
       + '</div>';
   }
@@ -1910,9 +1921,40 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-notes-prio', function () { dismissSuggestionId('priority_notes'); mountTripDialerWidget(slotEl, props); });
 
-  // pre_trip_check → open My Notes so the user can jot the paperwork list
+  // pre_trip_check → "Add to My notes" (user request 2026-08): appends the
+  // pre-trip checklist suggestion to the user's notes (td_notes — the same
+  // key NotesFullWidget owns) so the paperwork/permits/map list lands in
+  // their notes instead of just opening an empty panel. Dedupes an
+  // identical pending note so repeated taps never stack duplicates.
   wireById('tp-act-docs', function () {
     dismissSuggestionId('pre_trip_check');
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var noteText = _t(locale, 'dashboard.widget.tripDialer.sugPreTripCheck',
+          'Before you start: check documentation, permits/visa, and grab a physical map for offline use.');
+        var list = [];
+        if (window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
+          var v = window.TripDialedStorage.get('td_notes', []);
+          if (Array.isArray(v)) list = v;
+        }
+        if (list.length === 0) {
+          var raw = window.localStorage.getItem('td_notes');
+          if (raw) { try { var p = JSON.parse(raw); if (Array.isArray(p)) list = p; } catch (_) {} }
+        }
+        var exists = false;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i] && String(list[i].text || '').indexOf('documentation') !== -1) { exists = true; break; }
+        }
+        if (!exists) {
+          list.push({ text: '📋 ' + noteText, done: false, priority: 'medium' });
+          if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
+            window.TripDialedStorage.set('td_notes', list);
+          } else {
+            window.localStorage.setItem('td_notes', JSON.stringify(list));
+          }
+        }
+      }
+    } catch (_) { /* notes write is best-effort — never block the flow */ }
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('Notes');
     }
@@ -1920,14 +1962,13 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-docs', function () { dismissSuggestionId('pre_trip_check'); mountTripDialerWidget(slotEl, props); });
 
-  // score_hazard → open Trip Designer to adjust route or day
+  // score_hazard → Edit: open the Trip Designer (the canonical surface for
+  // adjusting the route/day/window — its Conditions preview carries the
+  // recommended start/return pills). The old globalReturnToDesigner chain
+  // resolved nowhere (user report: "the adjust is not working").
   wireById('tp-act-adjust', function () {
     dismissSuggestionId('score_hazard');
-    if (typeof window !== 'undefined' && typeof window.globalReturnToDesigner === 'function') {
-      window.globalReturnToDesigner();
-    } else if (typeof window !== 'undefined' && typeof window.globalReturnToDashboard === 'function') {
-      window.globalReturnToDashboard();
-    }
+    openTripDesigner();
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-score', function () { dismissSuggestionId('score_hazard'); mountTripDialerWidget(slotEl, props); });
