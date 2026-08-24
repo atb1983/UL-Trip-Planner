@@ -1255,7 +1255,6 @@ try {
     if (typeof context.exportMissionPdf          !== 'function') { const f = (..._args) => ({ url: null, filename: 'mission.pdf',   skipped: true, note: 'Phase 32 no-op stub' });       context.exportMissionPdf          = f; globalThis.exportMissionPdf          = f; }
     if (typeof context.generateSocialShareHtml   !== 'function') { const f = (...args) => context.JournalService ? context.JournalService.generateSocialShareHtml(...args) : '';   context.generateSocialShareHtml   = f; globalThis.generateSocialShareHtml   = f; }
     if (typeof context.getAdventureNarrative     !== 'function') { const f = (...args) => context.JournalService ? context.JournalService.generateAdventureNarrative(...args) : ''; context.getAdventureNarrative     = f; globalThis.getAdventureNarrative     = f; }
-    if (typeof context.getCategoryValuesServer   !== 'function') { const f = (..._args) => [];                                                                                     context.getCategoryValuesServer   = f; globalThis.getCategoryValuesServer   = f; }
     if (typeof context.getImportProgress         !== 'function') { const f = (..._args) => ({ done: true, percent: 100, error: null, note: 'Phase 32 no-op stub' });               context.getImportProgress         = f; globalThis.getImportProgress         = f; }
     if (typeof context.getInspirationData        !== 'function') { const f = (..._args) => ({});                                                                                    context.getInspirationData        = f; globalThis.getInspirationData        = f; }
     // Phase 8 allowlist mentions `globalRenderInspirationCard` (the canonical
@@ -1313,34 +1312,6 @@ try {
       const getLastUpdatedTimestamp = () => 'Sync pending...';
       context.getLastUpdatedTimestamp = getLastUpdatedTimestamp;
       globalThis.getLastUpdatedTimestamp = getLastUpdatedTimestamp;
-    }
-
-    // 2) hasUserGearData — allowlisted in server/rpc-schemas.js (called
-    //    by the dashboard's first-run banner). The original queried the
-    //    gear repository for a (clothing, sleep, master) tuple. The repo
-    //    is already on `context.GearRepositoryInstance` (Phase 4), so we
-    //    implement the real check rather than a `false` stub. Keeping
-    //    it async-safe (the /api/rpc dispatcher awaits the result).
-    if (typeof context.hasUserGearData !== 'function') {
-      const hasUserGearData = async () => {
-        try {
-          if (!context.GearRepositoryInstance) return false;
-          // The three queries are independent — parallelize with
-          // Promise.all to halve the latency vs sequential awaits.
-          const [clothing, sleep, master] = await Promise.all([
-            context.GearRepositoryInstance.getClothingValues(),
-            context.GearRepositoryInstance.getSleepValues(),
-            context.GearRepositoryInstance.getMasterGearValues()
-          ]);
-          // Original logic: any of the three has more than the header row.
-          return (clothing?.length > 1) || (sleep?.length > 1) || (master?.length > 1);
-        } catch (e) {
-          console.warn('[Phase 6] hasUserGearData check failed:', e.message);
-          return false;
-        }
-      };
-      context.hasUserGearData = hasUserGearData;
-      globalThis.hasUserGearData = hasUserGearData;
     }
 
     // Phase 34 PR-N: bridge the 2 mission-state + gear-packing RPC
