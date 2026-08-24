@@ -606,6 +606,21 @@ async function runTests() {
       && slotA._innerHTML.includes('documentation, permits/visa')
       && slotA._innerHTML.includes('physical map'),
       'prep: paperwork + offline-map recommendation renders');
+    // User request: the pre-trip checklist is gated to REAL trips — a
+    // Quick Trip (2-3h, durationDays 0.1) must NOT get the paperwork
+    // suggestion. The mount prefers the localStorage draft over props, so
+    // the quick-trip duration goes into the store (mirrors production).
+    lsMock._store.td_shell_designer_draft = JSON.stringify({ origin: 'Yosemite', durationDays: 0.1 });
+    const slotQuick = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slotQuick, { span: 2 });
+    t.assert(slotQuick._innerHTML.indexOf('tp-sug-docs') === -1,
+      'prep: quick trip (2h) does NOT render the pre-trip paperwork suggestion');
+    // The quick-trip mount wrote a trip fingerprint + possibly reset
+    // dismissals (identity change) — undo both so the (b) sub-case below
+    // starts from the same clean state as before.
+    lsMock._store.td_guide_dismissals_trip_key = '';
+    lsMock._store.td_guide_dismissed_suggestions = '';
+    lsMock._store.td_shell_designer_draft = JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' });
     // "What's next?" must NOT render while suggestions are showing (no
     // duplicate banners — spec §5).
     t.assert(slotA._innerHTML.indexOf('data-bind="tp-whats-next"') === -1,
@@ -620,16 +635,30 @@ async function runTests() {
     const trackerIdx = slotB._innerHTML.indexOf('class="tp-tracker-box"');
     t.assert(hintIdx !== -1 && hintIdx < trackerIdx,
       'prep: all dismissed → hint renders in the suggestion column before the tracker (got hint@' + hintIdx + ' tracker@' + trackerIdx + ')');
+    // User request: "What's next?" is its own BOLD label on the first line
+    // with the hint text BELOW it — the message element (data-bind) carries
+    // only the hint, and the .tp-wn-title carries the bold label.
     const whatsNext = slotB.querySelector('[data-bind="tp-whats-next"]');
-    t.assert(whatsNext && whatsNext.textContent.indexOf('What\u2019s next') !== -1,
-      'prep: What\'s next hint renders in the suggestion column (got ' + (whatsNext && whatsNext.textContent) + ')');
+    const wnTitleIdx = slotB._innerHTML.indexOf('class="tp-wn-title"');
+    const wnMsgIdx = slotB._innerHTML.indexOf('data-bind="tp-whats-next"');
+    t.assert(wnTitleIdx !== -1 && wnMsgIdx !== -1 && wnMsgIdx > wnTitleIdx,
+      'prep: What\'s next renders as its own bold label ABOVE the hint text (title@' + wnTitleIdx + ' msg@' + wnMsgIdx + ')');
+    t.assert(whatsNext && whatsNext.textContent.indexOf('What\u2019s next') === -1 &&
+      whatsNext.textContent.indexOf('briefing') !== -1,
+      'prep: the hint text sits below the label without repeating it (got ' + (whatsNext && whatsNext.textContent) + ')');
 
-    // (c) The paperwork action opens My Notes (and dismisses the suggestion).
+    // (c) The paperwork action writes the checklist into My notes (user
+    //     request: "Add to My notes — it adds the suggestion items to my
+    //     notes") AND opens the My Notes widget (dismissing the suggestion).
     const docsBtn = slotA.querySelector('#tp-act-docs');
     (docsBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
     const opened = sb.sandbox.window._openedFullPanels;
     t.assert(opened.indexOf('Notes') !== -1,
       'prep: paperwork action opens the My Notes widget');
+    const storedNotes = lsMock._store.td_notes ? JSON.parse(lsMock._store.td_notes) : [];
+    t.assert(Array.isArray(storedNotes) && storedNotes.length === 1 &&
+      storedNotes[0].text.indexOf('documentation, permits/visa') !== -1,
+      'prep: Add to My notes appends the suggestion text into td_notes (got ' + JSON.stringify(storedNotes) + ')');
 
     // (d) Briefing What's next buttons render and wire to confirm-weather & start-trip
     //     (all prep suggestions dismissed first, so the hint is visible).

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-24T18:17:26.290Z",
+  "updated": "2026-08-24T18:40:07.083Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -1712,11 +1712,6 @@
       "mountGearWidget",
       "unmountGearWidget"
     ],
-    "src/views/widgets/HydrationFullWidget.mjs": [
-      "HydrationFullTemplate",
-      "mountHydrationFull",
-      "unmountHydrationFull"
-    ],
     "src/views/widgets/HydrationTrackerFullWidget.mjs": [
       "HydrationScenarioCalculator",
       "HydrationTrackerFullTemplate",
@@ -1731,10 +1726,6 @@
       "HydrationScenarioCalculator",
       "NUTRITION_CONFIG",
       "__tdWeatherService"
-    ],
-    "src/views/widgets/HydrationWidget.mjs": [
-      "mountHydrationWidget",
-      "unmountHydrationWidget"
     ],
     "src/views/widgets/InsightsFullWidget.mjs": [
       "InsightsFullTemplate",

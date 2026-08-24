@@ -816,7 +816,10 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-s6"'] === '80/100',
       'campsite quality value set (got ' + slot._textByFingerprint['data-bind="at-insp-score-s6"'] + ')');
     const detail = slot._textByFingerprint['#at-insp-score-pitch-detail'] || '';
-    t.assert(detail.indexOf('Campsite quality score') !== -1, 'pitch blend detail explains the campsite weight');
+    t.assert(detail.indexOf('Campsite quality') !== -1, 'pitch blend detail explains the campsite weight');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-pitch-total"'] === '80/100',
+      'pitch blend row shows the blended total like a deduction row (got ' + slot._textByFingerprint['data-bind="at-insp-score-pitch-total"'] + ')');
+    t.assert(detail.indexOf('\n') === -1, 'pitch detail is a single line (dedrow why-line, not a text blob)');
   });
 
   await tester.group('unmount clears the slot', (t) => {

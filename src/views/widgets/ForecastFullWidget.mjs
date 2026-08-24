@@ -46,22 +46,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-hero-warn{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:10px;line-height:1;z-index:1;cursor:default;box-sizing:border-box;}'
     + '.fcf-hero-warn.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
     + '.fcf-hero-warn.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
-    // Header meta (user request): the "Updated …" line + ⟳ refresh button
-    // live right after the title inside .w-h (the meta row under the hero
-    // was removed). .fcf-meta-right is inline text; .fcf-refresh-btn is the
-    // canonical round header action button with the _forms.css leak
-    // neutralized so it doesn't stretch full-width.
-    + '.fcf-meta-right{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;white-space:nowrap;}'
-    + '.fcf-meta-right b{color:var(--text-secondary,#94a3b8);font-weight:700;}'
-    + '.fcf-refresh-btn{margin:0;box-sizing:border-box;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:transform .18s ease;}'
-    + '.fcf-refresh-btn .fcf-refresh-ico{display:block;}'
-    + '.fcf-refresh-btn[aria-busy="true"]{opacity:0.6;pointer-events:none;}'
-    // Spinning state (user request): the ⟳ spins while the forecast
-    // re-fetches. Same convention as .cond-refresh-btn.spinning — a
-    // dedicated keyframe so the widget stays self-contained.
-    + '.fcf-refresh-btn.spinning{animation:fcf-spin .9s linear infinite;pointer-events:none;opacity:1;color:var(--accent,#06b6d4);}'
-    + '@keyframes fcf-spin{to{transform:rotate(360deg)}}'
-    + '@media (prefers-reduced-motion:reduce){.fcf-refresh-btn.spinning{animation:none}}'
+    // Header meta (user request 2026-08): the "Updated …" line + ⟳ refresh
+    // button were REMOVED — only the location/demo badge sits in .w-h now
+    // (the .fcf-meta-right / .fcf-refresh-btn rules were deleted with it).
     + '.fcf-range{font-size:11px;color:var(--text-tertiary,#64748b);font-weight:700;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fcf-range b{color:var(--text-primary,#f8fafc);font-weight:800;}'
     + '.fcf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}'
@@ -244,33 +231,14 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     return null;
   }
 
-  // User request: the full forecast shows when it was refreshed — the
-  // data is fetched at render time, so "Updated at" is the render clock.
-  function _fmtUpdatedAt() {
-    try {
-      var now = new Date();
-      return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-    } catch (_) { return '--:--'; }
-  }
-
-  // Header meta (user request): the "Updated …" line + a refresh button sit
-  // right after the title; the location / demo badge stays at the far right
-  // (the .w-meta pill keeps its margin-left:auto push). Shared by the full
-  // render AND the loading shell, so the ⟳ keeps spinning (hOpts.spinning)
-  // across the re-fetch instead of blinking out.
+  // Header meta (user request 2026-08): the "Updated …" line + refresh
+  // button were removed — the location / demo badge alone sits right after
+  // the title (the .w-meta pill keeps its margin-left:auto push). Shared by
+  // the full render AND the loading shell (hOpts.spinning is tolerated for
+  // backward compat but no longer renders anything).
   function _fcfHeaderMeta(hOpts) {
     hOpts = hOpts || {};
     var locName = hOpts.locName || '';
-    var spinCls = hOpts.spinning ? ' spinning' : '';
-    var busyAttr = hOpts.spinning ? ' aria-busy="true"' : '';
-    var updatedHtml = '<span class="fcf-meta-right">Updated <b>' + _fmtUpdatedAt() + '</b></span>' +
-      '<button type="button" class="widget-action-btn fcf-refresh-btn' + spinCls + '" data-fcf-refresh="1"' + busyAttr +
-      ' aria-label="' + _esc(_t('widget.forecastFull.refresh', 'Refresh forecast')) + '" title="' + _esc(_t('widget.forecastFull.refresh', 'Refresh forecast')) + '">' +
-      // Crisp inline SVG refresh icon (Feather-style circular arrows) —
-      // renders in currentColor so it inherits the button's tint, scales
-      // cleanly, and replaces the blurry ⟳ text glyph.
-      '<svg class="fcf-refresh-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>' +
-      '</button>';
     var badgeHtml = hOpts.demo
       // Canonical demo-data badge (same .plugin-demo-badge + data-gp-action
       // contract as the dashboard widgets, Active Trip hero + Conditions
@@ -283,7 +251,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         _esc(_t('widget.forecastFull.demoBadge', 'Demo data')) +
         '</span>'
       : '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
-    return updatedHtml + badgeHtml;
+    return badgeHtml;
   }
 
   // ── Build the current-conditions hero ─────────────────────────
@@ -789,28 +757,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       }
     }
 
-    // Refresh button (user request): re-fetches the forecast with
-    // forceRefresh through the same canonical refresh hook the compact
-    // widget + ChromeMounts use. Falls back to a direct re-mount. The
-    // button spins (class + aria-busy) while the re-fetch runs — the
-    // loading shell keeps it spinning via _fcfHeaderMeta({ spinning:true }).
-    var refreshBtn = slotEl.querySelector('[data-fcf-refresh]');
-    if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
-      refreshBtn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        if (refreshBtn.classList) {
-          try { refreshBtn.classList.add('spinning'); } catch (_) {}
-          try { refreshBtn.setAttribute('aria-busy', 'true'); } catch (_) {}
-        }
-        var slot2 = slotEl;
-        if (typeof window !== 'undefined' && typeof window.refreshForecastFullWidget === 'function') {
-          try { window.refreshForecastFullWidget(slot2); return; } catch (_) { /* fall through */ }
-        }
-        if (typeof window !== 'undefined' && typeof window.mountForecastFull === 'function') {
-          try { window.mountForecastFull(slot2, { forceRefresh: true }); } catch (_) { /* best-effort */ }
-        }
-      });
-    }
   }
 
   // ── Mount ─────────────────────────────────────────────────────

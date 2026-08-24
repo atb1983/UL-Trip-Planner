@@ -417,7 +417,9 @@ if (sidebarRefreshes !== 1 || Object.prototype.hasOwnProperty.call(JSON.parse(vi
 // .w-h header) so the ⋯ collapse menu / mini state shows a real mini card
 // instead of a cut-off full render. WidgetRegistry.setWidgetState preserves
 // exactly .w-h + .widget-mini-preview when collapsing.
-for (const atWidget of ['CelestialWidget', 'TodayWidget', 'TimerWidget', 'HydrationWidget', 'DebriefWidget', 'GearPackWidget']) {
+// PR-N 2026-08 note: HydrationWidget was retired (2026-08) — the legacy
+// Hydration full panel is gone; HydrationTracker is the canonical surface.
+for (const atWidget of ['CelestialWidget', 'TodayWidget', 'TimerWidget', 'DebriefWidget', 'GearPackWidget']) {
   const src = read('src/views/widgets/' + atWidget + '.mjs');
   present(src, 'widget-mini-preview', atWidget + ' ships a .widget-mini-preview mini version');
   // BaseWidget-based widgets generate the .w-h header dynamically via

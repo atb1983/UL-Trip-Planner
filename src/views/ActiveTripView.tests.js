@@ -2898,7 +2898,11 @@ tester.group('Group 20-B — atHydrateBriefingCards populates hero bind hooks fr
     },
   };
   sandbox.window.atHydrateBriefingCards(canvas);
-  tester.assertEq(writes['[data-bind="at-ov-icon"]'], '🏔️', 'hike → mountain icon');
+  // User request (2026-08): the hero icon is a STATIC nature-robot SVG —
+  // the per-activity emoji binding was retired, so no at-ov-icon write
+  // happens anymore (the tile always shows the same image).
+  tester.assert(writes['[data-bind="at-ov-icon"]'] === undefined,
+    'hero icon is the static nature-robot SVG (no activity-emoji bind write)');
   const scoreVal = parseInt(writes['[data-bind="at-ov-score-value"]'], 10);
   tester.assert(!isNaN(scoreVal) && scoreVal >= 0 && scoreVal <= 100, 'score value written in 0..100');
 });
@@ -3589,6 +3593,14 @@ tester.group('Group 24-X — atComputeTripScore gates plugin-owned inputs', func
   // DST-safe range label arithmetic (local calendar, not 86400000 drift).
   tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-03-07T23:59', durationDays: 2 }) === 'Mar 7 23:59 – Mar 8 18:00',
     'range label end date uses local calendar arithmetic');
+  // Sub-day trips (user report): a Quick Trip (durationDays 0.1 = 2.4h)
+  // starting 20:23 must read "Aug 24 20:23 – 22:47" — NOT "Aug 24 20:23 –
+  // 18:00" (the old hardcoded end-of-day made the end precede the start).
+  // Crossing midnight, the end date appears.
+  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-08-24T20:23', durationDays: 0.1 }) === 'Aug 24 20:23 – 22:47',
+    'quick-trip range label ends at start + duration on the same day');
+  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-08-24T23:30', durationDays: 0.1 }) === 'Aug 24 23:30 – Aug 25 01:54',
+    'sub-day range crossing midnight shows the end date');
 });
 
 // ─── Group 24-B2: deploy warning suppressed once a confirm is done ───────

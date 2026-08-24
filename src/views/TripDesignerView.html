@@ -311,6 +311,7 @@
   .td-env-demo-badge {
     display: inline-flex;
     align-items: center;
+    align-self: center;
     line-height: 1;
   }
 
@@ -1596,10 +1597,16 @@
 
   /* Layout only — the tile visual (gradient/border/glow/size) is the
      canonical .hero-icon primitive in src/styles/Styles.html; the world
-     robot SVG rides inside as .td-peak-img. */
+     robot SVG rides inside as .td-peak-img. User request (2026-08): this
+     hero instance renders BIGGER than the shared --lg variant — the
+     designer header is the surface's hero moment, so the tile scales up
+     to 64px (local override; other hero-icon--lg users keep 52px). */
   .designer-card .peak {
     font-size: 0;
     line-height: 1;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
   }
 
   .designer-card h1 {
@@ -1680,7 +1687,7 @@
     white-space: nowrap;
   }
   .td-hero-start-count[hidden] { display: none; }
-  .td-peak-img { width: 34px; height: 34px; object-fit: contain; }
+  .td-peak-img { width: 46px; height: 46px; object-fit: contain; }
   .td-hero-start-day {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;

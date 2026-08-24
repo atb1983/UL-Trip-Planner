@@ -88,6 +88,17 @@
         if (cs && cs.tripState) return cs.tripState;
       }
     } catch (_) {}
+    // User request (bug fix): a deployed trip must NEVER read "Not started
+    // yet" after a reload — if the confirm-state key is missing/stale but
+    // the legacy mission flags say the trip started (mission_deployed_at
+    // persists in localStorage while the window mirror is gone), fall back
+    // to them exactly like atDeriveTripState / TripDialerWidget.detectPhase
+    // do. Without this the timer was the ONLY surface that could claim the
+    // trip wasn't started while every other surface showed it live.
+    try {
+      if (window.localStorage && window.localStorage.getItem('mission_completed_at')) return 'complete';
+      if (window.localStorage && window.localStorage.getItem('mission_deployed_at')) return 'active';
+    } catch (_) {}
     return 'pre-deploy';
   }
 
