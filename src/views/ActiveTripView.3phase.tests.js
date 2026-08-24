@@ -83,8 +83,8 @@ assert(triggersIdx !== -1 && popIdx !== -1 && triggersIdx < popIdx &&
   'Triggers pop sits inside the head wrap (anchored to the button), before the briefing content');
 const railSource = fs.readFileSync(__dirname + '/../shell/chrome/RailMounts.mjs', 'utf8');
 assert(railSource.includes("DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary']") &&
-  railSource.includes("DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal']"),
-  'sidebar separates the mandatory journey from optional Gear and Journal tools');
+  railSource.includes("DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch']"),
+  'sidebar separates the mandatory journey from optional Gear/Journal/Pitch tools');
 assert(!source.includes('at-journal-nudge') && !source.includes('at-wrap-audit'),
   'the legacy Journal nudge and Wrap audit blocks are removed (the Wrap hub owns the finish checklist)');
 assert(source.includes('at-wrap-hub'), 'hero hosts the Wrap hub for the finished-trip checklist');
@@ -111,10 +111,20 @@ assert(ctx.window.atIsStepBackLocked('weather'), 'completed Brief is back-locked
 assert(!ctx.window.atIsStepBackLocked('ontrail'), 'current On Trail is not back-locked');
 assert(ctx.window.atStepOrderKeys().length === 3, 'tool surfaces do not add roadmap phases');
 
+// Zero hazards auto-satisfy the Brief step (production rule — no confirm
+// dialog for a clear forecast), so Starting DOES depart from pre-deploy.
 ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'low' });
 ctx.window.globalDeployMission();
 state = JSON.parse(ctx.store.td_active_trip_confirm_state);
-assert(state.tripState === 'pre-deploy', 'Start Trip cannot bypass forecast confirmation');
+assert(state.tripState === 'active' && state.weatherConfirmed === true,
+  'zero-hazard trips auto-satisfy the Brief step — Start Trip proceeds');
+// The REAL bypass protection: RED/unacknowledged hazards block Start and
+// open the hazard-review surface instead (never silently starts).
+ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'high' });
+ctx.window.globalDeployMission();
+state = JSON.parse(ctx.store.td_active_trip_confirm_state);
+assert(state.tripState === 'pre-deploy' && ctx.modal !== null,
+  'Start Trip cannot bypass hazard acknowledgment (RED opens the review surface)');
 
 ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'high', durationDays: 1 });
 assert(ctx.window.atDeriveAdvisories({ intensity: 'high' }).some((item) => item.severity === 'high'), 'high conditions derive a RED advisory');

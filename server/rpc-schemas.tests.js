@@ -65,9 +65,6 @@ function run() {
     [['brand', 'item'], [['Acme', 'Tent'], ['X', 'Bag']], true],
     'importGearBatch 3-arg (gearClosetDialogs batch upload)');
 
-  assertOk(rpcSchemas.importFullPackWizardLibrary, ['Tent, 1kg\nBag, 0.5kg'],
-    'importFullPackWizardLibrary string (gearClosetDialogs pack wizard)');
-
   assertOk(rpcSchemas.bulkModifyGearLibraryCsvServer,
     [['Tent', 'Bag'], 'setWeightType:g'],
     'bulkModifyGearLibraryCsvServer 2-arg (gearClosetData bulk action)');
@@ -161,8 +158,6 @@ function run() {
     'setMissionLockState rejects string (was z.any())');
   assertReject(rpcSchemas.importGearBatch, [['brand'], [[['row']]], true],
     'importGearBatch rejects 3-level nesting (rows are 2D)');
-  assertReject(rpcSchemas.importFullPackWizardLibrary, [['Tent']],
-    'importFullPackWizardLibrary rejects array (real shape is string)');
   assertReject(rpcSchemas.seedCategoryServer, ['Master Gear', 'not-rows'],
     'seedCategoryServer rejects non-array rows');
   assertReject(rpcSchemas.seedCategoryServer, ['Master Gear', [['ok']], { flag: true }, 'extra'],

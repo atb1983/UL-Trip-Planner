@@ -121,7 +121,10 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     var homeCTA = showCalendar
       ? '<div class="lunar-hero-home' + (hasHome ? '' : ' lunar-hero-home-unset') + '" id="lunar-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? 'Change home base: ' + (home.name || '') : 'Set home base') + '">'
         + '<div class="lunar-hero-home-label">Home Base</div>'
-        + '<b class="lunar-hero-home-val">' + (hasHome ? _esc(home.name || home.lat.toFixed(2) + ', ' + home.lon.toFixed(2)) : 'Set home →') + '</b>'
+        + '<b class="lunar-hero-home-val">' + (hasHome
+          ? _esc(home.name || ((typeof home.lat === 'number' && typeof home.lon === 'number')
+              ? home.lat.toFixed(2) + ', ' + home.lon.toFixed(2) : ''))
+          : 'Set home →') + '</b>'
       + '</div>'
       : '';
     var circumference = 2 * Math.PI * 24;

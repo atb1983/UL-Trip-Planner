@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
+  <defs>
+    <!-- Cyan/Blue Gradient -->
+    <linearGradient id="locPinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Ground Contact Shadow -->
+  <ellipse cx="12" cy="21.5" rx="4.5" ry="1.25" fill="#0F172A" opacity="0.25"/>
+
+  <!-- Location Pin Body -->
+  <path d="M12 2C7.58 2 4 5.58 4 10C4 15.2 11.1 21.1 11.4 21.4C11.75 21.7 12.25 21.7 12.6 21.4C12.9 21.1 20 15.2 20 10C20 5.58 16.42 2 12 2Z" 
+        fill="url(#locPinGrad)" 
+        stroke="#0F172A" 
+        stroke-width="1.75" 
+        stroke-linecap="round" 
+        stroke-linejoin="round"/>
+
+  <!-- Pin Center Aperture / Dot -->
+  <circle cx="12" cy="9.5" r="2.75" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.25"/>
+</svg>

@@ -50,12 +50,14 @@ const { createGearLogicHandler } = require('./rpc/gear-logic');
 // context.getLunarForecastData — so the legacy dispatcher failed closed).
 const { createAstroHandler } = require('./rpc/astro');
 const { createLocationHandler } = require('./rpc/location');
-// PR-R2.4 — legacy RPC domain handler: the remaining allowlisted methods
-// still bridge through the VM-context mirror. Every method is enumerated
-// in server/rpc/legacy.js (LEGACY_RPC_INVENTORY) so the transport never
-// reaches into `context[method]` implicitly; anything not inventoried
-// fails closed with METHOD_NOT_REGISTERED.
-const { createLegacyHandler, LEGACY_RPC_METHODS } = require('./rpc/legacy');
+// PR-A8 slice 7 — the remaining legacy-bridged RPCs consolidated into real
+// domain handlers. No method dispatches through the VM-context
+// `context[method]` mirror anymore; the legacy inventory is retired.
+const { createWeatherHandler } = require('./rpc/weather');
+const { createRenderHandler } = require('./rpc/render');
+const { createJournalHandler } = require('./rpc/journal');
+const { createUserHandler } = require('./rpc/user');
+const { createMiscHandler } = require('./rpc/misc');
 // Phase 24 / PR 5 of the renderTemplate migration (see
 // server/migration-plans/renderTemplate-scriptlet-VM.md). The scriptlet
 // evaluator that lived inline as `vm.runInContext` for ~5 years has been
@@ -151,8 +153,40 @@ const gearItemsHandler = createGearItemsHandler({
   logger: console,
 });
 
+// PR-A8 slice 7 — the remaining legacy bridges consolidated into domain
+// handlers. All accessors are lazy so boot order can construct these before
+// the boot-time instances exist (mirrors getGearRepository above).
+const weatherHandler = createWeatherHandler({
+  getWeatherService: () => context.ServiceRegistry.getWeatherService(),
+});
+const renderHandler = createRenderHandler({
+  renderTemplate,
+  getRepo: () => context.GearRepositoryInstance,
+  getGearLogicService: () => context.GearLogicService,
+  getAstroPresenter: () => context.AstroEventsPresenter,
+  getLunarPresenter: () => context.LunarPhasePresenter,
+  getAllGearManager: () => context.Component_AllGearManager,
+});
+const journalHandler = createJournalHandler({
+  getJournalService: () => context.JournalService,
+});
+const userHandler = createUserHandler({
+  getDb: () => db,
+  getCurrentUser,
+  getFavoritesRepo: () => context.FavoritePlacesRepositoryInstance,
+  getGearRepo: () => context.GearRepositoryInstance,
+});
+const miscHandler = createMiscHandler({ getContext: () => context });
+
 const crewHandler = createCrewHandler({ getDb: () => db });
-const favouritesHandler = createFavouritesHandler({ getDb: () => db });
+const favouritesHandler = createFavouritesHandler({
+  getDb: () => db,
+  // PR-A8 slice 6 — the American-spelling favourite-place RPCs delegate to
+  // the boot-time FavoritePlacesRepository instance (populated later in
+  // boot, after this handler is constructed — lazy accessor mirrors
+  // getGearRepository above).
+  getFavouritePlacesRepo: () => context.FavoritePlacesRepositoryInstance,
+});
 const tripStateHandler = createTripStateHandler({ getDb: () => db });
 const gearLogicHandler = createGearLogicHandler({
   getDb: () => db,
@@ -175,15 +209,8 @@ const locationHandler = createLocationHandler({
   getNearbyLocations: () => context.fetchNearbyLocations,
   logger: console,
 });
-// PR-R2.4 — the legacy handler is the LAST dispatch boundary: it owns the
-// documented VM-context bridge inventory and nothing else may reach
-// `context[method]`. `context` is defined below but the getter is only
-// invoked at request time, after boot completes.
-const legacyHandler = createLegacyHandler({ getContext: () => context });
-// PR-R2.4 — surface the documented legacy bridge size at boot so a new
-// allowlisted method that is not claimed by a domain handler fails the
-// completeness gate visibly instead of silently.
-bootLog('RPC', `Legacy VM-context bridge inventory: ${LEGACY_RPC_METHODS.size} documented methods (server/rpc/legacy.js)`);
+// PR-A8 slice 7 — every allowlisted method is now claimed by a domain
+// handler; the legacy VM-context bridge dispatch is retired.
 
 // PR-R2.3 — health probes must not depend on sessions, CSRF, Passport, or
 // Mongo initialization. This is mounted first so liveness remains reachable
@@ -3099,33 +3126,55 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
       }
     }
 
-    // 4. Legacy dispatch ──────────────────────────────────────────────
-    // PR-R2.4 — every remaining allowlisted method dispatches through the
-    // documented legacy inventory (server/rpc/legacy.js). The transport
-    // never calls `context[method]` directly; only the legacy handler may,
-    // and only for inventoried methods. The getGearData comment-guard for
-    // unverified users was a no-op block and is intentionally not
-    // carried over.
-    if (legacyHandler.canHandle(method)) {
+    // PR-A8 slice 7 — weather / render / journal / user / misc domain
+    // handlers own their delegating boundaries.
+    if (weatherHandler.canHandle(method)) {
       try {
-        const result = await legacyHandler.execute(method, validArgs, userId);
+        const result = await weatherHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
-        if (e.code === 'METHOD_NOT_REGISTERED') {
-          console.error(`[RPC] Method '${method}' is allowlisted but missing from VM context`);
-          return res.status(500).json({
-            error: e.message,
-            code: 'METHOD_NOT_REGISTERED'
-          });
-        }
-        console.error(`[RPC Error] in method '${method}':`, e);
         return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
-    // Fail-closed: an allowlisted method claimed by no domain handler and
-    // not in the documented legacy inventory is a server bug, not a client
-    // error → 500.
+    if (renderHandler.canHandle(method)) {
+      try {
+        const result = await renderHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    if (journalHandler.canHandle(method)) {
+      try {
+        const result = await journalHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    if (userHandler.canHandle(method)) {
+      try {
+        const result = await userHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    if (miscHandler.canHandle(method)) {
+      try {
+        const result = await miscHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    // Fail-closed: an allowlisted method claimed by no domain handler is a
+    // server bug, not a client error → 500.
     console.error(`[RPC] Method '${method}' is allowlisted but has no registered handler`);
     return res.status(500).json({
       error: `RPC Method '${method}' not available on the server runtime`,

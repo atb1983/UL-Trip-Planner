@@ -63,8 +63,8 @@ assert(typeof resolveMockup('dashboard').renames['.brand-mark'] === 'string',
 
 // Active trip mockup
 const atConfig = resolveMockup('active-trip');
-assert(atConfig.file.endsWith('proposal/active_trip_workspace_mockup.html'),
-  'resolveMockup("active-trip") resolves to active_trip_workspace_mockup.html');
+assert(atConfig.file.endsWith('proposal/active_trip_3phase_mockup.html'),
+  'resolveMockup("active-trip") resolves to active_trip_3phase_mockup.html');
 assert(atConfig.scope === 'at-',
   'active-trip mockup has at- default scope');
 

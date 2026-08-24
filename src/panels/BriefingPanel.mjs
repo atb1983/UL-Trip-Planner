@@ -667,8 +667,8 @@ function _brTripPrepCompanionHtml(draft) {
   return ''
     + '<div class="br-card br-card--tripprep br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'TripPrep\');else if(window.globalShowPanel)window.globalShowPanel(\'activetrip\')">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🚀</span> Trip Prep' + (phase === 'active' ? '<span class="br-card-sub"> · Live</span>' : '') + '</span>'
-    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Prep details" title="Collapse/Expand">▾</button>'
+    +     '<span class="br-card-title"><span class="br-chip">🚀</span> Trip Dialer' + (phase === 'active' ? '<span class="br-card-sub"> · Live</span>' : '') + '</span>'
+    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Dialer details" title="Collapse/Expand">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-tp-row">'
@@ -1010,12 +1010,32 @@ function _wireBrCardToggle(slotEl, cardSel, key) {
   } catch (_) { /* best-effort */ }
 }
 
+// User request: the briefing's compact Start Conditions card is replaced by
+// the FULL Conditions Preview component (the same card the Trip Designer
+// renders) via the shared window.ConditionsPreview bridge — one reusable
+// component, two surfaces. The static compact card stays in
+// _brBuildOverview()/getContent() as the pre-bridge + test fallback; the
+// bridge swaps it in place on mount. Returns the mounted card or null when
+// the bridge is unavailable / weather is off.
+function _brMountConditionsPreview(slotEl) {
+  try {
+    if (typeof window === 'undefined' || !window.ConditionsPreview ||
+        typeof window.ConditionsPreview.mount !== 'function') return null;
+    if (!_isPluginEnabled('weather')) return null;
+    return window.ConditionsPreview.mount(slotEl, {});
+  } catch (_) { return null; }
+}
+
 function _brMount(slotEl) {
   if (!slotEl) return;
 
   // Styles live in src/panels/BriefingPanel.css (included globally via
   // index-shell.html) so both mount() and getContent() render styled.
   slotEl.innerHTML = '<div class="br-panel">' + _brBuildOverview() + '</div>';
+
+  // Swap the compact Start Conditions card for the full Conditions Preview
+  // component (reusable bridge — see _brMountConditionsPreview above).
+  _brMountConditionsPreview(slotEl);
 
   // Wire the Trip Prep card collapse/expand toggle.
   try {

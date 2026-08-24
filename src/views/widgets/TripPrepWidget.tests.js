@@ -180,7 +180,7 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
-    'dashboard.widget.tripPrep.title':        { en: 'Trip Prep & Readiness', es: 'Preparación y Preparativos del Viaje' },
+    'dashboard.widget.tripPrep.title':        { en: 'Trip Dialer', es: 'Sintonizador de Viaje' },
     'dashboard.widget.tripPrep.idleSubtitle': { en: 'No active trip draft loaded. Open Trip Designer to begin.', es: 'Sin viaje activo — planifica uno para empezar.' },
     'dashboard.widget.tripPrep.readyPct':     { en: '{pct}% Ready', es: '{pct}% Listo' },
     'dashboard.widget.tripPrep.departDays':   { en: '{d}d left', es: 'quedan {d} d' },
@@ -420,7 +420,7 @@ async function runTests() {
       'locale=es: idle subtitle renders Spanish');
     t.assert(slot._innerHTML.indexOf('No active trip draft') === -1,
       'locale=es does NOT leak English idle subtitle');
-    t.assert(slot._innerHTML.includes('Preparación y Preparativos del Viaje'),
+    t.assert(slot._innerHTML.includes('Sintonizador de Viaje'),
       'locale=es: header title renders Spanish');
   });
 

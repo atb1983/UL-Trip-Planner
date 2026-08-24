@@ -439,6 +439,11 @@ export const WeatherInteractor = {
 
   reverseGeocode(lat, lon) {
     // Policy: User context is provided via RPC params, not server properties.
+    // Guard: name-only locations can carry null coords — the provider now
+    // tolerates them, and we never pass garbage through.
+    if (typeof lat !== 'number' || typeof lon !== 'number') {
+      return Promise.reject(new Error('reverseGeocode: lat/lon must be numbers'));
+    }
     return new OpenWeatherMapProvider().reverseGeocode(lat, lon);
   },
 

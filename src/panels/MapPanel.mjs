@@ -39,6 +39,13 @@
     return String(name || '').trim().replace(/^\(no-server-geocoder\)\s*/i, '').trim();
   }
 
+  /** Coordinate label for the condensed hero — '—' when the value isn't a
+   *  finite number (name-only homes carry lat: null; never crash on
+   *  lat.toFixed). */
+  function _mpCoordLabel(v) {
+    return (typeof v === 'number' && Number.isFinite(v)) ? v.toFixed(4) : '—';
+  }
+
   /** Resolve an i18n key; falls back to key when dict is unavailable. */
   function _t(key, fallback) {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
@@ -213,7 +220,7 @@
       + '<div class="mp-cond-hero-ico" aria-hidden="true">📍</div>'
       + '<div class="mp-cond-hero-body">'
       + '<div class="mp-cond-hero-title">' + _escM(_friendlyName(home.name)) + '</div>'
-      + '<div class="mp-cond-hero-sub">' + _escM(home.lat.toFixed(4)) + ', ' + _escM(home.lon.toFixed(4)) + '</div>'
+      + '<div class="mp-cond-hero-sub">' + _escM(_mpCoordLabel(home.lat)) + ', ' + _escM(_mpCoordLabel(home.lon)) + '</div>'
       + '</div></div>';
 
     // Small inline map preview (reuses map-inline-container ID for MapView inline-mode detection)
@@ -1226,7 +1233,7 @@
       var titleEl = _slotEl.querySelector('.mp-cond-hero-title');
       if (titleEl) titleEl.textContent = _friendlyName(home.name);
       var subEl = _slotEl.querySelector('.mp-cond-hero-sub');
-      if (subEl) subEl.textContent = home.lat.toFixed(4) + ', ' + home.lon.toFixed(4);
+      if (subEl) subEl.textContent = _mpCoordLabel(home.lat) + ', ' + _mpCoordLabel(home.lon);
     }
   }
 

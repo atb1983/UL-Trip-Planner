@@ -213,12 +213,22 @@ export function tdEnvRenderRisks(card, state) {
   }
 
   card.querySelector('#td-env-risks').hidden = false;
-  list.innerHTML = risks.map(risk => `
-    <div class="br-risk br-severity-${risk.severity}" data-risk="${risk.id}">
-      <span class="br-risk-ico" aria-hidden="true">${risk.icon}</span>
-      <span class="br-risk-label">${risk.label}</span>
-    </div>
-  `).join('');
+  // Visual severity chips (user request): icon roundel + label + tag,
+  // escaped at the innerHTML boundary.
+  const esc = (s) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const sev = (s) => s === 'high'
+    ? { key: 'high', color: '#f87171', bg: 'rgba(239,68,68,0.14)', bd: 'rgba(239,68,68,0.38)', tag: 'HIGH' }
+    : { key: 'med', color: '#fbbf24', bg: 'rgba(245,158,11,0.12)', bd: 'rgba(245,158,11,0.34)', tag: 'MED' };
+  list.innerHTML = risks.map(risk => {
+    const v = sev(risk.severity);
+    return `<div class="td-risk-chip" data-sev="${v.key}" style="--rk-c:${v.color};--rk-bg:${v.bg};--rk-bd:${v.bd}">`
+      + `<span class="td-risk-ico" aria-hidden="true">${esc(risk.icon || (v.key === 'high' ? '🚩' : '⚠️'))}</span>`
+      + `<span class="td-risk-txt">${esc(risk.label)}</span>`
+      + `<span class="td-risk-tag">${v.tag}</span>`
+      + '</div>';
+  }).join('');
 }
 
 /**
@@ -254,7 +264,10 @@ export function tdRefreshEnvironmentPreview(canvasEl, state) {
   card.querySelector('[data-bind="env-daylight"]').textContent = sun.daylight;
   card.querySelector('[data-bind="env-daylight-sub"]').textContent = sun.daylightSub;
   card.querySelector('[data-bind="env-daylight-icon"]').textContent = sun.daylightIcon;
-  card.querySelector('#td-env-daylight-row').hidden = false;
+  // Sun-path card is always rendered (sunrise/sunset + daylight left in one
+  // visual row); night-start highlight toggles .td-env-night on the card.
+  const sunCard = card.querySelector('#td-env-sun-card');
+  if (sunCard) sunCard.classList.toggle('td-env-night', sun.daylightIcon === '🌙');
 
   // Date label
   card.querySelector('[data-bind="env-date-label"]').textContent = tdEnvPreviewDate(state);
@@ -329,21 +342,29 @@ export function tdEnvLocOptions(state) {
 }
 
 /**
- * Toggle environment preview content.
+ * Toggle environment preview content — canonical chevron + .collapsed
+ * pattern (same as the form sections; the native <details>/<summary>
+ * collapsible was removed so only the shared .td-sec-chevron toggle exists).
  * @param {Element} card - Card element
  * @returns {void}
  */
 export function tdWireEnvRefresh(card) {
   if (!card) return;
-  const toggle = card.querySelector('#td-env-toggle');
+  const toggle = card.querySelector('#td-env-head-toggle');
   const content = card.querySelector('#td-env-content');
   if (!toggle || !content) return;
 
-  toggle.addEventListener('click', () => {
-    const expanded = toggle.getAttribute('aria-expanded') === 'true';
-    toggle.setAttribute('aria-expanded', !expanded);
-    toggle.querySelector('.td-env-toggle-ico').textContent = expanded ? '▸' : '▾';
-    content.hidden = expanded;
+  toggle.addEventListener('click', (e) => {
+    if (e && e.target && e.target.closest && e.target.closest('button')) return;
+    const collapsed = card.classList.toggle('collapsed');
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  });
+  toggle.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const collapsed = card.classList.toggle('collapsed');
+      toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
   });
 }
 

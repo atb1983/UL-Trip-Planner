@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-23T05:13:35.369Z
+  Generated: 2026-08-24T13:20:20.358Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -10226,9 +10226,115 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
  }
  .trip-chip .trip-chip-ico { font-size: 12px; line-height: 1; }
+ .trip-chip .trip-chip-ico-img { width: 13px; height: 13px; object-fit: contain; vertical-align: middle; }
  .trip-chip .trip-chip-txt {
    font-family: 'Inter', system-ui, sans-serif;
    letter-spacing: 0.2px;
  }
  .trip-chip[hidden] { display: none !important; }
+</style>
+
+<!-- ── mobile-shell ──────────────────────────────────── -->
+<style>
+/* === Mobile shell hardening (PR-A13) ===
+ * Additive, mobile-only rules. Does not affect desktop layouts.
+ * Addresses: safe-area insets, 44px touch targets, small-screen shells,
+ * and a bottom-navigation primitive for the phone-layout shell.
+ * Keep tokens consistent with src/styles/styles/_tokens.css.
+ */
+
+/* Dynamic viewport height so full-screen shells respect browser chrome. */
+@media (max-width: 768px) {
+  :root { --mobile-nav-h: 56px; }
+
+  html, body { height: 100%; }
+
+  #shell-canvas {
+    min-height: 100dvh;
+    /* Respect iOS notches / home indicators. */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* 44px minimum touch targets (AGENTS.md §5.2).
+     Two tiers: generic buttons only get the size floor (preserves their
+     own display/block/full-width layout — forcing inline-flex here would
+     shrink full-width buttons to content); compact icon-style controls
+     additionally get centered flex treatment. */
+  button,
+  [role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .tab-btn,
+  .header-btn,
+  .filter-btn,
+  .segmented-control button,
+  .widget-toggle,
+  .panel-btn,
+  .icon-btn,
+  a.icon,
+  .action-chip {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Avoid crowding tap targets on narrow rails. */
+  .rail, .sidebar, [data-slot="rail"] { gap: 8px; }
+}
+
+/* Phone widths: tighten the shell so content isn't clipped at 320/375px. */
+@media (max-width: 480px) {
+  #shell-canvas {
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+  .shell-header, [data-slot="header"] {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  body { font-size: 14px; }
+}
+
+/* Bottom-navigation primitive for the phone-layout shell. */
+.mobile-bottom-nav {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  height: calc(var(--mobile-nav-h, 56px) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--card, #111a2e);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  z-index: 50;
+}
+.mobile-bottom-nav a, .mobile-bottom-nav button {
+  flex: 1;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary, #e6edf7);
+  background: transparent;
+  border: 0;
+}
+.mobile-bottom-nav a[aria-current="page"],
+.mobile-bottom-nav button[aria-current="page"] {
+  color: var(--accent, #06b6d4);
+}
+
+/* Reduced motion respect (AGENTS.md §5.2). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
 </style>

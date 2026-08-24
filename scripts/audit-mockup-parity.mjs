@@ -65,10 +65,15 @@ const MOCKUP_MAP = {
     },
   },
   'active-trip': {
-    file: 'proposal/active_trip_hero_v2_mockup.html',
+    file: 'proposal/active_trip_3phase_mockup.html',
     views: ['src/views/ActiveTripView.html', 'src/views/ActiveTripView.mjs'],
     scope: 'at-',
-    skip: ['.at-hero-card', '.at-hero-card::before'],
+    // Compact-hero redesign (Option A): the mockup's .at-hero-card was
+    // renamed to .at-hero; its ::before tri-color top bar and ::after
+    // top-right radial glow have no real-app counterparts — the glow is
+    // baked into .at-hero's background radial-gradient and the top bar
+    // into its own ::before, so all three mockup selectors are skipped.
+    skip: ['.at-hero-card', '.at-hero-card::before', '.at-hero-card::after'],
     renames: {
       // Mockup uses bare names; real app uses at- prefix + scoped selectors
       '.insp-card': '.at-insp-panel',

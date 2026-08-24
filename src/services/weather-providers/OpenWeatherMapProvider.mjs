@@ -253,6 +253,12 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
     }
     const apiKeyOk = !!this.apiKey;
     globalThis._Logger?.info('[REVGEO-OWM] reverseGeocode: lat=' + lat + ' lon=' + lon + ' apiKeyPresent=' + apiKeyOk + ' apiKeyPreview=' + (apiKeyOk ? this.apiKey.substring(0, 6) + '...' : 'MISSING'));
+    // Guard: a name-only location can arrive with null/undefined coords;
+    // fall back to the un-geocoded label instead of crashing on toFixed.
+    if (typeof lat !== 'number' || !Number.isFinite(lat)
+      || typeof lon !== 'number' || !Number.isFinite(lon)) {
+      return 'Unknown Location';
+    }
     const cacheKey = `geo_${lat.toFixed(3)}_${lon.toFixed(3)}`;
     // Module-level createTtlCache() (Phase 24 replacement for CacheService.getScriptCache).
     const cached = _geocodeCache.get(cacheKey);

@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient Circle -->
+    <linearGradient id="bgSkyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="60%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Sun / Morning Glow Gradient -->
+    <linearGradient id="tripSunGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#EAB308"/>
+    </linearGradient>
+
+    <!-- Back Mountain Gradient -->
+    <linearGradient id="backMountainGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+
+    <!-- Front Mountain Gradient -->
+    <linearGradient id="frontMountainGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Ground / Hills Gradient -->
+    <linearGradient id="groundGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="60%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+
+    <!-- Winding Path / Road Gradient -->
+    <linearGradient id="pathGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FED7AA"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+
+    <!-- Destination Pin Gradient -->
+    <linearGradient id="pinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDA4AF"/>
+      <stop offset="40%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+
+    <!-- Cyan Glow Accents (Compass & Waypoints) -->
+    <linearGradient id="cyanGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Golden Compass Rim Gradient -->
+    <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- Badge Clip -->
+    <clipPath id="circleClip">
+      <circle cx="250" cy="250" r="215"/>
+    </clipPath>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ambient Backdrop Shadow -->
+  <circle cx="250" cy="256" r="215" fill="#0F172A" opacity="0.14"/>
+
+  <!-- Outer Badge Frame Base -->
+  <circle cx="250" cy="250" r="215" fill="url(#bgSkyGrad)" class="stroke-bold"/>
+
+  <!-- Inside Clipped Scene -->
+  <g clip-path="url(#circleClip)">
+    <!-- Rising Sun / Horizon Light -->
+    <g transform="translate(330, 160)">
+      <!-- Sun Rays -->
+      <g stroke="url(#tripSunGrad)" stroke-width="5" stroke-linecap="round">
+        <line x1="0" y1="-50" x2="0" y2="-38"/>
+        <line x1="35" y1="-35" x2="26" y2="-26"/>
+        <line x1="50" y1="0" x2="38" y2="0"/>
+        <line x1="-35" y1="-35" x2="-26" y2="-26"/>
+        <line x1="-50" y1="0" x2="-38" y2="0"/>
+      </g>
+      <circle cx="0" cy="0" r="26" fill="url(#tripSunGrad)" class="stroke-mid"/>
+      <circle cx="-7" cy="-7" r="5" fill="#FFFFFF" opacity="0.8"/>
+    </g>
+
+    <!-- Distant Mountain Peak (Left/Center) -->
+    <polygon points="120,320 230,150 340,320" fill="url(#backMountainGrad)" class="stroke-bold"/>
+    <!-- Distant Snow Cap -->
+    <polygon points="230,150 200,195 215,190 230,202 245,190 260,195" fill="#FFFFFF"/>
+
+    <!-- Foreground Mountain Peak (Right) -->
+    <polygon points="250,340 360,180 470,340" fill="url(#frontMountainGrad)" class="stroke-bold"/>
+    <!-- Fore Snow Cap -->
+    <polygon points="360,180 330,225 345,218 360,232 375,220 390,226" fill="#FFFFFF"/>
+
+    <!-- Rolling Green Foothills -->
+    <path d="M 20 370 Q 140 280 280 330 Q 380 360 480 300 L 480 480 L 20 480 Z" fill="url(#groundGrad)" class="stroke-bold"/>
+
+    <!-- Dynamic Winding Trail Leading Forward -->
+    <path d="M 360 250 
+             C 340 280 270 300 280 340 
+             C 290 380 180 400 160 480" 
+          fill="none" 
+          stroke="url(#pathGrad)" 
+          stroke-width="32" 
+          stroke-linecap="round" 
+          class="stroke-bold"/>
+
+    <!-- Trail Dash Centerline -->
+    <path d="M 360 250 
+             C 340 280 270 300 280 340 
+             C 290 380 180 400 160 480" 
+          fill="none" 
+          stroke="#FFFFFF" 
+          stroke-width="5" 
+          stroke-dasharray="10 12" 
+          stroke-linecap="round"/>
+
+    <!-- Start Origin Marker (Bottom Left) -->
+    <circle cx="160" cy="460" r="14" fill="url(#cyanGlow)" class="stroke-mid"/>
+    <circle cx="160" cy="460" r="5" fill="#FFFFFF"/>
+
+    <!-- Destination Pin (Top of Trail) -->
+    <g transform="translate(360, 240)">
+      <ellipse cx="0" cy="12" rx="12" ry="4" fill="#0F172A" opacity="0.25"/>
+      <path d="M 0 10 C -16 -8 -18 -32 0 -32 C 18 -32 16 -8 0 10 Z" fill="url(#pinGrad)" class="stroke-mid"/>
+      <circle cx="0" cy="-18" r="6" fill="#FFFFFF" class="stroke-thin"/>
+    </g>
+  </g>
+
+  <!-- Specular Lens Shine on Outer Ring -->
+  <path d="M 100 85 A 215 215 0 0 1 380 65" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- ================= COMPASS BADGE ACCENT (Bottom Right Overlay) ================= -->
+  <g id="compass-badge" transform="translate(365, 365)">
+    <!-- Compass Shadow -->
+    <circle cx="0" cy="6" r="62" fill="#0F172A" opacity="0.2"/>
+
+    <!-- Outer Gold Compass Dial -->
+    <circle cx="0" cy="0" r="62" fill="url(#goldRim)" class="stroke-bold"/>
+    <circle cx="0" cy="0" r="50" fill="#0F172A" class="stroke-mid"/>
+
+    <!-- Cardinal Ticks -->
+    <line x1="0" y1="-46" x2="0" y2="-40" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="46" y1="0" x2="40" y2="0" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="0" y1="46" x2="0" y2="40" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="-46" y1="0" x2="-40" y2="0" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+
+    <!-- Dynamic Tilted Compass Needle (Pointing North-East toward Adventure) -->
+    <g transform="rotate(35)">
+      <!-- North Pointer (Red/Pink) -->
+      <polygon points="0,-38 10,-4 0,0 -10,-4" fill="url(#pinGrad)" class="stroke-thin"/>
+      <!-- South Pointer (Cyan/White) -->
+      <polygon points="0,38 10,4 0,0 -10,4" fill="url(#cyanGlow)" class="stroke-thin"/>
+      <!-- Center Pivot Pin -->
+      <circle cx="0" cy="0" r="6.5" fill="#FFFFFF" class="stroke-thin"/>
+      <circle cx="-1.5" cy="-1.5" r="2" fill="#0F172A"/>
+    </g>
+
+    <!-- Compass Glass Glare -->
+    <path d="M -35 -20 A 45 45 0 0 1 20 -38" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.35"/>
+  </g>
+</svg>

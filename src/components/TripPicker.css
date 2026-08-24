@@ -933,6 +933,13 @@
   padding: 4px 8px;
   border-radius: 6px;
   transition: all 0.15s;
+  /* Neutralize the legacy _forms.css `button { width:100%; margin-top:25px }`
+     leak so this inline control stays hug-content inside the flex footer. */
+  width: auto;
+  margin: 0;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  align-self: center;
 }
 .tdist-cancel:hover { color: var(--td-text-primary, #f8fafc); background: rgba(255, 255, 255, 0.06); }
 
@@ -947,6 +954,13 @@
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
   transition: all 0.15s;
+  /* Neutralize the legacy _forms.css `button { width:100%; margin-top:25px }`
+     leak so this inline control stays hug-content inside the flex footer. */
+  width: auto;
+  margin: 0;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  align-self: center;
 }
 .tdist-confirm:hover { filter: brightness(1.15); transform: translateY(-1px); }
 

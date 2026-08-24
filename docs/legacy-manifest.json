@@ -3,12 +3,12 @@
   "generated": "2026-08-03",
   "description": "Machine-readable inventory of every legacy file, pattern, and bridge in the repository. Each entry has an owner, runtime callers, replacement target, risk level, and removal condition. This manifest is consumed by CI to detect new legacy growth (undocumented files matching legacy patterns).",
   "dispositions": {
-    "retain": "Active compatibility infrastructure \u2014 freeze new behavior, wrap behind adapters, measure usage.",
-    "migrate": "Transitional god file or active legacy surface \u2014 split by responsibility, extract one seam at a time.",
-    "archive": "Repository artifact (backup, old test snapshot) \u2014 delete after caller verification.",
-    "generated": "Generated output \u2014 never edit directly; regenerate from source.",
-    "canonical": "Current source of truth \u2014 retain as the authoritative implementation; no replacement is required.",
-    "pattern": "Legacy pattern (not a file) \u2014 track as migration debt with owner and removal condition."
+    "retain": "Active compatibility infrastructure — freeze new behavior, wrap behind adapters, measure usage.",
+    "migrate": "Transitional god file or active legacy surface — split by responsibility, extract one seam at a time.",
+    "archive": "Repository artifact (backup, old test snapshot) — delete after caller verification.",
+    "generated": "Generated output — never edit directly; regenerate from source.",
+    "canonical": "Current source of truth — retain as the authoritative implementation; no replacement is required.",
+    "pattern": "Legacy pattern (not a file) — track as migration debt with owner and removal condition."
   },
   "entries": [
     {
@@ -34,7 +34,7 @@
         "server/build-legacy-pipeline.js",
         "scripts/audit-script-html-comments.mjs"
       ],
-      "replacement": "None \u2014 retain as infrastructure; keep parser depth-aware and security-reviewed.",
+      "replacement": "None — retain as infrastructure; keep parser depth-aware and security-reviewed.",
       "risk": "low",
       "removalCondition": "Legacy include pipeline fully retired.",
       "phase": "R4"
@@ -63,9 +63,9 @@
         "npm test",
         "fixture consumers"
       ],
-      "replacement": "None needed \u2014 already uses safe parser.",
+      "replacement": "None needed — already uses safe parser.",
       "risk": "low",
-      "removalCondition": "N/A \u2014 retains as safe config infrastructure.",
+      "removalCondition": "N/A — retains as safe config infrastructure.",
       "phase": "N/A"
     },
     {
@@ -80,6 +80,21 @@
       "replacement": "Gear presenter/service with thin adapter for remaining callers.",
       "risk": "high",
       "removalCondition": "All callers migrated to modern gear store/presenter; adapter removed after parity verification.",
+      "phase": "R3.7"
+    },
+    {
+      "path": "src/legacy/ApiKeyManager.mjs",
+      "disposition": "migrate",
+      "owner": "Preferences / API-key domain (PR-A3)",
+      "description": "Backward-compat shim: showModal() closes top modal and opens Preferences at the API Keys section; returns a Promise resolved true when the masked status DTO shows a configured key (raw keys never read from a browser global). Served at /ApiKeyManager.js and included in index-shell.",
+      "callers": [
+        "src/controllers/DashboardController.html (Add Key flow)",
+        "server/server.js (/ApiKeyManager.js route)",
+        "src/views/index-shell.html (include)"
+      ],
+      "replacement": "Direct Preferences panel mount; remove the window.ApiKeyManager bridge after callers migrate.",
+      "risk": "medium",
+      "removalCondition": "All showModal() callers migrated to globalOpenPreferencesModal('apikeys') + Promise-free handling; the /ApiKeyManager.js route and include removed.",
       "phase": "R3.7"
     },
     {
@@ -166,13 +181,13 @@
       "path": "src/views/TripDesignerView.mjs",
       "disposition": "migrate",
       "owner": "Trip Designer domain",
-      "description": "~6,000-line god file \u2014 split state, calculations, renderers, and event wiring.",
+      "description": "~6,000-line god file — split state, calculations, renderers, and event wiring.",
       "callers": [
         "Shell mount system"
       ],
       "replacement": "Extracted modules per docs/god-file-decomposition-plan.md.",
       "risk": "high",
-      "removalCondition": "State \u2192 render \u2192 UI wiring \u2192 thin index extraction complete.",
+      "removalCondition": "State → render → UI wiring → thin index extraction complete.",
       "phase": "R3.4"
     },
     {
@@ -301,7 +316,7 @@
       "path": "src/panels/FavouritesPanel.mjs",
       "disposition": "migrate",
       "owner": "Favourites domain",
-      "description": "~2,700-line panel \u2014 state \u2192 render \u2192 UI wiring \u2192 thin index extraction needed.",
+      "description": "~2,700-line panel — state → render → UI wiring → thin index extraction needed.",
       "callers": [
         "InspectorSlot"
       ],
@@ -314,7 +329,7 @@
       "path": "src/panels/DiscoveryPanel.mjs",
       "disposition": "migrate",
       "owner": "Discovery domain",
-      "description": "~2,000-line panel \u2014 state \u2192 render \u2192 UI wiring \u2192 thin index extraction needed.",
+      "description": "~2,000-line panel — state → render → UI wiring → thin index extraction needed.",
       "callers": [
         "InspectorSlot"
       ],
@@ -327,7 +342,7 @@
       "path": "src/panels/GearOptimizerPanel.mjs",
       "disposition": "migrate",
       "owner": "Gear Optimizer domain",
-      "description": "~1,500-line panel \u2014 state \u2192 render \u2192 UI wiring \u2192 thin index extraction needed.",
+      "description": "~1,500-line panel — state → render → UI wiring → thin index extraction needed.",
       "callers": [
         "InspectorSlot"
       ],
@@ -371,9 +386,9 @@
       "callers": [
         "server/server.js (compatibility map)"
       ],
-      "replacement": "None \u2014 canonical source.",
+      "replacement": "None — canonical source.",
       "risk": "low",
-      "removalCondition": "N/A \u2014 canonical fixture.",
+      "removalCondition": "N/A — canonical fixture.",
       "phase": "N/A"
     }
   ],

@@ -47,7 +47,7 @@ export const TD_HERO_RING_MARKUP =
 export const HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
   <div class="row1">
-    <div class="peak" aria-hidden="true">🌍</div>
+    <div class="peak" aria-hidden="true"><img class="td-peak-img" src="assets/world robot.svg" alt="" draggable="false"></div>
     <div class="td-header-content">
       <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
       <div class="sub">
@@ -63,10 +63,11 @@ export const HEADER_TEMPLATE = `
          surface the Active Trip hero reuses). Hidden until a start is set. -->
     <div class="td-hero-end">
       <div class="td-hero-start" id="td-hero-start" hidden>
-        <span class="td-hero-start-ico" aria-hidden="true">🚀</span>
+        <span class="td-hero-start-ico" aria-hidden="true"><img class="td-hero-start-ico-img" src="assets/start trip.svg" alt="" draggable="false"></span>
         <span class="td-hero-start-day" id="td-hero-start-day">—</span>
         <span class="td-hero-start-sep" aria-hidden="true">·</span>
         <span class="td-hero-start-time" id="td-hero-start-time">—</span>
+        <span class="td-hero-start-count" id="td-hero-start-count" hidden></span>
         <button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="display:none;" title="Set start to now">Fix</button>
       </div>
       <!-- The live now-clock was REMOVED (user request): the current date +
@@ -303,7 +304,7 @@ export const WHEN_TEMPLATE = `
       <div class="td-when-group-label">Trip Start</div>
       <div class="td-when-segments" role="group" aria-label="Quick start">
         <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.start">🪄</button>
-        <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ NOW</button>
+        <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ SOON</button>
         <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
         <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
         <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false">📅 +2d</button>
@@ -497,27 +498,34 @@ export const MAP_PREVIEW_CANVAS_PLACEHOLDER =
 // based on the trip's start date. Temperature/weather sections show "—"
 // until forecast data is available (future PR: wire real weather API).
 export const ENVIRONMENT_PREVIEW_TEMPLATE = `
-<div class="td-insp-card td-canvas-env-card" id="td-canvas-env" aria-label="Environment preview">
-  <div class="td-insp-head">
+<div class="td-insp-card td-canvas-env-card" id="td-canvas-env">
+  <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
     <div class="h">
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
     </div>
     <span class="td-env-head-right">
-      <span class="ic td-env-status" id="td-env-status" hidden>—</span>
-      <button type="button" class="td-env-toggle" id="td-env-toggle" aria-expanded="true" aria-label="Toggle conditions preview" aria-controls="td-env-content">
-        <span class="td-env-toggle-ico" aria-hidden="true">▾</span>
-      </button>
+      <span class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" hidden>Stale</span>
+      <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">🌤️</button>
       <button type="button" class="ic ic-muted td-env-date-btn" id="td-env-date-label" data-bind="env-date-label" aria-label="Select preview day" title="Select preview day">—</button>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
   </div>
-  <div class="td-env-content" id="td-env-content" role="region" aria-label="Conditions details">
+  <div class="td-env-content" role="region" aria-label="Conditions details" id="td-env-content">
 
-    <!-- Freshness banner (v2) -->
-    <div class="td-env-fresh" id="td-env-fresh" hidden>
+    <!-- Freshness + location bar (v2): one component — status dot/text
+         (cached/stale/no forecast) + the forecast-location dropdown + a
+         single refresh. The bar is tinted by the freshness state class
+         (green cached / amber stale / neutral none). Both legacy IDs are
+         preserved on the same element for the render + wire seams. -->
+    <div class="td-env-loc-row" id="td-env-loc-row" hidden>
       <span class="td-env-fresh-dot" aria-hidden="true"></span>
       <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
-      <button type="button" class="td-env-refresh-sm" id="td-env-refresh" aria-label="Refresh forecast" title="Refresh">↻</button>
+      <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
+        <option value="home">🏠 Home</option>
+        <option value="destination">🏔️ Destination</option>
+      </select>
+      <button type="button" class="td-env-refresh" id="td-env-refresh-btn">↻</button>
     </div>
 
     <!-- Day selector strip (v2) -->
@@ -525,69 +533,122 @@ export const ENVIRONMENT_PREVIEW_TEMPLATE = `
       <button type="button" class="td-env-day-chip" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-num">—</span></button>
     </div>
 
-    <!-- Location selector row (v2, shown when stale / different location) -->
-    <div class="td-env-loc-row" id="td-env-loc-row" hidden>
-      <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
-        <option value="home">🏠 Home</option>
-        <option value="destination">🏔️ Destination</option>
-      </select>
-      <button type="button" class="td-env-refresh" id="td-env-refresh-btn">↻ Refresh</button>
-    </div>
-
-    <!-- Sun times grid -->
-    <div class="td-env-grid">
-      <div class="td-env-row">
-        <span class="td-env-icon" aria-hidden="true">🌅</span>
-        <span class="td-env-label" data-i18n="designer.env.sunrise">Sunrise</span>
-        <span class="td-env-val" data-bind="env-sunrise">—</span>
-      </div>
-      <div class="td-env-row">
-        <span class="td-env-icon" aria-hidden="true">🌇</span>
-        <span class="td-env-label" data-i18n="designer.env.sunset">Sunset</span>
-        <span class="td-env-val" data-bind="env-sunset">—</span>
-      </div>
-      <div class="td-env-row td-env-row-daylight" id="td-env-daylight-row">
-        <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
-        <span class="td-env-label" data-i18n="designer.env.daylight">Daylight</span>
-        <span class="td-env-val-col">
+    <!-- Sun path (user request: combine sunrise / sunset / daylight left
+         into one visual row — the arc shows the daylight window, the
+         marker shows where the start lands in it). -->
+    <div class="td-env-sun-card" id="td-env-sun-card">
+      <div class="td-env-sun-head">
+        <span class="td-env-sun-lbl">
+          <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
+          <span data-i18n="designer.env.daylight">Daylight left</span>
+        </span>
+        <span class="td-env-sun-val-col">
           <span class="td-env-val" data-bind="env-daylight">—</span>
           <span class="td-env-sub" data-bind="env-daylight-sub" hidden>—</span>
         </span>
+      </div>
+      <div class="td-env-sun-path" id="td-env-sun-path">
+        <span class="td-env-sun-arc" aria-hidden="true"></span>
+        <span class="td-env-sun-marker" id="td-env-sun-marker" aria-hidden="true">☀️</span>
+      </div>
+      <div class="td-env-sun-times">
+        <span class="td-env-sun-time"><span aria-hidden="true">🌅</span><span data-i18n="designer.env.sunrise">Sunrise</span> <span class="td-env-sun-time-val" data-bind="env-sunrise">—</span></span>
+        <span class="td-env-sun-time"><span aria-hidden="true">🌇</span><span data-i18n="designer.env.sunset">Sunset</span> <span class="td-env-sun-time-val" data-bind="env-sunset">—</span></span>
       </div>
     </div>
 
     <div class="td-env-sep" role="separator" aria-hidden="true"></div>
 
-    <!-- Best depart / arrive pills (v2) -->
+    <!-- Recommended start / return pills (user request): the depart +
+         arrive values mirror the 🛡️ Recommended WHEN chips. -->
     <div class="td-env-actions" id="td-env-actions" hidden>
-      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply best depart time">
-        🕗 <span data-bind="env-best-depart">—</span>
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
+        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
+        </span>
       </button>
-      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply best arrive time">
-        🕕 <span data-bind="env-best-arrive">—</span>
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time">
+        <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended return</span>
+          <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
+        </span>
       </button>
     </div>
 
-    <!-- Min / Max + Wind (v2 — color-graded) -->
+    <!-- Weather detail rows (user request): current temp + min/max over
+         the trip range, max wind over the range, and rain over the range. -->
     <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid" hidden>
-      <div class="td-env-row td-env-row-temp" id="td-env-temp-row">
-        <span class="td-env-icon" aria-hidden="true">🌡️</span>
-        <span class="td-env-label" data-i18n="designer.env.temp">Min / Max</span>
-        <span class="td-env-val td-env-temp-grad" data-bind="env-temp">—</span>
+      <!-- Condition banner (user request: show the data the weather
+           service actually provides, color-graded) -->
+      <div class="td-env-wx-banner" id="td-env-wx-banner">
+        <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">🌡️</span>
+        <span class="td-env-wx-main">
+          <span class="td-env-wx-temp" data-bind="env-temp-now">—</span>
+          <span class="td-env-wx-feel" data-bind="env-feel"></span>
+        </span>
+        <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
       </div>
-      <div class="td-env-row td-env-row-wind" id="td-env-wind-row">
-        <span class="td-env-icon" aria-hidden="true">🌬️</span>
-        <span class="td-env-label" data-i18n="designer.env.wind">Wind</span>
-        <span class="td-env-val td-env-wind-grad" data-bind="env-wind">—</span>
+      <!-- Color-graded stat tiles -->
+      <div class="td-env-wx-tiles">
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">🌗</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.temp">Min / Max</span>
+            <span class="td-env-wx-tile-val td-env-temp-grad" data-bind="env-temp">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">🌬️</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
+            <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">💧</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.humidity">Humidity</span>
+            <span class="td-env-wx-tile-val" data-bind="env-humidity">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">🌧️</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
+            <span class="td-env-wx-tile-val" data-bind="env-rain">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">☀️</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.uvi">UV index</span>
+            <span class="td-env-wx-tile-val" data-bind="env-uvi">—</span>
+          </span>
+        </div>
+        <div class="td-env-wx-tile">
+          <span class="td-env-wx-tile-ico" aria-hidden="true">☁️</span>
+          <span class="td-env-wx-tile-body">
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.clouds">Clouds</span>
+            <span class="td-env-wx-tile-val" data-bind="env-clouds">—</span>
+          </span>
+        </div>
       </div>
     </div>
 
     <!-- Quick Risks (v2) -->
-    <div class="td-env-risks" id="td-env-risks" hidden>
-      <div class="td-env-risks-head">
-        <span class="td-env-risks-title"><span class="br-chip">🚩</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
+    <!-- Quick Risks (v2) — card component with canonical chevron +
+         .collapsed toggle (same pattern as the form sections / env card). -->
+    <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>
+      <div class="td-risk-card-h" id="td-env-risks-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-risks-body">
+        <span class="td-risk-card-title"><span class="br-chip" aria-hidden="true">🚩</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
+        <span class="td-sec-chevron" aria-hidden="true">▾</span>
       </div>
-      <div class="br-risks-list" id="td-env-risks-list"></div>
+      <div class="td-risk-card-body" id="td-env-risks-body">
+        <div class="br-risks-list" id="td-env-risks-list"></div>
+      </div>
     </div>
 
   </div>
@@ -602,14 +663,6 @@ export const ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-empty-title" data-i18n="designer.env.empty.title" data-bind="env-empty-title">Waiting for a start date</span>
       <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
     </div>
-  </div>
-  <div class="td-env-demo-notice" id="td-env-demo-notice" role="status" hidden>
-    <span class="td-env-demo-mark" aria-hidden="true">🎭</span>
-    <div class="td-env-demo-copy">
-      <span class="td-env-demo-label" data-i18n="designer.env.demo.badge" data-bind="env-demo-label">Demo data</span>
-      <span class="td-env-demo-text" data-bind="env-demo-text"></span>
-    </div>
-    <button type="button" class="td-env-demo-action" data-bind="env-demo-action"></button>
   </div>
 </div>
 `;

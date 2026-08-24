@@ -118,6 +118,9 @@ assert(sandbox.window.globalIsPluginEnabled('mock') === true,
 const inspectorContainer = {
   classList: { add() {}, remove() {} },
   querySelector: () => null,
+  // InspectorSlot.close() sweeps stacked sub-panel overlays via
+  // querySelectorAll — the mock must expose it (best-effort → []).
+  querySelectorAll: () => [],
   innerHTML: '',
 };
 const inspectorSandbox = {

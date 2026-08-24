@@ -3985,6 +3985,291 @@ async function runTests() {
       'near the right edge → left clamped so the tip stays in the viewport');
   });
 
+  // Group 15b2 — Conditions Preview recommend pills update the trip EXACTLY
+  // like the 🛡️ Recommended WHEN chips (user request: "if the user taps on
+  // td-env-actions the trip is updated with those values — same thing as
+  // tapping td-when-chip-rec"). Both the depart (recommended start) and
+  // arrive (start + recommended duration) pills go through the shared
+  // tdApplyStartISO chain: state.startDate updates, the hero start reflects
+  // the applied time, and the When start chips re-sync (the Recommended
+  // chip is pressed when the applied value equals it).
+  await tester.group('Conditions Preview: recommend pills update the trip like the WHEN chips', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // Pin a far-future base (same trick as Group 15b) so the recommendation
+    // is deterministic: recStartIso is sunrise+buffer on that day, and the
+    // return ISO is start + recommended duration.
+    const futureBase = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 30 * 86400000));
+    st.startDate = futureBase;
+    // Render the Conditions Preview with the start date set so the pills
+    // are visible + wired (the mount-time render had no start date yet).
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const recStartIso = sb.sandbox.tdRecommendedStartInfo(st).iso;
+    const recDur = sb.sandbox.tdRecommendedDurationInfo(st);
+    const recArriveIso = sb.sandbox.tdFormatDateToISO(
+      new Date(new Date(recStartIso).getTime() + recDur.days * 86400000));
+
+    // (a) Depart pill tap applies the recommended start ISO + syncs the
+    //     hero start time + presses the Recommended WHEN start chip.
+    const departPill = sb.canvas.querySelector('#td-env-pill-depart');
+    const heroTime = sb.canvas.querySelector('#td-hero-start-time');
+    t.assert(departPill !== null, 'env depart pill exists');
+    click(departPill);
+    t.assert(st.startDate === recStartIso,
+      'depart pill tap → startDate = recommended start ISO (got ' + st.startDate + ')');
+    t.assert(heroTime && heroTime.textContent === String(recStartIso).slice(11, 16),
+      'hero start time reflects the applied recommended start (got ' + (heroTime && heroTime.textContent) + ')');
+
+    // (b) Arrive pill tap applies the return ISO (start + recommended
+    //     duration) — the trip start moves to the recommended return.
+    const arrivePill = sb.canvas.querySelector('#td-env-pill-arrive');
+    click(arrivePill);
+    t.assert(st.startDate === recArriveIso,
+      'arrive pill tap → startDate = recommended return ISO (got ' + st.startDate + ')');
+    t.assert(heroTime && heroTime.textContent === String(recArriveIso).slice(11, 16),
+      'hero start time reflects the applied recommended return (got ' + (heroTime && heroTime.textContent) + ')');
+  });
+
+  // Group 15b3 — Quick Risks chips: each derived advisory renders as a
+  // colored chunk box (icon roundel + label + severity tag), grouped into
+  // the section list (user request: "less detail, more visual — combine
+  // into nice chunk boxes"). Labels are escaped (innerHTML output boundary).
+  await tester.group('Conditions Preview: Quick Risks render as severity chips', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.startDate = '2026-08-07T12:00';
+
+    // Seed the advisory seam: high + med risks, one with a label that must
+    // be escaped when it hits innerHTML.
+    sb.sandbox.window.InsightsWidgetAdvisories = {
+      derive: function () {
+        return [
+          { title: 'Thunderstorm <afternoon>', icon: '⛈️', severity: 'high' },
+          { title: 'Heat risk', icon: '🌡️', severity: 'med' },
+        ];
+      },
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    // The harness patches the canvas HTML on innerHTML writes (the mock
+    // node's own textContent doesn't track it), so assert on the canvas
+    // HTML — the same source the real DOM renders from.
+    const html = sb.canvas._innerHTML || '';
+    t.assert(html.indexOf('td-risk-chip') !== -1,
+      'risks list renders td-risk-chip chunk boxes');
+    t.assert(html.indexOf('data-sev="high"') !== -1 && html.indexOf('data-sev="med"') !== -1,
+      'chips carry severity (high + med)');
+    t.assert(html.indexOf('>HIGH<') !== -1 && html.indexOf('>MED<') !== -1,
+      'severity tags read HIGH / MED');
+    t.assert(html.indexOf('⛈️') !== -1 && html.indexOf('🌡️') !== -1,
+      'risk icons render in the chips');
+    t.assert(html.indexOf('Thunderstorm &lt;afternoon&gt;') !== -1
+      && html.indexOf('Thunderstorm <afternoon>') === -1,
+      'risk labels are escaped at the innerHTML boundary');
+    t.assert(html.indexOf('br-risk-item') === -1 && html.indexOf('br-risk-badge') === -1,
+      'the old dense row markup is gone');
+    // Card component + canonical collapsible toggle (user request: wrap the
+    // risks in a card and give it a collapse/expand toggle).
+    t.assert(html.indexOf('td-risk-card') !== -1 && html.indexOf('id="td-env-risks-toggle"') !== -1
+      && html.indexOf('td-sec-chevron') !== -1,
+      'risks render inside a card with the shared chevron toggle header');
+
+    // Toggle behavior: clicking the header collapses the card body and
+    // syncs aria-expanded; clicking again expands.
+    const toggleHdr = sb.canvas.querySelector('#td-env-risks-toggle');
+    const risksCard = sb.canvas.querySelector('#td-env-risks');
+    t.assert(toggleHdr && risksCard && risksCard.classList.contains('collapsed') === false,
+      'risks card starts expanded');
+    if (toggleHdr && risksCard && typeof toggleHdr.dispatchEvent === 'function') {
+      toggleHdr.dispatchEvent(new sb.sandbox.window.Event('click'));
+      t.assert(risksCard.classList.contains('collapsed'),
+        'header click collapses the risks card');
+      t.assert(toggleHdr.getAttribute('aria-expanded') === 'false',
+        'collapsed card syncs aria-expanded=false on the header');
+      toggleHdr.dispatchEvent(new sb.sandbox.window.Event('click'));
+      t.assert(!risksCard.classList.contains('collapsed'),
+        'second header click expands the risks card');
+      t.assert(toggleHdr.getAttribute('aria-expanded') === 'true',
+        'expanded card syncs aria-expanded=true on the header');
+    }
+  });
+
+  // Group 15b4 — Weather grid tiles: the Conditions Preview shows the FULL
+  // field set the weather service provides (condition banner + feels-like +
+  // humidity + UV + clouds + wind direction), color-graded by value — not
+  // just temp/wind/rain rows (user request: "show the data available from
+  // the weather service, use color grading"). Missing fields stay honest
+  // dashes; the demo/mock scenario fills everything.
+  await tester.group('Conditions Preview: weather grid shows full color-graded data', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.startDate = '2026-08-07T12:00';
+
+    // Full live payload (RPC shape): temp/feel/wind/deg/humidity/rain/uvi/
+    // clouds/condition — matching server/rpc/weather.js getCurrentWeather.
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 31, feel: '34°C', wind: 14, windDeg: 210, humidity: 42,
+      rain: 0, uvi: 9, condition: 'Clear', clouds: 12, _fetchedAt: Date.now(),
+    };
+    sb.sandbox.window.__tdForecastOrigin = undefined; // no loc check → hasForLoc true
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+
+    const txt = (bind) => {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? el.textContent : null;
+    };
+    const grad = (bind) => {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? el.getAttribute('data-grad') : null;
+    };
+    t.assert(txt('env-temp-now') === '31°C', 'banner shows current temp (got ' + txt('env-temp-now') + ')');
+    t.assert(txt('env-feel') && txt('env-feel').indexOf('34°C') !== -1,
+      'banner shows feels-like (got ' + txt('env-feel') + ')');
+    t.assert(txt('env-cond') === 'Clear' && txt('env-cond-ico') === '☀️',
+      'banner shows condition + icon');
+    t.assert(txt('env-temp') === '23°–36°C', 'min/max range renders (got ' + txt('env-temp') + ')');
+    t.assert(txt('env-wind') === '14 km/h · 210°', 'wind shows speed + direction (got ' + txt('env-wind') + ')');
+    t.assert(txt('env-humidity') === '42%', 'humidity renders (got ' + txt('env-humidity') + ')');
+    t.assert(txt('env-rain') === '0 mm', 'rain renders (got ' + txt('env-rain') + ')');
+    t.assert(txt('env-uvi') === '9', 'UV index renders (got ' + txt('env-uvi') + ')');
+    t.assert(txt('env-clouds') === '12%', 'clouds render (got ' + txt('env-clouds') + ')');
+    // Color grading: hot temp → warm, gale-ish wind → amber, extreme UV → red.
+    t.assert(grad('env-temp') === 'temp' && grad('env-wind') === 'wind'
+      && grad('env-humidity') === 'hum' && grad('env-uvi') === 'uvi'
+      && grad('env-clouds') === 'cld' && grad('env-rain') === 'rain',
+      'tiles carry data-grad for color grading');
+    const tempCol = sb.canvas.querySelector('[data-bind="env-temp"]')._style['--gx'];
+    const uviCol = sb.canvas.querySelector('[data-bind="env-uvi"]')._style['--gx'];
+    t.assert(tempCol === '#f87171', 'hot temp graded red (got ' + tempCol + ')');
+    t.assert(uviCol === '#f87171', 'extreme UV graded red (got ' + uviCol + ')');
+
+    // Demo scenario (mock provider): the full field set fills too, but the
+    // tile wind/rain/humidity read from the scenario data.
+    const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbD);
+    sbD.sandbox.window.globalMountTripDesignerView(sbD.canvas);
+    const stD = sbD.sandbox.window.__tripDesignerState;
+    stD.startDate = '2026-08-14T06:00';
+    sbD.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          current: { temp: 16, feel: 13, wind: 52, windDeg: 214, humidity: 55,
+            rain: 0, uvi: 4, condition: 'Clear', clouds: 15, thermalIcon: '☀️', isDemo: true },
+          days: [], isDemo: true,
+        };
+      },
+    };
+    sbD.sandbox.window.WeatherDemoState = { getDemoScenario: function () { return 'windy'; } };
+    sbD.sandbox.window.__tdLastWeatherData = null;
+    sbD.sandbox.tdRefreshEnvironmentPreview(sbD.canvas, stD);
+    const dTxt = (bind) => {
+      const el = sbD.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? el.textContent : null;
+    };
+    t.assert(dTxt('env-wind') === '52 km/h · 214°', 'demo: wind + direction from scenario (got ' + dTxt('env-wind') + ')');
+    t.assert(dTxt('env-humidity') === '55%' && dTxt('env-uvi') === '4' && dTxt('env-clouds') === '15%',
+      'demo: humidity/UV/clouds fill from the scenario');
+  });
+
+  // Group 15b5 — Freshness banner cached / stale (mockup contract: green
+  // `.td-env-fresh.cached` for a fresh same-location payload, amber
+  // `.td-env-fresh.stale` + header Stale chip for a payload older than 5h).
+  await tester.group('Conditions Preview: freshness banner cached/stale + header Stale chip', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
+    st.originLat = 40.4168; st.originLon = -3.7038;
+    st.startDate = '2026-08-07T12:00';
+    const locKey = (() => {
+      const p = sb.sandbox.tdResolveForecastLocation(st);
+      return (typeof p === 'string') ? String(p).trim().toLowerCase()
+        : (p ? (p.lat + ',' + p.lon).toLowerCase() : '');
+    })();
+    // The freshness banner and the location selector merged into ONE bar
+    // (user request): the merged element carries both legacy IDs — the
+    // freshness state classes land on #td-env-loc-row, and the status text
+    // lives in the [data-bind="env-fresh-text"] span inside it.
+    const fresh = sb.canvas.querySelector('#td-env-loc-row');
+    const freshText = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
+    const staleBadge = sb.canvas.querySelector('#td-env-stale-badge');
+
+    // (a) Cached: fresh payload (<5h) for the selected location → green
+    //     banner, Stale chip hidden.
+    sb.sandbox.window.__tdForecastOrigin = locKey;
+    sb.sandbox.window.__tdForecastFetchTime = Date.now();
+    sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() - 60000 };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(fresh && fresh.hidden === false, 'cached: freshness banner visible');
+    t.assert(fresh.className.indexOf('cached') !== -1,
+      'cached: banner carries .td-env-fresh.cached (green) — got "' + fresh.className + '"');
+    t.assert(freshText && freshText.textContent.indexOf('Cached') === 0
+      && freshText.textContent.indexOf('Mock City') !== -1
+      && freshText.textContent.indexOf('13°–26°C') !== -1,
+      'cached: text reads "Cached · Mock City · … · 13°–26°C" (got "' + (freshText && freshText.textContent) + '")');
+    t.assert(staleBadge && staleBadge.hidden !== false,
+      'cached: header Stale chip hidden');
+
+    // (b) Stale: same payload but fetched >5h ago → amber banner + the
+    //     header Stale chip appears (mockup Scenario B).
+    sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() - 6 * 3600000 };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(fresh.className.indexOf('stale') !== -1,
+      'stale: banner carries .td-env-fresh.stale (amber) — got "' + fresh.className + '"');
+    t.assert(freshText && freshText.textContent.indexOf('Stale') === 0
+      && freshText.textContent.indexOf('6h ago') !== -1,
+      'stale: text reads "Stale · Mock City · Updated 6h ago · …" (got "' + (freshText && freshText.textContent) + '")');
+    t.assert(staleBadge && staleBadge.hidden === false && staleBadge.textContent === 'Stale',
+      'stale: header Stale chip visible');
+
+    // (c) No forecast for the selected location → amber no-forecast banner
+    //     (forecast origin points at a DIFFERENT place than the resolved key).
+    sb.sandbox.window.__tdForecastOrigin = 'some-other-location-key'; // mismatch
+    sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() - 60000 };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(fresh.className.indexOf('stale') !== -1
+      && freshText && freshText.textContent.indexOf('No forecast yet') !== -1,
+      'no forecast: amber banner reads "No forecast yet · …" (got "' + (freshText && freshText.textContent) + '")');
+    t.assert(staleBadge && staleBadge.hidden !== false,
+      'no forecast: Stale chip hidden (only the banner carries the amber state)');
+
+    // (d) Demo mode: the banner still shows (mockup Scenario C) — demo
+    //     payload with _fetchedAt → cached until 5h, then stale.
+    const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbD);
+    sbD.sandbox.window.globalMountTripDesignerView(sbD.canvas);
+    const stD = sbD.sandbox.window.__tripDesignerState;
+    stD.origin = 'Mock City';
+    stD.startDate = '2026-08-14T06:00';
+    sbD.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return { current: { temp: 16, wind: 5, isDemo: true }, days: [], isDemo: true };
+      },
+    };
+    sbD.sandbox.window.WeatherDemoState = { getDemoScenario: function () { return 'clear'; } };
+    sbD.sandbox.window.__tdLastWeatherData = { temp: 16, wind: 5, isDemo: true, _fetchedAt: Date.now() - 60000 };
+    sbD.sandbox.tdRefreshEnvironmentPreview(sbD.canvas, stD);
+    const freshD = sbD.canvas.querySelector('#td-env-loc-row');
+    const freshTextD = sbD.canvas.querySelector('[data-bind="env-fresh-text"]');
+    t.assert(freshD && freshD.hidden === false && freshD.className.indexOf('cached') !== -1,
+      'demo: freshness banner visible + cached (green)');
+    t.assert(freshTextD && freshTextD.textContent.indexOf('Cached') === 0,
+      'demo: banner reads Cached · Mock City (got "' + (freshTextD && freshTextD.textContent) + '")');
+  });
+
   // Group 15c — the 🛡️ tooltip is a body-level overlay: the When section's
   // backdrop-filter creates a containing block for position:fixed descendants,
   // so a viewport-anchored tooltip inside the section would land offset. Like
@@ -4822,16 +5107,10 @@ async function runTests() {
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const envTemp = sb.canvas.querySelector('[data-bind="env-temp"]');
     const envWind = sb.canvas.querySelector('[data-bind="env-wind"]');
-    const badge = sb.canvas.querySelector('#td-env-status');
-    const demoNotice = sb.canvas.querySelector('#td-env-demo-notice');
     t.assert(envTemp && envTemp.textContent === '-11°–2°C',
       'demo scenario temp renders the range (cold -3 → -11°–2°C), got "' + (envTemp && envTemp.textContent) + '"');
     t.assert(envWind && envWind.textContent === '24 km/h',
       'demo scenario wind renders (24 km/h), got "' + (envWind && envWind.textContent) + '"');
-    t.assert(badge && badge.textContent === 'Demo',
-      'card is badged Demo (not Live)');
-    t.assert(demoNotice && demoNotice.hidden === false,
-      'demo setup notice is visible');
 
     // Fallback: no demo seam at all → seasonal sample still renders (not "—").
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -4845,6 +5124,82 @@ async function runTests() {
     const envTemp2 = sb2.canvas.querySelector('[data-bind="env-temp"]');
     t.assert(envTemp2 && envTemp2.textContent !== '—' && envTemp2.textContent.indexOf('°–') !== -1,
       'no demo seam → seasonal sample fallback still fills temp (got "' + (envTemp2 && envTemp2.textContent) + '")');
+  });
+
+  // Group 23b2 — Demo mode loc-row + no-forecast empty state (mockup v2
+  // Scenario B parity): with a destination set, the location selector row is
+  // visible WITHOUT an API key (the demo notice is gone, so the loc-row + the
+  // empty strip own the 'pick a location and hit Refresh' messaging), and
+  // switching the dropdown to a location the demo payload doesn't cover shows
+  // the amber "No forecast for this location yet" empty strip.
+  await tester.group('Conditions Preview: demo-mode loc-row dropdown + no-forecast empty state', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
+    st.startDate = '2026-08-14T06:00';
+    st.destination = 'Yosemite';
+    st.destinationName = 'Yosemite';
+    st.destinationLat = 37.8651;
+    st.destinationLon = -119.5383;
+
+    // Demo seam: weather service resolves per location key.
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function (loc, refresh, mode, dur, idx, temp, scenario) {
+        var key = String(loc);
+        var isDest = key.indexOf('37.8651') !== -1 || key.indexOf('Yosemite') !== -1;
+        return {
+          location: key,
+          isDemo: true,
+          current: isDest ? { temp: 28, wind: 9, feel: '30°C', condition: 'Clear' }
+            : { temp: 18, wind: 12, feel: '19°C', condition: 'Clouds' },
+          days: [],
+        };
+      },
+    };
+    sb.sandbox.window.WeatherDemoState = { getDemoScenario: function () { return 'clear'; } };
+    sb.sandbox.window.__tdLastWeatherData = null;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+
+    // (a) loc-row visible in demo mode (no API key) with a destination to
+    //     choose from; empty strip hidden because demo data renders.
+    const locRow = sb.canvas.querySelector('#td-env-loc-row');
+    const envEmpty = sb.canvas.querySelector('#td-env-empty');
+    const sel = sb.canvas.querySelector('#td-env-loc-select');
+    t.assert(locRow && locRow.hidden === false,
+      'demo mode: loc-row visible without an API key (got hidden=' + (locRow && locRow.hidden) + ')');
+    t.assert(sel && sel._children && sel._children.length === 2,
+      'demo mode: dropdown lists Home + Destination (got ' + (sel && sel._children && sel._children.length) + ')');
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'demo mode: empty strip hidden while demo data covers the selected location');
+    const envTemp = sb.canvas.querySelector('[data-bind="env-temp"]');
+    t.assert(envTemp && envTemp.textContent.indexOf('23°') !== -1,
+      'demo mode: origin demo data renders (got "' + (envTemp && envTemp.textContent) + '")');
+
+    // (b) Switch the dropdown to Destination → demo payload for the selected
+    //     location renders its own data (no masquerading home temps).
+    st.envForecastLoc = 'destination';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const envTemp2 = sb.canvas.querySelector('[data-bind="env-temp"]');
+    t.assert(envTemp2 && envTemp2.textContent.indexOf('33°') !== -1,
+      'demo mode: switching dropdown re-resolves demo for destination (got "' + (envTemp2 && envTemp2.textContent) + '")');
+
+    // (c) No demo seam at all + a start date: seasonal sample renders, so
+    //     the no-forecast empty strip stays hidden (pre-existing behavior).
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb2);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    st2.origin = 'Mock City';
+    st2.startDate = '2026-08-14T06:00';
+    sb2.sandbox.window.__tdLastWeatherData = null;
+    sb2.sandbox.tdRefreshEnvironmentPreview(sb2.canvas, st2);
+    const envEmpty2 = sb2.canvas.querySelector('#td-env-empty');
+    t.assert(envEmpty2 && envEmpty2.hidden === true,
+      'no demo seam + start date: seasonal renders, empty strip stays hidden');
   });
 
   // Group 23c — Weather refetch on location change: the canvas flow triggers
@@ -5057,184 +5412,31 @@ async function runTests() {
     t.assert(subEl && subEl.hidden === true,
       'env card: sub-line hidden for a quick (< 1 day) trip');
 
-    // (f) Night-start highlight: after-sunset start amber-glow the Daylight
-    //     row + swap the icon to a moon; daylight starts revert to sun.
-    const nightRow = sb.canvas.querySelector('#td-env-daylight-row');
+    // (f) Night-start highlight: after-sunset start amber-glow the Sun-path
+    //     card + swap the icon to a moon; daylight starts revert to sun.
+    const nightCard = sb.canvas.querySelector('#td-env-sun-card');
     const nightIcon = sb.canvas.querySelector('[data-bind="env-daylight-icon"]');
     st.durationDays = 2;
     st.startDate = '2026-08-07T21:44';
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(nightRow !== null, 'env card: daylight row resolvable by id');
-    t.assert(nightRow && nightRow.classList.contains('td-env-night'),
-      'after-sunset start: Daylight row carries .td-env-night (amber highlight)');
+    t.assert(nightCard !== null, 'env card: sun-path card resolvable by id');
+    t.assert(nightCard && nightCard.classList.contains('td-env-night'),
+      'after-sunset start: Sun-path card carries .td-env-night (amber highlight)');
     t.assert(nightIcon && nightIcon.textContent === '🌙',
       'after-sunset start: Daylight icon is the moon (got: ' + (nightIcon && nightIcon.textContent) + ')');
 
     st.startDate = '2026-08-07T12:00';
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(nightRow && !nightRow.classList.contains('td-env-night'),
+    t.assert(nightCard && !nightCard.classList.contains('td-env-night'),
       'daylight start: night highlight cleared');
     t.assert(nightIcon && nightIcon.textContent === '☀️',
       'daylight start: icon back to the sun (got: ' + (nightIcon && nightIcon.textContent) + ')');
 
     st.startDate = '';
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(nightRow && !nightRow.classList.contains('td-env-night')
+    t.assert(nightCard && !nightCard.classList.contains('td-env-night')
       && nightIcon && nightIcon.textContent === '☀️',
       'no start date: no night highlight, sun icon restored');
-  });
-
-  // Group 24b — Conditions Preview demo strategy (docs/
-  // widget-readiness-demo-strategy.md): when the weather plugin is off or no
-  // OpenWeather key is configured, the card shows a Demo badge + an
-  // explanatory notice with a setup action (Preferences → API Keys / Plugins)
-  // + deterministic seasonal sample temps — never a dead "—" shell and never
-  // fake "live" values. Caller-supplied weather data is authoritative.
-  await tester.group('Conditions Preview: demo badge + notice when weather setup is missing', (t) => {
-    const i18n = minimalI18nDict();
-
-    // Static contract: the demo-action button is vertically centered in
-    // the notice row (align-self + margin:0 kills the legacy `_forms.css`
-    // button margin leak) and hugs its label.
-    t.assert(/\.td-env-demo-action \{[\s\S]*?align-self: center/.test(htmlSrc),
-      'CSS: demo action button vertically centered (align-self: center)');
-    t.assert(/\.td-env-demo-action \{[\s\S]*?margin: 0/.test(htmlSrc),
-      'CSS: demo action button neutralizes the legacy button margin leak');
-
-    // (a) No API key + plugin on → demo mode: card tint, Demo badge, notice
-    //     with the Add API key action, and seasonal sample temp/wind.
-    const sbA = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
-    sbA.sandbox.window.globalMountTripDesignerView(sbA.canvas);
-    const stA = sbA.sandbox.window.__tripDesignerState;
-    stA.startDate = '2026-08-07T12:00';
-    sbA.sandbox.tdRefreshEnvironmentPreview(sbA.canvas, stA);
-    const cardA = sbA.canvas.querySelector('#td-canvas-env');
-    const badgeA = sbA.canvas.querySelector('#td-env-status');
-    const noticeA = sbA.canvas.querySelector('#td-env-demo-notice');
-    const tempA = sbA.canvas.querySelector('[data-bind="env-temp"]');
-    const windA = sbA.canvas.querySelector('[data-bind="env-wind"]');
-    const actionA = sbA.canvas.querySelector('[data-bind="env-demo-action"]');
-    t.assert(cardA && cardA.classList.contains('td-env-demo'),
-      'no API key: env card carries .td-env-demo');
-    t.assert(badgeA && badgeA.hidden === false && badgeA.textContent === 'Demo',
-      'no API key: status badge reads Demo (got ' + (badgeA && badgeA.textContent) + ')');
-    t.assert(noticeA && noticeA.hidden === false,
-      'no API key: demo notice visible');
-    t.assert(actionA && actionA.textContent === 'Add API key',
-      'no API key: setup action = Add API key (got ' + (actionA && actionA.textContent) + ')');
-    t.assert(tempA && /\d+°–\d+°C/.test(tempA.textContent),
-      'no API key: seasonal sample temp rendered (got ' + (tempA && tempA.textContent) + ')');
-    t.assert(windA && /km\/h$/.test(windA.textContent),
-      'no API key: sample wind rendered (got ' + (windA && windA.textContent) + ')');
-
-    // (b) Key configured → live chrome: Live badge, notice hidden, no demo
-    //     class, temp/wind stay em-dash until the fetch resolves.
-    const sbB = buildSandbox({ overrides: { i18nDict: i18n } });
-    sbB.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
-    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
-    sbB.sandbox.window.globalMountTripDesignerView(sbB.canvas);
-    const stB = sbB.sandbox.window.__tripDesignerState;
-    stB.startDate = '2026-08-07T12:00';
-    sbB.sandbox.tdRefreshEnvironmentPreview(sbB.canvas, stB);
-    const cardB = sbB.canvas.querySelector('#td-canvas-env');
-    const badgeB = sbB.canvas.querySelector('#td-env-status');
-    const noticeB = sbB.canvas.querySelector('#td-env-demo-notice');
-    const tempB = sbB.canvas.querySelector('[data-bind="env-temp"]');
-    t.assert(!cardB.classList.contains('td-env-demo'),
-      'key configured: card NOT in demo mode');
-    t.assert(badgeB && badgeB.textContent === 'Live',
-      'key configured: status badge reads Live');
-    t.assert(noticeB && noticeB.hidden === true,
-      'key configured: demo notice hidden');
-    t.assert(tempB && tempB.textContent === '—',
-      'key configured without data yet: temp stays em-dash');
-
-    // (c) Caller-supplied data (RPC/cache/prefill) is authoritative — real
-    //     values render live even without a browser-visible key.
-    sbA.win.__tdLastWeatherData = { temp: 19, wind: 12 };
-    sbA.sandbox.tdRefreshEnvironmentPreview(sbA.canvas, stA);
-    const tempC = sbA.canvas.querySelector('[data-bind="env-temp"]');
-    const windC = sbA.canvas.querySelector('[data-bind="env-wind"]');
-    const badgeC = sbA.canvas.querySelector('#td-env-status');
-    const noticeC = sbA.canvas.querySelector('#td-env-demo-notice');
-    t.assert(tempC && tempC.textContent === '11°–24°C',
-      'caller-supplied data: temp renders live range (got ' + (tempC && tempC.textContent) + ')');
-    t.assert(windC && windC.textContent === '12 km/h',
-      'caller-supplied data: wind renders live (got ' + (windC && windC.textContent) + ')');
-    t.assert(badgeC && badgeC.textContent === 'Live',
-      'caller-supplied data: badge flips to Live');
-    t.assert(noticeC && noticeC.hidden === true,
-      'caller-supplied data: demo notice hidden');
-    t.assert(cardA.classList.contains('td-env-loaded'),
-      'caller-supplied data: card fades in via .td-env-loaded');
-
-    // (d) Plugin off → demo with the plugin-off copy + Enable plugin action;
-    //     tapping routes to Preferences → Plugins with a warning toast.
-    const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
-    sbD.sandbox.window.localStorage.setItem('plugin_weather', 'false');
-    const toastsD = [];
-    const modalCallsD = [];
-    sbD.win.globalShowToast = function (msg, kind) { toastsD.push({ msg: msg, kind: kind }); };
-    sbD.win.globalOpenPreferencesModal = function (section) { modalCallsD.push(section); };
-    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
-    sbD.sandbox.window.globalMountTripDesignerView(sbD.canvas);
-    const stD = sbD.sandbox.window.__tripDesignerState;
-    stD.startDate = '2026-08-07T12:00';
-    sbD.sandbox.tdRefreshEnvironmentPreview(sbD.canvas, stD);
-    const textD = sbD.canvas.querySelector('[data-bind="env-demo-text"]');
-    const actionD = sbD.canvas.querySelector('[data-bind="env-demo-action"]');
-    t.assert(textD && textD.textContent === 'The weather plugin is off — enable it to unlock live temps & wind.',
-      'plugin off: notice explains the weather plugin is off');
-    t.assert(actionD && actionD.textContent === 'Enable plugin',
-      'plugin off: setup action = Enable plugin');
-    (actionD._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(toastsD.length === 0,
-      'plugin off: action button navigates DIRECTLY to Plugins (no toast)');
-    t.assert(modalCallsD.length === 1 && modalCallsD[0] === 'plugins',
-      'plugin off: tapping setup routes to Preferences → Plugins');
-
-    // (e) API-key demo: tapping the setup action routes to Preferences →
-    //     API Keys with a warning toast.
-    const sbE = buildSandbox({ overrides: { i18nDict: i18n } });
-    const toastsE = [];
-    const modalCallsE = [];
-    sbE.win.globalShowToast = function (msg, kind) { toastsE.push({ msg: msg, kind: kind }); };
-    sbE.win.globalOpenPreferencesModal = function (section) { modalCallsE.push(section); };
-    vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
-    sbE.sandbox.window.globalMountTripDesignerView(sbE.canvas);
-    const actionE = sbE.canvas.querySelector('[data-bind="env-demo-action"]');
-    (actionE._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(toastsE.length === 0,
-      'api-key demo: action button navigates DIRECTLY to API Keys (no toast)');
-    t.assert(modalCallsE.length === 1 && modalCallsE[0] === 'apikeys',
-      'api-key demo: tapping setup routes to Preferences → API Keys');
-
-    // (e2) Card click (secondary affordance) keeps the explanatory
-    //     warning toast + navigation — the notice copy teaches the why.
-    const cardE = sbE.canvas.querySelector('#td-canvas-env');
-    (cardE._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(toastsE.length === 1 && toastsE[0].kind === 'warning',
-      'card click: keeps the warning toast (secondary affordance)');
-    t.assert(modalCallsE.length === 2 && modalCallsE[1] === 'apikeys',
-      'card click: still routes to Preferences → API Keys');
-
-    // (f) Spanish locale renders the demo copy (both supported locales).
-    const sbF = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sbF.sandbox);
-    sbF.sandbox.window.globalMountTripDesignerView(sbF.canvas, { locale: 'es' });
-    const stF = sbF.sandbox.window.__tripDesignerState;
-    stF.startDate = '2026-08-07T12:00';
-    sbF.sandbox.tdRefreshEnvironmentPreview(sbF.canvas, stF);
-    const textF = sbF.canvas.querySelector('[data-bind="env-demo-text"]');
-    const actionF = sbF.canvas.querySelector('[data-bind="env-demo-action"]');
-    const badgeF = sbF.canvas.querySelector('#td-env-status');
-    t.assert(textF && textF.textContent === 'Añade una API key de OpenWeather para desbloquear temperatura y viento en vivo.',
-      'es locale: demo notice copy renders Spanish (got: ' + (textF && textF.textContent) + ')');
-    t.assert(actionF && actionF.textContent === 'Añadir API key',
-      'es locale: setup action renders Spanish (got: ' + (actionF && actionF.textContent) + ')');
-    t.assert(badgeF && badgeF.textContent === 'Demo',
-      'es locale: status badge renders Demo');
   });
 
   // Group 24c — Conditions Preview day selector (multi-day): tapping a day

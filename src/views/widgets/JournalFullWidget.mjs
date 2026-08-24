@@ -1190,6 +1190,14 @@ function mountJournalFull(slotEl, props) {
 }
 
 function unmountJournalFull(slotEl) {
+  // If the Edit Journal modal is open (teleported to <body> with document
+  // keydown + journal:saved listeners), close it FIRST —
+  // _closeJournalEditModal removes the body node AND both listeners, so
+  // unmounting mid-edit can never leak a global listener or an orphaned
+  // modal.
+  if (_jeModalEl) {
+    try { _closeJournalEditModal(slotEl, null, null); } catch (_) { /* best-effort */ }
+  }
   if (slotEl) slotEl.innerHTML = '';
 }
 

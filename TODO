@@ -1,1 +1,63 @@
-Rename te Trip Prep Widget to Trip Dialer
+Rename te Trip Prep Widget to Trip Dialer including the Widget´s title and use this image as the emoji :  assets/support robot.svg
+
+id="td-hero-start" add a count down as well so we know much much time is left to departure. (we need a standarsed format, i.e. if it´s in 5 days do not say 200 hours.    but if the departure is in 10 minutes. do not say 0.01 days.  you know what I mean.)
+
+
+instead of this  trip designer <div class="peak" aria-hidden="true">🌍</div>  cna you use  assets/world robot.svg?
+
+instead of <span class="trip-chip-ico" aria-hidden="true">👤</span> can you use assets/robot.svg
+
+instead of <span class="td-hero-start-ico" aria-hidden="true">🚀</span> let´s use our start trip.svg
+
+text color recommendations is purple. like hte Surprise Me  text color <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip">🪄 Today 12:58</button> 
+
+<button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip">🪄 Quick Trip</button>
+
+here we should add the tex recommended start and recommended return <div class="td-env-actions" id="td-env-actions">
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply best depart time">
+        🕗 <span data-bind="env-best-depart">06:12</span>
+      </button>
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply best arrive time">
+        🕕 <span data-bind="env-best-arrive">19:40</span>
+      </button>
+    </div>
+
+
+and it needs to match teh when td-when-chip td-when-chip-rec" data-start-segment="recommended"  and duration 
+
+
+we got this pill <span class="td-rng-chip td-rng-type">⚡ Quick Trip · 2h</span>
+ but it is not showing on the hero. we show <span class="trip-chip" data-chip="duration"><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt">2h</span></span>
+
+ we got <span class="td-rng-chip td-rng-rel">⏳ now</span> but it is not showing on the td-hero-chips"
+
+
+ Also , instead of saying NOW we should say SOON . rename it in the WHEN section and wherever we say NOW related to departure
+
+
+
+Conditions Preview
+
+ if weed a ´weather icon´that opnes the foercast weather as a right modal panel. 
+
+
+we got <div class="td-env-row td-env-row-temp td-env-row-demo" id="td-env-temp-row">
+        <span class="td-env-icon" aria-hidden="true">🌡️</span>
+        <span class="td-env-label">Avg Temp</span>
+        <span class="td-env-val td-env-temp-grad" data-bind="env-temp">8°–21°C</span>
+      </div> and  <div class="td-env-row td-env-row-wind td-env-row-demo" id="td-env-wind-row">
+        <span class="td-env-icon" aria-hidden="true">🌬️</span>
+        <span class="td-env-label">Wind</span>
+        <span class="td-env-val td-env-wind-grad" data-bind="env-wind">52 km/h</span>
+      </div> but it is not enough . we instead need the current temp, the min and max.
+      max wind speed during the duration range selected / rain during the range selected
+
+<button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="" title="Set start to now">Fix</button> this is pushed downards see agents.md how to fix it and it needs to be fit to content.
+
+same thing with <button type="button" class="td-when-fix-btn" id="td-when-fix-past" title="Set start to now">Fix</button>
+
+
+
+
+- feature detect if OFFLINE. show a modal dialog  with a retry utton or soemthing as currently we cannot run or play with  app if it´s offline
+

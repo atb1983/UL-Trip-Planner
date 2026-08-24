@@ -1,0 +1,111 @@
+'use strict';
+
+/**
+ * PR-A8 slice 7 — weather RPC domain handler.
+ *
+ * Migrated `getCurrentWeather` + `getWeatherForecast` out of the legacy
+ * VM-context bridge (server/server.js Phase 141 guarded blocks) into a real
+ * domain handler. Implementation is transcribed verbatim from the live
+ * server.js bridges so behavior is preserved exactly:
+ *
+ *   - Both read through the boot-time WeatherService
+ *     (context.ServiceRegistry.getWeatherService()).
+ *   - `getCurrentWeather` returns the flattened current-day shape the
+ *     dashboard widgets consume (null when the live provider is disabled so
+ *     the client can render the API-key CTA).
+ *   - `getWeatherForecast` returns the full normalized payload (data || null).
+ */
+
+const WEATHER_METHODS = new Set([
+  'getCurrentWeather',
+  'getWeatherForecast',
+]);
+
+function createWeatherHandler({ getWeatherService, logger = console }) {
+  if (typeof getWeatherService !== 'function') {
+    throw new Error('createWeatherHandler requires getWeatherService().');
+  }
+
+  function getCurrentWeather(locationInfo, mode, forceRefresh) {
+    try {
+      const effectiveMode = mode || 'live';
+      const refresh = forceRefresh === true;
+      const weatherService = getWeatherService();
+      const data = weatherService.getWeatherData(
+        locationInfo, refresh, effectiveMode, 'day', 0
+      );
+      if (!data) return null;
+      const current = data.current || {};
+      const firstDay = (data.days && data.days[0]) || {};
+      return {
+        location: data.location || (typeof locationInfo === 'object' ? locationInfo.name : locationInfo) || 'Current Location',
+        dt: current.dt || data.dt,
+        temp: current.temp,
+        feel: current.feel,
+        wind: current.wind,
+        windDeg: current.windDeg,
+        humidity: current.humidity,
+        rain: current.rain != null ? current.rain : 0,
+        uvi: current.uvi,
+        condition: current.condition,
+        clouds: current.clouds,
+        thermalIcon: current.thermalIcon,
+        sunrise: data.sunrise || firstDay.sunrise,
+        sunset: data.sunset || firstDay.sunset,
+        moonrise: data.moonrise || firstDay.moonrise,
+        moonset: data.moonset || firstDay.moonset,
+        isNight: !!data.isNight,
+        // The Conditions Preview must know mock vs live — the weather
+        // service marks demo payloads (missing key / mock mode) so the
+        // client can show the Demo badge instead of "Live".
+        isDemo: !!data.isDemo,
+        lastUpdatedRaw: data.lastUpdatedRaw || (current.dt ? current.dt * 1000 : Date.now()),
+        lastUpdated: data.lastUpdated || 'N/A'
+      };
+    } catch (e) {
+      logger.warn('[weather] getCurrentWeather failed:', e && e.message);
+      return null;
+    }
+  }
+
+  function getWeatherForecast(locationInfo, mode, forceRefresh) {
+    try {
+      const effectiveMode = mode || 'live';
+      const refresh = forceRefresh === true;
+      const weatherService = getWeatherService();
+      const mockScenario = (locationInfo && typeof locationInfo.mockScenario === 'string') ? locationInfo.mockScenario : 'clear';
+      const data = weatherService.getWeatherData(
+        locationInfo, refresh, effectiveMode, 'day', 0, 'gt18', mockScenario
+      );
+      return data || null;
+    } catch (e) {
+      logger.warn('[weather] getWeatherForecast failed:', e && e.message);
+      return null;
+    }
+  }
+
+  return {
+    canHandle(method) {
+      return WEATHER_METHODS.has(method);
+    },
+
+    async execute(method, args, _userId) {
+      if (!WEATHER_METHODS.has(method)) {
+        throw new Error(`Unsupported weather RPC method: ${method}`);
+      }
+      const [locationInfo, mode, forceRefresh] = args;
+      if (method === 'getCurrentWeather') {
+        return getCurrentWeather(locationInfo, mode, forceRefresh);
+      }
+      if (method === 'getWeatherForecast') {
+        return getWeatherForecast(locationInfo, mode, forceRefresh);
+      }
+      throw new Error(`Unsupported weather RPC method: ${method}`);
+    },
+  };
+}
+
+module.exports = {
+  WEATHER_METHODS,
+  createWeatherHandler,
+};

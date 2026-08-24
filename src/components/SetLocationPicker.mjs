@@ -815,10 +815,15 @@
     }
 
     function setValid(name, lat, lon) {
+      // Guard: name-only resolutions (validateLocation RPC returns
+      // valid:false with lat/lon null) must never reach lat.toFixed(4) —
+      // that is the 'can't access property "toFixed", lat is null' crash.
+      var hasCoords = (typeof lat === 'number' && Number.isFinite(lat)
+        && typeof lon === 'number' && Number.isFinite(lon));
       state.validated = true;
       state.name = name;
-      state.lat = lat;
-      state.lon = lon;
+      state.lat = hasCoords ? lat : null;
+      state.lon = hasCoords ? lon : null;
       if (input) {
         input.classList.remove('invalid', 'coord-mode');
         input.classList.add('valid');
@@ -827,14 +832,14 @@
       updateIcon();
       updateClearBtn();
       updateVerifyBtn();
-      updateValidationRow('', '', 'success', lat.toFixed(4) + ', ' + lon.toFixed(4));
+      updateValidationRow('', '', 'success', hasCoords ? (lat.toFixed(4) + ', ' + lon.toFixed(4)) : '');
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
-      _saveHistory(name, lat, lon);
+      _saveHistory(name, state.lat, state.lon);
       renderChips();
-      updateMapPreview(name, lat, lon);
+      if (hasCoords) updateMapPreview(name, lat, lon);
       if (extraEl && revealExtra) extraEl.classList.add('revealed');
-      if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: name, lat: lat, lon: lon });
+      if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: name, lat: state.lat, lon: state.lon });
       if (!_isCoordLikeName(name)) _fetchLocationInfo(name);
     }
 
@@ -852,7 +857,10 @@
     }
 
     function setCoordMode(lat, lon) {
-      var label = lat.toFixed(4) + ', ' + lon.toFixed(4);
+      var label = (typeof lat === 'number' && Number.isFinite(lat)
+        && typeof lon === 'number' && Number.isFinite(lon))
+        ? lat.toFixed(4) + ', ' + lon.toFixed(4)
+        : String(name || '');
       state.validated = true;
       state.name = label;
       state.lat = lat;
@@ -1109,6 +1117,13 @@
         return;
       }
       _validateLocation(val).then(function (result) {
+        if (result && (typeof result.lat !== 'number' || !Number.isFinite(result.lat)
+            || typeof result.lon !== 'number' || !Number.isFinite(result.lon))) {
+          // RPC resolved a name without coordinates (valid:false) — keep the
+          // name but skip the coord row instead of crashing on toFixed.
+          setValid(result.name, null, null);
+          return;
+        }
         setValid(result.name, result.lat, result.lon);
       }).catch(function (err) {
         setInvalid(err.message || 'Could not resolve that place');
@@ -1294,6 +1309,11 @@
             setValid(item.name, item.lat, item.lon);
           } else {
             _validateLocation(item.name).then(function (res) {
+              if (res && (typeof res.lat !== 'number' || !Number.isFinite(res.lat)
+                  || typeof res.lon !== 'number' || !Number.isFinite(res.lon))) {
+                setValid(res.name, null, null);
+                return;
+              }
               setValid(res.name, res.lat, res.lon);
             }).catch(function () {
               setInvalid('Could not resolve that place');

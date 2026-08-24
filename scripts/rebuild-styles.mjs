@@ -54,6 +54,7 @@ const IMPORT_ORDER = [
   '_overrides.css',    // per-modal overrides, z-index, legacy fixes
   '_panel-primitives.css',  // shared panel .panel-btn, .panel-card, .panel-field, etc.
   '_shared-ui.css',    // .ul-ico, .at-badge, .up-section primitives
+  '_mobile-shell.css',  // PR-A13: safe-area insets, 44px touch targets, bottom-nav
 ];
 
 

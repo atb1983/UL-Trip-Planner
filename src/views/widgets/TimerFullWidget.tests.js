@@ -107,6 +107,8 @@ async function runTests() {
   });
 
   await tester.group('mount populates timer state from draft', (t) => {
+    // Pre-deploy WITHOUT a start date: the countdown cannot be computed,
+    // so the clock honestly shows the placeholder (not 00:00:00).
     const draft = { durationDays: 4 };
     const sb = buildSandbox({
       atReadTripDraft: function() { return draft; },
@@ -115,8 +117,34 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTimerFull(slot);
-    t.assert(slot._textByFingerprint['data-bind="at-insp-timer-clock"'] === '00:00:00', 'clock shows 00:00:00 for pre-deploy');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-timer-clock"'] === '--:--:--',
+      'clock placeholder for pre-deploy without startDate');
     t.assert(slot._textByFingerprint['data-bind="at-insp-timer-sub"'] !== undefined, 'subtitle populated');
+
+    // Pre-deploy WITH a future startDate: countdown to launch.
+    const future = new Date(Date.now() + 3 * 86400000 + 7200000); // +3d 2h
+    const draft2 = { durationDays: 4, startDate: future.toISOString() };
+    const sb2 = buildSandbox({
+      atReadTripDraft: function() { return draft2; },
+      atDeriveTripState: function() { return 'pre-deploy'; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountTimerFull(slot2);
+    const cd = slot2._textByFingerprint['data-bind="at-insp-timer-clock"'];
+    t.assert(/^3d \d{2}:\d{2}:\d{2}$/.test(cd), 'countdown shows 3d HH:MM:SS (got ' + cd + ')');
+
+    // Pre-deploy WITH a past startDate: ready to start.
+    const past = new Date(Date.now() - 60000).toISOString();
+    const sb3 = buildSandbox({
+      atReadTripDraft: function() { return { durationDays: 4, startDate: past }; },
+      atDeriveTripState: function() { return 'pre-deploy'; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot();
+    sb3.sandbox.window.mountTimerFull(slot3);
+    t.assert(slot3._textByFingerprint['data-bind="at-insp-timer-clock"'] === '00:00:00',
+      'clock shows 00:00:00 once the start date is in the past');
   });
 
   await tester.group('unmount clears the slot', (t) => {

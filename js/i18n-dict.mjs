@@ -641,7 +641,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.inspiration.settings': 'Inspiration settings',
     'widget.title.sponsoredGear': 'Sponsored Gear',
     'widget.title.activeTrip': 'Active Trip',
-    'widget.title.tripPreparation': 'Trip Preparation',
+    'widget.title.tripPreparation': 'Trip Dialer',
     'widget.title.quickAccess': 'Quick Access',
     'widget.title.myLocation': 'My Location',
     // Phase MapWidget reskin — MapWidget dashboard strings (en)
@@ -2124,7 +2124,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.inspiration.settings': 'Ajustes de inspiración',
     'widget.title.sponsoredGear': 'Equipo Patrocinado',
     'widget.title.activeTrip': 'Viaje Activo',
-    'widget.title.tripPreparation': 'Preparación del Viaje',
+    'widget.title.tripPreparation': 'Sintonizador de Viaje',
     'widget.title.quickAccess': 'Acceso Rápido',
     'widget.title.myLocation': 'Mi Ubicación',
     // Phase MapWidget reskin — MapWidget dashboard strings (es)

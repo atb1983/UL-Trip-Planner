@@ -195,7 +195,13 @@
         if (act) item = { key: key, icon: values.activityIcon || '🏔️', label: act };
       } else if (key === 'crew') {
         var crew = formatCrew(values.crew);
-        if (crew) item = { key: key, icon: String(values.crew).split(',').filter(function (s) { return s.trim(); }).length > 1 ? '👥' : '👤', label: crew };
+        if (crew) {
+          var crewCount = String(values.crew).split(',').filter(function (s) { return s.trim(); }).length;
+          item = { key: key, icon: crewCount > 1 ? '👥' : '👤', label: crew };
+          // User request: a solo crew chip wears the robot SVG (Trip
+          // Dialer brand) instead of the 👤 emoji. Group crews keep 👥.
+          if (crewCount <= 1) item.iconHtml = '<img class="trip-chip-ico-img" src="assets/robot.svg" alt="" draggable="false">';
+        }
       } else if (key === 'start') {
         var start = formatStartRange(values.startDate, values.durationDays);
         if (start) item = { key: key, icon: '📅', label: start };
@@ -215,6 +221,13 @@
       }
       if (item) out.push(item);
     }
+    // Optional relative-departure chip ('SOON' / 'in 3h' / 'tomorrow' /
+    // 'in 5d' — the same vocabulary as the Trip Designer When pill's
+    // ⏳ chip). Only rendered when the surface passes values.rel; the
+    // canonical CHIP_ORDER stays the five Where → Who → When keys.
+    if (values.rel) {
+      out.push({ key: 'rel', icon: '⏳', label: String(values.rel), relClass: true });
+    }
     return out;
   }
 
@@ -231,6 +244,11 @@
         '<span class="trip-chip-txt"></span>' +
         '</span>';
     }
+    // Optional rel chip (hidden until a surface passes values.rel).
+    s += '<span class="trip-chip td-rng-chip td-rng-rel" data-chip="rel" hidden>' +
+      '<span class="trip-chip-ico" aria-hidden="true">⏳</span>' +
+      '<span class="trip-chip-txt"></span>' +
+      '</span>';
     return s;
   })();
 
@@ -252,7 +270,16 @@
       }
       if (item) {
         var ico = chip.querySelector('.trip-chip-ico');
-        if (ico && ico.textContent !== undefined) ico.textContent = item.icon;
+        if (ico) {
+          if (item.iconHtml) {
+            // Image icon (e.g. the Trip Dialer robot for a solo crew):
+            // innerHTML so the <img> survives textContent hydration.
+            if (ico.innerHTML !== undefined) ico.innerHTML = item.iconHtml;
+            else if (ico.textContent !== undefined) ico.textContent = item.icon;
+          } else if (ico.textContent !== undefined) {
+            ico.textContent = item.icon;
+          }
+        }
         var txt = chip.querySelector('.trip-chip-txt');
         if (txt && txt.textContent !== undefined) txt.textContent = item.label;
         // Combined trip-type + duration chip (green): the duration chip
@@ -267,6 +294,25 @@
         visible++;
       } else {
         chip.hidden = true;
+      }
+    }
+    // Optional rel chip: hydrated when values.rel is present (same
+    // ⏳ vocabulary as the When pill), hidden + class-stripped otherwise.
+    var relChip = container.querySelector('[data-chip="rel"]');
+    if (relChip) {
+      var relItem = null;
+      for (var r = 0; r < list.length; r++) {
+        if (list[r].key === 'rel') { relItem = list[r]; break; }
+      }
+      if (relItem) {
+        var relIco = relChip.querySelector('.trip-chip-ico');
+        if (relIco && relIco.textContent !== undefined) relIco.textContent = relItem.icon;
+        var relTxt = relChip.querySelector('.trip-chip-txt');
+        if (relTxt && relTxt.textContent !== undefined) relTxt.textContent = relItem.label;
+        relChip.hidden = false;
+        visible++;
+      } else {
+        relChip.hidden = true;
       }
     }
     // Hide the row entirely when nothing is set (no placeholder pills).

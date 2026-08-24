@@ -162,6 +162,12 @@ async function reverseGeocode(lat, lon) {
 }
 
 function _fallbackReverseGeocode(lat, lon) {
+  // Guard: name-only locations can arrive with null coords — the provider
+  // now tolerates them, so return the passthrough shape instead of crashing.
+  if (typeof lat !== 'number' || !Number.isFinite(lat)
+    || typeof lon !== 'number' || !Number.isFinite(lon)) {
+    return { lat: lat == null ? null : lat, lon: lon == null ? null : lon, name: null };
+  }
   const ws = (typeof window !== 'undefined' && window.__tdWeatherService) || null;
   const provider = (ws && typeof ws.getProvider === 'function') ? ws.getProvider() : null;
   if (provider && typeof provider.reverseGeocode === 'function') {

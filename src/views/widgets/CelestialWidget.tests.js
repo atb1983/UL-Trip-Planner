@@ -93,12 +93,33 @@ function buildSandbox(opts) {
   const locale = opts.locale || 'en';
   const storage = opts.storage || {};
   const computeLunarPhase = opts.computeLunarPhase || null;
+  // Mirrors the real BaseWidget.header/container (see NotesWidget.tests.js
+  // for the same contract): metaHtml/actionsHtml take precedence over
+  // the plain meta param; container wraps the body with a labelled region.
+  const mockBaseWidget = {
+    header: (emoji, title, meta, opts) => {
+      opts = opts || {};
+      let html = '<div class="w-h"><span class="w-emoji">' + emoji + '</span>' +
+        '<span class="w-title" id="' + (opts.titleId || '') + '">' + title + '</span>';
+      if (opts.metaHtml) html += opts.metaHtml;
+      else if (meta != null && meta !== '') html += '<span class="w-meta">' + meta + '</span>';
+      if (opts.actionsHtml) html += '<span class="widget-actions">' + opts.actionsHtml + '</span>';
+      html += '</div>';
+      return html;
+    },
+    container: (body, extraClass, opts) => {
+      opts = opts || {};
+      return '<div class="widget ' + (extraClass || '') + '" role="region" aria-labelledby="' +
+        (opts.labelledBy || '') + '">' + body + '</div>';
+    }
+  };
   const win = {
     localStorage: {
       getItem(k) { return storage[k] || null; },
       setItem() {},
       removeItem() {},
     },
+    BaseWidget: mockBaseWidget,
     atComputeLunarPhase: computeLunarPhase,
     navigator: { language: locale + '-XX' },
     addEventListener() {},
@@ -129,7 +150,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-celestial-card') !== -1, 'renders celestial card');
+    t.assert(slot._innerHTML.indexOf('celestial-widget') !== -1, 'renders celestial card');
     t.assert(slot._innerHTML.indexOf('Celestial') !== -1, 'renders title');
     t.assert(slot._innerHTML.indexOf('ov-celestial-tiles') !== -1, 'renders tiles container');
     t.assert(slot._innerHTML.indexOf('ov-celestial-expand') !== -1, 'renders expand button');
@@ -181,7 +202,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialWidget(slot, { draft: {} });
-    t.assert(slot._innerHTML.indexOf('ov-celestial-card') !== -1, 'card still renders');
+    t.assert(slot._innerHTML.indexOf('celestial-widget') !== -1, 'card still renders');
     t.assert(slot._textByFingerprint['data-bind="ov-celestial-sun"'] === '05:30–19:30',
       'sun shows July defaults (default month)');
     t.assert(slot._textByFingerprint['data-bind="ov-celestial-star"'] === 'Good ★★☆',

@@ -394,6 +394,20 @@ const staticFilesPlugin = {
       };
       copyAssetRecursive(assetsSrc, publicAssetsDir);
     }
+    // Trip Dialer brand SVGs (root assets/ → public/assets/). The root
+    // `assets/` dir is the source of truth for the robot/mission SVGs used
+    // by the Trip Designer + Trip Dialer surfaces (`/assets/<name>.svg`);
+    // ship them alongside src/assets/** so the URLs resolve at runtime.
+    const brandAssetsDir = path.join(projectRoot, 'assets');
+    if (fs.existsSync(brandAssetsDir)) {
+      const brandAssets = ['robot.svg', 'support robot.svg', 'world robot.svg', 'start trip.svg'];
+      const brandPublicDir = path.join(PUBLIC_DIR, 'assets');
+      fs.mkdirSync(brandPublicDir, { recursive: true });
+      brandAssets.forEach((name) => {
+        const src = path.join(brandAssetsDir, name);
+        if (fs.existsSync(src)) fs.copyFileSync(src, path.join(brandPublicDir, name));
+      });
+    }
     // P0.1 PR-N: proposal/styles/theme.css → public/styles/theme.css.
     // Lives in `proposal/` (the design-workspace directory, per
     // AGENTS.md's documentation taxonomy) rather than at the root
