@@ -45,7 +45,13 @@ function resolveInclude(rootDir, includePath) {
 }
 
 function extractIncludes(absFile) {
-  const source = fs.readFileSync(absFile, 'utf8');
+  let source = fs.readFileSync(absFile, 'utf8');
+  // Strip HTML comments first: legacy files document their include relationship
+  // inside `<!-- ... -->` blocks that contain literal `<?!= include('x') ?>` text.
+  // Those are documentation, not directives, and must not be treated as edges.
+  source = source.replace(/<!--[\s\S]*?-->/g, '');
+  // Strip JS block comments too (defensive — some docs use `/* ... */`).
+  source = source.replace(/\/\*[\s\S]*?\*\//g, '');
   const found = [];
   const lines = source.split('\n');
   for (const line of lines) {

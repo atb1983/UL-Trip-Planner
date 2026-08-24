@@ -12,7 +12,7 @@
 - **Evidence refreshed:** `audit:gas-style` still passes; `audit:html-orphans` scans 125 source HTML files (was 124) with no defects; the window-namespace surface is **1,309 distinct symbols / 3,484 references** (source-only; generated mobile/desktop/public bundles and stray debug files excluded; up from the 1,112 / 2,938 baseline) — containment holds, but the surface remains large.
 - **Desktop shell (Phase 0/1):** the `desktop/` Electron wrapper now defaults to the hosted origin `https://trip-dialed-app.onrender.com` (see `docs/desktop-app-plan.md`).
 - **PR-A3 closed (2026-08-10):** the raw API-key provider boundary is complete — server-owned `/api/providers/*` verify adapters cover OpenWeather/NASA/IPGeolocation (OpenRouteService landed earlier), the legacy `GET /api/auth/api-keys` route no longer serializes raw `apiKeys`/`devEnvKeys`/`effectiveApiKeys`, the last `window.currentPluginsApiKeys` writers are gone, and a new browser-global regression gate (`scripts/audit-api-key-boundary.tests.js`, wired into `npm test`) fails CI if raw keys reappear in browser globals, save caches, direct provider fetches, or ORS localStorage writes. See PR-A3 below.
-- **Still open:** PR-A2 ✅ DONE (2026-08-24); PR-A8 ✅ DONE (2026-08-24, RPC-A8 inventory 43→32 documented methods); PR-A10 slice 1 landed (2026-08-24, dependency-graph doc + cycle/order regression gate, 13 self-include cycles baselined); PR-A5/A7/A9/A11/A12/A13 remain scoped migration programs (A11 XSS audit ✅ DONE 2026-08-10); `slot-elevation` ownership (PR-A14 follow-up) remains a product decision.
+- **Still open:** PR-A2 ✅ DONE (2026-08-24); PR-A8 ✅ DONE (2026-08-24, RPC-A8 inventory 43→32 documented methods); PR-A10 slice 1 landed (2026-08-24, dependency-graph doc + cycle/order regression gate; include graph confirmed acyclic: 194 files / 196 edges / 0 cycles); PR-A5/A7/A9/A11/A12/A13 remain scoped migration programs (A11 XSS audit ✅ DONE 2026-08-10); `slot-elevation` ownership (PR-A14 follow-up) remains a product decision.
 
 ## 1. Executive conclusion
 
@@ -676,7 +676,7 @@ Tasks:
 - reduce classic scripts and module-block includes;
 - lower the GAS/classic baseline after each completed slice.
 
-**Slice 1 findings (baseline, not yet fixed):** the include graph currently contains **13 self-include cycles** — each of these files contains a literal `<?!= include('<self>') ?>` directive: `DemoDataDialog.mjs`, `WidgetsPanel.html`, `inspirationWidget.js`, `Onboarding_Welcome.html`, `_shared-panel.mjs`, `Shell.html`, `ActiveTripView.html`, `DashboardView.html`, `TripDesignerView.html`, `ids.mjs`, `widget-catalogue.mjs`, `widget-persistence.mjs`, `widget-renderer.mjs`. One unresolved include remains (`PluginCatalog.generated`, a build-generated catalog). The PR-A10 goal is to drive the self-include count to zero; the test only fails on *new* regressions until then.
+**Slice 1 findings:** the analyzed include graph rooted at `index-shell.html` is a **clean DAG — 194 files, 196 edges, 0 cycles, 0 unresolved includes**. An earlier naive pass reported 13 "self-include cycles"; those were all `<?!= include('<self>') ?>` references written *inside HTML comment blocks* (`<!-- ... -->`) at the top of each file as inclusion documentation, never real directives. The analyzer now strips `<!-- -->` and `/* */` comment blocks (plus `//` lines and backtick template literals) before scanning, so only executable directives form graph edges. The cycle/order regression gate therefore currently passes with an empty baseline and will fail only if a genuine include cycle or unresolved include is introduced.
 
 **Exit criteria:** `index-shell.html` is a thin entry composition module rather than the application runtime linker.### PR-A11 — Output-boundary/XSS audit ✅ DONE (2026-08-10)
 
@@ -837,7 +837,7 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 8. 🚧 PR-A6  retire the remaining legacy result-view orchestration (null-safe compatibility slice landed 2026-08-06)
 9. 🚧 PR-A8  legacy RPC burn-down (slice 1 landed 2026-08-10 — getLunarForecastData migrated to server/rpc/astro.js, 43 → 42 documented legacy methods, regression tests green)
 10. PR-A9 request-time template evaluator retirement
-11. 🚧 PR-A10 index-shell/GAS reduction (slice 1 landed 2026-08-24 — dependency-graph doc + cycle/order regression gate, 13 self-include cycles baselined)
+11. 🚧 PR-A10 index-shell/GAS reduction (slice 1 landed 2026-08-24 — dependency-graph doc + cycle/order regression gate; include graph confirmed acyclic: 194 files / 196 edges / 0 cycles)
 12. PR-A12 browser/E2E release gate
 13. PR-A13 mobile shell hardening
 14. ✅ PR-A14 widget↔plugin ownership contract + gallery visibility guard (done 2026-08-05)

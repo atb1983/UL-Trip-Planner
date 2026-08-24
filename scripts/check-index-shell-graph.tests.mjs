@@ -7,11 +7,12 @@
  *   - no include *cycle* is introduced beyond the documented baseline;
  *   - no new unresolved include appears beyond the known build-generated one.
  *
- * The baseline (`index-shell-graph-baseline.json`) records the 13
- * self-include cycles that currently exist in the legacy pipeline. The goal
- * of PR-A10 is to drive that number to zero; until then this test only fails
- * when a NEW cycle or unresolved include is added (regression guard), never on
- * the pre-existing known set.
+ * The analyzer strips HTML comment blocks, JS block comments, `//` lines, and
+ * backtick template literals before scanning, so documentation references
+ * (e.g. "Included by index-shell.html via `<?!= include('x') ?>`") are never
+ * treated as graph edges. The analyzed graph is currently a clean DAG
+ * (194 files / 196 edges / 0 cycles), so the baseline is empty and the gate
+ * fails only when a genuine cycle or unresolved include is added.
  */
 
 import { test } from 'node:test';
