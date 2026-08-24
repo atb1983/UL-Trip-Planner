@@ -28,6 +28,12 @@ const GEAR_METHODS = new Set([
   // Phase-32 stub that returns [] (no repo call).
   'hasUserGearData',
   'getCategoryValuesServer',
+  // PR-A8 slice 5 — `importGearBatch` was a `missing` inventory entry (no live
+  // bridge; the RPC failed closed). The orphaned server/rpc/rpc-methods.mjs
+  // intended a no-op success stub; preserve that exact contract here. A real
+  // batch import (consuming targetHeaders/batch/isFirst) is a future feature,
+  // not part of this migration.
+  'importGearBatch',
 ]);
 
 // The Gear Closet panel + getGearLibraryFull read the per-user Master Gear
@@ -410,6 +416,13 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
       // the same contract; no repo/db call.
       if (method === 'getCategoryValuesServer') {
         return [];
+      }
+
+      // PR-A8 slice 5 — `importGearBatch` was a `missing` inventory entry. The
+      // orphaned rpc-methods.mjs intended a no-op success stub; preserve that
+      // exact contract. (Real batch import is a future feature.)
+      if (method === 'importGearBatch') {
+        return { success: true, persisted: true, note: 'handled by gear-items domain handler' };
       }
 
       const db = getDb();

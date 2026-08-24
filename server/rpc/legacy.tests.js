@@ -30,6 +30,9 @@ const { GEAR_LOGIC_METHODS } = require('./gear-logic');
 // legacy bridge) participates in the completeness gate like every other
 // domain handler.
 const { ASTRO_METHODS } = require('./astro');
+// PR-A8 slice 5 — the location domain handler (6 geo RPCs migrated out of the
+// legacy bridge) also participates in the completeness gate.
+const { LOCATION_METHODS } = require('./location');
 const {
   LEGACY_RPC_INVENTORY,
   LEGACY_RPC_METHODS,
@@ -46,6 +49,7 @@ async function run() {
     ...TRIP_STATE_METHODS,
     ...GEAR_LOGIC_METHODS,
     ...ASTRO_METHODS,
+    ...LOCATION_METHODS,
   ]);
 
   const allowlist = new Set(Object.keys(rpcSchemas));
