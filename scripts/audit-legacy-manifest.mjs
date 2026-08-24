@@ -15,6 +15,11 @@
  *   - every disposition used by an entry is declared (including canonical);
  *   - declared source-to-generated mappings point to existing files, stay
  *     inside the repository, and do not reuse a source or output path.
+ *   - removed paths must not reappear as live dependency references
+ *     (include/import/require targets scanned across src/, js/, server/,
+ *     Utils/);
+ *   - entry callers and replacements must not reference a removed path, and a
+ *     replacement must not equal the entry's own path.
  *
  * Usage: node scripts/audit-legacy-manifest.mjs
  */
@@ -290,7 +295,23 @@ export function validateManifest(manifest, projectRoot = PROJECT_ROOT) {
   const patterns = Array.isArray(manifest.patterns) ? manifest.patterns : [];
   const removed = Array.isArray(manifest.removed) ? manifest.removed : [];
 
+  // PR-A2: scan the source tree once for live dependency references so the
+  // removed-entry reappearance check can compare against real code, not just
+  // the manifest's own claims.
+  const referenced = collectReferencedTargets(projectRoot);
+
   const activePaths = new Set();
+  const removedPaths = new Set();
+  // Pre-collect removed paths so the entries loop's caller/replacement checks
+  // can reference them. This is a separate set from `removedPaths`, which the
+  // removed loop populates for its own duplicate detection.
+  const removedPathLookup = new Set();
+  for (const entry of removed) {
+    if (isPlainObject(entry)) {
+      const pi = validateRelativePath(entry.path, 'removed.path', projectRoot, []);
+      if (pi) removedPathLookup.add(pi.normalized);
+    }
+  }
   for (const [index, entry] of entries.entries()) {
     const label = `entries[${index}]`;
     if (!isPlainObject(entry)) {
@@ -313,9 +334,23 @@ export function validateManifest(manifest, projectRoot = PROJECT_ROOT) {
     validateRisk(entry.risk, label, errors);
     requireString(entry, 'removalCondition', label, errors);
     requireString(entry, 'phase', label, errors);
+
+    // PR-A2: caller/replacement consistency. A replacement must not point back
+    // at the entry itself, nor at a path that has already been removed; a
+    // caller must not reference a removed path.
+    if (typeof entry.replacement === 'string' && entry.replacement === entry.path) {
+      errors.push(`${label}: replacement must not equal the entry path`);
+    }
+    if (typeof entry.replacement === 'string' && removedPathLookup.has(entry.replacement.replaceAll('\\', '/'))) {
+      errors.push(`${label}: replacement points to a removed path: ${entry.replacement}`);
+    }
+    for (const caller of (Array.isArray(entry.callers) ? entry.callers : [])) {
+      if (typeof caller === 'string' && removedPathLookup.has(caller.replaceAll('\\', '/'))) {
+        errors.push(`${label}: caller references a removed path: ${caller}`);
+      }
+    }
   }
 
-  const removedPaths = new Set();
   for (const [index, entry] of removed.entries()) {
     const label = `removed[${index}]`;
     if (!isPlainObject(entry)) {
@@ -333,6 +368,9 @@ export function validateManifest(manifest, projectRoot = PROJECT_ROOT) {
     requireString(entry, 'removedIn', label, errors);
     requireString(entry, 'note', label, errors);
   }
+
+  // PR-A2: a removed path must not reappear as a live dependency reference.
+  errors.push(...detectReappearance(removed, referenced));
 
   const patternIds = new Set();
   for (const [index, pattern] of patterns.entries()) {

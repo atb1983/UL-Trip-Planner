@@ -16,7 +16,7 @@ async function loadValidator() {
 }
 
 (async () => {
-  const { validateManifest } = await loadValidator();
+  const { validateManifest, detectReappearance } = await loadValidator();
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
 
   assert.deepEqual(validateManifest(manifest), [], 'current legacy manifest is valid');
@@ -100,6 +100,38 @@ async function loadValidator() {
   const cli = spawnSync(process.execPath, [CLI_PATH], { cwd: PROJECT_ROOT, encoding: 'utf8' });
   assert.equal(cli.status, 0, `manifest audit CLI exits 0: ${cli.stderr}`);
   assert.match(cli.stdout, /\[audit:legacy-manifest\] OK/);
+
+  // PR-A2: caller/replacement consistency
+  const callerReferencesRemoved = cloneManifest(manifest);
+  callerReferencesRemoved.entries[0].callers = [manifest.removed[0].path];
+  const callerErrors = validateManifest(callerReferencesRemoved);
+  assert.ok(callerErrors.some((e) => e.includes('caller references a removed path')),
+    'a caller must not reference a removed path');
+
+  const replacementIsRemoved = cloneManifest(manifest);
+  replacementIsRemoved.entries[0].replacement = manifest.removed[0].path;
+  const replacementErrors = validateManifest(replacementIsRemoved);
+  assert.ok(replacementErrors.some((e) => e.includes('replacement points to a removed path')),
+    'a replacement must not point to a removed path');
+
+  const replacementIsSelf = cloneManifest(manifest);
+  replacementIsSelf.entries[0].replacement = replacementIsSelf.entries[0].path;
+  const selfErrors = validateManifest(replacementIsSelf);
+  assert.ok(selfErrors.some((e) => e.includes('replacement must not equal the entry path')),
+    'a replacement must not equal the entry path');
+
+  // PR-A2: removed-entry reappearance (pure helper, no filesystem)
+  const reapErrors = detectReappearance(
+    [{ path: 'src/legacy/old-thing.html' }],
+    new Set(['src/legacy/old-thing.html', 'src/legacy/old-thing', 'some/other.js']),
+  );
+  assert.ok(reapErrors.some((e) => e.includes('reappears as a live dependency reference')),
+    'reappearance detector flags exact + extensionless matches');
+  const noReap = detectReappearance(
+    [{ path: 'src/legacy/old-thing.html' }],
+    new Set(['src/legacy/other-thing.html', 'src/legacy/other-thing']),
+  );
+  assert.equal(noReap.length, 0, 'reappearance detector does not false-positive');
 
   console.log('audit-legacy-manifest.tests.js: all assertions passed');
 })().catch((error) => {
