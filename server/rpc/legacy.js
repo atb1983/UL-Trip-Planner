@@ -95,11 +95,6 @@ const LEGACY_RPC_INVENTORY = {
     removalTarget: 'server/rpc/gear-items.js write slice',
     status: 'bridged',
   },
-  importGearBatch: {
-    owner: 'allowlisted, no server-side impl (client: gearClosetDialogs.mjs)',
-    removalTarget: 'server/rpc/gear-items.js import slice or de-allowlist',
-    status: 'missing',
-  },
   importFullPackWizardLibrary: {
     owner: 'allowlisted, no server-side impl (client: gearClosetDialogs.mjs)',
     removalTarget: 'server/rpc/gear-items.js import slice or de-allowlist',
@@ -177,37 +172,6 @@ const LEGACY_RPC_INVENTORY = {
     status: 'bridged',
   },
 
-  // ── Location / geo bridges ─────────────────────────────────────────
-  reverseGeocode: {
-    owner: 'server.js external-geocoder bridge',
-    removalTarget: 'server/rpc/location.js domain handler',
-    status: 'bridged',
-  },
-  validateLocation: {
-    owner: 'server.js location-validation bridge',
-    removalTarget: 'server/rpc/location.js domain handler',
-    status: 'bridged',
-  },
-  fetchNearbyLocations: {
-    owner: 'server.js discovery bridge (opentripmap-discovery.mjs primary, overpass-discovery.mjs fallback)',
-    removalTarget: 'server/rpc/location.js domain handler',
-    status: 'bridged',
-  },
-  getIpLocation: {
-    owner: 'allowlisted, no server-side impl (client: LocationCoordinator)',
-    removalTarget: 'server/rpc/location.js or de-allowlist',
-    status: 'missing',
-  },
-  getEnrichedRecentLocations: {
-    owner: 'allowlisted, no server-side impl (client: RecentLocations.html)',
-    removalTarget: 'server/rpc/location.js or de-allowlist',
-    status: 'missing',
-  },
-  deleteRecentLocation: {
-    owner: 'allowlisted, no server-side impl (client: RecentLocations.html)',
-    removalTarget: 'server/rpc/location.js or de-allowlist',
-    status: 'missing',
-  },
 
   // ── Misc stubs / exports ───────────────────────────────────────────
   getPluginTiers: {

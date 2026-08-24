@@ -49,6 +49,7 @@ const { createGearLogicHandler } = require('./rpc/gear-logic');
 // LunarPhasePresenter OBJECT is mirrored onto context, never a bare
 // context.getLunarForecastData — so the legacy dispatcher failed closed).
 const { createAstroHandler } = require('./rpc/astro');
+const { createLocationHandler } = require('./rpc/location');
 // PR-R2.4 — legacy RPC domain handler: the remaining allowlisted methods
 // still bridge through the VM-context mirror. Every method is enumerated
 // in server/rpc/legacy.js (LEGACY_RPC_INVENTORY) so the transport never
@@ -162,6 +163,17 @@ const gearLogicHandler = createGearLogicHandler({
 // mirrors the presenter object onto context + globalThis).
 const astroHandler = createAstroHandler({
   getLunarPresenter: () => context.LunarPhasePresenter || globalThis.LunarPhasePresenter,
+});
+// PR-A8 slice 5 — location domain handler (reverseGeocode / validateLocation /
+// fetchNearbyLocations / getIpLocation / getEnrichedRecentLocations /
+// deleteRecentLocation). Lazy getters so the boot-time weather provider and the
+// opentripmap-discovery eager-load are resolved at request time, not at module
+// construction.
+const locationHandler = createLocationHandler({
+  getWeatherService: () => (context.ServiceRegistry ? context.ServiceRegistry.getWeatherService() : null),
+  externalFetch,
+  getNearbyLocations: () => context.fetchNearbyLocations,
+  logger: console,
 });
 // PR-R2.4 — the legacy handler is the LAST dispatch boundary: it owns the
 // documented VM-context bridge inventory and nothing else may reach
@@ -1620,224 +1632,6 @@ try {
     if (typeof context.bulkModifyGearLibraryCsvServer !== 'function') { const f = (itemNames, action) => ({ success: true, persisted: true, count: Array.isArray(itemNames) ? itemNames.length : 0, action: action || 'unknown', note: 'Phase 137 real MongoDB handler in /api/rpc dispatch (Phase 134 no-op stub retired)' }); context.bulkModifyGearLibraryCsvServer = f; globalThis.bulkModifyGearLibraryCsvServer = f; }
     if (typeof context.setGearWeightTypeServer !== 'function') { const f = (itemName, weightType) => ({ success: true, persisted: true, item: itemName || 'unknown', weightType: weightType || 'unknown', note: 'Phase 137 real MongoDB handler in /api/rpc dispatch (Phase 134 no-op stub retired)' }); context.setGearWeightTypeServer = f; globalThis.setGearWeightTypeServer = f; }
 
-    // Phase 133 PR-N5: register `reverseGeocode` RPC — was previously
-    // allowlisted in server/rpc-schemas.js (line 55) but had no VM-context
-    // binding, so callers hit the
-    //   [RPC] Method 'reverseGeocode' is allowlisted but missing from VM context
-    // warning at server.js:3126 (the dispatcher fallback path).
-    //
-    // Three known client callers:
-    //   - src/controllers/DashboardController.html:1829 (home-location badge:
-    //     geolocation → reverse-geocode-to-name → establish home)
-    //   - src/views/DialogSavedLocation.html:1448 (saved-location reverse-lookup)
-    //   - src/views/DialogSavedLocation.html:1771 (saved-location by name)
-    // SCHEMA (server/rpc-schemas.js:55): z.tuple([z.object({
-    //   lat: z.number().optional(),
-    //   lon: z.number().optional(),
-    //   name: z.string().optional()
-    // }).passthrough()]) — a single object arg, lat/lon OR a name hint.
-    //
-    // The canonical client-side impl lives at
-    // src/services/WeatherCoordinator.mjs#reverseGeocode (line 48) and
-    // delegates to WeatherInteractor.reverseGeocode — which reads the
-    // per-request server context (PR-A3: no raw-key browser global). When
-    // the client is unable to bypass to localWeather (e.g. direct
-    // server-injected RPC), this stub returns a best-effort human-readable
-    // name echo so the optimistic UI flow continues.
-    //
-    // Returns `{name, success: true, cached: false, note}` — the caller reads
-    // `res.name` (DashboardController.html:1831 truthy-check shape). `cached:false`
-    // flags no-op writes for any future reconcile (mirrors addGearItemServer's
-    // `persisted:false` Phase 133 PR-N precedent).
-    if (typeof context.reverseGeocode !== 'function') {
-      const reverseGeocode = async (input) => {
-        let label = 'Unknown location';
-        try {
-          if (input && typeof input === 'object') {
-            if (typeof input.name === 'string' && input.name.trim().length > 0) {
-              label = input.name.trim();
-            } else if (typeof input.lat === 'number' && typeof input.lon === 'number') {
-              const lat = input.lat, lon = input.lon;
-               try {
-                 const weatherService = context.ServiceRegistry.getWeatherService();
-                 const provider = weatherService.getProvider();
-                 const geocoded = await provider.reverseGeocode(lat, lon);
-                if (geocoded && typeof geocoded === 'string' && geocoded !== 'Unknown Location' && !geocoded.match(/^-?\d+\.\d{4}, -?\d+\.\d{4}$/)) {
-                  label = geocoded;
-                } else {
-                  label = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-                }
-              } catch (geoErr) {
-                console.warn('[REVGEO-SERVER] provider reverse-geocode failed');
-                label = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-              }
-            }
-          } else if (typeof input === 'string' && input.trim().length > 0) {
-            label = input.trim();
-          }
-        } catch (_) { /* defensive */ }
-        const result = {
-          success: true,
-          cached: false,
-          name: label,
-          note: 'Phase 133 PR-N6 delegate (delegates to provider.reverseGeocode; falls back to synthetic label on error)'
-        };
-        return result;
-      };
-      context.reverseGeocode = reverseGeocode;
-      globalThis.reverseGeocode = reverseGeocode;
-    }
-
-    // validateLocation — allowlisted in server/rpc-schemas.js (line 62).
-    // Takes a location name string, delegates to reverseGeocode for resolution.
-    // Returns { success, name, lat, lon } when found, { success: false } when not.
-    if (typeof context.validateLocation !== 'function') {
-
-      // ═════════════════════════════════════════════════════════════════
-      // Wikipedia enrichment helper — shared by both return paths so the
-      // reverse-geocode shortcut and the forward-geocode fallback both
-      // return wikipedia + image fields. Uses the free Wikipedia REST API
-      // (no API key) to fetch a page summary including thumbnail image.
-      // Non-blocking on failure — a missing thumbnail or 404 page just
-      // means `image` stays undefined (client falls back to SAMPLE_IMAGES).
-      // Includes a simple in-memory cache to avoid redundant API calls.
-      // ═════════════════════════════════════════════════════════════════
-      var _wikiCache = {};
-      async function _enrichLocationWithWikipedia(locationName) {
-        // Strip trailing ", XX" country suffix before Wikipedia lookup —
-        // most location names include one ("Miguelturra, ES", "Paris, FR")
-        // but Wikipedia titles don't use country suffixes unless needed
-        // for disambiguation. The regex matches a comma + space + two
-        // uppercase letters at end of string only.
-        var cleanName = String(locationName).replace(/, [A-Z]{2}$/, '');
-        var wikiTitle = encodeURIComponent(cleanName.replace(/ /g, '_'));
-        var wikipedia = 'https://en.wikipedia.org/wiki/' + wikiTitle;
-
-        // Cache hit — skip the REST API call for repeat lookups within a session
-        if (_wikiCache[wikiTitle]) {
-          bootLog('LOC', '[VALOC-SERVER] Wikipedia cache hit for "' + wikiTitle + '"');
-          return _wikiCache[wikiTitle];
-        }
-
-        var image = undefined;
-        var description = undefined;
-        try {
-          var summaryUrl = 'https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiTitle;
-          // PR-R1.6: unified transport — bounded timeout, response-size cap,
-          // and redacted logging. GET is retried per the idempotent policy.
-          var summaryRes = await externalFetch(summaryUrl, {
-            headers: { 'User-Agent': 'TripDialed/1.0 (https://tripdialed.com; contact@tripdialed.com)' },
-            timeoutMs: 8000
-          });
-          if (summaryRes.ok) {
-            var summary = await summaryRes.json();
-            if (summary && summary.thumbnail && summary.thumbnail.source) {
-              image = summary.thumbnail.source;
-              bootLog('LOC', '[VALOC-SERVER] Wikipedia thumbnail found for "' + cleanName + '": ' + image.substring(0, 80) + '...');
-            }
-            if (summary && typeof summary.extract === 'string' && summary.extract.trim()) {
-              description = summary.extract.trim();
-              bootLog('LOC', '[VALOC-SERVER] Wikipedia extract found for "' + cleanName + '": ' + description.substring(0, 100) + '...');
-            }
-          }
-        } catch (e) {
-          // Non-fatal: thumbnail fetch failed, image stays undefined.
-          // Client falls back to SAMPLE_IMAGES rotation in grid/table cards.
-          logOperationalEvent({
-            event: 'wikipedia_thumbnail_fetch_failed',
-            code: 'WIKI_THUMB_FAILED',
-            data: { reason: String((e && e.message) || e) },
-          });
-        }
-        var result = { wikipedia: wikipedia, image: image, description: description };
-        _wikiCache[wikiTitle] = result;
-        return result;
-      }
-
-      const validateLocation = async (name) => {
-        if (!name || typeof name !== 'string' || name.trim().length < 1) {
-          return { success: false, error: 'No location name provided' };
-        }
-        const trimmed = name.trim();
-        try {
-          // Try reverseGeocode with the name as a hint
-          const geoResult = await context.reverseGeocode({ name: trimmed });
-          // Short-circuit on the reverseGeocode result ONLY when it
-          // produced real numeric coords. reverseGeocode is reverse-
-          // only (coords \u2192 name); when called with a name-only input
-          // it echoes back success:true with the input name but no
-          // lat/lon. Treating that echo as a successful resolution
-          // would swallow the second pass through provider.geocode()
-          // below, which is the actual forward-geocoder. The typeof
-          // + Number.isFinite checks also accept lat/lon of 0 (Null
-          // Island) \u2014 the && shortcut rejects 0 as falsy.
-          if (geoResult && geoResult.name && geoResult.name !== 'Unknown location'
-              && Number.isFinite(geoResult.lat) && Number.isFinite(geoResult.lon)) {
-            var wikiEnrich = await _enrichLocationWithWikipedia(geoResult.name);
-            return {
-              success: true,
-              name: geoResult.name,
-              lat: geoResult.lat,
-              lon: geoResult.lon,
-              valid: true,
-              wikipedia: wikiEnrich.wikipedia,
-              image: wikiEnrich.image,
-              description: wikiEnrich.description
-            };
-          }
-          // Forward-geocode via Nominatim (provider.geocode)
-          try {
-            const weatherService = context.ServiceRegistry ? context.ServiceRegistry.getWeatherService() : null;
-            if (weatherService) {
-              const provider = weatherService.getProvider();
-              if (provider && typeof provider.geocode === 'function') {
-                const coords = await provider.geocode(trimmed);
-                if (coords && coords.lat && coords.lon) {
-                  // Keep the user's original name — the reverse geocode
-                  // resolves coords → a nearby place (e.g. "Miguelturra"
-                  // for "Ciudad Real"), which is a DIFFERENT location.
-                  // Don't silently rename what the user typed. The coords
-                  // are the validated output; the name stays as typed.
-                  // Enrich the response with a Wikipedia link and an Unsplash
-                  var wikiEnrich2 = await _enrichLocationWithWikipedia(trimmed);
-                  return {
-                    success: true,
-                    name: trimmed,
-                    lat: coords.lat,
-                    lon: coords.lon,
-                    valid: true,
-                    wikipedia: wikiEnrich2.wikipedia,
-                    image: wikiEnrich2.image,
-                    description: wikiEnrich2.description
-                  };
-                }
-              }
-            }
-          } catch (geoErr) {
-            console.warn('[VALOC-SERVER] weather provider geocode failed');
-          }
-          // Fallback: the name could not be resolved to coordinates.
-          // Set valid: false so the client surfaces a warning toast and
-          // invites the user to enter lat/lon manually. Previously this
-          // returned valid: true which was misleading — the client's
-          // typeof res.lat === 'number' guard would reject null coords
-          // anyway, but the false valid flag gives better error messages.
-          return {
-            success: true,
-            name: trimmed,
-            lat: null,
-            lon: null,
-            valid: false,
-            note: 'Could not resolve coordinates for "' + trimmed + '". Try entering lat/lon manually.'
-          };
-        } catch (e) {
-          console.warn('[VALOC-SERVER] validateLocation failed');
-          return { success: false, error: 'Location validation failed' };
-        }
-      };
-      context.validateLocation = validateLocation;
-      globalThis.validateLocation = validateLocation;
-    }
 
     // 3) getLastMissionState — allowlisted in server/rpc-schemas.js
     //    (called by the dashboard on first load to decide what to show).
@@ -2661,18 +2455,7 @@ try {
       globalThis.getGearData = getGearData;
     }
 
-        // Phase 50 PR-N12.1 — safety-net stub for fetchNearbyLocations.
-    // The canonical Overpass API client is eager-loaded during startServer();
-    // this stub only fires if that load failed. Returns [] so the consumer
-    // (src/views/DialogSavedLocation.html) never sees a thrown error.
-    if (typeof context.fetchNearbyLocations !== 'function') {
-      const fetchNearbyLocationsStub = async (..._args) => {
-        console.error('[Phase 50 PR-N12.1] no-op stub (eager load failed); returning []');
-        return [];
-      };
-      context.fetchNearbyLocations = fetchNearbyLocationsStub;
-      globalThis.fetchNearbyLocations = fetchNearbyLocationsStub;
-    }
+
     }
 
 
@@ -3305,6 +3088,16 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
       }
     }
 
+
+    // PR-A8 slice 5 — location domain handlers own their weather/Wikipedia boundary.
+    if (locationHandler.canHandle(method)) {
+      try {
+        const result = await locationHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
 
     // 4. Legacy dispatch ──────────────────────────────────────────────
     // PR-R2.4 — every remaining allowlisted method dispatches through the
