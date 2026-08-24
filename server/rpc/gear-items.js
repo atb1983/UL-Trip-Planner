@@ -17,6 +17,12 @@ const GEAR_METHODS = new Set([
   'setGearWeightTypeServer',
   'getGearItems',
   'importGearItemsBulk',
+  // PR-A8 slice 2 — migrated out of the legacy VM-context bridge
+  // (server/rpc/legacy.js). Both delegate to the boot-time GearRepository
+  // instance exactly as the old `context[method]` bridges did, but now run as
+  // a direct domain-handler call instead of a context dispatch.
+  'getGearLibraryFull',
+  'invalidateGearCache',
 ]);
 
 // The Gear Closet panel + getGearLibraryFull read the per-user Master Gear
@@ -345,6 +351,30 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
       }
       if (typeof userId !== 'string' || !userId) {
         throw new Error('A user ID is required for gear operations.');
+      }
+
+      // PR-A8 slice 2 — gear-library read/cache RPCs migrated from the legacy
+      // VM-context bridge. They delegate to the boot-time GearRepository
+      // instance (via getGearRepository). Neither needs the Mongo `db` handle,
+      // so they are resolved before the db-unavailable guard below.
+      if (method === 'invalidateGearCache') {
+        const repo = (typeof gearRepoAccessor === 'function') ? gearRepoAccessor() : null;
+        if (!repo || typeof repo.invalidateCache !== 'function') {
+          return { invalidated: false, reason: 'GearRepository not available' };
+        }
+        const [sheetName] = args;
+        return repo.invalidateCache(sheetName);
+      }
+
+      if (method === 'getGearLibraryFull') {
+        const repo = (typeof gearRepoAccessor === 'function') ? gearRepoAccessor() : null;
+        if (!repo || typeof repo.getGearLibraryFull !== 'function') return [];
+        try {
+          return await repo.getGearLibraryFull(...args);
+        } catch (e) {
+          logger.warn('[gear_items] getGearLibraryFull delegate failed, returning empty array:', e && e.message);
+          return [];
+        }
       }
 
       const db = getDb();

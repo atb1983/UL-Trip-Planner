@@ -81,11 +81,8 @@ const LEGACY_RPC_INVENTORY = {
   },
 
   // ── Gear library / repository bridges ──────────────────────────────
-  getGearLibraryFull: {
-    owner: 'server.js GearRepository bridge',
-    removalTarget: 'server/rpc/gear-items.js read slice',
-    status: 'bridged',
-  },
+  // getGearLibraryFull + invalidateGearCache migrated to server/rpc/gear-items.js
+  // (PR-A8 slice 2) — they are now domain-handled, not VM-context bridged.
   hasUserGearData: {
     owner: 'server.js GearRepository bridge',
     removalTarget: 'server/rpc/gear-items.js read slice',
@@ -249,11 +246,6 @@ const LEGACY_RPC_INVENTORY = {
   importFromExcelFallback: {
     owner: 'server.js Phase 32 no-op stub',
     removalTarget: 'server/rpc/import.js or de-allowlist',
-    status: 'bridged',
-  },
-  invalidateGearCache: {
-    owner: 'server.js GearRepository cache-invalidation bridge',
-    removalTarget: 'server/rpc/gear-items.js slice',
     status: 'bridged',
   },
   searchUnsplash: {
