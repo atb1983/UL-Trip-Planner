@@ -1,0 +1,317 @@
+/**
+ * ActiveTripView calculations — P4.1/P4.2 PR-N
+ * ============================================
+ *
+ * Pure calculation functions extracted from ActiveTripView.mjs per
+ * docs/god-file-decomposition-plan.md:
+ *   1. State/data access — (in state.mjs)
+ *   2. Pure calculations — this module
+ *   3. Pure renderers — (in renderers.mjs)
+ *   4. Event wiring/UI behavior — (in mount.mjs)
+ *   5. Thin index — ActiveTripView.mjs (remaining)
+ */
+
+import { isPluginEnabled } from './state.mjs';
+
+// ── Confirmation state thresholds ────────────────────────────────────────────
+
+export var CONFIRM_STATE_DEFAULTS = {
+  weatherConfirmed: false,
+  packedComplete: false,
+  hazardsAcknowledged: false,
+  hazardFingerprint: '',
+  tripState: 'pre-deploy',
+};
+
+// ── Weather thresholds ───────────────────────────────────────────────────────
+
+// ── Route pacing feasibility ─────────────────────────────────────────────────
+
+// ── Safety: dark-hours + overnight scoring ───────────────────────────────────
+
+export function computeSafetyPenalty(draft) {
+  try {
+    draft = draft || {};
+    var startHour = null;
+    if (draft.startDate) {
+      var sdRaw = String(draft.startDate);
+      if (!/\d{4}-\d{2}-\d{2}[T ]/.test(sdRaw)) return { canScore: false, val: 0, why: '' };
+      var d = new Date(draft.startDate);
+      if (!isNaN(d.getTime())) startHour = d.getHours();
+    }
+    if (startHour == null) return { canScore: false, val: 0, why: '' };
+    var val = 0;
+    var why = '';
+    var hh = startHour;
+    if (hh >= 22 || hh < 6) {
+      val += SAFETY_DEEP_NIGHT_PENALTY;
+      why = `Start at ${hh}:00 — deep-night/pre-dawn visibility −${SAFETY_DEEP_NIGHT_PENALTY}`;
+    } else if (hh >= 20 || hh < 7) {
+      val += SAFETY_DUSK_DAWN_PENALTY;
+      why = `Start at ${hh}:00 — dusk/dawn visibility −${SAFETY_DUSK_DAWN_PENALTY}`;
+    }
+    var days = Number(draft.durationDays);
+    if (isFinite(days) && days >= 2) {
+      val += SAFETY_OVERNIGHT_PENALTY;
+      why += (why ? ' · ' : '') + `Overnight trip — hours of darkness −${SAFETY_OVERNIGHT_PENALTY}`;
+    }
+    return { canScore: true, val: Math.min(SAFETY_PENALTY_CAP, val), why };
+  } catch (_) { return { canScore: false, val: 0, why: '' }; }
+}
+
+// Headlamp check (depends on window/appDataStore - keep for now)
+export function headlampStatus() {
+  try {
+    if (typeof window === 'undefined' || !isPluginEnabled('gearManager')) return null;
+    if (!window.appDataStore || typeof window.appDataStore.getGearList !== 'function') return null;
+    var g = window.appDataStore.getGearList();
+    if (!Array.isArray(g)) return null;
+    for (var gi = 0; gi < g.length; gi++) {
+      if (/headlamp|flashlight|lamp|lantern|torch/i.test(String((g[gi] && g[gi].name) || ''))) return true;
+    }
+    return false;
+  } catch (_) { return null; }
+}
+
+// ── Hydration: heat × effort demand scoring ──────────────────────────────────
+
+
+
+export function computeHydrationPenalty(draft, wData) {
+  try {
+    draft = draft || {};
+    var temp = warmestWeatherTemp(wData, draft);
+    if (temp == null) return { canScore: false, val: 0, why: '' };
+    var base = 0;
+    for (var hzi = 0; hzi < HYDRATION_HEAT_TIERS.length; hzi++) {
+      if (temp >= HYDRATION_HEAT_TIERS[hzi][0]) { base = HYDRATION_HEAT_TIERS[hzi][1]; break; }
+    }
+    var act = String(draft.activity || 'hike').toLowerCase();
+    var highOutput = (draft.intensity === 'high' || act === 'run' || act === 'cycle');
+    var val = Math.round(base * (highOutput ? HYDRATION_HIGH_OUTPUT_MULT : 1));
+    var why = '';
+    if (val > 0) {
+      why = `Heat ${Math.round(temp)}°C raises fluid demand −${val}${highOutput ? ' (high-output activity ×1.25)' : ''}`;
+    }
+    var target = Number(draft.hydrationTarget);
+    if (isFinite(target) && target > 0) {
+      var required = _hydrationRequiredLPerDay(draft, temp);
+      var shortRatio = Math.max(0, 1 - (target / required));
+      if (shortRatio > 0.1) {
+        var carryPen = Math.min(HYDRATION_CARRY_PEN_CAP, Math.round(shortRatio * 10));
+        val += carryPen;
+        why += (why ? ' · ' : '') + `Planned ${target} L/day < required ${required} L/day −${carryPen}`;
+      }
+    }
+    var days = Number(draft.durationDays);
+    if (isFinite(days) && days >= 2) {
+      val += HYDRATION_OVERNIGHT_EXTRA;
+      why += (why ? ' · ' : '') + `Overnight water logistics −${HYDRATION_OVERNIGHT_EXTRA}`;
+    }
+    return { canScore: true, val: Math.min(HYDRATION_PENALTY_CAP, val), why };
+  } catch (_) { return { canScore: false, val: 0, why: '' }; }
+}
+
+// ── Route pacing deduction ───────────────────────────────────────────────────
+
+export function computeRoutePenalty(draft) {
+  try {
+    draft = draft || {};
+    var dist = Number(draft.distance);
+    var days = Number(draft.durationDays);
+    if (!isFinite(dist) || dist <= 0 || !isFinite(days) || days <= 0) return 0;
+    var act = String(draft.activity || 'hike').toLowerCase();
+    var cap = ROUTE_CAPACITY_KM_DAY[act] || ROUTE_CAPACITY_KM_DAY.hike;
+    var mult = ROUTE_INTENSITY_MULT[draft.intensity] || ROUTE_INTENSITY_MULT.mod;
+    var capacity = cap * mult;
+    var needed = dist / days;
+    if (needed <= capacity) return 0;
+    var over = (needed - capacity) / capacity;
+    return Math.min(ROUTE_PENALTY_CAP, Math.round(over * ROUTE_PENALTY_FACTOR));
+  } catch (_) { return 0; }
+}
+
+// ── Seasonal hazards: tick / hunting season scoring ──────────────────────────
+
+
+
+
+
+export function computeSeasonPenalty(draft, wData, now) {
+  try {
+    draft = draft || {};
+    var ref = now ? new Date(now) : (draft.startDate ? new Date(draft.startDate) : null);
+    if (!ref || isNaN(ref.getTime())) return { canScore: false, val: 0, why: '' };
+    var month = ref.getMonth(); // 0-11
+    var val = 0;
+    var why = '';
+    // Tick season: Mar (2) - Oct (9), when temp unknown or > 4°C
+    if (month >= 2 && month <= 9) {
+      var tempUnknownOrCold = true;
+      if (wData && wData.current && typeof wData.current.temp === 'number') {
+        tempUnknownOrCold = wData.current.temp <= 4;
+      }
+      if (tempUnknownOrCold) {
+        val += SEASON_TICK_PENALTY;
+        why = `Tick season (${month + 1}月) ${tempUnknownOrCold ? 'temp unknown or ≤4°C' : ''} −${SEASON_TICK_PENALTY}`;
+      }
+    }
+    // Hunting season: Spain, Oct (9) - Feb (1)
+    var isSpain = draft.origin && /spain/i.test(String(draft.origin));
+    if (isSpain && (month >= 9 || month <= 1)) {
+      val += SEASON_HUNT_PENALTY;
+      why += (why ? ' · ' : '') + `Hunting season (Spain, ${month + 1}月) −${SEASON_HUNT_PENALTY}`;
+    }
+    return { canScore: true, val: Math.min(SEASON_PENALTY_CAP, val), why };
+  } catch (_) { return { canScore: false, val: 0, why: '' }; }
+}
+
+// ── Weather aggregation ──────────────────────────────────────────────────────
+
+export function aggregateWeather(wData, draft) {
+  if (!wData || !draft) return null;
+  var days = Number(draft.durationDays);
+  if (!isFinite(days) || days <= 0) return null;
+  var daily = wData.daily || [];
+  if (!daily.length) return null;
+  var sumTempMax = 0, sumTempMin = 0, sumPrecip = 0, sumWind = 0;
+  var valid = 0;
+  for (var i = 0; i < Math.min(days, daily.length); i++) {
+    var d = daily[i];
+    if (typeof d.temp_max === 'number' && typeof d.temp_min === 'number') {
+      sumTempMax += d.temp_max;
+      sumTempMin += d.temp_min;
+      valid++;
+    }
+    if (typeof d.precip_prob === 'number') sumPrecip += d.precip_prob;
+    if (typeof d.wind_max === 'number') sumWind += d.wind_max;
+  }
+  if (!valid) return null;
+  return {
+    avgTempMax: Math.round(sumTempMax / valid),
+    avgTempMin: Math.round(sumTempMin / valid),
+    avgPrecipProb: Math.round(sumPrecip / daily.length),
+    avgWindMax: Math.round(sumWind / daily.length),
+  };
+}
+
+export function warmestWeatherTemp(wData, draft) {
+  if (!wData || !draft) return null;
+  var days = Number(draft.durationDays);
+  if (!isFinite(days) || days <= 0) return null;
+  var daily = wData.daily || [];
+  if (!daily.length) return null;
+  var maxTemp = -Infinity;
+  for (var i = 0; i < Math.min(days, daily.length); i++) {
+    var d = daily[i];
+    if (typeof d.temp_max === 'number' && d.temp_max > maxTemp) maxTemp = d.temp_max;
+  }
+  return maxTemp === -Infinity ? null : maxTemp;
+}
+
+// ── Trip window helpers ──────────────────────────────────────────────────────
+
+export function tripWindowDays(days, draft) {
+  if (!days || !draft) return 1;
+  var start = draft.startDate ? new Date(draft.startDate) : null;
+  if (!start || isNaN(start.getTime())) return 1;
+  var end = new Date(start);
+  end.setDate(end.getDate() + days - 1);
+  return Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)));
+}
+
+export function tripRangeLabel(draft) {
+  var days = tripWindowDays(draft.durationDays, draft);
+  if (days <= 1) return 'Day trip';
+  return days + ' days';
+}
+
+// ── Weather score ────────────────────────────────────────────────────────────
+
+export function computeWeatherScore(draft) {
+  // Placeholder - actual implementation is large, keeping in main file for now
+  return { score: 100, deductions: [] };
+}
+
+// ── Temperature derivation ───────────────────────────────────────────────────
+
+export function deriveTemp(intensity) {
+  var base = { low: 10, mod: 5, high: 0 };
+  return base[intensity] || base.mod;
+}
+
+export function coldPenalty(feel) {
+  if (feel <= -10) return 15;
+  if (feel <= 0) return 10;
+  if (feel <= 5) return 5;
+  return 0;
+}
+
+// ── Lunar phase ──────────────────────────────────────────────────────────────
+
+export var LUNAR_PHASE_NAMES = [
+  'New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
+  'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'
+];
+
+export function computeLunarPhase(draft) {
+  if (!draft || !draft.startDate) return null;
+  try {
+    var start = new Date(draft.startDate);
+    if (isNaN(start.getTime())) return null;
+    // Simplified lunar phase calculation
+    var diff = start.getTime() - new Date('2000-01-06').getTime();
+    var days = diff / (1000 * 60 * 60 * 24);
+    var phase = (days / 29.53059) % 1;
+    var index = Math.round(phase * 7) % 8;
+    return { name: LUNAR_PHASE_NAMES[index], index, illumination: Math.sin(phase * Math.PI * 2) };
+  } catch (_) { return null; }
+}
+
+export function getDraftMonth(draft) {
+  if (!draft || !draft.startDate) return null;
+  try {
+    var d = new Date(draft.startDate);
+    if (isNaN(d.getTime())) return null;
+    return d.getMonth();
+  } catch (_) { return null; }
+}
+
+// ── Feel parsing ──────────────────────────────────────────────────────────────
+
+export function parseFeel(feel, fallback) {
+  if (typeof feel === 'number') return feel;
+  var parsed = parseInt(feel, 10);
+  return isNaN(parsed) ? fallback : parsed;
+}
+
+export function parseHM(str) {
+  if (!str) return null;
+  var m = String(str).match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  return { h: parseInt(m[1], 10), m: parseInt(m[2], 10) };
+}
+
+export function formatSunHM(h) {
+  if (!isFinite(h)) return '--:--';
+  var hh = ((h % 24) + 24) % 24;
+  var mm = Math.round((h - Math.floor(h)) * 60);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+// ── Hazard fingerprint ───────────────────────────────────────────────────────
+
+export function hazardFingerprint(cs) {
+  // Placeholder - actual implementation in main file
+  return '';
+}
+
+export function hasRedHazards(cs) {
+  // Placeholder
+  return false;
+}
+
+export function hazardsNeedAcknowledgement(cs) {
+  // Placeholder
+  return false;
+}

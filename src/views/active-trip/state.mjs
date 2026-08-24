@@ -1,0 +1,269 @@
+/**
+ * ActiveTripView state management — P4.1/P4.2 PR-N
+ * ================================================
+ *
+ * Extracted from ActiveTripView.mjs per docs/god-file-decomposition-plan.md:
+ *   1. State/data access — localStorage keys, confirmation state, draft reading,
+ *      trail-launched flag, plugin checks, gear/journal access.
+ *   2. Pure renderers — (in renderers.mjs)
+ *   3. Event wiring/UI behavior — (in mount.mjs)
+ *   4. Thin index — ActiveTripView.mjs (remaining)
+ *
+ * Uses `var`/`function` (not `var`/`var`) because this module is inlined
+ * into a classic `<script>` block via the GAS-style include pipeline.
+ * stripEsmKeywords strips `export ` prefix but preserves declarations.
+ */
+
+// ── Persistence keys ──────────────────────────────────────────────────────────
+
+// ── Confirmation state machine ────────────────────────────────────────────────
+
+export function getConfirmState() {
+  return tdTripConfirmState;
+}
+
+export function setConfirmState(state) {
+  tdTripConfirmState = state;
+}
+
+export function loadConfirmState() {
+  try {
+    var raw = window.localStorage && window.localStorage.getItem(AT_CONFIRM_STATE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  return { weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' };
+}
+
+export function saveConfirmState() {
+  if (!tdTripConfirmState) return;
+  try {
+    window.localStorage.setItem(AT_CONFIRM_STATE_KEY, JSON.stringify(tdTripConfirmState));
+  } catch (_) {}
+}
+
+// ── Trail-launched flag ──────────────────────────────────────────────────────
+
+export function getTrailLaunched() {
+  return tdTrailLaunched;
+}
+
+export function loadTrailLaunched() {
+  try {
+    return !!(window.localStorage && window.localStorage.getItem(AT_TRAIL_LAUNCHED_KEY));
+  } catch (_) { return false; }
+}
+
+export function setTrailLaunched(v) {
+  tdTrailLaunched = !!v;
+  try {
+    if (window.localStorage) {
+      if (tdTrailLaunched) window.localStorage.setItem(AT_TRAIL_LAUNCHED_KEY, '1');
+      else window.localStorage.removeItem(AT_TRAIL_LAUNCHED_KEY);
+    }
+  } catch (_) {}
+}
+
+// ── Plugin enablement check ──────────────────────────────────────────────────
+
+export function isPluginEnabled(id) {
+  try {
+    if (typeof window !== 'undefined') {
+      if (typeof window.globalIsPluginEnabled === 'function') {
+        return !!window.globalIsPluginEnabled(id);
+      }
+      if (window.localStorage) {
+        var val = window.localStorage.getItem('plugin_' + id);
+        if (val === 'false') return false;
+        if (val === 'true') return true;
+      }
+    }
+  } catch (_) {}
+  return true;
+}
+
+// ── Trip draft access ────────────────────────────────────────────────────────
+
+export function readTripDraft() {
+  if (typeof window === 'undefined') return null;
+  try {
+    var raw = window.localStorage && window.localStorage.getItem(AT_DRAFT_KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.origin && parsed.activity && parsed.startDate) return parsed;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+export function readRawTripDraft() {
+  if (typeof window === 'undefined') return null;
+  try {
+    var raw = window.localStorage && window.localStorage.getItem(AT_DRAFT_KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (_) {}
+  return null;
+}
+
+export function resolveTripSummaryDraft() {
+  var draft = readTripDraft();
+  if (draft) return draft;
+  try {
+    var raw = window.localStorage && (window.localStorage.getItem('mission_history_logs') ||
+      window.localStorage.getItem('trip_dialed_pastLogs_cache'));
+    if (raw) {
+      var logs = JSON.parse(raw);
+      if (Array.isArray(logs) && logs.length && logs[0] && logs[0].missionParams) {
+        return logs[0].missionParams;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+// ── Gear access ──────────────────────────────────────────────────────────────
+
+export function readGearItems() {
+  if (typeof window === 'undefined') return [];
+  try {
+    var repo = window.GearRepository;
+    if (repo && typeof repo.getAll === 'function') {
+      var all = repo.getAll();
+      if (Array.isArray(all)) return all;
+    }
+  } catch (_) {}
+  return [];
+}
+
+// ── Journal / briefing notes ─────────────────────────────────────────────────
+
+export function saveJournalEntry(text, moodEmoji) {
+  try {
+    var raw = window.localStorage.getItem(AT_JOURNAL_NOTES_KEY);
+    var entries = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(entries)) entries = [];
+    entries.unshift({ text, mood: moodEmoji || '📝', time: Date.now(), createdAt: new Date().toISOString() });
+    window.localStorage.setItem(AT_JOURNAL_NOTES_KEY, JSON.stringify(entries.slice(0, 50)));
+    try {
+      var activeCanvas = document.getElementById('shell-canvas');
+      if (activeCanvas) hydrateHeroTools(activeCanvas);
+    } catch (_) {}
+  } catch (_) {}
+}
+
+export function readBriefingNotes() {
+  try {
+    var raw = window.localStorage.getItem(AT_JOURNAL_NOTES_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (_) { return []; }
+}
+
+// ── Location formatting ──────────────────────────────────────────────────────
+
+export function formatLocation(value, fallback) {
+  if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
+    return window.tdFormatLocation(value, fallback);
+  }
+  if (!value) return fallback || '';
+  var s = String(value).trim();
+  if (!s) return fallback || '';
+  var coordMatch = s.match(/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/);
+  if (coordMatch) {
+    var lat = parseFloat(coordMatch[1]);
+    var lon = parseFloat(coordMatch[2]);
+    if (!isNaN(lat) && !isNaN(lon)) {
+      if (typeof resolveHomeLocation === 'function') {
+        var home = resolveHomeLocation();
+        if (home && typeof home.lat === 'number' && typeof home.lon === 'number'
+            && Math.abs(home.lat - lat) < 0.005 && Math.abs(home.lon - lon) < 0.005) {
+          return 'My location';
+        }
+      }
+      return lat.toFixed(2) + ', ' + lon.toFixed(2);
+    }
+  }
+  return s;
+}
+
+function resolveHomeLocation() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem('home-v2_location_coords');
+    if (!raw) return null;
+    var c = JSON.parse(raw);
+    if (c && typeof c.lat === 'number' && typeof c.lon === 'number') return c;
+  } catch (_) {}
+  return null;
+}
+
+export function placeLabel(mp) {
+  var candidates = [mp.originName, mp.cityInput, mp.origin];
+  for (var i = 0; i < candidates.length; i++) {
+    var s = (candidates[i] == null) ? '' : String(candidates[i]).trim();
+    if (!s) continue;
+    var m = s.match(/^(-?\d{1,2}\.?\d*)\s*[,;]\s*(-?\d{1,3}\.?\d*)\s*$/);
+    if (m) {
+      var lat = parseFloat(m[1]);
+      var lon = parseFloat(m[2]);
+      if (!isNaN(lat) && !isNaN(lon)) {
+        var homeName = homeNameFor(lat, lon);
+        if (homeName) return { label: homeName, isCoords: false };
+        return { label: lat.toFixed(2) + ', ' + lon.toFixed(2), isCoords: true };
+      }
+    }
+    return { label: s, isCoords: false };
+  }
+  return { label: '', isCoords: false };
+}
+
+function homeNameFor(lat, lon) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return '';
+    var raw = window.localStorage.getItem('user_location_coords');
+    var name = String(window.localStorage.getItem('user_location_name') || '').trim();
+    if (!raw || !name) return '';
+    var c = JSON.parse(raw);
+    if (c && typeof c.lat === 'number' && typeof c.lon === 'number' &&
+        Math.abs(c.lat - lat) < 0.01 && Math.abs(c.lon - lon) < 0.01) return name;
+  } catch (_) {}
+  return '';
+}
+
+// ── Trip window helpers ──────────────────────────────────────────────────────
+
+
+
+
+
+// ── Weather aggregation ──────────────────────────────────────────────────────
+
+
+
+
+
+// ── Helper for template binding ──────────────────────────────────────────────
+
+export function setBind(canvas, key, value) {
+  if (!canvas || !key) return;
+  if (value === undefined || value === null) return;
+  try {
+    var el = canvas.querySelector('[data-bind="' + key + '"]');
+    if (el) {
+      try { el.textContent = String(value); } catch (_) {}
+    }
+  } catch (_) {}
+}
+
+// ── Hydration helpers (referenced by saveJournalEntry) ──────────────────────
+
+function hydrateHeroTools(canvas) {
+  // Placeholder — actual implementation in renderers.mjs
+  // This avoids a circular dependency; the real function will be
+  // re-exported from renderers.mjs and patched in mount.mjs
+}
+
+export { hydrateHeroTools };

@@ -1433,6 +1433,10 @@
        so window.BaseWidget is available at mount time. */
     import '/js/widgets/BaseWidget.mjs';
     import '/js/widgets/WidgetActionMenu.mjs';
+  /* TripDesignerView.mjs MUST load BEFORE DashboardView.mjs because
+     DashboardView calls window.globalMountTripDesignerView which is
+     defined in TripDesignerView.mjs. */
+  <?!= include('src/views/TripDesignerView.mjs'); ?>
   <?!= include('src/views/DashboardView.mjs'); ?>
     <?!= include('src/views/DashboardCustomizeMenu.mjs'); ?>
     import '/js/widgets/ForecastWidget.mjs';
@@ -1535,19 +1539,22 @@
         demo-aware widgets. Exposes window.DemoDataDialog; MUST load before
         any widget that routes its "Add API key" action through it. */
    <?!= include('src/components/DemoDataDialog.mjs'); ?>
-   /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
+/* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
         (single-slot: unregisters DashboardView's canvas mount first). Sets
         window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP
         click can flip globalShellMode.set('designing') and swap the canvas.
-        Loaded BEFORE globalMountShell.mjs so the registration lands in
-        module scope before mount dispatch. */
-   <?!= include('src/views/TripDesignerView.mjs'); ?>
+        Loaded BEFORE DashboardView.mjs so DashboardView can call
+        window.globalMountTripDesignerView. Also before globalMountShell.mjs
+        so the registration lands in module scope before mount dispatch. */
    /* P4.1 PR-N: ActiveTripView orchestrator (deploy-mode view). Listens for
-       shellMode.onChange('deployed') to mount the canvas + open the
-       InspectorSlot with the persistent journal sidebar. Registered BEFORE
-       globalMountShell.mjs so the mode-change subscription fires on the
-       same code path as TripDesignerView's CREATE TRIP → set('deployed')
-       transition. Test surface: src/views/ActiveTripView.tests.js. */
+      shellMode.onChange('deployed') to mount the canvas + open the
+      InspectorSlot with the persistent journal sidebar. Registered BEFORE
+      globalMountShell.mjs so the mode-change subscription fires on the
+      same code path as TripDesignerView's CREATE TRIP → set('deployed')
+      transition. Test surface: src/views/ActiveTripView.tests.js. */
+    /* ActiveTripView extracted modules (state, calculations) — loaded BEFORE the main view */
+   <?!= include('src/views/active-trip/state.mjs'); ?>
+   <?!= include('src/views/active-trip/calculations.mjs'); ?>
    <?!= include('src/views/ActiveTripView.mjs'); ?>
    <?!= include('src/shell/globalMountShell.mjs'); ?>
   if (typeof document !== 'undefined') {

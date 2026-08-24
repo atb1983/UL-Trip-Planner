@@ -114,7 +114,6 @@ export const WeatherInteractor = {
     const lat = isObj ? (locationInfo.lat ?? null) : null;
     const lon = isObj ? (locationInfo.lon ?? null) : null;
 
-    globalThis._Logger?.info("> [WeATHER] Requested for:", { name, lat, lon, weatherMode, duration, startIdx, isCustom: missionWindow?.isCustom, manualTemp, mockScenario });
     let data;
     if (weatherMode === 'manual') {
       const manualBaseTemp = MANUAL_TEMP_BUCKETS[this.normalizeManualTempValue(manualTemp)].temp;
@@ -181,6 +180,7 @@ export const WeatherInteractor = {
         astroEvents: []
       };
       data.tzOffset = 0; // Manual mode uses script default TZ
+      globalThis._Logger?.debug("> [WeATHER] manual synthesis for:", { name, manualTemp });
     } else {
       const type = (weatherMode === 'mock' || weatherMode === 'manual') ? 'mock' : 'live';
 
@@ -188,16 +188,26 @@ export const WeatherInteractor = {
       const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
       const locKey = this._normalizeLocationKey(searchSource);
 
-      // Include provider type in cache key to prevent collision between live and simulation results
-      const cacheKey = APP_CONSTANTS.WEATHER.CACHE_VERSION + "_" + type + "_" + locKey;
-      // Phase 24 — module-level createTtlCache() replaces
-      // CacheService.getScriptCache() (see top-of-file for rationale).
+      // Resolve the effective demo scenario eagerly so the cache key is
+      // stable AND scenario-specific. This stops a 'clear' result leaking
+      // into an 'extreme' surface and — critically — lets demo/mock results
+      // be cached (previously they were never cached, so every identical
+      // demo request re-fetched the provider and re-logged "Requested for").
+      // For a real (enabled) provider the scenario is irrelevant, so it is
+      // omitted from the key.
+      let effectiveScenario = mockScenario;
+      if (provider.disabled && weatherMode !== 'mock') {
+        effectiveScenario = WeatherDemoState.getDemoScenario(locKey);
+      }
+      const scenarioSuffix = (weatherMode === 'mock' || provider.disabled) ? '_' + effectiveScenario : '';
+      const cacheKey = APP_CONSTANTS.WEATHER.CACHE_VERSION + '_' + type + '_' + locKey + scenarioSuffix;
 
-      if (!forceRefresh && type !== 'mock' && (data = _weatherDataCache.get(cacheKey))) {
+      if (!forceRefresh && (data = _weatherDataCache.get(cacheKey))) {
         data = JSON.parse(data);
+        globalThis._Logger?.debug('> [WeATHER] cache HIT for:', { name, weatherMode, mockScenario: effectiveScenario });
       } else {
+        globalThis._Logger?.info('> [WeATHER] Requested for:', { name, lat, lon, weatherMode, duration, startIdx, isCustom: missionWindow?.isCustom, manualTemp, mockScenario: effectiveScenario });
         let actualProvider = provider;
-        let effectiveScenario = mockScenario;
         let rawData = provider.fetch(locKey, mockScenario);
         if (!rawData && provider.disabled) {
           // Demo fallback when API key is missing: delegate to the single
@@ -205,7 +215,6 @@ export const WeatherInteractor = {
           // mock data generation. This replaces the inline scenario
           // hashing + localStorage reads that were duplicated here.
           actualProvider = WeatherDemoState.getMockProvider();
-          effectiveScenario = WeatherDemoState.getDemoScenario(locKey);
           rawData = actualProvider.fetch(locKey, effectiveScenario);
         }
         if (!rawData) return null;
@@ -217,9 +226,9 @@ export const WeatherInteractor = {
           data.recentRain = (effectiveScenario === 'bad' || effectiveScenario === 'extreme' || effectiveScenario === 'rainy' || effectiveScenario === 'storm');
           data.autoDetectedRain = data.recentRain;
         }
-        if (type !== 'mock' && !data.isDemo) { // Uses APP_CONSTANTS
-          _weatherDataCache.put(cacheKey, JSON.stringify(data), APP_CONSTANTS.WEATHER.CACHE_TTL);
-        }
+        // Cache ALL results (live, demo, and mock) so identical requests
+        // during a render storm collapse into a single provider fetch.
+        _weatherDataCache.put(cacheKey, JSON.stringify(data), APP_CONSTANTS.WEATHER.CACHE_TTL);
       }
     }
 
