@@ -13,10 +13,10 @@ The Trip Dialed codebase is in a healthy but incomplete transition. The high-val
 - **DONE — PR-A10 (slice 1):** `index-shell.html` include graph documented and proven acyclic (194 files / 196 edges / 0 cycles) with a regression gate.
 - **DONE — PR-A11:** output-boundary/XSS audit (5 sink surfaces hardened; blocking gates in `npm test`).
 - **DONE — PR-A14:** widget↔plugin ownership contract + gallery visibility guard.
-- **DONE — PR-A7 (slices 1–3):** map convergence — `mapLeaflet.openMap` is the deep entrypoint; `globalOpenMapView` reduced to a deprecated alias for the legacy `DialogSavedLocation` surface. Task 5 (fragment/alias deletion) is **blocked on PR-A5**.
-- **DONE — PR-A6 (partial):** legacy result-view renderer retired; a small `NavigationController` compatibility adapter remains.
+- **DONE — PR-A7:** map convergence complete — `mapLeaflet.openMap` is the deep entrypoint; the `globalOpenMapView` deprecated alias is removed (task 5 done) and enforced by the `audit:map-entrypoint` regression gate (wired into `check:all`/`check:gates`).
+- **DONE — PR-A6 (partial):** legacy result-view renderer retired; a small `NavigationController` mode-neutral Environment compatibility adapter remains by design (see §6).
 
-Remaining open work: **PR-A5, PR-A6 (finish), PR-A7 (task 5), PR-A10 (deeper), PR-A12, PR-A13**. **PR-A9 (request-time template retire) is skipped** for the current scope.
+Remaining open work: **PR-A5, PR-A6 (finish adapter), PR-A10 (deeper), PR-A12, PR-A13**. **PR-A9 (request-time template retire) is skipped** for the current scope.
 
 ## 2. Current architecture
 
@@ -98,7 +98,7 @@ Legacy inline HTML/JS, `srcdoc`/iframe patterns, and event-handler strings mean 
 
 **Rule:** never delete a legacy file/route/fragment whose callers have not reached zero and whose generated-output mapping is not verified. Migrate first, measure caller count to zero, then delete. Verify via `scripts/audit-html-orphans.mjs` (include targets) and `scripts/check-index-shell-graph.mjs` (acyclic include graph).
 
-**`DialogSavedLocation` (blocks PR-A5 and PR-A7 task 5):** `src/views/DialogSavedLocation.html` is still live — it renders saved/favourite locations (server-rendered via `SavedLocationsPresenter.mjs`) and is the last active caller of the deprecated `globalOpenMapView` alias. It must be migrated to the modern panel/modal flow (or explicitly retired as a product decision) before `MapView.html` fragment deletion and alias removal can complete. This is the single largest remaining coupled legacy surface.
+**`DialogSavedLocation` (blocks PR-A5):** `src/views/DialogSavedLocation.html` is still live — it renders saved/favourite locations (server-rendered via `SavedLocationsPresenter.mjs`). Its map buttons were decoupled from the legacy `globalOpenMapView` alias, which is now removed (PR-A7 task 5 done). The remaining migration is to move the dialog into the modern panel/modal flow (or explicitly retire it as a product decision). It is the single largest remaining coupled legacy surface.
 
 ## 6. Remaining PRs to tackle
 
@@ -107,13 +107,13 @@ Legacy inline HTML/JS, `srcdoc`/iframe patterns, and event-handler strings mean 
 Scope: `DialogSavedLocation`, `savedLocationView`, `SavedLocationsPresenter`, `LocationCoordinator`, `MapPanel`, RPC schemas.
 Tasks: define saved-location module interface + view model; move location state/validation behind `LocationCoordinator`; replace iframe/cross-window map calls with a narrow map adapter; add browser tests (load/select/save/delete/map-open/malformed/cross-user); remove `savedLocationView.js` include sites only after caller count is zero; delete the dialog after generated-output mapping confirms no stale copy. **Exit:** saved locations work with no server request-time template dependency.
 
-### PR-A6 — Retire remaining legacy result-view orchestration _(P1, medium, partial)_
+### PR-A6 — Retire remaining legacy result-view orchestration _(P1, medium, partial — adapter intentionally retained)_
 
-Renderers retired and callers migrated to `globalEnterTripMode()` (landed 2026-08-06). Remaining: retire the `NavigationController` mode-neutral Environment compatibility adapter after its callers migrate; keep `audit:html-orphans` as the reintroduction barrier.
+Renderers retired and callers migrated to `globalEnterTripMode()` (landed 2026-08-06). The remaining `NavigationController` mode-neutral Environment compatibility adapter is **intentionally retained**: Environment navigation is also reachable from dashboard contexts, so deleting the fallback would break non-shell deployments. Tracked as a product decision, not a code task. `audit:html-orphans` remains the reintroduction barrier.
 
-### PR-A7 — Map convergence _(P1, high, slices 1–3 done; task 5 blocked)_
+### PR-A7 — Map convergence _(P1, high — DONE)_
 
-`mapLeaflet.openMap` owns the entrypoint; `globalOpenMapView` is a deprecated alias for the legacy `DialogSavedLocation` surface only. **Task 5 blocked on PR-A5**: delete `MapView.html` fragment + alias only after the caller audit reaches zero. **Exit:** one map module owns map lifecycle; no accidental global entrypoint remains.
+`mapLeaflet.openMap` owns the entrypoint; the `globalOpenMapView` alias is removed (task 5 done 2026-08-24); `DialogSavedLocation`/`savedLocationView` re-pointed to `MapService.open`; enforced by the `audit:map-entrypoint` gate. **Exit met:** one map module owns map lifecycle; no accidental global entrypoint remains.
 
 ### PR-A10 — Reduce `index-shell.html` runtime assembly _(P1, medium, slice 1 done; deeper deferred)_
 
@@ -145,9 +145,9 @@ From the 2026-08-23 client/server static analysis. **Done (2026-08-24):** gate `
 ✅ PR-A3   raw API-key provider boundary (done)
 ✅ PR-A4   remove server currentUser writer (done)
 ✅ PR-A11  output-boundary/XSS audit (done)
-→ PR-A5   DialogSavedLocation migration        ← unblocks A7 task 5
-🚧 PR-A7   map convergence (task 5 blocked on A5)
-🚧 PR-A6   retire legacy result-view orchestration (finish)
+→ PR-A5   DialogSavedLocation migration
+✅ PR-A7   map convergence (done — alias removed, gate added)
+🚧 PR-A6   retire legacy result-view orchestration (adapter intentionally retained)
 ✅ PR-A8   legacy RPC burn-down (done; 32 methods)
 ⏸ PR-A9   request-time template retirement (skipped for scope)
 🚧 PR-A10  index-shell/GAS reduction (deeper slices deferred)
