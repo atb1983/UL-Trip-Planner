@@ -1,15 +1,15 @@
 # Trip Dialed Architecture, Security & Legacy Audit
 
 **Date:** 2026-08-06  
-**Status:** Current-state assessment (updated 2026-08-10)  
+**Status:** Current-state assessment (updated 2026-08-24)  
 **Scope:** Architecture, security controls, GAS/include migration, legacy surfaces, removal candidates, and follow-up PRs  
 **Decision:** The repository is **not yet fully clean or production-ready**. Core security foundations are present, but substantial compatibility and release debt remains.
 
 ## Status update (2026-08-10)
 
-- **Test coverage closed:** `audit:test-coverage` is now **100% (18 of 18 source files)**. The two previously flagged MEDIUM-risk gaps — `js/i18n-dict.mjs` and `js/plugin-event-bus.mjs` — gained companion tests (`js/i18n-dict.tests.js`, `js/plugin-event-bus.tests.js`) covering the dict contract (en/es key parity, non-empty string values, placeholder consistency) and the pub/sub bus API (on/off/onAny/emit/emitRpcData/getPluginForMethod, error isolation, unsubscribe). Both are wired into `npm test`.
+- **Test coverage (open):** the live `audit:test-coverage` (2026-08-24) enumerates **21 source files**, of which **3 are uncovered**: `js/focus-trap.mjs` (the only genuine product gap — no `js/focus-trap.tests.js`) plus two stray root debug scratch files (`.freebuff-tmp-dbg2.mjs`, `.freebuff-tmp-dbg3.mjs`) that are not product code and should be deleted. The previously flagged MEDIUM-risk gaps `js/i18n-dict.mjs` and `js/plugin-event-bus.mjs` did gain companion tests (`js/i18n-dict.tests.js`, `js/plugin-event-bus.tests.js`) wired into `npm test`; `src/services/WeatherService.mjs` also gained `WeatherService.tests.mjs` in this pass. The audit's current catalog scope differs from the §6 file list below and should be regenerated from the live output.
 - **Manifest mapping fix:** `docs/legacy-manifest.json` carried a stale generated-mapping (`src/styles/Styles.html` → `public/Styles.html`) whose output the Vite pipeline no longer emits, failing `npm run audit:legacy-manifest`. Removed the stale mapping; the gate now passes cleanly.
-- **Evidence refreshed:** `audit:gas-style` still passes; `audit:html-orphans` scans 125 source HTML files (was 124) with no defects; the window-namespace surface grew to 1,163 distinct symbols / 3,069 references (was 1,112 / 2,938) — containment holds, but the surface remains large.
+- **Evidence refreshed:** `audit:gas-style` still passes; `audit:html-orphans` scans 125 source HTML files (was 124) with no defects; the window-namespace surface is **1,309 distinct symbols / 3,484 references** (source-only; generated mobile/desktop/public bundles and stray debug files excluded; up from the 1,112 / 2,938 baseline) — containment holds, but the surface remains large.
 - **Desktop shell (Phase 0/1):** the `desktop/` Electron wrapper now defaults to the hosted origin `https://trip-dialed-app.onrender.com` (see `docs/desktop-app-plan.md`).
 - **PR-A3 closed (2026-08-10):** the raw API-key provider boundary is complete — server-owned `/api/providers/*` verify adapters cover OpenWeather/NASA/IPGeolocation (OpenRouteService landed earlier), the legacy `GET /api/auth/api-keys` route no longer serializes raw `apiKeys`/`devEnvKeys`/`effectiveApiKeys`, the last `window.currentPluginsApiKeys` writers are gone, and a new browser-global regression gate (`scripts/audit-api-key-boundary.tests.js`, wired into `npm test`) fails CI if raw keys reappear in browser globals, save caches, direct provider fetches, or ORS localStorage writes. See PR-A3 below.
 - **Still open:** PR-A2/A5/A7/A8/A9/A10/A11/A12/A13 remain scoped migration programs; `slot-elevation` ownership (PR-A14 follow-up) remains a product decision.
@@ -47,7 +47,7 @@ Shared-modal and MapPanel             legacy modal/iframe/map flows
 | Server architecture | **Improved, still too concentrated** | `server/server.js` is smaller than the historical version but remains a large compatibility composition root |
 | Frontend architecture | **Mixed** | Modern shell/panels/widgets coexist with a large inline/include runtime |
 | GAS/include migration | **Not complete** | Audit passes against a baseline, but 129 includes and 84 classic script blocks remain |
-| Window namespace | **Contained but very large** | 1,112 symbols and 2,938 references; containment is not retirement |
+| Window namespace | **Contained but very large** | 1,309 symbols and 3,484 references (source-only; generated bundles excluded); containment is not retirement |
 | API-key exposure | **Closed (PR-A3)** | Raw keys never reach the browser; provider calls are server-owned; `window.currentPluginsApiKeys` has zero writers |
 | Per-request identity | **Closed (PR-A4)** | ALS is the only server request identity source; the compatibility mirror writer is retired and gate-protected |
 | Output safety | **Gated (PR-A11)** | 5 sink surfaces hardened; blocking source-scan gate + behavioral payload regression wired into `npm test` |
@@ -69,9 +69,9 @@ The following checks were run during this review on 2026-08-05:
 | `npm run audit:widget-plugins` | New gate | Validates widget catalogue ↔ plugin catalog ownership: every gallery `pluginId` must exist in `plugin-surfaces.json5` and match the surface-declared owner; every declared surface slot must have a gallery entry (PR-A14) |
 | `npm run audit:static-surface` | Pass | Public roots, route guards, and fixture allowlist passed |
 | `npm run audit:secrets` | Pass | No tracked environment files or obvious secret material found |
-| `npm run audit:window-namespace` | Pass / informative | 1,112 distinct symbols; 2,938 references; 551 monolithic symbols; 561 drift candidates |
+| `npm run audit:window-namespace` | Pass / informative | 1,309 distinct symbols; 3,484 references; 901 monolithic symbols; 408 drift candidates (source-only; generated mobile/desktop/public bundles excluded) |
 | `npm run audit:server-routes` | Pass | No unresolved server HTML-page paths |
-| `npm run audit:test-coverage` | Pass / report | **100% (18 of 18 source files) as of 2026-08-10** — the two medium-risk gaps (`js/i18n-dict.mjs`, `js/plugin-event-bus.mjs`) gained companion tests wired into `npm test` |
+| `npm run audit:test-coverage` | Pass / report | **Not 100% (2026-08-24): 21 files scanned, 3 uncovered** — `js/focus-trap.mjs` (real gap) plus two stray root debug scratch files (`.freebuff-tmp-dbg2.mjs`, `.freebuff-tmp-dbg3.mjs`) to delete; `js/i18n-dict.mjs` and `js/plugin-event-bus.mjs` gaps are closed |
 | `npm run audit:html-orphans` | Pass | 124 source HTML files balanced; no orphan, unbalanced-script, or missing-include-target defects; PR-A1 added the include-target check |
 | `npm run check:html-scripts` | Pass | 143 inline scripts parse |
 | `npm run audit:console` | Pass / blocking | 0 blocking violations, 0 warnings; wired into `check:all` and `check:gates` (PR-R5.8) |
@@ -238,20 +238,15 @@ What closed it (PR-A3, 2026-08-10):
 
 **Verdict:** resolved. The browser receives configured/masked status only; provider calls are server-owned.
 
-### 4.3 Open identity concern: `globalThis.currentUser`
+### 4.3 `globalThis.currentUser` (server request mirror) — resolved (PR-A4, 2026-08-10)
 
-AsyncLocalStorage is present and concurrency tests exist. That is the correct server-side direction. However, `server/server.js` still writes both:
+AsyncLocalStorage is present and concurrency tests exist. That is the correct server-side direction, and PR-A4 completed it: `server/server.js` no longer assigns `globalThis.currentUser` or `context.currentUser` (only stale comments remain at `server.js:24` and `server.js:2961-2963`); every request path resolves identity through `runWithUser`/`getCurrentUser()` (AsyncLocalStorage). The `scripts/audit-current-user-mirror.tests.js` gate blocks any re-introduction of a `globalThis.currentUser =`, `context.currentUser =`, or `window.currentUser =` writer.
 
-- `context.currentUser`;
-- `globalThis.currentUser`.
+**Residual read-only fallback (minor):** a few classic include-pipeline panels still *read* `window.currentUser` as a secondary identity source when `window.__userIdentity` is absent — `src/shell/chrome/ChromeMounts.mjs` (lines 986, 1418, 1532, 1557), `src/panels/CrewPanel.mjs:131`, and `src/panels/ProfilePanel.mjs:68`. These are reads, not writers, so they pass the audit gate, but they contradict the AGENTS.md §8 statement that browser identity "never" uses an ambient `currentUser` global.
 
-Browser and compatibility consumers still read `window.currentUser`, including shell chrome, profile/crew panels, system/modals controllers, sponsor logic, and legacy services.
+**Verdict:** resolved at the writer boundary; residual read-only fallbacks tracked as minor cleanup.
 
-This means the architecture has an authoritative identity path and a compatibility mirror at the same time. The compatibility mirror remains a risk because it increases ambient state and makes it harder to prove that every path is request-safe.
-
-**Verdict:** improved, but not fully migrated.
-
-**Target:** pass explicit user identity or a narrow user-context interface into migrated modules; remove the server global writer after final callers are migrated; retain only a documented browser compatibility adapter until then.
+**Target:** migrate the three classic panels above to read `window.__userIdentity` only (or drop the fallback) so PR-A4's "no classic script references `currentUser`" claim becomes literally true; update the stale `server.js` comments.
 
 ### 4.4 Legacy template evaluation and VM usage
 
@@ -315,10 +310,12 @@ The audit passes because the current counts are within the baseline. This means 
 
 The namespace audit reports:
 
-- 1,097 distinct symbols;
-- 2,870 total `window.X` references;
-- 542 symbols declared in one file;
-- 555 symbols declared in more than one file.
+- 1,309 distinct symbols;
+- 3,484 total `window.X` references;
+- 901 symbols declared in one file;
+- 408 symbols declared in more than one file.
+
+_Counts are source-only: generated bundles under `public/`, `mobile/`, and `desktop/` are excluded. The live `audit:window-namespace` (which includes those bundles) reports ~1,360 distinct symbols / 12,009 references — use the source-only figures above for drift-analysis comparisons._
 
 The most visible drift candidates include:
 
@@ -755,7 +752,73 @@ Landed:
 
 **Exit criteria:** met — every gallery widget maps to a real, surface-declared plugin; a widget whose owning plugin is disabled never appears, and a widget owned by an enabled plugin always appears in the gallery.
 
-## 8. Recommended order
+## 8. Performance audit (2026-08-23)
+
+Static analysis of client-side shell, views, widgets, services, panels, stores, and the server RPC layer. Key risks: unbounded event-bus listener maps, expensive stack-trace generation in cache hot paths, unbounded in-flight promise dedup on network failure, synchronous `localStorage` jank, response-body cloning overhead in the fetch wrapper, and document-level listener leaks across panel transitions.
+
+### 8.1 HIGH-severity findings
+
+| # | Finding | Location |
+|---|---------|----------|
+| 8.1.1 | `AppEventBus._listeners` / `_onceLists` grow monotonically; nothing removes listeners when a view/panel unmounts unless the consumer explicitly calls the returned `off()`. | `src/shell/AppEventBus.mjs` |
+| 8.1.2 | `new Error().stack` is generated on every cache miss in `app-cache.mjs` and `cached-rpc.mjs`, even when telemetry is disabled. | `js/app-cache.mjs`, `js/cached-rpc.mjs` |
+| 8.1.3 | `_pending` dedup map in `cached-rpc.mjs` has no timeout; a failed or abandoned request leaves a leaked promise key forever. | `js/cached-rpc.mjs` |
+| 8.1.4 | `BaseWidget.container` accepts `opts.onclick` and emits an inline `onclick="..."` attribute — XSS surface and forces inline handlers instead of `addEventListener`. | `src/views/widgets/BaseWidget.mjs` |
+
+### 8.2 MEDIUM-severity findings
+
+| # | Finding | Location |
+|---|---------|----------|
+| 8.2.1 | `SetLocationPanel` poll lifetime is owned by the consumer's `stop()` return value; if the consumer forgets to call it, the poll runs forever. | `src/panels/SetLocationPanel.mjs` |
+| 8.2.2 | `WindowNetworkMonitorService` calls `response.clone().arrayBuffer()` on every sampled fetch, reading the entire response body into memory on the main thread. | `src/services/WindowNetworkMonitorService.mjs` |
+| 8.2.3 | `localStorage` reads/writes are synchronous and block the main thread; `ids.mjs` writes the version marker on every `loadWidgetVisibility()` call. | `src/widgets/ids.mjs`, `js/app-cache.mjs` |
+| 8.2.4 | `widget-persistence.mjs` stores a `_timeout` on the DOM node; if the node is removed without calling `destroy()`, the timer leaks. | `src/widgets/widget-persistence.mjs` |
+| 8.2.5 | Multiple views/panels add `document.addEventListener` listeners without guaranteed `removeEventListener` on unmount. | `src/views/`, `src/panels/` |
+
+### 8.3 LOW-severity findings
+
+| # | Finding | Location |
+|---|---------|----------|
+| 8.3.1 | Server `context` proxy mirrors `globalThis` in legacy RPC paths. | `server/rpc/legacy.js` |
+| 8.3.2 | No `WeakMap`/`WeakSet` for component-local state; registries use plain objects that never GC. | `src/stores/appDataStore.mjs`, `src/services/ConnectionMonitor.mjs` |
+| 8.3.3 | `JSON.stringify`/`JSON.parse` in frequent cache key construction and localStorage round-trips. | `js/cached-rpc.mjs`, `js/app-cache.mjs` |
+| 8.3.4 | Legacy `td_widget_placement` key is never cleaned up on boot; `td_widget_visibility_version` is written on every load even when unchanged. | `src/widgets/ids.mjs` |
+| 8.3.5 | `PluginEventBus.emit()` takes a defensive copy of the subscriber list on every emission. | `js/plugin-event-bus.mjs` |
+| 8.3.6 | Server RPC `legacy.js` `context` proxy has a write path that bypasses the documented read-only contract. | `server/rpc/legacy.js` |
+
+### 8.4 Recommendations (prioritized)
+
+| Priority | Action | Target File(s) | Status |
+|----------|--------|----------------|--------|
+| **P0** | Gate `new Error().stack` behind a runtime flag in `app-cache.mjs` and `cached-rpc.mjs` | `js/app-cache.mjs`, `js/cached-rpc.mjs` | ✅ Done (2026-08-24) |
+| **P0** | Add `_pending` timeout/eviction in `cached-rpc.mjs` | `js/cached-rpc.mjs` | ✅ Done (2026-08-24) |
+| **P1** | Store `globalAppEventBus.on()` unsubscribe handles in view module scope and call them in `globalUnmount*View()` | `src/views/ActiveTripView.mjs`, `src/views/DashboardView.mjs` | ✅ Done (2026-08-24) |
+| **P1** | Remove `opts.onclick` from `BaseWidget.container` and require `addEventListener` | `src/views/widgets/BaseWidget.mjs` | ✅ Done (2026-08-24) |
+| **P1** | Audit every `document.addEventListener` for matching `removeEventListener` on unmount | `src/views/`, `src/panels/` | 🚧 Partial (GearOptimizerWidget + ActiveTripView + DashboardView fixed; remaining widgets use bound-once or widget-local patterns) |
+| **P2** | Debounce and batch `localStorage` writes; async-boot-read all keys | `js/app-cache.mjs`, `src/widgets/ids.mjs`, `src/stores/appDataStore.mjs` | 🚧 Partial (`app-cache.mjs` writes debounced at 50ms; `ids.mjs` version-write optimized) |
+| **P2** | Tie `SetLocationPanel` poll lifetime to DOM node, not consumer `stop()` | `src/panels/SetLocationPanel.mjs` | Open |
+| **P2** | Gate `response.clone().arrayBuffer()` in `WindowNetworkMonitorService` behind size threshold or switch to stream counting | `src/services/WindowNetworkMonitorService.mjs` | ✅ Done (2026-08-24) |
+| **P3** | Replace `AppCache._evictOldest` O(n²) scan with sort-based eviction | `js/app-cache.mjs` | ✅ Done (2026-08-24) |
+| **P3** | Migrate subscriber registries to `WeakMap`-keyed by component instance | `src/stores/appDataStore.mjs`, `src/services/ConnectionMonitor.mjs` | Open |
+| **P3** | Remove legacy `td_widget_placement` key on boot; stop writing `td_widget_visibility_version` when version is unchanged | `src/widgets/ids.mjs` | ✅ Done (2026-08-24) |
+
+### 8.5 What looks healthy
+
+- **RPC allowlist + domain handlers:** The transport owns auth, schema, and allowlisting. Domain handlers are pure functions over `(args, userId, db)`. No memory leaks in the server request path.
+- **Widget registry mount/unmount contract:** `WidgetRegistry.mjs` explicitly stores `unmount` per widget and calls it on `unmountSlots()`. This is the correct pattern.
+- **TTL cache with bounded size:** `AppCache` caps at 200 entries and evicts by timestamp. The eviction algorithm was replaced with a sort-based O(n log n) approach (2026-08-24).
+- **ConnectionMonitor lifecycle:** `start()`/`stop()` properly install/remove window and connection listeners. No leak on repeated start/stop cycles.
+- **WindowNetworkMonitorService timer cleanup:** Both `_flushTimer` and `_sampleTimer` are cleared on `stop()`. Good.
+- **WindowNetworkMonitorService body-read gated:** `response.clone().arrayBuffer()` is now gated behind a `Content-Length` check with a 1 MiB threshold; responses without a length header or within the threshold still get accurate byte counts, while large file/image downloads skip the main-thread body read (2026-08-24).
+- **AppCache writes debounced:** `_writeStore` is now called via `_scheduleWrite` with a 50ms debounce in `app-cache.mjs`, batching rapid `put()`/`invalidateMethod()` calls into a single `localStorage.setItem` and reducing main-thread jank during boot and widget remounts (2026-08-24).
+- **Cache telemetry gated:** `new Error().stack` generation in `app-cache.mjs` and `cached-rpc.mjs` is now gated behind `window.__cacheLogEnabled` (default `false`), eliminating the hot-path GC pressure during normal operation (2026-08-24).
+- **BaseWidget.container sanitized:** The inline `onclick` attribute path was removed from `BaseWidget.container`; all widget event wiring must use `addEventListener` in `mount()`/`unmount()` (2026-08-24).
+- **ActiveTripView unmount cleanup:** `globalUnmountActiveTripView` now unsubscribes the `plugin:toggled` listener and clears `globalAppEventBus` on view unmount, preventing listener leaks across mode transitions (2026-08-24).
+- **DashboardView unmount cleanup:** `globalUnmountDashboardView` now unsubscribes the `plugin:toggled` listener on unmount, preventing listener leaks across view transitions (2026-08-24).
+- **GearOptimizerWidget listener cleanup:** The widget now stores its `storage` and `td:gear-closet-changed` listener references and removes them in `unmountGearOptimizerWidget`, fixing a global listener leak (2026-08-24).
+- **Widget visibility version write optimized:** `loadWidgetVisibility()` now removes the legacy `td_widget_placement` key on boot and only writes `td_widget_visibility_version` when the stored version differs, eliminating redundant localStorage writes (2026-08-24).
+
+## 9. Recommended order
 
 Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale include + `TripMainView` classification) is **done** — the dormant result-view chain was removed as a complete slice. The remaining safest order is:
 
@@ -778,7 +841,7 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 
 This order front-loads security and correctness, then removes the largest coupled legacy surfaces, then reduces the build/runtime compatibility layer.
 
-## 9. Definition of “good enough”
+## 10. Definition of “good enough”
 
 The architecture can be called **migration-complete** when all of the following are true:
 
@@ -798,7 +861,7 @@ The architecture can be called **migration-complete** when all of the following 
 
 The repository is not at that point yet. It is in a healthy but incomplete transition, with the migration controls in place and several high-value seams still open.
 
-## 10. Files changed by this audit
+## 11. Files changed by this audit
 
 PR-A1 (landed after the initial snapshot) changed: deleted `src/views/TripMainView.html`, the five `src/components/Tab_*` files, `src/components/MissionResultsStepper.html`, `src/components/MainHeader.html`, and `js/app.init.mjs`; de-allowlisted `addAstroEventToCalendar` in `server/rpc/legacy.js` + `server/rpc-schemas.js`; removed the `app.init.mjs` exemption in `scripts/audit-test-coverage.mjs`; extended `scripts/audit-html-orphans.mjs` (missing-include-target check) + its tests; regenerated `scripts/gas-style-baseline.json` and `scripts/window-namespace-repo-baseline.json`; and updated this document. The initial audit itself added only this document.
 
