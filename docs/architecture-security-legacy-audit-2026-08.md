@@ -12,7 +12,7 @@
 - **Evidence refreshed:** `audit:gas-style` still passes; `audit:html-orphans` scans 125 source HTML files (was 124) with no defects; the window-namespace surface is **1,309 distinct symbols / 3,484 references** (source-only; generated mobile/desktop/public bundles and stray debug files excluded; up from the 1,112 / 2,938 baseline) — containment holds, but the surface remains large.
 - **Desktop shell (Phase 0/1):** the `desktop/` Electron wrapper now defaults to the hosted origin `https://trip-dialed-app.onrender.com` (see `docs/desktop-app-plan.md`).
 - **PR-A3 closed (2026-08-10):** the raw API-key provider boundary is complete — server-owned `/api/providers/*` verify adapters cover OpenWeather/NASA/IPGeolocation (OpenRouteService landed earlier), the legacy `GET /api/auth/api-keys` route no longer serializes raw `apiKeys`/`devEnvKeys`/`effectiveApiKeys`, the last `window.currentPluginsApiKeys` writers are gone, and a new browser-global regression gate (`scripts/audit-api-key-boundary.tests.js`, wired into `npm test`) fails CI if raw keys reappear in browser globals, save caches, direct provider fetches, or ORS localStorage writes. See PR-A3 below.
-- **Still open:** PR-A2/A5/A7/A8/A9/A10/A11/A12/A13 remain scoped migration programs; `slot-elevation` ownership (PR-A14 follow-up) remains a product decision.
+- **Still open:** PR-A2 ✅ DONE (2026-08-24); PR-A8 ✅ DONE (2026-08-24, RPC-A8 inventory 43→32 documented methods); PR-A10 slice 1 landed (2026-08-24, dependency-graph doc + cycle/order regression gate; include graph acyclic); PR-A7 slice 3 landed (2026-08-24, map-entrypoint convergence gate; task 5 blocked on DialogSavedLocation removal); PR-A5/A12/A13 remain scoped migration programs (A11 XSS audit ✅ DONE 2026-08-10); A9 skipped per scope decision; `slot-elevation` ownership (PR-A14 follow-up) remains a product decision.
 
 ## 1. Executive conclusion
 
@@ -467,7 +467,7 @@ Landed 2026-08-05. Findings and outcome:
 
 **Exit criteria:** met — no missing include path remains; the view was removed as a complete dormant slice with caller/build/route verification.
 
-### PR-A2 — Make the legacy manifest executable and path-accurate — 🚧 PARTIAL (include-mapping follow-up)
+### PR-A2 — Make the legacy manifest executable and path-accurate — ✅ DONE (2026-08-24; legacy-manifest validator + source→generated mapping audit wired into check:gates)
 
 **Priority:** P0 governance  
 **Risk:** Low/Medium  
@@ -583,7 +583,7 @@ Remaining tasks:
 - retire the remaining `NavigationController` compatibility adapter after its mode-neutral Environment callers are migrated;
 - keep the `audit:html-orphans` include-target guard as the reintroduction barrier.
 
-**Exit criteria:** the legacy renderer is removed from the shell and all current dashboard/process/refresh callers use the modern shell seam. Remaining compatibility navigation is explicitly owned and tracked for later removal.### PR-A7 — Map convergence: retire `globalOpenMapView` and choose one map module 🚧 (slices 1–2 landed 2026-08-10)
+**Exit criteria:** the legacy renderer is removed from the shell and all current dashboard/process/refresh callers use the modern shell seam. Remaining compatibility navigation is explicitly owned and tracked for later removal.### PR-A7 — Map convergence: retire `globalOpenMapView` and choose one map module 🚧 (slices 1–3 landed 2026-08-24; task 5 blocked on DialogSavedLocation removal)
 
 **Priority:** P1 architecture/security  
 **Risk:** High  
@@ -624,7 +624,7 @@ Tasks:
 
   **Task 5 (fragment/alias deletion) is blocked on removing the `DialogSavedLocation` surface** — it is a live feature (saved/favourite locations, server-rendered via `SavedLocationsPresenter.mjs`), not dead code. Deleting the alias without removing that surface would break it. The convergence gate enforces the boundary until the surface is retired in its own dedicated change.
 
-### PR-A8 — Legacy RPC inventory burn-down 🚧 (slice 1 landed 2026-08-10)
+### PR-A8 — Legacy RPC inventory burn-down ✅ DONE (2026-08-24 — slices 1–5; inventory 43→32 documented methods; regression tests green)
 
 **Priority:** P1 server architecture  
 **Risk:** Medium/High 
@@ -664,6 +664,8 @@ Tasks:
 **Exit criteria:** no request-controlled or request-time behavior depends on a dynamic template evaluator.
 
 ### PR-A10 — Reduce `index-shell.html` runtime assembly
+
+**Status (2026-08-24):** slice 1 landed — dependency-graph doc + cycle/order regression gate; include graph confirmed acyclic (194 files / 196 edges / 0 cycles).
 
 **Priority:** P1 maintainability  
 **Risk:** Medium 
@@ -828,16 +830,16 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 
 ```text
 1. ✅ PR-A1  stale include + TripMainView classification (done 2026-08-05)
-2. 🚧 PR-A2  continue executable legacy manifest + source-to-generated mapping validation
+ 2. 🚧 PR-A2  continue executable legacy manifest + source-to-generated mapping validation
 3. ✅ PR-A3  raw API-key provider boundary (done 2026-08-10 — all providers server-owned, legacy route stripped, regression gate added)
 4. ✅ PR-A4  remove server currentUser writer (done 2026-08-10 — ALS-only identity, mirror retired, concurrency regression strengthened)
 5. ✅ PR-A11 output-boundary/XSS audit (done 2026-08-10 — 5 sink surfaces hardened; output-boundary source gate + behavioral payload regression wired into `npm test`)
 6. PR-A5  DialogSavedLocation migration
 7. 🚧 PR-A7  map convergence (slices 1–2 landed 2026-08-10 — deep interface `mapLeaflet.openMap` + `MapService.open` named surface; `globalOpenMapView` reduced to a deprecated alias for the legacy DialogSavedLocation surface; convergence regression gate landed 2026-08-24; fragment/alias deletion blocked on DialogSavedLocation surface removal)
 8. 🚧 PR-A6  retire the remaining legacy result-view orchestration (null-safe compatibility slice landed 2026-08-06)
-9. 🚧 PR-A8  legacy RPC burn-down (slice 1 landed 2026-08-10 — getLunarForecastData migrated to server/rpc/astro.js, 43 → 42 documented legacy methods, regression tests green)
+ 9. 🚧 PR-A8  legacy RPC burn-down (slice 1 landed 2026-08-10 — getLunarForecastData migrated to server/rpc/astro.js, 43 → 42 documented legacy methods, regression tests green)
 10. PR-A9 request-time template evaluator retirement
-11. PR-A10 index-shell/GAS reduction
+ 11. PR-A10 index-shell/GAS reduction
 12. PR-A12 browser/E2E release gate
 13. PR-A13 mobile shell hardening
 14. ✅ PR-A14 widget↔plugin ownership contract + gallery visibility guard (done 2026-08-05)
