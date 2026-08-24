@@ -80,13 +80,10 @@
 
 /* Per-section hues. */
 .br-card--route      { --br-accent: var(--accent, #06b6d4); }
-.br-card--sun        { --br-accent: var(--warning, #f59e0b); }
-/* Start Conditions uses the amber (warning) hue — the proposal mockup
-   reserves the critical red for the Quick Risks card. The red-hot Max box
-   below keeps its own critical tint (temperature semantics, not alarm). */
+/* Start Conditions uses the amber (warning) hue — the red-hot Max box
+   keeps its own critical tint (temperature semantics, not alarm). */
 .br-card--conditions { --br-accent: var(--warning, #f59e0b); }
 .br-card--lunar      { --br-accent: var(--accent-purple, #a78bfa); }
-.br-card--risks      { --br-accent: var(--critical, #ef4444); }
 /* Trip Dialer companion (user request): the Focus grid's highest-priority
    widget mirrored in the briefing side panel. Indigo identity matches the
    TripDialer widget's own shell border. */
