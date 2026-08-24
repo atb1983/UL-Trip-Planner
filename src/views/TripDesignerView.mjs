@@ -93,7 +93,7 @@ var TD_HERO_RING_MARKUP =
 var HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
   <div class="row1">
-    <div class="peak" aria-hidden="true"><img class="td-peak-img" src="assets/world robot.svg" alt="" draggable="false"></div>
+    <div class="peak hero-icon hero-icon--lg" aria-hidden="true"><img class="td-peak-img" src="assets/world robot.svg" alt="" draggable="false"></div>
     <div class="td-header-content">
       <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
       <div class="sub">
@@ -5725,8 +5725,13 @@ function tdFixPastStart(canvasEl) {
   var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
   var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
 
-  if (typeof tdSetState === 'function') {
-    tdSetState({ startDate: nowIso, startTime: timeStr, startSource: 'now' });
+  // Update the canonical state store FIRST (the legacy tdSetState seam
+  // never existed — without this the store kept the past start and every
+  // refresh below re-rendered the 'In the past' state). batch() emits one
+  // 'change' so the mounted onChange listener also refreshes completion /
+  // summary / chips.
+  if (typeof tdStateStore !== 'undefined' && typeof tdStateStore.batch === 'function') {
+    tdStateStore.batch({ startDate: nowIso, startTime: timeStr, startSource: 'now' });
   }
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
@@ -5746,8 +5751,11 @@ function tdFixPastStart(canvasEl) {
     if (typeof tdSyncWhenChips === 'function') tdSyncWhenChips(cEl);
     if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(cEl);
   }
-  if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
-    window.showToast('Start time set to ' + timeStr);
+  if (typeof window !== 'undefined') {
+    var toastFn = (typeof window.globalShowToast === 'function')
+      ? window.globalShowToast
+      : (typeof window.showToast === 'function' ? window.showToast : null);
+    if (toastFn) toastFn('Start time set to ' + timeStr, 'success');
   }
 }
 if (typeof window !== 'undefined') {
@@ -7107,23 +7115,17 @@ function tdRefreshHeroStart(canvasEl, state) {
         delete countEl.__tdCountdownIso;
       }
     }
-    // Wire the hero fix button (if present)
+    // Wire the hero fix button (if present). Single canonical path:
+    // tdFixPastStart updates the state store, persists the draft and
+    // refreshes every surface (the old inline body only mutated the
+    // in-memory proxy + toasted — the trip was never really fixed).
     var heroFixBtn = badge.querySelector('#td-hero-fix-past');
     if (heroFixBtn && !heroFixBtn.__wired) {
       heroFixBtn.__wired = true;
       heroFixBtn.addEventListener('click', function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        var now = new Date();
-        state.startDate = now.getFullYear() + '-' +
-          String(now.getMonth() + 1).padStart(2, '0') + '-' +
-          String(now.getDate()).padStart(2, '0') + 'T' +
-          String(now.getHours()).padStart(2, '0') + ':' +
-          String(now.getMinutes()).padStart(2, '0');
-        if (typeof window.tdRefreshCompletion === 'function') {
-          window.tdRefreshCompletion(canvasEl, state);
-        }
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Start time updated to now', 'success');
+        if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
+          window.tdFixPastStart(canvasEl);
         }
       });
     }
@@ -8582,6 +8584,34 @@ function tdEnvComputeBestTimes(sun, state) {
   return { depart: fmt(sun.sunrise + 15), arrive: fmt(sun.sunset - 30) };
 }
 
+/**
+ * Relative calendar-day label for the recommended-start/return pills.
+ * Returns '' when the date is today (the plain time is unambiguous),
+ * 'tomorrow' / 'in 2 days' for the near window, and a short localized
+ * date (e.g. 'Aug 27') for anything farther out. This matters because the
+ * recommended start rolls to TOMORROW's sunrise when it's already too
+ * late today (tdRecommendedStartInfo), so a bare "06:57" would silently
+ * point at the wrong day.
+ */
+function tdEnvRelativeDayLabel(iso) {
+  if (!iso) return '';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  var now = new Date();
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  var diff = Math.round((day.getTime() - today.getTime()) / 86400000);
+  if (diff <= 0) return '';
+  if (diff === 1) return tdI18nText('designer.env.day.tomorrow', 'tomorrow');
+  if (diff === 2) return tdI18nText('designer.env.day.inDays', 'in 2 days').replace('{n}', '2');
+  var locale = (typeof window !== 'undefined' && window.__tripDesignerLocale === 'es') ? 'es-ES' : 'en-US';
+  try {
+    return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+  } catch (_) {
+    return String(d.getDate()) + '/' + String(d.getMonth() + 1);
+  }
+}
+
 /** Render best depart/arrive pills. */
 function tdEnvRenderBestTimes(card, state, sun, canvasEl) {
   // Thread the canvas root onto the card so the pill tap handlers can run
@@ -8636,6 +8666,13 @@ function tdEnvRenderBestTimes(card, state, sun, canvasEl) {
     arriveLabel = fmt(ad.getHours() * 60 + ad.getMinutes());
     arriveApply = arriveIso;
   }
+  // Day context: when the recommended window lands on a later calendar day
+  // (e.g. "too late today — wait for tomorrow's sunrise") the pill value
+  // appends the relative day so the user knows which day the time is for.
+  var departDay = tdEnvRelativeDayLabel(departIso || (state && state.startDate));
+  var arriveDay = tdEnvRelativeDayLabel(arriveIso || departIso || (state && state.startDate));
+  if (departDay) departLabel = departLabel + ' · ' + departDay;
+  if (arriveDay) arriveLabel = arriveLabel + ' · ' + arriveDay;
   var departEl = card.querySelector('#td-env-pill-depart');
   var arriveEl = card.querySelector('#td-env-pill-arrive');
   // Tapping either pill updates the trip exactly like the 🛡️ Recommended
@@ -8649,6 +8686,7 @@ function tdEnvRenderBestTimes(card, state, sun, canvasEl) {
   if (departEl) {
     var departVal = departEl.querySelector('[data-bind="env-best-depart"]');
     if (departVal) departVal.textContent = departLabel;
+    if (departDay) departEl.setAttribute('aria-label', 'Apply recommended start time — ' + departDay);
     departEl._applyIso = departApply;
     if (!departEl._envPillWired) {
       departEl._envPillWired = true;
@@ -8666,6 +8704,7 @@ function tdEnvRenderBestTimes(card, state, sun, canvasEl) {
   if (arriveEl) {
     var arriveVal = arriveEl.querySelector('[data-bind="env-best-arrive"]');
     if (arriveVal) arriveVal.textContent = arriveLabel;
+    if (arriveDay) arriveEl.setAttribute('aria-label', 'Apply recommended return time — ' + arriveDay);
     arriveEl._applyIso = arriveApply;
     if (!arriveEl._envPillWired) {
       arriveEl._envPillWired = true;
@@ -9547,29 +9586,18 @@ function tdRefreshTripSummary(rootEl, state) {
     }
     el.textContent = text;
   }
-  // Wire the 'Fix' button on the start-in-past summary row.
-  // The button sets startDate to now (like the NOW chip) and shows a toast.
+  // Wire the 'Fix' button on the start-in-past summary row. Single
+  // canonical path: tdFixPastStart updates the state store, persists the
+  // draft and refreshes every surface (the old inline body only mutated
+  // the in-memory proxy + toasted — the trip was never really fixed).
   try {
     var fixBtn = rootEl.querySelector('#td-when-fix-past');
     if (fixBtn && !fixBtn.__wired) {
       fixBtn.__wired = true;
       fixBtn.addEventListener('click', function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        if (typeof window !== 'undefined') {
-          var now = new Date();
-          var hh = now.getHours();
-          var mm = now.getMinutes();
-          var startStr = now.getFullYear() + '-' +
-            String(now.getMonth() + 1).padStart(2, '0') + '-' +
-            String(now.getDate()).padStart(2, '0') + 'T' +
-            String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
-          state.startDate = startStr;
-          if (typeof window.tdRefreshCompletion === 'function') {
-            window.tdRefreshCompletion(canvasEl, state);
-          }
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Start time updated to now', 'success');
-          }
+        if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
+          window.tdFixPastStart(rootEl);
         }
       });
     }

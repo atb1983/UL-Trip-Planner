@@ -16,7 +16,7 @@
  *   • Footer CTA to the existing full Gear Optimizer panel.
  *
  * No ESM imports — GAS include pipeline. The shell module block imports
- * this file via Vite + the include map, mirroring TripPrepFullWidget.
+ * this file via Vite + the include map, mirroring TripDialerFullWidget.
  */
 
   'use strict';

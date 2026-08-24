@@ -334,13 +334,13 @@ function _brSeverityColor(s) {
 }
 
 // ── Trip Prep companion card ───────────────────────────────────────────
-// Same data seams as TripPrepWidget.mjs: phase from atDeriveTripState
+// Same data seams as TripDialerWidget.mjs: phase from atDeriveTripState
 // (canonical seam first, legacy mission flags fallback), gear from
 // td_gear_checklist, milestone from draft.startDate + durationDays. The
 // card renders the READINESS state the widget shows, so the side briefing
 // and the Focus-grid widget can never disagree on the phase/readiness.
 
-function _brTripPrepPhase() {
+function _brTripDialerPhase() {
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = window.atDeriveTripState();
@@ -360,7 +360,7 @@ function _brTripPrepPhase() {
   return 'prep';
 }
 
-function _brTripPrepGear() {
+function _brTripDialerGear() {
   if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
   try {
     var raw = window.localStorage.getItem('td_gear_checklist');
@@ -382,7 +382,7 @@ function _brTripPrepGear() {
   } catch (_) { return { packed: 0, total: 0 }; }
 }
 
-function _brTripPrepDaysLeft(iso) {
+function _brTripDialerDaysLeft(iso) {
   if (!iso) return null;
   try {
     var ms = Date.parse(iso);
@@ -393,7 +393,7 @@ function _brTripPrepDaysLeft(iso) {
   } catch (_) { return null; }
 }
 
-// Trip weather data — mirrors TripPrepWidget.readWeatherData (same service
+// Trip weather data — mirrors TripDialerWidget.readWeatherData (same service
 // seam + plugin gate) so the weather pillar verdict matches the widget's.
 function _brTripWeatherData(draft) {
   try {
@@ -436,11 +436,11 @@ function _brEmergencyContact() {
 }
 
 // Active crew composition (humans + pets) — the same crew lists and
-// `type:'partner'` convention as TripPrepWidget.readCrewMembers, so the card
+// `type:'partner'` convention as TripDialerWidget.readCrewMembers, so the card
 // and the widget's crew-aware suggestions never disagree (spec §4.2 crew_pets
 // / crew_size rules).
 //
-// Crew is adventureTeam-owned (same gate as TripPrepWidget's crew
+// Crew is adventureTeam-owned (same gate as TripDialerWidget's crew
 // suggestions): with the plugin disabled we always fly solo — the stored
 // crew lists are never consulted, so a stale roster can't inflate the card.
 function _brCrewStats() {
@@ -480,7 +480,7 @@ function _brCrewStats() {
 }
 
 // ── Trip Prep readiness verdict ─────────────────────────────────────────
-// Mirrors TripPrepWidget.buildReadiness EXACTLY (5 pillars: Route & Timing,
+// Mirrors TripDialerWidget.buildReadiness EXACTLY (5 pillars: Route & Timing,
 // Weather Window, Gear, Campsite Pitch, Crew & SOS; plugin-off pillars are
 // n/a and excluded) so the briefing card and the widget can never disagree
 // on the %. ALSO synthesizes the single highest-priority UNDONE pillar as
@@ -488,7 +488,7 @@ function _brCrewStats() {
 // the briefing card answers "what's holding me back?" in one line. Blocker
 // priority follows the widget's RULE_PRIORITIES tiers: route (start passed)
 // → gear → crew → pitch → weather.
-function _brTripPrepReadiness(draft, gear) {
+function _brTripDialerReadiness(draft, gear) {
   var startPassed = false;
   try {
     if (draft && draft.startDate) {
@@ -544,12 +544,12 @@ function _brHazardsNeedAck() {
   return false;
 }
 
-function _brTripPrepCompanionHtml(draft) {
+function _brTripDialerCompanionHtml(draft) {
   if (!draft) return '';
-  var phase = _brTripPrepPhase();
-  var gear = _brTripPrepGear();
-  var verdict = _brTripPrepReadiness(draft, gear);
-  var d = _brTripPrepDaysLeft(draft.startDate);
+  var phase = _brTripDialerPhase();
+  var gear = _brTripDialerGear();
+  var verdict = _brTripDialerReadiness(draft, gear);
+  var d = _brTripDialerDaysLeft(draft.startDate);
   var departs = '—';
   if (d === 0) departs = 'Today';
   else if (typeof d === 'number') departs = d + 'd left';
@@ -566,7 +566,7 @@ function _brTripPrepCompanionHtml(draft) {
   else if (crewStats.humans > 1) crewTxt = String(crewStats.humans);
   else if (crewStats.pets > 0) crewTxt = crewStats.pets + ' pet' + (crewStats.pets > 1 ? 's' : '');
 
-  // Phase pill — same labels as TripPrepWidget (Idle / X% Ready / On Trail
+  // Phase pill — same labels as TripDialerWidget (Idle / X% Ready / On Trail
   // / Completed).
   var pill = '', pillClass = '';
   if (phase === 'wrap') { pill = 'Completed'; pillClass = 'success'; }
@@ -585,7 +585,7 @@ function _brTripPrepCompanionHtml(draft) {
     + '</div>';
 
   return ''
-    + '<div class="br-card br-card--tripprep br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'TripPrep\');else if(window.globalShowPanel)window.globalShowPanel(\'activetrip\')">'
+    + '<div class="br-card br-card--tripprep br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'TripDialer\');else if(window.globalShowPanel)window.globalShowPanel(\'activetrip\')">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🚀</span> Trip Dialer' + (phase === 'active' ? '<span class="br-card-sub"> · Live</span>' : '') + '</span>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Dialer details" title="Collapse/Expand">▾</button>'
@@ -737,11 +737,11 @@ function _brBuildOverview(draft, opts) {
   // User request: a Trip Prep companion card — the most important parts of
   // the Trip Preparation widget (phase pill, readiness bar, depart
   // countdown, gear check, milestone) rendered as a briefing card so the
-  // side panel reads as a companion to the Focus-grid TripPrep widget.
-  // Same data seams as TripPrepWidget.mjs (draft startDate/durationDays,
+  // side panel reads as a companion to the Focus-grid TripDialer widget.
+  // Same data seams as TripDialerWidget.mjs (draft startDate/durationDays,
   // td_gear_checklist, mission flags via atDeriveTripState fallbacks) so
   // the two surfaces can never disagree.
-  var tripPrepHtml = _brTripPrepCompanionHtml(draft);
+  var tripDialerHtml = _brTripDialerCompanionHtml(draft);
 
   var routeMapAction = mapOn
     ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
@@ -791,7 +791,7 @@ function _brBuildOverview(draft, opts) {
 
     // 0) Trip Prep companion — leads the briefing when a draft exists
     // (the Focus grid's highest-priority widget, mirrored here).
-    + tripPrepHtml
+    + tripDialerHtml
 
     // 1) Route Map — the card IS a map surface: hidden when the map plugin
     // is disabled (a Route Map without the map plugin is a dead card — same

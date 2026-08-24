@@ -23,7 +23,7 @@
     // ── Canonical storage key ──────────────────────────────────────
     var VIS_KEY = 'td_widget_visibility';
     var VIS_VERSION_KEY = 'td_widget_visibility_version';
-    var CURRENT_VERSION = 1;
+    var CURRENT_VERSION = 2;
 
     // ── Canonical widget IDs (from widget-catalogue.mjs + the live
     //    dashboard slot list DW_ALL_SLOTS in DashboardView.mjs) ──────
@@ -53,7 +53,7 @@
       'slot-insights-at', 'slot-score-at', 'slot-hydration-at', 'slot-waypoint-at', 'slot-today-at',
       'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at',
       'slot-water-radar-at', 'slot-debrief-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at',
-      'slot-mission-tips-at', 'slot-advice-at', 'slot-trip-prep-at', 'slot-journal-at', 'slot-notes-at',
+      'slot-mission-tips-at', 'slot-advice-at', 'slot-trip-dialer-at', 'slot-journal-at', 'slot-notes-at',
       'slot-briefing-notes-at',
     ];
 
@@ -71,7 +71,9 @@
      *
      * Migration history:
      *   v0 → v1: no structural change; adds version marker.
-     *   Future: w-* → slot-* ID remapping would go here.
+     *   v1 → v2: Trip Dialer rename — `slot-trip-prep-at` persisted under
+     *            the old id is remapped to `slot-trip-dialer-at` so a
+     *            user's explicit show/hide toggle survives the rename.
      */
     function loadWidgetVisibility() {
       var state = {};
@@ -80,6 +82,14 @@
         if (raw) {
           var parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object') {
+            // v1 → v2 remap: the Trip Dialer widget slot was renamed from
+            // slot-trip-prep-at → slot-trip-dialer-at. Carry the user's
+            // persisted toggle over before the canonical-ID filter drops
+            // the legacy key.
+            if ('slot-trip-prep-at' in parsed && !('slot-trip-dialer-at' in parsed)) {
+              parsed['slot-trip-dialer-at'] = parsed['slot-trip-prep-at'];
+            }
+            delete parsed['slot-trip-prep-at'];
             // Only keep canonical IDs
             for (var i = 0; i < CANONICAL_IDS.length; i++) {
               var id = CANONICAL_IDS[i];
@@ -122,6 +132,21 @@
           localStorage.setItem(VIS_VERSION_KEY, String(CURRENT_VERSION));
         }
       } catch (_) {}
+
+      // v1 → v2 migration convergence: if the legacy Trip Dialer slot key
+      // was present, persist the remapped (canonical-only) state once so
+      // storage converges immediately instead of on the next save().
+      try {
+        var rawAgain = localStorage.getItem(VIS_KEY);
+        if (rawAgain && rawAgain.indexOf('slot-trip-prep-at') !== -1) {
+          var clean = {};
+          for (var m = 0; m < CANONICAL_IDS.length; m++) {
+            var cid2 = CANONICAL_IDS[m];
+            if (cid2 in state) clean[cid2] = state[cid2];
+          }
+          localStorage.setItem(VIS_KEY, JSON.stringify(clean));
+        }
+      } catch (_) { /* best-effort — next save() converges */ }
 
       return state;
     }

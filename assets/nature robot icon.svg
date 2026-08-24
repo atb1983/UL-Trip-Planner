@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
+  <defs>
+    <!-- Background Sky -->
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+
+    <!-- Mountain Gradient -->
+    <linearGradient id="mtnLit" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+
+    <linearGradient id="mtnShadow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <!-- Robot Chassis Gradient -->
+    <linearGradient id="botGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sky Backdrop Disc -->
+  <circle cx="12" cy="12" r="10.5" fill="url(#skyGrad)"/>
+
+  <!-- Background Mountain Peak (Right) -->
+  <polygon points="16,3 10,18 16,18" fill="url(#mtnShadow)"/>
+  <polygon points="16,3 22,18 16,18" fill="url(#mtnLit)"/>
+  
+  <!-- Snow Cap -->
+  <polygon points="16,3 18.5,8 16,7.2 13.5,8" fill="#FFFFFF"/>
+  <path d="M16 3L16 18" stroke="#0F172A" stroke-width="0.8" stroke-linecap="round"/>
+  
+  <!-- Mountain Outer Ridge Line -->
+  <path d="M10 18L16 3L22 18" stroke="#0F172A" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Ground Line -->
+  <line x1="2" y1="18.5" x2="22" y2="18.5" stroke="#0F172A" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- ================= ROBOT HEAD (Foreground Left) ================= -->
+  <!-- Center Antenna -->
+  <line x1="8" y1="9" x2="8" y2="6.5" stroke="#0F172A" stroke-width="1.2" stroke-linecap="round"/>
+  <circle cx="8" cy="6" r="1" fill="#38BDF8" stroke="#0F172A" stroke-width="0.8"/>
+
+  <!-- Ear Bolts -->
+  <rect x="2.5" y="11.5" width="11" height="3" rx="1" fill="#64748B" stroke="#0F172A" stroke-width="0.8"/>
+
+  <!-- Head Shell -->
+  <rect x="3.5" y="9" width="9" height="8.5" rx="2.5" 
+        fill="url(#botGrad)" 
+        stroke="#0F172A" 
+        stroke-width="1.3" 
+        stroke-linejoin="round"/>
+
+  <!-- Visor Screen -->
+  <rect x="4.5" y="10.5" width="7" height="4.5" rx="1.5" fill="#0F172A"/>
+
+  <!-- Glowing Eyes -->
+  <circle cx="6.25" cy="12.75" r="0.75" fill="#38BDF8"/>
+  <circle cx="9.75" cy="12.75" r="0.75" fill="#38BDF8"/>
+</svg>

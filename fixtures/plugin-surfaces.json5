@@ -105,8 +105,8 @@
         // 2026-08): the score derives from the same advisories as Trip
         // Insights & Warnings, so its AT slot lives under that owner.
         // User request: Trip Preparation is an Active-Trip widget ONLY —
-        // no dashboard slot (the AT mounts it in slot-trip-prep-at via its
-        // own profiles; the TripPrepFull inspector panel handles the
+        // no dashboard slot (the AT mounts it in slot-trip-dialer-at via its
+        // own profiles; the TripDialerFull inspector panel handles the
         // pre-trip checklist + packing summary).
         // Trip Insights & Warnings is owned by the `insights` plugin below
         // (user request 2026-08): the widget + AT-25 panel + rail tab all
@@ -118,7 +118,7 @@
         // Active-Trip-only widgets surfaced in the gallery for per-surface
         // visibility (2026-08): these mount on the AT canvas via their
         // slot-*-at slots; the gallery card's Dashboard switch shows n/a.
-        { slot: 'slot-trip-prep-at', span: 1, tint: 'teal',  label: 'Trip Dialer', focus: ['active'] },
+        { slot: 'slot-trip-dialer-at', span: 1, tint: 'teal',  label: 'Trip Dialer', focus: ['active'] },
         { slot: 'slot-debrief-at',   span: 1, tint: 'green', label: 'Trip Debrief',     focus: ['active'] },
         { slot: 'slot-timer-at',     span: 1, tint: 'blue',  label: 'Timer',            focus: ['active'] },
         { slot: 'slot-today-at',     span: 1, tint: 'cyan',  label: 'Today',            focus: ['active'] },

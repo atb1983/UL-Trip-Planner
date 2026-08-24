@@ -1,5 +1,5 @@
 /**
- * TripPrepWidget.tests.js — Mission Guide & Trip Preparation widget tests.
+ * TripDialerWidget.tests.js — Mission Guide & Trip Preparation widget tests.
  *
  * Coverage (9 groups):
  *   1. Source check — no ESM, window-attached.
@@ -14,7 +14,7 @@
  *   9. Dismissal + plugin gating.
  *  10. Unmount clears slot.
  *
- * Run:    node src/views/widgets/TripPrepWidget.tests.js
+ * Run:    node src/views/widgets/TripDialerWidget.tests.js
  */
 
 'use strict';
@@ -51,11 +51,11 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripPrepWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripDialerWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
-    id: 'slot-trip-prep',
+    id: 'slot-trip-dialer',
     _innerHTML: '',
     _clickHandlers: {},
     _textByFingerprint: {},
@@ -180,11 +180,11 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
-    'dashboard.widget.tripPrep.title':        { en: 'Trip Dialer', es: 'Sintonizador de Viaje' },
-    'dashboard.widget.tripPrep.idleSubtitle': { en: 'No active trip draft loaded. Open Trip Designer to begin.', es: 'Sin viaje activo — planifica uno para empezar.' },
-    'dashboard.widget.tripPrep.readyPct':     { en: '{pct}% Ready', es: '{pct}% Listo' },
-    'dashboard.widget.tripPrep.departDays':   { en: '{d}d left', es: 'quedan {d} d' },
-    'dashboard.widget.tripPrep.gearPkd':      { en: '{packed}/{total} pkd', es: '{packed}/{total} empaq.' },
+    'dashboard.widget.tripDialer.title':        { en: 'Trip Dialer', es: 'Sintonizador de Viaje' },
+    'dashboard.widget.tripDialer.idleSubtitle': { en: 'No active trip draft loaded. Open Trip Designer to begin.', es: 'Sin viaje activo — planifica uno para empezar.' },
+    'dashboard.widget.tripDialer.readyPct':     { en: '{pct}% Ready', es: '{pct}% Listo' },
+    'dashboard.widget.tripDialer.departDays':   { en: '{d}d left', es: 'quedan {d} d' },
+    'dashboard.widget.tripDialer.gearPkd':      { en: '{packed}/{total} pkd', es: '{packed}/{total} empaq.' },
   };
 }
 
@@ -200,15 +200,15 @@ function weatherDataWithRainAt8() {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('TripPrepWidget.mjs: static source check (no ESM, window-attached)', (t) => {
+  await tester.group('TripDialerWidget.mjs: static source check (no ESM, window-attached)', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'TripPrepWidget.mjs has NO `import ...;` statements');
+      'TripDialerWidget.mjs has NO `import ...;` statements');
     t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
-      'TripPrepWidget.mjs has NO `export ...` statements');
-    t.assert(/window\.mountTripPrepWidget\s*=/.test(mjsSrc),
-      'mount function attached to window.mountTripPrepWidget');
-    t.assert(/window\.unmountTripPrepWidget\s*=/.test(mjsSrc),
-      'unmount function attached to window.unmountTripPrepWidget');
+      'TripDialerWidget.mjs has NO `export ...` statements');
+    t.assert(/window\.mountTripDialerWidget\s*=/.test(mjsSrc),
+      'mount function attached to window.mountTripDialerWidget');
+    t.assert(/window\.unmountTripDialerWidget\s*=/.test(mjsSrc),
+      'unmount function attached to window.unmountTripDialerWidget');
     // The dismiss ✕ must neutralize the legacy unscoped _forms.css leaks
     // (button { width:100%; margin-top:10px; padding:20px } + margin-top:25px)
     // that pushed it downwards (AGENTS.md §5.2 pattern: width:auto/margin:0).
@@ -222,7 +222,7 @@ async function runTests() {
     t.assert(!/\.tp-widget-shell\{[^}]*background:/.test(mjsSrc),
       '.tp-widget-shell no longer sets its own card background (rides --widget-card-bg)');
     t.assert(/\.tp-widget-shell\{border:1px solid rgba\(99,102,241,0\.22\)\}/.test(mjsSrc),
-      'the indigo border accent is preserved as TripPrep identity');
+      'the indigo border accent is preserved as TripDialer identity');
     // Canonical chrome compliance (user request: the card must match its
     // grid siblings): no ::before top-line override, no custom .tp-header
     // styles — the shared .widget::before + .w-h header apply instead.
@@ -252,7 +252,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     var futureDate = new Date(Date.now() + 5 * 86400000).toISOString();
-    sb.sandbox.window.mountTripPrepWidget(slot, {
+    sb.sandbox.window.mountTripDialerWidget(slot, {
       draft: {
         origin: 'Yosemite Valley',
         destination: 'Half Dome',
@@ -261,7 +261,7 @@ async function runTests() {
         durationDays: 4,
       },
     });
-    t.assert(slot._innerHTML.includes('trip-prep-widget'),
+    t.assert(slot._innerHTML.includes('trip-dialer-widget'),
       'populated template mounted');
     // Canonical header chrome: .w-h row with the shared .w-meta pill
     // (separator line + title/icon scale + in-header ⋯ trigger all come
@@ -306,7 +306,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     var futureDate = new Date(Date.now() + 5 * 86400000).toISOString();
-    sb.sandbox.window.mountTripPrepWidget(slot, {
+    sb.sandbox.window.mountTripDialerWidget(slot, {
       draft: { origin: 'Yosemite Valley', destination: 'Half Dome', activity: 'Hiking', startDate: futureDate, durationDays: 4 },
     });
     var progressPct = slot.querySelector('[data-bind="tp-progress-pct"]');
@@ -328,13 +328,13 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Test', destination: 'Peak' } });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Test', destination: 'Peak' } });
     t.assert(Array.isArray(slot._clickHandlers.click) && slot._clickHandlers.click.length > 0,
       'mount wires a click handler on the card');
     var before = sb.sandbox.window._openedFullPanels || [];
     slot._clickHandlers.click[0]({ target: { closest: function () { return null; } } });
-    t.assert(sb.sandbox.window._openedFullPanels.indexOf('TripPrep') !== -1,
-      'clicking the card opens TripPrep full panel via globalOpenWidgetFullPanel');
+    t.assert(sb.sandbox.window._openedFullPanels.indexOf('TripDialer') !== -1,
+      'clicking the card opens TripDialer full panel via globalOpenWidgetFullPanel');
   });
 
   await tester.group('mount without draft shows idle state without action buttons', (t) => {
@@ -342,8 +342,8 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: null });
-    t.assert(slot._innerHTML.includes('trip-prep-widget'),
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: null });
+    t.assert(slot._innerHTML.includes('trip-dialer-widget'),
       'template mounted even without draft');
     t.assert(slot._innerHTML.indexOf('tp-gearcheck-btn') === -1,
       'no gear-check button in idle state');
@@ -373,7 +373,7 @@ async function runTests() {
     const sbOn = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
     const slotOn = buildMockSlot();
-    sbOn.sandbox.window.mountTripPrepWidget(slotOn, {
+    sbOn.sandbox.window.mountTripDialerWidget(slotOn, {
       draft: { origin: 'Yosemite', destination: 'Half Dome', activity: 'Hiking', startDate: startDate, durationDays: 2 },
     });
     t.assert(slotOn.querySelector('[data-bind="tp-gearcheck"]') !== null,
@@ -395,7 +395,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
     const slotOff = buildMockSlot();
-    sbOff.sandbox.window.mountTripPrepWidget(slotOff, {
+    sbOff.sandbox.window.mountTripDialerWidget(slotOff, {
       draft: { origin: 'Yosemite', destination: 'Half Dome', activity: 'Hiking', startDate: startDate, durationDays: 2 },
     });
     t.assert(slotOff.querySelector('[data-bind="tp-gearcheck"]') === null,
@@ -415,7 +415,7 @@ async function runTests() {
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { locale: 'es', draft: null });
+    sb.sandbox.window.mountTripDialerWidget(slot, { locale: 'es', draft: null });
     t.assert(slot._innerHTML.includes('Sin viaje activo'),
       'locale=es: idle subtitle renders Spanish');
     t.assert(slot._innerHTML.indexOf('No active trip draft') === -1,
@@ -442,7 +442,7 @@ async function runTests() {
     const slot = buildMockSlot();
     // span: 2 exercises the full 2-column suggestion feed (mock slots report
     // width 0 → 1-slot mode, which only shows the first suggestion).
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
 
     t.assert(slot._innerHTML.includes('tp-sug-weather'),
       'weather rule fires when the service reports rain > 40% at the start hour');
@@ -473,7 +473,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
 
     t.assert(!slot._innerHTML.includes('tp-sug-weather'),
       'no weather suggestion when the weather seam provides no data');
@@ -496,7 +496,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
 
     t.assert(!slot._innerHTML.includes('tp-sug-weather'),
       'dismissed weather suggestion is not rendered');
@@ -519,7 +519,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
 
     t.assert(!slot._innerHTML.includes('tp-sug-weather'),
       'disabled weather plugin does not render weather suggestion even with data');
@@ -540,7 +540,7 @@ async function runTests() {
     // Low score available: with insights ON the suggestion must render...
     sb.sandbox.window.atComputeTripScore = function () { return { score: 30 }; };
     const slotA = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotA._innerHTML.includes('tp-sug-score'),
       'insights ON + low score: score suggestion renders');
     // ...but with the insights plugin DISABLED the score must never appear
@@ -548,7 +548,7 @@ async function runTests() {
     // insights plugin is not enabled — don't show the Trip score").
     lsMock._store.plugin_insights = 'false';
     const slotB = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(!slotB._innerHTML.includes('tp-sug-score') && !slotB._innerHTML.includes('Trip score'),
       'insights OFF + low score: score suggestion suppressed (no Trip score mention)');
   });
@@ -569,14 +569,14 @@ async function runTests() {
     //     "Start passed" and the suggestion offers Update Start).
     const pastDate = new Date(Date.now() - 2 * 86400000).toISOString();
     const slotA = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotA, { draft: { origin: 'Yosemite', startDate: pastDate, durationDays: 3 }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', startDate: pastDate, durationDays: 3 }, span: 2 });
     const departsA = slotA.querySelector('[data-bind="tp-departs"]');
     t.assert(departsA && departsA.textContent === 'Start passed',
       'passed start: countdown reads Start passed (got ' + (departsA && departsA.textContent) + ')');
     // (b) Future start still counts down normally.
     const futureDate = new Date(Date.now() + 5 * 86400000).toISOString();
     const slotB = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotB, { draft: { origin: 'Yosemite', startDate: futureDate, durationDays: 3 }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', startDate: futureDate, durationDays: 3 }, span: 2 });
     const departsB = slotB.querySelector('[data-bind="tp-departs"]');
     t.assert(departsB && departsB.textContent === '5d left',
       'future start: countdown still shows 5d left (got ' + (departsB && departsB.textContent) + ')');
@@ -595,13 +595,13 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     // (a) Pre-trip paperwork suggestion (docs/permissions/visa/physical map).
     //     Higher-priority rules (crew_sos, camp_pitch) are dismissed so the
     //     carousel shows the paperwork card.
     lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['crew_sos', 'camp_pitch']);
     const slotA = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotA._innerHTML.includes('tp-sug-docs')
       && slotA._innerHTML.includes('documentation, permits/visa')
       && slotA._innerHTML.includes('physical map'),
@@ -615,7 +615,7 @@ async function runTests() {
     //     column (sibling of the suggestion area, BEFORE the tracker box).
     lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']);
     const slotB = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     const hintIdx = slotB._innerHTML.indexOf('data-bind="tp-whats-next"');
     const trackerIdx = slotB._innerHTML.indexOf('class="tp-tracker-box"');
     t.assert(hintIdx !== -1 && hintIdx < trackerIdx,
@@ -641,7 +641,7 @@ async function runTests() {
     } } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
-    sbD.sandbox.window.mountTripPrepWidget(slotD, { draft: { origin: 'Origin', destination: 'Dest' } });
+    sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Origin', destination: 'Dest' } });
     t.assert(slotD._innerHTML.indexOf('id="tp-act-wn-confirm-weather"') !== -1,
       'prep: Confirm Forecast button renders in What\u2019s next hint');
     t.assert(slotD._innerHTML.indexOf('id="tp-act-wn-start-trip"') !== -1,
@@ -656,7 +656,7 @@ async function runTests() {
     const sbE = buildSandbox({ overrides: { i18nDict: i18n, weatherData: { current: { temp: -8 } } } });
     vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
     const slotE1 = buildMockSlot();
-    sbE.sandbox.window.mountTripPrepWidget(slotE1, { draft: { origin: 'Origin' }, span: 2 });
+    sbE.sandbox.window.mountTripDialerWidget(slotE1, { draft: { origin: 'Origin' }, span: 2 });
     t.assert(slotE1._innerHTML.indexOf('id="tp-sug-freeze"') !== -1 && slotE1._innerHTML.indexOf('Check Gear') !== -1,
       'freezing hazard with gearManager ON: Check Gear button renders');
 
@@ -669,7 +669,7 @@ async function runTests() {
     const sbE2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockE2, weatherData: { current: { temp: -8 } } } });
     vm.runInContext(stripEsm(mjsSrc), sbE2.sandbox);
     const slotE2 = buildMockSlot();
-    sbE2.sandbox.window.mountTripPrepWidget(slotE2, { draft: { origin: 'Origin' }, span: 2 });
+    sbE2.sandbox.window.mountTripDialerWidget(slotE2, { draft: { origin: 'Origin' }, span: 2 });
     t.assert(slotE2._innerHTML.indexOf('id="tp-sug-freeze"') !== -1,
       'freezing hazard with gearManager OFF: suggestion still renders');
     t.assert(slotE2._innerHTML.indexOf('Check Gear') === -1,
@@ -683,7 +683,7 @@ async function runTests() {
   function mountBriefingHint(sb) {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Origin', destination: 'Dest' } });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Origin', destination: 'Dest' } });
     return slot;
   }
 
@@ -790,11 +790,11 @@ async function runTests() {
     const i18n = Object.assign({}, minimalI18nDict(), {
       // Dict values carry the {temp} placeholder — the widget must interpolate
       // it with the real reading (this is the production path via globalT).
-      'dashboard.widget.tripPrep.sugFreezeAdvice': {
+      'dashboard.widget.tripDialer.sugFreezeAdvice': {
         en: 'Freezing conditions expected ({temp}°C). <strong>Pack thermal insulation & sub-zero gear.</strong>',
         es: 'Condiciones gélidas esperadas ({temp}°C). <strong>Empaca aislamiento térmico y equipo bajo cero.</strong>',
       },
-      'dashboard.widget.tripPrep.sugHeatAdvice': {
+      'dashboard.widget.tripDialer.sugHeatAdvice': {
         en: 'High heat expected ({temp}°C). <strong>Pack extra hydration & sun protection.</strong>',
         es: 'Calor alto esperado ({temp}°C). <strong>Empaca hidratación extra y protección solar.</strong>',
       },
@@ -809,7 +809,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: { current: { temp: -8 } } } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Origin' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Origin' }, span: 2 });
     t.assert(slot._innerHTML.indexOf('-8°C') !== -1,
       'freeze advice renders the real temperature (−8°C), not {temp}');
     t.assert(slot._innerHTML.indexOf('{temp}') === -1,
@@ -831,7 +831,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: { current: { condition: 'Thunderstorm' } } } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
 
     const metricBtn = slot.querySelector('#tp-metric-weather');
     t.assert(metricBtn !== null,
@@ -856,7 +856,7 @@ async function runTests() {
     } } });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
-    sb2.sandbox.window.mountTripPrepWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb2.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slot2.querySelector('#tp-metric-weather') === null &&
       slot2._innerHTML.indexOf('id="tp-metric-weather"') === -1,
       'weather metric is NOT a button when the weather plugin is off');
@@ -878,7 +878,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
 
     // Initial state: slide 1 of 4 (Weather Window Shift)
     t.assert(slot._innerHTML.includes('1 of 4'), 'initial counter is 1 of 4');
@@ -923,7 +923,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
 
     t.assert(slot._innerHTML.includes('id="tp-sug-notes-prio"'),
       'priority notes suggestion renders when high/medium notes are open');
@@ -956,7 +956,7 @@ async function runTests() {
     sb.sandbox.window.isMissionLocked = true;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
 
     t.assert(slot._innerHTML.includes('id="tp-act-wn-checkin"'),
       'active phase: Check In button renders in What\'s next');
@@ -983,7 +983,7 @@ async function runTests() {
       sb.sandbox.window.isMissionLocked = true;
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
-      sb.sandbox.window.mountTripPrepWidget(slot, { draft: draft, span: 2 });
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft, span: 2 });
       return slot;
     }
     function pipCount(slot) {
@@ -1037,7 +1037,7 @@ async function runTests() {
     sb.sandbox.window.isMissionLocked = true;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, {
+    sb.sandbox.window.mountTripDialerWidget(slot, {
       draft: { origin: 'Trailhead', destination: 'Summit', distance: 10, waterLiters: 2.5 }, span: 2,
     });
 
@@ -1056,7 +1056,7 @@ async function runTests() {
     sb2.sandbox.window.isMissionLocked = true;
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
-    sb2.sandbox.window.mountTripPrepWidget(slot2, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+    sb2.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
     const pace2 = slot2.querySelector('[data-bind="tp-pace"]');
     t.assert(pace2 && pace2.textContent === '—',
       'no check-ins: pace reads — (got ' + (pace2 && pace2.textContent) + ')');
@@ -1074,7 +1074,7 @@ async function runTests() {
     sb.sandbox.window.isMissionCompleted = true;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
 
     t.assert(slot._innerHTML.includes('id="tp-act-wn-summary"'),
       'wrap phase: View Summary button renders in What\'s next');
@@ -1100,7 +1100,7 @@ async function runTests() {
     const sbA = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockA } });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
-    sbA.sandbox.window.mountTripPrepWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotA._innerHTML.includes('id="tp-sug-sos"'),
       'solo trip without a contact: Satellite SOS suggestion renders');
     t.assert(slotA._innerHTML.includes('id="tp-act-sos"'),
@@ -1128,7 +1128,7 @@ async function runTests() {
     const sbB = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockB } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
-    sbB.sandbox.window.mountTripPrepWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbB.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(!slotB._innerHTML.includes('tp-sug-sos'),
       'emergency contact configured: Satellite SOS suggestion suppressed');
 
@@ -1147,7 +1147,7 @@ async function runTests() {
     const sbC = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockC } });
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot();
-    sbC.sandbox.window.mountTripPrepWidget(slotC, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(!slotC._innerHTML.includes('tp-sug-sos'),
       'crew member synced: Satellite SOS suggestion suppressed (not solo)');
 
@@ -1161,7 +1161,7 @@ async function runTests() {
     const sbD = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockD } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
-    sbD.sandbox.window.mountTripPrepWidget(slotD, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(!slotD._innerHTML.includes('tp-sug-sos'),
       'adventureTeam plugin off: Satellite SOS suggestion suppressed');
   });
@@ -1191,7 +1191,7 @@ async function runTests() {
       mountPanel: function (panel) { this.calls = this.calls || []; this.calls.push(panel); return true; },
     };
     const slotPet = buildMockSlot();
-    sbPet.sandbox.window.mountTripPrepWidget(slotPet, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbPet.sandbox.window.mountTripDialerWidget(slotPet, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotPet._innerHTML.indexOf('id="tp-sug-pets"') !== -1
       && slotPet._innerHTML.indexOf('Trail Partner Packing') !== -1,
       'active pet on the crew: Trail Partner Packing card renders');
@@ -1217,7 +1217,7 @@ async function runTests() {
     const sbInactive = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsInactive } });
     vm.runInContext(stripEsm(mjsSrc), sbInactive.sandbox);
     const slotInactive = buildMockSlot();
-    sbInactive.sandbox.window.mountTripPrepWidget(slotInactive, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbInactive.sandbox.window.mountTripDialerWidget(slotInactive, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotInactive._innerHTML.indexOf('tp-sug-pets') === -1,
       'inactive pet: Trail Partner Packing suppressed');
 
@@ -1229,7 +1229,7 @@ async function runTests() {
     const sbCrew = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsCrew } });
     vm.runInContext(stripEsm(mjsSrc), sbCrew.sandbox);
     const slotCrew = buildMockSlot();
-    sbCrew.sandbox.window.mountTripPrepWidget(slotCrew, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbCrew.sandbox.window.mountTripDialerWidget(slotCrew, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotCrew._innerHTML.indexOf('id="tp-sug-crew"') !== -1
       && slotCrew._innerHTML.indexOf('Crew Coordination') !== -1,
       'crew of 2+: Crew Coordination card renders');
@@ -1242,7 +1242,7 @@ async function runTests() {
     const sbSolo = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs() } });
     vm.runInContext(stripEsm(mjsSrc), sbSolo.sandbox);
     const slotSolo = buildMockSlot();
-    sbSolo.sandbox.window.mountTripPrepWidget(slotSolo, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbSolo.sandbox.window.mountTripDialerWidget(slotSolo, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotSolo._innerHTML.indexOf('tp-sug-pets') === -1
       && slotSolo._innerHTML.indexOf('tp-sug-crew') === -1,
       'solo trip: no crew packing or coordination cards');
@@ -1254,18 +1254,18 @@ async function runTests() {
     const sbOff = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsOff } });
     vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
     const slotOff = buildMockSlot();
-    sbOff.sandbox.window.mountTripPrepWidget(slotOff, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbOff.sandbox.window.mountTripDialerWidget(slotOff, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotOff._innerHTML.indexOf('tp-sug-pets') === -1,
       'adventureTeam off: pet card suppressed');
 
     // (f) Dict path (production via globalT): {names}/{verb}/{n} interpolate —
     //     never a literal placeholder (same trap as the {temp} regression).
     const i18nDictPath = Object.assign({}, minimalI18nDict(), {
-      'dashboard.widget.tripPrep.sugCrewPetsNamed': {
+      'dashboard.widget.tripDialer.sugCrewPetsNamed': {
         en: '{names} {verb} on the trip — pack food, fresh water, and paw/heat protection.',
         es: '{names} {verb} en el viaje — empaca comida y agua fresca.',
       },
-      'dashboard.widget.tripPrep.sugCrewSize': {
+      'dashboard.widget.tripDialer.sugCrewSize': {
         en: 'Crew of {n} — scale water, food, and pack weight for everyone.',
         es: 'Tripulación de {n} — escala agua y comida para todos.',
       },
@@ -1278,7 +1278,7 @@ async function runTests() {
     const sbDict = buildSandbox({ overrides: { i18nDict: i18nDictPath, localStorage: lsDict } });
     vm.runInContext(stripEsm(mjsSrc), sbDict.sandbox);
     const slotDict = buildMockSlot();
-    sbDict.sandbox.window.mountTripPrepWidget(slotDict, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbDict.sandbox.window.mountTripDialerWidget(slotDict, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotDict._innerHTML.indexOf('Koda is on the trip') !== -1 &&
       slotDict._innerHTML.indexOf('{names}') === -1 && slotDict._innerHTML.indexOf('{verb}') === -1,
       'dict path: pet card interpolates the pet name + verb (no literal {names}/{verb})');
@@ -1308,7 +1308,7 @@ async function runTests() {
 
     // (a) All other pillars green, but NO emergency contact → 4/5 = 80%, never 100%.
     const slotA = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotA, { draft: draft, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: draft, span: 2 });
     const pctA = slotA.querySelector('[data-bind="tp-progress-pct"]');
     t.assert(pctA && pctA.textContent === '80%',
       'all green except SOS: readiness caps at 80% (got ' + (pctA && pctA.textContent) + ')');
@@ -1316,7 +1316,7 @@ async function runTests() {
     // (b) Same + emergency contact → 5/5 = 100%.
     lsMock._store.td_user_profile = JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' });
     const slotB = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotB, { draft: draft, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: draft, span: 2 });
     const pctB = slotB.querySelector('[data-bind="tp-progress-pct"]');
     t.assert(pctB && pctB.textContent === '100%',
       'emergency contact set + all green: readiness reaches 100% (got ' + (pctB && pctB.textContent) + ')');
@@ -1343,7 +1343,7 @@ async function runTests() {
     //     is warn-red) → weather pillar undone → 4/5 = 80%, amber pill.
     sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
     const slotA = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotA, { draft: draft, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: draft, span: 2 });
     const pctA = slotA.querySelector('[data-bind="tp-progress-pct"]');
     t.assert(pctA && pctA.textContent === '80%',
       'all green but hazards unacknowledged: readiness caps at 80% (got ' + (pctA && pctA.textContent) + ')');
@@ -1353,7 +1353,7 @@ async function runTests() {
     // (b) Hazards acknowledged (or none) → 5/5 = 100% green again.
     sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
     const slotB = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotB, { draft: draft, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: draft, span: 2 });
     const pctB = slotB.querySelector('[data-bind="tp-progress-pct"]');
     t.assert(pctB && pctB.textContent === '100%',
       'hazards acknowledged: readiness returns to 100% (got ' + (pctB && pctB.textContent) + ')');
@@ -1372,7 +1372,7 @@ async function runTests() {
 
     // (a) Suggestions present → hint hidden (no duplicate banners).
     const slotA = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotA._innerHTML.includes('tp-sug-sos'),
       'precondition: at least one suggestion is showing');
     t.assert(slotA._innerHTML.indexOf('data-bind="tp-whats-next"') === -1,
@@ -1381,7 +1381,7 @@ async function runTests() {
     // (b) All suggestions dismissed → hint appears (before the tracker box).
     lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']);
     const slotB = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     const hintIdx = slotB._innerHTML.indexOf('data-bind="tp-whats-next"');
     const trackerIdx = slotB._innerHTML.indexOf('class="tp-tracker-box"');
     t.assert(hintIdx !== -1 && hintIdx < trackerIdx,
@@ -1401,7 +1401,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
 
     // (a) Shift opens the comparison (no immediate apply).
     const shiftBtn = slot.querySelector('#tp-act-shift');
@@ -1466,7 +1466,7 @@ async function runTests() {
     sb.sandbox.window.atComputeLunarPhase = function () { return { phaseName: 'New Moon' }; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
 
     // Every rendered ✕ dismiss button must have a wired click handler. The
     // carousel renders ONE suggestion at a time, so walk it via the next
@@ -1517,7 +1517,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slot._innerHTML.includes('id="tp-sug-heat"')
       && slot._innerHTML.includes('id="tp-act-hydrate"'),
       'heat card renders with its dedicated Hydration action (tp-act-hydrate)');
@@ -1557,7 +1557,7 @@ async function runTests() {
     sb.sandbox.window.isMissionLocked = true;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
     t.assert(slot._innerHTML.includes('id="tp-sug-water"'),
       'active phase: water_refill suggestion renders');
     const act = slot.querySelector('#tp-act-water');
@@ -1583,7 +1583,7 @@ async function runTests() {
     sb.sandbox.window.tdFixPastStart = function () { fixCalls++; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     const act = slot.querySelector('#tp-act-update-start');
     t.assert(act && act._handlers && act._handlers.click && act._handlers.click.length === 1,
       'Update Start has exactly ONE wired handler (got ' + ((act && act._handlers && act._handlers.click) || []).length + ')');
@@ -1608,7 +1608,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
-    sbA.sandbox.window.mountTripPrepWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotA._innerHTML.includes('tp-sug-weather'),
       'weather_shift fires from the real hourly slot.rain shape');
     // (b) Start hour CLEAR but current rain high → must stay silent (the
@@ -1619,7 +1619,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
-    sbB.sandbox.window.mountTripPrepWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbB.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(!slotB._innerHTML.includes('tp-sug-weather'),
       'clear start hour keeps weather_shift silent even when current rain is high');
     // (c) freezing reads the real cold slot; heat reads the real peak slot.
@@ -1629,7 +1629,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot();
-    sbC.sandbox.window.mountTripPrepWidget(slotC, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotC._innerHTML.includes('tp-sug-freeze'),
       'freezing_hazard fires from the real day cold.slot.temp shape');
     const sbD = buildSandbox({ overrides: {
@@ -1638,7 +1638,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
-    sbD.sandbox.window.mountTripPrepWidget(slotD, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotD._innerHTML.includes('tp-sug-heat'),
       'heat_hazard fires from the real day peak.slot.temp shape');
   });
@@ -1656,7 +1656,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { span: 2 });
 
     t.assert(slot._innerHTML.includes('Half Dome') || slot._innerHTML.includes('Yosemite'),
       'initial mount reflects Yosemite -> Half Dome trip');
@@ -1670,7 +1670,7 @@ async function runTests() {
     });
 
     // Refresh widget
-    sb.sandbox.window.refreshTripPrepWidget(slot, { span: 2 });
+    sb.sandbox.window.refreshTripDialerWidget(slot, { span: 2 });
 
     t.assert(slot._innerHTML.includes('Mt Tallac') || slot._innerHTML.includes('Lake Tahoe'),
       'refresh reflects updated Mt Tallac trip destination');
@@ -1679,7 +1679,7 @@ async function runTests() {
 
     // Discard active trip (localStorage cleared)
     delete lsMock._store.td_shell_designer_draft;
-    sb.sandbox.window.refreshTripPrepWidget(slot, { span: 2 });
+    sb.sandbox.window.refreshTripDialerWidget(slot, { span: 2 });
 
     t.assert(slot._innerHTML.includes('No active trip draft loaded') || slot._innerHTML.includes('idle'),
       'discarding active trip returns Trip Prep widget to idle state');
@@ -1702,7 +1702,7 @@ async function runTests() {
       const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slotA = buildMockSlot();
-      sb.sandbox.window.mountTripPrepWidget(slotA, { draft: baseDraft, span: 2 });
+      sb.sandbox.window.mountTripDialerWidget(slotA, { draft: baseDraft, span: 2 });
       t.assert(slotA._innerHTML.includes('tp-sug-weather'), 'precondition: weather suggestion shows on Trip A');
       sb.sandbox.window.localStorage.setItem('td_guide_dismissed_suggestions', JSON.stringify(['weather_shift']));
       return sb;
@@ -1713,7 +1713,7 @@ async function runTests() {
       // before the fresh mount.
       sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
       const slotB = buildMockSlot();
-      sb.sandbox.window.mountTripPrepWidget(slotB, { span: 2 });
+      sb.sandbox.window.mountTripDialerWidget(slotB, { span: 2 });
       const wiped = sb.sandbox.window.localStorage.getItem('td_guide_dismissed_suggestions') === null;
       t.assert(wiped, tag + ': fresh mount wipes the previous trip\'s dismissals');
       t.assert(slotB._innerHTML.includes('tp-sug-weather'),
@@ -1737,7 +1737,7 @@ async function runTests() {
     const lsSame = mkLs(JSON.stringify(baseDraft));
     const sbSame = firstMount(lsSame);
     const slotSame = buildMockSlot();
-    sbSame.sandbox.window.mountTripPrepWidget(slotSame, { span: 2 });
+    sbSame.sandbox.window.mountTripDialerWidget(slotSame, { span: 2 });
     const kept = sbSame.sandbox.window.localStorage.getItem('td_guide_dismissed_suggestions');
     t.assert(kept !== null && JSON.parse(kept).indexOf('weather_shift') !== -1,
       'same trip on a fresh mount keeps its dismissals');
@@ -1751,20 +1751,20 @@ async function runTests() {
     sbTime.sandbox.window.localStorage.setItem('td_shell_designer_draft',
       JSON.stringify(Object.assign({}, baseDraft, { startDate: '2026-09-01T16:00' })));
     const slotTime = buildMockSlot();
-    sbTime.sandbox.window.mountTripPrepWidget(slotTime, { span: 2 });
+    sbTime.sandbox.window.mountTripDialerWidget(slotTime, { span: 2 });
     const keptTime = sbTime.sandbox.window.localStorage.getItem('td_guide_dismissed_suggestions');
     t.assert(keptTime !== null && JSON.parse(keptTime).indexOf('weather_shift') !== -1,
       'same-date hour shift keeps dismissals (weather-window shift contract)');
   });
 
-  await tester.group('unmountTripPrepWidget clears the slot', (t) => {
+  await tester.group('unmountTripDialerWidget clears the slot', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Test' } });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Test' } });
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
-    sb.sandbox.window.unmountTripPrepWidget(slot);
+    sb.sandbox.window.unmountTripDialerWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
   });
 

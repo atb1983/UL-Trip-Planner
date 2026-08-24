@@ -59,7 +59,7 @@
     pluginId: 'tips'
   });
 
-  WR.registerMeta('TripPrep', {
+  WR.registerMeta('TripDialer', {
     label: 'Mission Guide & Prep', icon: '🚀', accent: '#6366f1',
     category: 'activity', type: 'grid',
     desc: 'Adaptive mission control, proactive trail suggestions, and readiness radar.',

@@ -118,6 +118,43 @@ function makeSandbox(store, catalogue) {
   assert(vis['slot-stats'] === false, 'canonical explicit false is preserved');
 }
 
+// ── 3b. v1 → v2 migration: slot-trip-prep-at remaps to slot-trip-dialer-at ──
+{
+  // Explicit toggle under the legacy key carries over to the renamed slot.
+  {
+    const store = makeStore({
+      td_widget_visibility: JSON.stringify({ 'slot-trip-prep-at': false }),
+    });
+    const win = makeSandbox(store, []);
+    const vis = win.WidgetPersistence.load();
+    assert(vis['slot-trip-dialer-at'] === false, 'v1→v2: legacy hidden toggle remapped to trip-dialer-at');
+    assert(vis['slot-trip-prep-at'] === undefined, 'v1→v2: legacy slot-trip-prep-at key dropped');
+    const saved = JSON.parse(store.getItem('td_widget_visibility'));
+    assert(saved['slot-trip-dialer-at'] === false, 'v1→v2: remapped value persisted under new key');
+    assert(saved['slot-trip-prep-at'] === undefined, 'v1→v2: legacy key not re-persisted');
+  }
+
+  // Truthy legacy toggle survives the remap too.
+  {
+    const store = makeStore({
+      td_widget_visibility: JSON.stringify({ 'slot-trip-prep-at': true }),
+    });
+    const win = makeSandbox(store, []);
+    const vis = win.WidgetPersistence.load();
+    assert(vis['slot-trip-dialer-at'] === true, 'v1→v2: legacy shown toggle remapped to true');
+  }
+
+  // New key already present wins; legacy key is dropped without clobbering.
+  {
+    const store = makeStore({
+      td_widget_visibility: JSON.stringify({ 'slot-trip-prep-at': true, 'slot-trip-dialer-at': false }),
+    });
+    const win = makeSandbox(store, []);
+    const vis = win.WidgetPersistence.load();
+    assert(vis['slot-trip-dialer-at'] === false, 'v1→v2: explicit new key not clobbered by legacy');
+  }
+}
+
 // ── 4. save() persists only canonical IDs with boolean coercion ───
 {
   const store = makeStore();

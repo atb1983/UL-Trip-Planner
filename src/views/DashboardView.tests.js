@@ -1143,8 +1143,8 @@ async function runTests() {
       t.assert(Array.isArray(active) && active.length > 0,
         'at-dashboard-active has ' + (active ? active.length : 0) + ' widgets');
 
-      t.assert(welcome.indexOf('TripPrep') === -1,
-        'at-dashboard-welcome excludes TripPrep (no-trips product default)');
+      t.assert(welcome.indexOf('TripDialer') === -1,
+        'at-dashboard-welcome excludes TripDialer (no-trips product default)');
       t.assert(welcome.indexOf('DashboardMap') === -1,
         'at-dashboard-welcome excludes DashboardMap (no-trips product default)');
 
@@ -1155,8 +1155,8 @@ async function runTests() {
       // User request: Trip Prep is no longer a dashboard widget — its
       // dashboard focus slot was removed. The active profile now only
       // shows what's actually mounted on the canvas (Forecast).
-      t.assert(active.indexOf('TripPrep') === -1,
-        'at-dashboard-active excludes TripPrep (dashboard surface removed)');
+      t.assert(active.indexOf('TripDialer') === -1,
+        'at-dashboard-active excludes TripDialer (dashboard surface removed)');
       // User requests: Trip Score AND Gear Pack are Active-Trip widgets —
       // neither belongs in the dashboard active profile.
       t.assert(active.indexOf('Score') === -1,

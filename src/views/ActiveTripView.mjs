@@ -1055,7 +1055,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
            activity) — atUpdateCanvasTools counts + filters on it. -->
       <!-- User request: Trip Prep is the highest-priority Focus widget — it
            is the FIRST slot so it shows at the top of the Focus grid. -->
-      <div id="slot-trip-prep-at" data-widget="TripPrep" data-widget-cat="planning"></div>
+      <div id="slot-trip-dialer-at" data-widget="TripDialer" data-widget-cat="planning"></div>
       <div id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-2"></div>
       <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
@@ -3438,7 +3438,7 @@ function globalArrangeActiveTripWidgets() {
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
   // User request: Trip Prep is the highest-priority Focus widget.
-  'slot-trip-prep-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  'slot-trip-dialer-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-achievements-at', 'slot-journal-at'
 ];
@@ -3452,22 +3452,22 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // User request: Trip Prep is the highest-priority Focus widget on every
 // step where it renders — it leads each step's Focus list.
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at'],
+  'weather': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
-  'gear': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-hydration-at'],
+  'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at'],
   // Item 18: On-Trail Water Radar lives in the Focus canvas ONLY on the
   // On Trail step; on every other step it drops to the "everything else"
   // secondary grid (see AT_STEP_SECONDARY_SLOTS).
-  'start': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at'],
+  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at'],
   // User request: the Journal canvas widget (slot-journal-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
   // journal stays a TOOL (hero chip, rail, full editor), never a canvas
   // widget, so it leaves the Focus grid here and is hidden by
   // AT_STEP_HIDDEN_SLOTS below.
-  'ontrail': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'],
-  'trail': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-waypoint-at'],
+  'ontrail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'],
+  'trail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at'],
   // User request: on the finished Summary step the Trip Score widget is
   // demoted to Everything Else — the Debrief card owns the wrap recap and
   // Today stays as the live trip's headline, so Score reads as supporting
@@ -3522,11 +3522,11 @@ var AT_STEP_HIDDEN_SLOTS = {
   'trail': ['slot-debrief-at', 'slot-journal-at'],
   // Trip Prep is a planning card for the pre-deploy / live journey. On the
   // completed Summary step the Debrief owns the recap and the draft is
-  // torn down at finish, so TripPrep (which would render its idle "no trip"
+  // torn down at finish, so TripDialer (which would render its idle "no trip"
   // card) is hidden rather than shown empty.
   // My Notes is a pre-deploy / live-trip planning tool — it is not in the
   // at-complete profile, so hide its (empty) slot on the Summary step.
-  'summary': ['slot-timer-at', 'slot-trip-prep-at', 'slot-notes-at']
+  'summary': ['slot-timer-at', 'slot-trip-dialer-at', 'slot-notes-at']
 };
 
 // Step → Right Inspector Panel auto-activation default
@@ -6964,11 +6964,11 @@ function globalActiveTripOnModeChange(mode) {
     var wr = window.WidgetRegistry;
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
-        'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripPrep',
+        'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
         'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'Achievements', 'Notes'
       ]);
       wr.setProfile('at-active', [
-        'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripPrep',
+        'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
         'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'ElevationProfile', 'Achievements', 'Notes'
       ]);
       wr.setProfile('at-complete', [

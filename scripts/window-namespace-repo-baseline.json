@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-22T19:23:47.258Z",
+  "updated": "2026-08-24T18:17:26.290Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -16,6 +16,7 @@
       "__cacheLog"
     ],
     "js/cached-rpc.mjs": [
+      "__cacheLogEnabled",
       "cachedRpc"
     ],
     "js/elevation-profile.mjs": [
@@ -395,8 +396,7 @@
       "_mpCtxWpIdx",
       "globalHandleMapMenuAction",
       "globalIsMapPluginEnabled",
-      "globalIsProUser",
-      "globalOpenMapView"
+      "globalIsProUser"
     ],
     "src/components/NetworkStats.html": [
       "globalOpenNetworkStatsModal"
@@ -640,7 +640,6 @@
       "globalOpenDeveloperToolsModal",
       "globalOpenGearConfigurationDirect",
       "globalOpenLunarForecastInline",
-      "globalOpenMapView",
       "globalRefreshDeveloperStatus",
       "globalResendVerificationEmail",
       "globalRestoreLocationFromStorageV2",
@@ -921,6 +920,9 @@
     "src/services/JournalService.mjs": [
       "JournalService"
     ],
+    "src/services/WikiService.tests.js": [
+      "location"
+    ],
     "src/services/WindowNetworkMonitorService.mjs": [
       "fetch"
     ],
@@ -1132,19 +1134,24 @@
       "__atHeroToolOpener",
       "__atListenerRegistered",
       "__tdEditActivePending",
+      "atAggregateWeather",
       "atAllMovableSlots",
       "atApplyStepWidgetLayout",
       "atArchiveCompletedTrip",
       "atClearActiveTripState",
       "atColdPenalty",
+      "atComputeHydrationPenalty",
       "atComputeLunarPhase",
+      "atComputeRoutePenalty",
+      "atComputeSafetyPenalty",
+      "atComputeSeasonPenalty",
       "atComputeTripScore",
       "atComputeWeatherScore",
       "atDeployWarningReasons",
       "atDeriveAdvisories",
       "atDerivePitches",
-      "atDeriveWeatherOnlyAdvisories",
       "atDeriveTripState",
+      "atDeriveWeatherOnlyAdvisories",
       "atFormatDate",
       "atFormatHeroTimer",
       "atFormatJournalTime",
@@ -1192,8 +1199,11 @@
       "atStepOrderKeys",
       "atSyncCanvasHeadLock",
       "atSyncSectionEmptyStates",
+      "atTripRangeLabel",
+      "atTripWindowDays",
       "atUpdateCanvasTools",
       "atUpdateDeprecatedBanner",
+      "atWarmestWeatherTemp",
       "atWeatherStepSatisfied",
       "atWireCanvasHead",
       "atWireDeployBtn",
@@ -1242,7 +1252,6 @@
       "atComputeLunarPhase",
       "atDeriveAdvisories",
       "atDeriveTripState",
-      "atDeriveWeatherOnlyAdvisories",
       "atHasRedHazards",
       "atHazardsNeedAcknowledgement",
       "atLoadConfirmState",
@@ -1277,8 +1286,7 @@
       "mountInsightsFull",
       "mountJournalFull",
       "syncDeployedRailState",
-      "tdTripConfirmState",
-      "tdTripState"
+      "tdTripConfirmState"
     ],
     "src/views/AstroEventsDialog.html": [
       "onload"
@@ -1439,10 +1447,14 @@
       "globalTogglePackItem",
       "globalUpdateProgressBar"
     ],
+    "src/views/trip-designer/mount.mjs": [
+      "globalApplyPlugins"
+    ],
     "src/views/TripDesignerView.html": [
       "i18nDict"
     ],
     "src/views/TripDesignerView.mjs": [
+      "ConditionsPreview",
       "TripDesignerView",
       "__mapViewOnClose",
       "__tdAutoSaveDraft",
@@ -1464,14 +1476,40 @@
       "globalApplyTripDesignerI18n",
       "globalMountTripDesignerView",
       "globalUnmountTripDesignerView",
+      "tdComputeSunTimes",
+      "tdEnvComputeBestTimes",
+      "tdEnvDeriveRisks",
+      "tdEnvGradeValue",
+      "tdEnvHasForecastFor",
+      "tdEnvLocOptions",
+      "tdEnvLocPayload",
+      "tdEnvPreviewDate",
+      "tdEnvRenderBestTimes",
+      "tdEnvRenderDayStrip",
+      "tdEnvRenderFreshness",
+      "tdEnvRenderLocationSelector",
+      "tdEnvRenderRisks",
+      "tdEnvSelectedLocKey",
+      "tdEnvSelectedLocLabel",
+      "tdFixPastStart",
       "tdFormatDuration",
       "tdFormatLocation",
+      "tdFormatRemainingDaylight",
+      "tdI18nText",
+      "tdRefreshEnvironmentPreview",
+      "tdRefreshWhenSummary",
+      "tdRemainingDaylightMinutes",
+      "tdResolveDemoWeather",
       "tdStateStore",
+      "tdWeatherLive",
+      "tdWireEnvRefresh",
       "userlocation"
     ],
     "src/views/TripDesignerView.tests.js": [
       "API",
       "AppCache",
+      "DemoDataDialog",
+      "InsightsWidgetAdvisories",
       "L",
       "TD_PRESETS_ENTRY_FLASH_DELAY_MS",
       "TD_PRESETS_FLASH_MS",
@@ -1489,6 +1527,7 @@
       "getComputedStyle",
       "globalApplyPlugins",
       "globalLocationStore",
+      "globalOpenWeatherApiKeyConfig",
       "globalShowSharedModal",
       "innerWidth",
       "matchMedia",
@@ -1575,6 +1614,7 @@
     ],
     "src/views/widgets/ForecastFullWidget.mjs": [
       "mountForecastFull",
+      "refreshForecastFullWidget",
       "unmountForecastFull"
     ],
     "src/views/widgets/ForecastWidget.mjs": [
@@ -1585,6 +1625,9 @@
       "mountForecastWidget",
       "refreshForecastWidget",
       "unmountForecastWidget"
+    ],
+    "src/views/widgets/ForecastWidget.tests.js": [
+      "cachedRpc"
     ],
     "src/views/widgets/GearCategoryFullWidget.mjs": [
       "mountGearCategoryFull",
@@ -1602,6 +1645,9 @@
     "src/views/widgets/GearClosetWidget.mjs": [
       "mountGearClosetWidget",
       "unmountGearClosetWidget"
+    ],
+    "src/views/widgets/GearClosetWidget.tests.js": [
+      "globalRightInspector"
     ],
     "src/views/widgets/GearFullWidget.mjs": [
       "GearFullTemplate",
@@ -1704,6 +1750,7 @@
       "unmountInsightsWidget"
     ],
     "src/views/widgets/InsightsWidget.tests.js": [
+      "atAggregateWeather",
       "atComputeLunarPhase",
       "atReviewHazards"
     ],
@@ -1848,6 +1895,7 @@
     ],
     "src/views/widgets/ScoreWidget.tests.js": [
       "__tdWeatherService",
+      "atComputeTripScore",
       "atComputeWeatherScore"
     ],
     "src/views/widgets/SkylineFullWidget.mjs": [
@@ -1930,6 +1978,28 @@
       "mountTrailTipsFull",
       "unmountTrailTipsFull"
     ],
+    "src/views/widgets/TripDialerFullWidget.mjs": [
+      "TripDialerFullTemplate",
+      "__tdEditActivePending",
+      "mountTripDialerFull",
+      "unmountTripDialerFull"
+    ],
+    "src/views/widgets/TripDialerWidget.mjs": [
+      "__tdEditActivePending",
+      "mountTripDialerWidget",
+      "refreshTripDialerWidget",
+      "unmountTripDialerWidget"
+    ],
+    "src/views/widgets/TripDialerWidget.tests.js": [
+      "atComputeLunarPhase",
+      "atComputeTripScore",
+      "atHazardsNeedAcknowledgement",
+      "globalDeployActiveTrip",
+      "globalRightInspector",
+      "isMissionCompleted",
+      "isMissionLocked",
+      "tdFixPastStart"
+    ],
     "src/views/widgets/TripHistoryFullWidget.mjs": [
       "TripHistoryFullTemplate",
       "mountTripHistoryFull",
@@ -1939,18 +2009,6 @@
       "mountTripHistoryWidget",
       "refreshTripHistoryWidget",
       "unmountTripHistoryWidget"
-    ],
-    "src/views/widgets/TripPrepFullWidget.mjs": [
-      "TripPrepFullTemplate",
-      "mountTripPrepFull",
-      "unmountTripPrepFull"
-    ],
-    "src/views/widgets/TripPrepWidget.mjs": [
-      "mountTripPrepWidget",
-      "unmountTripPrepWidget"
-    ],
-    "src/views/widgets/TripPrepWidget.tests.js": [
-      "globalShowPanel"
     ],
     "src/views/widgets/WaterRadarWidget.mjs": [
       "mountWaterRadarWidget",

@@ -78,10 +78,10 @@
   - 🥾 Activity: "Hiking"
   - 🧍 Crew: "Solo"
   - 🔥 Difficulty: "Hard" (red-tinted: `color: #fca5a5; background: rgba(239,68,68,0.12)`)
-- [ ] **Actions row.** No progress mini-bar (removed — the TripPrep widget owns progress visualization). Contains:
+- [ ] **Actions row.** No progress mini-bar (removed — the TripDialer widget owns progress visualization). Contains:
   - "▶ Resume Trip" button (`#at-resume-btn`) — green gradient, opens active trip workspace.
   - "End trip" button (`#at-end-btn`) — opens confirmation dialog ("Mark '[trip]' as complete?"). After confirming: removes `active-trip` class, adds `trip-completed` class, shows trip-completed banner.
-- [ ] **Progress bar REMOVED from banner.** The banner no longer shows a mini progress bar. Progress visualization lives exclusively in the TripPrep widget.
+- [ ] **Progress bar REMOVED from banner.** The banner no longer shows a mini progress bar. Progress visualization lives exclusively in the TripDialer widget.
 
 ---
 
@@ -153,7 +153,7 @@
 - [ ] **Grid structure.** Two rows of 3-column grids, gap 12px:
   - Row 1 (equal): `grid-template-columns: repeat(3, 1fr)` — QuickAction, Conditions, LastAdventure
   - Row 2 (featured): `grid-template-columns: 2fr 1fr 1fr` — Inspiration (span 2), LifetimeStats, TripHistory
-  - Row 3 (conditional): `grid-template-columns: repeat(3, 1fr)` — TripPrep, TripQuick, spacer (hidden by default, shown during active trip)
+  - Row 3 (conditional): `grid-template-columns: repeat(3, 1fr)` — TripDialer, TripQuick, spacer (hidden by default, shown during active trip)
   - Row 4 (single): `grid-template-columns: repeat(3, 1fr)` — Sponsor (centered)
 - [ ] **Widget card chrome.** Background: `rgba(15,23,42,0.4)` + glass border. Border-radius: 16px. Padding: 16px. Hover: `translateY(-2px)` + green border glow.
 - [ ] **Widget header.** `.w-h`: flex row, gap 8px, margin-bottom 12px. Contains emoji (16px), title (Outfit 800, 11px, uppercase, letter-spacing 1.2px, text-secondary), meta label (margin-left auto, 9.5px, text-tertiary, uppercase).
@@ -200,7 +200,7 @@
 - [ ] **Activity feed.** 4 items max. Each: icon square (28px) + name (11.5px, ellipsis) + time meta (10px).
 - [ ] **Empty state.** "No trips yet — your completed adventures will appear here."
 
-### 8.7 TripPrep Widget (`#slot-trip-prep`, hidden by default)
+### 8.7 TripDialer Widget (`#slot-trip-dialer`, hidden by default)
 
 - [ ] **Visibility.** Shown only when `.dashboard-active-trip` is present. Row 3 hidden by default (`display: none`), shown via CSS during active trip.
 - [ ] **Featured card.** Spans 2 columns in row 3.
@@ -239,7 +239,7 @@
 - [ ] Hero greeting: time-of-day variant.
 - [ ] Primary CTA: "PLAN NEW TRIP" visible, "PLAN ANOTHER TRIP" hidden.
 - [ ] Meta chips: tracker + distance visible. Trip chip, last-trip chip, newuser chip hidden.
-- [ ] Widget grid: all 6 base widgets shown. TripPrep/TripQuick rows hidden.
+- [ ] Widget grid: all 6 base widgets shown. TripDialer/TripQuick rows hidden.
 - [ ] No setup banners.
 - [ ] No active-trip banner.
 
@@ -248,8 +248,8 @@
 - [ ] Active-trip banner: visible with trip name, date badges, difficulty, Resume + End buttons.
 - [ ] Hero CTA: "PLAN NEW TRIP" hidden, "PLAN ANOTHER TRIP" visible.
 - [ ] Meta chips: trip chip visible ("Active: [name]"), distance chip hidden.
-- [ ] Widget grid: TripPrep + TripQuick shown. LastAdventure hidden. Inspiration hidden (mockup shows it hidden during active trip; implementation also hides it via `.dashboard-active-trip #slot-inspiration { display: none }`).
-- [ ] Row 3 (trip-prep-row) visible.
+- [ ] Widget grid: TripDialer + TripQuick shown. LastAdventure hidden. Inspiration hidden (mockup shows it hidden during active trip; implementation also hides it via `.dashboard-active-trip #slot-inspiration { display: none }`).
+- [ ] Row 3 (trip-dialer-row) visible.
 
 ### 9.3 Has History State (`.dashboard-view.has-history`)
 
@@ -376,7 +376,7 @@
 - [ ] **Hero greeting.** `data-bind="hero-greeting"` + `data-i18n-key` — set by JS after i18n resolution.
 - [ ] **Total km.** `data-bind="total-km"` — populated from `UserStatsRepository.get().totalKm`.
 - [ ] **Active trip chip.** `data-bind="active-trip-chip"` — populated from draft name.
-- [ ] **TripPrep binds.** `data-bind="tp-day"`, `tp-progress-fill`, `tp-progress-pct`, `tp-departs`, `tp-trailhead`, `tp-milestone`, `tp-gearcheck` — set by `TripPrepWidget.mjs`.
+- [ ] **TripDialer binds.** `data-bind="tp-day"`, `tp-progress-fill`, `tp-progress-pct`, `tp-departs`, `tp-trailhead`, `tp-milestone`, `tp-gearcheck` — set by `TripDialerWidget.mjs`.
 - [ ] **TripQuick binds.** None — tiles are static HTML with click handlers.
 - [ ] **Conditions binds.** Temperature + 4-cell values set by `ConditionsWidget.mjs` from weather API.
 - [ ] **QuickAction binds.** Drafts count + stats set by `QuickActionWidget.mjs`.
@@ -393,7 +393,7 @@
 | 4 | Time-of-day greeting | ✅ 3 variants | ✅ 3 variants | ✅ Aligned |
 | 5 | Primary CTA text | "PLAN NEW TRIP" / "PLAN ANOTHER TRIP" | Same | ✅ Aligned |
 | 6 | Active-trip banner | ✅ With progress mini-bar | ✅ With progress mini-bar | ⚠️ Banner progress bar removed per review; widget owns progress |
-| 7 | TripPrep widget | ✅ | ✅ | ✅ Aligned |
+| 7 | TripDialer widget | ✅ | ✅ | ✅ Aligned |
 | 8 | TripQuick widget | ✅ | ✅ | ✅ Aligned |
 | 9 | Sponsor widget | ✅ In grid only | ✅ In grid only | ✅ Aligned |
 | 10 | LastAdventure populated | ✅ (has-history) | ✅ (has-history) | ✅ Aligned |

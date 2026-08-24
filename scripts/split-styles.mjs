@@ -74,7 +74,7 @@ const SECTION_MARKERS = [
                                         /\.mission-card-/, /── Compact mission card/,
                                         /\.trip-log-history-card/] },
   { name: '_dashboard-widgets', markers: [/Dashboard/, /\.trip-history-widget/, /\.dashboard-/,
-                                          /\.trip-prep/, /\.trip-quick/,
+                                          /\.trip-dialer/, /\.trip-quick/,
                                           /\.tips-widget/, /\.support-widget/, /\.sponsor/,
                                           /── Tips widget/, /── Sponsor widget/] },
   { name: '_overrides',     markers: [/PHASE 51 PR-N11/, /per-modal CSS/, /shared-modal/] },

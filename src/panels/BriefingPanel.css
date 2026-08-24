@@ -87,9 +87,9 @@
 .br-card--conditions { --br-accent: var(--warning, #f59e0b); }
 .br-card--lunar      { --br-accent: var(--accent-purple, #a78bfa); }
 .br-card--risks      { --br-accent: var(--critical, #ef4444); }
-/* Trip Prep companion (user request): the Focus grid's highest-priority
+/* Trip Dialer companion (user request): the Focus grid's highest-priority
    widget mirrored in the briefing side panel. Indigo identity matches the
-   TripPrep widget's own shell border. */
+   TripDialer widget's own shell border. */
 .br-card--tripprep   { --br-accent: #818cf8; }
 
 /* ── Card head ───────────────────────────────────────────────────── */
