@@ -1,15 +1,1 @@
-[
-  "src/components/DemoDataDialog.mjs → src/components/DemoDataDialog.mjs",
-  "src/components/WidgetsPanel.html → src/components/WidgetsPanel.html",
-  "src/components/inspirationWidget.js → src/components/inspirationWidget.js",
-  "src/onboarding/Onboarding_Welcome.html → src/onboarding/Onboarding_Welcome.html",
-  "src/panels/_shared-panel.mjs → src/panels/_shared-panel.mjs",
-  "src/shell/chrome/Shell.html → src/shell/chrome/Shell.html",
-  "src/views/ActiveTripView.html → src/views/ActiveTripView.html",
-  "src/views/DashboardView.html → src/views/DashboardView.html",
-  "src/views/TripDesignerView.html → src/views/TripDesignerView.html",
-  "src/widgets/ids.mjs → src/widgets/ids.mjs",
-  "src/widgets/widget-catalogue.mjs → src/widgets/widget-catalogue.mjs",
-  "src/widgets/widget-persistence.mjs → src/widgets/widget-persistence.mjs",
-  "src/widgets/widget-renderer.mjs → src/widgets/widget-renderer.mjs"
-]
+[]
