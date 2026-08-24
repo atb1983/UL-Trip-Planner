@@ -331,10 +331,10 @@
  *   • route: two markers (base + destination) with an auto-drawn foot-hiking
  *     route (real ORS if API key set, dashed straight-line fallback otherwise).
  *
- * Backward compat: the positional 3-arg form `MapService.open(lat, lon, name)`
- * is still supported and is treated as a single-mode call. The legacy
- * `window.globalOpenMapView` global remains ONLY as a deprecated alias for
- * the soon-to-be-removed DialogSavedLocation surface; do not add new callers.
+  * Backward compat: the positional 3-arg form `MapService.open(lat, lon, name)`
+  * is still supported and is treated as a single-mode call. The legacy
+  * `window.globalOpenMapView` global has been removed; `MapService.open` is
+  * the only map entrypoint. Do not add new global map globals.
  *
  * Dependencies (all free / key-less, except ORS which uses a user-supplied free key):
  *   • Leaflet (lazy-loaded from unpkg, MIT license, ~40 KB)
@@ -599,12 +599,6 @@
       showLoading('⚠️ Failed to load map. Check your connection and try again.');
     }
   });
-
-  // PR-A7 slice 2: DEPRECATED legacy alias — only the DialogSavedLocation
-  // surface (scheduled for removal) still calls window.globalOpenMapView.
-  // All active callers use window.MapService.open. Delete this line with
-  // that dialog (docs/legacy-manifest.json entry tracked).
-  window.globalOpenMapView = window.mapLeaflet.openMap;
 
   // -------- Modal close / pick delivery --------
   /** Enable/disable the ✓ Confirm button (pick mode). Disabled until a pin
@@ -1572,9 +1566,7 @@
   }
 
   // PR-A7: MapService is the named map module surface — `open` is the deep
-  // interface (mapLeaflet.openMap). All active callers go through this;
-  // window.globalOpenMapView is a deprecated alias kept only for the legacy
-  // DialogSavedLocation surface (see above).
+  // interface (mapLeaflet.openMap). All active callers go through this.
   window.MapService = {
     open: window.mapLeaflet.openMap,
     close: () => {
