@@ -618,7 +618,11 @@ Tasks:
   | `MapPanel` / `SavedRoutesPanel` (via `bootInlineMap`) | migrated (interface) |
   | `DiscoveryPanel`, `InsightCard.html` | migrated (`MapService.open`) |
   | `SetLocationPicker.mjs`, `LocationInput.html`, `ModalsController.html`, `MapView.html` (system menu) | migrated (`MapService.open`) |
-  | `DialogSavedLocation.html`, `savedLocationView.js` | deprecated alias only (surface scheduled for removal) |
+   | `DialogSavedLocation.html`, `savedLocationView.js` | deprecated alias only (surface scheduled for removal) |
+
+  **Convergence regression gate (landed 2026-08-24):** `scripts/audit-map-entrypoint.mjs` + `scripts/audit-map-entrypoint.tests.mjs` (wired into `check:all` / `check:gates` via `npm run audit:map-entrypoint`) fail CI if any active (non-deprecated) source file references `globalOpenMapView`. The legacy alias definition (`MapView.html`, `ModalsController.html`) and the `DialogSavedLocation` surface remain the only allowed references.
+
+  **Task 5 (fragment/alias deletion) is blocked on removing the `DialogSavedLocation` surface** — it is a live feature (saved/favourite locations, server-rendered via `SavedLocationsPresenter.mjs`), not dead code. Deleting the alias without removing that surface would break it. The convergence gate enforces the boundary until the surface is retired in its own dedicated change.
 
 ### PR-A8 — Legacy RPC inventory burn-down 🚧 (slice 1 landed 2026-08-10)
 
@@ -829,7 +833,7 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 4. ✅ PR-A4  remove server currentUser writer (done 2026-08-10 — ALS-only identity, mirror retired, concurrency regression strengthened)
 5. ✅ PR-A11 output-boundary/XSS audit (done 2026-08-10 — 5 sink surfaces hardened; output-boundary source gate + behavioral payload regression wired into `npm test`)
 6. PR-A5  DialogSavedLocation migration
-7. 🚧 PR-A7  map convergence (slices 1–2 landed 2026-08-10 — deep interface `mapLeaflet.openMap` + `MapService.open` named surface; `globalOpenMapView` reduced to a deprecated alias for the legacy DialogSavedLocation surface; fragment deletion pending)
+7. 🚧 PR-A7  map convergence (slices 1–2 landed 2026-08-10 — deep interface `mapLeaflet.openMap` + `MapService.open` named surface; `globalOpenMapView` reduced to a deprecated alias for the legacy DialogSavedLocation surface; convergence regression gate landed 2026-08-24; fragment/alias deletion blocked on DialogSavedLocation surface removal)
 8. 🚧 PR-A6  retire the remaining legacy result-view orchestration (null-safe compatibility slice landed 2026-08-06)
 9. 🚧 PR-A8  legacy RPC burn-down (slice 1 landed 2026-08-10 — getLunarForecastData migrated to server/rpc/astro.js, 43 → 42 documented legacy methods, regression tests green)
 10. PR-A9 request-time template evaluator retirement
