@@ -1,0 +1,262 @@
+/* starting.mjs — TripDesigner helper functions (decomposed from monolith).
+ * Shared state lives in ./state.mjs (globalThis). Functions are attached to
+ * globalThis so bare calls resolve in real ES modules.
+ */
+globalThis.tdSetStartingPoint = function tdSetStartingPoint(canvasEl, chosen, opts) {
+  if (!canvasEl) return;
+  globalThis.tdStartingPointChosen = !!chosen;
+  // Attention highlighting only makes sense after a preset/Surprise pick
+  // (opts.attention): the reveal flow expands + highlights the sections
+  // whose required fields are still missing. Custom / fresh roadmap /
+  // Reset pass attention:false (or omit it).
+  globalThis.tdAttentionEnabled = !!(opts && opts.attention);
+  for (var i = 0; i < TD_FORM_SECTION_IDS.length; i++) {
+    var sec = canvasEl.querySelector(TD_FORM_SECTION_IDS[i]);
+    if (!sec) continue;
+    if (!tdStartingPointChosen) {
+      // Compact roadmap: no starting point chosen yet — collapse every
+      // section body so the form reads as a numbered overview.
+      sec.classList.add('collapsed');
+    } else if (opts && opts.expand && opts.expand.indexOf(TD_FORM_SECTION_IDS[i]) !== -1) {
+      // Reveal exactly the sections the chosen starting point filled.
+      sec.classList.remove('collapsed');
+    }
+  }
+  // Fresh roadmap / Reset (no starting point) dismisses every open inline
+  // picker popover (range pill + Details pills) — they live inside the
+  // collapsed sections.
+  if (!tdStartingPointChosen) {
+    tdCloseAllInlinePopovers(canvasEl);
+  }
+  // Roadmap pulse gate: the section number badges only breathe while the
+  // form is still a collapsed roadmap (no starting point chosen). Once a
+  // starting point is picked the pulse stops — sections that were filled
+  // by the preset stay collapsed, and their badges must NOT keep glowing.
+  var formsHost = canvasEl.querySelector('.td-canvas-forms');
+  if (formsHost && formsHost.classList) {
+    formsHost.classList.toggle('td-start-chosen', !!tdStartingPointChosen);
+  }
+  // Keep the When summary bar in step with the seeded values (mount with a
+  // draft, preset fills, Reset) — no timing-panel input exists to mirror.
+  tdRefreshWhenSummary(canvasEl);
+  // tdRefreshCompletion re-syncs the attention classes at its top, so no
+  // separate call is needed here.
+  // Keep the sticky deploy-bar hint honest about the starting-point state.
+  // Suppress the amber flash: every starting-point flow (preset pick,
+  // Surprise fill, suggestion, mount/draft, Reset) prefills state
+  // programmatically — the flash is reserved for manual edits only.
+  globalThis.tdSuppressFlash = true;
+  tdRefreshCompletion(canvasEl, tdGetState());
+  globalThis.tdSuppressFlash = false;
+};
+
+globalThis.tdOriginLabel = function tdOriginLabel(state) {
+  if (!state) return '';
+  var val = state.origin || '';
+  var m = null;
+  if (tdLooksLikeCoords(val)) {
+    m = String(val).trim().match(/^(-?\d{1,2}\.?\d*)\s*[,;\s]\s*(-?\d{1,3}\.?\d*)$/);
+    if (m) {
+      var lat = parseFloat(m[1]);
+      var lon = parseFloat(m[2]);
+      if (!isNaN(lat) && !isNaN(lon) && tdIsHomeCoords(lat, lon)) return 'My Location';
+    }
+  }
+  if (state.originName && !tdLooksLikeCoords(state.originName)) return state.originName;
+  if (val && !tdLooksLikeCoords(val)) return val;
+  if (val) return 'My Location'; // coords only – friendly fallback
+  return '';
+};
+
+globalThis.tdResolveHomeMatch = function tdResolveHomeMatch(state) {
+  if (!state || !state.origin) return null;
+  var home = tdResolveHomeLocation();
+  if (!home) return null;
+
+  // Name match — exact, case-insensitive.
+  var hName = String(home.name || '').trim().toLowerCase();
+  var oName = String(state.originName || '').trim().toLowerCase();
+  if (oName && hName && oName === hName) return home;
+
+  // Coords match — within ~1 km counts as the same place.
+  var coords = tdResolveOriginCoords(state);
+  if (coords && tdComputeHaversineDistance(coords.lat, coords.lon, home.lat, home.lon) <= 1) return home;
+  return null;
+};
+
+globalThis.tdDefaultStartISO = function tdDefaultStartISO() {
+  try {
+    const now = new Date();
+    const day = now.getDay(); // 0 Sun .. 6 Sat
+    let add = (5 - day + 7) % 7; // days until Friday
+    if (add === 0) add = 7;     // always at least 1 week out
+    const friday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add, 6, 0, 0, 0);
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    return friday.getFullYear() + '-' + pad(friday.getMonth() + 1) + '-' + pad(friday.getDate()) +
+      'T' + pad(friday.getHours()) + ':' + pad(friday.getMinutes());
+  } catch (_) {
+    return '2026-08-14T06:00';
+  }
+};
+
+globalThis.tdAutoDetectOrigin = function tdAutoDetectOrigin(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  if (state.origin) return;
+  var userLocName = (typeof window !== 'undefined' && window.__userLastLocationName) || '';
+  if (!userLocName && typeof window !== 'undefined' && window.userLocationName) userLocName = window.userLocationName;
+  if (!userLocName && typeof localStorage !== 'undefined') {
+    try { userLocName = localStorage.getItem('ul_user_location_name') || ''; } catch (_) {}
+  }
+  var userLocCoords = '';
+  if (!userLocName && typeof localStorage !== 'undefined') {
+    try { userLocCoords = localStorage.getItem('ul_user_location') || ''; } catch (_) {}
+  }
+  var userLoc = userLocName || userLocCoords;
+  if (userLoc) {
+    tdSetField(canvasEl, 'origin', userLoc);
+  }
+};
+
+globalThis.tdStartISOForSegment = function tdStartISOForSegment(segment) {
+  var now = new Date();
+  // Minimum allowed start: now + 5 minutes (trips can't start in the past)
+  var minDate = new Date(now.getTime() + 5 * 60 * 1000);
+  var y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+
+  /** Clamp a Date to minDate if it's in the past. */
+  function _clampPast(date) {
+    return date < minDate ? minDate : date;
+  }
+
+  switch (segment) {
+    case 'now':
+      return tdFormatDateToISO(_clampPast(minDate));
+    case 'today':
+      return tdFormatDateToISO(_clampPast(new Date(y, m, d, 8, 0, 0)));
+    case 'tomorrow':
+      return tdFormatDateToISO(_clampPast(new Date(y, m, d + 1, 8, 0, 0)));
+    case '+2':
+      return tdFormatDateToISO(_clampPast(new Date(y, m, d + 2, 8, 0, 0)));
+    default:
+      return '';
+  }
+};
+
+globalThis.tdSetStartSegment = function tdSetStartSegment(canvasEl, segment) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+
+  var buttons = canvasEl.querySelectorAll('.td-when-chip[data-start-segment]');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].setAttribute('aria-pressed',
+      buttons[i].getAttribute('data-start-segment') === segment ? 'true' : 'false');
+  }
+
+  // Start chips are now quick presets only (🛡️ Recommended / NOW/TODAY/
+  // TOMORROW/+2d); the precise Start & End control lives in the canonical
+  // TripRangePicker pill (td-range-pill). Any chip tap applies + dismisses
+  // the range picker popover if it is open.
+  tdCloseInlineRangePicker(canvasEl);
+  // Intent flag: 🛡️ Recommended stays pressed even when its departure ISO
+  // collides with the NOW value (daytime: both ≈ now+5min). Any explicit
+  // chip / range-pill / preset pick clears it.
+  state.startSource = (segment === 'recommended') ? 'recommended' : '';
+  // 🛡️ Recommended — safest departure (sunrise-aware, weather-aware).
+  state.startDate = (segment === 'recommended')
+    ? tdRecommendedStartInfo(state).iso
+    : tdStartISOForSegment(segment);
+  tdApplyStartISO(canvasEl, null);
+};
+
+globalThis.tdApplyStartISO = function tdApplyStartISO(canvasEl, iso) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var state = tdGetState();
+  if (iso) {
+    state.startDate = iso;
+    state.startSource = '';
+  }
+  tdCloseInlineRangePicker(canvasEl);
+  tdHideRecommendedTip(canvasEl);
+  tdRefreshWhenSummary(canvasEl);
+  tdRefreshCompletion(canvasEl, state);
+  tdScheduleInspectorRefresh(canvasEl);
+};
+
+globalThis.tdFixPastStart = function tdFixPastStart(canvasEl) {
+  var now = new Date(Date.now() + 5 * 60 * 1000);
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+  var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
+
+  // Update the canonical state store FIRST (the legacy tdSetState seam
+  // never existed — without this the store kept the past start and every
+  // refresh below re-rendered the 'In the past' state). batch() emits one
+  // 'change' so the mounted onChange listener also refreshes completion /
+  // summary / chips.
+  if (typeof tdStateStore !== 'undefined' && typeof tdStateStore.batch === 'function') {
+    tdStateStore.batch({ startDate: nowIso, startTime: timeStr, startSource: 'now' });
+  }
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var draftKey = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var r = window.localStorage.getItem(draftKey);
+      var dObj = r ? JSON.parse(r) : {};
+      dObj.startDate = nowIso;
+      dObj.startTime = timeStr;
+      dObj.startSource = 'now';
+      window.localStorage.setItem(draftKey, JSON.stringify(dObj));
+    } catch (_) {}
+  }
+  var cEl = canvasEl || (typeof document !== 'undefined' ? document.getElementById('shell-canvas') : null);
+  if (cEl) {
+    if (typeof tdRefreshWhenSummary === 'function') tdRefreshWhenSummary(cEl);
+    if (typeof tdRefreshRangePillLabel === 'function') tdRefreshRangePillLabel(cEl);
+    if (typeof tdSyncWhenChips === 'function') tdSyncWhenChips(cEl);
+    if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(cEl);
+  }
+  if (typeof window !== 'undefined') {
+    var toastFn = (typeof window.globalShowToast === 'function')
+      ? window.globalShowToast
+      : (typeof window.showToast === 'function' ? window.showToast : null);
+    if (toastFn) toastFn('Start time set to ' + timeStr, 'success');
+  }
+};
+
+globalThis.tdRelativeStart = function tdRelativeStart(startDate) {
+  if (!startDate) return '\u2014';
+  var now = new Date();
+  var start = new Date(startDate);
+  if (isNaN(start.getTime())) return '\u2014';
+
+  var diffMs = start.getTime() - now.getTime();
+  var diffDays = Math.round(diffMs / 86400000);
+  var diffHours = Math.round(diffMs / 3600000);
+
+  // User request: departure-relative "now" reads SOON (the ⚡ chip + the
+  // ⏳ rel chip both use this vocabulary).
+  if (diffHours < 0) return 'started ' + Math.abs(diffHours) + 'h ago';
+  if (diffHours === 0) return 'starts soon';
+  if (diffHours < 24) return 'starts in ' + diffHours + 'h';
+  if (diffDays === 0) return 'starts today';
+  if (diffDays === 1) return 'starts tomorrow';
+  if (diffDays <= 7) return 'starts in ' + diffDays + ' days';
+  return 'starts in ' + diffDays + ' days';
+};
+
+globalThis.tdRelativeStartCompact = function tdRelativeStartCompact(startDate) {
+  var rel = tdRelativeStart(startDate);
+  if (!rel || rel === '\u2014') return '';
+  return rel.replace(/^starts /, '');
+};
+
+globalThis.tdHeroStartParts = function tdHeroStartParts(iso) {
+  if (!iso) return null;
+  try {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    var h = d.getHours();
+    var mins = String(d.getMinutes()).padStart(2, '0');
+    return { day: 'Departing', time: String(h).padStart(2, '0') + ':' + mins };
+  } catch (_) { return null; }
+};

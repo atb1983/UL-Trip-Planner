@@ -1,0 +1,284 @@
+/* draft.mjs — TripDesigner helper functions (decomposed from monolith).
+ * Shared state lives in ./state.mjs (globalThis). Functions are attached to
+ * globalThis so bare calls resolve in real ES modules.
+ */
+globalThis.tdSaveDraft = function tdSaveDraft(state, keyChanged, valChanged) {
+  // Draft auto-save DISABLED (user request): the designer no longer
+  // persists form state, so it always starts fresh. The state store
+  // keeps calling this seam; re-enabling is a one-line change.
+  if (!state || typeof window === 'undefined' || !window.localStorage) return;
+  return;
+};
+
+globalThis.resetDraft = function resetDraft(canvasEl) {
+  if (!canvasEl) return;
+  if (typeof window !== 'undefined') window.__tdIsMounted = false;
+  // Reset is a blank slate — the loaded route (if any) clears too: chip,
+  // details card, map route layer, and route state all reset, and the
+  // pills chain + Load trigger come back.
+  if (typeof tdClearRoute === 'function') tdClearRoute(canvasEl);
+  tdClearForm(canvasEl);
+  try { localStorage.removeItem(DESIGNER_DRAFT_KEY); } catch (err) { console.warn('[TripDesignerView.resetDraft] localStorage.removeItem threw:', err); }
+  // New trip in demo mode → pick a fresh random weather scenario so this
+  // trip doesn't inherit the previous trip's mock conditions.
+  try {
+    if (typeof window !== 'undefined' && window.WeatherDemoState &&
+        typeof window.WeatherDemoState.isWeatherDemo === 'function' &&
+        window.WeatherDemoState.isWeatherDemo() &&
+        typeof window.WeatherDemoState.setRandomDemoScenario === 'function') {
+      window.WeatherDemoState.setRandomDemoScenario();
+    }
+  } catch (_) {}
+  if (typeof tdGetState === 'function') {
+    var state = tdGetState();
+    if (state && typeof state === 'object') state.activePreset = null;
+  }
+  // Preset-first: reset returns to the starting-point gate (A) — every
+  // section collapses again and the Quick Presets banner re-opens so the
+  // user picks a starting point (preset / custom / surprise me) afresh.
+  tdSetStartingPoint(canvasEl, false);
+  tdSetPresetsBanner(canvasEl, false);
+  tdShowPickedPreset(canvasEl, null);
+  // User request: reset also clears the highlighted preset chip(s) — both
+  // the main #td-presets buttons (.active / aria-pressed) and the suggested
+  // chips (.td-active). Without this the previous pick stays highlighted
+  // after a blank-slate reset.
+  var allPresets = canvasEl.querySelectorAll('#td-presets .td-preset');
+  for (var pi = 0; pi < allPresets.length; pi++) {
+    var p = allPresets[pi];
+    if (p.classList) p.classList.remove('active', 'td-active');
+    if (p.setAttribute) {
+      p.setAttribute('aria-pressed', 'false');
+      p.removeAttribute('data-suggested-picked');
+    }
+  }
+  // Blank-slate reset lands back at the top of the designer with the
+  // Quick Presets banner pulsing so the user sees the next action.
+  tdFlashPresetsBanner(canvasEl);
+  // Re-show + re-arm the '👇 Start here' overlay — Reset returns to the
+  // starting-point gate (A), so the hint re-explains where to begin.
+  tdArmGateHintDismiss(canvasEl);
+  var st = typeof tdGetState === 'function' ? tdGetState() : null;
+  if (st && typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+  if (typeof tdApplyI18n === 'function') tdApplyI18n(canvasEl);
+  if (typeof window !== 'undefined') {
+    window.__tdIsMounted = true;
+  }
+};
+
+globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined') return;
+  try {
+    var raw = window.localStorage && window.localStorage.getItem(DESIGNER_DRAFT_KEY);
+    if (!raw) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('No saved draft found. Fill out the form to create one!', 'info');
+      }
+      return;
+    }
+    var draft = JSON.parse(raw);
+    var st = tdGetState();
+    st.origin = draft.origin || '';
+    st.originName = draft.originName || '';
+    st.destination = draft.destination || '';
+    st.destinationName = draft.destinationName || '';
+    // The What section always starts fresh (user request) — activity and
+    // intensity are intentionally NOT restored from the draft; the mount
+    // seeded a blank activity instead of a forced 'walk' default.
+    st.crew = draft.crew || '';
+    st.startDate = draft.startDate || '';
+    st.durationDays = typeof draft.durationDays === 'number' ? draft.durationDays : 4;
+    st.forecastSource = 'live';
+
+    // Update individual form elements without a full re-mount.
+    // Reuse existing helpers to avoid duplication.
+    if (st.origin) tdSetField(canvasEl, 'origin', st.origin);
+    if (st.destination) tdSetField(canvasEl, 'destination', st.destination);
+    tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdHydrateCustomPack(canvasEl, st);
+    tdRenderCrewMembers(canvasEl);
+    // Duration — reuse tdSetDuration (P5.0 dedup: was inline dup). The
+    // inline canonical pickers re-seed themselves on open.
+    tdSetDuration(canvasEl, st.durationDays);
+    // Always-LIVE weather service.
+    tdSetWeatherService('live');
+    // Completion refresh. Suppress the amber flash — a restored draft is
+    // prefilling, not a manual edit.
+    globalThis.tdSuppressFlash = true;
+    tdRefreshCompletion(canvasEl, st);
+    globalThis.tdSuppressFlash = false;
+    tdScheduleInspectorRefresh(canvasEl);
+    // Preset-first: a resumed draft is in-progress work — expand the
+    // roadmap sections so the form is visible (no fill path may leave
+    // the form collapsed on a draft resume).
+    tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
+
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Draft loaded: ' + (st.origin || 'Unnamed trip') + ' (' + st.durationDays + 'd)', 'success');
+    }
+  } catch (_) {
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Failed to load draft (it may be corrupt).', 'error');
+    }
+  }
+};
+
+globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined' || !window.localStorage) return;
+  var raw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
+  if (!raw) return;
+  var draft;
+  try { draft = JSON.parse(raw); } catch (_) { return; }
+  if (!draft || typeof draft !== 'object') return;
+  var st = tdGetState();
+
+  // Where — origin/destination pills (same helpers as the draft resume).
+  if (draft.origin) {
+    st.origin = draft.origin;
+    st.originName = draft.originName || draft.origin;
+    tdSetField(canvasEl, 'origin', st.origin);
+  }
+  if (draft.destination) {
+    st.destination = draft.destination;
+    st.destinationName = draft.destinationName || draft.destination;
+    tdSetField(canvasEl, 'destination', st.destination);
+  }
+
+  // What — map the display-name activity to a canonical designer id.
+  // Intensity is DERIVED from the canonical activity (walk→low, hike→mod,
+  // run/cycle→high) so the restored selection matches the app's model —
+  // the widget's generic 'mod' default is not authoritative.
+  var actId = tdMapInspirationActivity(draft.activity);
+  if (actId) {
+    st.activity = actId;
+    st.intensity = tdIntensityFor(actId);
+    tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdHydrateCustomPack(canvasEl, st);
+  }
+
+  // When — duration (chips + state via the canonical setter).
+  if (typeof draft.durationDays === 'number') {
+    tdSetDuration(canvasEl, draft.durationDays);
+  }
+
+  // Details — distance + trip name.
+  if (typeof draft.estimatedDistance === 'number' && draft.estimatedDistance > 0) {
+    st.distance = draft.estimatedDistance;
+    tdSetDistanceValue(canvasEl, st.distance);
+  }
+  if (draft.tripName) {
+    st.tripName = draft.tripName;
+    var nameInput = canvasEl.querySelector('#td-trip-name');
+    if (nameInput) nameInput.value = draft.tripName;
+  }
+
+  // Completion refresh. Suppress the amber flash — a prefill is not a
+  // manual edit (same as the draft resume path).
+  globalThis.tdSuppressFlash = true;
+  tdRefreshCompletion(canvasEl, st);
+  globalThis.tdSuppressFlash = false;
+  tdScheduleInspectorRefresh(canvasEl);
+  // Preset-first: a prefilled trip is in-progress work — expand the
+  // roadmap sections so the form is visible.
+  tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
+};
+
+globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined' || !window.localStorage) return;
+  var raw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
+  if (!raw) {
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('No active trip found. Create a new trip to begin!', 'info');
+    }
+    return;
+  }
+  var draft;
+  try { draft = JSON.parse(raw); } catch (_) { return; }
+  if (!draft || typeof draft !== 'object') return;
+  var st = tdGetState();
+
+  // Where — origin/destination pills (same helpers as the draft resume).
+  if (draft.origin) {
+    st.origin = draft.origin;
+    tdSetField(canvasEl, 'origin', st.origin);
+    // tdSetField clobbers originName to the raw value for a plain name —
+    // restore the draft's display name so the round-trip preserves it.
+    st.originName = draft.originName || st.origin;
+  }
+  if (draft.destination) {
+    st.destination = draft.destination;
+    tdSetField(canvasEl, 'destination', st.destination);
+    st.destinationName = draft.destinationName || st.destination;
+  }
+  // Loaded-route reference rides along so a re-save preserves it and the
+  // active-trip map attribution survives an edit round-trip.
+  st.destinations = draft.destinations || [];
+  st.routeId = draft.routeId || '';
+  st.routeName = draft.routeName || '';
+
+  // What — the deployed draft stores CANONICAL designer activity ids (the
+  // designer's own createHandler writes state.activity), so restore
+  // directly; intensity follows the canonical mapping when absent.
+  if (draft.activity) {
+    st.activity = draft.activity;
+    st.intensity = draft.intensity || tdIntensityFor(draft.activity);
+    st.customActivityName = draft.customActivityName || '';
+    st.customIntensity = draft.customIntensity || '';
+    tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdHydrateCustomPack(canvasEl, st);
+  }
+
+  // Who — crew sidecar.
+  st.crew = draft.crew || '';
+  tdRenderCrewMembers(canvasEl);
+
+  // When — duration + start date (canonical pickers re-seed on open).
+  if (typeof draft.durationDays === 'number') {
+    tdSetDuration(canvasEl, draft.durationDays);
+  }
+  st.startDate = draft.startDate || '';
+
+  // Details — distance + trip name + notes.
+  if (typeof draft.distance === 'number' && draft.distance > 0) {
+    st.distance = draft.distance;
+    tdSetDistanceValue(canvasEl, st.distance);
+  }
+  if (draft.tripName) {
+    st.tripName = draft.tripName;
+    var nameInput = canvasEl.querySelector('#td-trip-name');
+    if (nameInput) nameInput.value = draft.tripName;
+  }
+  if (draft.notes) {
+    st.notes = draft.notes;
+    var notesInput = canvasEl.querySelector('#td-notes');
+    if (notesInput) notesInput.value = draft.notes;
+  }
+
+  // Weather — always LIVE.
+  st.forecastSource = 'live';
+  tdSetWeatherService('live');
+
+  // Deploy CTA becomes an update action for an existing trip.
+  var deployBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
+  if (deployBtn) {
+    deployBtn.textContent = tdResolveBadgeText('designer.action.updateAndContinue',
+      '📝 UPDATE AND CONTINUE TRIP');
+    deployBtn.setAttribute('data-i18n', 'designer.action.updateAndContinue');
+  }
+
+  // Completion refresh. Suppress the amber flash — an edit prefill is not
+  // a manual edit (same as the draft resume path).
+  globalThis.tdSuppressFlash = true;
+  tdRefreshCompletion(canvasEl, st);
+  globalThis.tdSuppressFlash = false;
+  tdScheduleInspectorRefresh(canvasEl);
+  // Preset-first: an edited trip is in-progress work — expand the roadmap
+  // sections so the form is visible.
+  tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
+
+  if (typeof window.globalShowToast === 'function') {
+    var editName = draft.tripName || draft.originName || draft.origin || 'your trip';
+    window.globalShowToast('Editing: ' + editName + ' — update and continue', 'success');
+  }
+};

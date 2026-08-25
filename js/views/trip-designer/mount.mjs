@@ -1,0 +1,745 @@
+/* mount.mjs — TripDesigner mount/unmount entry + auto-registration.
+ * Decomposed from TripDesignerView.mjs. Helpers imported first so their
+ * globalThis functions exist before ./state.mjs initializers run.
+ */
+import './presets.mjs';
+import './misc.mjs';
+import './activity.mjs';
+import './flash.mjs';
+import './conditions.mjs';
+import './form.mjs';
+import './starting.mjs';
+import './when.mjs';
+import './map.mjs';
+import './location.mjs';
+import './weather.mjs';
+import './draft.mjs';
+import './what.mjs';
+import './renderers.mjs';
+import './inspector.mjs';
+import './state.mjs';
+
+globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(canvasEl, props) {
+    props = props || {};
+    if (!canvasEl) return;
+
+    // Fresh mount: auto-naming is always allowed again (a Reset may have
+    // disabled it for the blank-slate pass; the next new trip must not
+    // inherit that suppression).
+    globalThis.tdAutoNameDisabled = false;
+    // Fresh mount: any preview-day selection belongs to a previous trip.
+    globalThis._tdEnvPreviewDay = null;
+
+    // Fresh-entry guarantee (user request): a "new trip" must always
+    // mount with the compact roadmap — every section collapsed, no
+    // leftover values from a previous trip. The ONLY pre-populated entry
+    // is the Dashboard "Resume Draft" flow, which sets
+    // window.__tdResumePending before flipping to 'designing'. Any other
+    // mount (a mode change, or the direct re-mount fallback when the
+    // mode is already 'designing') resets leftover state first so a
+    // previous trip can never re-expand the roadmap.
+    var resumePending = false;
+    var inspirationPending = false;
+    var editActivePending = false;
+    if (typeof window !== 'undefined') {
+      resumePending = !!window.__tdResumePending;
+      window.__tdResumePending = false;
+      // Inspiration "Create plan" prefill (user request): the Inspiration
+      // widget writes a draft + sets this flag before flipping to
+      // 'designing'. Consumed here so a later fresh mount never inherits it
+      // (same pattern as __tdResumePending).
+      inspirationPending = !!window.__tdInspirationDraft;
+      window.__tdInspirationDraft = false;
+      // Active Trip → "← Trip Designer" edit flow: the AT view sets this
+      // before flipping to 'designing'. Consumed here so a later NEW-trip
+      // mount never restores an old draft (same pattern as resume).
+      editActivePending = !!window.__tdEditActivePending;
+      window.__tdEditActivePending = false;
+    }
+    // Remember whether this mount is an edit of an existing trip so the
+    // create handler can clear the packed checklist only for fresh creates.
+    globalThis.tdEditModeActive = editActivePending;
+    if (!resumePending) {
+      try { tdStateStore.reset(); } catch (_) {}
+    }
+
+    // Hide the left sidebar rail while the trip designer is active.
+    var shellRail = document.getElementById('shell-rail');
+    if (shellRail) shellRail.style.display = 'none';
+
+    if (typeof window !== 'undefined') {
+        window.__tdIsMounted = false;
+        if (window.__tdAutoSaveDraft === undefined) window.__tdAutoSaveDraft = false;
+    }
+
+  // Clear dashboard hero from #shell-header (P2.12 split — defined in
+  // DashboardView.mjs and exposed on window). Best-effort wrap in case
+  // the helper module isn't loaded yet in a partial bootstrap state.
+  try { window.globalClearShellHeader(); } catch (_) { /* best-effort */ }
+
+  const locale = props.locale || 'en';
+  // Store locale for tdResolveBadgeText + tdDurationLabel lookups.
+  if (typeof window !== 'undefined') {
+    window.__tripDesignerLocale = locale;
+  }
+
+  // Apply i18n first so the final innerHTML is locale-correct.
+  let localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
+  // Plugin-truthful first paint: the static templates hardcode the
+  // 5-field baseline (hero ring + summary counter). Swap in the live
+  // active-required total so a mount with Adventure Team / Activities off
+  // never renders a wrong "/5" (tdRefreshCompletion re-syncs thereafter).
+  var reqTotal = tdGetActiveRequiredFields().length;
+  if (reqTotal !== 5) {
+    localized = localized
+      .replace('0 of 5 required fields complete', '0 of ' + reqTotal + ' required fields complete')
+      // Hero ring initial paint (canonical HeroRing uses .hr-total; the
+      // legacy fallback markup kept .td-hero-ring-total — cover both).
+      .replace('>0<span class="hr-total">/5</span>', '>0<span class="hr-total">/' + reqTotal + '</span>')
+      .replace('>0<span class="td-hero-ring-total">/5</span>', '>0<span class="td-hero-ring-total">/' + reqTotal + '</span>')
+      .replace('0/5 required', '0/' + reqTotal + ' required');
+  }
+  canvasEl.innerHTML = localized;
+
+  // Navigation transition (user request): entering the Trip Designer
+  // derives its direction from the previous mode — deployed → back (slide
+  // in from the left), dashboard → forward (slide in from the right).
+  try {
+    if (typeof window.globalAnimateCanvasEnter === 'function') {
+      window.globalAnimateCanvasEnter();
+    }
+  } catch (_) { /* best-effort */ }
+
+  // The inline canonical pickers (Trip Start Date/Time + Duration) are
+  // The Start/End range picker is mounted lazily by tdWireRangePicker when
+  // the 📐 pill is tapped — nothing to wire at mount time.
+
+  if (typeof window.globalRenderScenarioBanners === 'function') {
+    try {
+      window.globalRenderScenarioBanners(canvasEl, '.designer-card', 'designing');
+    } catch (_) { /* swallow — non-blocking */ }
+  }
+
+  // Read form state early so the start-date input can reflect a
+  // pre-populated value (P2.10: Resume draft populates state before
+  // mount fires).
+  const state = tdGetState();
+
+  // Prefill origin if userlocation is available and state.origin is empty
+  if (state && !state.origin) {
+    var userLoc = tdGetAvailableUserLocation();
+    if (userLoc) {
+      if (userLoc.lat != null && userLoc.lon != null) {
+        // Set metadata BEFORE tdSetField so listeners see complete data.
+        // Normalize raw full-precision coords to the canonical short form
+        // (e.g. 38.9839, -3.9298) so downstream display sites never echo
+        // 38.98396834577458,-3.929847980203057.
+        state.originName = userLoc.name || userLoc.locationName;
+        state.originObj = userLoc;
+        tdSetField(canvasEl, 'origin', userLoc.lat.toFixed(4) + ',' + userLoc.lon.toFixed(4));
+      } else if (userLoc.name) {
+        state.originName = userLoc.name;
+        state.originObj = userLoc;
+        tdSetField(canvasEl, 'origin', userLoc.name);
+      }
+    } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      // Fallback: request browser GPS position if no stored location
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var lat = pos.coords.latitude;
+        var lon = pos.coords.longitude;
+        var curState = tdGetState();
+        // Only fill if origin is still empty (user may have typed something)
+        if (!curState.origin) {            curState.originName = 'My Location';
+            curState.originObj = { lat: lat, lon: lon };
+          tdSetField(canvasEl, 'origin', lat.toFixed(4) + ',' + lon.toFixed(4));
+          // Persist coords immediately — the location name will be
+          // persisted by tdSetField's reverse geocoding callback
+          // once the RPC resolves (no setTimeout needed).
+          try {
+            var locObj = { lat: lat, lon: lon };
+            if (typeof window !== 'undefined') window.userlocation = locObj;
+            if (typeof localStorage !== 'undefined') {
+              localStorage.setItem('userlocation', JSON.stringify(locObj));
+            }
+          } catch (_) {}
+        }
+      }, function () { /* user denied or unavailable — silent */ },
+      { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 });
+    }
+  }
+
+  if (props && props.startDateOverride) {
+    state.startSource = '';
+    state.startDate = props.startDateOverride;
+  }
+  if (state && !state.startDate) {
+    state.startDate = tdStartISOForSegment('now');
+    // Highlight the NOW chip visually so the user sees the default selection.
+    tdSetStartSegment(canvasEl, 'now');
+    // Also highlight the default duration chip (Quick 2-3h).
+    tdSetDuration(canvasEl, 0.1);
+  }
+
+  // Always-LIVE forecast source — no manual picker. Set on state + refresh UI.
+  if (state && !state.forecastSource) {
+    state.forecastSource = 'live';
+    tdSetWeatherService('live');
+  }
+
+  // Plugin-driven section visibility (What hidden when the activities
+  // plugin is off, Who when adventureTeam is off) — delegated to the
+  // shared re-sync helper so mount and live plugin toggles stay in step.
+  // refresh:false — mount runs its own authoritative completion refresh
+  // later, after the fresh-trip activity clear below.
+  tdSyncPluginSections(canvasEl, state, { refresh: false });
+  // The What section always starts FRESH on a new trip (user request): NO
+  // activity is pre-selected — neither a previous session's/draft's choice
+  // (stale state singleton) nor a forced 'walk' default. The user picks
+  // consciously (activity pills, preset chips, Surprise Me, AI) all AFTER
+  // mount, so this clear is safe; the preset-first flow then highlights
+  // What as a missing required field (A1) until one is chosen. The custom-
+  // activity DEFINITION (name + intensity) is a persisted user preference
+  // (user request): it survives Reset and new trips — the user can only
+  // edit it via the ✏️ Custom pack panel. Restore it so the Custom opt
+  // shows the saved name/intensity; only the *selection* starts blank.
+  if (state) {
+    state.activity = '';
+    state.intensity = '';
+    var savedCustom = tdLoadCustomActivity();
+    state.customActivityName = (savedCustom && savedCustom.name) || '';
+    state.customIntensity = (savedCustom && savedCustom.intensity) || '';
+  }
+  tdRenderCustomActivityOpt(canvasEl);
+  // Inspiration "Create plan" prefill (user request): the Inspiration
+  // widget wrote a draft + set window.__tdInspirationDraft. Hydrate the
+  // full draft — INCLUDING activity/distance/trip name — unlike Resume,
+  // which keeps the What section fresh by design. Runs after the
+  // What-fresh clear so the restored activity survives the mount.
+  if (inspirationPending) {
+    try { tdHydrateInspirationDraft(canvasEl); } catch (_) {}
+  }
+  // Active Trip → "← Trip Designer" edit flow: restore the full deployed
+  // draft — INCLUDING the What selection — and swap the deploy CTA to an
+  // update action. Runs after the What-fresh clear so the restored
+  // activity survives the mount (same pattern as the inspiration prefill).
+  if (editActivePending) {
+    try { tdHydrateEditDraft(canvasEl); } catch (_) {}
+  }
+  // No activity-opt aria sync needed here: activity is always blank after
+  // the clear, so every option starts aria-checked="false" in the template
+  // and the radio state is driven by tdWireWhat clicks / preset applies.
+  // (Crew seeding for the hidden Who section happens inside
+  // tdSyncPluginSections above.)
+
+  // Subscribe to state changes for auto-refresh. Unsubscribe on unmount.
+  var _unsub = tdStateStore.onChange(function () {
+    tdScheduleInspectorRefresh(canvasEl);
+    tdRefreshCompletion(canvasEl, tdGetState());
+    // The When chips are derived read-only from state, so EVERY state
+    // mutation (click, slider, preset, draft restore, Reset — current or
+    // future write paths) re-syncs them here: each group always keeps
+    // exactly one selected chip and can never drift to zero selection.
+    tdSyncWhenChips(canvasEl);
+  });
+  canvasEl._tdStateUnsub = _unsub;
+
+  // Plugin re-sync while mounted: the required-field count shown by the
+  // completion ring / summary counter depends on plugin state, so toggling
+  // Adventure Team / Activities (or a per-activity flag) elsewhere in the
+  // app must refresh the designer immediately — not on the next form
+  // interaction. Two seams: the app calls globalApplyPlugins() after every
+  // plugin toggle (same-tab), and other tabs fire a storage event.
+  // The wrap intentionally re-syncs on ANY plugin toggle while mounted:
+  // it can't see which plugin changed (the storage listener scopes to
+  // plugin_*/activity_*), and the refresh is cheap — don't narrow it.
+  var _pluginStorageListener = function (e) {
+    var k = (e && e.key) || '';
+    if (k.indexOf('plugin_') === 0 || k.indexOf('activity_') === 0) {
+      tdSyncPluginSections(canvasEl, tdGetState());
+    }
+  };
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', _pluginStorageListener);
+  }
+  canvasEl._tdPluginStorageListener = _pluginStorageListener;
+  if (typeof window !== 'undefined' && typeof window.globalApplyPlugins === 'function') {
+    var _tdOrigApplyPlugins = window.globalApplyPlugins;
+    var _tdWrappedApplyPlugins = function () {
+      var r = _tdOrigApplyPlugins.apply(window, arguments);
+      try { tdSyncPluginSections(canvasEl, tdGetState()); } catch (_) {}
+      return r;
+    };
+    window.globalApplyPlugins = _tdWrappedApplyPlugins;
+    canvasEl._tdApplyPluginsWrap = { original: _tdOrigApplyPlugins, wrapped: _tdWrappedApplyPlugins };
+  }
+
+  // Wire all interactive controls.
+  tdWireHeader(canvasEl);
+
+  tdWireWhere(canvasEl);
+  tdWireWhat(canvasEl);
+  tdWireWho(canvasEl);
+  tdRenumberSections(canvasEl);
+  tdWireWhen(canvasEl);
+  tdWireDetails(canvasEl);
+  // Wire section header clicks (chevron ▾ toggles collapse/expand).
+  tdWireSectionHeaders(canvasEl);
+  // Wire Trip Summary row clicks (tap to expand form sections).
+  tdWireSummaryRowClicks(canvasEl);
+
+
+      // shows the compact roadmap (all sections collapsed) or the expanded
+      // form for an in-progress draft. The mount auto-seeds defaults
+      // (activity blank, crew 'solo', 'now' startDate, auto-generated
+      // tripName 'Outing', home-location origin coords) that must NOT count
+      // as user work — only explicit choices expand the roadmap.
+      var hasFormContent = tdHasFormContent(tdGetState());
+      tdSetStartingPoint(canvasEl, hasFormContent,
+        hasFormContent ? { expand: TD_FORM_SECTION_IDS.slice() } : undefined);
+
+  // Mark as mounted synchronously — the DOM is wired and ready.
+  if (typeof window !== 'undefined') {
+    window.__tdIsMounted = true;
+    window.__tdAutoSaveDraft = true;
+  }
+
+  // Vertical roadmap spine: stretch the rail to the step-number badge
+  // centers, and keep it glued to them as sections expand/collapse or
+  // plugins hide/show (a ResizeObserver on the forms host catches every
+  // layout change — no manual hook points to maintain).
+  tdLayoutSpine(canvasEl);
+  // Cap the inspector sidebar to the canvas's real height (JS-measured —
+  // see tdSyncSidebarHeight; vh is banned under the shell's zoom trap).
+  var tdSideScroller = tdSyncSidebarHeight(canvasEl);
+  // Scroll cushion: a viewport-sized bottom pad keeps collapsing sections
+  // from clamping the canvas scroll (see tdSyncScrollCushion).
+  tdSyncScrollCushion(canvasEl);
+  if (typeof ResizeObserver === 'function' && !canvasEl._tdSpineObserver) {
+    try {
+      var spineFormsHost = canvasEl.querySelector('.td-canvas-forms');
+      if (spineFormsHost) {
+        canvasEl._tdSpineObserver = new ResizeObserver(function () {
+          tdLayoutSpine(canvasEl);
+          tdSyncSidebarHeight(canvasEl);
+          tdSyncScrollCushion(canvasEl);
+        });
+        canvasEl._tdSpineObserver.observe(spineFormsHost);
+        // Watch the canvas scroller too — shell chrome (topbar/header/
+        // footer) changing resizes it, which must re-cap the sidebar +
+        // re-cushion the form.
+        if (tdSideScroller && typeof tdSideScroller.nodeType === 'number' && tdSideScroller.nodeType === 1) {
+          canvasEl._tdSpineObserver.observe(tdSideScroller);
+        }
+      }
+    } catch (_) { /* best-effort — a failed observer just leaves the rail
+                     at its CSS default (height 0 = hidden) */ }
+  }
+
+  // Defer heavy init (localStorage reads, draft restoration, preset loading)
+  // so the page renders first without freezing.
+  setTimeout(function () {
+    // Always exactly one selected chip per When group, derived read-only
+    // from state (NOW for a fresh plan; the matching preset or CUSTOM for
+    // a restored draft — tdSetStartSegment would clobber a restored
+    // startDate, so the chips are synced without mutating state here).
+    if (state) {
+      tdSyncWhenChips(canvasEl);
+      tdRefreshWhenSummary(canvasEl);
+    }
+
+    // Recreate extra destination pills from a restored draft.
+    if (state && state.destinations && state.destinations.length > 0) {
+      var savedDests = state.destinations.slice();
+      state.destinations = [];
+      for (var di = 0; di < savedDests.length; di++) {
+        tdAddExtraDestination(canvasEl);
+      }
+      // Restore the original values (tdAddExtraDestination pushes empty strings).
+      state.destinations = savedDests;
+      tdRenderLocationPills(canvasEl, state);
+    }
+
+    // Recompute completion state + reflect it in the strip + CREATE button.
+    tdRefreshCompletion(canvasEl, state);
+
+    // Filter presets to hide activity-specific ones when the activity is off.
+    tdFilterPresets(canvasEl);
+
+    // Populate suggested AI trip chips in the presets banner.
+    tdRenderSuggestedPresets(canvasEl);
+
+    // Wire the presets banner collapse/expand toggle.
+    var presetToggle = canvasEl.querySelector('#td-presets-toggle');
+    if (presetToggle) {
+      presetToggle.addEventListener('click', function () { tdTogglePresetsBanner(canvasEl); });
+      presetToggle.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tdTogglePresetsBanner(canvasEl); }
+      });
+    }
+    // User request: info popover on quick preset chips. Hover/focus any chip
+    // carrying [data-preset-info] → show a floating card with destination,
+    // km, duration, activity, crew + the trip name it will generate.
+    tdWirePresetPopovers(canvasEl);
+    // Whole-component toggle (collapsed only): when the banner is collapsed,
+    // tapping ANYWHERE on the card — padding and gaps included — re-expands
+    // it. Exclusions: the header row (owns its own clicks), the Next-step
+    // callout (status text pointing at the sections, not a toggle) and ANY
+    // button — a preset-chip click already collapses the banner synchronously
+    // in the pick flow, and the bubbled event must not re-expand it.
+    var presetBanner = canvasEl.querySelector('#td-presets-banner');
+    if (presetBanner) {
+      presetBanner.addEventListener('click', function (e) {
+        if (!presetBanner.classList.contains('collapsed')) return;
+        if (e.target && e.target.closest && e.target.closest('button, #td-presets-toggle, #td-next-step')) return;
+        tdTogglePresetsBanner(canvasEl);
+      });
+    }
+
+    // Fresh plan: the Quick Presets banner IS the starting-point gate —
+    // keep it expanded so the choices (preset / custom / surprise me) are
+    // visible (ignore any persisted collapsed state). A restored draft
+    // keeps the persisted banner preference.
+    var hasDraftContent = false;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var rawDraft = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
+        if (rawDraft) {
+          var parsedDraft = JSON.parse(rawDraft);
+          if (parsedDraft && (parsedDraft.destination || parsedDraft.origin || parsedDraft.activity || parsedDraft.notes || (typeof parsedDraft.distance === 'number' && parsedDraft.distance > 0) || tdHasFormContent(parsedDraft))) {
+            hasDraftContent = true;
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (hasFormContent || hasDraftContent || tdHasFormContent(tdGetState())) {
+      tdRestorePresetsBannerState(canvasEl);
+    } else {
+      tdSetPresetsBanner(canvasEl, false);
+      // Entry attention: on a fresh plan the Quick Presets banner IS the
+      // starting-point gate — pulse it once the expand transition settles
+      // so the user's eye lands on the choices. No scroll (fresh mounts at
+      // the top; the Reset path keeps its scroll-to-top via the default).
+      var flashDelay = (typeof window !== 'undefined' && typeof window.TD_PRESETS_ENTRY_FLASH_DELAY_MS === 'number')
+        ? window.TD_PRESETS_ENTRY_FLASH_DELAY_MS
+        : (typeof globalThis !== 'undefined' && typeof globalThis.TD_PRESETS_ENTRY_FLASH_DELAY_MS === 'number'
+            ? globalThis.TD_PRESETS_ENTRY_FLASH_DELAY_MS
+            : (typeof TD_PRESETS_ENTRY_FLASH_DELAY_MS !== 'undefined' ? TD_PRESETS_ENTRY_FLASH_DELAY_MS : 450));
+      canvasEl._tdEntryFlashTimer = setTimeout(function () {
+        canvasEl._tdEntryFlashTimer = null;
+        tdFlashPresetsBanner(canvasEl, { scroll: false });
+      }, flashDelay);
+      // The '👇 Start here' overlay floats above the banner while the gate
+      // is active; auto-dismiss it after a few seconds (Reset re-arms).
+      tdArmGateHintDismiss(canvasEl);
+    }
+
+    // Last-preset auto-restore removed (user request): the designer always
+    // starts blank. Clear the stale key from older sessions so it can't be
+    // mistaken for live state.
+    try { if (typeof localStorage !== 'undefined') { localStorage.removeItem('td_last_preset'); } } catch (_) {}
+
+    // Preset-first: a fresh plan keeps the compact roadmap — every section
+    // stays collapsed until the user picks a starting point (Custom expands
+    // all; a preset/Surprise reveals only the still-missing required
+    // sections). Drafts already expanded synchronously in tdSetStartingPoint
+    // at mount, so nothing re-expands here.
+
+    // Refresh inspector (handles canvas-side map + env preview)
+    tdScheduleInspectorRefresh(canvasEl);
+  }, 0);
+};
+
+globalThis.globalUnmountTripDesignerView = function globalUnmountTripDesignerView(canvasEl) {
+  if (!canvasEl) return;
+  // Stop the departure countdown ticker (browser-only interval).
+  tdStopDepartureTicker();
+  // Release the canonical location picker instance (rescues the shared map
+  // modal) if the drawer is open when the view unmounts.
+  if (_tdPickerApi && typeof _tdPickerApi.destroy === 'function') {
+    try { _tdPickerApi.destroy(); } catch (_) {}
+    globalThis._tdPickerApi = null;
+  }
+  // Unsubscribe state change listener.
+  if (canvasEl._tdStateUnsub) {
+    try { canvasEl._tdStateUnsub(); } catch (_) {}
+    canvasEl._tdStateUnsub = null;
+  }
+  // Release the roadmap-spine ResizeObserver so it can't fire against a
+  // torn-down view.
+  if (canvasEl._tdSpineObserver) {
+    try { canvasEl._tdSpineObserver.disconnect(); } catch (_) {}
+    canvasEl._tdSpineObserver = null;
+  }
+  // Clear the pending entry-attention timer — a stray flash must never
+  // fire against a torn-down view (or a different one).
+  if (canvasEl._tdEntryFlashTimer) {
+    try { clearTimeout(canvasEl._tdEntryFlashTimer); } catch (_) {}
+    canvasEl._tdEntryFlashTimer = null;
+  }
+  // Clear the pending gate-hint auto-dismiss timer — a stray dismissal
+  // must never fire against a torn-down view (or a different one).
+  if (canvasEl._tdGateHintTimer) {
+    try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
+    canvasEl._tdGateHintTimer = null;
+  }
+  // Clear pending section-toggle settle timers — a stray scroll restore
+  // must never fire against a torn-down view (or a different one).
+  var toggleSections = canvasEl.querySelectorAll('.td-form-section');
+  for (var ts = 0; ts < toggleSections.length; ts++) {
+    if (toggleSections[ts] && toggleSections[ts]._tdToggleTimer) {
+      try { clearTimeout(toggleSections[ts]._tdToggleTimer); } catch (_) {}
+      toggleSections[ts]._tdToggleTimer = null;
+    }
+  }
+  // Release the plugin re-sync hooks (storage listener + globalApplyPlugins
+  // wrap) so they can't fire against a torn-down view.
+  if (canvasEl._tdPluginStorageListener && typeof window !== 'undefined') {
+    try { window.removeEventListener('storage', canvasEl._tdPluginStorageListener); } catch (_) {}
+    canvasEl._tdPluginStorageListener = null;
+  }
+  if (canvasEl._tdApplyPluginsWrap && typeof window !== 'undefined') {
+    try {
+      if (window.globalApplyPlugins === canvasEl._tdApplyPluginsWrap.wrapped) {
+        window.globalApplyPlugins = canvasEl._tdApplyPluginsWrap.original;
+      }
+    } catch (_) {}
+    canvasEl._tdApplyPluginsWrap = null;
+  }
+  // Release the popover dismissal document listeners.
+  tdUnwireRangePicker(canvasEl);
+  canvasEl.innerHTML = '';
+  // T.8/T.9: destroy Leaflet map instances before clearing DOM.
+  try {
+    var mapContainers = canvasEl.querySelectorAll(".td-insp-map");
+    for (var mi = 0; mi < mapContainers.length; mi++) {
+      if (mapContainers[mi]._leafletMap) {
+        mapContainers[mi]._leafletMap.remove();
+        mapContainers[mi]._leafletMap = null;
+        mapContainers[mi]._leafletMarker = null;
+      }
+    }
+    // Loaded-route host map (canvas-side real preview) lives on the host
+    // element, not the .td-insp-map container — destroy it too.
+    var routeHost = canvasEl.querySelector('#td-canvas-leaflet-host');
+    if (routeHost && routeHost._tdLeafletMap) {
+      routeHost._tdLeafletMap.remove();
+      routeHost._tdLeafletMap = null;
+      routeHost._tdLeafletPolyline = null;
+      routeHost._tdLeafletMarkers = null;
+    }
+  } catch (_) {}
+  // P3.2: Close the inspector when the view unmounts.
+  tdInspectorClose();
+  // Restore the left sidebar rail.
+  var shellRail = document.getElementById('shell-rail');
+  if (shellRail) shellRail.style.display = '';
+  // Clear shared state via the store (resets _raw, drops stale Proxy).
+  try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
+};
+
+if (typeof window !== 'undefined') {
+  window.__tdDesignerDraftKey = DESIGNER_DRAFT_KEY;
+}
+
+if (typeof window !== 'undefined') {
+  window.tdFixPastStart = tdFixPastStart;
+}
+
+if (typeof window !== 'undefined') {
+  window.tdFormatDuration = tdFormatDuration;
+  window.tdFormatLocation = tdFormatLocation;
+}
+
+if (typeof window !== 'undefined') {
+  // Expose the mount contract on window for the shell bootstrap + tests.
+  window.globalMountTripDesignerView = globalMountTripDesignerView;
+  window.globalUnmountTripDesignerView = globalUnmountTripDesignerView;
+  window.globalApplyTripDesignerI18n = tdApplyI18n;
+  window.__tripDesignerReady = true;
+
+  // T.12 — Public API surface for the canvas-header Reset CTA. Other
+  // callers (shell menus, settings, journal "start fresh" actions) can
+  // invoke window.TripDesignerView.resetDraft(canvasEl) without going
+  // through the 2-step confirm UX.
+  if (typeof window.TripDesignerView !== 'object' || window.TripDesignerView === null) {
+    window.TripDesignerView = {};
+  }
+  window.TripDesignerView.resetDraft = resetDraft;
+  // T.12b — Custom activity definition (user preference): persists across
+  // Reset/new trips; only editable via the ✏️ Custom pack panel.
+  window.TripDesignerView.renderCustomActivityOpt = tdRenderCustomActivityOpt;
+  window.TripDesignerView.applyCustomActivity = tdApplyCustomActivity;
+
+  // Environment Preview helpers (v2 Conditions card) — exposed on window
+  // so the generated bundle can call them from classic script context.
+  window.tdRefreshEnvironmentPreview = tdRefreshEnvironmentPreview;
+  window.tdEnvRenderDayStrip = tdEnvRenderDayStrip;
+  window.tdEnvRenderBestTimes = tdEnvRenderBestTimes;
+  window.tdEnvRenderFreshness = tdEnvRenderFreshness;
+  window.tdEnvRenderLocationSelector = tdEnvRenderLocationSelector;
+  window.tdEnvRenderRisks = tdEnvRenderRisks;
+  window.tdWireEnvRefresh = tdWireEnvRefresh;
+  window.tdEnvComputeBestTimes = tdEnvComputeBestTimes;
+  window.tdEnvGradeValue = tdEnvGradeValue;
+  window.tdEnvDeriveRisks = tdEnvDeriveRisks;
+  window.tdEnvPreviewDate = tdEnvPreviewDate;
+  window.tdEnvSelectedLocKey = tdEnvSelectedLocKey;
+  window.tdEnvSelectedLocLabel = tdEnvSelectedLocLabel;
+  window.tdEnvLocPayload = tdEnvLocPayload;
+  window.tdEnvLocOptions = tdEnvLocOptions;
+  window.tdEnvHasForecastFor = tdEnvHasForecastFor;
+  window.tdComputeSunTimes = tdComputeSunTimes;
+  window.tdRemainingDaylightMinutes = tdRemainingDaylightMinutes;
+  window.tdFormatRemainingDaylight = tdFormatRemainingDaylight;
+  window.tdDarknessRemainingMinutes = tdDarknessRemainingMinutes;
+  window.tdFormatDarknessRemaining = tdFormatDarknessRemaining;
+  window.tdWeatherLive = tdWeatherLive;
+  window.tdResolveDemoWeather = tdResolveDemoWeather;
+  window.tdI18nText = tdI18nText;
+  window.tdRefreshWhenSummary = tdRefreshWhenSummary;
+  window.tdFixPastStart = tdFixPastStart;
+
+  // Reusable Conditions Preview component (window bridge): the full
+  // designer Conditions Preview card, mounted into any slot. Used by the
+  // Briefing panel (replaces its compact Start Conditions card) and by the
+  // designer itself. The card is a clone of ENVIRONMENT_PREVIEW_TEMPLATE
+  // with surface-unique IDs so a briefing instance never collides with the
+  // designer's #td-canvas-env card in the same document. Collapse state
+  // persists under the briefing's canonical td_br_conditions_visible key.
+  window.ConditionsPreview = {
+    BR_CONDITIONS_KEY: 'td_br_conditions_visible',
+    /** Read the trip draft the briefing panel uses (same localStorage key). */
+    _readDraft: function () {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return null;
+        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        if (!raw) return null;
+        var d = JSON.parse(raw);
+        return (d && typeof d === 'object') ? d : null;
+      } catch (_) { return null; }
+    },
+    /** Map the briefing draft + stored coords onto the designer state shape
+     *  the render pipeline consumes (origin/start/destination + coords). */
+    _deriveState: function () {
+      // Prefer the live designer state when the designer is mounted (same
+      // trip — the briefing and designer share the draft), else derive from
+      // the draft + stored coords so the card still renders standalone.
+      if (typeof window !== 'undefined' && typeof window.tdGetState === 'function') {
+        try {
+          var live = window.tdGetState();
+          if (live && live.origin) return live;
+        } catch (_) { /* fall through */ }
+      }
+      var d = this._readDraft() || {};
+      var st = {
+        origin: d.origin || null,
+        originName: d.originName || d.origin || null,
+        originLat: (typeof d.originLat === 'number') ? d.originLat : null,
+        originLon: (typeof d.originLon === 'number') ? d.originLon : null,
+        originObj: (d.originObj && typeof d.originObj.lat === 'number') ? d.originObj : null,
+        destination: d.destination || null,
+        destinationName: d.destinationName || d.destination || null,
+        destinationLat: (typeof d.destinationLat === 'number') ? d.destinationLat : null,
+        destinationLon: (typeof d.destinationLon === 'number') ? d.destinationLon : null,
+        startDate: d.startDate || null,
+        durationDays: (typeof d.durationDays === 'number') ? d.durationDays : null,
+        envForecastLoc: d.envForecastLoc || null,
+      };
+      // Fall back to stored home coords when the draft has no origin coords.
+      if ((st.originLat == null || st.originLon == null) && typeof window !== 'undefined' && window.localStorage) {
+        try {
+          var raw = window.localStorage.getItem('user_location_coords');
+          var c = raw ? JSON.parse(raw) : null;
+          if (c && typeof c.lat === 'number' && typeof c.lon === 'number' && !st.originLat && !st.originLon) {
+            st.originLat = c.lat; st.originLon = c.lon;
+          }
+        } catch (_) {}
+      }
+      return st;
+    },
+    /** Mount (or re-render) the full Conditions Preview into slotEl. */
+    mount: function (slotEl, opts) {
+      if (!slotEl || typeof slotEl.querySelector !== 'function') return null;
+      opts = opts || {};
+      var state = opts.state || this._deriveState();
+      if (!state || !state.origin) return null;
+
+      var card = null;
+      try {
+        if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+          var host = document.createElement('div');
+          host.innerHTML = ENVIRONMENT_PREVIEW_TEMPLATE;
+          card = host.firstElementChild;
+        }
+      } catch (_) { /* fall through */ }
+      if (!card) return null;
+
+      // Surface-unique IDs so a mounted card never collides with the
+      // designer's #td-canvas-env (or another surface's card) in the same
+      // document. Callers pass opts.uid (e.g. the Forecast Full panel uses
+      // 'td-forecast-env'); the briefing default keeps existing behavior.
+      var uid = opts.uid || 'td-briefing-env';
+      card.id = uid;
+      var toggleHdr = card.querySelector('#td-env-head-toggle');
+      if (toggleHdr) toggleHdr.setAttribute('aria-controls', 'td-env-content');
+
+      var oldCard = slotEl.querySelector('.td-canvas-env-card, #td-canvas-env, [data-conditions-preview]');
+      if (oldCard && oldCard.parentNode) oldCard.parentNode.replaceChild(card, oldCard);
+      else slotEl.appendChild(card);
+
+      // Full render pipeline — the same card-parameterized seam the
+      // designer uses; renders sun, weather, freshness, best times, risks.
+      var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;
+      tdRefreshEnvironmentPreview(canvasRoot, state, card);
+      tdWireEnvRefresh(card);
+
+      // Persisted collapse state (briefing's canonical key): a previously
+      // collapsed card stays collapsed across refreshes.
+      var collapsed = false;
+      try {
+        collapsed = (typeof window !== 'undefined' && window.localStorage &&
+          window.localStorage.getItem(this.BR_CONDITIONS_KEY) === '0');
+      } catch (_) {}
+      if (collapsed && card.classList && !card.classList.contains('collapsed')) tdToggleEnvCard(card);
+      else if (!collapsed && card.classList && card.classList.contains('collapsed')) tdToggleEnvCard(card);
+      return card;
+    },
+  };
+
+  // P2.10 PR-N: Trip Designer no longer hijacks the canvas slot. DashboardView
+  // is the sole canvas owner. TripDesignerView listens for shellMode.onChange
+  // ('designing') and mounts its content into #shell-canvas when that mode
+  // fires (mirrors the ActiveTripView 'deployed' pattern). When mode changes
+  // away from 'designing', the canvas + inspector are cleared.
+  if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
+    try {
+      window.globalShellMode.onChange(function (mode) {
+        if (mode === 'designing') {
+          var canvasEl = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
+          if (canvasEl) globalMountTripDesignerView(canvasEl);
+        } else {
+            tdInspectorClose();
+            var canvasClear = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
+            if (canvasClear) canvasClear.innerHTML = '';
+            // Fresh-entry guarantee (user request): leaving the designer
+            // resets the in-memory form state so the next visit starts
+            // blank — the previous trip's values must not reappear like a
+            // restored draft. Deliberate Resume (DashboardView populates
+            // the singleton before mount) is unaffected. Draft auto-save
+            // is disabled, so nothing is lost by this reset.
+            try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
+            // P2.10: re-mount DashboardView when transitioning back to
+            // dashboard mode. DashboardView only fires via the registry
+            // at boot; without this explicit re-mount the canvas stays
+            // blank after the Trip Designer is dismissed.
+            if (mode === 'dashboard' && canvasClear && typeof window !== 'undefined' &&
+                typeof window.globalMountDashboardView === 'function') {
+              try { window.globalMountDashboardView(canvasClear); } catch (_) {}
+            }
+
+        }
+      });
+    } catch (_) { /* best-effort */ }
+  }
+}

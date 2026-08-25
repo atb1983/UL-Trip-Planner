@@ -1,32 +1,17 @@
-/**
- * TripDesignerView templates.
- * All HTML template strings extracted from TripDesignerView.mjs.
+/* state.mjs — TripDesigner shared state (single source of truth).
+ * Every file-scope declaration from the former monolith is attached to
+ * globalThis. Decomposed modules read it via bare names (which resolve to the
+ * global object in both the test bundler and real ES modules) and write via
+ * globalThis.X. No local bindings => no cross-module divergence.
  */
-
-// Canonical hero-chips row: the shared TripSummaryChips template (location ·
-// activity · crew · start · duration — same order as the form sections
-// Where → What → Who → When). CHIP_TEMPLATE is consumed at module-eval time,
-// so TripSummaryChips.mjs must load BEFORE this view (index-shell include
-// contract). The static fallback keeps the sandbox / a broken include order
-// from crashing the designer (identical markup, so syncChips still works).
-export const TD_HERO_CHIPS_MARKUP =
-  (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
+globalThis.TD_HERO_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
     ? window.TripSummaryChips.CHIP_TEMPLATE
     : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt"></span></span>';
-
-// Canonical hero completion ring: the shared HeroRing component (SVG +
-// dashoffset, .hr-* styles from _hero-ring.css). HeroRing.mjs must load
-// BEFORE this view (index-shell include contract); the static fallback
-// below keeps the sandbox / a broken include order from crashing the
-// designer (identical structure, same #td-hero-ring* ids, so the legacy
-// tdRefreshCompletion sync still works). idPrefix keeps the ids the tests
-// and sync code rely on.
-export const TD_HERO_RING_MARKUP =
-  (typeof window !== 'undefined' && window.HeroRing && window.HeroRing.html)
+globalThis.TD_HERO_RING_MARKUP = (typeof window !== 'undefined' && window.HeroRing && window.HeroRing.html)
     ? window.HeroRing.html({
         idPrefix: 'td-hero-ring', value: 0, total: 5, label: 'required',
         ariaLabel: 'Completion progress', title: '0 of 5 required fields complete'
@@ -39,12 +24,7 @@ export const TD_HERO_RING_MARKUP =
         '<div class="hr-num" id="td-hero-ring-num">0<span class="hr-total">/5</span></div>' +
         '<div class="hr-label">required</div>' +
       '</div>';
-
-// Designer card header — title + quick-actions + status strip + presets.
-// The status strip chips carry `data-field` so the mount() can flip
-// `.complete`/`.incomplete` as the form fills. `td-progress` width is set
-// from the completion count at mount + on every state change.
-export const HEADER_TEMPLATE = `
+globalThis.HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
   <div class="row1">
     <div class="peak hero-icon hero-icon--lg" aria-hidden="true"><img class="td-peak-img" src="assets/world robot.svg" alt="" draggable="false"></div>
@@ -78,11 +58,7 @@ export const HEADER_TEMPLATE = `
   </div>
 </section>
 `;
-
-// Presets banner — collapsible header + horizontal-scroll chip strip below the hero card.
-// The header shows "⚡ Quick Presets" + a toggle button (▾) that collapses/expands
-// the chip row. State is persisted to localStorage.
-export const PRESETS_BANNER_TEMPLATE = `
+globalThis.PRESETS_BANNER_TEMPLATE = `
 <section class="presets-banner" aria-label="Quick trip presets" id="td-presets-banner">
   <div class="presets-banner-h" id="td-presets-toggle" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle quick presets">
     <span class="presets-banner-title">⚡ Quick Presets</span>
@@ -106,145 +82,141 @@ export const PRESETS_BANNER_TEMPLATE = `
     <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" data-preset-info="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
       <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
-      <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>
-    </button>
-        <span class="td-presets-sep" aria-hidden="true" id="td-suggested-sep"></span>
-        <div class="td-suggested" id="td-suggested-presets"></div>
+      <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>        </button>
+          <span class="td-presets-sep" aria-hidden="true" id="td-suggested-sep"></span>
+          <div class="td-suggested" id="td-suggested-presets"></div>
+      </div>
+      <!-- Next-step callout — appears once a starting point is picked and
+           required sections are still missing, so the handoff from "picked
+           a preset" to "fill the highlighted sections" is explicit. Hidden
+           on a fresh roadmap / Reset; tdRefreshNextStep populates it. -->
+      <div class="td-next-step" id="td-next-step" role="status" hidden>
+        <span class="td-next-step-ico" aria-hidden="true">⬇</span>
+        <span class="td-next-step-text" id="td-next-step-text" data-bind="next-step-text"></span>
+        <span class="td-next-step-arrow" aria-hidden="true">▾</span>
+      </div>
+    </section>
+    `;
+globalThis.TD_PRESETS_FLASH_MS = 3600;
+globalThis.TD_GATE_HINT_DISMISS_MS = 4800;
+globalThis.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 450;
+globalThis.WHERE_TEMPLATE = `
+  <section class="td-form-section collapsed" role="region" aria-labelledby="td-where-title" id="td-sec-where">
+    <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
+      <span class="num">1</span>
+      <span class="title" id="td-where-title" data-i18n="designer.where.title">Where</span>
+      <span class="sec-sub-label">— Start & End point</span>
+      <span class="td-sec-peek" data-peek="where"></span>
+      <span class="badge" data-badge="where">✓ Set</span>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
-    <!-- Next-step callout — appears once a starting point is picked and
-         required sections are still missing, so the handoff from "picked
-         a preset" to "fill the highlighted sections" is explicit. Hidden
-         on a fresh roadmap / Reset; tdRefreshNextStep populates it. -->
-    <div class="td-next-step" id="td-next-step" role="status" hidden>
-      <span class="td-next-step-ico" aria-hidden="true">⬇</span>
-      <span class="td-next-step-text" id="td-next-step-text" data-bind="next-step-text"></span>
-      <span class="td-next-step-arrow" aria-hidden="true">▾</span>
+    <div class="td-section-body">
+      <!-- Route bar: loads a saved route (fills the pills chain below) or,
+           once applied, becomes an informational chip with only a ✕ clear.
+           Sits ABOVE the pills so it reads top-down: route → its chain.
+           While a route is loaded the chain is hidden — the chip carries
+           the details (start → end point · stops · km). -->
+      <div class="td-route-bar" id="td-route-bar">
+        <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false">
+          <span class="td-route-ico" aria-hidden="true">🗺️</span>
+          <span data-i18n="designer.where.loadRoute">Load a route…</span>
+          <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">fills start · stops · end</span>
+          <span class="td-pill-chevron" aria-hidden="true">▸</span>
+        </button>
+        <div class="td-route-applied" id="td-route-applied" hidden>
+          <!-- Tapping the chip re-opens the saved-routes drawer so the user
+               can SWAP routes; the ✕ sibling clears the route. The info row
+               is a real <button> (native keyboard + focus); the clear is a
+               separate sibling control (no nested-interactive violation). -->
+          <div class="td-route-applied-row">
+            <button type="button" class="td-route-applied-btn" id="td-route-applied-btn" data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route">
+              <span class="td-route-ico" aria-hidden="true">🗺️</span>
+              <span class="td-route-name" id="td-route-name"></span>
+              <span class="td-route-meta" id="td-route-meta"></span>
+              <span class="td-route-check">✓ Route</span>
+            </button>
+            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
+          </div>
+          <div class="td-route-applied-detail">
+            <!-- Non-repeating stats under the chip: activity · stops · ascent.
+                 The start → end path is NOT shown here (it duplicates the
+                 route name when the name is auto-generated from waypoints;
+                 the map card's saved-route mode carries the path). Stats
+                 are hidden when zero so the row stays compact. Separators
+                 come from .td-route-stat + .td-route-stat::before, so a
+                 hidden stat never leaves a dangling dot. -->
+            <span class="td-route-stat" id="td-route-detail-act"></span>
+            <span class="td-route-stat" id="td-route-detail-stops"></span>
+            <span class="td-route-stat" id="td-route-detail-ascent"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pills chain — hidden while a route is loaded (the chip carries it) -->
+      <div class="td-route-chain" id="td-route-chain">
+
+      <div class="td-route-pills-row">
+        <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location">
+          <span class="td-pill-ico" aria-hidden="true">📍</span>
+          <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set start point</span>
+          <!-- Pencil edit affordance (mockup pattern): hidden until the
+               pill holds a valid starting point. Mouse/touch-only visual
+               hint — aria-hidden + tabindex=-1 so it never appears as a
+               nested interactive control (the pill itself is the keyboard
+               + screen-reader control for the same action, Enter/Space). -->
+          <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point">✏️</button>
+          <!-- Chevron affordance: signals the pill opens the location picker
+               (aria-hidden — decorative, the pill is the real control). -->
+          <span class="td-pill-chevron" aria-hidden="true">▸</span>
+        </div>
+        <div class="td-route-arrow" aria-hidden="true">➔</div>
+        <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point">
+          <span class="td-pill-ico" aria-hidden="true">🏁</span>
+          <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add end point</span>
+          <!-- Destination pill pencil edit affordance (mirrors the origin
+               pill): hidden until the pill holds a value, then
+               right-aligned; tapping it re-opens the destination location
+               picker. aria-hidden + tabindex=-1 — mouse/touch-only, no
+               nested interactive control (the pill itself is the keyboard
+               + screen-reader control for the same action, Enter/Space). -->
+          <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point">✏️</button>
+          <!-- Destination clear affordance (user request): lets the user
+               remove the end point once set. Mirrors the extra-stop
+               .td-pill-remove pattern — hidden until the pill is filled,
+               then a right-aligned ✕ that clears the destination. Same
+               aria-hidden + tabindex=-1 convention as the pencil (the
+               pill itself stays the keyboard control). -->
+          <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point">✕</button>
+          <!-- Chevron affordance: signals the pill opens the location picker
+               (aria-hidden — decorative, the pill is the real control). -->
+          <span class="td-pill-chevron" aria-hidden="true">▸</span>
+        </div>
+      </div>
+      <!-- Extra stops + the Add stop trigger. The trigger opens the
+           Set-stop location picker; the stop pill only materializes once a
+           valid location is confirmed (tdSetField creates it on apply).
+           The container holds the dynamically-added stop pills; the button
+           sits below the route row so the section reads as a route
+           builder, not a two-field form. -->
+      <div class="td-extra-dests" id="td-extra-dests"></div>
+      <button type="button" class="td-add-stop-btn" id="td-add-stop" data-i18n-aria-label="designer.where.addStop">
+        <span class="td-add-stop-ico" aria-hidden="true">＋</span>
+        <span data-i18n="designer.where.addStop">Add stop</span>
+      </button>
+
+      </div><!-- /td-route-chain -->
+      <div class="td-stops-hint" data-i18n="designer.where.stopsHint">Stops go between start and end point.</div>
+
+      <!-- Hidden inputs for backward JS compat with tdSetField etc. -->
+      <input type="hidden" id="td-origin" data-field="origin">
+      <input type="hidden" id="td-dest" data-field="destination">
     </div>
   </section>
   `;
-
-// Section 1 — Where (origin + destination pills).
-// Hidden inputs mirror pill values so tdSetField's querySelector path works.
-export const WHERE_TEMPLATE = `
-<section class="td-form-section collapsed" role="region" aria-labelledby="td-where-title" id="td-sec-where">
-  <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
-    <span class="num">1</span>
-    <span class="title" id="td-where-title" data-i18n="designer.where.title">Where</span>
-    <span class="sec-sub-label">— Start & End point</span>
-    <span class="td-sec-peek" data-peek="where"></span>
-    <span class="badge" data-badge="where">✓ Set</span>
-    <span class="td-sec-chevron" aria-hidden="true">▾</span>
-  </div>
-  <div class="td-section-body">
-    <!-- Route bar: loads a saved route (fills the pills chain below) or,
-         once applied, becomes an informational chip with only a ✕ clear.
-         Sits ABOVE the pills so it reads top-down: route → its chain.
-         While a route is loaded the chain is hidden — the chip carries
-         the details (start → end point · stops · km). -->
-    <div class="td-route-bar" id="td-route-bar">
-      <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false">
-        <span class="td-route-ico" aria-hidden="true">🗺️</span>
-        <span data-i18n="designer.where.loadRoute">Load a route…</span>
-        <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">fills start · stops · end</span>
-        <span class="td-pill-chevron" aria-hidden="true">▸</span>
-      </button>
-      <div class="td-route-applied" id="td-route-applied" hidden>
-        <!-- Tapping the chip re-opens the saved-routes drawer so the user
-             can SWAP routes; the ✕ sibling clears the route. The info row
-             is a real <button> (native keyboard + focus); the clear is a
-             separate sibling control (no nested-interactive violation). -->
-        <div class="td-route-applied-row">
-          <button type="button" class="td-route-applied-btn" id="td-route-applied-btn" data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route">
-            <span class="td-route-ico" aria-hidden="true">🗺️</span>
-            <span class="td-route-name" id="td-route-name"></span>
-            <span class="td-route-meta" id="td-route-meta"></span>
-            <span class="td-route-check">✓ Route</span>
-          </button>
-          <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
-        </div>
-        <div class="td-route-applied-detail">
-          <!-- Non-repeating stats under the chip: activity · stops · ascent.
-               The start → end path is NOT shown here (it duplicates the
-               route name when the name is auto-generated from waypoints;
-               the map card's saved-route mode carries the path). Stats
-               are hidden when zero so the row stays compact. Separators
-               come from .td-route-stat + .td-route-stat::before, so a
-               hidden stat never leaves a dangling dot. -->
-          <span class="td-route-stat" id="td-route-detail-act"></span>
-          <span class="td-route-stat" id="td-route-detail-stops"></span>
-          <span class="td-route-stat" id="td-route-detail-ascent"></span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pills chain — hidden while a route is loaded (the chip carries it) -->
-    <div class="td-route-chain" id="td-route-chain">
-
-    <div class="td-route-pills-row">
-      <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location">
-        <span class="td-pill-ico" aria-hidden="true">📍</span>
-        <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set start point</span>
-        <!-- Pencil edit affordance (mockup pattern): hidden until the
-             pill holds a valid starting point. Mouse/touch-only visual
-             hint — aria-hidden + tabindex=-1 so it never appears as a
-             nested interactive control (the pill itself is the keyboard
-             + screen-reader control for the same action, Enter/Space). -->
-        <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point">✏️</button>
-        <!-- Chevron affordance: signals the pill opens the location picker
-             (aria-hidden — decorative, the pill is the real control). -->
-        <span class="td-pill-chevron" aria-hidden="true">▸</span>
-      </div>
-      <div class="td-route-arrow" aria-hidden="true">➔</div>
-      <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point">
-        <span class="td-pill-ico" aria-hidden="true">🏁</span>
-        <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add end point</span>
-        <!-- Destination pill pencil edit affordance (mirrors the origin
-             pill): hidden until the pill holds a value, then
-             right-aligned; tapping it re-opens the destination location
-             picker. aria-hidden + tabindex=-1 — mouse/touch-only, no
-             nested interactive control (the pill itself is the keyboard
-             + screen-reader control for the same action, Enter/Space). -->
-        <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point">✏️</button>
-        <!-- Destination clear affordance (user request): lets the user
-             remove the end point once set. Mirrors the extra-stop
-             .td-pill-remove pattern — hidden until the pill is filled,
-             then a right-aligned ✕ that clears the destination. Same
-             aria-hidden + tabindex=-1 convention as the pencil (the
-             pill itself stays the keyboard control). -->
-        <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point">✕</button>
-        <!-- Chevron affordance: signals the pill opens the location picker
-             (aria-hidden — decorative, the pill is the real control). -->
-        <span class="td-pill-chevron" aria-hidden="true">▸</span>
-      </div>
-    </div>
-    <!-- Extra stops + the Add stop trigger. The trigger opens the
-         Set-stop location picker; the stop pill only materializes once a
-         valid location is confirmed (tdSetField creates it on apply).
-         The container holds the dynamically-added stop pills; the button
-         sits below the route row so the section reads as a route
-         builder, not a two-field form. -->
-    <div class="td-extra-dests" id="td-extra-dests"></div>
-    <button type="button" class="td-add-stop-btn" id="td-add-stop" data-i18n-aria-label="designer.where.addStop">
-      <span class="td-add-stop-ico" aria-hidden="true">＋</span>
-      <span data-i18n="designer.where.addStop">Add stop</span>
-    </button>
-
-    </div><!-- /td-route-chain -->
-    <div class="td-stops-hint" data-i18n="designer.where.stopsHint">Stops go between start and end point.</div>
-
-    <!-- Hidden inputs for backward JS compat with tdSetField etc. -->
-    <input type="hidden" id="td-origin" data-field="origin">
-    <input type="hidden" id="td-dest" data-field="destination">
-  </div>
-</section>
-`;
-
-// Section 2 — What (activity, intensity derived).
-export const WHAT_TEMPLATE = `
+globalThis.WHAT_TEMPLATE = `
 <section class="td-form-section collapsed" role="region" aria-labelledby="td-what-title" id="td-sec-what">
   <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
-    <span class="num">2</span>
-    <span class="title" id="td-what-title" data-i18n="designer.what.title">What</span>
+    <span class="num">2</span>      <span class="title" id="td-what-title" data-i18n="designer.what.title">What</span>
       <span class="sec-sub-label" data-i18n="designer.what.activityLabel">— Activity & Intensity</span>
       <span class="td-sec-peek" data-peek="what"></span>
       <span class="badge" data-badge="what">✓ Set</span>
@@ -274,13 +246,10 @@ export const WHAT_TEMPLATE = `
   </div>
 </section>
 `;
-
-// Section 3 — Who (Adventure Crew list of avatars).
-export const WHO_TEMPLATE = `
+globalThis.WHO_TEMPLATE = `
 <section class="td-form-section collapsed" role="region" aria-labelledby="td-who-title" id="td-sec-who">
   <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
-    <span class="num">3</span>
-    <span class="title" id="td-who-title" data-i18n="designer.who.title">Who</span>
+    <span class="num">3</span>      <span class="title" id="td-who-title" data-i18n="designer.who.title">Who</span>
       <span class="sec-sub-label" data-i18n="designer.what.crewLabel">— Adventure Crew</span>
       <span class="td-sec-peek" data-peek="who"></span>
       <span class="badge" data-badge="who">✓ Set</span>
@@ -294,116 +263,102 @@ export const WHO_TEMPLATE = `
   </div>
 </section>
 `;
-
-// Section 4 — When (start segments + duration presets + detail panel).
-export const WHEN_TEMPLATE = `
-<section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
-  <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
-    <span class="num">4</span>
-    <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
-    <span class="sec-sub-label">— Date & Duration</span>
-    <span class="td-sec-peek" data-peek="when"></span>
-    <span class="badge" data-badge="when">✓ Set</span>
-    <span class="td-sec-chevron" aria-hidden="true">▾</span>
-  </div>
-  <div class="td-section-body">
-    <div class="td-when-group">
-      <div class="td-when-group-label">Trip Start</div>
-      <div class="td-when-segments" role="group" aria-label="Quick start">
-        <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.start">🪄</button>
-        <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ SOON</button>
-        <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
-        <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
-        <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false">📅 +2d</button>
-      </div>
+globalThis.WHEN_TEMPLATE = `
+  <section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
+    <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
+      <span class="num">4</span>
+      <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
+      <span class="sec-sub-label">— Date & Duration</span>
+      <span class="td-sec-peek" data-peek="when"></span>
+      <span class="badge" data-badge="when">✓ Set</span>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
-    <div class="td-when-group">
-      <div class="td-when-group-label">Trip Duration</div>
-      <div class="td-when-segments" role="group" aria-label="Quick duration">
-        <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.duration">🪄</button>
-        <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false">⚡ Quick (2-3h)</button>
-        <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
-        <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ 2-Day</button>
-        <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
-      </div>
-    </div>
-    <!-- Start/End range pill — the canonical TripRangePicker (7-day
-         dual-handle timeline, mockup section 7) replaces the two ⚙️
-         CUSTOM chips: one control sets BOTH start AND duration. -->
-    <div class="td-when-range-row">
-      <button type="button" class="td-when-chip td-when-range-pill" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false">
-        <span class="td-when-range-ico" data-i18n="designer.when.custom">CUSTOM</span>
-        <span class="td-when-range-val" id="td-range-val">Start & End</span>
-        <span class="td-pill-chevron" aria-hidden="true">▾</span>
-      </button>
-    </div>
-    <div class="td-inline-picker" id="td-inline-range-picker" role="dialog" aria-label="Start & End" hidden>
-      <div id="td-inline-range-host"></div>
-    </div>
-    <!-- Recommended-start/duration tooltip: explains the safest-departure
-         reasoning (sunrise/sunset + weather) for the 🛡️ chips. Positioned
-         via JS near the hovered/focused chip (position: fixed). -->
-    <div class="td-when-rec-tip" id="td-when-rec-tip" role="tooltip" hidden></div>
-  </div>
-</section>
-`;
-
-// Section 5 — Details (optional: trip name + distance + notes).
-// Collapsed by default. Name + distance sit in a compact 2-col grid;
-// notes span the full width below. IDs are stable (td-trip-name /
-// td-distance-* / td-notes) so tdWireDetails + preset fill paths work.
-export const DETAILS_TEMPLATE = `
-<section class="td-form-section collapsed" role="region" aria-labelledby="td-details-title" id="td-sec-details">
-  <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
-    <span class="num">5</span>
-    <span class="title" id="td-details-title" data-i18n="designer.details.title">Details</span>
-    <span class="sec-sub-label">— Optional</span>
-    <span class="td-sec-peek" data-peek="details"></span>
-    <span class="badge" data-badge="details">✓ Set</span>
-    <span class="td-sec-chevron" aria-hidden="true">▾</span>
-  </div>
-  <div class="td-section-body">
-    <div class="td-details-grid">
-      <div class="td-details-group">
-        <label class="td-field-label" for="td-trip-name" data-i18n="designer.details.name">Trip Name</label>
-        <div class="td-input-wrap">
-          <span class="td-input-icon" aria-hidden="true">📛</span>
-          <input type="text" id="td-trip-name" class="td-form-input" placeholder="e.g. Summer Sierra Trek" autocomplete="off" maxlength="60" />
+    <div class="td-section-body">
+      <div class="td-when-group">
+        <div class="td-when-group-label">Trip Start</div>
+        <div class="td-when-segments" role="group" aria-label="Quick start">
+          <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.start">🪄</button>
+          <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ SOON</button>
+          <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
+          <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
+          <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false">📅 +2d</button>
         </div>
       </div>
-      <div class="td-details-group">
-        <label class="td-field-label" data-i18n="designer.details.distance">Distance</label>
-        <!-- Compact pill → popover with the canonical TripDistancePicker
-             (mockup pattern, same as the 📐 Start & End range pill). -->
-        <button type="button" class="td-detail-pill" id="td-distance-pill"
-                aria-haspopup="dialog" aria-expanded="false">
-          <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
-          <span class="td-detail-pill-val" id="td-distance-pill-val">No distance set</span>
+      <div class="td-when-group">
+        <div class="td-when-group-label">Trip Duration</div>
+        <div class="td-when-segments" role="group" aria-label="Quick duration">
+          <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.duration">🪄</button>
+          <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false">⚡ Quick (2-3h)</button>
+          <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
+          <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ 2-Day</button>
+          <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
+        </div>
+      </div>
+      <!-- Start/End range pill — the canonical TripRangePicker (7-day
+           dual-handle timeline, mockup section 7) replaces the two ⚙️
+           CUSTOM chips: one control sets BOTH start AND duration. -->
+      <div class="td-when-range-row">
+        <button type="button" class="td-when-chip td-when-range-pill" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false">
+          <span class="td-when-range-ico" data-i18n="designer.when.custom">CUSTOM</span>
+          <span class="td-when-range-val" id="td-range-val">Start &amp; End</span>
           <span class="td-pill-chevron" aria-hidden="true">▾</span>
         </button>
-        <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" hidden>
-          <div id="td-inline-distance-host"></div>
+      </div>
+      <div class="td-inline-picker" id="td-inline-range-picker" role="dialog" aria-label="Start & End" hidden>
+        <div id="td-inline-range-host"></div>
+      </div>
+      <!-- Recommended-start/duration tooltip: explains the safest-departure
+           reasoning (sunrise/sunset + weather) for the 🛡️ chips. Positioned
+           via JS near the hovered/focused chip (position: fixed). -->
+      <div class="td-when-rec-tip" id="td-when-rec-tip" role="tooltip" hidden></div>
+    </div>
+  </section>
+  `;
+globalThis.DETAILS_TEMPLATE = `
+  <section class="td-form-section collapsed" role="region" aria-labelledby="td-details-title" id="td-sec-details">
+    <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
+      <span class="num">5</span>
+      <span class="title" id="td-details-title" data-i18n="designer.details.title">Details</span>
+      <span class="sec-sub-label">— Optional</span>
+      <span class="td-sec-peek" data-peek="details"></span>
+      <span class="badge" data-badge="details">✓ Set</span>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
+    </div>
+    <div class="td-section-body">
+      <div class="td-details-grid">
+        <div class="td-details-group">
+          <label class="td-field-label" for="td-trip-name" data-i18n="designer.details.name">Trip Name</label>
+          <div class="td-input-wrap">
+            <span class="td-input-icon" aria-hidden="true">📛</span>
+            <input type="text" id="td-trip-name" class="td-form-input" placeholder="e.g. Summer Sierra Trek" autocomplete="off" maxlength="60" />
+          </div>
+        </div>
+        <div class="td-details-group">
+          <label class="td-field-label" data-i18n="designer.details.distance">Distance</label>
+          <!-- Compact pill → popover with the canonical TripDistancePicker
+               (mockup pattern, same as the 📐 Start & End range pill). -->
+          <button type="button" class="td-detail-pill" id="td-distance-pill"
+                  aria-haspopup="dialog" aria-expanded="false">
+            <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
+            <span class="td-detail-pill-val" id="td-distance-pill-val">No distance set</span>
+            <span class="td-pill-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" hidden>
+            <div id="td-inline-distance-host"></div>
+          </div>
+        </div>
+      </div>
+      <div class="td-details-group">
+        <label class="td-field-label" for="td-notes" data-i18n="designer.details.additionalDescription">Additional description</label>
+        <div class="td-input-wrap td-notes-wrap">
+          <span class="td-input-icon" aria-hidden="true">📝</span>
+          <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.notesPh" placeholder="e.g. Resupply at White Pass, microspikes for the pass, start before 6am"></textarea>
         </div>
       </div>
     </div>
-    <div class="td-details-group">
-      <label class="td-field-label" for="td-notes" data-i18n="designer.details.additionalDescription">Additional description</label>
-      <div class="td-input-wrap td-notes-wrap">
-        <span class="td-input-icon" aria-hidden="true">📝</span>
-        <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.notesPh" placeholder="e.g. Resupply at White Pass, microspikes for the pass, start before 6am"></textarea>
-      </div>
-    </div>
-  </div>
-</section>
-`;
-
-// ─── P3.2 Inspector templates ────────────────────────────────────────────
-// The inspector mounts into #shell-inspector via globalRightInspector.
-// Each card is a static HTML string that gets injected at mount time
-// and then selectively updated by tdRefreshInspector via data-bind
-// selectors — no full re-render on each keystroke.
-
-export const MAP_PREVIEW_TEMPLATE = `  <div class="td-insp-card" id="td-insp-map-card">
+  </section>
+  `;
+globalThis.MAP_PREVIEW_TEMPLATE = `  <div class="td-insp-card" id="td-insp-map-card">
     <div class="td-insp-head">
       <div class="h">
         <span class="emoji" aria-hidden="true">🌍</span>
@@ -420,8 +375,7 @@ export const MAP_PREVIEW_TEMPLATE = `  <div class="td-insp-card" id="td-insp-map
   </div>
 </div>
 `;
-
-export const SUMMARY_TEMPLATE = `
+globalThis.SUMMARY_TEMPLATE = `
 <div class="td-summary-card td-insp-card">
   <div class="td-insp-head">
     <div class="h">
@@ -472,39 +426,14 @@ export const SUMMARY_TEMPLATE = `
   </div>
 </div>
 `;
-
-// Inspector root template — 2 cards in a scrollable column.
-// Scoped name (TD_*) avoids `var TD_INSPECTOR_TEMPLATE` collision with the
-// same-named `var DASH_INSPECTOR_TEMPLATE` declared in DashboardView.mjs.
-// Vite's minifier rewrites both `var`s to `const` in public/index.html,
-// which produces `SyntaxError: redeclaration of const TD_INSPECTOR_TEMPLATE / DASH_INSPECTOR_TEMPLATE`
-// at console-load time. Scoping the name prevents the collision.
-export const TD_INSPECTOR_TEMPLATE =
-  '<div class="td-inspector">' +
+globalThis.TD_INSPECTOR_TEMPLATE = '<div class="td-inspector">' +
     SUMMARY_TEMPLATE +
     MAP_PREVIEW_TEMPLATE +
   '</div>';
-
-// P3.x placeholder — canvas-side Trip Map Preview card. Reuses the
-// already-styled .td-insp-card / .td-insp-map / .map-overlay selectors so
-// the user sees a visible Map Preview regardless of inspector-slot wiring
-// (`#shell-inspector` is width:0 by default, expands to 420px only when
-// InspectorSlot.open() fires). Lives between the header card and the
-// first form section so it acts as a top-of-form anchor visible while
-// the user taps through Where/What/When/Conditions. Uses data-i18n keys
-// `designer.canvas.map.title` + `designer.canvas.map.hint` from
-// TripDesignerView.html so it can stay localized via the same walker.
-export const MAP_PREVIEW_CANVAS_PLACEHOLDER =
-  (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE)
+globalThis.MAP_PREVIEW_CANVAS_PLACEHOLDER = (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE)
     ? window.TripMapPreviewCard.TEMPLATE
     : '';
-
-// Environment preview card — sunlight, temperature, and conditions at a glance.
-// Mounts in .td-canvas-side between the Trip Summary and Map Preview cards.
-// Uses tdComputeSunTimes for a deterministic sunrise/sunset approximation
-// based on the trip's start date. Temperature/weather sections show "—"
-// until forecast data is available (future PR: wire real weather API).
-export const ENVIRONMENT_PREVIEW_TEMPLATE = `
+globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
 <div class="td-insp-card td-canvas-env-card" id="td-canvas-env">
   <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
     <div class="h">
@@ -583,7 +512,8 @@ export const ENVIRONMENT_PREVIEW_TEMPLATE = `
     <div class="td-env-sep" role="separator" aria-hidden="true"></div>
 
     <!-- Recommended start / return pills (user request): the depart +
-         arrive values mirror the 🛡️ Recommended WHEN chips. -->
+         arrive values mirror the 🛡️ Recommended WHEN chips — the safest
+         start and the safest return (start + recommended duration). -->
     <div class="td-env-actions" id="td-env-actions" hidden>
       <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
         <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
@@ -661,7 +591,6 @@ export const ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
     </div>
 
-    <!-- Quick Risks (v2) -->
     <!-- Quick Risks (v2) — card component with canonical chevron +
          .collapsed toggle (same pattern as the form sections / env card). -->
     <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>
@@ -689,9 +618,7 @@ export const ENVIRONMENT_PREVIEW_TEMPLATE = `
   </div>
 </div>
 `;
-
-// ─── Location picker panel ───────────────────────────────────────────────
-export const LOCATION_PICKER_TEMPLATE = `
+globalThis.LOCATION_PICKER_TEMPLATE = `
 <aside class="td-picker-panel td-location-picker-redesigned" id="td-picker-panel" aria-label="Pick a location" hidden>
   <!-- The canonical SetLocationPicker surface (window.globalGetSetLocationPickerHtml
        / globalInitSetLocationPicker) is rendered here by tdOpenLocationPicker each
@@ -701,9 +628,7 @@ export const LOCATION_PICKER_TEMPLATE = `
        sections, back-button header, and Cancel/Apply footer are gone. -->
 </aside>
 `;
-
-// ─── Custom activity pack panel (right-side drawer) ───────────────────────
-export const CUSTOM_PACK_PANEL_TEMPLATE = `
+globalThis.CUSTOM_PACK_PANEL_TEMPLATE = `
 <aside id="td-custom-pack-panel" class="td-picker-panel td-custom-pack-panel" aria-label="Custom Activity Pack" hidden>
   <header class="td-picker-head">
     <div class="td-custom-head-title">
@@ -749,22 +674,7 @@ export const CUSTOM_PACK_PANEL_TEMPLATE = `
   </footer>
 </aside>
 `;
-
-// Route picker stage — the LIGHT saved-routes surface, mounted as a RIGHT
-// panel drawer (same shell as the Set Location / Custom Pack drawers), not
-// in the .td-canvas-side column (user request: "mount it on a right panel,
-// not on the sidebar"). It reads routes via window.SavedRoutesPanel.getRoutes()
-// (single source of truth — no second parser), renders a searchable list
-// with the same sparkline + activity badges as the panel, and offers:
-//   · per-row ✎ → open the route in the full MapPanel (drill-in, edit)
-//   · footer 'Use this route in this trip' → tdApplyRoute fills the WHERE
-//     chain (origin = first waypoint, stops = middle, end point = last)
-//   · '➕ Create a new route' → MapPanel newRoute drill-in; saving there
-//     persists via SavedRoutesPanel.saveRoute and re-appears here (fresh
-//     read on every open). Select + footer pattern per the mockup audit.
-// The .td-route-picker-card class is kept for the [hidden] display guard
-// (it must beat .td-picker-panel's display:flex).
-export const ROUTE_PICKER_CANVAS_TEMPLATE = `
+globalThis.ROUTE_PICKER_CANVAS_TEMPLATE = `
 <aside class="td-picker-panel td-route-picker-panel td-route-picker-card" id="td-route-picker" role="dialog" aria-label="Saved routes" hidden>
   <header class="td-picker-head">
     <span class="td-picker-title"><span aria-hidden="true">🗺️</span> <span data-i18n="designer.routePicker.title">Saved routes</span></span>
@@ -788,9 +698,7 @@ export const ROUTE_PICKER_CANVAS_TEMPLATE = `
   </div>
 </aside>
 `;
-
-export const TRIPDESIGNER_TEMPLATE =
-      '<div class="tripdesigner-view" id="tripdesigner-view">' +
+globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesigner-view">' +
         '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back" aria-label="Back to Dashboard" data-i18n="designer.action.back">← Dashboard</button>'
         + '<h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>'
         + '<div class="canvas-tools" id="td-canvas-tools">'
@@ -849,42 +757,84 @@ export const TRIPDESIGNER_TEMPLATE =
   ROUTE_PICKER_CANVAS_TEMPLATE +
   LOCATION_PICKER_TEMPLATE +
   CUSTOM_PACK_PANEL_TEMPLATE;
-
-// ─── Constants & defaults ───────────────────────────────────────────────────
-
-export const REQUIRED_FIELDS_BASE = ['origin', 'activity', 'crew', 'startDate', 'durationDays'];
-
-// How long the post-Reset Quick Presets flash stays visible before the
-// attention class self-clears (matches the 3× 1.1s tdPresetsFlash pulses
-// plus a small buffer so the last frame is not cut short).
-export const TD_PRESETS_FLASH_MS = 3600;
-// How long the '👇 Start here' gate-hint overlay stays up before it
-// auto-dismisses (JS adds .td-gate-hint-out → CSS fades it up). Reset
-// re-arms it so the gate is re-explained after a blank-slate reset.
-export const TD_GATE_HINT_DISMISS_MS = 4800;
-// Entry attention: how long after the banner's expand transition settles
-// the fresh-plan pulse starts (so the glow lands on a settled card, not
-// mid-expansion). Kept small — the expand transition is ~0.4s.
-export const TD_PRESETS_ENTRY_FLASH_DELAY_MS = 450;
-
-export const DURATION_MIN = 0.1;
-export const DURATION_MAX = 7;
-export const DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
-export const TD_STICKY_DEPLOY_KEY = 'td_sticky_deploy';
-export const SURPRISE_FAVORITE_CHANCE = 0.25;
-
-export const ACTIVITY_INTENSITY = {
-  walk: { level: 'low', label: 'Low', emoji: '🐢' },
-  hike: { level: 'mod', label: 'Moderate', emoji: '🚶' },
-  run: { level: 'high', label: 'High', emoji: '🏃' },
-  cycle: { level: 'high', label: 'High', emoji: '🚴' },
+globalThis.REQUIRED_FIELDS_BASE = ['origin', 'activity', 'crew', 'startDate', 'durationDays'];
+globalThis.DURATION_MIN = 0.1;
+globalThis.DURATION_MAX = 7;
+globalThis.DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
+globalThis.tdEditModeActive = false;
+globalThis.TD_STICKY_DEPLOY_KEY = 'td_sticky_deploy';
+globalThis.SURPRISE_FAVORITE_CHANCE = 0.25;
+globalThis.ACTIVITY_INTENSITY = {
+  walk:  'low',
+  hike:  'mod',
+  run:   'high',
+  cycle: 'high',
+  // 'custom' is intentionally NOT a key: its intensity is set by
+  // the user via the inline Custom pack (draft.customIntensity) and
+  // read via tdIntensityFor(state) — NOT via this lookup table.
 };
-
-export const TD_FORM_SECTION_IDS = ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details'];
-
-export const INSPECTOR_DEBOUNCE_MS = 250;
-export const FORECAST_LOCATION_STABILITY_MS = 900;
-
-export const TD_ENV_DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-
-export const RESET_CONFIRM_WINDOW_MS = 4000;
+globalThis.PRESETS = {
+  custom:      null, // no-op — user builds from scratch
+};
+globalThis.tdStartingPointChosen = false;
+globalThis.TD_FORM_SECTION_IDS = ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details'];
+globalThis.tdAttentionEnabled = false;
+globalThis.TD_FORM_SECTION_IDS = ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details'];
+globalThis.tdStartingPointChosen = false;
+globalThis.tdAttentionEnabled = false;
+globalThis.TD_MISSING_REVEAL_DELAY_MS = 340;
+globalThis.TD_PRESET_INFO_ICONS = [
+  { label: 'Trip:', ico: '\u{1F6A9}' },
+  { label: 'Destination:', ico: '\u{1F4CD}' },
+  { label: 'Activity:', ico: '\u{1F97E}' },
+  { label: 'Duration:', ico: '\u{23F1}\u{FE0F}' },
+  { label: 'Distance:', ico: '\u{1F4CF}' },
+  { label: 'Crew:', ico: '\u{1F465}' },
+  { label: 'Pack:', ico: '\u{1F98E}' }
+];
+globalThis._tdInspectorTimer = null;
+globalThis.INSPECTOR_DEBOUNCE_MS = 250;
+globalThis._tdForecastStableTimer = null;
+globalThis._tdForecastPendingKey = null;
+globalThis.FORECAST_LOCATION_STABILITY_MS = 900;
+globalThis._tdRangeOverlay = { restore: null, anchorHandler: null };
+globalThis._tdRecTipOverlay = { restore: null };
+globalThis._tdDistOverlay = { restore: null, anchorHandler: null };
+globalThis.tdStateStore = _createTdStateStore();
+globalThis.TD_ROUTE_ACTIVITY_META = {
+  hiking:  { ico: '🥾', label: 'Hike' },
+  walking: { ico: '🚶', label: 'Walk' },
+  running: { ico: '🏃', label: 'Run' },
+  cycling: { ico: '🚴', label: 'Cycle' },
+  bike:    { ico: '🚴', label: 'Cycle' }
+};
+globalThis._tdPickerField = null;
+globalThis._tdPickerApi = null;
+globalThis._tdPickerEscapeBound = false;
+globalThis._tdRoutePickerEscapeBound = false;
+globalThis.TD_CUSTOM_ACTIVITY_KEY = 'td_custom_activity';
+globalThis.TD_WHEN_SEGMENTS = ['now', 'today', 'tomorrow', '+2'];
+globalThis.TD_WHEN_DEFAULTS = {
+  now:     { durationDays: 1, label: 'RIGHT NOW' },
+  today:   { durationDays: 1, label: 'TODAY' },
+  tomorrow:{ durationDays: 1, label: 'TOMORROW' },
+  '+2':    { durationDays: 1, label: 'IN 2 DAYS' }
+};
+globalThis.ACTIVITY_DISPLAY_NAMES = {
+  walk: 'walk', hike: 'hike', run: 'trail run', cycle: 'bike ride',
+  custom: 'adventure'
+};
+globalThis.INTENSITY_ADJECTIVES = {
+  low: 'easy', mod: 'moderate', high: 'challenging'
+};
+globalThis.tdDepartureTickerHandle = null;
+globalThis.tdLastFlashState = null;
+globalThis.tdLastChangedFields = [];
+globalThis.tdFlashTimestamps = {};
+globalThis.tdSuppressFlash = false;
+globalThis.tdFlashingNodes = [];
+globalThis.tdAutoTripName = '';
+globalThis.tdAutoNameDisabled = false;
+globalThis.TD_ENV_DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+globalThis._tdEnvPreviewDay = null;
+globalThis.RESET_CONFIRM_WINDOW_MS = 4000;
