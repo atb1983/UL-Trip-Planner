@@ -53,9 +53,29 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripDialerWidget.mjs'), 'utf8');
 
-function buildMockSlot() {
+function buildMockSlot(id) {
+  // Default surface: the Active-Trip canvas (slot-trip-dialer-at). The trip
+  // lifecycle feed (prep/active/wrap suggestions) runs ONLY on the AT
+  // surface; the dashboard surface (slot-trip-dialer) renders app-level
+  // onboarding suggestions (spec §12) instead. Tests that mount on the
+  // dashboard must pass the explicit id.
+  // Slot-level classes (span toggle surface classes) persist across
+  // innerHTML replacements — they live on the slot, not its content.
+  const slotClasses = new Set();
   const slot = {
-    id: 'slot-trip-dialer',
+    _slotClasses: slotClasses,
+    classList: {
+      add(n) { slotClasses.add(n); },
+      remove(n) { slotClasses.delete(n); },
+      contains(n) { return slotClasses.has(n); },
+      toggle(n, force) {
+        const has = slotClasses.has(n);
+        const on = (force === undefined) ? !has : !!force;
+        if (on) slotClasses.add(n); else slotClasses.delete(n);
+        return on;
+      },
+    },
+    id: id || 'slot-trip-dialer-at',
     _innerHTML: '',
     _clickHandlers: {},
     _textByFingerprint: {},
@@ -146,7 +166,30 @@ function buildSandbox(opts) {
     _openedFullPanels: openedFullPanels,
     navigator: { language: locale + '-XX' },
     globalShellMode: opts.overrides && opts.overrides.shellMode ? opts.overrides.shellMode : { set() {} },
-    addEventListener() {},
+    // Generated plugin catalogue (fixtures/plugin-surfaces.json5 →
+    // build-plugin-catalog.mjs). Empty by default → plugins_discover stays
+    // silent unless a test seeds disabled toggleable entries.
+    pluginList: (opts.overrides && opts.overrides.pluginList) || [],
+    // Recording event bus: _wireLiveSync registers the same-tab sync events
+    // here (storage + trip:/at:/weather: events). dispatchEvent simulates the
+    // AT view firing e.g. 'at:confirm-state-changed' after the user confirms
+    // the briefing / acknowledges hazards on THIS tab — the exact gap that
+    // previously left the Trip Dialer on stale "What's next?" steps.
+    _events: {},
+    _firedEvents: [],
+    CustomEvent: function (type, opts) { this.type = type; this.detail = (opts && opts.detail) || null; },
+    addEventListener(type, fn) {
+      if (!this._events[type]) this._events[type] = [];
+      this._events[type].push(fn);
+    },
+    dispatchEvent(evt) {
+      const type = typeof evt === 'string' ? evt : (evt && evt.type);
+      if (type) this._firedEvents.push(type);
+      if (type && this._events[type]) {
+        this._events[type].slice().forEach(function (fn) { try { fn(evt); } catch (_) {} });
+      }
+      return true;
+    },
     BaseWidget: {
       header: function (icon, title, extra, opts) {
         opts = opts || {};
@@ -221,6 +264,15 @@ async function runTests() {
   await tester.group('card background rides the shared widget contract (normalized)', (t) => {
     t.assert(!/\.tp-widget-shell\{[^}]*background:/.test(mjsSrc),
       '.tp-widget-shell no longer sets its own card background (rides --widget-card-bg)');
+    // No-gap shell (user report): the dashboard/AT grids stretch widget
+    // cards to equal row height, so justify-content:space-between injected a
+    // big empty gap between the header and the body — directly above the
+    // What's-next box when the suggestion column is empty. The shell must
+    // hug content to the top (flex-start).
+    t.assert(/\.tp-widget-shell\{[^}]*justify-content:flex-start/.test(mjsSrc),
+      'shell hugs content to the top (flex-start, no space-between gap)');
+    t.assert(!/\.tp-widget-shell\{[^}]*justify-content:space-between/.test(mjsSrc),
+      'shell never uses space-between (would gap above What\'s next in stretched grid rows)');
     t.assert(/\.tp-widget-shell\{border:1px solid rgba\(99,102,241,0\.22\)\}/.test(mjsSrc),
       'the indigo border accent is preserved as TripDialer identity');
     // Canonical chrome compliance (user request: the card must match its
@@ -230,8 +282,6 @@ async function runTests() {
       'no ::before top-accent override — shared .widget::before applies');
     t.assert(!/\.tp-header\{/.test(mjsSrc),
       'no custom .tp-header CSS — canonical .w-h chrome is used');
-    t.assert(/\.tp-widget-shell \.w-meta\.tp-badge-pulse\{animation:tp-pulse/.test(mjsSrc),
-      'on-trail pulse survives as a .w-meta modifier (canonical badge chrome)');
   });
 
   await tester.group('mount with draft populates readiness %, countdown, trailhead', (t) => {
@@ -263,17 +313,17 @@ async function runTests() {
     });
     t.assert(slot._innerHTML.includes('trip-dialer-widget'),
       'populated template mounted');
-    // Canonical header chrome: .w-h row with the shared .w-meta pill
-    // (separator line + title/icon scale + in-header ⋯ trigger all come
-    // from the shared .widget .w-h rules, matching the grid siblings).
+    // Canonical header chrome: .w-h row (separator line + title/icon scale +
+    // in-header ⋯ trigger all come from the shared .widget .w-h rules,
+    // matching the grid siblings). Phase/readiness state lives in the header
+    // readiness dial (mockup .td-readiness-dial), not a .w-meta pill.
     t.assert(slot._innerHTML.includes('class="w-h"'),
       'header renders the canonical .w-h row');
-    t.assert(slot._innerHTML.indexOf('class="w-meta warning" data-bind="tp-pill"') !== -1,
-      'readiness pill renders as the canonical .w-meta.warning badge');
+    t.assert(slot._innerHTML.indexOf('class="w-meta"') === -1 && slot._innerHTML.indexOf('data-bind="tp-pill"') === -1,
+      'no header .w-meta pill — the readiness dial carries the state');
     // Readiness: 2/5 applicable pillars done (route + crew) → 40%
-    var progressPct = slot.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(progressPct && progressPct.textContent === '40%',
-      'readiness radar shows 40% (route + crew done, weather/gear/pitch pending)');
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct">40% READY<') !== -1,
+      'readiness dial shows 40% READY (route + crew done, weather/gear/pitch pending)');
     // Countdown: 5d in future shows "5d left"
     var departs = slot.querySelector('[data-bind="tp-departs"]');
     t.assert(departs && departs.textContent === '5d left',
@@ -309,9 +359,8 @@ async function runTests() {
     sb.sandbox.window.mountTripDialerWidget(slot, {
       draft: { origin: 'Yosemite Valley', destination: 'Half Dome', activity: 'Hiking', startDate: futureDate, durationDays: 4 },
     });
-    var progressPct = slot.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(progressPct && progressPct.textContent === '40%',
-      'canonical object checklist: readiness radar shows 40%');
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct">40% READY<') !== -1,
+      'canonical object checklist: readiness dial shows 40% READY');
     var gearcheck = slot.querySelector('[data-bind="tp-gearcheck"]');
     t.assert(gearcheck && gearcheck.textContent === '3/5 pkd',
       'canonical object checklist: gear check shows 3/5 pkd');
@@ -402,12 +451,68 @@ async function runTests() {
       'gearManager off: tp-gearcheck metric is omitted');
     t.assert(slotOff.querySelector('[data-bind="tp-departs"]') !== null,
       'gearManager off: departs metric still renders');
-    // The gear pillar is excluded from the readiness radar when the plugin is
+    // The gear pillar is excluded from the readiness dial when the plugin is
     // off: 2 applicable pillars done (route + crew) of 4 → 50% (vs 40% with
     // the gear pillar applicable).
-    var progressPctOff = slotOff.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(progressPctOff && progressPctOff.textContent === '50%',
-      'gearManager off: readiness radar skips the gear pillar (50%, got ' + (progressPctOff && progressPctOff.textContent) + ')');
+    t.assert(slotOff._innerHTML.indexOf('data-bind="tp-dial-pct">50% READY<') !== -1,
+      'gearManager off: readiness dial skips the gear pillar (50% READY)');
+    // 4-cell fill (user request): the gear slot is NOT left empty — the
+    // trip's planned Duration fills it (durationDays 2 → "2d").
+    t.assert(slotOff._innerHTML.indexOf('Duration') !== -1 && slotOff._innerHTML.indexOf('>2d<') !== -1,
+      'gearManager off: Duration fallback fills the gear slot (2d)');
+
+    // (b) Pitch off → the 🏕️ Camp Wind cell is the Pitch plugin's
+    //     telemetry (its wind model) and must be omitted, mirroring the
+    //     gear cell gate (user report: Camp Wind showed with pitch disabled).
+    //     4-cell fill: the pitch slot shows the trip's planned Distance.
+    const sbPitch = buildSandbox({ overrides: {
+      i18nDict: i18n,
+      weatherData: weatherDataWithRainAt8(),
+      localStorage: {
+        getItem: function (key) {
+          if (key === 'plugin_pitch') return 'false';
+          return null;
+        },
+        setItem: function () {}, removeItem: function () {},
+      },
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbPitch.sandbox);
+    const slotPitch = buildMockSlot();
+    sbPitch.sandbox.window.mountTripDialerWidget(slotPitch, {
+      draft: { origin: 'Yosemite', destination: 'Half Dome', activity: 'Hiking', startDate: startDate, durationDays: 2, distance: 12.5 },
+    });
+    t.assert(slotPitch.querySelector('[data-bind="tp-wind"]') === null
+      && slotPitch._innerHTML.indexOf('Camp Wind') === -1,
+      'pitch off: Camp Wind metric is omitted');
+    t.assert(slotPitch._innerHTML.indexOf('Distance') !== -1 && slotPitch._innerHTML.indexOf('>12.5 km<') !== -1,
+      'pitch off: Distance fallback fills the pitch slot (12.5 km)');
+    t.assert(slotPitch.querySelector('[data-bind="tp-departs"]') !== null
+      && slotPitch.querySelector('[data-bind="tp-sos"]') !== null,
+      'pitch off: Start Hour + SOS cells still render');
+
+    // (c) Weather off → the wide 🌤️ Conditions row is omitted entirely (no
+    //     dead "Conditions —" cell); the four compact cells stay intact.
+    const sbWx = buildSandbox({ overrides: {
+      i18nDict: i18n,
+      localStorage: {
+        getItem: function (key) {
+          if (key === 'plugin_weather') return 'false';
+          return null;
+        },
+        setItem: function () {}, removeItem: function () {},
+      },
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbWx.sandbox);
+    const slotWx = buildMockSlot();
+    sbWx.sandbox.window.mountTripDialerWidget(slotWx, {
+      draft: { origin: 'Yosemite', destination: 'Half Dome', activity: 'Hiking', startDate: startDate, durationDays: 2, distance: 8 },
+    });
+    t.assert(slotWx.querySelector('#tp-metric-weather') === null
+      && slotWx._innerHTML.indexOf('data-bind="tp-weather"') === -1,
+      'weather off: wide Conditions row is omitted (no dead cell)');
+    t.assert(slotWx.querySelector('[data-bind="tp-departs"]') !== null
+      && slotWx.querySelector('[data-bind="tp-sos"]') !== null,
+      'weather off: compact cells still render');
   });
 
   await tester.group('locale="es" renders Spanish translations', (t) => {
@@ -681,13 +786,42 @@ async function runTests() {
     (startTripBtn._handlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(deployed === true, 'prep: Start Trip button triggers globalDeployActiveTrip');
 
-    // (e) Freezing hazard: with gearManager ON, Check Gear button renders; with gearManager OFF, no button and advice text highlighted
-    const sbE = buildSandbox({ overrides: { i18nDict: i18n, weatherData: { current: { temp: -8 } } } });
+    // (e) Freezing hazard: freezing is a HIGH red hazard on the Active Trip,
+    //     so the card renders red and leads with Review hazard (opens the
+    //     AT's canonical review dialog) — with gearManager ON, Check Gear is
+    //     the ghost secondary; with gearManager OFF, OK is the ghost
+    //     secondary and the advice text stays highlighted.
+    const lsMockE1 = {
+      _store: {},
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sbE = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockE1, weatherData: { current: { temp: -8 } } } });
     vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
     const slotE1 = buildMockSlot();
     sbE.sandbox.window.mountTripDialerWidget(slotE1, { draft: { origin: 'Origin' }, span: 2 });
-    t.assert(slotE1._innerHTML.indexOf('id="tp-sug-freeze"') !== -1 && slotE1._innerHTML.indexOf('Check Gear') !== -1,
-      'freezing hazard with gearManager ON: Check Gear button renders');
+    t.assert(slotE1._innerHTML.indexOf('id="tp-sug-freeze"') !== -1 && slotE1._innerHTML.indexOf('class="tp-sug-box tp-sug-red"') !== -1,
+      'freezing hazard: card renders with the red (severe) tint');
+    t.assert(slotE1._innerHTML.indexOf('id="tp-act-freeze-review"') !== -1 && slotE1._innerHTML.indexOf('Review Hazard') !== -1,
+      'freezing hazard: Review hazard button renders as the primary action');
+    t.assert(slotE1._innerHTML.indexOf('class="tp-btn-action tp-btn-red"') !== -1,
+      'freezing hazard: Review hazard primary carries the red action tint');
+    t.assert(slotE1._innerHTML.indexOf('Check Gear') !== -1,
+      'freezing hazard with gearManager ON: Check Gear renders as the ghost secondary');
+    t.assert(slotE1._innerHTML.indexOf('id="tp-act-freeze-ok"') === -1,
+      'freezing hazard with gearManager ON: separate OK is dropped (Review hazard + Check Gear cover it)');
+    // Review hazard → opens the AT review dialog (atReviewHazards seam).
+    let reviewOpened = false;
+    sbE.sandbox.window.atReviewHazards = function () { reviewOpened = true; };
+    const reviewBtn1 = slotE1.querySelector('#tp-act-freeze-review');
+    t.assert(!!reviewBtn1 && Array.isArray(reviewBtn1._handlers.click) && reviewBtn1._handlers.click.length > 0,
+      'freezing hazard: Review hazard button is wired');
+    reviewBtn1._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(reviewOpened === true, 'freezing hazard: Review hazard opens atReviewHazards');
+    t.assert(sbE.sandbox.window.localStorage.getItem('td_guide_dismissed_suggestions') !== null
+      && sbE.sandbox.window.localStorage.getItem('td_guide_dismissed_suggestions').indexOf('freezing_hazard') !== -1,
+      'freezing hazard: Review hazard dismisses the card (freezing_hazard dismissal written)');
 
     const lsMockE2 = {
       _store: { plugin_gearManager: 'false' },
@@ -699,12 +833,24 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbE2.sandbox);
     const slotE2 = buildMockSlot();
     sbE2.sandbox.window.mountTripDialerWidget(slotE2, { draft: { origin: 'Origin' }, span: 2 });
-    t.assert(slotE2._innerHTML.indexOf('id="tp-sug-freeze"') !== -1,
-      'freezing hazard with gearManager OFF: suggestion still renders');
+    t.assert(slotE2._innerHTML.indexOf('id="tp-sug-freeze"') !== -1 && slotE2._innerHTML.indexOf('class="tp-sug-box tp-sug-red"') !== -1,
+      'freezing hazard with gearManager OFF: suggestion still renders with the red tint');
     t.assert(slotE2._innerHTML.indexOf('Check Gear') === -1,
       'freezing hazard with gearManager OFF: Check Gear button is NOT rendered');
+    t.assert(slotE2._innerHTML.indexOf('id="tp-act-freeze-review"') !== -1 && slotE2._innerHTML.indexOf('Review Hazard') !== -1,
+      'freezing hazard with gearManager OFF: Review hazard is the primary action');
+    t.assert(slotE2._innerHTML.indexOf('id="tp-act-freeze-ok"') !== -1 && slotE2._innerHTML.indexOf('>OK<') !== -1,
+      'freezing hazard with gearManager OFF: OK remains as the explicit one-tap acknowledge secondary');
     t.assert(slotE2._innerHTML.indexOf('<strong>Pack thermal insulation & sub-zero gear.</strong>') !== -1 || slotE2._innerHTML.indexOf('Pack thermal insulation') !== -1,
       'freezing hazard with gearManager OFF: advice text is highlighted');
+    // OK acknowledges → dismisses the hazard (writes the dismissal key).
+    const okBtn2 = slotE2.querySelector('#tp-act-freeze-ok');
+    t.assert(!!okBtn2 && Array.isArray(okBtn2._handlers.click) && okBtn2._handlers.click.length > 0,
+      'freezing hazard (gear off): OK button is wired');
+    okBtn2._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(sbE2.sandbox.window.localStorage.getItem('td_guide_dismissed_suggestions') !== null
+      && sbE2.sandbox.window.localStorage.getItem('td_guide_dismissed_suggestions').indexOf('freezing_hazard') !== -1,
+      'freezing hazard (gear off): OK acknowledges the hazard (freezing_hazard dismissal written)');
   });
 
   // Helper: mount the widget with all prep suggestions dismissed so the
@@ -813,6 +959,106 @@ async function runTests() {
     t.assert(slotOk._innerHTML.indexOf('id="tp-act-wn-confirm-weather"') !== -1
       && slotOk._innerHTML.indexOf('class="tp-btn-action tp-btn-red"') === -1,
       'no hazards: Confirm Forecast renders without the red hazard tint');
+
+    // (d) Same-tab confirm-state sync (regression): the AT view writes the
+    //     confirm state to localStorage (fires 'storage' only in OTHER tabs)
+    //     and dispatches 'at:confirm-state-changed' on the confirming tab.
+    //     The widget must re-render on that event — otherwise it stays stuck
+    //     on "Review advisories & continue" after the user acknowledges
+    //     (user report: the Trip Dialer didn't update after acknowledging).
+    const lsSync = {
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sbSync = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsSync } });
+    sbSync.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
+    const slotSync = mountBriefingHint(sbSync);
+    t.assert(slotSync._innerHTML.indexOf('id="tp-act-wn-start-trip"') === -1,
+      'same-tab sync: red hazards initially hide Start Trip');
+    t.assert(slotSync._innerHTML.indexOf('id="tp-act-wn-confirm-weather"') !== -1,
+      'same-tab sync: confirm action renders in red-hazard mode');
+    // User acknowledges hazards in the AT view → flag flips false + the AT
+    // view dispatches the same-tab confirm-state event → widget re-mounts.
+    sbSync.sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
+    sbSync.sandbox.window.dispatchEvent('at:confirm-state-changed');
+    t.assert(slotSync._innerHTML.indexOf('id="tp-act-wn-start-trip"') !== -1,
+      'same-tab sync: Start Trip returns after at:confirm-state-changed');
+    t.assert(slotSync._innerHTML.indexOf('class="tp-btn-action tp-btn-red"') === -1,
+      'same-tab sync: red hazard tint clears after at:confirm-state-changed');
+
+    // (e) Stale-DOM race (regression, user report): the AT view updates its
+    //     confirm state and dispatches at:confirm-state-changed BEFORE
+    //     re-hydrating the #at-confirm-weather-cta element (atHydrateDeployBtn
+    //     runs after atSaveConfirmState). At re-mount time the function seam
+    //     already says "acknowledged" (false) but the DOM CTA still carries
+    //     the warn-red class from the previous render. The widget must trust
+    //     the live function and NOT flip back into red mode — otherwise the
+    //     dialer stays stuck on "Review advisories & continue" while the
+    //     hero CTA already shows Start Trip.
+    const lsStale = {
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sbStale = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsStale } });
+    // Function seam: hazards acknowledged → false.
+    sbStale.sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
+    // DOM is stale: the CTA still carries warn-red + a red label from the
+    // pre-acknowledgment render (and is still visible).
+    sbStale.sandbox.document = {
+      getElementById: function (id) {
+        if (id === 'at-confirm-weather-cta') {
+          return {
+            className: 'btn-step-action confirm-cta confirm-weather warn-red amber',
+            style: { display: '' },
+            querySelector: function (sel) {
+              if (sel === '.cta-label') return { textContent: 'REVIEW HAZARDS & CONTINUE' };
+              return null;
+            },
+          };
+        }
+        return null;
+      },
+    };
+    const slotStale = mountBriefingHint(sbStale);
+    t.assert(slotStale._innerHTML.indexOf('class="tp-btn-action tp-btn-red"') === -1,
+      'stale DOM warn-red + acknowledged function: red tint must NOT render (function wins)');
+    t.assert(slotStale._innerHTML.indexOf('id="tp-act-wn-start-trip"') !== -1,
+      'stale DOM warn-red + acknowledged function: Start Trip renders');
+    t.assert(slotStale._innerHTML.indexOf('id="tp-act-wn-confirm-weather"') !== -1
+      && slotStale._innerHTML.indexOf('tp-wn-succ') !== -1,
+      'stale DOM warn-red + acknowledged function: Confirm Forecast renders in the success-tinted box');
+
+    // (f) Hidden-CTA guard (defense in depth): even with the function seam
+    //     absent, a satisfied briefing hides the CTA (display:none) — a
+    //     hidden warn-red CTA must not re-arm the hazard gate.
+    const lsHidden = {
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sbHidden = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsHidden } });
+    // No AT function global (dashboard surface / AT not mounted).
+    sbHidden.sandbox.document = {
+      getElementById: function (id) {
+        if (id === 'at-confirm-weather-cta') {
+          return {
+            className: 'btn-step-action confirm-cta confirm-weather warn-red amber',
+            style: { display: 'none' },
+            querySelector: function () { return null; },
+          };
+        }
+        return null;
+      },
+    };
+    const slotHidden = mountBriefingHint(sbHidden);
+    t.assert(slotHidden._innerHTML.indexOf('class="tp-btn-action tp-btn-red"') === -1
+      && slotHidden._innerHTML.indexOf('id="tp-act-wn-start-trip"') !== -1,
+      'hidden warn-red CTA: hazard gate stays closed, Start Trip renders');
   });
 
   await tester.group('hazard advice interpolates {temp} from the i18n dict (no literal placeholder)', (t) => {
@@ -913,12 +1159,22 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('1 of 4'), 'initial counter is 1 of 4');
     t.assert(slot._innerHTML.includes('WEATHER WINDOW SHIFT') || slot._innerHTML.includes('Weather Window Shift'),
       'initial slide title is Weather Window Shift');
-    t.assert(slot._innerHTML.includes('tp-sug-later'), 'Maybe Later button is rendered');
+    // User request: the standalone Maybe Later ghost was removed (the nav
+    // ‹/› buttons + ✕ dismiss cover "not now") — no tp-sug-later in the feed.
+    t.assert(!slot._innerHTML.includes('tp-sug-later'), 'Maybe Later button is NOT rendered');
+    // User request: the footer tool row + deep links (Weather/Gear/Pitch /
+    // Check-in / Export GPX / Trail Navigator) were removed — the widget is
+    // a single surface (header + feed + tracker); the 🌤️ Conditions
+    // telemetry cell keeps the Forecast entry point.
+    t.assert(!slot._innerHTML.includes('tp-footer') && !slot._innerHTML.includes('tp-tool-'),
+      'no footer tool row (tp-footer / tp-tool-*) in the widget');
+    t.assert(!slot._innerHTML.includes('tp-link-navigator') && !slot._innerHTML.includes('tp-link-wrap'),
+      'no footer deep links (tp-link-*) in the widget');
 
-    // Click Maybe Later -> advances to slide 2 of 4 (Gear Packing)
-    const laterBtn = slot.querySelector('#tp-sug-later');
-    (laterBtn._handlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(slot._innerHTML.includes('2 of 4'), 'Maybe Later advances counter to 2 of 4');
+    // Click Next -> advances to slide 2 of 4 (Gear Packing)
+    const nextBtn1 = slot.querySelector('#tp-sug-next');
+    (nextBtn1._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(slot._innerHTML.includes('2 of 4'), 'Next advances counter to 2 of 4');
     t.assert(slot._innerHTML.includes('GEAR PACKING') || slot._innerHTML.includes('Gear Packing'),
       'slide 2 is Gear Packing');
 
@@ -927,7 +1183,8 @@ async function runTests() {
     (prevBtn._handlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(slot._innerHTML.includes('1 of 4'), 'Previous button wraps back to 1 of 4');
 
-    // Requery next button from re-rendered DOM
+    // Requery next button from re-rendered DOM (already exercised above,
+    // re-verify from the fresh render for parity).
     const nextBtn = slot.querySelector('#tp-sug-next');
     (nextBtn._handlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(slot._innerHTML.includes('2 of 4'), 'Next button advances to 2 of 4');
@@ -984,7 +1241,9 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     sb.sandbox.window.isMissionLocked = true;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
+    // The Active-Trip canvas mounts the dialer in the `-at` slot, which is
+    // what lets the widget know it is NOT on the dashboard (surface rule).
+    const slot = buildMockSlot('slot-trip-dialer-at');
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
 
     t.assert(slot._innerHTML.includes('id="tp-act-wn-checkin"'),
@@ -1011,7 +1270,7 @@ async function runTests() {
       const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
       sb.sandbox.window.isMissionLocked = true;
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      const slot = buildMockSlot();
+      const slot = buildMockSlot('slot-trip-dialer-at');
       sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft, span: 2 });
       return slot;
     }
@@ -1085,7 +1344,7 @@ async function runTests() {
     } });
     sb.sandbox.window.isMissionLocked = true;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
+    const slot = buildMockSlot('slot-trip-dialer-at');
     sb.sandbox.window.mountTripDialerWidget(slot, {
       draft: { origin: 'Trailhead', destination: 'Summit', distance: 10, waterLiters: 2.5 }, span: 2,
     });
@@ -1104,7 +1363,7 @@ async function runTests() {
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
     sb2.sandbox.window.isMissionLocked = true;
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
-    const slot2 = buildMockSlot();
+    const slot2 = buildMockSlot('slot-trip-dialer-at');
     sb2.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
     const pace2 = slot2.querySelector('[data-bind="tp-pace"]');
     t.assert(pace2 && pace2.textContent === '—',
@@ -1358,17 +1617,15 @@ async function runTests() {
     // (a) All other pillars green, but NO emergency contact → 4/5 = 80%, never 100%.
     const slotA = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotA, { draft: draft, span: 2 });
-    const pctA = slotA.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(pctA && pctA.textContent === '80%',
-      'all green except SOS: readiness caps at 80% (got ' + (pctA && pctA.textContent) + ')');
+    t.assert(slotA._innerHTML.indexOf('data-bind="tp-dial-pct">80% READY<') !== -1,
+      'all green except SOS: readiness dial caps at 80% READY');
 
     // (b) Same + emergency contact → 5/5 = 100%.
     lsMock._store.td_user_profile = JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' });
     const slotB = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotB, { draft: draft, span: 2 });
-    const pctB = slotB.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(pctB && pctB.textContent === '100%',
-      'emergency contact set + all green: readiness reaches 100% (got ' + (pctB && pctB.textContent) + ')');
+    t.assert(slotB._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
+      'emergency contact set + all green: readiness dial reaches 100% READY');
   });
 
   await tester.group('unacknowledged serious hazards cap readiness (weather pillar not green)', (t) => {
@@ -1389,23 +1646,20 @@ async function runTests() {
     const draft = { origin: 'Yosemite', destination: 'Half Dome', startDate: futureDate };
 
     // (a) Every pillar green BUT serious hazards are unacknowledged (hero CTA
-    //     is warn-red) → weather pillar undone → 4/5 = 80%, amber pill.
+    //     is warn-red) → weather pillar undone → 4/5 = 80%, amber dial label.
     sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
     const slotA = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotA, { draft: draft, span: 2 });
-    const pctA = slotA.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(pctA && pctA.textContent === '80%',
-      'all green but hazards unacknowledged: readiness caps at 80% (got ' + (pctA && pctA.textContent) + ')');
-    t.assert(slotA._innerHTML.indexOf('class="w-meta warning" data-bind="tp-pill"') !== -1,
-      'hazards unacknowledged: pill is amber warning, never green success');
+    t.assert(slotA._innerHTML.indexOf('data-bind="tp-dial-pct">80% READY<') !== -1
+      && slotA._innerHTML.indexOf('dial-pct-label is-warn') !== -1,
+      'all green but hazards unacknowledged: readiness dial caps at 80% READY, amber is-warn');
 
     // (b) Hazards acknowledged (or none) → 5/5 = 100% green again.
     sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
     const slotB = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotB, { draft: draft, span: 2 });
-    const pctB = slotB.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(pctB && pctB.textContent === '100%',
-      'hazards acknowledged: readiness returns to 100% (got ' + (pctB && pctB.textContent) + ')');
+    t.assert(slotB._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
+      'hazards acknowledged: readiness dial returns to 100% READY');
   });
 
   await tester.group('"What\'s next?" hint renders ONLY when no suggestions are showing', (t) => {
@@ -1520,16 +1774,20 @@ async function runTests() {
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
 
     // (a) Rain at the planned start hour → the weather suggestion is a
-    // warn-severity hazard card (tp-sug-warn) with the shimmer animation.
+    // severe-red hazard card (tp-sug-red, since ≥ 30% rain is a HIGH hazard
+    // on the Active Trip) leading with the Review Hazard action + shimmer.
     t.assert(slot._innerHTML.includes('tp-sug-weather'),
       'precondition: weather hazard suggestion rendered');
     const sugIdx = slot._innerHTML.indexOf('id="tp-sug-weather"');
-    t.assert(sugIdx !== -1 && slot._innerHTML.slice(Math.max(0, sugIdx - 120), sugIdx).indexOf('tp-sug-warn') !== -1,
-      'rain hazard card uses the tp-sug-warn severity class');
+    t.assert(sugIdx !== -1 && slot._innerHTML.slice(Math.max(0, sugIdx - 120), sugIdx).indexOf('tp-sug-red') !== -1,
+      'rain hazard card uses the tp-sug-red severity class');
+    t.assert(slot._innerHTML.indexOf('id="tp-act-rain-review"') !== -1 &&
+      slot._innerHTML.indexOf('Review Hazard') !== -1,
+      'severe rain card leads with the Review Hazard action');
+    t.assert(slot._innerHTML.indexOf('class="tp-btn-action tp-btn-red" id="tp-act-rain-review"') !== -1,
+      'severe rain primary action is the critical red tint');
     t.assert(slot._innerHTML.includes('tpHazardShimmer'),
-      'warn cards reference the hazard shimmer animation');
-    t.assert(slot._innerHTML.includes('tp-sug-box.tp-sug-warn .tp-btn-action.tp-btn-warn{box-shadow'),
-      'warn cards glow their primary action (hazard shimmer, no undo toast)');
+      'warn/red cards reference the hazard shimmer animation (shared keyframes)');
     t.assert(slot._innerHTML.indexOf('undo-toast') === -1 && slot._innerHTML.indexOf('tp-undo') === -1,
       'no undo toast is rendered (user request: elevation + shimmer, no undo)');
   });
@@ -1562,14 +1820,13 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Emergency SOS</span><strong class="tp-cell-val is-warn" data-bind="tp-sos">Not set<') !== -1,
       'Emergency SOS cell is amber when not configured (is-warn)');
 
-    // (b) Action bar hierarchy: ghost secondaries render LEFT of the glow
-    //     primary (Maybe Later ghost before the Shift glow action).
-    const laterIdx = slot._innerHTML.indexOf('id="tp-sug-later"');
+    // (b) Action bar hierarchy: the primary glow action is present, and the
+    //     standalone Maybe Later ghost is gone (user request — the nav
+    //     ‹/› + ✕ dismiss cover "not now"; no leftover ghost before the glow).
     const shiftIdx = slot._innerHTML.indexOf('id="tp-act-shift"');
-    t.assert(laterIdx !== -1 && shiftIdx !== -1 && laterIdx < shiftIdx,
-      'Maybe Later (ghost) renders before the Shift (glow) primary action');
-    t.assert(slot._innerHTML.indexOf('class="tp-btn-ghost" id="tp-sug-later"') !== -1,
-      'Maybe Later uses the V2 ghost style');
+    t.assert(shiftIdx !== -1, 'primary Shift action renders');
+    t.assert(slot._innerHTML.indexOf('id="tp-sug-later"') === -1,
+      'no tp-sug-later ghost in the action bar');
     t.assert(slot._innerHTML.indexOf('class="tp-btn-action tp-btn-warn" id="tp-act-shift"') !== -1,
       'primary action keeps the glow (warn) style');
 
@@ -1615,21 +1872,101 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
 
-    // (a) 5 pillar pips — route/weather/gear/pitch done, crew warn (no
-    //     emergency contact → SOS pillar pending, readiness caps at 80%).
-    const pipCount = (slot._innerHTML.match(/class="tp-pip-mini /g) || []).length;
-    t.assert(pipCount === 5, 'readiness dial renders 5 pillar pips (got ' + pipCount + ')');
-    t.assert(slot._innerHTML.indexOf('class="tp-pip-mini done" data-tp-pillar="route"') !== -1,
-      'route pillar pip is done (future start, route set)');
-    t.assert(slot._innerHTML.indexOf('class="tp-pip-mini done" data-tp-pillar="weather"') !== -1,
+    // (a) Header 5-Pillar Readiness Dial (mockup .td-readiness-dial): 5
+    //     vertical arc-pips — route/weather/gear/pitch done, crew warn (no
+    //     emergency contact → SOS pillar pending, readiness caps at 80%) —
+    //     plus the mono 'N% READY' dial-pct-label. The dial lives in the
+    //     widget HEADER (before the body), like the mockup's
+    //     .td-header-actions position.
+    const pipCount = (slot._innerHTML.match(/class="arc-pip /g) || []).length;
+    t.assert(pipCount === 5, 'readiness dial renders 5 pillar arc-pips (got ' + pipCount + ')');
+    // Icon-pips (user request): every pip is the pillar's emoji over a
+    // state-colored bar, so the dial is self-explanatory at first glance
+    // (no hover required). The emoji names the pillar; the bar carries the
+    // done/warn color.
+    t.assert((slot._innerHTML.match(/class="arc-pip-emoji"/g) || []).length === 5,
+      'each of the 5 pips renders its pillar emoji (arc-pip-emoji)');
+    t.assert((slot._innerHTML.match(/class="arc-pip-bar"/g) || []).length === 5,
+      'each of the 5 pips renders the state bar (arc-pip-bar)');
+    t.assert(slot._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="route"') !== -1
+      && /data-tp-pillar="route"[^>]*>[^<]*<span class="arc-pip-emoji" aria-hidden="true">\uD83D\uDDFA/.test(slot._innerHTML),
+      'route pip is done and carries the route emoji');
+    t.assert(slot._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="weather"') !== -1,
       'weather pillar pip is done (forecast loaded, no unacknowledged red)');
-    t.assert(slot._innerHTML.indexOf('class="tp-pip-mini done" data-tp-pillar="gear"') !== -1,
+    t.assert(slot._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="gear"') !== -1,
       'gear pillar pip is done (all items packed)');
-    t.assert(slot._innerHTML.indexOf('class="tp-pip-mini warn" data-tp-pillar="crew"') !== -1,
+    t.assert(slot._innerHTML.indexOf('class="arc-pip warn" data-tp-pillar="crew"') !== -1,
       'crew pillar pip is warn (no emergency contact — data-driven, not fabricated green)');
-    const pct = slot.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(pct && pct.textContent === '80%',
-      'readiness caps at 80% without an SOS contact (got ' + (pct && pct.textContent) + ')');
+    // Plugin-aware dial (user request): a pillar for a DISABLED plugin is
+    // filtered out entirely — no barely-visible n/a pip, no count. With
+    // gearManager + pitch off, only route/weather/crew render (3 pips), the
+    // aria label counts the active pillars, and the pct is done/applicable.
+    const lsPlug = {
+      _store: {
+        td_gear_checklist: JSON.stringify({ a: true, b: true }),
+        td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+      },
+      getItem(k) { return this._store[k] != null ? this._store[k] : null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    lsPlug._store.plugin_gearManager = 'false';
+    lsPlug._store.plugin_pitch = 'false';
+    const sbPlug = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsPlug, weatherData: weatherDataWithRainAt8() } });
+    vm.runInContext(stripEsm(mjsSrc), sbPlug.sandbox);
+    const slotPlug = buildMockSlot();
+    sbPlug.sandbox.window.mountTripDialerWidget(slotPlug, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
+    const plugPips = (slotPlug._innerHTML.match(/class="arc-pip /g) || []).length;
+    t.assert(plugPips === 3, 'plugin-aware: only 3 pips render when gearManager + pitch are off (got ' + plugPips + ')');
+    t.assert(slotPlug._innerHTML.indexOf('data-tp-pillar="gear"') === -1
+      && slotPlug._innerHTML.indexOf('data-tp-pillar="pitch"') === -1,
+      'plugin-aware: no gear/pitch pip for disabled plugins');
+    t.assert(slotPlug._innerHTML.indexOf('data-tp-pillar="route"') !== -1
+      && slotPlug._innerHTML.indexOf('data-tp-pillar="weather"') !== -1
+      && slotPlug._innerHTML.indexOf('data-tp-pillar="crew"') !== -1,
+      'plugin-aware: route/weather/crew pips still render');
+    t.assert(slotPlug._innerHTML.indexOf('aria-label="Readiness 100% across 3 pillars"') !== -1,
+      'plugin-aware: dial aria counts the 3 ACTIVE pillars, not five');
+    t.assert(slotPlug._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
+      'plugin-aware: pct excludes disabled pillars (route+weather+crew done → 100%)');
+    const dialIdx = slot._innerHTML.indexOf('class="td-readiness-dial"');
+    const bodyIdx = slot._innerHTML.indexOf('class="tp-body"');
+    t.assert(dialIdx !== -1 && bodyIdx !== -1 && dialIdx < bodyIdx,
+      'readiness dial sits in the widget header (before the body, got dial@' + dialIdx + ' body@' + bodyIdx + ')');
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct">80% READY<') !== -1,
+      'dial label reads 80% READY (mockup dial-pct-label, mono + is-warn)');
+    // Fit-to-content (user request): the dial is a BUTTON, and the legacy
+    // unscoped _forms.css `button { width:100%; margin-top:10px }` leak would
+    // stretch it full-width and drop it 10px in the header — the dial CSS
+    // must neutralize it (width:auto/margin:0 0 0 auto/box-sizing, same
+    // pattern as .tp-btn-dismiss) so the pill hugs its content. The left
+    // auto margin right-justifies the dial + ⋯ pair in the header row.
+    t.assert(/\.td-readiness-dial\{[^}]*width:auto/.test(mjsSrc)
+      && /\.td-readiness-dial\{[^}]*box-sizing:border-box/.test(mjsSrc)
+      && /\.td-readiness-dial\{[^}]*margin:0 0 0 auto/.test(mjsSrc),
+      'dial CSS neutralizes the legacy button{width:100%;margin-top:10px} leak (width:auto;margin:0 0 0 auto;box-sizing)');
+    // Far-right placement (user request): the ⋯ widget-menu trigger renders
+    // to the RIGHT of the dial, flush at the header edge. The WAM trigger is
+    // injected at .w-h beforeend AFTER the dial in DOM order (dial → trigger),
+    // so no flex order is needed — the dial's left auto margin absorbs the
+    // free space and the trigger only needs its shared margin-left:auto
+    // neutralized (two auto margins would split the space and float the dial
+    // mid-row).
+    t.assert(/\.tp-widget-shell \.w-h \.wam-trigger\{margin-left:8px\}/.test(mjsSrc),
+      'wam-dots right of dial: trigger neutralizes the shared auto margin (fixed 8px gap, no order)');
+    t.assert(!/\.tp-widget-shell \.w-h \.wam-trigger\{[^}]*margin-left:auto/.test(mjsSrc),
+      'wam-dots right of dial: trigger carries NO auto margin (would split the free space)');
+    t.assert(/\.td-readiness-dial\{[^}]*margin:0 0 0 auto/.test(mjsSrc)
+      && !/\.td-readiness-dial\{[^}]*order:3/.test(mjsSrc),
+      'wam-dots right of dial: dial right-justifies via margin-left:auto and carries NO order override');
+    const dialBtn = slot.querySelector('#tp-readiness-dial');
+    t.assert(!!dialBtn && Array.isArray(dialBtn._handlers.click) && dialBtn._handlers.click.length > 0,
+      'dial is a button wired to open the 5-pillar breakdown');
+    const openedBefore = (sb.sandbox.window._openedFullPanels || []).slice();
+    dialBtn._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(sb.sandbox.window._openedFullPanels.indexOf('TripDialer') !== -1
+      && openedBefore.indexOf('TripDialer') === -1,
+      'tapping the dial opens the TripDialer full panel (5-pillar breakdown)');
 
     // (b) Telemetry cells: Camp Wind reads the weather service (12 km/h),
     //     Emergency SOS reads the missing contact (markup-embedded values,
@@ -1645,8 +1982,9 @@ async function runTests() {
     sb.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
     t.assert(slot2._innerHTML.indexOf('data-bind="tp-sos">Configured ✓<') !== -1,
       'Emergency SOS cell shows Configured with a contact');
-    t.assert(slot2._innerHTML.indexOf('class="tp-pip-mini done" data-tp-pillar="crew"') !== -1,
-      'crew pillar pip flips to done once a contact exists');
+    t.assert(slot2._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="crew"') !== -1
+      && slot2._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
+      'crew pillar pip flips to done + dial label reads 100% READY once a contact exists');
 
     // (d) Ribbon Apply label names the resolved hour (mockup: Lock Start).
     const shiftBtn = slot2.querySelector('#tp-act-shift');
@@ -1771,10 +2109,12 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     sb.sandbox.window.isMissionLocked = true;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
+    // water_refill is an ACTIVE-phase suggestion — only the Active-Trip
+    // canvas (`-at` slot) may show it, never the dashboard (surface rule).
+    const slot = buildMockSlot('slot-trip-dialer-at');
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
     t.assert(slot._innerHTML.includes('id="tp-sug-water"'),
-      'active phase: water_refill suggestion renders');
+      'active phase: water_refill suggestion renders on the Active-Trip surface');
     const act = slot.querySelector('#tp-act-water');
     (act._handlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(sb.sandbox.window._openedFullPanels.indexOf('Hydration') !== -1,
@@ -1972,6 +2312,580 @@ async function runTests() {
       'same-date hour shift keeps dismissals (weather-window shift contract)');
   });
 
+  await tester.group('suggestion cards carry the owning plugin/widget tint (task rule)', (t) => {
+    const i18n = minimalI18nDict();
+
+    function classForId(sEl, id) {
+      var m = sEl._innerHTML.match(new RegExp('<div class="tp-sug-box ([^"]*)" id="' + id + '"'));
+      return m ? m[1] : '';
+    }
+    // Mount with ALL rules dismissed except the one under test so the
+    // carousel renders exactly that card (it shows one suggestion at a time).
+    function mountSingle(lsStore, weather) {
+      const lsMock = {
+        _store: lsStore,
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weather } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+      return slot;
+    }
+    const base = function () { return JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }); };
+    const allBut = function (keep) {
+      var rules = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard', 'score_hazard',
+        'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_sos', 'crew_pets', 'crew_size', 'camp_pitch',
+        'celestial_event'];
+      return JSON.stringify(rules.filter(function (r) { return r !== keep; }));
+    };
+
+    // (a) Gear Packing → gearManager (red tint). Hazard weather_shift is
+    //     dismissed so only gear renders; weather data still present.
+    const gearSlot = mountSingle({
+      td_shell_designer_draft: base(),
+      td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
+      td_guide_dismissed_suggestions: allBut('gear_pack'),
+      td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+    }, weatherDataWithRainAt8());
+    const gearCls = classForId(gearSlot, 'tp-sug-gear');
+    t.assert(gearCls.indexOf('tp-tint-red') !== -1,
+      'gear packing card carries the gearManager red tint (tp-tint-red)');
+    t.assert(gearCls.indexOf('tp-tint-sky') === -1 && gearCls.indexOf('tp-sug-warn') === -1,
+      'gear packing card is NOT weather-tinted nor hazard-warned');
+
+    // (b) Weather Window Shift is a HAZARD → critical red (tp-sug-red, since
+    //     ≥ 30% rain is a HIGH hazard on the Active Trip), NOT the weather sky
+    //     tint — hazards beat plugin tints (task rule).
+    const wxSlot = mountSingle({
+      td_shell_designer_draft: base(),
+      td_guide_dismissed_suggestions: allBut('weather_shift'),
+      td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+    }, weatherDataWithRainAt8());
+    const wxCls = classForId(wxSlot, 'tp-sug-weather');
+    t.assert(wxCls.indexOf('tp-sug-red') !== -1,
+      'weather-shift hazard carries the critical red hazard class (severe rain)');
+    t.assert(wxSlot._innerHTML.indexOf('id="tp-act-rain-review"') !== -1 &&
+      wxSlot._innerHTML.indexOf('Review Hazard') !== -1,
+      'severe weather-shift card renders the Review Hazard action');
+    t.assert(wxCls.indexOf('tp-tint-sky') === -1,
+      'hazard card is NOT weather-sky-tinted (hazard wins over plugin tint)');
+
+    // (c) Campsite Pitch → pitch (forest tint), NOT generic success green.
+    const pitchSlot = mountSingle({
+      td_shell_designer_draft: base(),
+      td_guide_dismissed_suggestions: allBut('camp_pitch'),
+    }, null);
+    const pitchCls = classForId(pitchSlot, 'tp-sug-pitch');
+    t.assert(pitchCls.indexOf('tp-tint-forest') !== -1 && pitchCls.indexOf('tp-sug-succ') === -1,
+      'campsite pitch card carries the pitch plugin forest tint (not tp-sug-succ)');
+
+    // (d) Pre-Trip Prep → My Notes (slate tint).
+    const notesSlot = mountSingle({
+      td_shell_designer_draft: base(),
+      td_guide_dismissed_suggestions: allBut('pre_trip_check'),
+    }, null);
+    const notesCls = classForId(notesSlot, 'tp-sug-docs');
+    t.assert(notesCls.indexOf('tp-tint-slate') !== -1,
+      'pre-trip prep card carries the My Notes slate tint');
+
+    // (e) All plugin tint CSS classes are defined with hue + mix vars.
+    t.assert(/tp-tint-red\s*\{[^}]*--tp-sug-mix:239,68,68/.test(mjsSrc),
+      'gear red tint class declares the red accent + mix vars');
+    ['slate', 'navy', 'violet', 'emerald', 'forest', 'teal', 'sky', 'red']
+      .forEach(function (tn) {
+        var re = new RegExp('\\.tp-tint-' + tn + '\\s*\\{')
+          .test(mjsSrc);
+        t.assert(re, 'tint class tp-tint-' + tn + ' is defined');
+      });
+    // Hazard override beats plugin tints so a hazard never blends into a
+    // plugin card (task rule: important actions/hazards use warn red).
+    t.assert(/\.tp-sug-box\.tp-sug-red\{/.test(mjsSrc),
+      'the critical red hazard class is defined');
+    t.assert(/tp-sug-box \.tp-sug-title\{color:var\(--tp-sug-c\)\}/.test(mjsSrc),
+      'the card title reads the owning tint color');
+  });
+
+  await tester.group('gear-pack action dispatches same-tab gear sync event (briefing parity)', (t) => {
+    // The widget's own "Pack All" action writes td_gear_checklist. That
+    // storage write only fires the storage event in OTHER tabs, so the
+    // widget must explicitly dispatch td:gear-closet-changed on THIS tab —
+    // the signal the briefing's Trip Prep companion card listens for to
+    // stay in lockstep (user request: the card must be aware of the trip
+    // dialer widget's updates).
+    const i18n = minimalI18nDict();
+    const allSug = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard', 'score_hazard',
+      'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_sos', 'crew_pets', 'crew_size', 'camp_pitch',
+      'celestial_event'];
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: new Date(Date.now() + 5 * 86400000).toISOString() }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: false, Rope: false }),
+        td_guide_dismissed_suggestions: JSON.stringify(allSug),
+        td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    t.assert(slot._innerHTML.indexOf('id="tp-act-wn-pack"') !== -1,
+      'unpacked gear + all suggestions dismissed: Pack All action renders in What\'s next');
+    sb.sandbox.window._firedEvents = [];
+    const packBtn = slot.querySelector('#tp-act-wn-pack');
+    t.assert(packBtn && packBtn._handlers && packBtn._handlers.click && packBtn._handlers.click.length > 0,
+      'Pack All button is wired');
+    packBtn._handlers.click[0]({ stopPropagation: function () {} });
+    const stored = JSON.parse(lsMock.getItem('td_gear_checklist'));
+    t.assert(stored && stored.Tent === true && stored.Stove === true && stored.Rope === true,
+      'Pack All writes the checklist fully packed');
+    t.assert(sb.sandbox.window._firedEvents.indexOf('td:gear-closet-changed') !== -1,
+      'Pack All dispatches td:gear-closet-changed (same-tab sync to briefing card)');
+  });
+
+  await tester.group('What\'s next? hint is color-neutral (app flow, no plugin/hazard tint)', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Origin', destination: 'Dest' }, span: 2 });
+
+    t.assert(slot._innerHTML.indexOf('tp-whats-next') !== -1,
+      'What\'s next box renders when all suggestions are dismissed');
+    // Normal-flow What's next is color-NEUTRAL: the base box uses the slate
+    // wash (no plugin accent, no success/warn border) — tp-wn-succ only
+    // re-affirms the neutral base (no green border-left).
+    t.assert(/\.tp-whats-next\{[^}]*rgba\(148,163,184,0\.05\)/.test(mjsSrc),
+      'What\'s next base box uses the neutral slate wash (flow, not a plugin/hazard)');
+    // The neutral callout keeps a faint slate LEFT RAIL (same structural
+    // language as the suggestion cards) but no plugin/status hue — so it
+    // reads clearly against the tinted cards without competing.
+    t.assert(/\.tp-whats-next\{[^}]*border-left:3px solid rgba\(148,163,184,0\.45\)/.test(mjsSrc),
+      'What\'s next carries a subtle neutral slate left rail');
+    t.assert(!/\.tp-whats-next\.tp-wn-succ\{[^}]*border-left:3px solid var\(--success/.test(mjsSrc),
+      'What\'s next success mode no longer paints a green success border');
+    // The hazard-review mode (REVIEW HAZARDS & CONTINUE) still breaks
+    // neutrality because it is an important action (tp-wn-warn amber).
+    t.assert(/\.tp-whats-next\.tp-wn-warn\{[^}]*var\(--warning,#f59e0b\)/.test(mjsSrc),
+      'What\'s next hazard-review mode keeps the warning amber accent');
+  });
+
+  await tester.group('surface awareness: dashboard never shows active-phase suggestions, Active Trip never shows prep-phase', (t) => {
+    const i18n = minimalI18nDict();
+    function mountOn(slotId, extraStore, mountProps) {
+      const lsMock = {
+        _store: Object.assign({
+          mission_deployed_at: new Date().toISOString(),
+        }, extraStore || {}),
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: {
+        days: [{ wind: 12, hourly: [] }],
+        current: { wind: 8, rain: 60, temp: 18, condition: 'Rain' },
+      } } });
+      sb.sandbox.window.isMissionLocked = true;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot(slotId);
+      const props = Object.assign({ draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 }, mountProps || {});
+      sb.sandbox.window.mountTripDialerWidget(slot, props);
+      return slot;
+    }
+
+    // (a) DASHBOARD slot + active trip: the on-trail suggestions (sunset
+    //     camp pitch, water refill) must NOT render, and the active What's
+    //     next (Check In / Finish Trip) must not appear either.
+    const dash = mountOn('slot-trip-dialer');
+    t.assert(dash._innerHTML.indexOf('id="tp-sug-sunset"') === -1,
+      'dashboard: active-phase sunset suggestion is blocked');
+    t.assert(dash._innerHTML.indexOf('id="tp-sug-water"') === -1,
+      'dashboard: active-phase water_refill suggestion is blocked');
+    t.assert(dash._innerHTML.indexOf('id="tp-act-wn-checkin"') === -1,
+      'dashboard: active What\'s next (Check In) is blocked');
+    t.assert(dash._innerHTML.indexOf('id="tp-act-wn-finish"') === -1,
+      'dashboard: active What\'s next (Finish Trip) is blocked');
+
+    // (b) ACTIVE-TRIP slot (`-at`): the same active trip DOES render its
+    //     on-trail suggestions (and the active What's next). The carousel
+    //     shows one card at a time, so dismiss sunset to reveal water_refill.
+    const at = mountOn('slot-trip-dialer-at');
+    t.assert(at._innerHTML.indexOf('id="tp-sug-sunset"') !== -1,
+      'active-trip surface: sunset camp pitch suggestion renders');
+    const atWater = mountOn('slot-trip-dialer-at', {
+      td_guide_dismissed_suggestions: JSON.stringify(['sunset_pitch']),
+    });
+    t.assert(atWater._innerHTML.indexOf('id="tp-sug-water"') !== -1,
+      'active-trip surface: water_refill suggestion renders');
+
+    // (c) ACTIVE-TRIP slot + a PREP-phase trip (pre-deploy): the AT canvas
+    //     owns the FULL trip lifecycle — the prep-phase feed (What's next /
+    //     suggestions) runs here, and the dashboard §12 app-level feed
+    //     (tp-dash-sug-*) must NEVER render on the AT canvas. The reverse
+    //     holds on the dashboard slot: the same prep draft renders ONLY the
+    //     §12 draft-in-progress card (spec §12.4).
+    const lsPrep = {
+      _store: { td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sbPrep = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsPrep } });
+    vm.runInContext(stripEsm(mjsSrc), sbPrep.sandbox);
+    const slotPrep = buildMockSlot('slot-trip-dialer-at');
+    sbPrep.sandbox.window.mountTripDialerWidget(slotPrep, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    t.assert(slotPrep._innerHTML.indexOf('id="tp-dash-sug-') === -1,
+      'active-trip surface: dashboard app-level suggestions (tp-dash-sug-*) never render on the AT canvas');
+    t.assert(slotPrep._innerHTML.indexOf('tp-tracker-box') !== -1
+      && (slotPrep._innerHTML.indexOf('id="tp-sug-') !== -1
+        || slotPrep._innerHTML.indexOf('tp-act-wn-start-trip') !== -1),
+      'active-trip surface: the prep-phase trip feed (suggestions / tracker / What\'s next) renders on the AT canvas');
+    const sbDash = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsPrep } });
+    vm.runInContext(stripEsm(mjsSrc), sbDash.sandbox);
+    const slotDash = buildMockSlot('slot-trip-dialer');
+    sbDash.sandbox.window.mountTripDialerWidget(slotDash, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    t.assert(slotDash._innerHTML.indexOf('id="tp-dash-sug-draft"') !== -1,
+      'dashboard surface: the same prep draft renders the §12 draft-in-progress card');
+
+    // (d) props.surface override: an explicit surface beats slot-id detection
+    //     (used by full panels / explicit mounts).
+    const forced = mountOn('slot-trip-dialer', {
+      td_guide_dismissed_suggestions: JSON.stringify(['sunset_pitch']),
+    }, { surface: 'active' });
+    t.assert(forced._innerHTML.indexOf('id="tp-sug-water"') !== -1,
+      'props.surface="active" renders active suggestions even in a dashboard-named slot');
+    const forcedDash = mountOn('slot-trip-dialer-at', null, { surface: 'dashboard' });
+    t.assert(forcedDash._innerHTML.indexOf('id="tp-sug-water"') === -1 && forcedDash._innerHTML.indexOf('id="tp-sug-sunset"') === -1,
+      'props.surface="dashboard" blocks active suggestions even in an -at slot');
+
+    // (e) The source documents the surface contract on the mount function.
+    t.assert(/Surface awareness \(user request\)/.test(mjsSrc) && /detectSurface\(/.test(mjsSrc),
+      'source: mount carries the surface-detection contract');
+  });
+
+  await tester.group('dashboard surface (spec §12): app-level onboarding/data-gap suggestions', (t) => {
+    const i18n = minimalI18nDict();
+    function dashLsMock(extraStore) {
+      const store = Object.assign({}, extraStore || {});
+      return {
+        _store: store,
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      };
+    }
+    function mountDash(sb, slotId, props) {
+      const slot = buildMockSlot(slotId || 'slot-trip-dialer');
+      sb.sandbox.window.mountTripDialerWidget(slot, Object.assign({ span: 2 }, props || {}));
+      return slot;
+    }
+
+    // (a) Fresh dashboard (no home, empty gear, no favourites/routes/tips):
+    //     the dashboard feed renders APP-level suggestions (tp-dash-sug-*),
+    //     highest priority first — no_home_location (100) → Set Home card.
+    //     No trip-lifecycle suggestions (tp-sug-*) appear on this surface.
+    const sbA = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock() } });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const dashA = mountDash(sbA);
+    t.assert(dashA._innerHTML.indexOf('id="tp-dash-sug-home"') !== -1,
+      'dashboard: no_home_location renders first (Set Home card)');
+    t.assert(dashA._innerHTML.indexOf('id="tp-dash-act-home"') !== -1,
+      'dashboard: Set Home action is wired on the card');
+    t.assert(dashA._innerHTML.indexOf('id="tp-sug-gear"') === -1
+      && dashA._innerHTML.indexOf('id="tp-sug-sos"') === -1
+      && dashA._innerHTML.indexOf('id="tp-sug-sunset"') === -1,
+      'dashboard: no trip-lifecycle suggestions (tp-sug-*) on this surface');
+    t.assert(dashA._innerHTML.indexOf('id="tp-readiness-dial"') === -1
+      && dashA._innerHTML.indexOf('class="td-readiness-dial"') === -1,
+      'dashboard: no readiness dial — readiness is an Active-Trip concern, hidden on the dashboard');
+
+    // (b) Draft in progress → ONLY the §12 draft-in-progress card (spec
+    //     §12.4) — onboarding cards are suppressed so the grid is not
+    //     cluttered with both "continue planning" and onboarding.
+    const sbB = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock() } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const dashB = mountDash(sbB, 'slot-trip-dialer', { draft: { origin: 'Yosemite', destination: 'Half Dome' } });
+    t.assert(dashB._innerHTML.indexOf('id="tp-dash-sug-draft"') !== -1,
+      'dashboard: draft in progress → draft_in_progress card renders');
+    t.assert(dashB._innerHTML.indexOf('id="tp-dash-sug-home"') === -1
+      && dashB._innerHTML.indexOf('id="tp-dash-sug-gear"') === -1
+      && dashB._innerHTML.indexOf('id="tp-dash-sug-fav"') === -1,
+      'dashboard: onboarding cards suppressed while a draft is in progress (§12.4)');
+
+    // (c) Dismissal isolation (spec §12.5): dismissing a dashboard card
+    //     writes the SEPARATE td_guide_dashboard_dismissed key — never the
+    //     trip-bound td_guide_dismissed_suggestions. And pre-seeding the trip
+    //     key with a dashboard rule id must NOT silence the dashboard rule.
+    const sbC = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock() } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const dashC = mountDash(sbC);
+    const homeDsm = dashC.querySelector('#tp-dash-dsm-home');
+    t.assert(!!homeDsm && Array.isArray(homeDsm._handlers.click) && homeDsm._handlers.click.length > 0,
+      'dashboard: dismiss button is wired');
+    homeDsm._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(sbC.sandbox.window.localStorage.getItem('td_guide_dashboard_dismissed') !== null,
+      'dashboard: dismiss writes td_guide_dashboard_dismissed');
+    t.assert(sbC.sandbox.window.localStorage.getItem('td_guide_dismissed_suggestions') === null,
+      'dashboard: dismiss never touches the trip key (td_guide_dismissed_suggestions)');
+    const sbC2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dismissed_suggestions: JSON.stringify(['no_home_location']),
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbC2.sandbox);
+    const dashC2 = mountDash(sbC2);
+    t.assert(dashC2._innerHTML.indexOf('id="tp-dash-sug-home"') !== -1,
+      'dashboard: the trip-bound dismissal key cannot silence dashboard rules (§12.5 isolation)');
+
+    // (d) All rules satisfied, nothing else to suggest → the §12 all_set_ready
+    //     forward-action card renders in the feed (a Plan New Trip card that
+    //     replaces the old passive "All set" hint — the dashboard never looks
+    //     "out of ideas" when it is fully configured, user request).
+    const sbD = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      user_location_name: 'Lisbon',
+      td_gear_closet: JSON.stringify([{ name: 'Tent' }]),
+      td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
+      td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
+      td_tips_viewed: JSON.stringify(['tip1']),
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const dashD = mountDash(sbD);
+    t.assert(dashD._innerHTML.indexOf('id="tp-dash-sug-ready"') !== -1
+      && dashD._innerHTML.indexOf('Plan New Trip') !== -1,
+      'dashboard: fully-configured state renders the all_set_ready Plan New Trip card');
+    t.assert(dashD._innerHTML.indexOf('All set on the dashboard') === -1
+      && dashD._innerHTML.indexOf('data-bind="tp-whats-next"') === -1,
+      'dashboard: the passive all-clear hint is replaced by the actionable card (never both)');
+    const planD = dashD.querySelector('#tp-dash-act-plan-trip');
+    t.assert(!!planD && Array.isArray(planD._handlers.click) && planD._handlers.click.length > 0,
+      'dashboard: Plan New Trip action is wired on the card');
+
+    // (e) plugins_discover (spec §12.3 Tier 5): disabled toggleable plugins
+    //     surface a discovery card listing up to 3 names (count via {n});
+    //     all-on or catalogue-less → silent (never fabricates a list).
+    //     EVERY location:'plugin' entry counts — isCard:false plugins are
+    //     still real toggleable plugins (Gear Manager, Celestial…), only
+    //     developer-only and system/settings entries are skipped (user
+    //     report: Gear Manager off was never suggested).
+    const pluginList = [
+      { id: 'weather', shortLabel: 'Weather', icon: '🌤️', isCard: true, tier: 'basic', location: 'plugin', color: 'sky' },
+      { id: 'pitch', shortLabel: 'Pitch', icon: '⛺', isCard: true, tier: 'pro', location: 'plugin', color: 'forest' },
+      { id: 'celestial', shortLabel: 'Celestial', icon: '🔭', isCard: false, tier: 'pro', location: 'plugin', color: 'violet' },
+      { id: 'gearManager', shortLabel: 'Gear Manager', icon: '🎒', isCard: false, tier: 'pro', location: 'plugin', color: 'red' },
+      { id: 'mock', shortLabel: 'Mock', icon: '🧪', isCard: false, isDeveloper: true, tier: 'pro', location: 'plugin', color: 'lime' },
+      { id: 'system', shortLabel: 'System', icon: '🔧', isCard: false, tier: 'system', location: 'system', color: 'slate' },
+      { id: 'history', shortLabel: 'History', icon: '📜', isCard: false, tier: 'basic', location: 'settings', color: 'gray' },
+    ];
+    // weather + pitch off (both toggleable user plugins); celestial + gear
+    // Manager off too (isCard:false but REAL toggleable plugins — must be
+    // listed); mock/system/history must be excluded (developer / non-plugin).
+    // The carousel shows one card at a time (highest priority first), so the
+    // data-gap rules (home/gear/fav/routes/tips) are dismissed first to make
+    // the Tier-5 discovery card the visible one.
+    const dismissedGaps = ['no_home_location', 'gear_closet_empty', 'favourites_empty', 'no_saved_routes', 'tips_not_started'];
+    const sbE = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
+      plugin_weather: 'false',
+      plugin_pitch: 'false',
+      plugin_celestial: 'false',
+      plugin_gearManager: 'false',
+    }), pluginList: pluginList } });
+    vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
+    const dashE = mountDash(sbE);
+    t.assert(dashE._innerHTML.indexOf('id="tp-dash-sug-plugins"') !== -1,
+      'dashboard: disabled toggleable plugins render the plugins_discover card');
+    t.assert(dashE._innerHTML.indexOf('4 plugins are off') !== -1 && dashE._innerHTML.indexOf('Weather, Pitch, Celestial') !== -1,
+      'dashboard: plugins card lists disabled names including isCard:false plugins (count + up to 3 labels)');
+    t.assert(dashE._innerHTML.indexOf('id="tp-dash-act-plugins"') !== -1,
+      'dashboard: Manage Plugins action is wired on the card');
+    // Excluded entries never leak into the copy. (Gear Manager is the 4th
+    // off plugin here — counted in "4 plugins are off" but capped out of
+    // the 3-name label list; the (e2) case proves it renders by name.)
+    t.assert(dashE._innerHTML.indexOf('Mock') === -1
+      && dashE._innerHTML.indexOf('System') === -1 && dashE._innerHTML.indexOf('History') === -1,
+      'dashboard: developer / system / settings plugins are excluded');
+    // Manage Plugins → the Preferences plugins-section seam.
+    const pluginsAct = dashE.querySelector('#tp-dash-act-plugins');
+    t.assert(!!pluginsAct && Array.isArray(pluginsAct._handlers.click) && pluginsAct._handlers.click.length > 0,
+      'dashboard: Manage Plugins button is wired');
+
+    // (e2) Singular copy: exactly ONE toggleable plugin off → "1 plugin is
+    //     off" (not "1 plugins are off"). gearManager-only off = the user
+    //     report scenario (Gear Manager disabled, nothing else to suggest).
+    const sbE2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
+      plugin_gearManager: 'false',
+    }), pluginList: pluginList } });
+    vm.runInContext(stripEsm(mjsSrc), sbE2.sandbox);
+    const dashE2 = mountDash(sbE2);
+    t.assert(dashE2._innerHTML.indexOf('id="tp-dash-sug-plugins"') !== -1,
+      'dashboard: gearManager off alone still renders the plugins_discover card');
+    t.assert(dashE2._innerHTML.indexOf('1 plugin is off') !== -1 && dashE2._innerHTML.indexOf('Gear Manager') !== -1,
+      'dashboard: singular copy reads "1 plugin is off — discover what it unlocks: Gear Manager"');
+
+    // (f) All plugins on (same gaps dismissed) → plugins_discover is silent
+    //     and the all_set_ready forward card takes the feed (still no
+    //     fabricated plugin list).
+    const sbF = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
+    }), pluginList: pluginList } });
+    vm.runInContext(stripEsm(mjsSrc), sbF.sandbox);
+    const dashF = mountDash(sbF);
+    t.assert(dashF._innerHTML.indexOf('id="tp-dash-sug-plugins"') === -1,
+      'dashboard: all plugins enabled → plugins_discover stays silent');
+    t.assert(dashF._innerHTML.indexOf('id="tp-dash-sug-ready"') !== -1
+      && dashF._innerHTML.indexOf('Plan New Trip') !== -1,
+      'dashboard: no disabled plugins + no gaps → all_set_ready Plan New Trip card (no fabricated list)');
+
+    // (f2) all_set_ready dismissed → the passive §12 all-clear hint returns to
+    //     the What's-next slot (spec §12.8 allClearDashboard).
+    const sbF2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps.concat('all_set_ready')),
+    }), pluginList: pluginList } });
+    vm.runInContext(stripEsm(mjsSrc), sbF2.sandbox);
+    const dashF2 = mountDash(sbF2);
+    t.assert(dashF2._innerHTML.indexOf('id="tp-dash-sug-ready"') === -1
+      && dashF2._innerHTML.indexOf('All set on the dashboard') !== -1,
+      'dashboard: all_set_ready dismissed → passive all-clear hint renders again');
+  });
+
+  // User request: the dashboard-mode Trip Dialer shows the radar block
+  // (trip_dialer_v2_mockup §13) — an app-level prep telemetry strip with
+  // Home Base / Gear Closet / Saved Routes / Favourites. The trip-level
+  // trackers (Start/Gear/Wind/SOS grid, elevation stepper, wrap stats)
+  // belong to the Active Trip surface only.
+  await tester.group('dashboard surface: radar block renders app-level telemetry strip', (t) => {
+    const i18n = minimalI18nDict();
+    function radarLs(extraStore) {
+      const store = Object.assign({}, extraStore || {});
+      return {
+        _store: store,
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      };
+    }
+    function mountDash(sb, slotId, props) {
+      const slot = buildMockSlot(slotId || 'slot-trip-dialer');
+      sb.sandbox.window.mountTripDialerWidget(slot, Object.assign({ span: 2 }, props || {}));
+      return slot;
+    }
+
+    // (a) Populated data → the 4 cells render real values with is-succ
+    //     states; routes show the summed distance.
+    const sbA = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs({
+      user_location_name: 'Chamonix, FR',
+      td_gear_closet: JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]),
+      td_saved_routes: JSON.stringify([
+        { name: 'Loop', distance: 46 },
+        { name: 'Day', distance: 40 },
+      ]),
+      td_favourite_places: JSON.stringify([{ name: 'A' }, { name: 'B' }, { name: 'C' }]),
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const dashA = mountDash(sbA);
+    t.assert(dashA._innerHTML.indexOf('id="radar-block"') !== -1 && dashA._innerHTML.indexOf('id="prep-telemetry"') !== -1,
+      'dashboard: radar block + telemetry strip render');
+    t.assert(dashA._innerHTML.indexOf('Chamonix, FR') !== -1 && dashA._innerHTML.indexOf('Home Base') !== -1,
+      'dashboard: Home Base cell shows the home location name');
+    t.assert(dashA._innerHTML.indexOf('2 Items') !== -1 && dashA._innerHTML.indexOf('Gear Closet') !== -1,
+      'dashboard: Gear Closet cell shows the item count');
+    t.assert(dashA._innerHTML.indexOf('2 Routes (86 km)') !== -1 && dashA._innerHTML.indexOf('Saved Routes') !== -1,
+      'dashboard: Saved Routes cell shows count + summed distance');
+    t.assert(dashA._innerHTML.indexOf('3 Spots') !== -1 && dashA._innerHTML.indexOf('Favourites') !== -1,
+      'dashboard: Favourites cell shows the spot count');
+    const succCount = (dashA._innerHTML.match(/is-succ/g) || []).length;
+    t.assert(succCount >= 4, 'dashboard: populated cells carry is-succ state (' + succCount + ')');
+
+    // (b) Empty state → warn values ('Not set', '0 Items ⚠️', 'No routes',
+    //     'No spots') — the radar never fabricates data.
+    const sbB = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs() } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const dashB = mountDash(sbB);
+    t.assert(dashB._innerHTML.indexOf('Not set') !== -1 && dashB._innerHTML.indexOf('0 Items ⚠️') !== -1
+      && dashB._innerHTML.indexOf('No routes') !== -1 && dashB._innerHTML.indexOf('No spots') !== -1,
+      'dashboard: empty app state renders warn placeholders (not fabricated values)');
+
+    // (c) The radar strip shows on the dashboard in EVERY phase — including
+    //     with a draft (the dashboard surface owns no trip lifecycle).
+    const sbC = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs({
+      td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+      user_location_name: 'Lisbon, PT',
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const dashC = mountDash(sbC, 'slot-trip-dialer', { draft: { origin: 'Yosemite', destination: 'Half Dome' } });
+    t.assert(dashC._innerHTML.indexOf('id="radar-block"') !== -1 && dashC._innerHTML.indexOf('Lisbon, PT') !== -1,
+      'dashboard: radar block still renders with a draft in progress');
+
+    // (d) ACTIVE-TRIP surface: NO radar block — the trip-level tracker
+    //     (Start/Gear/Wind/SOS grid) renders instead.
+    const sbD = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs({
+      td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+      td_gear_checklist: JSON.stringify({}),
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const dashD = mountDash(sbD, 'slot-trip-dialer-at', { draft: { origin: 'Yosemite', destination: 'Half Dome' } });
+    t.assert(dashD._innerHTML.indexOf('id="radar-block"') === -1 && dashD._innerHTML.indexOf('id="prep-telemetry"') === -1,
+      'active-trip surface: radar block does NOT render (trip tracker owns the tracker slot)');
+
+    // (e) DISABLED PLUGINS → their telemetry cell is omitted entirely (no
+    //     dangling cell for a feature the user turned off). Each is gated
+    //     independently: Gear Closet → gearManager, Saved Routes → map,
+    //     Favourites → locations. Home Base (core) always stays.
+    const full = {
+      user_location_name: 'Chamonix, FR',
+      td_gear_closet: JSON.stringify([{ name: 'Pack' }]),
+      td_saved_routes: JSON.stringify([{ name: 'Loop', distance: 46 }]),
+      td_favourite_places: JSON.stringify([{ name: 'A' }]),
+    };
+    const sbGE = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, full, { plugin_gearManager: 'false' })) } });
+    vm.runInContext(stripEsm(mjsSrc), sbGE.sandbox);
+    const dashGE = mountDash(sbGE);
+    t.assert(dashGE._innerHTML.indexOf('Gear Closet') === -1 && dashGE._innerHTML.indexOf('Gear Closet</span>') === -1,
+      'gearManager off: Gear Closet cell is omitted');
+    t.assert(dashGE._innerHTML.indexOf('Home Base') !== -1 && dashGE._innerHTML.indexOf('Saved Routes') !== -1
+      && dashGE._innerHTML.indexOf('Favourites') !== -1,
+      'gearManager off: other cells still render');
+
+    const sbMAP = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, full, { plugin_map: 'false' })) } });
+    vm.runInContext(stripEsm(mjsSrc), sbMAP.sandbox);
+    const dashMAP = mountDash(sbMAP);
+    t.assert(dashMAP._innerHTML.indexOf('Saved Routes') === -1 && dashMAP._innerHTML.indexOf('Routes (') === -1,
+      'map off: Saved Routes cell is omitted');
+    t.assert(dashMAP._innerHTML.indexOf('Home Base') !== -1 && dashMAP._innerHTML.indexOf('Gear Closet') !== -1
+      && dashMAP._innerHTML.indexOf('Favourites') !== -1,
+      'map off: other cells still render');
+
+    const sbLOC = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, full, { plugin_locations: 'false' })) } });
+    vm.runInContext(stripEsm(mjsSrc), sbLOC.sandbox);
+    const dashLOC = mountDash(sbLOC);
+    t.assert(dashLOC._innerHTML.indexOf('Favourites') === -1 && dashLOC._innerHTML.indexOf('Spots') === -1,
+      'locations off: Favourites cell is omitted');
+    t.assert(dashLOC._innerHTML.indexOf('Home Base') !== -1 && dashLOC._innerHTML.indexOf('Gear Closet') !== -1
+      && dashLOC._innerHTML.indexOf('Saved Routes') !== -1,
+      'locations off: other cells still render');
+
+    // (f) ALL gated plugins off → only the core Home Base cell remains.
+    const sbALL = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, full, {
+      plugin_gearManager: 'false', plugin_map: 'false', plugin_locations: 'false' })) } });
+    vm.runInContext(stripEsm(mjsSrc), sbALL.sandbox);
+    const dashALL = mountDash(sbALL);
+    t.assert(dashALL._innerHTML.indexOf('Home Base') !== -1
+      && dashALL._innerHTML.indexOf('Gear Closet') === -1
+      && dashALL._innerHTML.indexOf('Saved Routes') === -1
+      && dashALL._innerHTML.indexOf('Favourites') === -1,
+      'all gated plugins off: radar shows only the core Home Base cell');
+  });
+
   await tester.group('unmountTripDialerWidget clears the slot', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -1981,6 +2895,85 @@ async function runTests() {
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
     sb.sandbox.window.unmountTripDialerWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
+  });
+
+  await tester.group('span toggle: header button switches 1-slot ↔ 2-slot and persists', (t) => {
+    const i18n = minimalI18nDict();
+    // Plain localStorage with td_trip_dialer_span initially unset — the
+    // mock slot reports width 0, so the width fallback picks 1-slot.
+    const mkLs = (prefs) => ({
+      _store: Object.assign({}, prefs || {}),
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    });
+
+    // (a) Persisted preference forces the span without props.span — and the
+    // slot grid class follows the surface convention (dashboard grid-span-2).
+    const lsA = mkLs({ td_trip_dialer_span: '2' });
+    const sbA = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsA } });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot('slot-trip-dialer'); // dashboard surface
+    sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite' } });
+    t.assert(slotA._innerHTML.includes('tp-span-2'),
+      'persisted span=2 renders the 2-slot internal layout');
+    t.assert(slotA._innerHTML.indexOf('tp-widget-shell--dash"') !== -1,
+      'dashboard surface: shell carries the --dash class (wam-dots right-justify via margin-left:auto)');
+    t.assert(slotA.classList.contains('grid-span-2') && !slotA.classList.contains('grid-span-1'),
+      'dashboard surface: slot carries grid-span-2 (grid-span-1 removed)');
+
+    // (b) Persisted compact preference → 1-slot on the AT canvas (span-2 off).
+    const lsB = mkLs({ td_trip_dialer_span: '1' });
+    const sbB = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsB } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot(); // AT surface
+    sbB.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite' } });
+    t.assert(slotB._innerHTML.includes('tp-span-1') && !slotB.classList.contains('span-2'),
+      'persisted span=1 renders 1-slot layout with no AT span-2 class');
+
+    // (c) Toggle click flips the preference + slot class + re-renders.
+    const lsC = mkLs({ td_trip_dialer_span: '1' });
+    const sbC = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsC } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot('slot-trip-dialer'); // dashboard surface
+    sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite' } });
+    t.assert(slotC._innerHTML.includes('tp-span-1'), 'precondition: starts 1-slot (width 0 fallback)');
+    t.assert(lsC.getItem('td_trip_dialer_span') === '1', 'precondition: pref stored as 1');
+    const toggleBtn = slotC.querySelector('#tp-span-toggle');
+    t.assert(toggleBtn && toggleBtn._handlers.click.length > 0, 'span toggle button is rendered and wired');
+    (toggleBtn._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(lsC.getItem('td_trip_dialer_span') === '2',
+      'toggle click persists span=2');
+    t.assert(slotC._innerHTML.includes('tp-span-2'),
+      'toggle re-renders the 2-slot internal layout');
+    t.assert(slotC.classList.contains('grid-span-2') && !slotC.classList.contains('grid-span-1'),
+      'toggle applies grid-span-2 on the dashboard slot');
+    // Toggle again → back to compact.
+    const toggleBtn2 = slotC.querySelector('#tp-span-toggle');
+    (toggleBtn2._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(lsC.getItem('td_trip_dialer_span') === '1' && slotC._innerHTML.includes('tp-span-1'),
+      'second toggle flips back to 1-slot');
+
+    // (d) Live-sync re-mount honors the stored preference (no props.span).
+    const lsD = mkLs({ td_trip_dialer_span: '2' });
+    const sbD = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsD } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const slotD = buildMockSlot(); // AT surface
+    sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite' } });
+    sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite' } }); // re-mount
+    t.assert(slotD._innerHTML.includes('tp-span-2') && slotD.classList.contains('span-2'),
+      're-mount (live-sync pattern) keeps the persisted wide span + AT span-2');
+    t.assert(slotD._innerHTML.indexOf('tp-widget-shell--dash"') === -1,
+      'active-trip surface: no --dash class — the dial right-justifies the trigger there');
+
+    // (e) Explicit props.span still wins over the preference (test/API seam).
+    const lsE = mkLs({ td_trip_dialer_span: '2' });
+    const sbE = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsE } });
+    vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
+    const slotE = buildMockSlot();
+    sbE.sandbox.window.mountTripDialerWidget(slotE, { draft: { origin: 'Yosemite' }, span: 1 });
+    t.assert(slotE._innerHTML.includes('tp-span-1'),
+      'explicit props.span=1 beats the persisted pref');
   });
 
   return tester.report();

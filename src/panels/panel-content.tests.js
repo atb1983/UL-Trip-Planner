@@ -874,6 +874,107 @@ async function runTests() {
     }
   });
 
+  // ─── BriefingPanel Trip Prep card live-sync (user request) ───────────
+  // The Trip Prep companion card must be aware of updates the same way the
+  // Trip Dialer widget is: same-tab confirm-state changes (the AT view
+  // dispatches at:confirm-state-changed), gear checklist changes (the
+  // widget dispatches td:gear-closet-changed after Pack All), draft/crew/
+  // weather/trip-phase changes via the same storage keys + window events.
+  await tester.group('BriefingPanel: Trip Prep card live-syncs on same-tab trip-dialer signals', (t) => {
+    const draftJson = JSON.stringify({
+      origin: 'Sierra', destination: 'Bighorn', activity: 'hike',
+      startDate: '2099-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2
+    });
+    const CLEAR_WEATHER = { current: { temp: 18, wind: 5 }, days: [{ wind: 5 }] };
+    const store = {
+      td_shell_designer_draft: draftJson,
+      td_gear_checklist: JSON.stringify({ a: true, b: false, c: true }),
+      td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+    };
+    const win = loadPanel('BriefingPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; },
+      },
+      _isPluginEnabled: () => true,
+      __tdWeatherService: { getWeatherData: () => CLEAR_WEATHER },
+      // Recording same-tab event bus (mirrors the Trip Dialer widget's
+      // live-sync wiring — the card registers the SAME event set).
+      _events: {},
+      addEventListener(type, fn) {
+        if (!this._events[type]) this._events[type] = [];
+        this._events[type].push(fn);
+      },
+      dispatchEvent(evt) {
+        const type = typeof evt === 'string' ? evt : (evt && evt.type);
+        if (type && this._events[type]) {
+          this._events[type].slice().forEach((fn) => { try { fn(evt); } catch (_) {} });
+        }
+        return true;
+      },
+    });
+
+    // Mount into a live slot (attached to the sandbox body so isConnected
+    // is true — the live-sync re-render gate requires it).
+    const slot = win.document.createElement('div');
+    win.document.body.appendChild(slot);
+    win.BriefingPanel.mount(slot);
+
+    // Wiring contract: the card registers the same-tab signals.
+    t.assert(Array.isArray(win._events['at:confirm-state-changed']) && win._events['at:confirm-state-changed'].length > 0,
+      'mount registers the at:confirm-state-changed listener');
+    t.assert(Array.isArray(win._events['td:gear-closet-changed']) && win._events['td:gear-closet-changed'].length > 0,
+      'mount registers the td:gear-closet-changed listener');
+    t.assert(Array.isArray(win._events['storage']) && win._events['storage'].length > 0,
+      'mount registers the storage listener (cross-tab)');
+
+    // (a) Initial mount: partial gear → blocker names the gear shortfall.
+    t.assert(slot.innerHTML.indexOf('2 of 3 gear packed') !== -1,
+      'initial mount: top blocker = the gear shortfall (2 of 3 gear packed)');
+    t.assert(slot.innerHTML.indexOf('2/3 pkd') !== -1,
+      'initial mount: compact gear stat (2/3 pkd)');
+
+    // (b) The Trip Dialer's Pack All writes the checklist + dispatches
+    //     td:gear-closet-changed → the card re-renders to all-clear.
+    store.td_gear_checklist = JSON.stringify({ a: true, b: true, c: true });
+    win.dispatchEvent('td:gear-closet-changed');
+    t.assert(slot.innerHTML.indexOf('3/3 pkd') !== -1 && slot.innerHTML.indexOf('2/3 pkd') === -1,
+      'gear event: card re-renders the fresh stat (3/3 pkd, no stale 2/3 pkd)');
+    t.assert(slot.innerHTML.indexOf('No blockers') !== -1,
+      'gear event: card advances to the all-clear verdict');
+
+    // (c) Hazards unacknowledged → the AT view dispatches
+    //     at:confirm-state-changed; the card caps at 80% and names the
+    //     pending hazard review (identical to the widget's weather pillar).
+    win.atHazardsNeedAcknowledgement = () => true;
+    win.dispatchEvent('at:confirm-state-changed');
+    t.assert(slot.innerHTML.indexOf('80% Ready') !== -1 && slot.innerHTML.indexOf('100% Ready') === -1,
+      'confirm-state event: readiness caps at 80% (weather pillar not green)');
+    t.assert(slot.innerHTML.indexOf('Review serious hazards') !== -1,
+      'confirm-state event: blocker names the pending hazard review');
+
+    // (d) The mounted Conditions Preview card live-syncs on the SAME
+    //     signals (user report: the Conditions card stayed on "Waiting for
+    //     a start date" after the user updated the start date — the
+    //     already-open briefing must re-derive state like the Trip Dialer
+    //     widget does). The live-sync calls the bridge's refresh(slotEl).
+    const envRefreshCalls = [];
+    win.ConditionsPreview = {
+      mount: function (slotEl) { return { id: 'td-briefing-env' }; },
+      refresh: function (slotEl) { envRefreshCalls.push(slotEl); return null; },
+    };
+    // Mount again so _brMountConditionsPreview stores the mocked card and
+    // the live-sync has a card to refresh.
+    win.BriefingPanel.mount(slot);
+    win.dispatchEvent('at:confirm-state-changed');
+    t.assert(envRefreshCalls.length >= 1,
+      'confirm-state event: ConditionsPreview.refresh invoked (env card re-derives)');
+    win.dispatchEvent('trip:changed');
+    t.assert(envRefreshCalls.length >= 2,
+      'trip:changed event: ConditionsPreview.refresh invoked');
+  });
+
   // ─── Skyline (SkytimePanel) round-trip regression ───────────────────
   // Covers the re-opened Skyline TODO batch: cards summary strip, SHOW
   // filter chips + table columns, event-card double-icon, and detail

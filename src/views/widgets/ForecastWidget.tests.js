@@ -478,26 +478,21 @@ async function runTests() {
       'pure-fallback demo days derive deterministic sunrise/sunset (06:00 / 20:00)');
   });
 
-  await tester.group('full widget mounts the shared Conditions Preview card', (t) => {
-    // User request: the Forecast Detail panel is missing the Conditions
-    // card (status/freshness row + forecast-location selector). The full
-    // widget now mounts the shared window.ConditionsPreview bridge at the
-    // top of the body — the same reusable component the Trip Designer +
-    // Briefing render — with a surface-unique uid so a Forecast Detail card
-    // never collides with the briefing card in the same document.
+  await tester.group('full widget does NOT mount the shared Conditions Preview card', (t) => {
+    // User request: the Forecast Full right panel must not show the
+    // #td-forecast-env Conditions card — the deep-dive forecast is the
+    // weather detail surface; conditions live in the Trip Designer + Briefing.
+    // The widget neither mounts the window.ConditionsPreview bridge nor
+    // emits the swap-in marker / surface uid.
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
-    t.assert(/window\.ConditionsPreview\.mount/.test(fullSrc),
-      'full widget mounts the shared ConditionsPreview bridge');
-    t.assert(/data-conditions-preview="1"/.test(fullSrc),
-      'full widget emits the data-conditions-preview marker for the bridge to swap in place');
-    t.assert(/uid:\s*'td-forecast-env'/.test(fullSrc),
-      'Forecast Detail card uses a surface-unique uid (no id collision with the briefing card)');
-    t.assert(/function _conditionsState/.test(fullSrc),
-      'full widget derives the Conditions card state (trip draft preferred, home fallback)');
-    t.assert(/originLat:\s*\(st\.originLat != null\) \? st\.originLat : homeLocation\.lat/.test(fullSrc),
-      'home location is the origin fallback so the card renders in the standalone forecast surface');
-    t.assert(fullSrc.indexOf("insertAdjacentHTML('afterbegin', '<div data-conditions-preview=\"1\"></div>')") !== -1,
-      'conditions marker is placed as the first body child (card sits under the header)');
+    t.assert(!/window\.ConditionsPreview\.mount/.test(fullSrc),
+      'full widget does NOT mount the shared ConditionsPreview bridge');
+    t.assert(!/data-conditions-preview="1"/.test(fullSrc),
+      'full widget emits no data-conditions-preview swap-in marker');
+    t.assert(!/uid:\s*'td-forecast-env'/.test(fullSrc),
+      'no td-forecast-env surface uid (no Conditions card id collision surface)');
+    t.assert(!/function _conditionsState/.test(fullSrc),
+      'the dead _conditionsState helper is removed');
   });
 
   await tester.group('full widget hazards section + trip-range highlight', (t) => {

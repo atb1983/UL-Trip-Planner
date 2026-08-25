@@ -640,29 +640,167 @@ function _brMount(slotEl) {
 
   // Swap the compact Start Conditions card for the full Conditions Preview
   // component (reusable bridge — see _brMountConditionsPreview above).
-  _brMountConditionsPreview(slotEl);
+  // Stored on the slot so the live-sync can re-render it in place.
+  slotEl.__brEnvCard = _brMountConditionsPreview(slotEl);
 
   // Wire the Trip Prep card collapse/expand toggle.
+  _brWireTripDialerToggle(slotEl);
+
+  // Live-sync the Trip Prep companion card + the Conditions Preview card on
+  // the SAME signals the Trip Dialer widget listens to, so the briefing can
+  // never disagree with the widget or the trip state (see _brLiveSync).
+  _brLiveSync(slotEl);
+}
+
+// Re-render the mounted Conditions Preview card in place (user report: the
+// card stayed on "Waiting for a start date" after the user updated the
+// start date — the already-open briefing panel survives shell-mode changes,
+// so its cards must re-derive state like the Trip Dialer widget does).
+function _brRefreshEnvCard(slotEl) {
   try {
+    if (typeof window === 'undefined' || !window.ConditionsPreview ||
+        typeof window.ConditionsPreview.refresh !== 'function') return;
+    window.ConditionsPreview.refresh(slotEl);
+  } catch (_) { /* best-effort */ }
+}
+
+// Wire the Trip Prep companion card collapse/expand toggle (▾/▸).
+function _brWireTripDialerToggle(slotEl) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var toggleBtn = slotEl.querySelector('.br-card--tripprep .br-card-toggle');
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        var card = toggleBtn.closest('.br-card--tripprep');
-        if (!card) return;
-        var expanded = toggleBtn.getAttribute('aria-expanded') !== 'false';
-        toggleBtn.setAttribute('aria-expanded', String(!expanded));
-        toggleBtn.textContent = expanded ? '▸' : '▾';
-        // Hide everything after the header + separator
-        var children = card.children;
-        for (var i = 0; i < children.length; i++) {
-          if (children[i].classList && (children[i].classList.contains('br-card-head') || children[i].classList.contains('br-card-sep'))) continue;
-          children[i].style.display = expanded ? 'none' : '';
-        }
-      });
+    if (!toggleBtn || typeof toggleBtn.addEventListener !== 'function') return;
+    toggleBtn.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var card = toggleBtn.closest('.br-card--tripprep');
+      if (!card) return;
+      var expanded = toggleBtn.getAttribute('aria-expanded') !== 'false';
+      toggleBtn.setAttribute('aria-expanded', String(!expanded));
+      toggleBtn.textContent = expanded ? '▸' : '▾';
+      // Hide everything after the header + separator
+      var children = card.children;
+      for (var i = 0; i < children.length; i++) {
+        if (children[i].classList && (children[i].classList.contains('br-card-head') || children[i].classList.contains('br-card-sep'))) continue;
+        children[i].style.display = expanded ? 'none' : '';
+      }
+    });
+  } catch (_) {}
+}
+
+// Re-render ONLY the Trip Prep companion card in place (user request): the
+// briefing must stay in lockstep with the Trip Dialer widget's live updates
+// (confirm state, gear checklist, draft, crew, weather, trip phase). A full
+// panel re-mount would disrupt the other cards' collapse state and re-mount
+// the Conditions Preview bridge, so the refresh targets just this card and
+// preserves its expanded/collapsed state. Falls back to a full panel
+// re-render in DOM environments without outerHTML support.
+function _brRefreshTripDialerCard(slotEl) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var existing = slotEl.querySelector('.br-card--tripprep');
+    if (!existing) return;
+    var wasExpanded = true;
+    try {
+      var oldToggle = existing.querySelector('.br-card-toggle');
+      wasExpanded = !(oldToggle && oldToggle.getAttribute('aria-expanded') === 'false');
+    } catch (_) {}
+    var fresh = _brTripDialerCompanionHtml(_brReadDraft());
+    if (!fresh) {
+      // Trip discarded while the briefing is open — drop the card.
+      if (typeof existing.remove === 'function') existing.remove();
+      else if (existing.parentElement && typeof existing.parentElement.removeChild === 'function') {
+        existing.parentElement.removeChild(existing);
+      }
+      return;
+    }
+    if (typeof existing.outerHTML === 'string') {
+      existing.outerHTML = fresh;
+      _brWireTripDialerToggle(slotEl);
+    } else {
+      // Constrained DOM (tests / bridges without outerHTML): full re-render
+      // still keeps the card in sync.
+      _brMount(slotEl);
+      return;
+    }
+    if (!wasExpanded) {
+      try {
+        var toggle = slotEl.querySelector('.br-card--tripprep .br-card-toggle');
+        if (toggle && typeof toggle.click === 'function') toggle.click();
+      } catch (_) {}
     }
   } catch (_) {}
+}
 
+// Live-sync the Trip Prep companion card on the SAME signal set the Trip
+// Dialer widget listens to (trip:changed / at:confirm-state-changed / gear
+// checklist / storage keys for draft · confirm state · gear · mission ·
+// crew) so the briefing card can never disagree with the widget. Same-tab
+// localStorage writes don't fire the storage event, so the explicit window
+// events (e.g. at:confirm-state-changed from ActiveTripView) are what keep
+// the confirming tab in sync. Self-cleans when the panel slot disconnects
+// (the panel unmount lifecycle doesn't receive the slot).
+function _brLiveSync(slotEl) {
+  if (!slotEl || slotEl.__brSyncWired || typeof window === 'undefined' ||
+      typeof window.addEventListener !== 'function') return;
+  slotEl.__brSyncWired = true;
+
+  var onSync = function () {
+    if (!slotEl || (typeof slotEl.isConnected === 'boolean' && !slotEl.isConnected)) {
+      _brCleanupLiveSync(slotEl);
+      return;
+    }
+    _brRefreshTripDialerCard(slotEl);
+    _brRefreshEnvCard(slotEl);
+  };
+  var onStorage = function (e) {
+    if (!e || !e.key || e.key === 'td_shell_designer_draft' || e.key === 'td_active_trip_confirm_state' ||
+        e.key === 'td_gear_checklist' || e.key === 'td_notes' || e.key === 'mission_deployed_at' ||
+        e.key === 'mission_completed_at' || e.key === 'lastApiResult' || e.key === 'td_guide_dismissed_suggestions' ||
+        e.key === 'td_user_profile' || e.key === 'crew_explorers_list' || e.key === 'crew_partners_list' ||
+        e.key === 'td_waypoint_checkins') {
+      onSync();
+    }
+  };
+
+  slotEl.__brSyncHandler = onSync;
+  slotEl.__brStorageHandler = onStorage;
+
+  try {
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('trip:changed', onSync);
+    window.addEventListener('trip:updated', onSync);
+    window.addEventListener('td:trip-changed', onSync);
+    window.addEventListener('at:draft_saved', onSync);
+    window.addEventListener('at:confirm-state-changed', onSync);
+    window.addEventListener('at:active_trip_cleared', onSync);
+    window.addEventListener('notes:changed', onSync);
+    window.addEventListener('td:gear-closet-changed', onSync);
+    window.addEventListener('weather:updated', onSync);
+    window.addEventListener('td:weather-updated', onSync);
+  } catch (_) {}
+}
+
+function _brCleanupLiveSync(slotEl) {
+  if (!slotEl || !slotEl.__brSyncWired || typeof window === 'undefined' ||
+      typeof window.removeEventListener !== 'function') return;
+  try {
+    if (slotEl.__brStorageHandler) window.removeEventListener('storage', slotEl.__brStorageHandler);
+    if (slotEl.__brSyncHandler) {
+      window.removeEventListener('trip:changed', slotEl.__brSyncHandler);
+      window.removeEventListener('trip:updated', slotEl.__brSyncHandler);
+      window.removeEventListener('td:trip-changed', slotEl.__brSyncHandler);
+      window.removeEventListener('at:draft_saved', slotEl.__brSyncHandler);
+      window.removeEventListener('at:confirm-state-changed', slotEl.__brSyncHandler);
+      window.removeEventListener('at:active_trip_cleared', slotEl.__brSyncHandler);
+      window.removeEventListener('notes:changed', slotEl.__brSyncHandler);
+      window.removeEventListener('td:gear-closet-changed', slotEl.__brSyncHandler);
+      window.removeEventListener('weather:updated', slotEl.__brSyncHandler);
+      window.removeEventListener('td:weather-updated', slotEl.__brSyncHandler);
+    }
+  } catch (_) {}
+  slotEl.__brSyncWired = false;
+  slotEl.__brSyncHandler = null;
+  slotEl.__brStorageHandler = null;
 }
 
 function _brUnmount() { /* no-op */ }

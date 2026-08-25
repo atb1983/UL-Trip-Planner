@@ -34,6 +34,12 @@
         "minLength": 1,
         "description": "Group label used in Preferences hub grouping (e.g. Meteorology, Astronomy, Planning Utilities)."
       },
+      "color": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 24,
+        "description": "Distinct base color for the plugin. The canonical per-plugin tint: every widget surface tint on this plugin must equal this color or be a named variant (e.g. 'red-light' for a 'red' plugin). Enforced by scripts/audit-widget-plugin-mappings.mjs check 6 — plugin colors must be unique across the catalog."
+      },
       "label": {
         "type": "string",
         "minLength": 1,

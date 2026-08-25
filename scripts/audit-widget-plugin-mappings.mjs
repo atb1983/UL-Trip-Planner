@@ -31,6 +31,10 @@
  *      bug that hid Water Radar / Hydration off the Active Trip (2026-08).
  *      Metas without a pluginId are the documented ungated pattern
  *      (GearPack, Debrief) and are not flagged.
+ *   6. PLUGIN COLOR DISTINCTNESS — every plugin must declare a distinct
+ *      `color` field, and every widget surface `tint` must equal its owning
+ *      plugin's color or be a named variant (e.g. 'red-light' for a 'red'
+ *      plugin). This enforces the parent-plugin color → widget shade rule.
  *
  * Usage: node scripts/audit-widget-plugin-mappings.mjs
  */
@@ -240,6 +244,40 @@ export function auditWidgetPluginMappings({
         + `no such plugin in plugin-surfaces.json5. globalIsPluginEnabled('${meta.pluginId}') `
         + `returns false, so WidgetRegistry's _pluginUnavailable gate clears its slot on every surface.`
       );
+    }
+  }
+
+  // 6: plugin color distinctness — every plugin must have a distinct color,
+  //    and every widget tint must be a variant of its owning plugin's color.
+  const pluginColors = new Map();
+  for (const plugin of plugins) {
+    if (!plugin.color || typeof plugin.color !== 'string' || plugin.color.trim() === '') {
+      errors.push(
+        `plugin '${plugin.id}' is missing a 'color' field — every plugin must declare a distinct base color.`
+      );
+      continue;
+    }
+    const normalizedColor = plugin.color.trim();
+    if (pluginColors.has(normalizedColor)) {
+      errors.push(
+        `plugins '${plugin.id}' and '${pluginColors.get(normalizedColor)}' share the same color '${normalizedColor}' — plugin colors must be distinct.`
+      );
+    } else {
+      pluginColors.set(normalizedColor, plugin.id);
+    }
+  }
+  for (const plugin of plugins) {
+    if (!plugin.surfaces || !Array.isArray(plugin.surfaces.widget)) continue;
+    const baseColor = (plugin.color || '').trim();
+    if (!baseColor) continue;
+    for (const surface of plugin.surfaces.widget) {
+      if (!surface || !surface.tint) continue;
+      if (surface.tint !== baseColor && !surface.tint.startsWith(baseColor + '-')) {
+        errors.push(
+          `plugin '${plugin.id}' color is '${baseColor}' but widget '${surface.slot}' tint is '${surface.tint}' — `
+          + `tint must equal the plugin color or be a variant (e.g. '${baseColor}-light').`
+        );
+      }
     }
   }
 

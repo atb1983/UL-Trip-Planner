@@ -171,6 +171,59 @@ function loadStore(storage, returnSandbox) {
       'setCrewMembers is defensive against non-array input');
   });
 
+  await tester.group('appDataStore: duplicate self entries are collapsed (CrewPanel __self__ + ModalsController real seed)', (t) => {
+    // The exact reported bug: ModalsController seeds the logged-in user under a
+    // real per-user id, CrewPanel unshifts the same person as '__self__', and
+    // count consumers saw "2 members" for a solo user — including after the
+    // adventure crew plugin is disabled (stale entry persists in storage).
+    const dup = loadStore({
+      crew_explorers_list: JSON.stringify([
+        { memberId: '__self__', name: 'Alex', type: 'explorer', isActive: true, role: 'Trip Leader' },
+        { id: 'alex', name: 'Alex', type: 'explorer', isActive: true, weight: 75 },
+      ]),
+    });
+    const members = dup.getCrewMembers();
+    t.assert(members.length === 1 && (members[0].id === 'alex' || members[0].memberId === 'alex'),
+      'same-name placeholder + real self collapse to a single real entry (real wins)');
+    t.assert(dup.getCrewCount() === 1,
+      'getCrewCount reflects the collapsed list (solo user ⇒ 1, not 2)');
+    // Placeholder in storage first — order must not matter.
+    const dupOrder = loadStore({
+      crew_explorers_list: JSON.stringify([
+        { id: 'alex', name: 'Alex', type: 'explorer', isActive: true },
+        { memberId: '__self__', name: 'Alex', type: 'explorer', isActive: true },
+      ]),
+    });
+    t.assert(dupOrder.getCrewMembers().length === 1 &&
+      dupOrder.getCrewMembers()[0].id === 'alex',
+      'real entry wins regardless of storage order');
+    // Different names = different people — both kept.
+    const distinct = loadStore({
+      crew_explorers_list: JSON.stringify([
+        { memberId: '__self__', name: 'Alex', type: 'explorer', isActive: true },
+        { id: 'sam', name: 'Sam', type: 'explorer', isActive: true },
+      ]),
+    });
+    t.assert(distinct.getCrewMembers().length === 2 && distinct.getCrewCount() === 2,
+      'a real friend entry with a different name is never collapsed');
+    // Solo placeholder only (no real seed) — kept, not dropped.
+    const selfOnly = loadStore({
+      crew_explorers_list: JSON.stringify([
+        { memberId: '__self__', name: 'You', type: 'explorer', isActive: true },
+      ]),
+    });
+    t.assert(selfOnly.getCrewMembers().length === 1,
+      'a lone __self__ entry (no real seed) is preserved');
+    // setCrewMembers (CrewPanel push path) applies the same collapse.
+    const pushStore = loadStore({});
+    pushStore.setCrewMembers([
+      { memberId: '__self__', name: 'Alex', type: 'explorer', isActive: true },
+      { id: 'alex', name: 'Alex', type: 'explorer', isActive: true },
+    ]);
+    t.assert(pushStore.getCrewMembers().length === 1 && pushStore.getCrewCount() === 1,
+      'setCrewMembers array-swap also collapses the duplicate self pair');
+  });
+
   await tester.group('appDataStore: getCrewCount() reads explorer + partner lists (Phase 3)', (t) => {
     const store = loadStore({
       crew_explorers_list: JSON.stringify([{ name: 'Alex' }, { name: 'Sam' }]),
