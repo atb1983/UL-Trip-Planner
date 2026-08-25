@@ -427,47 +427,29 @@ async function runTests() {
       'meta line shows an updated-at HH:MM time');
   });
 
-  await tester.group('full widget header meta: Updated line + ⟳ refresh button live in .w-h', (t) => {
-    // User request: the "Updated …" line moved from the body meta row into
-    // the header, right after the title, with a refresh button to its right
-    // (the .fcf-meta-row under the hero was removed).
+  await tester.group('full widget header meta: Updated line + ⟳ refresh button removed (user request)', (t) => {
+    // User request (2026-08): the "Updated …" line and the ⟳ refresh button
+    // were REMOVED from the Forecast Full header — the location / demo badge
+    // alone sits right after the title (the .fcf-meta-row under the hero was
+    // removed earlier). The source must no longer carry the button, the
+    // Updated line, or their CSS.
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
     t.assert(!/\.fcf-meta-row\{/.test(fullSrc), 'fcf-meta-row rule removed from the source');
     t.assert(!/class=\"fcf-meta-row\"/.test(fullSrc), 'meta row markup removed from the body');
-    // Updated span + refresh button now render inside the header meta area,
-    // before the location/demo badge (shared _fcfHeaderMeta builder used by
-    // both the full render and the loading shell).
+    t.assert(!/class=\"fcf-meta-right\"/.test(fullSrc), 'Updated-line span markup removed');
+    t.assert(!/\.fcf-refresh-btn\{/.test(fullSrc), 'refresh button CSS rule removed');
+    t.assert(!/data-fcf-refresh/.test(fullSrc), 'refresh data attribute removed');
+    t.assert(!/fcf-refresh-ico\{/.test(fullSrc), 'refresh SVG icon CSS rule removed');
+    t.assert(!/@keyframes\s+fcf-spin/.test(fullSrc), 'fcf-spin keyframes removed');
+    t.assert(!/spinning:\s*true/.test(fullSrc), 'spinning param no longer passed');
+    t.assert(!/Updated\s*<b>|Updated<\/span>/.test(fullSrc), 'Updated label text removed');
+    // Header meta is still built by the shared _fcfHeaderMeta helper — it
+    // now returns just the location/demo badge (no refresh chrome).
     const hMatch = fullSrc.match(/function\s+_fcfHeaderMeta/);
     t.assert(!!hMatch, 'header meta built by the shared _fcfHeaderMeta helper');
-    t.assert(/fcf-meta-right/.test(fullSrc) && /data-fcf-refresh="1"/.test(fullSrc),
-      'Updated line + refresh button markup exist');
-    // Refresh icon (user request): a crisp inline SVG (Feather-style
-    // circular arrows, currentColor-stroked, aria-hidden) replaces the
-    // blurry ⟳ text glyph — the button keeps its accessible label.
-    t.assert(/<svg class="fcf-refresh-ico"/.test(fullSrc) && /aria-hidden="true"/.test(fullSrc),
-      'refresh button carries an inline SVG icon (aria-hidden, not text)');
-    t.assert(/>⟳</.test(fullSrc) === false,
-      'bare ⟳ text glyph removed from the button');
-    t.assert(/\.fcf-refresh-btn \.fcf-refresh-ico\{display:block;?\}/.test(fullSrc),
-      'SVG icon CSS centers the glyph in the round button');
-    // Spinning state (user request): the ⟳ spins while re-fetching — the
-    // loading shell renders it spinning via _fcfHeaderMeta({ spinning:true }),
-    // and the click handler adds the class before the re-mount.
-    const spinCss = fullSrc.match(/\.fcf-refresh-btn\.spinning\{[^}]*\}/);
-    t.assert(!!spinCss && /animation:fcf-spin/.test(spinCss[0]),
-      'refresh button has a spinning state with the fcf-spin keyframe');
-    t.assert(/@keyframes\s+fcf-spin/.test(fullSrc),
-      'fcf-spin keyframes defined in the widget CSS');
-    t.assert(/spinning:\s*true/.test(fullSrc),
-      'loading shell renders the refresh button spinning');
-    t.assert(/classList\.add\('spinning'\)/.test(fullSrc),
-      'click handler adds the spinning class before the re-fetch');
-    // Refresh button carries the canonical round header action styling with
-    // the _forms.css leak neutralized (width auto / margin 0).
-    const btnMatch = fullSrc.match(/\.fcf-refresh-btn\{[^}]*\}/);
-    t.assert(!!btnMatch && /margin:0/.test(btnMatch[0]) && /width:24px/.test(btnMatch[0]),
-      'refresh button CSS neutralizes the legacy button leak');
-    // The canonical refresh hook is exposed for the ⋯ menu + ChromeMounts.
+    t.assert(/plugin-demo-badge/.test(fullSrc) || /w-meta/.test(fullSrc),
+      'header meta still renders the location / demo badge');
+    // The canonical refresh hook stays for the ⋯ menu + ChromeMounts.
     t.assert(/refreshForecastFullWidget/.test(fullSrc),
       'refreshForecastFullWidget hook defined + exported');
   });

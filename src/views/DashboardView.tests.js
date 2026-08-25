@@ -1152,11 +1152,16 @@ async function runTests() {
       t.assert(returning.indexOf('Forecast') !== -1,
         'at-dashboard-returning includes Forecast (focus: returning)');
       // 'active' widgets mapped to active profile.
-      // User request: Trip Prep is no longer a dashboard widget — its
-      // dashboard focus slot was removed. The active profile now only
-      // shows what's actually mounted on the canvas (Forecast).
-      t.assert(active.indexOf('TripDialer') === -1,
-        'at-dashboard-active excludes TripDialer (dashboard surface removed)');
+      // User request (2026-08): the Trip Dialer is a dashboard widget again
+      // — it leads the active Focus section (prep dial while a draft is
+      // loaded), alongside the previously mounted Forecast.
+      t.assert(active.indexOf('TripDialer') !== -1,
+        'at-dashboard-active includes TripDialer (dashboard focus, user request)');
+      t.assert(active[0] === 'TripDialer',
+        'at-dashboard-active leads with TripDialer (highest priority, got ' + JSON.stringify(active) + ')');
+      // Returning users also see the dialer idle launch prompt in Focus.
+      t.assert(returning.indexOf('TripDialer') !== -1,
+        'at-dashboard-returning includes TripDialer (idle launch prompt)');
       // User requests: Trip Score AND Gear Pack are Active-Trip widgets —
       // neither belongs in the dashboard active profile.
       t.assert(active.indexOf('Score') === -1,

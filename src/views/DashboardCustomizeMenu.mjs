@@ -490,14 +490,20 @@
       // the customize menu only.
       var briefingSlots = grids.briefing.querySelectorAll('[data-widget]');
       var wrapper = document.createElement('div');
-      // Clone secondary slots first (preserving DOM order)
+      // Clone secondary slots first (preserving DOM order). DEEP clones:
+      // _appendSection's hasContent guard reads slot.innerHTML, and a
+      // shallow cloneNode(false) carries no children in the real DOM —
+      // content-less clones would drop every secondary widget from the
+      // trip customize list (the test mock copies innerHTML even on
+      // shallow clones, masking the bug). The wrapper is read-only here,
+      // so deep-cloning the handful of slots is safe and cheap.
       var secSlots = secGrid ? secGrid.querySelectorAll('[data-widget]') : [];
       for (var si = 0; si < secSlots.length; si++) {
-        wrapper.appendChild(secSlots[si].cloneNode(false));
+        wrapper.appendChild(secSlots[si].cloneNode(true));
       }
       // Then add briefing slots
       for (var bi = 0; bi < briefingSlots.length; bi++) {
-        wrapper.appendChild(briefingSlots[bi].cloneNode(false));
+        wrapper.appendChild(briefingSlots[bi].cloneNode(true));
       }
       secGrid = wrapper;
     }

@@ -808,10 +808,10 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       return;
     }
 
-    // Render a loading shell first — the header keeps the ⟳ refresh button
-    // (spinning, aria-busy) so the re-fetch state is visible in the header.
+    // Render a loading shell first — the header shows the location/demo
+    // badge (aria-busy marks the re-fetch state).
     var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
-      metaHtml: _fcfHeaderMeta({ locName: (homeLocation && homeLocation.name) || '', spinning: true }),
+      metaHtml: _fcfHeaderMeta({ locName: (homeLocation && homeLocation.name) || '' }),
       i18nKey: 'widget.title.forecastFull'
     });
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(

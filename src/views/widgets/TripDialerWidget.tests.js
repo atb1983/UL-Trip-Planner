@@ -1039,6 +1039,26 @@ async function runTests() {
     const slotC = mountActive({ origin: 'Trailhead' });
     t.assert(pipCount(slotC) === 2,
       'origin only: readable 2-step fallback (got ' + pipCount(slotC) + ')');
+
+    // (d) V2 elevation stepper (trip_dialer_v2_mockup §13): the pips sit on
+    // the terrain-contour track (aria-hidden SVG) and a non-current
+    // destination pip carries the 🏕️ camp marker (the next goal stays ●).
+    t.assert(slotA._innerHTML.includes('tp-elevation-track'),
+      'active phase wraps the stepper in the elevation track');
+    t.assert(slotA._innerHTML.includes('tp-contour-svg') && slotA._innerHTML.includes('<path d="M0,40'),
+      'active phase renders the decorative terrain contour path');
+    t.assert(slotA._innerHTML.includes('tp-live-metrics'),
+      'active phase live metrics use the elevation-track metric row');
+    // 2-stop trip: Summit is the CURRENT goal → glowing ●, no camp marker.
+    const summitPipIdxA = slotA._innerHTML.indexOf('>Summit<');
+    const summitDotA = slotA._innerHTML.lastIndexOf('<span class="tp-pip-dot">', summitPipIdxA);
+    t.assert(summitDotA !== -1 && slotA._innerHTML.slice(summitDotA, summitDotA + 60).indexOf('●') !== -1,
+      'next goal pip glows ● (current stop)');
+    // 4-stop trip: Summit is a FUTURE stop → 🏕️ camp marker on its dot.
+    const summitPipIdxB = slotB._innerHTML.indexOf('>Summit<');
+    const summitDotB = slotB._innerHTML.lastIndexOf('<span class="tp-pip-dot">', summitPipIdxB);
+    t.assert(summitDotB !== -1 && slotB._innerHTML.slice(summitDotB, summitDotB + 60).indexOf('🏕️') !== -1,
+      'non-current destination pip dot shows the 🏕️ camp marker');
   });
 
   await tester.group('active phase: live metrics (pace from check-ins, sunset, water)', (t) => {
@@ -1432,17 +1452,32 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
 
-    // (a) Shift opens the comparison (no immediate apply).
+    // (a) Shift opens the comparison (no immediate apply). V2 upgrade: with
+    // hourly rain data the comparison renders as the interactive 12-hour
+    // departure ribbon (bars + is-orig/is-rec markers), not the text diff.
     const shiftBtn = slot.querySelector('#tp-act-shift');
     (shiftBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
-    t.assert(slot._innerHTML.includes('Departure Window Diff'),
-      'Shift opens the departure-window comparison');
-    t.assert(slot._innerHTML.includes('Original Start'),
-      'comparison shows the original start row');
-    t.assert(slot._innerHTML.includes('Recommended Start'),
-      'comparison shows the recommended start row');
+    t.assert(slot._innerHTML.includes('tp-ribbon') && slot._innerHTML.includes('tp-rslot'),
+      'Shift opens the V2 departure-ribbon comparison');
+    t.assert(slot._innerHTML.includes('is-orig'),
+      'ribbon marks the original start hour');
+    t.assert(slot._innerHTML.includes('is-rec'),
+      'ribbon marks the recommended clear hour');
     t.assert(slot._innerHTML.includes('tp-act-compare-apply') && slot._innerHTML.includes('tp-act-compare-keep'),
       'comparison offers Apply Recommended and Keep Original');
+
+    // (a2) Fallback: without hourly data the ribbon stays silent and the
+    // text diff panel renders instead (data-gated, never a fake ribbon).
+    const sbFallback = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: { current: { rain: 60, temp: 18 } } } });
+    vm.runInContext(stripEsm(mjsSrc), sbFallback.sandbox);
+    const slotFb = buildMockSlot();
+    sbFallback.sandbox.window.mountTripDialerWidget(slotFb, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
+    const shiftFb = slotFb.querySelector('#tp-act-shift');
+    (shiftFb._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    t.assert(slotFb._innerHTML.includes('Departure Window Diff') && slotFb._innerHTML.includes('Original Start'),
+      'no hourly data: comparison falls back to the text diff panel');
+    t.assert(slotFb._innerHTML.indexOf('class="tp-ribbon"') === -1,
+      'no hourly data: ribbon is not rendered (no fabricated bars)');
 
     // (b) Keep Original → comparison closes, suggestion stays, draft untouched.
     //     (Fingerprint on the rendered panel `class="tp-compare"`, not the
@@ -1467,6 +1502,157 @@ async function runTests() {
       'Apply Recommended shifts the draft start time to the recommended hour (06:00, got ' + draftAfterApply.startTime + ')');
     t.assert(!slot._innerHTML.includes('tp-sug-weather'),
       'Apply Recommended dismisses the weather suggestion');
+  });
+
+  await tester.group('hazard shimmer: warn-severity suggestions carry the pulsing glow (no undo toast)', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' })
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
+
+    // (a) Rain at the planned start hour → the weather suggestion is a
+    // warn-severity hazard card (tp-sug-warn) with the shimmer animation.
+    t.assert(slot._innerHTML.includes('tp-sug-weather'),
+      'precondition: weather hazard suggestion rendered');
+    const sugIdx = slot._innerHTML.indexOf('id="tp-sug-weather"');
+    t.assert(sugIdx !== -1 && slot._innerHTML.slice(Math.max(0, sugIdx - 120), sugIdx).indexOf('tp-sug-warn') !== -1,
+      'rain hazard card uses the tp-sug-warn severity class');
+    t.assert(slot._innerHTML.includes('tpHazardShimmer'),
+      'warn cards reference the hazard shimmer animation');
+    t.assert(slot._innerHTML.includes('tp-sug-box.tp-sug-warn .tp-btn-action.tp-btn-warn{box-shadow'),
+      'warn cards glow their primary action (hazard shimmer, no undo toast)');
+    t.assert(slot._innerHTML.indexOf('undo-toast') === -1 && slot._innerHTML.indexOf('tp-undo') === -1,
+      'no undo toast is rendered (user request: elevation + shimmer, no undo)');
+  });
+
+  await tester.group('V2 UI/UX: glow primary last + ghost secondaries + labelled telemetry cells', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: false })
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
+
+    // (a) Telemetry cells carry the V2 title label + value-state classes
+    //     (mockup tele-cell): Gear Packed amber while items remain, Camp
+    //     Wind green (12 km/h < 30), Emergency SOS amber (Not set).
+    t.assert(slot._innerHTML.indexOf('Start Hour</span><strong class="tp-cell-val"') !== -1,
+      'Start Hour cell has the label + value structure');
+    t.assert(slot._innerHTML.indexOf('Gear Packed</span><strong class="tp-cell-val is-warn" data-bind="tp-gearcheck"') !== -1,
+      'Gear Packed cell is amber while items remain (is-warn)');
+    t.assert(slot._innerHTML.indexOf('Camp Wind</span><strong class="tp-cell-val is-succ" data-bind="tp-wind">12 km/h<') !== -1,
+      'Camp Wind cell is green for calm wind (is-succ)');
+    t.assert(slot._innerHTML.indexOf('Emergency SOS</span><strong class="tp-cell-val is-warn" data-bind="tp-sos">Not set<') !== -1,
+      'Emergency SOS cell is amber when not configured (is-warn)');
+
+    // (b) Action bar hierarchy: ghost secondaries render LEFT of the glow
+    //     primary (Maybe Later ghost before the Shift glow action).
+    const laterIdx = slot._innerHTML.indexOf('id="tp-sug-later"');
+    const shiftIdx = slot._innerHTML.indexOf('id="tp-act-shift"');
+    t.assert(laterIdx !== -1 && shiftIdx !== -1 && laterIdx < shiftIdx,
+      'Maybe Later (ghost) renders before the Shift (glow) primary action');
+    t.assert(slot._innerHTML.indexOf('class="tp-btn-ghost" id="tp-sug-later"') !== -1,
+      'Maybe Later uses the V2 ghost style');
+    t.assert(slot._innerHTML.indexOf('class="tp-btn-action tp-btn-warn" id="tp-act-shift"') !== -1,
+      'primary action keeps the glow (warn) style');
+
+    // (c) Comparison: Keep Original ghost LEFT, Apply Recommended glow RIGHT.
+    const shiftBtn = slot.querySelector('#tp-act-shift');
+    (shiftBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    const keepIdx = slot._innerHTML.indexOf('id="tp-act-compare-keep"');
+    const applyIdx = slot._innerHTML.indexOf('id="tp-act-compare-apply"');
+    t.assert(keepIdx !== -1 && applyIdx !== -1 && keepIdx < applyIdx,
+      'Keep Original (ghost) renders before Apply Recommended (glow)');
+    t.assert(slot._innerHTML.indexOf('class="tp-btn-ghost" id="tp-act-compare-keep"') !== -1,
+      'Keep Original uses the V2 ghost style');
+    t.assert(slot._innerHTML.indexOf('class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply"') !== -1,
+      'Apply Recommended keeps the glow (warn) style');
+
+    // (d) Glow box-shadows are wired per variant (button colors from the
+    //     mockup: cyan default, amber warn, green succ, red crit).
+    t.assert(/tp-btn-action\{[^}]*box-shadow:0 4px 14px rgba\(6,182,212,0\.35\)/.test(slot._innerHTML),
+      'primary action carries the cyan glow');
+    t.assert(/tp-btn-succ\{[^}]*box-shadow:0 4px 14px rgba\(16,185,129,0\.35\)/.test(slot._innerHTML),
+      'succ action carries the green glow');
+    t.assert(/tp-btn-red\{[^}]*box-shadow:0 4px 14px rgba\(239,68,68,0\.4\)/.test(slot._innerHTML),
+      'red/hazard action carries the critical glow');
+  });
+
+  // ── V2 upgrade group (trip_dialer_v2_mockup): 5-pillar readiness dial,
+  // 4-cell telemetry strip (Start/Gear/Wind/SOS), and the hour-aware
+  // ribbon Apply label. All data-driven — wind from the weather service,
+  // SOS from the emergency contact, pillar states from buildReadiness.
+  await tester.group('V2: readiness dial pips + telemetry cells render real pillar/data state', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: true })
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
+
+    // (a) 5 pillar pips — route/weather/gear/pitch done, crew warn (no
+    //     emergency contact → SOS pillar pending, readiness caps at 80%).
+    const pipCount = (slot._innerHTML.match(/class="tp-pip-mini /g) || []).length;
+    t.assert(pipCount === 5, 'readiness dial renders 5 pillar pips (got ' + pipCount + ')');
+    t.assert(slot._innerHTML.indexOf('class="tp-pip-mini done" data-tp-pillar="route"') !== -1,
+      'route pillar pip is done (future start, route set)');
+    t.assert(slot._innerHTML.indexOf('class="tp-pip-mini done" data-tp-pillar="weather"') !== -1,
+      'weather pillar pip is done (forecast loaded, no unacknowledged red)');
+    t.assert(slot._innerHTML.indexOf('class="tp-pip-mini done" data-tp-pillar="gear"') !== -1,
+      'gear pillar pip is done (all items packed)');
+    t.assert(slot._innerHTML.indexOf('class="tp-pip-mini warn" data-tp-pillar="crew"') !== -1,
+      'crew pillar pip is warn (no emergency contact — data-driven, not fabricated green)');
+    const pct = slot.querySelector('[data-bind="tp-progress-pct"]');
+    t.assert(pct && pct.textContent === '80%',
+      'readiness caps at 80% without an SOS contact (got ' + (pct && pct.textContent) + ')');
+
+    // (b) Telemetry cells: Camp Wind reads the weather service (12 km/h),
+    //     Emergency SOS reads the missing contact (markup-embedded values,
+    //     so pinned via innerHTML like the other data-bind renders).
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-wind">12 km/h<') !== -1,
+      'Camp Wind cell shows the service wind');
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-sos">Not set<') !== -1,
+      'Emergency SOS cell shows Not set without a contact');
+
+    // (c) With an emergency contact the SOS cell + crew pip flip to ready.
+    lsMock._store.td_user_profile = JSON.stringify({ emergencyName: 'Ana', emergencyPhone: '+34 600 000 000' });
+    const slot2 = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00' }, span: 2 });
+    t.assert(slot2._innerHTML.indexOf('data-bind="tp-sos">Configured ✓<') !== -1,
+      'Emergency SOS cell shows Configured with a contact');
+    t.assert(slot2._innerHTML.indexOf('class="tp-pip-mini done" data-tp-pillar="crew"') !== -1,
+      'crew pillar pip flips to done once a contact exists');
+
+    // (d) Ribbon Apply label names the resolved hour (mockup: Lock Start).
+    const shiftBtn = slot2.querySelector('#tp-act-shift');
+    (shiftBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    t.assert(slot2._innerHTML.includes('⚡ Lock Start 06:00'),
+      'ribbon Apply button locks the resolved hour (⚡ Lock Start 06:00)');
   });
 
   // ── Suggestion/action consistency audit regression group ──────────────

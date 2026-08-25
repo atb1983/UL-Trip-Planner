@@ -109,14 +109,20 @@ function _mkEl(tag) {
       return [];
     },
     cloneNode(deep) {
+      // Spec-accurate: innerHTML/content derives from child nodes, so a
+      // shallow clone (deep=false) carries NO content — mirrors the real
+      // DOM where cloneNode(false).innerHTML === ''. The customize merge
+      // clones slots shallowly into a wrapper and the hasContent guard
+      // reads innerHTML; this accuracy is what pins the deep-clone fix
+      // (shallow clones would drop every secondary-grid widget).
       const el = _mkEl(this.tagName);
       el.className = this.className;
       el.id = this.id;
       el._attrs = Object.assign({}, this._attrs);
-      el._html = String(this._html || '');
-      el._text = String(this._text || '');
       el._listeners = {};
       if (deep) {
+        el._html = String(this._html || '');
+        el._text = String(this._text || '');
         this._children.forEach(c => el.appendChild(c.cloneNode(true)));
       }
       return el;
@@ -507,6 +513,12 @@ async function runTests() {
     const items = menu._children.filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
     const labels = items.map(c => c.getAttribute('data-widget'));
     t.assert(labels.indexOf('Notes') !== -1, 'My Notes row appears in the trip customize list (got: ' + labels.join(', ') + ')');
+    // Regression (2026-08): the merge used shallow cloneNode(false), whose
+    // innerHTML is '' in the real DOM — the hasContent guard then dropped
+    // EVERY secondary-grid widget (only Focus rows appeared). The wrapper
+    // must deep-clone so the secondary widgets list too.
+    t.assert(labels.indexOf('Weather') !== -1,
+      'secondary-grid widget (Weather) survives the briefing merge (got: ' + labels.join(', ') + ')');
     const notesRow = items.find(c => c.getAttribute('data-widget') === 'Notes');
     t.assert(notesRow.getAttribute('data-dwc-section') === 'secondary',
       'Notes row is merged into the Everything else section');

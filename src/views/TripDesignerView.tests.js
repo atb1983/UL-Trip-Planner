@@ -5621,17 +5621,41 @@ async function runTests() {
     t.assert(sb.sandbox.tdFormatRemainingDaylight(sun, '2026-08-07T12:00') === '8h 31m',
       'midday start formats remaining hours only');
 
+    // (b2) Moon card helpers (user request): darkness remaining until the
+    // next sunrise — 0 during daylight, pre-dawn counts to sunrise,
+    // after-sunset runs to tomorrow's sunrise.
+    t.assert(sb.sandbox.tdDarknessRemainingMinutes(sun, '2026-08-07T21:44') === 475,
+      '21:44 start → 475m darkness left until tomorrow\u2019s sunrise (7h 55m)');
+    t.assert(sb.sandbox.tdDarknessRemainingMinutes(sun, '2026-08-07T12:00') === 0,
+      'midday start → 0 darkness left (daylight)');
+    t.assert(sb.sandbox.tdDarknessRemainingMinutes(sun, '2026-08-07T05:00') === 339 - 300,
+      '05:00 start (pre-dawn) → 39m until sunrise');
+    t.assert(sb.sandbox.tdDarknessRemainingMinutes(sun, null) === null,
+      'no start date → null');
+    t.assert(sb.sandbox.tdFormatDarknessRemaining(sun, '2026-08-07T21:44') === '7h 55m · until sunrise',
+      'darkness formats as "7h 55m · until sunrise" (got: ' + sb.sandbox.tdFormatDarknessRemaining(sun, '2026-08-07T21:44') + ')');
+    t.assert(sb.sandbox.tdFormatDarknessRemaining(sun, '2026-08-07T12:00') === '—',
+      'daylight start → no darkness value');
+
     // (c) Env card (Conditions Preview) reflects remaining daylight.
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     st.startDate = '2026-08-07T21:44';
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const envDaylight = sb.canvas.querySelector('[data-bind="env-daylight"]');
-    t.assert(envDaylight && envDaylight.textContent === '0h 0m · after sunset',
-      'env card: start after sunset → "0h 0m · after sunset" (got: ' + (envDaylight && envDaylight.textContent) + ')');
+    t.assert(envDaylight && envDaylight.textContent === '7h 55m · until sunrise',
+      'env card: start after sunset → moon card shows darkness left (got: ' + (envDaylight && envDaylight.textContent) + ')');
     const envSunrise = sb.canvas.querySelector('[data-bind="env-sunrise"]');
     t.assert(envSunrise && envSunrise.textContent === '05:39',
       'env card: sunrise still shows the day sun-up (got: ' + (envSunrise && envSunrise.textContent) + ')');
+    // Label element carries data-bind (the i18n pass strips data-i18n at
+    // render, so the runtime label swap keys off the bind).
+    const envDaylightLabel = sb.canvas.querySelector('[data-bind="env-daylight-label"]');
+    t.assert(envDaylightLabel && envDaylightLabel.textContent === 'Darkness left',
+      'env card: night label flips to "Darkness left" (got: ' + (envDaylightLabel && envDaylightLabel.textContent) + ')');
+    const envSunMarker = sb.canvas.querySelector('#td-env-sun-marker');
+    t.assert(envSunMarker && envSunMarker.textContent === '🌙',
+      'env card: arc marker is the moon on the night card (got: ' + (envSunMarker && envSunMarker.textContent) + ')');
 
     // (d) The canonical Time picker receives the day's sun times as pills
     //     (the old timing-panel Daylight Outlook is gone with the drawer).
@@ -5652,8 +5676,8 @@ async function runTests() {
     t.assert(subEl && subEl.hidden === false, 'env card: sub-line visible for a 2-day trip');
     t.assert(subEl && subEl.textContent === '≈ 14h 52m/day',
       'env card: sub-line reads "≈ 14h 52m/day" (got: ' + (subEl && subEl.textContent) + ')');
-    t.assert(envDaylight && envDaylight.textContent === '0h 0m · after sunset',
-      'env card: main value still shows remaining-on-start-day');
+    t.assert(envDaylight && envDaylight.textContent === '7h 55m · until sunrise',
+      'env card: main value shows darkness left on the moon card');
     st.durationDays = 0.1;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(subEl && subEl.hidden === true,
@@ -5678,6 +5702,10 @@ async function runTests() {
       'daylight start: night highlight cleared');
     t.assert(nightIcon && nightIcon.textContent === '☀️',
       'daylight start: icon back to the sun (got: ' + (nightIcon && nightIcon.textContent) + ')');
+    t.assert(envDaylightLabel && envDaylightLabel.textContent === 'Daylight left',
+      'daylight start: label back to "Daylight left"');
+    t.assert(envSunMarker && envSunMarker.textContent === '☀️',
+      'daylight start: arc marker back to the sun');
 
     st.startDate = '';
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
