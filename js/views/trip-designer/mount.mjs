@@ -636,10 +636,18 @@ if (typeof window !== 'undefined') {
       // Prefer the live designer state when the designer is mounted (same
       // trip — the briefing and designer share the draft), else derive from
       // the draft + stored coords so the card still renders standalone.
+      // COMPLETENESS GATE (user report): the designer's draft auto-save is
+      // disabled (tdSaveDraft is a no-op), so the live scratch state and the
+      // saved trip draft diverge. A partial scratch state — origin picked
+      // but startDate cleared by Reset, or a fresh trip where only the
+      // origin was set — must never shadow the saved trip's data, or the
+      // briefing claims "Waiting for a start date" while the trip HAS a
+      // start date. Only the live state when it is COMPLETE (origin AND
+      // startDate); otherwise fall through to the trip draft below.
       if (typeof window !== 'undefined' && typeof window.tdGetState === 'function') {
         try {
           var live = window.tdGetState();
-          if (live && live.origin) return live;
+          if (live && live.origin && live.startDate) return live;
         } catch (_) { /* fall through */ }
       }
       var d = this._readDraft() || {};
@@ -688,8 +696,10 @@ if (typeof window !== 'undefined') {
 
       // Surface-unique IDs so a mounted card never collides with the
       // designer's #td-canvas-env (or another surface's card) in the same
-      // document. Callers pass opts.uid (e.g. the Forecast Full panel uses
-      // 'td-forecast-env'); the briefing default keeps existing behavior.
+      // document. Callers pass opts.uid to disambiguate surfaces; the
+      // briefing default keeps existing behavior. (The Forecast Full panel
+      // used to mount a card here as 'td-forecast-env' — removed per user
+      // request: the deep-dive forecast no longer shows the Conditions card.)
       var uid = opts.uid || 'td-briefing-env';
       card.id = uid;
       var toggleHdr = card.querySelector('#td-env-head-toggle');
@@ -716,41 +726,90 @@ if (typeof window !== 'undefined') {
       else if (!collapsed && card.classList && card.classList.contains('collapsed')) tdToggleEnvCard(card);
       return card;
     },
+    /** Re-render an already-mounted card in place (user report: the briefing
+     *  Conditions card stayed on "Waiting for a start date" after the user
+     *  updated the start date — the mounted card never re-derived state).
+     *  Re-derives from the current trip state and runs the SAME render
+     *  pipeline as mount() — tdRefreshEnvironmentPreview updates the card's
+     *  bindings in place (no element swap), so the collapse state and the
+     *  day-strip selection (globalThis._tdEnvPreviewDay) survive. */
+    refresh: function (slotEl) {
+      if (!slotEl || typeof slotEl.querySelector !== 'function') return null;
+      var card = slotEl.querySelector('.td-canvas-env-card, #td-canvas-env, [data-conditions-preview]');
+      if (!card) return null;
+      var state = this._deriveState();
+      if (!state || !state.origin) return null;
+      var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;
+      tdRefreshEnvironmentPreview(canvasRoot, state, card);
+      return card;
+    },
   };
 
-  // P2.10 PR-N: Trip Designer no longer hijacks the canvas slot. DashboardView
-  // is the sole canvas owner. TripDesignerView listens for shellMode.onChange
-  // ('designing') and mounts its content into #shell-canvas when that mode
-  // fires (mirrors the ActiveTripView 'deployed' pattern). When mode changes
-  // away from 'designing', the canvas + inspector are cleared.
-  if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
-    try {
-      window.globalShellMode.onChange(function (mode) {
-        if (mode === 'designing') {
-          var canvasEl = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
-          if (canvasEl) globalMountTripDesignerView(canvasEl);
-        } else {
-            tdInspectorClose();
-            var canvasClear = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
-            if (canvasClear) canvasClear.innerHTML = '';
-            // Fresh-entry guarantee (user request): leaving the designer
-            // resets the in-memory form state so the next visit starts
-            // blank — the previous trip's values must not reappear like a
-            // restored draft. Deliberate Resume (DashboardView populates
-            // the singleton before mount) is unaffected. Draft auto-save
-            // is disabled, so nothing is lost by this reset.
-            try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
-            // P2.10: re-mount DashboardView when transitioning back to
-            // dashboard mode. DashboardView only fires via the registry
-            // at boot; without this explicit re-mount the canvas stays
-            // blank after the Trip Designer is dismissed.
-            if (mode === 'dashboard' && canvasClear && typeof window !== 'undefined' &&
-                typeof window.globalMountDashboardView === 'function') {
-              try { window.globalMountDashboardView(canvasClear); } catch (_) {}
-            }
-
-        }
-      });
-    } catch (_) { /* best-effort */ }
-  }
 }
+
+// ── Shell-mode wiring (module load) ────────────────────────────────────────
+// P2.10 PR-N: the Trip Designer mounts into #shell-canvas when the shell
+// flips to 'designing' (mirrors ActiveTripView 'deployed'); leaving
+// 'designing' clears the canvas/inspector and re-mounts DashboardView.
+//
+// This subscription MUST be registered at MODULE LOAD. A prior version
+// registered it inside globalMountTripDesignerView — which only runs after
+// the first direct mount — so the very first dashboard→designing transition
+// after page load had NO subscriber: the mode flipped with no view mount,
+// and the user had to click "Plan New Trip" a second time (which then hit
+// DashboardView's direct-mount fallback).
+//
+// Load-order retry: this module is imported as a REAL ESM module, and ESM
+// imports evaluate BEFORE the inlined shell body that registers
+// window.globalShellMode (shellMode.mjs → TripDialed.register). The first
+// attempt may therefore see an undefined global; the setTimeout(0) retry
+// runs after the shell body completes and wires the subscriber on the SAME
+// load. The direct-mount fallback in DashboardView.startNewTrip() stays as
+// belt-and-braces for the stale-mode edge.
+var _designerModeWired = false;
+function _wireDesignerModeMount() {
+  if (_designerModeWired || typeof window === 'undefined' ||
+      !window.globalShellMode || typeof window.globalShellMode.onChange !== 'function') {
+    return;
+  }
+  _designerModeWired = true;
+  try {
+    window.globalShellMode.onChange(function (mode) {
+      if (mode === 'designing') {
+        var canvasEl = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
+        if (canvasEl) globalMountTripDesignerView(canvasEl);
+        return;
+      }
+      // Fresh-entry guarantee (user request): leaving the designer
+      // resets the in-memory form state so the next visit starts
+      // blank — the previous trip's values must not reappear like a
+      // restored draft. Deliberate Resume (DashboardView populates
+      // the singleton before mount) is unaffected. Draft auto-save
+      // is disabled, so nothing is lost by this reset. Runs on EVERY
+      // non-designing transition, including 'deployed' (Create Trip).
+      try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
+      // 'deployed' is OWNED by ActiveTripView — the designer must never
+      // touch the canvas on that transition. This subscriber is registered
+      // via the setTimeout(0) retry below (the ESM import evaluates before
+      // the module body inlines shellMode.mjs), so it can fire AFTER the
+      // AT subscriber has mounted the Active Trip canvas; clearing the
+      // canvas here would wipe it and leave a blank workspace on Create
+      // Trip (user report). Only 'dashboard' (dismissing the designer)
+      // is ours to act on the canvas.
+      if (mode !== 'dashboard') return;
+      tdInspectorClose();
+      var canvasClear = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
+      if (canvasClear) canvasClear.innerHTML = '';
+      // P2.10: re-mount DashboardView when transitioning back to
+      // dashboard mode. DashboardView only fires via the registry
+      // at boot; without this explicit re-mount the canvas stays
+      // blank after the Trip Designer is dismissed.
+      if (canvasClear && typeof window !== 'undefined' &&
+          typeof window.globalMountDashboardView === 'function') {
+        try { window.globalMountDashboardView(canvasClear); } catch (_) {}
+      }
+    });
+  } catch (_) { /* best-effort */ }
+}
+_wireDesignerModeMount();
+if (typeof setTimeout === 'function') setTimeout(_wireDesignerModeMount, 0);

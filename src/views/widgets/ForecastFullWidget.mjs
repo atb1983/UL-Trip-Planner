@@ -701,25 +701,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' +
       window.BaseWidget.container(headerHtml + '<div class="widget-body">' + body + '</div>', 'forecast-full-widget');
 
-    // Conditions card (user request): the shared reusable Conditions
-    // Preview component (the same card the Trip Designer + Briefing render)
-    // mounts at the top of the Forecast Detail panel via the
-    // window.ConditionsPreview bridge — status/freshness row + forecast-
-    // location selector included. The marker is placed as the first child
-    // of the body so the bridge swaps it in place, right under the header.
-    try {
-      if (typeof window !== 'undefined' && typeof window.ConditionsPreview === 'object' &&
-          typeof window.ConditionsPreview.mount === 'function') {
-        var cpMarker = slotEl.querySelector('.widget-body');
-        if (cpMarker && typeof cpMarker.insertAdjacentHTML === 'function') {
-          cpMarker.insertAdjacentHTML('afterbegin', '<div data-conditions-preview="1"></div>');
-        }
-        window.ConditionsPreview.mount(slotEl, {
-          uid: 'td-forecast-env',
-          state: _conditionsState(homeLocation)
-        });
-      }
-    } catch (_) { /* bridge unavailable — the forecast renders without the conditions card */ }
+    // User request: the Forecast Full panel must NOT mount the shared
+    // Conditions Preview card (the #td-forecast-env surface) — the panel is
+    // the deep-dive forecast; conditions live in the designer + briefing.
 
     _wireHazards(slotEl);
 
@@ -851,34 +835,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         });
       }
     } catch (_) {}
-  }
-
-  // Conditions Preview state for the Forecast Detail panel: prefer the
-  // live trip state when the designer/draft exists (origin + destination +
-  // dates), else fall back to the home location so the card always renders
-  // in the standalone forecast surface.
-  function _conditionsState(homeLocation) {
-    var st = null;
-    try {
-      if (typeof window !== 'undefined' && typeof window.ConditionsPreview === 'object' &&
-          typeof window.ConditionsPreview._deriveState === 'function') {
-        st = window.ConditionsPreview._deriveState();
-      }
-    } catch (_) {}
-    st = (st && st.origin) ? st : {};
-    return {
-      origin: st.origin || homeLocation.name || 'Home',
-      originName: st.originName || homeLocation.name || 'Home',
-      originLat: (st.originLat != null) ? st.originLat : homeLocation.lat,
-      originLon: (st.originLon != null) ? st.originLon : (homeLocation.lon != null ? homeLocation.lon : homeLocation.lng),
-      destination: st.destination || null,
-      destinationName: st.destinationName || null,
-      destinationLat: st.destinationLat,
-      destinationLon: st.destinationLon,
-      startDate: st.startDate || null,
-      durationDays: st.durationDays,
-      envForecastLoc: st.envForecastLoc || 'origin',
-    };
   }
 
   // Refresh hook (user request): re-mounts with forceRefresh so the header

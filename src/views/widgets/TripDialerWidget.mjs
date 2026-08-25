@@ -35,7 +35,13 @@
 // ── Scoped Design-Token CSS (.tp-*) ──────────────────────────────────────────
 var TP_CSS = ''
   + '.tp-widget-shell{border:1px solid rgba(99,102,241,0.22)}'
-  + '.tp-widget-shell{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:9px;min-height:175px}'
+  // flex-start (NOT space-between): the dashboard/AT grids stretch widget
+  // cards to equal row height (height:100%), so space-between injected the
+  // free space between the header and the body — a big empty gap directly
+  // ABOVE the What's-next box whenever the suggestion column is empty
+  // (user report). Content hugs the top; stretch space collects invisibly
+  // below the tracker.
+  + '.tp-widget-shell{position:relative;display:flex;flex-direction:column;justify-content:flex-start;gap:9px;min-height:175px}'
   // Header uses the canonical .widget .w-h chrome (separator line, shared
   // title/emoji scale, in-header ⋯ trigger). No custom .tp-header styles,
   // and no ::before override — the shared .widget::before top-accent line
@@ -43,8 +49,6 @@ var TP_CSS = ''
   // Trip Dialer brand emoji: the support-robot SVG replaces the emoji
   // glyph in the shared .w-emoji slot (user request).
   + '.tp-widget-shell .w-emoji-img{width:17px;height:17px;object-fit:contain;vertical-align:middle}'
-  + '.tp-widget-shell .w-meta.tp-badge-pulse{animation:tp-pulse 2s infinite}'
-  + '@keyframes tp-pulse{0%,100%{opacity:.95}50%{opacity:.45}}'
   // Body Layout — stacked in 1-slot, split 2-col in 2-slot (width-driven via .tp-span-*)
   + '.tp-body{display:flex;flex-direction:column;gap:8px}'
   // User request: the tracker box must ALWAYS sit below the suggestion
@@ -52,9 +56,40 @@ var TP_CSS = ''
   // that puts the tracker beside tp-sug-score and friends.
   + '.tp-span-2 .tp-body{display:flex;flex-direction:column;gap:8px}'
   // Suggestion Feed (1-by-1 Focused Carousel Card)
-  + '.tp-sug-box{background:linear-gradient(135deg,rgba(6,182,212,0.08) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(6,182,212,0.28);border-left:3px solid var(--accent,#06b6d4);border-radius:var(--radius-sm,8px);padding:8px 10px;display:flex;flex-direction:column;gap:6px;width:100%;box-sizing:border-box}'
-  + '.tp-sug-box.tp-sug-warn{background:linear-gradient(135deg,rgba(245,158,11,0.08) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(245,158,11,0.3);border-left-color:var(--warning,#f59e0b)}'
-  + '.tp-sug-box.tp-sug-succ{background:linear-gradient(135deg,rgba(16,185,129,0.08) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(16,185,129,0.3);border-left-color:var(--success,#10b981)}'
+  // V2 tint system: each suggestion linked to a plugin/widget carries that
+  // plugin/widget's distinct tint (task rule) — the border, left accent and
+  // background all derive from ONE custom-property --tp-sug-c (canonical
+  // rgba-accent pattern from Styles.html [data-widget-tint]). The default
+  // holds the Trip Dialer's own cyan accent. Hazards/important actions
+  // override with warning amber (.tp-sug-warn) or red (.tp-sug-red) so they
+  // stay the most distinct surface. --tp-sug-mix is the 135deg gradient
+  // spill that gives each tint its wash without an opaque panel.
+  + '.tp-sug-box{--tp-sug-c:rgba(6,182,212,0.55);--tp-sug-mix:6,182,212;background:linear-gradient(135deg,rgba(var(--tp-sug-mix),0.08) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(var(--tp-sug-mix),0.30);border-left:3px solid var(--tp-sug-c);border-radius:var(--radius-sm,8px);padding:8px 10px;display:flex;flex-direction:column;gap:6px;width:100%;box-sizing:border-box}'
+  // Plugin/widget tint classes (trip_dialer_v2_mockup + task rule: use the
+  // owning plugin's distinct hue). Mirror the canonical per-plugin tints:
+  // weather sky, map emerald, gear red, pitch forest, crew navy, celestial
+  // violet, insights teal, notes slate.
+  + '.tp-sug-box.tp-tint-sky   { --tp-sug-c:rgba(56,189,248,0.85); --tp-sug-mix:56,189,248; }'
+  + '.tp-sug-box.tp-tint-red   { --tp-sug-c:rgba(248,113,113,0.85); --tp-sug-mix:239,68,68; }'
+  + '.tp-sug-box.tp-tint-forest{ --tp-sug-c:rgba(52,211,153,0.85); --tp-sug-mix:16,185,129; }'
+  + '.tp-sug-box.tp-tint-navy  { --tp-sug-c:rgba(129,140,248,0.85); --tp-sug-mix:99,102,241; }'
+  + '.tp-sug-box.tp-tint-violet{ --tp-sug-c:rgba(196,181,253,0.85); --tp-sug-mix:167,139,250; }'
+  + '.tp-sug-box.tp-tint-teal  { --tp-sug-c:rgba(20,184,166,0.85);  --tp-sug-mix:20,184,166; }'
+  + '.tp-sug-box.tp-tint-emerald{--tp-sug-c:rgba(52,211,153,0.85); --tp-sug-mix:16,185,129; }'
+  + '.tp-sug-box.tp-tint-slate { --tp-sug-c:rgba(148,163,184,0.85); --tp-sug-mix:100,116,139; }'
+  // Hazard / important-action overrides: warning amber first, critical red
+  // second. These deliberately beat any plugin tint so hazards never blend
+  // into an informational card (task rule).
+  + '.tp-sug-box.tp-sug-warn{--tp-sug-c:var(--warning,#f59e0b);--tp-sug-mix:245,158,11;background:linear-gradient(135deg,rgba(245,158,11,0.09) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(245,158,11,0.34);border-left-color:var(--warning,#f59e0b)}'
+  + '.tp-sug-box.tp-sug-red{--tp-sug-c:var(--critical,#ef4444);--tp-sug-mix:239,68,68;background:linear-gradient(135deg,rgba(239,68,68,0.10) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(239,68,68,0.36);border-left-color:var(--critical,#ef4444)}'
+  // Success non-plugin (kept for any non-hazard, non-plugin guidance).
+  + '.tp-sug-box.tp-sug-succ{--tp-sug-c:var(--success,#10b981);--tp-sug-mix:16,185,129;background:linear-gradient(135deg,rgba(16,185,129,0.08) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(16,185,129,0.3);border-left-color:var(--success,#10b981)}'
+  // The nav counter + prev/next read the suggestion accent so the whole card
+  // feels like one surface (user request: tints are the widget identity).
+  + '.tp-sug-box .tp-sug-title{color:var(--tp-sug-c)}'
+  + '.tp-sug-box .tp-sug-counter{border-color:rgba(var(--tp-sug-mix),0.35);color:var(--tp-sug-c)}'
+  + '.tp-sug-box.tp-sug-warn .tp-sug-title{color:var(--text-warning,#fbbf24)}'
+  + '.tp-sug-box.tp-sug-red .tp-sug-title{color:var(--critical,#ef4444)}'
   + '.tp-sug-head{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}'
   + '.tp-sug-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}'
   + '.tp-sug-icon{font-size:13px;flex-shrink:0}'
@@ -114,11 +149,20 @@ var TP_CSS = ''
   // the same surface as the metrics strip (subtle white tint, not a black
   // slab).
   + '.tp-tracker-box{background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;gap:5px}'
-  + '.tp-bar-row{display:flex;flex-direction:column;gap:3px}'
-  + '.tp-bar-meta{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
-  + '.tp-bar-val{font-family:JetBrains Mono,monospace;font-weight:700;color:var(--accent,#06b6d4);font-size:10.5px}'
-  + '.tp-bar{height:5px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;position:relative}'
-  + '.tp-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent,#06b6d4),var(--success,#10b981));border-radius:99px;transition:width 0.4s ease}'
+  // Dashboard radar block (trip_dialer_v2_mockup §13) — app-level prep
+  // telemetry strip for the DASHBOARD surface: Home Base / Gear Closet /
+  // Saved Routes / Favourites. The trip-level trackers (Start/Gear/Wind/SOS
+  // grid, active elevation stepper, wrap stats) stay on the Active Trip
+  // surface, which owns the trip lifecycle.
+  + '.td-radar-block{background:rgba(255,255,255,0.025);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,10px);padding:10px 12px;display:flex;flex-direction:column;gap:9px}'
+  + '.td-telemetry-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px}'
+  + '.tele-cell{background:rgba(0,0,0,0.3);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:6px 9px;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}'
+  + '.tele-cell-left{display:flex;align-items:center;gap:6px;min-width:0}'
+  + '.tele-cell-icon{font-size:13px;flex-shrink:0}'
+  + '.tele-cell-title{font-size:10.5px;color:var(--text-secondary,#94a3b8);font-weight:600;white-space:nowrap}'
+  + '.tele-cell-val{font-family:JetBrains Mono,monospace;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tele-cell-val.is-warn{color:var(--text-warning,#fbbf24)}'
+  + '.tele-cell-val.is-succ{color:var(--text-success,#34d399)}'
   // 3-Pip Waypoint Stepper
   + '.tp-pip-stepper{display:flex;align-items:center;justify-content:space-between;position:relative;padding:2px 6px}'
   + '.tp-pip-line{position:absolute;top:50%;left:12px;right:12px;height:2px;background:rgba(255,255,255,0.1);z-index:1;transform:translateY(-50%)}'
@@ -143,17 +187,70 @@ var TP_CSS = ''
   // Wrap stats row
   + '.tp-stats{font-size:10.5px;color:var(--text-secondary,#94a3b8);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}'
   + '.tp-stats strong{color:var(--text-primary,#f8fafc)}'
-  // V2 5-Pillar Readiness Dial (trip_dialer_v2_mockup): five mini pips —
-  // one per pillar (Route/Weather/Gear/Pitch/Crew) — glow green when done,
-  // amber when pending, muted when n/a (plugin off). Tapping a pip opens
-  // the Full panel (the drill-down hub). Sits above the aggregate bar.
-  + '.tp-dial{display:flex;align-items:center;gap:4px;padding:2px 1px}'
-  + '.tp-pip-mini{width:auto;flex:1;min-width:0;height:8px;padding:0;border:none;border-radius:99px;background:rgba(255,255,255,0.08);cursor:pointer;transition:all 0.15s;box-sizing:border-box}'
-  + '.tp-pip-mini.done{background:var(--success,#10b981);box-shadow:0 0 8px rgba(16,185,129,0.45)}'
-  + '.tp-pip-mini.warn{background:var(--warning,#f59e0b);box-shadow:0 0 8px rgba(245,158,11,0.4)}'
-  + '.tp-pip-mini.na{background:rgba(255,255,255,0.06);cursor:default}'
-  + '.tp-pip-mini:hover:not(.na){transform:translateY(-1px);filter:brightness(1.2)}'
-  + '.tp-pip-mini:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+  // V2 5-Pillar Readiness Dial (trip_dialer_v2_mockup, .td-readiness-dial):
+  // a pill-shaped control in the widget HEADER — one icon-pip per ACTIVE
+  // pillar (Route/Weather/Gear/Pitch/Crew), each a pillar emoji over a
+  // state-colored bar (green done / amber pending / red critical), plus a
+  // mono 'N% READY' label. Icons make the pillars self-explanatory at a
+  // glance (user request), and plugin-OFF pillars are filtered out entirely
+  // — the dial is plugin-aware and never shows a pillar for a disabled
+  // plugin. Tapping the dial opens the Full 5-pillar breakdown (the
+  // drill-down hub). Class names are mockup-verbatim so mockup-parity stays
+  // auditable.
+  // width:auto + margin:0 0 0 auto + box-sizing:border-box — neutralize the
+  // legacy unscoped _forms.css `button { width:100%; margin-top:10px;
+  // padding:20px }` leak (AGENTS.md §5.2) so the dial hugs its content in
+  // the header row instead of stretching full-width / dropping 10px (same
+  // pattern as .tp-btn-dismiss). The dial's left auto margin right-justifies
+  // the dial + ⋯ unit as a pair; the ⋯ widget-menu trigger (injected at
+  // .w-h beforeend AFTER the dial, so DOM order puts it last) renders at the
+  // FAR RIGHT edge, immediately right of the dial (user request: wam-dots to
+  // the RIGHT of the readiness dial). No flex `order` needed — DOM order is
+  // already dial → trigger; only the trigger's shared margin-left:auto must
+  // be neutralized so the free space lands between the title and the dial,
+  // not between the dial and the ⋯.
+  + '.td-readiness-dial{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.4);border:1px solid var(--border-medium,rgba(255,255,255,0.14));padding:4px 10px;border-radius:99px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;width:auto;margin:0 0 0 auto;box-sizing:border-box;flex-shrink:0;font-family:inherit}'
+  + '.td-readiness-dial:hover{background:rgba(255,255,255,0.08);border-color:rgba(6,182,212,0.4)}'
+  + '.td-readiness-dial:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+  + '.arc-pips{display:flex;gap:5px}'
+  // Icon-pip: the pillar emoji sits over a 2px state bar. The bar carries
+  // the state color (green/amber/red); the emoji names the pillar so the
+  // dial is legible without hover (user request: users must know what the
+  // pillars mean at first glance).
+  + '.arc-pip{display:inline-flex;flex-direction:column;align-items:center;gap:2px;width:auto;height:auto;background:none;border:none;box-shadow:none;padding:0;margin:0;transition:opacity 0.2s}'
+  + '.arc-pip-emoji{font-size:11px;line-height:1;filter:grayscale(0.25)}'
+  + '.arc-pip-bar{width:9px;height:2px;border-radius:2px;background:rgba(255,255,255,0.18);transition:background 0.3s,box-shadow 0.3s}'
+  + '.arc-pip.done .arc-pip-bar{background:var(--success,#10b981);box-shadow:0 0 6px rgba(16,185,129,0.4)}'
+  + '.arc-pip.warn .arc-pip-bar{background:var(--warning,#f59e0b);box-shadow:0 0 6px rgba(245,158,11,0.4)}'
+  + '.arc-pip.crit .arc-pip-bar{background:var(--critical,#ef4444);box-shadow:0 0 6px rgba(239,68,68,0.4)}'
+  + '.dial-pct-label{font-family:JetBrains Mono,monospace;font-weight:800;font-size:12px;color:#fff;white-space:nowrap;letter-spacing:0.2px}'
+  + '.dial-pct-label.is-warn{color:var(--text-warning,#fbbf24)}'
+  + '.dial-pct-label.is-succ{color:var(--text-success,#34d399)}'
+  // The ⋯ trigger neutralizes the shared .wam-trigger margin-left:auto
+  // (two auto margins would split the free space and float the dial
+  // mid-row) — a fixed 8px gap keeps it flush against the dial's right,
+  // at the header's far-right edge (user request: wam-dots to the RIGHT of
+  // the readiness dial). No order override: DOM order is dial → trigger.
+  + '.tp-widget-shell .w-h .wam-trigger{margin-left:8px}'
+  // DASHBOARD surface: no readiness dial renders, so nothing right-
+  // justifies the trigger — the shared margin-left:auto (neutralized above)
+  // is restored so the ⋯ sits at the header's far-right edge (user report:
+  // the dots stayed next to the title/toggle on the dashboard).
+  + '.tp-widget-shell--dash .w-h .wam-trigger{margin-left:auto}'
+  // Compact (1-Slot) dial — matches the mockup's mode-compact rule set.
+  + '.tp-span-1 .td-readiness-dial{padding:3px 7px;gap:5px}'
+  + '.tp-span-1 .dial-pct-label{font-size:10.5px}'
+  + '.tp-span-1 .arc-pip-emoji{font-size:9.5px}'
+  + '.tp-span-1 .arc-pip-bar{width:7px}'
+  // Header span toggle (user request): switch between 1-slot compact and
+  // 2-slot wide. Sits in the header flow before the readiness dial; the
+  // dial's margin-left:auto keeps the dial + ⋯ right-justified. Neutralizes
+  // the legacy unscoped _forms.css `button { width:100%; margin-top:10px;
+  // padding:20px }` leak (AGENTS.md §5.2) with width:auto/margin:0/box-
+  // sizing — without margin:0 the toggle is pushed downwards (user report).
+  + '.td-span-toggle{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;margin:0;border-radius:6px;font-size:13px;line-height:1;cursor:pointer;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);transition:background 0.18s ease,color 0.18s ease,border-color 0.18s ease;flex-shrink:0;box-sizing:border-box;font-family:inherit}'
+  + '.td-span-toggle:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.1);border-color:rgba(6,182,212,0.4)}'
+  + '.td-span-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
   // V2 Departure Window Ribbon (weather_shift): 12-hour rain-probability
   // sparkbar so the user can SEE the clear window instead of reading a
   // text diff. Bars are height-graded (rain %), the original start is
@@ -188,9 +285,17 @@ var TP_CSS = ''
   + '.tp-metrics-grid .tp-metric-btn.tp-metric-wide{grid-column:1 / -1;justify-content:center;padding:6px 8px;background:rgba(6,182,212,0.06);border-color:rgba(6,182,212,0.18)}'
   + '.tp-metrics-grid .tp-metric-btn.tp-metric-wide:hover strong{color:var(--accent,#22d3ee)}'
   // "What's next?" hint inside the prep tracker (user request)
-  + '.tp-whats-next{display:flex;flex-direction:column;align-items:stretch;gap:8px;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);background:linear-gradient(135deg,rgba(6,182,212,0.06) 0%,rgba(255,255,255,0.03) 100%);border:1px solid rgba(6,182,212,0.22);border-radius:var(--radius-sm,8px);padding:7px 10px}'
+  // Color rule (task): this surface is about APP FLOW, not a plugin or a
+  // hazard, so it stays color-neutral by default — a calm slate wash with no
+  // strong accent. Only the hazard-review mode (tp-wn-warn: REVIEW HAZARDS &
+  // CONTINUE) breaks neutrality, because that IS an important action.
+  + '.tp-whats-next{display:flex;flex-direction:column;align-items:stretch;gap:8px;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);background:linear-gradient(135deg,rgba(148,163,184,0.05) 0%,rgba(255,255,255,0.02) 100%);border:1px solid rgba(148,163,184,0.20);border-left:3px solid rgba(148,163,184,0.45);border-radius:var(--radius-sm,8px);padding:7px 10px}'
   + '.tp-whats-next.tp-wn-warn{background:linear-gradient(135deg,rgba(245,158,11,0.09) 0%,rgba(0,0,0,0.3) 100%);border-color:rgba(245,158,11,0.35);border-left:3px solid var(--warning,#f59e0b)}'
-  + '.tp-whats-next.tp-wn-succ{background:linear-gradient(135deg,rgba(16,185,129,0.08) 0%,rgba(0,0,0,0.3) 100%);border-color:rgba(16,185,129,0.3);border-left:3px solid var(--success,#10b981)}'
+  // tp-wn-succ (normal flow confirmations) is color-neutral — the app-flow
+  // surface must not carry plugin or success color (task rule). Keeps the
+  // faint slate left rail so the callout still has the same structural
+  // language as the suggestion cards, just without a plugin/status hue.
+  + '.tp-whats-next.tp-wn-succ{background:linear-gradient(135deg,rgba(148,163,184,0.05) 0%,rgba(255,255,255,0.02) 100%);border-color:rgba(148,163,184,0.20);border-left:3px solid rgba(148,163,184,0.45)}'
   // "What's next?" text is bold (user request); the action buttons always
   // render on their own row BELOW the text (right-aligned), and the
   // hazard-mode box stacks the red CTA as a full-width row instead.
@@ -201,14 +306,6 @@ var TP_CSS = ''
   + '.tp-whats-next.tp-wn-stack{flex-direction:column;align-items:stretch}'
   + '.tp-wn-below{display:flex;width:100%}'
   + '.tp-wn-below .tp-btn-action{width:100%;justify-content:center}'
-  // Footer Deep Links
-  + '.tp-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid var(--border-subtle,rgba(255,255,255,0.06))}'
-  + '.tp-tool-btn{background:rgba(255,255,255,0.04);border:1px solid var(--border-medium,rgba(255,255,255,0.12));color:var(--text-secondary,#cbd5e1);font-size:10px;font-weight:700;padding:3px 7px;border-radius:99px;cursor:pointer;display:flex;align-items:center;gap:3px;transition:all 0.15s;font-family:inherit;margin:0;width:auto}'
-  + '.tp-tool-btn:hover{background:rgba(255,255,255,0.1);color:#fff;border-color:var(--accent,#06b6d4)}'
-  + '.tp-tool-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.tp-link-text{font-size:10.5px;color:var(--text-muted,#64748b);display:flex;align-items:center;gap:3px;white-space:nowrap}'
-  + '.tp-link-text a{color:var(--text-accent,#22d3ee);text-decoration:none;font-weight:700;cursor:pointer}'
-  + '.tp-link-text a:hover{text-decoration:underline}'
   // Legacy / Test Compatibility selectors
   + '.tp-attention{border-color:rgba(245,158,11,0.36);background:rgba(245,158,11,0.07)}'
   // ── V2 Active Elevation Gradient Stepper (trip_dialer_v2_mockup §13) ──
@@ -228,7 +325,7 @@ var TP_CSS = ''
   + '@keyframes tpHazardShimmer{0%,100%{box-shadow:0 0 0 1px rgba(245,158,11,0.16),0 0 10px rgba(245,158,11,0.08)}50%{box-shadow:0 0 0 1px rgba(245,158,11,0.40),0 0 22px rgba(245,158,11,0.22)}}'
   + '.tp-sug-box.tp-sug-warn .tp-btn-action.tp-btn-warn{box-shadow:0 0 10px rgba(245,158,11,0.35)}'
   + '.tp-sug-box.tp-sug-warn .tp-btn-action.tp-btn-warn:hover{box-shadow:0 0 16px rgba(245,158,11,0.55);filter:brightness(1.15)}'
-  + '@media (prefers-reduced-motion:reduce){.tp-bar i,.tp-btn-action,.tp-sug-box.tp-sug-warn{transition:none!important;animation:none!important}}';
+  + '@media (prefers-reduced-motion:reduce){.tp-btn-action,.tp-sug-box.tp-sug-warn{transition:none!important;animation:none!important}}';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -321,26 +418,109 @@ function isPluginEnabled(pluginId) {
 function readCtaHazardMode() {
   var red = false;
   var label = '';
+  // The AT view's atHazardsNeedAcknowledgement is the source of truth: it
+  // reads the LIVE confirm state, which the AT view updates BEFORE it
+  // dispatches at:confirm-state-changed. The DOM CTA below is re-hydrated
+  // only AFTER that dispatch (atHydrateDeployBtn runs after
+  // atSaveConfirmState), so OR-ing in a stale warn-red class here can flip
+  // the dialer back into red mode right after the user acknowledged the
+  // hazards (user report: dialer stuck on REVIEW ADVISORIES & CONTINUE
+  // while the hero CTA already shows Start Trip). The DOM fallback only
+  // applies when the AT view isn't mounted (function absent).
+  var fnAvailable = false;
   try {
     if (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function') {
+      fnAvailable = true;
       red = !!window.atHazardsNeedAcknowledgement();
     }
   } catch (_) {}
-  try {
-    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-      var cta = document.getElementById('at-confirm-weather-cta');
-      if (cta) {
-        var cls = cta.className != null ? String(cta.className) : '';
-        if (cls.indexOf('warn-red') !== -1) red = true;
-        if (red && typeof cta.querySelector === 'function') {
-          var lblEl = cta.querySelector('.cta-label');
-          var txt = lblEl && lblEl.textContent ? String(lblEl.textContent).trim() : '';
-          if (txt) label = txt;
+  if (!fnAvailable) {
+    try {
+      if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+        var cta = document.getElementById('at-confirm-weather-cta');
+        if (cta) {
+          // A satisfied briefing hides the CTA — a hidden CTA can never
+          // re-arm the hazard gate.
+          var hidden = !!(cta.style && String(cta.style.display) === 'none');
+          if (!hidden) {
+            var cls = cta.className != null ? String(cta.className) : '';
+            if (cls.indexOf('warn-red') !== -1) red = true;
+            if (red && typeof cta.querySelector === 'function') {
+              var lblEl = cta.querySelector('.cta-label');
+              var txt = lblEl && lblEl.textContent ? String(lblEl.textContent).trim() : '';
+              if (txt) label = txt;
+            }
+          }
         }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
   return { red: red, label: label };
+}
+
+// Freeze-severity parity with the Active Trip (WX_THRESH.COLD = 2°C in
+// ActiveTripView.mjs): freezing conditions are a HIGH-severity red hazard
+// there, so the dialer's freeze card must render red too and lead with the
+// same Review hazard flow — never a plain OK while the AT shows red. The
+// AT's atHasRedHazards (exposed on window when the AT view is mounted) is
+// the exact-parity source of truth; the local ≤ 2°C mirror keeps the
+// pre-AT / dashboard-adjacent mount honest (the freeze rule itself fires at
+// ≤ 0°C, so in practice every freeze card is severe).
+function isFreezeSevere(lowTemp) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atHasRedHazards === 'function') {
+      if (!!window.atHasRedHazards()) return true;
+    }
+  } catch (_) { /* AT seam unavailable — local threshold below */ }
+  return lowTemp != null && lowTemp <= 2; // mirrors WX_THRESH.COLD
+}
+
+// Rain-severity parity with the Active Trip (WX_THRESH.RAIN = 30 in
+// ActiveTripView.mjs): a rain-probability ≥ 30% is a HIGH red hazard there,
+// so the dialer's weather_shift card renders red and leads with the same
+// Review hazard action when it fires. The rule itself only fires at > 30%,
+// so in practice every rain card is severe.
+function isRainSevere(rainPct) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atHasRedHazards === 'function') {
+      if (!!window.atHasRedHazards()) return true;
+    }
+  } catch (_) { /* AT seam unavailable — local threshold below */ }
+  return rainPct != null && rainPct >= 30; // mirrors WX_THRESH.RAIN
+}
+
+// Heat-severity parity with the Active Trip: the score/advisory model treats
+// maxTemp ≥ 35°C as a RED heat hazard (ActiveTripView WX_THRESH passes COLD
+// on feels-like; the score mirror penalizes maxTemp ≥ 35 as red) while the
+// 30–34°C band stays amber. So the dialer heat card is red (Review Hazard)
+// only at ≥ 35, keeping the amber Hydration layout for 30–34.
+function isHeatSevere(maxTemp) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atHasRedHazards === 'function') {
+      if (!!window.atHasRedHazards()) return true;
+    }
+  } catch (_) { /* AT seam unavailable — local threshold below */ }
+  return maxTemp != null && maxTemp >= 35;
+}
+
+// Open the Active Trip's canonical serious-hazard review dialog
+// (atReviewHazards — the same one the hero CTA opens), falling back to the
+// Forecast panel when the AT view isn't mounted. Shared by the red freeze /
+// rain / heat cards so all severe hazards route to the identical
+// review + acknowledgment flow (user request).
+function openHazardReview(slotEl, props, dismissRule) {
+  dismissSuggestionId(dismissRule);
+  try {
+    if (typeof window !== 'undefined' && typeof window.atReviewHazards === 'function') {
+      window.atReviewHazards();
+      mountTripDialerWidget(slotEl, props);
+      return;
+    }
+  } catch (_) { /* AT seam unavailable — Forecast fallback below */ }
+  if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+    try { window.globalOpenWidgetFullPanel('Forecast'); } catch (_) {}
+  }
+  mountTripDialerWidget(slotEl, props);
 }
 
 function readGearChecklist() {
@@ -536,6 +716,203 @@ function restoreAllSuggestions() {
   try { window.localStorage.removeItem('td_guide_dismissed_suggestions'); } catch (_) {}
 }
 
+// ── Dashboard-surface dismissal persistence ────────────────────────────────
+// The dashboard Trip Dialer renders APP-LEVEL onboarding/data-gap suggestions
+// (spec §12), which are trip-agnostic. Dismissals live under their own key
+// (td_guide_dashboard_dismissed, JSON string[]) so the dashboard state never
+// collides with (or gets invalidated by) the Active-Trip widget's trip-bound
+// td_guide_dismissed_suggestions (spec §12.5).
+function readDashboardDismissed() {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    var raw = window.localStorage.getItem('td_guide_dashboard_dismissed');
+    if (!raw) return [];
+    var list = JSON.parse(raw);
+    return Array.isArray(list) ? list : [];
+  } catch (_) { return []; }
+}
+
+function isDashboardSuggestionDismissed(id) {
+  return readDashboardDismissed().indexOf(id) !== -1;
+}
+
+function dismissDashboardSuggestionId(id) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    var list = readDashboardDismissed();
+    if (list.indexOf(id) === -1) {
+      list.push(id);
+      window.localStorage.setItem('td_guide_dashboard_dismissed', JSON.stringify(list));
+    }
+  } catch (_) {}
+}
+
+// ── Dashboard-surface data readers (spec §12.2 — all read-only, defensive) ──
+// Each returns a primitive (count/boolean/string) or null; a missing store,
+// disabled plugin, or unavailable service yields the neutral value so the
+// corresponding rule stays silent (never fabricates a measurement).
+function readGearItemCount() {
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getGearCount === 'function') {
+      var c = window.appDataStore.getGearCount();
+      if (typeof c === 'number') return c;
+    }
+  } catch (_) {}
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var raw = window.localStorage.getItem('td_gear_closet');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.length;
+      if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
+    }
+  } catch (_) {}
+  return 0;
+}
+
+function readFavouritesCount() {
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getFavourites === 'function') {
+      var f = window.appDataStore.getFavourites();
+      if (Array.isArray(f)) return f.length;
+    }
+  } catch (_) {}
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var raw = window.localStorage.getItem('td_favourite_places');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.length;
+    }
+  } catch (_) {}
+  return 0;
+}
+
+function readSavedRoutesCount() {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var raw = window.localStorage.getItem('td_saved_routes');
+    if (!raw) return 0;
+    var parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.length;
+    if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
+  } catch (_) {}
+  return 0;
+}
+
+// Dashboard radar telemetry: saved-route count + summed distance (km) from
+// td_saved_routes (each route: { distance, ... } — SavedRoutesPanel
+// contract). { count: 0, km: 0 } when absent or malformed.
+function readSavedRoutesSummary() {
+  var out = { count: 0, km: 0 };
+  if (typeof window === 'undefined' || !window.localStorage) return out;
+  try {
+    var raw = window.localStorage.getItem('td_saved_routes');
+    if (!raw) return out;
+    var parsed = JSON.parse(raw);
+    var list = Array.isArray(parsed) ? parsed
+      : (parsed && typeof parsed === 'object' ? Object.keys(parsed).map(function (k) { return parsed[k]; }) : []);
+    out.count = list.length;
+    for (var i = 0; i < list.length; i++) {
+      var d = Number(list[i] && list[i].distance);
+      if (isFinite(d) && d > 0) out.km += d;
+    }
+    out.km = Math.round(out.km * 10) / 10;
+  } catch (_) {}
+  return out;
+}
+
+function readHomeLocation() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    var name = window.localStorage.getItem('user_location_name');
+    if (name && String(name).trim()) return { name: String(name).trim() };
+    var raw = window.localStorage.getItem('td_home_location');
+    if (raw) {
+      var loc = JSON.parse(raw);
+      var n = (loc && (loc.city || loc.name)) || '';
+      if (String(n).trim()) return { name: String(n).trim() };
+    }
+    var coords = window.localStorage.getItem('user_location_coords');
+    if (coords && String(coords).trim()) return { coords: String(coords).trim() };
+  } catch (_) {}
+  return null;
+}
+
+function readAchievementCount() {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var raw = window.localStorage.getItem('td_achievements');
+    if (!raw) return 0;
+    var parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      var unlocked = 0;
+      for (var i = 0; i < parsed.length; i++) {
+        var a = parsed[i];
+        if (a && (a.unlocked === true || a.completed === true || a.date)) unlocked++;
+      }
+      return unlocked;
+    }
+    if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
+  } catch (_) {}
+  return 0;
+}
+
+function readTipsViewed() {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var raw = window.localStorage.getItem('td_tips_viewed');
+    if (!raw) return 0;
+    var parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.length;
+    if (typeof parsed === 'number') return parsed;
+  } catch (_) {}
+  return 0;
+}
+
+function readTripCount() {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var raw = window.localStorage.getItem('td_trip_history');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.length;
+    }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult && window.lastApiResult.trips) {
+      return window.lastApiResult.trips;
+    }
+  } catch (_) {}
+  return 0;
+}
+
+// Disabled toggleable plugins (discovery rule): reads the generated plugin
+// catalogue (window.pluginList, built from fixtures/plugin-surfaces.json5 via
+// build-plugin-catalog.mjs) and returns the entries the user has switched
+// off. EVERY location:'plugin' entry is a real user-facing plugin — isCard
+// only controls whether the Plugins manager renders a toggle CARD, it does
+// NOT mean the plugin is hidden/non-toggleable — so only developer-only and
+// system/settings entries are skipped (user report: Gear Manager was off but
+// never suggested, leaving the dashboard dialer looking "out of ideas").
+// Purely defensive: no catalogue on window → [] → rule stays silent.
+function readDisabledToggleablePlugins() {
+  var out = [];
+  if (typeof window === 'undefined' || !Array.isArray(window.pluginList)) return out;
+  try {
+    for (var i = 0; i < window.pluginList.length; i++) {
+      var p = window.pluginList[i] || {};
+      if (p.isDeveloper || p.location !== 'plugin') continue;
+      if (!isPluginEnabled(p.id)) {
+        out.push({ id: p.id, label: p.shortLabel || p.label || p.id, icon: p.icon || '🔌' });
+      }
+    }
+  } catch (_) {}
+  return out;
+}
+
 // Trip fingerprint recorded alongside the dismissal list. The dismissal list
 // is a flat, trip-agnostic array, so a FRESH mount (page reload, canvas
 // remount, new tab) has no in-memory baseline and would otherwise inherit the
@@ -585,6 +962,27 @@ function detectPhase(draft) {
     if (isLocked) return 'active';
   } catch (_) {}
   return 'prep';
+}
+
+// Surface awareness (user request): the Trip Dialer must know whether it is
+// mounted on the DASHBOARD (slot-trip-dialer) or the ACTIVE TRIP canvas
+// (slot-trip-dialer-at). Active-phase suggestions (sunset_pitch, water_refill)
+// must never appear on the dashboard, and prep-phase suggestions (gear,
+// weather-shift, crew, notes…) must never appear on the Active Trip. The
+// `-at` slot suffix is the convention every AT canvas slot follows
+// (slot-*-at); an explicit props.surface wins when provided (tests / full
+// panels).
+function detectSurface(slotEl, props) {
+  try {
+    if (props && (props.surface === 'dashboard' || props.surface === 'active')) {
+      return props.surface;
+    }
+  } catch (_) {}
+  try {
+    var id = (slotEl && slotEl.id) ? String(slotEl.id) : '';
+    if (/-(at|trip-at)$/.test(id) || /-at$/.test(id)) return 'active';
+  } catch (_) {}
+  return 'dashboard';
 }
 
 // Weather data seam (same as ForecastWidget/InsightsWidget). Returns null
@@ -810,6 +1208,25 @@ function readTripStats(draft) {
   return out;
 }
 
+// Duration/distance formatters for the always-available fallback telemetry
+// cells (gearManager/pitch off — user request: keep the metrics grid at a
+// full 4 cells with useful trip facts when a plugin is unavailable).
+// Standardized units: <1 day → hours ("2h", never "0.08d"); ≥1 day →
+// rounded days ("2d"). Distance in km, one decimal under 10 km.
+function formatTripDuration(days) {
+  if (days == null || !isFinite(days) || days <= 0) return null;
+  if (days < 1) {
+    var h = Math.max(1, Math.round(days * 24));
+    return h + 'h';
+  }
+  return Math.round(days) + 'd';
+}
+function formatTripDistance(km) {
+  if (km == null || !isFinite(km) || km <= 0) return null;
+  var v = Math.round(km * 10) / 10;
+  return v + ' km';
+}
+
 function setBind(slot, key, value) {
   if (!slot || value == null) return;
   var els = slot.querySelectorAll('[data-bind="' + key + '"]');
@@ -913,6 +1330,218 @@ function _openFullPanel() {
   }
 }
 
+// ── Dashboard-surface suggestion engine (spec §12) ─────────────────────────
+// When the Trip Dialer sits on the DASHBOARD surface it renders APP-LEVEL
+// onboarding/data-gap suggestions (set home, gear closet empty, favourites,
+// saved routes, tips, achievements, draft, celestial) instead of trip
+// lifecycle suggestions (spec §12 — "suggestions about the app itself rather
+// than the active trip"). Rules are strictly plugin-gated + data-gated, and
+// dismissal lives under its own key (td_guide_dashboard_dismissed).
+// Returns { sugs: [], total: n } so the mount can reuse the shared carousel.
+function buildDashboardSuggestions(locale, draft) {
+  var sugs = [];
+  var push = function (s) { sugs.push(s); };
+
+  // draft_in_progress (Tier 3, priority 50, system): when a draft exists the
+  // dashboard dialer collapses to ONLY this card (spec §12.4) so the grid is
+  // never cluttered with both "continue planning" and onboarding suggestions.
+  var draftHere = null;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalGetDesignerDraft === 'function') {
+      draftHere = window.globalGetDesignerDraft();
+    }
+  } catch (_) {}
+  if (!draftHere && draft && typeof draft === 'object') {
+    draftHere = draft;
+  }
+  if (draftHere && !isDashboardSuggestionDismissed('draft_in_progress')) {
+    push({
+      cls: '', icon: '🧭', id: 'tp-dash-sug-draft',
+      title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+      html: _t(locale, 'dashboard.widget.tripDialerDash.draftInProgress',
+        'You have a trip draft in progress. Continue planning when you\u2019re ready.'),
+      actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actContinuePlanning', '🧭 Continue Planning'), actionId: 'tp-dash-act-draft',
+      dismissId: 'tp-dash-dsm-draft', rule: 'draft_in_progress',
+      weight: 50, dashRule: true
+    });
+    return { sugs: sugs, total: sugs.length };
+  }
+
+  // no_home_location (Tier 1, 100, geolocation): no home base configured.
+  if (isPluginEnabled('geolocation') && !isDashboardSuggestionDismissed('no_home_location')) {
+    var home = readHomeLocation();
+    if (!home) {
+      push({
+        cls: 'tp-sug-warn', icon: '📍', id: 'tp-dash-sug-home',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.noHomeLocation',
+          'No home location is set. Set your base for weather, sunrise, and trip insights.'),
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSetHome', '📍 Set Home'), actionId: 'tp-dash-act-home',
+        dismissId: 'tp-dash-dsm-home', rule: 'no_home_location',
+        weight: 100, dashRule: true
+      });
+    }
+  }
+
+  // gear_closet_empty (Tier 2, 90, gearManager).
+  if (isPluginEnabled('gearManager') && !isDashboardSuggestionDismissed('gear_closet_empty')) {
+    if (readGearItemCount() === 0) {
+      push({
+        cls: 'tp-sug-warn', icon: '🎒', id: 'tp-dash-sug-gear',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.emptyGearCloset',
+          'Your gear closet is empty. Add items or import to track what you carry.'),
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddGear', '🎒 Add Items'), actionId: 'tp-dash-act-gear',
+        action2Cls: 'tp-btn-action tp-btn-sec', action2Label: _t(locale, 'dashboard.widget.tripDialerDash.actImportGear', '⬆️ Import'), action2Id: 'tp-dash-act-import',
+        dismissId: 'tp-dash-dsm-gear', rule: 'gear_closet_empty',
+        weight: 90, dashRule: true
+      });
+    }
+  }
+
+  // favourites_empty (Tier 2, 88, locations).
+  if (isPluginEnabled('locations') && !isDashboardSuggestionDismissed('favourites_empty')) {
+    if (readFavouritesCount() === 0) {
+      push({
+        cls: '', icon: '🌟', id: 'tp-dash-sug-fav',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.emptyFavourites',
+          'You have no favourite locations saved. Add places to build your go-to spots.'),
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddFavourite', '🌟 Add Favourite'), actionId: 'tp-dash-act-fav',
+        dismissId: 'tp-dash-dsm-fav', rule: 'favourites_empty',
+        weight: 88, dashRule: true
+      });
+    }
+  }
+
+  // no_saved_routes (Tier 2, 85, map).
+  if (isPluginEnabled('map') && !isDashboardSuggestionDismissed('no_saved_routes')) {
+    if (readSavedRoutesCount() === 0) {
+      push({
+        cls: '', icon: '🗺️', id: 'tp-dash-sug-routes',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.noSavedRoutes',
+          'No saved routes yet. Save routes to plan future adventures.'),
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSaveRoute', '🗺️ Save a Route'), actionId: 'tp-dash-act-routes',
+        dismissId: 'tp-dash-dsm-routes', rule: 'no_saved_routes',
+        weight: 85, dashRule: true
+      });
+    }
+  }
+
+  // tips_not_started (Tier 3, 70, tips).
+  if (isPluginEnabled('tips') && !isDashboardSuggestionDismissed('tips_not_started')) {
+    if (readTipsViewed() === 0) {
+      push({
+        cls: '', icon: '💡', id: 'tp-dash-sug-tips',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.noTipsViewed',
+          'Haven\u2019t checked the travel tips yet? Quick safety & prep advice inside.'),
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewTips', '💡 View Tips'), actionId: 'tp-dash-act-tips',
+        dismissId: 'tp-dash-dsm-tips', rule: 'tips_not_started',
+        weight: 70, dashRule: true
+      });
+    }
+  }
+
+  // achievements_unlocked (Tier 3, 60, achievements): 3+ unlocked.
+  if (isPluginEnabled('achievements') && !isDashboardSuggestionDismissed('achievements_unlocked')) {
+    var ach = readAchievementCount();
+    if (ach >= 3) {
+      push({
+        cls: 'tp-sug-succ', icon: '🏅', id: 'tp-dash-sug-ach',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.achievementsUnlocked',
+          '{n} achievements unlocked. Check your progress and what\u2019s next.', { n: ach }),
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewAchievements', '🏅 View Achievements'), actionId: 'tp-dash-act-ach',
+        dismissId: 'tp-dash-dsm-ach', rule: 'achievements_unlocked',
+        weight: 60, dashRule: true
+      });
+    }
+  }
+
+  // nearby_celestial_event (Tier 4, 40, celestial): New/Full Moon via the
+  // same seam as the AT celestial_event rule.
+  if (isPluginEnabled('celestial') && !isDashboardSuggestionDismissed('nearby_celestial_event')) {
+    try {
+      var lunarInfo = null;
+      if (typeof window !== 'undefined' && typeof window.atComputeLunarPhase === 'function') {
+        lunarInfo = window.atComputeLunarPhase(null);
+      }
+      if (lunarInfo && (lunarInfo.phaseName === 'New Moon' || lunarInfo.phaseName === 'Full Moon')) {
+        var isNew = lunarInfo.phaseName === 'New Moon';
+        push({
+          cls: 'tp-sug-succ', icon: isNew ? '✨' : '🌕', id: 'tp-dash-sug-celestial',
+          title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+          html: isNew
+            ? _t(locale, 'dashboard.widget.tripDialerDash.nearbyCelestialEventNew',
+                'New Moon tonight — optimal dark skies for stargazing.')
+            : _t(locale, 'dashboard.widget.tripDialerDash.nearbyCelestialEventFull',
+                'Full Moon tonight — bright moonlight along the route.'),
+          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSkyOutlook', '🔭 Sky Outlook'), actionId: 'tp-dash-act-celestial',
+          dismissId: 'tp-dash-dsm-celestial', rule: 'nearby_celestial_event',
+          weight: 40, dashRule: true
+        });
+      }
+    } catch (_) {}
+  }
+
+  // plugins_discover (Tier 5, 30, system): the user has switched off
+  // toggleable plugins. Discovery-tier filler so the dashboard never looks
+  // "out of ideas" when the data gaps are handled — the user can re-enable
+  // or explore what each plugin unlocks.
+  if (!isDashboardSuggestionDismissed('plugins_discover')) {
+    var off = readDisabledToggleablePlugins();
+    if (off.length > 0) {
+      // Cap the label list at 3 names (the count stays accurate via {n});
+      // a long tail never wraps the card. Singular copy when exactly one
+      // plugin is off ("1 plugin is off", not "1 plugins are off").
+      var names = [];
+      for (var pi = 0; pi < Math.min(off.length, 3); pi++) names.push(off[pi].label);
+      var listTxt = names.join(', ');
+      if (off.length > 3) listTxt += ', …';
+      var plugKey = off.length === 1 ? 'disabledPluginsOne' : 'disabledPlugins';
+      push({
+        cls: 'tp-tint-slate', icon: '🔌', id: 'tp-dash-sug-plugins',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.' + plugKey,
+          off.length === 1
+            ? '1 plugin is off — discover what it unlocks: {list}.'
+            : '{n} plugins are off — discover what they unlock: {list}.',
+          { n: off.length, list: listTxt }),
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actManagePlugins', '⚙️ Manage Plugins'), actionId: 'tp-dash-act-plugins',
+        dismissId: 'tp-dash-dsm-plugins', rule: 'plugins_discover',
+        weight: 30, dashRule: true
+      });
+    }
+  }
+
+  // all_set_ready (Tier 0, forward action): when the dashboard is fully
+  // configured — no draft (that early-returns above), no data gap, no
+  // disabled plugins worth surfacing — the dialer must still offer a useful
+  // next step instead of a passive dead-end. Every other rule above leaves
+  // sugs empty in that state (home set, gear non-empty, routes + favourites
+  // saved, plugins on), so this fires when nothing else did and turns the
+  // former "All set" sentiment into an actionable Plan New Trip card (user
+  // request: the dashboard dialer looked "out of ideas"). One-tap trips the
+  // shell into the Trip Designer.
+  if (sugs.length === 0 && !isDashboardSuggestionDismissed('all_set_ready')) {
+    push({
+      cls: 'tp-sug-succ', icon: '🧭', id: 'tp-dash-sug-ready',
+      title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+      html: _t(locale, 'dashboard.widget.tripDialerDash.allSetReady',
+        'Everything\u2019s ready — gear, routes and spots are synced. Plan your next adventure.'),
+      actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actPlanTrip', '🧭 Plan New Trip'), actionId: 'tp-dash-act-plan-trip',
+      dismissId: 'tp-dash-dsm-ready', rule: 'all_set_ready',
+      weight: 10, dashRule: true
+    });
+  }
+
+  // Deterministic sort by priority (highest first).
+  sugs.sort(function (a, b) { return (b.weight || 0) - (a.weight || 0); });
+  return { sugs: sugs, total: sugs.length };
+}
+
 function _wireCardInspectorClick(slotEl) {
   if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
   if (slotEl.__tpFullWired) return;
@@ -927,6 +1556,89 @@ function _wireCardInspectorClick(slotEl) {
   };
   slotEl.__tpFullClick = onClick;
   slotEl.addEventListener('click', onClick);
+}
+
+// ── Dashboard radar block (trip_dialer_v2_mockup §13) ───────────────────────
+// App-level prep telemetry for the DASHBOARD surface: Home Base / Gear
+// Closet / Saved Routes / Favourites. Renders in every phase on the
+// dashboard (the dashboard surface owns no trip lifecycle); the trip-level
+// trackers stay on the Active Trip surface.
+function _teleCell(icon, title, val, state) {
+  return '<div class="tele-cell"><div class="tele-cell-left"><span class="tele-cell-icon" aria-hidden="true">' + icon + '</span><span class="tele-cell-title">' + _esc(title) + '</span></div><span class="tele-cell-val ' + (state || '') + '">' + _esc(val) + '</span></div>';
+}
+function _buildDashboardRadar(locale) {
+  // Home Base is core (owned by no plugin); every other cell is gated by the
+  // plugin that owns its data source, so a disabled plugin never shows a
+  // dangling telemetry cell in the radar (user request). Plugins: Gear
+  // Closet → gearManager; Saved Routes → map; Favourites → locations.
+  var baseName = readHomeBaseName();
+  var cells = ''
+    + _teleCell('📍', _t(locale, 'dashboard.widget.tripDialer.radarHomeBase', 'Home Base'),
+        baseName || _t(locale, 'dashboard.widget.tripDialer.radarNotSet', 'Not set'),
+        baseName ? 'is-succ' : 'is-warn');
+  if (isPluginEnabled('gearManager')) {
+    var gearCount = readGearItemCount();
+    cells += _teleCell('🎒', _t(locale, 'dashboard.widget.tripDialer.radarGearCloset', 'Gear Closet'),
+      gearCount > 0
+        ? _t(locale, 'dashboard.widget.tripDialer.radarItems', '{n} Items', { n: gearCount })
+        : _t(locale, 'dashboard.widget.tripDialer.radarItemsEmpty', '0 Items ⚠️'),
+      gearCount > 0 ? 'is-succ' : 'is-warn');
+  }
+  if (isPluginEnabled('map')) {
+    var routes = readSavedRoutesSummary();
+    cells += _teleCell('🗺️', _t(locale, 'dashboard.widget.tripDialer.radarSavedRoutes', 'Saved Routes'),
+      routes.count > 0
+        ? (routes.km > 0
+            ? _t(locale, 'dashboard.widget.tripDialer.radarRoutesKm', '{n} Routes ({km} km)', { n: routes.count, km: routes.km })
+            : _t(locale, 'dashboard.widget.tripDialer.radarRoutes', '{n} Routes', { n: routes.count }))
+        : _t(locale, 'dashboard.widget.tripDialer.radarRoutesNone', 'No routes'),
+      routes.count > 0 ? 'is-succ' : 'is-warn');
+  }
+  if (isPluginEnabled('locations')) {
+    var favCount = readFavouritesCount();
+    cells += _teleCell('🌟', _t(locale, 'dashboard.widget.tripDialer.radarFavourites', 'Favourites'),
+      favCount > 0
+        ? _t(locale, 'dashboard.widget.tripDialer.radarSpots', '{n} Spots', { n: favCount })
+        : _t(locale, 'dashboard.widget.tripDialer.radarSpotsNone', 'No spots'),
+      favCount > 0 ? 'is-succ' : 'is-warn');
+  }
+  return '<div class="tp-tracker-box td-radar-block" id="radar-block">'
+    + '<div class="td-telemetry-strip" id="prep-telemetry">' + cells + '</div></div>';
+}
+
+// ── Span preference (1-slot compact vs 2-slot wide) ──────────────────────────
+// Persisted across mounts/live-syncs so the user's layout choice survives.
+// The header span toggle writes it; every mount prefers it over width
+// detection (props.span — the explicit/test seam — still wins).
+var DIALER_SPAN_KEY = 'td_trip_dialer_span';
+function readDialerSpanPref() {
+  try {
+    var v = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem(DIALER_SPAN_KEY) : null;
+    var n = Number(v);
+    return (n === 1 || n === 2) ? n : 0;
+  } catch (_) { return 0; }
+}
+function writeDialerSpanPref(span) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(DIALER_SPAN_KEY, String(span));
+    }
+  } catch (_) {}
+}
+// Keep the slot's grid column span in sync with the internal layout: the
+// dashboard grid uses grid-span-1/2; the AT canvas uses span-2 = full width.
+function applyDialerSpanClass(slotEl, surface, span) {
+  if (!slotEl || !slotEl.classList || typeof slotEl.classList.toggle !== 'function') return;
+  try {
+    var wide = span === 2;
+    if (surface === 'active') {
+      slotEl.classList.toggle('span-2', wide);
+    } else {
+      slotEl.classList.toggle('grid-span-2', wide);
+      slotEl.classList.toggle('grid-span-1', !wide);
+    }
+  } catch (_) {}
 }
 
 // ── Main Mount ───────────────────────────────────────────────────────────────
@@ -990,7 +1702,15 @@ function mountTripDialerWidget(slotEl, props) {
   _wireLiveSync(slotEl, props);
 
   var phase = detectPhase(draft);
+  // Surface awareness (user request): dashboard slot vs Active-Trip canvas.
+  // Active-phase suggestions are blocked on the dashboard; prep-phase
+  // suggestions are blocked on the Active Trip (see the suggestion gates
+  // below).
+  var surface = detectSurface(slotEl, props);
   var span = Number(props.span) || 0;
+  // User preference (td_trip_dialer_span — set by the header span toggle)
+  // beats width detection: the choice persists across mounts/live-syncs.
+  if (span !== 1 && span !== 2) span = readDialerSpanPref();
   if (span !== 1 && span !== 2) {
     span = 2; // mockup default (2-Slot Wide); the AT grid supplies real width
     try {
@@ -999,6 +1719,10 @@ function mountTripDialerWidget(slotEl, props) {
     } catch (_) { span = 2; }
   }
   var spanClass = span === 2 ? 'tp-span-2' : 'tp-span-1';
+  slotEl._tpSpan = span;
+  // Grid column span follows the internal layout (dashboard: grid-span-1/2;
+  // AT canvas: span-2 = full width).
+  applyDialerSpanClass(slotEl, surface, span);
 
   var gc = readGearChecklist();
   var gearPkd = gc.total > 0
@@ -1037,34 +1761,36 @@ function mountTripDialerWidget(slotEl, props) {
   var readiness = buildReadiness(draft, wData, gc, phase);
 
   // ── Phase header meta ──
-  // Pill class maps to the canonical .w-meta modifiers (success/warning/
-  // accent) so the badge matches the other widgets' chrome.
   // User request: the widget is branded Trip Dialer with the support-robot
   // SVG as its emoji (replaces the per-phase emoji icons). Phase-specific
-  // titles (active/wrap) stay descriptive.
+  // titles (active/wrap) stay descriptive. Phase/readiness state lives in
+  // the header readiness dial (mockup .td-readiness-dial), not a .w-meta
+  // pill — the pill + tracker Readiness bar were removed per user request.
   var headTitle = 'Trip Dialer', headTitleKey = 'dashboard.widget.tripDialer.title';
-  var pill = '', pillClass = '';
-  if (phase === 'idle') {
-    pill = _t(locale, 'dashboard.widget.tripDialer.idle', 'Idle');
-    pillClass = '';
-  } else if (phase === 'prep') {
-    pill = _t(locale, 'dashboard.widget.tripDialer.readyPct', readiness.pct + '% Ready', { pct: readiness.pct });
-    pillClass = readiness.pct === 100 ? 'success' : 'warning';
-  } else if (phase === 'active') {
+  if (phase === 'active') {
     headTitle = 'Trail Companion · Day 1 Live';
     headTitleKey = 'dashboard.widget.tripDialer.activeTitle';
-    pill = _t(locale, 'dashboard.widget.tripDialer.onTrail', '🟢 On Trail');
-    pillClass = 'accent tp-badge-pulse';
-  } else {
+  } else if (phase === 'wrap') {
     headTitle = 'Trip Debrief & Wrap-Up';
     headTitleKey = 'dashboard.widget.tripDialer.wrapTitle';
-    pill = _t(locale, 'dashboard.widget.tripDialer.completed', 'Completed');
-    pillClass = 'success';
   }
 
-  // ── Suggestion feed (plugin-gated + data-gated) ──
+  // ── Suggestion feed (plugin-gated + data-gated + surface-gated) ──
+  // Surface gate (user request): prep-phase suggestions are the DASHBOARD
+  // surface's job — never show them on the Active Trip canvas. The reverse
+  // holds for active-phase suggestions (sunset_pitch, water_refill): they
+  // only belong on the Active Trip, never the dashboard. Wrap (debrief) is
+  // surface-neutral.
+  // DASHBOARD surface (spec §12): the dialer renders APP-LEVEL onboarding /
+  // data-gap suggestions (set home, gear closet, favourites, saved routes,
+  // tips, achievements, draft, celestial) — not trip-lifecycle suggestions.
+  // ACTIVE-TRIP surface (-at): the full trip-lifecycle feed (prep/active/wrap)
+  // runs here — the AT canvas is the only place trip suggestions belong.
   var sugs = [];
-  if (phase === 'prep') {
+  if (surface === 'dashboard') {
+    var dashFeed = buildDashboardSuggestions(locale, draft);
+    sugs = dashFeed.sugs;
+  } else if (phase === 'prep') {
     // start_time_passed: trip start date is in the past (startPassed
     // computed once above for both the countdown label + this suggestion)
     if (startPassed && !isSuggestionDismissed('start_time_passed')) {
@@ -1091,16 +1817,33 @@ function mountTripDialerWidget(slotEl, props) {
         // carried on the suggestion, so the comparison dialog and the apply
         // action can never disagree about the recommended start.
         var _recH = findClearHour(wData, startHour, 6);
-        sugs.push({
-          cls: 'tp-sug-warn', icon: '🌤️', id: 'tp-sug-weather',
+        // Rain ≥ 30% is a HIGH red hazard on the Active Trip (WX_THRESH.RAIN),
+        // so the card must match that severity (red tint + Review Hazard
+        // primary, same as the freeze card) instead of a muted amber. The
+        // ⚡ Shift comparison stays available as the secondary action.
+        var rainSevere = isRainSevere(rain);
+        var rainSug = {
+          cls: rainSevere ? 'tp-sug-red' : 'tp-sug-warn', icon: '🌤️', id: 'tp-sug-weather',
           title: _t(locale, 'dashboard.widget.tripDialer.titleWeatherShift', 'Weather Window Shift'),
           html: _t(locale, 'dashboard.widget.tripDialer.sugWeather',
             'Rain expected (' + Math.round(rain) + '%). Shift start or verify waterproof gear.',
             { time: _tH, pct: Math.round(rain) }),
-          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actShift', '⚡ Shift'), actionId: 'tp-act-shift',
           dismissId: 'tp-dsm-weather', rule: 'weather_shift',
           compare: { origHour: startHour, origRain: rain, recHour: _recH.hour, recRain: _recH.rain }
-        });
+        };
+        if (rainSevere) {
+          rainSug.actionCls = 'tp-btn-action tp-btn-red';
+          rainSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', '🚩 Review Hazard');
+          rainSug.actionId = 'tp-act-rain-review';
+          rainSug.action2Cls = 'tp-btn-action tp-btn-warn';
+          rainSug.action2Label = _t(locale, 'dashboard.widget.tripDialer.actShift', '⚡ Shift');
+          rainSug.action2Id = 'tp-act-shift';
+        } else {
+          rainSug.actionCls = 'tp-btn-action tp-btn-warn';
+          rainSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actShift', '⚡ Shift');
+          rainSug.actionId = 'tp-act-shift';
+        }
+        sugs.push(rainSug);
       }
     }
     // freezing_hazard: temperature <= 0°C
@@ -1115,8 +1858,21 @@ function mountTripDialerWidget(slotEl, props) {
       var lowTemp = curTemp != null ? curTemp : minTemp;
       if (lowTemp != null && lowTemp <= 0) {
         var hasGear = isPluginEnabled('gearManager');
-        sugs.push({
-          cls: 'tp-sug-warn', icon: '❄️', id: 'tp-sug-freeze',
+        // User request: freezing is a HIGH (red) hazard on the Active Trip —
+        // the card must match that severity (red tint) and lead with the
+        // same Review hazard action instead of a plain OK, so the dialer and
+        // the hero CTA can never disagree about how serious the cold is.
+        // Action layout when severe: primary Review hazard (opens the AT's
+        // canonical review dialog); secondary = the context action (Check
+        // Gear when gearManager is on, OK as an explicit one-tap dismiss
+        // when off — the ✕ in the nav also covers it). Non-severe (defensive;
+        // the freeze rule fires at ≤ 0°C and the AT's cold threshold is
+        // ≤ 2°C, so this branch is effectively unreachable) keeps the old
+        // amber OK layout.
+        var severe = isFreezeSevere(lowTemp);
+        var freezeSug = {
+          cls: severe ? 'tp-sug-red' : 'tp-sug-warn',
+          icon: '❄️', id: 'tp-sug-freeze',
           title: _t(locale, 'dashboard.widget.tripDialer.titleFreeze', 'Freezing Conditions'),
           html: hasGear
             ? _t(locale, 'dashboard.widget.tripDialer.sugFreeze',
@@ -1125,11 +1881,26 @@ function mountTripDialerWidget(slotEl, props) {
             : _t(locale, 'dashboard.widget.tripDialer.sugFreezeAdvice',
                 'Freezing conditions expected (' + Math.round(lowTemp) + '°C). <strong>Pack thermal insulation & sub-zero gear.</strong>',
                 { temp: Math.round(lowTemp) }),
-          actionCls: hasGear ? 'tp-btn-action tp-btn-warn' : '',
-          actionLabel: hasGear ? _t(locale, 'dashboard.widget.tripDialer.actGear', '🎒 Check Gear') : '',
-          actionId: hasGear ? 'tp-act-gear' : '',
           dismissId: 'tp-dsm-freeze', rule: 'freezing_hazard'
-        });
+        };
+        if (severe) {
+          freezeSug.actionCls = 'tp-btn-action tp-btn-red';
+          freezeSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', '🚩 Review Hazard');
+          freezeSug.actionId = 'tp-act-freeze-review';
+          freezeSug.action2Cls = 'tp-btn-ghost';
+          freezeSug.action2Label = hasGear
+            ? _t(locale, 'dashboard.widget.tripDialer.actGear', '🎒 Check Gear')
+            : _t(locale, 'dashboard.widget.tripDialer.actOk', 'OK');
+          freezeSug.action2Id = hasGear ? 'tp-act-gear' : 'tp-act-freeze-ok';
+        } else {
+          freezeSug.actionCls = hasGear ? 'tp-btn-action tp-btn-warn' : 'tp-btn-action tp-btn-sec';
+          freezeSug.actionLabel = hasGear ? _t(locale, 'dashboard.widget.tripDialer.actGear', '🎒 Check Gear') : _t(locale, 'dashboard.widget.tripDialer.actOk', 'OK');
+          freezeSug.actionId = hasGear ? 'tp-act-gear' : 'tp-act-freeze-ok';
+          freezeSug.action2Cls = hasGear ? 'tp-btn-ghost' : '';
+          freezeSug.action2Label = hasGear ? _t(locale, 'dashboard.widget.tripDialer.actOk', 'OK') : '';
+          freezeSug.action2Id = hasGear ? 'tp-act-freeze-ok' : '';
+        }
+        sugs.push(freezeSug);
       }
     }
     // heat_hazard: temperature >= 30°C
@@ -1146,8 +1917,13 @@ function mountTripDialerWidget(slotEl, props) {
         // standalone 'hydration' plugin id), so its availability follows the
         // weather plugin — which this rule already requires.
         var hasHydration = isPluginEnabled('weather');
-        sugs.push({
-          cls: 'tp-sug-warn', icon: '☀️', id: 'tp-sug-heat',
+        // Heat ≥ 35°C is a HIGH red hazard on the Active Trip (the score/advisory
+        // model treats maxTemp ≥ 35 as red; the 30–34°C band stays amber). So the
+        // dialer heat card is red with a Review Hazard primary at ≥ 35 (same
+        // flow as freeze/rain), and keeps the amber 💧 Hydration layout below.
+        var heatSevere = isHeatSevere(maxTemp);
+        var heatSug = {
+          cls: heatSevere ? 'tp-sug-red' : 'tp-sug-warn', icon: '☀️', id: 'tp-sug-heat',
           title: _t(locale, 'dashboard.widget.tripDialer.titleHeat', 'High Heat Alert'),
           html: hasHydration
             ? _t(locale, 'dashboard.widget.tripDialer.sugHeat',
@@ -1156,13 +1932,25 @@ function mountTripDialerWidget(slotEl, props) {
             : _t(locale, 'dashboard.widget.tripDialer.sugHeatAdvice',
                 'High heat expected (' + Math.round(maxTemp) + '°C). <strong>Pack extra hydration & sun protection.</strong>',
                 { temp: Math.round(maxTemp) }),
-          actionCls: hasHydration ? 'tp-btn-action tp-btn-warn' : '',
-          actionLabel: hasHydration ? _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration') : '',
+          dismissId: 'tp-dsm-heat', rule: 'heat_hazard'
+        };
+        if (heatSevere) {
+          heatSug.actionCls = 'tp-btn-action tp-btn-red';
+          heatSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', '🚩 Review Hazard');
+          heatSug.actionId = 'tp-act-heat-review';
+          if (hasHydration) {
+            heatSug.action2Cls = 'tp-btn-action tp-btn-warn';
+            heatSug.action2Label = _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration');
+            heatSug.action2Id = 'tp-act-hydrate';
+          }
+        } else {
+          heatSug.actionCls = hasHydration ? 'tp-btn-action tp-btn-warn' : '';
+          heatSug.actionLabel = hasHydration ? _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration') : '';
           // Dedicated id (NOT tp-act-water, which belongs to the active-phase
           // water_refill rule): each rule's action dismisses ITS OWN rule.
-          actionId: hasHydration ? 'tp-act-hydrate' : '',
-          dismissId: 'tp-dsm-heat', rule: 'heat_hazard'
-        });
+          heatSug.actionId = hasHydration ? 'tp-act-hydrate' : '';
+        }
+        sugs.push(heatSug);
       }
     }
     // score_hazard: low trip score → suggest postponing or adjusting route.
@@ -1206,7 +1994,7 @@ function mountTripDialerWidget(slotEl, props) {
             { m: prioNotes.medium });
         }
         sugs.push({
-          cls: isHigh ? 'tp-sug-warn' : '',
+          cls: isHigh ? 'tp-sug-warn' : 'tp-tint-slate',
           icon: isHigh ? '⚠️' : '📝',
           id: 'tp-sug-notes-prio',
           title: isHigh
@@ -1229,7 +2017,7 @@ function mountTripDialerWidget(slotEl, props) {
     var isQuickTrip = !!(draft && typeof draft.durationDays === 'number' && draft.durationDays < 0.2);
     if (!isSuggestionDismissed('pre_trip_check') && !isQuickTrip) {
       sugs.push({
-        cls: '', icon: '📋', id: 'tp-sug-docs',
+        cls: 'tp-tint-slate', icon: '📋', id: 'tp-sug-docs',
         title: _t(locale, 'dashboard.widget.tripDialer.titlePreTrip', 'Pre-Trip Preparation'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugPreTripCheck',
           'Before you start: check documentation, permits/visa, and grab a physical map for offline use.'),
@@ -1242,7 +2030,7 @@ function mountTripDialerWidget(slotEl, props) {
     // gear_pack: real unpacked checklist items
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
       sugs.push({
-        cls: '', icon: '🎒', id: 'tp-sug-gear',
+        cls: 'tp-tint-red', icon: '🎒', id: 'tp-sug-gear',
         title: _t(locale, 'dashboard.widget.tripDialer.titleGearPack', 'Gear Packing'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugGear', needsAttention + ' items remaining in checklist.', { n: needsAttention }),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPack', '⚡ Pack All (' + needsAttention + ')', { n: needsAttention }), actionId: 'tp-act-pack',
@@ -1284,7 +2072,7 @@ function mountTripDialerWidget(slotEl, props) {
           : _t(locale, 'dashboard.widget.tripDialer.sugCrewPets',
             'Your trail partner is on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.');
         sugs.push({
-          cls: 'tp-sug-succ', icon: '🐕', id: 'tp-sug-pets',
+          cls: 'tp-tint-navy', icon: '🐕', id: 'tp-sug-pets',
           title: _t(locale, 'dashboard.widget.tripDialer.titleCrewPets', 'Trail Partner Packing'),
           html: _petTxt,
           actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCrew', '👥 Manage Crew'), actionId: 'tp-act-pets',
@@ -1298,7 +2086,7 @@ function mountTripDialerWidget(slotEl, props) {
       var _humans = readActiveHumans();
       if (_humans.length >= 2) {
         sugs.push({
-          cls: 'tp-sug-succ', icon: '👥', id: 'tp-sug-crew',
+          cls: 'tp-tint-navy', icon: '👥', id: 'tp-sug-crew',
           title: _t(locale, 'dashboard.widget.tripDialer.titleCrewSize', 'Crew Coordination'),
           html: _t(locale, 'dashboard.widget.tripDialer.sugCrewSize',
             'Crew of {n} — scale water, food, and pack weight for everyone; confirm each member\u2019s gear and roles.',
@@ -1314,7 +2102,7 @@ function mountTripDialerWidget(slotEl, props) {
     if (isPluginEnabled('pitch') && !isSuggestionDismissed('camp_pitch')) {
       var wind = peakWind(wData);
       sugs.push({
-        cls: 'tp-sug-succ', icon: '🏕️', id: 'tp-sug-pitch',
+        cls: 'tp-tint-forest', icon: '🏕️', id: 'tp-sug-pitch',
         title: _t(locale, 'dashboard.widget.tripDialer.titlePitch', 'Campsite Pitch'),
         html: wind != null && wind > 20
           ? _t(locale, 'dashboard.widget.tripDialer.sugPitchWind', 'Camp wind ' + wind + ' km/h. Check pitch angle.', { wind: wind })
@@ -1333,7 +2121,7 @@ function mountTripDialerWidget(slotEl, props) {
         if (lunarInfo && (lunarInfo.phaseName === 'New Moon' || lunarInfo.phaseName === 'Full Moon')) {
           var isNew = lunarInfo.phaseName === 'New Moon';
           sugs.push({
-            cls: 'tp-sug-succ', icon: isNew ? '✨' : '🌕', id: 'tp-sug-celestial',
+            cls: 'tp-tint-violet', icon: isNew ? '✨' : '🌕', id: 'tp-sug-celestial',
             title: _t(locale, 'dashboard.widget.tripDialer.titleCelestial', 'Celestial Outlook'),
             html: isNew
               ? _t(locale, 'dashboard.widget.tripDialer.sugNewMoon', 'New Moon tonight — optimal dark skies for stargazing.')
@@ -1362,7 +2150,7 @@ function mountTripDialerWidget(slotEl, props) {
     if (isPluginEnabled('map') && !isSuggestionDismissed('water_refill')) {
       var hasWaterHydration = isPluginEnabled('weather');
       sugs.push({
-        cls: '', icon: '💧', id: 'tp-sug-water',
+        cls: 'tp-tint-emerald', icon: '💧', id: 'tp-sug-water',
         title: _t(locale, 'dashboard.widget.tripDialer.titleWater', 'Hydration Log'),
         html: hasWaterHydration
           ? _t(locale, 'dashboard.widget.tripDialer.sugWater', 'Stay hydrated — log your next water refill.')
@@ -1377,7 +2165,7 @@ function mountTripDialerWidget(slotEl, props) {
     // dead_weight: gearManager on + real checklist
     if (isPluginEnabled('gearManager') && gc.total > 0 && !isSuggestionDismissed('dead_weight')) {
       sugs.push({
-        cls: 'tp-sug-succ', icon: '⚖️', id: 'tp-sug-dead',
+        cls: 'tp-tint-red', icon: '⚖️', id: 'tp-sug-dead',
         title: _t(locale, 'dashboard.widget.tripDialer.titleDeadWeight', 'Pack Debrief'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugDead', 'Review your packed gear for next trip.'),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewGear', '⚖️ Review Gear'), actionId: 'tp-act-dead',
@@ -1418,12 +2206,18 @@ function mountTripDialerWidget(slotEl, props) {
   slotEl._tpSugIndex = currIdx;
 
   var sugHtml = '';
-  if (phase === 'idle') {
+  // Dashboard surface (spec §12): the suggestion column is owned by the
+  // APP-LEVEL feed — §12 cards when any rule fires; empty when every rule
+  // is satisfied/dismissed (the §12 all-clear then renders in the
+  // What's-next slot below, §12.8). The idle all-clear and phase all-clears
+  // are Active-Trip surface copies and must never override the dashboard
+  // feed (a no-trip dashboard is exactly when onboarding fires).
+  if (phase === 'idle' && surface !== 'dashboard') {
     sugHtml = '<div class="tp-all-clear">'
       + '<span aria-hidden="true">✨</span>'
       + '<span data-i18n="dashboard.widget.tripDialer.idleSubtitle">No active trip draft loaded. Open Trip Designer to begin.</span>'
       + '</div>';
-  } else if (totalSugs === 0) {
+  } else if (totalSugs === 0 && surface !== 'dashboard') {
     if (phase === 'prep') {
       sugHtml = '';
     } else {
@@ -1436,6 +2230,10 @@ function mountTripDialerWidget(slotEl, props) {
         + '<span data-i18n="' + clearKey + '">' + clearText + '</span>'
         + '</div>';
     }
+  } else if (totalSugs === 0 && surface === 'dashboard') {
+    // All §12 rules satisfied/dismissed → no card here; the What's-next
+    // slot carries the §12 all-clear (avoids duplicating all-clear copy).
+    sugHtml = '';
   } else {
     var sg = sugs[currIdx];
     var counterHtml = totalSugs > 1
@@ -1467,7 +2265,10 @@ function mountTripDialerWidget(slotEl, props) {
       : _t(locale, 'dashboard.widget.tripDialer.compare.apply', '⚡ Apply Recommended');
     // V2 action bar order (trip_dialer_v2_mockup): secondary/ghost actions
     // render LEFT, the primary glow action renders LAST (rightmost) — the
-    // glow is the hierarchy signal. Keep Original / Maybe Later are ghosts.
+    // glow is the hierarchy signal. Keep Original is a ghost. (User request:
+    // the standalone Maybe Later ghost was removed — the nav ‹/› buttons and
+    // the ✕ dismiss already cover "not now", so the ghost only duplicated
+    // the next-slide action.)
     var actionsHtml;
     if (compareActive) {
       actionsHtml = '<div class="tp-sug-actions">'
@@ -1476,7 +2277,6 @@ function mountTripDialerWidget(slotEl, props) {
         + '</div>';
     } else {
       actionsHtml = '<div class="tp-sug-actions">'
-        + (totalSugs > 1 ? '<button type="button" class="tp-btn-ghost" id="tp-sug-later" title="' + _t(locale, 'dashboard.widget.tripDialer.actLater', 'Maybe Later') + '">' + _t(locale, 'dashboard.widget.tripDialer.actLater', 'Maybe Later') + '</button>' : '')
         + (sg.action2Label && sg.action2Id ? '<button type="button" class="' + sg.action2Cls + '" id="' + sg.action2Id + '">' + sg.action2Label + '</button>' : '')
         + (sg.actionLabel && sg.actionId ? '<button type="button" class="' + sg.actionCls + '" id="' + sg.actionId + '">' + sg.actionLabel + '</button>' : '')
         + '</div>';
@@ -1527,12 +2327,20 @@ function mountTripDialerWidget(slotEl, props) {
   // "What's next?" hint (user request): render it ONLY when no suggestions
   // are showing — next-step guidance must not duplicate an active banner
   // (spec §5: no duplicate banners). Dismiss/resolve every suggestion first.
-  var showWhatsNext = (phase === 'prep' || phase === 'active' || phase === 'wrap') && totalSugs === 0;
+  // Surface gate (same rule as the suggestion feed): the trip-flow "What's
+  // next?" hint only belongs on the ACTIVE-TRIP surface (-at). The dashboard
+  // surface renders the §12 all-clear copy instead when every app-level
+  // suggestion is dismissed.
+  var showWhatsNext = totalSugs === 0 && (surface === 'active' || surface === 'dashboard');
   var whatsNext = '';
   var whatsNextClass = '';
   var whatsNextIcon = '💡';
   var whatsNextActionHtml = '';
-  if (phase === 'prep') {
+  if (surface === 'dashboard') {
+    whatsNextIcon = '✨';
+    whatsNext = _t(locale, 'dashboard.widget.tripDialerDash.allClearDashboard',
+      'All set on the dashboard. Ready to plan your next adventure?');
+  } else if (phase === 'prep') {
     if (startPassed) {
       whatsNextClass = 'tp-wn-warn';
       whatsNextIcon = '⏰';
@@ -1619,13 +2427,30 @@ function mountTripDialerWidget(slotEl, props) {
   // V2 tele-cell (mockup): icon + title label left, value right with an
   // is-warn / is-succ state color. Gear is green when fully packed, amber
   // when items remain; the cell only renders when gearManager is on.
+  // 4-cell fill (user request): the prep metrics grid always shows FOUR
+  // useful cells — when a plugin is off, its slot is filled with an
+  // always-available trip fact from the draft instead of leaving a hole
+  // (Gear Packed → Duration, Camp Wind → Distance).
   var gearMetricHtml = '';
   if (isPluginEnabled('gearManager')) {
     var gearState = needsAttention > 0 ? 'is-warn' : 'is-succ';
     gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🎒</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleGearPacked', 'Gear Packed') + '</span><strong class="tp-cell-val ' + gearState + '" data-bind="tp-gearcheck">' + gearPkd + '</strong></div>';
+  } else {
+    var durTxt = formatTripDuration(draft && draft.durationDays);
+    if (durTxt) {
+      gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">⏱️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDuration', 'Duration') + '</span><strong class="tp-cell-val">' + durTxt + '</strong></div>';
+    }
   }
   var trackerHtml = '';
-  if (phase === 'idle') {
+  if (surface === 'dashboard') {
+    // Dashboard radar block (user request + trip_dialer_v2_mockup §13): the
+    // app-level prep telemetry strip — Home Base / Gear Closet / Saved
+    // Routes / Favourites. The dashboard surface owns no trip lifecycle, so
+    // the strip renders in every phase here; the trip-level trackers
+    // (Start/Gear/Wind/SOS grid, elevation stepper, wrap stats) stay on the
+    // Active Trip surface.
+    trackerHtml = _buildDashboardRadar(locale);
+  } else if (phase === 'idle') {
     trackerHtml = '<div class="tp-tracker-box"><div style="font-size:11px;color:var(--text-muted,#64748b);padding:6px 4px;text-align:center;">'
       + _t(locale, 'dashboard.widget.tripDialer.idleTracker', 'Route, weather &amp; packing telemetry will appear here when a trip is planned.')
       + '</div></div>';
@@ -1635,12 +2460,12 @@ function mountTripDialerWidget(slotEl, props) {
       : '—';
     // 🌤️ weather metric is tappable → Forecast full panel, but only when the
     // weather plugin is on (fails closed otherwise — no dead tap target). In
-    // the V2 grid it spans the full width as the live-conditions row.
+    // the V2 grid it spans the full width as the live-conditions row. With
+    // weather OFF the row is omitted entirely — the grid stays a clean 2×2
+    // of the four compact cells (no dead "Conditions —" cell).
     var weatherMetricHtml = '';
     if (isPluginEnabled('weather')) {
       weatherMetricHtml = '<button type="button" class="tp-metric-item tp-metric-btn tp-metric-wide" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></button>';
-    } else {
-      weatherMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></div>';
     }
     // V2 prep telemetry cells (trip_dialer_v2_mockup): Camp Wind reads the
     // weather service's peak wind (— when absent, never fabricated);
@@ -1654,33 +2479,31 @@ function mountTripDialerWidget(slotEl, props) {
     // V2 value states: SOS green when configured, amber when missing; wind
     // amber at/above 30 km/h (gust threshold), green when calm data present.
     var sosState = sosOk ? 'is-succ' : 'is-warn';
-    var windVal = (function () {
-      var w = peakWind(wData);
-      return w == null ? null : Math.round(w);
-    })();
-    var windTxt = windVal == null ? '—' : windVal + ' km/h';
-    var windState = windVal == null ? '' : (windVal >= 30 ? 'is-warn' : 'is-succ');
-    // V2 5-Pillar Readiness Dial: one pip per pillar (done green / pending
-    // amber / n-a muted). Tapping a pip drills into the Full inspector
-    // (the 5-pillar breakdown hub) — same seam as the card tap.
-    var dialPips = readiness.pillars.map(function (pl) {
-      var cls = pl.na ? 'na' : (pl.done ? 'done' : 'warn');
-      var stateLabel = pl.na
-        ? _t(locale, 'dashboard.widget.tripDialer.pillarNa', 'n/a')
-        : (pl.done ? _t(locale, 'dashboard.widget.tripDialer.pillarReady', 'ready') : _t(locale, 'dashboard.widget.tripDialer.pillarPending', 'pending'));
-      return '<button type="button" class="tp-pip-mini ' + cls + '" data-tp-pillar="' + pl.key + '" title="' + _esc(pl.title + ' — ' + pl.desc) + '" aria-label="' + _esc(pl.title + ': ' + stateLabel) + '"></button>';
-    }).join('');
+    // Camp Wind is the Pitch plugin's telemetry (its wind model) — the cell
+    // only renders when pitch is enabled, mirroring the gear cell gate
+    // (user report: 🏕️ Camp Wind showed with the pitch plugin disabled).
+    // When pitch is off, the slot shows the trip's planned DISTANCE instead
+    // (4-cell fill, user request).
+    var windMetricHtml = '';
+    if (isPluginEnabled('pitch')) {
+      var windVal = (function () {
+        var w = peakWind(wData);
+        return w == null ? null : Math.round(w);
+      })();
+      var windTxt = windVal == null ? '—' : windVal + ' km/h';
+      var windState = windVal == null ? '' : (windVal >= 30 ? 'is-warn' : 'is-succ');
+      windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleCampWind', 'Camp Wind') + '</span><strong class="tp-cell-val ' + windState + '" data-bind="tp-wind">' + windTxt + '</strong></div>';
+    } else {
+      var distTxt = formatTripDistance(draft && draft.distance);
+      if (distTxt) {
+        windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📏</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDistance', 'Distance') + '</span><strong class="tp-cell-val">' + distTxt + '</strong></div>';
+      }
+    }
     trackerHtml = '<div class="tp-tracker-box">'
-      + '<div class="tp-dial" role="img" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.dialAria', 'Readiness {pct}% across five pillars', { pct: readiness.pct })) + '">' + dialPips + '</div>'
-      + '<div class="tp-bar-row">'
-      + '<div class="tp-bar-meta"><span data-i18n="dashboard.widget.tripDialer.readiness">Readiness</span>'
-      + '<span class="tp-bar-val" data-bind="tp-progress-pct">' + readiness.pct + '%</span></div>'
-      + '<div class="tp-bar"><i style="width:' + readiness.pct + '%;" data-bind="tp-progress-fill"></i></div>'
-      + '</div>'
       + '<div class="tp-metrics tp-metrics-grid" id="tp-gearcell">'
       + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">⏰</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleStartHour', 'Start Hour') + '</span><strong class="tp-cell-val" data-bind="tp-departs">' + departs + '</strong></div>'
       + gearMetricHtml
-      + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleCampWind', 'Camp Wind') + '</span><strong class="tp-cell-val ' + windState + '" data-bind="tp-wind">' + windTxt + '</strong></div>'
+      + windMetricHtml
       + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📡</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></div>'
       + weatherMetricHtml
       + '</div>'
@@ -1759,46 +2582,69 @@ function mountTripDialerWidget(slotEl, props) {
       + '</div></div>';
   }
 
-  // ── Footer tools + deep links (phase-specific; no start/finish) ──
-  var toolsHtml = '';
-  var linkHtml = '';
-  if (phase === 'idle') {
-    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-designer"><span aria-hidden="true">✨</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolNewDraft', 'New Trip Draft') + '</button>';
-    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripDialer.statusIdle', 'Status: No active journey') + '</span>';
-  } else if (phase === 'prep') {
-    toolsHtml = '';
-    if (isPluginEnabled('gearManager')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-gear"><span aria-hidden="true">🎒</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolGear', 'Gear') + '</button>';
-    if (isPluginEnabled('weather')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolWeather', 'Weather') + '</button>';
-    if (isPluginEnabled('pitch')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-pitch"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolPitch', 'Pitch') + '</button>';
-    // Prep-phase footer link ("Ready to depart? View in Launch Briefing →")
-    // removed (user request 2026-08): briefing access stays available via
-    // the "What's next?" Confirm Forecast action + the 🌤️ Weather tool.
-  } else if (phase === 'active') {
-    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-checkin"><span aria-hidden="true">📍</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolCheckin', 'Check-in') + '</button>'
-      + '<button type="button" class="tp-tool-btn" id="tp-tool-note"><span aria-hidden="true">📓</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolNote', 'Note') + '</button>'
-      + '<button type="button" class="tp-tool-btn" id="tp-tool-water"><span aria-hidden="true">💧</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolWater', 'Water') + '</button>';
-    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripDialer.linkOpen', 'Open') + ' <a id="tp-link-navigator">' + _t(locale, 'dashboard.widget.tripDialer.linkNavigator', 'Trail Navigator →') + '</a></span>';
-  } else {
-    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-export"><span aria-hidden="true">📤</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolExport', 'Export GPX') + '</button>'
-      + '<button type="button" class="tp-tool-btn" id="tp-tool-journal"><span aria-hidden="true">📓</span> ' + _t(locale, 'dashboard.widget.tripDialer.toolJournal', 'Journal') + '</button>';
-    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripDialer.linkOpen', 'Open') + ' <a id="tp-link-wrap">' + _t(locale, 'dashboard.widget.tripDialer.linkWrap', 'Trip Wrap Hub →') + '</a></span>';
+  // ── Footer removed (user request): the phase tool row + deep links
+  // (Weather / Gear / Pitch / Check-in / Export GPX / Trail Navigator) were
+  // redundant with the header dial, the tracker telemetry cells (the 🌤️
+  // Conditions cell opens the same Forecast panel) and the What's-next
+  // actions — the widget is now a single surface: header + feed + tracker.
+
+  // ── 5-Pillar Readiness Dial (header, trip_dialer_v2_mockup) ──
+  // Active-Trip surface only (user request: the dashboard surface has no
+  // readiness — its feed is app-level onboarding, so the dial is hidden
+  // there) and in EVERY phase with a phase-appropriate label, matching the
+  // mockup's scenarios: IDLE / N% READY / ON TRACK / N% WRAP. A single
+  // button — tapping it opens the Full 5-pillar breakdown (the drill-down
+  // hub), same seam as the card tap. The arc-pips are decorative state
+  // spans (aria-hidden; the button carries the accessible name), one per
+  // ACTIVE pillar — disabled plugins are filtered out entirely (user
+  // request: the dial is plugin-aware and must not show a pillar for an
+  // off plugin). Each pip = the pillar's emoji over a state-colored bar:
+  // done green / warn amber / crit red.
+  var dialHtml = '';
+  if (surface !== 'dashboard') {
+    var activePillars = readiness.pillars.filter(function (pl) { return !pl.na; });
+    var dialPips = activePillars.map(function (pl) {
+      var cls = pl.done ? 'done' : 'warn';
+      return '<span class="arc-pip ' + cls + '" data-tp-pillar="' + pl.key + '" title="' + _esc(pl.title + ' — ' + pl.desc) + '">'
+        + '<span class="arc-pip-emoji" aria-hidden="true">' + pl.icon + '</span>'
+        + '<span class="arc-pip-bar" aria-hidden="true"></span>'
+        + '</span>';
+    }).join('');
+    var dialLabel = '', dialPctCls = '', dialAria = '';
+    if (phase === 'idle') {
+      dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialIdle', 'IDLE');
+      dialAria = dialLabel;
+    } else if (phase === 'prep') {
+      dialLabel = readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialReady', 'READY');
+      dialPctCls = readiness.pct === 100 ? 'is-succ' : 'is-warn';
+      dialAria = _t(locale, 'dashboard.widget.tripDialer.dialAria', 'Readiness {pct}% across {n} pillars', { pct: readiness.pct, n: activePillars.length });
+    } else if (phase === 'active') {
+      dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialActive', 'ON TRACK');
+      dialPctCls = 'is-succ';
+      dialAria = dialLabel;
+    } else { // wrap
+      dialLabel = readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialWrap', 'WRAP');
+      dialPctCls = 'is-succ';
+      dialAria = dialLabel;
+    }
+    dialHtml = '<button type="button" class="td-readiness-dial" id="tp-readiness-dial" aria-label="' + _esc(dialAria) + '" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.dialTitle', 'Click to view readiness breakdown')) + '">'
+      + '<span class="arc-pips" aria-hidden="true">' + dialPips + '</span>'
+      + '<span class="dial-pct-label ' + dialPctCls + '" data-bind="tp-dial-pct">' + dialLabel + '</span>'
+      + '</button>';
   }
 
   // ── Assemble template ──
   var tmpl = '<style>' + TP_CSS + '</style>'
-    + '<div class="widget trip-dialer-widget tp-widget-shell ' + spanClass + '" role="region" aria-labelledby="tp-title">'
+    + '<div class="widget trip-dialer-widget tp-widget-shell ' + spanClass + (surface === 'dashboard' ? ' tp-widget-shell--dash' : '') + '" role="region" aria-labelledby="tp-title">'
     + '<div class="w-h">'
     + '<span class="w-emoji" aria-hidden="true"><img class="w-emoji-img" src="assets/support robot.svg" alt="" draggable="false"></span>'
     + '<span class="w-title" id="tp-title" data-i18n="' + headTitleKey + '">' + headTitle + '</span>'
-    + '<span class="w-meta ' + pillClass + '" data-bind="tp-pill">' + pill + '</span>'
+    + '<button type="button" class="td-span-toggle" id="tp-span-toggle" aria-pressed="' + (span === 2 ? 'true' : 'false') + '" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.' + (span === 2 ? 'spanToggleCompact' : 'spanToggleWide'), span === 2 ? 'Switch to compact layout' : 'Switch to wide layout')) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.' + (span === 2 ? 'spanToggleCompact' : 'spanToggleWide'), span === 2 ? 'Switch to compact layout' : 'Switch to wide layout')) + '">' + (span === 2 ? '⤡' : '⤢') + '</button>'
+    + dialHtml
     + '</div>'
     + '<div class="tp-body">'
     + '<div style="display:flex;flex-direction:column;gap:6px;">' + sugHtml + whatsNextHtml + '</div>'
     + trackerHtml
-    + '</div>'
-    + '<div class="tp-footer">'
-    + '<div style="display:flex;gap:4px;align-items:center;overflow:hidden;">' + toolsHtml + '</div>'
-    + linkHtml
     + '</div>'
     // Hidden test-contract binds (kept for parity)
     + '<div style="display:none;" data-bind="tp-active-name">' + trailhead + '</div>'
@@ -1816,23 +2662,18 @@ function mountTripDialerWidget(slotEl, props) {
   _wireCardInspectorClick(slotEl);
 
   // Set bindings explicitly on slot DOM
-  setBind(slotEl, 'tp-pill', pill);
   setBind(slotEl, 'tp-active-name', trailhead);
   setBind(slotEl, 'tp-departs', departs);
   setBind(slotEl, 'tp-trailhead', trailhead);
   setBind(slotEl, 'tp-milestone', milestone);
   setBind(slotEl, 'tp-gearcheck', gearPkd);
   setBind(slotEl, 'tp-whats-next', whatsNext);
-  setBind(slotEl, 'tp-progress-pct', (phase === 'prep') ? (readiness.pct + '%') : '—');
   // Live on-trail metrics (only meaningful in the active phase; '—' otherwise)
   setBind(slotEl, 'tp-pace', (phase === 'active') ? paceTxt : '—');
   setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
   setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);
-
-  var fillEl = slotEl.querySelector('[data-bind="tp-progress-fill"]');
-  if (fillEl && fillEl.style) fillEl.style.width = readiness.pct + '%';
 
   if (needsAttention > 0 && phase === 'prep') {
     var gearCell = slotEl.querySelector('#tp-gearcell');
@@ -1847,6 +2688,18 @@ function mountTripDialerWidget(slotEl, props) {
       fn(ev);
     });
   }
+
+  // Header span toggle (user request): flip between 1-slot compact and
+  // 2-slot wide. Persists the preference; the re-mount re-derives the span
+  // from it (props.span is dropped so the stored choice wins).
+  wireById('tp-span-toggle', function () {
+    var next = (slotEl._tpSpan === 2) ? 1 : 2;
+    writeDialerSpanPref(next);
+    var nextProps = {};
+    for (var pk in props) { if (Object.prototype.hasOwnProperty.call(props, pk)) nextProps[pk] = props[pk]; }
+    delete nextProps.span;
+    mountTripDialerWidget(slotEl, nextProps);
+  });
 
   // weather shift → open the departure-window comparison (Original vs
   // Recommended start) instead of applying immediately; Apply/Keep resolve it
@@ -1885,13 +2738,16 @@ function mountTripDialerWidget(slotEl, props) {
       })(slots[i]);
     }
   })();
-  // V2 dial: tapping any active pillar pip opens the Full 5-pillar
-  // breakdown (the drill-down hub). n/a pips are inert (no dead target).
+  // V2 readiness dial (header, trip_dialer_v2_mockup): tapping the dial
+  // opens the Full 5-pillar breakdown (the drill-down hub). The dial is a
+  // single button (the arc-pips are decorative state spans), so one
+  // listener covers it. The card-tap handler skips interactive targets, so
+  // the dial never double-fires the panel.
   (function () {
-    var pips = (typeof slotEl.querySelectorAll === 'function')
-      ? slotEl.querySelectorAll('.tp-pip-mini:not(.na)') : [];
-    for (var i = 0; i < pips.length; i++) {
-      pips[i].addEventListener('click', function (ev) {
+    var dial = (typeof slotEl.querySelector === 'function')
+      ? slotEl.querySelector('#tp-readiness-dial') : null;
+    if (dial && typeof dial.addEventListener === 'function') {
+      dial.addEventListener('click', function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
         _openFullPanel();
       });
@@ -2058,6 +2914,15 @@ function mountTripDialerWidget(slotEl, props) {
             for (var k = 0; k < keys.length; k++) gData[keys[k]] = true;
           }
           window.localStorage.setItem('td_gear_checklist', JSON.stringify(gData));
+          // Same-tab sync (user request): the widget's own gear mutations
+          // must reach surfaces that mirror its data (e.g. the briefing's
+          // Trip Prep companion card). The storage write above only fires
+          // in OTHER tabs, so dispatch the gear event explicitly.
+          try {
+            if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+              window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
+            }
+          } catch (_) {}
           if (typeof window.showToast === 'function') {
             window.showToast('All items marked as packed!');
           }
@@ -2221,6 +3086,32 @@ function mountTripDialerWidget(slotEl, props) {
     }
     mountTripDialerWidget(slotEl, props);
   });
+  // serious-hazard Review hazard (freeze / rain / heat) → open the Active
+  // Trip's canonical review dialog (atReviewHazards — the same one the hero
+  // CTA opens), so the dialer and the AT share the identical review +
+  // acknowledgment flow. The card is dismissed once the dialog opens (the
+  // dialog itself is the review); the AT's own hazard gate keeps the hero
+  // CTA red until the user acknowledges there. Falls back to the Forecast
+  // panel when the AT view isn't mounted.
+  wireById('tp-act-freeze-review', function () {
+    openHazardReview(slotEl, props, 'freezing_hazard');
+  });
+  // weather_shift serious rain → review + acknowledge via the AT's canonical
+  // hazard dialog (same flow as freeze).
+  wireById('tp-act-rain-review', function () {
+    openHazardReview(slotEl, props, 'weather_shift');
+  });
+  // heat_hazard serious heat → review + acknowledge via the AT's canonical
+  // hazard dialog (same flow as freeze/rain).
+  wireById('tp-act-heat-review', function () {
+    openHazardReview(slotEl, props, 'heat_hazard');
+  });
+  // freezing_hazard OK → acknowledge the hazard (same dismissal as ✕, exposed
+  // as an explicit button; user request).
+  wireById('tp-act-freeze-ok', function () {
+    dismissSuggestionId('freezing_hazard');
+    mountTripDialerWidget(slotEl, props);
+  });
   wireById('tp-dsm-freeze', function () { dismissSuggestionId('freezing_hazard'); mountTripDialerWidget(slotEl, props); });
 
   // gear pack → mark all checklist items packed
@@ -2307,73 +3198,11 @@ function mountTripDialerWidget(slotEl, props) {
     slotEl._tpSugIndex = (cur + 1) % len;
     mountTripDialerWidget(slotEl, props);
   });
-  wireById('tp-sug-later', function () {
-    var cur = (typeof slotEl._tpSugIndex === 'number') ? slotEl._tpSugIndex : 0;
-    var len = sugs.length || 1;
-    slotEl._tpSugIndex = (cur + 1) % len;
-    mountTripDialerWidget(slotEl, props);
-  });
-
-  // Footer tools
-  wireById('tp-tool-designer', function () {
-    if (typeof window !== 'undefined' && typeof window.globalReturnToDashboard === 'function') {
-      window.globalReturnToDashboard();
-    }
-  });
-  wireById('tp-tool-gear', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('GearPack');
-    }
-  });
-  wireById('tp-tool-weather', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Forecast');
-    }
-  });
-  // 🌤️ weather metric tap → same Forecast full panel as the footer tool.
+  // 🌤️ Conditions telemetry cell → Forecast full panel (the footer tool it
+  // replaced was removed per user request; the metric keeps the same seam).
   wireById('tp-metric-weather', function () {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       window.globalOpenWidgetFullPanel('Forecast');
-    }
-  });
-  wireById('tp-tool-pitch', openPitchPanel);
-  wireById('tp-tool-checkin', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Map');
-    }
-  });
-  wireById('tp-tool-note', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Journal');
-    }
-  });
-  wireById('tp-tool-water', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Hydration');
-    }
-  });
-  wireById('tp-tool-export', function () {
-    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-      window.globalShowPanel('summary');
-    }
-  });
-  wireById('tp-tool-journal', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Journal');
-    }
-  });
-
-  // Deep links
-  wireById('tp-link-navigator', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Map');
-    }
-  });
-  wireById('tp-link-wrap', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Debrief');
-    } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-      window.globalShowPanel('summary');
     }
   });
 
@@ -2411,6 +3240,135 @@ function mountTripDialerWidget(slotEl, props) {
     dismissSuggestionId('weather_shift');
     mountTripDialerWidget(slotEl, props);
   }
+
+  // ── Dashboard-surface actions (spec §12.4 — app-level suggestions) ──
+  // Each action opens its resolving surface and dismisses its own rule under
+  // the dashboard-only dismissal key. No-op when the ids aren't rendered
+  // (trip-surface mount) — wireById guards on querySelector.
+  wireById('tp-dash-act-draft', function () {
+    openTripDesigner();
+    dismissDashboardSuggestionId('draft_in_progress');
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-draft', function () { dismissDashboardSuggestionId('draft_in_progress'); mountTripDialerWidget(slotEl, props); });
+
+  // all_set_ready Plan New Trip → enter the Trip Designer (the forward
+  // action for a fully-configured dashboard); dismiss the card so it doesn't
+  // linger behind the designer.
+  wireById('tp-dash-act-plan-trip', function () {
+    dismissDashboardSuggestionId('all_set_ready');
+    openTripDesigner();
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-ready', function () { dismissDashboardSuggestionId('all_set_ready'); mountTripDialerWidget(slotEl, props); });
+
+  wireById('tp-dash-act-home', function () {
+    dismissDashboardSuggestionId('no_home_location');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('location');
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Location');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-home', function () { dismissDashboardSuggestionId('no_home_location'); mountTripDialerWidget(slotEl, props); });
+
+  wireById('tp-dash-act-gear', function () {
+    dismissDashboardSuggestionId('gear_closet_empty');
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('GearCloset');
+    }
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-act-import', function () {
+    dismissDashboardSuggestionId('gear_closet_empty');
+    if (typeof window !== 'undefined' && typeof window.globalOpenImportDialog === 'function') {
+      window.globalOpenImportDialog();
+    }
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-gear', function () { dismissDashboardSuggestionId('gear_closet_empty'); mountTripDialerWidget(slotEl, props); });
+
+  wireById('tp-dash-act-fav', function () {
+    dismissDashboardSuggestionId('favourites_empty');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('favourites');
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Favourites');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-fav', function () { dismissDashboardSuggestionId('favourites_empty'); mountTripDialerWidget(slotEl, props); });
+
+  wireById('tp-dash-act-routes', function () {
+    dismissDashboardSuggestionId('no_saved_routes');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('saved-routes');
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('SavedRoutes');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-routes', function () { dismissDashboardSuggestionId('no_saved_routes'); mountTripDialerWidget(slotEl, props); });
+
+  wireById('tp-dash-act-tips', function () {
+    dismissDashboardSuggestionId('tips_not_started');
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Tips');
+    }
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-tips', function () { dismissDashboardSuggestionId('tips_not_started'); mountTripDialerWidget(slotEl, props); });
+
+  wireById('tp-dash-act-ach', function () {
+    dismissDashboardSuggestionId('achievements_unlocked');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('achievements');
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Achievements');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-ach', function () { dismissDashboardSuggestionId('achievements_unlocked'); mountTripDialerWidget(slotEl, props); });
+
+  wireById('tp-dash-act-celestial', function () {
+    dismissDashboardSuggestionId('nearby_celestial_event');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('celestial');
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('NearEvents');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-celestial', function () { dismissDashboardSuggestionId('nearby_celestial_event'); mountTripDialerWidget(slotEl, props); });
+
+  wireById('tp-dash-act-plugins', function () {
+    // Manage Plugins → the Preferences panel's plugins section (the canonical
+    // PluginsManager surface). Mirrors the ProfilePanel seam.
+    dismissDashboardSuggestionId('plugins_discover');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('plugins');
+      } else if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
+      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('preferences');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-plugins', function () { dismissDashboardSuggestionId('plugins_discover'); mountTripDialerWidget(slotEl, props); });
 
   // Set up live timer so readiness and startPassed update live as time passes
   if (slotEl) {
@@ -2458,6 +3416,7 @@ function _wireLiveSync(slotEl, props) {
     window.addEventListener('trip:updated', onSync);
     window.addEventListener('td:trip-changed', onSync);
     window.addEventListener('at:draft_saved', onSync);
+    window.addEventListener('at:confirm-state-changed', onSync);
     window.addEventListener('at:active_trip_cleared', onSync);
     window.addEventListener('notes:changed', onSync);
     window.addEventListener('td:gear-closet-changed', onSync);
@@ -2475,6 +3434,7 @@ function _cleanupLiveSync(slotEl) {
       window.removeEventListener('trip:updated', slotEl.__tpSyncHandler);
       window.removeEventListener('td:trip-changed', slotEl.__tpSyncHandler);
       window.removeEventListener('at:draft_saved', slotEl.__tpSyncHandler);
+      window.removeEventListener('at:confirm-state-changed', slotEl.__tpSyncHandler);
       window.removeEventListener('at:active_trip_cleared', slotEl.__tpSyncHandler);
       window.removeEventListener('notes:changed', slotEl.__tpSyncHandler);
       window.removeEventListener('td:gear-closet-changed', slotEl.__tpSyncHandler);

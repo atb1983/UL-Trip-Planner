@@ -3359,6 +3359,46 @@ async function runTests() {
       'resume: __tdResumePending consumed by the mount');
   });
 
+  // Group 23c5d — Create Trip must not wipe the canvas (user report: after
+  // creating a trip the workspace went blank). The designer's mode
+  // subscriber fires on 'deployed' — a transition ActiveTripView OWNS — so
+  // it must reset the in-memory form state (fresh-entry guarantee) but must
+  // NEVER clear #shell-canvas (the AT canvas the AT subscriber just
+  // mounted). The subscriber is registered via the setTimeout(0) retry and
+  // can fire AFTER the AT subscriber, so canvas writes on 'deployed' are
+  // order-dependent and forbidden.
+  await tester.group('deployed transition resets state but never clears the canvas', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    let modeCb = null;
+    sb.win.globalShellMode = {
+      currentMode: 'designing',
+      set(m) { this.currentMode = m; return true; },
+      init() {},
+      onChange(fn) { modeCb = fn; return function () {}; },
+    };
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.destination = 'Sierra Trail';
+    st.tripName = 'Weekend Trip';
+    // Simulate the AT canvas the AT subscriber mounts on 'deployed'.
+    sb.canvas.innerHTML = '<div class="at-hero">AT CANVAS</div>';
+    const beforeLen = sb.canvas._innerHTML.length;
+    t.assert(modeCb !== null, 'shellMode.onChange registered the mode callback');
+    if (modeCb) modeCb('deployed');
+    t.assert(sb.canvas._innerHTML.length === beforeLen && sb.canvas._innerHTML.indexOf('at-hero') !== -1,
+      'deployed: canvas NOT cleared — the AT canvas survives (got len ' + sb.canvas._innerHTML.length + ')');
+    const st2 = sb.sandbox.window.__tripDesignerState;
+    t.assert(st2 && !st2.destination && !st2.tripName,
+      'deployed: in-memory designer state still reset (fresh-entry guarantee)');
+    // 'dashboard' (dismissing the designer) still clears the canvas +
+    // re-mounts DashboardView — unchanged contract.
+    if (modeCb) modeCb('dashboard');
+    t.assert(sb.canvas._innerHTML === '',
+      'dashboard: canvas cleared on designer dismissal');
+  });
+
   // Group 23c6 — Picked-preset label (user request): after tapping a
   // quick preset the banner collapses (now animated) and shows which
   // preset was picked next to the banner title — the replacement for the
@@ -4174,6 +4214,99 @@ async function runTests() {
       'arrive pill shows the relative day for its return date (got "' + (arriveVal && arriveVal.textContent) + '")');
     t.assert(arrivePill && arrivePill.getAttribute('aria-label').indexOf(expectedSuffix) !== -1,
       'arrive pill aria-label mirrors the return day');
+  });
+
+  // Group 15b2c — Conditions Preview "Waiting for a start date" regression
+  // (user report): the empty state showed even after the user updated the
+  // start date. The designer's own card refresh paths are pinned here; the
+  // briefing surface bug lives in ConditionsPreview._deriveState (an
+  // incomplete live scratch state shadowing the saved trip draft) and the
+  // briefing's missing live-sync — covered in the next sub-cases + the
+  // briefing panel tests.
+  await tester.group('Conditions Preview: empty state clears after a start-date update', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const envEmpty = sb.canvas.querySelector('#td-env-empty');
+
+    // (a) Fresh mount: startDate auto-set to now → empty hidden.
+    t.assert(!!st.startDate, 'mount auto-sets startDate (got ' + st.startDate + ')');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'fresh mount: empty hidden (got hidden=' + (envEmpty && envEmpty.hidden) + ')');
+
+    // (b) Reset clears startDate → empty visible (CORRECT behavior).
+    sb.sandbox.tdClearForm(sb.canvas);
+    t.assert(!st.startDate, 'reset clears startDate');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(envEmpty && envEmpty.hidden === false,
+      'reset: empty visible "Waiting for a start date"');
+
+    // (c) User updates start date via the range picker → empty hidden.
+    const futureISO = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 3 * 86400000));
+    sb.sandbox.tdApplyInlineRange(sb.canvas, { startDate: futureISO, durationDays: 2 });
+    t.assert(!!st.startDate, 'range apply sets startDate (got ' + st.startDate + ')');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'range apply: empty hidden (got hidden=' + (envEmpty && envEmpty.hidden) + ')');
+
+    // (d) User updates start date via a WHEN chip → empty hidden.
+    sb.sandbox.tdClearForm(sb.canvas);
+    sb.sandbox.tdSetStartSegment(sb.canvas, 'tomorrow');
+    t.assert(!!st.startDate, 'chip tap sets startDate (got ' + st.startDate + ')');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'chip tap: empty hidden (got hidden=' + (envEmpty && envEmpty.hidden) + ')');
+
+    // (e) Debounced inspector refresh path (fresh tdGetState at fire time).
+    sb.sandbox.tdClearForm(sb.canvas);
+    sb.sandbox.tdSetStartSegment(sb.canvas, '+2');
+    const stFresh = sb.sandbox.tdGetState();
+    t.assert(!!stFresh.startDate, 'fresh tdGetState sees the chip value (got ' + stFresh.startDate + ')');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, stFresh);
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'debounced path: empty hidden (got hidden=' + (envEmpty && envEmpty.hidden) + ')');
+
+    // (f) A STALE reference captured before the update (async callback
+    //     scenario): the singleton is mutable, so even a stale ref must see
+    //     the current startDate.
+    sb.sandbox.tdClearForm(sb.canvas);
+    const staleRef = sb.sandbox.tdGetState();
+    sb.sandbox.tdSetStartSegment(sb.canvas, 'today');
+    t.assert(!!staleRef.startDate, 'stale singleton ref sees the updated startDate (got ' + staleRef.startDate + ')');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, staleRef);
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'stale ref path: empty hidden (got hidden=' + (envEmpty && envEmpty.hidden) + ')');
+
+    // (g) Briefing-surface regression: ConditionsPreview._deriveState must
+    //     NOT let an incomplete live designer scratch state (origin set,
+    //     startDate cleared — e.g. after Reset, or a fresh trip where only
+    //     the origin was picked) shadow the SAVED trip draft. The designer's
+    //     draft auto-save is disabled, so scratch + draft diverge; without
+    //     the completeness gate the briefing claims "Waiting for a start
+    //     date" while the trip HAS one (user report).
+    sb.sandbox.window.tdGetState = function () { return sb.sandbox.window.__tripDesignerState; };
+    sb.sandbox.tdClearForm(sb.canvas);
+    sb.sandbox.window.__tripDesignerState.origin = 'Mock City';
+    sb.sandbox.window.__tripDesignerState.startDate = '';
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', originName: 'Sierra', destination: 'Bighorn',
+      startDate: '2099-08-14T06:00', durationDays: 2,
+    }));
+    const derived = sb.sandbox.window.ConditionsPreview._deriveState();
+    t.assert(derived && derived.startDate === '2099-08-14T06:00',
+      'derive-state: incomplete scratch (origin, no startDate) falls back to the draft startDate (got ' + (derived && derived.startDate) + ')');
+    t.assert(derived && derived.origin === 'Sierra',
+      'derive-state: falls back to the draft origin too (got ' + (derived && derived.origin) + ')');
+
+    // (h) A COMPLETE live scratch state (origin + startDate) still wins —
+    //     the briefing reflects in-progress designer edits (same trip).
+    sb.sandbox.window.__tripDesignerState.startDate = '2026-09-01T08:00';
+    const derivedLive = sb.sandbox.window.ConditionsPreview._deriveState();
+    t.assert(derivedLive && derivedLive.startDate === '2026-09-01T08:00',
+      'derive-state: complete live scratch still wins (got ' + (derivedLive && derivedLive.startDate) + ')');
   });
 
   // Group 15b3 — Quick Risks chips: each derived advisory renders as a

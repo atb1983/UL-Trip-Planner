@@ -469,26 +469,26 @@ var WIDGET_GRID_TEMPLATE = `
            mounts the same widget in slot-trip-dialer-at with trip context;
            here it renders the prep dial when a draft exists and the idle
            launch prompt otherwise (system-tier, always-on). -->
-      <div id="slot-trip-dialer" data-widget="TripDialer" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
-      <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
-      <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
-      <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
+      <div id="slot-trip-dialer" data-widget="TripDialer" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate"></div>
+      <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="sky"></div>
+      <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="emerald"></div>
+      <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="gold"></div>
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
-      <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
-      <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
-      <div id="slot-notes" data-widget="Notes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
+      <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-1" data-widget-cat="planning" data-widget-tint="orange"></div>
+      <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="gold"></div>
+      <div id="slot-notes" data-widget="Notes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate-light"></div>
       <!-- User request: Trip Preparation is an Active-Trip widget ONLY — no
            dashboard slot (the AT mounts it in slot-trip-dialer-at / via the
            TripDialerFull inspector panel with trip context). -->
 
-      <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="slate"></div>
+      <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="gray"></div>
       <!-- User request: Trip Journal is an Active-Trip widget ONLY — no
            dashboard slot (the AT canvas mounts it in slot-journal-at as the
            read-only recap once the trip finishes; the rail + hero 📓 chip
            remain the journal's tool surfaces). -->
-      <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
-      <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
-      <div id="slot-gear-optimizer" data-widget="GearOptimizer" class="grid-span-1" data-widget-cat="gear" data-widget-tint="indigo"></div>
+      <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="indigo"></div>
+      <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="red-light"></div>
+      <div id="slot-gear-optimizer" data-widget="GearOptimizer" class="grid-span-1" data-widget-cat="gear" data-widget-tint="red-dark"></div>
       <!-- User requests: Gear Pack AND Pack Weight are Active-Trip widgets
            ONLY — neither is declared on the dashboard grid (the AT mounts
            them in slot-gearpack-at / at-insp-pack-weight with trip
@@ -496,16 +496,16 @@ var WIDGET_GRID_TEMPLATE = `
       <!-- User request: Elevation Profile is an Active-Trip widget ONLY —
            no dashboard slot (the AT mounts it in slot-elevation-at with
            trip context). -->
-      <div id="slot-hydration" data-widget="HydrationTracker" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
+      <div id="slot-hydration" data-widget="HydrationTracker" class="grid-span-1" data-widget-cat="activity" data-widget-tint="sky"></div>
       <!-- User request: Trip Insights & Warnings is an Active-Trip widget
            ONLY — no dashboard slot (the AT mounts it in slot-insights-at
            with its trip context). -->
-      <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
-      <div id="slot-support" data-widget="Support" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
+      <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="gold"></div>
+      <div id="slot-support" data-widget="Support" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="slate"></div>
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
-      <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="amber"></div>
-      <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
-      <div id="slot-near-events" data-widget="NearEvents" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="amber"></div>
+      <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="yellow"></div>
+      <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="emerald"></div>
+      <div id="slot-near-events" data-widget="NearEvents" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="violet"></div>
     </div>
     <!-- AT-37 parity (user request): per-section empty state — shown only
          when the Focus grid has no visible widget card. Synced by

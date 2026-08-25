@@ -1242,7 +1242,11 @@
         <style> + inline i18nDict (en + es). The orchestrator loads as a real
         ESM module (see import '/js/views/trip-designer/mount.mjs' below) instead
         of a legacy include, and registers the `canvas` slot (single-slot pattern:
-        unregister dashboard first). Test surface: src/views/TripDesignerView.tests.js. -->
+        unregister dashboard first). Test surface: src/views/TripDesignerView.tests.js.
+        The HTML include below is REQUIRED: TripDesignerView.html owns ALL the
+        designer CSS (td-* selectors + inline i18nDict); the ESM mount module
+        only wires behaviour. Dropping it leaves the designer unstyled. -->
+  <?!= include('src/views/TripDesignerView.html'); ?>
   <!-- P4.1 PR-N: Active Trip Workspace visual chrome (deploy-mode view). Same
         ChromeMounts pattern as TripDesignerView/DashboardView — owns its
         own inner <style> block. The orchestrator .mjs is included in the

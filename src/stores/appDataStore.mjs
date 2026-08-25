@@ -278,11 +278,63 @@ var appDataStore = (function () {
   }
 
   /**
+   * Collapse duplicate "self" entries in a crew array. ModalsController
+   * seeds crew_explorers_list with the logged-in user under a real per-user
+   * id, while CrewPanel also inserts the same person as the placeholder
+   * memberId '__self__' (Trip Leader). Both are active explorers, so count
+   * consumers (TripDialer readiness, Active-Trip pack weight, Briefing crew
+   * count) would see "2 members" for a solo user — including after the
+   * adventure crew plugin is disabled, since the stale __self__ entry
+   * persists in localStorage. Mirrors the trip designer's renderer rule:
+   * same normalized name → keep the real entry, drop the placeholder.
+   *
+   * @param {Array<object>} members
+   * @returns {Array<object>} deduped array (input order preserved)
+   */
+  function _dedupeCrewSelf(members) {
+    if (!Array.isArray(members) || members.length < 2) return members;
+    var isPlaceholder = function (m) {
+      return !!m && (m.id === 'explorer_0' || m.memberId === 'explorer_0' ||
+                     m.id === '__self__' || m.memberId === '__self__');
+    };
+    var realByName = {};  // name → first real entry (wins over placeholders)
+    var keepIdx = {};     // name → index of the single entry to keep
+    var keepIsPh = {};    // name → true when the kept entry is a placeholder
+    var drop = {};        // index → true for entries to remove
+    for (var di = 0; di < members.length; di++) {
+      var dm = members[di];
+      if (!dm) continue;
+      var dnm = String(dm.name || '').trim().toLowerCase();
+      if (!dnm) continue;
+      var isPh = isPlaceholder(dm);
+      if (isPh) {
+        if (realByName[dnm] || keepIsPh[dnm]) { drop[di] = true; continue; }
+        keepIdx[dnm] = di;
+        keepIsPh[dnm] = true;
+        continue;
+      }
+      // Real entry: wins over any placeholder with the same name.
+      if (realByName[dnm]) { drop[di] = true; continue; }
+      if (keepIsPh[dnm]) drop[keepIdx[dnm]] = true; // replace the placeholder
+      realByName[dnm] = dm;
+      keepIdx[dnm] = di;
+      keepIsPh[dnm] = false;
+    }
+    var out = [];
+    for (var oi = 0; oi < members.length; oi++) {
+      if (!drop[oi]) out.push(members[oi]);
+    }
+    return out;
+  }
+
+  /**
    * Full crew member array (Phase 3 full-array sync — reactive badge
    * system). Lazy-loads the same localStorage lists the Crew panel writes
    * (`crew_explorers_list` + `crew_partners_list`) and caches them.
    * Producers swap the fresh in-memory array in via setCrewMembers() BEFORE
    * notify('crew'), so subscribers re-reading here never see a stale cache.
+   * Self-duplicate entries (CrewPanel's '__self__' + ModalsController's
+   * real per-user seed) are collapsed — see _dedupeCrewSelf.
    *
    * @returns {Array<object>}
    */
@@ -297,21 +349,22 @@ var appDataStore = (function () {
         if (rawPrt) { var p = JSON.parse(rawPrt); if (Array.isArray(p)) list = list.concat(p); }
       }
     } catch (_) { /* localStorage may be unavailable */ }
-    _crewMembers = list;
-    return list;
+    _crewMembers = _dedupeCrewSelf(list);
+    return _crewMembers;
   }
 
   /**
    * Swap the cached crew array (the array-swap half of the notify pattern).
    * Producers call this with their fresh list BEFORE notify('crew') so
    * subscribers that re-read getCrewMembers() see current data. Defensive:
-   * non-array input empties the cache.
+   * non-array input empties the cache. Self-duplicate entries are collapsed
+   * the same way as the persisted-load path (see _dedupeCrewSelf).
    *
    * @param {Array<object>} members
    * @returns {Array<object>} the stored array
    */
   function setCrewMembers(members) {
-    _crewMembers = Array.isArray(members) ? members : [];
+    _crewMembers = _dedupeCrewSelf(Array.isArray(members) ? members : []);
     return _crewMembers;
   }
 

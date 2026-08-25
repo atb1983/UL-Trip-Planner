@@ -4,6 +4,16 @@
 
 
 
+trip designer, when I tap on id="td-env-pill-depart" or id="td-env-pill-arrive" it doesn´t work it shoould let me apply those  as we do when we click on Fix 
+
+
+
+&#129470;Coordinates accepted
+
+- sl-footer the bg is black . and just a rectangle
 
 ------
+
+
+Set location  if setting home base and detecting the coordinates. i.e. 38.9840, -3.9306 . it would be better to show just My Location or Home base here: "shell.topbar.location
 

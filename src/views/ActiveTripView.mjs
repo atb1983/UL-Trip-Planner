@@ -549,6 +549,17 @@ function atSaveConfirmState() {
   try {
     window.localStorage.setItem(AT_CONFIRM_STATE_KEY, JSON.stringify(tdTripConfirmState));
   } catch (_) {}
+  // Same-tab sync: the confirm state drives the Trip Dialer's "What's next"
+  // feed (weather briefing / hazards / gear / deploy). The storage event
+  // above only fires in OTHER tabs, so without this event the dialer on the
+  // confirming tab keeps showing stale steps after the user confirms or
+  // acknowledges (user report). TripDialerWidget listens for this event in
+  // its live-sync wiring.
+  try {
+    if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('at:confirm-state-changed'));
+    }
+  } catch (_) {}
 }
 
 function atLoadTrailLaunched() {
@@ -1960,7 +1971,11 @@ function atHydrateOverview(canvas, draft) {
     if (scoreRing.style) {
       scoreRing.style.display = insightsOn ? '' : 'none';
     }
-    var ringColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
+    // Trip Score is insights-owned (user request): a healthy score carries
+    // the insights plugin's teal tint (not a generic green) so the ring reads
+    // as an insights surface; caution stays warning amber and a low score
+    // goes hazard red (task rule — hazards/important actions use warn/red).
+    var ringColor = score >= 80 ? '#14b8a6' : (score >= 60 ? '#f1c40f' : '#ff7675');
     if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
       // Canonical ring: fill + number + stroke color from the score. No
       // total (user request: score-only, no '/100') — sync keeps the same
@@ -1981,7 +1996,7 @@ function atHydrateOverview(canvas, draft) {
   // Color-grade the numeric value inside the ring and add tooltip with
   // evaluation result (mirrors ScoreFullWidget verdict/sub text).
   if (scoreNum) {
-    var evalColor = score >= 80 ? 'var(--success,#10b981)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)');
+    var evalColor = score >= 80 ? 'var(--accent,#14b8a6)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)');
     scoreNum.style.color = evalColor;
     var evalText = score >= 80 ? 'Well dialed — Strong readiness. No major concerns.'
       : (score >= 60 ? 'Some caution needed — Good conditions, but review weather advisories.'

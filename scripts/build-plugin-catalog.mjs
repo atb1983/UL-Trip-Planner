@@ -88,6 +88,7 @@ function buildCatalogEntry(p) {
     tier: p.tier,
     location: p.location,
     category: p.category,
+    color: p.color,
     surfaces: p.surfaces || {},
   };
   if (p.shortLabel) {
@@ -177,16 +178,14 @@ function generateCatalog() {
       `tier: ${JSON.stringify(e.tier)}`,
       `location: ${JSON.stringify(e.location)}`,
       `category: ${JSON.stringify(e.category)}`,
+      `color: ${JSON.stringify(e.color)}`,
       `surfaces: ${JSON.stringify(e.surfaces || {})}`,
     ];
     if (e.shortLabel) {
-      // Insert shortLabel after label.
       fields.splice(2, 0, `shortLabel: ${JSON.stringify(e.shortLabel)}`);
     }
     if (e.isDeveloper) {
-      // Insert isDeveloper after isCard so dev-only extensions carry the
-      // flag for the runtime catalog/gate filters.
-      fields.splice(5, 0, 'isDeveloper: true');
+      fields.splice(6, 0, 'isDeveloper: true');
     }
     if (Array.isArray(e.requires) && e.requires.length > 0) {
       fields.splice(fields.length - 1, 0, `requires: ${JSON.stringify(e.requires)}`);

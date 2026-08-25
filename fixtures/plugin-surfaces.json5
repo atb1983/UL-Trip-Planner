@@ -81,6 +81,7 @@
     tier: 'system',
     category: 'System',
     label: 'System Core',
+    color: 'slate',
     icon: '🔧',
     desc: 'Core application features — always active.',
     isCard: false,
@@ -90,12 +91,12 @@
         { mode: 'dashboard', tab: 'widgets', label: 'Widgets' },
       ],
       widget: [
-        { slot: 'slot-support',         span: 1, tint: 'amber',  label: 'Support',         focus: [] },
+        { slot: 'slot-support',         span: 1, tint: 'slate',      label: 'Support',         focus: [] },
         // My Notes is a base widget (dashboard + Active Trip). The
         // dashboard slot-notes entry is here so the gallery + customize
         // popover list it; the AT mounts it in slot-notes-at /
         // slot-briefing-notes-at via its own profiles.
-        { slot: 'slot-notes',            span: 1, tint: 'cyan',   label: 'My Notes',        focus: [] },
+        { slot: 'slot-notes',            span: 1, tint: 'slate-light',   label: 'My Notes',        focus: [] },
         // My Notes also mounts on the Active Trip (slot-notes-at /
         // slot-briefing-notes-at) via the AT profiles — those AT slots are
         // NOT declared here (the gallery + customize popover only list the
@@ -111,7 +112,7 @@
         // TripDialerFull inspector panel handles the pre-trip checklist +
         // packing summary). The dashboard slot is the primary surface; the
         // `-at` alias stays for the AT canvas + gallery per-surface switch.
-        { slot: 'slot-trip-dialer',   span: 1, tint: 'teal',  label: 'Trip Dialer', focus: ['active', 'returning'] },
+        { slot: 'slot-trip-dialer',   span: 1, tint: 'slate',  label: 'Trip Dialer', focus: ['active', 'returning'] },
         // Trip Insights & Warnings is owned by the `insights` plugin below
         // (user request 2026-08): the widget + AT-25 panel + rail tab all
         // gate on the insights toggle. When the plugin is off the widget
@@ -122,10 +123,10 @@
         // Active-Trip-only widgets surfaced in the gallery for per-surface
         // visibility (2026-08): these mount on the AT canvas via their
         // slot-*-at slots; the gallery card's Dashboard switch shows n/a.
-        { slot: 'slot-trip-dialer-at', span: 1, tint: 'teal',  label: 'Trip Dialer', focus: ['active'] },
-        { slot: 'slot-debrief-at',   span: 1, tint: 'green', label: 'Trip Debrief',     focus: ['active'] },
-        { slot: 'slot-timer-at',     span: 1, tint: 'blue',  label: 'Timer',            focus: ['active'] },
-        { slot: 'slot-today-at',     span: 1, tint: 'cyan',  label: 'Today',            focus: ['active'] },
+        { slot: 'slot-trip-dialer-at', span: 1, tint: 'slate',  label: 'Trip Dialer', focus: ['active'] },
+        { slot: 'slot-debrief-at',   span: 1, tint: 'slate-dark', label: 'Trip Debrief',     focus: ['active'] },
+        { slot: 'slot-timer-at',     span: 1, tint: 'slate',  label: 'Timer',            focus: ['active'] },
+        { slot: 'slot-today-at',     span: 1, tint: 'slate-light',  label: 'Today',            focus: ['active'] },
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
@@ -158,6 +159,7 @@
     tier: 'system',
     category: 'System',
     label: 'Status Bar',
+    color: 'zinc',
     icon: '📶',
     desc: 'System status indicators for location, connection, and network quality.',
     isCard: false,
@@ -182,6 +184,7 @@
     tier: 'system',
     category: 'System',
     label: 'Ultralight Loadout Toggle',
+    color: 'neutral',
     icon: '🪶',
     desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.',
     isCard: false,
@@ -207,6 +210,7 @@
     category: 'Meteorology',
     label: 'Detailed Forecast',
     shortLabel: 'Weather',
+    color: 'sky',
     icon: '🌤️',
     desc: 'Hourly atmospheric conditions, solar data, and wind tracking.',
     isCard: true,
@@ -217,17 +221,17 @@
         { mode: 'deployed', tab: 'hydration', label: 'Hydration' },
       ],
       widget: [
-        { slot: 'slot-forecast',   span: 1, tint: 'blue', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },
+        { slot: 'slot-forecast',   span: 1, tint: 'sky', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },
         // User request: Trip Score is an Active-Trip widget (slot-score-at),
         // not a dashboard slot — no surface here.
-        { slot: 'slot-hydration',  span: 1, tint: 'blue',   label: 'Hydration & Nutrition', focus: [] },
+        { slot: 'slot-hydration',  span: 1, tint: 'sky-light',   label: 'Hydration & Nutrition', focus: [] },
         // Active-Trip weather widgets (catalogue gallery entries — mounted on
         // the Active Trip via their slot-*-at slots in ActiveTripView.mjs).
-        { slot: 'slot-alpine-conditions', span: 1, tint: 'cyan',  label: 'Alpine Lapse Rate',      focus: ['active'] },
+        { slot: 'slot-alpine-conditions', span: 1, tint: 'sky-dark',  label: 'Alpine Lapse Rate',      focus: ['active'] },
         // User request: the Timeline widget occupies a single grid column
         // (it was span 2 — too wide for a compact hourly strip).
-        { slot: 'slot-weather-timeline',  span: 1, tint: 'blue',  label: 'Timeline',              focus: ['active'] },
-        { slot: 'slot-water-radar',       span: 1, tint: 'cyan',  label: 'On-Trail Water Radar',   focus: ['active'] },
+        { slot: 'slot-weather-timeline',  span: 1, tint: 'sky',  label: 'Timeline',              focus: ['active'] },
+        { slot: 'slot-water-radar',       span: 1, tint: 'sky-light',       label: 'On-Trail Water Radar',   focus: ['active'] },
       ],
       active: [
         { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },
@@ -266,6 +270,7 @@
     category: 'Meteorology',
     label: 'Pitch Guide',
     shortLabel: 'Pitch',
+    color: 'forest',
     icon: '⛺',
     desc: 'Wind-optimized campsite planner with a live simulator, surface scenarios, and staking advice.',
     isCard: true,
@@ -279,7 +284,7 @@
         // Active Trip via slot-pitch-at in ActiveTripView.mjs; the gallery
         // entry uses the same slot so the toggle writes
         // td_widget_visibility for it).
-        { slot: 'slot-pitch-at', span: 1, tint: 'cyan', label: 'Pitch Guide', focus: ['active'] },
+        { slot: 'slot-pitch-at', span: 1, tint: 'forest', label: 'Pitch Guide', focus: ['active'] },
       ],
       active: [
         { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
@@ -306,6 +311,7 @@
     tier: 'pro',
     category: 'Astronomy',
     label: 'Celestial Outlook',
+    color: 'violet',
     icon: '🔭',
     desc: 'Scan future celestial events and lunar tracking details.',
     isCard: false,
@@ -316,7 +322,7 @@
         { mode: 'deployed',  tab: 'celestial',  label: 'Celestial & Sky' },
       ],
       widget: [
-        { slot: 'slot-near-events', id: 'NearEvents', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'activity', type: 'grid', desc: 'Upcoming celestial events, sun times, and seasonal markers.', focus: ['first-time', 'returning'] },
+        { slot: 'slot-near-events', tint: 'violet', label: 'Near Events', icon: '🔭', category: 'activity', type: 'grid', desc: 'Upcoming celestial events, sun times, and seasonal markers.', focus: ['first-time', 'returning'] },
       ],
       active: [
         { panel: 'celestial', atRef: 'AT-27', dataPanelName: 'celestial' },
@@ -342,6 +348,7 @@
     tier: 'pro',
     category: 'Astronomy',
     label: 'Lunar Forecast',
+    color: 'indigo',
     icon: '🌙',
     desc: 'Access moon phases, orbital data, and night-hike advisories.',
     isCard: false,
@@ -351,7 +358,7 @@
         { mode: 'dashboard', tab: 'lunar', label: 'Lunar Forecast' },
       ],
       widget: [
-        { slot: 'slot-lunar-phase', span: 1, tint: 'blue', label: 'Lunar Phase', focus: [] },
+        { slot: 'slot-lunar-phase', span: 1, tint: 'indigo', label: 'Lunar Phase', focus: [] },
       ],
       active: [],
       designer: [],
@@ -373,6 +380,7 @@
     tier: 'pro',
     category: 'Astronomy',
     label: 'Sky Map',
+    color: 'amber',
     icon: '🌌',
     desc: 'Interactive night-sky timelines, star transits, and stargazing guides.',
     isCard: true,
@@ -403,6 +411,7 @@
     tier: 'basic',
     category: 'Location Services',
     label: 'IP Geolocation',
+    color: 'cyan',
     icon: '📍',
     desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.',
     isCard: false,
@@ -427,6 +436,7 @@
     tier: 'pro',
     category: 'Location Services',
     label: 'Favourite Locations',
+    color: 'pink',
     icon: '🌟',
     desc: 'Manage your Favourite Locations database.',
     isCard: true,
@@ -455,6 +465,7 @@
     tier: 'pro',
     category: 'Location Services',
     label: 'Discovery',
+    color: 'orange',
     icon: '🧭',
     desc: 'Explore nearby places, landmarks, and curated trip inspiration.',
     isCard: true,
@@ -464,7 +475,7 @@
         { mode: 'dashboard',  tab: 'discovery',  label: 'Discovery' },
       ],
       widget: [
-        { slot: 'slot-inspiration', span: 1, tint: 'amber', label: 'Inspiration', focus: ['first-time', 'returning'] },
+        { slot: 'slot-inspiration', span: 1, tint: 'orange', label: 'Inspiration', focus: ['first-time', 'returning'] },
       ],
       active: [],
       designer: [],
@@ -487,6 +498,7 @@
     category: 'Map',
     label: 'In-App Map',
     shortLabel: 'Map',
+    color: 'emerald',
     icon: '🌍',
     desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.',
     isCard: true,
@@ -502,16 +514,16 @@
         { mode: 'deployed',  tab: 'map', label: 'Route Map' },
       ],
       widget: [
-        { slot: 'slot-map', span: 2, tint: 'cyan', label: 'Map Preview', focus: [] },
+        { slot: 'slot-map', span: 2, tint: 'emerald', label: 'Map Preview', focus: [] },
         // Canonical short name (user request): the panel + rail already say
         // "Routes"; the widget label must match.
-        { slot: 'slot-saved-routes', span: 1, tint: 'green', label: 'Routes', focus: [] },
+        { slot: 'slot-saved-routes', span: 1, tint: 'emerald-light', label: 'Routes', focus: [] },
         // Active-Trip widget (catalogue gallery entry — mounted on the Active
         // Trip via its slot-waypoint-at slot in ActiveTripView.mjs).
-        { slot: 'slot-waypoint', span: 2, tint: 'green', label: 'Waypoint Check-In', focus: ['active'] },
+        { slot: 'slot-waypoint', span: 2, tint: 'emerald', label: 'Waypoint Check-In', focus: ['active'] },
         // Elevation Profile is an Active-Trip-only widget (2026-08): its
         // gallery card uses the AT slot so the per-surface switch persists.
-        { slot: 'slot-elevation-at', span: 1, tint: 'slate', label: 'Elevation Profile', focus: ['active'] },
+        { slot: 'slot-elevation-at', span: 1, tint: 'emerald-dark', label: 'Elevation Profile', focus: ['active'] },
       ],
       active: [
         { panel: 'map', atRef: 'AT-20', dataPanelName: 'map' },
@@ -538,6 +550,7 @@
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Gear Manager',
+    color: 'red',
     icon: '🎒',
     desc: 'Gear Closet, Pack Optimiser, and weight tracking in one extension.',
     isCard: false,
@@ -550,14 +563,14 @@
         { mode: 'deployed',   tab: 'gear',           label: 'Gear Checklist' },
       ],
       widget: [
-        { slot: 'slot-gear-checklist',  span: 1, tint: 'emerald', label: 'Gear Checklist',  focus: [] },
-        { slot: 'slot-gear-closet',     span: 1, tint: 'purple',  label: 'Gear Closet',     focus: [] },
-        { slot: 'slot-gear-optimizer',  span: 1, tint: 'indigo',  label: 'Gear Optimizer',  focus: ['returning', 'active'] },
+        { slot: 'slot-gear-checklist',  span: 1, tint: 'red', label: 'Gear Checklist',  focus: [] },
+        { slot: 'slot-gear-closet',     span: 1, tint: 'red-light',  label: 'Gear Closet',     focus: [] },
+        { slot: 'slot-gear-optimizer',  span: 1, tint: 'red-dark',  label: 'Gear Optimizer',  focus: ['returning', 'active'] },
         // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
         // ONLY — their surfaces live in the AT canvas (slot-gearpack-at /
         // at-insp-pack-weight), never on the dashboard grid. Gear Pack's
         // gallery card (slot-gearpack-at) shows a disabled Dashboard switch.
-        { slot: 'slot-gearpack-at', span: 1, tint: 'amber', label: 'Gear Pack', focus: ['active'] },
+        { slot: 'slot-gearpack-at', span: 1, tint: 'red', label: 'Gear Pack', focus: ['active'] },
       ],
       active: [
         { panel: 'gear', atRef: 'AT-20', dataPanelName: 'gear' },
@@ -584,6 +597,7 @@
     category: 'Planning Utilities',
     label: 'Scenario Mocking',
     shortLabel: 'Mock',
+    color: 'lime',
     icon: '🧪',
     desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.',
     isCard: false,
@@ -612,6 +626,7 @@
     tier: 'basic',
     category: 'Planning Utilities',
     label: 'Trip Insights',
+    color: 'teal',
     icon: '🛡️',
     desc: 'Tactical warnings, gear logic advice, and safety highlights.',
     isCard: true,
@@ -627,13 +642,13 @@
       // inspector panel hides. The safety-critical advice notifications
       // moved to the always-on `system` plugin above so they keep firing.
       widget: [
-        { slot: 'slot-insights-at', span: 1, tint: 'cyan',  label: 'Trip Insights & Warnings', focus: ['active'] },
+        { slot: 'slot-insights-at', span: 1, tint: 'teal',  label: 'Trip Insights & Warnings', focus: ['active'] },
         // Trip Score is insights-owned (user request 2026-08): the score
         // reads the same advisories as the insights widget, so the plugin
         // toggle gates it too. It mounts on the Active Trip via its
         // slot-score-at slot in ActiveTripView.mjs (gallery entry uses the
         // same AT slot — no dashboard surface).
-        { slot: 'slot-score-at',        span: 1, tint: 'green',  label: 'Trip Score',      focus: ['active'] },
+        { slot: 'slot-score-at',        span: 1, tint: 'teal-light',  label: 'Trip Score',      focus: ['active'] },
       ],
       active: [
         { panel: 'insights', atRef: 'AT-25', dataPanelName: 'insights' },
@@ -658,6 +673,7 @@
     tier: 'basic',
     category: 'Planning Utilities',
     label: 'Travel Tips',
+    color: 'gold',
     icon: '💡',
     desc: 'Safety checklists, tactical warnings, and travel preparation advice.',
     isCard: true,
@@ -665,11 +681,11 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-tips',         span: 1, tint: 'teal',  label: 'Tips',         focus: ['first-time'] },
-        { slot: 'slot-mission-tips', span: 1, tint: 'amber', label: 'Mission Tips', focus: [] },
+        { slot: 'slot-tips',         span: 1, tint: 'gold',  label: 'Tips',         focus: ['first-time'] },
+        { slot: 'slot-mission-tips', span: 1, tint: 'gold', label: 'Mission Tips', focus: [] },
         // Active-Trip-only Advice widget (2026-08): gallery card uses the AT
         // slot for per-surface visibility.
-        { slot: 'slot-advice-at',    span: 1, tint: 'amber', label: 'Advice',       focus: ['active'] },
+        { slot: 'slot-advice-at',    span: 1, tint: 'gold-light', label: 'Advice',       focus: ['active'] },
       ],
       active: [],
       designer: [],
@@ -684,6 +700,7 @@
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Adventure Team',
+    color: 'navy',
     icon: '👥',
     desc: 'Manage crew members, companion weights, and active team rosters.',
     isCard: false,
@@ -709,6 +726,7 @@
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Activities Customisation',
+    color: 'green',
     icon: '🏃‍♂️',
     desc: 'Configure active sports, customise visible activities, and toggle individual selection options.',
     isCard: false,
@@ -735,6 +753,7 @@
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Stats',
+    color: 'purple',
     icon: '📊',
     desc: 'Cumulative trip stats: total distance, trips, and adventure summary.',
     isCard: false,
@@ -747,7 +766,7 @@
         { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats', focus: ['returning'] },
         // Active-Trip-only Trends widget (2026-08): gallery card uses the AT
         // slot for per-surface visibility.
-        { slot: 'slot-trends-at', span: 1, tint: 'purple', label: 'Trends', focus: ['active'] },
+        { slot: 'slot-trends-at', span: 1, tint: 'purple-light', label: 'Trends', focus: ['active'] },
       ],
       active: [],
       designer: [],
@@ -767,6 +786,7 @@
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Achievements',
+    color: 'yellow',
     icon: '🏆',
     desc: 'Milestones, badges, and adventure goals tracker.',
     isCard: false,
@@ -776,7 +796,7 @@
         { mode: 'dashboard', tab: 'achievements', label: 'Achievements' },
       ],
       widget: [
-        { slot: 'slot-achievements', span: 1, tint: 'amber', label: 'Achievements', focus: [] },
+        { slot: 'slot-achievements', span: 1, tint: 'yellow', label: 'Achievements', focus: [] },
       ],
       active: [],
       designer: [],
@@ -796,6 +816,7 @@
     tier: 'basic',
     category: 'Settings',
     label: 'Trip & Search History',
+    color: 'gray',
     icon: '📜',
     desc: 'Track recent coordinates search history and archived trip logs.',
     isCard: false,
@@ -805,7 +826,7 @@
         { mode: 'dashboard', tab: 'trip-history', label: 'Trip History' },
       ],
       widget: [
-        { slot: 'slot-history', span: 1, tint: 'slate', label: 'History', focus: [] },
+        { slot: 'slot-history', span: 1, tint: 'gray', label: 'History', focus: [] },
       ],
       active: [],
       designer: [],
@@ -823,6 +844,7 @@
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Trip Journal',
+    color: 'brown',
     icon: '📓',
     desc: 'Your personal trip journal with day-by-day notes, moods, and highlights.',
     isCard: false,
@@ -835,7 +857,7 @@
       // Declared here so the gallery's per-surface switch (2026-08) can
       // persist visibility for slot-journal-at.
       widget: [
-        { slot: 'slot-journal-at', span: 1, tint: 'cyan', label: 'Trip Journal', focus: ['active'] },
+        { slot: 'slot-journal-at', span: 1, tint: 'brown', label: 'Trip Journal', focus: ['active'] },
       ],
       active: [],
       designer: [],
@@ -854,6 +876,7 @@
     tier: 'pro',
     category: 'Settings',
     label: 'Network Control',
+    color: 'blue',
     icon: '📡',
     desc: 'Gate data fetches to WiFi only and review live bandwidth usage.',
     isCard: false,
@@ -883,6 +906,7 @@
     tier: 'pro',
     category: 'Settings',
     label: 'Notifications',
+    color: 'warm-gray',
     icon: '🔔',
     desc: 'Celestial event alerts, weather advisories, and trip-day reminders.',
     isCard: false,
@@ -913,6 +937,7 @@
     tier: 'basic',
     category: 'Planning Utilities',
     label: 'Sponsor Slideshow',
+    color: 'rose',
     icon: '💎',
     desc: 'Display a floating slideshow of sponsored gear recommendations.',
     isCard: true,

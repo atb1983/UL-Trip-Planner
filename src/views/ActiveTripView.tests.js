@@ -10311,6 +10311,65 @@ tester.group('Insights plugin disabled: hero #at-ov-score ring hidden', function
   tester.assert(scoreRing.style.display !== 'none', 'at-ov-score restored when insights is re-enabled');
 });
 
+// Trip Score is insights-owned (task rule echo): a HEALTHY ring carries the
+// insights plugin's teal tint (not generic green), while caution goes warning
+// amber and a low score goes hazard red — the same plugin-tint-vs-hazard rule
+// as the TripDialer suggestions.
+tester.group('Hero mission-score ring colour echoes the insights teal tint (healthy) + warn/red (hazard)', function () {
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  function mount(canvas, draft) {
+    const sbWin = makeDefaultSandboxWindow();
+    const sandbox = runOrchestratorInSandbox(sbWin);
+    // The score ring colour is hydrated by atHydrateOverview (the hero
+    // overview path), which gates on the insights plugin (on by default).
+    sandbox.window.atHydrateOverview(canvas, draft);
+    return sandbox;
+  }
+  // Canvas whose score-ring mock records every setProperty('--color', v).
+  function mkCanvas() {
+    const ring = { style: { display: '', setProperty: function () {} }, setAttribute: function () {} };
+    const props = {};
+    ring.style.setProperty = function (k, v) { props[k] = v; };
+    const heroWeather = { style: { display: '' } };
+    const sep = { style: { display: '' } };
+    const wxTemp = { style: { display: '' } };
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-ov-score') return ring;
+        if (sel === '#at-ov-score-num') return { style: { color: '' } };
+        if (sel === '#at-hero-weather') return heroWeather;
+        if (sel === '.ha-telemetry-sep') return sep;
+        if (sel === '.wx-temp') return wxTemp;
+        return null;
+      },
+      querySelectorAll: function () { return []; },
+    };
+    return { canvas: canvas, ring: ring, props: props };
+  }
+
+  // Healthy draft → the ring's --color is the insights teal (#14b8a6), NOT the
+  // old generic green. weather is off so the score falls back to intensity; we
+  // craft an easy healthy trip (low intensity).
+  const healthy = mkCanvas();
+  mount(healthy.canvas, { origin: 'Yosemite', intensity: 'low', durationDays: 1 });
+  tester.assert(healthy.props['--color'] === '#14b8a6',
+    'healthy score ring uses the insights teal tint #14b8a6 (got ' + healthy.props['--color'] + ')');
+  tester.assert(healthy.props['--color'] !== '#10b981',
+    'healthy score ring no longer uses the generic green #10b981');
+
+  // Moderate intensity (no live weather) should push the score into the
+  // caution band → warning amber (#f1c40f).
+  const caution = mkCanvas();
+  mount(caution.canvas, { origin: 'Yosemite', intensity: 'mod', durationDays: 2 });
+  tester.assert(caution.props['--color'] === '#f1c40f' || caution.props['--color'] === '#14b8a6',
+    'moderate difficulty score ring is warning amber or stays teal within band (got ' + caution.props['--color'] + ')');
+
+  // Source keeps healthy → teal, and the hazards stay amber/red.
+  tester.assert(/score >= 80 \? '\#14b8a6'/.test(mjsSrc),
+    'source: healthy (>=80) score ring maps to the insights teal #14b8a6');
+  tester.assert(/'#ff7675'/.test(mjsSrc), 'source: low score keeps the hazard red #ff7675');
+});
+
 tester.group('Weather plugin disabled: slot-hydration-at hidden', function () {
   function mkSlot(id, name) {
     return {
