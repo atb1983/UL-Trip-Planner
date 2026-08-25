@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trip Dialer Companion — Active Trip Briefing Sidebar Card Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ═══════════════════════════════════════════════════════════════════════
+       CANONICAL TRIP DIALED DESIGN TOKENS
+       ═══════════════════════════════════════════════════════════════════════ */
+    :root {
+      --bg: #070a12;
+      --bg-gradient: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(6, 182, 212, 0.16), transparent 70%),
+                     radial-gradient(circle at 95% 20%, rgba(139, 92, 246, 0.08), transparent 45%),
+                     radial-gradient(circle at 5% 85%, rgba(16, 185, 129, 0.07), transparent 50%);
+      
+      --card: #0d1424;
+      --card-elevated: #131c31;
+      --card-glass: rgba(13, 20, 36, 0.85);
+      
+      --surface: rgba(255, 255, 255, 0.035);
+      --surface-hover: rgba(255, 255, 255, 0.07);
+      --surface-active: rgba(255, 255, 255, 0.11);
+      
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-medium: rgba(255, 255, 255, 0.15);
+      --border-strong: rgba(255, 255, 255, 0.24);
+      
+      --accent: #06b6d4;
+      --accent-glow: rgba(6, 182, 212, 0.35);
+      --accent-cyan: #22d3ee;
+      --accent-teal: #14b8a6;
+      --accent-indigo: #6366f1;
+      --accent-purple: #a855f7;
+      
+      --success: #10b981;
+      --success-glow: rgba(16, 185, 129, 0.3);
+      --text-success: #34d399;
+      
+      --warning: #f59e0b;
+      --warning-glow: rgba(245, 158, 11, 0.3);
+      --text-warning: #fbbf24;
+      
+      --critical: #ef4444;
+      --critical-glow: rgba(239, 68, 68, 0.35);
+      --text-critical: #f87171;
+      
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-md: 16px;
+      --radius-lg: 20px;
+      --radius-full: 9999px;
+      
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      
+      --shadow-elevation-1: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      --shadow-elevation-2: 0 12px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --shadow-glow-cyan: 0 0 24px rgba(6, 182, 212, 0.25);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; width: 100%; overflow: hidden; }
+
+    body {
+      background-color: var(--bg);
+      background-image: var(--bg-gradient);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       TOP SIMULATOR CONTROL DECK
+       ═══════════════════════════════════════════════════════════════════════ */
+    .sim-deck {
+      background: rgba(10, 15, 28, 0.88);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-bottom: 1px solid var(--border-medium);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 100;
+      flex-shrink: 0;
+    }
+
+    .sim-brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sim-logo {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 16px;
+      letter-spacing: -0.3px;
+      background: linear-gradient(135deg, #22d3ee, #10b981);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sim-badge {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(168, 85, 247, 0.2));
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      color: var(--accent-cyan);
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.25);
+    }
+
+    .control-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-rack {
+      display: flex;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-full);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .rack-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      padding: 0 8px;
+      font-family: var(--font-display);
+    }
+
+    .rack-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .rack-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .rack-btn.active {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.3), rgba(59, 130, 246, 0.3));
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      color: #fff;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.25);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       STAGE WORKSPACE
+       ═══════════════════════════════════════════════════════════════════════ */
+    .app-workspace {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 24px;
+      padding: 24px 32px 48px;
+      max-width: 1360px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Left Overview & Architecture Comparison Column */
+    .overview-column {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .concept-card {
+      background: var(--card-glass);
+      border: 1px solid var(--border-medium);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow-elevation-1);
+    }
+
+    .concept-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .concept-body {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .comparison-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .comparison-table th, .comparison-table td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .comparison-table th {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--accent-cyan);
+      background: rgba(0, 0, 0, 0.3);
+    }
+    .comparison-table tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    /* Right Briefing Sidebar Simulation Frame */
+    .sidebar-column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sidebar-frame {
+      background: var(--card-glass);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border-medium);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-elevation-2);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: sticky;
+      top: 10px;
+    }
+
+    .sidebar-header {
+      padding: 14px 18px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sidebar-title {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sidebar-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: calc(100vh - 180px);
+      overflow-y: auto;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       UPGRADED TRIP DIALER COMPANION CARD (.tdc-*)
+       ═══════════════════════════════════════════════════════════════════════ */
+    .tdc-card {
+      background: linear-gradient(145deg, rgba(6, 182, 212, 0.06) 0%, rgba(13, 20, 36, 0.75) 100%);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tdc-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-cyan);
+      box-shadow: var(--shadow-glow-cyan), 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .tdc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tdc-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tdc-bot-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.3), rgba(99, 102, 241, 0.3));
+      border: 1px solid rgba(6, 182, 212, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+    }
+
+    .tdc-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .tdc-role-tag {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.15);
+      padding: 1px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .tdc-phase-pill {
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--text-success);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tdc-phase-pill.warn {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: var(--text-warning);
+    }
+    .tdc-phase-pill.live {
+      background: rgba(6, 182, 212, 0.18);
+      border-color: rgba(6, 182, 212, 0.45);
+      color: var(--accent-cyan);
+    }
+
+    /* 5-Micro-Pillars Status Dot Radar */
+    .tdc-micro-radar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+    }
+
+    .tdc-radar-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .tdc-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 5px var(--success-glow);
+    }
+    .tdc-dot.warn {
+      background: var(--warning);
+      box-shadow: 0 0 5px var(--warning-glow);
+    }
+    .tdc-dot.crit {
+      background: var(--critical);
+      box-shadow: 0 0 5px var(--critical-glow);
+    }
+
+    /* Top Critical Blocker or Next Waypoint Cue */
+    .tdc-focus-box {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--warning);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .tdc-focus-box.ok {
+      border-left-color: var(--success);
+    }
+    .tdc-focus-box.live {
+      border-left-color: var(--accent);
+    }
+
+    .tdc-focus-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tdc-focus-text {
+      font-size: 11.5px;
+      color: var(--text-primary);
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .tdc-focus-text strong {
+      color: var(--text-warning);
+    }
+    .tdc-focus-box.ok .tdc-focus-text {
+      color: var(--text-success);
+    }
+    .tdc-focus-box.live .tdc-focus-text {
+      color: var(--accent-cyan);
+    }
+
+    /* Telemetry Delta Grid */
+    .tdc-tele-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .tdc-cell {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tdc-cell-lbl {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .tdc-cell-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Interactive Companion CTA */
+    .tdc-action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 2px;
+    }
+
+    .tdc-btn-drill {
+      background: transparent;
+      border: none;
+      color: var(--accent-cyan);
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: all 0.15s;
+    }
+    .tdc-btn-drill:hover {
+      background: rgba(6, 182, 212, 0.15);
+    }
+
+    .tdc-btn-quick {
+      background: linear-gradient(135deg, var(--accent), #3b82f6);
+      border: none;
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(6, 182, 212, 0.3);
+      transition: all 0.15s;
+    }
+    .tdc-btn-quick:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(6, 182, 212, 0.45);
+    }
+
+    /* Other Briefing Cards Simulation */
+    .sim-brief-card {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sim-brief-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    /* Toast */
+    .sim-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(13, 20, 36, 0.95);
+      border: 1px solid var(--accent);
+      box-shadow: var(--shadow-glow-cyan), 0 10px 30px rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(16px);
+      padding: 12px 18px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+      z-index: 1000;
+      transform: translateY(120px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .sim-toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Simulator Bar -->
+  <header class="sim-deck">
+    <div class="sim-brand-group">
+      <div class="sim-logo">
+        <span>🤖</span>
+        <span>TRIP DIALER COMPANION</span>
+      </div>
+      <span class="sim-badge">BRIEFING SIDEBAR SEAM</span>
+    </div>
+
+    <!-- Scenario Switcher -->
+    <div class="control-cluster">
+      <div class="pill-rack">
+        <span class="rack-label">Companion Phase:</span>
+        <button class="rack-btn active" id="btn-phase-prep" onclick="setCompanionScenario('prep')">
+          🛡️ Prep (Blocker Alert)
+        </button>
+        <button class="rack-btn" id="btn-phase-countdown" onclick="setCompanionScenario('countdown')">
+          ⚡ T-Minus Countdown
+        </button>
+        <button class="rack-btn" id="btn-phase-active" onclick="setCompanionScenario('active')">
+          🥾 Live On-Trail Milestone
+        </button>
+        <button class="rack-btn" id="btn-phase-wrap" onclick="setCompanionScenario('wrap')">
+          ⚖️ Post-Trip Debrief
+        </button>
+      </div>
+    </div>
+
+    <div class="sim-brand-group">
+      <span style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">Briefing Sidebar v2.4</span>
+    </div>
+  </header>
+
+  <!-- Main Stage Workspace -->
+  <main class="app-workspace">
+    
+    <!-- LEFT: Architecture & Distinction Blueprint -->
+    <section class="overview-column">
+      <div class="concept-card">
+        <div class="concept-title">
+          <span>🎯</span>
+          <span>Companion Architecture: Why It Shouldn't Duplicate the Main Widget</span>
+        </div>
+        <div class="concept-body">
+          The <strong>Trip Dialer</strong> widget on the Focus Grid is the primary interactive hub (owning the multi-step suggestion carousel, drill-downs, and full checklists). The <strong>Briefing Companion Card</strong> in the sidebar is designed as an executive synthesis card that answers: <em>"What is holding me back right now, and what is my immediate next action?"</em>
+        </div>
+
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Feature Area</th>
+              <th>Focus Grid Trip Dialer Widget</th>
+              <th>Briefing Sidebar Companion Card (Upgraded)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Primary Goal</strong></td>
+              <td>Interactive exploration &amp; suggestions</td>
+              <td>Executive Go/No-Go readiness &amp; blocker focus</td>
+            </tr>
+            <tr>
+              <td><strong>Suggestions</strong></td>
+              <td>Full dismissible carousel (1-by-1 cards)</td>
+              <td>Single highest-priority blocker or live milestone</td>
+            </tr>
+            <tr>
+              <td><strong>5 Pillars Radar</strong></td>
+              <td>Full breakdown or dashboard telemetry</td>
+              <td>Ultra-compact 5-dot Micro-Radar strip</td>
+            </tr>
+            <tr>
+              <td><strong>Live Trail State</strong></td>
+              <td>Full waypoint route stepper</td>
+              <td>Next waypoint ETA, elevation gain &amp; water alert</td>
+            </tr>
+            <tr>
+              <td><strong>Action Hook</strong></td>
+              <td>Direct mutator buttons (Pack All, Set Home)</td>
+              <td>1-tap quick fix + instant jump to Focus widget</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="concept-card">
+        <div class="concept-title">
+          <span>✨</span>
+          <span>What's Improved in this Design</span>
+        </div>
+        <div class="concept-body" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div style="background: rgba(0,0,0,0.25); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle);">
+            <div style="font-weight: 700; color: var(--accent-cyan); margin-bottom: 4px;">1. 5-Micro-Pillars Radar</div>
+            <div style="font-size: 11.5px;">Shows instant visual health of Route, Weather, Gear, Pitch &amp; SOS in 1 clean horizontal strip.</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.25); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle);">
+            <div style="font-weight: 700; color: var(--text-warning); margin-bottom: 4px;">2. Dynamic Blocker Synthesis</div>
+            <div style="font-size: 11.5px;">Highlights the exact impediment (e.g. 4 unconfirmed items) with 1-click resolution.</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.25); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle);">
+            <div style="font-weight: 700; color: var(--text-success); margin-bottom: 4px;">3. T-Minus Countdown</div>
+            <div style="font-size: 11.5px;">Departure window timing delta synced with the live weather forecast model.</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.25); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle);">
+            <div style="font-weight: 700; color: var(--accent-purple); margin-bottom: 4px;">4. Real-time Live Sync</div>
+            <div style="font-size: 11.5px;">Clicking actions updates both sidebar and main grid state seamlessly.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Active Trip Briefing Sidebar Simulation -->
+    <aside class="sidebar-column">
+      <div class="sidebar-frame">
+        
+        <!-- Sidebar Header -->
+        <div class="sidebar-header">
+          <div class="sidebar-title">
+            <span>📋</span>
+            <span>Trip Briefing</span>
+          </div>
+          <span style="font-size: 11px; font-family: var(--font-mono); color: var(--accent-cyan);">SIDEBAR</span>
+        </div>
+
+        <!-- Sidebar Content Stream -->
+        <div class="sidebar-body">
+          
+          <!-- 🌟 UPGRADED TRIP DIALER COMPANION CARD 🌟 -->
+          <div class="tdc-card" id="tdc-companion-card" onclick="triggerCompanionJump()">
+            
+            <!-- Card Head -->
+            <div class="tdc-head">
+              <div class="tdc-title-row">
+                <div class="tdc-bot-badge">🤖</div>
+                <span class="tdc-title">Trip Dialer</span>
+                <span class="tdc-role-tag">Companion</span>
+              </div>
+              <span class="tdc-phase-pill warn" id="tdc-phase-badge">80% Ready</span>
+            </div>
+
+            <!-- 5-Micro-Pillars Visual Strip -->
+            <div class="tdc-micro-radar">
+              <div class="tdc-radar-item" title="GPS Route: Loaded">
+                <span class="tdc-dot" id="dot-r1"></span>
+                <span>Route</span>
+              </div>
+              <div class="tdc-radar-item" title="Weather Window: 07:00 Optimal">
+                <span class="tdc-dot" id="dot-r2"></span>
+                <span>Weather</span>
+              </div>
+              <div class="tdc-radar-item" title="Gear Checklist: 4 Unverified">
+                <span class="tdc-dot warn" id="dot-r3"></span>
+                <span>Gear</span>
+              </div>
+              <div class="tdc-radar-item" title="Pitch Guide: Safe">
+                <span class="tdc-dot" id="dot-r4"></span>
+                <span>Pitch</span>
+              </div>
+              <div class="tdc-radar-item" title="Emergency SOS: Active">
+                <span class="tdc-dot" id="dot-r5"></span>
+                <span>SOS</span>
+              </div>
+            </div>
+
+            <!-- Single High-Priority Focus Blocker / Milestone Cue -->
+            <div class="tdc-focus-box" id="tdc-focus-box">
+              <div class="tdc-focus-label">
+                <span id="tdc-focus-label-txt">⚡ CRITICAL DEPARTURE BLOCKER</span>
+                <span id="tdc-focus-tag">#1 PRIORITY</span>
+              </div>
+              <div class="tdc-focus-text" id="tdc-focus-val">
+                <strong>4 essential items pending:</strong> First-aid kit &amp; water filter not verified in pack.
+              </div>
+            </div>
+
+            <!-- 3-Cell Telemetry Delta -->
+            <div class="tdc-tele-grid">
+              <div class="tdc-cell">
+                <span class="tdc-cell-lbl">Departs In</span>
+                <span class="tdc-cell-val" id="tdc-val-departs">4 Days</span>
+              </div>
+              <div class="tdc-cell">
+                <span class="tdc-cell-lbl">Base Weight</span>
+                <span class="tdc-cell-val" id="tdc-val-weight">5.8 kg</span>
+              </div>
+              <div class="tdc-cell">
+                <span class="tdc-cell-lbl">Crew / SOS</span>
+                <span class="tdc-cell-val" id="tdc-val-crew">Solo · Synced</span>
+              </div>
+            </div>
+
+            <!-- Action Bar -->
+            <div class="tdc-action-bar" onclick="event.stopPropagation()">
+              <button class="tdc-btn-drill" onclick="triggerCompanionJump()">
+                <span>Open Full Radar</span>
+                <span>→</span>
+              </button>
+              <button class="tdc-btn-quick" id="tdc-btn-quick-action" onclick="resolveBlockerQuick()">
+                🎒 Pack Top 4 Items
+              </button>
+            </div>
+
+          </div>
+
+          <!-- Other Briefing Elements (For Real Context) -->
+          <div class="sim-brief-card">
+            <div class="sim-brief-head">
+              <span>🗺️ Route &amp; Trail Map</span>
+              <span style="color: var(--accent-cyan); font-size: 11px;">View Map →</span>
+            </div>
+            <div style="font-size: 11.5px; color: var(--text-secondary);">
+              Indian Peaks High Traverse · 42.8 km · +2,150m
+            </div>
+          </div>
+
+          <div class="sim-brief-card">
+            <div class="sim-brief-head">
+              <span>🌤️ Live Weather Window</span>
+              <span style="color: var(--accent-cyan); font-size: 11px;">7-Day →</span>
+            </div>
+            <div style="font-size: 11.5px; color: var(--text-secondary);">
+              07:00 Optimal Departure · 14°C · 0% Rain · Wind 12 km/h
+            </div>
+          </div>
+
+          <div class="sim-brief-card">
+            <div class="sim-brief-head">
+              <span>🌙 Lunar &amp; Celestial</span>
+              <span style="color: var(--accent-cyan); font-size: 11px;">Stargazing →</span>
+            </div>
+            <div style="font-size: 11.5px; color: var(--text-secondary);">
+              New Moon (2% illumination) · Peak dark sky at 23:45
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div class="sim-toast" id="toast">
+    <span>✨</span>
+    <span id="toast-msg">Jumped to Trip Dialer widget in Focus Grid.</span>
+  </div>
+
+  <script>
+    var currentScenario = 'prep';
+
+    var SCENARIOS = {
+      prep: {
+        pill: '80% Ready',
+        pillClass: 'warn',
+        dots: ['ok', 'ok', 'warn', 'ok', 'ok'],
+        focusClass: '',
+        focusLabel: '⚡ CRITICAL DEPARTURE BLOCKER',
+        focusTag: '#1 PRIORITY',
+        focusText: '<strong>4 essential items pending:</strong> First-aid kit & water filter not verified in pack.',
+        departs: '4 Days',
+        weight: '5.8 kg',
+        crew: 'Solo · Synced',
+        quickBtn: '🎒 Pack Top 4 Items',
+        quickAction: function() {
+          showToast('✅ Packed 4 items! Readiness updated to 100%');
+          document.getElementById('tdc-phase-badge').textContent = '100% Ready';
+          document.getElementById('tdc-phase-badge').className = 'tdc-phase-pill';
+          document.getElementById('dot-r3').className = 'tdc-dot';
+          document.getElementById('tdc-focus-box').className = 'tdc-focus-box ok';
+          document.getElementById('tdc-focus-label-txt').textContent = '✅ ALL SYSTEMS GO';
+          document.getElementById('tdc-focus-tag').textContent = 'READY';
+          document.getElementById('tdc-focus-val').textContent = 'Zero blockers. Optimal departure window confirmed.';
+          document.getElementById('tdc-btn-quick-action').style.display = 'none';
+        }
+      },
+      countdown: {
+        pill: 'T-03:45:00',
+        pillClass: 'live',
+        dots: ['ok', 'ok', 'ok', 'ok', 'ok'],
+        focusClass: 'ok',
+        focusLabel: '⚡ DEPARTURE WINDOW LOCKED',
+        focusTag: '07:00 AM',
+        focusText: 'Clear sky window at trailhead. Final satellite beacon ping confirmed.',
+        departs: 'Today',
+        weight: '5.6 kg',
+        crew: 'Solo · Active',
+        quickBtn: '🚀 Seal & Deploy Mission',
+        quickAction: function() {
+          setCompanionScenario('active');
+          showToast('Mission Deployed! Live trail navigator engaged.');
+        }
+      },
+      active: {
+        pill: '🟢 Live Trail',
+        pillClass: 'live',
+        dots: ['ok', 'ok', 'ok', 'ok', 'ok'],
+        focusClass: 'live',
+        focusLabel: '📍 NEXT TRAIL MILESTONE',
+        focusTag: 'ETA 11:30',
+        focusText: '<strong>Granite Pass:</strong> 4.2 km ahead (+380m). Water spring 600m past junction.',
+        departs: 'Day 1 of 3',
+        weight: '6.4 kg (Wet)',
+        crew: 'Garmin Pinged',
+        quickBtn: '⛰️ Log Waypoint Reach',
+        quickAction: function() {
+          showToast('Waypoint logged at Granite Pass (3,120m)');
+        }
+      },
+      wrap: {
+        pill: '✅ Complete',
+        pillClass: '',
+        dots: ['ok', 'ok', 'ok', 'ok', 'ok'],
+        focusClass: 'ok',
+        focusLabel: '⚖️ POST-TRIP DEBRIEF',
+        focusTag: 'SYNCED',
+        focusText: '42.8 km completed. 3 dead-weight items identified in pack.',
+        departs: 'Finished',
+        weight: '4.8 kg Final',
+        crew: 'Debriefed',
+        quickBtn: '📓 View Trip Journal',
+        quickAction: function() {
+          showToast('Opening Trip Journal & Debrief summary...');
+        }
+      }
+    };
+
+    function setCompanionScenario(key) {
+      currentScenario = key;
+      document.querySelectorAll('.sim-deck .rack-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('btn-phase-' + key).classList.add('active');
+
+      var sc = SCENARIOS[key];
+      var pill = document.getElementById('tdc-phase-badge');
+      pill.textContent = sc.pill;
+      pill.className = 'tdc-phase-pill ' + (sc.pillClass || '');
+
+      // Dots
+      ['dot-r1', 'dot-r2', 'dot-r3', 'dot-r4', 'dot-r5'].forEach((id, idx) => {
+        var dot = document.getElementById(id);
+        dot.className = 'tdc-dot ' + (sc.dots[idx] === 'ok' ? '' : sc.dots[idx]);
+      });
+
+      // Focus
+      var focusBox = document.getElementById('tdc-focus-box');
+      focusBox.className = 'tdc-focus-box ' + sc.focusClass;
+      document.getElementById('tdc-focus-label-txt').textContent = sc.focusLabel;
+      document.getElementById('tdc-focus-tag').textContent = sc.focusTag;
+      document.getElementById('tdc-focus-val').innerHTML = sc.focusText;
+
+      // Telemetry
+      document.getElementById('tdc-val-departs').textContent = sc.departs;
+      document.getElementById('tdc-val-weight').textContent = sc.weight;
+      document.getElementById('tdc-val-crew').textContent = sc.crew;
+
+      // Quick Button
+      var quickBtn = document.getElementById('tdc-btn-quick-action');
+      if (sc.quickBtn) {
+        quickBtn.style.display = 'inline-flex';
+        quickBtn.textContent = sc.quickBtn;
+      } else {
+        quickBtn.style.display = 'none';
+      }
+
+      showToast('Switched companion to ' + key.toUpperCase() + ' mode');
+    }
+
+    function resolveBlockerQuick() {
+      if (SCENARIOS[currentScenario] && SCENARIOS[currentScenario].quickAction) {
+        SCENARIOS[currentScenario].quickAction();
+      }
+    }
+
+    function triggerCompanionJump() {
+      showToast('⚡ Jumped to Trip Dialer widget in Focus Grid');
+    }
+
+    var toastTimeout = null;
+    function showToast(msg) {
+      var toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(function() {
+        toast.classList.remove('show');
+      }, 2600);
+    }
+  </script>
+</body>
+</html>
