@@ -1,0 +1,745 @@
+/* flash.mjs — TripDesigner helper functions (decomposed from monolith).
+ * Shared state lives in ./state.mjs (globalThis). Functions are attached to
+ * globalThis so bare calls resolve in real ES modules.
+ */
+globalThis.tdGetActiveRequiredFields = function tdGetActiveRequiredFields() {
+  var fields = REQUIRED_FIELDS_BASE.slice();
+  if (!tdIsPluginEnabled('adventureTeam')) {
+    fields = fields.filter(function (f) { return f !== 'crew'; });
+  }
+  if (!tdIsPluginEnabled('activities')) {
+    fields = fields.filter(function (f) { return f !== 'activity'; });
+  }
+  return fields;
+};
+
+globalThis.tdRequiredSectionForField = function tdRequiredSectionForField(field) {
+  if (field === 'origin' || field === 'destination') return '#td-sec-where';
+  if (field === 'activity') return '#td-sec-what';
+  if (field === 'crew') return '#td-sec-who';
+  if (field === 'startDate' || field === 'durationDays') return '#td-sec-when';
+  return null;
+};
+
+globalThis.tdMissingRequiredFields = function tdMissingRequiredFields(state) {
+  var missing = [];
+  if (!state) return missing;
+  var req = tdGetActiveRequiredFields();
+  for (var i = 0; i < req.length; i++) {
+    var f = req[i];
+    var v = state[f];
+    var filled = f === 'durationDays' ? (typeof v === 'number' && v >= DURATION_MIN) : !!v;
+    if (f === 'activity' && state.activity === 'custom' && !(state.customActivityName || '').trim()) {
+      filled = false;
+    }
+    if (f === 'startDate' && tdWhenStartIsPast(state)) {
+      filled = false;
+    }
+    if (!filled) missing.push(f);
+  }
+  return missing;
+};
+
+globalThis.tdRefreshRequiredAttention = function tdRefreshRequiredAttention(canvasEl, state) {
+  if (!canvasEl) return;
+  var missing = tdAttentionEnabled ? tdMissingRequiredFields(state) : [];
+  var missingSet = {};
+  for (var i = 0; i < missing.length; i++) {
+    var sec = tdRequiredSectionForField(missing[i]);
+    if (sec) missingSet[sec] = true;
+  }
+  for (var j = 0; j < TD_FORM_SECTION_IDS.length; j++) {
+    var secEl = canvasEl.querySelector(TD_FORM_SECTION_IDS[j]);
+    if (!secEl || !secEl.classList) continue;
+    secEl.classList.toggle('td-sec-needs-attention', !!missingSet[TD_FORM_SECTION_IDS[j]]);
+  }
+  // User request: a start date that has already passed turns the WHOLE
+  // When section red (td-sec-past-start) — the mandatory When plan is in
+  // an invalid state, so the section reads as not-completed until a
+  // future start is picked (the red pill flag alone was easy to miss).
+  var whenEl = canvasEl.querySelector('#td-sec-when');
+  if (whenEl && whenEl.classList) {
+    whenEl.classList.toggle('td-sec-past-start', tdWhenStartIsPast(state));
+  }
+};
+
+globalThis.tdRefreshNextStep = function tdRefreshNextStep(canvasEl, state) {
+  if (!canvasEl) return;
+  var callout = canvasEl.querySelector('#td-next-step');
+  var textEl = canvasEl.querySelector('#td-next-step-text');
+  var missingSecs = [];
+  var missing = tdAttentionEnabled ? tdMissingRequiredFields(state) : [];
+  for (var i = 0; i < missing.length; i++) {
+    var sec = tdRequiredSectionForField(missing[i]);
+    if (sec && missingSecs.indexOf(sec) === -1) missingSecs.push(sec);
+  }
+  // Mark the first visible missing section as the next target (skip
+  // plugin-hidden sections like Who when adventureTeam is off).
+  var firstTarget = null;
+  for (var j = 0; j < missingSecs.length; j++) {
+    var secEl = canvasEl.querySelector(missingSecs[j]);
+    if (!secEl || (secEl.style && secEl.style.display === 'none')) continue;
+    firstTarget = secEl;
+    break;
+  }
+  for (var k = 0; k < TD_FORM_SECTION_IDS.length; k++) {
+    var sEl = canvasEl.querySelector(TD_FORM_SECTION_IDS[k]);
+    if (!sEl || !sEl.classList) continue;
+    sEl.classList.toggle('td-next-target', sEl === firstTarget);
+  }
+  if (!callout || !textEl) return;
+  if (!firstTarget) {
+    // Idempotent — tdRefreshCompletion runs on every form change.
+    if (callout.getAttribute('hidden') === null) callout.setAttribute('hidden', '');
+    if (textEl.textContent) textEl.textContent = '';
+    return;
+  }
+  // Label: "Next — fill Where, What" — name the still-missing sections so
+  // the handoff is explicit, not just a generic nudge. Resolve each section
+  // name from its i18n title key (deterministic, works in real DOM + tests)
+  // rather than scraping the rendered header text.
+  var SECTION_TITLE_KEYS = {
+    '#td-sec-where': 'designer.where.title',
+    '#td-sec-what': 'designer.what.title',
+    '#td-sec-who': 'designer.who.title',
+    '#td-sec-when': 'designer.when.title',
+    '#td-sec-details': 'designer.details.title'
+  };
+  var names = [];
+  for (var m = 0; m < missingSecs.length; m++) {
+    var key = SECTION_TITLE_KEYS[missingSecs[m]];
+    var name = key ? tdResolveBadgeText(key, '') : '';
+    if (name && names.indexOf(name) === -1) names.push(name);
+  }
+  var label = tdResolveBadgeText('designer.nextstep.label',
+    'Next — fill the highlighted sections');
+  var text = names.length ? label + ': ' + names.join(', ') : label;
+  // Idempotent write — tdRefreshCompletion runs on every form change;
+  // avoid pointless live-region churn when nothing changed (mirrors the
+  // sticky-hint guard below).
+  if (textEl.textContent !== text) textEl.textContent = text;
+  if (callout.getAttribute('hidden') !== null) callout.removeAttribute('hidden');
+};
+
+globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var notSet = tdResolveBadgeText('designer.sec.peek.notSet', 'Not set');
+  // Plugin-hidden sections (What/Who) are display:none with their header —
+  // skip them for consistency with the badge pass in tdRefreshCompletion.
+  var hiddenPeeks = [];
+  if (!tdIsPluginEnabled('activities')) hiddenPeeks.push('what');
+  if (!tdIsPluginEnabled('adventureTeam')) hiddenPeeks.push('who');
+  var setText = function (selector, text, optional) {
+    var el = canvasEl.querySelector(selector);
+    if (!el) return;
+    // Required peeks fall back to the muted "Not set" hint in one write
+    // (no intermediate empty DOM mutation); optional details stays silent.
+    el.textContent = (text || (optional ? '' : notSet));
+  };
+
+  // Where — origin (+ destination when set). A loaded route takes over
+  // the peek: the route name + stops read at a glance without expanding.
+  var whereParts = [];
+  if (state.routeId && state.routeName) {
+    var rStops = Math.max(0, (state.destinations ? state.destinations.length : 0));
+    whereParts.push('🗺️ ' + state.routeName + (rStops > 0 ? ' · ' + rStops + ' stops' : ''));
+  } else {
+    if (state.origin) whereParts.push(tdFormatLocation(state.originName || state.origin));
+    if (state.destination) whereParts.push('➔ ' + tdFormatLocation(state.destination));
+  }
+  setText('[data-peek="where"]', whereParts.join(' '));
+
+  // What — activity + intensity (custom uses the typed name).
+  var whatText = '';
+  if (state.activity) {
+    var actLabel = state.activity === 'custom'
+      ? ((state.customActivityName || '').trim() || 'Custom')
+      : tdActivityChipLabel(state.activity);
+    var intLabel = tdIntensityFor(state);
+    whatText = actLabel + (intLabel ? ' · ' + intLabel.charAt(0).toUpperCase() + intLabel.slice(1) : '');
+  }
+  setText('[data-peek="what"]', whatText);
+
+  // Who — crew names.
+  setText('[data-peek="who"]', tdCrewPeekLabel(state));
+
+  // When — start date + duration.
+  var whenParts = [];
+  if (state.startDate) whenParts.push(tdFormatDate(state.startDate));
+  if (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN) {
+    whenParts.push(tdDurationLabel(state.durationDays));
+  }
+  setText('[data-peek="when"]', whenParts.join(' · '));
+
+  // Details — trip name / distance / notes (optional: silent when empty;
+  // its own badge already communicates the optional state).
+  var detParts = [];
+  if (state.tripName) detParts.push(state.tripName);
+  if (typeof state.distance === 'number' && state.distance > 0) detParts.push(state.distance + ' km');
+  if (state.notes) detParts.push('📝');
+  setText('[data-peek="details"]', detParts.join(' · '), true);
+
+  // Hidden plugin sections — leave their peek blank so no stale text lingers.
+  for (var h = 0; h < hiddenPeeks.length; h++) {
+    var hEl = canvasEl.querySelector('[data-peek="' + hiddenPeeks[h] + '"]');
+    if (hEl) hEl.textContent = '';
+  }
+};
+
+globalThis._tdFieldHome = function _tdFieldHome(field) {
+  var state = tdGetState();
+  if (field === 'origin') {
+    return { name: state.originName || state.origin || '', lat: state.originLat, lon: state.originLon };
+  }
+  if (field === 'destination') {
+    return { name: state.destinationName || state.destination || '', lat: state.destinationLat, lon: state.destinationLon };
+  }
+  var m = /^destination-(\d+)$/.exec(field || '');
+  var idx = m ? parseInt(m[1], 10) - 1 : -1;
+  var arrName = (state.destinations && idx >= 0 && state.destinations[idx]) ? state.destinations[idx] : '';
+  return { name: state[field + 'Name'] || arrName || '', lat: null, lon: null };
+};
+
+globalThis.tdFlashCrewKeepOneNote = function tdFlashCrewKeepOneNote(canvasEl) {
+  var subEl = canvasEl && canvasEl.querySelector ? canvasEl.querySelector('.td-field-sub') : null;
+  if (!subEl) return;
+  var msg = tdResolveBadgeText('designer.who.keepOne', 'Keep at least one adventurer');
+  if (subEl._tdKeepOnePrev === undefined) subEl._tdKeepOnePrev = subEl.textContent;
+  subEl.textContent = msg;
+  clearTimeout(subEl._tdKeepOneMsgTimer);
+  subEl._tdKeepOneMsgTimer = setTimeout(function () {
+    if (subEl._tdKeepOnePrev !== undefined) {
+      subEl.textContent = subEl._tdKeepOnePrev;
+      subEl._tdKeepOnePrev = undefined;
+    }
+  }, 1500);
+};
+
+globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  var distPill = canvasEl.querySelector('#td-distance-pill-val');
+  if (distPill) {
+    distPill.textContent = (typeof state.distance === 'number' && state.distance > 0)
+      ? state.distance + ' km' : 'No distance set';
+  }
+};
+
+globalThis.tdSetField = function tdSetField(canvasEl, field, value) {
+  const state = tdGetState();
+  state[field] = value;
+
+  // Helper: is this a location field (origin, destination, or extra stop)?
+  var isLocationField = field === 'origin' || field === 'destination'
+    || (typeof field === 'string' && /^destination-\d+$/.test(field));
+  var isExtraDest = typeof field === 'string' && /^destination-\d+$/.test(field);
+
+  if (isLocationField) {
+    var inputId;
+    if (field === 'origin') inputId = '#td-origin';
+    else if (field === 'destination') inputId = '#td-dest';
+    else inputId = '#td-dest-extra-' + field.replace('destination-', '');
+
+    // Add-stop flow: materialize the stop pill only when a location value
+    // is actually being set (the trigger opens the picker instead of
+    // appending an empty pill — the pill is created here on apply). The
+    // guard is STATE-based (destinations array), not DOM-based: the
+    // sandbox's appendChild isn't visible to querySelector, and the route
+    // apply path calls tdAddExtraDestination first — a DOM check would
+    // double-add. As long as the slot already exists in the array the
+    // pill was (or will be) created by its own tdAddExtraDestination call.
+    if (isExtraDest) {
+      var matIdx = parseInt(field.replace('destination-', ''), 10) - 1;
+      var alreadyTracked = !!(state.destinations && matIdx >= 0 && matIdx < state.destinations.length);
+      if (!alreadyTracked) tdAddExtraDestination(canvasEl);
+    }
+
+    var input = canvasEl.querySelector(inputId);
+    if (input) {
+      // Prefer the display-friendly name over raw coordinates.
+      var displayVal = value;
+      var coordMatch = (value && typeof value === 'string')
+        ? value.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/) : null;
+      if (coordMatch) {
+        var lat = parseFloat(coordMatch[1]);
+        var lon = parseFloat(coordMatch[2]);
+        // Store lat/lon only for origin and primary destination (not extra stops).
+        if (field === 'origin' || field === 'destination') {
+          state[field + 'Lat'] = lat;
+          state[field + 'Lon'] = lon;
+        }
+        // Show compact coords initially; async reverse-geocode for a display name.
+        if (state[field + 'Name'] && !tdLooksLikeCoords(state[field + 'Name'])) {
+          displayVal = state[field + 'Name'];
+        } else {
+          displayVal = lat.toFixed(2) + ', ' + lon.toFixed(2);
+        }
+        if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
+            && window.API && typeof window.API.rpc === 'function') {
+          (function (inputEl, fieldName, latVal, lonVal, canvasRef, expectedCoords) {
+            window.cachedRpc('reverseGeocode', { lat: latVal, lon: lonVal }, { ttl: 21600 }).then(function (name) {
+  if (name && typeof name === 'string'
+      && inputEl && inputEl.value === expectedCoords) {
+    var st = tdGetState();
+    st[fieldName] = name;
+    st[fieldName + 'Name'] = name;
+    inputEl.value = name;
+    // Update extra destinations array if this is an extra stop.
+    if (/^destination-\d+$/.test(fieldName)) {
+      var destIdx = parseInt(fieldName.replace('destination-', ''), 10) - 1;
+      if (st.destinations && destIdx >= 0 && destIdx < st.destinations.length) {
+        st.destinations[destIdx] = name;
+      }
+    }
+    // Persist resolved location name so subsequent auto-fills show the
+    // human-readable name instead of raw coordinates.
+    if (fieldName === 'origin' && typeof lat === 'number' && typeof lon === 'number') {
+      try {
+        var namedLoc = { lat: lat, lon: lon, name: name, locationName: name };
+        if (typeof window !== 'undefined') window.userlocation = namedLoc;
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('userlocation', JSON.stringify(namedLoc));
+        }
+      } catch (_) {}
+    }
+    tdRenderLocationPills(canvasRef, st);
+    tdRefreshCompletion(canvasRef, st);
+  }
+})
+              .catch(function () { /* keep compact coords */ });
+          })(input, field, lat, lon, canvasEl, displayVal);
+        }
+      } else {
+        // A plain name was passed — store it as the display name.
+        state[field + 'Name'] = value;
+      }
+      input.value = displayVal;
+      // If this is an extra destination, sync to state.destinations array.
+      if (isExtraDest) {
+        var destIdx = parseInt(field.replace('destination-', ''), 10) - 1;
+        if (!state.destinations) state.destinations = [];
+        while (state.destinations.length <= destIdx) state.destinations.push('');
+        state.destinations[destIdx] = displayVal;
+      }
+      // Update the pill display to reflect the new value.
+      tdRenderLocationPills(canvasEl, state);
+    }
+    // Toggle origin checkmark (matches mockup .li-check).
+    if (field === 'origin') {
+      const check = canvasEl.querySelector('#td-origin-check');
+      if (check) {
+        check.style.display = (value && String(value).length > 0) ? 'inline-flex' : 'none';
+      }
+    }
+  }
+  tdRefreshCompletion(canvasEl, state);
+  // P3.2: debounced inspector refresh.
+  tdScheduleInspectorRefresh(canvasEl);
+};
+
+globalThis.tdRefreshTrendsAndChips = function tdRefreshTrendsAndChips(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  // Date hint — sunrise/sunset estimate. Kept as a no-op guard: the
+  // #td-date-hint element was removed with the timing drawer, and the
+  // canonical Time picker's sunrise/sunset pills now carry the estimate.
+  tdRefreshDateHint(canvasEl, state.startDate);
+};
+
+globalThis.tdRefreshHeroChips = function tdRefreshHeroChips(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var container = canvasEl.querySelector('#td-hero-chips');
+  if (!container) return;
+  // PR-N: delegate to the canonical TripSummaryChips component — ONE
+  // ordering (location → activity → crew → start → duration, matching the
+  // Where → What → Who → When sections), ONE set of formatters, reused by
+  // the Trip Designer, Active Trip and Dashboard. Location shows the
+  // origin when the user has entered one (user request).
+  if (window.TripSummaryChips && typeof window.TripSummaryChips.syncChips === 'function') {
+    // durationType: the hero duration chip renders the combined
+    // '⚡ Quick Trip · 2h' trip-type pill (same as the When range pill) —
+    // user request. rel: the compact relative-departure chip ('SOON' /
+    // 'in 3h' / 'in 5d') rides the hero row too.
+    var relLabel = tdRelativeStartCompact(state.startDate);
+    window.TripSummaryChips.syncChips(container, {
+      location: state.origin,
+      activity: state.activity,
+      customActivityName: state.customActivityName,
+      crew: state.crew,
+      startDate: state.startDate,
+      durationDays: state.durationDays,
+      durationType: true,
+      rel: relLabel || undefined
+    });
+    return;
+  }
+  // Fallback (sandbox without the shared component): hide every chip so
+  // the row never renders empty pill chrome.
+  var fallbackChips = container.querySelectorAll('.trip-chip');
+  for (var f = 0; f < fallbackChips.length; f++) fallbackChips[f].hidden = true;
+  container.style.display = 'none';
+};
+
+globalThis.tdRefreshHeroStart = function tdRefreshHeroStart(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var badge = canvasEl.querySelector('#td-hero-start');
+  var dayEl = canvasEl.querySelector('#td-hero-start-day');
+  var timeEl = canvasEl.querySelector('#td-hero-start-time');
+  if (!badge || !dayEl || !timeEl) return;
+  var valid = false;
+  if (window.TripSummaryChips && typeof window.TripSummaryChips.formatStartBadge === 'function') {
+    valid = !!window.TripSummaryChips.formatStartBadge(state.startDate);
+  } else {
+    valid = !!tdHeroStartParts(state.startDate);
+  }
+  if (valid) {
+    var parts = tdHeroStartParts(state.startDate);
+    dayEl.textContent = parts.day;
+    timeEl.textContent = parts.time;
+    badge.hidden = false;
+    // User request: start in the past → tint the hero badge red + fix btn
+    var isPast = tdWhenStartIsPast(state);
+    badge.classList.toggle('td-hero-start-past', isPast);
+    var heroFix = badge.querySelector('#td-hero-fix-past');
+    if (heroFix) heroFix.style.display = isPast ? '' : 'none';
+    if (isPast) {
+      timeEl.textContent = '\u23F0 Past \u2022 ' + parts.time;
+    }
+    // Departure countdown (user request): 'in 5d' / 'in 3h' / 'in 10m' —
+    // hidden once the start passes (the Fix button owns that state).
+    var countEl = badge.querySelector('#td-hero-start-count');
+    if (countEl) {
+      var countLabel = isPast ? '' : tdCountdownLabel(state.startDate);
+      countEl.hidden = !countLabel;
+      if (countLabel) {
+        countEl.textContent = countLabel;
+        countEl.__tdCountdownIso = state.startDate;
+        tdEnsureDepartureTicker();
+      } else {
+        delete countEl.__tdCountdownIso;
+      }
+    }
+    // Wire the hero fix button (if present). Single canonical path:
+    // tdFixPastStart updates the state store, persists the draft and
+    // refreshes every surface (the old inline body only mutated the
+    // in-memory proxy + toasted — the trip was never really fixed).
+    var heroFixBtn = badge.querySelector('#td-hero-fix-past');
+    if (heroFixBtn && !heroFixBtn.__wired) {
+      heroFixBtn.__wired = true;
+      heroFixBtn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
+          window.tdFixPastStart(canvasEl);
+        }
+      });
+    }
+  } else {
+    badge.hidden = true;
+  }
+};
+
+globalThis.tdSnapshotField = function tdSnapshotField(field, state) {
+  if (!state) return '';
+  switch (field) {
+    case 'activity':
+      return (state.activity || '') + '|' + tdIntensityFor(state) + '|' + (state.customActivityName || '');
+    case 'crew':
+      return String(state.crew || '');
+    case 'start':
+      return (state.startDate || '') + '|' + (state.startSegment || '');
+    case 'duration':
+      return (typeof state.durationDays === 'number' ? String(state.durationDays) : '') + '|' + (state.durationSegment || '');
+    case 'origin':
+      return (state.origin || '') + '|' + (state.originName || '');
+    case 'destination':
+      return (state.destination || '') + '|' + (state.destinationName || '');
+    case 'distance':
+      return state.distance == null ? '' : String(state.distance);
+    default:
+      return '';
+  }
+};
+
+globalThis.tdHeroChipForField = function tdHeroChipForField(field) {
+  // PR-N: origin maps to the canonical location chip (TripSummaryChips).
+  if (field === 'origin') return 'location';
+  return (field === 'activity' || field === 'crew' || field === 'start' || field === 'duration') ? field : null;
+};
+
+globalThis.tdFlashElementSet = function tdFlashElementSet(canvasEl, fields, scope) {
+  if (!canvasEl) return;
+  var targets = [];
+  for (var i = 0; i < fields.length; i++) {
+    var field = fields[i];
+    if (scope !== 'preview') {
+      // Hero chip text (only chips that exist for this field). The Trip
+      // Summary rows do NOT flash — user request: no amber glow on the
+      // summary card (the hero chips + preview sentence keep the signal).
+      var heroChip = tdHeroChipForField(field);
+      if (heroChip) {
+        // PR-N: canonical chip markup uses .trip-chip-txt (TripSummaryChips).
+        var txts = canvasEl.querySelectorAll('#td-hero-chips [data-chip="' + heroChip + '"] .trip-chip-txt');
+        for (var t = 0; t < txts.length; t++) targets.push(txts[t]);
+      }
+    }
+    if (scope !== 'persistent') {
+      var segs = canvasEl.querySelectorAll('#trip-preview .tp-accent[data-field="' + field + '"]');
+      for (var s = 0; s < segs.length; s++) targets.push(segs[s]);
+    }
+  }
+  // Global restart — stop everything already flashing so the new set
+  // starts together (sync across fields and re-rendered segments).
+  for (var n = 0; n < tdFlashingNodes.length; n++) {
+    var prev = tdFlashingNodes[n];
+    if (prev && prev.classList) {
+      if (prev._tdFlashTimer) {
+        clearTimeout(prev._tdFlashTimer);
+        prev._tdFlashTimer = null;
+      }
+      prev.classList.remove('td-amber-flash');
+    }
+  }
+  globalThis.tdFlashingNodes = [];
+  for (var m = 0; m < targets.length; m++) {
+    var el = targets[m];
+    if (!el || !el.classList) continue;
+    el.classList.add('td-amber-flash');
+    tdFlashingNodes.push(el);
+    (function (node) {
+      // Per-node removal-timer ownership: a re-flash cancels the previous
+      // timer (see the global restart above), and the timer nulls itself
+      // when it fires so a stale one can't kill a new flash.
+      node._tdFlashTimer = setTimeout(function () {
+        node._tdFlashTimer = null;
+        var idx = tdFlashingNodes.indexOf(node);
+        if (idx !== -1) tdFlashingNodes.splice(idx, 1);
+        if (node && node.classList) node.classList.remove('td-amber-flash');
+      }, 2900);
+    })(el);
+  }
+};
+
+globalThis.tdFlashChangedFields = function tdFlashChangedFields(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var fields = ['activity', 'crew', 'start', 'duration', 'origin', 'destination', 'distance'];
+  var next = {};
+  for (var i = 0; i < fields.length; i++) next[fields[i]] = tdSnapshotField(fields[i], state);
+  if (tdLastFlashState) {
+    var changed = [];
+    for (var k = 0; k < fields.length; k++) {
+      if (next[fields[k]] !== tdLastFlashState[fields[k]]) changed.push(fields[k]);
+    }
+    if (changed.length) {
+      globalThis.tdLastChangedFields = changed;
+      // Skip element flashes during a programmatic fill (Reset wipe,
+      // preset / Surprise / suggestion fill, draft restore) — the
+      // snapshot still advances so the next manual change diffs cleanly.
+      if (!tdSuppressFlash) {
+        for (var c = 0; c < changed.length; c++) tdFlashTimestamps[changed[c]] = Date.now();
+        // One pass for every changed field → a single synced pulse.
+        tdFlashElementSet(canvasEl, changed, 'persistent');
+      } else {
+        // Manual-only rule: expire the re-pulse gate for any field the
+        // prefill changed, so the debounced refresh can never re-pulse a
+        // flash the user didn't manually trigger.
+        for (var d = 0; d < changed.length; d++) tdFlashTimestamps[changed[d]] = 0;
+      }
+    }
+  }
+  globalThis.tdLastFlashState = next;
+};
+
+globalThis.tdRefreshDesignerTitle = function tdRefreshDesignerTitle(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var titleEl = canvasEl.querySelector('#td-title');
+  if (!titleEl) return;
+  var name = String(state.tripName || '').trim();
+  // 'Outing' (the duration-only mount seed) and 'My Adventure' (the
+  // empty-form fallback) are placeholders, not names — keep the default
+  // heading for those. An auto-generated name only drives the title when
+  // it is based on real user signals (activity / destination / duration);
+  // the home-origin-only placeholder ('Outing in Madrid') stays hidden so
+  // a fresh Spanish mount never leaks English text into the header.
+  var official = (name && name !== 'Outing' && name !== 'My Adventure'
+    && (name !== tdAutoTripName || tdAutoNameHasSignals(state))) ? name : '';
+  if (official) {
+    if (titleEl.textContent !== official) {
+      titleEl.textContent = official;
+      // Drop data-i18n so a translation pass can never clobber the name.
+      titleEl.removeAttribute('data-i18n');
+    }
+  } else if (titleEl.getAttribute && titleEl.getAttribute('data-i18n') === null) {
+    // The title was swapped to a name before and the name is gone →
+    // restore the default heading. Only fires when WE removed data-i18n
+    // (a fresh mount keeps the locale-correct translated heading).
+    titleEl.textContent = tdResolveBadgeText('designer.header.title', 'YOUR NEXT ADVENTURE');
+    titleEl.setAttribute('data-i18n', 'designer.header.title');
+  }
+};
+
+globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
+  // Collapse/expand toggle — canonical chevron + .collapsed pattern (the
+  // card used to be a native <details>/<summary>; removed so only the
+  // shared .td-sec-chevron toggle exists, matching the form sections).
+  var toggleHdr = card.querySelector('#td-env-head-toggle');
+  if (toggleHdr && !toggleHdr._wired) {
+    toggleHdr._wired = true;
+    toggleHdr.addEventListener('click', function (e) {
+      // Ignore clicks that land on the inner action buttons (forecast /
+      // date) — they own their own handlers.
+      if (e && e.target && e.target.closest && e.target.closest('button')) return;
+      tdToggleEnvCard(card);
+    });
+    toggleHdr.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        tdToggleEnvCard(card);
+      }
+    });
+  }
+  // Weather icon → open the full forecast as a right-side panel (user
+  // request): the canonical globalOpenWidgetFullPanel seam mounts the
+  // ForecastFull widget in the right inspector; falls back to mounting
+  // ForecastFull directly when that seam is absent.
+  var fcBtn = card.querySelector('#td-env-forecast-btn');
+  if (fcBtn && !fcBtn._wired) {
+    fcBtn._wired = true;
+    fcBtn.addEventListener('click', function () {
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+          window.globalOpenWidgetFullPanel('Forecast');
+          return;
+        }
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('ForecastFull');
+        }
+      } catch (_) { /* best-effort */ }
+    });
+  }
+  var btn = card.querySelector('#td-env-refresh-btn');
+  if (btn && !btn._wired) {
+    btn._wired = true;
+    // The refresh is only meaningful with LIVE weather: in demo mode
+    // tdRefreshForecastForLocation bails (no API key / no live forecast),
+    // so the button would be a dead affordance — hide it and let the
+    // freshness bar read "Demo forecast" instead (audit: dead UI).
+    btn.hidden = !tdWeatherLive();
+    btn.addEventListener('click', function () {
+      var state = tdGetState();
+      if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
+        tdRefreshForecastForLocation(null, state);
+      }
+    });
+  }
+  var dateBtn = card.querySelector('#td-env-date-label');
+  if (dateBtn && !dateBtn._wired) {
+    dateBtn._wired = true;
+    dateBtn.addEventListener('click', function () {
+      // Tap the header date chip to reveal/point at the day selector strip
+      // (user request: "tap on ic ic-muted and select the day").
+      var strip = (card.querySelector) ? card.querySelector('#td-env-day-strip') : null;
+      if (strip && !strip.hidden) {
+        if (typeof strip.scrollIntoView === 'function') {
+          try { strip.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+        }
+        strip.classList.remove('td-env-day-strip-glow');
+        void strip.offsetWidth; // restart the animation
+        strip.classList.add('td-env-day-strip-glow');
+        setTimeout(function () { strip.classList.remove('td-env-day-strip-glow'); }, 1300);
+      }
+    });
+  }
+  // Demo-data badge → canonical API-key config flow (user request: same
+  // behavior as the widgets). Click OR Enter/Space opens the key config;
+  // stopPropagation keeps the click from collapsing the card (the badge
+  // lives inside the toggle header). The badge content is re-rendered by
+  // tdEnvRenderDemoBadge on every refresh, so the slot is re-wired each
+  // pass (no _wired latch on the dynamic inner badge).
+  var demoSlot = card.querySelector('#td-env-demo-badge');
+  if (demoSlot && !demoSlot._wired) {
+    demoSlot._wired = true;
+    demoSlot.addEventListener('click', function (e) {
+      var badge = e && e.target && e.target.closest ? e.target.closest('.plugin-demo-badge') : null;
+      if (!badge) return;
+      if (e.stopPropagation) e.stopPropagation();
+      if (e.preventDefault) e.preventDefault();
+      tdOpenWeatherApiKeyConfig();
+    });
+    demoSlot.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var badge = e && e.target && e.target.closest ? e.target.closest('.plugin-demo-badge') : null;
+      if (!badge) return;
+      if (e.stopPropagation) e.stopPropagation();
+      if (e.preventDefault) e.preventDefault();
+      tdOpenWeatherApiKeyConfig();
+    });
+  }
+};
+
+globalThis.tdRefreshDateHint = function tdRefreshDateHint(canvasEl, iso) {
+  if (!canvasEl) return;
+  var hint = canvasEl.querySelector('#td-date-hint');
+  if (!hint) return;
+  if (!iso) {
+    hint.textContent = '📅 Pick a future date';
+    return;
+  }
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) {
+    hint.textContent = '📅 ' + iso;
+    return;
+  }
+  var sun = tdComputeSunTimes(d);
+  // Sunrise/sunset minutes → "HH:MM".
+  var fmt = function (mins) {
+    var hh = Math.floor(mins / 60) % 24;
+    var mm = mins % 60;
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  };
+  hint.textContent = '📅 ' + tdFormatDate(iso) +
+    '  ·  ⛅ Sunrise ' + fmt(sun.sunrise) + ' · sunset ' + fmt(sun.sunset) + ' (approx)';
+};
+
+globalThis.tdInspRefreshWeight = function tdInspRefreshWeight(inspRoot, state) {
+  var wt = 0;
+  var hasActivity = !!state.activity;
+  if (hasActivity) {
+    wt = tdEstimateWeight(state);
+    tdInspSetText(inspRoot, 'insp-wt-val', '~' + wt + ' kg');
+    tdInspSetText(inspRoot, 'insp-wt-text', 'Estimated from trip profile. Refining with your gear closet…');
+    // T.7: fire-and-forget async fetch from GearRepository for real weight.
+    // Shows heuristic immediately, then overwrites when real data arrives.
+    // Race guard: snapshot the current activity+duration so the callback
+    // can bail if the user changed the form while the fetch was in flight.
+    var wtSnapActivity = state.activity;
+    var wtSnapDuration = state.durationDays;
+    try {
+      if (typeof window !== 'undefined' && window.GearRepository &&
+          typeof window.GearRepository.getMasterGearValues === 'function') {
+        window.GearRepository.getMasterGearValues().then(function (items) {
+          // Race guard: if the user changed activity/duration since we
+          // started the fetch, the callback is stale — skip the write.
+          var cur = (typeof window !== 'undefined') ? window.__tripDesignerState : null;
+          if (cur && (cur.activity !== wtSnapActivity || cur.durationDays !== wtSnapDuration)) return;
+          if (!items || !items.length) return;
+          var totalG = 0;
+          for (var i = 0; i < items.length; i++) {
+            totalG += (items[i].weight || 0);
+          }
+          var realKg = Math.round(totalG / 100) / 10;
+          if (realKg > 0) {
+            tdInspSetText(inspRoot, 'insp-wt-val', realKg + ' kg');
+            tdInspSetText(inspRoot, 'insp-wt-text', 'From your saved gear closet (' + items.length + ' items). Final weight locks at CREATE TRIP when we generate the full pack list.');
+          }
+        }).catch(function () {
+          tdInspSetText(inspRoot, 'insp-wt-text', 'Based on trip profile estimate. Add gear to your closet for a real weight.');
+        });
+      } else {
+        tdInspSetText(inspRoot, 'insp-wt-text', 'Based on trip profile estimate. Add gear to your closet for a real weight.');
+      }
+    } catch (_) { /* best-effort */ }
+  } else {
+    tdInspSetText(inspRoot, 'insp-wt-val', '— kg');
+    tdInspSetText(inspRoot, 'insp-wt-text', 'Select an activity to see an estimated carry weight.');
+  }
+};

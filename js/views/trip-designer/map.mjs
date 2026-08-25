@@ -1,0 +1,702 @@
+/* map.mjs — TripDesigner helper functions (decomposed from monolith).
+ * Shared state lives in ./state.mjs (globalThis). Functions are attached to
+ * globalThis so bare calls resolve in real ES modules.
+ */
+globalThis.tdReadSavedSuggestionRoutes = function tdReadSavedSuggestionRoutes() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    var raw = window.localStorage.getItem('td_saved_routes');
+    if (!raw) return [];
+    var arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter(function (r) { return r && r.name && !tdIsJunkWaypointName(r.name); })
+      .map(function (r) {
+        return {
+          name: r.name,
+          distance: (typeof r.distance === 'number' && r.distance > 0) ? r.distance : 0
+        };
+      });
+  } catch (_) { return []; }
+};
+
+globalThis.tdReadSavedRoutes = function tdReadSavedRoutes() {
+  if (typeof window !== 'undefined' && window.SavedRoutesPanel
+      && typeof window.SavedRoutesPanel.getRoutes === 'function') {
+    try { return window.SavedRoutesPanel.getRoutes() || []; } catch (_) { return []; }
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      var raw = localStorage.getItem('td_saved_routes');
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      }
+    }
+  } catch (_) {}
+  return [];
+};
+
+globalThis.tdRouteWaypointLabel = function tdRouteWaypointLabel(wp) {
+  if (!wp) return '';
+  if (wp.name && String(wp.name).trim() && !tdLooksLikeCoords(String(wp.name))) return String(wp.name).trim();
+  if (typeof wp.lat === 'number' && typeof wp.lon === 'number') {
+    return wp.lat.toFixed(3) + ', ' + wp.lon.toFixed(3);
+  }
+  return '';
+};
+
+globalThis.tdRouteActivityMeta = function tdRouteActivityMeta(act) {
+  return TD_ROUTE_ACTIVITY_META[act] || TD_ROUTE_ACTIVITY_META.hiking;
+};
+
+globalThis.tdExtractElevationPoints = function tdExtractElevationPoints(route) {
+  if (typeof window !== 'undefined' && window.ElevationProfile
+      && typeof window.ElevationProfile.extractPoints === 'function') {
+    return window.ElevationProfile.extractPoints(route);
+  }
+  return [];
+};
+
+globalThis.tdBuildRouteSparkline = function tdBuildRouteSparkline(route) {
+  var pts = tdExtractElevationPoints(route);
+  if (!pts || pts.length < 2) return '';
+  // Shared sampling (js/elevation-profile.mjs) — same bar math the
+  // SavedRoutesPanel uses; only the CSS classes are local.
+  var sampled;
+  if (typeof window !== 'undefined' && window.ElevationProfile
+      && typeof window.ElevationProfile.sampleBars === 'function') {
+    sampled = window.ElevationProfile.sampleBars(pts, 10);
+  } else {
+    sampled = [];
+  }
+  if (!sampled.length) return '';
+  var bars = '';
+  for (var b = 0; b < sampled.length; b++) {
+    bars += '<span class="td-route-spark-bar" style="height:' + (3 + Math.round(sampled[b].norm * 11)) + 'px"></span>';
+  }
+  return '<span class="td-route-spark" aria-hidden="true">' + bars + '</span>';
+};
+
+globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
+  if (!route) return '';
+  var meta = tdRouteActivityMeta(route.activity);
+  var wps = route.waypoints || [];
+  var stops = Math.max(0, wps.length - 2);
+  var name = String(route.name || 'Untitled Route');
+  var dist = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
+  var dur = (typeof route.duration === 'number' && !isNaN(route.duration)) ? tdFormatDuration(route.duration) : '—';
+  var escId = tdEscapeHtml(String(route.id || ''));
+  var escName = tdEscapeHtml(name);
+  return '<div class="td-route-row" role="option" data-route-id="' + escId + '" tabindex="0" aria-selected="false">' +
+    '<div class="td-route-row-top">' +
+      '<span class="td-route-row-ico" aria-hidden="true">' + meta.ico + '</span>' +
+      '<span class="td-route-row-name">' + escName + '</span>' +
+      '<button type="button" class="td-route-row-edit" data-route-id="' + escId + '" aria-label="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editAria', 'Open route in map')) + '" title="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editTitle', 'Edit route on map')) + '">✎</button>' +
+    '</div>' +
+    '<div class="td-route-row-meta">' +
+      '<span class="td-route-row-badge">' + meta.label + '</span>' +
+      '<span class="td-route-row-stat">' + dist + '</span>' +
+      '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
+      '<span class="td-route-row-stat">' + dur + '</span>' +
+      '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
+      '<span class="td-route-row-stat">' + stops + ' ' + tdResolveBadgeText('designer.routePicker.stops', 'stops') + '</span>' +
+    '</div>' +
+    tdBuildRouteSparkline(route) +
+  '</div>';
+};
+
+globalThis.tdRenderRouteList = function tdRenderRouteList(canvasEl, query) {
+  if (!canvasEl) return;
+  var list = canvasEl.querySelector('#td-route-list');
+  var empty = canvasEl.querySelector('#td-route-picker-empty');
+  if (!list) return;
+  var routes = tdReadSavedRoutes();
+  query = (query || '').trim().toLowerCase();
+  var filtered = [];
+  for (var i = 0; i < routes.length; i++) {
+    var r = routes[i];
+    if (!query || String(r.name || '').toLowerCase().indexOf(query) !== -1) filtered.push(r);
+  }
+  if (filtered.length === 0) {
+    list.innerHTML = '';
+    if (empty) empty.hidden = false;
+    return;
+  }
+  if (empty) empty.hidden = true;
+  var html = '';
+  for (var j = 0; j < filtered.length; j++) html += tdBuildRouteRow(filtered[j]);
+  list.innerHTML = html;
+  tdMarkRouteSelected(canvasEl);
+};
+
+globalThis.tdMarkRouteSelected = function tdMarkRouteSelected(canvasEl) {
+  if (!canvasEl) return;
+  var rows = canvasEl.querySelectorAll('#td-route-list .td-route-row');
+  var sel = canvasEl._tdSelectedRouteId;
+  for (var i = 0; i < rows.length; i++) {
+    var on = rows[i].getAttribute('data-route-id') === sel;
+    rows[i].classList.toggle('selected', on);
+    rows[i].setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  var useBtn = canvasEl.querySelector('#td-route-use');
+  if (useBtn) useBtn.disabled = !sel;
+};
+
+globalThis.tdOpenRoutePicker = function tdOpenRoutePicker(canvasEl) {
+  if (!canvasEl) return;
+  var picker = canvasEl.querySelector('#td-route-picker');
+  if (!picker) return;
+  picker.hidden = false;
+  void picker.offsetWidth;
+  picker.classList.add('open');
+  var search = canvasEl.querySelector('#td-route-search');
+  if (search) {
+    search.value = '';
+    if (typeof search.focus === 'function') { try { search.focus(); } catch (_) {} }
+  }
+  tdRenderRouteList(canvasEl, '');
+  if (!_tdRoutePickerEscapeBound) {
+    globalThis._tdRoutePickerEscapeBound = true;
+    // Bound once for the page's lifetime; the closure keeps the designer's
+    // canvasEl. Safe here because the shell canvas NODE persists across
+    // designer remounts (innerHTML is swapped, the node is not), so the
+    // captured element stays the live drawer host. Mirrors the location
+    // picker's bound-once Escape pattern.
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        var p = canvasEl && canvasEl.querySelector ? canvasEl.querySelector('#td-route-picker') : null;
+        if (p && p.classList.contains('open')) tdCloseRoutePicker(canvasEl);
+      }
+    });
+  }
+};
+
+globalThis.tdCloseRoutePicker = function tdCloseRoutePicker(canvasEl) {
+  if (!canvasEl) return;
+  var picker = canvasEl.querySelector('#td-route-picker');
+  if (!picker) return;
+  picker.classList.remove('open');
+  setTimeout(function () {
+    if (picker && !picker.classList.contains('open')) picker.hidden = true;
+  }, 350);
+};
+
+globalThis.tdSelectRoute = function tdSelectRoute(canvasEl, id) {
+  if (!canvasEl || !id) return;
+  canvasEl._tdSelectedRouteId = id;
+  tdMarkRouteSelected(canvasEl);
+};
+
+globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
+  if (!canvasEl || !route) return;
+  var wps = route.waypoints || [];
+  if (wps.length === 0) return;
+  var state = tdGetState();
+  canvasEl._tdRoute = route;
+  if (state) {
+    state.routeId = route.id;
+    state.routeName = route.name || 'Untitled Route';
+  }
+  // Fill the chain from waypoints (origin → stops → end point).
+  tdSetField(canvasEl, 'origin', tdRouteWaypointLabel(wps[0]));
+  if (wps.length > 1) {
+    tdSetField(canvasEl, 'destination', tdRouteWaypointLabel(wps[wps.length - 1]));
+  } else {
+    // Single-waypoint route: never inherit a stale end point from an
+    // earlier route or manual entry.
+    tdSetField(canvasEl, 'destination', '');
+    if (state) state.destination = '';
+  }
+  // Middle waypoints → extra stops (dedupe the pill list first).
+  var extraContainer = canvasEl.querySelector('#td-extra-dests');
+  if (extraContainer) extraContainer.innerHTML = '';
+  if (state) state.destinations = [];
+  for (var i = 1; i < wps.length - 1; i++) {
+    tdAddExtraDestination(canvasEl);
+    tdSetField(canvasEl, 'destination-' + i, tdRouteWaypointLabel(wps[i]));
+    // Explicit state sync (belt-and-braces): tdSetField updates
+    // state.destinations via the hidden input; setting it directly here
+    // too keeps the array authoritative even where the input lookup is
+    // unavailable (test sandboxes without the dynamically-created input).
+    if (state && state.destinations) state.destinations[i - 1] = tdRouteWaypointLabel(wps[i]);
+  }
+  // Hide the pills chain + the stops micro-hint — the applied chip +
+  // the map card's saved-route mode carry the info.
+  var chain = canvasEl.querySelector('#td-route-chain');
+  if (chain) chain.hidden = true;
+  var trigger = canvasEl.querySelector('#td-route-open');
+  if (trigger) trigger.hidden = true;
+  var stopsHint = canvasEl.querySelector('.td-stops-hint');
+  if (stopsHint) stopsHint.hidden = true;
+  var applied = canvasEl.querySelector('#td-route-applied');
+  if (applied) applied.hidden = false;
+  tdRefreshRouteDetailsCard(canvasEl, route);
+  tdCloseRoutePicker(canvasEl);
+  tdRefreshCompletion(canvasEl, state);
+  if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+};
+
+globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  canvasEl._tdRoute = null;
+  canvasEl._tdSelectedRouteId = null;
+  if (state) {
+    state.routeId = '';
+    state.routeName = '';
+    // User request: the route's data was the origin/stops/end — canceling
+    // it must not leave stale locations in the pills.
+    state.origin = '';
+    state.originName = '';
+    state.originLat = null;
+    state.originLon = null;
+    state.destination = '';
+    state.destinationName = '';
+    state.destinationLat = null;
+    state.destinationLon = null;
+    state.destinations = [];
+  }
+  var chain = canvasEl.querySelector('#td-route-chain');
+  if (chain) chain.hidden = false;
+  var trigger = canvasEl.querySelector('#td-route-open');
+  if (trigger) trigger.hidden = false;
+  var stopsHint = canvasEl.querySelector('.td-stops-hint');
+  if (stopsHint) stopsHint.hidden = false;
+  var applied = canvasEl.querySelector('#td-route-applied');
+  if (applied) applied.hidden = true;
+  var details = canvasEl.querySelector('#td-canvas-route-details');
+  if (details) details.hidden = true;
+  var routeSvg = canvasEl.querySelector('#td-canvas-map-route');
+  if (routeSvg) routeSvg.hidden = true;
+  // Clear any materialized extra-stop pills + reset the hidden inputs so
+  // the pills return to their empty placeholders (user request).
+  var extraContainer = canvasEl.querySelector('#td-extra-dests');
+  if (extraContainer) {
+    if (typeof extraContainer.replaceChildren === 'function') {
+      extraContainer.replaceChildren();
+    } else {
+      try { while (extraContainer.firstChild) extraContainer.removeChild(extraContainer.firstChild); } catch (_) {}
+      if (extraContainer._children) extraContainer._children.length = 0; // test sandbox
+    }
+  }
+  var originInput = canvasEl.querySelector('#td-origin');
+  if (originInput) originInput.value = '';
+  var destInput = canvasEl.querySelector('#td-dest');
+  if (destInput) destInput.value = '';
+  if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, state);
+  tdCloseRoutePicker(canvasEl);
+  tdRefreshCompletion(canvasEl, state);
+  if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+};
+
+globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvasEl, route) {
+  if (!canvasEl || !route) return;
+  var meta = tdRouteActivityMeta(route.activity);
+  var wps = route.waypoints || [];
+  var stops = Math.max(0, wps.length - 2);
+  var distTxt = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
+  var durTxt = (typeof route.duration === 'number' && !isNaN(route.duration)) ? tdFormatDuration(route.duration) : '—';
+  var startLabel = wps.length ? tdRouteWaypointLabel(wps[0]) : '';
+  var endLabel = wps.length >= 2 ? tdRouteWaypointLabel(wps[wps.length - 1]) : '';
+  var set = function (root, sel, txt) {
+    var el = root.querySelector(sel);
+    if (el) el.textContent = txt;
+  };
+  // (1) WHERE applied chip — name + meta (dist · dur) + non-repeating
+  //     stats (activity · stops · ascent). The start → end path is NOT
+  //     repeated here: when the route name is auto-generated from the
+  //     waypoints it already reads "Waypoint 1 → Waypoint 2". The path
+  //     lives in the map card's saved-route mode. Zero stats hide (the
+  //     separator is a sibling ::before, so a hidden stat drops its dot).
+  var chip = canvasEl.querySelector('#td-route-applied');
+  if (chip) {
+    set(chip, '#td-route-name', route.name || 'Untitled Route');
+    set(chip, '#td-route-meta', (distTxt + ' · ' + durTxt));
+    var actEl = chip.querySelector('#td-route-detail-act');
+    if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
+    var stopsEl = chip.querySelector('#td-route-detail-stops');
+    if (stopsEl) {
+      stopsEl.textContent = stops > 0 ? (String(stops) + (stops === 1 ? ' stop' : ' stops')) : '';
+      stopsEl.hidden = stops <= 0;
+    }
+    var ascentTxt = ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) + ' m';
+    var ascentEl = chip.querySelector('#td-route-detail-ascent');
+    if (ascentEl) {
+      ascentEl.textContent = ascentTxt;
+      ascentEl.hidden = ascentTxt === '0 m';
+    }
+  }
+  // (2) Map card saved-route mode — delegated to the shared module so
+  // the route-details strip is the same surface in both hosts.
+  if (typeof window !== 'undefined' && window.TripMapPreviewCard) {
+    try { window.TripMapPreviewCard.refreshRouteDetails(canvasEl, route); } catch (_) {}
+  }
+};
+
+globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route) {
+  if (!route || typeof window === 'undefined') return;
+  if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+    try {
+      window.globalRightInspector.mountPanel('map', {
+        routeId: route.id,
+        routeName: route.name || '',
+        waypoints: route.waypoints || [],
+        transportMode: route.transportMode || 'walk',
+        routeFeature: route.routeFeature || null
+      }, { push: true, fullscreen: true });
+    } catch (_) {}
+  }
+};
+
+globalThis.tdCreateNewRoute = function tdCreateNewRoute(canvasEl) {
+  if (typeof window === 'undefined') return;
+  if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+    try {
+      window.globalRightInspector.mountPanel('map', {
+        newRoute: true,
+        waypoints: [],
+        transportMode: 'walk'
+      }, { push: true });
+    } catch (_) {}
+  }
+};
+
+globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
+  if (!canvasEl) return;
+  var openBtn = canvasEl.querySelector('#td-route-open');
+  if (openBtn) {
+    openBtn.addEventListener('click', function () {
+      tdOpenRoutePicker(canvasEl);
+    });
+  }
+  // Trip Map Preview tap-to-open (user request — no ⛶ button): the whole
+  // preview map opens the applied route in the full MapPanel as a READ-ONLY
+  // drill-in. The route stays uneditable here; editing happens via the route
+  // picker's ✎ which reuses tdOpenRouteInMap. Only acts when the card marks
+  // the map tappable (data-tappable="true" = a coordinate route is applied).
+  var tdMapArea = canvasEl.querySelector('.td-insp-map');
+  // === null (not truthiness): the guard attribute is set to '' on wire,
+  // and '' is falsy — a truthiness check would re-wire on every call.
+  if (tdMapArea && tdMapArea.getAttribute('data-wired-td-map-tap') === null) {
+    tdMapArea.setAttribute('data-wired-td-map-tap', '');
+    // Click-vs-drag disambiguation: when a REAL Leaflet map renders inside
+    // the preview (coordinate route), dragging to pan also fires a click on
+    // release. Track pointer-down so a genuine pan (>6px) does NOT open the
+    // fullscreen drill-in — only a stationary tap does.
+    var tdMapDown = null;
+    tdMapArea.addEventListener('pointerdown', function (e) {
+      tdMapDown = { x: e.clientX, y: e.clientY };
+    });
+    var tdOpenMapDrillIn = function (e) {
+      if (tdMapArea.getAttribute('data-tappable') !== 'true') return;
+      if (tdMapDown && e && typeof e.clientX === 'number') {
+        var dx = e.clientX - tdMapDown.x;
+        var dy = e.clientY - tdMapDown.y;
+        tdMapDown = null;
+        if (Math.sqrt(dx * dx + dy * dy) > 6) return; // drag = pan, not a tap
+      }
+      tdMapDown = null;
+      var route = canvasEl._tdRoute;
+      if (!window.globalRightInspector
+          || typeof window.globalRightInspector.mountPanel !== 'function') return;
+      try {
+        if (route) {
+          window.globalRightInspector.mountPanel('map', {
+            routeId: route.id,
+            routeName: route.name || '',
+            waypoints: route.waypoints || [],
+            transportMode: route.transportMode || 'walk',
+            routeFeature: route.routeFeature || null,
+            readOnly: true
+          }, { push: true, fullscreen: true });
+          return;
+        }
+        // No route applied — the live origin/destination preview map: open
+        // the FULL read-only map at the preview coordinates. A lone origin
+        // gets a local zoom; origin + destination fit together in bounds.
+        var pm = tdMapArea._tdPreviewMap;
+        if (!pm) return;
+        var previewWaypoints = [{ lat: pm.lat, lon: pm.lon, name: 'Origin' }];
+        if (pm.dest) previewWaypoints.push({ lat: pm.dest[0], lon: pm.dest[1], name: 'Destination' });
+        window.globalRightInspector.mountPanel('map', {
+          waypoints: previewWaypoints,
+          readOnly: true
+        }, { push: true, fullscreen: true });
+      } catch (_) {}
+    };
+    tdMapArea.addEventListener('click', tdOpenMapDrillIn);
+    tdMapArea.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        tdOpenMapDrillIn();
+      }
+    });
+  }
+  // Tapping the applied chip re-opens the saved-routes drawer (swap
+  // routes); the ✕ sibling stays the clear affordance.
+  var appliedBtn = canvasEl.querySelector('#td-route-applied-btn');
+  if (appliedBtn) {
+    appliedBtn.addEventListener('click', function () {
+      tdOpenRoutePicker(canvasEl);
+    });
+  }
+  var clearBtn = canvasEl.querySelector('#td-route-clear');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      tdClearRoute(canvasEl);
+    });
+  }
+  var backBtn = canvasEl.querySelector('#td-route-picker-back');
+  if (backBtn) {
+    backBtn.addEventListener('click', function () {
+      tdCloseRoutePicker(canvasEl);
+    });
+  }
+  var search = canvasEl.querySelector('#td-route-search');
+  if (search) {
+    search.addEventListener('input', function () {
+      tdRenderRouteList(canvasEl, search.value);
+    });
+  }
+  var list = canvasEl.querySelector('#td-route-list');
+  if (list) {
+    list.addEventListener('click', function (e) {
+      var editBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.td-route-row-edit') : null;
+      var row = e.target && typeof e.target.closest === 'function' ? e.target.closest('.td-route-row') : null;
+      if (editBtn && row) {
+        e.stopPropagation();
+        var rid = row.getAttribute('data-route-id');
+        var routes = tdReadSavedRoutes();
+        for (var i = 0; i < routes.length; i++) {
+          if (String(routes[i].id) === rid) { tdOpenRouteInMap(canvasEl, routes[i]); break; }
+        }
+        return;
+      }
+      if (row) tdSelectRoute(canvasEl, row.getAttribute('data-route-id'));
+    });
+    list.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var row = e.target && typeof e.target.closest === 'function' ? e.target.closest('.td-route-row') : null;
+      if (!row) return;
+      e.preventDefault();
+      tdSelectRoute(canvasEl, row.getAttribute('data-route-id'));
+    });
+  }
+  var useBtn = canvasEl.querySelector('#td-route-use');
+  if (useBtn) {
+    useBtn.addEventListener('click', function () {
+      var routes = tdReadSavedRoutes();
+      var selId = canvasEl._tdSelectedRouteId;
+      for (var i = 0; i < routes.length; i++) {
+        if (String(routes[i].id) === selId) { tdApplyRoute(canvasEl, routes[i]); return; }
+      }
+    });
+  }
+  var createBtn = canvasEl.querySelector('#td-route-create');
+  if (createBtn) {
+    createBtn.addEventListener('click', function () {
+      tdCreateNewRoute(canvasEl);
+    });
+  }
+};
+
+globalThis.tdRefreshCanvasMapPreview = function tdRefreshCanvasMapPreview(canvasEl, state) {
+  // Delegates to the shared TripMapPreviewCard module (extracted for
+  // reuse in ActiveTripView). The module owns the empty-state / origin-
+  // pin / loaded-route SVG + Leaflet layers; this wrapper keeps the
+  // designer's public function name + call sites stable.
+  if (!canvasEl || !state) return;
+  if (typeof window === 'undefined' || !window.TripMapPreviewCard) return;
+  try {
+    window.TripMapPreviewCard.refresh(canvasEl, state, canvasEl._tdRoute || null);
+  } catch (_) { /* best-effort — never break the form refresh */ }
+};
+
+globalThis.tdLeafletOriginIcon = function tdLeafletOriginIcon(L) {
+  if (!L || typeof L.divIcon !== 'function') return undefined;
+  return L.divIcon({ className: 'td-leaflet-origin-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] });
+};
+
+globalThis.tdTryInitLeafletMap = function tdTryInitLeafletMap(rootEl, state) {
+  if (!rootEl || typeof window === "undefined") return;
+  // Need origin with coordinates.
+  if (!state || !state.origin) return;
+  // Lazy-load Leaflet via the shared mapLeaflet loader: window.L is only
+  // set after a map surface boots, so without this the canvas preview
+  // stayed a decorative placeholder until the user opened the fullscreen
+  // map (which loaded Leaflet itself). ensureLeaflet is idempotent; on
+  // resolve the re-entrant call runs the normal first-init path. State is
+  // re-read at resolve time so a stale captured snapshot can't pin old
+  // coordinates.
+  if (!window.L) {
+    if (window.mapLeaflet && typeof window.mapLeaflet.ensureLeaflet === 'function') {
+      window.mapLeaflet.ensureLeaflet()
+        .then(function () { tdTryInitLeafletMap(rootEl, tdGetState()); })
+        .catch(function () { /* offline — keep the placeholder */ });
+    }
+    return;
+  }
+  // Parse coordinates from origin ("lat, lon" or "lat,lon" format).
+  var coordMatch = state.origin.match(/^(\-?\d+\.?\d*)\s*[,;\s]\s*(\-?\d+\.?\d*)$/);
+  if (!coordMatch) return;
+  var lat = parseFloat(coordMatch[1]);
+  var lon = parseFloat(coordMatch[2]);
+  if (isNaN(lat) || isNaN(lon)) return;
+  // Find the .td-insp-map container.
+  var mapContainer = rootEl.querySelector(".td-insp-map");
+  if (!mapContainer) return;
+  try {
+    // Cache check — reuse existing map instance.
+    if (mapContainer._leafletMap) {
+      mapContainer._leafletMap.setView([lat, lon], 10);
+      if (mapContainer._leafletMarker) {
+        mapContainer._leafletMarker.setLatLng([lat, lon]);
+      } else {
+        mapContainer._leafletMarker = window.L.marker([lat, lon], {
+          icon: tdLeafletOriginIcon(window.L)
+        }).addTo(mapContainer._leafletMap);
+      }
+      // Update destination marker + polyline on existing map.
+      var destCoords = _resolveDestCoords(state);
+      if (destCoords) {
+        if (mapContainer._leafletDestMarker) mapContainer._leafletDestMarker.remove();
+        if (mapContainer._leafletPolyline) mapContainer._leafletPolyline.remove();
+        mapContainer._leafletDestMarker = window.L.marker(destCoords, {
+          icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24,24], iconAnchor: [12,12] })
+        }).addTo(mapContainer._leafletMap);
+        var _updBounds = window.L.latLngBounds([[lat, lon], destCoords]);
+        mapContainer._leafletMap.fitBounds(_updBounds, { padding: [30, 30] });
+        mapContainer._leafletPolyline = window.L.polyline([[lat, lon], destCoords], {
+          color: '#06b6d4', weight: 2, dashArray: '6 8', opacity: 0.8
+        }).addTo(mapContainer._leafletMap);
+      }
+      tdMarkPreviewTappable(mapContainer, lat, lon, destCoords);
+      return;
+    }
+    // First init — clear the decorative overlay content and create the map.
+    // If a loaded-route host map is attached to a child, tear it down
+    // cleanly first so the wipe doesn't orphan a live Leaflet instance.
+    var _routeHost = mapContainer.querySelector('#td-canvas-leaflet-host');
+    if (_routeHost && _routeHost._tdLeafletMap) {
+      try { _routeHost._tdLeafletMap.remove(); } catch (_) {}
+      _routeHost._tdLeafletMap = null;
+      _routeHost._tdLeafletPolyline = null;
+      _routeHost._tdLeafletMarkers = null;
+    }
+    mapContainer.innerHTML = "";
+    mapContainer.style.background = "none";
+    var map = window.L.map(mapContainer, {
+      zoomControl: false, attributionControl: true, dragging: false,
+      scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
+      keyboard: false, tap: false, touchZoom: false
+    });
+    map.setView([lat, lon], 10);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18
+    }).addTo(map);    var marker = window.L.marker([lat, lon], {
+      icon: tdLeafletOriginIcon(window.L)
+    }).addTo(map);
+
+    // Draw route preview line when both origin and destination have coords.
+    var destCoords = _resolveDestCoords(state);
+    if (destCoords) {
+      // Clean up stale destination marker + polyline from previous renders.
+      if (mapContainer._leafletDestMarker) { mapContainer._leafletDestMarker.remove(); }
+      if (mapContainer._leafletPolyline) { mapContainer._leafletPolyline.remove(); }
+      mapContainer._leafletDestMarker = window.L.marker(destCoords, {
+        icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 12] })
+      }).addTo(map);
+      // Fit bounds to show both markers.
+      var bounds = window.L.latLngBounds([[lat, lon], destCoords]);
+      map.fitBounds(bounds, { padding: [30, 30] });
+      // Dashed route line.
+      mapContainer._leafletPolyline = window.L.polyline([[lat, lon], destCoords], {
+        color: '#06b6d4', weight: 2, dashArray: '6 8', opacity: 0.8
+      }).addTo(map);
+    }
+
+    mapContainer._leafletMap = map;
+    mapContainer._leafletMarker = marker;
+    tdMarkPreviewTappable(mapContainer, lat, lon, destCoords);
+  } catch (_) { /* Leaflet may not be loaded — best-effort */ }
+};
+
+globalThis.tdTryInitCanvasRouteMap = function tdTryInitCanvasRouteMap(canvasEl, route) {
+  // Delegates to the shared TripMapPreviewCard.initRouteMap (Leaflet
+  // host init/teardown for the loaded-route polyline). Kept as a thin
+  // wrapper so the designer's call sites + tests stay stable.
+  if (typeof window === 'undefined' || !window.TripMapPreviewCard) return false;
+  try { return window.TripMapPreviewCard.initRouteMap(canvasEl, route); }
+  catch (_) { return false; }
+};
+
+globalThis.tdOpenMapLocationPicker = function tdOpenMapLocationPicker(canvasEl, field) {
+  if (typeof window === 'undefined') return;
+  // Guard: MapView must be available (not all envs have it).
+  if (!window.MapService || typeof window.MapService.open !== 'function') {
+    if (typeof window.prompt === 'function') {
+      var label = field === 'origin' ? 'Start point' : 'End point';
+      var val = window.prompt(label + ' location');
+      if (val) tdSetField(canvasEl, field, val);
+    }
+    return;
+  }
+  // Set the on-close callback: when the user closes the map, reverse-
+  // geocode the center coordinates and populate the field.
+  window.__mapViewOnClose = function (center) {
+    if (!center || typeof center.lat !== 'number' || typeof center.lon !== 'number') return;
+    if (window.API && typeof window.API.rpc === 'function') {
+      window.cachedRpc('reverseGeocode', { lat: center.lat, lon: center.lon }, { ttl: 21600 })
+        .then(function (name) {
+          if (name && typeof name === 'string') {
+            tdSetField(canvasEl, field, name);
+          } else {
+            tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+          }
+        })
+        .catch(function () {
+          tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+        });
+    } else {
+      tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+    }
+  };
+  // Open MapView in single-point mode. Use the user's home location from
+  // localStorage as the initial center; fall back to central Europe if
+  // no home is set (the user will pan/zoom from there).
+  var defaultLat = 48, defaultLon = 2;
+  try {
+    var homeRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
+    if (homeRaw) {
+      var home = JSON.parse(homeRaw);
+      if (home && typeof home.lat === 'number' && typeof home.lon === 'number') {
+        defaultLat = home.lat;
+        defaultLon = home.lon;
+      }
+    }
+  } catch (_) { /* blocked localStorage — use hardcoded default */ }
+  window.MapService.open({ mode: 'single', lat: defaultLat, lon: defaultLon, name: 'Pick your ' + (field === 'origin' ? 'origin' : 'destination') + ' on the map, then close' });
+  // P5.6 guard: if the map modal didn't open (pro gate blocked, error),
+  // clear the callback so it doesn't leak to the next MapView session.
+  // Schedule the check after the current tick so async opens can settle.
+  setTimeout(function () {
+    var modalEl = document.getElementById('map-view-modal');
+    if (!modalEl || modalEl.classList.contains('hidden')) {
+      window.__mapViewOnClose = null;
+    }
+  }, 500);
+};
+
+globalThis.tdMapInspirationActivity = function tdMapInspirationActivity(label) {
+  if (!label) return '';
+  var s = String(label).toLowerCase();
+  if (s.indexOf('hike') !== -1 || s.indexOf('trek') !== -1) return 'hike';
+  if (s.indexOf('walk') !== -1) return 'walk';
+  if (s.indexOf('run') !== -1 || s.indexOf('jog') !== -1) return 'run';
+  if (s.indexOf('cycl') !== -1 || s.indexOf('bike') !== -1) return 'cycle';
+  return '';
+};

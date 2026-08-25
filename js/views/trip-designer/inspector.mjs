@@ -1,0 +1,1163 @@
+/* inspector.mjs — TripDesigner helper functions (decomposed from monolith).
+ * Shared state lives in ./state.mjs (globalThis). Functions are attached to
+ * globalThis so bare calls resolve in real ES modules.
+ */
+globalThis.tdBuildTripPreview = function tdBuildTripPreview(state) {
+  if (!state) return '';
+  var parts = [];
+  // Activity + intensity: "A moderate hike" — only once an activity is
+  // actually chosen. With no activity (or a nameless custom pick) we must
+  // not invent one, so lead with a neutral "A trip" instead.
+  var activity = state.activity;
+  var intensity = tdIntensityFor(state);
+  var hasNamedActivity = !!(activity && (activity !== 'custom' || (state.customActivityName || '').trim()));
+  if (hasNamedActivity) {
+    var activityName = (activity !== 'custom')
+      ? (ACTIVITY_DISPLAY_NAMES[activity] || activity)
+      : state.customActivityName.toLowerCase();
+    var adj = INTENSITY_ADJECTIVES[intensity] || '';
+    parts.push('A <span class="tp-accent" data-field="activity">' +
+      (adj ? tdEscapeHtml(adj) + ' ' : '') + tdEscapeHtml(activityName) + '</span>');
+  } else {
+    parts.push('A <span class="tp-accent" data-field="activity">trip</span>');
+  }
+  // From origin — canonical label (user request): the user's own home
+  // start point reads "My Location" instead of raw coords / a foreign
+  // town name; named origins still win.
+  var originDisplay = tdOriginLabel(state) || null;
+  if (originDisplay) {
+    parts.push('from <span class="tp-accent" data-field="origin">' + tdEscapeHtml(originDisplay) + '</span>');
+  }
+  // To destination (if set)
+  var destDisplay = (state.destinationName && !tdLooksLikeCoords(state.destinationName))
+    ? state.destinationName
+    : ((state.destination && !tdLooksLikeCoords(state.destination)) ? state.destination : null);
+  if (destDisplay) {
+    parts.push('to <span class="tp-accent" data-field="destination">' + tdEscapeHtml(destDisplay) + '</span>');
+  }
+  // Starting date
+  if (state.startDate) {
+    try {
+      var d = new Date(state.startDate);
+      if (!isNaN(d.getTime())) {
+        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        parts.push('starting <span class="tp-accent" data-field="start">' + months[d.getMonth()] + ' ' + d.getDate() + '</span>');
+        var rel = tdRelativeStart(state.startDate);
+        if (rel && rel !== '\u2014') {
+          parts.push('<span class="tp-rel">\u00b7 ' + tdEscapeHtml(rel) + '</span>');
+        }
+      }
+    } catch (_) { /* best-effort */ }
+  }
+  // Duration
+  if (typeof state.durationDays === 'number' && state.durationDays >= 1) {
+    parts.push('for <span class="tp-accent" data-field="duration">' + state.durationDays + ' ' + (state.durationDays === 1 ? 'day' : 'days') + '</span>');
+  }
+  if (parts.length === 0) return '';
+  return parts.join(' ') + '.';
+};
+
+globalThis.tdRefreshTripPreview = function tdRefreshTripPreview(canvasEl, state) {
+  if (!canvasEl) return;
+  var el = canvasEl.querySelector('#trip-preview');
+  if (!el) return;
+  var html = tdBuildTripPreview(state);
+  el.innerHTML = html;
+  // Re-trigger CSS animation on content change.
+  el.style.animation = 'none';
+  void el.offsetHeight;
+  el.style.animation = '';
+};
+
+globalThis.tdReapplyPreviewFlashes = function tdReapplyPreviewFlashes(canvasEl) {
+  if (!canvasEl) return;
+  var now = Date.now();
+  var live = [];
+  for (var i = 0; i < tdLastChangedFields.length; i++) {
+    var f = tdLastChangedFields[i];
+    if (now - (tdFlashTimestamps[f] || 0) < 3200) live.push(f);
+  }
+  if (live.length) tdFlashElementSet(canvasEl, live, 'all');
+};
+
+globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  // Recent-change amber flash: pulse the elements that reflect a field
+  // that just changed (diff against the last snapshot). Runs first so
+  // the flash lands on the freshly-updated nodes.
+  tdFlashChangedFields(canvasEl, state);
+  // Keep the amber required-attention highlight in sync: sections whose
+  // required field is now filled lose the highlight immediately.
+  tdRefreshRequiredAttention(canvasEl, state);
+  // Next-step callout: once a starting point is picked and required
+  // sections are still missing, point at the first one explicitly (the
+  // A1 → A2 handoff). Hides the moment everything is complete.
+  tdRefreshNextStep(canvasEl, state);
+  // Collapsed-section quick peeks — keep the header summaries in step
+  // with state on every change (fills before the badge pass below).
+  tdRefreshSectionPeeks(canvasEl, state);
+  tdRefreshTrendsAndChips(canvasEl, state);
+  // Trip preview sentence is debounced via tdScheduleInspectorRefresh
+  // to prevent jitter on every keystroke.
+  const filled = {
+    origin: !!state.origin,
+    destination: !!state.destination, // optional — never blocks
+    activity: !!state.activity,
+    crew: !!state.crew,
+    // A start in the past is not "filled" — the When section badge/chip
+    // must read as incomplete so the red section + disabled CTA stay
+    // consistent with tdRequiredComplete.
+    startDate: !!state.startDate && !tdWhenStartIsPast(state),
+    durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
+    forecastSource: !!state.forecastSource,
+    apikey: tdHasOpenWeatherKey(),
+  };
+  // Status strip chips. Skip fields whose parent section is hidden
+  // (plugin-driven dynamic sections).
+  var hiddenFields = [];
+  if (!tdIsPluginEnabled('activities')) hiddenFields.push('activity');
+  if (!tdIsPluginEnabled('adventureTeam')) hiddenFields.push('crew');
+  const chips = canvasEl.querySelectorAll('#td-strip .td-chip');
+  for (let i = 0; i < chips.length; i++) {
+    const f = chips[i].getAttribute('data-field');
+    if (!f || hiddenFields.indexOf(f) !== -1) {
+      if (chips[i]) chips[i].style.display = 'none';
+      continue;
+    }
+    if (chips[i]) chips[i].style.display = '';
+    const isComplete = !!filled[f];
+    chips[i].classList.toggle('complete', isComplete);
+    chips[i].classList.toggle('incomplete', !isComplete);
+  }
+  // Section badges. Skip badges for hidden sections.
+  const map = { where: 'origin', what: 'activity', who: 'crew', when: 'startDate' };
+  var hiddenSections = [];
+  if (!tdIsPluginEnabled('activities')) hiddenSections.push('what');
+  if (!tdIsPluginEnabled('adventureTeam')) hiddenSections.push('who');
+  for (const sec in map) {
+    if (!Object.prototype.hasOwnProperty.call(map, sec)) continue;
+    if (hiddenSections.indexOf(sec) !== -1) {
+      // Plugin-hidden section: clear any stale marker classes so a
+      // leftover red/green bar can't leak back when the plugin is
+      // re-enabled (the section has no UI while hidden).
+      const hEl = canvasEl.querySelector('#td-sec-' + sec);
+      if (hEl && hEl.classList) hEl.classList.remove('td-sec-set', 'td-sec-missing');
+      continue;
+    }
+    const badge = canvasEl.querySelector('[data-badge="' + sec + '"]');
+    if (badge) {
+      const on = !!filled[map[sec]];
+      badge.classList.toggle('complete', on);
+      // Preset-first reveal: a section still holding a missing required
+      // field reads "Required" (amber via .td-sec-needs-attention CSS)
+      // until it's filled.
+      const secEl = canvasEl.querySelector('#td-sec-' + sec);
+      // Obvious 'done' marker on the section card itself — a green accent
+      // bar + soft glow (CSS). The green badge alone was easy to miss; the
+      // card-level state makes the roadmap read complete at a glance, even
+      // while the section stays collapsed.
+      if (secEl && secEl.classList) {
+        secEl.classList.toggle('td-sec-set', on);
+        // Missing-required status — the inverted state of the done marker:
+        // a required section with no data yet carries a red accent bar
+        // (CSS ::before) so the roadmap reads green=done / red=pending at
+        // a glance, alongside the amber attention pulse when active.
+        secEl.classList.toggle('td-sec-missing', !on);
+      }
+      const attentionOn = !!(secEl && secEl.classList && secEl.classList.contains('td-sec-needs-attention'));
+      // User request: a past start reads as a distinct error state on the
+      // When badge (⏰ In the past) instead of the generic Required label.
+      const whenPast = sec === 'when' && tdWhenStartIsPast(state);
+      let badgeText = '';
+      if (whenPast) {
+        badgeText = tdResolveBadgeText('designer.badge.pastStart', '\u23F0 In the past');
+      } else if (attentionOn) {
+        badgeText = tdResolveBadgeText('designer.badge.required', 'Required');
+      } else if (sec === 'who') {
+        // Section 3 (Who) partial state: crew count shown once selected.
+        const count = state.crew ? state.crew.split(',').filter(Boolean).length : 0;
+        badgeText = count > 0 ? ('✓ ' + count + ' selected') : '';
+      } else if (sec === 'where' && state.routeId) {
+        // Loaded route: the chain is hidden, so the badge reads "✓ Route"
+        // (the route fills origin + stops + end point together).
+        badgeText = tdResolveBadgeText('designer.where.badge.route', '✓ Route');
+      } else if (sec === 'where' && on && !filled.destination) {
+        badgeText = tdResolveBadgeText('designer.where.badge.originOnly', '✓ Origin set');
+      } else if (on) {
+        badgeText = '✓ Set';
+      }
+      // User request: a section with NO data must not carry a fake "Set"
+      // badge — empty badges are hidden entirely (the peek + red accent
+      // bar already signal "pending").
+      badge.textContent = badgeText;
+      badge.style.display = badgeText ? '' : 'none';
+    }
+  }
+  // Details (optional) badge — only shows once something is entered.
+  const detailsBadge = canvasEl.querySelector('[data-badge="details"]');
+  if (detailsBadge) {
+    const hasDetails = !!(state.tripName || state.notes
+      || (state.distance != null && String(state.distance).length > 0));
+    detailsBadge.textContent = hasDetails ? '✓ Set' : '';
+    detailsBadge.style.display = hasDetails ? '' : 'none';
+    detailsBadge.classList.toggle('complete', hasDetails);
+  }
+  // Progress bar + count.
+  const complete = tdRequiredComplete(state);
+  const total = tdGetActiveRequiredFields().length;
+  const pct = (complete / total) * 100;
+  const allDone = complete >= total;
+  // A2 of the preset-first flow: once every required field is set, the
+  // Trip Summary card gets the green border + ✓ treatment (CSS drives the
+  // visuals; this just flips the class). The inspector-side card is
+  // toggled from tdRefreshTripSummary on the same state.
+  const summaryCard = canvasEl.querySelector('.td-summary-card');
+  if (summaryCard && summaryCard.classList) summaryCard.classList.toggle('td-summary-complete', allDone);
+  const bar = canvasEl.querySelector('#td-progress-bar');
+  if (bar) bar.style.width = pct + '%';
+
+  // ── Hero completion ring ──────────────────────────────────────
+  // Canonical: HeroRing.sync owns the SVG dashoffset + number text. The
+  // inline fallback mirrors it for sandbox/pre-wire states (tests run the
+  // designer without HeroRing loaded).
+  var ring = canvasEl.querySelector('#td-hero-ring');
+  if (ring) {
+    var ringAria = 'Completion progress';
+    var ringTitle = String(complete) + ' of ' + String(total) + ' required fields complete';
+    if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
+      window.HeroRing.sync(ring, complete, {
+        total: total,
+        ariaLabel: ringAria,
+        title: ringTitle,
+        completeClass: true
+      });
+    } else {
+      var ringFill = canvasEl.querySelector('#td-hero-ring-fill');
+      var ringNum = canvasEl.querySelector('#td-hero-ring-num');
+      if (ringFill && ringNum) {
+        var circumference = 251.32741228718345; // 2*PI*40
+        var offset = circumference - (complete / total) * circumference;
+        ringFill.style.strokeDashoffset = offset;
+        ringNum.innerHTML = String(complete) + '<span class="td-hero-ring-total">/' + String(total) + '</span>';
+      }
+      ring.title = ringTitle;
+      ring.classList.toggle('complete', complete >= total);
+    }
+  }
+
+  // ── Hero context chips ─────────────────────────────────────────
+  tdRefreshHeroChips(canvasEl, state);
+  // ── Hero Day + Time badge (right of the trip preview/name) ───────
+  tdRefreshHeroStart(canvasEl, state);
+  // Counter pill — keeps the leading "X/Y" prefix so the legacy test
+  // assert (TripDesignerView.tests.js Group 5 ~line 411) still passes
+  // regardless of the suffix length.
+  const num = canvasEl.querySelector('#td-progress-num');
+  if (num) num.textContent = complete + '/' + total;
+  // T.10 — unified progress summary text per mockup spec. The .td-progress-
+  // label DOM node gets the localized sentence ("X/Y required — Destination
+  // optional" or "All required set — Destination optional"); the placeholder
+  // substitution runs in JS so we keep the i18nDict values template-shape
+  // friendly. See proposal/trip_designer_mockup.html:553.
+  const labelEl = canvasEl.querySelector('#td-progress-label');
+  if (labelEl) {
+    const text = allDone
+      ? tdResolveBadgeText('designer.strip.label.complete', 'All required set — Destination optional')
+      : tdResolveBadgeText(
+          'designer.strip.label.partial',
+          '{complete}/{total} required — Destination optional'
+        )
+          .replace('{complete}', String(complete))
+          .replace('{total}', String(total));
+    labelEl.textContent = text;
+  }
+  // T.10 — green-when-done bar. Toggle .complete on the .td-progress host so
+  // CSS flips the bar to var(--td-success) via the .td-progress.complete .bar
+  // rule in TripDesignerView.html.
+  const progressHost = canvasEl.querySelector('#td-strip .td-progress');
+  if (progressHost) progressHost.classList.toggle('complete', allDone);
+  // CREATE TRIP button enabled only when all required complete.
+  var createBtn = canvasEl.querySelector('#td-btn-create');
+  var stickyBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
+  if (createBtn || stickyBtn) {
+    var all = tdAllRequiredComplete(state);
+    if (all && !state._wasCompleteToastShown) {
+      state._wasCompleteToastShown = true;
+      // Ready moment: the sticky bar's persistent green glow already marks
+      // the tappable state — add a one-shot pop on top (replaces the old
+      // completion toast, which floated over the bar).
+      var popBar = stickyBtn && stickyBtn.closest ? stickyBtn.closest('.td-sticky-deploy') : null;
+      if (popBar && popBar.classList) {
+        popBar.classList.add('td-sticky-ready-pop');
+        setTimeout(function () {
+          if (popBar && popBar.classList) popBar.classList.remove('td-sticky-ready-pop');
+        }, 2000);
+      }
+    } else if (!all) {
+      state._wasCompleteToastShown = false;
+    }
+    if (createBtn) {
+      if (all) { createBtn.removeAttribute('aria-disabled'); createBtn.disabled = false; }
+      else { createBtn.setAttribute('aria-disabled', 'true'); createBtn.disabled = true; }
+    }
+    if (stickyBtn) {
+      if (all) { stickyBtn.removeAttribute('aria-disabled'); stickyBtn.disabled = false; }
+      else { stickyBtn.setAttribute('aria-disabled', 'true'); stickyBtn.disabled = true; }
+    }
+    // Sticky-bar progress hint — explains the locked state so the bar
+    // reads as intentional launch chrome (polish: it was invisible while
+    // the button was disabled), then flips to a ready message when the
+    // trip is launchable. Ready-state uses allDone (the same completion
+    // source as the ring + progress bar) so the hint can never disagree
+    // with the visible progress UI.
+    var stickyHint = canvasEl.querySelector('#td-sticky-hint');
+    if (stickyHint) {
+      var hint;
+      if (!tdStartingPointChosen) {
+        // Preset-first: no starting point yet — guide the first decision.
+        hint = tdResolveBadgeText('designer.sticky.gate', 'Pick a starting point to begin');
+      } else {
+        hint = allDone
+          ? tdResolveBadgeText('designer.sticky.ready', 'All set — launch your trip')
+          : tdResolveBadgeText('designer.sticky.hint', '{done} of {total} required fields to go')
+              .replace('{done}', String(complete))
+              .replace('{total}', String(total));
+      }
+      // Idempotent write — avoids pointless live-region churn + DOM
+      // mutations when the refresh runs on every form change.
+      if (stickyHint.textContent !== hint) stickyHint.textContent = hint;
+      stickyHint.classList.toggle('ready', allDone && tdStartingPointChosen);
+    }
+  }
+  // Auto-generate trip name when empty (activity, duration, location)
+  tdAutoGenerateTripName(canvasEl, state);
+  // Designer header title mirrors the official trip name (user request):
+  // once a name exists (auto or typed) #td-title shows it; empty/generic
+  // placeholders keep the default heading.
+  tdRefreshDesignerTitle(canvasEl, state);
+};
+
+globalThis.tdInspectorOpen = function tdInspectorOpen() {
+  if (typeof window === 'undefined' || !window.globalRightInspector) return;
+  var insp = window.globalRightInspector;
+  if (insp.isOpen) return; // already open
+  insp.setContent(TD_INSPECTOR_TEMPLATE);
+  insp.open();
+  // Map plugin off: hide the inspector map card so the lazy-open case
+  // never shows a dead map surface (consistent with tdSyncPluginSections).
+  if (!tdIsPluginEnabled('map')) {
+    var mCard = (typeof document !== 'undefined') ? document.getElementById('td-insp-map-card') : null;
+    if (mCard) mCard.style.display = 'none';
+  }
+};
+
+globalThis.tdInspectorClose = function tdInspectorClose() {
+  if (typeof window === 'undefined' || !window.globalRightInspector) return;
+  window.globalRightInspector.close();
+};
+
+globalThis.tdScheduleInspectorRefresh = function tdScheduleInspectorRefresh(canvasEl) {
+  if (_tdInspectorTimer) clearTimeout(_tdInspectorTimer);
+  globalThis._tdInspectorTimer = setTimeout(function () {
+    globalThis._tdInspectorTimer = null;
+    var state = tdGetState();
+    tdTryInitLeafletMap(canvasEl, state);
+    tdRefreshCanvasMapPreview(canvasEl, state);
+    tdRefreshEnvironmentPreview(canvasEl, state);
+    // Origin change → stability-gated weather refetch (fires only once the
+    // typed location settles; the fetch itself throttles to new-or-stale >5h)
+    // keeps the Conditions Preview + Recommended departure fresh.
+    tdScheduleForecastForLocation(canvasEl, state);
+    tdRefreshTripSummary(canvasEl, state);
+    tdRefreshTripPreview(canvasEl, state);
+    // The preview sentence was just re-rendered (fresh .tp-accent nodes) —
+    // re-pulse the segments for changes that are still live so the amber
+    // recent-change flash survives the re-render.
+    tdReapplyPreviewFlashes(canvasEl);
+  }, INSPECTOR_DEBOUNCE_MS);
+};
+
+globalThis.tdWireSummaryRowClicks = function tdWireSummaryRowClicks(canvasEl) {
+  if (!canvasEl) return;
+  // Summary row → form section it edits.
+  var FIELD_TO_SECTION = {
+    origin: 'td-sec-where',
+    destination: 'td-sec-where',
+    distance: 'td-sec-details',
+    tripName: 'td-sec-details',
+    activity: 'td-sec-what',
+    crew: 'td-sec-who',
+    start: 'td-sec-when',
+    duration: 'td-sec-when'
+  };
+  // Summary row → the specific field control to flash + focus after the
+  // section expands (progressive-disclosure navigation hub).
+  var FIELD_TO_TARGET = {
+    origin: '#td-pill-origin',
+    destination: '#td-pill-dest',
+    distance: '#td-distance-pill',
+    tripName: '#td-trip-name',
+    activity: '#td-activity-grid',
+    crew: '#td-crew-members-list',
+    start: '#td-range-pill',
+    duration: '#td-range-pill'
+  };
+
+  /** Jump to the section + flash/focus the field for a summary row. */
+  var jumpToField = function (row) {
+    var field = row.getAttribute('data-field');
+    var secId = FIELD_TO_SECTION[field];
+    if (!secId) return;
+    var section = canvasEl.querySelector('#' + secId);
+    if (!section) return;
+    section.classList.remove('collapsed');
+    try { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
+      section.scrollIntoView();
+    }
+    section.classList.add('td-section-flash');
+    setTimeout(function () { section.classList.remove('td-section-flash'); }, 1300);
+    // Field-level highlight: flash the target control and move focus
+    // so the user lands directly on the field they clicked.
+    var targetSel = FIELD_TO_TARGET[field];
+    if (targetSel) {
+      var target = canvasEl.querySelector(targetSel);
+      if (target) {
+        target.classList.add('td-field-flash');
+        setTimeout(function () { target.classList.remove('td-field-flash'); }, 1600);
+        // Move focus without a second scroll (the section already
+        // scrollIntoView'd); non-focusable containers just flash.
+        if (target.focus) {
+          try { target.focus({ preventScroll: true }); } catch (_) {
+            try { target.focus(); } catch (__) {}
+          }
+        }
+      }
+    }
+  };
+
+  /** Wire a NodeList of summary rows to expand + scroll + flash + focus. */
+  var wireRows = function (rowList) {
+    for (var i = 0; i < rowList.length; i++) {
+      (function (row) {
+        row.addEventListener('click', function () { jumpToField(row); });
+        // Keyboard parity: rows are role="button" + tabindex="0".
+        row.addEventListener('keydown', function (e) {
+          if (e && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
+            e.preventDefault && e.preventDefault();
+            jumpToField(row);
+          }
+        });
+      })(rowList[i]);
+    }
+  };
+
+  // Inspector-side Trip Summary (right panel).
+  if (typeof document !== 'undefined') {
+    var inspRoot = document.getElementById('shell-inspector');
+    if (inspRoot) {
+      wireRows(inspRoot.querySelectorAll('.td-insp-summary-row[data-field]'));
+    }
+  }
+
+  // Canvas-side Trip Summary (side panel).
+  var sideSummary = canvasEl.querySelector('.td-canvas-side .td-insp-summary');
+  if (sideSummary) {
+    wireRows(sideSummary.querySelectorAll('.td-insp-summary-row[data-field]'));
+  }
+};
+
+globalThis.tdEnvPreviewDate = function tdEnvPreviewDate(state) {
+  if (!state || !state.startDate) { globalThis._tdEnvPreviewDay = null; return ''; }
+  if (!_tdEnvPreviewDay) return state.startDate;
+  var tripDay = (state.startDate || '').slice(0, 10);
+  var pDay = String(_tdEnvPreviewDay).slice(0, 10);
+  if (tripDay && pDay && pDay !== tripDay) {
+    var t0 = new Date(tripDay + 'T00:00:00');
+    var p0 = new Date(pDay + 'T00:00:00');
+    if (!isNaN(t0.getTime()) && !isNaN(p0.getTime())) {
+      var diff = Math.round((p0 - t0) / 86400000);
+      var days = (typeof state.durationDays === 'number')
+        ? Math.max(1, Math.ceil(state.durationDays)) : 1;
+      if (diff >= 0 && diff < days) return _tdEnvPreviewDay;
+    }
+  }
+  globalThis._tdEnvPreviewDay = null;
+  return state.startDate;
+};
+
+globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(canvasEl, state, cardEl) {
+  // Explicit card wins (reusable component seam — the Briefing panel mounts
+  // its own clone via window.ConditionsPreview and passes it here so the
+  // render pipeline never touches the designer's #td-canvas-env instance).
+  var card = cardEl || null;
+  if (!card && canvasEl && canvasEl.querySelector) {
+    // Allow null canvasEl (called from forecast fetch path which
+    // doesn't have a canvasEl reference). In that case, resolve
+    // the card from the document root.
+    card = canvasEl.querySelector('#td-canvas-env');
+  }
+  if (!card && typeof document !== 'undefined' && document.querySelector) {
+    card = document.querySelector('#td-canvas-env');
+  }
+  if (!card || typeof card.querySelector !== 'function') return;
+  // Use fresh state when none was passed (async callback may have stale ref).
+  if (!state && typeof tdGetState === 'function') state = tdGetState();
+
+  var fmt = function (mins) {
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  };
+
+  // Preview day: the day-strip selection when set (multi-day browsing),
+  // else the trip's actual start. Every condition below (sun times, date
+  // label, best depart/arrive, freshness) reads the preview day so the
+  // card previews THAT day without mutating the trip start date.
+  var prevDate = tdEnvPreviewDate(state) || state.startDate || '';
+  var hasStart = !!state.startDate;
+
+  // Empty-state guidance strip — visible while NO start date is set (every
+  // row reads "—"), or while live weather is configured but no forecast
+  // exists for the selected location yet (the user asked to be told + given
+  // a Refresh path: "if the user uses a different location or start date
+  // that we don't have the forecast data for, we need to tell the user and
+  // add a refresh button so he can fetch it"). Demo mode skips the
+  // no-forecast variant — the demo notice owns that messaging.
+  var envEmpty = card.querySelector('#td-env-empty');
+  var wxForEmpty = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+  // The demo payload the card would render (same seam as the grid below):
+  // in demo mode __tdLastWeatherData is null but demo data still renders,
+  // so the empty strip must not fire just because there's no real payload.
+  var wxDemoForEmpty = null;
+  var hasRealForEmpty = !!(wxForEmpty && typeof wxForEmpty.temp === 'number' && !wxForEmpty.isDemo && !wxForEmpty.demo);
+  var weatherLiveForEmpty = tdWeatherLive() || (hasRealForEmpty && tdEnvHasForecastFor(state, wxForEmpty));
+  if (!hasRealForEmpty && !weatherLiveForEmpty) {
+    wxDemoForEmpty = (wxForEmpty && typeof wxForEmpty.temp === 'number') ? wxForEmpty : tdResolveDemoWeather();
+  }
+  var emptyTitleEl = card.querySelector('[data-bind="env-empty-title"]');
+  var emptyDescEl = card.querySelector('[data-bind="env-empty-desc"]');
+  if (envEmpty) {
+    if (!hasStart) {
+      envEmpty.hidden = false;
+      if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.title', 'Waiting for a start date');
+      if (emptyDescEl) emptyDescEl.textContent = tdI18nText('designer.env.empty.desc',
+        'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.');
+    } else if ((tdWeatherLive()
+          || (wxDemoForEmpty && typeof wxDemoForEmpty.temp === 'number'))
+        && !tdEnvPayloadCoversSelected(state, wxForEmpty)
+        && !tdEnvPayloadCoversSelected(state, wxDemoForEmpty)) {
+      // No forecast for the selected location — real payload for another
+      // place, or no demo payload covering it either (mockup v2 loc-row:
+      // switching the dropdown shows the empty state until Refresh). Shown
+      // in live AND demo mode — the demo notice is gone, so this strip owns
+      // the 'pick a location and hit Refresh' messaging. When neither a
+      // live key nor a demo seam exists, the seasonal sample renders below
+      // instead, so the strip stays hidden (pre-existing behavior).
+      envEmpty.hidden = false;
+      var noFcLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
+      if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.noForecast.title', 'No forecast for this location yet');
+      if (emptyDescEl) {
+        emptyDescEl.textContent = tdI18nText('designer.env.empty.noForecast.desc',
+          'Pick a location and hit Refresh to fetch conditions for {loc}.')
+          .replace('{loc}', noFcLoc);
+      }
+    } else {
+      envEmpty.hidden = true;
+    }
+  }
+
+  // Date label (e.g. "Jul 24" or "—") — shows the PREVIEW day so the
+  // header chip stays in step with the day-strip selection.
+  var dateLabel = card.querySelector('[data-bind="env-date-label"]');
+  if (dateLabel) {
+    if (prevDate) {
+      try {
+        var d = new Date(prevDate);
+        if (!isNaN(d.getTime())) {
+          var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          dateLabel.textContent = months[d.getMonth()] + ' ' + d.getDate();
+        } else { dateLabel.textContent = '\u2014'; }
+      } catch (_) { dateLabel.textContent = '\u2014'; }
+    } else { dateLabel.textContent = '\u2014'; }
+  }
+
+  // Sun times — computed from the preview day.
+  var sun = null;
+  if (prevDate) {
+    try {
+      var sd = new Date(prevDate);
+      if (!isNaN(sd.getTime())) sun = tdComputeSunTimes(sd);
+    } catch (_) {}
+  }
+
+  var setText = function (bind, val) {
+    var el = card.querySelector('[data-bind="' + bind + '"]');
+    if (el) el.textContent = val;
+  };
+
+  var daylightSubEl = card.querySelector('[data-bind="env-daylight-sub"]');
+  var sunCard = card.querySelector('#td-env-sun-card');
+  var sunMarker = card.querySelector('#td-env-sun-marker');
+  var daylightIcon = card.querySelector('[data-bind="env-daylight-icon"]');
+  var setNightStart = function (night) {
+    if (sunCard) sunCard.classList.toggle('td-env-night', !!night);
+    if (daylightIcon) daylightIcon.textContent = night ? '🌙' : '☀️';
+    // The arc marker follows the mode too: a lunar marker on the night
+    // card (purple glow is already applied by the .td-env-night rule).
+    if (sunMarker) sunMarker.textContent = night ? '🌙' : '☀️';
+  };
+  // Position the sun/moon marker along the arc: the trip start (or preview
+  // day) mapped onto the sunrise→sunset window, clamped to the edges.
+  var setSunMarker = function () {
+    if (!sunMarker) return;
+    var pct = 50;
+    if (sun) {
+      var d = new Date(prevDate);
+      if (!isNaN(d.getTime())) {
+        var startMin = d.getHours() * 60 + d.getMinutes();
+        var span = Math.max(1, sun.sunset - sun.sunrise);
+        pct = Math.min(100, Math.max(0, Math.round(((startMin - sun.sunrise) / span) * 100)));
+      }
+    }
+    sunMarker.style.setProperty('--sp', pct + '%');
+    sunMarker.style.left = pct + '%';
+  };
+  if (sun) {
+    setText('env-sunrise', fmt(sun.sunrise));
+    setText('env-sunset', fmt(sun.sunset));
+    // Moon card (user request): when the start is at/after sunset (0
+    // daylight remaining), the sun-path card flips to its night variant
+    // and shows how much DARKNESS is left until the next sunrise — a dark
+    // start is actionable info, not a dead "0h 0m" reading.
+    var nightStart = tdRemainingDaylightMinutes(sun, prevDate) === 0;
+    setText('env-daylight', nightStart
+      ? tdFormatDarknessRemaining(sun, prevDate)
+      : tdFormatRemainingDaylight(sun, prevDate));
+    setSunMarker();
+    // Night start (at or after sunset — 0 daylight remaining): amber-
+    // highlight the row + swap to a moon icon so the dark start stands out.
+    setNightStart(nightStart);
+    // Label follows the mode: "Daylight left" by day, "Darkness left" on
+    // the moon card (same element — runtime i18n swap via the dict).
+    var daylightLabelEl = card.querySelector('[data-bind="env-daylight-label"]');
+    if (daylightLabelEl) {
+      daylightLabelEl.textContent = tdResolveBadgeText(
+        nightStart ? 'designer.env.darkness' : 'designer.env.daylight',
+        nightStart ? 'Darkness left' : 'Daylight left');
+    }
+    // Multi-day trips: under the remaining value, show the full daylight
+    // per day as context (e.g. "≈ 14h 52m/day") so a night start doesn't
+    // read as "the whole trip is dark".
+    if (daylightSubEl) {
+      var dayMin = sun.sunset - sun.sunrise;
+      var days = typeof state.durationDays === 'number' ? state.durationDays : 0;
+      if (days >= 1) {
+        daylightSubEl.textContent = '\u2248 ' + Math.floor(dayMin / 60) + 'h ' + (dayMin % 60) + 'm'
+          + tdResolveBadgeText('designer.env.perDay', '/day');
+        daylightSubEl.hidden = false;
+      } else {
+        daylightSubEl.hidden = true;
+      }
+    }
+  } else {
+    setText('env-sunrise', '\u2014');
+    setText('env-sunset', '\u2014');
+    setText('env-daylight', '\u2014');
+    if (daylightSubEl) daylightSubEl.hidden = true;
+    setNightStart(false);
+    setSunMarker();
+  }
+
+  // Weather availability + demo strategy (docs/widget-readiness-demo-strategy.md):
+  // the weather plugin and the OpenWeather key must both be present for live
+  // weather. Caller-supplied data (RPC result / cache / home prefill) is
+  // authoritative and always renders live. Without live weather, the card
+  // renders the UNIFIED demo scenario (same source as every other weather
+  // surface — never a dead "—" shell and never fake "live" values), badged
+  // Demo with the setup notice. The old deterministic seasonal sample is
+  // the last-resort fallback when even the demo seam is unavailable.
+  var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+  // User request: mock/demo data must never count as "live" — the card
+  // shows the Demo badge + setup notice instead (the demo fallback is a
+  // single source of truth, but it is NOT live weather).
+  var hasReal = !!(wx && typeof wx.temp === 'number' && !wx.isDemo && !wx.demo);
+  // Real data only counts when it belongs to the SELECTED forecast
+  // location: a cached home forecast must never masquerade as a
+  // destination forecast (the freshness banner + empty strip say
+  // "No forecast yet" and point at Refresh instead).
+  var hasForLoc = tdEnvHasForecastFor(state, wx);
+  var weatherLive = tdWeatherLive() || (hasReal && hasForLoc);
+  // Demo fallback: prefer a demo payload already cached from the home
+  // pre-fill — but ONLY when it covers the SELECTED forecast location (a
+  // cached home-base demo must never masquerade as a destination forecast
+  // now that the loc-row dropdown works in demo mode). Otherwise resolve
+  // the scenario through the weather service for the selected location.
+  var wxDemo = null;
+  if (!hasReal && !weatherLive) {
+    wxDemo = (wx && typeof wx.temp === 'number' && tdEnvPayloadCoversSelected(state, wx))
+      ? wx : tdResolveDemoWeather();
+  }
+  // Deterministic day-of-year seed for the demo rain + seasonal fallback.
+  var demoDoy = 0;
+  if (prevDate) {
+    var _sd2 = new Date(prevDate);
+    if (!isNaN(_sd2.getTime())) {
+      var _d0 = new Date(_sd2.getFullYear(), 0, 0);
+      demoDoy = Math.floor((_sd2 - _d0) / 86400000);
+    }
+  }
+  // Unify the payload sources into one shape, then render EVERY field the
+  // weather service provides (user request): condition + icon, current
+  // temp + feels-like, min/max range, wind + direction, humidity, rain,
+  // UV, clouds — color-graded by value. Missing fields render an honest
+  // dash; demo/seasonal payloads fill everything deterministically.
+  var unify = function (src) {
+    var cur = (src && src.current && typeof src.current === 'object') ? src.current : src;
+    var main = (cur && cur.main && typeof cur.main === 'object') ? cur.main : cur;
+    var num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+    // feels-like arrives as a string ('34°C') from the RPC / as a number from
+    // the mock slot — parse both into a numeric °C.
+    var feelNum = function (v) {
+      if (v == null) return null;
+      if (typeof v === 'number' && isFinite(v)) return v;
+      var m = String(v).match(/[-+]?\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : null;
+    };
+    var temp = num(cur.temp != null ? cur.temp : main.temp);
+    return {
+      temp: temp,
+      feel: feelNum(cur.feel != null ? cur.feel : main.feels_like),
+      wind: num(cur.wind != null ? cur.wind : (cur.wind && cur.wind.speed)),
+      windDeg: num(cur.windDeg != null ? cur.windDeg : (cur.wind && cur.wind.deg)),
+      humidity: num(cur.humidity != null ? cur.humidity : main.humidity),
+      rain: num(cur.rain != null ? cur.rain : (main.pop != null ? main.pop * 100 : null)),
+      uvi: num(cur.uvi != null ? cur.uvi : (main.uvi != null ? main.uvi : null)),
+      clouds: num(cur.clouds != null ? cur.clouds : (cur.clouds && cur.clouds.all)),
+      condition: String(cur.condition || (cur.weather && cur.weather[0] && cur.weather[0].main) || ''),
+      icon: String(cur.thermalIcon || (cur.weather && cur.weather[0] && cur.weather[0].icon) || ''),
+    };
+  };
+  var wxAll = null;
+  if (hasReal && hasForLoc) wxAll = unify(wx);
+  else if (weatherLive) {
+    // Live mode but no forecast for the selected location yet — honest
+    // dashes while the "No forecast yet" banner + Refresh guide the user
+    // (never substitute the home/demo payload for the selected location).
+    wxAll = null;
+  } else if (wxDemo) wxAll = unify(wxDemo);
+  else if (sun && prevDate) {
+    // Deterministic seasonal sample (presentation only — never persisted,
+    // never sent to the server). sun being non-null guarantees the same
+    // preview date already parsed above, so no error handling is needed here.
+    var sd2 = new Date(prevDate);
+    var d0 = new Date(sd2.getFullYear(), 0, 0);
+    var doy = Math.floor((sd2 - d0) / 86400000);
+    var season = Math.sin((doy - 80) / 365 * 2 * Math.PI); // -1 winter … 1 summer
+    var demoAvg = Math.round(8 + season * 10);
+    wxAll = { temp: demoAvg, feel: null, wind: 6 + (doy % 14), windDeg: null,
+      humidity: 50 + (doy % 30), rain: doy % 19, uvi: Math.max(0, 4 + season * 5),
+      clouds: 20 + (doy % 60), condition: demoAvg >= 20 ? 'Clear' : 'Clouds', icon: '' };
+  }
+  var setGrad = function (bind, grad, color) {
+    var el = card.querySelector('[data-bind="' + bind + '"]');
+    if (el) {
+      el.setAttribute('data-grad', grad || '');
+      if (color) el.style.setProperty('--gx', color);
+    }
+  };
+  var tempColor = function (t) {
+    if (t <= 0) return '#7dd3fc';
+    if (t <= 10) return '#67e8f9';
+    if (t <= 20) return '#6ee7b7';
+    if (t <= 28) return '#fcd34d';
+    return '#f87171';
+  };
+  var windColor = function (w) {
+    if (w < 12) return '#6ee7b7';
+    if (w < 25) return '#fcd34d';
+    if (w < 40) return '#fb923c';
+    return '#f87171';
+  };
+  var rainColor = function (r) {
+    if (r <= 0) return '#93c5fd';
+    if (r < 5) return '#60a5fa';
+    if (r < 15) return '#38bdf8';
+    return '#2563eb';
+  };
+  var uviColor = function (u) {
+    if (u < 3) return '#6ee7b7';
+    if (u < 6) return '#fcd34d';
+    if (u < 8) return '#fb923c';
+    return '#f87171';
+  };
+  var na = tdI18nText('designer.env.rain.na', 'n/a');
+  if (wxAll && wxAll.temp !== null) {
+    var hi2 = Math.round(wxAll.temp + 5);
+    var lo2 = Math.round(wxAll.temp - 8);
+    var condTxt = wxAll.condition;
+    if (condTxt) {
+      setText('env-cond', condTxt);
+      setText('env-cond-ico', wxAll.icon || (condTxt === 'Rain' ? '🌧️'
+        : (condTxt === 'Snow' ? '🌨️' : (condTxt === 'Thunderstorm' ? '⛈️'
+        : (condTxt === 'Clouds' ? '☁️' : '☀️')))));
+    }
+    setText('env-temp-now', Math.round(wxAll.temp) + '°C');
+    setText('env-temp', lo2 + '°–' + hi2 + '°C');
+    setText('env-feel', wxAll.feel !== null
+      ? tdI18nText('designer.env.feel', 'feels like') + ' ' + Math.round(wxAll.feel) + '°C'
+      : '');
+    setText('env-wind', wxAll.wind !== null
+      ? Math.round(wxAll.wind) + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
+      : '\u2014');
+    setText('env-humidity', wxAll.humidity !== null ? Math.round(wxAll.humidity) + '%' : '\u2014');
+    setText('env-rain', wxAll.rain !== null
+      ? Math.round(wxAll.rain) + ' mm'
+      : na);
+    setText('env-uvi', wxAll.uvi !== null ? Math.round(wxAll.uvi) : '\u2014');
+    setText('env-clouds', wxAll.clouds !== null ? Math.round(wxAll.clouds) + '%' : '\u2014');
+    setGrad('env-temp', 'temp', tempColor(wxAll.temp));
+    setGrad('env-wind', 'wind', wxAll.wind !== null ? windColor(wxAll.wind) : null);
+    setGrad('env-rain', 'rain', wxAll.rain !== null ? rainColor(wxAll.rain) : null);
+    setGrad('env-uvi', 'uvi', wxAll.uvi !== null ? uviColor(wxAll.uvi) : null);
+    setGrad('env-humidity', 'hum', wxAll.humidity !== null ? (wxAll.humidity > 80 ? '#38bdf8' : '#7dd3fc') : null);
+    setGrad('env-clouds', 'cld', wxAll.clouds !== null ? (wxAll.clouds > 60 ? '#cbd5e1' : '#94a3b8') : null);
+  } else {
+    // No data — honest dashes everywhere.
+    setText('env-temp-now', '\u2014');
+    setText('env-temp', '\u2014');
+    setText('env-wind', '\u2014');
+    setText('env-rain', '\u2014');
+    setText('env-feel', '');
+    setText('env-humidity', '\u2014');
+    setText('env-uvi', '\u2014');
+    setText('env-clouds', '\u2014');
+    setText('env-cond', '');
+    setText('env-cond-ico', '🌡️');
+    setGrad('env-temp', '', null); setGrad('env-wind', '', null);
+    setGrad('env-rain', '', null); setGrad('env-uvi', '', null);
+    setGrad('env-humidity', '', null); setGrad('env-clouds', '', null);
+  }
+  // Weather grid visibility: show when we have real weather data for the
+  // selected location or demo data.
+  var weatherGrid = card.querySelector('#td-env-weather-grid');
+  var showWeather = (hasReal && hasForLoc) || wxDemo || (sun && prevDate);
+  if (weatherGrid) weatherGrid.hidden = !showWeather;
+
+  // Demo vs live chrome: tint the card so demo data reads as a preview
+  // (the badge/notice were removed per user request; the tiles carry their
+  // own color grading).
+  card.classList.toggle('td-env-demo', !weatherLive);
+  // Fade-in data rows when real weather for the selected location arrives.
+  card.classList.toggle('td-env-loaded', hasReal && hasForLoc);
+
+  // v2: day strip, best times, freshness, demo badge, location selector,
+  // risks, refresh.
+  tdEnvRenderDayStrip(card, state);
+  tdEnvRenderBestTimes(card, state, sun, canvasEl);
+  tdEnvRenderFreshness(card, state, wx);
+  tdEnvRenderDemoBadge(card);
+  tdEnvRenderLocationSelector(card, state);
+  tdEnvRenderRisks(card, state);
+  tdWireEnvRefresh(card);
+};
+
+globalThis.tdRefreshInspector = function tdRefreshInspector(canvasEl) {
+  if (!canvasEl) return;
+  // The inspector DOM lives in #shell-inspector, not the canvas.
+  var inspRoot = (typeof document !== 'undefined') ? document.getElementById('shell-inspector') : null;
+  if (!inspRoot) return;
+  var state = tdGetState();
+
+  // ── Trip Summary ──────────────────────────────────────────────────
+  var filled = {
+    origin: !!state.origin,
+    destination: !!state.destination,
+    activity: !!state.activity,
+    crew: !!state.crew,
+    startDate: !!state.startDate && !tdWhenStartIsPast(state),
+    durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
+    forecastSource: !!state.forecastSource,
+  };
+
+  // Trip Summary — refresh every row on the inspector-side root (using
+  // the 'insp-sum-' prefix that SUMMARY_TEMPLATE uses for its data-bind
+  // selectors). The canvas-side mirror is updated separately via
+  // tdRefreshInspector — called from the same debounced
+  // path AND on mount, so it works in test sandboxes where the
+  // inspector slot isn't mounted.
+  if (inspRoot) {
+    tdRefreshTripSummary(inspRoot, state);
+  }
+
+  // NOTE: canvas-side mirror is NOT called here because this function
+  // bails out early when inspRoot is null (sandbox/early-boot case).
+  // The mirror is fired from tdScheduleInspectorRefresh + globalMount*
+  // directly via tdRefreshCanvasSummary so it runs even when the
+  // inspector slot is absent.
+
+  // ── Map Preview ───────────────────────────────────────────────────
+  var mapPill = inspRoot.querySelector('[data-bind="insp-map-pill"]');
+  var mapPin = inspRoot.querySelector('.map-pin');
+  var mapCoords = inspRoot.querySelector('[data-bind="insp-map-coords"]');
+  var mapZoom = inspRoot.querySelector('[data-bind="insp-map-zoom"]');
+  if (state.origin) {
+    if (mapPill) mapPill.textContent = '📍 ' + state.origin.substring(0, 18);
+    if (mapPin) mapPin.style.display = 'flex';
+    if (mapCoords) mapCoords.textContent = state.origin;
+    if (mapZoom) mapZoom.textContent = 'Start point pinned';
+  } else {
+    if (mapPill) mapPill.textContent = '⏳ No origin';
+    if (mapPin) mapPin.style.display = 'none';
+    if (mapCoords) mapCoords.textContent = '—';
+    if (mapZoom) mapZoom.textContent = 'Set an origin to pin the map';
+  }
+  // T.8/T.9: init real Leaflet map when origin has coordinates.
+  tdTryInitLeafletMap(inspRoot, state);
+
+  // ── Forecast Glance ───────────────────────────────────────────────
+  var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
+  if (state.forecastSource === 'live') {
+    if (fcSource) fcSource.textContent = 'Live · OpenWeather';
+    // P5.5: show pseudo-random instantly (no flicker), then replace with
+    // real weather from the server RPC when the Promise resolves.
+    tdInspSetFakeForecast(inspRoot, state);
+    tdFetchRealForecast(inspRoot, state);
+  } else if (state.forecastSource === 'mock') {
+    if (fcSource) fcSource.textContent = 'Mock · Simulator';
+    tdInspSetFakeForecast(inspRoot, state);
+  } else {
+    if (fcSource) fcSource.textContent = 'No source selected';
+    tdInspClearForecast(inspRoot);
+  }
+  // Forecast hint — use i18n if available, else fallback English.
+  var fcHint = inspRoot.querySelector('[data-bind="insp-fc-hint"]');
+  if (fcHint) {
+    var days = (typeof state.durationDays === 'number') ? state.durationDays : 0;
+    var hintKey = state.forecastSource ? 'designer.insp.forecast.hint' : 'designer.insp.forecast.hintNoSource';
+    fcHint.textContent = tdResolveBadgeText(hintKey, state.forecastSource
+      ? 'Context preview: based on your ' + days + '-day trip. Full forecast at CREATE TRIP.'
+      : 'Select a forecast source to see estimated conditions.');
+  }
+
+  // ── Est. Carry Weight ─────────────────────────────────────────────
+  tdInspRefreshWeight(inspRoot, state);
+};
+
+globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
+  if (!rootEl || !state) return;
+  var filled = {
+    origin: !!state.origin,
+    destination: !!state.destination,
+    activity: !!state.activity,
+    crew: !!state.crew,
+    startDate: !!state.startDate && !tdWhenStartIsPast(state),
+    durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
+    forecastSource: !!state.forecastSource,
+  };
+  function fmtTripName() {
+    return state.tripName || '';
+  }
+
+  function fmtActivity() {
+    if (!state.activity) return '';
+    // Custom activity uses the user-typed name as the label (NOT
+    // 'Custom' title-cased). Falls back to a generic label if blank.
+    var label;
+    if (state.activity === 'custom') {
+      var cn = (state.customActivityName || '').trim();
+      label = cn || 'Custom activity';
+    } else {
+      // Title-case the activity so 'hike' reads as 'Hike' (the underlying
+      // state value matches what MissionPlanner accepts — case doesn't
+      // matter there, so this is purely a presentation detail).
+      label = state.activity.charAt(0).toUpperCase() + state.activity.slice(1);
+    }
+    return state.intensity
+      ? label + ' · ' + state.intensity.charAt(0).toUpperCase() + state.intensity.slice(1)
+      : label;
+  }
+  function fmtDuration() {
+    if (!filled.durationDays) return '';
+    var days = state.durationDays;
+    return tdFormatDuration(days) + ' · ' + tdDurationLabel(days);
+  }
+  function fmtForecast() {
+    if (!state.forecastSource) return '';
+    return state.forecastSource === 'live'
+      ? tdResolveBadgeText('designer.insp.forecast.sourceLive', 'Live · OpenWeather')
+      : tdResolveBadgeText('designer.insp.forecast.sourceMock', 'Mock · Simulator');
+  }
+  function fmtStart() {
+    return state.startDate ? tdFormatDate(state.startDate) : '';
+  }
+  // Field list — order matches the SUMMARY_TEMPLATE rows so the row order
+  // on both surfaces is identical. Filter out fields whose plugin is
+  // disabled so hidden sections don't count as incomplete.
+  var hiddenFields = [];
+  if (!tdIsPluginEnabled('activities')) hiddenFields.push('activity');
+  if (!tdIsPluginEnabled('adventureTeam')) hiddenFields.push('crew');
+  function fmtDistance() {
+    // Prefer the user-set distance from the Details section over Haversine.
+    if (typeof state.distance === 'number' && state.distance > 0) {
+      return state.distance + ' km';
+    }
+    var originLat = state.originLat;
+    var originLon = state.originLon;
+    var destLat = state.destinationLat;
+    var destLon = state.destinationLon;
+    if (typeof originLat !== 'number' || typeof originLon !== 'number'
+        || typeof destLat !== 'number' || typeof destLon !== 'number') {
+      // Try originObj / destinationObj first (set when place names are resolved).
+      if (typeof originLat !== 'number') {
+        var originObj = state.originObj;
+        if (originObj && typeof originObj.lat === 'number' && typeof originObj.lon === 'number') {
+          originLat = originObj.lat;
+          originLon = originObj.lon;
+        }
+      }
+      if (typeof destLat !== 'number') {
+        var destObj = state.destinationObj;
+        if (destObj && typeof destObj.lat === 'number' && typeof destObj.lon === 'number') {
+          destLat = destObj.lat;
+          destLon = destObj.lon;
+        }
+      }
+      // Fallback: parse from raw coordinate strings.
+      if (typeof originLat !== 'number' && state.origin && typeof state.origin === 'string') {
+        var om = state.origin.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+        if (om) { originLat = parseFloat(om[1]); originLon = parseFloat(om[2]); }
+      }
+      if (typeof destLat !== 'number' && state.destination && typeof state.destination === 'string') {
+        var dm = state.destination.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+        if (dm) { destLat = parseFloat(dm[1]); destLon = parseFloat(dm[2]); }
+      }
+    }
+    if (typeof originLat !== 'number' || typeof originLon !== 'number'
+        || typeof destLat !== 'number' || typeof destLon !== 'number') {
+      return '';
+    }
+    var distKm = tdComputeHaversineDistance(originLat, originLon, destLat, destLon);
+    // Route: include extra destinations for cumulative distance.
+    var extraStops = state.destinations;
+    if (extraStops && extraStops.length > 0) {
+      var prevLat = destLat;
+      var prevLon = destLon;
+      for (var di = 0; di < extraStops.length; di++) {
+        var stopMatch = extraStops[di] && typeof extraStops[di] === 'string'
+          ? extraStops[di].match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/) : null;
+        if (stopMatch) {
+          var sLat = parseFloat(stopMatch[1]);
+          var sLon = parseFloat(stopMatch[2]);
+          distKm += tdComputeHaversineDistance(prevLat, prevLon, sLat, sLon);
+          prevLat = sLat;
+          prevLon = sLon;
+        }
+      }
+    }
+    if (distKm < 1) return (distKm * 1000).toFixed(0) + ' m';
+    return distKm.toFixed(1) + ' km';
+  }
+  var fields = [
+    // Canonical origin label (user request): raw coords never appear —
+    // the user's own home start point reads "My Location".
+    { key: 'origin',      val: tdOriginLabel(state), optional: false },
+    { key: 'destination', val: state.destination || '',            optional: true  },
+    { key: 'tripName',    val: state.tripName || '',               optional: true  },
+    { key: 'distance',    val: fmtDistance(),                      optional: true  },
+    { key: 'activity',    val: fmtActivity(),                      optional: false },
+    { key: 'crew',        val: state.crew
+                             ? (state.crew.charAt(0).toUpperCase() + state.crew.slice(1))
+                             : '',                                  optional: false },
+    { key: 'start',       val: fmtStart(),                         optional: false, past: tdWhenStartIsPast(state) },
+    { key: 'duration',    val: fmtDuration(),                      optional: false },
+    { key: 'forecast',    val: fmtForecast(),                      optional: false },
+  ];
+  var prefix = 'insp-sum-';
+  for (var i = 0; i < fields.length; i++) {
+    var field = fields[i];
+    if (hiddenFields.indexOf(field.key) !== -1) {
+      var hiddenEl = rootEl.querySelector('[data-bind="' + prefix + field.key + '"]');
+      if (hiddenEl && hiddenEl.parentNode) hiddenEl.parentNode.style.display = 'none';
+      continue;
+    }
+    var el = rootEl.querySelector('[data-bind="' + prefix + field.key + '"]');
+    if (!el) continue; // root might not host this surface — silently skip
+    if (el.parentNode) el.parentNode.style.display = '';
+    var parent = (el.parentNode && el.parentNode.classList) ? el.parentNode : null;
+    if (parent) {
+      parent.classList.remove('complete', 'incomplete', 'past-start');
+      var isComplete = !!field.val;
+      parent.classList.add(isComplete ? 'complete' : 'incomplete');
+      // User request: a start date in the past turns the summary row red
+      // with a distinct '⏰ In the past' status + fix button.
+      if (field.past) {
+        parent.classList.add('past-start');
+      }
+    }
+    var text = field.val;
+    // Start date in the past: show '⏰ In the past' + fix button
+    if (field.key === 'start' && field.past && field.val) {
+      el.innerHTML = '\u23F0 In the past <button type="button" class="td-when-fix-btn" id="td-when-fix-past" title="Set start to now">Fix</button>';
+      continue;
+    }
+    if (field.optional && !text) text = tdResolveBadgeText('designer.insp.summary.optional', 'Optional');
+    else if (!text)             text = tdResolveBadgeText('designer.insp.summary.pending',  'Pending');
+    // Crew row — show a mini avatar preview of the people coming on the
+    // trip instead of raw member ids like "__self__" or "alex,sam".
+    // 'solo' is a trip mode (not a member id) so it keeps the text label.
+    if (field.key === 'crew' && field.val && String(field.val).trim().toLowerCase() !== 'solo') {
+      var crewStack = tdCrewAvatarStackHtml(state);
+      if (crewStack) {
+        el.innerHTML = crewStack;
+        continue;
+      }
+    }
+    el.textContent = text;
+  }
+  // Wire the 'Fix' button on the start-in-past summary row. Single
+  // canonical path: tdFixPastStart updates the state store, persists the
+  // draft and refreshes every surface (the old inline body only mutated
+  // the in-memory proxy + toasted — the trip was never really fixed).
+  try {
+    var fixBtn = rootEl.querySelector('#td-when-fix-past');
+    if (fixBtn && !fixBtn.__wired) {
+      fixBtn.__wired = true;
+      fixBtn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
+          window.tdFixPastStart(rootEl);
+        }
+      });
+    }
+  } catch (_) {}
+  // Counter pill at the top of the summary card.
+  var done = tdRequiredComplete(state);
+  var totalReq = tdGetActiveRequiredFields().length;
+  var allFilled = done >= totalReq;
+  var counterEl = rootEl.querySelector('[data-bind="insp-summary-counter"]');
+  if (counterEl) {
+    counterEl.textContent = allFilled ? (done + '/' + totalReq + " REQ'D · 1 OPTIONAL") : (done + '/' + totalReq + ' required');
+  }
+  // A2 of the preset-first flow: the whole summary card gets the green
+  // border + ✓ check treatment once every required field is set. Also
+  // toggled synchronously from tdRefreshCompletion for the canvas-side
+  // card; this covers whichever root is refreshed (canvas or inspector).
+  var summaryCard = rootEl.querySelector('.td-summary-card');
+  if (summaryCard && summaryCard.classList) summaryCard.classList.toggle('td-summary-complete', allFilled);
+};
+
+globalThis.tdMarkPreviewTappable = function tdMarkPreviewTappable(mapContainer, lat, lon, destCoords) {
+  if (!mapContainer) return;
+  mapContainer._tdPreviewMap = { lat: lat, lon: lon, dest: destCoords || null };
+  // Only the CANVAS host wires the tap handler (tdWireRouteBar). Marking the
+  // inspector-side preview tappable too would give it a pointer cursor +
+  // keyboard focus with no action — so the affordance stays canvas-only.
+  var isCanvasHost = typeof mapContainer.closest === 'function'
+    ? !!mapContainer.closest('#td-canvas-map-card')
+    : false;
+  if (!isCanvasHost) return;
+  mapContainer.setAttribute('data-tappable', 'true');
+  mapContainer.setAttribute('role', 'button');
+  mapContainer.setAttribute('tabindex', '0');
+  mapContainer.setAttribute('aria-label', 'Open map fullscreen');
+};

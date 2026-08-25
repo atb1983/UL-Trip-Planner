@@ -1,0 +1,499 @@
+/* renderers.mjs — TripDesigner helper functions (decomposed from monolith).
+ * Shared state lives in ./state.mjs (globalThis). Functions are attached to
+ * globalThis so bare calls resolve in real ES modules.
+ */
+globalThis.tdCrewAvatarStackHtml = function tdCrewAvatarStackHtml(state) {
+  if (!state || !state.crew) return '';
+  var selected = [];
+  String(state.crew).split(',').forEach(function (id) {
+    if (id && id.trim()) selected.push(id.trim());
+  });
+  if (!selected.length) return '';
+  var members = tdReadCrewMembers();
+  var byId = {};
+  for (var i = 0; i < members.length; i++) byId[_tdMemberId(members[i])] = members[i];
+  var MAX_SHOWN = 5;
+  var shown = selected.slice(0, MAX_SHOWN);
+  var extra = selected.length - shown.length;
+  var labelNames = [];
+  for (var k = 0; k < selected.length; k++) {
+    var mk = byId[selected[k]] || {};
+    labelNames.push(mk.name || selected[k]);
+  }
+  var html = '<span class="td-crew-stack" role="img" aria-label="' + _tdEsc(labelNames.join(', ')) + '">';
+  for (var j = 0; j < shown.length; j++) {
+    var m = byId[shown[j]] || {};
+    var name = m.name || shown[j];
+    var emoji = m.emoji || (m.name ? String(m.name).charAt(0).toUpperCase() : '?');
+    var bg = _tdSafeBg(m.bg);
+    var img = (m.imgUrl && typeof m.imgUrl === 'string' && m.imgUrl.trim()) ? m.imgUrl.trim() : '';
+    var style;
+    var content;
+    if (img) {
+      // Strip quotes/parens/backslash so the URL can't escape the shorthand.
+      var safeUrl = img.replace(/["'()\\]/g, '');
+      style = 'background-image:url(' + safeUrl + ');background-size:cover;background-position:center';
+      content = '';
+    } else if (bg) {
+      style = 'background:' + bg;
+      content = _tdEsc(emoji);
+    } else {
+      style = 'background:linear-gradient(135deg, var(--td-accent, #06b6d4) 0%, var(--td-accent-blue, #3b82f6) 100%)';
+      content = _tdEsc(emoji);
+    }
+    html += '<span class="td-crew-mini" style="' + style + '" title="' + _tdEsc(name) + '">' + content + '</span>';
+  }
+  if (extra > 0) {
+    html += '<span class="td-crew-mini td-crew-more" title="' + selected.length + ' ' + _tdEsc(tdResolveBadgeText('designer.insp.summary.crew', 'Crew')) + '">+' + extra + '</span>';
+  }
+  html += '</span>';
+  return html;
+};
+
+globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
+  const container = canvasEl.querySelector('#td-crew-members-list');
+  if (!container) return;
+  // Reset renders crew with NO selection (opts.noAutoSeed): the blank-slate
+  // contract must not quietly re-select the first explorer on reset.
+  var noAutoSeed = !!(opts && opts.noAutoSeed);
+
+  var members = tdReadCrewMembers();
+
+  // Dedupe the self-entry: ModalsController seeds crew_explorers_list with
+  // the user under the real per-user id, while CrewPanel also inserts the
+  // user as memberId '__self__'. Both are the same person (same name), so
+  // the list would show them twice. Prefer the real entry over the
+  // placeholder regardless of order — a placeholder is only kept when no
+  // real entry shares its name.
+  var realByName = {};  // name → first real entry (wins over placeholders)
+  var keepIdx = {};     // name → index of the single entry to keep
+  var keepIsPh = {};    // name → true when the kept entry is a placeholder
+  var drop = {};        // index → true for entries to remove
+  for (var di = 0; di < members.length; di++) {
+    var dm = members[di];
+    var dnm = (dm.name || '').trim();
+    if (!dnm) continue;
+    var isPh = dm.id === 'explorer_0' || dm.memberId === 'explorer_0' || dm.id === '__self__' || dm.memberId === '__self__';
+    if (isPh) {
+      if (realByName[dnm] || keepIsPh[dnm]) { drop[di] = true; continue; }
+      keepIdx[dnm] = di;
+      keepIsPh[dnm] = true;
+      continue;
+    }
+    // Real entry: wins over any placeholder with the same name.
+    if (realByName[dnm]) { drop[di] = true; continue; }
+    if (keepIsPh[dnm]) drop[keepIdx[dnm]] = true; // replace the placeholder
+    realByName[dnm] = dm;
+    keepIdx[dnm] = di;
+    keepIsPh[dnm] = false;
+  }
+  members = members.filter(function (m, i) {
+    return !drop[i];
+  });
+
+  const state = tdGetState();
+  const selectedIds = new Set();
+  if (state.crew && state.crew.trim()) {
+    state.crew.split(',').forEach(function (id) {
+      if (id.trim()) selectedIds.add(id.trim());
+    });
+  } else if (!state.crew && members[0] && !noAutoSeed) {
+    // First mount: seed with the first member — unless the trip is a solo
+    // trip (crew='solo'), which is a mode, not a member id. Reset skips this
+    // so the Who section starts truly blank.
+    var firstId = _tdMemberId(members[0]);
+    selectedIds.add(firstId);
+    state.crew = firstId;
+  }
+
+  var html = '';
+  var fallbackBg = 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)';
+  for (var i = 0; i < members.length; i++) {
+    var m = members[i];
+    var id = _tdMemberId(m);
+    var isSelected = selectedIds.has(id);
+    var bg = _tdSafeBg(m.bg) || fallbackBg;
+    var weight = m.weight || 70;
+    var emoji = m.emoji || (m.name ? m.name.charAt(0).toUpperCase() : '?');
+    var safeName = _tdEsc(m.name);
+    var safeId = _tdEsc(id);
+    var label = _tdEsc(m.name + ' - ' + weight + 'kg');
+
+    html += '<div class="crew-member ' + (isSelected ? 'selected' : '') + '" role="button" aria-pressed="' + (isSelected ? 'true' : 'false') + '" tabindex="0" data-id="' + safeId + '" aria-label="' + label + '">'
+      + '<div class="avatar" style="background: ' + bg + ';">' + emoji + '</div>'
+      + '<div class="name">' + safeName + '</div>'
+      + '<div class="weight">' + weight + 'kg</div>'
+      + (isSelected ? '<div class="check">✓</div>' : '')
+      + '</div>';
+  }
+  html += '<div class="crew-member crew-add" role="button" aria-pressed="false" tabindex="0" aria-label="Add person or pet companion" id="td-add-crew-member">'
+    + '<div class="avatar">+</div>'
+    + '<div class="name">Add</div>'
+    + '</div>';
+
+  container.innerHTML = html;
+
+  // Update badge
+  const badge = canvasEl.querySelector('[data-badge="who"]');
+  if (badge) {
+    badge.textContent = '✓ ' + selectedIds.size + ' selected';
+    badge.classList.toggle('complete', selectedIds.size > 0);
+  }
+
+  // Wire avatar click handlers
+  members.forEach(function (m) {
+    const memberId = _tdMemberId(m);
+    const el = canvasEl.querySelector('[data-id="' + memberId + '"]');
+    if (el && typeof el.addEventListener === 'function') {
+      el.addEventListener('click', function () {
+        if (selectedIds.has(memberId) && selectedIds.size === 1) {
+          // At least one adventurer must stay in the crew (user request):
+          // the last selected member cannot be deselected. A brief shake
+          // on the avatar + a hint-line note announce the refusal — no
+          // toast, no dialog (aria-live on the hint line announces it).
+          if (el.classList) {
+            el.classList.add('crew-keep-one');
+            clearTimeout(el._tdKeepOneTimer);
+            el._tdKeepOneTimer = setTimeout(function () {
+              if (el.classList) el.classList.remove('crew-keep-one');
+            }, 600);
+          }
+          tdFlashCrewKeepOneNote(canvasEl);
+          return;
+        }
+        if (selectedIds.has(memberId)) {
+          selectedIds.delete(memberId);
+        } else {
+          selectedIds.add(memberId);
+        }
+        state.crew = Array.from(selectedIds).join(',');
+        tdRenderCrewMembers(canvasEl);
+        tdRefreshCompletion(canvasEl, state);
+        tdScheduleInspectorRefresh(canvasEl);
+      });
+    }
+  });
+
+  const addBtn = canvasEl.querySelector('#td-add-crew-member');
+  if (addBtn && typeof addBtn.addEventListener === 'function') {
+    addBtn.addEventListener('click', function () {
+      // Reuse the Crew panel's full add-member form (role, image, pet size,
+      // notes) so both surfaces write the same member shape to the same
+      // stores. On save, refresh the picker + state and select the member.
+      if (typeof window !== 'undefined' && typeof window.globalOpenCrewMemberEditor === 'function') {
+        window.globalOpenCrewMemberEditor('explorer', {
+          onSaved: function (saved) {
+            if (!saved) return;
+            var st2 = tdGetState();
+            var ids2 = new Set();
+            if (st2.crew) {
+              st2.crew.split(',').forEach(function (sid) { if (sid.trim()) ids2.add(sid.trim()); });
+            }
+            ids2.add(_tdMemberId(saved));
+            st2.crew = Array.from(ids2).join(',');
+            if (canvasEl) {
+              tdRenderCrewMembers(canvasEl);
+              tdRefreshCompletion(canvasEl, st2);
+              tdScheduleInspectorRefresh(canvasEl);
+            }
+          }
+        });
+        return;
+      }
+      // No shared editor (isolated/legacy context) — nothing to open.
+    });
+  }
+};
+
+globalThis.tdEscapeHtml = function tdEscapeHtml(str) {
+  if (typeof str !== 'string') return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+};
+
+globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
+  var strip = card.querySelector('#td-env-day-strip');
+  if (!strip) return;
+  // The chip tap re-renders THIS card (not the document's #td-canvas-env,
+  // which may be a different instance when the same preview is mounted on
+  // another surface via window.ConditionsPreview).
+  var previewCard = card;
+  if (!state.startDate || !state.durationDays) { strip.hidden = true; return; }
+  var days = Math.max(1, Math.ceil((typeof state.durationDays === 'number' ? state.durationDays : 0.1)));
+  // Multi-day only: a 1-day trip has nothing to select between.
+  if (days < 2) { strip.hidden = true; return; }
+  var start = new Date(state.startDate);
+  if (isNaN(start.getTime())) { strip.hidden = true; return; }
+  strip.hidden = false;
+  var previewDay = (tdEnvPreviewDate(state) || state.startDate).slice(0, 10);
+  strip.innerHTML = '';
+  for (var i = 0; i < days; i++) {
+    var d = new Date(start.getTime() + i * 86400000);
+    var dateStr = tdFormatDateToISO(d);
+    var chip = document.createElement('button');
+    chip.type = 'button';
+    // Compare on the date part only (dateStr is a full YYYY-MM-DDTHH:mm
+    // datetime, previewDay is the trip's day).
+    chip.className = 'td-env-day-chip' + (dateStr.slice(0, 10) === previewDay ? ' active' : '');
+    chip.setAttribute('data-date', dateStr);
+    chip.setAttribute('aria-label', TD_ENV_DAY_NAMES[d.getDay()] + ' ' + d.getDate());
+    var nameSpan = document.createElement('span');
+    nameSpan.className = 'td-env-day-name';
+    nameSpan.textContent = TD_ENV_DAY_NAMES[d.getDay()];
+    var numSpan = document.createElement('span');
+    numSpan.className = 'td-env-day-num';
+    numSpan.textContent = d.getDate();
+    chip.appendChild(nameSpan);
+    chip.appendChild(numSpan);
+    (function (chipEl, dayStr) {
+      chipEl.addEventListener('click', function () {
+        // Preview-only: switch the conditions to that day without touching
+        // the trip's real start date (user request). The chip that matches
+        // the preview day carries .active on the next render.
+        globalThis._tdEnvPreviewDay = dayStr;
+        var s = tdGetState();
+        tdRefreshEnvironmentPreview(null, s, previewCard);
+      });
+    })(chip, dateStr);
+    strip.appendChild(chip);
+  }
+};
+
+globalThis.tdEnvRenderDemoBadge = function tdEnvRenderDemoBadge(card) {
+  if (!card || typeof card.querySelector !== 'function') return;
+  var slot = card.querySelector('#td-env-demo-badge');
+  if (!slot) return;
+  var isDemo = !tdWeatherLive();
+  if (!isDemo) { slot.hidden = true; slot.innerHTML = ''; return; }
+  var badgeKey = '';
+  try {
+    var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+    if (PKA && typeof PKA.computeStatus === 'function') {
+      var st = PKA.computeStatus('weather');
+      badgeKey = st && st.keyName ? String(st.keyName) : '';
+    }
+  } catch (_) { /* best-effort badge key */ }
+  var title = 'Weather API key required for live data — showing demo data. Click to manage API keys'
+    + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+  slot.innerHTML = '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"'
+    + ' aria-label="' + tdI18nText('designer.env.demo.badgeAria', 'Demo data — add API key') + '"'
+    + ' title="' + title + '">'
+    + '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> '
+    + tdI18nText('designer.env.demo.badge', 'Demo data')
+    + '</span>';
+  slot.hidden = false;
+};
+
+globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx) {
+  // The freshness banner merged with the location selector into ONE bar
+  // (user request): the state classes now land on the merged #td-env-loc-row
+  // element (the legacy #td-env-fresh ID is retired with the old banner).
+  var fresh = card.querySelector('#td-env-loc-row');
+  if (!fresh) return;
+  var textEl = card.querySelector('[data-bind="env-fresh-text"]');
+  var badge = card.querySelector('#td-env-stale-badge');
+  if (!state.origin || !state.startDate) {
+    fresh.hidden = true;
+    if (badge) badge.hidden = true;
+    return;
+  }
+  // The freshness banner is shown in every mode (live cached/stale, demo,
+  // seasonal) — the mockup renders it for all three scenarios. The state
+  // class drives the green/amber look.
+  fresh.hidden = false;
+  var stateKey = tdEnvFreshState(state, wx);
+  var loc = tdEnvSelectedLocLabel(state) || state.origin || '';
+  var when = '';
+  if (wx && wx._fetchedAt) {
+    var age = Date.now() - wx._fetchedAt;
+    if (age < 600000) when = tdI18nText('designer.env.fresh.updatedJustNow', 'Updated just now');
+    else if (age < 3600000) {
+      var mins = Math.floor(age / 60000);
+      when = tdI18nText('designer.env.fresh.updatedMin', 'Updated ' + mins + ' min ago').replace('{n}', String(mins));
+    } else {
+      var hrs = Math.floor(age / 3600000);
+      when = tdI18nText('designer.env.fresh.updatedH', 'Updated ' + hrs + 'h ago').replace('{n}', String(hrs));
+    }
+  }
+  var tempStr = '';
+  var hasForLoc = tdEnvHasForecastFor(state, wx);
+  if (hasForLoc && typeof wx.temp === 'number') {
+    var hi = Math.round(wx.temp + 5);
+    var lo = Math.round(wx.temp - 8);
+    tempStr = lo + '°–' + hi + '°C';
+  }
+  var isDemoPayload = !!(wx && (wx.isDemo || wx.demo));
+  var label = '';
+  if (isDemoPayload) {
+    // Demo mode (no API key / weather plugin off): the refresh button is
+    // hidden (nothing to refetch) — label the demo scenario explicitly so
+    // the bar never reads as a live cache. Keep the state tint (demo
+    // payloads age like live ones), just own the copy.
+    label = tdI18nText('designer.env.fresh.demo', 'Demo forecast');
+  } else if (stateKey === 'cached') label = tdI18nText('designer.env.fresh.cached', 'Cached');
+  else if (stateKey === 'stale') label = tdI18nText('designer.env.fresh.stale', 'Stale');
+  else label = tdI18nText('designer.env.fresh.noForecast', 'No forecast yet');
+  fresh.className = 'td-env-fresh ' + (stateKey === 'cached' ? 'cached' : 'stale');
+  // Header Stale badge (mockup: ic demo → stale chip): shown only while the
+  // payload is genuinely stale, hidden for cached / no-forecast.
+  if (badge) {
+    badge.hidden = stateKey !== 'stale';
+    badge.textContent = tdI18nText('designer.env.stale.badge', 'Stale');
+  }
+  if (textEl) textEl.textContent = [label, loc, when, tempStr].filter(Boolean).join(' · ');
+};
+
+globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun, canvasEl) {
+  // Thread the canvas root onto the card so the pill tap handlers can run
+  // the full post-apply refresh chain (tdApplyStartISO) on it. Resolved
+  // here (once per render) rather than in the handler so re-renders keep
+  // the freshest reference.
+  if (card && canvasEl) card.canvasRoot = canvasEl;
+  else if (card && typeof document !== 'undefined' && document.getElementById) {
+    try {
+      card.canvasRoot = document.getElementById('shell-canvas')
+        || document.getElementById('td-canvas') || null;
+    } catch (_) {}
+  }
+  var actions = card.querySelector('#td-env-actions');
+  if (!actions) return;
+  if (!sun || !state.startDate) { actions.hidden = true; return; }
+  actions.hidden = false;
+  var fmt = function (mins) {
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  };
+  // User request: the pills mirror the 🛡️ Recommended WHEN chips — the
+  // safest start (tdRecommendedStartInfo) and the safest return
+  // (start + recommended duration). Falls back to the sun-based best
+  // times when no recommendation resolves (defensive; the recommendation
+  // engine is sun-driven so it normally always resolves).
+  var departIso = null, arriveIso = null;
+  try {
+    var recStart = tdRecommendedStartInfo(state);
+    if (recStart && recStart.iso) {
+      var recDate = new Date(recStart.iso);
+      if (!isNaN(recDate.getTime())) departIso = recStart.iso;
+    }
+    var recDur = tdRecommendedDurationInfo(state);
+    if (departIso && recDur && typeof recDur.days === 'number' && recDur.days > 0) {
+      var ret = new Date(new Date(departIso).getTime() + recDur.days * 86400000);
+      if (!isNaN(ret.getTime())) arriveIso = tdFormatDateToISO(ret);
+    }
+  } catch (_) { /* fall through to sun best times */ }
+  var best = tdEnvComputeBestTimes(sun, state);
+  if (!best) { actions.hidden = true; return; }
+  var departLabel = best.depart, arriveLabel = best.arrive;
+  var departApply = null, arriveApply = null;
+  if (departIso) {
+    var dd = new Date(departIso);
+    departLabel = fmt(dd.getHours() * 60 + dd.getMinutes());
+    departApply = departIso;
+  }
+  if (arriveIso) {
+    var ad = new Date(arriveIso);
+    arriveLabel = fmt(ad.getHours() * 60 + ad.getMinutes());
+    arriveApply = arriveIso;
+  }
+  // Day context: when the recommended window lands on a later calendar day
+  // (e.g. "too late today — wait for tomorrow's sunrise") the pill value
+  // appends the relative day so the user knows which day the time is for.
+  var departDay = tdEnvRelativeDayLabel(departIso || (state && state.startDate));
+  var arriveDay = tdEnvRelativeDayLabel(arriveIso || departIso || (state && state.startDate));
+  if (departDay) departLabel = departLabel + ' · ' + departDay;
+  if (arriveDay) arriveLabel = arriveLabel + ' · ' + arriveDay;
+  var departEl = card.querySelector('#td-env-pill-depart');
+  var arriveEl = card.querySelector('#td-env-pill-arrive');
+  // Tapping either pill updates the trip exactly like the 🛡️ Recommended
+  // WHEN chip: apply the ISO and run the same full refresh chain (hero
+  // start + countdown, When chip pressed states, inspector, Conditions
+  // Preview, completion) via tdApplyStartISO, so every surface syncs, not
+  // just this card. The canvas is threaded down from
+  // tdRefreshEnvironmentPreview(canvasEl, …) so the chain runs on the same
+  // root the rest of the designer refreshes use.
+  var canvas = (typeof card.canvasRoot === 'object' && card.canvasRoot) ? card.canvasRoot : null;
+  if (departEl) {
+    var departVal = departEl.querySelector('[data-bind="env-best-depart"]');
+    if (departVal) departVal.textContent = departLabel;
+    if (departDay) departEl.setAttribute('aria-label', 'Apply recommended start time — ' + departDay);
+    departEl._applyIso = departApply;
+    if (!departEl._envPillWired) {
+      departEl._envPillWired = true;
+      departEl.addEventListener('click', function () {
+        var s = tdGetState();
+        var iso = departEl._applyIso;
+        if (!iso && s && s.startDate) {
+          var parts = String(s.startDate).split('T');
+          iso = parts[0] + 'T' + departLabel + ':00';
+        }
+        if (canvas) tdApplyStartISO(canvas, iso);
+      });
+    }
+  }
+  if (arriveEl) {
+    var arriveVal = arriveEl.querySelector('[data-bind="env-best-arrive"]');
+    if (arriveVal) arriveVal.textContent = arriveLabel;
+    if (arriveDay) arriveEl.setAttribute('aria-label', 'Apply recommended return time — ' + arriveDay);
+    arriveEl._applyIso = arriveApply;
+    if (!arriveEl._envPillWired) {
+      arriveEl._envPillWired = true;
+      arriveEl.addEventListener('click', function () {
+        var s = tdGetState();
+        var iso = arriveEl._applyIso;
+        if (!iso && s && s.startDate) {
+          var parts = String(s.startDate).split('T');
+          iso = parts[0] + 'T' + arriveLabel + ':00';
+        }
+        if (canvas) tdApplyStartISO(canvas, iso);
+      });
+    }
+  }
+};
+
+globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state) {
+  var risks = card.querySelector('#td-env-risks');
+  var list = card.querySelector('#td-env-risks-list');
+  if (!risks || !list) return;
+  if (!state.startDate) { risks.hidden = true; return; }
+  var items = tdEnvDeriveRisks(state);
+  risks.hidden = !items.length;
+  // Collapse/expand toggle — canonical chevron + .collapsed pattern
+  // (user request: wrap the risks in a card with a toggle).
+  var toggleHdr = card.querySelector('#td-env-risks-toggle');
+  if (toggleHdr && !toggleHdr._wired) {
+    toggleHdr._wired = true;
+    toggleHdr.addEventListener('click', function () {
+      tdToggleRisksCard(risks);
+    });
+    toggleHdr.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        tdToggleRisksCard(risks);
+      }
+    });
+  }
+  var sev = function (s) {
+    return s === 'high'
+      ? { key: 'high', color: '#f87171', bg: 'rgba(239,68,68,0.14)', border: 'rgba(239,68,68,0.38)', tag: 'HIGH', tagBg: 'rgba(239,68,68,0.24)' }
+      : { key: 'med', color: '#fbbf24', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.34)', tag: 'MED', tagBg: 'rgba(245,158,11,0.20)' };
+  };
+  var esc = function (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  var html = items.map(function (r) {
+    var v = sev(r.severity);
+    return '<div class="td-risk-chip" data-sev="' + v.key + '"'
+      + ' style="--rk-c:' + v.color + ';--rk-bg:' + v.bg + ';--rk-bd:' + v.border + '">'
+      + '<span class="td-risk-ico" aria-hidden="true">' + esc(r.icon || (v.key === 'high' ? '🚩' : '⚠️')) + '</span>'
+      + '<span class="td-risk-txt">' + esc(r.label) + '</span>'
+      + '<span class="td-risk-tag">' + v.tag + '</span>'
+      + '</div>';
+  }).join('');
+  list.innerHTML = html;
+};

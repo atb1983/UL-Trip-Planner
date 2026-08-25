@@ -1,0 +1,243 @@
+/* weather.mjs — TripDesigner helper functions (decomposed from monolith).
+ * Shared state lives in ./state.mjs (globalThis). Functions are attached to
+ * globalThis so bare calls resolve in real ES modules.
+ */
+globalThis.tdMapWeatherToPreviewShape = function tdMapWeatherToPreviewShape(data, locName) {
+  if (!data || typeof data !== 'object') return null;
+  var cur = (data.current && typeof data.current === 'object') ? data.current : {};
+  if (typeof cur.temp !== 'number') return null;
+  var firstDay = (data.days && data.days[0] && typeof data.days[0] === 'object') ? data.days[0] : {};
+  return {
+    location: data.location || locName || 'Current Location',
+    dt: cur.dt || data.dt,
+    temp: cur.temp,
+    feel: cur.feel,
+    wind: cur.wind,
+    windDeg: cur.windDeg,
+    humidity: cur.humidity,
+    rain: cur.rain != null ? cur.rain : 0,
+    uvi: cur.uvi,
+    condition: cur.condition,
+    clouds: cur.clouds,
+    thermalIcon: cur.thermalIcon,
+    // User request: the Conditions Preview card must know whether it holds
+    // REAL or mock/demo data (the mock provider feeds this path when no
+    // API key is configured — without the flag the card claimed "Live").
+    // The WeatherService marks normalized demo payloads with isDemo.
+    isDemo: !!(data.isDemo || data.demo || (cur.isDemo === true)),
+    sunrise: data.sunrise || firstDay.sunrise,
+    sunset: data.sunset || firstDay.sunset,
+    moonrise: data.moonrise || firstDay.moonrise,
+    moonset: data.moonset || firstDay.moonset,
+    isNight: !!data.isNight,
+    lastUpdatedRaw: data.lastUpdatedRaw || (cur.dt ? cur.dt * 1000 : Date.now()),
+    lastUpdated: data.lastUpdated || 'N/A'
+  };
+};
+
+globalThis.tdPrefillHomeWeather = function tdPrefillHomeWeather(state) {
+  if (typeof window === 'undefined') return null;
+  var homeMatch = tdResolveHomeMatch(state);
+  if (!homeMatch) return null;
+  var locName = homeMatch.name || state.originName || 'Home';
+  var locPayload = { lat: homeMatch.lat, lon: homeMatch.lon, name: locName };
+
+  // 1) Shared AppCache FIRST — a previous getCurrentWeather RPC for these
+  //    exact coords (earlier designer session, or the same fetch today).
+  //    Pure synchronous localStorage read: zero network, never blocks.
+  try {
+    if (window.AppCache && typeof window.AppCache.get === 'function') {
+      var cached = window.AppCache.get('getCurrentWeather', locPayload);
+      if (cached && typeof cached === 'object' && typeof cached.temp === 'number') {
+        return cached;
+      }
+    }
+  } catch (_) { /* cache unavailable — continue */ }
+
+  // 2) Warm client WeatherService cache (sync; same service the dashboard
+  //    widgets use). forceRefresh=false so it only reads cached data — on a
+  //    cold cache the provider may not short-circuit, so this stays last.
+  try {
+    if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var clientData = window.__tdWeatherService.getWeatherData(locPayload, false, 'live');
+      var shaped = tdMapWeatherToPreviewShape(clientData, locName);
+      if (shaped) return shaped;
+    }
+  } catch (_) { /* provider unavailable in this env — fall through to RPC */ }
+  return null;
+};
+
+globalThis.tdBuildSunTimes = function tdBuildSunTimes(isoDate) {
+  var d = isoDate ? new Date(isoDate) : new Date();
+  var sun = tdComputeSunTimes(isNaN(d.getTime()) ? new Date() : d);
+  var fmt = function (mins) {
+    var hh = Math.floor(mins / 60) % 24;
+    var mm = mins % 60;
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  };
+  return { sunrise: fmt(sun.sunrise), sunset: fmt(sun.sunset) };
+};
+
+globalThis.tdSetWeatherService = function tdSetWeatherService(source) {
+  if (typeof window === 'undefined') return;
+  var Provider = null;
+  if (source === 'live') {
+    Provider = window.OpenWeatherMapProvider;
+  } else if (source === 'mock') {
+    Provider = window.MockWeatherProvider;
+  }
+  if (Provider && window.WeatherService) {
+    try {
+      window.__tdWeatherService = new window.WeatherService(new Provider());
+    } catch (_) {
+      // Provider constructor threw (missing API key config, etc.) — fall
+      // back to WeatherInteractor so dashboard widgets still get weather
+      // data without requiring an OpenWeather API key.
+      window.__tdWeatherService = window.WeatherInteractor || null;
+    }
+  } else {
+    // Providers not on window yet (test sandbox, pre-load race).
+    // Fall back to WeatherInteractor so dashboard widgets still work.
+    window.__tdWeatherService = window.WeatherInteractor || null;
+  }
+};
+
+globalThis.tdWeatherLive = function tdWeatherLive() {
+  if (typeof window === 'undefined') return false;
+  if (!tdIsPluginEnabled('weather')) return false;
+  if (tdHasOpenWeatherKey()) return true;
+  try {
+    if (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.computeStatus === 'function') {
+      return window.PluginKeyAvailability.computeStatus('weather').available !== false;
+    }
+  } catch (_) { /* fall through to false */ }
+  return false;
+};
+
+globalThis.tdResolveDemoWeather = function tdResolveDemoWeather() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var ws = window.__tdWeatherService || window.WeatherInteractor || null;
+    if (!ws || typeof ws.getWeatherData !== 'function') return null;
+    var origin = '';
+    try {
+      var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      if (st && st.origin) origin = st.origin;
+      // Honor the forecast-location dropdown: demo weather resolves for the
+      // SELECTED location (origin / destination / waypoint) so switching the
+      // loc-row dropdown changes the preview in demo mode too (mockup v2:
+      // '🏠 Home — Lisbon' / '🏔️ Destination — Yosemite' / waypoints).
+      if (st && typeof tdEnvSelectedLocKey === 'function' && typeof tdResolveForecastLocation === 'function') {
+        var selKey = tdEnvSelectedLocKey(st);
+        if (selKey !== 'origin') {
+          var payload = tdEnvLocPayload(st, selKey);
+          if (typeof payload === 'string' && payload.trim()) origin = payload.trim();
+          else if (payload && typeof payload.lat === 'number' && typeof payload.lon === 'number') {
+            origin = payload.lat + ',' + payload.lon;
+          }
+        }
+      }
+    } catch (_) { /* state store unavailable */ }
+    var locKey = origin || 'Mock City';
+    var scenario = 'clear';
+    try {
+      if (window.WeatherDemoState && typeof window.WeatherDemoState.getDemoScenario === 'function') {
+        scenario = window.WeatherDemoState.getDemoScenario(locKey);
+      }
+    } catch (_) { /* scenario seam unavailable — clear default */ }
+    var w = ws.getWeatherData(locKey, true, 'mock', 'day', 0, 'gt18', scenario);
+    var cur = (w && w.current) ? w.current : null;
+    if (!cur) return null;
+    // The mock provider's normalized slot carries the full demo field set
+    // (temp/feel/wind/deg/humidity/rain/uvi/clouds/condition/thermalIcon) —
+    // surface it all so the Conditions Preview grid shows the complete
+    // scenario data, exactly like the live payload.
+    var temp = (typeof cur.temp === 'number') ? cur.temp
+      : (cur.main && typeof cur.main.temp === 'number' ? cur.main.temp : null);
+    if (temp === null) return null;
+    return {
+      temp: temp,
+      feel: (typeof cur.feel === 'number') ? cur.feel
+        : (cur.main && typeof cur.main.feels_like === 'number' ? cur.main.feels_like : null),
+      wind: (typeof cur.wind === 'number') ? cur.wind
+        : (cur.wind && typeof cur.wind.speed === 'number' ? cur.wind.speed : null),
+      windDeg: (typeof cur.windDeg === 'number') ? cur.windDeg
+        : (cur.wind && typeof cur.wind.deg === 'number' ? cur.wind.deg : null),
+      humidity: (typeof cur.humidity === 'number') ? cur.humidity
+        : (cur.main && typeof cur.main.humidity === 'number' ? cur.main.humidity : null),
+      rain: (typeof cur.rain === 'number') ? cur.rain
+        : (cur.main && typeof cur.main.pop === 'number' ? cur.main.pop * 100 : null),
+      uvi: (typeof cur.uvi === 'number') ? cur.uvi : null,
+      clouds: (typeof cur.clouds === 'number') ? cur.clouds
+        : (cur.clouds && typeof cur.clouds.all === 'number' ? cur.clouds.all : null),
+      condition: cur.condition || (cur.weather && cur.weather[0] && cur.weather[0].main) || '',
+      icon: cur.thermalIcon || (cur.weather && cur.weather[0] && cur.weather[0].icon) || '',
+      isDemo: true,
+      // Which forecast location this demo payload covers (the loc-row
+      // dropdown key) — lets the no-forecast empty state tell a demo
+      // payload for the selected location apart from one for another place.
+      _locKey: locKey
+    };
+  } catch (_) { /* weather seam unavailable — fall through to seasonal */ }
+  return null;
+};
+
+globalThis.tdOpenWeatherApiKeyConfig = function tdOpenWeatherApiKeyConfig() {
+  if (typeof window === 'undefined') return;
+  try {
+    if (typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+      window.globalOpenWeatherApiKeyConfig();
+      return;
+    }
+    if (window.DemoDataDialog && typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      window.DemoDataDialog.openApiKeyConfig('openweather');
+      return;
+    }
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('apikeys');
+    }
+  } catch (_) { /* best-effort — badge stays informational */ }
+};
+
+globalThis.tdRefreshRecommendedWithWeather = function tdRefreshRecommendedWithWeather(state) {
+  if (!state || state.startSource !== 'recommended') return;
+  var iso = tdRecommendedStartInfo(state).iso;
+  if (iso && iso !== state.startDate) {
+    state.startDate = iso;
+  }
+};
+
+globalThis.tdComputeSunTimes = function tdComputeSunTimes(date) {
+  try {
+    if (typeof window !== 'undefined' && window.TripTimeAdvisor && typeof window.TripTimeAdvisor.computeSunTimes === 'function') {
+      return window.TripTimeAdvisor.computeSunTimes(date);
+    }
+  } catch (_) {}
+  try {
+    var start = new Date(date.getFullYear(), 0, 0);
+    var diff = date - start;
+    var dayOfYear = Math.floor(diff / 86400000);
+    var season = Math.sin((dayOfYear - 80) / 365 * 2 * Math.PI);
+    var sunrise = Math.round(6 * 60 + 30 - season * 75);
+    var sunset = Math.round(19 * 60 + 30 + season * 90);
+    return { sunrise: sunrise, sunset: sunset };
+  } catch (_) {
+    return { sunrise: 6 * 60 + 20, sunset: 19 * 60 + 46 };
+  }
+};
+
+globalThis.tdHasOpenWeatherKey = function tdHasOpenWeatherKey() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const keys = window.localStorage && window.localStorage.getItem('td_api_keys');
+    if (keys) {
+      try {
+        const parsed = JSON.parse(keys);
+        if (parsed && typeof parsed === 'object' && parsed.openweather && String(parsed.openweather).trim()) return true;
+      } catch (_) { /* fall through */ }
+    }
+    const legacy = window.localStorage && window.localStorage.getItem('openweather_key');
+    if (legacy && String(legacy).trim()) return true;
+  } catch (_) { /* swallow */ }
+  return false;
+};

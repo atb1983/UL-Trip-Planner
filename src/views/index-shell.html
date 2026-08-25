@@ -1239,10 +1239,10 @@
   <?!= include('src/views/DashboardView'); ?>
   <!-- P3.1 PR-N: TripDesignerView chrome (4-section form, purple "designing" mode).
         Same ChromeMounts pattern as DashboardView.html — owns its own inner
-        <style> + inline i18nDict (en + es). The orchestrator .mjs registers
-        the `canvas` slot (single-slot pattern: unregister dashboard first).
-        Test surface: src/views/TripDesignerView.tests.js. -->
-  <?!= include('src/views/TripDesignerView'); ?>
+        <style> + inline i18nDict (en + es). The orchestrator loads as a real
+        ESM module (see import '/js/views/trip-designer/mount.mjs' below) instead
+        of a legacy include, and registers the `canvas` slot (single-slot pattern:
+        unregister dashboard first). Test surface: src/views/TripDesignerView.tests.js. -->
   <!-- P4.1 PR-N: Active Trip Workspace visual chrome (deploy-mode view). Same
         ChromeMounts pattern as TripDesignerView/DashboardView — owns its
         own inner <style> block. The orchestrator .mjs is included in the
@@ -1487,10 +1487,10 @@
        so window.BaseWidget is available at mount time. */
     import '/js/widgets/BaseWidget.mjs';
     import '/js/widgets/WidgetActionMenu.mjs';
-  /* TripDesignerView.mjs MUST load BEFORE DashboardView.mjs because
+  /* TripDesignerView modules MUST evaluate BEFORE DashboardView.mjs because
      DashboardView calls window.globalMountTripDesignerView which is
-     defined in TripDesignerView.mjs. */
-  <?!= include('src/views/TripDesignerView.mjs'); ?>
+     defined in js/views/trip-designer/mount.mjs. */
+  import '/js/views/trip-designer/mount.mjs';
   <?!= include('src/views/DashboardView.mjs'); ?>
     <?!= include('src/views/DashboardCustomizeMenu.mjs'); ?>
     import '/js/widgets/ForecastWidget.mjs';

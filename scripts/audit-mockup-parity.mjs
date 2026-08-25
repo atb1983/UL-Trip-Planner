@@ -83,7 +83,7 @@ const MOCKUP_MAP = {
   },
   'trip-designer': {
     file: 'proposal/trip_designer_mockup.html',
-    views: ['src/views/TripDesignerView.html', 'src/views/TripDesignerView.mjs'],
+    views: ['src/views/TripDesignerView.html', 'js/views/trip-designer/mount.mjs'],
     scope: 'td-',
     renames: {
       // Mockup uses flat names; real app uses td- prefix

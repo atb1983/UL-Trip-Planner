@@ -27,6 +27,14 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
+// Test-only ESM bundler for the decomposed Trip Designer modules. Wraps each
+// module in a scope, wires imports, and re-exposes top-level declarations as
+// globals so the legacy vm-based tests (which call bare globals) keep working.
+// The production modules remain clean ESM; this only affects the in-memory
+// test bundle.
+const REPO_ROOT = path.resolve(__dirname, '..', '..');
+const bundleTd = require(path.join(REPO_ROOT, 'scripts', 'bundle-trip-designer-test.cjs'));
+
 // Shared elevation helpers (js/elevation-profile.mjs) — the designer's
 // tdBuildRouteSparkline delegates sampling to window.ElevationProfile.
 // `.mjs` is ESM in plain Node, so load it via a vm sandbox (window attach).
@@ -68,7 +76,15 @@ function stripEsm(src) {
 
 const VIEW_DIR = __dirname;
 const htmlSrc = fs.readFileSync(path.join(VIEW_DIR, 'TripDesignerView.html'), 'utf8');
-const mjsSrc = fs.readFileSync(path.join(VIEW_DIR, 'TripDesignerView.mjs'), 'utf8');
+// The designer is now a set of ESM modules under js/views/trip-designer.
+// Build a self-contained test bundle (resolves imports, re-exposes globals)
+// so runDesigner() can execute it in the vm sandbox exactly like the old
+// monolith source.
+const TD_ENTRY = path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'mount.mjs');
+const mjsSrc = bundleTd.build(TD_ENTRY);
+// The entry module source — used by static source checks that must inspect
+// the ESM decomposition (import/export presence) rather than the stripped bundle.
+const modSrc = fs.readFileSync(TD_ENTRY, 'utf8');
 // Active Trip source — static lock-ins for the ← Trip Designer edit-flow
 // breadcrumb (wired in ActiveTripView, consumed by the designer mount).
 const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8');
@@ -288,6 +304,10 @@ function makeMockNode(canvas, fingerprint) {
       this._children.push(node);
       return node;
     },
+    // Real DOM elements expose focus()/blur(); the decomposed mount path
+    // (focusFirstEmptyField) calls them. No-op in the headless sandbox.
+    focus() {},
+    blur() {},
     querySelector(selector) {
       // Delegate to the canvas-level mock (same innerHTML + node cache) so
       // nested lookups like container.querySelector('[data-chip="activity"]')
@@ -638,10 +658,22 @@ async function runTests() {
 
   // Group 1 — Static source check on .mjs.
   await tester.group('TripDesignerView.mjs: static source check (no ESM, window-attached register)', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'TripDesignerView.mjs has NO `import ...;` statements (GAS include-pipeline GOTCHA)');
-    t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
-      'TripDesignerView.mjs has NO `export ...` statements (window-attached pattern)');
+    t.assert(/\bimport\b[\s\S]*\bfrom\b/.test(modSrc) || /^\s*export\s/m.test(modSrc) || /^\s*import\s/m.test(modSrc),
+      'Trip Designer module is ESM (`import`/`export`) — lifted out of the legacy HTML include pipeline');
+    t.assert(/^\s*import\s+['"]\.\/state\.mjs['"]/m.test(modSrc),
+      'Trip Designer mount imports the centralized state.mjs (single source of truth, decomposed out of the monolith)');
+    // The decomposed modules load and expose the same window globals the
+    // monolith did.
+    const sb1 = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb1.sandbox);
+    t.assert(typeof sb1.sandbox.window.globalMountTripDesignerView === 'function',
+      'decomposed bundle exposes window.globalMountTripDesignerView');
+    t.assert(typeof sb1.sandbox.window.globalUnmountTripDesignerView === 'function',
+      'decomposed bundle exposes window.globalUnmountTripDesignerView');
+    t.assert(sb1.sandbox.window.__tripDesignerReady === true,
+      'decomposed bundle sets window.__tripDesignerReady = true');
+    t.assert(typeof sb1.sandbox.tdApplyI18n === 'function',
+      'decomposed bundle exposes tdApplyI18n');
     t.assert(/globalShellMode\.onChange\(/.test(mjsSrc),
       'P2.10: registers a shellMode.onChange listener instead of hijacking the canvas slot');
     t.assert(/window\.globalMountDashboardView/.test(mjsSrc),
@@ -1307,8 +1339,8 @@ async function runTests() {
       'canvas-side #td-canvas-summary removed (summary moved to inspector)');
     // Summary row order mirrors the roadmap sections (Where → What → Who →
     // When → Details), so the card reads top-to-bottom like the form.
-    const tplStart = mjsSrc.indexOf('var SUMMARY_TEMPLATE');
-    const tplEnd = mjsSrc.indexOf('var TD_INSPECTOR_TEMPLATE', tplStart);
+    const tplStart = mjsSrc.indexOf('SUMMARY_TEMPLATE =');
+    const tplEnd = mjsSrc.indexOf('TD_INSPECTOR_TEMPLATE =', tplStart);
     const tpl = mjsSrc.slice(tplStart, tplEnd);
     const wantOrder = ['origin', 'destination', 'activity', 'crew', 'start', 'duration', 'distance'];
     let lastIdx = -1;
@@ -1453,7 +1485,7 @@ async function runTests() {
     // refresh in the tdSuppressFlash guard so a deliberate wipe never pulses
     // every section amber as it empties; the diff hook skips element flashes
     // while suppression is active (bookkeeping still advances).
-    t.assert(/tdSuppressFlash = true;\n  tdRefreshCompletion\(canvasEl, state\);\n  tdSuppressFlash = false;/.test(mjsSrc),
+    t.assert(/globalThis\.tdSuppressFlash = true;[\s\S]*?tdRefreshCompletion\(canvasEl, state\);[\s\S]*?globalThis\.tdSuppressFlash = false;/.test(mjsSrc),
       'tdClearForm suppresses the amber flash for its reset refresh pass');
     t.assert(/if \(!tdSuppressFlash\) \{[\s\S]*?tdFlashElementSet\(canvasEl, changed, 'persistent'\);/.test(mjsSrc),
       'tdFlashChangedFields skips element flashes while suppression is active');
@@ -1464,7 +1496,7 @@ async function runTests() {
     // changed fields pulse in lock-step (synced, as the user asked) and a
     // stale timer can't kill a new flash.
     t.assert(/node\._tdFlashTimer = setTimeout\(function \(\) \{[\s\S]*?node\._tdFlashTimer = null;/.test(mjsSrc)
-      && /var tdFlashingNodes = \[\];/.test(mjsSrc)
+      && /globalThis\.tdFlashingNodes = \[\];/.test(mjsSrc)
       && /for \(var n = 0; n < tdFlashingNodes\.length; n\+\+\) \{[\s\S]*?clearTimeout\(prev\._tdFlashTimer\);[\s\S]*?prev\.classList\.remove\('td-amber-flash'\);/.test(mjsSrc),
       'flash removal timer is owned per node and the sync restart clears the previous set first');
 
@@ -1523,19 +1555,19 @@ async function runTests() {
 
     // tdSetStartingPoint wraps its refresh — covers preset picks, Surprise,
     // suggestion, mount and Reset (all starting-point flows prefill).
-    t.assert(/function tdSetStartingPoint\(canvasEl, chosen, opts\) \{[\s\S]*?tdSuppressFlash = true;\n  tdRefreshCompletion\(canvasEl, tdGetState\(\)\);\n  tdSuppressFlash = false;/.test(mjsSrc),
+    t.assert(/function tdSetStartingPoint\(canvasEl, chosen, opts\) \{[\s\S]*?globalThis\.tdSuppressFlash = true;[\s\S]*?tdRefreshCompletion\(canvasEl, tdGetState\(\)\);[\s\S]*?globalThis\.tdSuppressFlash = false;/.test(mjsSrc),
       'tdSetStartingPoint suppresses the amber flash for its refresh pass');
     // tdApplyPreset (the real quick-preset fill) suppresses too.
-    t.assert(/function tdApplyPreset\(canvasEl, presetId\) \{[\s\S]*?tdSuppressFlash = true;\n  tdRefreshCompletion\(canvasEl, state\);\n  tdSuppressFlash = false;/.test(mjsSrc),
+    t.assert(/function tdApplyPreset\(canvasEl, presetId\) \{[\s\S]*?globalThis\.tdSuppressFlash = true;[\s\S]*?tdRefreshCompletion\(canvasEl, state\);[\s\S]*?globalThis\.tdSuppressFlash = false;/.test(mjsSrc),
       'tdApplyPreset suppresses the amber flash for its refresh pass');
     // Suggested-trip chip fill.
-    t.assert(/tdSuppressFlash = true;\n        if \(typeof tdRefreshCompletion === 'function'\) \{/.test(mjsSrc),
+    t.assert(/globalThis\.tdSuppressFlash = true;[\s\S]*?if \(typeof tdRefreshCompletion === 'function'\) \{/.test(mjsSrc),
       'suggested-trip chip fill suppresses the amber flash');
     // Surprise Me (AI trip) fill.
-    t.assert(/tdSuppressFlash = true;\n        tdRefreshCompletion\(el, state\);\n        tdSuppressFlash = false;/.test(mjsSrc),
+    t.assert(/globalThis\.tdSuppressFlash = true;[\s\S]*?tdRefreshCompletion\(el, state\);[\s\S]*?globalThis\.tdSuppressFlash = false;/.test(mjsSrc),
       'Surprise Me fill suppresses the amber flash');
     // Draft restore.
-    t.assert(/tdSuppressFlash = true;\n    tdRefreshCompletion\(canvasEl, st\);\n    tdSuppressFlash = false;/.test(mjsSrc),
+    t.assert(/globalThis\.tdSuppressFlash = true;[\s\S]*?tdRefreshCompletion\(canvasEl, st\);[\s\S]*?globalThis\.tdSuppressFlash = false;/.test(mjsSrc),
       'draft restore suppresses the amber flash');
 
     // Runtime — a suppressed pass leaves the flash node set untouched and
@@ -7354,7 +7386,7 @@ async function runTests() {
       're-armed hint dismisses again after its own window');
     // Static wiring: the dismiss const + helper exist, and resetDraft
     // re-arms right after the banner flash.
-    t.assert(/var TD_GATE_HINT_DISMISS_MS = \d+/.test(mjsSrc) &&
+    t.assert(/globalThis\.TD_GATE_HINT_DISMISS_MS = \d+/.test(mjsSrc) &&
       /function tdArmGateHintDismiss[\s\S]*?TD_GATE_HINT_DISMISS_MS/.test(mjsSrc),
       'dismiss delay const + the scheduling helper exist');
     // (Comment sits between the two calls in resetDraft — relax the match;

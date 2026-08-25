@@ -1,0 +1,564 @@
+/* when.mjs — TripDesigner helper functions (decomposed from monolith).
+ * Shared state lives in ./state.mjs (globalThis). Functions are attached to
+ * globalThis so bare calls resolve in real ES modules.
+ */
+globalThis.tdWhenStartIsPast = function tdWhenStartIsPast(state) {
+  if (!state || !state.startDate) return false;
+  var ms = Date.parse(state.startDate);
+  return !isNaN(ms) && ms < Date.now();
+};
+
+globalThis.tdTuneSuggestionDuration = function tdTuneSuggestionDuration(baseDuration, avgDuration) {
+  if (typeof avgDuration !== 'number' || !isFinite(avgDuration) || avgDuration <= 0) return baseDuration;
+  var tuned = Math.round(baseDuration + (avgDuration - 2) * 0.5);
+  return Math.min(7, Math.max(1, tuned));
+};
+
+globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
+  tdRefreshRangePillLabel(canvasEl);
+  tdRefreshDetailPillLabels(canvasEl);
+  if (!canvasEl) return;
+  var state = tdGetState();
+  var heroStart = canvasEl.querySelector('#td-hero-start');
+  var heroDay = canvasEl.querySelector('#td-hero-start-day');
+  var heroTime = canvasEl.querySelector('#td-hero-start-time');
+  var heroFix = canvasEl.querySelector('#td-hero-fix-past');
+  var inspStart = canvasEl.querySelector('[data-bind="insp-sum-start"]');
+
+  var isPast = tdWhenStartIsPast(state);
+
+  if (state && state.startDate) {
+    var dt = new Date(state.startDate);
+    if (!isNaN(dt.getTime())) {
+      var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      var dayStr = days[dt.getDay()] + ' ' + (dt.getMonth() + 1) + '/' + dt.getDate();
+      var hh = String(dt.getHours()).padStart(2, '0');
+      var mm = String(dt.getMinutes()).padStart(2, '0');
+      var timeStr = hh + ':' + mm;
+
+      if (heroStart) heroStart.removeAttribute('hidden');
+      if (heroDay) heroDay.textContent = dayStr;
+      if (heroTime) heroTime.textContent = timeStr;
+
+      if (heroStart) {
+        if (isPast) heroStart.classList.add('td-hero-start-past');
+        else heroStart.classList.remove('td-hero-start-past');
+      }
+      if (heroFix) {
+        heroFix.style.display = isPast ? 'inline-flex' : 'none';
+      }
+
+      if (heroFix && !heroFix.__wired) {
+        heroFix.__wired = true;
+        heroFix.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          tdFixPastStart(canvasEl);
+        });
+      }
+
+      if (inspStart) {
+        var startRow = (typeof inspStart.closest === 'function') ? inspStart.closest('.td-insp-summary-row') : null;
+        if (isPast) {
+          if (startRow) startRow.classList.add('past-start');
+          inspStart.innerHTML = '⏰ In the past <button type="button" class="td-when-fix-btn" id="td-when-fix-past" title="Set start to now">Fix</button>';
+          var whenFix = inspStart.querySelector('#td-when-fix-past');
+          if (whenFix) {
+            whenFix.addEventListener('click', function (e) {
+              if (e && e.stopPropagation) e.stopPropagation();
+              tdFixPastStart(canvasEl);
+            });
+          }
+        } else {
+          if (startRow) startRow.classList.remove('past-start');
+          inspStart.textContent = dayStr + ' ' + timeStr;
+        }
+      }
+    }
+  } else {
+    if (heroStart) heroStart.setAttribute('hidden', '');
+    if (heroFix) heroFix.style.display = 'none';
+    if (inspStart) {
+      var startRow = (typeof inspStart.closest === 'function') ? inspStart.closest('.td-insp-summary-row') : null;
+      if (startRow) startRow.classList.remove('past-start');
+      inspStart.textContent = 'Pending';
+    }
+  }
+};
+
+globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) {
+  if (!canvasEl) return;
+  var pill = canvasEl.querySelector('#td-range-pill');
+  var pillVal = canvasEl.querySelector('#td-range-val');
+  if (!pillVal) return;
+  var state = tdGetState();
+  var start = state.startDate;
+  var days = state.durationDays;
+  if (!start || typeof days !== 'number' || days < DURATION_MIN) {
+    pillVal.textContent = 'Start & End';
+    if (pill && pill.classList && typeof pill.classList.remove === 'function') {
+      pill.classList.remove('td-rng-past');
+    }
+    if (pill && typeof pill.removeAttribute === 'function') {
+      pill.removeAttribute('aria-invalid');
+    }
+    return;
+  }
+  var startMs = new Date(start).getTime();
+  var endMs = startMs + days * 86400000;
+  var endISO = new Date(endMs);
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var endStr = pad(endISO.getMonth() + 1) + '/' + pad(endISO.getDate())
+    + ' ' + pad(endISO.getHours()) + ':' + pad(endISO.getMinutes());
+  var durStr = tdFormatDuration(days);
+  var typeLabel = tdDurationLabel(days);
+  var rel = tdRelativeStartCompact(start);
+  // Structured label (user request): the pill reads as color-coded segments
+  // — a 📅 start block (bright day + accent time), a 🏁 end block (same
+  // split), then tinted ⏱ duration / type / ⏳ relative departure chips —
+  // instead of one flat gray string, so the plan scans at a glance.
+  var startStr = tdFormatDate(start); // 'Aug 14, 06:00'
+  var startParts = startStr.split(', ');
+  var startDay = startParts[0];
+  var startTime = startParts.length > 1 ? startParts[1] : '';
+  var endParts = endStr.split(' ');
+  var endDay = endParts[0];
+  var endTime = endParts.length > 1 ? endParts[1] : '';
+  // Trip-type icon mirrors the duration chips (⚡ quick / 🥾 day / ⛺ weekend
+  // / 🏔️ multi-day / 🧭 extended).
+  var typeIco = days < 1 ? '\u26A1' : days <= 1 ? '\u{1F97E}' : days <= 2 ? '\u26FA' : days <= 4 ? '\u{1F3D4}\uFE0F' : '\u{1F9ED}';
+  // User request: a start fine-tuned through the 📐 range picker is a
+  // CUSTOM plan — prefix the structured value with an ✨ Custom chip so it
+  // reads distinctly from the quick-start chips.
+  var customPrefix = state.startSource === 'custom'
+    ? '<span class="td-rng-chip td-rng-custom">\u2728 Custom</span>'
+    : '';
+  pillVal.innerHTML =
+    customPrefix
+    + '<span class="td-rng-start">'
+      + '<span class="td-rng-ico" aria-hidden="true">\u{1F4C5}</span>'
+      + '<span class="td-rng-day">' + tdEscapeHtml(startDay) + '</span>'
+      + (startTime ? '<span class="td-rng-time">' + tdEscapeHtml(startTime) + '</span>' : '')
+    + '</span>'
+    + '<span class="td-rng-arrow" aria-hidden="true">\u2192</span>'
+    + '<span class="td-rng-end">'
+      + '<span class="td-rng-ico" aria-hidden="true">\u{1F3C1}</span>'
+      + '<span class="td-rng-day">' + tdEscapeHtml(endDay) + '</span>'
+      + (endTime ? '<span class="td-rng-time">' + tdEscapeHtml(endTime) + '</span>' : '')
+    + '</span>'
+    // User request: the duration + trip-type chips are combined into ONE
+    // green tinted chip — '⛺ Weekend Trip · 1.5d' — so the pill reads as a
+    // single at-a-glance segment instead of two separate tinted pills. The
+    // relative ⏳ chip stays separate.
+    + (typeLabel ? '<span class="td-rng-chip td-rng-type">' + typeIco + ' ' + tdEscapeHtml(typeLabel)
+        + (durStr ? ' \u00B7 ' + tdEscapeHtml(durStr) : '') + '</span>'
+      : (durStr ? '<span class="td-rng-chip td-rng-dur">\u23F1 ' + tdEscapeHtml(durStr) + '</span>' : ''))
+    + (rel ? '<span class="td-rng-chip td-rng-rel">\u23F3 ' + tdEscapeHtml(rel) + '</span>' : '')
+    // User request: flag the pill while editing when the picked start has
+    // already passed — instead of only discovering it at Create/Update time
+    // (the ⏰ warning toast). The red chip + invalid pill styling surface
+    // the problem on the When section itself so it can be fixed earlier.
+    + (startMs < Date.now() ? '<span class="td-rng-chip td-rng-past">\u23F0 in the past</span>' : '');
+  // Mirror the invalid state on the pill button itself (red ring + aria
+  // so screen readers announce the invalid start too).
+  if (pill && pill.classList && typeof pill.classList.toggle === 'function') {
+    pill.classList.toggle('td-rng-past', startMs < Date.now());
+  }
+  if (pill && typeof pill.setAttribute === 'function') {
+    if (startMs < Date.now()) {
+      pill.setAttribute('aria-invalid', 'true');
+      pill.setAttribute('title', 'Start date and time are in the past — pick a future start.');
+    } else {
+      pill.removeAttribute('aria-invalid');
+      if (pill.getAttribute && pill.getAttribute('title') === 'Start date and time are in the past — pick a future start.') {
+        pill.removeAttribute('title');
+      }
+    }
+  }
+};
+
+globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+
+  // Start group: a fresh plan (no startDate) highlights NOW; an exact
+  // preset match (TODAY/TOMORROW/+2 carry canonical 08:00 times) wins;
+  // a start pinned "right about now" (within ±45 min — e.g. the NOW
+  // chip's now+5min value, or a draft that started moments ago) keeps
+  // NOW highlighted. Any other concrete date/time — e.g. from the
+  // Start/End range pill — leaves NO chip pressed (the range pill + the
+  // When summary bar convey the precise value). The ⚙️ CUSTOM chip is
+  // gone; the range pill replaced it.
+  var startSegment = '';
+  if (!state.startDate) {
+    startSegment = 'now';
+  } else if (state.startSource === 'recommended') {
+    // 🛡️ Recommended intent: the user tapped the Recommended chip, so it
+    // stays pressed. We rely on the intent flag, NOT an ISO match — during
+    // daylight the recommended departure equals the NOW value (now+5min),
+    // so a value match alone cannot distinguish intent.
+    startSegment = 'recommended';
+  } else {
+    // 1) "Right about now" first: a fresh plan / NOW click stores
+    //    now+5min, and TODAY's canonical 08:00 clamps to the same value
+    //    once 08:00 has passed — exact-matching today first would
+    //    mislabel a NOW start as TODAY after 08:00.
+    var storedMs = new Date(state.startDate).getTime();
+    if (!isNaN(storedMs) && Math.abs(Date.now() - storedMs) <= 45 * 60 * 1000) {
+      startSegment = 'now';
+    }
+    // 2) Exact preset match for date-pinned starts (TODAY/TOMORROW/+2
+    //    carry canonical 08:00 times).
+    if (!startSegment) {
+      var segChips = ['today', 'tomorrow', '+2'];
+      for (var s = 0; s < segChips.length; s++) {
+        if (state.startDate === tdStartISOForSegment(segChips[s])) {
+          startSegment = segChips[s];
+          break;
+        }
+      }
+    }
+  }
+  var startButtons = canvasEl.querySelectorAll('.td-when-chip[data-start-segment]');
+  for (var b = 0; b < startButtons.length; b++) {
+    startButtons[b].setAttribute('aria-pressed',
+      startButtons[b].getAttribute('data-start-segment') === startSegment ? 'true' : 'false');
+  }
+
+  // Duration group: exact preset match (0.1/1/2/3) highlights the chip;
+  // any other value (2.4h→0.1 is Quick; 1.5, 4, 14, or a range-pill
+  // duration) leaves NO chip pressed — the range pill + summary convey
+  // it. The 🛡️ Recommended duration chip stays pressed while the stored
+  // duration equals the recommended safest window. No CUSTOM fallback
+  // exists anymore.
+  var dur = state.durationDays;
+  var recDurInfo = tdRecommendedDurationInfo(state);
+  var durButtons = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
+  // The 🛡️ Recommended chip is pressed only when the user chose it (the
+  // intent flag, not a value match — the recommendation resolves to a
+  // concrete preset value like Quick/Day, which would otherwise collide).
+  // Otherwise a numeric preset match presses exactly that one chip — never
+  // two at once.
+  var fromRec = state.durationSource === 'recommended';
+  for (var d = 0; d < durButtons.length; d++) {
+    var cv = durButtons[d].getAttribute('data-duration-days');
+    var isPresetMatch = (cv !== 'recommended' && String(dur) === cv && !fromRec);
+    var isRecMatch = (cv === 'recommended' && fromRec && dur === recDurInfo.days);
+    durButtons[d].setAttribute('aria-pressed', (isPresetMatch || isRecMatch) ? 'true' : 'false');
+  }
+
+  // 🛡️ Recommended chips also show their concrete recommended value on the
+  // label (not just "Recommended"): the start chip carries the safest
+  // departure date/time, the duration chip the safest window's trip label
+  // (e.g. 'Day Trip'). Re-derived from the same helpers the tap handlers +
+  // tooltip use, so the label, the applied value, and the why-tooltip can
+  // never disagree. Runs on every sync — covers mount, presets, chip taps,
+  // range pill, Reset, and the weather-refetch re-sync.
+  tdRefreshRecommendedChipLabels(canvasEl);
+};
+
+globalThis.tdRangeValueFromState = function tdRangeValueFromState(state) {
+  var value = {};
+  if (state && state.startDate) value.startDate = state.startDate;
+  if (state && typeof state.durationDays === 'number') {
+    value.durationDays = state.durationDays;
+  }
+  return value;
+};
+
+globalThis.tdMountInlineRangePicker = function tdMountInlineRangePicker(canvasEl) {
+  if (!canvasEl) return;
+  var host = canvasEl.querySelector('#td-inline-range-host');
+  if (!host) return;
+  if (host.getAttribute && host.getAttribute('data-mounted') === '1') return;
+
+  var state = tdGetState();
+  var value = tdRangeValueFromState(state);
+  var sun = tdBuildSunTimes(state.startDate || tdStartISOForSegment('now'));
+
+  if (typeof window.globalGetTripRangePickerHtml === 'function') {
+    host.innerHTML = window.globalGetTripRangePickerHtml({
+      prefix: 'td-inline-range', label: 'Start & End', value: value, sunTimes: sun
+    });
+  }
+  if (typeof window.globalInitTripRangePicker === 'function') {
+    canvasEl._tdInlineRangeApi = window.globalInitTripRangePicker('td-inline-range', {
+      onChange: function () {},
+      onConfirm: function (range) { tdApplyInlineRange(canvasEl, range); },
+      onCancel: function () { tdCloseInlineRangePicker(canvasEl); }
+    }, { value: value, sunTimes: sun });
+    // Only claim "mounted" once the component is actually registered, so a
+    // failed include retries on the next open instead of wedging.
+    host.setAttribute('data-mounted', '1');
+  }
+};
+
+globalThis.tdSeedInlineRangePicker = function tdSeedInlineRangePicker(canvasEl) {
+  if (!canvasEl) return;
+  var api = canvasEl._tdInlineRangeApi;
+  if (!api || typeof api.setValue !== 'function') return;
+  var value = tdRangeValueFromState(tdGetState());
+  if (value.startDate || typeof value.durationDays === 'number') {
+    api.setValue(value);
+  }
+};
+
+globalThis.tdAnchorRangePopover = function tdAnchorRangePopover(canvasEl) {
+  tdAnchorPopoverOver(canvasEl, '#td-inline-range-picker', '#td-range-pill', _tdRangeOverlay);
+};
+
+globalThis.tdRestoreRangePopover = function tdRestoreRangePopover() {
+  tdRestoreOverlayPopover(_tdRangeOverlay);
+};
+
+globalThis.tdOpenInlineRangePicker = function tdOpenInlineRangePicker(canvasEl) {
+  if (!canvasEl) return;
+  // One popover at a time — close any open Details picker popover.
+  tdCloseDetailPopover(canvasEl);
+  tdMountInlineRangePicker(canvasEl);
+  tdSeedInlineRangePicker(canvasEl);
+  tdSetInlineHostVisible(canvasEl, '#td-inline-range-picker', true);
+  tdSetRangePillExpanded(canvasEl, true);
+  // Focus while the popover is still inside the canvas, THEN portal it to
+  // <body> — a post-portal canvas lookup for focus would miss it.
+  tdFocusIntoPopover(canvasEl, '#td-inline-range-picker');
+  tdAnchorRangePopover(canvasEl);
+  tdSyncWhenChips(canvasEl);
+};
+
+globalThis.tdCloseInlineRangePicker = function tdCloseInlineRangePicker(canvasEl) {
+  if (!canvasEl) return;
+  // Restore the popover to the section FIRST so the canvas lookups below can
+  // find it again; tdRestoreRangePopover also forces the closed state.
+  tdRestoreRangePopover();
+  tdSetInlineHostVisible(canvasEl, '#td-inline-range-picker', false);
+  tdSetRangePillExpanded(canvasEl, false);
+  tdRestoreChipFocus(canvasEl, '#td-range-pill');
+};
+
+globalThis.tdSetRangePillExpanded = function tdSetRangePillExpanded(canvasEl, expanded) {
+  if (!canvasEl) return;
+  var pill = canvasEl.querySelector('#td-range-pill');
+  if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+};
+
+globalThis.tdToggleInlineRangePicker = function tdToggleInlineRangePicker(canvasEl) {
+  // Once portaled to <body> the canvas lookup can't see the popover, so the
+  // restore snapshot doubles as the open/closed flag in that case; otherwise
+  // (phones / no portal) fall back to the hidden attribute as before.
+  if (_tdRangeOverlay.restore || !tdInlineHostHidden(canvasEl, '#td-inline-range-picker')) {
+    tdCloseInlineRangePicker(canvasEl);
+  } else {
+    tdOpenInlineRangePicker(canvasEl);
+  }
+};
+
+globalThis.tdApplyInlineRange = function tdApplyInlineRange(canvasEl, range) {
+  if (!canvasEl || !range) return;
+  var state = tdGetState();
+  // The range picker is an explicit precise pick — clear any 🛡️
+  // Recommended intent flags so the chips re-derive from the concrete
+  // values only. The pick marks the plan as a CUSTOM start (the 📐 range
+  // pill then carries an ✨ Custom prefix chip; quick chips / presets do
+  // not).
+  state.startSource = 'custom';
+  state.durationSource = '';
+  if (range.startDate) {
+    // Past-start guard (user request): the range-picker timeline starts at
+    // today-midnight, so it can offer earlier-today starts. Clamp to the
+    // same now+5min floor the quick-start segments use (tdStartISOForSegment)
+    // so a confirmed range can never land in the past; the createHandler
+    // guard remains the hard save-time block for every other path.
+    var pickMs = Date.parse(range.startDate);
+    var minStartMs = Date.now() + 5 * 60 * 1000;
+    if (!isNaN(pickMs) && pickMs < minStartMs) {
+      state.startDate = tdFormatDateToISO(new Date(minStartMs));
+    } else {
+      state.startDate = range.startDate;
+    }
+  }
+  if (typeof range.durationDays === 'number') {
+    // Round to 2 decimals (e.g. 36h → 1.5d) and never below the min.
+    state.durationDays = Math.max(DURATION_MIN, Math.round(range.durationDays * 100) / 100);
+  }
+  tdCloseInlineRangePicker(canvasEl);
+  tdSyncWhenChips(canvasEl);
+  tdRefreshWhenSummary(canvasEl);
+  tdRefreshCompletion(canvasEl, state);
+  tdScheduleInspectorRefresh(canvasEl);
+};
+
+globalThis.tdWireRangePicker = function tdWireRangePicker(canvasEl) {
+  if (!canvasEl) return;
+  var pill = canvasEl.querySelector('#td-range-pill');
+  if (pill) {
+    pill.addEventListener('click', function () {
+      tdToggleInlineRangePicker(canvasEl);
+    });
+  }
+  // Popover dismissal: a click landing outside the popover (and outside
+  // the 📐 trigger pill that toggles it) closes it; Escape also dismisses.
+  // Registered once per mount; globalUnmount calls tdUnwireRangePicker.
+  if (!canvasEl._tdInlineDocWired && typeof document !== 'undefined'
+      && typeof document.addEventListener === 'function') {
+    canvasEl._tdInlineDocWired = true;
+    canvasEl._tdInlineDocClick = function (ev) {
+      var target = ev && ev.target;
+      var inside = target && typeof target.closest === 'function'
+        && target.closest('.td-inline-picker, #td-range-pill, #td-distance-pill');
+      if (inside) return;
+      tdCloseAllInlinePopovers(canvasEl);
+    };
+    canvasEl._tdInlineDocKeydown = function (ev) {
+      if (ev && ev.key === 'Escape') {
+        tdCloseAllInlinePopovers(canvasEl);
+      }
+    };
+    document.addEventListener('click', canvasEl._tdInlineDocClick);
+    document.addEventListener('keydown', canvasEl._tdInlineDocKeydown);
+  }
+};
+
+globalThis.tdUnwireRangePicker = function tdUnwireRangePicker(canvasEl) {
+  if (!canvasEl || !canvasEl._tdInlineDocWired) return;
+  if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+    if (canvasEl._tdInlineDocClick) document.removeEventListener('click', canvasEl._tdInlineDocClick);
+    if (canvasEl._tdInlineDocKeydown) document.removeEventListener('keydown', canvasEl._tdInlineDocKeydown);
+  }
+  canvasEl._tdInlineDocWired = false;
+  canvasEl._tdInlineDocClick = null;
+  canvasEl._tdInlineDocKeydown = null;
+};
+
+globalThis.tdWireWhen = function tdWireWhen(canvasEl) {
+  if (!canvasEl) return;
+
+  var startChips = canvasEl.querySelectorAll('.td-when-chip[data-start-segment]');
+  for (var i = 0; i < startChips.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        tdSetStartSegment(canvasEl, btn.getAttribute('data-start-segment'));
+      });
+    })(startChips[i]);
+  }
+
+  var durationChips = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
+  for (var j = 0; j < durationChips.length; j++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        tdCloseInlineRangePicker(canvasEl);
+        var raw = btn.getAttribute('data-duration-days');
+        var days = raw === 'recommended'
+          ? tdRecommendedDurationInfo(tdGetState()).days
+          : parseFloat(raw);
+        if (raw === 'recommended' || !isNaN(days)) {
+          tdSetDuration(canvasEl, days, raw === 'recommended' ? 'recommended' : '');
+          tdRefreshWhenSummary(canvasEl);
+        }
+        tdHideRecommendedTip(canvasEl);
+      });
+    })(durationChips[j]);
+  }
+
+  // 🛡️ Recommended chips — hover/focus reveals the why (tooltip) for the
+  // safest departure time + duration. position:fixed tooltip anchored to
+  // the chip rect, hidden on mouseleave/blur/Escape.
+  var recChips = [
+    { chip: canvasEl.querySelector('.td-when-chip[data-start-segment="recommended"]'), kind: 'start' },
+    { chip: canvasEl.querySelector('.td-when-chip[data-duration-days="recommended"]'), kind: 'duration' }
+  ];
+  for (var r = 0; r < recChips.length; r++) {
+    (function (rec) {
+      if (!rec.chip) return;
+      rec.chip.addEventListener('mouseenter', function () { tdShowRecommendedTip(canvasEl, rec.kind, rec.chip); });
+      rec.chip.addEventListener('focus', function () { tdShowRecommendedTip(canvasEl, rec.kind, rec.chip); });
+      rec.chip.addEventListener('mouseleave', function () { tdHideRecommendedTip(canvasEl); });
+      rec.chip.addEventListener('blur', function () { tdHideRecommendedTip(canvasEl); });
+    })(recChips[r]);
+  }
+
+  // Start/End range pill trigger + popover dismissal wiring.
+  tdWireRangePicker(canvasEl);
+};
+
+globalThis.tdSetDuration = function tdSetDuration(canvasEl, days, source) {
+  const state = tdGetState();
+  state.durationSource = source || '';
+  state.durationDays = days;
+  // Sync aria-pressed on duration chips so all paths (click, range pill,
+  // preset) highlight correctly. Preset-only: exact matches highlight;
+  // non-preset values (range-pill durations like 1.5/4/14) leave NO chip
+  // pressed — the 📐 Start & End range pill + summary bar convey them.
+  // The ⚙️ CUSTOM fallback chip no longer exists.
+  var chips = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
+  for (var c = 0; c < chips.length; c++) {
+    var chipDays = chips[c].getAttribute('data-duration-days');
+    // Recommended click → only the 🛡️ chip presses; any other source →
+    // exact preset match. (The source param keeps this direct loop from
+    // clobbering the store-emit sync result.)
+    var pressed = (source === 'recommended') ? chipDays === 'recommended' : String(days) === chipDays;
+    chips[c].setAttribute('aria-pressed', pressed ? 'true' : 'false');
+  }
+  const pct = Math.max(0, (days - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100);
+  const fill = canvasEl.querySelector('#td-duration-fill');
+  if (fill) fill.style.width = pct + '%';
+  const thumb = canvasEl.querySelector('#td-duration-thumb');
+  if (thumb) thumb.style.left = pct + '%';
+  const slider = canvasEl.querySelector('#td-duration');
+  if (slider) slider.setAttribute('aria-valuenow', String(days));
+  const valEl = canvasEl.querySelector('#td-duration-val');    if (valEl) valEl.textContent = tdFormatDurationHours(days);
+  // Dynamic duration label.
+  const lblEl = canvasEl.querySelector('[data-bind="td-duration-lbl"]');
+  if (lblEl) {
+    lblEl.textContent = tdDurationLabel(days);
+  }
+  tdRefreshCompletion(canvasEl, state);
+  // P3.2: debounced inspector refresh.
+  tdScheduleInspectorRefresh(canvasEl);
+};
+
+globalThis.tdDurationLabel = function tdDurationLabel(days) {
+  if (days < 1) return tdResolveBadgeText('designer.when.duration.quick', 'Quick Trip');
+  if (days <= 1) return tdResolveBadgeText('designer.when.duration.daytrip', 'Day Trip');
+  if (days <= 2) return tdResolveBadgeText('designer.when.duration.2day', '2-Day Trip');
+  if (days <= 4) return tdResolveBadgeText('designer.when.duration.multiday', 'Multi-Day Trek');
+  return tdResolveBadgeText('designer.when.duration.extended', 'Extended Trek');
+};
+
+globalThis.tdRecommendedDurationInfo = function tdRecommendedDurationInfo(state) {
+  var now = new Date();
+  var base = (state && state.startDate) ? new Date(state.startDate) : now;
+  if (isNaN(base.getTime())) base = now;
+  var sun = tdComputeSunTimes(base);
+  var hours = Math.round((sun.sunset - sun.sunrise) / 60 * 10) / 10;
+  // Use the trip's own start hour (not the current clock) for the day-trip
+  // cutoff — a future recommended start (e.g. Saturday sunrise) judges its
+  // own departure time, so start + duration advice stay consistent.
+  var startH = base.getHours() + base.getMinutes() / 60;
+  var dayFits = (startH <= 11 && hours >= 8);
+  // Activity-intensity-aware advice (TODO): the selected activity shapes
+  // the recommended window — runs are quick outings, cycling fits a few
+  // hours to half a day, walk/hike stretch into a full daylight window.
+  var activity = (state && state.activity) || '';
+  var days, reason, reasonVars;
+  if (activity === 'run') {
+    days = 0.1;
+    reason = tdI18nFmt('designer.when.rec.durRun', 'Run intensity — keep it sharp', {
+      label: tdDurationLabel(days)
+    });
+  } else if (activity === 'cycle') {
+    days = 0.25;
+    reason = tdI18nFmt('designer.when.rec.durCycle', 'Cycling — a half-day window', {
+      label: tdDurationLabel(days)
+    });
+  } else if (dayFits) {
+    days = 1;
+    reason = tdI18nFmt('designer.when.rec.durDefault', 'Fits safely before dark', {
+      sunrise: tdClock(sun.sunrise), sunset: tdClock(sun.sunset),
+      hours: String(hours), label: tdDurationLabel(days)
+    });
+  } else {
+    days = 0.1; // Quick (2-3h) — matches the ⚡ chip value, not 6h
+    reason = tdI18nFmt('designer.when.rec.durShort', 'Keep it to a quick outing', { hours: String(hours) });
+  }
+  return { days: days, label: tdDurationLabel(days), reason: reason };
+};

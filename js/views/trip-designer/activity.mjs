@@ -1,0 +1,329 @@
+/* activity.mjs — TripDesigner helper functions (decomposed from monolith).
+ * Shared state lives in ./state.mjs (globalThis). Functions are attached to
+ * globalThis so bare calls resolve in real ES modules.
+ */
+globalThis.tdActivityStorageLabel = function tdActivityStorageLabel(activityId) {
+  switch (activityId) {
+    case 'walk': return 'Walk';
+    case 'hike': return 'Hike';
+    case 'run': return 'Run';
+    case 'cycle': return 'Cycle';
+    default: return null;
+  }
+};
+
+globalThis.tdHasCustomActivity = function tdHasCustomActivity() {
+  var custom = tdLoadCustomActivity();
+  if (custom && (custom.name || '').trim()) return true;
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    return !!(window.localStorage.getItem('customActivityName') || '').trim();
+  } catch (_) { return false; }
+};
+
+globalThis.tdActivityAvailable = function tdActivityAvailable(activityId) {
+  // Custom-activity chips require the activities customization plugin to be
+  // ON (user request): a stale customActivityName in storage must not
+  // surface a custom-activity chip when customization is unavailable.
+  if (activityId === 'custom') return tdIsPluginEnabled('activities') && tdHasCustomActivity();
+  var label = tdActivityStorageLabel(activityId);
+  if (!label) return true;
+  if (!tdIsPluginEnabled('activities')) return true;
+  var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+  try {
+    return !ls || ls.getItem('activity_' + label) !== 'false';
+  } catch (_) { return true; }
+};
+
+globalThis.tdFirstAvailableActivity = function tdFirstAvailableActivity() {
+  var defaults = ['walk', 'hike', 'run', 'cycle'];
+  for (var i = 0; i < defaults.length; i++) {
+    if (tdActivityAvailable(defaults[i])) return defaults[i];
+  }
+  if (tdActivityAvailable('custom')) return 'custom';
+  return 'walk';
+};
+
+globalThis.tdClearSuggestedSelection = function tdClearSuggestedSelection(canvasEl) {
+  if (!canvasEl) return;
+  var host = canvasEl.querySelector('#td-suggested-presets');
+  if (!host) return;
+  var kids = (host.children && host.children.length) ? host.children : (host._children || []);
+  for (var i = 0; i < kids.length; i++) {
+    if (kids[i] && typeof kids[i].setAttribute === 'function' && kids[i].classList) {
+      tdSetActive(kids[i], false);
+    }
+  }
+};
+
+globalThis.tdActivityChipLabel = function tdActivityChipLabel(activity) {
+  if (!activity) return 'Trip';
+  return activity.charAt(0).toUpperCase() + activity.slice(1);
+};
+
+globalThis.tdSuggestedChipDesc = function tdSuggestedChipDesc(activity, durationDays, distance) {
+  return tdActivityChipLabel(activity) + ' · ' + durationDays + 'd · ' + distance + 'km';
+};
+
+globalThis.tdReadFavouriteSuggestionNames = function tdReadFavouriteSuggestionNames() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    var raw = window.localStorage.getItem('td_favourite_places');
+    if (!raw) return [];
+    var arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (p) { return p && p.name; }).map(function (p) { return p.name; });
+  } catch (_) { return []; }
+};
+
+globalThis.tdLoadCustomActivity = function tdLoadCustomActivity() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    var raw = window.localStorage.getItem(TD_CUSTOM_ACTIVITY_KEY);
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      name: typeof parsed.name === 'string' ? parsed.name : '',
+      intensity: typeof parsed.intensity === 'string' ? parsed.intensity : ''
+    };
+  } catch (_) { return null; }
+};
+
+globalThis.tdSaveCustomActivity = function tdSaveCustomActivity(name, intensity) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(TD_CUSTOM_ACTIVITY_KEY,
+      JSON.stringify({ name: name || '', intensity: intensity || '' }));
+  } catch (_) { /* storage unavailable — best-effort */ }
+};
+
+globalThis.tdRenderCustomActivityOpt = function tdRenderCustomActivityOpt(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var state = tdGetState();
+  var name = (state.customActivityName || '').trim();
+  var intensity = state.customIntensity || '';
+  var labelEl = canvasEl.querySelector('#td-custom-activity-label');
+  var badgeEl = canvasEl.querySelector('#td-custom-activity-al');
+  var opt = canvasEl.querySelector('#td-activity-grid [data-activity="custom"]');
+  if (name) {
+    if (labelEl) labelEl.textContent = name;
+    if (badgeEl) {
+      badgeEl.textContent = tdIntensityLabel(intensity);
+      badgeEl.className = 'td-custom-al al ' + intensity;
+      badgeEl.removeAttribute('hidden');
+    }
+    if (opt) opt.setAttribute('data-intensity', intensity);
+  } else {
+    // No saved definition: restore the i18n default label + hide badge.
+    if (labelEl) {
+      labelEl.textContent = tdI18nText('designer.what.activity.custom', 'Custom');
+    }
+    if (badgeEl) { badgeEl.textContent = ''; badgeEl.setAttribute('hidden', ''); }
+    if (opt) opt.setAttribute('data-intensity', '');
+  }
+};
+
+globalThis.tdApplyCustomActivity = function tdApplyCustomActivity(canvasEl, name, intensity) {
+  var customNameVal = name || 'Custom activity';
+  var intVal = intensity || 'mod';
+  if (typeof tdStateStore !== 'undefined' && tdStateStore.batch) {
+    tdStateStore.batch({
+      activity: 'custom',
+      customActivityName: customNameVal,
+      customIntensity: intVal,
+      intensity: intVal
+    });
+  } else {
+    var state = tdGetState();
+    state.activity = 'custom';
+    state.customActivityName = customNameVal;
+    state.customIntensity = intVal;
+    state.intensity = intVal;
+  }
+  tdSaveCustomActivity(customNameVal, intVal);
+  tdRenderCustomActivityOpt(canvasEl);
+};
+
+globalThis.tdRefreshRecommendedChipLabels = function tdRefreshRecommendedChipLabels(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var recStart = canvasEl.querySelector('.td-when-chip[data-start-segment="recommended"]');
+  var recDur = canvasEl.querySelector('.td-when-chip[data-duration-days="recommended"]');
+  if (!recStart && !recDur) return;
+  var state = tdGetState();
+  var startBase = tdResolveBadgeText('designer.when.rec.start', '🪄');
+  var durBase = tdResolveBadgeText('designer.when.rec.duration', '🪄');
+  if (recStart) {
+    var iso = tdRecommendedStartInfo(state).iso;
+    if (iso) recStart.textContent = startBase + ' ' + tdFormatDateSmart(iso);
+  }
+  if (recDur) {
+    var info = tdRecommendedDurationInfo(state);
+    if (info && info.label) recDur.textContent = durBase + ' ' + info.label;
+  }
+};
+
+globalThis.tdRecommendedStartInfo = function tdRecommendedStartInfo(state) {
+  var now = new Date();
+  var base = (state && state.startDate) ? new Date(state.startDate) : now;
+  if (isNaN(base.getTime())) base = now;
+  var minMs = now.getTime() + 5 * 60 * 1000;
+  var temp = null;
+  if (typeof window !== 'undefined' && window.__tdLastWeatherData &&
+      typeof window.__tdLastWeatherData.temp === 'number') {
+    temp = window.__tdLastWeatherData.temp;
+  }
+  var hot = (temp !== null && temp >= 28);
+  // Activity-aware start: high-effort activities (run/cycle/high custom)
+  // start AT sunrise (buffer 0) — the effort generates body heat, so the
+  // safest window begins at first light to beat the midday heat; walk/hike
+  // get the full daylight buffer (60min, 15min when hot) so they never
+  // start in the dark.
+  var activity = (state && state.activity) || '';
+  var intensity = tdIntensityFor(state);
+  var highEffort = (activity === 'run' || activity === 'cycle'
+    || (activity === 'custom' && intensity === 'high'));
+  var buffer = highEffort ? 0 : (hot ? 15 : 60); // minutes after sunrise
+
+  var sun = tdComputeSunTimes(base);
+  var dayStart = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  var sunrise = new Date(dayStart.getTime() + sun.sunrise * 60000);
+  var sunset = new Date(dayStart.getTime() + sun.sunset * 60000);
+
+  var recMs = sunrise.getTime() + buffer * 60000;
+  var reasonKey = highEffort ? 'designer.when.rec.startEffort' : 'designer.when.rec.startDefault';
+  // Activity label for the reason: use the user's custom-activity NAME when
+  // one is set (e.g. "Trail Running effort" instead of the awkward
+  // "Custom effort"), else the built-in activity label.
+  var activityLabel = (activity === 'custom' && state && state.customActivityName)
+    ? String(state.customActivityName).trim()
+    : tdActivityChipLabel(activity);
+  var reasonVars = {
+    time: tdClock(sun.sunrise + buffer),
+    sunrise: tdClock(sun.sunrise),
+    buffer: String(buffer),
+    sunset: tdClock(sun.sunset),
+    activity: activityLabel
+  };
+
+  if (recMs < minMs) {
+    if (now.getTime() < sunset.getTime() - 30 * 60000) {
+      // Sunrise already passed but there's daylight left — depart ASAP.
+      recMs = Math.max(minMs, now.getTime());
+      reasonKey = hot ? 'designer.when.rec.startLateHot' : 'designer.when.rec.startLate';
+      reasonVars = { sunset: tdClock(sun.sunset), temp: temp === null ? '' : String(Math.round(temp)) };
+    } else {
+      // Too late today — wait for tomorrow's sunrise.
+      var tmrw = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1);
+      var sun2 = tdComputeSunTimes(tmrw);
+      sunrise = new Date(new Date(tmrw.getFullYear(), tmrw.getMonth(), tmrw.getDate()).getTime() + sun2.sunrise * 60000);
+      recMs = sunrise.getTime() + buffer * 60000;
+      reasonKey = 'designer.when.rec.startTomorrow';
+      reasonVars = {
+        time: tdClock(sun2.sunrise + buffer),
+        sunrise: tdClock(sun2.sunrise),
+        buffer: String(buffer)
+      };
+    }
+  } else if (hot) {
+    reasonKey = 'designer.when.rec.startHot';
+    reasonVars = {
+      time: tdClock(sun.sunrise + buffer),
+      sunrise: tdClock(sun.sunrise),
+      buffer: String(buffer),
+      temp: String(Math.round(temp))
+    };
+  }
+
+  return {
+    iso: tdFormatDateToISO(new Date(recMs)),
+    reason: tdI18nFmt(reasonKey, 'Safest departure', reasonVars)
+  };
+};
+
+globalThis.tdShowRecommendedTip = function tdShowRecommendedTip(canvasEl, kind, anchorEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  // The tooltip may already be portaled to <body> (hovering the second rec
+  // chip while the first is still open) — resolve via the saved snapshot
+  // first, then fall back to the canvas lookup.
+  var tip = (_tdRecTipOverlay.restore && _tdRecTipOverlay.restore.tip)
+    || canvasEl.querySelector('#td-when-rec-tip');
+  if (!tip) return;
+  var state = tdGetState();
+  var info = (kind === 'duration')
+    ? tdRecommendedDurationInfo(state)
+    : tdRecommendedStartInfo(state);
+  var title = tdI18nText(kind === 'duration' ? 'designer.when.rec.durTitle' : 'designer.when.rec.startTitle', 'Why?');
+  tip.textContent = title + ' — ' + info.reason;
+  // Portal the tooltip to <body> (same overlay pattern as the range/distance
+  // popovers): the When section has backdrop-filter, which creates a
+  // containing block for position:fixed descendants — the tooltip's fixed
+  // coordinates would be relative to the SECTION, not the viewport, and the
+  // getBoundingClientRect() numbers below would land offset. On <body> the
+  // fixed pinning is true viewport math. Guarded: no <body> in the test
+  // sandbox, so the tooltip stays put and the old behavior holds there.
+  var doc = (typeof document !== 'undefined') ? document : null;
+  var win = (typeof window !== 'undefined') ? window : null;
+  if (doc && doc.body && typeof doc.body.appendChild === 'function'
+      && tip.parentNode && tip.parentNode !== doc.body) {
+    if (!_tdRecTipOverlay.restore) {
+      _tdRecTipOverlay.restore = { popover: tip, parent: tip.parentNode, ref: tip.nextSibling };
+    }
+    doc.body.appendChild(tip);
+  }
+  if (tip.removeAttribute) tip.removeAttribute('hidden');
+  if (tip.classList) tip.classList.add('open');
+  if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function' && tip.style) {
+    // Viewport-aware anchoring (same philosophy as tdAnchorPopoverOver):
+    // center on the chip, clamp inside the viewport, and flip BELOW the
+    // chip when there's no room above (e.g. the When section near the top
+    // of the screen). Re-anchor on scroll/resize while the tip is open so
+    // it stays glued to its chip instead of drifting. The re-anchor
+    // handler reads the overlay's CURRENT anchor at fire time, so hovering
+    // the second rec chip re-points it without a stale-closure jump.
+    _tdRecTipOverlay.tipEl = tip;
+    _tdRecTipOverlay.anchorEl = anchorEl;
+    tdPlaceRecTip(tip, anchorEl);
+    if (!_tdRecTipOverlay.anchorHandler) {
+      _tdRecTipOverlay.anchorHandler = function () {
+        if (_tdRecTipOverlay.tipEl && _tdRecTipOverlay.anchorEl) {
+          tdPlaceRecTip(_tdRecTipOverlay.tipEl, _tdRecTipOverlay.anchorEl);
+        }
+      };
+      if (win && win.addEventListener) {
+        win.addEventListener('scroll', _tdRecTipOverlay.anchorHandler, true);
+        win.addEventListener('resize', _tdRecTipOverlay.anchorHandler);
+      }
+    }
+  }
+};
+
+globalThis.tdHideRecommendedTip = function tdHideRecommendedTip(canvasEl) {
+  // Portaled case: reuse the shared overlay restore — it re-parents the
+  // tooltip to its original host, forces the closed state (hidden + no
+  // .open), and clears the inline coords, the same teardown the range/
+  // distance popovers use so the restore paths can never drift apart.
+  if (_tdRecTipOverlay.restore) {
+    tdRestoreOverlayPopover(_tdRecTipOverlay);
+    return;
+  }
+  // Never-portaled case (no <body> in the test sandbox / never shown): the
+  // tooltip is still in the canvas — force the closed state via the lookup
+  // (the template starts hidden, so this is only meaningful after a show in
+  // an environment without a body, e.g. the unit-test sandbox).
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var tip = canvasEl.querySelector('#td-when-rec-tip');
+  if (!tip) return;
+  if (tip.setAttribute) tip.setAttribute('hidden', '');
+  if (tip.classList) tip.classList.remove('open');
+  // Drop any re-anchor listeners registered by a sandbox show (the
+  // portaled path clears them via tdRestoreOverlayPopover).
+  if (_tdRecTipOverlay.anchorHandler) {
+    var win = (typeof window !== 'undefined') ? window : null;
+    if (win && win.removeEventListener) {
+      win.removeEventListener('scroll', _tdRecTipOverlay.anchorHandler, true);
+      win.removeEventListener('resize', _tdRecTipOverlay.anchorHandler);
+    }
+    _tdRecTipOverlay.anchorHandler = null;
+  }
+};
