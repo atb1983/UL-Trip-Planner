@@ -256,7 +256,7 @@ Do not declare done with a newly introduced failing test. If the branch starts w
 
 ### 7.1 When to update docs
 
-Update when a change introduces/changes: a security boundary; a persistence key or migration; a public route/RPC method; a panel/widget contract; a build/source-of-truth rule; a new global bridge; a production operational requirement; a user-facing architectural pattern. Use `docs/architecture-security-ux-remediation-roadmap.md` for sequencing, `docs/god-file-decomposition-plan.md` for extraction, `proposal/` for mockups, new `docs/runbooks/*.md` for ops, a short ADR for decisions with meaningful future cost. Don't add speculative historical notes to this file.
+Update when a change introduces/changes: a security boundary; a persistence key or migration; a public route/RPC method; a panel/widget contract; a build/source-of-truth rule; a new global bridge; a production operational requirement; a user-facing architectural pattern. Use `docs/architecture-security-legacy-audit-2026-08.md` for sequencing, `docs/god-file-decomposition-plan.md` for extraction, `proposal/` for mockups, new `docs/runbooks/*.md` for ops, a short ADR for decisions with meaningful future cost. Don't add speculative historical notes to this file.
 
 ### 7.2 PR shape
 
