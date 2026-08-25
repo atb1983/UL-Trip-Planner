@@ -2918,7 +2918,14 @@ async function runTests() {
     t.assert(slotA._innerHTML.includes('tp-span-2'),
       'persisted span=2 renders the 2-slot internal layout');
     t.assert(slotA._innerHTML.indexOf('tp-widget-shell--dash"') !== -1,
-      'dashboard surface: shell carries the --dash class (wam-dots right-justify via margin-left:auto)');
+      'dashboard surface: shell carries the --dash class (span toggle right-justifies the header pair)');
+    // Dashboard header layout (user request): the span toggle absorbs the
+    // free space (margin-left:auto) so it + the ⋯ wam trigger sit adjacent
+    // at the far-right edge, and the trigger fits its content (fixed 6px gap
+    // — no auto margin stretching it away from the toggle).
+    t.assert(/\.tp-widget-shell--dash \.w-h \.td-span-toggle\{margin-left:auto\}/.test(mjsSrc)
+      && /\.tp-widget-shell--dash \.w-h \.wam-trigger\{margin-left:6px\}/.test(mjsSrc),
+      'dashboard header: span toggle right-justifies via margin-left:auto and the wam trigger fits content (6px gap)');
     t.assert(slotA.classList.contains('grid-span-2') && !slotA.classList.contains('grid-span-1'),
       'dashboard surface: slot carries grid-span-2 (grid-span-1 removed)');
 

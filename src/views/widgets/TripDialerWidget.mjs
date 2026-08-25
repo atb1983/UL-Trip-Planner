@@ -232,11 +232,15 @@ var TP_CSS = ''
   // at the header's far-right edge (user request: wam-dots to the RIGHT of
   // the readiness dial). No order override: DOM order is dial → trigger.
   + '.tp-widget-shell .w-h .wam-trigger{margin-left:8px}'
-  // DASHBOARD surface: no readiness dial renders, so nothing right-
-  // justifies the trigger — the shared margin-left:auto (neutralized above)
-  // is restored so the ⋯ sits at the header's far-right edge (user report:
-  // the dots stayed next to the title/toggle on the dashboard).
-  + '.tp-widget-shell--dash .w-h .wam-trigger{margin-left:auto}'
+  // DASHBOARD surface: no readiness dial renders, so the span toggle
+  // becomes the trailing unit — it absorbs the free space (margin-left:
+  // auto) and pushes ITSELF + the ⋯ trigger to the header's far-right edge
+  // as one adjacent pair, and the trigger fits its content with a small
+  // fixed gap instead of a separate auto margin stretching it away (user
+  // request: move the span toggle LEFT of the wam trigger, trigger fits
+  // content).
+  + '.tp-widget-shell--dash .w-h .td-span-toggle{margin-left:auto}'
+  + '.tp-widget-shell--dash .w-h .wam-trigger{margin-left:6px}'
   // Compact (1-Slot) dial — matches the mockup's mode-compact rule set.
   + '.tp-span-1 .td-readiness-dial{padding:3px 7px;gap:5px}'
   + '.tp-span-1 .dial-pct-label{font-size:10.5px}'
