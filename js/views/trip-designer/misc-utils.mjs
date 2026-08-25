@@ -1,0 +1,456 @@
+/* misc-utils.mjs — TripDesigner helpers (split from misc.mjs).
+ * Functions attach to globalThis; shared state lives in ./state.mjs.
+ */
+
+globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state, opts) {
+  if (!canvasEl) return;
+  var activitiesOn = tdIsPluginEnabled('activities');
+  var teamOn = tdIsPluginEnabled('adventureTeam');
+  var mapOn = tdIsPluginEnabled('map');
+  // NOTE: tdIsPluginEnabled is the storage-level check (mirrors how
+  // activities/adventureTeam/map gate here).
+  var what = canvasEl.querySelector('#td-sec-what');
+  var who = canvasEl.querySelector('#td-sec-who');
+  if (what) what.style.display = activitiesOn ? '' : 'none';
+  if (who) who.style.display = teamOn ? '' : 'none';
+  // User request: Surprise Me + the recommended WHEN (start/duration)
+  // chips are BASE-plugin features (always on) — they no longer depend on
+  // the Discovery extension, so they are never hidden here (previously
+  // gated on plugin_discovery).
+  // User request: the Load-a-route feature is map-owned — a saved route
+  // can only be created/edited on the In-App Map. When the map plugin is
+  // off, hide the whole route bar (Load trigger + applied chip) AND the
+  // route picker drawer so the designer shows nothing map-related. Both
+  // are styled to no-op the legacy button width/margin leaks, so a plain
+  // display:none toggle is safe and reversible on re-enable.
+  var routeBar = canvasEl.querySelector('#td-route-bar');
+  if (routeBar) routeBar.style.display = mapOn ? '' : 'none';
+  var routePicker = canvasEl.querySelector('#td-route-picker');
+  if (routePicker) routePicker.style.display = mapOn ? '' : 'none';
+  // Trip Map Preview cards (canvas + inspector) are also map-owned: with
+  // the In-App Map extension off the designer shows no map surfaces.
+  var canvasMapCard = canvasEl.querySelector('#td-canvas-map-card');
+  if (canvasMapCard) canvasMapCard.style.display = mapOn ? '' : 'none';
+  var inspMapCard = (typeof document !== 'undefined') ? document.getElementById('td-insp-map-card') : null;
+  if (inspMapCard) inspMapCard.style.display = mapOn ? '' : 'none';
+  // Conditions Preview card is weather-owned: show only when weather plugin is enabled.
+  var weatherOn = tdIsPluginEnabled('weather');
+  var canvasEnvCard = canvasEl.querySelector('#td-canvas-env');
+  if (canvasEnvCard) canvasEnvCard.style.display = weatherOn ? '' : 'none';
+  // The 🪄 Recommended start/duration WHEN chips derive their "safest
+  // departure" from the weather forecast — weather-owned. With the weather
+  // plugin off there is no forecast to recommend from, so hide both chips
+  // (user request); the NOW/TODAY/TOMORROW + duration presets remain.
+  var recStartChip = canvasEl.querySelector('.td-when-chip[data-start-segment="recommended"]');
+  if (recStartChip) recStartChip.style.display = weatherOn ? '' : 'none';
+  var recDurationChip = canvasEl.querySelector('.td-when-chip[data-duration-days="recommended"]');
+  if (recDurationChip) recDurationChip.style.display = weatherOn ? '' : 'none';
+  // Hidden Who section keeps the canonical 'solo' default only when no
+  // crew is selected yet; a live toggle-off preserves the user's crew so
+  // re-enabling restores it (crew simply isn't counted while off).
+  if (state && !teamOn && !state.crew) state.crew = 'solo';
+  // Repopulate the roster (idempotent): keeps the hidden Who section ready
+  // for re-enable and refreshes selection after a live plugin toggle.
+  if (typeof tdRenderCrewMembers === 'function') tdRenderCrewMembers(canvasEl);
+  tdRenumberSections(canvasEl);
+  tdFilterPresets(canvasEl);
+  // Quick presets are activity-aware: re-render the suggested chips when
+  // the user's available-activity set changes (activities plugin toggle or
+  // a per-activity flag flipped in Preferences) so a live toggle reflects
+  // immediately — same-tab via the globalApplyPlugins wrap below, cross-tab
+  // via the storage listener. Signature-compared to skip pointless rebuilds
+  // (and the transient picked-chip highlight) when nothing relevant changed.
+  // Skipped on the mount-time call ({ refresh: false }) — deferred init
+  // renders the chips once; the sandbox also asserts an exact chip count.
+  var isMountSync = !!(opts && opts.refresh === false);
+  var availSig = ['walk', 'hike', 'run', 'cycle'].map(function (a) {
+    return a + ':' + tdActivityAvailable(a);
+  }).join(',') + '|custom:' + tdActivityAvailable('custom');
+  if (!isMountSync && availSig !== canvasEl._tdLastAvailSig) {
+    canvasEl._tdLastAvailSig = availSig;
+    if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
+  }
+  if (!(opts && opts.refresh === false)) {
+    tdRefreshCompletion(canvasEl, state);
+    if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+  }
+};;
+
+globalThis.tdReadTripHistory = function tdReadTripHistory() {
+  try {
+    var raw = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem('trip_dialed_pastLogs_cache') : null;
+    if (!raw) return null;
+    var logs = JSON.parse(raw);
+    if (!Array.isArray(logs) || !logs.length) return null;
+    // Count activities
+    var actCounts = {};
+    var totalDays = 0;
+    var crewCounts = {};
+    for (var i = 0; i < logs.length; i++) {
+      var l = logs[i];
+      var act = (l && l.missionParams && l.missionParams.activity) || '';
+      var days = (l && l.missionParams && typeof l.missionParams.durationDays === 'number') ? l.missionParams.durationDays : 0;
+      var crew = (l && l.missionParams && l.missionParams.crew) || '';
+      if (act) actCounts[act] = (actCounts[act] || 0) + 1;
+      if (days > 0) totalDays += days;
+      if (crew) crewCounts[crew] = (crewCounts[crew] || 0) + 1;
+    }
+    var topActivity = '';
+    var topActCount = 0;
+    for (var a in actCounts) {
+      if (actCounts[a] > topActCount) { topActivity = a; topActCount = actCounts[a]; }
+    }
+    var avgDuration = logs.length > 0 ? Math.round(totalDays / logs.length) : 2;
+    var topCrew = '';
+    var topCrewCount = 0;
+    for (var c in crewCounts) {
+      if (crewCounts[c] > topCrewCount) { topCrew = c; topCrewCount = crewCounts[c]; }
+    }
+    return { topActivity: topActivity, avgDuration: avgDuration || 2, topCrew: topCrew || 'solo', tripCount: logs.length };
+  } catch (_) { return null; }
+};;
+
+globalThis.tdInlineHostHidden = function tdInlineHostHidden(canvasEl, id) {
+  var host = canvasEl.querySelector(id);
+  if (!host) return true;
+  return !!(host.getAttribute && host.getAttribute('hidden') !== null);
+};;
+
+globalThis.tdSetInlineHostVisible = function tdSetInlineHostVisible(canvasEl, id, visible) {
+  var host = canvasEl.querySelector(id);
+  if (!host) return;
+  if (visible) {
+    if (host.removeAttribute) host.removeAttribute('hidden');
+    if (host.classList) host.classList.add('open');
+  } else {
+    if (host.setAttribute) host.setAttribute('hidden', '');
+    if (host.classList) host.classList.remove('open');
+  }
+};;
+
+globalThis.tdSetDistanceValue = function tdSetDistanceValue(canvasEl, km) {
+  if (!canvasEl) return;
+  if (canvasEl._tdDistanceApi && typeof canvasEl._tdDistanceApi.setValue === 'function') {
+    canvasEl._tdDistanceApi.setValue(typeof km === 'number' ? km : 0);
+  }
+  tdRefreshDetailPillLabels(canvasEl);
+};;
+
+globalThis.tdCountdownLabel = function tdCountdownLabel(iso) {
+  if (!iso) return '';
+  var diffMs = new Date(iso).getTime() - Date.now();
+  if (!isFinite(diffMs) || diffMs <= 0) return '';
+  var s = Math.floor(diffMs / 1000);
+  if (s < 60) return Math.max(1, s) + 's';
+  var m = Math.floor(s / 60);
+  if (m < 60) return m + 'm';
+  var h = Math.floor(m / 60);
+  if (h < 24) return h + 'h';
+  var d = Math.floor(h / 24);
+  if (d < 30) return d + 'd';
+  return Math.floor(d / 30) + 'mo';
+};;
+
+globalThis.tdEnsureDepartureTicker = function tdEnsureDepartureTicker() {
+  if (tdDepartureTickerHandle !== null) return;
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
+  globalThis.tdDepartureTickerHandle = setInterval(function () {
+    try {
+      var nodes = document.querySelectorAll('#td-hero-start-count');
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        var badge = node.closest ? node.closest('#td-hero-start') : null;
+        if (!badge || badge.hidden || !badge.isConnected) continue;
+        var isoEl = node.__tdCountdownIso;
+        if (!isoEl) continue;
+        var label = tdCountdownLabel(isoEl);
+        if (label && !node.hidden) node.textContent = label;
+      }
+    } catch (_) { /* best-effort */ }
+  }, 30000);
+};;
+
+globalThis.tdStopDepartureTicker = function tdStopDepartureTicker() {
+  if (tdDepartureTickerHandle !== null) {
+    try { clearInterval(tdDepartureTickerHandle); } catch (_) {}
+    globalThis.tdDepartureTickerHandle = null;
+  }
+};;
+
+globalThis.tdResolveBadgeText = function tdResolveBadgeText(key, fallback) {
+  if (typeof window === 'undefined' || !window.i18nDict) return fallback;
+  try {
+    const locale = (window.__tripDesignerLocale) || 'en';
+    const entry = window.i18nDict[key];
+    return (entry && (entry[locale] || entry.en)) || fallback;
+  } catch (_) { return fallback; }
+};;
+
+globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
+  if (typeof window === 'undefined') return;
+  if (!state.origin) return;
+
+  // Resolve the exact location payload — when the trip start is the user's
+  // home location (by name or by coords), send the known home coordinates
+  // so the provider returns the correct weather instead of failing to
+  // geocode a bare label like "My Location".
+  var locPayload = tdResolveForecastLocation(state);
+  if (!locPayload) return;
+
+  // ── Throttle: only fetch if location changed OR data is stale (>5h) ──
+  var locKey = (typeof locPayload === 'string')
+    ? String(locPayload).trim().toLowerCase()
+    : (locPayload.lat + ',' + locPayload.lon).toLowerCase();
+  var now = Date.now();
+  var STALE_MS = 5 * 60 * 60 * 1000; // 5 hours in milliseconds
+  if (locKey === window.__tdForecastOrigin && window.__tdForecastFetchTime && (now - window.__tdForecastFetchTime) < STALE_MS) {
+    // Location unchanged and data is still fresh — skip the RPC.
+    // Still update the source pill to show data was previously fetched.
+    if (window.__tdLastWeatherData) {
+      var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
+      if (fcSource) fcSource.textContent = 'Live · Refreshed';
+    }
+    window.__tdForecastFetched = true;
+    return;
+  }
+
+  // Reset the fetched flag so tests can poll it.
+  window.__tdForecastFetched = false;
+  // Clear stale weather data so env card resets to "—" while fetching
+  // for the new location.
+  window.__tdLastWeatherData = null;
+  var envCard = (typeof document !== 'undefined') ? document.querySelector('#td-canvas-env') : null;
+  if (envCard) { envCard.classList.remove('td-env-loaded'); tdRefreshEnvironmentPreview(null, state); }
+  // Pre-fill home weather synchronously (AppCache / client cache) so the
+  // Conditions Preview fills instantly when the trip starts at home. The RPC
+  // below still fires on purpose: it refreshes __tdLastWeatherData, populates
+  // the inspector forecast-glance cells (tdSetRealForecastCells), and sets
+  // the throttle keys — skipping it would leave those surfaces stale.
+  var prefill = tdPrefillHomeWeather(state);
+  if (prefill) {
+    window.__tdLastWeatherData = prefill;
+    if (prefill && typeof prefill === 'object') prefill._fetchedAt = Date.now();
+    // Book the throttle keys for the prefill too, so the freshness banner
+    // knows the cached payload IS for the currently-selected location
+    // (otherwise it would read "No forecast yet" right after a home hit).
+    window.__tdForecastOrigin = locKey;
+    window.__tdForecastFetchTime = Date.now();
+    tdRefreshEnvironmentPreview(null, state);
+    tdRefreshRecommendedWithWeather(state);
+  }
+  // Guard: API must be available (not all envs have the RPC bridge).
+  if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
+    window.__tdForecastFetched = true;
+    return;
+  }
+  // Fire the RPC — same signature as FloatingWeatherWidget._fetch().
+  window.cachedRpc('getCurrentWeather', locPayload, 'live', false, { ttl: 900 })
+    .then(function (res) {
+      if (res && typeof res === 'object' && !res.error) {
+        tdSetRealForecastCells(inspRoot, res);
+        // Update source pill to show it's real data.
+        var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
+        if (fcSource) fcSource.textContent = 'Live · Refreshed';
+        // Store for use by the Environment Preview card.
+        window.__tdLastWeatherData = res;
+        if (res && typeof res === 'object') res._fetchedAt = Date.now();
+        // Update throttling bookkeeping.
+        window.__tdForecastOrigin = locKey;
+        window.__tdForecastFetchTime = now;
+        // Refresh the env card with real temperature.
+        tdRefreshEnvironmentPreview(null, state);
+        // Keep the 🛡️ Recommended departure in step with the fresh forecast.
+        tdRefreshRecommendedWithWeather(state);
+      }
+      window.__tdForecastFetched = true;
+    })
+    .catch(function () {
+      // Silent fallback: pseudo-random values already rendered.
+      window.__tdForecastFetched = true;
+    });
+};;
+
+globalThis.tdSetRealForecastCells = function tdSetRealForecastCells(inspRoot, data) {
+  if (typeof data.temp === 'number') {
+    tdInspSetText(inspRoot, 'insp-fc-high', Math.round(data.temp + 5) + '°C');
+    tdInspSetText(inspRoot, 'insp-fc-low', Math.round(data.temp - 8) + '°C');
+  }
+  if (typeof data.wind === 'number') {
+    tdInspSetText(inspRoot, 'insp-fc-wind', Math.round(data.wind) + ' km/h');
+  }
+  // Rain% not in the slim RPC payload — overwrite the pseudo-random value
+  // so the user doesn't see fake data next to real cells.
+  tdInspSetText(inspRoot, 'insp-fc-rain', 'n/a');
+  if (data.sunrise && typeof data.sunrise === 'string') {
+    tdInspSetText(inspRoot, 'insp-fc-sunrise', data.sunrise);
+  }
+  if (data.sunset && typeof data.sunset === 'string') {
+    tdInspSetText(inspRoot, 'insp-fc-sunset', data.sunset);
+  }
+};;
+
+globalThis.tdPseudoHash = function tdPseudoHash(s) {
+  var hash = 0;
+  for (var i = 0; i < s.length; i++) { hash = ((hash << 5) - hash) + s.charCodeAt(i); hash |= 0; }
+  return Math.abs(hash);
+};;
+
+globalThis.tdPseudoTime = function tdPseudoTime(hash, sunIndex) {
+  var base = sunIndex === 0 ? 360 : 1080; // minutes from midnight: 06:00 or 18:00
+  var offset = (hash % 120) - 60;          // ±60 min
+  var mins = base + offset;
+  var hh = Math.floor(mins / 60) % 24;
+  var mm = mins % 60;
+  return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+};;
+
+globalThis.tdClock = function tdClock(mins) {
+  var h = Math.floor(mins / 60) % 24;
+  var m = mins % 60;
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+};;
+
+globalThis.tdRecTipPlacement = function tdRecTipPlacement(anchorRect, tipW, tipH, vw) {
+  var centerX = anchorRect.left + anchorRect.width / 2;
+  var left = Math.max(tipW / 2 + 8, Math.min(centerX, vw - tipW / 2 - 8));
+  var aboveTop = anchorRect.top - tipH - 8;
+  if (aboveTop >= 8) {
+    return { left: left, top: aboveTop, transform: 'translate(-50%, -100%)' };
+  }
+  return { left: left, top: anchorRect.bottom + 8, transform: 'translate(-50%, 0)' };
+};;
+
+globalThis.tdPlaceRecTip = function tdPlaceRecTip(tip, anchorEl) {
+  if (!tip || !tip.style || !anchorEl || typeof anchorEl.getBoundingClientRect !== 'function') return;
+  var doc = (typeof document !== 'undefined') ? document : null;
+  var win = (typeof window !== 'undefined') ? window : null;
+  var r = anchorEl.getBoundingClientRect();
+  var tipRect = (typeof tip.getBoundingClientRect === 'function') ? tip.getBoundingClientRect() : null;
+  var tipW = (tipRect && tipRect.width) ? tipRect.width : (tip.offsetWidth || 300);
+  var tipH = (tipRect && tipRect.height) ? tipRect.height : (tip.offsetHeight || 80);
+  var vw = (win && win.innerWidth) || (doc && doc.documentElement && doc.documentElement.clientWidth) || 0;
+  var p = tdRecTipPlacement(r, tipW, tipH, vw);
+  tip.style.left = p.left + 'px';
+  tip.style.top = p.top + 'px';
+  tip.style.transform = p.transform;
+};;
+
+globalThis.tdRemainingDaylightMinutes = function tdRemainingDaylightMinutes(sun, startDate) {
+  if (!sun || !startDate) return null;
+  var d = new Date(startDate);
+  if (isNaN(d.getTime())) return null;
+  var startMin = d.getHours() * 60 + d.getMinutes();
+  return Math.max(0, sun.sunset - Math.max(startMin, sun.sunrise));
+};;
+
+globalThis.tdDarknessRemainingMinutes = function tdDarknessRemainingMinutes(sun, startDate) {
+  if (!sun || !startDate) return null;
+  var d = new Date(startDate);
+  if (isNaN(d.getTime())) return null;
+  var startMin = d.getHours() * 60 + d.getMinutes();
+  if (startMin < sun.sunrise) return sun.sunrise - startMin;
+  if (startMin >= sun.sunset) return (sun.sunrise + 1440) - startMin;
+  return 0;
+};;
+
+globalThis.tdEstimateWeight = function tdEstimateWeight(state) {
+  if (!state.activity) return 0;
+  // Rough heuristic: activity base + days * per-day + crew multiplier.
+  // Base weights align with the 4 canonical activities (Config.mjs).
+  var base = { walk: 3.5, hike: 5, run: 2.5, cycle: 4 }[state.activity] || 5;
+  var perDay = state.durationDays ? (state.durationDays * 0.8) : 0;
+  var crewMult = state.crew === 'team' ? 1.6 : 1;
+  return Math.round((base + perDay) * crewMult * 10) / 10;
+};;
+
+globalThis.tdShowResetCancel = function tdShowResetCancel(btn) {
+  tdClearResetCancel(btn); // remove any stale cancel element
+  var cancel = document.createElement('span');
+  cancel.className = 'td-reset-cancel';
+  cancel.setAttribute('data-td-reset-cancel', '1');
+  cancel.textContent = ' \u00d7 Cancel';
+  cancel.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    tdClearResetConfirm(btn);
+  });
+  btn.parentNode && btn.parentNode.insertBefore(cancel, btn.nextSibling);
+};;
+
+globalThis.tdClearResetConfirm = function tdClearResetConfirm(btn) {
+  if (!btn) return;
+  if (btn._tdResetConfirmTimer) { clearTimeout(btn._tdResetConfirmTimer); btn._tdResetConfirmTimer = null; }
+  btn.classList.remove('confirm-mode');
+  btn.removeAttribute('data-confirm-i18n');
+  if (btn.dataset) btn.dataset.tdResetConfirming = '0';
+  btn.textContent = (function () {
+    if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict['designer.action.reset']) {
+      var dict = window.i18nDict['designer.action.reset'];
+      var locale = (typeof window !== 'undefined' && window.i18nCurrentLocale) ? window.i18nCurrentLocale : 'en';
+      if (locale === 'es' && dict.es) return dict.es;
+      if (dict.en) return dict.en;
+    }
+    return '\u21BB Reset';
+  })();
+  tdClearResetCancel(btn);
+};;
+
+globalThis.tdClearResetCancel = function tdClearResetCancel(btn) {
+  if (!btn || !btn.parentNode) return;
+  var existing = btn.parentNode.querySelector('[data-td-reset-cancel]');
+  if (existing) existing.parentNode.removeChild(existing);
+};;
+
+globalThis.handleResetClick = function handleResetClick(canvasEl, btn) {
+  if (!canvasEl || !btn) return;
+  var RESET_CONFIRM_LABEL_FALLBACK = '\u26A0 Click again to confirm';
+  function readI18n(dictKey, fallback) {
+    if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[dictKey]) {
+      var dict = window.i18nDict[dictKey];
+      var locale = window.i18nCurrentLocale || 'en';
+      if (locale === 'es' && dict.es) return dict.es;
+      if (dict.en) return dict.en;
+    }
+    return fallback;
+  }
+  if (btn.dataset && btn.dataset.tdResetConfirming === '1') {
+    if (btn._tdResetConfirmTimer) clearTimeout(btn._tdResetConfirmTimer);
+    tdClearResetConfirm(btn);
+    resetDraft(canvasEl);
+    return;
+  }
+  if (btn._tdResetConfirmTimer) clearTimeout(btn._tdResetConfirmTimer);
+  btn.classList.add('confirm-mode');
+  btn.setAttribute('data-confirm-i18n', 'designer.action.reset.confirm');
+  if (btn.dataset) btn.dataset.tdResetConfirming = '1';
+  btn.textContent = readI18n('designer.action.reset.confirm', RESET_CONFIRM_LABEL_FALLBACK);
+
+  // Show a cancel link next to the confirm button.
+  tdShowResetCancel(btn);
+
+  btn._tdResetConfirmTimer = setTimeout(function () {
+    if (!btn.isConnected) return; // Q7: orphan-timer safety
+    tdClearResetConfirm(btn);
+  }, RESET_CONFIRM_WINDOW_MS);
+};;
+
+globalThis.tdHydrateCustomPack = function tdHydrateCustomPack(canvasEl, state) {
+  if (!canvasEl) return;
+  var pack = canvasEl.querySelector('#td-custom-pack');
+  var nameInput = canvasEl.querySelector('#td-custom-name');
+  var intensitySeg = canvasEl.querySelector('#td-custom-intensity');
+  var isCustom = state && state.activity === 'custom';
+  if (pack) {
+    pack.hidden = !isCustom;
+  }
+  if (!isCustom) return;
+  if (nameInput) nameInput.value = state.customActivityName || '';
+  if (intensitySeg && state.customIntensity) {
+    var opts = intensitySeg.querySelectorAll('.td-int-opt');
+    for (var io = 0; io < opts.length; io++) {
+      var match = opts[io].getAttribute('data-intensity') === state.customIntensity;
+      opts[io].classList.toggle('active', match);
+      opts[io].setAttribute('aria-checked', String(match));
+    }
+  }
+};;
