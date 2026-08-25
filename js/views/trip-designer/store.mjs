@@ -1,0 +1,126 @@
+/* store.mjs — TripDesigner helpers (split from misc.mjs).
+ * Functions attach to globalThis; shared state lives in ./state.mjs.
+ */
+
+globalThis._createTdStateStore = function _createTdStateStore() {
+  var _listeners = [];
+  var _raw = null;
+  var _proxy = null;  // cached Proxy instance, reused across get() calls
+
+  function _ensureInitialized() {
+    if (_raw) return;
+    _raw = {
+      origin: '',
+      destination: '',
+      activity: '',
+      intensity: '',
+      crew: '',
+      startDate: '',
+      startSource: '',
+      durationDays: 0.1,
+      durationSource: '',
+      forecastSource: '',
+      tripName: '',
+      distance: 0,
+      notes: '',
+      completeFields: {},
+    };
+    if (typeof window !== 'undefined') {
+      window.__tripDesignerState = _raw;
+    }
+  }
+
+  var _emitting = false;
+  function _emit() {
+    if (_emitting) return;
+    _emitting = true;
+    for (var i = 0; i < _listeners.length; i++) {
+      try { _listeners[i](_raw); } catch (_) { /* best-effort */ }
+    }
+    _emitting = false;
+  }
+
+  var _handler = {
+    set: function (target, key, value) {
+      var prev = target[key];
+      target[key] = value;
+      if (prev !== value && typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        tdSaveDraft(target, key, value);
+      }
+      _emit();
+      return true;
+    },
+    deleteProperty: function (target, key) {
+      delete target[key];
+      if (typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        tdSaveDraft(target, key, undefined);
+      }
+      _emit();
+      return true;
+    },
+  };
+
+  var store = {
+    get: function () {
+      _ensureInitialized();
+      // Return the cached Proxy, or create one. Caching ensures that
+      // existing code holding a reference from a previous tdGetState()
+      // call still gets mutation notifications (every set goes through
+      // the same Proxy instance).
+      if (_proxy) return _proxy;
+      _proxy = new Proxy(_raw, _handler);
+      return _proxy;
+    },
+    set: function (key, value) {
+      _ensureInitialized();
+      var prev = _raw[key];
+      _raw[key] = value;
+      if (prev !== value && typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        tdSaveDraft(_raw, key, value);
+      }
+      _emit();
+    },
+    batch: function (updates) {
+      _ensureInitialized();
+      for (var k in updates) {
+        if (Object.prototype.hasOwnProperty.call(updates, k)) {
+          _raw[k] = updates[k];  // direct write, bypasses Proxy → no intermediate emissions
+        }
+      }
+      if (typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        tdSaveDraft(_raw);
+      }
+      _emit();  // single emission after all updates
+    },
+    reset: function () {
+      _raw = null;
+      _proxy = null;  // drop stale Proxy so next get() creates a fresh one
+      _ensureInitialized();
+      _emit();
+    },
+    onChange: function (fn) {
+      if (typeof fn !== 'function') return function () {};
+      _listeners.push(fn);
+      return function () {
+        var idx = _listeners.indexOf(fn);
+        if (idx >= 0) _listeners.splice(idx, 1);
+      };
+    },
+    off: function (fn) {
+      var idx = _listeners.indexOf(fn);
+      if (idx >= 0) _listeners.splice(idx, 1);
+    },
+  };
+
+  // Expose on window so other modules (tests, rail, ActiveTripView)
+  // can subscribe to state changes without coupling to this module.
+  if (typeof window !== 'undefined') {
+    window.tdStateStore = store;
+  }
+
+  return store;
+};;
+
+globalThis.tdGetState = function tdGetState() {
+  return tdStateStore.get();
+};;

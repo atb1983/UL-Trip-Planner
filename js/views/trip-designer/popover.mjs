@@ -1,0 +1,185 @@
+/* popover.mjs — TripDesigner helpers (split from misc.mjs).
+ * Functions attach to globalThis; shared state lives in ./state.mjs.
+ */
+
+globalThis.tdAnchorPopoverOver = function tdAnchorPopoverOver(canvasEl, popoverId, pillId, ov) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var popover = canvasEl.querySelector(popoverId);
+  if (!popover) return;
+  var doc = (typeof document !== 'undefined') ? document : null;
+  var win = (typeof window !== 'undefined') ? window : null;
+  // A real overlay requires a <body> to portal into + a measurable pill;
+  // the bottom-sheet phone layout stays as-is.
+  if (!doc || !doc.body || typeof doc.body.appendChild !== 'function') return;
+  if (!win || typeof win.matchMedia !== 'function' || win.matchMedia('(max-width: 640px)').matches) return;
+  var pill = canvasEl.querySelector(pillId);
+  if (!pill || typeof pill.getBoundingClientRect !== 'function') return;
+
+  // Remember where the popover lived so close can restore it.
+  if (!ov.restore) {
+    ov.restore = {
+      popover: popover,
+      parent: popover.parentNode,
+      ref: popover.nextSibling
+    };
+  }
+  if (popover.parentNode !== doc.body) doc.body.appendChild(popover);
+  if (popover.style) popover.style.position = 'fixed';
+
+  var place = function () {
+    // If the viewport crossed into the phone bottom-sheet layout while the
+    // popover is open, drop the inline fixed anchoring and let the ≤640px
+    // CSS rule take over (the popover keeps working as a bottom sheet).
+    if (win.matchMedia && win.matchMedia('(max-width: 640px)').matches) {
+      if (popover.style) {
+        popover.style.position = '';
+        popover.style.left = '';
+        popover.style.top = '';
+      }
+      return;
+    }
+    var pr = pill.getBoundingClientRect();
+    var prp = (typeof popover.getBoundingClientRect === 'function') ? popover.getBoundingClientRect() : null;
+    var pw = (prp && prp.width) ? prp.width : (popover.offsetWidth || 420);
+    var ph = (prp && prp.height) ? prp.height : (popover.offsetHeight || 420);
+    var vw = win.innerWidth || (doc.documentElement && doc.documentElement.clientWidth) || 0;
+    var left = Math.max(8, Math.min(pr.left, vw - pw - 8));
+    var top = pr.top - ph - 10;
+    if (top < 8) top = pr.bottom + 10; // no room above → flip below the pill
+    if (popover.style) {
+      popover.style.left = left + 'px';
+      popover.style.top = top + 'px';
+    }
+  };
+  place();
+
+  // Keep the popover glued to its pill while open (the designer scrolls
+  // inside #shell, so a capture-phase scroll listener catches it).
+  if (!ov.anchorHandler) {
+    ov.anchorHandler = function () { place(); };
+    if (win.addEventListener) {
+      win.addEventListener('scroll', ov.anchorHandler, true);
+      win.addEventListener('resize', ov.anchorHandler);
+    }
+  }
+};;
+
+globalThis.tdRestoreOverlayPopover = function tdRestoreOverlayPopover(ov) {
+  var saved = ov.restore;
+  if (!saved) return;
+  var popover = saved.popover;
+  if (popover && saved.parent) {
+    if (typeof saved.parent.insertBefore === 'function') {
+      saved.parent.insertBefore(popover, saved.ref || null);
+    } else if (typeof saved.parent.appendChild === 'function') {
+      saved.parent.appendChild(popover);
+    }
+  }
+  if (popover) {
+    if (popover.setAttribute) popover.setAttribute('hidden', '');
+    if (popover.classList && popover.classList.remove) popover.classList.remove('open');
+    if (popover.style) {
+      popover.style.position = '';
+      popover.style.left = '';
+      popover.style.top = '';
+    }
+  }
+  ov.restore = null;
+  if (ov.anchorHandler) {
+    var win = (typeof window !== 'undefined') ? window : null;
+    if (win && win.removeEventListener) {
+      win.removeEventListener('scroll', ov.anchorHandler, true);
+      win.removeEventListener('resize', ov.anchorHandler);
+    }
+    ov.anchorHandler = null;
+  }
+};;
+
+globalThis.tdAnchorDetailPopover = function tdAnchorDetailPopover(canvasEl) {
+  tdAnchorPopoverOver(canvasEl, '#td-inline-distance-picker', '#td-distance-pill', _tdDistOverlay);
+};;
+
+globalThis.tdRestoreDetailPopover = function tdRestoreDetailPopover() {
+  tdRestoreOverlayPopover(_tdDistOverlay);
+};;
+
+globalThis.tdFocusIntoPopover = function tdFocusIntoPopover(canvasEl, hostId) {
+  if (!canvasEl) return;
+  var host = canvasEl.querySelector(hostId);
+  if (!host) return;
+  var focusables = (typeof host.querySelectorAll === 'function')
+    ? host.querySelectorAll('button, input, [tabindex]')
+    : [];
+  for (var i = 0; i < focusables.length; i++) {
+    var el = focusables[i];
+    if (el && typeof el.focus === 'function' && el.getAttribute !== 'disabled') {
+      try { el.focus(); } catch (_) {}
+      return;
+    }
+  }
+};;
+
+globalThis.tdRestoreChipFocus = function tdRestoreChipFocus(canvasEl, chipSelector) {
+  if (!canvasEl || typeof document === 'undefined' || !document.activeElement) return;
+  var active = document.activeElement;
+  var inPopover = active && typeof active.closest === 'function'
+    && active.closest('.td-inline-picker');
+  if (!inPopover) return;
+  var chip = canvasEl.querySelector(chipSelector);
+  if (chip && typeof chip.focus === 'function') {
+    try { chip.focus(); } catch (_) {}
+  }
+};;
+
+globalThis.tdCloseDetailPopover = function tdCloseDetailPopover(canvasEl) {
+  if (!canvasEl) return;
+  // Restore the popover to the section FIRST so the canvas lookups below can
+  // find it again; tdRestoreDetailPopover also forces the closed state.
+  tdRestoreDetailPopover();
+  tdSetInlineHostVisible(canvasEl, '#td-inline-distance-picker', false);
+  var pill = canvasEl.querySelector('#td-distance-pill');
+  if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'false');
+};;
+
+globalThis.tdCloseAllInlinePopovers = function tdCloseAllInlinePopovers(canvasEl) {
+  if (!canvasEl) return;
+  tdCloseInlineRangePicker(canvasEl);
+  tdCloseDetailPopover(canvasEl);
+};;
+
+globalThis.tdOpenDetailPopover = function tdOpenDetailPopover(canvasEl) {
+  if (!canvasEl) return;
+  // One popover at a time (mutual exclusion with the 📐 range pill).
+  tdCloseInlineRangePicker(canvasEl);
+  tdMountInlineDetailPicker(canvasEl);
+  tdSeedInlineDetailPicker(canvasEl);
+  tdSetInlineHostVisible(canvasEl, '#td-inline-distance-picker', true);
+  var pill = canvasEl.querySelector('#td-distance-pill');
+  if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'true');
+  // Focus while the popover is still inside the canvas, THEN portal it to
+  // <body> — a post-portal canvas lookup for focus would miss it.
+  tdFocusIntoPopover(canvasEl, '#td-inline-distance-picker');
+  tdAnchorDetailPopover(canvasEl);
+};;
+
+globalThis.tdToggleDetailPopover = function tdToggleDetailPopover(canvasEl) {
+  // Portal-aware like the range toggle: the restore snapshot doubles as the
+  // open/closed flag once the popover lives on <body>.
+  if (_tdDistOverlay.restore || !tdInlineHostHidden(canvasEl, '#td-inline-distance-picker')) {
+    tdCloseDetailPopover(canvasEl);
+  } else {
+    tdOpenDetailPopover(canvasEl);
+  }
+};;
+
+globalThis.tdRestoreRadioGroup = function tdRestoreRadioGroup(canvasEl, selector, attr, value) {
+  if (!value || !canvasEl) return;
+  var opts = canvasEl.querySelectorAll(selector);
+  if (!opts || !opts.length) return;
+  for (var i = 0; i < opts.length; i++) {
+    var opt = opts[i];
+    if (!opt || !opt.getAttribute) continue;
+    var v = opt.getAttribute(attr);
+    opt.setAttribute('aria-checked', v === value ? 'true' : 'false');
+  }
+};;

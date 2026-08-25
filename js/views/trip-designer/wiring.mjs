@@ -1,0 +1,565 @@
+/* wiring.mjs — TripDesigner helpers (split from misc.mjs).
+ * Functions attach to globalThis; shared state lives in ./state.mjs.
+ */
+
+globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
+  // Back to Dashboard — close inspector + flip mode.
+  const backBtn = canvasEl.querySelector('#td-btn-back');
+  if (backBtn && typeof backBtn.addEventListener === 'function') {
+    backBtn.addEventListener('click', function () {
+      tdInspectorClose();
+      if (typeof window !== 'undefined' && window.globalShellMode &&
+          typeof window.globalShellMode.set === 'function') {
+        try { window.globalShellMode.set('dashboard'); } catch (_) {}
+      }
+    });
+  }
+  // Reset — rendered in the sticky deploy bar head (the previous hosts —
+  // the ⋯ more-menu #td-more-clear slot and the canvas-header — are gone;
+  // the pinned Create Trip bar is the canonical Reset entry point).
+  // 2-step confirm via handleResetClick: first click arms the amber
+  // confirm mode, second click within the window wipes form + draft.
+  var resetBtn = canvasEl.querySelector('#td-btn-reset');
+  if (resetBtn && typeof resetBtn.addEventListener === 'function') {
+    resetBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (typeof handleResetClick === 'function') handleResetClick(canvasEl, resetBtn);
+    });
+  }
+  // CREATE TRIP — P3.2: stores a trip draft + shows success toast.
+  var createHandler = function () {
+    const state = tdGetState();
+    if (!tdAllRequiredComplete(state)) return; // disabled guard
+    // Past-start guard (user request): a trip can never be created OR
+    // updated with a start date/time before now. The quick-segment chips
+    // already clamp to now+5min (tdStartISOForSegment) and the range
+    // picker clamps on confirm (tdApplyInlineRange), but the edit-restore
+    // of a stale deployed draft (tdHydrateEditDraft) can carry a past
+    // startDate — this save-time guard is the single choke point so every
+    // input path hits the same rule. Blocking (not clamping) is
+    // deliberate: silently shifting the start time would hide the stale
+    // trip the deprecated banner warned about.
+    var startMs = Date.parse(state.startDate || '');
+    if (isNaN(startMs) || startMs < Date.now()) {
+      if (typeof window !== 'undefined' && window.globalShowToast &&
+          typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast(tdResolveBadgeText('designer.when.pastStart',
+            '\u23F0 Pick a start date and time in the future — a trip can\'t start in the past.'), 'warning');
+        } catch (_) {}
+      }
+      return;
+    }
+    // Fresh-trip gear reset (user request): a NEW trip always starts
+    // unpacked — the checklist from a previous trip (leftover after a
+    // discard/finish that predates the teardown fix, or a dashboard-shared
+    // pack) must not reload into the new trip. An EDIT of an existing trip
+    // preserves the pack the user already made. The deployed-mount then
+    // seeds the empty checklist (key absent → fresh baseline).
+    if (typeof window !== 'undefined' && window.localStorage && !tdEditModeActive) {
+      try {
+        window.localStorage.removeItem('td_gear_checklist');
+        window.localStorage.removeItem('td_gear_used_state');
+        window.localStorage.removeItem('gear_checklist_state');
+      } catch (_) {}
+    }
+    // Persist the trip so ActiveTripView can render it — the active-trip
+    // view builds from this key (ActiveTripView AT_DRAFT_KEY). This is a
+    // functional trip handoff, NOT the draft auto-save (which stays
+    // disabled — the designer still always starts fresh on mount).
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        var draft = {
+          origin: state.origin,
+          originName: state.originName || '',
+          tripName: state.tripName || '',
+          notes: state.notes || '',
+          destination: state.destination || '',
+          destinationName: state.destinationName || '',
+          destinations: state.destinations || [],
+          // Loaded-route reference (id + name) so ActiveTripView and the
+          // gear surfaces can attribute the trip to a saved route without
+          // re-reading the WHERE chain (which is hidden while loaded).
+          routeId: state.routeId || '',
+          routeName: state.routeName || '',
+          activity: state.activity,
+          intensity: state.intensity || '',
+          // Custom activity sidecar fields — only meaningful when
+          // activity === 'custom', but always included for shape
+          // stability so consumers can check draft.customActivityName
+          // without an `in` check.
+          customActivityName: state.customActivityName || '',
+          customIntensity: state.customIntensity || '',
+          crew: state.crew,
+          startDate: state.startDate,
+          durationDays: state.durationDays,
+          forecastSource: state.forecastSource,
+          // Details goals: distance + pack weight ride along so ActiveTripView
+          // and the gear surfaces can compare planned vs actual (schema is
+          // looseObj — additive keys are safe).
+          distance: state.distance || 0,
+          packWeight: state.packWeight || 0,
+          savedAt: new Date().toISOString(),
+        };
+        window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
+        // Phase 136 — persist trip to MongoDB for cross-device sync
+        try { window.API && window.API.rpc('saveTripDraft', 'active', draft).catch(function(){}); } catch (_) {}
+      } catch (_) { /* quota exceeded — non-critical */ }
+    }
+    // Show success toast if available.
+    if (typeof window !== 'undefined' && window.globalShowToast &&
+        typeof window.globalShowToast === 'function') {
+      try {
+        // Sub-day drafts store durationDays as a fraction of a day (0.1d /
+        // 0.25d) — render those as hours ("6h") instead of "0.1d" so the
+        // handoff toast reads naturally (user request).
+        var durNum = Number(state.durationDays);
+        var durLabel = (!isFinite(durNum) || durNum <= 0)
+          ? '1d'
+          : (durNum < 1 ? Math.max(1, Math.round(durNum * 24)) + 'h' : durNum + 'd');
+        var deployMsg = tdResolveBadgeText('designer.deploy.toast',
+          'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {duration}')
+          .replace('{activity}', state.activity || 'Adventure')
+          .replace('{origin}', tdOriginLabel(state) || state.origin || 'the wild')
+          .replace('{duration}', durLabel);
+        window.globalShowToast(deployMsg, 'success');
+      } catch (_) {}
+      // Post-create handoff: the toast announces the trip is ready and the
+      // mode flip below is the REAL navigation — deployed mode mounts
+      // ActiveTripView, which reads DESIGNER_DRAFT_KEY. The "Opening your
+      // trip" phrasing primes the user for the view swap so the transition
+      // doesn't read as "the form vanished".
+    }
+    // Flip to deployed mode (cyan).
+    if (typeof window !== 'undefined' && window.globalShellMode &&
+        typeof window.globalShellMode.set === 'function') {
+      try { window.globalShellMode.set('deployed'); } catch (_) {}
+    }
+  };
+
+  const createBtn = canvasEl.querySelector('#td-btn-create');
+  if (createBtn && typeof createBtn.addEventListener === 'function') {
+    createBtn.addEventListener('click', createHandler);
+  }
+  // Wire sticky deploy button to the same handler.
+  var stickyBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
+  if (stickyBtn && typeof stickyBtn.addEventListener === 'function') {
+    stickyBtn.addEventListener('click', createHandler);
+  }
+  // ── Sticky deploy bar: pin toggle (persisted td_sticky_deploy) ──
+  // Default ON (pinned to the viewport bottom). Unpinning keeps the bar
+  // at the bottom of the form (it scrolls with the page) — CREATE TRIP
+  // always remains reachable, so the toggle changes behavior, not
+  // availability. State is re-applied on every mount.
+  var stickyBar = canvasEl.querySelector('#td-sticky-deploy');
+  var stickyPin = canvasEl.querySelector('#td-sticky-pin');
+  function tdStickyIsPinned() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem(TD_STICKY_DEPLOY_KEY);
+        return raw === null ? true : raw !== 'false';
+      }
+    } catch (_) {}
+    return true;
+  }
+  function tdApplyStickyPinState(bar, pin) {
+    var on = tdStickyIsPinned();
+    if (bar) bar.classList.toggle('td-sticky-off', !on);
+    if (pin) pin.setAttribute('aria-pressed', on ? 'true' : 'false');
+    return on;
+  }
+  tdApplyStickyPinState(stickyBar, stickyPin);
+  if (stickyPin && typeof stickyPin.addEventListener === 'function') {
+    stickyPin.addEventListener('click', function () {
+      var on = !tdStickyIsPinned();
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(TD_STICKY_DEPLOY_KEY, on ? 'true' : 'false');
+        }
+      } catch (_) {}
+      tdApplyStickyPinState(stickyBar, stickyPin);
+      // Pin/unpin feedback is the bar's own position + the pin's
+      // aria-pressed state — no toast (toasts float over this bar).
+    });
+  }
+  // P3.3: Quick presets — select one + fill form from preset data.
+  const presets = canvasEl.querySelectorAll('#td-presets .td-preset');
+  for (let i = 0; i < presets.length; i++) {
+    presets[i].addEventListener('click', function () {
+      // Collapsed banner = no picking: the chip strip is hidden, but the
+      // buttons can still receive keyboard focus, so guard the handler too.
+      var banner = canvasEl.querySelector('#td-presets-banner');
+      if (banner && banner.classList && banner.classList.contains('collapsed')) return;
+      var presetId = presets[i].getAttribute('data-preset');
+      if (presetId === 'ai') {
+        // Surprise Me is a BASE-plugin feature (always on, enabled by
+        // default) — the Discovery extension is no longer required, so no
+        // plugin guard here (previously gated on plugin_discovery).
+        if (typeof window.__tdOpenSurpriseModal === 'function') {
+          window.__tdOpenSurpriseModal();
+        }
+        return;
+      }
+      // Single-select across BOTH groups: clear every main preset AND every
+      // suggested chip (picking Custom must also drop a suggested pick).
+      for (let j = 0; j < presets.length; j++) {
+        presets[j].setAttribute('aria-pressed', 'false');
+        presets[j].classList.remove('active');
+      }
+      tdClearSuggestedSelection(canvasEl);
+      presets[i].setAttribute('aria-pressed', 'true');
+      presets[i].classList.add('active');
+      // Apply preset values to the form.
+      tdApplyPreset(canvasEl, presetId);
+  // Preset-first: choosing Custom reveals the roadmap and expands ALL
+  // sections (full manual control — approved flow, A3). The presets
+  // banner steps aside (collapses) so the form gets the room.
+  if (presetId === 'custom') {
+    tdSetStartingPoint(canvasEl, true, {
+      expand: TD_FORM_SECTION_IDS.slice(),
+      attention: false
+    });
+    tdSetPresetsBanner(canvasEl, true);
+    tdShowPickedPreset(canvasEl, tdResolveBadgeText('designer.preset.custom', 'Custom'));
+  }
+      tdRenumberSections(canvasEl);
+    });
+  }
+
+  // Quick presets collapse / expand toggle
+  const presetsToggle = canvasEl.querySelector('#td-presets-toggle');
+  const presetsSection = canvasEl.querySelector('#td-presets-section');
+  const presetsHeader = canvasEl.querySelector('#td-presets-header');
+
+  // Restore persisted collapsed state from previous session.
+  var wasCollapsed = false;
+  try { if (typeof localStorage !== 'undefined') wasCollapsed = localStorage.getItem('td_presets_collapsed') === '1'; } catch (_) {}
+  if (wasCollapsed && presetsSection) {
+    presetsSection.classList.add('collapsed');
+    if (presetsToggle) presetsToggle.setAttribute('aria-checked', 'false');
+  }
+
+  if (presetsSection && (presetsToggle || presetsHeader)) {
+    const doToggle = function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      const isCollapsed = presetsSection.classList.toggle('collapsed');
+      if (presetsToggle) presetsToggle.setAttribute('aria-checked', isCollapsed ? 'false' : 'true');
+      // Persist the collapsed state across sessions.
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem('td_presets_collapsed', isCollapsed ? '1' : '0'); } catch (_) {}
+    };
+    if (presetsToggle) presetsToggle.addEventListener('click', doToggle);
+    if (presetsHeader) {
+      presetsHeader.addEventListener('click', function (e) {
+        if (e && e.target && typeof e.target.closest === 'function' && e.target.closest('#td-presets-toggle')) return;
+        doToggle(e);
+      });
+    }
+  }
+  tdSetupAiModal(canvasEl);
+
+};;
+
+globalThis.tdAddExtraDestination = function tdAddExtraDestination(canvasEl) {
+  if (!canvasEl) return;
+  var container = canvasEl.querySelector('#td-extra-dests');
+  if (!container) return;
+  // Count existing stop pills to derive the next stop number. Some hosts
+  // (test sandboxes) keep the child list under ._children instead of the
+  // standard .children — count whichever is present.
+  var childCount = (container.children && container.children.length) || (container._children && container._children.length) || 0;
+  var idx = childCount + 1;
+  var destId = 'td-dest-extra-' + idx;
+  var pill = document.createElement('div');
+  pill.className = 'td-location-pill td-location-pill-extra';
+  pill.setAttribute('data-field', 'destination-' + idx);
+  pill.setAttribute('tabindex', '0');
+  pill.setAttribute('role', 'button');
+  var stopLabel = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(idx));
+  var removeStopLabel = tdResolveBadgeText('designer.where.stop.remove', 'Remove stop');
+  pill.innerHTML =
+    '<span class="td-pill-ico" aria-hidden="true">⚑</span>' +
+    '<span class="td-pill-text">' + stopLabel + '</span>' +
+    '<button type="button" class="td-pill-remove" aria-label="' + removeStopLabel + '" data-remove="' + destId + '">✕</button>' +
+    '<span class="td-pill-arrow" aria-hidden="true">▸</span>' +
+    '<input type="hidden" id="' + destId + '" />';
+  container.appendChild(pill);
+
+  // Wire the pill click to open picker. The handler reads data-field
+  // dynamically so tdRenumberExtraDestinations doesn't need to rebind.
+  pill.addEventListener('click', function (ev) {
+    if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('.td-pill-remove')) return;
+    var field = pill.getAttribute('data-field');
+    tdOpenLocationPicker(canvasEl, field);
+  });
+
+  // Wire the remove button. Defensive: some hosts (test sandboxes) may
+  // expose created elements without a full querySelector surface.
+  var removeBtn = (pill && typeof pill.querySelector === 'function') ? pill.querySelector('.td-pill-remove') : null;
+  if (removeBtn) {
+    removeBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      pill.remove();
+      tdRenumberExtraDestinations(canvasEl);
+      // Removing a stop invalidates the Conditions Preview's selected
+      // forecast location (a cleared 'destination-N' key must not linger)
+      // — refresh the env card so the dropdown + weather follow the new
+      // stop list (user report: preview not updated after clearing a
+      // destination).
+      if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+    });
+  }
+
+  // Track extra destinations in state.
+  var state = tdGetState();
+  if (!state.destinations) state.destinations = [];
+  state.destinations.push('');
+
+  // Render the new pill immediately so it shows the correct placeholder.
+  tdRenderLocationPills(canvasEl, state);
+};;
+
+globalThis.tdRenumberExtraDestinations = function tdRenumberExtraDestinations(canvasEl) {
+  if (!canvasEl) return;
+  var container = canvasEl.querySelector('#td-extra-dests');
+  if (!container) return;
+  var pills = container.querySelectorAll('.td-location-pill-extra');
+  var state = tdGetState();
+  var newDests = [];
+  for (var i = 0; i < pills.length; i++) {
+    var num = i + 1;
+    var textEl = pills[i].querySelector('.td-pill-text');
+    if (textEl) textEl.textContent = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(num));
+    pills[i].setAttribute('data-field', 'destination-' + num);
+    var input = pills[i].querySelector('input[type="hidden"]');
+    if (input) {
+      input.id = 'td-dest-extra-' + num;
+      newDests.push(input.value || '');
+    }
+    var remBtn = pills[i].querySelector('.td-pill-remove');
+    if (remBtn) remBtn.setAttribute('data-remove', 'td-dest-extra-' + num);
+    // The click handler on the pill reads data-field dynamically,
+    // so we only need to update the attribute — no onclick reassignment.
+  }
+  if (state) state.destinations = newDests;
+};;
+
+globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
+  var addStopBtn = canvasEl.querySelector('#td-add-stop');
+  if (addStopBtn) {
+    addStopBtn.addEventListener('click', function () {
+      // Add-stop flow (user request): the trigger opens the Set-stop
+      // location picker for the NEXT stop slot instead of appending an
+      // empty pill. The pill only materializes once a valid location is
+      // confirmed (tdSetField creates it on apply), so the WHERE section
+      // never shows a dangling empty stop.
+      var container = canvasEl.querySelector('#td-extra-dests');
+      var childCount = (container && ((container.children && container.children.length) || (container._children && container._children.length) || 0)) || 0;
+      tdOpenLocationPicker(canvasEl, 'destination-' + (childCount + 1));
+    });
+  }
+};;
+
+globalThis.tdWireWhere = function tdWireWhere(canvasEl) {
+  if (!canvasEl) return;
+  tdWireLocationPills(canvasEl);
+  tdWireAddStop(canvasEl);
+  tdWireRouteBar(canvasEl);
+  tdAutoDetectOrigin(canvasEl);
+};;
+
+globalThis.tdOpenCustomPackPanel = function tdOpenCustomPackPanel(canvasEl) {
+  var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
+  if (!root) return;
+  var backdrop = root.querySelector('#td-custom-pack-backdrop');
+  var panel = root.querySelector('#td-custom-pack-panel');
+  if (!panel) return;
+  var state = tdGetState();
+  var nameInput = panel.querySelector('#td-custom-name-input');
+  if (nameInput) nameInput.value = state.customActivityName || '';
+  
+  var intensity = state.customIntensity || 'mod';
+  var opts = panel.querySelectorAll('#td-custom-intensity-panel .td-int-opt');
+  for (var i = 0; i < opts.length; i++) {
+    var isCurrent = opts[i].getAttribute('data-intensity') === intensity;
+    opts[i].classList.toggle('td-active', isCurrent);
+    opts[i].setAttribute('aria-checked', String(isCurrent));
+  }
+  
+  if (backdrop) backdrop.hidden = false;
+  panel.hidden = false;
+  panel.classList.add('open');
+  panel.setAttribute('aria-hidden', 'false');
+  if (nameInput) setTimeout(function () { try { nameInput.focus(); } catch (_) {} }, 100);
+};;
+
+globalThis.tdCloseCustomPackPanel = function tdCloseCustomPackPanel(canvasEl) {
+  var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
+  if (!root) return;
+  var backdrop = root.querySelector('#td-custom-pack-backdrop');
+  var panel = root.querySelector('#td-custom-pack-panel');
+  if (panel) {
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden', 'true');
+    setTimeout(function () { panel.hidden = true; }, 300);
+  }
+  if (backdrop) backdrop.hidden = true;
+};;
+
+globalThis.tdWireCustomPackPanel = function tdWireCustomPackPanel(canvasEl) {
+  var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
+  if (!root) return;
+  var closeBtn = root.querySelector('#td-custom-pack-close');
+  var cancelBtn = root.querySelector('#td-custom-pack-cancel');
+  var saveBtn = root.querySelector('#td-custom-pack-save');
+  var backdrop = root.querySelector('#td-custom-pack-backdrop');
+  
+  if (closeBtn) closeBtn.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
+  if (cancelBtn) cancelBtn.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
+  if (backdrop) backdrop.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
+
+  var intensityOpts = root.querySelectorAll('#td-custom-intensity-panel .td-int-opt');
+  for (var i = 0; i < intensityOpts.length; i++) {
+    (function (opt) {
+      opt.addEventListener('click', function () {
+        for (var j = 0; j < intensityOpts.length; j++) {
+          intensityOpts[j].classList.remove('td-active');
+          intensityOpts[j].setAttribute('aria-checked', 'false');
+        }
+        opt.classList.add('td-active');
+        opt.setAttribute('aria-checked', 'true');
+      });
+    })(intensityOpts[i]);
+  }
+
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function () {
+      var nameInput = root.querySelector('#td-custom-name-input');
+      var activeOpt = root.querySelector('#td-custom-intensity-panel .td-int-opt.td-active');
+      var name = nameInput ? nameInput.value.trim() : '';
+      var intensity = activeOpt ? activeOpt.getAttribute('data-intensity') : 'mod';
+      var customNameVal = name || 'Custom activity';
+      tdApplyCustomActivity(canvasEl, name, intensity);
+      
+      if (canvasEl && typeof canvasEl.querySelectorAll === 'function') {
+        var activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+        for (var k = 0; k < activityOpts.length; k++) {
+          activityOpts[k].setAttribute('aria-checked', 'false');
+        }
+        var customOpt = canvasEl.querySelector('.td-activity-opt-custom');
+        if (customOpt) customOpt.setAttribute('aria-checked', 'true');
+        
+        var inlinePack = canvasEl.querySelector('#td-custom-pack');
+        if (inlinePack) inlinePack.hidden = false;
+        
+        var inlineName = canvasEl.querySelector('#td-custom-name');
+        if (inlineName) inlineName.value = customNameVal;
+      }
+      
+      tdCloseCustomPackPanel(canvasEl);
+      var curState = tdGetState();
+      tdRefreshCompletion(canvasEl, curState);
+      tdScheduleInspectorRefresh(canvasEl);
+    });
+  }
+};;
+
+globalThis.tdWireWho = function tdWireWho(canvasEl) {
+  tdRenderCrewMembers(canvasEl);
+};;
+
+globalThis.tdWireDetailPills = function tdWireDetailPills(canvasEl) {
+  if (!canvasEl) return;
+  var distPill = canvasEl.querySelector('#td-distance-pill');
+  if (distPill) {
+    distPill.addEventListener('click', function () {
+      tdToggleDetailPopover(canvasEl);
+    });
+  }
+};;
+
+globalThis.tdWireDetails = function tdWireDetails(canvasEl) {
+  if (!canvasEl) return;
+
+  // Trip name input — update state.tripName on input
+  var nameInput = canvasEl.querySelector('#td-trip-name');
+  if (nameInput) {
+    var state = tdGetState();
+    if (state.tripName) nameInput.value = state.tripName;
+    nameInput.addEventListener('input', function () {
+      // User typed a name → auto-naming is allowed again (Reset suppression ends).
+      globalThis.tdAutoNameDisabled = false;
+      state.tripName = nameInput.value.trim();
+      tdScheduleInspectorRefresh(canvasEl);
+    });
+  }
+
+  // Notes textarea — update state.notes on input
+  var notesInput = canvasEl.querySelector('#td-notes');
+  if (notesInput) {
+    var state = tdGetState();
+    if (state.notes) notesInput.value = state.notes;
+    notesInput.addEventListener('input', function () {
+      state.notes = notesInput.value.trim();
+      tdScheduleInspectorRefresh(canvasEl);
+    });
+  }
+
+  // Distance + Pack Weight — canonical pickers in pill + popover form
+  // (mockup pattern, same as the 📐 Start & End range pill): the Details
+  // section shows compact pills; tapping one opens a popover with the
+  // full picker (Cancel / Confirm footer — Confirm is authoritative).
+  tdWireDetailPills(canvasEl);
+  tdRefreshDetailPillLabels(canvasEl);
+};;
+
+globalThis.tdWireSectionHeaders = function tdWireSectionHeaders(canvasEl) {
+  if (!canvasEl) return;
+  // Retire the legacy per-section collapse keys. The preset-first flow
+  // requires a fresh plan to be fully collapsed; older builds restored
+  // these keys on mount, which could resurrect a previous session's
+  // expanded sections. Clear them once so the residue is inert.
+  try {
+    if (typeof localStorage !== 'undefined') {
+      for (var k = 0; k < TD_FORM_SECTION_IDS.length; k++) {
+        var secEl = canvasEl.querySelector(TD_FORM_SECTION_IDS[k]);
+        var secId = secEl && secEl.getAttribute ? secEl.getAttribute('id') : null;
+        if (secId) {
+          localStorage.removeItem('td_sec_' + secId + '_collapsed');
+        }
+      }
+    }
+  } catch (_) {}
+  var headers = canvasEl.querySelectorAll('.td-form-section .sec-h');
+  for (var i = 0; i < headers.length; i++) {
+    var section = headers[i].closest('.td-form-section');
+    (function (hdr, section) {
+      // Initial aria-expanded must match the card's collapsed class (the
+      // templates render a default; the When section mounts expanded).
+      if (typeof hdr.setAttribute === 'function') {
+        hdr.setAttribute('aria-expanded', section.classList.contains('collapsed') ? 'false' : 'true');
+      }
+      hdr.addEventListener('click', function () {
+        tdToggleFormSection(canvasEl, section);
+      });
+      // Keyboard toggle (a11y): the header is a role=button with
+      // tabindex=0, so Enter/Space must do what a click does. Same
+      // pattern as the presets-banner toggle and the location pills.
+      hdr.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          tdToggleFormSection(canvasEl, section);
+        }
+      });
+      // Whole-card toggle (collapsed only): the entire section card is a tap
+      // target to expand — clicks on its padding/gap area included, not just
+      // the narrow header row. The header already handles its own row, so
+      // skip clicks inside it to avoid a double toggle; expanded cards keep
+      // header-only toggling (the body holds interactive controls).
+      section.addEventListener('click', function (e) {
+        if (!section.classList.contains('collapsed')) return;
+        if (e.target && e.target.closest && e.target.closest('.sec-h')) return;
+        tdToggleFormSection(canvasEl, section);
+      });
+    })(headers[i], section);
+  }
+};;
