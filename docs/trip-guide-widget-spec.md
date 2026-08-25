@@ -559,3 +559,39 @@ All keys follow the flat-key pattern in `DashboardView.html`'s i18n dict (§9, `
 | `dashboard.widget.tripDialerDash.nearbyCelestialEventFull` | Full Moon tonight — bright moonlight along the route. | Luna Llena esta noche — luz de luna brillante a lo largo de la ruta. |
 | `dashboard.widget.tripDialerDash.actSkyOutlook` | 🔭 Sky Outlook | 🔭 Perspectiva del Cielo |
 | `dashboard.widget.tripDialerDash.allClearDashboard` | All set on the dashboard. Ready to plan your next adventure? | Todo listo en el panel. ¿Listo para planificar tu próxima aventura? |
+
+---
+
+## 13. Trip Dialer & Mission Navigator V2 Innovations & Suggestions
+
+### 13.1 Visual & UX Enhancements (V2 Target)
+
+1. **5-Pillar Arc Radar & Hex Ring:**
+   - Replaces static linear progress bar with an interactive multi-segment arc/ring (Route, Weather, Gear, Pitch, Crew).
+   - Each arc segment glows in real-time according to status (`green` = optimal, `amber` = caution/gap, `red` = hazard/blocker, `muted` = n/a).
+   - Tapping an arc segment directly inspects that pillar without opening the full inspector sheet.
+
+2. **Interactive Weather Window Departure Ribbon (Micro Sparkbar):**
+   - Direct inline visual timeline replacing pure text comparison diffs for `weather_shift`.
+   - Displays 12-hour hourly weather bar chart (precipitation probability gradient + temperature curve).
+   - Shows optimal departure window with neon green bounding box and 1-tap `[⚡ Lock Best Window]` action.
+
+3. **Dynamic Terrain & Waypoint Elevation Profile (Active Phase):**
+   - Active Phase replaces simple horizontal dot stepper with an interactive mini elevation track.
+   - Shows current position on the trail slope, upcoming elevation delta (e.g. `+340m ascent to Pass`), next water refill milestone with live distance countdown, and daylight remaining countdown.
+   - Pips pulse with trail status (departed, in-transit, summit, camp).
+
+4. **Multi-Hazard Ambient Shimmers:**
+   - **Sub-zero / Frost Warning:** Subtle crystalline cyan frosted border shimmer.
+   - **Heatwave / Dehydration Alert:** Warm solar amber-crimson gradient flare with dynamic water burn rate indicator.
+   - **Gale / Lightning Exposure:** Dynamic high-contrast hazard pulse.
+
+5. **Optimistic 1-Tap Actions & 5-Second Undo Toast:**
+   - Actions like "Pack All (N)" or "Shift Start Window" update local state immediately with optimistic micro-spring animations.
+   - Pops a discrete floating 5-second undo toast in the corner so users can revert accidental taps without modal dialogs.
+
+6. **Post-Trip Debrief & Gear Utility Analytics (Wrap Phase):**
+   - Visual breakdown of "Base Weight Carried vs Gear Actually Utilized" (Packsmarter Index).
+   - Weather Accuracy Delta: Compares forecasted vs experienced trailhead conditions.
+   - 1-Tap "Export to Trail Journal / Share Debrief Card" with social & community stats format.
+

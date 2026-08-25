@@ -464,6 +464,12 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
+      <!-- User request (2026-08): Trip Dialer lives on the dashboard focus
+           section too — highest-priority slot, first in the grid. The AT
+           mounts the same widget in slot-trip-dialer-at with trip context;
+           here it renders the prep dial when a draft exists and the idle
+           launch prompt otherwise (system-tier, always-on). -->
+      <div id="slot-trip-dialer" data-widget="TripDialer" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
@@ -533,7 +539,7 @@ var WIDGET_GRID_TEMPLATE = `
 `;
 
 // Canonical widget slot IDs in display priority order.
-var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
+var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
   'slot-inspiration', 'slot-tips', 'slot-notes',
   'slot-history',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-hydration',
@@ -548,6 +554,7 @@ var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-
 // slot→plugin ownership comes from window.pluginList (generated from
 // fixtures/plugin-surfaces.json5) via _resolveDynamicWidgetSurfaces().
 var WIDGET_PLUGIN_MAP = {
+  'slot-trip-dialer': 'system',
   'slot-forecast': 'weather',
   'slot-saved-routes': 'map',
   'slot-skyline': 'sky',
@@ -568,6 +575,7 @@ var WIDGET_PLUGIN_MAP = {
 // Widget name (data-widget attribute) → plugin ID for Settings action.
 // Built by reversing WIDGET_PLUGIN_MAP slot IDs into their display names.
 var WIDGET_NAME_TO_PLUGIN = {
+  'TripDialer': 'system',
   'Forecast': 'weather',
   'SavedRoutes': 'map',
   'Skyline': 'sky',
@@ -592,6 +600,7 @@ var WIDGET_NAME_TO_PLUGIN = {
 // Maps the display name to the canonical slot ID used by DW_ALL_SLOTS
 // and globalArrangeDashboardWidgets.
 var WIDGET_NAME_TO_SLOTID = {
+  'TripDialer': 'slot-trip-dialer',
   'Forecast': 'slot-forecast',
   'SavedRoutes': 'slot-saved-routes',
   'Skyline': 'slot-skyline',
@@ -637,6 +646,7 @@ function determineDashboardProfile() {
 // The DOM templates provide the stable shell, while this catalogue supplies
 // new dashboard slots, ownership, span, and taxonomy at runtime.
 var DASHBOARD_SLOT_WIDGET_NAMES = {
+  'slot-trip-dialer': 'TripDialer',
   'slot-forecast': 'Forecast',
   'slot-saved-routes': 'SavedRoutes',
   'slot-skyline': 'Skyline',
@@ -662,7 +672,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-alpine-conditions': 'AlpineConditions'
 };
 var DASHBOARD_SLOT_CATEGORIES = {
-  'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
+  'slot-trip-dialer': 'planning', 'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
   'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-lunar-phase': 'celestial', 'slot-gear-checklist': 'gear',
   'slot-gear-closet': 'gear', 'slot-gear-optimizer': 'gear', 'slot-hydration': 'activity',
   'slot-mission-tips': 'planning', 'slot-support': 'discovery', 'slot-sponsor': 'discovery',
@@ -776,11 +786,15 @@ function _registerDashboardProfiles() {
 
   // Scenario 1b: Trip Active in Progress
   // User requests: Trip Score, Gear Pack AND Trip Insights & Warnings are
-  // Active-Trip widgets, not dashboard ones.
-  var profile_active = ['Forecast'];
+  // Active-Trip widgets, not dashboard ones. User request (2026-08): the
+  // Trip Dialer IS a dashboard widget again — it leads the Focus section
+  // (prep dial while a draft is loaded).
+  var profile_active = ['TripDialer', 'Forecast'];
 
   // Scenario 1c: Past Trips Logged, No Active Trip (Returning User)
-  var profile_returning = ['Forecast', 'LifetimeStats', 'Inspiration', 'Notes', 'NearEvents'];
+  // Trip Dialer leads Focus here too — its idle state is the launch prompt
+  // for the next trip (user request 2026-08).
+  var profile_returning = ['TripDialer', 'Forecast', 'LifetimeStats', 'Inspiration', 'Notes', 'NearEvents'];
 
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
@@ -1053,8 +1067,8 @@ function globalArrangeDashboardWidgets() {
 
   var DW_SCENARIO_FOCUS_ORDER = {
     'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-notes', 'slot-near-events'],
-    'at-dashboard-active': ['slot-forecast', 'slot-gear-optimizer'],
-    'at-dashboard-returning': ['slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-notes', 'slot-near-events']
+    'at-dashboard-active': ['slot-trip-dialer', 'slot-forecast', 'slot-gear-optimizer'],
+    'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-notes', 'slot-near-events']
   };
 
   var DW_SCENARIO_SECONDARY_ORDER = {

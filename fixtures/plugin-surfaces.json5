@@ -104,10 +104,14 @@
         // Trip Score moved to the `insights` plugin below (user request
         // 2026-08): the score derives from the same advisories as Trip
         // Insights & Warnings, so its AT slot lives under that owner.
-        // User request: Trip Preparation is an Active-Trip widget ONLY —
-        // no dashboard slot (the AT mounts it in slot-trip-dialer-at via its
-        // own profiles; the TripDialerFull inspector panel handles the
-        // pre-trip checklist + packing summary).
+        // Trip Dialer surfaces on BOTH the dashboard focus section
+        // (slot-trip-dialer — user request 2026-08: "see the trip dialer on
+        // the dashboard as well") AND the Active Trip canvas
+        // (slot-trip-dialer-at, mounted via the AT profiles; the
+        // TripDialerFull inspector panel handles the pre-trip checklist +
+        // packing summary). The dashboard slot is the primary surface; the
+        // `-at` alias stays for the AT canvas + gallery per-surface switch.
+        { slot: 'slot-trip-dialer',   span: 1, tint: 'teal',  label: 'Trip Dialer', focus: ['active', 'returning'] },
         // Trip Insights & Warnings is owned by the `insights` plugin below
         // (user request 2026-08): the widget + AT-25 panel + rail tab all
         // gate on the insights toggle. When the plugin is off the widget

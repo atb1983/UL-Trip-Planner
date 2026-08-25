@@ -5416,15 +5416,16 @@
   }
 
   /* Compact mockup telemetry row: keep weather + timer on one horizontal
-     line. The detailed description and warning chips remain available in
-     the briefing/hero warning surfaces, but do not make this capsule taller
-     than the mockup's single-row telemetry pill. */
+     line. The detailed description stays in the briefing; the warning
+     chips are weather-safety (NOT insights-gated — user request) so they
+     show right here in the hero whenever live weather detects hazards,
+     wrapping to a second line when there are several. */
   .ha-telemetry-capsule {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     min-width: 0;
     gap: 10px;
     padding: 6px 12px;
-    white-space: nowrap;
+    white-space: normal;
   }
   .ha-telemetry-capsule .ha-wx {
     display: inline-flex;
@@ -5446,9 +5447,19 @@
   .ha-telemetry-capsule .ha-wx .wx-temp .lo {
     font-size: 10px;
   }
-  .ha-telemetry-capsule .ha-wx .wx-desc,
-  .ha-telemetry-capsule .ha-wx .wx-warn {
+  .ha-telemetry-capsule .ha-wx .wx-desc {
     display: none;
+  }
+  /* Hero hazards: the warning bell + per-advisory chips render inline with
+     the temperature. Insights-independent — identical with the Trip
+     Insights plugin on or off (atHydrateHeroWeather derives them straight
+     from live weather). Empty when weather is confirmed/acknowledged. */
+  .ha-telemetry-capsule .ha-wx .wx-warn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 2px;
+    flex-wrap: wrap;
   }
   .ha-telemetry-capsule .ha-telemetry-sep {
     height: 16px;

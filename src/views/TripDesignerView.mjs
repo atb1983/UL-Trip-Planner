@@ -783,7 +783,7 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <div class="td-env-sun-head">
         <span class="td-env-sun-lbl">
           <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
-          <span data-i18n="designer.env.daylight">Daylight left</span>
+          <span data-bind="env-daylight-label" data-i18n="designer.env.daylight">Daylight left</span>
         </span>
         <span class="td-env-sun-val-col">
           <span class="td-env-val" data-bind="env-daylight">—</span>
@@ -9080,6 +9080,9 @@ function tdRefreshEnvironmentPreview(canvasEl, state, cardEl) {
   var setNightStart = function (night) {
     if (sunCard) sunCard.classList.toggle('td-env-night', !!night);
     if (daylightIcon) daylightIcon.textContent = night ? '🌙' : '☀️';
+    // The arc marker follows the mode too: a lunar marker on the night
+    // card (purple glow is already applied by the .td-env-night rule).
+    if (sunMarker) sunMarker.textContent = night ? '🌙' : '☀️';
   };
   // Position the sun/moon marker along the arc: the trip start (or preview
   // day) mapped onto the sunrise→sunset window, clamped to the edges.
@@ -9100,11 +9103,26 @@ function tdRefreshEnvironmentPreview(canvasEl, state, cardEl) {
   if (sun) {
     setText('env-sunrise', fmt(sun.sunrise));
     setText('env-sunset', fmt(sun.sunset));
-    setText('env-daylight', tdFormatRemainingDaylight(sun, prevDate));
+    // Moon card (user request): when the start is at/after sunset (0
+    // daylight remaining), the sun-path card flips to its night variant
+    // and shows how much DARKNESS is left until the next sunrise — a dark
+    // start is actionable info, not a dead "0h 0m" reading.
+    var nightStart = tdRemainingDaylightMinutes(sun, prevDate) === 0;
+    setText('env-daylight', nightStart
+      ? tdFormatDarknessRemaining(sun, prevDate)
+      : tdFormatRemainingDaylight(sun, prevDate));
     setSunMarker();
     // Night start (at or after sunset — 0 daylight remaining): amber-
     // highlight the row + swap to a moon icon so the dark start stands out.
-    setNightStart(tdRemainingDaylightMinutes(sun, prevDate) === 0);
+    setNightStart(nightStart);
+    // Label follows the mode: "Daylight left" by day, "Darkness left" on
+    // the moon card (same element — runtime i18n swap via the dict).
+    var daylightLabelEl = card.querySelector('[data-bind="env-daylight-label"]');
+    if (daylightLabelEl) {
+      daylightLabelEl.textContent = tdResolveBadgeText(
+        nightStart ? 'designer.env.darkness' : 'designer.env.daylight',
+        nightStart ? 'Darkness left' : 'Daylight left');
+    }
     // Multi-day trips: under the remaining value, show the full daylight
     // per day as context (e.g. "≈ 14h 52m/day") so a night start doesn't
     // read as "the whole trip is dark".
@@ -10243,6 +10261,31 @@ function tdFormatRemainingDaylight(sun, startDate) {
     : base;
 }
 
+// Minutes of DARKNESS remaining until the next sunrise after the trip's
+// start (moon card — used when a night start leaves 0 daylight). During
+// daylight it is 0; a pre-dawn start counts to sunrise; an after-sunset
+// start runs to TOMORROW's sunrise. Returns null when unusable.
+function tdDarknessRemainingMinutes(sun, startDate) {
+  if (!sun || !startDate) return null;
+  var d = new Date(startDate);
+  if (isNaN(d.getTime())) return null;
+  var startMin = d.getHours() * 60 + d.getMinutes();
+  if (startMin < sun.sunrise) return sun.sunrise - startMin;
+  if (startMin >= sun.sunset) return (sun.sunrise + 1440) - startMin;
+  return 0;
+}
+
+// Format the darkness remaining as "Xh Ym · until sunrise" (moon card),
+// mirroring tdFormatRemainingDaylight's "· after sunset" phrasing.
+function tdFormatDarknessRemaining(sun, startDate) {
+  var mins = tdDarknessRemainingMinutes(sun, startDate);
+  if (mins === null || mins <= 0) return '\u2014';
+  var hrs = Math.floor(mins / 60);
+  var m = mins % 60;
+  return hrs + 'h ' + m + 'm \u00b7 '
+    + tdResolveBadgeText('designer.env.untilSunrise', 'until sunrise');
+}
+
 /** Estimate carry weight from trip profile. */
 function tdEstimateWeight(state) {
   if (!state.activity) return 0;
@@ -11350,6 +11393,8 @@ if (typeof window !== 'undefined') {
   window.tdComputeSunTimes = tdComputeSunTimes;
   window.tdRemainingDaylightMinutes = tdRemainingDaylightMinutes;
   window.tdFormatRemainingDaylight = tdFormatRemainingDaylight;
+  window.tdDarknessRemainingMinutes = tdDarknessRemainingMinutes;
+  window.tdFormatDarknessRemaining = tdFormatDarknessRemaining;
   window.tdWeatherLive = tdWeatherLive;
   window.tdResolveDemoWeather = tdResolveDemoWeather;
   window.tdI18nText = tdI18nText;

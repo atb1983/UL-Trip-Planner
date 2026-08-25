@@ -78,16 +78,33 @@ var TP_CSS = ''
   + '.tp-compare-row.tp-compare-rec{color:var(--text-success,#34d399)}'
   + '.tp-sug-footer{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;padding-top:2px}'
   + '.tp-sug-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto}'
-  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),var(--accent-blue,#3b82f6));color:#fff;border:none;font-family:Outfit,sans-serif;font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease;margin:0;width:auto}'
-  + '.tp-btn-action:hover{transform:translateY(-1px);filter:brightness(1.15)}'
-  + '.tp-btn-action.tp-btn-warn{background:linear-gradient(135deg,var(--warning,#f59e0b),#d97706)}'
-  + '.tp-btn-action.tp-btn-sec{background:rgba(255,255,255,0.08);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1)}'
-  + '.tp-btn-action.tp-btn-succ{background:linear-gradient(135deg,var(--success,#10b981),#059669);color:#fff}'
+  // V2 action styling (trip_dialer_v2_mockup): primary actions use the
+  // gradient + glow treatment (btn-action-glow), secondary actions the
+  // bordered ghost (btn-action-ghost). The glow IS the hierarchy signal —
+  // the primary (rightmost) button always carries it; the order in the
+  // markup keeps ghost/secondary on the left, primary glow on the right.
+  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),#3b82f6);color:#fff;border:none;font-family:Outfit,sans-serif;font-size:11px;font-weight:800;padding:6px 13px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease,box-shadow 0.15s ease;margin:0;width:auto;box-shadow:0 4px 14px rgba(6,182,212,0.35)}'
+  + '.tp-btn-action:hover{transform:translateY(-1px);filter:brightness(1.1);box-shadow:0 6px 20px rgba(6,182,212,0.5)}'
+  + '.tp-btn-action.tp-btn-warn{background:linear-gradient(135deg,var(--warning,#f59e0b),#d97706);box-shadow:0 4px 14px rgba(245,158,11,0.35)}'
+  + '.tp-btn-action.tp-btn-warn:hover{box-shadow:0 6px 20px rgba(245,158,11,0.5)}'
+  + '.tp-btn-action.tp-btn-succ{background:linear-gradient(135deg,var(--success,#10b981),#059669);color:#fff;box-shadow:0 4px 14px rgba(16,185,129,0.35)}'
+  + '.tp-btn-action.tp-btn-succ:hover{box-shadow:0 6px 20px rgba(16,185,129,0.5)}'
+  // Secondary builders still emit tp-btn-sec; in V2 it aliases the ghost
+  // style (bordered, no glow) so every secondary action matches the mockup
+  // without touching each builder. New code may use .tp-btn-ghost directly.
+  + '.tp-btn-action.tp-btn-sec{background:rgba(255,255,255,0.06);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);box-shadow:none}'
+  + '.tp-btn-action.tp-btn-sec:hover{background:rgba(255,255,255,0.12);color:#fff}'
   // Hazard-review tint: mirrors the hero confirm-weather CTA's warn-red
   // gradient (#ef4444→#b91c1c) so the What's-next confirm action matches
   // the main CTA exactly when serious hazards need review (user request).
-  + '.tp-btn-action.tp-btn-red{background:linear-gradient(135deg,#ef4444,#b91c1c);box-shadow:0 0 12px rgba(239,68,68,0.35);color:#fff}'
+  + '.tp-btn-action.tp-btn-red{background:linear-gradient(135deg,#ef4444,#b91c1c);box-shadow:0 4px 14px rgba(239,68,68,0.4);color:#fff}'
+  + '.tp-btn-action.tp-btn-red:hover{box-shadow:0 6px 20px rgba(239,68,68,0.55)}'
   + '.tp-btn-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  // V2 secondary/ghost action (btn-action-ghost): bordered translucent, no
+  // glow — sits LEFT of the primary glow action.
+  + '.tp-btn-ghost{background:rgba(255,255,255,0.06);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);font-family:Outfit,sans-serif;font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:99px;cursor:pointer;transition:all 0.15s;margin:0;width:auto;white-space:nowrap}'
+  + '.tp-btn-ghost:hover{background:rgba(255,255,255,0.12);color:#fff}'
+  + '.tp-btn-ghost:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   // Neutralize the legacy unscoped _forms.css `button { width:100%; margin-top:10px; padding:20px }` / `button { margin-top:25px }` leaks (AGENTS.md §5.2): the ✕ was pushed downwards into the box. Same width:auto/margin:0/box-sizing pattern as .tp-btn-action and the other in-card buttons.
   + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;line-height:1}'
   + '.tp-btn-dismiss:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.08)}'
@@ -126,6 +143,50 @@ var TP_CSS = ''
   // Wrap stats row
   + '.tp-stats{font-size:10.5px;color:var(--text-secondary,#94a3b8);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}'
   + '.tp-stats strong{color:var(--text-primary,#f8fafc)}'
+  // V2 5-Pillar Readiness Dial (trip_dialer_v2_mockup): five mini pips —
+  // one per pillar (Route/Weather/Gear/Pitch/Crew) — glow green when done,
+  // amber when pending, muted when n/a (plugin off). Tapping a pip opens
+  // the Full panel (the drill-down hub). Sits above the aggregate bar.
+  + '.tp-dial{display:flex;align-items:center;gap:4px;padding:2px 1px}'
+  + '.tp-pip-mini{width:auto;flex:1;min-width:0;height:8px;padding:0;border:none;border-radius:99px;background:rgba(255,255,255,0.08);cursor:pointer;transition:all 0.15s;box-sizing:border-box}'
+  + '.tp-pip-mini.done{background:var(--success,#10b981);box-shadow:0 0 8px rgba(16,185,129,0.45)}'
+  + '.tp-pip-mini.warn{background:var(--warning,#f59e0b);box-shadow:0 0 8px rgba(245,158,11,0.4)}'
+  + '.tp-pip-mini.na{background:rgba(255,255,255,0.06);cursor:default}'
+  + '.tp-pip-mini:hover:not(.na){transform:translateY(-1px);filter:brightness(1.2)}'
+  + '.tp-pip-mini:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+  // V2 Departure Window Ribbon (weather_shift): 12-hour rain-probability
+  // sparkbar so the user can SEE the clear window instead of reading a
+  // text diff. Bars are height-graded (rain %), the original start is
+  // amber-ringed, the recommended start is neon green. Tapping a slot
+  // re-targets the recommendation (mockup: selectRibbonHour).
+  + '.tp-ribbon{display:flex;flex-direction:column;gap:5px;margin-top:6px;border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:7px 8px;background:rgba(0,0,0,0.28)}'
+  + '.tp-ribbon-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:9px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-muted,#94a3b8)}'
+  + '.tp-ribbon-head .tp-ribbon-delta{font-size:8.5px;color:var(--text-success,#34d399);text-transform:none;letter-spacing:0;font-weight:700}'
+  + '.tp-ribbon-slots{display:flex;align-items:flex-end;gap:3px;padding-top:3px}'
+  + '.tp-rslot{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;padding:0;border:none;background:transparent;cursor:pointer;font-family:inherit}'
+  + '.tp-rslot:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;border-radius:4px}'
+  + '.tp-rslot-bar-wrap{width:100%;height:34px;display:flex;align-items:flex-end;justify-content:center;border-radius:4px;background:rgba(255,255,255,0.04);overflow:hidden}'
+  + '.tp-rslot-bar{width:100%;min-height:4px;border-radius:3px 3px 0 0;background:rgba(6,182,212,0.55);transition:all 0.2s}'
+  + '.tp-rslot-bar.rain-mid{background:rgba(245,158,11,0.7)}'
+  + '.tp-rslot-bar.rain-high{background:rgba(239,68,68,0.8)}'
+  + '.tp-rslot.is-orig .tp-rslot-bar-wrap{box-shadow:inset 0 0 0 1.5px var(--warning,#f59e0b)}'
+  + '.tp-rslot.is-rec .tp-rslot-bar-wrap{box-shadow:inset 0 0 0 1.5px var(--success,#10b981);background:rgba(16,185,129,0.12)}'
+  + '.tp-rslot.is-rec .tp-rslot-hour{color:var(--text-success,#34d399);font-weight:800}'
+  + '.tp-rslot-hour{font-size:8px;font-weight:700;color:var(--text-muted,#64748b);font-family:JetBrains Mono,monospace;line-height:1}'
+  // V2 prep telemetry strip: 2x2 grid of metric cells (Start Hour, Gear,
+  // Camp Wind, Emergency SOS) with the weather tap-cell spanning full width
+  // (mockup telemetry strip).
+  + '.tp-metrics.tp-metrics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:stretch;padding:6px}'
+  // V2 telemetry cells (mockup tele-cell): icon + title label LEFT, value
+  // RIGHT, with is-warn / is-succ state coloring on the value. The weather
+  // row spans the full grid width as the live-conditions cell.
+  + '.tp-metrics-grid .tp-metric-item{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;padding:5px 8px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.07);border-radius:6px;min-width:0}'
+  + '.tp-cell-lbl{display:flex;align-items:center;gap:5px;min-width:0;color:var(--text-secondary,#94a3b8);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tp-cell-val{font-family:JetBrains Mono,monospace;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap}'
+  + '.tp-cell-val.is-warn{color:var(--text-warning,#fbbf24)}'
+  + '.tp-cell-val.is-succ{color:var(--text-success,#34d399)}'
+  + '.tp-metrics-grid .tp-metric-btn.tp-metric-wide{grid-column:1 / -1;justify-content:center;padding:6px 8px;background:rgba(6,182,212,0.06);border-color:rgba(6,182,212,0.18)}'
+  + '.tp-metrics-grid .tp-metric-btn.tp-metric-wide:hover strong{color:var(--accent,#22d3ee)}'
   // "What's next?" hint inside the prep tracker (user request)
   + '.tp-whats-next{display:flex;flex-direction:column;align-items:stretch;gap:8px;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);background:linear-gradient(135deg,rgba(6,182,212,0.06) 0%,rgba(255,255,255,0.03) 100%);border:1px solid rgba(6,182,212,0.22);border-radius:var(--radius-sm,8px);padding:7px 10px}'
   + '.tp-whats-next.tp-wn-warn{background:linear-gradient(135deg,rgba(245,158,11,0.09) 0%,rgba(0,0,0,0.3) 100%);border-color:rgba(245,158,11,0.35);border-left:3px solid var(--warning,#f59e0b)}'
@@ -150,7 +211,24 @@ var TP_CSS = ''
   + '.tp-link-text a:hover{text-decoration:underline}'
   // Legacy / Test Compatibility selectors
   + '.tp-attention{border-color:rgba(245,158,11,0.36);background:rgba(245,158,11,0.07)}'
-  + '@media (prefers-reduced-motion:reduce){.tp-bar i,.tp-btn-action{transition:none!important}}';
+  // ── V2 Active Elevation Gradient Stepper (trip_dialer_v2_mockup §13) ──
+  // The active-phase waypoint stepper sits on a terrain-contour track: an
+  // aria-hidden SVG silhouette (climb → crest → descend, deterministic from
+  // the stop count — never real altitudes) behind the live stop markers.
+  + '.tp-elevation-track{position:relative;height:54px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.3);overflow:hidden;display:flex;align-items:center;padding:0 10px;box-sizing:border-box}'
+  + '.tp-contour-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}'
+  + '.tp-elevation-track .tp-pip-stepper{position:relative;z-index:2;width:100%}'
+  + '.tp-elevation-track .tp-pip-line{left:14px;right:14px}'
+  + '.tp-live-metrics{margin-top:6px}'
+  // ── Hazard shimmer (trip_dialer_v2_mockup §13): warn-severity cards and
+  // their primary action carry a soft pulsing amber glow so hazards surface
+  // at a glance without reading the copy. Reduced motion keeps the static
+  // ring; the animation is purely decorative.
+  + '.tp-sug-box.tp-sug-warn{box-shadow:0 0 0 1px rgba(245,158,11,0.16),0 0 16px rgba(245,158,11,0.10);animation:tpHazardShimmer 2.8s ease-in-out infinite}'
+  + '@keyframes tpHazardShimmer{0%,100%{box-shadow:0 0 0 1px rgba(245,158,11,0.16),0 0 10px rgba(245,158,11,0.08)}50%{box-shadow:0 0 0 1px rgba(245,158,11,0.40),0 0 22px rgba(245,158,11,0.22)}}'
+  + '.tp-sug-box.tp-sug-warn .tp-btn-action.tp-btn-warn{box-shadow:0 0 10px rgba(245,158,11,0.35)}'
+  + '.tp-sug-box.tp-sug-warn .tp-btn-action.tp-btn-warn:hover{box-shadow:0 0 16px rgba(245,158,11,0.55);filter:brightness(1.15)}'
+  + '@media (prefers-reduced-motion:reduce){.tp-bar i,.tp-btn-action,.tp-sug-box.tp-sug-warn{transition:none!important;animation:none!important}}';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -528,11 +606,74 @@ function readWeatherData(draft) {
   return null;
 }
 
+// V2 departure-window ribbon (trip_dialer_v2_mockup): a 12-hour
+// rain-probability sparkbar for the weather_shift suggestion so the user can
+// SEE the clear window instead of reading a text diff. Data-gated — returns
+// '' when the weather payload has no hourly readings (the caller falls back
+// to the text comparison). Slots span origHour-2 → origHour+9 (clamped to
+// 0-23, deduped); bars are height-graded by rain %, the original start is
+// amber-ringed, the recommended start is neon green. Tapping a slot
+// re-targets the recommendation (mockup: selectRibbonHour) via
+// data-tp-hour + the wire handler.
+function _buildDepartureRibbon(wData, locale, cmp) {
+  if (!wData || !wData.days || !wData.days[0] || !Array.isArray(wData.days[0].hourly) || !wData.days[0].hourly.length) return '';
+  if (!cmp || typeof cmp.origHour !== 'number') return '';
+  var hours = [];
+  for (var h = cmp.origHour - 2; h <= cmp.origHour + 9; h++) {
+    var hh = ((h % 24) + 24) % 24;
+    if (hours.indexOf(hh) === -1) hours.push(hh);
+    if (hours.length >= 12) break;
+  }
+  hours.sort(function (a, b) { return a - b; });
+  var slots = '';
+  for (var i = 0; i < hours.length; i++) {
+    var hr = hours[i];
+    var rain = rainAtStart(wData, hr);
+    var hgt = rain == null ? 4 : Math.max(5, Math.min(100, Math.round(rain)));
+    var cls = (rain == null || rain <= 30) ? 'rain-low' : (rain <= 60 ? 'rain-mid' : 'rain-high');
+    var marks = (hr === cmp.origHour ? ' is-orig' : '') + (hr === cmp.recHour ? ' is-rec' : '');
+    slots += '<button type="button" class="tp-rslot' + marks + '" data-tp-hour="' + hr + '" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.ribbon.slotTitle', '{time} · {rain}% rain', { time: padHour(hr), rain: rain == null ? '—' : Math.round(rain) })) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.ribbon.selectAria', 'Select {time} as the departure hour', { time: padHour(hr) })) + '">'
+      + '<span class="tp-rslot-bar-wrap"><span class="tp-rslot-bar ' + cls + '" style="height:' + hgt + '%;"></span></span>'
+      + '<span class="tp-rslot-hour">' + padHour(hr).slice(0, 2) + '</span>'
+      + '</button>';
+  }
+  var recRainTxt = (cmp.recRain == null)
+    ? _t(locale, 'dashboard.widget.tripDialer.compare.nodata', 'No data')
+    : (cmp.recRain <= 0 ? _t(locale, 'dashboard.widget.tripDialer.compare.clear', 'Clear Skies') : Math.round(cmp.recRain) + '% Rain');
+  return '<div class="tp-ribbon">'
+    + '<div class="tp-ribbon-head"><span>' + _t(locale, 'dashboard.widget.tripDialer.ribbon.title', '⚡ 12-Hour Weather Window') + '</span>'
+    + '<span class="tp-ribbon-delta">' + _esc(_t(locale, 'dashboard.widget.tripDialer.ribbon.delta', 'Clear window: {time}', { time: padHour(cmp.recHour) })) + ' · ' + _esc(recRainTxt) + '</span></div>'
+    + '<div class="tp-ribbon-slots">' + slots + '</div>'
+    + '</div>';
+}
+
 // Rain probability at a given hour (0-23) from days[0].hourly, else current.
 function padHour(h) {
   h = Number(h);
   if (isNaN(h)) h = 0;
   return (h < 10 ? '0' + h : h) + ':00';
+}
+
+// Decorative terrain contour for the active-phase elevation stepper — a
+// deterministic climb → crest → descend silhouette scaled to the stop count.
+// Pure decoration (aria-hidden): no elevation data model exists yet, so the
+// path never claims real altitudes. Returns an SVG path string (closed to
+// the baseline for the fill).
+function _elevationContourPath(stops) {
+  var w = 400, h = 46, base = h - 6;
+  var n = Math.max(2, Number(stops) || 2);
+  var pts = [];
+  for (var i = 0; i <= n; i++) {
+    var t = i / n;
+    var x = t * w;
+    var y = base
+      - 22 * Math.exp(-Math.pow((t - 0.35) / 0.18, 2))   // main crest
+      - 8 * Math.exp(-Math.pow((t - 0.88) / 0.12, 2))    // final crest
+      + 6 * Math.exp(-Math.pow((t - 0.62) / 0.15, 2));   // mid valley dip
+    pts.push(Math.round(x) + ',' + Math.round(y));
+  }
+  return 'M0,' + base + ' L' + pts.join(' L')
+    + ' L' + w + ',' + base + ' L' + w + ',' + h + ' L0,' + h + ' Z';
 }
 
 // Nearest clear departure hour (rain <= 40% or no data at that hour) to the
@@ -1310,37 +1451,56 @@ function mountTripDialerWidget(slotEl, props) {
 
     // Departure-window comparison: when the weather suggestion is in compare
     // mode, swap the action row for Apply Recommended / Keep Original and
-    // append the diff panel to the suggestion body.
+    // append the diff panel to the suggestion body. V2 upgrade: when the
+    // weather payload has hourly data, the diff panel is replaced by the
+    // interactive 12-hour departure ribbon (bars the user can tap to
+    // re-target the recommended hour); the text diff remains the fallback.
     var compareActive = !!(sg.compare && slotEl._tpCompare);
+    var ribbonHtml = (compareActive && sg.compare)
+      ? _buildDepartureRibbon(wData, locale, sg.compare)
+      : '';
+    // The Apply label names the resolved recommended hour when the ribbon is
+    // showing (mockup: "⚡ Lock Recommended Start (05:30)") so the action
+    // and the visual never disagree.
+    var applyLabel = ribbonHtml
+      ? _t(locale, 'dashboard.widget.tripDialer.compare.lock', '⚡ Lock Start {time}', { time: padHour(slotEl._tpCompare.recHour) })
+      : _t(locale, 'dashboard.widget.tripDialer.compare.apply', '⚡ Apply Recommended');
+    // V2 action bar order (trip_dialer_v2_mockup): secondary/ghost actions
+    // render LEFT, the primary glow action renders LAST (rightmost) — the
+    // glow is the hierarchy signal. Keep Original / Maybe Later are ghosts.
     var actionsHtml;
     if (compareActive) {
       actionsHtml = '<div class="tp-sug-actions">'
-        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply" title="' + _t(locale, 'dashboard.widget.tripDialer.compare.apply', '⚡ Apply Recommended') + '">' + _t(locale, 'dashboard.widget.tripDialer.compare.apply', '⚡ Apply Recommended') + '</button>'
-        + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-compare-keep" title="' + _t(locale, 'dashboard.widget.tripDialer.compare.keep', 'Keep Original') + '">' + _t(locale, 'dashboard.widget.tripDialer.compare.keep', 'Keep Original') + '</button>'
+        + '<button type="button" class="tp-btn-ghost" id="tp-act-compare-keep" title="' + _t(locale, 'dashboard.widget.tripDialer.compare.keep', 'Keep Original') + '">' + _t(locale, 'dashboard.widget.tripDialer.compare.keep', 'Keep Original') + '</button>'
+        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply" title="' + _esc(applyLabel) + '">' + applyLabel + '</button>'
         + '</div>';
     } else {
       actionsHtml = '<div class="tp-sug-actions">'
-        + (sg.actionLabel && sg.actionId ? '<button type="button" class="' + sg.actionCls + '" id="' + sg.actionId + '">' + sg.actionLabel + '</button>' : '')
+        + (totalSugs > 1 ? '<button type="button" class="tp-btn-ghost" id="tp-sug-later" title="' + _t(locale, 'dashboard.widget.tripDialer.actLater', 'Maybe Later') + '">' + _t(locale, 'dashboard.widget.tripDialer.actLater', 'Maybe Later') + '</button>' : '')
         + (sg.action2Label && sg.action2Id ? '<button type="button" class="' + sg.action2Cls + '" id="' + sg.action2Id + '">' + sg.action2Label + '</button>' : '')
-        + (totalSugs > 1 ? '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-sug-later" title="' + _t(locale, 'dashboard.widget.tripDialer.actLater', 'Maybe Later') + '">' + _t(locale, 'dashboard.widget.tripDialer.actLater', 'Maybe Later') + '</button>' : '')
+        + (sg.actionLabel && sg.actionId ? '<button type="button" class="' + sg.actionCls + '" id="' + sg.actionId + '">' + sg.actionLabel + '</button>' : '')
         + '</div>';
     }
 
     var compareHtml = '';
     if (compareActive && sg.compare) {
       var _cmp = slotEl._tpCompare;
-      var _origTxt = _t(locale, 'dashboard.widget.tripDialer.compare.original', 'Original Start: {time} · {rain}% Rain',
-        { time: padHour(_cmp.origHour), rain: Math.round(_cmp.origRain) });
-      var _recRainTxt = (_cmp.recRain == null)
-        ? _t(locale, 'dashboard.widget.tripDialer.compare.nodata', 'No data')
-        : (_cmp.recRain <= 0 ? _t(locale, 'dashboard.widget.tripDialer.compare.clear', 'Clear Skies') : Math.round(_cmp.recRain) + '% Rain');
-      var _recTxt = _t(locale, 'dashboard.widget.tripDialer.compare.recommended', 'Recommended Start: {time} · {rainText}',
-        { time: padHour(_cmp.recHour), rainText: _recRainTxt });
-      compareHtml = '<div class="tp-compare">'
-        + '<div class="tp-compare-title">' + _t(locale, 'dashboard.widget.tripDialer.compare.title', 'Departure Window Diff') + '</div>'
-        + '<div class="tp-compare-row tp-compare-orig">' + _origTxt + '</div>'
-        + '<div class="tp-compare-row tp-compare-rec">' + _recTxt + '</div>'
-        + '</div>';
+      if (ribbonHtml) {
+        compareHtml = ribbonHtml;
+      } else {
+        var _origTxt = _t(locale, 'dashboard.widget.tripDialer.compare.original', 'Original Start: {time} · {rain}% Rain',
+          { time: padHour(_cmp.origHour), rain: Math.round(_cmp.origRain) });
+        var _recRainTxt = (_cmp.recRain == null)
+          ? _t(locale, 'dashboard.widget.tripDialer.compare.nodata', 'No data')
+          : (_cmp.recRain <= 0 ? _t(locale, 'dashboard.widget.tripDialer.compare.clear', 'Clear Skies') : Math.round(_cmp.recRain) + '% Rain');
+        var _recTxt = _t(locale, 'dashboard.widget.tripDialer.compare.recommended', 'Recommended Start: {time} · {rainText}',
+          { time: padHour(_cmp.recHour), rainText: _recRainTxt });
+        compareHtml = '<div class="tp-compare">'
+          + '<div class="tp-compare-title">' + _t(locale, 'dashboard.widget.tripDialer.compare.title', 'Departure Window Diff') + '</div>'
+          + '<div class="tp-compare-row tp-compare-orig">' + _origTxt + '</div>'
+          + '<div class="tp-compare-row tp-compare-rec">' + _recTxt + '</div>'
+          + '</div>';
+      }
     }
 
     sugHtml = '<div class="tp-sug-box ' + sg.cls + '" id="' + sg.id + '">'
@@ -1379,8 +1539,8 @@ function mountTripDialerWidget(slotEl, props) {
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextStart',
         'Update your start date to continue.');
       whatsNextActionHtml = '<div class="tp-wn-actions">'
+        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-designer" title="Open Trip Designer">🗓️ Edit Date</button>'
         + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-wn-start" title="Set trip start to now">⚡ Set to Now</button>'
-        + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-designer" title="Open Trip Designer">🗓️ Edit Date</button>'
         + '</div>';
     } else if (needsAttention > 0) {
       whatsNextIcon = '🎒';
@@ -1411,7 +1571,7 @@ function mountTripDialerWidget(slotEl, props) {
       } else {
         whatsNextClass = 'tp-wn-succ';
         whatsNextActionHtml = '<div class="tp-wn-actions">'
-          + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-confirm-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '">🌤️ ' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '</button>'
+          + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-confirm-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '">🌤️ ' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '</button>'
           + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '</button>'
           + '</div>';
       }
@@ -1422,7 +1582,7 @@ function mountTripDialerWidget(slotEl, props) {
     whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextActive',
       'Log route check-ins along the trail or finish your trip.');
     whatsNextActionHtml = '<div class="tp-wn-actions">'
-      + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
+      + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
       + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
       + '</div>';
   } else if (phase === 'wrap') {
@@ -1431,8 +1591,8 @@ function mountTripDialerWidget(slotEl, props) {
     whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextWrap',
       'View your trip debrief summary or start a new adventure.');
     whatsNextActionHtml = '<div class="tp-wn-actions">'
+      + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-newtrip" title="' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '">🧭 ' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '</button>'
       + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-summary" title="' + _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary') + '">📊 ' + _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary') + '</button>'
-      + '<button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-wn-newtrip" title="' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '">🧭 ' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '</button>'
       + '</div>';
   }
   // The "What's next?" hint lives in the suggestion column (sibling of the
@@ -1456,9 +1616,13 @@ function mountTripDialerWidget(slotEl, props) {
   // checklist/pack data without it) — hide the 🎒 tp-gearcheck item
   // otherwise (user request). Same gate the gear pillar + Gear tool button
   // use.
+  // V2 tele-cell (mockup): icon + title label left, value right with an
+  // is-warn / is-succ state color. Gear is green when fully packed, amber
+  // when items remain; the cell only renders when gearManager is on.
   var gearMetricHtml = '';
   if (isPluginEnabled('gearManager')) {
-    gearMetricHtml = '<div class="tp-metric-item"><span aria-hidden="true">🎒</span> <strong data-bind="tp-gearcheck">' + gearPkd + '</strong></div>';
+    var gearState = needsAttention > 0 ? 'is-warn' : 'is-succ';
+    gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🎒</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleGearPacked', 'Gear Packed') + '</span><strong class="tp-cell-val ' + gearState + '" data-bind="tp-gearcheck">' + gearPkd + '</strong></div>';
   }
   var trackerHtml = '';
   if (phase === 'idle') {
@@ -1470,44 +1634,82 @@ function mountTripDialerWidget(slotEl, props) {
       ? (wData.current && wData.current.condition ? wData.current.condition : _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded'))
       : '—';
     // 🌤️ weather metric is tappable → Forecast full panel, but only when the
-    // weather plugin is on (fails closed otherwise — no dead tap target).
+    // weather plugin is on (fails closed otherwise — no dead tap target). In
+    // the V2 grid it spans the full width as the live-conditions row.
     var weatherMetricHtml = '';
     if (isPluginEnabled('weather')) {
-      weatherMetricHtml = '<button type="button" class="tp-metric-item tp-metric-btn" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + weatherTxt + '</strong></button>';
+      weatherMetricHtml = '<button type="button" class="tp-metric-item tp-metric-btn tp-metric-wide" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></button>';
     } else {
-      weatherMetricHtml = '<div class="tp-metric-item"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + weatherTxt + '</strong></div>';
+      weatherMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></div>';
     }
+    // V2 prep telemetry cells (trip_dialer_v2_mockup): Camp Wind reads the
+    // weather service's peak wind (— when absent, never fabricated);
+    // Emergency SOS reads the configured emergency contact (same seam as the
+    // Crew & SOS pillar).
+    var sosReady = readEmergencyContact();
+    var sosOk = !!(sosReady && (sosReady.name || sosReady.phone));
+    var sosTxt = sosOk
+      ? _t(locale, 'dashboard.widget.tripDialer.sosReady', 'Configured ✓')
+      : _t(locale, 'dashboard.widget.tripDialer.sosNone', 'Not set');
+    // V2 value states: SOS green when configured, amber when missing; wind
+    // amber at/above 30 km/h (gust threshold), green when calm data present.
+    var sosState = sosOk ? 'is-succ' : 'is-warn';
+    var windVal = (function () {
+      var w = peakWind(wData);
+      return w == null ? null : Math.round(w);
+    })();
+    var windTxt = windVal == null ? '—' : windVal + ' km/h';
+    var windState = windVal == null ? '' : (windVal >= 30 ? 'is-warn' : 'is-succ');
+    // V2 5-Pillar Readiness Dial: one pip per pillar (done green / pending
+    // amber / n-a muted). Tapping a pip drills into the Full inspector
+    // (the 5-pillar breakdown hub) — same seam as the card tap.
+    var dialPips = readiness.pillars.map(function (pl) {
+      var cls = pl.na ? 'na' : (pl.done ? 'done' : 'warn');
+      var stateLabel = pl.na
+        ? _t(locale, 'dashboard.widget.tripDialer.pillarNa', 'n/a')
+        : (pl.done ? _t(locale, 'dashboard.widget.tripDialer.pillarReady', 'ready') : _t(locale, 'dashboard.widget.tripDialer.pillarPending', 'pending'));
+      return '<button type="button" class="tp-pip-mini ' + cls + '" data-tp-pillar="' + pl.key + '" title="' + _esc(pl.title + ' — ' + pl.desc) + '" aria-label="' + _esc(pl.title + ': ' + stateLabel) + '"></button>';
+    }).join('');
     trackerHtml = '<div class="tp-tracker-box">'
+      + '<div class="tp-dial" role="img" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.dialAria', 'Readiness {pct}% across five pillars', { pct: readiness.pct })) + '">' + dialPips + '</div>'
       + '<div class="tp-bar-row">'
       + '<div class="tp-bar-meta"><span data-i18n="dashboard.widget.tripDialer.readiness">Readiness</span>'
       + '<span class="tp-bar-val" data-bind="tp-progress-pct">' + readiness.pct + '%</span></div>'
       + '<div class="tp-bar"><i style="width:' + readiness.pct + '%;" data-bind="tp-progress-fill"></i></div>'
       + '</div>'
-      + '<div class="tp-metrics" id="tp-gearcell">'
-      + '<div class="tp-metric-item"><span aria-hidden="true">⏰</span> <strong data-bind="tp-departs">' + departs + '</strong></div>'
+      + '<div class="tp-metrics tp-metrics-grid" id="tp-gearcell">'
+      + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">⏰</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleStartHour', 'Start Hour') + '</span><strong class="tp-cell-val" data-bind="tp-departs">' + departs + '</strong></div>'
       + gearMetricHtml
+      + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleCampWind', 'Camp Wind') + '</span><strong class="tp-cell-val ' + windState + '" data-bind="tp-wind">' + windTxt + '</strong></div>'
+      + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📡</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></div>'
       + weatherMetricHtml
       + '</div>'
       + '</div>';
   } else if (phase === 'active') {
-    // Waypoint stepper — driven by the real trip chain (origin → middle
-    // stops → destination). A second camp only exists when the route
-    // actually has more than one destination/waypoint; never fabricate one.
+    // V2 Active Elevation Gradient Stepper (trip_dialer_v2_mockup §13) —
+    // the waypoint chain sits on a decorative terrain-contour track (SVG
+    // climb → crest → descend silhouette, aria-hidden, never real
+    // altitudes). Driven by the REAL trip chain (origin → middle stops →
+    // destination); a second camp only exists when the route actually has
+    // more than one destination/waypoint — never fabricate one. The
+    // destination stop carries a 🏕️ marker so the final goal reads at a
+    // glance; the departed trailhead is ✓ and the next goal glows ●.
     var pips = [];
     var _stopList = (draft && Array.isArray(draft.destinations))
       ? draft.destinations.filter(function (s) { return s != null && String(s).trim() !== ''; })
       : [];
     pips.push({ label: (draft && draft.origin) || _t(locale, 'dashboard.widget.tripDialer.pipTrailhead', 'Trailhead'), state: 'done' });
     for (var s = 0; s < _stopList.length; s++) {
-      pips.push({ label: String(_stopList[s]), state: '' });
+      var isLastStop = (s === _stopList.length - 1 && !(draft && draft.destination));
+      pips.push({ label: String(_stopList[s]), state: '', camp: isLastStop });
     }
     if (draft && draft.destination) {
-      pips.push({ label: String(draft.destination), state: '' });
+      pips.push({ label: String(draft.destination), state: '', camp: true });
     }
     if (pips.length < 2) {
       // Degenerate draft (active but no destination at all): keep a readable
       // two-step shape (trailhead → camp) rather than a single dangling pip.
-      pips.push({ label: _t(locale, 'dashboard.widget.tripDialer.pipCamp', 'Camp'), state: '' });
+      pips.push({ label: _t(locale, 'dashboard.widget.tripDialer.pipCamp', 'Camp'), state: '', camp: true });
     }
     var _doneCount = 0;
     var pipHtml = '';
@@ -1518,8 +1720,9 @@ function mountTripDialerWidget(slotEl, props) {
       else if (p === 1) pip.state = 'current';
       else pip.state = '';
       if (pip.state === 'done') _doneCount++;
+      var dotIco = pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : (pip.camp ? '🏕️' : '○');
       pipHtml += '<button type="button" class="tp-pip ' + pip.state + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointAria', 'Waypoint {n}: {label}', { n: p + 1, label: pip.label })) + '">'
-        + '<span class="tp-pip-dot">' + (pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : '○') + '</span>'
+        + '<span class="tp-pip-dot">' + dotIco + '</span>'
         + '<span class="tp-pip-txt">' + _esc(pip.label) + '</span></button>';
     }
     var _fillPct = Math.round((_doneCount / pips.length) * 100);
@@ -1529,9 +1732,14 @@ function mountTripDialerWidget(slotEl, props) {
     var sunTxt = readSunsetTime(wData) || '—';
     var waterTxt = readWaterMetric(draft) || '—';
     trackerHtml = '<div class="tp-tracker-box">'
+      + '<div class="tp-elevation-track">'
+      + '<svg class="tp-contour-svg" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+      + '<path d="' + _elevationContourPath(pips.length) + '" fill="rgba(6,182,212,0.12)" stroke="rgba(6,182,212,0.4)" stroke-width="1.5" />'
+      + '</svg>'
       + '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:' + _fillPct + '%;"></div></div>'
       + pipHtml + '</div>'
-      + '<div class="tp-metrics">'
+      + '</div>'
+      + '<div class="tp-metrics tp-live-metrics">'
       + '<div class="tp-metric-item"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-pace">' + paceTxt + '</strong></div>'
       + '<div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">' + sunTxt + '</strong></div>'
       + '<div class="tp-metric-item"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>'
@@ -1657,6 +1865,38 @@ function mountTripDialerWidget(slotEl, props) {
     slotEl._tpCompare = null;
     mountTripDialerWidget(slotEl, props);
   });
+  // V2 ribbon: tapping a bar re-targets the recommended departure hour
+  // (mockup selectRibbonHour) and re-renders so the is-rec highlight, the
+  // delta line, and the Apply label all follow the tapped slot. Only active
+  // while the compare panel is open — no-op otherwise.
+  (function () {
+    var slots = (typeof slotEl.querySelectorAll === 'function')
+      ? slotEl.querySelectorAll('.tp-rslot[data-tp-hour]') : [];
+    for (var i = 0; i < slots.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          var h = Number(btn.getAttribute('data-tp-hour'));
+          if (isNaN(h) || !slotEl._tpCompare) return;
+          slotEl._tpCompare.recHour = h;
+          slotEl._tpCompare.recRain = rainAtStart(wData, h);
+          mountTripDialerWidget(slotEl, props);
+        });
+      })(slots[i]);
+    }
+  })();
+  // V2 dial: tapping any active pillar pip opens the Full 5-pillar
+  // breakdown (the drill-down hub). n/a pips are inert (no dead target).
+  (function () {
+    var pips = (typeof slotEl.querySelectorAll === 'function')
+      ? slotEl.querySelectorAll('.tp-pip-mini:not(.na)') : [];
+    for (var i = 0; i < pips.length; i++) {
+      pips[i].addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        _openFullPanel();
+      });
+    }
+  })();
 
   wireById('tp-dsm-weather', function () {
     slotEl._tpCompare = null;

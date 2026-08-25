@@ -563,7 +563,7 @@ export const ENVIRONMENT_PREVIEW_TEMPLATE = `
       <div class="td-env-sun-head">
         <span class="td-env-sun-lbl">
           <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
-          <span data-i18n="designer.env.daylight">Daylight left</span>
+          <span data-bind="env-daylight-label" data-i18n="designer.env.daylight">Daylight left</span>
         </span>
         <span class="td-env-sun-val-col">
           <span class="td-env-val" data-bind="env-daylight">—</span>
