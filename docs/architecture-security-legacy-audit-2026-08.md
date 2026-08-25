@@ -46,7 +46,7 @@ The current shell is the intended direction:
 
 - `src/views/index-shell.html` is the build entry point.
 - `src/shell/chrome/Shell.html` defines shell structure; `src/shell/registry.mjs`, `InspectorSlot.mjs`, `AppEventBus.mjs`, `TripDialedBridge.mjs` provide the shell contract.
-- `DashboardView.mjs`, `TripDesignerView.mjs`, `ActiveTripView.mjs` are modern orchestration targets.
+ - `DashboardView.mjs`, `ActiveTripView.mjs` are modern orchestration targets. `TripDesignerView.mjs` was decomposed in Aug 2026 into `js/views/trip-designer/` ESM modules.
 - `src/panels/` and `src/views/widgets/` provide the current panel/widget direction.
 
 `index-shell.html` still inlines a large dependency graph through classic and module-block includes, creating include-order and global-state coupling. The window-namespace audit contains growth but the surface remains large.

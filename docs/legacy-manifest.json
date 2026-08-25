@@ -8,7 +8,8 @@
     "archive": "Repository artifact (backup, old test snapshot) — delete after caller verification.",
     "generated": "Generated output — never edit directly; regenerate from source.",
     "canonical": "Current source of truth — retain as the authoritative implementation; no replacement is required.",
-    "pattern": "Legacy pattern (not a file) — track as migration debt with owner and removal condition."
+    "pattern": "Legacy pattern (not a file) — track as migration debt with owner and removal condition.",
+    "decomposed": "God file split into focused modules — removed after extraction; source moved to its canonical ESM location."
   },
   "entries": [
     {
@@ -176,19 +177,6 @@
       "risk": "medium",
       "removalCondition": "All styles extracted to partials; Styles.html is composition-only.",
       "phase": "R4.3"
-    },
-    {
-      "path": "src/views/TripDesignerView.mjs",
-      "disposition": "migrate",
-      "owner": "Trip Designer domain",
-      "description": "~6,000-line god file — split state, calculations, renderers, and event wiring.",
-      "callers": [
-        "Shell mount system"
-      ],
-      "replacement": "Extracted modules per docs/god-file-decomposition-plan.md.",
-      "risk": "high",
-      "removalCondition": "State → render → UI wiring → thin index extraction complete.",
-      "phase": "R3.4"
     },
     {
       "path": "src/components/PreferencesPanel.html",
@@ -545,6 +533,12 @@
       "disposition": "archive",
       "removedIn": "PR-R3.6",
       "note": "Backup test file; deleted after verifying no unique assertions."
+    },
+    {
+      "path": "src/views/TripDesignerView.mjs",
+      "disposition": "decomposed",
+      "removedIn": "trip-designer-decomposition-2026-08",
+      "note": "God file split into js/views/trip-designer/ ESM modules (state.mjs + 16 helpers; misc.mjs further split into 12). index-shell.html now imports mount.mjs; legacy include removed. Tests 1279/0."
     }
   ]
 }

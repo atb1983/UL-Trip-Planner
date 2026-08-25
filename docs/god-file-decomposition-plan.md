@@ -1,6 +1,6 @@
 # God-File Decomposition Plan
 
-**Purpose:** The extraction sequence for large source files. Use this when decomposing a file identified by `scripts/audit-god-files.mjs` or the roadmap §3.1 transitional-god-file table (e.g. `TripDesignerView.mjs`, `PreferencesPanel.html`, `ActiveTripView`, `ModalsController.html`, `AllGearManager.html`, `WidgetsPanel.html`, `FavouritesPanel.mjs`, `DiscoveryPanel.mjs`, `GearOptimizerPanel.mjs`, `DialogSavedLocation.html`, `logicTuner`).
+**Purpose:** The extraction sequence for large source files. Use this when decomposing a file identified by `scripts/audit-god-files.mjs` or the roadmap §3.1 transitional-god-file table (e.g. `PreferencesPanel.html`, `ActiveTripView`, `ModalsController.html`, `AllGearManager.html`, `WidgetsPanel.html`, `FavouritesPanel.mjs`, `DiscoveryPanel.mjs`, `GearOptimizerPanel.mjs`, `DialogSavedLocation.html`, `logicTuner`). `TripDesignerView.mjs` was the first decomposed (Aug 2026 → `js/views/trip-designer/`).
 
 ## Extraction sequence (one responsibility at a time)
 
@@ -25,6 +25,6 @@ See the roadmap §3.1 table (transitional god files) for the current inventory w
 
 ## Relationship to other documentation
 
-- Roadmap: `docs/architecture-security-ux-remediation-roadmap.md` §3.1 and PR-R3.4.
+- Roadmap: `docs/architecture-security-legacy-audit-2026-08.md` §3.1 and PR-R3.4.
 - Legacy inventory: `docs/legacy-manifest.json` (machine-readable file/pattern dispositions).
 - Architecture rules: `AGENTS.md` §4.2 (God files and decomposition) and §4.1 (layer ownership).

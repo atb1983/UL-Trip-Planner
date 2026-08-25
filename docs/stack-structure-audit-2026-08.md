@@ -113,11 +113,10 @@ Two major versions of the driver ship in one `node_modules`. Nothing is broken t
 
 ### 4.4 P1 — God files (known; restated with current measurements)
 
-> **Status (rev 2): OPEN — unchanged.** Re-measured same day: `TripDesignerView.mjs` 9,691 and `ActiveTripView.mjs` 8,656 lines, identical to rev 1. Tracked under `docs/god-file-decomposition-plan.md`; not duplicated here.
+> **Status (rev 3):** `TripDesignerView.mjs` was decomposed in Aug 2026 into `js/views/trip-designer/` (17 ESM modules + `state.mjs`) — it is no longer a god file. `ActiveTripView.mjs` (8,656) remains open. Tracked under `docs/god-file-decomposition-plan.md`; not duplicated here.
 
 | File | Lines |
 |---|---|
-| `src/views/TripDesignerView.mjs` | 9,691 |
 | `src/views/ActiveTripView.mjs` | 8,656 |
 | `src/views/ActiveTripView.html` | 7,449 |
 | `src/views/TripDesignerView.html` | 6,875 |
@@ -128,7 +127,7 @@ Two major versions of the driver ship in one `node_modules`. Nothing is broken t
 
 ESLint LOC ceilings are `warn`-severity, so these pass gates. The two view pairs (~17k lines each including HTML) concentrate nearly all open UX-polish TODO items — every change there carries elevated regression risk, which the large chained test suite partially offsets.
 
-**Remediation:** continue the extraction sequence in `docs/god-file-decomposition-plan.md` (state/data access → pure renderers → event wiring → thin mount). Prioritize `TripDesignerView` first: it has the largest size *and* the largest pending change list.
+**Remediation:** continue the extraction sequence in `docs/god-file-decomposition-plan.md` (state/data access → pure renderers → event wiring → thin mount). `TripDesignerView` was decomposed first (Aug 2026); prioritize the remaining large surfaces — `ActiveTripView` (`*.mjs` + `*.html` pair) is now the largest open candidate.
 
 ### 4.5 P1 — Test runner does not scale
 
@@ -188,7 +187,7 @@ Bootstrap/auth modules are ESM importing CommonJS helpers via `createRequire` br
 | 4 | Document `mobile/` in AGENTS.md §1.1 | **PR-S5** | Minutes | Documentation completeness | ✅ Landed `6e248963` |
 | 5 | Decide Mongoose 8 upgrade window (driver alignment) | **PR-S3** | Planned PR | Removes dual-driver debt | 🔨 Staged uncommitted in working tree; server suites green; needs commit + live-DB pass |
 | 6 | Begin `node --test` migration for new suites; retire the `&&` chain opportunistically | **PR-S4** | Incremental | Test infra scalability | ⬜ Open — 38/133 suites currently orphaned by stop-on-first-failure |
-| 7 | Continue god-file decomposition, `TripDesignerView` first | existing plan | Ongoing program | Reduces highest-risk change surface | ⬜ Open — sizes unchanged |
+| 7 | Continue god-file decomposition (TripDesignerView done; next: ActiveTripView) | existing plan | Ongoing program | Reduces highest-risk change surface | 🟢 TripDesignerView decomposed Aug 2026; remaining candidates open |
 
 Rev-1 items 1–4 have landed. The remaining sequence is: commit PR-S3 (already staged; verify against a live Mongo container first), then start PR-S4 slice 1 so baseline failures can no longer mask downstream suites. Item 7 continues under `docs/god-file-decomposition-plan.md` and the PR-A series — it is intentionally **not** duplicated here.
 
