@@ -4447,8 +4447,15 @@ async function runTests() {
       'unsplash CSS is removed from the panel styles');
     t.assert(!shellHtml.includes('pref_unsplash_url'),
       'index-shell boot no longer applies a saved unsplash photo');
-    t.assert(/else if \(savedColorTint === 'unsplash'\) \{ savedColorTint = 'default'/.test(shellHtml),
-      'index-shell boot migrates saved unsplash to the default theme');
+    // The unsplash→default migration (and all visual-theme boot application)
+    // moved out of the index-shell early-boot block into the per-account
+    // globalApplyAccountTheme() (called once identity resolves). Verify the
+    // migration still exists, just in its new canonical home.
+    const modalsHtml = fs.readFileSync(path.join(__dirname, '..', 'controllers', 'ModalsController.html'), 'utf8');
+    t.assert(/unsplash:\s*'default'/.test(modalsHtml),
+      'per-account theme application migrates saved unsplash to the default theme');
+    t.assert(!shellHtml.includes("savedColorTint === 'unsplash'"),
+      'index-shell boot no longer runs the unsplash migration itself');
   });
 
   // ─── ColorTintPanel: Backdrop sections + custom background color selection ─
@@ -4509,8 +4516,12 @@ async function runTests() {
     files.forEach((f) => { panels[f] = fs.readFileSync(path.join(__dirname, f), 'utf8'); });
 
     // Each panel defines its own _t helper (same typeof-guarded contract).
+    // Declared as `var _t = function _t(key, fallback) {...}` so the helper is
+    // a `var` assignment — multiple files inlined into one classic-script scope
+    // redeclare safely instead of throwing `redeclaration of function _t`.
     files.forEach((f) => {
-      t.assert(panels[f].indexOf('function _t(key, fallback)') !== -1,
+      t.assert(/var _t = function _t\(key, fallback\)/.test(panels[f])
+        || panels[f].indexOf('function _t(key, fallback)') !== -1,
         f + ' defines the _t i18n helper');
     });
 

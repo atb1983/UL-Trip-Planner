@@ -270,21 +270,23 @@
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
 
-        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(_wLabel(w)) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" title="' + (locked ? lockHint : S.t('widget.gallery.previewHint', 'Click to preview \u2022 Toggle to show/hide')) + '">'
+        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="' + (locked ? '-1' : '0') + '" role="switch" aria-checked="' + (!!visState[w.id]) + '" aria-label="' + _escHtml(_wLabel(w)) + ' ' + (locked ? lockHint : S.t('widget.gallery.toggleAria', 'Toggle on dashboard')) + '" title="' + (locked ? lockHint : (visState[w.id] ? S.t('widget.gallery.toggleHintOn', 'Click to hide \u2022 Preview for details') : S.t('widget.gallery.toggleHintOff', 'Click to show \u2022 Preview for details'))) + '">'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
           + '<div class="wg-card-name">' + _wLabel(w) + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>'
-          // Mockup parity (proposal/widget-gallery-v2-mockup.html): a
-          // dedicated preview affordance next to the card info — the whole
-          // card still opens the preview on tap.
+          // Dedicated preview affordance: the whole card toggles visibility
+          // (the most common action); this button is the preview entry point.
           + (locked ? '' : '<button type="button" class="wg-inspect-btn" data-inspect="' + w.id + '" aria-label="' + S.t('widget.gallery.preview', 'Preview') + ' ' + _escHtml(_wLabel(w)) + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">👁</button>')
           + '</div>'
           // Surface scopes — two explicitly-labeled switches (Dashboard /
           // Active Trip), availability-aware. Unavailable surfaces render
-          // a greyed n/a chip instead of a switch.
+          // a greyed n/a chip instead of a switch. The card role="switch"
+          // on the OUTER card + these inner switches is intentional: the card
+          // toggle is a quick dashboard on/off; the scopes offer per-surface
+          // fine control.
           + _buildScopesBlock(w, visState, locked)
           + '</div>';
       }).join('');

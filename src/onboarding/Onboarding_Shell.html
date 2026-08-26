@@ -139,16 +139,16 @@
   #active-mission-summary-card { transition: transform 0.3s ease, box-shadow 0.3s ease; }
   #active-mission-summary-card:hover { transform: scale(1.01); box-shadow: 0 15px 50px rgba(52, 152, 219, 0.3) !important; }
 
-  /* Phase 102 PR-N: .setup-step moved from src/styles/Styles.html (the global
-     stylesheet) to here, where it semantically belongs. The Shell
-     includes all 4 wizard step files (Step_Environment /
-     Step_TripProfile / Step_Duration) + the dashboard (Onboarding_Home) via
-     `<?!= include('...') ?>` below, so the rule is in scope for every
-     .setup-step render before the step markup is parsed. The
-     tabFadeIn animation keyframe is still defined in src/styles/Styles.html
-     (it’s a shared keyframe used by other tab-transitions); keep them
-     in sync if you rename. Cross-reference: ARCHITECTURE.md §11.1
-     Phase 102 PR-N row. */
+  /* Phase 102 PR-N (historically): .setup-step was scoped here so the rule
+     covered the old legacy wizard markup. The legacy wizard step files
+     (Step_Environment / Step_TripProfile / Step_Duration) were REMOVED as
+     dead code — the first-run flow now uses the modal welcome dialog
+     (Onboarding_Welcome) instead of the step wizard, so #setup-view is
+     permanently hidden. .setup-step is kept for any residual legacy rule
+     consumers; do not reintroduce the wizard files. The tabFadeIn
+     animation keyframe is still defined in src/styles/Styles.html
+     (shared by other tab-transitions). Cross-reference:
+     ARCHITECTURE.md §11.1 Phase 102 PR-N row. */
   .setup-step {
     animation: tabFadeIn 0.5s ease-out;
     position: relative;

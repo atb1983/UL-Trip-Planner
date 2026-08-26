@@ -134,6 +134,48 @@ async function handleFirstRun() {
     }
   };
 
+  // USER REQUEST: a developer account ALWAYS sees the welcome dialog — the
+  // completion/preferences gates below are skipped so devs can re-run the
+  // full onboarding flow (preset picker → starter-gear generation + sample
+  // notes reset in the wizard) on every boot. This is the test-addict
+  // path: dev identity comes from the canonical auth DTO (same seam as
+  // Onboarding_Welcome's isDevUser — window.globalIsUserDeveloper() or
+  // __userIdentity.isDeveloper), which globalUpdateUserInfo() above just
+  // refreshed. Nothing about this weakens security: dev status is
+  // server-authoritative in the DTO and this only *shows* a UI dialog,
+  // it never unlocks a gated action.
+  const isDevUser =
+    (typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper())
+    || !!(window.__userIdentity && window.__userIdentity.isDeveloper);
+
+  if (isDevUser) {
+    // Developer account → always show the welcome dialog on boot,
+    // regardless of the completion/preferences gates below. Clear any
+    // cached sample state so each run re-seeds like a fresh account.
+    globalThis._Logger?.info("> [FIRST_RUN] Developer account — always showing welcome dialog.");
+    globalThis._Logger?.info("> [FIRST_RUN] Dev forced-welcome: seeding fresh sample data (clearing cached sample state).");
+    try {
+      if (typeof window.GearDataImporter !== 'undefined') {
+        await window.GearDataImporter.clearCache();
+      }
+    } catch (e) { /* non-fatal */ }
+    try {
+      const welcomeKey = (typeof window.getWelcomeSeenKey === 'function')
+        ? window.getWelcomeSeenKey() : 'has_seen_welcome_message';
+      localStorage.removeItem(welcomeKey);
+      localStorage.removeItem('has_seen_welcome_message');
+      localStorage.removeItem('sampleDataImported');
+    } catch (e) { /* localStorage may be unavailable */ }
+    if (window.isWelcomeActive) {
+      globalThis._Logger?.info("> [FIRST_RUN] Welcome already active (inline), skipping modal for dev.");
+      hideLoaderOnce();
+    } else {
+      hideLoaderOnce();
+      window.showImportSampleDataDialog();
+    }
+    return;
+  }
+
   if (welcomeShownServer) {
     // (a) MongoDB preference: this account has already seen the welcome.
     globalThis._Logger?.info("> [FIRST_RUN] Welcome preference set on account, skipping dialog.");

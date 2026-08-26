@@ -2971,9 +2971,15 @@
         });
       });
 
-      // Inspect buttons — open subpanel
+      // Inspect buttons — open subpanel. The 👁 preview button
+      // (.wg-inspect-btn) is NOT an inspect/toggle control: it is the
+      // dedicated preview entry point and is bound exclusively to the
+      // preview modal below (`.wg-card [data-inspect]`). Skipping it here
+      // prevents the same click from firing BOTH the right-subpanel AND the
+      // preview-modal handlers (a pre-existing double-binding).
       container.querySelectorAll('[data-inspect]').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
+          if (btn.classList && btn.classList.contains('wg-inspect-btn')) return;
           e.stopPropagation();
           var widgetId = btn.getAttribute('data-inspect');
           var w = WIDGETS.find(function (d) { return d.id === widgetId; });
@@ -3018,15 +3024,21 @@
         });
       });
 
-      // ── Preview overlay: click on widget cards/rows opens modal ──
-
+      // ── Card click = TOGGLE visibility (the card is role="switch")
+      // ── Preview is the dedicated 👁 (.wg-inspect-btn) affordance.
+      // The whole card is a switch, so a tap toggles the widget on/off;
+      // the inner scope-switches, the visible toggle, and the tiny preview
+      // button opt out of this (they have their own handlers).
       container.querySelectorAll('.wg-card[data-widget-id]').forEach(function (card) {
         var widgetId = card.getAttribute('data-widget-id');
         card.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
             if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch') || e.target.closest('.wg-inspect-btn')) return;
           }
-          _togglePreviewModal(container, widgetId);
+          // Locked (Pro-gated) cards can't be toggled — ignore card taps so
+          // the disabled switch doesn't pretend to work.
+          if (card.classList.contains('wg-card--locked')) return;
+          _softToggle(container, widgetId);
         });
 
         card.addEventListener('keydown', function (e) {
@@ -3052,7 +3064,9 @@
             nextIdx = idx - cols;
           } else if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            _togglePreviewModal(container, widgetId);
+            if (!currentCard.classList.contains('wg-card--locked')) {
+              _softToggle(container, widgetId);
+            }
             return;
           } else {
             return;

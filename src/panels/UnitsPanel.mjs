@@ -9,7 +9,7 @@
  * NO `import` statements — GAS include-pipeline requirement.
  */
 
-function _t(key, fallback) {
+var _t = function _t(key, fallback) {
   if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
     return window.globalT(key) || fallback || key;
   }

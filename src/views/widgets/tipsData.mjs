@@ -214,7 +214,10 @@ export function resolveTipsContext() {
     }
   } catch (_) {}
   try {
-    var tint = window.localStorage && window.localStorage.getItem('pref_color_tint');
+    var tint = window.localStorage &&
+      (typeof window.globalGetThemePrefValue === 'function'
+        ? window.globalGetThemePrefValue('pref_color_tint')
+        : window.localStorage.getItem('pref_color_tint'));
     if (tint) ctx.tint = tint;
   } catch (_) {}
   try {

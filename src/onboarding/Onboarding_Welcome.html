@@ -497,6 +497,40 @@
     animation: fadeIn 0.35s ease 0.28s both;
   }
 
+  /* Starter gear per-category chips (user request: make the generated
+     sample gear tangible — show base layer / sleep / cook kit, not just a
+     total count). */
+  .ob-gear-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 18px;
+    justify-content: center;
+    animation: fadeIn 0.35s ease 0.3s both;
+  }
+  .ob-gear-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(30, 41, 59, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #e2e8f0;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .ob-gear-chip-ico { color: var(--accent, #60a5fa); font-size: 13px; }
+  .ob-gear-chip-label { color: #cbd5e1; }
+  .ob-gear-chip-count {
+    background: rgba(59, 130, 246, 0.18);
+    color: #93c5fd;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+
   .hidden { display: none !important; }
 
   .ob-welcome-subtitle {
@@ -869,6 +903,23 @@
     return 'has_seen_welcome_message_' + String(email).replace(/[^a-zA-Z0-9@._-]/g, '_');
   };
 
+  // USER REQUEST: visual theme prefs (tint / backdrop / render mode / custom
+  // bg) are now scoped per signed-in account so a NEW signup on a shared
+  // browser never inherits the previous account's theme. Mirrors
+  // getWelcomeSeenKey (same per-email sandboxing): returns `<baseKey>_<email>`
+  // when identity is known, else the bare `baseKey` (early boot before
+  // /api/auth/check resolves, anonymous deep-links, test harnesses).
+  // Consumers MUST typeof-guard this window global (same rule as
+  // getWelcomeSeenKey).
+  window.getThemePrefKey = function (baseKey) {
+    const identity = (typeof window.__userIdentity === 'object' && window.__userIdentity)
+      ? window.__userIdentity
+      : {};
+    const email = identity.email || '';
+    if (!email) return baseKey;
+    return baseKey + '_' + String(email).replace(/[^a-zA-Z0-9@._-]/g, '_');
+  };
+
   // Builds the first-run greeting at the HTML boundary. The escaped value is
   // safe in both the data attribute (for i18n interpolation) and the English
   // fallback text (when the deferred bridge is unavailable).
@@ -1186,6 +1237,25 @@
       successMsg.textContent = buildFirstRunSuccessMessage(count).text;
       successMsg.dataset.count = String(count);
     }
+    // User request: surface what the starter gear actually contains — a
+    // small per-category chip breakdown (base layer, sleep system, cook kit)
+    // instead of only a total item count.
+    const breakdownWrap = document.getElementById('first-run-gear-breakdown');
+    if (breakdownWrap && count > 0 && typeof window.globalGetSampleGearBreakdown === 'function') {
+      const bd = window.globalGetSampleGearBreakdown();
+      const chips = (bd && bd.groups || []).map(function (g) {
+        return '<span class="ob-gear-chip" data-i18n="' + g.labelKey + '" data-i18n-title="' + g.labelKey + '" data-ob-gear-count="' + g.count + '">'
+          + '<span class="ob-gear-chip-ico" aria-hidden="true">' + (g.icon || '') + '</span>'
+          + '<span class="ob-gear-chip-label">' + _t(g.labelKey, g.label) + '</span>'
+          + '<span class="ob-gear-chip-count">' + g.count + '</span>'
+          + '</span>';
+      }).join('');
+      if (chips) {
+        breakdownWrap.innerHTML = chips;
+        breakdownWrap.classList.remove('hidden');
+        if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
+      }
+    }
     if (failHint) failHint.classList.toggle('hidden', count > 0);
     if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
   }
@@ -1330,6 +1400,7 @@
         <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎉</div>
         <h2 class="ob-success-title" data-i18n="onboarding.welcome.success.title">You're all set!</h2>
         <p id="first-run-success-msg" class="ob-success-body" data-i18n="onboarding.welcome.success.imported" data-count="0">Your workspace is ready with 0 starter gear items covering all activities and temperatures.</p>
+        <div id="first-run-gear-breakdown" class="ob-gear-breakdown hidden" role="list" aria-label="Starter gear summary"></div>
         <p id="first-run-import-fail-hint" class="hidden ob-hint" data-i18n="onboarding.welcome.generating.failed">Sample gear could not be created. You can add items anytime from Settings → All Gear Manager.</p>
         <button id="first-run-ok-btn" class="preset-cta-primary preset-cta-primary-basic" data-i18n="onboarding.welcome.success.ok">
           OK, Let's Go!
@@ -1533,6 +1604,40 @@
     return [headers].concat(rows);
   }
   window.globalGenerateSampleGearRows = globalGenerateSampleGearRows;
+
+  // Per-category breakdown of the GENERATED starter gear (user request):
+  // groups the sample items by their canonical GearTaxonomy category and
+  // returns { items, groups } where groups is an ordered [{ key, labelKey,
+  // icon, count }] list. The welcome dialog surfaces these as small chips so
+  // users see what they actually got ("6 sleep, 4 cook kit") instead of only
+  // a total count.
+  function globalGetSampleGearBreakdown() {
+    const items = globalGenerateSampleGear();
+    const tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+    const ORDER = ['Clothing', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Companion', 'Other'];
+    const counts = {};
+    items.forEach(function (it) {
+      // Item.category is a STORAGE id ending in the emoji (e.g. 'Clothing 🧥');
+      // normalize to the canonical bare key ('Clothing') before grouping.
+      const bare = (tax && typeof tax.normalizeCategory === 'function')
+        ? tax.normalizeCategory(it.category)
+        : it.category;
+      counts[bare] = (counts[bare] || 0) + 1;
+    });
+    const groups = ORDER.map(function (key) {
+      const label = (tax && typeof tax.label === 'function') ? tax.label(key) : null;
+      const icon = (tax && typeof tax.icon === 'function') ? tax.icon(key) : null;
+      return {
+        key: key,
+        labelKey: 'onboarding.welcome.breakdown.cat.' + key.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+        label: label || key,
+        icon: icon || '',
+        count: counts[key] || 0
+      };
+    }).filter(function (g) { return g.count > 0; });
+    return { items: items, total: items.length, groups: groups };
+  }
+  window.globalGetSampleGearBreakdown = globalGetSampleGearBreakdown;
 
   /**
    * Generates + seeds the starter Gear Closet (server seed, local cache, and

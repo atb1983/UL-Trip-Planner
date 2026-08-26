@@ -28,7 +28,7 @@ function _esc(s) {
 // window.globalT against TD_ATTR_BRIDGE_DICT; falls back to the English
 // fallback string when the helper isn't wired).
 var _S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
-function _t(key, fallback) {
+var _t = function _t(key, fallback) {
   if (typeof _S.t === 'function') return _S.t(key, fallback || key);
   return fallback || key;
 }

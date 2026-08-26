@@ -317,6 +317,7 @@ const exportBridge =
   // USER REQUEST (2026-08): sample-gear generator (replaces the CSV import).
   '\n;globalThis.globalGenerateSampleGear = globalGenerateSampleGear;\n' +
   '\n;globalThis.globalGenerateSampleGearRows = globalGenerateSampleGearRows;\n' +
+  '\n;globalThis.globalGetSampleGearBreakdown = globalGetSampleGearBreakdown;\n' +
   // USER REQUEST (2026-08): EN/ES language switcher inside the welcome
   // dialogs — expose the four helpers so the toggle contract is testable.
   '\n;globalThis._obGetCurrentLocale = _obGetCurrentLocale;\n' +
@@ -351,7 +352,7 @@ const {
   _buildPresetInfoPanelHTML, buildFirstRunSuccessMessage,
   _buildWelcomeGreetingHTML,
   globalSeedSampleNotes,
-  globalGenerateSampleGear, globalGenerateSampleGearRows,
+  globalGenerateSampleGear, globalGenerateSampleGearRows, globalGetSampleGearBreakdown,
   _obGetCurrentLocale, _obLocaleSwitcherHtml, _obApplyLocale, _obWireLocaleSwitcher,
 } = sandbox;
 
@@ -646,6 +647,41 @@ async function runTests() {
     });
     t.assert(rows[1][header.indexOf('item')] === items[0].name,
       'first data row item name aligns with the item list');
+  });
+
+  // ── 6b2. globalGetSampleGearBreakdown — per-category starter summary ──
+  // USER REQUEST: the welcome dialog surfaces WHAT the generated gear
+  // contains (base layer, sleep system, cook kit, …) as category chips,
+  // not just a total count. This group pins the breakdown contract.
+  await tester.group('globalGetSampleGearBreakdown — per-category report for the success step', (t) => {
+    const items = globalGenerateSampleGear();
+    const bd = globalGetSampleGearBreakdown();
+    t.assert(bd && Array.isArray(bd.items) && bd.items.length === items.length,
+      'breakdown returns the same generated item list');
+    t.assert(bd.total === items.length, 'breakdown total equals the generated count');
+    t.assert(Array.isArray(bd.groups) && bd.groups.length > 0, 'breakdown has at least one category group');
+
+    // The sum of the per-group counts equals the total.
+    const sum = bd.groups.reduce((acc, g) => acc + g.count, 0);
+    t.assert(sum === bd.total, 'group counts sum to the total');
+
+    // Every group is a canonical taxonomy category with a label + icon.
+    const TAX = sandbox.window.GearTaxonomy;
+    const names = new Set(bd.groups.map((g) => g.label));
+    bd.groups.forEach((g) => {
+      t.assert(TAX.isCanonical(g.key), 'group key is a canonical category: ' + g.key);
+      t.assert(typeof g.label === 'string' && g.label, 'group has a display label');
+      t.assert(typeof g.icon === 'string' && g.icon, 'group has a category icon');
+      t.assert(typeof g.labelKey === 'string' && g.labelKey.startsWith('onboarding.welcome.breakdown.cat.'),
+        'group carries an i18n label key');
+    });
+    t.assert(names.size === bd.groups.length, 'group labels are unique');
+
+    // Typical sample closet includes clothing, sleep, shelter, cook kit.
+    t.assert(names.has('Clothing'), 'generated gear includes Clothing');
+    t.assert(names.has('Sleep'), 'generated gear includes Sleep');
+    t.assert(names.has('Cook & Hydration'), 'generated gear includes a cook kit group');
+    t.assert(names.has('Essentials'), 'generated gear includes Essentials');
   });
 
   // ── 6c. CSV import removal pins (user request 2026-08) ───────────

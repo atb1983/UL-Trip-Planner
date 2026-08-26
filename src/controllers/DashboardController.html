@@ -1462,7 +1462,7 @@ function updateActiveMissionSummaryCard(r) {
     const dash = document.getElementById('dashboard');
     if (dash && !dash.classList.contains('hidden')) {
       try {
-        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), localStorage.getItem('pref_backdrop_mode') === 'tod');
+        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), (typeof window.globalGetThemePrefValue === 'function' ? window.globalGetThemePrefValue('pref_backdrop_mode') : localStorage.getItem('pref_backdrop_mode')) === 'tod');
       } catch (_) {
         window.globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
       }

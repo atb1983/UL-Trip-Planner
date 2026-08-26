@@ -50,7 +50,7 @@ if (!scriptMatch) { console.error('FATAL: no script block found in Onboarding_Ha
 const scriptBody = scriptMatch[1];
 
 // ─── Sandbox ──────────────────────────────────────────────────────────
-function makeSandbox({ preferences, prefsFetchFails = false, flatSeen, perEmailSeen, signedInOnce, identityEmail }) {
+function makeSandbox({ preferences, prefsFetchFails = false, flatSeen, perEmailSeen, signedInOnce, identityEmail, isDeveloper }) {
   const storage = {};
   if (flatSeen !== undefined) storage['has_seen_welcome_message'] = String(flatSeen);
   if (perEmailSeen !== undefined) storage[perEmailSeen.key] = String(perEmailSeen.value);
@@ -101,9 +101,14 @@ function makeSandbox({ preferences, prefsFetchFails = false, flatSeen, perEmailS
   sandbox.globalThis = sandbox;
 
   Object.defineProperty(sandbox.window, '__userIdentity', {
-    get: () => (identityEmail ? { email: identityEmail } : undefined),
+    get: () => {
+      const base = identityEmail ? { email: identityEmail } : {};
+      if (isDeveloper) base.isDeveloper = true;
+      return (identityEmail || isDeveloper) ? base : undefined;
+    },
     configurable: true,
   });
+  sandbox.window.globalIsUserDeveloper = () => !!isDeveloper;
   sandbox.window.getWelcomeSeenKey = () => perEmailSeen ? perEmailSeen.key : ('has_seen_welcome_message_' + (identityEmail || '').replace(/[^a-zA-Z0-9@._-]/g, '_'));
   sandbox.window.globalUpdateUserInfo = async () => {};
   sandbox.window.globalHideLoader = () => {};
@@ -167,6 +172,44 @@ async function runTests() {
     env = makeSandbox({ preferences: {}, signedInOnce: true, prefsFetchFails: true, flatSeen: 'true' });
     await runHandleFirstRun(env.sandbox);
     t.assert(env.wizardCalls() === 0, 'preferences fetch failure + legacy flat key present → wizard skipped (never re-nags)');
+  });
+
+  // USER REQUEST: a developer account ALWAYS sees the welcome dialog,
+  // regardless of the completion/preferences gates — devs re-run the full
+  // onboarding flow on every boot to exercise it.
+  await tester.group('handleFirstRun — developer account always shows welcome (overrides all gates)', async (t) => {
+    // Dev + server flag present (would normally skip) → still shows.
+    let env = makeSandbox({
+      preferences: { has_seen_welcome_message: 'true' },
+      signedInOnce: true,
+      isDeveloper: true,
+    });
+    await runHandleFirstRun(env.sandbox);
+    t.assert(env.wizardCalls() === 1, 'dev user + server "seen" flag → welcome still shown (dev overrides)');
+
+    // Dev + legacy per-email completed key (would normally skip) → still shows.
+    env = makeSandbox({
+      preferences: {},
+      signedInOnce: true,
+      isDeveloper: true,
+      perEmailSeen: { key: 'has_seen_welcome_message_dev@example.com', value: 'true' },
+      identityEmail: 'dev@example.com',
+    });
+    await runHandleFirstRun(env.sandbox);
+    t.assert(env.wizardCalls() === 1, 'dev user + legacy per-email completion → welcome still shown');
+
+    // Dev clears the cached/sample flags so each boot behaves like fresh.
+    env = makeSandbox({
+      preferences: { has_seen_welcome_message: true },
+      signedInOnce: true,
+      isDeveloper: true,
+      flatSeen: 'true',
+    });
+    env.storage['sampleDataImported'] = 'true';
+    await runHandleFirstRun(env.sandbox);
+    t.assert(env.wizardCalls() === 1, 'dev user + flat seen + sampleDataImported → welcome still shown');
+    t.assert(!('sampleDataImported' in env.storage), "dev welcome clears the stale 'sampleDataImported' flag so gear re-seeds fresh");
+    t.assert(!('has_seen_welcome_message' in env.storage), "dev welcome clears the flat 'has_seen_welcome_message' key");
   });
 
   return tester.report();

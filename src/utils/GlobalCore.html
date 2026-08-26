@@ -1224,9 +1224,28 @@
   //
   // Trade-off + intentional non-change notes live in the
   // src/controllers/SystemController.html mirror; this is a 1:1 mirror so we don't repeat.
+  // Maps known technical errors to a friendly, human-readable title for
+  // non-developers. Unknown errors fall back to a generic copy. Kept in
+  // sync with src/controllers/SystemController.html mirror.
+  function friendlyErrorTitle(r) {
+    const msg = String((r && r.error) || '');
+    // A script-level redeclaration/parse failure is the most confusing for a
+    // normal user — surface it as a generic recovery prompt instead.
+    if (/redeclaration|SyntaxError|Unexpected token|JSON/.test(msg)) {
+      return 'Something went wrong on our end';
+    }
+    return 'Something went wrong on our end';
+  }
+
   function globalShowErrorOverlay(r) {
     // Default-dev: see src/controllers/SystemController.html mirror for the full rationale.
     const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
+    // Non-dev users see a friendly heading instead of raw technical
+    // error text; developers keep the precise error message as the
+    // headline so it can be copied/reported verbatim.
+    const heading = isDev
+      ? `⚠️ ${r.error || 'Unknown Error'}`
+      : `⚠️ ${friendlyErrorTitle(r)}`;
     const errMsg = r.error || "Unknown Error";
     const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}${r.colNumber ? ', col ' + r.colNumber : ''}`;
     const snippetTxt = r.snippet || "// No code snippet available.";
@@ -1242,7 +1261,7 @@
     // (now-deprecated) `#error-overlay` rules.
     const bodyHtml = `      
       <div class="error-box" id="smc-error-box" style="max-width:100%; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
-        <h3 id="error-msg" style="margin-top:0; color:var(--warning,#fbbf24); font-size:15px;">⚠️ ${escapeHtml(errMsg)}</h3>
+        <h3 id="error-msg" style="margin-top:0; color:var(--warning,#fbbf24); font-size:15px;">${heading}</h3>
         <p style="margin:6px 0 0; font-size:12.5px; line-height:1.6; color:var(--text-secondary,#94a3b8);">Something went wrong on our end. Reload the app to get back on track, or report the issue and we&rsquo;ll take a look.</p>
 
         <div id="error-dev-details" style="${isDev ? '' : 'display:none;'}">
@@ -1749,6 +1768,63 @@
       globalUpdateLoader(q.percent, q.message, q.subMessage, q.showLoader);
     }
   });
+
+  // Interactive loader feature showcase (user request): the loader doubles
+  // as a product teaser that cycles Gear Optimizer / Trip Dialer / the
+  // ultralight focus as lightweight animated previews. Kept here (with the
+  // other loader helpers) rather than a new classic <script> in Loader.html
+  // to stay on the right side of the audit:gas-style gate. Self-contained
+  // and idempotent — safe whether or not the shell/widgets are mounted.
+  function globalWireLoaderShowcase() {
+    const loader = document.getElementById('loader');
+    const dots = loader && document.getElementById('ld-fx-dots');
+    const prev = loader && document.getElementById('ld-fx-prev');
+    const next = loader && document.getElementById('ld-fx-next');
+    if (!loader || !dots || !prev || !next) return;
+    if (loader.dataset.ldShowcaseWired) return;
+    loader.dataset.ldShowcaseWired = '1';
+    const count = 3;
+    let idx = 0;
+    let timer = null;
+    const reduceMotion = window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const apply = (i) => {
+      idx = ((i % count) + count) % count;
+      loader.style.setProperty('--ld-fx-offset', (-idx * 100) + '%');
+      const cards = [...loader.querySelectorAll('.ld-fx-card')];
+      cards.forEach((c, k) => c.classList.toggle('is-active', k === idx));
+      dots.querySelectorAll('.ld-showcase-dot').forEach((d, k) =>
+        d.classList.toggle('is-active', k === idx));
+    };
+    const stopTimer = () => { if (timer) { clearInterval(timer); timer = null; } };
+    const startTimer = () => {
+      if (reduceMotion) return;
+      stopTimer();
+      timer = setInterval(() => apply(idx + 1), 4800);
+    };
+    const scheduleTimer = () => { stopTimer(); startTimer(); };
+    // Card surface is the primary interactive carpet — tap to advance.
+    const viewport = loader.querySelector('.ld-showcase-viewport');
+    if (viewport) viewport.addEventListener('click', () => { apply(idx + 1); scheduleTimer(); });
+    dots.querySelectorAll('.ld-showcase-dot').forEach((d) => {
+      d.addEventListener('click', (e) => {
+        apply(parseInt(e.currentTarget.getAttribute('data-fx'), 10) || 0);
+        scheduleTimer();
+      });
+    });
+    prev.addEventListener('click', (e) => { e.stopPropagation(); apply(idx - 1); scheduleTimer(); });
+    next.addEventListener('click', (e) => { e.stopPropagation(); apply(idx + 1); scheduleTimer(); });
+    // Paint the first card immediately (animates the gauge during boot) and
+    // auto-rotate for longer boots.
+    apply(0);
+    startTimer();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', globalWireLoaderShowcase);
+  } else {
+    globalWireLoaderShowcase();
+  }
+  window.globalWireLoaderShowcase = globalWireLoaderShowcase;
 
   /**
    * Updates the storage quota indicator in the global menu.

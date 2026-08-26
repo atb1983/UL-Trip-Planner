@@ -269,11 +269,36 @@
     // forced on via a hard-coded boolean.
     if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
       try {
-        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), localStorage.getItem('pref_backdrop_mode') === 'tod');
+        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), (typeof window.globalGetThemePrefValue === 'function' ? window.globalGetThemePrefValue('pref_backdrop_mode') : null) === 'tod');
       } catch (_) {
         window.globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
       }
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     // Activate the requested trip tab through the compatibility seam.
     if (typeof window.globalSwitchMainTab === 'function') {
@@ -781,11 +806,36 @@
     // Reference: ARCHITECTURE.md §17.4 Phase 92 PROPOSAL ✅ DONE — locked (2026-07-12).
     if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
       try {
-        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), localStorage.getItem('pref_backdrop_mode') === 'tod');
+        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), (typeof window.globalGetThemePrefValue === 'function' ? window.globalGetThemePrefValue('pref_backdrop_mode') : null) === 'tod');
       } catch (_) {
         window.globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
       }
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   }
   window.globalChangeStep = globalChangeStep;
 

@@ -186,23 +186,243 @@
     opacity: 0.85;
   }
 
-  /* Tip card — glass card consistent with the login's form-card style. */
-  #loader-tip-container {
+  /* ── Interactive feature showcase ────────────────────────────────
+     The loader doubles as a product teaser (user request): instead of a
+     static tip card it cycles through the app's signature selling points —
+     Gear Optimizer, Trip Dialer, and the ultralight focus — as little
+     self-contained animated previews. Each card is a lightweight DOM
+     snapshot in the widget's aesthetic (no dependency on the shell or
+     widgets, which are still mounting during boot) so even a slow first
+     paint shows the product, not just a spinner. The carousel is
+     interactive: the user can tap the arrows or the dots to jump between
+     features while they wait, or let it auto-rotate. */
+  #loader-showcase {
+    width: 340px;
+    max-width: calc(100vw - 40px);
+    margin: 0 auto;
+  }
+  .ld-showcase-viewport {
+    position: relative;
+    min-height: 168px;
     background: var(--ld-card);
     border: 1px solid var(--ld-border);
-    border-radius: 14px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    border-radius: 16px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .ld-showcase-track {
+    display: flex;
+    transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Offset is driven by the --ld-fx-offset custom property the wiring sets
+       on #loader (via inline style). Defaults to 0 (first card) until then. */
+    transform: translateX(var(--ld-fx-offset, 0));
+  }
+  .ld-fx-card {
+    flex: 0 0 100%;
+    min-width: 100%;
+    padding: 20px 18px 16px;
+    text-align: left;
+    box-sizing: border-box;
+  }
+  .ld-fx-card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .ld-fx-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    background: rgba(59, 130, 246, 0.16);
+    color: var(--ld-accent);
+  }
+  .ld-fx-title {
+    font-family: var(--ld-font-display);
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: var(--ld-text);
+  }
+  .ld-fx-tag {
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--ld-accent);
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .ld-fx-body { color: var(--ld-text-secondary); font-size: 12.5px; line-height: 1.55; }
+
+  /* Gear Optimizer mini-gauge. */
+  .ld-fx-gauge { margin: 4px 0 8px; }
+  .ld-fx-gauge-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    position: relative;
+  }
+  .ld-fx-gauge-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #10b981, #34d399);
+    transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ld-fx-card.is-active .ld-fx-gauge-fill { width: 68%; }
+  .ld-fx-gauge-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ld-text-secondary);
+    margin-top: 5px;
+  }
+  .ld-fx-gauge-label b { color: #34d399; font-weight: 800; }
+
+  /* Trip Dialer mini-checklist. */
+  .ld-fx-checklist { display: grid; gap: 7px; margin: 2px 0 4px; }
+  .ld-fx-check-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 12px;
+    color: var(--ld-text-secondary);
+  }
+  .ld-fx-check {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1.5px solid var(--ld-border-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: transparent;
+    flex-shrink: 0;
+    transition: all 0.3s ease;
+  }
+  .ld-fx-card.is-active .ld-fx-check.done {
+    background: #10b981;
+    border-color: #10b981;
+    color: #fff;
+  }
+
+  /* Ultralight Big-Three mini-badge. */
+  .ld-fx-packs { display: flex; gap: 8px; margin: 4px 0 8px; }
+  .ld-fx-pack {
+    flex: 1;
+    border: 1px solid var(--ld-border);
+    border-radius: 10px;
+    padding: 8px 6px;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.03);
+    transition: transform 0.3s ease, border-color 0.3s ease;
+  }
+  .ld-fx-pack b {
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: var(--ld-accent);
+  }
+  .ld-fx-pack span {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ld-text);
+    margin-top: 2px;
+  }
+  .ld-fx-card.is-active .ld-fx-pack:hover {
+    transform: translateY(-2px);
+    border-color: var(--ld-accent);
+  }
+
+  /* Carousel arrows + dots. */
+  .ld-showcase-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .ld-showcase-arrow {
+    background: none;
+    border: 1px solid var(--ld-border);
+    color: var(--ld-text-secondary);
+    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  }
+  .ld-showcase-arrow:hover {
+    border-color: var(--ld-accent);
+    color: var(--ld-text);
+    transform: scale(1.06);
+  }
+  .ld-showcase-dots { display: inline-flex; gap: 6px; align-items: center; }
+  .ld-showcase-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    border: none;
+    padding: 0;
+    background: var(--ld-border);
+    cursor: pointer;
+    transition: background 0.25s ease, transform 0.25s ease;
+  }
+  .ld-showcase-dot.is-active {
+    background: var(--ld-accent);
+    transform: scale(1.25);
+  }
+  .ld-showcase-hint {
+    margin-top: 8px;
+    font-size: 10.5px;
+    letter-spacing: 0.4px;
+    color: var(--ld-text-muted);
+    text-align: center;
+  }
+
+  /* Hand-cursor makes the interactive carpet discoverable. */
+  .ld-showcase-interactive {
+    cursor: pointer;
+  }
+
+  /* Compact ultralight-fact ticker under the showcase — keeps the existing
+     #loader-random-tip element (fed by DashboardController.updateLoaderTip()
+     + its 4s setInterval) so the brand facts still rotate and the interval
+     never targets a missing node. Rendered as a slim caption, not a second
+     card. */
+  #loader-tip-container {
+    margin-top: 14px;
+    max-width: 340px;
+    margin-left: auto;
+    margin-right: auto;
+    transition: opacity 0.4s ease;
   }
   #loader-tip-container > div:first-child {
-    color: var(--ld-accent) !important;
-    opacity: 0.9;
+    display: none; /* hide the old "Adventure Insights" heading chip */
   }
   #loader-random-tip {
-    color: var(--ld-text) !important;
-    font-size: 13px;
-    line-height: 1.6;
+    color: var(--ld-text-muted) !important;
+    font-size: 11.5px;
+    line-height: 1.5;
+    font-style: italic;
+    min-height: 32px;
   }
 
   /* Honour reduced-motion preference. */
@@ -212,6 +432,13 @@
     #main-loader-progress::after {
       animation: none !important;
     }
+    /* Feature showcase: no auto-rotate (the wiring reads the media query and
+       skips the interval), snap the track instead of sliding, and drop the
+       gauge/check hover motion. */
+    .ld-showcase-track { transition: none !important; }
+    .ld-fx-gauge-fill { transition: none !important; }
+    .ld-fx-pack:hover { transform: none !important; }
+    .ld-showcase-arrow:hover { transform: none !important; }
     /* Phase 105 PR-N — disable the loader's multi-property
        decorative motion (transform scale + backdrop-filter
        dissolve) for reduce-motion users. The opacity fade
@@ -259,11 +486,67 @@
     <div id="loader-message">Preparing Adventure</div>
     <div id="loader-sub-message">Calibrating Details &amp; Forecasts</div>
 
-    <div id="loader-tip-container" style="margin-top: 36px; padding: 18px 22px; max-width: 320px; margin-left: auto; margin-right: auto; transition: all 0.5s ease;">
-      <div style="font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px;">
-        Adventure Insights
+    <!-- Interactive product showcase (user request): Gear Optimizer,
+         Trip Dialer, and the ultralight focus — the app's best selling
+         points — as lightweight animated previews. Self-contained (works
+         during boot, pre-widget-mount), click-able to jump features. -->
+    <div id="loader-showcase" aria-label="Trip Dialed feature preview">
+      <div class="ld-showcase-viewport ld-showcase-interactive">
+        <div class="ld-showcase-track" id="ld-showcase-track">
+          <div class="ld-fx-card is-active" data-fx="0">
+            <div class="ld-fx-card-head">
+              <span class="ld-fx-icon" aria-hidden="true">📐</span>
+              <span class="ld-fx-title">Gear Optimizer</span>
+              <span class="ld-fx-tag">Weight Savings</span>
+            </div>
+            <div class="ld-fx-gauge">
+              <div class="ld-fx-gauge-bar"><div class="ld-fx-gauge-fill"></div></div>
+              <div class="ld-fx-gauge-label"><span>Base weight</span><b>−1.2 kg</b></div>
+            </div>
+            <div class="ld-fx-body">See exactly how much pack weight you could drop by switching to recommended or ultralight gear.</div>
+          </div>
+          <div class="ld-fx-card" data-fx="1">
+            <div class="ld-fx-card-head">
+              <span class="ld-fx-icon" aria-hidden="true">🤖</span>
+              <span class="ld-fx-title">Trip Dialer</span>
+              <span class="ld-fx-tag">Readiness</span>
+            </div>
+            <div class="ld-fx-checklist">
+              <div class="ld-fx-check-row"><span class="ld-fx-check done">✓</span> Departure date locked</div>
+              <div class="ld-fx-check-row"><span class="ld-fx-check done">✓</span> Forecast checked</div>
+              <div class="ld-fx-check-row"><span class="ld-fx-check">✓</span> Pack weighed &amp; ready</div>
+            </div>
+            <div class="ld-fx-body">A live pre-trip checklist that keeps you departure-ready for every outing.</div>
+          </div>
+          <div class="ld-fx-card" data-fx="2">
+            <div class="ld-fx-card-head">
+              <span class="ld-fx-icon" aria-hidden="true">🪶</span>
+              <span class="ld-fx-title">Ultralight Focus</span>
+              <span class="ld-fx-tag">Big Three</span>
+            </div>
+            <div class="ld-fx-packs">
+              <div class="ld-fx-pack"><b>PACK</b><span>820 g</span></div>
+              <div class="ld-fx-pack"><b>SHELTER</b><span>680 g</span></div>
+              <div class="ld-fx-pack"><b>SLEEP</b><span>540 g</span></div>
+            </div>
+            <div class="ld-fx-body">Weight savings start with the Big Three. Every gram counts toward a lighter, safer pack.</div>
+          </div>
+        </div>
       </div>
-      <div id="loader-random-tip" style="min-height: 40px; transition: opacity 0.4s ease;"></div>
+      <div class="ld-showcase-controls">
+        <button type="button" class="ld-showcase-arrow" id="ld-fx-prev" aria-label="Previous feature">‹</button>
+        <div class="ld-showcase-dots" id="ld-fx-dots">
+          <button type="button" class="ld-showcase-dot is-active" data-fx="0" aria-label="Gear Optimizer"></button>
+          <button type="button" class="ld-showcase-dot" data-fx="1" aria-label="Trip Dialer"></button>
+          <button type="button" class="ld-showcase-dot" data-fx="2" aria-label="Ultralight Focus"></button>
+        </div>
+        <button type="button" class="ld-showcase-arrow" id="ld-fx-next" aria-label="Next feature">›</button>
+      </div>
+      <div class="ld-showcase-hint">Tap to explore the Gear Optimizer, Trip Dialer &amp; the ultralight edge</div>
+      <div id="loader-tip-container" role="note" aria-live="polite">
+        <div>Adventure Insights</div>
+        <div id="loader-random-tip"></div>
+      </div>
     </div>
   </div>
 </div>

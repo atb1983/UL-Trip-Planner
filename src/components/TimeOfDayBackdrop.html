@@ -310,7 +310,11 @@
     if (!wrapper) return;
 
     const backdropMode = (function() {
-      try { return localStorage.getItem('pref_backdrop_mode'); } catch(_) { return null; }
+      try {
+        return typeof window.globalGetThemePrefValue === 'function'
+          ? window.globalGetThemePrefValue('pref_backdrop_mode')
+          : localStorage.getItem('pref_backdrop_mode');
+      } catch(_) { return null; }
     })();
 
     const isToDActive = (backdropMode === 'tod') && (typeof isVisible === 'boolean' ? isVisible : true);
@@ -509,7 +513,9 @@
 
   function _initToDBackdropBoot() {
     try {
-      var savedBackdrop = localStorage.getItem('pref_backdrop_mode');
+      var savedBackdrop = (typeof window.globalGetThemePrefValue === 'function')
+        ? window.globalGetThemePrefValue('pref_backdrop_mode')
+        : localStorage.getItem('pref_backdrop_mode');
       var shouldBeVisible = (savedBackdrop === 'tod');
       globalRenderTimeOfDayBackdrop(new Date().getHours(), shouldBeVisible);
     } catch (_) {
