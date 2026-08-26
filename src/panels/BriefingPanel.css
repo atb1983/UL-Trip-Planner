@@ -266,6 +266,36 @@
   background: linear-gradient(90deg, var(--br-accent, #818cf8), var(--success, #10b981));
   transition: width 0.4s ease;
 }
+/* 5-Micro-Pillars status dot radar */
+.br-micro-radar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 5px 8px;
+  margin-bottom: 8px;
+}
+.br-radar-pillar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+}
+.br-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success, #10b981);
+  box-shadow: 0 0 5px rgba(16, 185, 129, 0.4);
+}
+.br-dot.warn {
+  background: var(--warning, #f59e0b);
+  box-shadow: 0 0 5px rgba(245, 158, 11, 0.4);
+}
 /* Top-blocker verdict line (spec §10): the single highest-priority undone
    pillar, amber when something blocks departure, green when all-clear. */
 .br-tp-blocker {

@@ -199,11 +199,67 @@
     z-index: 2;
   }
 
-  /* Night start (after sunset): amber glow + moon tint, marker turns lunar. */
+  /* Night-sky layers (revealed by .td-env-night, day-hidden by default): a
+     starfield + a lunar-trajectory arc so a "time until sunrise" start shows
+     the moon path + stars instead of the day sun arc (user request). */
+  .td-env-stars,
+  .td-env-moon-arc { display: none; }
+
+  /* Starfield: tiny pin-point stars scattered over the night path. */
+  .td-env-stars {
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    background:
+      radial-gradient(1px 1px at 12% 22%, rgba(255,255,255,0.9), transparent),
+      radial-gradient(1px 1px at 28% 48%, rgba(226,232,240,0.7), transparent),
+      radial-gradient(1.5px 1.5px at 41% 25%, rgba(255,255,255,0.85), transparent),
+      radial-gradient(1px 1px at 55% 55%, rgba(203,213,225,0.6), transparent),
+      radial-gradient(1px 1px at 66% 30%, rgba(255,255,255,0.8), transparent),
+      radial-gradient(1.5px 1.5px at 74% 60%, rgba(226,232,240,0.7), transparent),
+      radial-gradient(1px 1px at 84% 38%, rgba(255,255,255,0.85), transparent),
+      radial-gradient(1px 1px at 92% 68%, rgba(203,213,225,0.5), transparent),
+      radial-gradient(1px 1px at 20% 70%, rgba(255,255,255,0.6), transparent),
+      radial-gradient(1.5px 1.5px at 48% 72%, rgba(226,232,240,0.5), transparent);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Lunar trajectory: an upper crescent dome over the night sky — cooler
+     violet/indigo, distinct from the warm day arc. */
+  .td-env-moon-arc {
+    position: absolute;
+    left: 2%;
+    right: 2%;
+    top: 5px;
+    height: 34px;
+    border-radius: 50% 50% 0 0;
+    border: 1.5px solid transparent;
+    border-bottom: none;
+    border-top-color: rgba(192,132,252,0.7);
+    background: linear-gradient(90deg,
+      rgba(147,51,234,0.14),
+      rgba(168,85,247,0.20) 52%,
+      rgba(129,140,248,0.22));
+    background-clip: padding-box;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Night start (after sunset): swap the day sun arc for the lunar arc +
+     stars, deepen the path to a moonlit sky, and tint the marker lunar. */
+  #td-env-sun-card.td-env-night .td-env-sun-arc { display: none; }
+  #td-env-sun-card.td-env-night .td-env-stars { display: block; }
+  #td-env-sun-card.td-env-night .td-env-moon-arc { display: block; }
   #td-env-sun-card.td-env-night .td-env-sun-path {
     background:
-      radial-gradient(120% 90% at 50% 118%, rgba(245,158,11,0.18), transparent 62%),
-      linear-gradient(180deg, rgba(15,23,42,0.45), rgba(245,158,11,0.08) 70%, rgba(245,158,11,0.22));
+      radial-gradient(130% 95% at 50% 118%, rgba(168,85,247,0.20), transparent 60%),
+      linear-gradient(180deg, rgba(2,6,23,0.72), rgba(30,27,75,0.38) 60%, rgba(245,158,11,0.14));
   }
   #td-env-sun-card.td-env-night .td-env-sun-marker {
     filter: drop-shadow(0 0 8px rgba(192,132,252,0.65));

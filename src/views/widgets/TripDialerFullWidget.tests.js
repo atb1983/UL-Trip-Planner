@@ -466,6 +466,27 @@ async function runTests() {
       'restore clears the dismissed-suggestions storage key');
   });
 
+  await tester.group('dashboard telemetry cards render and wire actions', (t) => {
+    const lsMock = {
+      _store: {
+        td_gear_closet_items: JSON.stringify([{ id: 'g1' }, { id: 'g2' }]),
+        saved_routes_list: JSON.stringify([{ id: 'r1' }]),
+        favourite_locations: JSON.stringify(['Pin 1', 'Pin 2', 'Pin 3']),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerFull(slot, {});
+    t.assert(slot._innerHTML.includes('tp-full-tabs'), 'subheader tabs rendered');
+    t.assert(slot._innerHTML.includes('2 Items'), 'gear closet counter reflects stored items (2 Items)');
+    t.assert(slot._innerHTML.includes('1 Routes'), 'saved routes counter reflects stored routes (1 Routes)');
+    t.assert(slot._innerHTML.includes('3 Pins'), 'favourites counter reflects stored pins (3 Pins)');
+  });
+
   await tester.group('unmountTripDialerFull clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

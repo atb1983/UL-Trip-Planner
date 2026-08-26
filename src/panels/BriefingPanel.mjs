@@ -403,6 +403,34 @@ function _brTripDialerCompanionHtml(draft) {
   else if (phase === 'active') { pill = '\uD83D\uDFE2 On Trail'; pillClass = 'live'; }
   else { pill = (verdict.pct === 100 ? '100%' : verdict.pct + '%') + ' Ready'; pillClass = verdict.pct === 100 ? 'success' : 'warn'; }
 
+  // 5-micro-pillars readiness status indicators
+  var wData = _brTripWeatherData(draft);
+  var wind = _brPeakWind(wData);
+  var contact = _brEmergencyContact();
+  var hazNeedAck = _brHazardsNeedAck();
+  var hasRoute = !!(draft && (draft.origin || draft.destination));
+  var startPassed = false;
+  try {
+    if (draft && draft.startDate) {
+      var ms = Date.parse(draft.startDate);
+      if (!isNaN(ms) && ms < Date.now()) startPassed = true;
+    }
+  } catch (_) {}
+
+  var routeOk = hasRoute && !startPassed;
+  var weatherOk = !_isPluginEnabled('weather') || (!!wData && !hazNeedAck);
+  var gearOk = !_isPluginEnabled('gearManager') || (gear.total > 0 && gear.packed === gear.total);
+  var pitchOk = !_isPluginEnabled('pitch') || (wind != null && wind <= 20);
+  var sosOk = !!(contact.name || contact.phone);
+
+  var microRadarHtml = '<div class="br-micro-radar" aria-label="5-pillar readiness summary">'
+    + '<div class="br-radar-pillar"><span class="br-dot' + (routeOk ? '' : ' warn') + '"></span><span>Route</span></div>'
+    + (_isPluginEnabled('weather') ? '<div class="br-radar-pillar"><span class="br-dot' + (weatherOk ? '' : ' warn') + '"></span><span>Weather</span></div>' : '')
+    + (_isPluginEnabled('gearManager') ? '<div class="br-radar-pillar"><span class="br-dot' + (gearOk ? '' : ' warn') + '"></span><span>Gear</span></div>' : '')
+    + (_isPluginEnabled('pitch') ? '<div class="br-radar-pillar"><span class="br-dot' + (pitchOk ? '' : ' warn') + '"></span><span>Pitch</span></div>' : '')
+    + '<div class="br-radar-pillar"><span class="br-dot' + (sosOk ? '' : ' warn') + '"></span><span>SOS</span></div>'
+    + '</div>';
+
   // Top-blocker line — the read-only "what's holding me back?" synthesis
   // (spec §10). The widget owns the interactive suggestion carousel; this
   // card shows ONLY the single highest-priority undone pillar, or the
@@ -426,6 +454,7 @@ function _brTripDialerCompanionHtml(draft) {
     +     '<span class="br-tp-pct">' + verdict.pct + '%</span>'
     +   '</div>'
     +   '<div class="br-tp-track" aria-hidden="true"><i style="width:' + verdict.pct + '%;"></i></div>'
+    +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
@@ -438,6 +467,11 @@ function _brTripDialerCompanionHtml(draft) {
 // ── Build HTML ──────────────────────────────────────────────────────────
 
 function _brBuildOverview(draft, opts) {
+  // The panel remains a legacy include boundary; the canonical ESM card
+  // renderer is exposed through the browser bridge when available. Keep the
+  // local fallback for pre-bridge getContent() calls.
+  var companionRenderer = typeof window !== 'undefined' && window.TripDialerCompanionCard;
+
   if (!draft) draft = _brReadDraft();
 
   var originName = _brFormatLocation(draft ? draft.origin : null, 'Origin');
@@ -489,7 +523,9 @@ function _brBuildOverview(draft, opts) {
   // Same data seams as TripDialerWidget.mjs (draft startDate/durationDays,
   // td_gear_checklist, mission flags via atDeriveTripState fallbacks) so
   // the two surfaces can never disagree.
-  var tripDialerHtml = _brTripDialerCompanionHtml(draft);
+  var tripDialerHtml = companionRenderer && typeof companionRenderer.render === 'function'
+    ? companionRenderer.render({ draft: draft, phase: _brTripDialerPhase(), gear: _brTripDialerGear(), verdict: _brTripDialerReadiness(draft, _brTripDialerGear()), departs: (function () { var n = _brTripDialerDaysLeft(draft.startDate); return n === 0 ? 'Today' : (typeof n === 'number' ? n + 'd left' : '—'); })(), crewTxt: (function () { var c = _brCrewStats(draft); return c.humans > 1 && c.pets > 0 ? c.humans + ' · ' + c.pets + ' pets' : c.humans > 1 ? String(c.humans) : c.pets > 0 ? c.pets + ' pet' + (c.pets > 1 ? 's' : '') : ''; })(), env: { isPluginEnabled: _isPluginEnabled, weatherData: _brTripWeatherData(draft), peakWind: _brPeakWind(_brTripWeatherData(draft)), emergencyContact: _brEmergencyContact(), hazardsNeedAck: _brHazardsNeedAck() } })
+    : _brTripDialerCompanionHtml(draft);
 
   var routeMapAction = mapOn
     ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
@@ -743,6 +779,14 @@ function _brLiveSync(slotEl) {
   if (!slotEl || slotEl.__brSyncWired || typeof window === 'undefined' ||
       typeof window.addEventListener !== 'function') return;
   slotEl.__brSyncWired = true;
+  var onCardActivate = function (ev) {
+    var target = ev && ev.target;
+    if (target && target.closest && target.closest('.br-card-toggle')) return;
+    if (ev && ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (window.globalOpenWidgetFullPanel) window.globalOpenWidgetFullPanel('TripDialer');
+    else if (window.globalShowPanel) window.globalShowPanel('activetrip');
+  };
 
   var onSync = function () {
     if (!slotEl || (typeof slotEl.isConnected === 'boolean' && !slotEl.isConnected)) {
@@ -766,6 +810,13 @@ function _brLiveSync(slotEl) {
   slotEl.__brStorageHandler = onStorage;
 
   try {
+    var card = slotEl.querySelector && slotEl.querySelector('[data-trip-dialer-companion="1"]');
+    if (card && typeof card.addEventListener === 'function') {
+      card.addEventListener('click', onCardActivate);
+      card.addEventListener('keydown', onCardActivate);
+      slotEl.__brCard = card;
+      slotEl.__brCardHandler = onCardActivate;
+    }
     window.addEventListener('storage', onStorage);
     window.addEventListener('trip:changed', onSync);
     window.addEventListener('trip:updated', onSync);
@@ -784,6 +835,10 @@ function _brCleanupLiveSync(slotEl) {
   if (!slotEl || !slotEl.__brSyncWired || typeof window === 'undefined' ||
       typeof window.removeEventListener !== 'function') return;
   try {
+    if (slotEl.__brCard && slotEl.__brCardHandler && typeof slotEl.__brCard.removeEventListener === 'function') {
+      slotEl.__brCard.removeEventListener('click', slotEl.__brCardHandler);
+      slotEl.__brCard.removeEventListener('keydown', slotEl.__brCardHandler);
+    }
     if (slotEl.__brStorageHandler) window.removeEventListener('storage', slotEl.__brStorageHandler);
     if (slotEl.__brSyncHandler) {
       window.removeEventListener('trip:changed', slotEl.__brSyncHandler);
@@ -803,7 +858,9 @@ function _brCleanupLiveSync(slotEl) {
   slotEl.__brStorageHandler = null;
 }
 
-function _brUnmount() { /* no-op */ }
+function _brUnmount(slotEl) {
+  if (slotEl) _brCleanupLiveSync(slotEl);
+}
 
 function _brRefresh(slotEl) {
   if (slotEl) _brMount(slotEl);

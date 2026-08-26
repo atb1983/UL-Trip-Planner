@@ -500,7 +500,12 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         </span>
       </div>
       <div class="td-env-sun-path" id="td-env-sun-path">
+        <!-- Night sky (revealed by .td-env-night): a starfield + lunar
+             trajectory arc so a "time until sunrise" (dark) start shows the
+             moon path instead of the day sun arc (user request). -->
+        <span class="td-env-stars" aria-hidden="true"></span>
         <span class="td-env-sun-arc" aria-hidden="true"></span>
+        <span class="td-env-moon-arc" aria-hidden="true"></span>
         <span class="td-env-sun-marker" id="td-env-sun-marker" aria-hidden="true">☀️</span>
       </div>
       <div class="td-env-sun-times">

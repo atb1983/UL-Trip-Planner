@@ -7154,30 +7154,19 @@
     flex-direction: column;
     gap: 12px;
     min-width: 0;
-    position: sticky;
-    top: 14px;
-    /* User request: the side column (Briefing) starts at the same Y as the
+    /* User request (2026-08): the side column starts at the same Y as the
        first Focus widget (#slot-insights-at), not the section head. Offset
        = first-head margin-top (14px) + head height (~20px) + .ov-grid
-       margin-top (12px) ≈ 46px. The sticky top stays 14px so the panel
-       still pins to the viewport when scrolled. */
+       margin-top (12px) ≈ 46px. When the column is short enough to fit, it
+       stays pinned (sticky top 14px) as the page scrolls; it never gets its
+       own independent scrollview. */
+    position: sticky;
+    top: 14px;
     margin-top: 46px;
-    /* User request (2026-08): the side column scrolls INDEPENDENTLY — a
-       long briefing (Conditions Preview + Lunar + Trip Prep + notes) no
-       longer stretches the whole page; it pins and scrolls inside its own
-       viewport-height column. Reduced-motion/pointer users still scroll
-       the page normally (overscroll containment only). */
-    max-height: calc(100vh - 28px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 6px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
-  }
-  .at-canvas-side::-webkit-scrollbar { width: 6px; }
-  .at-canvas-side::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.35);
-    border-radius: 99px;
+    /* NO independent scroll on the side column (user request): the column
+       scrolls WITH the page — it must not cap its height and scroll inside
+       its own viewport-height box. A tall briefing simply flows with the
+       page like every other sidebar section. */
   }
   .at-side-panel {
     /* Lighter slate glass (user request: not-so-dark surfaces) — the

@@ -602,9 +602,25 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   var setNightStart = function (night) {
     if (sunCard) sunCard.classList.toggle('td-env-night', !!night);
     if (daylightIcon) daylightIcon.textContent = night ? '🌙' : '☀️';
-    // The arc marker follows the mode too: a lunar marker on the night
-    // card (purple glow is already applied by the .td-env-night rule).
-    if (sunMarker) sunMarker.textContent = night ? '🌙' : '☀️';
+    // The arc marker follows the mode too. In night mode the marker becomes
+    // the ILLUMINATION moon: a moon-phase glyph so the user can see how lit
+    // the moon will be along its trajectory (the starfield + lunar arc layers
+    // render via .td-env-night), with the phase + illumination readable on
+    // hover when moon data is computable for the preview day; falls back to
+    // the generic 🌙 otherwise. Purple glow is applied by the .td-env-night rule.
+    if (sunMarker) {
+      if (night) {
+        var moon = null;
+        if (prevDate) {
+          try { moon = tdComputeMoonPhase(new Date(prevDate)); } catch (_) { moon = null; }
+        }
+        sunMarker.textContent = moon ? tdMoonPhaseGlyph(moon) : '🌙';
+        sunMarker.title = moon ? (moon.phaseName + ' · ' + moon.illumination + '%') : '';
+      } else {
+        sunMarker.textContent = '☀️';
+        sunMarker.title = '';
+      }
+    }
   };
   // Position the sun/moon marker along the arc: the trip start (or preview
   // day) mapped onto the sunrise→sunset window, clamped to the edges.
