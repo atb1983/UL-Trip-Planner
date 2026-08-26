@@ -360,6 +360,11 @@ async function runTests() {
     mockLocalStorage.setItem('td_favourite_places', JSON.stringify([{ id: 1 }]));
     mockLocalStorage.setItem('__app_cache', JSON.stringify({ x: 1 }));
     mockLocalStorage.setItem('show_dashboard_on_load', 'true');
+    // Local-only widget collapse/expand layout — user request 2026-08: a
+    // fresh signup must NOT inherit the previous account's expanded
+    // widgets, so these keys are wiped at the account boundary.
+    mockLocalStorage.setItem('td_widget_state', JSON.stringify({ Support: 'expanded' }));
+    mockLocalStorage.setItem('td_dw_section_collapse', JSON.stringify({ secondary: false }));
     clearLocalStoragePreservingLocale();
     t.assert(mockLocalStorage.getItem('td_locale') === 'es',
       'td_locale is preserved across the reset (the entire point of the helper)');
@@ -377,6 +382,10 @@ async function runTests() {
       'shared API cache is wiped');
     t.assert(mockLocalStorage.getItem('show_dashboard_on_load') === null,
       'transient login flags (show_dashboard_on_load) are removed');
+    t.assert(mockLocalStorage.getItem('td_widget_state') === null,
+      'per-widget expand/collapse state is wiped (no cross-user leak)');
+    t.assert(mockLocalStorage.getItem('td_dw_section_collapse') === null,
+      'dashboard section collapse is wiped (no cross-user leak)');
   });
 
   // ── 6. setAuthButtonLoading — visible state + localized text ───

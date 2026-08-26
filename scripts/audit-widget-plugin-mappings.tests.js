@@ -53,11 +53,14 @@ function tempCopy(sourcePath, mutate) {
   );
 
   // ── Surface coverage: a declared surface slot needs a catalogue entry. ─
+  // Trail Tips is Active-Trip-only (slot-mission-tips-at) — removing its
+  // gallery entry must fail the audit because the tips plugin still
+  // declares the surface.
   const missingEntry = tempCopy(CATALOGUE_PATH, (src) =>
-    src.replace(/\s*\{ id: 'slot-mission-tips'[^\n]*\n/, '\n'));
+    src.replace(/\s*\{ id: 'slot-mission-tips-at'[^\n]*\n/, '\n'));
   const missingEntryResult = auditWidgetPluginMappings({ cataloguePath: missingEntry });
   assert.ok(
-    missingEntryResult.errors.some((e) => e.includes('slot-mission-tips') && e.includes('has no entry')),
+    missingEntryResult.errors.some((e) => e.includes('slot-mission-tips-at') && e.includes('has no entry')),
     'a surface slot missing from the catalogue must fail the audit (' + missingEntryResult.errors.join('; ') + ')'
   );
 

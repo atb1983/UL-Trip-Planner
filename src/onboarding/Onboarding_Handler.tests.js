@@ -174,6 +174,35 @@ async function runTests() {
     t.assert(env.wizardCalls() === 0, 'preferences fetch failure + legacy flat key present → wizard skipped (never re-nags)');
   });
 
+  // USER REQUEST (2026-08): brand-new users get a default home location
+  // (London) seeded at first-run so they never have to set one.
+  await tester.group('handleFirstRun — default home location seed (user request 2026-08)', async (t) => {
+    // Fresh account → wizard shown AND London seeded (canonical + legacy keys).
+    let env = makeSandbox({ preferences: {}, signedInOnce: true });
+    await runHandleFirstRun(env.sandbox);
+    t.assert(env.wizardCalls() === 1, 'fresh account → wizard shown (seed is additive)');
+    const coords = JSON.parse(env.storage['user_location_coords'] || 'null');
+    t.assert(coords && coords.lat === 51.5074 && coords.lon === -0.1278, 'fresh account → user_location_coords seeded to London (51.5074, -0.1278)');
+    t.assert(env.storage['user_location_name'] === 'London', 'fresh account → user_location_name seeded to London');
+    const legacy = JSON.parse(env.storage['td_home_location'] || 'null');
+    t.assert(legacy && legacy.name === 'London' && legacy.lat === 51.5074 && legacy.lon === -0.1278, 'fresh account → legacy td_home_location seeded (backward-compat readers)');
+
+    // Location already set (canonical key) → NOT overwritten.
+    env = makeSandbox({ preferences: {}, signedInOnce: true });
+    env.storage['user_location_coords'] = JSON.stringify({ lat: 40.4168, lon: -3.7038 });
+    env.storage['user_location_name'] = 'Madrid';
+    await runHandleFirstRun(env.sandbox);
+    t.assert(env.storage['user_location_name'] === 'Madrid', 'existing canonical location → name NOT overwritten by London');
+    t.assert(!env.storage['td_home_location'], 'existing canonical location → legacy key NOT written (nothing to backfill)');
+
+    // Location already set (legacy key only) → NOT overwritten.
+    env = makeSandbox({ preferences: {}, signedInOnce: true });
+    env.storage['td_home_location'] = JSON.stringify({ name: 'Paris', lat: 48.8566, lon: 2.3522 });
+    await runHandleFirstRun(env.sandbox);
+    t.assert(env.storage['td_home_location'].includes('Paris'), 'existing legacy location → NOT overwritten by London');
+    t.assert(!env.storage['user_location_coords'], 'existing legacy location → canonical keys NOT written');
+  });
+
   // USER REQUEST: a developer account ALWAYS sees the welcome dialog,
   // regardless of the completion/preferences gates — devs re-run the full
   // onboarding flow on every boot to exercise it.

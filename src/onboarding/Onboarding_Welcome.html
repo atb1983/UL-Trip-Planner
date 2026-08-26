@@ -330,6 +330,13 @@
     gap: 4px;
     min-height: 30px;
     padding: 4px 9px;
+    /* Neutralize the legacy unscoped _forms.css `button { width:100%;
+       margin-top:25px }` leak (AGENTS.md §4.5/§5.2 pattern, same as
+       .pref-surface-chip / .tdist-confirm) which otherwise stretches the
+       pill's buttons and pushes them downward inside the header. */
+    width: auto;
+    margin: 0;
+    flex: 0 0 auto;
     border: none;
     border-radius: 6px;
     background: transparent;
@@ -354,7 +361,10 @@
     color: #06b6d4;
   }
 
-  /* ── Welcome robot logo (brand asset) ─────────────────────────── */
+  /* ── Welcome robot logo (brand asset) ───────────────────────────
+     The img src carries a `?v=2` cache-buster: the asset URL is
+     un-fingerprinted, so browsers keep serving the pre-redesign SVG from
+     cache after an artwork swap. Bump the query when the robot changes. */
   .ob-robot-logo {
     display: block;
     width: 128px;
@@ -467,9 +477,19 @@
 
   /* ── Success state ────────────────────────────────────────────────── */
   .ob-success-icon {
-    font-size: 44px;
-    margin-bottom: 14px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 16px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--success, #10b981) 26%, transparent) 0%, color-mix(in srgb, var(--success, #10b981) 6%, transparent) 68%);
+    border: 1px solid color-mix(in srgb, var(--success, #10b981) 40%, transparent);
+    box-shadow: 0 0 26px color-mix(in srgb, var(--success, #10b981) 20%, transparent), inset 0 0 14px color-mix(in srgb, var(--success, #10b981) 12%, transparent);
     animation: successPop 0.5s cubic-bezier(0.34,1.56,0.64,1);
+    font-size: 36px;
   }
 
   @keyframes successPop {
@@ -511,7 +531,9 @@
 
   /* Starter gear per-category chips (user request: make the generated
      sample gear tangible — show base layer / sleep / cook kit, not just a
-     total count). */
+     total count). Each chip carries its category accent via the inline
+     `--chip-accent` custom property (GearTaxonomy.color), so every chip
+     gets a distinct tint + icon (user request: add accent and icons). */
   .ob-gear-breakdown {
     display: flex;
     flex-wrap: wrap;
@@ -521,22 +543,36 @@
     animation: fadeIn 0.35s ease 0.3s both;
   }
   .ob-gear-chip {
+    --chip-accent: #60a5fa;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     padding: 6px 12px;
     border-radius: 999px;
     background: rgba(30, 41, 59, 0.6);
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    border: 1px solid color-mix(in srgb, var(--chip-accent, #60a5fa) 38%, rgba(148, 163, 184, 0.22));
     color: #e2e8f0;
     font-size: 12.5px;
     font-weight: 600;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
-  .ob-gear-chip-ico { color: var(--accent, #60a5fa); font-size: 13px; }
-  .ob-gear-chip-label { color: #cbd5e1; }
+  .ob-gear-chip-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--chip-accent, #60a5fa) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--chip-accent, #60a5fa) 34%, transparent);
+    color: var(--chip-accent, #60a5fa);
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .ob-gear-chip-label { color: #e2e8f0; }
   .ob-gear-chip-count {
-    background: rgba(59, 130, 246, 0.18);
-    color: #93c5fd;
+    background: color-mix(in srgb, var(--chip-accent, #60a5fa) 18%, transparent);
+    color: color-mix(in srgb, var(--chip-accent, #60a5fa) 78%, #fff);
     border-radius: 999px;
     padding: 1px 7px;
     font-size: 11.5px;
@@ -959,15 +995,24 @@
   <div style="${PRESET_DETAILS_STYLES.item}${dim ? ' opacity: 0.45;' : ''}">
     <span style="${PRESET_DETAILS_STYLES.itemIcon}">${_presetDetailsEscapeHtml(p.icon || '•')}</span>
     <div style="${PRESET_DETAILS_STYLES.itemBody}">
-      <div style="${PRESET_DETAILS_STYLES.itemName}">${_presetDetailsEscapeHtml(p.label || p.id)}</div>
-      <div style="${PRESET_DETAILS_STYLES.itemDesc}">${_presetDetailsEscapeHtml(p.desc || '')}</div>
+      <!-- data-i18n keys derive from the plugin id so the catalogue-driven
+           rows translate via the canonical walker; the English label/desc
+           stay as the fallback text (AGENTS.md §5.5). -->
+      <div style="${PRESET_DETAILS_STYLES.itemName}" data-i18n="onboarding.presetInfo.w.${_presetDetailsEscapeHtml(p.id)}.label">${_presetDetailsEscapeHtml(p.label || p.id)}</div>
+      <div style="${PRESET_DETAILS_STYLES.itemDesc}" data-i18n="onboarding.presetInfo.w.${_presetDetailsEscapeHtml(p.id)}.desc">${_presetDetailsEscapeHtml(p.desc || '')}</div>
     </div>
   </div>
 `;
 
+  // Slugify a catalogue category name into the flat i18n key suffix
+  // (e.g. 'Location Services' → 'location-services'). The English category
+  // stays in the DOM as the walker fallback when a key is missing.
+  const _presetInfoCatKey = (name) =>
+    String(name || 'other').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'other';
+
   const _renderPresetInfoGroup = (group, dim) => `
   <div style="margin-bottom: 6px;">
-    <div style="${PRESET_DETAILS_STYLES.groupTitle}">${_presetDetailsEscapeHtml(group.name)}</div>
+    <div style="${PRESET_DETAILS_STYLES.groupTitle}" data-i18n="onboarding.presetInfo.cat.${_presetInfoCatKey(group.name)}">${_presetDetailsEscapeHtml(group.name)}</div>
     ${group.items.map(p => _renderPresetInfoItem(p, dim)).join('')}
   </div>
 `;
@@ -1062,6 +1107,8 @@
     const descKey = isBasic ? 'onboarding.welcome.basic.desc' : 'onboarding.welcome.pro.desc';
     const icon = isBasic ? '🟢' : '🚀';
     const badgeText = isBasic ? 'Basic' : 'Pro';
+    const badgeKey = isBasic ? 'onboarding.welcome.basic.badge' : 'onboarding.welcome.pro.badge';
+    const cardAriaKey = isBasic ? 'onboarding.welcome.cardAria.basic' : 'onboarding.welcome.cardAria.pro';
     const badgeClass = isBasic ? 'preset-card-badge-basic' : 'preset-card-badge-pro';
     const cardClass = isBasic ? 'preset-card-basic' : 'preset-card-pro';
 
@@ -1079,11 +1126,11 @@
     <div id="preset-${mode}-card" class="preset-card ${cardClass} ${selectedClass}" role="button" tabindex="0"
       onclick="window.globalSetPresetMode('${mode}', true)"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('${mode}', true);}"
-      aria-label="Choose ${isBasic ? 'Basic' : 'Pro'} workspace preset">
+      data-i18n-aria-label="${cardAriaKey}" aria-label="Choose ${isBasic ? 'Basic' : 'Pro'} workspace preset">
       <div class="preset-card-header">
         <span class="preset-card-icon" aria-hidden="true">${icon}</span>
         <span class="preset-card-title" data-i18n="${titleKey}">${isBasic ? 'Basic' : 'Pro'}</span>
-        <span class="preset-card-badge ${badgeClass}">${badgeText}</span>
+        <span class="preset-card-badge ${badgeClass}" data-i18n="${badgeKey}">${badgeText}</span>
       </div>
       <div class="preset-card-desc" data-i18n="${descKey}">${isBasic ? 'Core gear optimizer rules and starter gear. No advanced plugins.' : 'Same default gear rules and starter gear, plus Celestial, Lunar, Pack Wizard, Map, and Gear Inventory plugins.'}</div>
       <ul class="preset-card-features">
@@ -1103,6 +1150,22 @@
   // Hoisted to module level so globalSetPresetMode can call showStep
   // without a closure reference.
   function showStep(stepNumber) {
+    // Pin the wizard body height BEFORE hiding anything: the importing and
+    // summary screens must render at the SAME height as the preset picker
+    // (user request — the dialog was jumping between steps). Measure the
+    // step-1 layout (robot + step indicator + step-1 content) while it is
+    // still visible, then give step-2 that footprint as a min-height.
+    const step1El = document.getElementById('first-run-step-1');
+    const step2El = document.getElementById('first-run-step-2');
+    if (stepNumber === 2 && step1El && step2El) {
+      const robotEl = document.querySelector('.ob-robot-logo');
+      const indicatorEl = document.getElementById('ob-step-indicator');
+      const pinned = _obOuterHeight(robotEl) + _obOuterHeight(indicatorEl) + _obOuterHeight(step1El);
+      step2El.style.minHeight = (pinned > 0 ? pinned : '') + 'px';
+    } else if (step2El) {
+      step2El.style.minHeight = '';
+    }
+
     // Hide every step in the current flow, then reveal the requested one.
     // Loops over wizardMaxStep so a flow reduction (2 steps) never
     // references a step container that no longer exists.
@@ -1113,8 +1176,15 @@
     const target = document.getElementById('first-run-step-' + stepNumber);
     if (target) target.classList.remove('hidden');
 
+    // Brand robot + step dots describe the preset picker only; hide both
+    // while the importing/generating step runs (user requests) and restore
+    // them on step 1. Hiding them is why showStep pins the height above.
+    const robotLogo = document.querySelector('.ob-robot-logo');
+    if (robotLogo) robotLogo.style.display = stepNumber > 1 ? 'none' : '';
+
     const indicator = document.getElementById('ob-step-indicator');
     if (indicator) {
+      indicator.style.display = stepNumber > 1 ? 'none' : '';
       const max = wizardMaxStep;
       const displayStep = max === 3 && stepNumber === 4 ? 3 : Math.min(stepNumber, max);
       const dots = indicator.querySelectorAll('.ob-step-dot');
@@ -1124,6 +1194,29 @@
         else if (i + 1 < displayStep) dot.classList.add('done');
       });
     }
+  }
+
+  // Total layout height of an element INCLUDING its vertical margins — used
+  // by showStep to pin the step-2 footprint to the step-1 layout (the robot
+  // and step indicator are hidden on step 2, so their height + margins must
+  // be folded into the reserved space). Falls back to offsetHeight when
+  // getComputedStyle/getBoundingClientRect are unavailable (test harness).
+  function _obOuterHeight(el) {
+    if (!el) return 0;
+    let base = 0;
+    if (typeof el.getBoundingClientRect === 'function') {
+      base = el.getBoundingClientRect().height || 0;
+    } else {
+      base = el.offsetHeight || 0;
+    }
+    let margin = 0;
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      try {
+        const cs = window.getComputedStyle(el);
+        margin = (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+      } catch (_) { /* ignore */ }
+    }
+    return base + margin;
   }
 
   // ─── Language switcher (EN/ES) — user request ────────────────────────
@@ -1284,9 +1377,15 @@
     if (breakdownWrap && count > 0 && typeof window.globalGetSampleGearBreakdown === 'function') {
       const bd = window.globalGetSampleGearBreakdown();
       const chips = (bd && bd.groups || []).map(function (g) {
-        return '<span class="ob-gear-chip" data-i18n="' + g.labelKey + '" data-i18n-title="' + g.labelKey + '" data-ob-gear-count="' + g.count + '">'
+        // data-i18n lives on the LABEL span, not the outer chip: the i18n
+        // walker sets textContent on [data-i18n] nodes, which would wipe the
+        // icon/count children if the hook sat on the chip itself (user saw
+        // flat text chips). data-i18n-title stays on the outer chip — the
+        // walker handles it via setAttribute(title), which is safe.
+        return '<span class="ob-gear-chip" data-i18n-title="' + g.labelKey + '" data-ob-gear-count="' + g.count + '"'
+          + ' style="--chip-accent:' + (g.color || '') + '">'
           + '<span class="ob-gear-chip-ico" aria-hidden="true">' + (g.icon || '') + '</span>'
-          + '<span class="ob-gear-chip-label">' + _t(g.labelKey, g.label) + '</span>'
+          + '<span class="ob-gear-chip-label" data-i18n="' + g.labelKey + '">' + _t(g.labelKey, g.label) + '</span>'
           + '<span class="ob-gear-chip-count">' + g.count + '</span>'
           + '</span>';
       }).join('');
@@ -1306,7 +1405,7 @@
 
     const dialogInnerHTML = `
 
-    <img class="ob-robot-logo" src="assets/welcome full robot.svg" alt="" aria-hidden="true" draggable="false">
+    <img class="ob-robot-logo" src="assets/welcome full robot.svg?v=2" alt="" aria-hidden="true" draggable="false">
 
     <p class="ob-welcome-subtitle" data-i18n="onboarding.welcomeBack.subtitle">Great to see you again. Choose your workspace preset before we launch.</p>
 
@@ -1413,7 +1512,7 @@
     // back to the dashboard (inline) or closes the modal (legacy).
     const dialogInnerHTML = `
 
-    <img class="ob-robot-logo" src="assets/welcome full robot.svg" alt="" aria-hidden="true" draggable="false">
+    <img class="ob-robot-logo" src="assets/welcome full robot.svg?v=2" alt="" aria-hidden="true" draggable="false">
 
     <div id="ob-step-indicator" class="ob-step-indicator" aria-hidden="true">
       ${_buildStepIndicator(wizardMaxStep, 1)}
@@ -1422,7 +1521,7 @@
     <div id="first-run-step-1">
       <p class="ob-greeting">${_buildWelcomeGreetingHTML(welcomeUsername)}</p>
 
-      <span class="ob-eyebrow">🛠️ Workspace Preset</span>
+      <span class="ob-eyebrow" data-i18n="onboarding.welcome.eyebrow">🛠️ Workspace Preset</span>
       <div class="welcome-preset-cards-row">
         ${_renderPresetCard('basic', true)}
         ${_renderPresetCard('pro', false)}
@@ -1433,7 +1532,7 @@
 
     <div id="first-run-step-2" class="hidden">
       <div id="first-run-progress-wrap">
-        <img class="ob-robot-logo" src="assets/welcome full robot.svg" alt="" aria-hidden="true" draggable="false">
+        <!-- User request (2026-08): no robot logo on the importing/generating step. -->
         <h2 class="ob-step-heading" data-i18n="onboarding.welcome.generating.title">Creating Your Starter Gear</h2>
         <p id="first-run-progress-msg" class="ob-progress-text" data-i18n="onboarding.welcome.generating.initial">Generating sample gear…</p>
         <div class="ob-progress">
@@ -1442,7 +1541,7 @@
       </div>
 
       <div id="first-run-success-wrap" class="hidden">
-        <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎉</div>
+        <div class="ob-success-icon" aria-hidden="true">🎉</div>
         <h2 class="ob-success-title" data-i18n="onboarding.welcome.success.title">You're all set!</h2>
         <p id="first-run-success-msg" class="ob-success-body" data-i18n="onboarding.welcome.success.imported" data-count="0">Your workspace is ready with 0 starter gear items covering all activities and temperatures.</p>
         <div id="first-run-gear-breakdown" class="ob-gear-breakdown hidden" role="list" aria-label="Starter gear summary"></div>
@@ -1658,9 +1757,9 @@
   // Per-category breakdown of the GENERATED starter gear (user request):
   // groups the sample items by their canonical GearTaxonomy category and
   // returns { items, groups } where groups is an ordered [{ key, labelKey,
-  // icon, count }] list. The welcome dialog surfaces these as small chips so
-  // users see what they actually got ("6 sleep, 4 cook kit") instead of only
-  // a total count.
+  // icon, color, count }] list. The welcome dialog surfaces these as small
+  // chips so users see what they actually got ("6 sleep, 4 cook kit") instead
+  // of only a total count.
   function globalGetSampleGearBreakdown() {
     const items = globalGenerateSampleGear();
     const tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
@@ -1677,11 +1776,13 @@
     const groups = ORDER.map(function (key) {
       const label = (tax && typeof tax.label === 'function') ? tax.label(key) : null;
       const icon = (tax && typeof tax.icon === 'function') ? tax.icon(key) : null;
+      const color = (tax && typeof tax.color === 'function') ? tax.color(key) : '';
       return {
         key: key,
         labelKey: 'onboarding.welcome.breakdown.cat.' + key.toLowerCase().replace(/[^a-z0-9]+/g, ''),
         label: label || key,
         icon: icon || '',
+        color: color || '#60a5fa',
         count: counts[key] || 0
       };
     }).filter(function (g) { return g.count > 0; });

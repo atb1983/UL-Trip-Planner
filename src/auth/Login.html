@@ -1633,6 +1633,11 @@
       // My Notes list (base plugin) — user data that survives trip changes
       // but must be wiped on logout / account reset.
       'td_notes',
+      // Widget collapse/expand layout (user request 2026-08): LOCAL-ONLY
+      // keys (never server-synced) — wiped at account boundaries so a
+      // fresh signup never inherits the prior account expanded widgets.
+      // Mirrors USER_OWNED_KEYS in js/trip-dialed-storage.mjs.
+      'td_widget_state', 'td_dw_section_collapse', 'td_at_ov_section_collapse', 'td_at_side_gear_collapse',
       // transient auth/login flags + the shared API cache
       'show_dashboard_on_load', 'td_signed_in_once', 'has_seen_welcome_message', '__app_cache'
     ];

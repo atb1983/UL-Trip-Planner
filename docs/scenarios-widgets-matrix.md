@@ -29,15 +29,15 @@ This is the unified, non-contradictory target UX specification for all scenarios
 * **🎯 Focus Section (`#dw-focus-grid`) — In Priority Order** *(Expanded)*:
   1. `slot-forecast` — **Weather Window** (Priority 1: Multi-day forecast & temperature trends for home location)
   2. `slot-inspiration` — **Inspiration Card** (Priority 2: Curated featured trails & seasonal outing recommendations)
-  3. `slot-tips` — **Travel Tips** (Priority 3: Ultralight backpacking advice & tactical beginner checklist)
-  4. `slot-near-events` — **Near Events** (Priority 4: Celestial highlights & daylight window)
+  3. `slot-near-events` — **Near Events** (Priority 3: Celestial highlights & daylight window)
 * **📂 Everything Else Section (`#dw-secondary-grid`) — In Priority Order** *(Collapsed / Mini mode)*:
   1. `slot-gear-closet` — **Gear Closet** (Priority 1: Add and catalog first gear items)
   2. `slot-saved-routes` — **Routes** (Priority 2: Browse starter routes or import GPX)
   3. `slot-skyline` — **Skyline & Sun Curve** (Priority 3: Solar daylight curve)
+  4. `slot-tips` — **Travel Tips** (Ultralight backpacking advice & tactical beginner checklist — user request: Today's Tips lives in "Everything else", not Focus)
   5. `slot-lunar-phase` — **Lunar Phase**
-  6. `slot-support` — **Support the App** *(Expanded)*
-  7. `slot-sponsor` — **Sponsored Gear** *(Expanded)*
+  6. `slot-support` — **Support the App**
+  7. `slot-sponsor` — **Sponsored Gear**
 * **🚫 Hidden Widgets (Excluded to prevent noise on empty account)**:
 4. `slot-achievements` — **Achievements** (Priority 4: Milestones & trail goals to unlock)
   - ❌ `slot-journal` — *Hidden*: No active trip or completed trips to log.
@@ -102,8 +102,8 @@ This is the unified, non-contradictory target UX specification for all scenarios
   6. `slot-lunar-phase` — **Lunar Phase**
   7. `slot-tips` — **Travel Tips**
   10. `slot-map` — **Dashboard Map**
-  8. `slot-support` — **Support the App** *(Expanded)*
-  9. `slot-sponsor` — **Sponsored Gear** *(Expanded)*
+  8. `slot-support` — **Support the App**
+  9. `slot-sponsor` — **Sponsored Gear**
 
 * **🚫 Hidden Widgets**:
   - ❌ `slot-journal` — *Hidden*: Completed journal entries are embedded directly inside the `Last Adventure` card and the `Trip History` detail drawer. A separate generic journal widget adds unnecessary visual noise on the dashboard.

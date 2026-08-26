@@ -178,6 +178,13 @@ async function runTests() {
     ls.setItem('td_trips', JSON.stringify([{ distance: 141 }]));
     ls.setItem('td_trip_logs', JSON.stringify([{ distance: 141 }]));
     ls.setItem('td_past_trips', JSON.stringify([{ distance: 141 }]));
+    // Local-only widget collapse/expand layout (user request 2026-08):
+    // never server-synced, so wiped at account boundaries — a fresh
+    // signup must not inherit the previous account's expanded widgets.
+    ls.setItem('td_widget_state', JSON.stringify({ Support: 'expanded', Tips: 'mini' }));
+    ls.setItem('td_dw_section_collapse', JSON.stringify({ focus: false, secondary: false }));
+    ls.setItem('td_at_ov_section_collapse', JSON.stringify({ focus: false, secondary: false }));
+    ls.setItem('td_at_side_gear_collapse', JSON.stringify({ category: false }));
     S.set('td_hist_sort', 'newest');
 
     // application preferences that MUST survive
@@ -201,6 +208,10 @@ async function runTests() {
     t.assert(ls._has('td_trips') === false, 'legacy td_trips wiped');
     t.assert(ls._has('td_trip_logs') === false, 'legacy td_trip_logs wiped');
     t.assert(ls._has('td_past_trips') === false, 'legacy td_past_trips wiped');
+    t.assert(ls._has('td_widget_state') === false, 'per-widget expand/collapse state wiped (cross-user leak)');
+    t.assert(ls._has('td_dw_section_collapse') === false, 'dashboard section collapse wiped (cross-user leak)');
+    t.assert(ls._has('td_at_ov_section_collapse') === false, 'AT section collapse wiped (cross-user leak)');
+    t.assert(ls._has('td_at_side_gear_collapse') === false, 'AT side-card collapse wiped (cross-user leak)');
     t.assert(ls._has(PREFIX + 'td_hist_sort') === false, 'namespaced keys wiped');
 
     t.assert(ls._has('td_locale') === true, 'locale preserved');

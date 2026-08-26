@@ -40,6 +40,59 @@
 const FIRST_RUN_STUCK_MSG = 'Checking identity';
 const FIRST_RUN_STUCK_SUB = 'Checking account preferences…';
 
+// USER REQUEST (2026-08): brand-new users get a default home location
+// (London) seeded at first-run so they never have to set one before the
+// forecast/sun widgets have anything to show. Guarded: only seeds when NO
+// home location exists yet (canonical store keys or the legacy
+// td_home_location fallback) — returning users whose server preferences
+// restored in globalSyncUserPreferences (which runs before this boot hook)
+// and explicit user-set locations are NEVER overwritten.
+const DEFAULT_HOME_LOCATION = { lat: 51.5074, lon: -0.1278, name: 'London' };
+
+// const (not function) so these stay script-scoped — no implicit window globals.
+const _hasHomeLocation = function _hasHomeLocation() {
+  try {
+    const flat = (typeof window.globalLocationStore === 'object' && typeof window.globalLocationStore.getHomeLocationFlat === 'function')
+      ? window.globalLocationStore.getHomeLocationFlat()
+      : null;
+    if (flat && typeof flat.lat === 'number') return true;
+  } catch (_) {}
+  try {
+    if (localStorage.getItem('user_location_coords')) return true;
+    if (localStorage.getItem('td_home_location')) return true;
+  } catch (_) {}
+  return false;
+}
+
+// Seeds London through the canonical store (canonical keys + best-effort
+// server mirror + location:changed broadcast) and ALSO writes the legacy
+// td_home_location key so legacy fallback readers (FavouritesPanel,
+// DiscoveryPanel, SkyDataService, SetLocationPanel) see it — the same
+// dual-write pattern FavouritesPanel._setHomeLocation uses. Never throws.
+const _seedDefaultHomeLocation = function _seedDefaultHomeLocation() {
+  try {
+    if (_hasHomeLocation()) return;
+    const { lat, lon, name } = DEFAULT_HOME_LOCATION;
+    if (typeof window.globalLocationStore === 'object' && typeof window.globalLocationStore.setHomeLocation === 'function') {
+      window.globalLocationStore.setHomeLocation({ lat, lon }, name);
+    } else {
+      // Store not loaded yet (unlikely at this boot point) — write the
+      // canonical keys directly so the seed still lands.
+      try {
+        localStorage.setItem('user_location_coords', JSON.stringify({ lat, lon }));
+        localStorage.setItem('user_location_name', name);
+      } catch (_) {}
+    }
+    // Legacy fallback key for backward-compat readers (FavouritesPanel,
+    // DiscoveryPanel, SkyDataService, SetLocationPanel) — same dual-write
+    // pattern FavouritesPanel._setHomeLocation uses.
+    try {
+      localStorage.setItem('td_home_location', JSON.stringify({ name, lat, lon }));
+    } catch (_) {}
+    globalThis._Logger?.info("> [FIRST_RUN] Seeded default home location (London) for new user.");
+  } catch (_) { /* seeding is best-effort — never block onboarding */ }
+}
+
 /**
  * Checks if the welcome message has been seen and shows the import
  * dialog if not. The dialog-opening functions live in
@@ -212,6 +265,12 @@ async function handleFirstRun() {
       console.warn("Error clearing cached data:", e);
     }
     hideLoaderOnce();
+    // USER REQUEST (2026-08): this is the brand-new-user path — seed a
+    // default home location (London) so the user never has to set one
+    // before the forecast/sun widgets have data. Guarded by
+    // _hasHomeLocation, so a location that restored from server prefs or
+    // one the user already set is never overwritten.
+    _seedDefaultHomeLocation();
     // Cross-file: opens the 4-step onboarding wizard via the
     // shared-modal system (stable id: smc-onboarding-welcome).
     window.showImportSampleDataDialog();

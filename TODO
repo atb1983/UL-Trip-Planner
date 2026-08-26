@@ -1,0 +1,9 @@
+dashboard footer or topbard are not translated 
+- <div class="rail-sheet-head"> not translated 
+
+
+- chage <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>  for logo.svg
+- chage <div class="hero-icon hero-icon--sm" aria-hidden="true">🧩</div> for "widget robot.svg"
+
+   
+on the loading page I see some widgets. can you remoe that?

@@ -117,6 +117,15 @@
     // My Notes list (base plugin) — user data that survives trip changes
     // but must be wiped on logout / account reset.
     'td_notes',
+    // Widget collapse/expand layout (user request 2026-08): per-widget
+    // mini/expanded state + section-collapse state are LOCAL-ONLY (never
+    // server-synced like td_widget_visibility/td_widget_order), so they
+    // must be wiped at account boundaries — otherwise a fresh signup in
+    // the same browser inherits the prior account expanded widgets.
+    'td_widget_state',
+    'td_dw_section_collapse',
+    'td_at_ov_section_collapse',
+    'td_at_side_gear_collapse',
     // transient auth/login flags
     'show_dashboard_on_load',
     'td_signed_in_once',

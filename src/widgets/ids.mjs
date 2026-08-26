@@ -38,7 +38,6 @@
       'slot-tips', 'slot-history',
       'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer',
       'slot-hydration',
-      'slot-mission-tips',
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',
       'slot-near-events', 'slot-pitch', 'slot-waypoint',
       'slot-water-radar', 'slot-weather-timeline', 'slot-alpine-conditions',
