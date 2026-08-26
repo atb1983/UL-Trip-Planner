@@ -302,58 +302,136 @@
     }
 
     /* ═══════════════════════════════════════════════════════════════════════
-       UPGRADED TRIP DIALER COMPANION CARD (.tdc-*)
+       NEXT-LEVEL TRIP DIALER COMPANION CARD (.tdc-*)
        ═══════════════════════════════════════════════════════════════════════ */
     .tdc-card {
-      background: linear-gradient(145deg, rgba(6, 182, 212, 0.06) 0%, rgba(13, 20, 36, 0.75) 100%);
-      border: 1px solid rgba(6, 182, 212, 0.35);
+      position: relative;
       border-radius: var(--radius-md);
-      padding: 12px 14px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      position: relative;
-      overflow: hidden;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      gap: 12px;
       cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+      isolation: isolate;
     }
+
+    .tdc-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.5), rgba(139, 92, 246, 0.5), rgba(16, 185, 129, 0.4));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0.85;
+      transition: opacity 0.25s ease;
+    }
+
+    .tdc-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: 
+        radial-gradient(ellipse 60% 40% at 20% 10%, rgba(6, 182, 212, 0.12), transparent 60%),
+        radial-gradient(ellipse 50% 50% at 80% 90%, rgba(139, 92, 246, 0.1), transparent 55%),
+        linear-gradient(180deg, rgba(13, 20, 36, 0.92) 0%, rgba(10, 14, 26, 0.96) 100%);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      z-index: 0;
+      box-shadow: 
+        0 2px 0 rgba(255, 255, 255, 0.06) inset,
+        0 20px 50px -12px rgba(0, 0, 0, 0.7),
+        0 0 0 1px rgba(255, 255, 255, 0.04);
+      transition: box-shadow 0.25s ease;
+    }
+
     .tdc-card:hover {
-      transform: translateY(-2px);
-      border-color: var(--accent-cyan);
-      box-shadow: var(--shadow-glow-cyan), 0 8px 24px rgba(0, 0, 0, 0.5);
+      transform: translateY(-3px) scale(1.005);
+    }
+    .tdc-card:hover::before {
+      opacity: 1;
+    }
+    .tdc-card:hover::after {
+      box-shadow: 
+        0 2px 0 rgba(255, 255, 255, 0.08) inset,
+        0 24px 60px -12px rgba(0, 0, 0, 0.85),
+        0 0 40px -8px rgba(6, 182, 212, 0.25),
+        0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .tdc-card > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .tdc-card {
+      animation: tdc-float-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    @keyframes tdc-float-in {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .tdc-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
     }
 
     .tdc-title-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
 
     .tdc-bot-badge {
-      width: 22px;
-      height: 22px;
-      border-radius: 6px;
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.3), rgba(99, 102, 241, 0.3));
-      border: 1px solid rgba(6, 182, 212, 0.5);
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.35), rgba(99, 102, 241, 0.35));
+      border: 1px solid rgba(6, 182, 212, 0.6);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
+      font-size: 13px;
+      box-shadow: 0 0 16px rgba(6, 182, 212, 0.3), 0 0 0 1px rgba(6, 182, 212, 0.2) inset;
+      position: relative;
+    }
+
+    .tdc-bot-badge::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.4), rgba(139, 92, 246, 0.4));
+      opacity: 0;
+      filter: blur(6px);
+      z-index: -1;
+      transition: opacity 0.3s ease;
+    }
+    .tdc-card:hover .tdc-bot-badge::after {
+      opacity: 1;
+      animation: badge-pulse 2s ease-in-out infinite;
+    }
+    @keyframes badge-pulse {
+      0%, 100% { transform: scale(1); opacity: 0.6; }
+      50% { transform: scale(1.15); opacity: 1; }
     }
 
     .tdc-title {
       font-family: var(--font-display);
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 800;
       color: #fff;
+      letter-spacing: -0.2px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
 
     .tdc-role-tag {
@@ -361,34 +439,52 @@
       font-size: 9px;
       font-weight: 700;
       color: var(--accent-cyan);
-      background: rgba(6, 182, 212, 0.15);
-      padding: 1px 5px;
-      border-radius: 4px;
+      background: rgba(6, 182, 212, 0.12);
+      padding: 2px 6px;
+      border-radius: 5px;
       text-transform: uppercase;
+      letter-spacing: 0.6px;
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      box-shadow: 0 0 8px rgba(6, 182, 212, 0.15);
     }
 
     .tdc-phase-pill {
       font-family: var(--font-display);
       font-size: 10.5px;
       font-weight: 800;
-      padding: 2px 8px;
+      padding: 3px 10px;
       border-radius: var(--radius-full);
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.4);
       color: var(--text-success);
       display: flex;
       align-items: center;
       gap: 4px;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+      letter-spacing: 0.2px;
+      transition: all 0.3s ease;
     }
     .tdc-phase-pill.warn {
       background: rgba(245, 158, 11, 0.15);
-      border-color: rgba(245, 158, 11, 0.35);
+      border-color: rgba(245, 158, 11, 0.45);
       color: var(--text-warning);
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.3);
+      animation: warn-pulse 2.5s ease-in-out infinite;
+    }
+    @keyframes warn-pulse {
+      0%, 100% { box-shadow: 0 0 12px rgba(245, 158, 11, 0.2); }
+      50% { box-shadow: 0 0 22px rgba(245, 158, 11, 0.45); }
     }
     .tdc-phase-pill.live {
       background: rgba(6, 182, 212, 0.18);
-      border-color: rgba(6, 182, 212, 0.45);
+      border-color: rgba(6, 182, 212, 0.55);
       color: var(--accent-cyan);
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.35);
+      animation: live-pulse 2s ease-in-out infinite;
+    }
+    @keyframes live-pulse {
+      0%, 100% { box-shadow: 0 0 14px rgba(6, 182, 212, 0.25); }
+      50% { box-shadow: 0 0 26px rgba(6, 182, 212, 0.55); }
     }
 
     /* 5-Micro-Pillars Status Dot Radar */
@@ -396,53 +492,110 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sm);
-      padding: 6px 10px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 8px 12px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
     }
 
     .tdc-radar-item {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       font-size: 10px;
       font-weight: 700;
       color: var(--text-secondary);
+      position: relative;
+      z-index: 1;
     }
 
     .tdc-dot {
-      width: 6px;
-      height: 6px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--success);
-      box-shadow: 0 0 5px var(--success-glow);
+      box-shadow: 0 0 6px var(--success-glow), 0 0 0 1px rgba(16, 185, 129, 0.4) inset;
+      position: relative;
+    }
+    .tdc-dot::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      background: var(--success);
+      opacity: 0;
+      box-shadow: 0 0 8px var(--success-glow);
+      animation: dot-ring 2.5s ease-out infinite;
+    }
+    @keyframes dot-ring {
+      0% { transform: scale(0.8); opacity: 0.6; }
+      100% { transform: scale(2.2); opacity: 0; }
     }
     .tdc-dot.warn {
       background: var(--warning);
-      box-shadow: 0 0 5px var(--warning-glow);
+      box-shadow: 0 0 8px var(--warning-glow), 0 0 0 1px rgba(245, 158, 11, 0.5) inset;
+    }
+    .tdc-dot.warn::after {
+      background: var(--warning);
+      box-shadow: 0 0 10px var(--warning-glow);
     }
     .tdc-dot.crit {
       background: var(--critical);
-      box-shadow: 0 0 5px var(--critical-glow);
+      box-shadow: 0 0 8px var(--critical-glow), 0 0 0 1px rgba(239, 68, 68, 0.5) inset;
+    }
+    .tdc-dot.crit::after {
+      background: var(--critical);
+      box-shadow: 0 0 10px var(--critical-glow);
     }
 
     /* Top Critical Blocker or Next Waypoint Cue */
     .tdc-focus-box {
-      background: rgba(0, 0, 0, 0.4);
-      border: 1px solid var(--border-subtle);
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       border-left: 3px solid var(--warning);
-      border-radius: var(--radius-sm);
-      padding: 8px 10px;
+      border-radius: 10px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+      transition: all 0.3s ease;
+    }
+    .tdc-focus-box::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.06), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    .tdc-focus-box.warn-state::before {
+      opacity: 1;
+      animation: focus-shimmer 3s ease-in-out infinite;
+    }
+    @keyframes focus-shimmer {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.8; }
     }
     .tdc-focus-box.ok {
       border-left-color: var(--success);
     }
+    .tdc-focus-box.ok::before {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.06), transparent 70%);
+    }
     .tdc-focus-box.live {
       border-left-color: var(--accent);
+    }
+    .tdc-focus-box.live::before {
+      background: linear-gradient(90deg, rgba(6, 182, 212, 0.06), transparent 70%);
     }
 
     .tdc-focus-label {
@@ -450,60 +603,38 @@
       font-size: 9px;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.5px;
       color: var(--text-muted);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      position: relative;
+      z-index: 1;
     }
 
     .tdc-focus-text {
-      font-size: 11.5px;
+      font-size: 12px;
       color: var(--text-primary);
       font-weight: 600;
-      line-height: 1.35;
+      line-height: 1.4;
+      position: relative;
+      z-index: 1;
     }
     .tdc-focus-text strong {
       color: var(--text-warning);
+      font-weight: 800;
     }
     .tdc-focus-box.ok .tdc-focus-text {
+      color: var(--text-success);
+    }
+    .tdc-focus-box.ok .tdc-focus-text strong {
       color: var(--text-success);
     }
     .tdc-focus-box.live .tdc-focus-text {
       color: var(--accent-cyan);
     }
-
-    /* Telemetry Delta Grid */
-    .tdc-tele-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-
-    .tdc-cell {
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid var(--border-subtle);
-      border-radius: 6px;
-      padding: 5px 7px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .tdc-cell-lbl {
-      font-size: 9.5px;
-      color: var(--text-muted);
-      font-weight: 700;
-    }
-
-    .tdc-cell-val {
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      font-weight: 800;
-      color: #fff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .tdc-focus-box.live .tdc-focus-text strong {
+      color: var(--accent-cyan);
     }
 
     /* Interactive Companion CTA */
@@ -512,11 +643,12 @@
       align-items: center;
       justify-content: space-between;
       padding-top: 2px;
+      gap: 8px;
     }
 
-    .tdc-btn-drill {
-      background: transparent;
-      border: none;
+    .tdc-btn-jump {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       color: var(--accent-cyan);
       font-family: var(--font-display);
       font-size: 11px;
@@ -524,13 +656,32 @@
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 2px 4px;
-      border-radius: 4px;
-      transition: all 0.15s;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
     }
-    .tdc-btn-drill:hover {
-      background: rgba(6, 182, 212, 0.15);
+    .tdc-btn-jump::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(99, 102, 241, 0.2));
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .tdc-btn-jump:hover {
+      border-color: rgba(6, 182, 212, 0.5);
+      box-shadow: 0 0 16px rgba(6, 182, 212, 0.25);
+      transform: translateY(-1px);
+    }
+    .tdc-btn-jump:hover::before {
+      opacity: 1;
+    }
+    .tdc-btn-jump span {
+      position: relative;
+      z-index: 1;
     }
 
     .tdc-btn-quick {
@@ -540,15 +691,34 @@
       font-family: var(--font-display);
       font-size: 10.5px;
       font-weight: 800;
-      padding: 4px 10px;
-      border-radius: var(--radius-full);
+      padding: 6px 14px;
+      border-radius: 10px;
       cursor: pointer;
-      box-shadow: 0 2px 8px rgba(6, 182, 212, 0.3);
-      transition: all 0.15s;
+      box-shadow: 
+        0 2px 8px rgba(6, 182, 212, 0.35),
+        0 0 0 1px rgba(255, 255, 255, 0.15) inset;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .tdc-btn-quick::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+      transition: left 0.5s ease;
     }
     .tdc-btn-quick:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(6, 182, 212, 0.45);
+      transform: translateY(-2px);
+      box-shadow: 
+        0 6px 20px rgba(6, 182, 212, 0.5),
+        0 0 0 1px rgba(255, 255, 255, 0.2) inset;
+    }
+    .tdc-btn-quick:hover::before {
+      left: 100%;
     }
 
     /* Other Briefing Cards Simulation */
@@ -729,7 +899,7 @@
         <!-- Sidebar Content Stream -->
         <div class="sidebar-body">
           
-          <!-- 🌟 UPGRADED TRIP DIALER COMPANION CARD 🌟 -->
+          <!-- 🌟 TRIP DIALER COMPANION CARD 🌟 -->
           <div class="tdc-card" id="tdc-companion-card" onclick="triggerCompanionJump()">
             
             <!-- Card Head -->
@@ -766,8 +936,8 @@
               </div>
             </div>
 
-            <!-- Single High-Priority Focus Blocker / Milestone Cue -->
-            <div class="tdc-focus-box" id="tdc-focus-box">
+            <!-- Single Executive Cue -->
+            <div class="tdc-focus-box warn-state" id="tdc-focus-box">
               <div class="tdc-focus-label">
                 <span id="tdc-focus-label-txt">⚡ CRITICAL DEPARTURE BLOCKER</span>
                 <span id="tdc-focus-tag">#1 PRIORITY</span>
@@ -777,30 +947,14 @@
               </div>
             </div>
 
-            <!-- 3-Cell Telemetry Delta -->
-            <div class="tdc-tele-grid">
-              <div class="tdc-cell">
-                <span class="tdc-cell-lbl">Departs In</span>
-                <span class="tdc-cell-val" id="tdc-val-departs">4 Days</span>
-              </div>
-              <div class="tdc-cell">
-                <span class="tdc-cell-lbl">Base Weight</span>
-                <span class="tdc-cell-val" id="tdc-val-weight">5.8 kg</span>
-              </div>
-              <div class="tdc-cell">
-                <span class="tdc-cell-lbl">Crew / SOS</span>
-                <span class="tdc-cell-val" id="tdc-val-crew">Solo · Synced</span>
-              </div>
-            </div>
-
-            <!-- Action Bar -->
+            <!-- Single Action -->
             <div class="tdc-action-bar" onclick="event.stopPropagation()">
-              <button class="tdc-btn-drill" onclick="triggerCompanionJump()">
-                <span>Open Full Radar</span>
-                <span>→</span>
-              </button>
               <button class="tdc-btn-quick" id="tdc-btn-quick-action" onclick="resolveBlockerQuick()">
                 🎒 Pack Top 4 Items
+              </button>
+              <button class="tdc-btn-jump" onclick="triggerCompanionJump()">
+                <span>Open Trip Dialer</span>
+                <span>→</span>
               </button>
             </div>
 
@@ -826,13 +980,10 @@
         pill: '80% Ready',
         pillClass: 'warn',
         dots: ['ok', 'ok', 'warn', 'ok', 'ok'],
-        focusClass: '',
+        focusClass: 'warn-state',
         focusLabel: '⚡ CRITICAL DEPARTURE BLOCKER',
         focusTag: '#1 PRIORITY',
         focusText: '<strong>4 essential items pending:</strong> First-aid kit & water filter not verified in pack.',
-        departs: '4 Days',
-        weight: '5.8 kg',
-        crew: 'Solo · Synced',
         quickBtn: '🎒 Pack Top 4 Items',
         quickAction: function() {
           showToast('✅ Packed 4 items! Readiness updated to 100%');
@@ -854,9 +1005,6 @@
         focusLabel: '⚡ DEPARTURE WINDOW LOCKED',
         focusTag: '07:00 AM',
         focusText: 'Clear sky window at trailhead. Final satellite beacon ping confirmed.',
-        departs: 'Today',
-        weight: '5.6 kg',
-        crew: 'Solo · Active',
         quickBtn: '🚀 Seal & Deploy Mission',
         quickAction: function() {
           setCompanionScenario('active');
@@ -871,9 +1019,6 @@
         focusLabel: '📍 NEXT TRAIL MILESTONE',
         focusTag: 'ETA 11:30',
         focusText: '<strong>Granite Pass:</strong> 4.2 km ahead (+380m). Water spring 600m past junction.',
-        departs: 'Day 1 of 3',
-        weight: '6.4 kg (Wet)',
-        crew: 'Garmin Pinged',
         quickBtn: '⛰️ Log Waypoint Reach',
         quickAction: function() {
           showToast('Waypoint logged at Granite Pass (3,120m)');
@@ -887,9 +1032,6 @@
         focusLabel: '⚖️ POST-TRIP DEBRIEF',
         focusTag: 'SYNCED',
         focusText: '42.8 km completed. 3 dead-weight items identified in pack.',
-        departs: 'Finished',
-        weight: '4.8 kg Final',
-        crew: 'Debriefed',
         quickBtn: '📓 View Trip Journal',
         quickAction: function() {
           showToast('Opening Trip Journal & Debrief summary...');
@@ -919,11 +1061,6 @@
       document.getElementById('tdc-focus-label-txt').textContent = sc.focusLabel;
       document.getElementById('tdc-focus-tag').textContent = sc.focusTag;
       document.getElementById('tdc-focus-val').innerHTML = sc.focusText;
-
-      // Telemetry
-      document.getElementById('tdc-val-departs').textContent = sc.departs;
-      document.getElementById('tdc-val-weight').textContent = sc.weight;
-      document.getElementById('tdc-val-crew').textContent = sc.crew;
 
       // Quick Button
       var quickBtn = document.getElementById('tdc-btn-quick-action');

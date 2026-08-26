@@ -439,6 +439,11 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     <div class="h">
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Conditions</span>
+      <!-- Location tag (user request): a small pill under/next to the title
+           naming the forecast location when it is NOT the home origin —
+           e.g. 🏔️ Destination or ⛰️ Camp 2. Filled by
+           tdRefreshEnvironmentPreview; hidden for the origin (home). -->
+      <span class="td-env-loc-tag" id="td-env-loc-tag" hidden></span>
     </div>
     <span class="td-env-head-right">
       <!-- Demo-data badge (canonical widget pattern): shown when the
@@ -478,6 +483,15 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           <option value="destination">🏔️ Destination</option>
         </select>
       </div>
+    </div>
+
+    <!-- Waypoint strip (user requirement): a compact route readout showing
+         each stop — Destination (primary, highlighted) then each extra
+         waypoint — with → connectors. Filled by
+         tdRefreshEnvironmentPreview from state.destination +
+         state.destinations; hidden when there is nothing to show. -->
+    <div class="td-env-waypoints" id="td-env-waypoints" hidden>
+      <span class="td-env-waypoints-list" id="td-env-waypoints-list"></span>
     </div>
 
     <!-- Day selector strip (v2) -->
@@ -547,29 +561,26 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           <span class="td-env-wx-temp" data-bind="env-temp-now">—</span>
           <span class="td-env-wx-feel" data-bind="env-feel"></span>
         </span>
-        <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
+        <span class="td-env-wx-side">
+          <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
+          <!-- Multi-day window aggregate (user requirement): for trips
+               spanning 2+ days the banner cond line switches to
+               "Variable conditions across the window" and this line shows
+               the window summary — e.g. "Aug 23–27 · 4–18°C · Wind 25 km/h"
+               (coldest low, warmest high, peak wind across the window).
+               Filled by tdRefreshEnvironmentPreview; hidden for single-day. -->
+          <span class="td-env-wx-range" id="td-env-wx-range" hidden></span>
+        </span>
       </div>
-      <!-- Color-graded stat tiles -->
+      <!-- Color-graded stat tiles (user requirement: keep the tile grid but
+           show ONLY wind / rain / humidity — the compact 3-metric row;
+           min/max, UV and clouds tiles are removed). -->
       <div class="td-env-wx-tiles">
-        <div class="td-env-wx-tile">
-          <span class="td-env-wx-tile-ico" aria-hidden="true">🌗</span>
-          <span class="td-env-wx-tile-body">
-            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.temp">Min / Max</span>
-            <span class="td-env-wx-tile-val td-env-temp-grad" data-bind="env-temp">—</span>
-          </span>
-        </div>
         <div class="td-env-wx-tile">
           <span class="td-env-wx-tile-ico" aria-hidden="true">🌬️</span>
           <span class="td-env-wx-tile-body">
             <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
             <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind">—</span>
-          </span>
-        </div>
-        <div class="td-env-wx-tile">
-          <span class="td-env-wx-tile-ico" aria-hidden="true">💧</span>
-          <span class="td-env-wx-tile-body">
-            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.humidity">Humidity</span>
-            <span class="td-env-wx-tile-val" data-bind="env-humidity">—</span>
           </span>
         </div>
         <div class="td-env-wx-tile">
@@ -580,17 +591,10 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           </span>
         </div>
         <div class="td-env-wx-tile">
-          <span class="td-env-wx-tile-ico" aria-hidden="true">☀️</span>
+          <span class="td-env-wx-tile-ico" aria-hidden="true">💧</span>
           <span class="td-env-wx-tile-body">
-            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.uvi">UV index</span>
-            <span class="td-env-wx-tile-val" data-bind="env-uvi">—</span>
-          </span>
-        </div>
-        <div class="td-env-wx-tile">
-          <span class="td-env-wx-tile-ico" aria-hidden="true">☁️</span>
-          <span class="td-env-wx-tile-body">
-            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.clouds">Clouds</span>
-            <span class="td-env-wx-tile-val" data-bind="env-clouds">—</span>
+            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.humidity">Humidity</span>
+            <span class="td-env-wx-tile-val" data-bind="env-humidity">—</span>
           </span>
         </div>
       </div>

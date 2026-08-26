@@ -4411,21 +4411,27 @@ async function runTests() {
       'banner shows feels-like (got ' + txt('env-feel') + ')');
     t.assert(txt('env-cond') === 'Clear' && txt('env-cond-ico') === '☀️',
       'banner shows condition + icon');
-    t.assert(txt('env-temp') === '23°–36°C', 'min/max range renders (got ' + txt('env-temp') + ')');
     t.assert(txt('env-wind') === '14 km/h · 210°', 'wind shows speed + direction (got ' + txt('env-wind') + ')');
     t.assert(txt('env-humidity') === '42%', 'humidity renders (got ' + txt('env-humidity') + ')');
     t.assert(txt('env-rain') === '0 mm', 'rain renders (got ' + txt('env-rain') + ')');
-    t.assert(txt('env-uvi') === '9', 'UV index renders (got ' + txt('env-uvi') + ')');
-    t.assert(txt('env-clouds') === '12%', 'clouds render (got ' + txt('env-clouds') + ')');
-    // Color grading: hot temp → warm, gale-ish wind → amber, extreme UV → red.
-    t.assert(grad('env-temp') === 'temp' && grad('env-wind') === 'wind'
-      && grad('env-humidity') === 'hum' && grad('env-uvi') === 'uvi'
-      && grad('env-clouds') === 'cld' && grad('env-rain') === 'rain',
+    // Tile grid trimmed to wind / rain / humidity (user requirement) — the
+    // min/max, UV and clouds tiles are gone.
+    const tileCount = (sb.canvas._innerHTML.match(/class="td-env-wx-tile"/g) || []).length;
+    t.assert(tileCount === 3, 'tile grid shows exactly 3 tiles (got ' + tileCount + ')');
+    t.assert(!sb.canvas.querySelector('[data-bind="env-temp"]') && !sb.canvas.querySelector('[data-bind="env-uvi"]')
+      && !sb.canvas.querySelector('[data-bind="env-clouds"]'),
+      'min/max, UV and clouds tiles are removed from the grid');
+    // Color grading: 14 km/h wind → amber, 42% humidity → light blue.
+    t.assert(grad('env-wind') === 'wind' && grad('env-humidity') === 'hum' && grad('env-rain') === 'rain',
       'tiles carry data-grad for color grading');
-    const tempCol = sb.canvas.querySelector('[data-bind="env-temp"]')._style['--gx'];
-    const uviCol = sb.canvas.querySelector('[data-bind="env-uvi"]')._style['--gx'];
-    t.assert(tempCol === '#f87171', 'hot temp graded red (got ' + tempCol + ')');
-    t.assert(uviCol === '#f87171', 'extreme UV graded red (got ' + uviCol + ')');
+    const windCol = sb.canvas.querySelector('[data-bind="env-wind"]')._style['--gx'];
+    const humCol = sb.canvas.querySelector('[data-bind="env-humidity"]')._style['--gx'];
+    t.assert(windCol === '#fcd34d', '14 km/h wind graded amber (got ' + windCol + ')');
+    t.assert(humCol === '#7dd3fc', '42% humidity graded light blue (got ' + humCol + ')');
+    // Single-day trip → no multi-day window aggregate line.
+    const wxRange0 = sb.canvas.querySelector('#td-env-wx-range');
+    t.assert(wxRange0 && wxRange0.hidden === true,
+      'single-day trip hides the window aggregate line');
 
     // Demo scenario (mock provider): the full field set fills too, but the
     // tile wind/rain/humidity read from the scenario data.
@@ -4451,8 +4457,106 @@ async function runTests() {
       return el ? el.textContent : null;
     };
     t.assert(dTxt('env-wind') === '52 km/h · 214°', 'demo: wind + direction from scenario (got ' + dTxt('env-wind') + ')');
-    t.assert(dTxt('env-humidity') === '55%' && dTxt('env-uvi') === '4' && dTxt('env-clouds') === '15%',
-      'demo: humidity/UV/clouds fill from the scenario');
+    t.assert(dTxt('env-humidity') === '55%',
+      'demo: humidity fills from the scenario');
+  });
+
+  // Group 15b4b — Compact tile grid + location tag + waypoint strip +
+  // multi-day window aggregate (user requirement): the Conditions Preview
+  // keeps the tile grid but shows ONLY wind/rain/humidity; the header names
+  // a non-home forecast location (🏔️ Destination / ⛰️ Camp 2); the body
+  // shows a waypoint strip with the primary destination highlighted; and
+  // multi-day trips swap the banner cond line for a window aggregate
+  // ("Variable conditions across the window · Aug 14–16 · 4–18°C · Wind 25 km/h").
+  await tester.group('Conditions Preview: 3-tile grid + location tag + waypoints + multi-day window', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
+    st.originLat = 40.4168; st.originLon = -3.7038;
+    st.startDate = '2026-08-14T06:00';
+    st.destination = 'Yosemite';
+    st.destinationName = 'Yosemite';
+    st.destinations = ['Camp 2', 'Summit'];
+    st.durationDays = 3;
+    st.envForecastLoc = 'destination'; // forecast for the destination, not home
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 10, wind: 25, humidity: 60, rain: 0, condition: 'Clear',
+      days: [
+        { actualLow: 4, actualHigh: 12, peak: { wind: 20 } },
+        { actualLow: 6, actualHigh: 15, peak: { wind: 25 } },
+        { actualLow: 8, actualHigh: 18, peak: { wind: 22 } },
+      ],
+      _fetchedAt: Date.now(),
+    };
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+
+    // (a) Location tag: destination selected → pill names it; origin → hidden.
+    const locTag = sb.canvas.querySelector('#td-env-loc-tag');
+    t.assert(locTag && locTag.hidden === false && locTag.textContent === '🏔️ Yosemite',
+      'header shows the destination location tag (got "' + (locTag && locTag.textContent) + '")');
+    st.envForecastLoc = 'origin';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(locTag && locTag.hidden === true,
+      'origin (home) forecast hides the location tag');
+
+    // (b) Waypoint strip: destination + waypoints render, primary highlighted.
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const wpStrip = sb.canvas.querySelector('#td-env-waypoints');
+    const wpList = sb.canvas.querySelector('#td-env-waypoints-list');
+    t.assert(wpStrip && wpStrip.hidden === false, 'waypoint strip visible when route has stops');
+    // The designer test mock's innerHTML getter stops at the first nested
+    // </span>, so it returns the primary destination chip — enough to prove
+    // the strip renders with the primary stop highlighted first.
+    t.assert(wpList && wpList.innerHTML.indexOf('class="td-env-wp td-env-wp-primary"') !== -1
+      && wpList.innerHTML.indexOf('🏔️ Yosemite') !== -1,
+      'primary destination chip highlighted first (got "' + (wpList && wpList.innerHTML) + '")');
+
+    // (c) Single destination only → strip hidden (nothing to chain).
+    st.destinations = [];
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(wpStrip && wpStrip.hidden === true, 'no waypoints → strip hidden');
+
+    // (d) Multi-day window aggregate: banner cond + range line.
+    st.destinations = ['Camp 2', 'Summit'];
+    st.durationDays = 3;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const wxCond = sb.canvas.querySelector('[data-bind="env-cond"]');
+    const wxRange = sb.canvas.querySelector('#td-env-wx-range');
+    t.assert(wxCond && wxCond.textContent === 'Variable conditions across the window',
+      'multi-day: banner cond becomes the window aggregate (got "' + (wxCond && wxCond.textContent) + '")');
+    t.assert(wxRange && wxRange.hidden === false && wxRange.textContent === 'Aug 14–16 · 4–18°C · Wind 25 km/h',
+      'multi-day: window range line = coldest low–warmest high–peak wind (got "' + (wxRange && wxRange.textContent) + '")');
+
+    // (e) Single-day → the window line stays hidden and cond keeps real text.
+    st.durationDays = 1;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(wxRange && wxRange.hidden === true, 'single-day hides the window line');
+    t.assert(wxCond && wxCond.textContent === 'Clear', 'single-day keeps the real condition text');
+
+    // (f) Waypoint names are escaped (XSS-safe): a hostile destination name
+    // renders as text, never markup. Fresh sandbox so the first-chip region
+    // is the hostile name itself.
+    const sbX = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbX);
+    sbX.sandbox.window.globalMountTripDesignerView(sbX.canvas);
+    const stX = sbX.sandbox.window.__tripDesignerState;
+    stX.origin = 'Mock City';
+    stX.startDate = '2026-08-14T06:00';
+    stX.destination = '<img src=x onerror=alert(1)>';
+    stX.destinations = ['Camp 2'];
+    stX.durationDays = 3;
+    stX.envForecastLoc = 'destination';
+    sbX.sandbox.window.__tdLastWeatherData = { temp: 10, wind: 25, humidity: 40, rain: 0, condition: 'Clear', days: [], _fetchedAt: Date.now() };
+    sbX.sandbox.window.__tdForecastOrigin = undefined;
+    sbX.sandbox.tdRefreshEnvironmentPreview(sbX.canvas, stX);
+    const wpListX = sbX.canvas.querySelector('#td-env-waypoints-list');
+    t.assert(wpListX && wpListX.innerHTML.indexOf('&lt;img') !== -1 && wpListX.innerHTML.indexOf('<img src=x') === -1,
+      'waypoint names are HTML-escaped (no raw markup in the strip)');
   });
 
   // Group 15b5 — Freshness banner cached / stale (mockup contract: green
@@ -5379,10 +5483,10 @@ async function runTests() {
     };
     sb.sandbox.window.__tdLastWeatherData = null;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    const envTemp = sb.canvas.querySelector('[data-bind="env-temp"]');
+    const envTemp = sb.canvas.querySelector('[data-bind="env-temp-now"]');
     const envWind = sb.canvas.querySelector('[data-bind="env-wind"]');
-    t.assert(envTemp && envTemp.textContent === '-11°–2°C',
-      'demo scenario temp renders the range (cold -3 → -11°–2°C), got "' + (envTemp && envTemp.textContent) + '"');
+    t.assert(envTemp && envTemp.textContent === '-3°C',
+      'demo scenario banner temp renders (cold -3 → -3°C), got "' + (envTemp && envTemp.textContent) + '"');
     t.assert(envWind && envWind.textContent === '24 km/h',
       'demo scenario wind renders (24 km/h), got "' + (envWind && envWind.textContent) + '"');
 
@@ -5395,8 +5499,8 @@ async function runTests() {
     st2.startDate = '2026-08-14T06:00';
     sb2.sandbox.window.__tdLastWeatherData = null;
     sb2.sandbox.tdRefreshEnvironmentPreview(sb2.canvas, st2);
-    const envTemp2 = sb2.canvas.querySelector('[data-bind="env-temp"]');
-    t.assert(envTemp2 && envTemp2.textContent !== '—' && envTemp2.textContent.indexOf('°–') !== -1,
+    const envTemp2 = sb2.canvas.querySelector('[data-bind="env-temp-now"]');
+    t.assert(envTemp2 && envTemp2.textContent !== '—' && envTemp2.textContent.indexOf('°') !== -1,
       'no demo seam → seasonal sample fallback still fills temp (got "' + (envTemp2 && envTemp2.textContent) + '")');
   });
 
@@ -5449,16 +5553,16 @@ async function runTests() {
       'demo mode: dropdown lists Home + Destination (got ' + (sel && sel._children && sel._children.length) + ')');
     t.assert(envEmpty && envEmpty.hidden === true,
       'demo mode: empty strip hidden while demo data covers the selected location');
-    const envTemp = sb.canvas.querySelector('[data-bind="env-temp"]');
-    t.assert(envTemp && envTemp.textContent.indexOf('23°') !== -1,
+    const envTemp = sb.canvas.querySelector('[data-bind="env-temp-now"]');
+    t.assert(envTemp && envTemp.textContent === '18°C',
       'demo mode: origin demo data renders (got "' + (envTemp && envTemp.textContent) + '")');
 
     // (b) Switch the dropdown to Destination → demo payload for the selected
     //     location renders its own data (no masquerading home temps).
     st.envForecastLoc = 'destination';
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    const envTemp2 = sb.canvas.querySelector('[data-bind="env-temp"]');
-    t.assert(envTemp2 && envTemp2.textContent.indexOf('33°') !== -1,
+    const envTemp2 = sb.canvas.querySelector('[data-bind="env-temp-now"]');
+    t.assert(envTemp2 && envTemp2.textContent === '28°C',
       'demo mode: switching dropdown re-resolves demo for destination (got "' + (envTemp2 && envTemp2.textContent) + '")');
 
     // (c) No demo seam at all + a start date: seasonal sample renders, so
@@ -5714,9 +5818,9 @@ async function runTests() {
         'hot forecast: Recommended start re-applies the sunrise+15min buffer (got ' + stD.startDate + ', expected ' + expIso + ')');
       // Conditions Preview reflects the fresh forecast through the normal renderer.
       sbD.sandbox.tdRefreshEnvironmentPreview(sbD.canvas, stD);
-      const envTemp = sbD.canvas.querySelector('[data-bind="env-temp"]');
-      t.assert(envTemp && envTemp.textContent === '20°–33°C',
-        'Conditions Preview: live range from fresh weather (got ' + (envTemp && envTemp.textContent) + ')');
+      const envTemp = sbD.canvas.querySelector('[data-bind="env-temp-now"]');
+      t.assert(envTemp && envTemp.textContent === '28°C',
+        'Conditions Preview: live temp from fresh weather (got ' + (envTemp && envTemp.textContent) + ')');
     });
   });
 
@@ -6021,7 +6125,7 @@ async function runTests() {
       sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() };
       sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
       const freshText = sb.canvas.querySelector('[data-bind="env-fresh-text"]').textContent;
-      const tempEl = sb.canvas.querySelector('[data-bind="env-temp"]');
+      const tempEl = sb.canvas.querySelector('[data-bind="env-temp-now"]');
       const emptyTitle = sb.canvas.querySelector('[data-bind="env-empty-title"]');
       const locRow = sb.canvas.querySelector('#td-env-loc-row');
       const sel = sb.canvas.querySelector('#td-env-loc-select');
@@ -6040,12 +6144,12 @@ async function runTests() {
       sb.sandbox.window.__tdLastWeatherData = { temp: 24, wind: 5, _fetchedAt: Date.now() };
       sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
       const fresh2 = sb.canvas.querySelector('[data-bind="env-fresh-text"]').textContent;
-      const temp2 = sb.canvas.querySelector('[data-bind="env-temp"]');
+      const temp2 = sb.canvas.querySelector('[data-bind="env-temp-now"]');
       const empty2 = sb.canvas.querySelector('#td-env-empty');
       t.assert(fresh2.indexOf('Cached') !== -1 && fresh2.indexOf('Yosemite') !== -1,
         'fetched for selected loc: banner flips to Cached · Yosemite (got ' + fresh2 + ')');
-      t.assert(temp2 && temp2.textContent === '16°–29°C',
-        'fetched for selected loc: temp renders the destination range (got ' + (temp2 && temp2.textContent) + ')');
+      t.assert(temp2 && temp2.textContent === '24°C',
+        'fetched for selected loc: banner temp renders (got ' + (temp2 && temp2.textContent) + ')');
       t.assert(empty2 && empty2.hidden === true,
         'fetched for selected loc: no-forecast empty strip hidden');
     });

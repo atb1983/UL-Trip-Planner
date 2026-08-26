@@ -87,6 +87,19 @@
   /* ── Environment preview card (.td-canvas-env-card) ─────────────── */
   .td-canvas-env-card {
     max-width: 420px;
+    position: relative;
+  }
+  /* Top accent hairline (visual garnish) — the mockup's signature detail,
+     a thin gradient line across the card top in the accent color. */
+  .td-canvas-env-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent) 50%, transparent 96%);
+    opacity: 0.7;
+    z-index: 1;
+    pointer-events: none;
   }
   @media (max-width: 1180px) {
     .td-canvas-env-card {
@@ -342,13 +355,11 @@
   }
 
   /* Weather rows fade in when real data arrives */
-  .td-env-val[data-bind="env-temp"],
   .td-env-val[data-bind="env-wind"] {
     opacity: 0;
     transition: opacity 0.35s ease;
   }
 
-  .td-env-loaded .td-env-val[data-bind="env-temp"],
   .td-env-loaded .td-env-val[data-bind="env-wind"] {
     opacity: 1;
   }
@@ -617,7 +628,23 @@
     cursor: pointer;
     transition: filter 0.15s, transform 0.15s;
     border: 1px solid transparent;
+    position: relative;
+    overflow: hidden;
   }
+  /* Sheen sweep on hover (visual garnish) — a soft diagonal light passes
+     across the pill. Hidden from AT (decorative only). */
+  .td-env-pill::after {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 40%;
+    left: -60%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,0.16), transparent);
+    transform: skewX(-18deg);
+    transition: left 0.5s ease;
+    pointer-events: none;
+  }
+  .td-env-pill:hover::after { left: 130%; }
   /* Pill copy: small label above the value (user request — the pills now
      read "Recommended start" / "Recommended return" with the time value). */
   .td-env-pill-ico { font-size: 11px; line-height: 1; }
@@ -682,6 +709,12 @@
     border-radius: 50%;
     background: rgba(6,182,212,0.16);
     border: 1px solid rgba(6,182,212,0.32);
+    box-shadow: 0 0 14px -4px color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    animation: td-env-emoji-float 4.2s ease-in-out infinite;
+  }
+  @keyframes td-env-emoji-float {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-1.5px) rotate(2deg); }
   }
   .td-env-wx-main {
     flex: 0 0 auto;
@@ -697,6 +730,10 @@
     font-weight: 850;
     letter-spacing: -0.6px;
     color: var(--td-text-primary, #f8fafc);
+    background: linear-gradient(180deg, #ffffff 30%, color-mix(in srgb, var(--td-accent, #06b6d4) 55%, #ffffff) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
   }
   .td-env-wx-feel {
     font-size: 9px;
@@ -705,8 +742,17 @@
     text-transform: uppercase;
     letter-spacing: 0.4px;
   }
-  .td-env-wx-cond-txt {
+  /* Right column of the banner: condition text + the multi-day window
+     summary line beneath it (user requirement). */
+  .td-env-wx-side {
     flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .td-env-wx-cond-txt {
     min-width: 0;
     text-align: right;
     font-size: 10px;
@@ -716,9 +762,78 @@
     color: var(--td-text-secondary, #cbd5e1);
     overflow-wrap: break-word;
   }
+  .td-env-wx-range {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--td-text-tertiary, #94a3b8);
+    letter-spacing: -0.1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .td-env-wx-range[hidden] { display: none; }
+
+  /* ── Location tag + waypoint strip (user requirement) ──────────────
+     The header pill names the forecast location when it is not the home
+     origin (🏔️ Destination / ⛰️ Camp 2); the body strip shows each stop
+     with the primary destination highlighted and → connectors. */
+  .td-env-loc-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 28%, transparent);
+    padding: 1.5px 8px;
+    border-radius: 9999px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 140px;
+    flex-shrink: 0;
+  }
+  .td-env-loc-tag[hidden] { display: none; }
+  .td-env-waypoints {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .td-env-waypoints[hidden] { display: none; }
+  .td-env-waypoints-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .td-env-wp {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--td-text-secondary, #cbd5e1);
+  }
+  .td-env-wp-primary {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 38%, transparent);
+    color: var(--td-accent, #06b6d4);
+  }
+  .td-env-wp-conn {
+    color: var(--td-text-tertiary, #64748b);
+    font-size: 9px;
+    opacity: 0.7;
+  }
   .td-env-wx-tiles {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
     margin-top: 6px;
   }
@@ -761,6 +876,19 @@
     font-weight: 800;
     color: var(--td-text-primary, #f8fafc);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .td-env-wx-tile:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+    transform: translateY(-1px);
+  }
+  .td-env-wx-tile {
+    transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  }
+  .td-env-wx-tile:hover {
+    box-shadow: 0 0 18px -8px color-mix(in srgb, var(--td-accent, #06b6d4) 32%, transparent);
   }
   /* Color grading: temp (cool→warm), wind (calm→gale), rain (dry→heavy),
      UV (low→extreme). Applied via --gx/--gb custom props set from JS. */
@@ -7613,6 +7741,10 @@
     'designer.env.feel': { en: 'feels like', es: 'sensación' },
     'designer.env.rain': { en: 'Rain', es: 'Lluvia' },
     'designer.env.rain.na': { en: 'n/a', es: 'n/d' },
+    // Multi-day window aggregate (user requirement): the banner cond line
+    // for trips spanning 2+ days, with the range line (start–end date ·
+    // coldest low–warmest high · peak wind) composed in the renderer.
+    'designer.env.window.variable': { en: 'Variable conditions across the window', es: 'Condiciones variables a lo largo de la ventana' },
     'designer.env.recDepartLabel': { en: 'Recommended start', es: 'Inicio recomendado' },
     'designer.env.recArriveLabel': { en: 'Recommended return', es: 'Regreso recomendado' },
     // Day context on the recommended-start/return pills: when the safest

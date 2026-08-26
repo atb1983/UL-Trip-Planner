@@ -1505,7 +1505,7 @@ function globalOpenWidgetFullPanel(widgetName) {
           }
         });
       }
-      return window.globalRightInspector.mountPanel(fullName);
+      return window.globalRightInspector.mountPanel(fullName, { surface: 'dashboard' });
     }
   }
 
@@ -1524,7 +1524,7 @@ function globalOpenWidgetFullPanel(widgetName) {
         }
       });
     }
-    return window.globalRightInspector.mountPanel(fullName);
+    return window.globalRightInspector.mountPanel(fullName, { surface: 'dashboard' });
   }
 
   return false;
