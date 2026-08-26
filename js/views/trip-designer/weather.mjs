@@ -25,6 +25,11 @@ globalThis.tdMapWeatherToPreviewShape = function tdMapWeatherToPreviewShape(data
     // API key is configured — without the flag the card claimed "Live").
     // The WeatherService marks normalized demo payloads with isDemo.
     isDemo: !!(data.isDemo || data.demo || (cur.isDemo === true)),
+    // Per-day window data (the multi-day Conditions tile ranges read the
+    // days[] slots: actualLow/actualHigh/peak.wind + start/peak/cold
+    // rain|wind|humidity). Carried through so the aggregate never falls
+    // back to single values for 2+ day trips.
+    days: (Array.isArray(data.days) && data.days.length) ? data.days : null,
     sunrise: data.sunrise || firstDay.sunrise,
     sunset: data.sunset || firstDay.sunset,
     moonrise: data.moonrise || firstDay.moonrise,
@@ -172,6 +177,9 @@ globalThis.tdResolveDemoWeather = function tdResolveDemoWeather() {
         : (cur.clouds && typeof cur.clouds.all === 'number' ? cur.clouds.all : null),
       condition: cur.condition || (cur.weather && cur.weather[0] && cur.weather[0].main) || '',
       icon: cur.thermalIcon || (cur.weather && cur.weather[0] && cur.weather[0].icon) || '',
+      // Per-day window data (same shape the live payload carries) so the
+      // multi-day Conditions tile ranges work in demo mode too.
+      days: (w && Array.isArray(w.days) && w.days.length) ? w.days : null,
       isDemo: true,
       // Which forecast location this demo payload covers (the loc-row
       // dropdown key) — lets the no-forecast empty state tell a demo

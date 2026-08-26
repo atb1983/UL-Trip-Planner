@@ -123,24 +123,37 @@
     return (prefix || 'exp-') + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
   }
 
-  function _getUserIdentity() {
-    // Return { name, avatarUrl } from the user's profile so the default
-    // member card matches the topbar pill. Falls back to 'You' / ''.
+  function _getSelfProfile() {
+    // Canonical identity for the crew "You" leader. Always mirrors the live
+    // user profile (name, avatar, weight, email) so the leader never drifts
+    // into a separate, out-of-sync identity. Reads window.__userIdentity /
+    // currentUser first (auth cache), then the persisted td_user_profile for
+    // fields the cache doesn't carry (body weight). Falls back to 'You'.
+    var out = { name: '', avatarUrl: '', weight: null, email: '' };
     try {
-      if (typeof window === 'undefined') return { name: 'You', avatarUrl: '' };
+      if (typeof window === 'undefined') return { name: 'You', avatarUrl: '', weight: null, email: '' };
       var src = window.__userIdentity || window.currentUser;
       if (src) {
-        var name = src.displayName || src.name || src.email || '';
-        var avatarUrl = src.avatarUrl || src.photoURL || src.photo || '';
-        return { name: (name && name.trim()) ? name.trim() : 'You', avatarUrl: avatarUrl };
+        out.name = (src.displayName || src.name || src.email || '').trim();
+        out.avatarUrl = src.avatarUrl || src.photoURL || src.photo || '';
+        out.email = src.email || '';
       }
       var stored = window.localStorage && window.localStorage.getItem('td_user_profile');
       if (stored) {
         var parsed = JSON.parse(stored);
-        if (parsed && parsed.name && parsed.name.trim()) return { name: parsed.name.trim(), avatarUrl: '' };
+        if (parsed) {
+          if (!out.name && parsed.name) out.name = String(parsed.name).trim();
+          if (!out.avatarUrl && parsed.avatarUrl) out.avatarUrl = String(parsed.avatarUrl);
+          if (!out.email && parsed.email) out.email = String(parsed.email);
+          if (parsed.weight != null) {
+            var w = parseFloat(parsed.weight);
+            if (!isNaN(w) && w > 0) out.weight = w;
+          }
+        }
       }
     } catch (_) {}
-    return { name: 'You', avatarUrl: '' };
+    if (!out.name) out.name = 'You';
+    return out;
   }
 
   // ═══ Data layer ════════════════════════════════════════════════════════
@@ -182,19 +195,39 @@
       if (members[si].memberId === USER_MEMBER_ID) { hasSelf = true; break; }
     }
     if (!hasSelf) {
-      var identity = _getUserIdentity();
+      var identity = _getSelfProfile();
       members.unshift({
         memberId: USER_MEMBER_ID,
         type: 'explorer',
         name: identity.name,
         imgUrl: identity.avatarUrl,
+        email: identity.email,
         role: 'Trip Leader',
         emoji: '👤',
-        weight: 75,
+        weight: (identity.weight != null) ? identity.weight : 75,
         isActive: true,
         sortOrder: 0
       });
     }
+    return members;
+  }
+
+  // Re-sync the persisted "You" crew member with the live user profile so
+  // profile edits (name, avatar, weight, email) are reflected in the crew
+  // leader instead of it lingering as a stale, separate identity. The crew
+  // record keeps its trip-specific fields (role, emoji, isActive, notes,
+  // sortOrder); only the shared identity fields are overwritten.
+  function _syncSelfMember(members) {
+    var self = null;
+    for (var i = 0; i < members.length; i++) {
+      if (members[i].memberId === USER_MEMBER_ID) { self = members[i]; break; }
+    }
+    if (!self) return members;
+    var prof = _getSelfProfile();
+    if (prof.name) self.name = prof.name;
+    if (prof.email) self.email = prof.email;
+    self.imgUrl = prof.avatarUrl || '';
+    if (prof.weight != null) self.weight = prof.weight;
     return members;
   }
 
@@ -211,6 +244,7 @@
     partners = partners.filter(function (m) { return STALE_IDS.indexOf(m.memberId) === -1; });
 
     explorers = _ensureDefaultUser(explorers);
+    explorers = _syncSelfMember(explorers);
 
     // Sort within each group, then keep explorers before partners (never interleave).
     explorers.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
@@ -252,6 +286,7 @@
           _allMembers = members;
           // Ensure the default user is always present
           var explorers = _ensureDefaultUser(_allMembers.filter(function (m) { return m.type === 'explorer'; }));
+          explorers = _syncSelfMember(explorers);
           var partners = _allMembers.filter(function (m) { return m.type === 'partner'; });
           // Sort within each group, then keep explorers before partners.
           explorers.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
@@ -1285,17 +1320,37 @@
         _persistMember(saved, function () {
           _saveLocal(_explorers(), _partners());
           if (window.globalShowToast) window.globalShowToast(isNew ? 'Member added.' : 'Member updated.');
-          // Sync the topbar user pill when the self member is edited.
-          // Update window.__userIdentity directly (avoids a server round-trip),
-          // then call globalRefreshTopbarData to repaint the topbar pill.
+          // Sync the topbar + canonical profile store when the self member is
+          // edited, so the crew leader and the user profile stay in sync in
+          // BOTH directions. (Profile → crew is handled on every load via
+          // _syncSelfMember; this is the crew → profile leg.)
           if (_isSelf(saved) && typeof window !== 'undefined') {
             var identity = window.__userIdentity;
             if (identity) {
-              identity.displayName = saved.name;
+              if (saved.name) identity.displayName = saved.name;
               if (saved.imgUrl) identity.avatarUrl = saved.imgUrl;
             }
+            try {
+              var _prof = {};
+              try {
+                var _raw = window.localStorage.getItem('td_user_profile');
+                if (_raw) _prof = JSON.parse(_raw) || {};
+              } catch (_) {}
+              if (saved.name) _prof.name = saved.name;
+              if (saved.imgUrl) _prof.avatarUrl = saved.imgUrl;
+              if (saved.weight != null) _prof.weight = saved.weight;
+              window.localStorage.setItem('td_user_profile', JSON.stringify(_prof));
+            } catch (_) {}
             if (typeof window.globalRefreshTopbarData === 'function') {
-              try { window.globalRefreshTopbarData(); } catch (_) {}
+              try {
+                window.globalRefreshTopbarData({
+                  user: {
+                    name: saved.name,
+                    avatarUrl: saved.imgUrl || '',
+                    email: (identity && identity.email) || ''
+                  }
+                });
+              } catch (_) {}
             }
           }
           _softRefresh();

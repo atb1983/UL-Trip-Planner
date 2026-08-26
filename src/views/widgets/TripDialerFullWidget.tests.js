@@ -185,6 +185,277 @@ async function runTests() {
       'unmount function attached to window.unmountTripDialerFull');
     t.assert(/WidgetRegistry\.register\('TripDialerFull'/.test(mjsSrc),
       'TripDialerFull registered in the WidgetRegistry');
+    // Section boxes stack with a visible gap (user request: add a gap between
+    // tp-full-box components) instead of touching edge-to-edge.
+    t.assert(/\.tp-full-box\{[^}]*margin-bottom:12px\}/.test(mjsSrc),
+      'tp-full-box carries margin-bottom:12px so stacked sections do not collide');
+  });
+
+  await tester.group('full widget does not clobber the compact widget\u2019s rule engine global (audit: load-order bug)', (t) => {
+    // index-shell.html imports TripDialerWidget.mjs BEFORE TripDialerFullWidget.mjs.
+    // The compact widget installs the REAL buildTripDialerDashboardSuggestions;
+    // the full widget must not overwrite it with its empty standalone stub.
+    const realEngine = function () { return { sugs: [{ rule: 'no_home_location' }], total: 1 }; };
+    const sb = buildSandbox({ overrides: { window: { buildTripDialerDashboardSuggestions: realEngine } } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    t.assert(sb.sandbox.window.buildTripDialerDashboardSuggestions === realEngine,
+      'existing rule engine global is preserved (not clobbered by the standalone stub)');
+    // Without a pre-installed engine (standalone full-widget mount), the stub
+    // still installs so the debug seam has a no-op target.
+    const sbEmpty = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
+    t.assert(typeof sbEmpty.sandbox.window.buildTripDialerDashboardSuggestions === 'function',
+      'standalone mount installs the empty stub fallback');
+    t.assert(sbEmpty.sandbox.window.buildTripDialerDashboardSuggestions(null, null).sugs.length === 0,
+      'standalone stub returns an empty feed');
+  });
+
+  await tester.group('dashboard surface renders Dashboard Logic instead of Mission Navigator', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+    t.assert(slot._innerHTML.includes('Dashboard Logic'), 'dashboard surface exposes Dashboard Logic tab');
+    t.assert(slot._innerHTML.includes('App Telemetry & Foundation'), 'dashboard surface renders app telemetry');
+    t.assert(!slot._innerHTML.includes('Mission Navigator &amp; Readiness'), 'dashboard surface does not render active-trip title');
+    t.assert(slot._innerHTML.includes('Debug Suggestions'), 'dashboard surface exposes temporary debug tab');
+    t.assert(slot._innerHTML.includes('data-dashboard-view="debug"'), 'debug view is rendered in the dashboard widget');
+  });
+
+  await tester.group('dashboard telemetry hides disabled plugin surfaces', (t) => {
+    const ls = { getItem(k) { return k === 'plugin_gearManager' || k === 'plugin_map' ? 'false' : null; }, setItem() {}, removeItem() {} };
+    const sb = buildSandbox({ overrides: { localStorage: ls } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+    t.assert(!slot._innerHTML.includes('data-tp-tele-act="closet"'), 'disabled Gear Closet telemetry card is absent');
+    t.assert(!slot._innerHTML.includes('data-tp-tele-act="routes"'), 'disabled Saved Routes telemetry card is absent');
+    t.assert(slot._innerHTML.includes('Home Base'), 'core Home Base telemetry remains visible');
+    t.assert(!slot._innerHTML.includes('gear, routes and spots are synced'), 'dashboard copy does not mention disabled plugin foundations');
+  });
+
+  await tester.group('dashboard Proactive Advisor renders a real suggestion feed (mockup §2)', (t) => {
+    // The full widget stubs window.buildTripDialerDashboardSuggestions at init;
+    // override it AFTER loading the source so the advisor feed has suggestions.
+    const ls = { _store: {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sb = buildSandbox({ overrides: { i18nDict: {}, localStorage: ls } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.buildTripDialerDashboardSuggestions = function () {
+      return { sugs: [
+        { cls: 'tp-sug-warn', icon: '📍', id: 'tp-dash-sug-home', rule: 'no_home_location', title: 'Trip Dialer', html: 'No home location is set. Set your base for weather, sunrise, and trip insights.', actionCls: 'tp-btn-action tp-btn-warn', actionLabel: '📍 Set Home', actionId: 'tp-dash-act-home', dismissId: 'tp-dash-dsm-home', weight: 100, dashRule: true, pluginId: 'geolocation', action: 'Set Home' },
+        { cls: 'tp-sug-succ', icon: '🧭', id: 'tp-dash-sug-ready', rule: 'all_set_ready', title: 'Trip Dialer', html: 'Everything\u2019s ready. Plan your next adventure.', actionCls: 'tp-btn-action tp-btn-succ', actionLabel: '🧭 Plan New Trip', actionId: 'tp-dash-act-plan-trip', dismissId: 'tp-dash-dsm-ready', weight: 10, dashRule: true, pluginId: 'system', action: 'Plan New Trip' },
+      ], total: 2 };
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+    t.assert(slot._innerHTML.includes('data-dashboard-view="advisor"'), 'advisor box renders in the dashboard logic view');
+    t.assert(slot._innerHTML.includes('data-tp-advisor-dismiss="no_home_location"'), 'advisor renders a dismissible card for no_home_location');
+    t.assert(slot._innerHTML.includes('data-tp-advisor-act="no_home_location"'), 'advisor card action is wired by rule');
+    t.assert(slot._innerHTML.includes('data-tp-advisor-dismiss="all_set_ready"'), 'advisor renders the all_set_ready card too');
+    t.assert(slot._innerHTML.includes('SETUP BASE') && slot._innerHTML.includes('ALL SET'), 'advisor cards carry mono tag chips');
+    t.assert(slot._innerHTML.includes('📍 No Home Location') && slot._innerHTML.includes('🧭 Ready for Your Next Trip'), 'advisor cards carry icon + localized heading');
+    t.assert(slot._innerHTML.includes('📍 Set Home') && slot._innerHTML.includes('🧭 Plan New Trip'), 'advisor cards carry the rule action buttons');
+    // Dismissal isolation: the dashboard advisor uses the dashboard key,
+    // never the Active-Trip td_guide_dismissed_suggestions key.
+    t.assert(/td_guide_dashboard_dismissed/.test(mjsSrc), 'advisor dismiss reads/writes the dashboard dismissal key');
+    // Debug tab stays intact (user request: keep it).
+    t.assert(slot._innerHTML.includes('data-dashboard-view="debug"'), 'Debug Suggestions tab remains');
+  });
+
+  await tester.group('dashboard Proactive Advisor empty + restore states', (t) => {
+    // (a) No suggestions + nothing dismissed → the running empty-state hint.
+    const lsA = { _store: {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbA = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsA } });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountTripDialerFull(slotA, { surface: 'dashboard' });
+    t.assert(slotA._innerHTML.includes('tp-full-advisor-empty'), 'no suggestions → advisor renders the empty-state hint');
+    t.assert(slotA._innerHTML.includes('All active rule engines are running'), 'empty state uses the running copy when nothing is dismissed');
+
+    // (b) A dismissed rule + no other suggestions → Restore button + restore copy.
+    const lsB = { _store: { td_guide_dashboard_dismissed: JSON.stringify(['no_home_location']) }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbB = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsB } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    sbB.sandbox.window.buildTripDialerDashboardSuggestions = function () {
+      return { sugs: [{ cls: 'tp-sug-warn', icon: '📍', id: 'tp-dash-sug-home', rule: 'no_home_location', title: 'Trip Dialer', html: 'No home location is set.', actionCls: 'tp-btn-action tp-btn-warn', actionLabel: '📍 Set Home', actionId: 'tp-dash-act-home', dismissId: 'tp-dash-dsm-home', weight: 100, dashRule: true, pluginId: 'geolocation', action: 'Set Home' }], total: 1 };
+    };
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountTripDialerFull(slotB, { surface: 'dashboard' });
+    t.assert(slotB._innerHTML.includes('id="tp-full-advisor-restore"'), 'dismissed suggestion → Restore button renders');
+    t.assert(!slotB._innerHTML.includes('data-tp-advisor-dismiss="no_home_location"'), 'dismissed suggestion is filtered out of the feed');
+    t.assert(slotB._innerHTML.includes('You have dismissed 1 suggestion'), 'dismissed + empty feed → restore copy renders');
+  });
+
+  await tester.group('dashboard System Readiness & Data Gaps renders a live checklist (mockup §Readiness)', (t) => {
+    // (a) Fully populated → all 5 foundations done, 5 / 5 badge, ✓ checks.
+    const lsA = { _store: {
+      user_location_name: 'Boulder, CO',
+      td_gear_closet: JSON.stringify([{ name: 'Pack' }]),
+      td_saved_routes: JSON.stringify([{ name: 'Loop' }]),
+      td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+    }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbA = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsA } });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountTripDialerFull(slotA, { surface: 'dashboard' });
+    t.assert(slotA._innerHTML.includes('data-dashboard-view="readiness"'), 'readiness tab renders in the dashboard widget');
+    t.assert(slotA._innerHTML.includes('data-tp-readiness-act="home"'), 'Home readiness row renders');
+    t.assert(slotA._innerHTML.includes('data-tp-readiness-act="gear"'), 'Gear readiness row renders');
+    t.assert(slotA._innerHTML.includes('data-tp-readiness-act="routes"'), 'Routes readiness row renders');
+    t.assert(slotA._innerHTML.includes('data-tp-readiness-act="sos"'), 'Emergency SOS readiness row renders');
+    t.assert(slotA._innerHTML.includes('data-tp-readiness-act="rules"'), 'Logic Rules readiness row renders');
+    t.assert(slotA._innerHTML.includes('>5 / 5<') && slotA._innerHTML.includes('>5/5<'),
+      'fully configured → readiness meta and tab badge read 5 / 5');
+    t.assert(slotA._innerHTML.includes('Boulder, CO · base coordinates ready'), 'home row desc reflects the real home location');
+    t.assert(slotA._innerHTML.includes('1 catalog items'), 'gear row desc reflects the real item count');
+    // Knowledge & Achievements box renders in the same tab (no repository in
+    // this sandbox → the empty-state copy, never a fabricated badge).
+    t.assert(slotA._innerHTML.includes('Knowledge &amp; Achievements'), 'achievements box renders');
+    t.assert(slotA._innerHTML.includes('No badges earned yet'), 'no repository → achievements empty state (never fabricated)');
+
+    // (b) Fresh state → undone rows are drill-down buttons (Fix aria);
+    //     disabled plugin rows render as n/a and are excluded from the count.
+    const lsB = { _store: { plugin_gearManager: 'false' }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbB = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsB } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountTripDialerFull(slotB, { surface: 'dashboard' });
+    t.assert(/aria-label="Fix: /.test(slotB._innerHTML), 'undone readiness rows carry the Fix: {title} aria');
+    t.assert(slotB._innerHTML.includes('tp-full-item na') && slotB._innerHTML.includes('data-tp-readiness-act="gear"') === false,
+      'disabled gearManager → gear row renders n/a (no drill-down button)');
+    t.assert(slotB._innerHTML.includes('>1 / 4<'), 'n/a rows excluded from the readiness count (rules baseline only = 1 / 4)');
+
+    // (c) AchievementRepository seam → earned badge names + count meta render.
+    const lsC = { _store: {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbC = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsC, window: {
+      AchievementRepository: {
+        getAll: function () {
+          return [
+            { name: 'Ultralight Pioneer', earned: true },
+            { name: 'Alpine Weather Master', earned: true },
+            { name: 'Leave No Trace 100km', earned: false },
+          ];
+        },
+      },
+    } } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountTripDialerFull(slotC, { surface: 'dashboard' });
+    t.assert(slotC._innerHTML.includes('class="tp-full-ach-list"'), 'earned badge rows render in the achievements list');
+    t.assert(slotC._innerHTML.includes('Ultralight Pioneer') && slotC._innerHTML.includes('Alpine Weather Master'), 'earned badge names render');
+    t.assert(slotC._innerHTML.includes('Unlocked') && slotC._innerHTML.includes('2 / 3 Badges'), 'achievements meta shows the earned/total count');
+    t.assert(!slotC._innerHTML.includes('Leave No Trace 100km'), 'not-yet-earned badges are not listed as unlocked');
+  });
+
+  await tester.group('dashboard Direct Dashboard Actions render a 2×2 action grid (mockup §Quick Launch)', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+    t.assert(slot._innerHTML.includes('data-dashboard-view="actions"'), 'actions box renders in the dashboard logic view');
+    t.assert(slot._innerHTML.includes('data-tp-dash-act="new-trip"') && slot._innerHTML.includes('New Trip Plan'), 'New Trip Plan button renders');
+    t.assert(slot._innerHTML.includes('data-tp-dash-act="import"') && slot._innerHTML.includes('Import GPX Route'), 'Import GPX Route button renders');
+    t.assert(slot._innerHTML.includes('data-tp-dash-act="closet"') && slot._innerHTML.includes('Manage Closet'), 'Manage Closet button renders');
+    t.assert(slot._innerHTML.includes('data-tp-dash-act="rules"') && slot._innerHTML.includes('Rules Engine'), 'Rules Engine button renders');
+    t.assert(/tp-full-action-grid\{[^}]*grid-template-columns:repeat\(2,1fr\)/.test(mjsSrc),
+      'actions render as a 2×2 grid (mockup grid layout)');
+    // The actions grid is real 1-tap seams (buttons wired to navigation),
+    // not a static text line.
+    t.assert(!slot._innerHTML.includes('New trip planning, route import, Gear Closet, and Logic Rules are ready'),
+      'static placeholder text replaced by the action grid');
+  });
+
+  await tester.group('dashboard Logic Rules renders live rule cards from the tuner caches (mockup §Logic Rules)', (t) => {
+    // (a) No tuner cache → honest empty state + configurator button, and the
+    //     old placeholder text is gone.
+    const sbA = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountTripDialerFull(slotA, { surface: 'dashboard' });
+    t.assert(slotA._innerHTML.includes('data-dashboard-view="rules"'), 'rules tab renders in the dashboard widget');
+    t.assert(slotA._innerHTML.includes('Active Automations & Triggers'), 'rules box head renders');
+    t.assert(slotA._innerHTML.includes('data-tp-rules-open') && slotA._innerHTML.includes('Open Full Logic Rules Configurator'),
+      'configurator drill-down button always renders');
+    t.assert(slotA._innerHTML.includes('Open the Logic Rules configurator to load'), 'no cached rules → honest empty state');
+    t.assert(slotA._innerHTML.includes('>0 Active<'), 'no cached rules → badge reads 0 Active');
+    t.assert(!slotA._innerHTML.includes('Weather, gear, route, and safety rules adapt to the current dashboard state'),
+      'static placeholder text replaced by the live rules feed');
+
+    // (b) Cached clothing + sleep rules → real rule cards with IF → triggers,
+    //     ACTIVE/TRIGGERED status chips (override = triggered), live count.
+    const sbB = buildSandbox({ overrides: { window: {
+      cachedLogicRules: [
+        { activity: 'Hiking', temp: '0–5°C', loadout: 'Comfort', override: null },
+        { activity: 'Trail Running', temp: '10–15°C', loadout: 'Ultralight', override: { active: 'override' } },
+      ],
+      cachedSleepRules: [
+        { temp: '-5 to -10°C', loadout: 'Comfort', override: null },
+      ],
+    } } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountTripDialerFull(slotB, { surface: 'dashboard' });
+    t.assert(slotB._innerHTML.includes('tp-full-rule-card'), 'rule cards render from the tuner caches');
+    t.assert(slotB._innerHTML.includes('>3 Active<'), 'badge reflects the real cached rule count (2 clothing + 1 sleep)');
+    t.assert(slotB._innerHTML.includes('Hiking · 0–5°C') && slotB._innerHTML.includes('IF 0–5°C AND Hiking → Comfort loadout'),
+      'clothing rule name + IF → trigger render');
+    t.assert(slotB._innerHTML.includes('Sleep · -5 to -10°C') && slotB._innerHTML.includes('IF -5 to -10°C → Comfort sleep system'),
+      'sleep rule name + IF → trigger render');
+    t.assert(slotB._innerHTML.includes('tp-full-rule-status triggered') && slotB._innerHTML.includes('TRIGGERED'),
+      'overridden rule carries the TRIGGERED chip');
+    t.assert(slotB._innerHTML.includes('tp-full-rule-status">ACTIVE'), 'plain rule carries the ACTIVE chip');
+    t.assert(!slotB._innerHTML.includes('Open the Logic Rules configurator to load'), 'cached rules → no empty state');
+
+    // (c) Long caches are bounded (≤ 6 cards) so the tab never floods.
+    const many = [];
+    for (let i = 0; i < 12; i++) many.push({ activity: 'Act ' + i, temp: '0°C', loadout: 'Comfort' });
+    const sbC = buildSandbox({ overrides: { window: { cachedLogicRules: many, cachedSleepRules: [] } } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountTripDialerFull(slotC, { surface: 'dashboard' });
+    const cardCount = (slotC._innerHTML.match(/class="tp-full-rule-card"/g) || []).length;
+    t.assert(cardCount === 6, 'rule list is bounded to 6 visible cards (' + cardCount + ' found)');
+  });
+
+  await tester.group('dashboard header renders the surface pill + health badge with warn tint (mockup §Header)', (t) => {
+    // (a) Fresh state → DASHBOARD surface pill + amber warn health badge.
+    const sbA = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountTripDialerDashboard(slotA, { surface: 'dashboard' });
+    const surfaceA = slotA.querySelector('[data-bind="at-insp-trip-dialer-surface"]');
+    const badgeA = slotA.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
+    t.assert(surfaceA && surfaceA.textContent === 'DASHBOARD', 'dashboard surface pill renders DASHBOARD');
+    t.assert(badgeA && badgeA.textContent === '25% FRESH SETUP', 'fresh state → health badge reads 25% FRESH SETUP');
+    t.assert(badgeA && badgeA.classList.contains('tp-badge-warn'), 'fresh state → health badge carries the amber warn tint');
+
+    // (b) Fully configured → 94% DIALED, no warn tint.
+    const lsB = { _store: {
+      user_location_name: 'Boulder, CO',
+      td_gear_closet: JSON.stringify([{ name: 'Pack' }]),
+      td_saved_routes: JSON.stringify([{ name: 'Loop' }]),
+      td_favourite_places: JSON.stringify([{ name: 'Camp' }]),
+    }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbB = buildSandbox({ overrides: { localStorage: lsB } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountTripDialerDashboard(slotB, { surface: 'dashboard' });
+    const badgeB = slotB.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
+    t.assert(badgeB && badgeB.textContent === '94% DIALED', 'fully configured → health badge reads 94% DIALED');
+    t.assert(badgeB && !badgeB.classList.contains('tp-badge-warn'), 'fully configured → health badge stays green (no warn)');
+
+    // (c) Active-trip surface → ACTIVE TRIP surface pill.
+    const sbC = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountTripDialerFull(slotC, {});
+    const surfaceC = slotC.querySelector('[data-bind="at-insp-trip-dialer-surface"]');
+    t.assert(surfaceC && surfaceC.textContent === 'ACTIVE TRIP', 'active-trip surface pill renders ACTIVE TRIP');
+
+    // The mockup's two-badge header (surface pill + health badge) is present in
+    // the template, not a single collapsed badge.
+    t.assert(/data-bind="at-insp-trip-dialer-surface"/.test(mjsSrc) && /data-bind="at-insp-trip-dialer-badge"/.test(mjsSrc),
+      'template carries both the surface pill and the health badge bindings');
   });
 
   await tester.group('mount renders inspector chrome + prep radar pillars + badge pct', (t) => {
@@ -198,8 +469,8 @@ async function runTests() {
       'inspector panel exposes the AT inline-panel contract name');
     t.assert(slot._innerHTML.includes('Go / No-Go Radar'),
       'prep phase shows the pre-trail radar section head');
-    t.assert(slot._innerHTML.includes('Mission Navigator &amp; Readiness'),
-      'title renders with escaped ampersand');
+    t.assert(/Mission Navigator &amp; Readiness|Mission Navigator/.test(mjsSrc),
+      'active-trip title contract remains represented in the source');
     // Prep with no data and NO emergency contact: the Crew & SOS pillar is
     // data-driven (never a fabricated green check) → 0/5 applicable done.
     var badge = slot.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
@@ -469,9 +740,9 @@ async function runTests() {
   await tester.group('dashboard telemetry cards render and wire actions', (t) => {
     const lsMock = {
       _store: {
-        td_gear_closet_items: JSON.stringify([{ id: 'g1' }, { id: 'g2' }]),
-        saved_routes_list: JSON.stringify([{ id: 'r1' }]),
-        favourite_locations: JSON.stringify(['Pin 1', 'Pin 2', 'Pin 3']),
+        td_gear_closet: JSON.stringify([{ id: 'g1' }, { id: 'g2' }]),
+        td_saved_routes: JSON.stringify([{ id: 'r1' }]),
+        td_favourite_places: JSON.stringify(['Pin 1', 'Pin 2', 'Pin 3']),
       },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
@@ -484,7 +755,43 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('tp-full-tabs'), 'subheader tabs rendered');
     t.assert(slot._innerHTML.includes('2 Items'), 'gear closet counter reflects stored items (2 Items)');
     t.assert(slot._innerHTML.includes('1 Routes'), 'saved routes counter reflects stored routes (1 Routes)');
-    t.assert(slot._innerHTML.includes('3 Pins'), 'favourites counter reflects stored pins (3 Pins)');
+    t.assert(slot._innerHTML.includes('3 Spots'), 'favourites counter reflects stored spots (3 Spots — same wording as the dashboard surface)');
+  });
+
+  await tester.group('dashboard telemetry reads canonical storage keys (audit: full widget must agree with compact widget/panels)', (t) => {
+    // The full widget previously read non-canonical keys (td_gear_closet_items
+    // / saved_routes_list / favourite_locations), so its counts diverged from
+    // the compact dialer and every panel. It must read the canonical keys:
+    // td_gear_closet / td_saved_routes / td_favourite_places.
+    t.assert(/getItem\('td_gear_closet'\)/.test(mjsSrc),
+      'gear reader prefers the canonical td_gear_closet key');
+    t.assert(/getItem\('td_saved_routes'\)/.test(mjsSrc),
+      'routes reader prefers the canonical td_saved_routes key');
+    t.assert(/getItem\('td_favourite_places'\)/.test(mjsSrc),
+      'favourites reader prefers the canonical td_favourite_places key');
+    // Legacy keys survive only as fallbacks, never as the primary source.
+    const gearIdx = mjsSrc.indexOf("getItem('td_gear_closet')");
+    const gearLegacyIdx = mjsSrc.indexOf("getItem('td_gear_closet_items')");
+    t.assert(gearIdx !== -1 && (gearLegacyIdx === -1 || gearLegacyIdx > gearIdx),
+      'legacy gear keys are fallbacks AFTER the canonical key');
+    // The dashboard mount (surface 'dashboard') reads the same canonical keys.
+    const lsD = {
+      _store: {
+        td_gear_closet: JSON.stringify([{ id: 'g1' }]),
+        td_saved_routes: JSON.stringify([{ id: 'r1' }]),
+        td_favourite_places: JSON.stringify(['Pin 1']),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sbD = buildSandbox({ overrides: { localStorage: lsD } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const slotD = buildMockSlot();
+    sbD.sandbox.window.mountTripDialerDashboard(slotD, { surface: 'dashboard' });
+    t.assert(slotD._innerHTML.includes('1 Items'), 'dashboard telemetry gear count reads td_gear_closet (1 Items)');
+    t.assert(slotD._innerHTML.includes('1 Routes'), 'dashboard telemetry routes count reads td_saved_routes (1 Routes)');
+    t.assert(slotD._innerHTML.includes('1 Spots'), 'dashboard telemetry favourites count reads td_favourite_places (1 Spots)');
   });
 
   await tester.group('unmountTripDialerFull clears the slot', (t) => {

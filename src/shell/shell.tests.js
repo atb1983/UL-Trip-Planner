@@ -2089,6 +2089,53 @@ async function runTests() {
     }
   });
 
+  // ─── 18b. Topbar location badge: coordinate-only home base reads
+  // "My Location" (user request: GPS-detected / raw-coordinate home, e.g.
+  // "38.9840, -3.9306", should show "My Location" or "Home base" instead
+  // of the raw pair in shell.topbar.location). The badge label logic lives
+  // in ChromeMounts helpers (_isCoordLikeName + _topbarT) — run them for
+  // real and pin the source routing so the runtime behavior cannot drift.
+  await tester.group('ChromeMounts: coordinate-only home shows My Location in the topbar badge', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    const sb = buildSandbox({
+      window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
+    });
+    vm.runInContext(combined, sb);
+
+    // (a) The coordinate classifier agrees with the picker: raw pairs are
+    //     coordinate-like, real place names are not.
+    t.assert(typeof sb._isCoordLikeName === 'function', 'ChromeMounts exposes _isCoordLikeName');
+    t.assert(sb._isCoordLikeName('38.9840, -3.9306') === true,
+      'detected coords (38.9840, -3.9306) treated as coordinate-like');
+    t.assert(sb._isCoordLikeName('Madrid') === false, 'place name is NOT coordinate-like');
+    t.assert(sb._isCoordLikeName('Cerro del Turrillo') === false,
+      'mountain name is NOT coordinate-like');
+    t.assert(sb._isCoordLikeName('(no-server-geocoder) 38.9839, -3.9305') === true,
+      'geocoder-fallback marker still detected as coordinate-like');
+
+    // (b) The label helper resolves the localized "My Location" via the
+    //     shell bridge (window.globalT → TD_ATTR_BRIDGE_DICT), falling back
+    //     to the English default.
+    t.assert(typeof sb._topbarT === 'function', 'ChromeMounts exposes _topbarT');
+    sb.window.globalT = function (key) {
+      return key === 'shell.topbar.myLocation' ? 'My Location' : '';
+    };
+    t.assert(sb._topbarT('shell.topbar.myLocation', 'My Location') === 'My Location',
+      '_topbarT resolves shell.topbar.myLocation through the shell bridge');
+
+    // (c) Source routing: the badge label falls to "My Location" when the
+    //     stored name is coordinate-like (both the store-change path and the
+    //     initial render path), and the i18n key exists in the EN + ES dicts.
+    t.assert(/homedLoc\.name && !_isCoordLikeName\(homedLoc\.name\)/.test(chromeSrc),
+      'a real place name wins; a coordinate-like name falls through to the My Location label');
+    t.assert(/loc = _topbarT\('shell\.topbar\.myLocation', 'My Location'\)/.test(chromeSrc),
+      'the coordinate fallback reads the localized My Location label');
+    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/['"]shell\.topbar\.myLocation['"]:\s*'My Location'/.test(i18nSrc)
+      && /['"]shell\.topbar\.myLocation['"]:\s*'Mi ubicación'/.test(i18nSrc),
+      'shell.topbar.myLocation exists in both EN and ES dict sections');
+  });
+
   // ─── 19. D.2 PR-N: Topbar user pill uses real identity + Pro/Dev badges ──
   await tester.group('globalMountTopbar: D.2 PR-N — real identity resolver + avatar img + Pro/Dev pills', (t) => {
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');

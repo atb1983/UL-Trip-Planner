@@ -1582,6 +1582,25 @@ async function runTests() {
     t.assert(/bootInlineMap\(\{[\s\S]*?container: container,/.test(pickerSrc),
       'picker boots its preview into its OWN #map-inline-container (never a hidden panel container)');
 
+    // ── Clear/update → Wikipedia + map preview cleared (user request):
+    // clearing or re-typing the search must immediately clear the stale
+    // Wikipedia info card AND the map preview (both belong to the previous
+    // location). The wiki fetch carries a sequence number so a stale
+    // in-flight summary can never repopulate the card after a clear/update.
+    t.assert(/\/\/ User request: clearing the search clears the stale Wikipedia card\n      \/\/ \+ map preview \(both belong to the previous location\)\.\n      _hideLocationInfo\(\);\n      updateMapPreview\(null, null, null\);/.test(pickerSrc),
+      'clearAll() hides the Wikipedia card and resets the map preview');
+    t.assert(/\/\/ User request: updating the search clears the stale Wikipedia card\n        \/\/ \+ map preview immediately \(they belong to the previous location\n        \/\/ and must not linger while typing a new one\)\.\n        _hideLocationInfo\(\);/.test(pickerSrc),
+      'the input event handler hides the Wikipedia card and resets the map preview on every keystroke');
+    t.assert(/var _wikiReqSeq = 0;/.test(pickerSrc)
+      && /_wikiReqSeq\+\+; \/\/ invalidate any in-flight summary fetch/.test(pickerSrc)
+      && /var seq = \+\+_wikiReqSeq;/.test(pickerSrc)
+      && /if \(seq !== _wikiReqSeq\) return; \/\/ superseded by a newer request\/clear/.test(pickerSrc),
+      'wiki summary fetches are sequence-guarded so a stale response cannot repopulate after clear/update');
+    t.assert(/mapPreview\.classList\.remove\('visible'\);\n        \/\/ Reset the placeholder labels too/.test(pickerSrc)
+      && /if \(mapLabel\) mapLabel\.textContent = '—';/.test(pickerSrc)
+      && /if \(mapCoordsEl\) mapCoordsEl\.textContent = '—';/.test(pickerSrc),
+      'the map preview reset also blanks the stale label + coords placeholders');
+
     // ── Pick-on-map flow (user request): the fullscreen map is a real
     // picker — tap drops the pin, ✓ Confirm accepts it, ✕/Escape cancels,
     // and the map tries the user's live GPS position when no coords exist.
@@ -1909,6 +1928,14 @@ async function runTests() {
       && setLocCss.indexOf('.sl-verify-btn') !== -1
       && setLocCss.indexOf('.sl-verify-btn.verified') !== -1,
       'chip-group headers, per-kind icons, and the verify button are styled in the component CSS');
+    // Footer restyle (user request: "sl-footer the bg is black and just a
+    // rectangle") — the footer is a floating rounded action card (gradient
+    // surface + border + radius + lift shadow), not a flat near-black bar.
+    t.assert(/sl-footer \{[\s\S]*?border-radius: 14px;/.test(setLocCss)
+      && /sl-footer \{[\s\S]*?background:/.test(setLocCss)
+      && /sl-footer \{[\s\S]*?linear-gradient\(180deg, color-mix\(in srgb, var\(--accent/.test(setLocCss)
+      && /sl-footer \{[\s\S]*?box-shadow: 0 -8px 24px rgba\(0,0,0,0\.28\)/.test(setLocCss),
+      'sl-footer is a rounded gradient action card, not a flat black rectangle');
   });
 
   // ─── Set Location status-coords dedup regression ────────────────────
@@ -2636,7 +2663,7 @@ async function runTests() {
   // smc-user-profile shared modal (globalOpenProfileModal); (3) "+ Browse
   // plugins" now routes to Preferences at the Extensions section instead
   // of the never-defined globalOpenPluginManager (silent no-op before).
-  await tester.group('ProfilePanel: Set-Home CTA + old profile modal triggers removed; Browse plugins → Preferences', (t) => {
+  await tester.group('ProfilePanel: Set-Home CTA + old profile modal triggers removed; Browse plugins action removed', (t) => {
     const profileWin = loadPanel('ProfilePanel.mjs', {
       __userIdentity: { displayName: 'Alex Hikes', email: 'alex@example.com', tier: 'pro' },
     });
@@ -2655,13 +2682,15 @@ async function runTests() {
     t.assert(src.indexOf('globalOpenProfileModal') === -1,
       'ProfilePanel no longer calls the removed legacy globalOpenProfileModal');
 
-    // (3) Browse plugins survives and targets Preferences → Extensions.
-    t.assert(html.indexOf('profile-browse-plugins') !== -1,
-      '+ Browse plugins action still rendered');
+    // (3) Browse plugins action removed from the Extensions section header.
+    t.assert(html.indexOf('profile-browse-plugins') === -1,
+      '+ Browse plugins action no longer rendered');
     t.assert(src.indexOf('globalOpenPluginManager') === -1,
       'no reference to the never-defined globalOpenPluginManager');
-    t.assert(src.indexOf("globalOpenPreferencesModal('plugins')") !== -1,
-      'Browse plugins routes through globalOpenPreferencesModal(plugins)');
+    t.assert(src.indexOf('globalOpenPreferencesModal') !== -1,
+      'extension cards route through globalOpenPreferencesModal (Preferences → Extensions)');
+    t.assert(src.indexOf("'profile-browse-plugins'") === -1,
+      'the removed Browse-plugins id is not referenced in source');
 
     // (4) Send Feedback action lives in the Danger Zone and re-opens the
     // shared FEEDBACK & BUG REPORTS dialog that used to live in the removed

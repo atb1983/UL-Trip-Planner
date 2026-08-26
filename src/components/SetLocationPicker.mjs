@@ -889,7 +889,12 @@
       _hideLocationInfo();
     }
 
+    // In-flight Wikipedia summary requests carry a sequence number so a
+    // stale response can never repopulate the card after the user cleared
+    // or re-typed the search (the card must reflect the CURRENT input).
+    var _wikiReqSeq = 0;
     function _hideLocationInfo() {
+      _wikiReqSeq++; // invalidate any in-flight summary fetch
       if (locationInfoEl) locationInfoEl.style.display = 'none';
     }
 
@@ -899,12 +904,14 @@
         _hideLocationInfo();
         return;
       }
+      var seq = ++_wikiReqSeq;
       locationInfoEl.style.display = '';
       locationInfoImg.style.display = 'none';
       locationInfoTitle.textContent = name;
       locationInfoSummary.textContent = 'Loading info…';
       locationInfoLink.href = '#';
       WikiService.getSummary(name).then(function (data) {
+        if (seq !== _wikiReqSeq) return; // superseded by a newer request/clear
         if (!data || !data.summary) {
           _hideLocationInfo();
           return;
@@ -924,6 +931,7 @@
           locationInfoLink.style.display = 'none';
         }
       }).catch(function () {
+        if (seq !== _wikiReqSeq) return; // superseded by a newer request/clear
         _hideLocationInfo();
       });
     }
@@ -943,6 +951,9 @@
       updateValidationRow('', '', '');
       if (applyBtn) applyBtn.disabled = true;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
+      // User request: clearing the search clears the stale Wikipedia card
+      // + map preview (both belong to the previous location).
+      _hideLocationInfo();
       updateMapPreview(null, null, null);
       if (extraEl && revealExtra) extraEl.classList.remove('revealed');
       if (input) input.focus();
@@ -963,6 +974,11 @@
         }
       } else {
         mapPreview.classList.remove('visible');
+        // Reset the placeholder labels too — a cleared/updated search must
+        // not leave the previous location's name/coords stamped in the
+        // hidden preview (user request).
+        if (mapLabel) mapLabel.textContent = '—';
+        if (mapCoordsEl) mapCoordsEl.textContent = '—';
       }
     }
 
@@ -1356,6 +1372,11 @@
         if (applyBtn) applyBtn.disabled = true;
         if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
         if (extraEl && revealExtra) extraEl.classList.remove('revealed');
+        // User request: updating the search clears the stale Wikipedia card
+        // + map preview immediately (they belong to the previous location
+        // and must not linger while typing a new one).
+        _hideLocationInfo();
+        updateMapPreview(null, null, null);
       });
 
       input.addEventListener('keydown', function (e) {

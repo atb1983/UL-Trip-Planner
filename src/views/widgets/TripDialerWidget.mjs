@@ -246,6 +246,14 @@ var TP_CSS = ''
   + '.tp-span-1 .dial-pct-label{font-size:10.5px}'
   + '.tp-span-1 .arc-pip-emoji{font-size:9.5px}'
   + '.tp-span-1 .arc-pip-bar{width:7px}'
+  // Compact (1-Slot) radar telemetry: the default auto-fit/minmax(130px,1fr)
+  // strip forces a 130px minimum per cell, so 4 cells overflow a narrow
+  // 1-slot container and collide (user report). Pin it to a 2×2 grid like
+  // the mockup's .mode-compact .td-telemetry-strip (trip_dialer_v2_mockup).
+  + '.tp-span-1 .td-telemetry-strip{grid-template-columns:1fr 1fr;gap:6px}'
+  + '.tp-span-1 .tele-cell{padding:5px 8px}'
+  + '.tp-span-1 .tele-cell-title{font-size:10px}'
+  + '.tp-span-1 .tele-cell-val{font-size:10.5px}'
   // Header span toggle (user request): switch between 1-slot compact and
   // 2-slot wide. Sits in the header flow before the readiness dial; the
   // dial's margin-left:auto keeps the dial + ⋯ right-justified. Neutralizes
@@ -603,7 +611,7 @@ function daysUntil(iso) {
     // Draft timestamps are local wall-clock values. Normalize consistently
     // with the designer instead of treating date-only values as UTC.
     var text = String(iso);
-    var ms = /^\\d{4}-\\d{2}-\\d{2}$/.test(text)
+    var ms = /^\d{4}-\d{2}-\d{2}$/.test(text)
       ? new Date(text + 'T00:00:00').getTime()
       : Date.parse(text);
     if (isNaN(ms)) return null;
@@ -1105,9 +1113,9 @@ function _elevationContourPath(stops) {
     + ' L' + w + ',' + base + ' L' + w + ',' + h + ' L0,' + h + ' Z';
 }
 
-// Nearest clear departure hour (rain <= 40% or no data at that hour) to the
-// original start hour — the departure-window comparison dialog AND the shift
-// action both resolve the recommendation through this single helper.
+// Nearest clear departure hour (rain up to 40% or no data at that hour) to
+// the original start hour — the departure-window comparison dialog AND the
+// shift action both resolve the recommendation through this single helper.
 function findClearHour(wData, startHour, fallback) {
   if (!wData || !wData.days || !wData.days[0] || !Array.isArray(wData.days[0].hourly)) {
     return { hour: fallback, rain: null };
@@ -1396,7 +1404,7 @@ function buildDashboardSuggestions(locale, draft) {
         'You have a trip draft in progress. Continue planning when you\u2019re ready.'),
       actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actContinuePlanning', '🧭 Continue Planning'), actionId: 'tp-dash-act-draft',
       dismissId: 'tp-dash-dsm-draft', rule: 'draft_in_progress',
-      weight: 50, dashRule: true
+      weight: 50, dashRule: true, pluginId: 'system', action: 'Continue Planning'
     });
     return { sugs: sugs, total: sugs.length };
   }
@@ -1412,7 +1420,7 @@ function buildDashboardSuggestions(locale, draft) {
           'No home location is set. Set your base for weather, sunrise, and trip insights.'),
         actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSetHome', '📍 Set Home'), actionId: 'tp-dash-act-home',
         dismissId: 'tp-dash-dsm-home', rule: 'no_home_location',
-        weight: 100, dashRule: true
+        weight: 100, dashRule: true, pluginId: 'geolocation', action: 'Set Home'
       });
     }
   }
@@ -1428,7 +1436,7 @@ function buildDashboardSuggestions(locale, draft) {
         actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddGear', '🎒 Add Items'), actionId: 'tp-dash-act-gear',
         action2Cls: 'tp-btn-action tp-btn-sec', action2Label: _t(locale, 'dashboard.widget.tripDialerDash.actImportGear', '⬆️ Import'), action2Id: 'tp-dash-act-import',
         dismissId: 'tp-dash-dsm-gear', rule: 'gear_closet_empty',
-        weight: 90, dashRule: true
+        weight: 90, dashRule: true, pluginId: 'gearManager', action: 'Add Items / Import'
       });
     }
   }
@@ -1443,7 +1451,7 @@ function buildDashboardSuggestions(locale, draft) {
           'You have no favourite locations saved. Add places to build your go-to spots.'),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddFavourite', '🌟 Add Favourite'), actionId: 'tp-dash-act-fav',
         dismissId: 'tp-dash-dsm-fav', rule: 'favourites_empty',
-        weight: 88, dashRule: true
+        weight: 88, dashRule: true, pluginId: 'locations', action: 'Add Favourite'
       });
     }
   }
@@ -1458,7 +1466,7 @@ function buildDashboardSuggestions(locale, draft) {
           'No saved routes yet. Save routes to plan future adventures.'),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSaveRoute', '🗺️ Save a Route'), actionId: 'tp-dash-act-routes',
         dismissId: 'tp-dash-dsm-routes', rule: 'no_saved_routes',
-        weight: 85, dashRule: true
+        weight: 85, dashRule: true, pluginId: 'map', action: 'Save a Route'
       });
     }
   }
@@ -1473,7 +1481,7 @@ function buildDashboardSuggestions(locale, draft) {
           'Haven\u2019t checked the travel tips yet? Quick safety & prep advice inside.'),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewTips', '💡 View Tips'), actionId: 'tp-dash-act-tips',
         dismissId: 'tp-dash-dsm-tips', rule: 'tips_not_started',
-        weight: 70, dashRule: true
+        weight: 70, dashRule: true, pluginId: 'tips', action: 'View Tips'
       });
     }
   }
@@ -1489,7 +1497,7 @@ function buildDashboardSuggestions(locale, draft) {
           '{n} achievements unlocked. Check your progress and what\u2019s next.', { n: ach }),
         actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewAchievements', '🏅 View Achievements'), actionId: 'tp-dash-act-ach',
         dismissId: 'tp-dash-dsm-ach', rule: 'achievements_unlocked',
-        weight: 60, dashRule: true
+        weight: 60, dashRule: true, pluginId: 'achievements', action: 'View Achievements'
       });
     }
   }
@@ -1514,7 +1522,7 @@ function buildDashboardSuggestions(locale, draft) {
                 'Full Moon tonight — bright moonlight along the route.'),
           actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSkyOutlook', '🔭 Sky Outlook'), actionId: 'tp-dash-act-celestial',
           dismissId: 'tp-dash-dsm-celestial', rule: 'nearby_celestial_event',
-          weight: 40, dashRule: true
+          weight: 40, dashRule: true, pluginId: 'celestial', action: 'Sky Outlook'
         });
       }
     } catch (_) {}
@@ -1545,7 +1553,7 @@ function buildDashboardSuggestions(locale, draft) {
           { n: off.length, list: listTxt }),
         actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actManagePlugins', '⚙️ Manage Plugins'), actionId: 'tp-dash-act-plugins',
         dismissId: 'tp-dash-dsm-plugins', rule: 'plugins_discover',
-        weight: 30, dashRule: true
+        weight: 30, dashRule: true, pluginId: 'system', action: 'Manage Plugins'
       });
     }
   }
@@ -1563,7 +1571,7 @@ function buildDashboardSuggestions(locale, draft) {
         'Your trip is live — track progress on the Active Trip surface.'),
       actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewActiveTrip', '🎯 View Active Trip'), actionId: 'tp-dash-act-active-trip',
       dismissId: 'tp-dash-dsm-active-trip', rule: 'active_trip_inprogress',
-      weight: 12, dashRule: true
+      weight: 12, dashRule: true, pluginId: 'system', action: 'View Active Trip'
     });
   }
 
@@ -1581,10 +1589,10 @@ function buildDashboardSuggestions(locale, draft) {
       cls: 'tp-sug-succ', icon: '🧭', id: 'tp-dash-sug-ready',
       title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
       html: _t(locale, 'dashboard.widget.tripDialerDash.allSetReady',
-        'Everything\u2019s ready — gear, routes and spots are synced. Plan your next adventure.'),
+        'Everything\u2019s ready. Plan your next adventure.'),
       actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actPlanTrip', '🧭 Plan New Trip'), actionId: 'tp-dash-act-plan-trip',
       dismissId: 'tp-dash-dsm-ready', rule: 'all_set_ready',
-      weight: 10, dashRule: true
+      weight: 10, dashRule: true, pluginId: 'system', action: 'Plan New Trip'
     });
   }
 
@@ -1903,7 +1911,7 @@ function mountTripDialerWidget(slotEl, props) {
         sugs.push(rainSug);
       }
     }
-    // freezing_hazard: temperature <= 0°C
+    // freezing_hazard: temperature at or below 0°C
     if (isPluginEnabled('weather') && !isSuggestionDismissed('freezing_hazard')) {
       var curTemp = (wData && wData.current && typeof wData.current.temp === 'number') ? wData.current.temp : null;
       // Day-min forecast: legacy tempMin field, else the real service's cold
@@ -2926,9 +2934,9 @@ function mountTripDialerWidget(slotEl, props) {
       if (typeof window !== 'undefined' && window.localStorage) {
         var draftKey = (typeof window !== 'undefined' && window.AT_DRAFT_KEY) ? window.AT_DRAFT_KEY : 'td_shell_designer_draft';
         var r = window.localStorage.getItem(draftKey);
-        var dObj = r ? JSON.parse(r) : {};          dObj.startDate = nowIso;
-          dObj.startTime = timeStr;
-          dObj.startSource = 'now';
+        var dObj = r ? JSON.parse(r) : {};
+        dObj.startDate = nowIso;
+        dObj.startTime = timeStr;
         dObj.startSource = 'now';
         window.localStorage.setItem(draftKey, JSON.stringify(dObj));
         // Keep both keys in sync if alternate key used
@@ -3573,6 +3581,7 @@ function unmountTripDialerWidget(slotEl) {
 }
 
 if (typeof window !== 'undefined') {
+  window.buildTripDialerDashboardSuggestions = buildDashboardSuggestions;
   window.mountTripDialerWidget = mountTripDialerWidget;
   window.refreshTripDialerWidget = refreshTripDialerWidget;
   window.unmountTripDialerWidget = unmountTripDialerWidget;

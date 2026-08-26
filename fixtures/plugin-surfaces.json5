@@ -105,14 +105,10 @@
         // Trip Score moved to the `insights` plugin below (user request
         // 2026-08): the score derives from the same advisories as Trip
         // Insights & Warnings, so its AT slot lives under that owner.
-        // Trip Dialer surfaces on BOTH the dashboard focus section
-        // (slot-trip-dialer — user request 2026-08: "see the trip dialer on
-        // the dashboard as well") AND the Active Trip canvas
-        // (slot-trip-dialer-at, mounted via the AT profiles; the
-        // TripDialerFull inspector panel handles the pre-trip checklist +
-        // packing summary). The dashboard slot is the primary surface; the
-        // `-at` alias stays for the AT canvas + gallery per-surface switch.
-        { slot: 'slot-trip-dialer',   span: 1, tint: 'slate',  label: 'Trip Dialer', focus: ['active', 'returning'] },
+        // Trip Dialer moved to its own `tripDialer` plugin below (user
+        // request 2026-08: wrap the Trip Dialer as a basic toggleable
+        // plugin). Its dashboard + Active-Trip surfaces now gate on the
+        // tripDialer toggle instead of the always-on system plugin.
         // Trip Insights & Warnings is owned by the `insights` plugin below
         // (user request 2026-08): the widget + AT-25 panel + rail tab all
         // gate on the insights toggle. When the plugin is off the widget
@@ -123,7 +119,6 @@
         // Active-Trip-only widgets surfaced in the gallery for per-surface
         // visibility (2026-08): these mount on the AT canvas via their
         // slot-*-at slots; the gallery card's Dashboard switch shows n/a.
-        { slot: 'slot-trip-dialer-at', span: 1, tint: 'slate',  label: 'Trip Dialer', focus: ['active'] },
         { slot: 'slot-debrief-at',   span: 1, tint: 'slate-dark', label: 'Trip Debrief',     focus: ['active'] },
         { slot: 'slot-timer-at',     span: 1, tint: 'slate',  label: 'Timer',            focus: ['active'] },
         { slot: 'slot-today-at',     span: 1, tint: 'slate-light',  label: 'Today',            focus: ['active'] },
@@ -192,6 +187,46 @@
     surfaces: {
       sidebar: [],
       widget: [],
+      active: [],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+    notifications: [],
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 🤖 TRIP DIALER (BASIC)
+  // ══════════════════════════════════════════════════════════════════════
+  // Standalone basic plugin (user request 2026-08): the Trip Dialer was
+  // wrapped as its own toggleable plugin instead of riding the always-on
+  // `system` plugin. Its dashboard focus slot (slot-trip-dialer) and the
+  // Active-Trip canvas alias (slot-trip-dialer-at) both gate on this single
+  // toggle. The TripDialerFull inspector panel (pre-trip checklist +
+  // packing summary) opens from the widget's expand, so it inherits the
+  // same gate via the WidgetRegistry meta pluginId below.
+
+  {
+    id: 'tripDialer',
+    tier: 'basic',
+    category: 'Planning Utilities',
+    label: 'Trip Dialer',
+    shortLabel: 'Trip Dialer',
+    color: 'slate-light',
+    icon: '🤖',
+    desc: 'Adaptive mission control, proactive trail suggestions, and departure readiness radar.',
+    isCard: true,
+    location: 'plugin',
+    surfaces: {
+      sidebar: [],
+      widget: [
+        // Dashboard focus slot (user request 2026-08: "see the trip dialer
+        // on the dashboard as well") — the primary surface.
+        { slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['active', 'returning'] },
+        // Active-Trip canvas alias (mounted via the AT profiles; the
+        // gallery card's per-surface switch uses this slot for visibility).
+        { slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['active'] },
+      ],
       active: [],
       designer: [],
       inspector: [],

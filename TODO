@@ -1,46 +1,14 @@
 
-
-- feature detect if OFFLINE. show a modal dialog  with a retry utton or soemthing as currently we cannot run or play with  app if it´s offline
-
-
-
-trip designer, when I tap on id="td-env-pill-depart" or id="td-env-pill-arrive" it doesn´t work it shoould let me apply those  as we do when we click on Fix 
+- when singing up . I set a username i.e. alex, email atb1983@gmail.com. but it seems that teh username is not saved. it shows email as username
+- also the username concept is a big confusing, what about if we just use profile name? instead? so we don´t ahave username+profile name. let´s have just 1.
 
 
-
-&#129470;Coordinates accepted
-
-- sl-footer the bg is black . and just a rectangle
-
-------
+- Trail Tips there are some trail tips that only shos teh icon and title withou description
 
 
-Set location  if setting home base and detecting the coordinates. i.e. 38.9840, -3.9306 . it would be better to show just My Location or Home base here: "shell.topbar.location
+- when strom weather conditions, change the icon, the ucrrent one is not great 
+<span class="fc-hero-ico" aria-hidden="true" data-bind="fc-hero-emoji"><svg width="38" height="38" class="fc-svg-ico" style="display:inline-block;vertical-align:middle;border-radius:4px;flex-shrink:0;" role="img" aria-label="Thunderstorm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-th-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"></stop><stop offset="100%" stop-color="#0f172a"></stop></linearGradient><linearGradient id="w-th-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#334155"></stop><stop offset="100%" stop-color="#0f172a"></stop></linearGradient><linearGradient id="w-th-bolt" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"></stop><stop offset="100%" stop-color="#f59e0b"></stop></linearGradient><filter id="w-th-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"></feDropShadow></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-th-bg)"></rect><g id="weather-thunder" filter="url(#w-th-sh)"><path d="M150 270 C100 270 70 230 70 185 C70 145 110 120 150 120 C170 75 230 55 290 55 C360 55 410 100 410 155 C445 160 470 190 470 230 C470 270 435 270 390 270 Z" fill="url(#w-th-cld)"></path><polygon points="270,230 190,340 255,340 220,460 330,310 265,310" fill="url(#w-th-bolt)"></polygon><line x1="130" y1="320" x2="110" y2="380" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"></line><line x1="390" y1="320" x2="370" y2="380" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"></line></g></svg></span>
+
+- rename missiontips widget to trailTripswidget. is there a json with the available tips?  can we tailor them to the active trip´s conditions? i.e. activity, duration if overnight etc . so we don´t show non relevant tips.
 
 
-
-Conditions
-
-
-- <button type="button" class="ic ic-muted td-env-date-btn" move 
-- td-env-weather-grid" if multi day every value hould be a range
--  Rain 0 mm . it is better to use rain probability
-- create a card with <div class="td-env-sun-head"> and move it outside conditions
-
-- move td-env-loc-tag away from the header and put it blow teh td-env-fresh-dot
--td-env-loc-row-inner let´s have just a horizontal scrollable row with location ´chips´ or pills. it should match the order of Start -> way points -> destination.
-- td-env-actions move them below td-env-wx-tiles
-
-
-<div class="td-env-status-row">
-        <span class="td-env-fresh-dot" aria-hidden="true"></span>
-        <span class="td-env-fresh-text" data-bind="env-fresh-text">Demo forecast · 40.4564, -3.6463 · Updated just now</span>
-
- 
-
-
-        <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast" hidden="">↻</button>
-      </div>
-
-
-    

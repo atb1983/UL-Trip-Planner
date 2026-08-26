@@ -122,9 +122,9 @@ Defaults: plugins are **enabled unless explicitly disabled**
 condensed Widgets panel via `WidgetPanel.mjs`). Each entry:
 
 ```js
-{ id: 'slot-trip-dialer', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1',
-  category: 'planning', type: 'grid', pluginId: 'system',
-  desc: 'Pre-trip checklist, packing summary, and route overview.' }
+{ id: 'slot-trip-dialer', label: 'Trip Dialer', icon: '🤖', accent: '#64748b',
+  category: 'planning', type: 'grid', pluginId: 'tripDialer',
+  desc: 'Pre-trip checklist and departure readiness — the dashboard focus slot.' }
 ```
 
 | Field | Meaning | Rule |
@@ -191,10 +191,13 @@ Consequences that matter day-to-day:
 7. **Tests** — widget tests + a regression assertion in the appropriate suite.
 
 **If the widget should always be on** (no toggle), declare it on the `system`
-plugin (like `slot-trip-dialer`, `slot-support`) — do not invent a plugin id
+plugin (like `slot-support`, `slot-notes`) — do not invent a plugin id
 that doesn't exist in the catalog. Trip Score is NOT system-owned: it derives
 from the same advisories as Trip Insights & Warnings, so it gates on the
-`insights` plugin (2026-08 user request).
+`insights` plugin (2026-08 user request). The Trip Dialer is also NOT
+system-owned anymore: it is its own `tripDialer` basic plugin (2026-08 user
+request), so both `slot-trip-dialer` and `slot-trip-dialer-at` gate on the
+single `tripDialer` toggle.
 
 ---
 
@@ -270,8 +273,23 @@ plugin requires updating both sources — the audit will tell you which.
 
 | Widget | Was | Now (authority) |
 |---|---|---|
-| `slot-trip-dialer` (Trip Prep) | `tripDialer` ❌ | `system` |
+| `slot-trip-dialer` (Trip Prep) | `tripDialer` ❌ | `system` (2026-08-26: re-wrapped as its own `tripDialer` basic plugin — see below) |
 | `slot-support` (Support the App) | `donate` ❌ | `system` |
+
+**Wrapped 2026-08-26** (the Trip Dialer became its own toggleable plugin):
+
+| Widget | Was | Now (authority) |
+|---|---|---|
+| `slot-trip-dialer` (Trip Dialer dashboard) | `system` | `tripDialer` (basic) |
+| `slot-trip-dialer-at` (Trip Dialer Active Trip) | `system` | `tripDialer` (basic) |
+
+The `tripDialer` plugin is tier `basic`, location `plugin`, with both widget
+surfaces declared on it (single toggle gates dashboard + Active Trip). The
+registry meta (`WidgetCatalogue.mjs`), gallery catalogue
+(`widget-catalogue.mjs`), `DashboardView.mjs` static maps, and the
+`ActiveTripView.mjs` `atSlotPluginHidden` gate all reference `tripDialer`
+instead of `system`. Its widget tint moved `slate` → `slate-light` because
+`system` already owns the distinct `slate` color.
 
 Same class in **`src/views/widgets/WidgetCatalogue.mjs`** (the `WidgetRegistry`
 metas that drive the mount-side `_pluginUnavailable` gate — a stale id here hid

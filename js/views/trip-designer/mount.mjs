@@ -711,6 +711,26 @@ if (typeof window !== 'undefined') {
       if (oldCard && oldCard.parentNode) oldCard.parentNode.replaceChild(card, oldCard);
       else slotEl.appendChild(card);
 
+      // Standalone sun-path card (user request: the sunrise/sunset/daylight
+      // card moved OUT of the Conditions card into its own inspector card).
+      // Mount it as the Conditions card's sibling; the render pipeline
+      // resolves it via the card's parent (the slot), so both surfaces keep
+      // the sun times working. Re-mounts replace the old sun card instead
+      // of stacking duplicates.
+      var oldSun = slotEl.querySelector('.td-canvas-sun-card, #td-env-sun-card');
+      var sunCard = null;
+      try {
+        if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+          var sunHost = document.createElement('div');
+          sunHost.innerHTML = SUN_PREVIEW_TEMPLATE;
+          sunCard = sunHost.firstElementChild;
+        }
+      } catch (_) { /* fall through — card renders without the sun block */ }
+      if (sunCard) {
+        if (oldSun && oldSun.parentNode) oldSun.parentNode.removeChild(oldSun);
+        card.parentNode.insertBefore(sunCard, card.nextSibling);
+      }
+
       // Full render pipeline — the same card-parameterized seam the
       // designer uses; renders sun, weather, freshness, best times, risks.
       var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;

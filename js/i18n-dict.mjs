@@ -791,6 +791,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.modeWifi': 'WiFi only',
     'shell.network.configure': 'Configure network',
     'shell.network.lastError': 'Last error',
+    // Shell topbar — home-base badge label when the stored home has no real
+    // place name (GPS-detected / raw coordinates): show 'My Location' instead
+    // of the raw lat/lon pair (user request).
+    'shell.topbar.myLocation': 'My Location',
+    // Shell offline gate — retry modal (src/shell/chrome/OfflineGate.mjs)
+    'shell.offline.title': "You're offline",
+    'shell.offline.message': 'Trip Dialed needs a connection to save and sync your trips. Your data stays safe on this device — reconnect and try again.',
+    'shell.offline.retry': '↻ Retry',
+    'shell.offline.dismiss': 'Continue offline',
+    'shell.offline.stillOffline': 'Still offline — check your connection and try again.',
     'widget.supportFull.rowFree': 'Free forever',
     'widget.supportFull.rowFreeSub': 'No ads, no paywall, no tracking.',
     'widget.supportFull.rowHikers': 'Built by hikers',
@@ -1297,6 +1307,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.profile.exportFailed': 'Export failed',
     'panel.profile.deleted': 'Account deletion requested',
     'panel.profile.avatarUrl': 'Avatar URL',
+    'panel.profile.upgradePro': 'Upgrade to Pro',
+    'panel.profile.pwUpdateFailed': 'Could not update password',
+    'panel.profile.pwUnavailable': 'Password change is unavailable right now',
 
 
     // Phase 173 PR-N — Map panel i18n keys (en)
@@ -2274,6 +2287,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.modeWifi': 'Solo WiFi',
     'shell.network.configure': 'Configurar red',
     'shell.network.lastError': 'Último error',
+    // Shell topbar — home-base badge label when the stored home has no real
+    // place name (GPS-detected / raw coordinates): 'Mi ubicación' instead of
+    // the raw lat/lon pair.
+    'shell.topbar.myLocation': 'Mi ubicación',
+    // Shell offline gate — retry modal (src/shell/chrome/OfflineGate.mjs)
+    'shell.offline.title': 'Sin conexión',
+    'shell.offline.message': 'Trip Dialed necesita conexión para guardar y sincronizar tus viajes. Tus datos están a salvo en este dispositivo: reconéctate e inténtalo de nuevo.',
+    'shell.offline.retry': '↻ Reintentar',
+    'shell.offline.dismiss': 'Continuar sin conexión',
+    'shell.offline.stillOffline': 'Sigues sin conexión: comprueba tu conexión e inténtalo de nuevo.',
     'widget.supportFull.rowFree': 'Gratis para siempre',
     'widget.supportFull.rowFreeSub': 'Sin anuncios, sin muros de pago, sin rastreo.',
     'widget.supportFull.rowHikers': 'Hecho por senderistas',
@@ -2779,6 +2802,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.profile.exportFailed': 'Error al exportar',
     'panel.profile.deleted': 'Solicitud de eliminación de cuenta enviada',
     'panel.profile.avatarUrl': 'URL del Avatar',
+    'panel.profile.upgradePro': 'Actualizar a Pro',
+    'panel.profile.pwUpdateFailed': 'No se pudo actualizar la contraseña',
+    'panel.profile.pwUnavailable': 'El cambio de contraseña no está disponible ahora',
 
 
     // Phase 173 PR-N — Map panel i18n keys (es)

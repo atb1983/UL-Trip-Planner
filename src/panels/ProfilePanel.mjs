@@ -149,7 +149,15 @@
       }
       // Sync topbar pill with updated avatar/name
       if (typeof window.globalRefreshTopbarData === 'function') {
-        try { window.globalRefreshTopbarData(); } catch (_) { }
+        try {
+          window.globalRefreshTopbarData({
+            user: {
+              name: data.name,
+              email: data.email,
+              avatarUrl: data.avatarUrl || ''
+            }
+          });
+        } catch (_) { }
       }
     } catch (_) { }
   }
@@ -249,10 +257,12 @@
       + '<div class="prof-stat-item"><span class="prof-stat-val">' + p.totalKm + '</span><span class="prof-stat-lbl">' + _t('panel.profile.km', 'Total km') + '</span></div>'
       + '<div class="prof-stat-item"><span class="prof-stat-val">' + Math.round(p.elevationGain / 1000) + 'k</span><span class="prof-stat-lbl">' + _t('panel.profile.elev', 'Elev m') + '</span></div>'
       + '</div>'
+      + (p.bio ? '<div class="prof-bio">' + _esc(p.bio) + '</div>' : '')
       + '</div>'
       + '<div class="prof-actions">'
       + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-edit-btn" type="button">✏️ ' + _t('panel.profile.edit', 'Edit profile') + '</button>'
-      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-signout-btn" type="button">🚪 ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
+      + (p.isPro ? '' : '<button class="prof-form-btn prof-form-btn--primary" id="profile-upgrade-btn" type="button">👑 ' + _t('panel.profile.upgradePro', 'Upgrade to Pro') + '</button>')
+      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-signout-btn" type="button">🚪 ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -277,7 +287,6 @@
     html += '<div class="prof-section prof-section--extensions">'
       + '<div class="prof-section-h">'
       + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔌</span>' + _t('panel.profile.plugins', 'Extensions') + '</div>'
-      + '<span class="prof-section-action" id="profile-browse-plugins" role="button" tabindex="0">' + _t('panel.profile.browsePlugins', '+ Browse plugins') + '</span>'
       + '</div>'
       + '<div class="prof-plugins-grid">';
     // Read real plugin data via the canonical catalog (it excludes
@@ -291,8 +300,6 @@
         : []);
     var _enabledCount = 0;
     var _totalPlugins = 0;
-    var _renderedCards = 0;
-    var _MAX_CARDS = 8;
     for (var pi = 0; pi < _pluginList.length; pi++) {
       var pl = _pluginList[pi];
       if (!pl || pl.tier === 'system' || pl.id === 'statusBar' || pl.id === 'ultralight') continue;
@@ -302,22 +309,15 @@
       // Gate Pro plugins by user tier
       if (pl.tier === 'pro' && !p.isPro) plEnabled = false;
       if (plEnabled) _enabledCount++;
-      // Render first _MAX_CARDS as cards, rest as overflow count
-      if (_renderedCards < _MAX_CARDS) {
-        _renderedCards++;
-        html += '<div class="prof-plugin-card">'
-          + '<div class="prof-plugin-icon" aria-hidden="true">' + (pl.icon || '🔌') + '</div>'
-          + '<div class="prof-plugin-name">' + _esc(pl.label || pl.id) + '</div>'
-          + '<div class="prof-plugin-status' + (plEnabled ? '' : ' prof-plugin-status--off') + '">'
-          + (plEnabled ? _t('panel.profile.connected', 'On') : _t('panel.profile.notConnected', 'Off'))
-          + '</div>'
-          + '</div>';
-      }
-    }
-    if (_totalPlugins > _renderedCards) {
-      html += '<div class="prof-plugin-card prof-plugin-card--more">'
-        + '<div class="prof-plugin-icon" aria-hidden="true">+</div>'
-        + '<div class="prof-plugin-name">' + (_totalPlugins - _renderedCards) + ' ' + _t('panel.profile.more', 'more') + '</div>'
+      // Render every plugin as a card; the grid scrolls horizontally instead
+      // of collapsing the remainder into a "+ N more" tile. Cards are
+      // interactive — they open Preferences → Extensions.
+      html += '<div class="prof-plugin-card" role="button" tabindex="0" aria-label="' + _esc((pl.label || pl.id) + ' — ' + _t('panel.profile.plugins', 'Extensions')) + '">'
+        + '<div class="prof-plugin-icon" aria-hidden="true">' + (pl.icon || '🔌') + '</div>'
+        + '<div class="prof-plugin-name">' + _esc(pl.label || pl.id) + '</div>'
+        + '<div class="prof-plugin-status' + (plEnabled ? '' : ' prof-plugin-status--off') + '">'
+        + (plEnabled ? _t('panel.profile.connected', 'On') : _t('panel.profile.notConnected', 'Off'))
+        + '</div>'
         + '</div>';
     }
     if (_totalPlugins === 0) {
@@ -583,35 +583,23 @@
     var signoutBtn = slotEl.querySelector('#profile-signout-btn');
     if (signoutBtn) signoutBtn.addEventListener('click', _signOut);
 
-    // Browse plugins → opens Preferences at the Extensions section (the
-    // canonical plugin-manager surface). The old plugin-manager seam never
-    // existed — this action was a silent no-op before.
-    // The legacy profile shared modal is also REMOVED, so the Account
-    // section has no Manage action anymore (the fields are inline and the
-    // canonical profile surface is this panel).
-    var browsePlugins = slotEl.querySelector('#profile-browse-plugins');
-    if (browsePlugins) {
-      function _onBrowse() {
+    // Upgrade to Pro (Basic users only) — uses the canonical in-app upsell
+    // action, then re-renders the panel so the PRO badge replaces the CTA.
+    var upgradeBtn = slotEl.querySelector('#profile-upgrade-btn');
+    if (upgradeBtn) {
+      upgradeBtn.addEventListener('click', function () {
         try {
-          if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-            window.globalOpenPreferencesModal('plugins');
-            return;
-          }
-          if (typeof window !== 'undefined' && window.globalRightInspector &&
-            typeof window.globalRightInspector.mountPanel === 'function') {
-            window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
-            return;
-          }
-          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel('preferences');
+          if (typeof window.__phase141DoUpsell === 'function') {
+            window.__phase141DoUpsell('profile');
+            mount(slotEl, props);
           }
         } catch (_) { /* best-effort */ }
-      }
-      browsePlugins.addEventListener('click', _onBrowse);
-      browsePlugins.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _onBrowse(); }
       });
     }
+
+    // The legacy profile shared modal is REMOVED, so the Account
+    // section has no Manage action anymore (the fields are inline and the
+    // canonical profile surface is this panel).
 
     // Change password via right inspector subpanel
     function _openChangePasswordPanel() {
@@ -646,24 +634,53 @@
               var newPw = (document.getElementById('prof-pw-new') || {}).value || '';
               var conf = (document.getElementById('prof-pw-confirm') || {}).value || '';
               var errEl = document.getElementById('prof-pw-error');
+              function _showErr(msg) {
+                if (errEl) { errEl.textContent = '⚠️ ' + msg; errEl.style.display = 'block'; }
+              }
+              if (errEl) errEl.style.display = 'none';
               if (!curr) {
-                if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.currPwReq', 'Current password is required'); errEl.style.display = 'block'; }
+                _showErr(_t('panel.profile.currPwReq', 'Current password is required'));
                 return;
               }
               if (newPw.length < 6) {
-                if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.pwMinLength', 'New password must be at least 6 characters'); errEl.style.display = 'block'; }
+                _showErr(_t('panel.profile.pwMinLength', 'New password must be at least 6 characters'));
                 return;
               }
               if (newPw !== conf) {
-                if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.pwMismatch', 'Passwords do not match'); errEl.style.display = 'block'; }
+                _showErr(_t('panel.profile.pwMismatch', 'Passwords do not match'));
                 return;
               }
               saveBtn.disabled = true;
               saveBtn.textContent = '🔒 ' + _t('panel.profile.updating', 'Updating…');
-              _closeSubPanel();
-              if (typeof window.globalShowToast === 'function') {
-                window.globalShowToast('✅ ' + _t('panel.profile.pwUpdated', 'Password updated successfully'), 'success');
+              function _restore() {
+                saveBtn.disabled = false;
+                saveBtn.textContent = '🔒 ' + _t('panel.profile.updatePassword', 'Update Password');
               }
+              // Real change-password request (POST /api/auth/change-password,
+              // CSRF + session-protected via the canonical API service).
+              var reqFn = (typeof window.API !== 'undefined' && window.API && typeof window.API.apiRequest === 'function')
+                ? function (body) { return window.API.apiRequest('/auth/change-password', 'POST', body); }
+                : (typeof window.globalChangePassword === 'function'
+                  ? function (body) { return window.globalChangePassword(body); }
+                  : null);
+              if (!reqFn) {
+                _restore();
+                _showErr(_t('panel.profile.pwUnavailable', 'Password change is unavailable right now'));
+                return;
+              }
+              Promise.resolve()
+                .then(function () { return reqFn({ oldPassword: curr, newPassword: newPw }); })
+                .then(function () {
+                  _closeSubPanel();
+                  if (typeof window.globalShowToast === 'function') {
+                    window.globalShowToast('✅ ' + _t('panel.profile.pwUpdated', 'Password updated successfully'), 'success');
+                  }
+                })
+                .catch(function (err) {
+                  _restore();
+                  var msg = (err && err.message) ? err.message : _t('panel.profile.pwUpdateFailed', 'Could not update password');
+                  _showErr(msg);
+                });
             });
           }
         }, 60);
@@ -757,6 +774,34 @@
     // Contact subpanel directly, so the setup shortcut lands on the form.
     if (props && props.section === 'emergency') {
       setTimeout(function () { _openEmergencyPanel(); }, 0);
+    }
+
+    // Extension cards open Preferences → Extensions (interactive grid).
+    var pluginsGrid = slotEl.querySelector('.prof-plugins-grid');
+    if (pluginsGrid) {
+      function _openPluginsPrefs() {
+        try {
+          if (typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal('plugins');
+            return;
+          }
+        } catch (_) { /* fall through */ }
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('⚠️ ' + _t('panel.profile.editUnavailable', 'Edit panel unavailable'), 'error');
+        }
+      }
+      function _cardFromEvent(ev) {
+        return ev.target && ev.target.closest ? ev.target.closest('.prof-plugin-card') : null;
+      }
+      pluginsGrid.addEventListener('click', function (ev) {
+        if (_cardFromEvent(ev)) _openPluginsPrefs();
+      });
+      pluginsGrid.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          var card = _cardFromEvent(ev);
+          if (card) { ev.preventDefault(); _openPluginsPrefs(); }
+        }
+      });
     }
 
     // Export data — real JSON download

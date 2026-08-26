@@ -89,6 +89,19 @@
     max-width: 420px;
     position: relative;
   }
+  /* Standalone sun-path card (user request: sunrise/sunset/daylight moved
+     out of the Conditions card into its own inspector card). Same column
+     width as the Conditions card so the siblings line up in the inspector
+     side. */
+  .td-canvas-sun-card {
+    max-width: 420px;
+    position: relative;
+  }
+  @media (max-width: 1180px) {
+    .td-canvas-sun-card {
+      max-width: 100%;
+    }
+  }
   /* Top accent hairline (visual garnish) — the mockup's signature detail,
      a thin gradient line across the card top in the accent color. */
   .td-canvas-env-card::before {
@@ -116,32 +129,14 @@
   }
 
   /* ── Sun path card (user request: sunrise + sunset + daylight left in
-     one visual row) ─────────────────────────────────────────────────── */
-  .td-env-sun-card {
-    margin-top: 6px;
-    padding: 8px 10px 7px;
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.05);
-  }
-  .td-env-sun-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 2px;
-  }
-  .td-env-sun-lbl {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--td-text-tertiary, #64748b);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-  }
-  .td-env-sun-lbl .td-env-icon { font-size: 13px; }
+     one visual row). Now its OWN inspector card — the root carries
+     .td-insp-card chrome via SUN_PREVIEW_TEMPLATE (td-insp-card
+     td-canvas-sun-card), so the old inline .td-env-sun-card box styling
+     is gone with the move. Inner blocks below style the standalone card. */
+  /* Sun-path card header (canonical .td-insp-head pattern — the head is
+     the collapse toggle, see .td-canvas-sun-card rules below). The
+     daylight value + sub-line sit in the header so they stay visible when
+     the arc/times body is collapsed. */
   .td-env-sun-val-col {
     display: flex;
     flex-direction: column;
@@ -443,8 +438,61 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    /* User request: the forecast-location picker is a horizontal
+       scrollable row of chips/pills instead of a dropdown — long labels
+       (names + coords) scroll sideways instead of wrapping. */
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
   }
+  .td-env-loc-row-inner::-webkit-scrollbar { display: none; }
   .td-env-loc-row-inner[hidden] { display: none; }
+  /* Location chips (user request): route-order pills — Start → waypoints →
+     Destination — replacing the old dropdown. Tap to switch the forecast
+     location; the active chip carries the accent tint. */
+  .td-env-loc-chips {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .td-env-loc-chips[hidden] { display: none; }
+  .td-env-loc-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--td-text-secondary, #94a3b8);
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    /* width: auto + margin: 0 — neutralize the legacy unscoped
+       `_forms.css` `button { width: 100%; margin-top: 25px }` leak so
+       each chip hugs its own label instead of stretching full-width. */
+    width: auto;
+    margin: 0;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .td-env-loc-chip:hover {
+    background: rgba(255,255,255,0.09);
+    border-color: rgba(255,255,255,0.2);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-env-loc-chip.active {
+    color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+  }
+  .td-env-loc-chip:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 1px;
+  }
   .td-env-loc-lbl {
     display: inline-flex;
     align-items: center;
@@ -474,6 +522,24 @@
   .td-env-stale-badge[hidden] { display: none; }
 
   /* ── v2: Day selector strip ───────────────────────────────── */
+  /* Day-row wrapper (user request): the date label button moved from the
+     card header into the row beside the day chips. The whole row hides
+     for single-day trips (toggled by tdEnvRenderDayStrip). */
+  .td-env-day-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .td-env-day-row[hidden] { display: none; }
+  /* Inside the day-row the strip sits inline next to the date button — no
+     extra top margin (the strip's standalone 8px margin is for the old
+     header placement). */
+  .td-env-day-row .td-env-day-strip {
+    margin-top: 0;
+    flex: 1;
+    min-width: 0;
+  }
   .td-env-day-strip {
     display: flex;
     gap: 4px;
@@ -522,46 +588,10 @@
     font-weight: 800;
   }
 
-  /* ── v2: Forecast-location dropdown (inside the merged freshness +
-     location bar above) ─────────────────────────────────────── */
-  .td-env-loc-select {
-    flex: 1;
-    min-width: 0;
-    appearance: none;
-    -webkit-appearance: none;
-    /* Neutralize the legacy unscoped `_forms.css`
-       `input, select, button { width: 100%; padding: 20px; border-radius:
-       10px; background: #1a1a1a; font-size: 20px; margin-top: 10px;
-       box-sizing: border-box }` leak so the select hugs its row instead
-       of stretching and pushing the loc row down (AGENTS.md §5.4; same
-       convention as .td-env-refresh / .tdist-cancel). The global
-       `select { height: 48px; line-height: 48px }` reskin rule
-       (_overrides.css / Styles.html) is also neutralized here — without
-       it the dropdown keeps a 48px box with the text pushed to the
-       bottom (AGENTS.md §5.2 vertical centering). */
-    width: 100%;
-    padding: 4px 22px 4px 8px;
-    margin: 0;
-    border-radius: 7px;
-    background: rgba(255,255,255,0.04);
-    font-size: 9.5px;
-    font-weight: 700;
-    line-height: normal;
-    height: auto;
-    box-sizing: border-box;
-    border: 1px solid rgba(255,255,255,0.10);
-    color: var(--td-text-primary, #f8fafc);
-    font-family: inherit;
-    cursor: pointer;
-    outline: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2394a3b8'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 6px center;
-  }
-  .td-env-loc-select[hidden] { display: none; }
-  .td-env-loc-select:focus-visible {
-    border-color: rgba(6,182,212,0.5);
-  }
+  /* ── v2: Forecast-location chips (inside the merged freshness +
+     location bar above) — the retired .td-env-loc-select dropdown CSS is
+     gone with the element (user request: the picker is now a horizontal
+     scrollable row of chips; see .td-env-loc-chips/.td-env-loc-chip). */
   .td-env-refresh {
     display: inline-flex;
     align-items: center;
@@ -607,6 +637,9 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
+    /* Breathing room below the weather tiles (user request: the pills
+       sat flush against the grid). */
+    margin-top: 6px;
   }
   .td-env-actions[hidden] { display: none; }
   .td-env-pill {
@@ -735,6 +768,17 @@
     background-clip: text;
     -webkit-text-fill-color: transparent;
   }
+  /* Temperature color grading (user request: the banner temp was never
+     color-graded). When the renderer sets data-grad="temp" the gradient
+     fill is replaced by a flat value color (--gx) — cold = blue, mild =
+     green, warm = amber, hot = red, matching the tile grading language. */
+  .td-env-wx-temp[data-grad] {
+    background: none;
+    -webkit-background-clip: initial;
+    background-clip: initial;
+    -webkit-text-fill-color: currentColor;
+    color: var(--gx, #67e8f9);
+  }
   .td-env-wx-feel {
     font-size: 9px;
     font-weight: 700;
@@ -762,19 +806,6 @@
     color: var(--td-text-secondary, #cbd5e1);
     overflow-wrap: break-word;
   }
-  .td-env-wx-range {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9px;
-    font-weight: 600;
-    color: var(--td-text-tertiary, #94a3b8);
-    letter-spacing: -0.1px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-  }
-  .td-env-wx-range[hidden] { display: none; }
-
   /* ── Location tag + waypoint strip (user requirement) ──────────────
      The header pill names the forecast location when it is not the home
      origin (🏔️ Destination / ⛰️ Camp 2); the body strip shows each stop
@@ -1055,20 +1086,62 @@
     display: none;
   }
 
-  /* Header date label is a tappable button: tapping it reveals/glows the
-     day selector strip (multi-day trips). The `.td-insp-head .ic` chip
-     styles give it the pill look; the legacy unscoped `_forms.css`
-     `button { width: 100% }` + `margin-top` leaks are neutralized here so
-     it hugs its label in the header row. */
+  /* Sun-path card toggle (collapse/expand) — same canonical pattern as
+     the Conditions card: the .td-insp-head is the role=button toggle
+     (wired by the sun renderer), .collapsed hides the arc + times body
+     and rotates the chevron. The daylight VALUE stays in the header, so
+     a collapsed card still reads "Daylight left 8h 32m". */
+  .td-canvas-sun-card .td-env-sun-toggle {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .td-canvas-sun-card .td-env-sun-toggle:hover .td-sec-chevron {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+  }
+  .td-canvas-sun-card .td-env-sun-toggle:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  .td-canvas-sun-card.collapsed .td-sec-chevron {
+    transform: rotate(-90deg);
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-canvas-sun-card.collapsed .td-env-sun-body {
+    display: none;
+  }
+
+  /* Date label (moved into the day-row next to the day chips — user
+     request): a tappable pill that shows the PREVIEW day for multi-day
+     trips. The legacy unscoped `_forms.css` `button { width: 100% }` +
+     `margin-top` leaks are neutralized here so it hugs its label in the
+     row. */
   .td-env-date-btn {
+    /* Full restyle (user request: "td-env-date-label css is broken") —
+       the legacy unscoped `_forms.css` leaks hit every button with
+       `padding: 20px; font-size: 20px; background: var(--accent);
+       border: 1px solid var(--border)` and the old rule only neutralized
+       width/margin, leaving a giant accent blob. Style the label as a
+       compact pill matching the day chips. */
     width: auto;
     margin: 0;
+    padding: 2px 8px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary, #94a3b8);
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 9999px;
     cursor: pointer;
     font-family: inherit;
-    transition: border-color 0.15s ease, color 0.15s ease;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
   }
   .td-env-date-btn:hover {
     border-color: rgba(6,182,212,0.45);
+    background: rgba(255,255,255,0.09);
     color: var(--td-text-primary, #f8fafc);
   }
   .td-env-date-btn:focus-visible {
@@ -7747,6 +7820,10 @@
     'designer.env.window.variable': { en: 'Variable conditions across the window', es: 'Condiciones variables a lo largo de la ventana' },
     'designer.env.recDepartLabel': { en: 'Recommended start', es: 'Inicio recomendado' },
     'designer.env.recArriveLabel': { en: 'Recommended return', es: 'Regreso recomendado' },
+    // Toast feedback when the recommended-start / recommended-return pill is
+    // applied (mirrors the Fix button's feedback; {time} = clean HH:MM).
+    'designer.env.appliedStart': { en: 'Start set to {time}', es: 'Inicio fijado a las {time}' },
+    'designer.env.appliedReturn': { en: 'Return set to {time}', es: 'Regreso fijado a las {time}' },
     // Day context on the recommended-start/return pills: when the safest
     // window lands on a later calendar day (e.g. "too late today — wait for
     // tomorrow's sunrise") the pill value appends the relative day so the

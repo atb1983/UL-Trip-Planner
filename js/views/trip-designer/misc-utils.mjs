@@ -262,6 +262,19 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
         tdRefreshEnvironmentPreview(null, state);
         // Keep the 🛡️ Recommended departure in step with the fresh forecast.
         tdRefreshRecommendedWithWeather(state);
+        // Enrich with per-day window data (user request: multi-day trips
+        // show every Conditions metric as a range): getCurrentWeather has
+        // no days[], so fire the forecast RPC and merge its days[] onto
+        // the stored payload — best-effort, never blocks the current render.
+        window.cachedRpc('getWeatherForecast', locPayload, 'live', false, { ttl: 900 })
+          .then(function (fc) {
+            if (fc && typeof fc === 'object' && !fc.error && Array.isArray(fc.days) && fc.days.length
+                && window.__tdLastWeatherData) {
+              window.__tdLastWeatherData.days = fc.days;
+              tdRefreshEnvironmentPreview(null, state);
+            }
+          })
+          .catch(function () { /* best-effort — current payload still renders */ });
       }
       window.__tdForecastFetched = true;
     })

@@ -338,6 +338,33 @@ async function runTests() {
       'gear check shows 3/5 pkd');
   });
 
+  await tester.group('daysUntil normalizes date-only startDate as local midnight (audit: regex \\d double-backslash bug)', (t) => {
+    // Regression: daysUntil used /^\\d{4}-.../ (double backslash — matches a
+    // literal backslash, never a digit), so a date-only value (YYYY-MM-DD)
+    // fell through to Date.parse() which treats it as UTC midnight. That
+    // shifted the countdown by the local-UTC offset (e.g. "1d left" while
+    // the start is actually later today). The fixed regex routes date-only
+    // values through new Date('YYYY-MM-DDT00:00:00') — local midnight.
+    const i18n = minimalI18nDict();
+    // 5 days from now, date-only (no time component): must read 5d left.
+    var future = new Date(Date.now() + 5 * 86400000);
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    var dateOnly = future.getFullYear() + '-' + pad(future.getMonth() + 1) + '-' + pad(future.getDate());
+    const lsMock = {
+      _store: { td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: dateOnly }) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: dateOnly }, span: 2 });
+    var departs = slot.querySelector('[data-bind="tp-departs"]');
+    t.assert(departs && departs.textContent === '5d left',
+      'date-only startDate counts days from local midnight (got: ' + (departs && departs.textContent) + ')');
+  });
+
   await tester.group('canonical object-shaped checklist {name:true} drives packing progress', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {
@@ -3000,6 +3027,11 @@ async function runTests() {
     t.assert(/\.tp-widget-shell--dash \.w-h \.td-span-toggle\{margin-left:auto\}/.test(mjsSrc)
       && /\.tp-widget-shell--dash \.w-h \.wam-trigger\{margin-left:6px\}/.test(mjsSrc),
       'dashboard header: span toggle right-justifies via margin-left:auto and the wam trigger fits content (6px gap)');
+    // 1-slot radar telemetry (user report): the auto-fit minmax(130px,1fr)
+    // strip overflows a narrow slot, so the compact span pins it to a 2×2
+    // grid (mockup .mode-compact .td-telemetry-strip).
+    t.assert(/\.tp-span-1 \.td-telemetry-strip\{grid-template-columns:1fr 1fr;gap:6px\}/.test(mjsSrc),
+      '1-slot telemetry strip pins to a 2×2 grid (no colliding cells)');
     t.assert(slotA.classList.contains('grid-span-2') && !slotA.classList.contains('grid-span-1'),
       'dashboard surface: slot carries grid-span-2 (grid-span-1 removed)');
 

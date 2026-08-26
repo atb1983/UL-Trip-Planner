@@ -439,11 +439,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     <div class="h">
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Conditions</span>
-      <!-- Location tag (user request): a small pill under/next to the title
-           naming the forecast location when it is NOT the home origin —
-           e.g. 🏔️ Destination or ⛰️ Camp 2. Filled by
-           tdRefreshEnvironmentPreview; hidden for the origin (home). -->
-      <span class="td-env-loc-tag" id="td-env-loc-tag" hidden></span>
     </div>
     <span class="td-env-head-right">
       <!-- Demo-data badge (canonical widget pattern): shown when the
@@ -455,33 +450,34 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-demo-badge" id="td-env-demo-badge" hidden></span>
       <span class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" hidden>Stale</span>
       <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">🌤️</button>
-      <button type="button" class="ic ic-muted td-env-date-btn" id="td-env-date-label" data-bind="env-date-label" aria-label="Select preview day" title="Select preview day">—</button>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
   </div>
   <div class="td-env-content" role="region" aria-label="Conditions details" id="td-env-content">
 
-    <!-- Freshness + location card (v2, one component): a compact two-row
-         panel — status line (dot + freshness text + refresh) on top, and a
-         forecast-location row (label + dropdown) beneath it. The whole card
-         is tinted by the freshness state class (green cached / amber stale /
-         neutral none). Both legacy IDs are preserved on the same element
-         for the render + wire seams. -->
+    <!-- Freshness + location card (v2, one component): a compact panel —
+         status line (dot + freshness text + refresh) on top, the location
+         tag + forecast-location chips row (route order) beneath it. The
+         whole card is tinted by the freshness state class (green cached /
+         amber stale / neutral none). Both legacy IDs are preserved on the
+         same element for the render + wire seams. -->
     <div class="td-env-loc-row" id="td-env-loc-row" hidden>
       <div class="td-env-status-row">
         <span class="td-env-fresh-dot" aria-hidden="true"></span>
         <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
         <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
       </div>
+      <!-- Location tag (moved out of the header — user request): a small
+           pill below the freshness dot naming the forecast location when
+           it is NOT the home origin (🏔️ Destination / ⛰️ Camp 2). Filled
+           by tdRefreshEnvironmentPreview; hidden for the origin (home). -->
+      <span class="td-env-loc-tag" id="td-env-loc-tag" hidden></span>
+      <!-- Forecast-location chips (user request): a horizontal scrollable
+           row of pills in route order — Start → waypoints → Destination —
+           replacing the old dropdown. Tap a chip to switch the forecast
+           location (same envForecastLoc state the dropdown wrote). -->
       <div class="td-env-loc-row-inner">
-        <span class="td-env-loc-lbl">
-          <span aria-hidden="true">📍</span>
-          <span data-i18n="designer.env.loc.lbl">Forecast for</span>
-        </span>
-        <select class="td-env-loc-select" id="td-env-loc-select" aria-label="Forecast location">
-          <option value="home">🏠 Home</option>
-          <option value="destination">🏔️ Destination</option>
-        </select>
+        <div class="td-env-loc-chips" id="td-env-loc-chips" role="group" aria-label="Forecast location"></div>
       </div>
     </div>
 
@@ -494,64 +490,19 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-waypoints-list" id="td-env-waypoints-list"></span>
     </div>
 
-    <!-- Day selector strip (v2) -->
-    <div class="td-env-day-strip" id="td-env-day-strip" hidden>
-      <button type="button" class="td-env-day-chip" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-num">—</span></button>
-    </div>
-
-    <!-- Sun path (user request: combine sunrise / sunset / daylight left
-         into one visual row — the arc shows the daylight window, the
-         marker shows where the start lands in it). -->
-    <div class="td-env-sun-card" id="td-env-sun-card">
-      <div class="td-env-sun-head">
-        <span class="td-env-sun-lbl">
-          <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
-          <span data-bind="env-daylight-label" data-i18n="designer.env.daylight">Daylight left</span>
-        </span>
-        <span class="td-env-sun-val-col">
-          <span class="td-env-val" data-bind="env-daylight">—</span>
-          <span class="td-env-sub" data-bind="env-daylight-sub" hidden>—</span>
-        </span>
+    <!-- Day selector row (v2, user request): the date label button moved
+         from the header into this row, sitting beside the day-selector
+         chips. Multi-day trips only (the whole row hides for a 1-day trip). -->
+    <div class="td-env-day-row" id="td-env-day-row" hidden>
+      <button type="button" class="ic ic-muted td-env-date-btn" id="td-env-date-label" data-bind="env-date-label" aria-label="Select preview day" title="Select preview day">—</button>
+      <div class="td-env-day-strip" id="td-env-day-strip" hidden>
+        <button type="button" class="td-env-day-chip" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-num">—</span></button>
       </div>
-      <div class="td-env-sun-path" id="td-env-sun-path">
-        <!-- Night sky (revealed by .td-env-night): a starfield + lunar
-             trajectory arc so a "time until sunrise" (dark) start shows the
-             moon path instead of the day sun arc (user request). -->
-        <span class="td-env-stars" aria-hidden="true"></span>
-        <span class="td-env-sun-arc" aria-hidden="true"></span>
-        <span class="td-env-moon-arc" aria-hidden="true"></span>
-        <span class="td-env-sun-marker" id="td-env-sun-marker" aria-hidden="true">☀️</span>
-      </div>
-      <div class="td-env-sun-times">
-        <span class="td-env-sun-time"><span aria-hidden="true">🌅</span><span data-i18n="designer.env.sunrise">Sunrise</span> <span class="td-env-sun-time-val" data-bind="env-sunrise">—</span></span>
-        <span class="td-env-sun-time"><span aria-hidden="true">🌇</span><span data-i18n="designer.env.sunset">Sunset</span> <span class="td-env-sun-time-val" data-bind="env-sunset">—</span></span>
-      </div>
-    </div>
-
-    <div class="td-env-sep" role="separator" aria-hidden="true"></div>
-
-    <!-- Recommended start / return pills (user request): the depart +
-         arrive values mirror the 🛡️ Recommended WHEN chips — the safest
-         start and the safest return (start + recommended duration). -->
-    <div class="td-env-actions" id="td-env-actions" hidden>
-      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
-        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
-        <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
-          <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
-        </span>
-      </button>
-      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time">
-        <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
-        <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended return</span>
-          <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
-        </span>
-      </button>
     </div>
 
     <!-- Weather detail rows (user request): current temp + min/max over
-         the trip range, max wind over the range, and rain over the range. -->
+         the trip range, max wind over the range, and rain probability.
+         Multi-day trips show range values (see tdEnvWindowAggregate). -->
     <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid" hidden>
       <!-- Condition banner (user request: show the data the weather
            service actually provides, color-graded) -->
@@ -562,14 +513,13 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           <span class="td-env-wx-feel" data-bind="env-feel"></span>
         </span>
         <span class="td-env-wx-side">
-          <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
           <!-- Multi-day window aggregate (user requirement): for trips
                spanning 2+ days the banner cond line switches to
-               "Variable conditions across the window" and this line shows
-               the window summary — e.g. "Aug 23–27 · 4–18°C · Wind 25 km/h"
-               (coldest low, warmest high, peak wind across the window).
-               Filled by tdRefreshEnvironmentPreview; hidden for single-day. -->
-          <span class="td-env-wx-range" id="td-env-wx-range" hidden></span>
+               "Variable conditions across the window" and the big temp
+               (env-temp-now) becomes the lo–hi range across the window
+               (e.g. "4–18°C") — coldest low to warmest high. The old
+               #td-env-wx-range line was removed per user request. -->
+          <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
         </span>
       </div>
       <!-- Color-graded stat tiles (user requirement: keep the tile grid but
@@ -600,6 +550,27 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
     </div>
 
+    <!-- Recommended start / return pills (user request): the depart +
+         arrive values mirror the 🛡️ Recommended WHEN chips — the safest
+         start and the safest return (start + recommended duration). Moved
+         BELOW the weather tiles (user request). -->
+    <div class="td-env-actions" id="td-env-actions" hidden>
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
+        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
+        </span>
+      </button>
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time">
+        <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended return</span>
+          <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
+        </span>
+      </button>
+    </div>
+
     <!-- Quick Risks (v2) — card component with canonical chevron +
          .collapsed toggle (same pattern as the form sections / env card). -->
     <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>
@@ -623,6 +594,49 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     <div class="td-env-empty-copy">
       <span class="td-env-empty-title" data-i18n="designer.env.empty.title" data-bind="env-empty-title">Waiting for a start date</span>
       <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
+    </div>
+  </div>
+</div>
+`;
+// Sun path card — its OWN inspector card (user request: "create a card with
+// .td-env-sun-head and move it outside conditions"). The designer mounts it
+// after the Conditions card; the ConditionsPreview bridge appends it after
+// the env card on other surfaces (briefing). Same bindings + ids as the old
+// inline block so the render pipeline (tdRefreshEnvironmentPreview) and the
+// CSS night selectors keep working unchanged.
+globalThis.SUN_PREVIEW_TEMPLATE = `
+<div class="td-insp-card td-canvas-sun-card" id="td-env-sun-card">
+  <!-- Canonical collapsible header (user request: "td-env-sun-card needs
+       a header and a collapsable/expandable toggle (canonical)"): the
+       .td-insp-head is the role=button toggle (same pattern as the
+       Conditions card / Quick Risks) — the daylight VALUE stays in the
+       header so a collapsed card still reads the remaining time; the arc
+       + times body hides under .collapsed. All data-binds/ids preserved
+       for the render pipeline + CSS night selectors. -->
+  <div class="td-insp-head td-env-sun-toggle" id="td-env-sun-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-sun-body">
+    <div class="h">
+      <span class="emoji" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
+      <span class="title" data-bind="env-daylight-label" data-i18n="designer.env.daylight">Daylight left</span>
+    </div>
+    <span class="td-env-sun-val-col">
+      <span class="td-env-val" data-bind="env-daylight">—</span>
+      <span class="td-env-sub" data-bind="env-daylight-sub" hidden>—</span>
+    </span>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
+  </div>
+  <div class="td-env-sun-body" id="td-env-sun-body">
+    <div class="td-env-sun-path" id="td-env-sun-path">
+      <!-- Night sky (revealed by .td-env-night): a starfield + lunar
+           trajectory arc so a "time until sunrise" (dark) start shows the
+           moon path instead of the day sun arc (user request). -->
+      <span class="td-env-stars" aria-hidden="true"></span>
+      <span class="td-env-sun-arc" aria-hidden="true"></span>
+      <span class="td-env-moon-arc" aria-hidden="true"></span>
+      <span class="td-env-sun-marker" id="td-env-sun-marker" aria-hidden="true">☀️</span>
+    </div>
+    <div class="td-env-sun-times">
+      <span class="td-env-sun-time"><span aria-hidden="true">🌅</span><span data-i18n="designer.env.sunrise">Sunrise</span> <span class="td-env-sun-time-val" data-bind="env-sunrise">—</span></span>
+      <span class="td-env-sun-time"><span aria-hidden="true">🌇</span><span data-i18n="designer.env.sunset">Sunset</span> <span class="td-env-sun-time-val" data-bind="env-sunset">—</span></span>
     </div>
   </div>
 </div>
@@ -759,6 +773,7 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
            (user request). The PICKER itself is a right-panel drawer. */
         SUMMARY_TEMPLATE +
         ENVIRONMENT_PREVIEW_TEMPLATE +
+        SUN_PREVIEW_TEMPLATE +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
     '</div>' +

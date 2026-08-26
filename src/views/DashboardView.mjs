@@ -469,7 +469,7 @@ var WIDGET_GRID_TEMPLATE = `
            mounts the same widget in slot-trip-dialer-at with trip context;
            here it renders the prep dial when a draft exists and the idle
            launch prompt otherwise (system-tier, always-on). -->
-      <div id="slot-trip-dialer" data-widget="TripDialer" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate"></div>
+      <div id="slot-trip-dialer" data-widget="TripDialer" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate-light"></div>
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="sky"></div>
       <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="emerald"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="gold"></div>
@@ -548,13 +548,14 @@ var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 's
   'slot-achievements', 'slot-map', 'slot-near-events'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
-// hidden from the dashboard. System-tier slots (trip-dialer, trip-quick) are
-// omitted because they are always-on.
+// hidden from the dashboard. System-tier slots (notes, support) are
+// always-on; the Trip Dialer is a basic toggleable plugin (user request
+// 2026-08) so its slot gates on the `tripDialer` toggle.
 // NOTE: this static map is only a FALLBACK — at runtime the authoritative
 // slot→plugin ownership comes from window.pluginList (generated from
 // fixtures/plugin-surfaces.json5) via _resolveDynamicWidgetSurfaces().
 var WIDGET_PLUGIN_MAP = {
-  'slot-trip-dialer': 'system',
+  'slot-trip-dialer': 'tripDialer',
   'slot-forecast': 'weather',
   'slot-saved-routes': 'map',
   'slot-skyline': 'sky',
@@ -575,7 +576,7 @@ var WIDGET_PLUGIN_MAP = {
 // Widget name (data-widget attribute) → plugin ID for Settings action.
 // Built by reversing WIDGET_PLUGIN_MAP slot IDs into their display names.
 var WIDGET_NAME_TO_PLUGIN = {
-  'TripDialer': 'system',
+  'TripDialer': 'tripDialer',
   'Forecast': 'weather',
   'SavedRoutes': 'map',
   'Skyline': 'sky',
