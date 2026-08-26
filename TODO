@@ -17,3 +17,30 @@ trip designer, when I tap on id="td-env-pill-depart" or id="td-env-pill-arrive" 
 
 Set location  if setting home base and detecting the coordinates. i.e. 38.9840, -3.9306 . it would be better to show just My Location or Home base here: "shell.topbar.location
 
+
+
+Conditions
+
+
+- <button type="button" class="ic ic-muted td-env-date-btn" move 
+- td-env-weather-grid" if multi day every value hould be a range
+-  Rain 0 mm . it is better to use rain probability
+- create a card with <div class="td-env-sun-head"> and move it outside conditions
+
+- move td-env-loc-tag away from the header and put it blow teh td-env-fresh-dot
+-td-env-loc-row-inner let´s have just a horizontal scrollable row with location ´chips´ or pills. it should match the order of Start -> way points -> destination.
+- td-env-actions move them below td-env-wx-tiles
+
+
+<div class="td-env-status-row">
+        <span class="td-env-fresh-dot" aria-hidden="true"></span>
+        <span class="td-env-fresh-text" data-bind="env-fresh-text">Demo forecast · 40.4564, -3.6463 · Updated just now</span>
+
+ 
+
+
+        <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast" hidden="">↻</button>
+      </div>
+
+
+    

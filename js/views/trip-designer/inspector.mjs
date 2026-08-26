@@ -509,6 +509,15 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
   };
 
+  // HTML-escape user-controlled values (waypoint/destination names cross
+  // into innerHTML for the waypoint strip — a draft place name can carry
+  // arbitrary text).
+  var esc = function (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+
   // Preview day: the day-strip selection when set (multi-day browsing),
   // else the trip's actual start. Every condition below (sun times, date
   // label, best depart/arrive, freshness) reads the preview day so the
@@ -781,13 +790,6 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       if (color) el.style.setProperty('--gx', color);
     }
   };
-  var tempColor = function (t) {
-    if (t <= 0) return '#7dd3fc';
-    if (t <= 10) return '#67e8f9';
-    if (t <= 20) return '#6ee7b7';
-    if (t <= 28) return '#fcd34d';
-    return '#f87171';
-  };
   var windColor = function (w) {
     if (w < 12) return '#6ee7b7';
     if (w < 25) return '#fcd34d';
@@ -800,16 +802,12 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     if (r < 15) return '#38bdf8';
     return '#2563eb';
   };
-  var uviColor = function (u) {
-    if (u < 3) return '#6ee7b7';
-    if (u < 6) return '#fcd34d';
-    if (u < 8) return '#fb923c';
-    return '#f87171';
+  var humidityColor = function (h) {
+    if (h == null) return null;
+    return h > 80 ? '#38bdf8' : '#7dd3fc';
   };
   var na = tdI18nText('designer.env.rain.na', 'n/a');
   if (wxAll && wxAll.temp !== null) {
-    var hi2 = Math.round(wxAll.temp + 5);
-    var lo2 = Math.round(wxAll.temp - 8);
     var condTxt = wxAll.condition;
     if (condTxt) {
       setText('env-cond', condTxt);
@@ -818,7 +816,6 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         : (condTxt === 'Clouds' ? '☁️' : '☀️')))));
     }
     setText('env-temp-now', Math.round(wxAll.temp) + '°C');
-    setText('env-temp', lo2 + '°–' + hi2 + '°C');
     setText('env-feel', wxAll.feel !== null
       ? tdI18nText('designer.env.feel', 'feels like') + ' ' + Math.round(wxAll.feel) + '°C'
       : '');
@@ -829,29 +826,46 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setText('env-rain', wxAll.rain !== null
       ? Math.round(wxAll.rain) + ' mm'
       : na);
-    setText('env-uvi', wxAll.uvi !== null ? Math.round(wxAll.uvi) : '\u2014');
-    setText('env-clouds', wxAll.clouds !== null ? Math.round(wxAll.clouds) + '%' : '\u2014');
-    setGrad('env-temp', 'temp', tempColor(wxAll.temp));
     setGrad('env-wind', 'wind', wxAll.wind !== null ? windColor(wxAll.wind) : null);
     setGrad('env-rain', 'rain', wxAll.rain !== null ? rainColor(wxAll.rain) : null);
-    setGrad('env-uvi', 'uvi', wxAll.uvi !== null ? uviColor(wxAll.uvi) : null);
-    setGrad('env-humidity', 'hum', wxAll.humidity !== null ? (wxAll.humidity > 80 ? '#38bdf8' : '#7dd3fc') : null);
-    setGrad('env-clouds', 'cld', wxAll.clouds !== null ? (wxAll.clouds > 60 ? '#cbd5e1' : '#94a3b8') : null);
+    setGrad('env-humidity', 'hum', humidityColor(wxAll.humidity));
   } else {
     // No data — honest dashes everywhere.
     setText('env-temp-now', '\u2014');
-    setText('env-temp', '\u2014');
     setText('env-wind', '\u2014');
     setText('env-rain', '\u2014');
     setText('env-feel', '');
     setText('env-humidity', '\u2014');
-    setText('env-uvi', '\u2014');
-    setText('env-clouds', '\u2014');
     setText('env-cond', '');
     setText('env-cond-ico', '🌡️');
-    setGrad('env-temp', '', null); setGrad('env-wind', '', null);
-    setGrad('env-rain', '', null); setGrad('env-uvi', '', null);
-    setGrad('env-humidity', '', null); setGrad('env-clouds', '', null);
+    setGrad('env-wind', '', null);
+    setGrad('env-rain', '', null);
+    setGrad('env-humidity', '', null);
+  }
+  // Multi-day window aggregate (user requirement): for trips spanning 2+
+  // days the banner cond line becomes "Variable conditions across the
+  // window" with a summary line under it — start–end date · coldest low–
+  // warmest high · peak wind across the days[] payload (see
+  // tdEnvWindowAggregate). Skipped when the card shows no data for the
+  // selected location (wxAll null), so a cached payload for ANOTHER place
+  // can never masquerade as the selected window. Falls back to the unified
+  // current payload / deterministic seasonal sample when days[] is absent
+  // (demo + seasonal modes), so the line never reads "—".
+  var wxRangeEl = card.querySelector('#td-env-wx-range');
+  var wxCondEl = card.querySelector('[data-bind="env-cond"]');
+  var winAgg = wxAll ? tdEnvWindowAggregate(state, (hasReal && hasForLoc) ? wx : null, wxAll) : null;
+  if (wxRangeEl) {
+    if (winAgg) {
+      wxRangeEl.textContent = winAgg.dateRange + ' · ' + winAgg.lo + '–' + winAgg.hi + '°C'
+        + (winAgg.wind != null
+          ? ' · ' + tdI18nText('designer.env.wind', 'Wind') + ' ' + winAgg.wind + ' km/h'
+          : '');
+      wxRangeEl.hidden = false;
+      if (wxCondEl) wxCondEl.textContent = tdI18nText('designer.env.window.variable', 'Variable conditions across the window');
+    } else {
+      wxRangeEl.hidden = true;
+      wxRangeEl.textContent = '';
+    }
   }
   // Weather grid visibility: show when we have real weather data for the
   // selected location or demo data.
@@ -865,6 +879,50 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   card.classList.toggle('td-env-demo', !weatherLive);
   // Fade-in data rows when real weather for the selected location arrives.
   card.classList.toggle('td-env-loaded', hasReal && hasForLoc);
+
+  // Location tag + waypoint strip (user requirement): the header names the
+  // forecast location with a small pill (🏔️ Destination / ⛰️ Camp 2) when
+  // it is NOT the home origin, and the body shows a compact route readout —
+  // each stop with the primary destination highlighted. Location names come
+  // from the draft, so they are HTML-escaped here.
+  var locTagEl = card.querySelector('#td-env-loc-tag');
+  if (locTagEl && state) {
+    var selKey = tdEnvSelectedLocKey(state);
+    var selLbl = tdEnvSelectedLocLabel(state, selKey);
+    var locIco = selKey === 'destination' ? '🏔️' : (/^destination-\d+$/.test(selKey) ? '⛰️' : '📍');
+    var showTag = !!selLbl && selKey !== 'origin';
+    if (showTag) locTagEl.textContent = locIco + ' ' + selLbl;
+    else locTagEl.textContent = '';
+    locTagEl.hidden = !showTag;
+  }
+  var wpStrip = card.querySelector('#td-env-waypoints');
+  var wpList = card.querySelector('#td-env-waypoints-list');
+  if (wpStrip && wpList && state) {
+    var wps = [];
+    if (state.destination) {
+      wps.push({ label: tdEnvSelectedLocLabel(state, 'destination') || state.destination, primary: true, ico: '🏔️' });
+    }
+    if (state.destinations && state.destinations.length) {
+      for (var wi = 0; wi < state.destinations.length; wi++) {
+        var wName = state.destinations[wi];
+        if (!wName) continue;
+        wps.push({ label: wName, primary: false, ico: '⛰️' });
+      }
+    }
+    if (wps.length >= 2) {
+      var wpHtml = '';
+      for (var wj = 0; wj < wps.length; wj++) {
+        if (wj > 0) wpHtml += '<span class="td-env-wp-conn" aria-hidden="true">→</span>';
+        wpHtml += '<span class="td-env-wp' + (wps[wj].primary ? ' td-env-wp-primary' : '') + '">'
+          + esc(wps[wj].ico + ' ' + wps[wj].label) + '</span>';
+      }
+      wpList.innerHTML = wpHtml;
+      wpStrip.hidden = false;
+    } else {
+      wpStrip.hidden = true;
+      wpList.innerHTML = '';
+    }
+  }
 
   // v2: day strip, best times, freshness, demo badge, location selector,
   // risks, refresh.

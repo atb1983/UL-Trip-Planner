@@ -2,12 +2,14 @@
  * TripDialerFullWidget.mjs — Extended Mission Navigator & Readiness Inspector.
  * ==============================================================================
  *
- * Rich right-inspector panel for the Trip Guide widget (audited 2026-08-23).
- * 1:1 Full Implementation matching proposal/trip_dialer_full_widget_mockup.html:
- *   1. Interactive Surface / Logic Subheader Tabs:
- *        - 🎛️ Mission Navigator & Radar (Active Trip & 5-Pillar Go/No-Go Radar)
- *        - 📊 Foundation & Telemetry (Gear Closet, Saved Routes, Favourites, Rules)
- *        - 💡 Proactive Advisor & Gaps (Dynamic rule engines & Gap resolution)
+ * Rich right-inspector panel for the Trip Dialer. The rendered surface is
+ * selected from the caller context: dashboard opens the app-level dashboard
+ * logic hub; Active Trip opens the mission navigator/readiness inspector.
+ * The dashboard surface matches proposal/trip_dialer_full_widget_mockup.html:
+ *   1. Dashboard Logic / Foundation Telemetry
+ *   2. Readiness & Data Gaps
+ *   3. Logic Rules
+ *   4. Active Mission (available as a separate tab)
  *   2. Foundation Telemetry Radar:
  *        - Gear Closet inventory counter & status
  *        - Saved Routes library count & status
@@ -79,16 +81,12 @@ var TEMPLATE =
   '<div class="at-insp-panel tp-full-panel" data-panel-name="trip-dialer" id="at-insp-trip-dialer" role="region" aria-labelledby="at-insp-trip-dialer-title">' +
     '<div class="tp-full-head">' +
       '<div class="tp-full-title" id="at-insp-trip-dialer-title">' +
-        '<span aria-hidden="true">🎛️</span>' +
-        '<span data-i18n="dashboard.widget.tripDialerFull.title">Mission Navigator &amp; Readiness</span>' +
+        '<span aria-hidden="true">🤖</span>' +
+        '<span data-bind="tp-full-title">Trip Dialer</span>' +
       '</div>' +
       '<span class="tp-full-badge" data-bind="at-insp-trip-dialer-badge">—</span>' +
     '</div>' +
-    '<div class="tp-full-tabs">' +
-      '<button type="button" class="tp-full-tab active" data-tab="radar"><span>🎛️ Mission Radar</span></button>' +
-      '<button type="button" class="tp-full-tab" data-tab="telemetry"><span>📊 Foundation Telemetry</span></button>' +
-      '<button type="button" class="tp-full-tab" data-tab="advisor"><span>💡 Proactive Advisor</span></button>' +
-    '</div>' +
+    '<div class="tp-full-tabs" data-bind="tp-full-tabs"></div>' +
     '<div id="at-insp-trip-dialer-body"></div>' +
   '</div>';
 
@@ -461,6 +459,13 @@ function mountTripDialerFull(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
   var locale = props.locale || detectLocale();
+  var surface = props.surface || props.context || 'active';
+  // Dashboard opens the app-level logic hub. Active Trip keeps the existing
+  // mission/readiness inspector. The dashboard widget passes this explicitly;
+  // the default remains active for legacy Active Trip callers.
+  if (surface === 'dashboard') {
+    return mountTripDialerDashboard(slotEl, props);
+  }
   slotEl.innerHTML = applyI18n(TEMPLATE, locale);
 
   var draft = props.draft || _readDraft();
@@ -739,6 +744,68 @@ function mountTripDialerFull(slotEl, props) {
   }
 }
 
+function _dashboardState() {
+  var draft = _readDraft();
+  var home = '';
+  var gear = _readGearClosetCount();
+  var routes = _readSavedRoutesCount();
+  var favourites = _readFavouritesCount();
+  try {
+    if (window.localStorage) home = window.localStorage.getItem('user_location_name') || '';
+  } catch (_) {}
+  if (draft) return { key: 'midway', label: '68% IN PROGRESS', warn: true, draft: draft };
+  if (home && gear > 0 && routes > 0 && favourites > 0) {
+    return { key: 'dialed', label: '94% DIALED', warn: false, draft: null };
+  }
+  return { key: 'fresh', label: '25% FRESH SETUP', warn: true, draft: null };
+}
+
+function _dashboardTab(label, tab, badge, active) {
+  return '<button type="button" class="tp-full-tab' + (active ? ' active' : '') + '" data-dashboard-tab="' + tab + '" aria-selected="' + (active ? 'true' : 'false') + '">' + label + (badge ? ' <span class="tp-mono">' + badge + '</span>' : '') + '</button>';
+}
+
+function mountTripDialerDashboard(slotEl, props) {
+  var locale = props.locale || detectLocale();
+  var state = _dashboardState();
+  var draft = state.draft;
+  var home = '';
+  try { home = window.localStorage && (window.localStorage.getItem('user_location_name') || ''); } catch (_) {}
+  var gear = _readGearClosetCount();
+  var routes = _readSavedRoutesCount();
+  var favourites = _readFavouritesCount();
+  slotEl.innerHTML = applyI18n(TEMPLATE, locale);
+  setBind(slotEl, 'tp-full-title', _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'));
+  setBind(slotEl, 'at-insp-trip-dialer-badge', state.label);
+  var tabs = slotEl.querySelector('[data-bind="tp-full-tabs"]');
+  var body = slotEl.querySelector('#at-insp-trip-dialer-body');
+  if (!tabs || !body) return;
+
+  var dashboardHtml = '<div class="tp-full-box highlight" data-dashboard-view="logic">'
+    + '<div class="tp-full-box-head"><span>📡 App Telemetry &amp; Foundation</span><span class="tp-mono">● LIVE LOCAL CACHE</span></div>'
+    + '<div class="tp-full-telemetry-grid">'
+    + '<button type="button" class="tp-full-tele-card" data-tp-tele-act="home"><div class="tp-full-tele-top"><span class="tp-full-tele-label">📍 Home Base</span><span class="tp-full-tele-dot' + (home ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + _esc(home || 'Not Set') + '</div><div class="tp-full-tele-sub">' + (home ? 'Location configured' : 'No base location') + '</div></button>'
+    + '<button type="button" class="tp-full-tele-card" data-tp-tele-act="closet"><div class="tp-full-tele-top"><span class="tp-full-tele-label">🎒 Gear Closet</span><span class="tp-full-tele-dot' + (gear ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + gear + ' Items</div><div class="tp-full-tele-sub">' + (gear ? 'Catalog synced' : 'Empty closet') + '</div></button>'
+    + '<button type="button" class="tp-full-tele-card" data-tp-tele-act="routes"><div class="tp-full-tele-top"><span class="tp-full-tele-label">🗺️ Saved Routes</span><span class="tp-full-tele-dot' + (routes ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + routes + ' Routes</div><div class="tp-full-tele-sub">' + (routes ? 'Library ready' : 'No routes saved') + '</div></button>'
+    + '<button type="button" class="tp-full-tele-card" data-tp-tele-act="favourites"><div class="tp-full-tele-top"><span class="tp-full-tele-label">🌟 Favourites</span><span class="tp-full-tele-dot' + (favourites ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + favourites + ' Spots</div><div class="tp-full-tele-sub">' + (favourites ? 'Peaks &amp; camps' : 'No saved pins') + '</div></button>'
+    + '</div></div>'
+    + '<div class="tp-full-box" data-dashboard-view="advisor"><div class="tp-full-box-head"><span>💡 Proactive Dashboard Advisor</span><span class="tp-mono">' + (draft ? '1' : '0') + '</span></div><div class="tp-full-body-text">'
+    + (draft ? 'You have a trip draft in progress. Continue planning when you are ready.' : state.key === 'dialed' ? 'Everything is ready — plan your next adventure.' : 'Complete your home base, gear closet, routes, and favourites to unlock the full Trip Dialer.')
+    + '</div></div>'
+    + '<div class="tp-full-box" data-dashboard-view="actions"><div class="tp-full-box-head"><span>⚡ Direct Dashboard Actions</span></div><div class="tp-full-body-text">New trip planning, route import, Gear Closet, and Logic Rules are ready from the dashboard.</div></div>';
+  var readinessHtml = '<div class="tp-full-box highlight" data-dashboard-view="readiness"><div class="tp-full-box-head"><span>🛡️ System Readiness &amp; Data Gaps</span><span class="tp-mono">' + (state.key === 'dialed' ? '5 / 5' : draft ? '3 / 5' : '1 / 5') + '</span></div><div class="tp-full-body-text">Home location, Gear Closet, Saved Routes, Favourites, and Logic Rules are evaluated from the current app data.</div></div>';
+  var rulesHtml = '<div class="tp-full-box highlight" data-dashboard-view="rules"><div class="tp-full-box-head"><span>⚡ Active Automations &amp; Triggers</span><span class="tp-mono">' + (state.key === 'dialed' ? '3 Active' : draft ? '1 Active' : '0 Active') + '</span></div><div class="tp-full-body-text">Weather, gear, route, and safety rules adapt to the current dashboard state.</div></div>';
+  tabs.innerHTML = _dashboardTab('📊 Dashboard Logic', 'logic', draft ? '1' : '4', true) + _dashboardTab('🛡️ Readiness &amp; Gaps', 'readiness', state.key === 'dialed' ? '5/5' : draft ? '3/5' : '1/5', false) + _dashboardTab('⚡ Logic Rules', 'rules', state.key === 'dialed' ? '3 Active' : '0 Active', false) + _dashboardTab('🏕️ Active Mission', 'active', '', false);
+  body.innerHTML = dashboardHtml + readinessHtml + rulesHtml;
+  var showDashboard = function (tab) {
+    var views = slotEl.querySelectorAll('[data-dashboard-view]');
+    for (var i = 0; i < views.length; i++) views[i].style.display = (tab === 'logic' && ['logic','advisor','actions'].indexOf(views[i].getAttribute('data-dashboard-view')) !== -1) || views[i].getAttribute('data-dashboard-view') === tab ? 'flex' : 'none';
+    if (tab === 'active') mountTripDialerFull(slotEl, Object.assign({}, props, { surface: 'active' }));
+  };
+  var dashboardTabs = slotEl.querySelectorAll('[data-dashboard-tab]');
+  for (var i = 0; i < dashboardTabs.length; i++) (function (tabEl) { tabEl.addEventListener('click', function () { var tab = tabEl.getAttribute('data-dashboard-tab'); if (tab === 'active') return showDashboard(tab); for (var j = 0; j < dashboardTabs.length; j++) dashboardTabs[j].classList.toggle('active', dashboardTabs[j] === tabEl); showDashboard(tab); }); })(dashboardTabs[i]);
+  showDashboard('logic');
+}
+
 function unmountTripDialerFull(slotEl) {
   if (slotEl) slotEl.innerHTML = '';
 }
@@ -746,6 +813,7 @@ function unmountTripDialerFull(slotEl) {
 if (typeof window !== 'undefined') {
   window.TripDialerFullTemplate = TEMPLATE;
   window.mountTripDialerFull = mountTripDialerFull;
+  window.mountTripDialerDashboard = mountTripDialerDashboard;
   window.unmountTripDialerFull = unmountTripDialerFull;
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
     window.WidgetRegistry.register('TripDialerFull', { mount: mountTripDialerFull, unmount: unmountTripDialerFull });

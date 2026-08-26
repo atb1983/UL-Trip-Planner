@@ -132,6 +132,67 @@ globalThis.tdEnvComputeBestTimes = function tdEnvComputeBestTimes(sun, state) {
   return { depart: fmt(sun.sunrise + 15), arrive: fmt(sun.sunset - 30) };
 };;
 
+globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wxAll) {
+  // Multi-day window summary (user requirement): for trips spanning 2+ days
+  // the Conditions banner switches to a window aggregate — coldest low,
+  // warmest high and peak wind across the whole window, plus a date range
+  // label ("Aug 23–27"). Real per-day data comes from the raw weather
+  // payload's days[] (actualLow/actualHigh/peak.wind); when that is
+  // unavailable (demo/seasonal payloads without a days array) the current
+  // payload anchors a ± range and the seasonal sample covers the last-resort
+  // case, so the line never reads "—". Returns null for single-day trips.
+  if (!state || !state.startDate) return null;
+  var daysCount = Math.max(1, Math.ceil(typeof state.durationDays === 'number' ? state.durationDays : 1));
+  if (daysCount < 2) return null;
+  var start = new Date(state.startDate);
+  if (isNaN(start.getTime())) return null;
+  var lows = [], highs = [], winds = [];
+  var rawDays = (wxRaw && Array.isArray(wxRaw.days)) ? wxRaw.days : [];
+  for (var i = 0; i < rawDays.length && i < daysCount; i++) {
+    var d = rawDays[i];
+    if (!d || typeof d !== 'object') continue;
+    if (typeof d.actualLow === 'number') lows.push(d.actualLow);
+    if (typeof d.actualHigh === 'number') highs.push(d.actualHigh);
+    var w = null;
+    if (d.peak && typeof d.peak.wind === 'number') w = d.peak.wind;
+    else if (d.start && typeof d.start.wind === 'number') w = d.start.wind;
+    if (w != null) winds.push(w);
+  }
+  var lo = null, hi = null, wind = null;
+  if (lows.length && highs.length) {
+    lo = Math.min.apply(null, lows);
+    hi = Math.max.apply(null, highs);
+  }
+  if (winds.length) wind = Math.max.apply(null, winds);
+  if (lo == null && wxAll && typeof wxAll.temp === 'number') { lo = wxAll.temp - 8; hi = wxAll.temp + 5; }
+  if (lo == null) {
+    // Deterministic seasonal fallback (same formula as the inspector's
+    // seasonal sample) across each day of the window.
+    var d0 = new Date(start.getFullYear(), 0, 0);
+    lo = Infinity; hi = -Infinity;
+    for (var k = 0; k < daysCount; k++) {
+      var day = new Date(start.getTime() + k * 86400000);
+      var doy = Math.floor((day - d0) / 86400000);
+      var season = Math.sin((doy - 80) / 365 * 2 * Math.PI);
+      var avg = Math.round(8 + season * 10);
+      lo = Math.min(lo, avg - 8);
+      hi = Math.max(hi, avg + 5);
+    }
+  }
+  if (wind == null && wxAll && typeof wxAll.wind === 'number') wind = wxAll.wind;
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var end = new Date(start.getTime() + (daysCount - 1) * 86400000);
+  var dateRange = months[start.getMonth()] + ' ' + start.getDate() + '–'
+    + (end.getMonth() === start.getMonth() ? '' : months[end.getMonth()] + ' ') + end.getDate();
+  return {
+    dateRange: dateRange,
+    lo: Math.round(lo),
+    hi: Math.round(hi),
+    wind: wind != null ? Math.round(wind) : null,
+    days: daysCount
+  };
+};;
+
 globalThis.tdEnvRelativeDayLabel = function tdEnvRelativeDayLabel(iso) {
   if (!iso) return '';
   var d = new Date(iso);
