@@ -49,21 +49,20 @@ export function globalClickSelectFile() {
 // ═══════════════════════════════════════════════════════════════════════════
 export async function globalImportDefaultGear(options = {}) {
   try {
-    if (typeof globalShowToast === 'function') globalShowToast("Fetching sample Gear Closet...", "info");
-    const res = await fetch("/fixtures/atb1983%27s%20Pack.csv");
-    if (!res.ok) throw new Error("Failed to fetch sample gear CSV file.");
-    const masterCsvText = await res.text();
-
-    const masterData = window.GearDataImporter.parseCSV(masterCsvText);
-    const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
-    const prepareDefaultGearRows = window.globalPrepareDefaultGearRows;
-    const safeMasterData = typeof prepareDefaultGearRows === 'function'
-      ? prepareDefaultGearRows(masterData)
+    if (typeof globalShowToast === 'function') globalShowToast("Generating sample Gear Closet...", "info");
+    // USER REQUEST (2026-08): sample gear is GENERATED from the canonical
+    // GearKit catalog (defined in src/onboarding/Onboarding_Welcome.html) —
+    // the old /fixtures/atb1983's Pack.csv fetch is gone. AllGear Manager
+    // and the welcome dialog share this one generator source.
+    const safeMasterData = (typeof window.globalGenerateSampleGear === 'function')
+      ? window.globalGenerateSampleGear()
+      : [];
+    let seedRows = (typeof window.globalGenerateSampleGearRows === 'function')
+      ? window.globalGenerateSampleGearRows()
       : null;
-    let seedRows = typeof prepareDefaultGearRows === 'function'
-      ? prepareDefaultGearRows(master2D)
-      : null;
-    if (!safeMasterData || !seedRows) throw new Error('Default gear sanitizer is unavailable. Reload and try again.');
+    if (!safeMasterData || !safeMasterData.length || !seedRows || !seedRows.length) {
+      throw new Error('Sample gear generator is unavailable. Reload and try again.');
+    }
 
     const clearFirst = options.clearFirst !== false;  // omitted = legacy replace
     if (clearFirst) {

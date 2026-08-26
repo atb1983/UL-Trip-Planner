@@ -107,16 +107,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '[data-widget-state="mini"] .fc-mini-preview{display:flex!important}'
     + '.fc-empty-body{padding:4px 0;text-align:center}'
     + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
-    + '.fc-demo-notice{display:flex;align-items:center;gap:9px;margin:0 0 9px;padding:8px 10px;border:1px solid rgba(241,196,15,0.35);border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(241,196,15,0.12),rgba(245,158,11,0.04));color:var(--text-secondary,#94a3b8);}'
-    + '.fc-demo-notice[hidden]{display:none!important}'
-    + '.fc-demo-mark{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent);color:var(--warning,#f59e0b);font-size:14px;flex-shrink:0;}'
-    + '.fc-demo-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}'
-    + '.fc-demo-text{font-size:10px;font-weight:600;line-height:1.3;}'
-    + '.fc-demo-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto;min-width:max-content;min-height:44px;box-sizing:border-box;margin:0;padding:8px 10px;border:1px solid color-mix(in srgb,var(--warning,#f59e0b) 45%,transparent);border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 14%,transparent);color:var(--text-primary,#f8fafc);font:800 9px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s ease,transform .15s ease;}'
-    + '.fc-demo-action:hover{background:color-mix(in srgb,var(--warning,#f59e0b) 24%,transparent);transform:translateY(-1px)}'
-    + '.fc-demo-action:focus-visible{outline:2px solid var(--warning,#f59e0b);outline-offset:2px}'
     + '.fc-demo-widget{border-color:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}'
-    + '@media (max-width:360px){.fc-demo-notice{align-items:flex-start;flex-wrap:wrap}.fc-demo-copy{flex-basis:calc(100% - 34px)}.fc-demo-action{margin-left:34px}}'
     // ── Card padding (Forecast first pilot) ──────────────────────────
     // Only the CARD padding is tightened here; the header (.w-h) uses the
     // shared widget chrome sizing so its height matches every other widget
@@ -157,7 +148,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     'rain': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-rn-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-rn-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></linearGradient><linearGradient id="w-rn-drp" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7"/></linearGradient><filter id="w-rn-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-rn-bg)"/><g id="weather-rain" filter="url(#w-rn-sh)"><path d="M150 290 C100 290 70 255 70 210 C70 170 110 145 150 145 C170 100 230 80 290 80 C360 80 410 125 410 180 C445 185 470 215 470 250 C470 290 435 290 390 290 Z" fill="url(#w-rn-cld)"/><g fill="url(#w-rn-drp)"><path d="M160 350 L140 410 C138 416 142 422 148 422 C154 422 158 416 160 410 Z" stroke="url(#w-rn-drp)" stroke-width="8" stroke-linecap="round"/><path d="M230 360 L210 430 C208 436 212 442 218 442 C224 442 228 436 230 430 Z" stroke="url(#w-rn-drp)" stroke-width="8" stroke-linecap="round"/><path d="M300 350 L280 410 C278 416 282 422 288 422 C294 422 298 416 300 410 Z" stroke="url(#w-rn-drp)" stroke-width="8" stroke-linecap="round"/><path d="M370 360 L350 430 C348 436 352 442 358 442 C364 442 368 436 370 430 Z" stroke="url(#w-rn-drp)" stroke-width="8" stroke-linecap="round"/></g></g></svg>',
     'heavy-rain': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-hr-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-hr-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#334155"/></linearGradient><linearGradient id="w-hr-stk" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/></linearGradient><filter id="w-hr-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-hr-bg)"/><g id="weather-heavy-rain" filter="url(#w-hr-sh)"><path d="M150 270 C100 270 70 230 70 185 C70 145 110 120 150 120 C170 75 230 55 290 55 C360 55 410 100 410 155 C445 160 470 190 470 230 C470 270 435 270 390 270 Z" fill="url(#w-hr-cld)"/><g stroke="url(#w-hr-stk)" stroke-width="12" stroke-linecap="round"><line x1="150" y1="320" x2="110" y2="440"/><line x1="220" y1="320" x2="180" y2="440"/><line x1="290" y1="320" x2="250" y2="440"/><line x1="360" y1="320" x2="320" y2="440"/><line x1="430" y1="320" x2="390" y2="440"/></g></g></svg>',
     'snow': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-sn-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-sn-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient><filter id="w-sn-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-sn-bg)"/><g id="weather-snow" filter="url(#w-sn-sh)"><path d="M150 280 C100 280 70 245 70 200 C70 160 110 135 150 135 C170 90 230 70 290 70 C360 70 410 115 410 170 C445 175 470 205 470 240 C470 280 435 280 390 280 Z" fill="url(#w-sn-cld)"/><g transform="translate(256, 365)" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"><line x1="0" y1="-30" x2="0" y2="30"/><line x1="-26" y1="-15" x2="26" y2="15"/><line x1="-26" y1="15" x2="26" y2="-15"/><circle cx="0" cy="0" r="4" fill="#ffffff"/></g><g transform="translate(160, 415)" stroke="#e0f2fe" stroke-width="5" stroke-linecap="round"><line x1="0" y1="-22" x2="0" y2="22"/><line x1="-19" y1="-11" x2="19" y2="11"/><line x1="-19" y1="11" x2="19" y2="-11"/><circle cx="0" cy="0" r="3" fill="#ffffff"/></g><g transform="translate(352, 415)" stroke="#e0f2fe" stroke-width="5" stroke-linecap="round"><line x1="0" y1="-22" x2="0" y2="22"/><line x1="-19" y1="-11" x2="19" y2="11"/><line x1="-19" y1="11" x2="19" y2="-11"/><circle cx="0" cy="0" r="3" fill="#ffffff"/></g></g></svg>',
-    'thunder': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-th-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-th-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#334155"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-th-bolt" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient><filter id="w-th-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-th-bg)"/><g id="weather-thunder" filter="url(#w-th-sh)"><path d="M150 270 C100 270 70 230 70 185 C70 145 110 120 150 120 C170 75 230 55 290 55 C360 55 410 100 410 155 C445 160 470 190 470 230 C470 270 435 270 390 270 Z" fill="url(#w-th-cld)"/><polygon points="270,230 190,340 255,340 220,460 330,310 265,310" fill="url(#w-th-bolt)"/><line x1="130" y1="320" x2="110" y2="380" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"/><line x1="390" y1="320" x2="370" y2="380" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"/></g></svg>',
+    'thunder': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-th-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-th-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#64748b"/><stop offset="100%" stop-color="#334155"/></linearGradient><linearGradient id="w-th-bolt" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient><filter id="w-th-sh" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.4"/></filter><filter id="w-th-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-th-bg)"/><g id="weather-thunder" filter="url(#w-th-sh)"><g fill="url(#w-th-cld)"><circle cx="165" cy="205" r="60"/><circle cx="255" cy="170" r="80"/><circle cx="345" cy="205" r="62"/><rect x="110" y="205" width="290" height="100" rx="34"/></g><g stroke="#38bdf8" stroke-width="10" stroke-linecap="round" opacity="0.9"><line x1="150" y1="330" x2="132" y2="392"/><line x1="256" y1="340" x2="238" y2="402"/><line x1="362" y1="330" x2="344" y2="392"/></g><polygon points="262,250 200,350 248,350 218,458 330,312 270,312 305,250" fill="url(#w-th-bolt)" filter="url(#w-th-glow)"/></g></svg>',
     'wind': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-wnd-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-wnd-stk" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#bae6fd"/></linearGradient><filter id="w-wnd-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-wnd-bg)"/><g id="weather-wind" filter="url(#w-wnd-sh)" fill="none" stroke="url(#w-wnd-stk)" stroke-width="20" stroke-linecap="round"><path d="M80 180 L310 180 C360 180 390 140 365 105 C340 75 295 90 295 130"/><path d="M60 260 L360 260 C410 260 440 300 415 335 C390 365 345 350 345 310"/><path d="M120 340 L240 340 C280 340 300 310 285 285 C270 260 235 270 235 300"/></g></svg>',
     'fog': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-fog-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-fog-stk" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#e2e8f0"/></linearGradient><filter id="w-fog-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-fog-bg)"/><g id="weather-fog" filter="url(#w-fog-sh)" stroke="url(#w-fog-stk)" stroke-linecap="round"><line x1="100" y1="170" x2="412" y2="170" stroke-width="24" opacity="0.9"/><line x1="70" y1="230" x2="442" y2="230" stroke-width="24" opacity="0.95"/><line x1="120" y1="290" x2="392" y2="290" stroke-width="24" opacity="0.9"/><line x1="80" y1="350" x2="432" y2="350" stroke-width="24" opacity="0.85"/><line x1="140" y1="410" x2="372" y2="410" stroke-width="24" opacity="0.75"/></g></svg>',
     'hail': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-hl-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-hl-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/></linearGradient><linearGradient id="w-hl-ice" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#7dd3fc"/></linearGradient><filter id="w-hl-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-hl-bg)"/><g id="weather-hail" filter="url(#w-hl-sh)"><path d="M150 280 C100 280 70 240 70 195 C70 155 110 130 150 130 C170 85 230 65 290 65 C360 65 410 110 410 165 C445 170 470 200 470 240 C470 280 435 280 390 280 Z" fill="url(#w-hl-cld)"/><circle cx="160" cy="360" r="16" fill="url(#w-hl-ice)"/><circle cx="230" cy="410" r="14" fill="url(#w-hl-ice)"/><circle cx="300" cy="355" r="18" fill="url(#w-hl-ice)"/><circle cx="370" cy="415" r="15" fill="url(#w-hl-ice)"/><line x1="160" y1="330" x2="160" y2="340" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/><line x1="300" y1="325" x2="300" y2="335" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/></g></svg>',
@@ -392,15 +383,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         '</div>';
     }
 
-    // The notice bar carries the explanation + action for the location /
-    // unavailable setup gaps only. The API-key demo state follows the shared
-    // demo pattern: the gold header badge IS the entry point (opens the demo
-    // dialog) — no inline banner, so the card never duplicates "Demo data".
-    var demoNotice = '<div class="fc-demo-notice" data-bind="fc-demo-notice" role="status" hidden>' +
-      '<span class="fc-demo-mark" aria-hidden="true">🎭</span>' +
-      '<div class="fc-demo-copy"><span class="fc-demo-text" data-bind="fc-demo-text"></span></div>' +
-      '<button type="button" class="fc-demo-action" data-bind="fc-demo-action"></button>' +
-    '</div>';
     // Location + updated-at line (user request) — hydrated by _renderData
     // with the home-location name and the refresh time.
     var metaLine = '<div class="fc-meta-line" data-bind="fc-meta-line">' +
@@ -413,7 +395,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     var tripNote = '<div class="fc-trip-note" data-bind="fc-trip-note" hidden>' +
       '<span aria-hidden="true">🎒</span><span data-bind="fc-trip-note-text"></span>' +
     '</div>';
-    var body = h + demoNotice + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>' + metaLine + tripNote;
+    var body = h + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>' + metaLine + tripNote;
     return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
   })();
 
@@ -939,18 +921,29 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     if (slotEl && slotEl.__forecastDemoClick && typeof slotEl.removeEventListener === 'function') {
       try { slotEl.removeEventListener('click', slotEl.__forecastDemoClick); } catch (_) {}
     }
+    if (slotEl && slotEl.__forecastBadgeHandlers) {
+      var bh = slotEl.__forecastBadgeHandlers;
+      if (bh.el && typeof bh.el.removeEventListener === 'function') {
+        try { bh.el.removeEventListener('click', bh.click); } catch (_) {}
+        try { bh.el.removeEventListener('keydown', bh.keydown); } catch (_) {}
+      }
+      try { delete slotEl.__forecastBadgeHandlers; } catch (_) { slotEl.__forecastBadgeHandlers = null; }
+    }
     if (slotEl) {
       try { delete slotEl.__forecastDemoClick; } catch (_) { slotEl.__forecastDemoClick = null; }
       try { slotEl.removeAttribute('data-forecast-demo'); } catch (_) {}
     }
   }
 
-  function _openForecastSetup(reason) {
+  function _openForecastSetup(reason, opts) {
+    opts = opts || {};
     if (typeof window === 'undefined') return;
     var isLocation = reason === 'location';
     // Toasts only for the non-API-key states — the API-key demo state opens
     // the friendly demo dialog, which explains itself (no toast needed).
-    if (isLocation || reason === 'unavailable') {
+    // `silent: true` skips the toast when the shared demo dialog already
+    // explained the state (the dialog's action deep-links straight here).
+    if (!opts.silent && (isLocation || reason === 'unavailable')) {
       var message = isLocation
         ? _t('widget.forecast.demo.toast.location', 'This is demo forecast data. Set a home location to see your local forecast.')
         : _t('widget.forecast.demo.toast.unavailable', 'Live forecast data is unavailable right now. Showing sample data instead.');
@@ -996,6 +989,123 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     } catch (_) {}
   }
 
+  /**
+   * Shared demo dialog for the "Demo data" badge — canonical pattern (the
+   * same explainer + action deep-link as Insights/Score/Pitch). The badge
+   * is the entry point for EVERY demo reason:
+   *   - missing location  → "Set location" opens the Set Location panel
+   *   - missing API key   → "Add API key" deep-links to the OpenWeather
+   *                          config (DemoDataDialog default)
+   *   - live data down    → "Try again" re-mounts with a forced refresh
+   * Falls back to the legacy direct action (_openForecastSetup) when the
+   * shared dialog runtime is unavailable.
+   */
+  function _openDemoDialog(reason, slotEl) {
+    if (typeof window === 'undefined') return;
+    var canDialog = typeof window !== 'undefined' && window.DemoDataDialog &&
+      typeof window.DemoDataDialog.open === 'function';
+    if (reason === 'api-key') {
+      if (canDialog) {
+        window.DemoDataDialog.open({
+          providerKey: 'openweather',
+          icon: '🌤️',
+          titleKey: 'widget.forecast.demo.dialog.title',
+          titleFallback: 'Demo forecast',
+          bodyKey: 'widget.forecast.demo.dialog.body',
+          bodyFallback: 'This forecast is a preview, not live data, because an OpenWeather API key isn\u2019t connected yet. Add your free key to see real conditions at your destination.',
+          actionKey: 'widget.forecast.demo.action.apiKey',
+          actionFallback: 'Add API key',
+          dismissKey: 'widget.demoData.dialog.dismiss',
+          dismissFallback: 'Got it'
+        });
+        return;
+      }
+      if (typeof window !== 'undefined' && window.DemoDataDialog &&
+          typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+        window.DemoDataDialog.openApiKeyConfig('openweather');
+      } else if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+      } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+      return;
+    }
+    if (reason === 'location') {
+      if (canDialog) {
+        window.DemoDataDialog.open({
+          icon: '📍',
+          titleKey: 'widget.forecast.demo.dialog.location.title',
+          titleFallback: 'Demo forecast — set your home base',
+          bodyKey: 'widget.forecast.demo.dialog.location.body',
+          bodyFallback: 'This forecast is a preview, not live data for your area, because no home location is set yet. Set your home base to unlock your local forecast.',
+          actionKey: 'widget.forecast.demo.action.location',
+          actionFallback: 'Set location',
+          dismissKey: 'widget.demoData.dialog.dismiss',
+          dismissFallback: 'Got it',
+          customAction: function () { _openForecastSetup('location', { silent: true }); }
+        });
+        return;
+      }
+      _openForecastSetup('location');
+      return;
+    }
+    // 'unavailable'
+    if (canDialog) {
+      window.DemoDataDialog.open({
+        icon: '📡',
+        titleKey: 'widget.forecast.demo.dialog.unavailable.title',
+        titleFallback: 'Live data unavailable',
+        bodyKey: 'widget.forecast.demo.dialog.unavailable.body',
+        bodyFallback: 'Live forecast data is unavailable right now, so we are showing sample conditions instead. Try again in a moment.',
+        actionKey: 'widget.forecast.demo.action.unavailable',
+        actionFallback: 'Try again',
+        dismissKey: 'widget.demoData.dialog.dismiss',
+        dismissFallback: 'Got it',
+        customAction: function () {
+          if (slotEl) mountForecastWidget(slotEl, { homeLocation: getHomeLocation(), forceRefresh: true });
+        }
+      });
+      return;
+    }
+    _openForecastSetup('unavailable');
+  }
+
+  /** Accessible label for the demo badge, per reason. */
+  function _demoBadgeAria(reason) {
+    if (reason === 'location') return _t('widget.forecast.demo.badgeAria.location', 'Demo data — set location');
+    if (reason === 'api-key') return _t('widget.forecast.demo.badgeAria.apiKey', 'Demo data — add API key');
+    return _t('widget.forecast.demo.badgeAria.unavailable', 'Demo data — live data unavailable');
+  }
+
+  /**
+   * Make the "Demo data" badge a button for EVERY demo reason: role=button
+   * + keyboard support, opening the shared demo dialog. Handlers are tracked
+   * on the slot so a demo → live transition removes them cleanly.
+   */
+  function _wireDemoBadge(slotEl, reason) {
+    var metaEl = slotEl && slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
+    if (!metaEl || typeof metaEl.addEventListener !== 'function') return;
+    if (metaEl.style) metaEl.style.cursor = 'pointer';
+    if (metaEl.setAttribute) {
+      metaEl.setAttribute('role', 'button');
+      metaEl.setAttribute('tabindex', '0');
+      metaEl.setAttribute('aria-label', _demoBadgeAria(reason));
+    }
+    function openDemo(ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      _openDemoDialog(reason, slotEl);
+    }
+    function onBadgeKey(ev) {
+      if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+        if (ev.preventDefault) ev.preventDefault();
+        openDemo(ev);
+      }
+    }
+    metaEl.addEventListener('click', openDemo);
+    metaEl.addEventListener('keydown', onBadgeKey);
+    try { slotEl.__forecastBadgeHandlers = { el: metaEl, click: openDemo, keydown: onBadgeKey }; } catch (_) {}
+  }
+
   // Card tap → the FULL Forecast panel in the right inspector (same
   // target as the live widget). The demo dialog is badge-only now: a
   // card tap must never open it. `globalOpenWidgetFullPanel('Forecast')`
@@ -1027,23 +1137,12 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
     var handler = function (event) {
       var target = event && event.target;
-      // The demo badge ([role=button]) owns its tap (demo dialog), and the
-      // notice action button owns its explicit setup flow. Only card-
-      // background taps reach the full panel here.
+      // Interactive chrome (buttons, the demo badge [role=button], WAM
+      // menu) owns its own taps — only card-background taps reach the
+      // full panel here (the demo dialog is badge-only).
       var interactive = target && target.closest ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]') : null;
-      if (interactive && !interactive.classList.contains('fc-demo-action')) return;
+      if (interactive) return;
       if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
-      if (interactive && interactive.classList.contains('fc-demo-action')) {
-        // Notice action: Set location / Try again keeps its explicit flow.
-        _openForecastSetup(reason);
-        if (reason === 'unavailable') {
-          mountForecastWidget(slotEl, {
-            homeLocation: getHomeLocation(),
-            forceRefresh: true
-          });
-        }
-        return;
-      }
       // Card tap → full version in the right panel (demo dialog is badge-only).
       _openForecastFullPanel();
     };
@@ -1063,60 +1162,13 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // Insights/Score demo pattern; the old fc-meta-demo class was never
     // defined, so the badge fell back to the default cyan accent).
     _setMeta(slotEl, _t('widget.forecast.demo.badge', 'Demo data'), 'warning');
-    var notice = slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-demo-notice"]') : null;
-    if (notice) {
-      if (reason === 'api-key') {
-        // Shared demo pattern: the gold badge IS the entry point (opens the
-        // friendly demo dialog + API-key deep link). No inline banner, so
-        // the card never shows a second "Demo data" notice.
-        notice.hidden = true;
-      } else {
-        notice.hidden = false;
-        var copy = reason === 'location'
-          ? _t('widget.forecast.demo.location', 'Set a home location to unlock your local forecast.')
-          : _t('widget.forecast.demo.unavailable', 'Live forecast is unavailable right now. Sample data is shown.');
-        var action = reason === 'location'
-          ? _t('widget.forecast.demo.action.location', 'Set location')
-          : _t('widget.forecast.demo.action.unavailable', 'Try again');
-        var textEl = slotEl.querySelector('[data-bind="fc-demo-text"]');
-        var actionEl = slotEl.querySelector('[data-bind="fc-demo-action"]');
-        if (textEl) textEl.textContent = copy;
-        if (actionEl) {
-          actionEl.textContent = action;
-          actionEl.setAttribute('aria-label', action);
-        }
-      }
-    }
     _renderData(slotEl, _buildDemoWeather());
     _wireDemoInteraction(slotEl, reason);
-    // API-key demo state: the gold badge becomes the setup entry point
-    // (role=button + keyboard). The slot-level demo handler skips
-    // [role="button"] targets, so the badge's own listener is the single
-    // path that opens the dialog.
-    if (reason === 'api-key') {
-      var metaEl = slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
-      if (metaEl) {
-        if (metaEl.style) metaEl.style.cursor = 'pointer';
-        if (metaEl.setAttribute) {
-          metaEl.setAttribute('role', 'button');
-          metaEl.setAttribute('tabindex', '0');
-          metaEl.setAttribute('aria-label', 'Demo data — add API key');
-        }
-        if (typeof metaEl.addEventListener === 'function') {
-          function openForecastDemo(ev) {
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            _openForecastSetup('api-key');
-          }
-          metaEl.addEventListener('click', openForecastDemo);
-          metaEl.addEventListener('keydown', function (ev) {
-            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
-              if (ev.preventDefault) ev.preventDefault();
-              openForecastDemo(ev);
-            }
-          });
-        }
-      }
-    }
+    // The gold "Demo data" badge is the entry point for EVERY demo reason
+    // (role=button + keyboard), opening the shared demo dialog — canonical
+    // pattern. The slot-level demo handler skips [role="button"] targets,
+    // so the badge's own listener is the single path that opens the dialog.
+    _wireDemoBadge(slotEl, reason);
   }
 
   function _renderLive(slotEl, weather) {
@@ -1135,8 +1187,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         meta.removeAttribute('aria-label');
       }
     }
-    var notice = slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-demo-notice"]') : null;
-    if (notice) notice.hidden = true;
     _renderData(slotEl, weather);
   }
 

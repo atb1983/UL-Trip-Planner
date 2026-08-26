@@ -2600,6 +2600,27 @@ async function runTests() {
       'mount auto-opens the Emergency Contact subpanel for section:emergency');
   });
 
+  // ─── ProfilePanel single-name persistence (user request) ───────────
+  // The username+profile-name duality is gone: the profile edit saves ONE
+  // name, syncs the local identity caches (displayName AND username so no
+  // surface can show a stale handle), and persists it to the server via
+  // POST /api/auth/profile (window.API.apiRequest) so the name survives
+  // across devices and logins. Best-effort — the local save still wins for
+  // the current session if the network call fails.
+  await tester.group('ProfilePanel: name save syncs identity + persists to the server', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+    t.assert(src.indexOf("window.API.apiRequest('/auth/profile', 'POST', { name: String(data.name).trim() })") !== -1,
+      '_saveProfile persists the name via POST /api/auth/profile');
+    t.assert(/if \(data && data\.name/.test(src),
+      'server persist only fires when a name is present (emergency/other subpanel saves skip it)');
+    t.assert(src.indexOf('window.__userIdentity.username = data.name;') !== -1,
+      'local identity sync writes username too (single concept never drifts)');
+    t.assert(src.indexOf('window.__userIdentity.displayName = data.name;') !== -1,
+      'local identity sync writes displayName');
+    t.assert(/\.catch\(function \(\) \{ \/\* best-effort persistence \*\/ \}\)/.test(src),
+      'server persist is best-effort (local caches stay authoritative for the session)');
+  });
+
   // ─── ProfilePanel weight (user request) ────────────────────────────
   // Edit profile lets the user set their body weight via the canonical
   // TripWeightPicker ('kg' system — display follows the kg/lb unit pref —
@@ -4440,6 +4461,103 @@ async function runTests() {
       'Space Invaders animated 8-bit backdrop is defined in BACKDROP_SECTIONS and BACKDROP_MODES');
     t.assert(tintCss.includes('data-svg-mode="invaders"') && tintCss.includes('.space-invaders-game') && tintCss.includes('siFleetSway'),
       'Space Invaders arcade game CSS rules, sprites, and animations are defined');
+
+    // User request: Trip Dialer Robot backdrop (assets/wallpaper 2.svg),
+    // placed right after the time-of-day backdrop in the picker. The robot
+    // wallpaper is a bright sky scene — it also flags data-bg-tone=light so
+    // the light-canvas readability rules (dark chrome + section-head glass)
+    // keep text legible over it.
+    t.assert(tintMjs.indexOf("id: 'robot'") !== -1 && tintMjs.indexOf("id: 'tod'") < tintMjs.indexOf("id: 'robot'"),
+      'Trip Dialer Robot backdrop mode is defined AFTER the time-of-day mode');
+    const robotToneIdx = tintMjs.indexOf("backdropMode === 'robot'");
+    t.assert(robotToneIdx !== -1 && tintMjs.indexOf("tone = 'light'", robotToneIdx) !== -1
+      && tintMjs.indexOf("tone = 'light'", robotToneIdx) < tintMjs.indexOf("doc.setAttribute('data-bg-tone'", robotToneIdx),
+      'robot backdrop flags data-bg-tone=light (bright sky wallpaper)');
+    t.assert(tintCss.includes('data-svg-mode="robot"') && tintCss.includes('assets/wallpaper 2.svg'),
+      'robot backdrop CSS paints the wallpaper SVG full-bleed');
+    t.assert(tintCss.includes('html[data-backdrop="robot"] #shell'),
+      'robot backdrop makes the shell/canvas transparent so the wallpaper shows');
+
+    // Full picker localization (user request): every pill label/desc,
+    // preview copy, intro, and tone label is routed through _t AND has
+    // EN + ES dict entries — spot-check the robot keys + one classic mode.
+    const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(dictSrc.indexOf("'preferences.colorTint.backdrop.robot': 'Trip Dialer Robot'") !== -1
+      && dictSrc.indexOf("'preferences.colorTint.backdrop.robot': 'Robot de Trip Dialer'") !== -1,
+      'robot backdrop label has EN + ES dict entries');
+    t.assert(dictSrc.includes("'preferences.colorTint.preview.backdrop.robot.title': 'Trip Dialer Robot'")
+      && dictSrc.includes("'preferences.colorTint.preview.backdrop.robot.title': 'Robot de Trip Dialer'"),
+      'robot preview title has EN + ES dict entries');
+    t.assert(dictSrc.includes("'preferences.colorTint.preview.backdrop.aurora.title': 'Lighter Aurora'")
+      && dictSrc.includes("'preferences.colorTint.preview.backdrop.aurora.title': 'Aurora clara'"),
+      'existing backdrop previews are localized too (aurora EN + ES)');
+    t.assert(tintMjs.includes('tint-pill-title">\' + b.icon + \' \' + _t(\'preferences.colorTint.backdrop.\' + b.id, b.label)')
+      && tintMjs.includes('tint-pill-desc">\' + _t(\'preferences.colorTint.backdrop.\' + b.id + \'.desc\', b.desc)'),
+      'backdrop pill labels + descs are routed through _t');
+  });
+
+  // ─── Preferences sub-view panels: Units / Font Size / Language ─────────
+  // User request: translate preferences and its sub-views. The three
+  // inspector-slot panels were fully hardcoded English — every user-facing
+  // string now routes through _t (English fallback when the bridge is
+  // absent, translated via globalT when it loads), and the dict carries
+  // EN + ES entries for each key.
+  await tester.group('Preferences sub-view panels: Units / Font Size / Language are localized', (t) => {
+    const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const files = ['UnitsPanel.mjs', 'FontSizePanel.mjs', 'LanguagePanel.mjs'];
+    const panels = {};
+    files.forEach((f) => { panels[f] = fs.readFileSync(path.join(__dirname, f), 'utf8'); });
+
+    // Each panel defines its own _t helper (same typeof-guarded contract).
+    files.forEach((f) => {
+      t.assert(panels[f].indexOf('function _t(key, fallback)') !== -1,
+        f + ' defines the _t i18n helper');
+    });
+
+    // Units: presets, intro, current-system line, aria label, toast.
+    const units = panels['UnitsPanel.mjs'];
+    t.assert(units.indexOf("_t('preferences.units.intro'") !== -1
+      && units.indexOf("_t('preferences.units.current'") !== -1
+      && units.indexOf("_t('preferences.units.listAria'") !== -1
+      && units.indexOf("_t('preferences.units.toast'") !== -1
+      && units.indexOf("_t(preset.labelKey, preset.label)") !== -1,
+      'UnitsPanel routes intro/current/aria/toast + preset labels through _t');
+    t.assert(dictSrc.includes("'preferences.units.intro': 'Choose the measurement system")
+      && dictSrc.includes("'preferences.units.intro': 'Elige el sistema de medidas"),
+      'units intro has EN + ES dict entries');
+
+    // Font Size: presets, intro, current, toast.
+    const fs_ = panels['FontSizePanel.mjs'];
+    t.assert(fs_.indexOf("_t('preferences.fontSize.intro'") !== -1
+      && fs_.indexOf("_t('preferences.fontSize.current'") !== -1
+      && fs_.indexOf("_t('preferences.fontSize.toast'") !== -1
+      && fs_.indexOf('_t(p.labelKey, p.label)') !== -1,
+      'FontSizePanel routes intro/current/toast + preset labels through _t');
+    t.assert(dictSrc.includes("'preferences.fontSize.small': 'Small'")
+      && dictSrc.includes("'preferences.fontSize.small': 'Pequeño'"),
+      'font-size preset labels have EN + ES dict entries');
+
+    // Language: intro + switched-to toasts + localized language names.
+    const lang = panels['LanguagePanel.mjs'];
+    t.assert(lang.indexOf("_t('preferences.language.intro'") !== -1
+      && lang.indexOf("'preferences.language.switchedToEs'") !== -1
+      && lang.indexOf('_t(toastKey, \'Language switched to \' + label)') !== -1
+      && lang.indexOf('_t(l.labelKey, l.label)') !== -1,
+      'LanguagePanel routes intro + switched-to toast + language names through _t');
+    t.assert(dictSrc.includes("'preferences.language.switchedToEs': 'Language changed to Spanish.'")
+      && dictSrc.includes("'preferences.language.switchedToEs': 'Idioma cambiado a Español.'"),
+      'language switched-to toast has EN + ES dict entries');
+
+    // Mount smoke: without a bridge the panels render their English
+    // fallbacks (no crash, structure intact).
+    const win = loadPanel('UnitsPanel.mjs', {});
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.UnitsPanel.mount(slotEl);
+    t.assert(slotEl.querySelector('[data-unit-option="g"]') !== null
+      && slotEl.innerHTML.indexOf('Current system:') !== -1,
+      'UnitsPanel mounts with English fallback copy + full structure');
+    win.UnitsPanel.unmount(slotEl);
   });
 
   // User request: each backdrop/render-mode pill carries its OWN mini live
@@ -4467,8 +4585,8 @@ async function runTests() {
     slotEl.setAttribute('data-active-subtab', 'backdrop');
     win.ColorTintPanel.mount(slotEl);
     const bdPills = slotEl.querySelectorAll('[data-backdrop-id]');
-    t.assert(bdPills.length === 8, 'all 8 backdrop pills render');
-    t.assert(slotEl.querySelectorAll('.tint-pill-preview').length === 8,
+    t.assert(bdPills.length === 9, 'all 9 backdrop pills render');
+    t.assert(slotEl.querySelectorAll('.tint-pill-preview').length === 9,
       'every backdrop pill carries its own mini preview');
     const nonePill = slotEl.querySelector('[data-backdrop-id="none"]');
     const nonePrev = nonePill ? nonePill.querySelector('.tint-pill-preview') : null;
@@ -4517,7 +4635,7 @@ async function runTests() {
     slotEl.setAttribute('data-active-subtab', 'backdrop');
     win.ColorTintPanel.mount(slotEl);
     const bdPills = slotEl.querySelectorAll('[data-backdrop-id]');
-    t.assert(bdPills.length === 8, 'all 8 backdrop pills render');
+    t.assert(bdPills.length === 9, 'all 9 backdrop pills render');
     bdPills.forEach((pill) => {
       const id = pill.getAttribute('data-backdrop-id');
       const hasBadge = pill.querySelector('.tint-badge-default') !== null;
@@ -4542,10 +4660,12 @@ async function runTests() {
     const tintHtml = win.ColorTintPanel.getContent();
     t.assert(tintHtml.indexOf('tint-badge-default') !== -1,
       'tint cards still carry the DEFAULT badge');
+    // The badge text is localized via _t('preferences.colorTint.badge.default')
+    // (picker i18n pass) — the pin matches the CURRENT source form.
     t.assert(tintMjs.indexOf('isDefault: true') !== -1
-      && tintMjs.indexOf("b.isDefault ? '<span class=\"tint-badge-default\">DEFAULT</span>' : ''") !== -1
-      && tintMjs.indexOf("r.isDefault ? '<span class=\"tint-badge-default\">DEFAULT</span>' : ''") !== -1,
-      'backdrop + render pill builders render the DEFAULT badge from isDefault');
+      && tintMjs.indexOf("b.isDefault ? '<span class=\"tint-badge-default\">' + _t('preferences.colorTint.badge.default', 'DEFAULT') + '</span>' : ''") !== -1
+      && tintMjs.indexOf("r.isDefault ? '<span class=\"tint-badge-default\">' + _t('preferences.colorTint.badge.default', 'DEFAULT') + '</span>' : ''") !== -1,
+      'backdrop + render pill builders render the DEFAULT badge from isDefault (localized)');
     t.assert(tintCss.indexOf('.tint-pill-btn { position: relative') !== -1,
       '.tint-pill-btn has a positioning context so the badge anchors in-pill');
   });
@@ -7980,6 +8100,95 @@ async function runTests() {
     const htmlNoDest = winNoDest.BriefingPanel.getContent();
     t.assert(htmlNoDest.indexOf('br-card--route') === -1,
       'Route Map card hidden when no destination is set');
+  });
+
+  await tester.group('widget chrome — meta badge + actions group at the right edge', (t) => {
+    // Regression (user request): Forecast's "Demo data" badge was floating
+    // mid-header with a wide gap to the trend toggle. Cause: BOTH .w-meta
+    // and .w-meta + .widget-actions had margin-left: auto, and flexbox
+    // splits the free space between two auto margins — so the badge only
+    // got pushed halfway. The badge's own auto margin must absorb all the
+    // free space; the actions then sit flush beside it with a fixed gap.
+    const widgetsCss = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_widgets.css'), 'utf8');
+    const block = widgetsCss.match(/\.widget \.w-meta \+ \.widget-actions\s*\{[^}]*\}/);
+    t.assert(!!block, 'the .w-meta + .widget-actions rule exists in _widgets.css');
+    t.assert(block && /margin-left:\s*0/.test(block[0]),
+      'actions sit flush beside the meta badge (no auto margin — the .w-h gap spaces them; a second auto margin would split the free space and float the badge mid-header)');
+  });
+
+  await tester.group('widget gallery — catalogue accents match canonical plugin tints', (t) => {
+    // User request: the gallery must use each widget's canonical tint
+    // color (plugin-surfaces.json5 → _widgets.css [data-widget-tint] hexes),
+    // not one-off gallery hexes. The catalogue is the single accent source
+    // for the gallery cards + previews.
+    const catalogue = fs.readFileSync(path.join(__dirname, '..', 'widgets', 'widget-catalogue.mjs'), 'utf8');
+    const json5 = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'plugin-surfaces.json5'), 'utf8');
+    const tints = {
+      'slate': '#64748b', 'slate-light': '#94a3b8', 'slate-dark': '#475569',
+      'sky': '#38bdf8', 'sky-light': '#7dd3fc', 'sky-dark': '#0284c7',
+      'gold': '#eab308', 'gold-light': '#facc15',
+      'red': '#ef4444', 'red-light': '#f87171', 'red-dark': '#dc2626',
+      'teal': '#14b8a6', 'teal-light': '#2dd4bf',
+      'forest': '#22c55e', 'emerald': '#059669', 'emerald-light': '#34d399', 'emerald-dark': '#047857',
+      'violet': '#8b5cf6', 'indigo': '#6366f1', 'purple': '#a78bfa', 'purple-light': '#c084fc',
+      'amber': '#f59e0b', 'orange': '#f97316', 'rose': '#f43f5e', 'yellow': '#facc15', 'gray': '#9ca3af', 'brown': '#b48250',
+    };
+    const canon = {};
+    let m;
+    const re = /slot: '([^']+)'[^}]*?tint: '([^']+)'/g;
+    while ((m = re.exec(json5))) canon[m[1]] = tints[m[2]];
+    const wids = [...catalogue.matchAll(/id: '([^']+)'[^}]*?accent: '([^']+)'/g)];
+    let checked = 0;
+    let mismatches = [];
+    for (const [, id, accent] of wids) {
+      const want = canon[id];
+      if (!want) continue;
+      checked++;
+      if (want !== accent) mismatches.push(id + ' (' + accent + ' ≠ ' + want + ')');
+    }
+    t.assert(checked >= 30, 'catalogue accent check covered the canonical widget set (' + checked + ' widgets)');
+    t.assert(mismatches.length === 0, 'every catalogue accent matches its plugin-surfaces.json5 tint' + (mismatches.length ? ': ' + mismatches.join(', ') : ''));
+  });
+
+  await tester.group('widget gallery — labels/descs/categories/plugins localize via _s with EN+ES dict parity', (t) => {
+    // User request: the gallery was not fully translated. All user-visible
+    // catalogue strings now route through S.t/_s with the English value as
+    // fallback; the dict must carry EN+ES for the catalogue ids, categories,
+    // plugins, and preview copy.
+    const renderer = fs.readFileSync(path.join(__dirname, '..', 'widgets', 'widget-renderer.mjs'), 'utf8');
+    const panelHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'WidgetsPanel.html'), 'utf8');
+    const dict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/S\.t\('widget\.gallery\.w\.' \+ w\.id \+ '\.label'/.test(renderer),
+      'renderer routes widget labels through S.t (widget.gallery.w.<id>.label)');
+    t.assert(/S\.t\('widget\.gallery\.cat\.' \+ cat/.test(renderer), 'renderer routes category labels through S.t');
+    t.assert(/S\.t\('widget\.gallery\.plugin\.' \+ pluginId/.test(renderer), 'renderer routes plugin labels through S.t');
+    t.assert(/chipLabel = groupBy === 'plugin' \? _pluginLabel\(cat\.id\) : _catLabel\(cat\.id\)/.test(renderer),
+      'category chip labels are localized (were raw catalogue English)');
+    // Widget catalogue ids must have both label + desc keys in EN and ES.
+    const ids = [...fs.readFileSync(path.join(__dirname, '..', 'widgets', 'widget-catalogue.mjs'), 'utf8').matchAll(/id: '([^']+)'/g)].map(m => m[1]);
+    const missing = ids.filter((id) =>
+      !dict.includes("'widget.gallery.w." + id + ".label'") ||
+      !dict.includes("'widget.gallery.w." + id + ".desc'"));
+    t.assert(missing.length === 0, 'all ' + ids.length + ' catalogue widgets have EN label+desc dict keys' + (missing.length ? ': ' + missing.join(', ') : ''));
+    const enCount = (dict.match(/'widget\.gallery\.w\.[^']+\.(label|desc)'/g) || []).length;
+    // The full-file count includes both locales; the i18n-dict suite already
+    // gates EN/ES key parity, so requiring at least 2× the catalogue set
+    // (one per locale) plus equality of the two halves is a strong signal.
+    const esCount = (dict.match(/'widget\.gallery\.w\.[^']+\.(label|desc)'/g) || []).length;
+    t.assert(enCount === esCount && enCount >= ids.length * 2,
+      'widget label+desc keys present for both locales (' + enCount + ' total, need ≥ ' + ids.length * 2 + ')');
+    // Preview copy keys used by the WidgetsPanel preview renderers.
+    ['pv.wind', 'pv.rain', 'pv.uv', 'pv.humidity', 'pv.sunrise', 'pv.sunset',
+      'pv.distance', 'pv.totalDistance', 'pv.elevation', 'pv.elevationGain', 'pv.trips',
+      'pv.days', 'pv.gear', 'pv.featured', 'pv.createPlan', 'pv.curatedSub',
+      'pv.nextAdventure', 'pv.inspirationSub', 'pv.baseWeight', 'pv.goingUltralight', 'pv.savings', 'pv.daysAgo'].forEach((k) => {
+      t.assert(dict.includes("'widget.gallery." + k + "'"), 'dict has widget.gallery.' + k);
+    });
+    // No raw English label leaks in the preview renderers' stat rows.
+    t.assert(/<span class="l">Wind<\/span>/.test(panelHtml) === false,
+      'preview stat labels are routed through _s (no raw "Wind" label remains)');
+    t.assert(/_s\('widget\.gallery\.pv\.daysAgo'/.test(panelHtml),
+      'preview relative-time uses the localized {n}d ago pattern');
   });
 
   const ok = tester.report();

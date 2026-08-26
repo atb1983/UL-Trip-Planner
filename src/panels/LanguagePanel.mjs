@@ -9,9 +9,16 @@
  * NO `import` statements — GAS include-pipeline gotcha.
  */
 
+function _t(key, fallback) {
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    return window.globalT(key) || fallback || key;
+  }
+  return fallback || key;
+}
+
 var LANGUAGES = [
-  { id: 'en', label: 'English', nativeLabel: 'English', flag: '🇬🇧' },
-  { id: 'es', label: 'Spanish', nativeLabel: 'Español', flag: '🇪🇸' }
+  { id: 'en', labelKey: 'preferences.language.nameEn', label: 'English', nativeLabel: 'English', flag: '🇬🇧' },
+  { id: 'es', labelKey: 'preferences.language.nameEs', label: 'Spanish', nativeLabel: 'Español', flag: '🇪🇸' }
 ];
 
 function _langGetCurrent() {
@@ -45,7 +52,7 @@ function _langBuildHtml() {
       + '<button type="button" class="lang-opt-btn" data-lang-id="' + l.id + '" aria-pressed="' + (active ? 'true' : 'false') + '">'
       +   '<span class="lang-flag">' + l.flag + '</span>'
       +   '<span class="lang-info">'
-      +     '<span class="lang-name">' + l.label + '</span>'
+      +     '<span class="lang-name">' + _t(l.labelKey, l.label) + '</span>'
       +     '<span class="lang-native">' + l.nativeLabel + '</span>'
       +   '</span>'
       +   (active ? '<span class="lang-check">✓</span>' : '')
@@ -54,7 +61,7 @@ function _langBuildHtml() {
 
   return ''
     + '<div class="lang-panel">'
-    +   '<div class="lang-intro">Choose your preferred interface language. The change applies immediately across all pages.</div>'
+    +   '<div class="lang-intro">' + _t('preferences.language.intro', 'Choose your preferred interface language. The change applies immediately across all pages.') + '</div>'
     +   '<div class="lang-list">' + rows + '</div>'
   
     + '</div>';
@@ -86,7 +93,8 @@ function languagePanelMount(slotEl) {
         var label = LANGUAGES.reduce(function (acc, l) {
           return l.id === langId ? l.nativeLabel : acc;
         }, '');
-        window.globalShowToast('Language switched to ' + label, 'success');
+        var toastKey = (langId === 'es') ? 'preferences.language.switchedToEs' : 'preferences.language.switchedToEn';
+        window.globalShowToast(_t(toastKey, 'Language switched to ' + label), 'success');
       }
     });
   });

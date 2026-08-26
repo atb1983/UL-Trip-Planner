@@ -889,6 +889,33 @@ function readTipsViewed() {
   return 0;
 }
 
+// Profile completeness (profile_incomplete rule): reports whether the user
+// has no profile NAME to show and/or no AVATAR/photo. The name is only
+// flagged as missing when there is genuinely no name anywhere — the explicit
+// td_user_profile.name (Profile panel save) or the server displayName. This
+// deliberately avoids comparing against the email prefix: a user named
+// 'alex' with alex@email.com legitimately set their name (no false
+// positive). The avatar gap is the common case — no account gets a photo by
+// default, so the suggestion is how the dashboard nudges profile
+// completion.
+function readProfileIncomplete() {
+  var out = { noName: false, noAvatar: false };
+  try {
+    var id = (typeof window !== 'undefined') ? window.__userIdentity : null;
+    var prof = null;
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_user_profile');
+      if (raw) prof = JSON.parse(raw) || null;
+    } catch (_) {}
+    var explicitName = (prof && prof.name && String(prof.name).trim()) || '';
+    var serverName = (id && (id.displayName || id.name)) || '';
+    out.noName = !explicitName && !serverName;
+    var avatarUrl = (prof && prof.avatarUrl) || (id && (id.avatarUrl || id.photoURL || id.photo)) || '';
+    out.noAvatar = !avatarUrl;
+  } catch (_) {}
+  return out;
+}
+
 function readTripCount() {
   if (typeof window === 'undefined' || !window.localStorage) return 0;
   try {
@@ -1467,6 +1494,32 @@ function buildDashboardSuggestions(locale, draft) {
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSaveRoute', '🗺️ Save a Route'), actionId: 'tp-dash-act-routes',
         dismissId: 'tp-dash-dsm-routes', rule: 'no_saved_routes',
         weight: 85, dashRule: true, pluginId: 'map', action: 'Save a Route'
+      });
+    }
+  }
+
+  // profile_incomplete (Tier 3, 75, system): the user hasn't completed their
+  // profile — no name to show and/or no avatar/photo. Profile is core (not
+  // plugin-gated). The action opens the Profile panel, where the single-name
+  // edit persists server-side (POST /api/auth/profile).
+  if (!isDashboardSuggestionDismissed('profile_incomplete')) {
+    var profile = readProfileIncomplete();
+    if (profile.noName || profile.noAvatar) {
+      var profHtml = (profile.noName && profile.noAvatar)
+        ? _t(locale, 'dashboard.widget.tripDialerDash.profileIncompleteBoth',
+            'Add your name and a profile photo to personalize your dashboard.')
+        : profile.noName
+          ? _t(locale, 'dashboard.widget.tripDialerDash.profileIncompleteName',
+              'Add your name to personalize your dashboard.')
+          : _t(locale, 'dashboard.widget.tripDialerDash.profileIncompleteAvatar',
+              'Add a profile photo to personalize your dashboard.');
+      push({
+        cls: '', icon: '👤', id: 'tp-dash-sug-profile',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: profHtml,
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actCompleteProfile', '👤 Complete Profile'), actionId: 'tp-dash-act-profile',
+        dismissId: 'tp-dash-dsm-profile', rule: 'profile_incomplete',
+        weight: 75, dashRule: true, pluginId: 'system', action: 'Complete Profile'
       });
     }
   }
@@ -3373,11 +3426,17 @@ function mountTripDialerWidget(slotEl, props) {
 
   wireById('tp-dash-act-home', function () {
     dismissDashboardSuggestionId('no_home_location');
+    // Open the set-location panel in the right inspector — the canonical
+    // home-base entry point (same route as the topbar location badge and
+    // the setup card). The panel is registered as 'set-location', NOT
+    // 'location' (globalShowPanel('location') is unregistered and no-ops,
+    // which previously dismissed the suggestion without opening anything).
     try {
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('location');
-      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('Location');
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('set-location');
+      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('set-location');
       }
     } catch (_) {}
     mountTripDialerWidget(slotEl, props);
@@ -3425,6 +3484,22 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dash-dsm-routes', function () { dismissDashboardSuggestionId('no_saved_routes'); mountTripDialerWidget(slotEl, props); });
+
+  wireById('tp-dash-act-profile', function () {
+    dismissDashboardSuggestionId('profile_incomplete');
+    // Open the Profile panel in the right inspector (canonical route — same
+    // as the Profile rail tab; the name/avatar edit persists server-side).
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('profile');
+      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('profile');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-profile', function () { dismissDashboardSuggestionId('profile_incomplete'); mountTripDialerWidget(slotEl, props); });
 
   wireById('tp-dash-act-tips', function () {
     dismissDashboardSuggestionId('tips_not_started');

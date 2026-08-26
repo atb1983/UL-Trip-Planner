@@ -144,6 +144,7 @@
       }
       if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
         window.__userIdentity.displayName = data.name;
+        window.__userIdentity.username = data.name;
         window.__userIdentity.email = data.email;
         window.__userIdentity.avatarUrl = data.avatarUrl || '';
       }
@@ -158,6 +159,19 @@
             }
           });
         } catch (_) { }
+      }
+      // Persist the single name concept server-side (POST /api/auth/profile)
+      // so the name survives across devices and logins — the register flow
+      // seeds username + displayName, and an edit here keeps both in sync.
+      // Best-effort: the local caches above are already updated, so a failed
+      // network call degrades to this-session-only persistence (the topbar
+      // and profile stay correct; the next save retries).
+      if (data && data.name && typeof window !== 'undefined' && window.API &&
+          typeof window.API.apiRequest === 'function') {
+        try {
+          window.API.apiRequest('/auth/profile', 'POST', { name: String(data.name).trim() })
+            .catch(function () { /* best-effort persistence */ });
+        } catch (_) { /* ignore */ }
       }
     } catch (_) { }
   }

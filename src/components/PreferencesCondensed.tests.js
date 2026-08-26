@@ -357,8 +357,11 @@ checks += 1;
 // per-section after a change lands via flashSaved(). All 3 section chips
 // must start hidden, the [hidden] override must beat the inline-flex
 // base rule, and the reveal wiring must exist in the save choke point.
-const recentChipMarkupCount = (component.match(/class="pref-recent-chip" title="Changed in this session" hidden>/g) || []).length;
+// The chip carries the localized title/text hooks (data-i18n-title +
+// inner data-i18n span) while keeping the hidden-by-default contract.
+const recentChipMarkupCount = (component.match(/class="pref-recent-chip" data-i18n-title="preferences.changedInSession" title="Changed in this session" hidden>/g) || []).length;
 if (recentChipMarkupCount !== 3) throw new Error('Expected 3 hidden Recently-changed chips, found ' + recentChipMarkupCount);
+checkPresent(component, 'data-i18n="preferences.recentlyChanged">Recently changed</span>', 'Recently-changed chip text is localized via data-i18n');
 checks += 1;
 checkPresent(component, '.pref-recent-chip[hidden] { display: none !important; }', 'Recently-changed chip hidden-state rule');
 checkPresent(component, 'sectionEl.querySelector(\'.pref-recent-chip\')', 'Recently-changed chip reveal wiring');

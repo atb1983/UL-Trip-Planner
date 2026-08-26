@@ -5,7 +5,6 @@ const path = require('node:path');
 const PUBLIC_FIXTURE_FILES = new Set([
   'UL Hiking System - Clothing & Activities.csv',
   'UL Hiking System - Sleep System.csv',
-  "atb1983's Pack.csv",
 ]);
 
 function decodeFixtureFilename(rawFilename) {

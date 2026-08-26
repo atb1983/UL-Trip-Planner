@@ -189,6 +189,17 @@ async function runTests() {
     // tp-full-box components) instead of touching edge-to-edge.
     t.assert(/\.tp-full-box\{[^}]*margin-bottom:12px\}/.test(mjsSrc),
       'tp-full-box carries margin-bottom:12px so stacked sections do not collide');
+    // Set Home / home-base drill-down must open the canonical set-location
+    // panel in the right inspector (regression: it called
+    // globalShowPanel('location'), an unregistered id, so the action
+    // silently did nothing). 'set-location' is the registered panel id and
+    // mounts via globalRightInspector.mountPanel (topbar badge / setup card
+    // route); the 'location' id must never be referenced again.
+    t.assert(/mountPanel\('set-location'\)/.test(mjsSrc),
+      'home-base drill-down mounts the set-location panel (dashboard action + readiness)');
+    t.assert(mjsSrc.indexOf("globalShowPanel('location')") === -1
+      && mjsSrc.indexOf("globalOpenWidgetFullPanel('Location')") === -1,
+      'no stale \'location\' panel id remains in the home-base drill-downs');
   });
 
   await tester.group('full widget does not clobber the compact widget\u2019s rule engine global (audit: load-order bug)', (t) => {

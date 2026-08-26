@@ -123,10 +123,13 @@ const KNOWN_DOM_IDS = new Set([
   'preset-basic-card', 'preset-pro-card', 'preset-options-container',
   'begin-setup-btn', 'pro-import-sample-btn', 'pro-scratch-btn',
   'welcome-back-ok-btn', 'first-run-ok-btn', 'preset-info-close-btn',
-  'first-run-step-1', 'first-run-step-2', 'first-run-step-3', 'first-run-step-4',
-  'gear-options-container', 'gear-progress-container', 'gear-progress-msg',
-  'gear-progress-bar', 'first-run-progress-msg', 'first-run-progress-bar',
-  'first-run-success-msg', 'preset-info-popover', 'preset-info-popover-wrapper',
+  // 2-step wizard (user request 2026-08): preset → generate starter gear.
+  // The old steps 3/4 (gear-closet picker + separate success screen) are gone.
+  'first-run-step-1', 'first-run-step-2',
+  'first-run-progress-wrap', 'first-run-success-wrap',
+  'first-run-progress-msg', 'first-run-progress-bar',
+  'first-run-success-msg', 'first-run-import-fail-hint',
+  'preset-info-popover', 'preset-info-popover-wrapper',
 ]);
 function makeMockElement(id) {
   return {
@@ -160,6 +163,11 @@ function makeMockHead() {
     },
   };
 }
+// Buttons returned by document.querySelectorAll('[data-ob-locale]') — the
+// language switcher's button-state refresh path (_obApplyLocale). Tests
+// populate this array, then assert classList/aria-pressed updates.
+const mockLocaleButtons = [];
+
 const mockDocument = {
   getElementById: (id) => {
     // The two injected-style ids follow the real-DOM contract:
@@ -180,6 +188,10 @@ const mockDocument = {
   head: makeMockHead(),
   body: { appendChild() { return null; } },
   addEventListener() {},
+  querySelectorAll(sel) {
+    if (sel === '[data-ob-locale]') return mockLocaleButtons;
+    return [];
+  },
   createElement(tag) {
     return {
       tagName: tag,
@@ -221,13 +233,10 @@ const mockWindow = {
   globalUpdateUserInfo: () => {},
   globalApplyPlugins: () => {},
   globalSetUserTierPersist: () => {},
-  globalHandleGearClosetChoice: (choice) => {},
   globalImportSampleData: () => Promise.resolve({ clothingCount: 0, sleepCount: 0 }),
-  globalImportMasterGearSample: () => Promise.resolve(0),
   alert: () => {}, // safety mock — handleStartImport catch path alert('Import failed...')
   location: { href: '' },
   addEventListener() {},
-  _firstRunOpenImportDialog: false,
 };
 
 const sandbox = {
@@ -302,9 +311,33 @@ const exportBridge =
   // can fire them through sandbox._ensureX() directly (without going
   // through a separate script-body runInContext call that would
   // need to resolve const declarations in a fresh lexical env).
-  '\n;globalThis._ensureWizardFocusRingStyles = _ensureWizardFocusRingStyles;\n';
+  '\n;globalThis._ensureWizardFocusRingStyles = _ensureWizardFocusRingStyles;\n' +
+  // USER REQUEST (2026-08): sample hiking notes seeding for new users.
+  '\n;globalThis.globalSeedSampleNotes = globalSeedSampleNotes;\n' +
+  // USER REQUEST (2026-08): sample-gear generator (replaces the CSV import).
+  '\n;globalThis.globalGenerateSampleGear = globalGenerateSampleGear;\n' +
+  '\n;globalThis.globalGenerateSampleGearRows = globalGenerateSampleGearRows;\n' +
+  // USER REQUEST (2026-08): EN/ES language switcher inside the welcome
+  // dialogs — expose the four helpers so the toggle contract is testable.
+  '\n;globalThis._obGetCurrentLocale = _obGetCurrentLocale;\n' +
+  '\n;globalThis._obLocaleSwitcherHtml = _obLocaleSwitcherHtml;\n' +
+  '\n;globalThis._obApplyLocale = _obApplyLocale;\n' +
+  '\n;globalThis._obWireLocaleSwitcher = _obWireLocaleSwitcher;\n';
 
 vm.createContext(sandbox);
+// Inject the CANONICAL vocabularies (GearKit + GearTaxonomy) before the
+// onboarding script runs so the sample-gear generator
+// (globalGenerateSampleGear) resolves real catalog data in the coverage
+// tests — same stripEsm + VM pattern as the panel harness. Both modules are
+// intentionally self-contained (no imports).
+const stripEsm = (src) => src.replace(/\bexport\s+/g, '');
+try {
+  vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, '..', 'services', 'GearKit.mjs'), 'utf8')), sandbox, { filename: 'GearKit.mjs' });
+  vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, '..', 'services', 'GearTaxonomy.mjs'), 'utf8')), sandbox, { filename: 'GearTaxonomy.mjs' });
+} catch (err) {
+  console.error('FATAL: canonical vocabulary injection threw:', err.message);
+  process.exit(2);
+}
 try {
   vm.runInContext(scriptBody + exportBridge, sandbox);
 } catch (err) {
@@ -317,6 +350,9 @@ const {
   _renderPresetInfoItem, _renderPresetInfoGroup,
   _buildPresetInfoPanelHTML, buildFirstRunSuccessMessage,
   _buildWelcomeGreetingHTML,
+  globalSeedSampleNotes,
+  globalGenerateSampleGear, globalGenerateSampleGearRows,
+  _obGetCurrentLocale, _obLocaleSwitcherHtml, _obApplyLocale, _obWireLocaleSwitcher,
 } = sandbox;
 
 if (typeof _presetInfoEscapeHtml !== 'function') {
@@ -511,29 +547,133 @@ async function runTests() {
       'blank usernames fall back to Explorer');
   });
 
-  await tester.group('buildFirstRunSuccessMessage — phase-51 builder', (t) => {
-    let msg = buildFirstRunSuccessMessage(0, 0, 0, null);
-    t.assert(msg.includes('Successfully configured workspace and imported:'),
-      'always opens with the success header');
-    t.assert(!msg.includes('Clothing'), 'no clothing line when count=0');
-    t.assert(!msg.includes('Sleep'), 'no sleep line when count=0');
-    t.assert(!msg.includes('Gear Inventory'), 'no master-gear line when count=0');
+  await tester.group('buildFirstRunSuccessMessage — starter-gear success builder (user request 2026-08)', (t) => {
+    let res = buildFirstRunSuccessMessage(0, null);
+    t.assert(res.count === 0, 'count=0 → count 0');
+    t.assert(res.text.includes('0 starter gear items'), 'count 0 reflected in the English fallback');
+    t.assert(!res.text.includes('All Gear Manager'), 'no hint when opts/hint absent');
 
-    msg = buildFirstRunSuccessMessage(12, 4, 0, null);
-    t.assert(msg.includes('12</b> Clothing'), 'clothing line is rendered with bold count');
-    t.assert(msg.includes('4</b> Sleep'), 'sleep line is rendered with bold count');
+    res = buildFirstRunSuccessMessage(52, null);
+    t.assert(res.count === 52, 'count is parsed to the integer');
+    t.assert(res.text.includes('52 starter gear items'), 'count interpolated into the English fallback');
+    t.assert(res.text.includes('all activities and temperatures'),
+      'success copy mentions full activity + temperature coverage');
 
-    msg = buildFirstRunSuccessMessage(0, 0, 200, { hint: 'Imported sample gear' });
-    t.assert(msg.includes('200</b> Gear Inventory'),
-      'master-gear line is rendered with bold count');
-    t.assert(msg.includes('Imported sample gear'),
-      'hint is appendended as a styled span');
-    t.assert(msg.includes('color: #5dade2'),
-      'hint uses the cyan accent (the inline-styled <span> marker)');
+    res = buildFirstRunSuccessMessage('40', { hint: 'Try Settings → All Gear Manager.' });
+    t.assert(res.count === 40, 'string counts coerce via parseInt');
+    t.assert(res.text.includes('Try Settings → All Gear Manager.'), 'hint appended to the fallback text');
 
-    msg = buildFirstRunSuccessMessage(0, 0, 0, undefined);
-    t.assert(!msg.includes('color:'),
-      'undefined opts → no hint span appended (the source guard `if (opts && opts.hint)`)');
+    res = buildFirstRunSuccessMessage(NaN, undefined);
+    t.assert(res.count === 0 && res.text.includes('0 starter gear items'),
+      'NaN/invalid counts clamp to 0 (parseInt guard)');
+  });
+
+  // ── 6b. globalGenerateSampleGear — generic starter closet coverage ──
+  // USER REQUEST (2026-08): the welcome dialog (and AllGear Manager / ImportDialog)
+  // generate a generic starter Gear Closet from the CANONICAL GearKit SUGGEST
+  // catalog + GearTaxonomy instead of importing atb1983's Pack.csv. This group
+  // pins the coverage contract: every activity × every temperature band, all
+  // canonical categories, canonical item shape, unique names.
+  await tester.group('globalGenerateSampleGear — covers all activities + temperatures (replaces atb1983 CSV)', (t) => {
+    const items = globalGenerateSampleGear();
+    const GK = sandbox.window.GearKit;
+    const TAX = sandbox.window.GearTaxonomy;
+    t.assert(GK && TAX && GK.SUGGEST, 'canonical vocabularies are injected (GearKit + GearTaxonomy)');
+    t.assert(Array.isArray(items) && items.length > 0, 'generator returns a non-empty item list');
+
+    // Data-driven parity: one item per SUGGEST catalog entry.
+    let catalogCount = 0;
+    Object.keys(GK.SUGGEST).forEach((cat) => { catalogCount += (GK.SUGGEST[cat] || []).length; });
+    t.assert(items.length === catalogCount,
+      'item count equals the GearKit SUGGEST catalog total (' + items.length + ' items)');
+
+    // Canonical item shape (the DTO/cache shape the closet reads).
+    const first = items[0];
+    t.assert(typeof first.name === 'string' && first.name, 'name present');
+    t.assert(typeof first.category === 'string' && first.category, 'category present (storage id)');
+    t.assert(Array.isArray(first.subcategory), 'subcategory is an array');
+    t.assert(typeof first.weight === 'number' && !isNaN(first.weight), 'weight is a number (grams)');
+    t.assert(typeof first.bestForTemp === 'string' && first.bestForTemp, 'bestForTemp present');
+    t.assert(typeof first.bestForActivity === 'string' && first.bestForActivity, 'bestForActivity present');
+    t.assert(Array.isArray(first.tags) && first.tags.indexOf('sample') !== -1,
+      'tagged sample for easy identification/removal');
+
+    // ALL 8 canonical GearKit temperature bands covered.
+    const bands = new Set();
+    items.forEach((it) => {
+      String(it.bestForTemp).split(/[;,]/).forEach((k) => { if (k) bands.add(GK.normTempKey(k)); });
+    });
+    const allBands = GK.TEMPS.map((b) => b.key);
+    allBands.forEach((band) => {
+      t.assert(bands.has(band), 'temperature band covered: ' + band);
+    });
+
+    // ALL 4 canonical activities covered (hiking/walk/running/cycling).
+    const acts = new Set();
+    items.forEach((it) => {
+      String(it.bestForActivity).split(/[;,]/).forEach((a) => { if (a) acts.add(a); });
+    });
+    ['hiking', 'walk', 'running', 'cycling'].forEach((act) => {
+      t.assert(acts.has(act), 'activity covered: ' + act);
+    });
+
+    // Every GearKit category maps to a canonical GearTaxonomy storage id.
+    const cats = new Set(items.map((it) => it.category));
+    Object.keys(GK.SUGGEST).forEach((catKey) => {
+      const storage = TAX.storageId(catKey);
+      t.assert(cats.has(storage), 'category ' + catKey + ' → storage id ' + storage);
+    });
+
+    // Subcategory tokens are canonical 'Parent>Sub' pairs.
+    items.forEach((it) => {
+      (it.subcategory || []).forEach((tok) => {
+        t.assert(typeof tok === 'string' && tok.indexOf('>') !== -1,
+          'subcategory token carries the Parent>Sub format: ' + tok);
+      });
+    });
+
+    // Unique names (the seed upserts by name).
+    const names = new Set(items.map((it) => it.name));
+    t.assert(names.size === items.length, 'item names are unique');
+
+    // Rows form mirrors the canonical Master Gear header order.
+    const rows = globalGenerateSampleGearRows();
+    t.assert(Array.isArray(rows) && rows.length === items.length + 1,
+      'rows = header + one row per item');
+    const header = rows[0];
+    ['item', 'category', 'subcategory', 'bestForTemp', 'bestForActivity', 'weight'].forEach((col) => {
+      t.assert(header.indexOf(col) !== -1, 'seed header carries the ' + col + ' column');
+    });
+    t.assert(rows[1][header.indexOf('item')] === items[0].name,
+      'first data row item name aligns with the item list');
+  });
+
+  // ── 6c. CSV import removal pins (user request 2026-08) ───────────
+  await tester.group('welcome dialog no longer imports CSV — atb1983 removal pins', (t) => {
+    t.assert(!scriptBody.includes('globalImportMasterGearSample'),
+      'the atb1983 CSV importer (globalImportMasterGearSample) is removed');
+    t.assert(!scriptBody.includes('fetch("/fixtures/atb1983'),
+      'no /fixtures/atb1983 CSV fetch remains in the wizard');
+    t.assert(!scriptBody.includes('globalHandleGearClosetChoice'),
+      'the gear-closet choice step (globalHandleGearClosetChoice) is removed');
+    t.assert(scriptBody.includes('wizardMaxStep = 2'),
+      'wizard is a 2-step flow (preset → generate)');
+    t.assert(typeof sandbox.window.globalGenerateSampleGear === 'function',
+      'window.globalGenerateSampleGear is exposed for AllGear Manager + ImportDialog');
+    t.assert(typeof sandbox.window.globalImportSampleGear === 'function',
+      'window.globalImportSampleGear is exposed (generate + seed + cache)');
+
+    // Brand logo (user request): the welcome dialog uses the canonical
+    // `welcome full robot.svg` asset — in both dialog bodies (fresh + welcome
+    // back) and on the step-2 generating screen (replacing the old backpack
+    // emoji). Decorative: alt="" + aria-hidden.
+    const robotLogoMatches = scriptBody.match(/src="assets\/welcome full robot\.svg"/g) || [];
+    t.assert(robotLogoMatches.length === 3,
+      'welcome full robot.svg appears in all 3 dialog templates (fresh body, welcome-back body, step-2 progress)');
+    t.assert(/<img class="ob-robot-logo" src="assets\/welcome full robot\.svg" alt="" aria-hidden="true" draggable="false">/.test(scriptBody),
+      'robot logo img carries the canonical decorative contract (alt="", aria-hidden, draggable=false)');
+    t.assert(!scriptBody.includes('font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎒'),
+      'the old backpack emoji on the generating step is gone');
   });
 
   // ── 7. _ensurePresetInfoStyles idempotency ────────────────────
@@ -631,6 +771,178 @@ async function runTests() {
   // in 9f03af6). The function is the single writer for window.isWelcomeActive,
   // which Onboarding_Handler / DashboardView.mjs / NavigationController read
   // to avoid double-showing the wizard and to stop step-resets mid-onboarding.
+  // ── Sample My Notes seeding (user request 2026-08) ────────────
+  // New users get hiking-related sample notes so the base My Notes widget
+  // isn't empty after onboarding. Only seeds when empty; never clobbers.
+  await tester.group('globalSeedSampleNotes — new-user sample hiking notes', (t) => {
+    // Empty slate (flat-key path) → seeds 4 notes with the canonical shape.
+    mockLocalStorage.clear();
+    globalSeedSampleNotes();
+    const seeded = mockLocalStorage.getItem('td_notes');
+    t.assert(seeded !== null, 'empty notes → seeds the td_notes key');
+    let notes = null;
+    try { notes = JSON.parse(seeded); } catch (_) {}
+    t.assert(Array.isArray(notes) && notes.length === 4,
+      'seeds 4 sample notes (got ' + (notes ? notes.length : 'null') + ')');
+    if (notes && notes.length === 4) {
+      const first = notes[0];
+      t.assert(first.id && first.emoji && first.text && first.priority
+        && first.done === false && typeof first.createdAt === 'string',
+        'each note carries the canonical shape { id, emoji, text, done, createdAt, priority }');
+      t.assert(/\b(map|hiking|trailhead|streams|pack)\b/i.test(notes.map((n) => n.text).join(' ')),
+        'sample note copy is hiking-related');
+      t.assert(new Set(notes.map((n) => n.id)).size === 4,
+        'sample note ids are unique');
+    }
+
+    // Existing notes → never clobber.
+    const mine = [{ id: 'mine-1', emoji: '📌', text: 'Buy stove fuel', done: false, createdAt: '2026-01-01T00:00:00.000Z', priority: 'medium' }];
+    mockLocalStorage.clear();
+    mockLocalStorage.setItem('td_notes', JSON.stringify(mine));
+    globalSeedSampleNotes();
+    const after = JSON.parse(mockLocalStorage.getItem('td_notes'));
+    t.assert(Array.isArray(after) && after.length === 1 && after[0].id === 'mine-1',
+      'existing user notes are preserved (seed never clobbers)');
+
+    // Malformed raw value → treated as empty, seeds.
+    mockLocalStorage.clear();
+    mockLocalStorage.setItem('td_notes', '{not json');
+    globalSeedSampleNotes();
+    const fixed = JSON.parse(mockLocalStorage.getItem('td_notes'));
+    t.assert(Array.isArray(fixed) && fixed.length === 4,
+      'malformed td_notes value is treated as empty and seeded');
+
+    // Canonical TripDialedStorage adapter path + notes:changed dispatch.
+    const adapterStore = {};
+    const adapter = {
+      get: (k, fb) => (k in adapterStore ? adapterStore[k] : fb),
+      set: (k, v) => { adapterStore[k] = v; },
+    };
+    const events = [];
+    const saved = { tds: sandbox.window.TripDialedStorage, de: sandbox.window.dispatchEvent };
+    sandbox.window.TripDialedStorage = adapter;
+    sandbox.window.dispatchEvent = (ev) => { events.push(ev); };
+    sandbox.CustomEvent = class CustomEvent { constructor(type, opts) { this.type = type; this.detail = opts && opts.detail; } };
+    try {
+      mockLocalStorage.clear();
+      globalSeedSampleNotes();
+      const viaAdapter = adapterStore['td_notes'];
+      t.assert(Array.isArray(viaAdapter) && viaAdapter.length === 4,
+        'canonical TripDialedStorage path stores the seeded notes');
+      t.assert(events.some((ev) => ev.type === 'notes:changed'),
+        'seed dispatches notes:changed so mounted My Notes widgets refresh');
+    } finally {
+      sandbox.window.TripDialedStorage = saved.tds;
+      sandbox.window.dispatchEvent = saved.de;
+      delete sandbox.CustomEvent;
+    }
+  });
+
+  // ── 10b. Language switcher (EN/ES) — user request ──────────────
+  // The welcome dialogs carry a compact 🇬🇧/🇪🇸 toggle. Switching persists
+  // `td_locale` locally + posts the server preference, re-walks the document
+  // via the canonical globalReapplyI18n seam, re-translates the shared-modal
+  // title, and refreshes the switcher's own active/aria-pressed state.
+  await tester.group('ob-locale-switcher — EN/ES toggle inside the welcome dialog', (t) => {
+    // _obGetCurrentLocale: defaults en, honours td_locale=es.
+    mockLocalStorage.removeItem('td_locale');
+    t.assert(_obGetCurrentLocale() === 'en', 'no td_locale → en (default)');
+    mockLocalStorage.setItem('td_locale', 'es');
+    t.assert(_obGetCurrentLocale() === 'es', 'td_locale=es → es');
+
+    // _obLocaleSwitcherHtml: both buttons, active class + aria-pressed track the locale.
+    mockLocalStorage.setItem('td_locale', 'es');
+    let html = _obLocaleSwitcherHtml();
+    t.assert(html.includes('data-ob-locale="en"') && html.includes('data-ob-locale="es"'),
+      'switcher renders both EN and ES buttons');
+    t.assert(html.includes('class="ob-locale-btn active" data-ob-locale="es"'),
+      'ES button carries the active class when locale is es');
+    t.assert(html.includes('class="ob-locale-btn" data-ob-locale="en" aria-pressed="false"'),
+      'EN button is inactive + aria-pressed=false when locale is es');
+    t.assert(html.includes('role="group"') && html.includes('data-i18n-aria-label="onboarding.welcome.locale.aria"'),
+      'switcher is an accessible group with the canonical i18n aria-label key');
+
+    mockLocalStorage.removeItem('td_locale');
+    html = _obLocaleSwitcherHtml();
+    t.assert(html.includes('class="ob-locale-btn active" data-ob-locale="en"'),
+      'EN button carries the active class when locale is en (default)');
+
+    // _obApplyLocale: persists, posts, re-applies i18n, re-translates the title.
+    mockLocalStorage.setItem('td_locale', 'en');
+    const reapplyCalls = [];
+    const savedReapply = mockWindow.globalReapplyI18n;
+    mockWindow.globalReapplyI18n = () => { reapplyCalls.push(1); };
+    const fetchBefore = fetchCalls.length;
+    const overlay = {
+      id: 'smc-onboarding-welcome',
+      querySelector(sel) {
+        if (sel === '.smc-title') return { textContent: 'title' };
+        if (sel === '.shared-modal-card') return { getAttribute: () => 'card', setAttribute() {} };
+        return null;
+      },
+      querySelectorAll: () => [],
+    };
+    _obApplyLocale('es', overlay);
+    t.assert(mockLocalStorage.getItem('td_locale') === 'es', 'td_locale persisted to es');
+    t.assert(reapplyCalls.length === 1, 'globalReapplyI18n invoked once to re-walk the document');
+    const post = fetchCalls[fetchBefore];
+    t.assert(post && post.url === '/api/auth/preferences' && post.init.method === 'POST',
+      'server preference posted to /api/auth/preferences');
+    t.assert(post && String(post.init.body).includes('"td_locale":"es"'),
+      'server body carries the new locale');
+    t.assert(overlay.querySelector('.smc-title').textContent === 'title',
+      'title re-translation is best-effort (no crash; _t falls back to the existing text without a bridge)');
+
+    // Same-locale switch is a no-op (no persistence re-write, no reapply).
+    const reapplyBefore = reapplyCalls.length;
+    _obApplyLocale('es', overlay);
+    t.assert(reapplyCalls.length === reapplyBefore,
+      'switching to the already-active locale is a no-op');
+    mockWindow.globalReapplyI18n = savedReapply;
+
+    // Button-state refresh path (document.querySelectorAll('[data-ob-locale]')).
+    mockLocaleButtons.length = 0;
+    const btnEn = {
+      __obLocaleWired: false,
+      classList: { _s: new Set(['active']), toggle(c, force) { force ? this._s.add(c) : this._s.delete(c); } },
+      setAttribute(k, v) { this['aria-' + k.replace('aria-', '')] = v; },
+      getAttribute: () => 'en',
+      addEventListener() {},
+    };
+    const btnEs = {
+      __obLocaleWired: false,
+      classList: { _s: new Set(), toggle(c, force) { force ? this._s.add(c) : this._s.delete(c); } },
+      setAttribute(k, v) { this['aria-' + k.replace('aria-', '')] = v; },
+      getAttribute: () => 'es',
+      addEventListener() {},
+    };
+    mockLocaleButtons.push(btnEn, btnEs);
+    mockLocalStorage.setItem('td_locale', 'en');
+    _obApplyLocale('es', overlay);
+    t.assert(btnEs.classList._s.has('active') && !btnEn.classList._s.has('active'),
+      'switcher buttons refresh active state to the new locale');
+    t.assert(btnEs['aria-pressed'] === 'true' && btnEn['aria-pressed'] === 'false',
+      'switcher buttons refresh aria-pressed to the new locale');
+    mockLocaleButtons.length = 0;
+
+    // _obWireLocaleSwitcher: wires each button exactly once (idempotent).
+    // The mock returns the SAME button node per query (like a real DOM),
+    // so the __obLocaleWired flag persists across the two wire calls.
+    const wired = [];
+    const stableBtn = {
+      __obLocaleWired: false,
+      getAttribute: () => 'es',
+      addEventListener(type, fn) { wired.push({ type, fn }); },
+    };
+    const ov = { id: 'smc-onboarding-welcome', querySelectorAll: () => [stableBtn] };
+    _obWireLocaleSwitcher(ov);
+    _obWireLocaleSwitcher(ov);
+    t.assert(wired.length === 1 && wired[0].type === 'click',
+      'double wire → single click listener (the __obLocaleWired guard is idempotent)');
+    t.assert(_obWireLocaleSwitcher(null) === undefined,
+      'missing overlay is a safe no-op');
+  });
+
   await tester.group('window.globalSetWelcomeActive — defined and maintains isWelcomeActive', (t) => {
     t.assert(typeof mockWindow.globalSetWelcomeActive === 'function',
       'window.globalSetWelcomeActive is defined by the script (no more "is not a function" crash)');

@@ -12,6 +12,7 @@ import {
   apiKeysSchema,
   changePasswordSchema,
   deleteAccountSchema,
+  updateProfileSchema,
   forgotPasswordSchema,
   loginSchema,
   preferencesSchema,
@@ -321,6 +322,18 @@ export function createAuthRouter({
     } catch (err) {
       if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message });
       console.error('Change password error:', err);
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
+
+  // ── Profile (single name) ─────────────────────────────────────────────────────
+  router.post('/profile', requireAuth, rateLimits.profile, validateBody(updateProfileSchema), async (req, res) => {
+    try {
+      const { user } = await authService.updateProfile(req);
+      res.json({ success: true, user: toPublicUser(user) });
+    } catch (err) {
+      if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message });
+      console.error('Profile update error:', err);
       res.status(500).json({ error: 'An internal error occurred.' });
     }
   });

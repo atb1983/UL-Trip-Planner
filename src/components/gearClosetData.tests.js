@@ -4,12 +4,17 @@
  * successful import" checkbox in the Import Gear Closet dialog).
  *
  * clearFirst=true  → replace: stale local caches dropped and the Master Gear
- *                    category seeded with the defaults only.
+ *                    category seeded with the generated starter gear only.
  * clearFirst=false → merge: existing Master Gear rows fetched, DB-duplicate
- *                    defaults skipped, and the defaults appended — so nothing
- *                    is deleted; stale caches are reset so the refresh chain
- *                    refetches the merged set from the server.
+ *                    defaults skipped, and the generated defaults appended —
+ *                    so nothing is deleted; stale caches are reset so the
+ *                    refresh chain refetches the merged set from the server.
  * omitted          → legacy replace behavior (existing callers unaffected).
+ *
+ * USER REQUEST (2026-08): the "defaults" are now GENERATED from the canonical
+ * GearKit catalog via window.globalGenerateSampleGear/Rows (defined in
+ * src/onboarding/Onboarding_Welcome.html) — the old /fixtures/atb1983's
+ * Pack.csv fetch is gone.
  *
  * Run with: node src/components/gearClosetData.tests.js
  */
@@ -20,7 +25,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const DEFAULTS_CSV = 'Item,Weight\nNew Item,200';
+const DEFAULT_ITEMS = [{ name: 'New Item', weight: 200, category: 'Clothing 🧥' }];
 const DEFAULT_2D = [['Item', 'Weight'], ['New Item', '200']];
 const EXISTING_DB = [['Item', 'Weight'], ['Existing Item', '100']];
 const EXISTING_DB_WITH_DUP = [['Item', 'Weight'], ['Existing Item', '100'], ['New Item', '999']];
@@ -46,11 +51,10 @@ function loadModule(extraWindow = {}, extraSandbox = {}) {
     },
     cachedGearItems: ['stale-item'],
     GearDataImporter: {
-      parseCSV: () => DEFAULT_2D,
-      parseCSVTo2DArray: () => DEFAULT_2D,
       cacheData: async (key, data) => { cachedPayloads.push(data); }
     },
-    globalPrepareDefaultGearRows: (rows) => rows,
+    globalGenerateSampleGear: () => DEFAULT_ITEMS,
+    globalGenerateSampleGearRows: () => DEFAULT_2D,
     API: {
       rpc: async (method, ...args) => {
         rpcCalls.push(method);
@@ -65,7 +69,6 @@ function loadModule(extraWindow = {}, extraSandbox = {}) {
     window,
     console,
     globalShowToast: () => {},
-    fetch: async () => ({ ok: true, text: async () => DEFAULTS_CSV }),
     setTimeout,
     clearTimeout
   }, extraSandbox);

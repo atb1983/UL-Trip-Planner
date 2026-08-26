@@ -14,6 +14,9 @@
  *     accent / accent2 / accentSoft / accentBorder,   // brand tint (default amber)
  *     titleKey / bodyKey / actionKey / dismissKey,    // i18n keys (globalT)
  *     titleFallback / bodyFallback / ...              // non-i18n fallbacks
+ *     customAction: fn              // optional: replace the API-key deep link
+ *                                   // with a caller-owned action (e.g. "Set
+ *                                   // location" → open the Set Location panel)
  *   });
  *
  *   window.DemoDataDialog.openApiKeyConfig('openweather');
@@ -22,8 +25,11 @@
  *       Preferences modal at the API Keys section + card highlight).
  *
  * The dialog uses the shared-modal runtime (globalShowSharedModal) with the
- * stable id `smc-demo-data`. "Add API key" closes the dialog and deep-links
- * straight into the API-key configuration; "Got it" just dismisses.
+ * stable id `smc-demo-data`. The primary button closes the dialog and runs
+ * the deep link: "Add API key" → API-key configuration by default, or a
+ * caller-supplied `customAction` (button label via `actionKey`/
+ * `actionFallback`) when the demo state is not about a missing key (e.g.
+ * missing home location). "Got it" just dismisses.
  *
  * Loaded before the widget modules in index-shell.html via
  *   <?!= include('src/components/DemoDataDialog.mjs'); ?>
@@ -133,8 +139,16 @@
   function openDemoDataDialog(opts) {
     opts = opts || {};
     if (typeof window === 'undefined') return;
+    // A caller-supplied customAction replaces the API-key deep link (e.g.
+    // "Set location" when the demo state is a missing home base). Default
+    // (no customAction) keeps the canonical "Add API key" behaviour.
+    var actionKind = (opts.customAction && typeof opts.customAction === 'function') ? 'custom' : 'apikeys';
     if (typeof window.globalShowSharedModal !== 'function') {
-      // No shared-modal runtime → jump straight to the API-key config.
+      // No shared-modal runtime → jump straight to the action.
+      if (actionKind === 'custom') {
+        try { opts.customAction(); } catch (_) { /* best-effort */ }
+        return;
+      }
       openApiKeyConfig(opts.providerKey || 'openweather');
       return;
     }
@@ -145,7 +159,8 @@
     var title = _dmdT(opts.titleKey || 'widget.demoData.dialog.title', opts.titleFallback || 'Demo data');
     var body = _dmdT(opts.bodyKey || 'widget.demoData.dialog.body',
       opts.bodyFallback || 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock real conditions at your destination.');
-    var actionLabel = _dmdT(opts.actionKey || 'widget.demoData.dialog.action.apiKey', opts.actionFallback || 'Add API key');
+    var actionLabel = _dmdT(opts.actionKey || 'widget.demoData.dialog.action.apiKey',
+      opts.actionFallback || (actionKind === 'custom' ? 'Continue' : 'Add API key'));
     var dismissLabel = _dmdT(opts.dismissKey || 'widget.demoData.dialog.dismiss', opts.dismissFallback || 'Maybe later');
     var note = _dmdT(opts.noteKey || 'widget.demoData.dialog.note', opts.noteFallback || 'Keys are stored encrypted and never shown in plaintext.');
 
@@ -176,7 +191,7 @@
           // request). No key emoji on the action: the hero + benefit chips
           // already carry the icons (duplication cleanup).
           '<button type="button" class="dmd-btn dmd-btn-ghost" data-dmd-action="dismiss">' + _dmdEsc(dismissLabel) + '</button>' +
-          '<button type="button" class="dmd-btn dmd-btn-primary" data-dmd-action="apikeys">' + _dmdEsc(actionLabel) + '</button>' +
+          '<button type="button" class="dmd-btn dmd-btn-primary" data-dmd-action="' + actionKind + '">' + _dmdEsc(actionLabel) + '</button>' +
         '</div>' +
         '<p class="dmd-note"><span aria-hidden="true">🔒</span> ' + _dmdEsc(note) + '</p>' +
       '</div>';
@@ -190,12 +205,18 @@
     });
     if (!overlay || typeof overlay.querySelector !== 'function') return;
 
-    var apiBtn = overlay.querySelector('[data-dmd-action="apikeys"]');
-    if (apiBtn && typeof apiBtn.addEventListener === 'function') {
-      apiBtn.addEventListener('click', function (ev) {
+    var actionBtn = overlay.querySelector('[data-dmd-action="' + actionKind + '"]');
+    if (actionBtn && typeof actionBtn.addEventListener === 'function') {
+      actionBtn.addEventListener('click', function (ev) {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
         if (typeof window.globalCloseTopmostModal === 'function') window.globalCloseTopmostModal();
-        setTimeout(function () { openApiKeyConfig(providerKey); }, 60);
+        setTimeout(function () {
+          if (actionKind === 'custom') {
+            try { opts.customAction(); } catch (_) { /* best-effort */ }
+          } else {
+            openApiKeyConfig(providerKey);
+          }
+        }, 60);
       });
     }
     var gotItBtn = overlay.querySelector('[data-dmd-action="dismiss"]');

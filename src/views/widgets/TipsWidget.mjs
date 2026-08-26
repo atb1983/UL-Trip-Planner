@@ -3,7 +3,6 @@
  * =================================================
  * Shows ONE contextual tip at a time (Trail Tips pattern):
  *   - Big emoji + title + body
- *   - Dot indicators + counter ("3 / 12")
  *   - Auto-rotate every 8s with pause on hover
  *   - Mini (collapsed) preview shows the current tip
  *
@@ -31,101 +30,10 @@
 
   'use strict';
 
-  // ── Tip pool ─────────────────────────────────────────────────────────
-  // `when(ctx)` filters relevance; a tip with no `when` is always shown.
-  // `action` receives the resolved tip object (deep-link wiring happens in
-  // mount). i18n keys resolve through window.i18nDict (en/es), falling back
-  // to the English defaults below.
-  var TIPS = [
-    {
-      emoji: '👑', key: 'upgradePro',
-      title: 'Go Pro — unlock the full toolbox',
-      body: 'Pro unlocks celestial outlook, near events, the in-app map, notifications and more. Switch anytime in Preferences → Plan.',
-      actionLabel: 'Explore Pro',
-      actionSection: 'general',
-      when: function (ctx) { return ctx.tier !== 'pro'; }
-    },
-    {
-      emoji: '🧩', key: 'extensions',
-      title: 'Extensions are one tap away',
-      body: 'Add celestial outlook, discovery, hydration tracking and more from the Extensions tab — most are ready to enable right now.',
-      actionLabel: 'Browse extensions',
-      actionSection: 'plugins',
-      when: function (ctx) {
-        // Show when the user has at least one catalog extension they could
-        // enable that isn't already on (Basic can still browse).
-        return ctx.inactiveExtensions && ctx.inactiveExtensions.length > 0;
-      }
-    },
-    {
-      emoji: '🌤️', key: 'weatherKey',
-      title: 'Live weather starts with a key',
-      body: 'Add a free OpenWeather key in Preferences → API keys to replace demo weather with live forecasts and trip scores.',
-      actionLabel: 'Add API key',
-      actionSection: 'apikeys',
-      when: function (ctx) { return !ctx.hasWeatherKey; }
-    },
-    {
-      emoji: '📍', key: 'homeLocation',
-      title: 'Set your home base',
-      body: 'A home location unlocks sunrise/sunset times, local weather and nearby trailheads across the dashboard.',
-      actionLabel: 'Set location',
-      actionSection: 'location',
-      when: function (ctx) { return !ctx.hasHome; }
-    },
-    {
-      emoji: '🌌', key: 'celestial',
-      title: 'Watch the sky',
-      body: 'The Celestial Outlook extension adds solar/lunar events, meteor showers and sky timelines right on the dashboard.',
-      actionLabel: 'Explore',
-      actionSection: 'plugins',
-      when: function (ctx) { return ctx.isPluginOff('celestial'); }
-    },
-    {
-      emoji: '🎨', key: 'theme',
-      title: 'Make it yours',
-      body: 'Try a color tint — rose, golden, ember, fog or midnight — from Preferences → Appearance to restyle the whole app.',
-      actionLabel: 'Choose a theme',
-      actionSection: 'color-tint',
-      when: function (ctx) { return ctx.tint === 'default'; }
-    },
-    {
-      emoji: '⌨️', key: 'shortcuts',
-      title: 'Speed up with shortcuts',
-      body: '⌘N starts a new trip, ⌘D opens the Trip Designer and ⌘K jumps anywhere. Look for the shortcuts row in the footer.',
-      when: function () { return true; }
-    },
-    {
-      emoji: '🌍', key: 'trailConditions',
-      title: 'Check trail conditions',
-      body: 'Verify trail status, snow levels, and recent reports before heading out.',
-      when: function () { return true; }
-    },
-    {
-      emoji: '🎒', key: 'tenEssentials',
-      title: 'Ten Essentials',
-      body: 'Navigation, headlamp, sun protection, insulation, repair kit, fire, first aid, shelter, food, water.',
-      when: function () { return true; }
-    },
-    {
-      emoji: '🌿', key: 'leaveNoTrace',
-      title: 'Leave No Trace',
-      body: 'Pack out all trash, respect wildlife, and camp on durable surfaces.',
-      when: function () { return true; }
-    },
-    {
-      emoji: '💧', key: 'hydrate',
-      title: 'Hydrate smart',
-      body: 'Drink before you feel thirsty — carry at least 1L of water per 5 km of hiking.',
-      when: function () { return true; }
-    },
-    {
-      emoji: '🥾', key: 'boots',
-      title: 'Break in your boots',
-      body: 'Never hike a new route in untested footwear. Aim for 50 km of break-in before a big day.',
-      when: function () { return true; }
-    }
-  ];
+  // Tip pool + context filtering live in the shared tipsData.mjs module so
+  // the dashboard widget and the full inspector panel (TipsFullWidget)
+  // always show the same tips.
+  import { resolveTipsContext, getRelevantTips, tipText, detectLocale } from './tipsData.mjs';
 
   // ── Self-contained widget CSS ───────────────────────────────────────
   var TIPS_CSS = ''
@@ -136,25 +44,19 @@
     + '.tp-body{flex:1;min-width:0}'
     + '.tp-title{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px}'
     + '.tp-text{font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.45}'
-    + '.tp-dots{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px}'
-    + '.tp-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.15);transition:background 0.2s}'
-    + '.tp-dot.is-active{background:var(--accent,#06b6d4)}'
     + '.tips-mini{display:flex;align-items:center;gap:8px;min-width:0}'
     + '.tips-mini-ico{font-size:15px;flex-shrink:0}'
-    + '.tips-mini-txt{flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.tips-mini-num{margin-left:auto;font-size:9px;font-weight:800;color:var(--accent,#06b6d4);flex-shrink:0}';
+    + '.tips-mini-txt{flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}';
 
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('💡', 'Today\'s Tips', null,
       { titleId: 'tips-widget-title',
-        metaHtml: '<span class="w-meta" data-bind="tips-meta" style="color:#f59e0b;background:rgba(245,158,11,0.1);">12 tips</span>',
         i18nKey: 'widget.title.todaysTips' });
     return '<style>' + TIPS_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview tips-mini">' +
         '<span class="tips-mini-ico" data-bind="tips-mini-ico" aria-hidden="true">👑</span>' +
         '<span class="tips-mini-txt" data-bind="tips-mini-txt">Go Pro</span>' +
-        '<span class="tips-mini-num" data-bind="tips-mini-num">1/12</span>' +
       '</div>' +
       '<div class="tp-card" data-bind="tp-card">' +
         '<span class="tp-emoji" data-bind="tp-emoji" aria-hidden="true">👑</span>' +
@@ -162,67 +64,16 @@
           '<div class="tp-title" data-bind="tp-title">Go Pro</div>' +
           '<div class="tp-text" data-bind="tp-text">Body</div>' +
         '</div>' +
-      '</div>' +
-      '<div class="tp-dots" data-bind="tp-dots"></div>',
+      '</div>',
       'tips-widget',
       { labelledBy: 'tips-widget-title' }
     );
   })();
 
-  // ── Context resolution (defensive, canonical seams) ────────────────
-  function _resolveContext() {
-    var ctx = {
-      tier: 'basic',
-      tint: 'default',
-      hasHome: false,
-      hasWeatherKey: false,
-      inactiveExtensions: [],
-      isPluginOff: function (id) { return !_isPluginEnabled(id); }
-    };
-    try {
-      if (typeof window.globalGetUserTier === 'function') {
-        var t = window.globalGetUserTier();
-        if (t === 'pro' || t === 'basic') ctx.tier = t;
-      }
-    } catch (_) {}
-    try {
-      var tint = window.localStorage && window.localStorage.getItem('pref_color_tint');
-      if (tint) ctx.tint = tint;
-    } catch (_) {}
-    try {
-      var coords = window.localStorage && window.localStorage.getItem('user_location_coords');
-      ctx.hasHome = !!coords && coords !== 'null';
-    } catch (_) {}
-    try {
-      // Server status-only DTO: { [providerId]: { configured: boolean, masked: string } }.
-      var ks = (typeof window.__apiKeyStatus === 'object' && window.__apiKeyStatus) ? window.__apiKeyStatus : null;
-      if (ks) {
-        ctx.hasWeatherKey = !!(ks.openweather && ks.openweather.configured);
-      }
-    } catch (_) {}
-    // Inactive, browsable extensions (dev-only + settings/system excluded).
-    try {
-      var catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
-      for (var i = 0; i < catalog.length; i++) {
-        var p = catalog[i] || {};
-        if (!p.id || p.isDeveloper) continue;
-        if (_isPluginEnabled(p.id)) continue;
-        ctx.inactiveExtensions.push(p);
-      }
-    } catch (_) {}
-    return ctx;
-  }
-
-  function _isPluginEnabled(id) {
-    try {
-      if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled(id);
-    } catch (_) {}
-    try {
-      var ls = window.localStorage;
-      return !(ls && ls.getItem('plugin_' + id) === 'false');
-    } catch (_) {}
-    return true;
-  }
+  // ── Context resolution ────────────────────────────────────────────
+  // resolveTipsContext() + getRelevantTips() + tipText() are imported from
+  // the shared tipsData.mjs module (single source of truth shared with the
+  // full inspector panel).
 
   function _applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
@@ -235,49 +86,6 @@
         return '<' + tag + b + a + '>' + value + '</' + tag + '>';
       }
     );
-  }
-
-  function _detectLocale() {
-    if (typeof window === 'undefined') return 'en';
-    try {
-      var s = window.localStorage && window.localStorage.getItem('td_locale');
-      if (s === 'en' || s === 'es') return s;
-    } catch (_) {}
-    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
-      var l = String(navigator.language).slice(0, 2).toLowerCase();
-      if (l === 'en' || l === 'es') return l;
-    }
-    return 'en';
-  }
-
-  // Resolve a tip's localized title/body/action through the widget dict keys
-  // (dashboard.widget.tips.<key>.title / .body / .action), falling back to
-  // the pool's English defaults.
-  function _tipText(tip, locale, dict) {
-    var out = { title: tip.title, body: tip.body, action: tip.actionLabel };
-    try {
-      var d = dict || (window.i18nDict || {});
-      var tEntry = d['dashboard.widget.tips.' + tip.key + '.title'];
-      var bEntry = d['dashboard.widget.tips.' + tip.key + '.body'];
-      var aEntry = d['dashboard.widget.tips.' + tip.key + '.action'];
-      if (tEntry && (tEntry[locale] || tEntry.en)) out.title = tEntry[locale] || tEntry.en;
-      if (bEntry && (bEntry[locale] || bEntry.en)) out.body = bEntry[locale] || bEntry.en;
-      if (aEntry && (aEntry[locale] || aEntry.en)) out.action = aEntry[locale] || aEntry.en;
-    } catch (_) {}
-    return out;
-  }
-
-  // Meta counter "N tips" — localized through the dict ({n} placeholder),
-  // falling back to English.
-  function _metaCount(locale, dict, n) {
-    try {
-      var d = dict || (window.i18nDict || {});
-      var entry = d['dashboard.widget.tips.count'];
-      if (entry && (entry[locale] || entry.en)) {
-        return String(entry[locale] || entry.en).replace('{n}', String(n));
-      }
-    } catch (_) {}
-    return n + ' tips';
   }
 
   function _shuffle(arr) {
@@ -298,15 +106,12 @@
       clearInterval(slotEl.__tipsInterval);
       slotEl.__tipsInterval = null;
     }
-    var locale = props.locale || _detectLocale();
+    var locale = props.locale || detectLocale();
     slotEl.innerHTML = _applyI18n(TEMPLATE, locale);
 
     var dict = (typeof window !== 'undefined' && window.i18nDict) ? window.i18nDict : null;
-    var ctx = _resolveContext();
-    var tips = TIPS.filter(function (tip) {
-      try { return !tip.when || tip.when(ctx); } catch (_) { return true; }
-    });
-    if (!tips.length) tips = TIPS.slice();
+    var ctx = resolveTipsContext();
+    var tips = getRelevantTips(ctx);
     tips = _shuffle(tips);
 
     var currentIdx = 0;
@@ -316,32 +121,20 @@
     var emojiEl = slotEl.querySelector('[data-bind="tp-emoji"]');
     var titleEl = slotEl.querySelector('[data-bind="tp-title"]');
     var textEl = slotEl.querySelector('[data-bind="tp-text"]');
-    var dotsEl = slotEl.querySelector('[data-bind="tp-dots"]');
-    var metaEl = slotEl.querySelector('[data-bind="tips-meta"]');
     var cardEl = slotEl.querySelector('[data-bind="tp-card"]');
     var miniIcoEl = slotEl.querySelector('[data-bind="tips-mini-ico"]');
     var miniTxtEl = slotEl.querySelector('[data-bind="tips-mini-txt"]');
-    var miniNumEl = slotEl.querySelector('[data-bind="tips-mini-num"]');
 
     function showTip(idx) {
       idx = ((idx % tips.length) + tips.length) % tips.length;
       currentIdx = idx;
       var tip = tips[idx];
-      var txt = _tipText(tip, locale, dict);
+      var txt = tipText(tip, locale, dict);
       if (emojiEl) emojiEl.textContent = tip.emoji;
       if (titleEl) titleEl.textContent = txt.title;
       if (textEl) textEl.textContent = txt.body;
-      if (metaEl) metaEl.textContent = _metaCount(locale, dict, tips.length);
       if (miniIcoEl) miniIcoEl.textContent = tip.emoji;
       if (miniTxtEl) miniTxtEl.textContent = txt.title;
-      if (miniNumEl) miniNumEl.textContent = (idx + 1) + '/' + tips.length;
-      if (dotsEl) {
-        var dotsHtml = '';
-        for (var d = 0; d < tips.length; d++) {
-          dotsHtml += '<span class="tp-dot' + (d === idx ? ' is-active' : '') + '" aria-hidden="true"></span>';
-        }
-        dotsEl.innerHTML = dotsHtml;
-      }
     }
 
     function nextTip() {
@@ -373,14 +166,10 @@
     window.unmountTipsWidget = unmountTipsWidget;
     // Test seams: pure, dependency-light so unit tests can exercise the
     // contextual pool without mounting into a real DOM.
-    window._tipsResolveText = _tipText;
-    window._tipsResolveCount = _metaCount;
-    window._tipsResolveContext = _resolveContext;
+    window._tipsResolveText = tipText;
+    window._tipsResolveContext = resolveTipsContext;
     window._tipsFilterPool = function (ctx) {
-      var tips = TIPS.filter(function (tip) {
-        try { return !tip.when || tip.when(ctx); } catch (_) { return true; }
-      });
-      return tips.length ? tips : TIPS.slice();
+      return getRelevantTips(ctx);
     };
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('Tips', {

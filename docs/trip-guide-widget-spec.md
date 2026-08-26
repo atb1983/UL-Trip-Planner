@@ -451,6 +451,7 @@ When multiple triggers fire, suggestions sort deterministically by severity tier
 | **Tier 2 (Data Gap)** | `gear_closet_empty` | 90 | `gearManager` | `getGearCount()` === 0 | Warning `.tp-sug-warn` | `[🎒 Add Items]` / `[⬆️ Import]` |
 | **Tier 2 (Data Gap)** | `favourites_empty` | 88 | `locations` | `getFavourites().length` === 0 | Info `.tp-sug-box` | `[🌟 Add Favourite]` → opens Favourites panel |
 | **Tier 2 (Data Gap)** | `no_saved_routes` | 85 | `map` | `td_saved_routes` is empty or absent | Info `.tp-sug-box` | `[🗺️ Save a Route]` → opens Saved Routes panel |
+| **Tier 3 (Onboarding)** | `profile_incomplete` | 75 | `system` | No profile name to show AND/OR no avatar/photo (explicit `td_user_profile.name`/`avatarUrl` and `__userIdentity` displayName/photo all absent — the name check never compares against the email prefix, so a legitimately chosen name can't false-positive) | Info `.tp-sug-box` | `[👤 Complete Profile]` → opens Profile panel |
 | **Tier 3 (Onboarding)** | `tips_not_started` | 70 | `tips` | `td_tips_viewed` is absent (user never opened Tips) | Info `.tp-sug-box` | `[💡 View Tips]` → opens Tips panel |
 | **Tier 3 (Onboarding)** | `achievements_unlocked` | 60 | `achievements` | 3+ achievements in `td_achievements` | Success `.tp-sug-succ` | `[🏅 View Achievements]` → opens Achievements panel |
 | **Tier 3 (Prep)** | `draft_in_progress` | 50 | `system` | `td_shell_designer_draft` exists + not stale (see `globalGetDesignerDraft()` staleness window) | Info `.tp-sug-box` | `[🧭 Continue Planning]` → opens Trip Designer |
@@ -484,6 +485,12 @@ When multiple triggers fire, suggestions sort deterministically by severity tier
 - **Visual:** Info banner (`.tp-sug-box`, 🗺️ icon).
 - **Actions:** `[🗺️ Save a Route]` opens the Saved Routes panel (`mountPanel('saved-routes')`). `[✕ Dismiss]` silences.
 - **Plugin-off:** rule is silent.
+
+#### Plugin: `system` — Rule `profile_incomplete`
+- **Trigger:** the user hasn't completed their profile — no profile name to show AND/OR no avatar/photo. Name is only flagged as missing when there is genuinely no name anywhere (`td_user_profile.name` — the Profile panel save — and `__userIdentity.displayName` both absent); the check deliberately does **not** compare against the email prefix, so a user named `alex` with `alex@email.com` is never flagged. The avatar gap is the common case (no account gets a photo by default).
+- **Visual:** Info banner (`.tp-sug-box`, 👤 icon). Copy adapts to what's missing: name only, avatar only, or both (three i18n keys, §12.8).
+- **Actions:** `[👤 Complete Profile]` opens the Profile panel in the right inspector (`mountPanel('profile')`, falling back to `globalShowPanel('profile')`) — the same surface where the single-name edit persists server-side (`POST /api/auth/profile`). `[✕ Dismiss]` silences under the dashboard-only key (§12.5).
+- **Plugin-off:** n/a — profile is core (`system`), never plugin-gated.
 
 #### Plugin: `tips` — Rule `tips_not_started`
 - **Trigger:** `td_tips_viewed` is absent from localStorage (the user has never interacted with the Tips widget).
@@ -562,6 +569,10 @@ All keys follow the flat-key pattern in `DashboardView.html`'s i18n dict (§9, `
 | `dashboard.widget.tripDialerDash.actAddFavourite` | 🌟 Add Favourite | 🌟 Añadir Favorito |
 | `dashboard.widget.tripDialerDash.noSavedRoutes` | No saved routes yet. Save routes to plan future adventures. | Aún no tienes rutas guardadas. Guarda rutas para planificar futuras aventuras. |
 | `dashboard.widget.tripDialerDash.actSaveRoute` | 🗺️ Save a Route | 🗺️ Guardar Ruta |
+| `dashboard.widget.tripDialerDash.profileIncompleteName` | Add your name to personalize your dashboard. | Añade tu nombre para personalizar tu panel. |
+| `dashboard.widget.tripDialerDash.profileIncompleteAvatar` | Add a profile photo to personalize your dashboard. | Añade una foto de perfil para personalizar tu panel. |
+| `dashboard.widget.tripDialerDash.profileIncompleteBoth` | Add your name and a profile photo to personalize your dashboard. | Añade tu nombre y una foto de perfil para personalizar tu panel. |
+| `dashboard.widget.tripDialerDash.actCompleteProfile` | 👤 Complete Profile | 👤 Completar Perfil |
 | `dashboard.widget.tripDialerDash.noTipsViewed` | Haven't checked the travel tips yet? Quick safety & prep advice inside. | ¿Aún no has revisado los consejos de viaje? Consejos rápidos de seguridad y preparación dentro. |
 | `dashboard.widget.tripDialerDash.actViewTips` | 💡 View Tips | 💡 Ver Consejos |
 | `dashboard.widget.tripDialerDash.achievementsUnlocked` | {n} achievements unlocked. Check your progress and what's next. | Has desbloqueado {n} logros. Revisa tu progreso y qué sigue. |

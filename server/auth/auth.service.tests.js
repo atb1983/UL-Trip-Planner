@@ -259,6 +259,30 @@ async function main() {
       'changePassword: missing user rejected', 404);
   }
 
+  // ── updateProfile (single name concept) ─────────────────────────
+  {
+    await expectThrows(makeHarness().service.updateProfile(req({})),
+      'updateProfile: missing name rejected', 400);
+    await expectThrows(makeHarness().service.updateProfile(req({ body: { name: '   ' } })),
+      'updateProfile: blank name rejected', 400);
+    await expectThrows(makeHarness().service.updateProfile(req({ body: { name: 'x'.repeat(81) } })),
+      'updateProfile: over-long name rejected', 400);
+    await expectThrows(makeHarness({ findById: async () => null }).service.updateProfile(req({ body: { name: 'Alex' } })),
+      'updateProfile: missing user rejected', 404);
+
+    const doc = userDoc({ displayName: 'old', username: 'old', save: async function () { this._saved = true; return this; } });
+    const clash = makeHarness({ findById: async () => doc, findOne: async () => userDoc({ username: 'Alex' }) });
+    await expectThrows(clash.service.updateProfile(req({ body: { name: 'Alex' } })),
+      'updateProfile: duplicate name rejected', 400);
+
+    const okH = makeHarness({ findById: async () => doc, findOne: async () => null });
+    const out = await okH.service.updateProfile(req({ body: { name: '  Alex  ' } }));
+    ok(!!out.user, 'updateProfile: returns the updated user');
+    ok(doc.displayName === 'Alex' && doc.username === 'Alex',
+      'updateProfile: name written to BOTH displayName and username (single concept stays in sync)');
+    ok(doc._saved === true, 'updateProfile: persists the user');
+  }
+
   // ── deleteAccount ────────────────────────────────────────────────
   {
     await expectThrows(makeHarness().service.deleteAccount(req({})),

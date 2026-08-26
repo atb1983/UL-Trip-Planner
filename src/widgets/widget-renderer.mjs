@@ -32,6 +32,15 @@
     function _escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function _escAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
+    // Full-gallery localization (user request): widget labels/descs and the
+    // category/plugin names come from the data catalogue (English). Route
+    // every user-visible string through S.t with the English value as the
+    // fallback so the gallery renders in the active locale.
+    function _wLabel(w) { return S.t('widget.gallery.w.' + w.id + '.label', w.label); }
+    function _wDesc(w) { return S.t('widget.gallery.w.' + w.id + '.desc', w.desc || ''); }
+    function _catLabel(cat) { return S.t('widget.gallery.cat.' + cat, CAT_LABELS[cat] || cat); }
+    function _pluginLabel(pluginId) { return S.t('widget.gallery.plugin.' + pluginId, PLUGIN_LABELS[pluginId] || pluginId || ''); }
+
     // ── Render ───────────────────────────────────────────────────────
 
     /**
@@ -87,9 +96,13 @@
       var chipIcons = groupBy === 'plugin' ? PLUGIN_ICONS : CAT_ICONS;
       var catChipsHtml = categories.map(function (cat) {
         var active = cat.id === activeCat ? ' wg-cat-active' : '';
+        // Chip labels come from the data catalogue (English); route them
+        // through the locale-aware helpers so chips render in the active
+        // language (group headers already do this).
+        var chipLabel = groupBy === 'plugin' ? _pluginLabel(cat.id) : _catLabel(cat.id);
         return '<button type="button" class="wg-cat-chip' + active + '" data-cat="' + cat.id + '">'
           + '<span class="wg-cat-chip-ico">' + (chipIcons[cat.id] || '\u25a6') + '</span> '
-          + cat.label + '<span class="wg-cat-count">' + cat.count + '</span></button>';
+          + chipLabel + '<span class="wg-cat-count">' + cat.count + '</span></button>';
       }).join('');
 
       // ── Items ──
@@ -154,7 +167,7 @@
         // surface never persists — it is a view filter like search.
         + '<div class="wg-surface-chips" id="wg-surface-chips" role="group" aria-label="' + S.t('widget.gallery.surfaces', 'Surfaces') + '">' + _buildSurfaceChips(surface) + '</div>'
         // ── Filter-active indicator (icon/label source matches group-by mode) ──
-        + (activeCat !== 'all' ? '<div class="wg-filter-indicator" id="wg-filter-indicator"><span class="wg-fi-label">' + S.t('widget.gallery.showing', 'Showing') + '</span> <span class="wg-fi-name">' + (chipIcons[activeCat] || '\u25a6') + ' ' + (groupBy === 'plugin' ? (PLUGIN_LABELS[activeCat] || activeCat) : (CAT_LABELS[activeCat] || activeCat)) + '</span><span class="wg-fi-count">' + filtered.length + '</span><button type="button" class="wg-filter-clear" id="wg-filter-clear" aria-label="' + S.t('widget.gallery.clearFilter', 'Clear filter') + '">\u2715</button></div>' : '')
+        + (activeCat !== 'all' ? '<div class="wg-filter-indicator" id="wg-filter-indicator"><span class="wg-fi-label">' + S.t('widget.gallery.showing', 'Showing') + '</span> <span class="wg-fi-name">' + (chipIcons[activeCat] || '\u25a6') + ' ' + (groupBy === 'plugin' ? _pluginLabel(activeCat) : _catLabel(activeCat)) + '</span><span class="wg-fi-count">' + filtered.length + '</span><button type="button" class="wg-filter-clear" id="wg-filter-clear" aria-label="' + S.t('widget.gallery.clearFilter', 'Clear filter') + '">\u2715</button></div>' : '')
       // ── Body (flex: gallery main + preview overlay) ──
       + '<div class="wg-body">'
       + '<div class="wg-body-main">'
@@ -200,9 +213,8 @@
       if (groupBy === 'plugin') {
         widgets.forEach(function (w) {
           var key = w.pluginId || 'standalone';
-          var label = PLUGIN_LABELS[key] || (key.charAt(0).toUpperCase() + key.slice(1));
           if (!groupMap[key]) {
-            groupMap[key] = { cat: key, label: label, icon: PLUGIN_ICONS[key] || '\ud83d\udd0c', widgets: [] };
+            groupMap[key] = { cat: key, label: _pluginLabel(key), icon: PLUGIN_ICONS[key] || '\ud83d\udd0c', widgets: [] };
             groups.push(groupMap[key]);
           }
           groupMap[key].widgets.push(w);
@@ -211,7 +223,7 @@
         widgets.forEach(function (w) {
           var cat = w.category;
           if (!groupMap[cat]) {
-            groupMap[cat] = { cat: cat, label: CAT_LABELS[cat] || cat, icon: CAT_ICONS[cat] || '\u25a6', widgets: [] };
+            groupMap[cat] = { cat: cat, label: _catLabel(cat), icon: CAT_ICONS[cat] || '\u25a6', widgets: [] };
             groups.push(groupMap[cat]);
           }
           groupMap[cat].widgets.push(w);
@@ -240,7 +252,7 @@
     function _buildGridCards(widgets, visState) {
       if (!S) { console.warn('[WidgetGallery] S (window._sharedPanel) is undefined — i18n unavailable.'); return ''; }
       return widgets.map(function (w, i) {
-        var typeLabel = PLUGIN_LABELS[w.pluginId] || w.pluginId || '';
+        var typeLabel = _pluginLabel(w.pluginId);
         // Pro-tier widgets are locked (badge + disabled toggle) for
         // Basic users — shown, not hidden, so the gate is discoverable.
         var tierLocked = (typeof window.__wg.isLocked === 'function')
@@ -252,23 +264,23 @@
           ? window.__wg.isPluginUnavailable(w) : false;
         var locked = tierLocked || dependencyLocked;
         var lockHint = dependencyLocked
-          ? ((PLUGIN_LABELS[w.pluginId] || w.pluginId || 'Required plugin') + ' plugin required')
+          ? (_pluginLabel(w.pluginId) + ' ' + S.t('widget.gallery.pluginRequired', 'plugin required'))
           : S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable');
         var proBadge = locked
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
 
-        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" title="' + (locked ? lockHint : S.t('widget.gallery.previewHint', 'Click to preview \u2022 Toggle to show/hide')) + '">'
+        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(_wLabel(w)) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" title="' + (locked ? lockHint : S.t('widget.gallery.previewHint', 'Click to preview \u2022 Toggle to show/hide')) + '">'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
-          + '<div class="wg-card-name">' + w.label + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
-          + '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-card-name">' + _wLabel(w) + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
+          + '<div class="wg-card-desc">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>'
           // Mockup parity (proposal/widget-gallery-v2-mockup.html): a
           // dedicated preview affordance next to the card info — the whole
           // card still opens the preview on tap.
-          + (locked ? '' : '<button type="button" class="wg-inspect-btn" data-inspect="' + w.id + '" aria-label="' + S.t('widget.gallery.preview', 'Preview') + ' ' + w.label + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">👁</button>')
+          + (locked ? '' : '<button type="button" class="wg-inspect-btn" data-inspect="' + w.id + '" aria-label="' + S.t('widget.gallery.preview', 'Preview') + ' ' + _escHtml(_wLabel(w)) + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">👁</button>')
           + '</div>'
           // Surface scopes — two explicitly-labeled switches (Dashboard /
           // Active Trip), availability-aware. Unavailable surfaces render
@@ -318,7 +330,7 @@
         widgets.forEach(function (w) {
           var key = w.pluginId || 'standalone';
           if (!groupMap[key]) {
-            groupMap[key] = { cat: key, label: PLUGIN_LABELS[key] || key, icon: PLUGIN_ICONS[key] || '\ud83d\udd0c', widgets: [] };
+            groupMap[key] = { cat: key, label: _pluginLabel(key), icon: PLUGIN_ICONS[key] || '\ud83d\udd0c', widgets: [] };
             groups.push(groupMap[key]);
           }
           groupMap[key].widgets.push(w);
@@ -327,7 +339,7 @@
         widgets.forEach(function (w) {
           var cat = w.category;
           if (!groupMap[cat]) {
-            groupMap[cat] = { cat: cat, label: CAT_LABELS[cat] || cat, icon: CAT_ICONS[cat] || '\u25a6', widgets: [] };
+            groupMap[cat] = { cat: cat, label: _catLabel(cat), icon: CAT_ICONS[cat] || '\u25a6', widgets: [] };
             groups.push(groupMap[cat]);
           }
           groupMap[cat].widgets.push(w);
@@ -371,15 +383,15 @@
           ? window.__wg.isPluginUnavailable(w) : false;
         var locked = tierLocked || dependencyLocked;
         var lockHint = dependencyLocked
-          ? ((PLUGIN_LABELS[w.pluginId] || w.pluginId || 'Required plugin') + ' plugin required')
+          ? (_pluginLabel(w.pluginId) + ' ' + S.t('widget.gallery.pluginRequired', 'plugin required'))
           : S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable');
         var proBadge = locked
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
         return '<td class="wg-td-icon">' + w.icon + '</td>'
-          + '<td class="wg-td-name">' + w.label + proBadge + '</td>'
-          + (showPluginCol ? '<td><span class="wg-plugin-label">' + (PLUGIN_LABELS[w.pluginId] || w.pluginId || '') + '</span></td>' : '')
-          + '<td><span class="wg-td-cat">' + (CAT_ICONS[w.category] || '') + ' ' + (CAT_LABELS[w.category] || w.category) + '</span></td>'
+          + '<td class="wg-td-name">' + _wLabel(w) + proBadge + '</td>'
+          + (showPluginCol ? '<td><span class="wg-plugin-label">' + _pluginLabel(w.pluginId) + '</span></td>' : '')
+          + '<td><span class="wg-td-cat">' + (CAT_ICONS[w.category] || '') + ' ' + _catLabel(w.category) + '</span></td>'
           + '<td>' + _surfaceSwitchHtml(w, visState, 'dash', locked) + '</td>'
           + '<td>' + _surfaceSwitchHtml(w, visState, 'trip', locked) + '</td>';
       }).join('');
@@ -406,7 +418,8 @@
         actionLabel = '\u25a6 ' + S.t('widget.gallery.surfaceAll', 'All');
       } else if (activeCat !== 'all') {
         icon = emptyIcons[activeCat] || '\u25a6';
-        title = S.t('widget.gallery.emptyCategoryPrefix', 'No widgets in') + ' ' + (emptyLabels[activeCat] || activeCat);
+        var catName = (groupBy === 'plugin') ? _pluginLabel(activeCat) : _catLabel(activeCat);
+        title = S.t('widget.gallery.emptyCategoryPrefix', 'No widgets in') + ' ' + catName;
         sub = S.t('widget.gallery.emptyCategorySub', 'All widgets in this category are hidden or this category is empty.');
         actionLabel = '\u25a6 ' + S.t('widget.gallery.showAll', 'Show all');
       }
@@ -475,7 +488,7 @@
       var on = wg.isVisibleOnSurface(w, surface, visState);
       var attr = surface === 'trip' ? 'data-toggle-trip' : 'data-toggle-dash';
       var label = surface === 'trip' ? S.t('widget.gallery.trip', 'Active Trip') : S.t('widget.gallery.dash', 'Dashboard');
-      return '<button type="button" class="wg-scope-switch' + (on ? ' on' : '') + '" ' + attr + '="' + w.id + '" role="switch" aria-checked="' + on + '" aria-label="' + label + ' \u00b7 ' + w.label + '" title="' + label + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '><span class="wg-scope-switch-dot"></span></button>';
+      return '<button type="button" class="wg-scope-switch' + (on ? ' on' : '') + '" ' + attr + '="' + w.id + '" role="switch" aria-checked="' + on + '" aria-label="' + label + ' \u00b7 ' + _wLabel(w) + '" title="' + label + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '><span class="wg-scope-switch-dot"></span></button>';
     }
 
     // ── Expose to window ──────────────────────────────────────────

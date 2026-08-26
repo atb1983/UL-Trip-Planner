@@ -106,6 +106,13 @@
     'nearby_discovery_cache',
     'nearby_inspiration_cache',
     'trip_dialed_pastLogs_cache',
+    // trip history (localStorage copies of trip_logs — written together
+    // with trip_dialed_pastLogs_cache at archive; must be wiped at account
+    // boundaries or a fresh signup inherits the previous account km)
+    'mission_history_logs',
+    'td_trips',
+    'td_trip_logs',
+    'td_past_trips',
     'td_discovery_places',
     // My Notes list (base plugin) — user data that survives trip changes
     // but must be wiped on logout / account reset.

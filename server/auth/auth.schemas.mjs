@@ -30,6 +30,14 @@ export const changePasswordSchema = z.object({
   newPassword: boundedPassword,
 });
 
+export const updateProfileSchema = z.object({
+  // Single profile-name concept (user request): the register form and the
+  // profile panel both edit ONE name — no separate username. The name is
+  // stored as both displayName and username so no surface can show a stale
+  // handle.
+  name: z.string().trim().min(1, 'Name is required').max(80, 'Name is too long'),
+});
+
 export const deleteAccountSchema = z.object({
   password: z.string().min(1, 'Password is required').max(128, 'Password is too long'),
 });

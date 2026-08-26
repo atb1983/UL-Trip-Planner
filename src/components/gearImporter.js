@@ -74,15 +74,19 @@
   if (typeof window.globalImportDefaultGear !== 'function') {
     window.globalImportDefaultGear = async function () {
       try {
-        if (typeof globalShowToast === 'function') globalShowToast('Fetching sample Gear Closet...', 'info');
-        var res = await fetch('/fixtures/atb1983%27s%20Pack.csv');
-        if (!res.ok) throw new Error('Failed to fetch sample gear CSV file.');
-        var masterCsvText = await res.text();
-
-        var masterData = window.GearDataImporter.parseCSV(masterCsvText);
-        var master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
-        var safeMasterData = window.globalPrepareDefaultGearRows(masterData);
-        var seedRows = window.globalPrepareDefaultGearRows(master2D);
+        // USER REQUEST (2026-08): sample gear is GENERATED from the canonical
+        // GearKit catalog (defined in src/onboarding/Onboarding_Welcome.html)
+        // — the old /fixtures/atb1983's Pack.csv fetch is gone.
+        if (typeof globalShowToast === 'function') globalShowToast('Generating sample Gear Closet...', 'info');
+        var safeMasterData = (typeof window.globalGenerateSampleGear === 'function')
+          ? window.globalGenerateSampleGear()
+          : [];
+        var seedRows = (typeof window.globalGenerateSampleGearRows === 'function')
+          ? window.globalGenerateSampleGearRows()
+          : null;
+        if (!safeMasterData || !safeMasterData.length || !seedRows || !seedRows.length) {
+          throw new Error('Sample gear generator is unavailable. Reload and try again.');
+        }
 
         if (typeof globalShowToast === 'function') globalShowToast('Importing gear items to server...', 'info');
         await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-24T18:40:07.083Z",
+  "updated": "2026-08-26T14:29:01.577Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -41,6 +41,78 @@
     "js/trip-dialed-storage.mjs": [
       "TripDialedStorage"
     ],
+    "js/views/trip-designer/ai-modal.mjs": [
+      "__tdOpenSurpriseModal"
+    ],
+    "js/views/trip-designer/draft.mjs": [
+      "__tdIsMounted"
+    ],
+    "js/views/trip-designer/flash.mjs": [
+      "userlocation"
+    ],
+    "js/views/trip-designer/map.mjs": [
+      "__mapViewOnClose"
+    ],
+    "js/views/trip-designer/misc-utils.mjs": [
+      "__tdForecastFetchTime",
+      "__tdForecastFetched",
+      "__tdForecastOrigin",
+      "__tdLastWeatherData"
+    ],
+    "js/views/trip-designer/mount.mjs": [
+      "ConditionsPreview",
+      "TripDesignerView",
+      "__tdAutoSaveDraft",
+      "__tdDesignerDraftKey",
+      "__tdEditActivePending",
+      "__tdInspirationDraft",
+      "__tdIsMounted",
+      "__tdResumePending",
+      "__tripDesignerLocale",
+      "__tripDesignerReady",
+      "globalApplyPlugins",
+      "globalApplyTripDesignerI18n",
+      "globalMountTripDesignerView",
+      "globalUnmountTripDesignerView",
+      "tdComputeMoonPhase",
+      "tdComputeSunTimes",
+      "tdDarknessRemainingMinutes",
+      "tdEnvComputeBestTimes",
+      "tdEnvDeriveRisks",
+      "tdEnvGradeValue",
+      "tdEnvHasForecastFor",
+      "tdEnvLocOptions",
+      "tdEnvLocPayload",
+      "tdEnvPreviewDate",
+      "tdEnvRenderBestTimes",
+      "tdEnvRenderDayStrip",
+      "tdEnvRenderFreshness",
+      "tdEnvRenderLocationSelector",
+      "tdEnvRenderRisks",
+      "tdEnvSelectedLocKey",
+      "tdEnvSelectedLocLabel",
+      "tdFixPastStart",
+      "tdFormatDarknessRemaining",
+      "tdFormatDuration",
+      "tdFormatLocation",
+      "tdFormatRemainingDaylight",
+      "tdI18nText",
+      "tdMoonPhaseGlyph",
+      "tdRefreshEnvironmentPreview",
+      "tdRefreshWhenSummary",
+      "tdRemainingDaylightMinutes",
+      "tdResolveDemoWeather",
+      "tdWeatherLive",
+      "tdWireEnvRefresh",
+      "userlocation"
+    ],
+    "js/views/trip-designer/store.mjs": [
+      "__tripDesignerState",
+      "tdStateStore"
+    ],
+    "js/views/trip-designer/weather.mjs": [
+      "__tdWeatherService"
+    ],
     "server/build-legacy-pipeline.js": [
       "ADVENTURE_IMAGES",
       "APP_URLS",
@@ -55,7 +127,8 @@
       "URLSearchParams",
       "document",
       "fetch",
-      "localStorage"
+      "localStorage",
+      "sessionStorage"
     ],
     "src/components/AllGearManager.html": [
       "Storage",
@@ -514,6 +587,9 @@
       "globalGetTripDatePickerHtml",
       "globalInitTripDatePicker"
     ],
+    "src/components/TripDialerCompanionCard.mjs": [
+      "TripDialerCompanionCard"
+    ],
     "src/components/TripDistancePicker.mjs": [
       "_tripDistanceChips",
       "_tripDistanceConvert",
@@ -625,6 +701,7 @@
       "globalHandleDeleteAccount",
       "globalHandleProfileChangePassword",
       "globalHandleSendFeedback",
+      "globalHandleSessionInvalidated",
       "globalInitClpFavouritesTable",
       "globalInitLocationComponentV2",
       "globalIsUserDeveloper",
@@ -722,15 +799,26 @@
       "_firstRunSafetyFired",
       "handleFirstRun"
     ],
+    "src/onboarding/Onboarding_Handler.tests.js": [
+      "GearDataImporter",
+      "_globalLoaderState",
+      "getWelcomeSeenKey",
+      "globalHideLoader",
+      "globalUpdateLoader",
+      "globalUpdateUserInfo",
+      "isWelcomeActive",
+      "showImportSampleDataDialog"
+    ],
     "src/onboarding/Onboarding_Shell.html": [
       "globalRenderSetupStep2MissionCard"
     ],
     "src/onboarding/Onboarding_Welcome.html": [
-      "_firstRunOpenImportDialog",
       "getWelcomeSeenKey",
-      "globalHandleGearClosetChoice",
-      "globalImportMasterGearSample",
+      "globalGenerateSampleGear",
+      "globalGenerateSampleGearRows",
       "globalImportSampleData",
+      "globalImportSampleGear",
+      "globalSeedSampleNotes",
       "globalSetPresetMode",
       "globalSetWelcomeActive",
       "globalTogglePresetDetails",
@@ -739,8 +827,10 @@
       "showWelcomeBackDialog"
     ],
     "src/onboarding/Onboarding_Welcome.tests.js": [
+      "TripDialedStorage",
       "URLSearchParams",
       "__userIdentity",
+      "dispatchEvent",
       "document",
       "fetch",
       "globalGetAllPlugins",
@@ -940,6 +1030,9 @@
     "src/shell/chrome/ChromeMounts.mjs": [
       "__topbarLastSync"
     ],
+    "src/shell/chrome/OfflineGate.tests.js": [
+      "ConnectionMonitor"
+    ],
     "src/shell/InspectorSlot.mjs": [
       "__pendingRegistrations",
       "__tdDiagDumpPanel",
@@ -952,8 +1045,10 @@
       "globalGetAllPlugins",
       "globalGetUserTier",
       "globalIsPluginEnabled",
+      "globalIsUserDeveloper",
       "globalRightInspector",
-      "globalShowPanel"
+      "globalShowPanel",
+      "globalT"
     ],
     "src/shell/TripDialedBridge.mjs": [
       "TripDialed"
@@ -1447,65 +1542,8 @@
       "globalTogglePackItem",
       "globalUpdateProgressBar"
     ],
-    "src/views/trip-designer/mount.mjs": [
-      "globalApplyPlugins"
-    ],
     "src/views/TripDesignerView.html": [
       "i18nDict"
-    ],
-    "src/views/TripDesignerView.mjs": [
-      "ConditionsPreview",
-      "TripDesignerView",
-      "__mapViewOnClose",
-      "__tdAutoSaveDraft",
-      "__tdDesignerDraftKey",
-      "__tdEditActivePending",
-      "__tdForecastFetchTime",
-      "__tdForecastFetched",
-      "__tdForecastOrigin",
-      "__tdInspirationDraft",
-      "__tdIsMounted",
-      "__tdLastWeatherData",
-      "__tdOpenSurpriseModal",
-      "__tdResumePending",
-      "__tdWeatherService",
-      "__tripDesignerLocale",
-      "__tripDesignerReady",
-      "__tripDesignerState",
-      "globalApplyPlugins",
-      "globalApplyTripDesignerI18n",
-      "globalMountTripDesignerView",
-      "globalUnmountTripDesignerView",
-      "tdComputeSunTimes",
-      "tdEnvComputeBestTimes",
-      "tdEnvDeriveRisks",
-      "tdEnvGradeValue",
-      "tdEnvHasForecastFor",
-      "tdEnvLocOptions",
-      "tdEnvLocPayload",
-      "tdEnvPreviewDate",
-      "tdEnvRenderBestTimes",
-      "tdEnvRenderDayStrip",
-      "tdEnvRenderFreshness",
-      "tdEnvRenderLocationSelector",
-      "tdEnvRenderRisks",
-      "tdEnvSelectedLocKey",
-      "tdEnvSelectedLocLabel",
-      "tdFixPastStart",
-      "tdFormatDarknessRemaining",
-      "tdFormatDuration",
-      "tdFormatLocation",
-      "tdFormatRemainingDaylight",
-      "tdI18nText",
-      "tdDarknessRemainingMinutes",
-      "tdRefreshEnvironmentPreview",
-      "tdRefreshWhenSummary",
-      "tdRemainingDaylightMinutes",
-      "tdResolveDemoWeather",
-      "tdStateStore",
-      "tdWeatherLive",
-      "tdWireEnvRefresh",
-      "userlocation"
     ],
     "src/views/TripDesignerView.tests.js": [
       "API",
@@ -1533,6 +1571,8 @@
       "globalShowSharedModal",
       "innerWidth",
       "matchMedia",
+      "showToast",
+      "tdGetState",
       "userlocation"
     ],
     "src/views/widgets/AchievementsFullWidget.mjs": [
@@ -1806,10 +1846,6 @@
       "refreshMapWidget",
       "unmountMapWidget"
     ],
-    "src/views/widgets/MissionTipsWidget.mjs": [
-      "mountMissionTipsWidget",
-      "unmountMissionTipsWidget"
-    ],
     "src/views/widgets/NearEventsFullWidget.mjs": [
       "NearEventsFullTemplate",
       "mountNearEventsFull",
@@ -1936,14 +1972,15 @@
       "unmountTimerWidget"
     ],
     "src/views/widgets/TipsFullWidget.mjs": [
-      "TipsFullTemplate",
       "mountTipsFull",
       "unmountTipsFull"
+    ],
+    "src/views/widgets/TipsFullWidget.tests.js": [
+      "__apiKeyStatus"
     ],
     "src/views/widgets/TipsWidget.mjs": [
       "_tipsFilterPool",
       "_tipsResolveContext",
-      "_tipsResolveCount",
       "_tipsResolveText",
       "mountTipsWidget",
       "unmountTipsWidget"
@@ -1971,22 +2008,42 @@
       "mountTrailTipsFull",
       "unmountTrailTipsFull"
     ],
+    "src/views/widgets/TrailTipsWidget.mjs": [
+      "mountTrailTipsWidget",
+      "unmountTrailTipsWidget"
+    ],
+    "src/views/widgets/TrailTipsWidget.tests.js": [
+      "atDeriveTripState",
+      "lastApiResult",
+      "localStorage"
+    ],
     "src/views/widgets/TripDialerFullWidget.mjs": [
       "TripDialerFullTemplate",
       "__tdEditActivePending",
+      "buildTripDialerDashboardSuggestions",
+      "mountTripDialerDashboard",
       "mountTripDialerFull",
       "unmountTripDialerFull"
     ],
+    "src/views/widgets/TripDialerFullWidget.tests.js": [
+      "buildTripDialerDashboardSuggestions"
+    ],
     "src/views/widgets/TripDialerWidget.mjs": [
       "__tdEditActivePending",
+      "buildTripDialerDashboardSuggestions",
       "mountTripDialerWidget",
       "refreshTripDialerWidget",
       "unmountTripDialerWidget"
     ],
     "src/views/widgets/TripDialerWidget.tests.js": [
+      "__userIdentity",
+      "_firedEvents",
       "atComputeLunarPhase",
       "atComputeTripScore",
+      "atDeriveTripState",
       "atHazardsNeedAcknowledgement",
+      "atReviewHazards",
+      "atWeatherStepSatisfied",
       "globalDeployActiveTrip",
       "globalRightInspector",
       "isMissionCompleted",

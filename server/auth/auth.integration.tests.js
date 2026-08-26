@@ -70,6 +70,7 @@ function makeRequest(port, options = {}, body) {
       forgotPassword: async () => ({ success: true }),
       resetPassword: async () => ({ success: true }),
       changePassword: async () => ({ success: true }),
+      updateProfile: async () => ({ user: { id: 'u1', _id: 'u1', displayName: 'Alex' } }),
       deleteAccount: async () => ({ deletion: { collections: {}, sessions: 0 }, hadErrors: false, pending: [] }),
       resendVerification: async () => ({ success: true }),
     },
@@ -85,6 +86,19 @@ function makeRequest(port, options = {}, body) {
     deleteUserData: async () => ({ collections: {}, sessions: 0 }),
     verifyUserDataDeleted: async () => ({}),
     db: { collection: () => ({}) },
+  });
+  // Test seam: let the /api/auth/profile contract exercise the AUTHENTICATED
+  // path (requireAuth + service) without a real passport session.
+  app.use('/api/auth', (req, res, next) => {
+    if (req.get('x-test-auth') === '1') {
+      req.isAuthenticated = () => true;
+      req.user = { id: 'u1', _id: 'u1' };
+    } else {
+      // No passport in this harness — define the seam so requireAuth's
+      // unauthenticated path is exercised instead of throwing.
+      req.isAuthenticated = () => false;
+    }
+    next();
   });
   app.use('/api/auth', router);
 
@@ -116,6 +130,44 @@ function makeRequest(port, options = {}, body) {
     const getLogout = await makeRequest(port, { method: 'GET', path: '/api/auth/logout' });
     assert.equal(getLogout.status, 302);
     assert.equal(getLogout.headers.location, '/login.html');
+
+    // ── POST /api/auth/profile (single name concept) ───────────────
+    // Unauthenticated: requireAuth rejects before the service runs.
+    const profileUnauth = await makeRequest(port, {
+      method: 'POST',
+      path: '/api/auth/profile',
+      headers: { Origin: 'http://127.0.0.1:' + port },
+    }, { name: 'Alex' });
+    assert.equal(profileUnauth.status, 401);
+    assert.equal(profileUnauth.body.error, 'Authentication required.');
+
+    // Invalid body: the route schema rejects before the service runs.
+    const profileInvalid = await makeRequest(port, {
+      method: 'POST',
+      path: '/api/auth/profile',
+      headers: { Origin: 'http://127.0.0.1:' + port, 'x-test-auth': '1' },
+    }, { name: '   ' });
+    assert.equal(profileInvalid.status, 400);
+    assert.equal(profileInvalid.body.code, 'AUTH_VALIDATION_ERROR');
+
+    // Authenticated + valid: service runs and the public user DTO returns.
+    const profileOk = await makeRequest(port, {
+      method: 'POST',
+      path: '/api/auth/profile',
+      headers: { Origin: 'http://127.0.0.1:' + port, 'x-test-auth': '1' },
+    }, { name: 'Alex' });
+    assert.equal(profileOk.status, 200);
+    assert.equal(profileOk.body.success, true);
+    assert.equal(profileOk.body.user.id, 'u1');
+
+    // Foreign origin: rejected by the mounted global CSRF middleware.
+    const profileCrossOrigin = await makeRequest(port, {
+      method: 'POST',
+      path: '/api/auth/profile',
+      headers: { Origin: 'https://evil.example', 'x-test-auth': '1' },
+    }, { name: 'Alex' });
+    assert.equal(profileCrossOrigin.status, 403);
+    assert.equal(profileCrossOrigin.body.code, 'CSRF_ORIGIN_MISMATCH');
 
     // The mounted OAuth limiter must reject abuse before provider setup. The
     // test uses the deliberately unconfigured provider branch, so no OAuth

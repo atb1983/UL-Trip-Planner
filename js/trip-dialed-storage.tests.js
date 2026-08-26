@@ -170,6 +170,14 @@ async function runTests() {
     ls.setItem('journal-section-2026-08-02', JSON.stringify('note'));
     ls.setItem('insp_cache_favorites', JSON.stringify([]));
     ls.setItem('__app_cache', JSON.stringify({ x: 1 }));
+    // trip-history keys must be wiped at account boundaries (fresh-signup
+    // km leak regression — a new account inherited the previous account's
+    // mission_history_logs / legacy trip arrays)
+    ls.setItem('mission_history_logs', JSON.stringify([{ title: 'old trip', distance: 141 }]));
+    ls.setItem('trip_dialed_pastLogs_cache', JSON.stringify([{ title: 'old trip', distance: 141 }]));
+    ls.setItem('td_trips', JSON.stringify([{ distance: 141 }]));
+    ls.setItem('td_trip_logs', JSON.stringify([{ distance: 141 }]));
+    ls.setItem('td_past_trips', JSON.stringify([{ distance: 141 }]));
     S.set('td_hist_sort', 'newest');
 
     // application preferences that MUST survive
@@ -188,6 +196,11 @@ async function runTests() {
     t.assert(ls._has('journal-section-2026-08-02') === false, 'journal-section-* wiped');
     t.assert(ls._has('insp_cache_favorites') === false, 'insp_cache_* wiped');
     t.assert(ls._has('__app_cache') === false, 'shared API cache wiped');
+    t.assert(ls._has('mission_history_logs') === false, 'mission_history_logs wiped (fresh-account km leak)');
+    t.assert(ls._has('trip_dialed_pastLogs_cache') === false, 'trip_dialed_pastLogs_cache wiped');
+    t.assert(ls._has('td_trips') === false, 'legacy td_trips wiped');
+    t.assert(ls._has('td_trip_logs') === false, 'legacy td_trip_logs wiped');
+    t.assert(ls._has('td_past_trips') === false, 'legacy td_past_trips wiped');
     t.assert(ls._has(PREFIX + 'td_hist_sort') === false, 'namespaced keys wiped');
 
     t.assert(ls._has('td_locale') === true, 'locale preserved');
@@ -205,7 +218,8 @@ async function runTests() {
   await tester.group('TripDialedStorage — isUserOwnedKey classification', (t) => {
     const S = loadStorageInSandbox(makeMockLocalStorage());
     const owned = ['td_gear_closet', '__app_cache', 'mission_deployed_at', 'journal_draft',
-      'insp_cache_favorites', 'notif_trip_42', 'td_home_location'];
+      'insp_cache_favorites', 'notif_trip_42', 'td_home_location',
+      'mission_history_logs', 'trip_dialed_pastLogs_cache', 'td_trips', 'td_trip_logs', 'td_past_trips'];
     const prefs = ['td_locale', 'pref_unit', 'td_widget_visibility', 'plugin_map', 'cel_view_mode',
       'dismissed_api_warning_weather', 'agm_search'];
     owned.forEach(k => t.assert(S.isUserOwnedKey(k) === true, `classifies ${k} as user-owned`));

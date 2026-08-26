@@ -1195,7 +1195,10 @@ async function runTests() {
         removeAttribute: (name) => { delete attrs[name]; },
         querySelector: () => null,
       };
-      const weatherContainer = { querySelector: () => weatherPill };
+      // The mock scenario selector is absent from this sandbox's DOM —
+      // return null for it so the pill-only assertions below stay focused
+      // (the select's own DEV-only gating is covered by the next block).
+      const weatherContainer = { querySelector: (selName) => (selName === '#topbar-mock-select' ? null : weatherPill) };
 
       runtimeSb._renderTopbarWeatherState(weatherContainer);
       t.assert(weatherPill.hidden === true
@@ -1211,6 +1214,72 @@ async function runTests() {
         && !('aria-hidden' in attrs)
         && !('tabindex' in attrs),
         'runtime renderer restores weather pill when plugin is re-enabled');
+    }
+
+    // Runtime regression — mock scenario selector is DEV-only (user request
+    // 2026-08): the topbar weather data-source <select> must only appear for
+    // developer accounts. Regular accounts stay hidden even with the weather
+    // plugin enabled; the weather-plugin-off state hides it for everyone.
+    {
+      const store = { plugin_weather: 'true' };
+      const runtimeSb = buildSandbox({
+        document: buildMockDocument(),
+        window: buildMockWindow({ search: '', localStorageState: store }),
+      });
+      runtimeSb.localStorage = runtimeSb.window.localStorage;
+      vm.runInContext(combined, runtimeSb);
+      const mkEl = () => {
+        const cls = new Set();
+        return {
+          hidden: false,
+          style: { display: '' },
+          innerHTML: '',
+          _classes: cls,
+          classList: {
+            add: (c) => cls.add(c),
+            remove: (c) => cls.delete(c),
+            contains: (c) => cls.has(c),
+          },
+          _attrs: {},
+          getAttribute: function (name) { return this._attrs[name] || null; },
+          setAttribute: function (name, value) { this._attrs[name] = String(value); },
+          removeAttribute: function (name) { delete this._attrs[name]; },
+          querySelector: () => null,
+        };
+      };
+      const weatherPill = mkEl();
+      const mockSel = mkEl();
+      const weatherContainer = {
+        querySelector(selName) {
+          if (selName === '#topbar-weather') return weatherPill;
+          if (selName === '#topbar-mock-select') return mockSel;
+          return null;
+        },
+      };
+
+      // Regular (non-dev) account → select stays hidden despite weather on.
+      // The base CSS rule is display:inline-flex !important, so the hidden
+      // state must carry the .weather-plugin-disabled class (the only
+      // authoritative display:none) — hidden/aria-hidden alone is not enough.
+      runtimeSb.window.globalIsUserDeveloper = () => false;
+      runtimeSb._renderTopbarWeatherState(weatherContainer);
+      t.assert(mockSel.hidden === true && mockSel._attrs['aria-hidden'] === 'true'
+        && mockSel._classes.has('weather-plugin-disabled'),
+        'non-dev account: mock scenario selector hidden (hidden + aria-hidden + weather-plugin-disabled class) with weather on');
+
+      // Developer account → select becomes visible (class removed).
+      runtimeSb.window.globalIsUserDeveloper = () => true;
+      runtimeSb._renderTopbarWeatherState(weatherContainer);
+      t.assert(mockSel.hidden === false && !('aria-hidden' in mockSel._attrs)
+        && !mockSel._classes.has('weather-plugin-disabled'),
+        'dev account: mock scenario selector shown when the weather plugin is on');
+
+      // Weather plugin off → hidden even for devs.
+      store.plugin_weather = 'false';
+      runtimeSb._renderTopbarWeatherState(weatherContainer);
+      t.assert(mockSel.hidden === true && mockSel._attrs['aria-hidden'] === 'true'
+        && mockSel._classes.has('weather-plugin-disabled'),
+        'weather plugin off: mock scenario selector hidden for dev accounts too');
     }
 
     // Runtime guard: a missing-key scenario rendered for a non-dashboard
@@ -3046,6 +3115,17 @@ async function runTests() {
       'Shell.html uses the --shell-rail-w rail-width single source of truth');
     t.assert(/sidebar-labels\.active-new-shell[\s\S]*--shell-rail-w:\s*min\(284px,\s*max\(0px,\s*calc\(100% - 56px\)\)\)/.test(shellHtml),
       'labels mode uses the mockup-sized 284px rail with a safe narrow-viewport clamp');
+    // The labels rail must fill its grid column by construction. The
+    // --shell-rail-w token embeds calc(100% - 56px); for a grid item the
+    // percentage re-resolves against the grid AREA (already 284px), so
+    // width: var(--shell-rail-w) paints 228px in a 284px column and
+    // leaves a 56px gap between the sidebar and the canvas (regression:
+    // 'when using the sidebar show label mode, the dashboard-widget-zone
+    // got a big left gap'). width: 100% tracks the column on every
+    // viewport, and :not(.sidebar-auto-hide) keeps the fixed overlay's
+    // viewport-relative var width intact.
+    t.assert(/sidebar-labels:not\(\.sidebar-auto-hide\) #shell-rail\s*\{[^}]*width:\s*100% !important/.test(railHtml),
+      'labels rail width is 100% of its grid area (no var(--shell-rail-w) gap), scoped off auto-hide');
     t.assert(/sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist-bottom > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*width: calc\(100% - 56px\) !important[\s\S]*margin-right: 56px !important/.test(railHtml),
       'narrow labels mode reserves a right gutter for viewport-edge overlays');
     for (const cls of ['sidebar-labels', 'sidebar-auto-hide', 'sidebar-disabled']) {

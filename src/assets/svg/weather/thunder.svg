@@ -5,27 +5,37 @@
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
     <linearGradient id="w-th-cld" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#334155"/>
-      <stop offset="100%" stop-color="#0f172a"/>
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#334155"/>
     </linearGradient>
     <linearGradient id="w-th-bolt" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="0%" stop-color="#fde047"/>
       <stop offset="100%" stop-color="#f59e0b"/>
     </linearGradient>
-    <filter id="w-th-sh" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    <filter id="w-th-sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.4"/>
+    </filter>
+    <filter id="w-th-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
   <rect width="512" height="512" rx="96" fill="url(#w-th-bg)"/>
   <g id="weather-thunder" filter="url(#w-th-sh)">
-    <!-- Dark Storm Cloud -->
-    <path d="M150 270 C100 270 70 230 70 185 C70 145 110 120 150 120 C170 75 230 55 290 55 C360 55 410 100 410 155 C445 160 470 190 470 230 C470 270 435 270 390 270 Z" fill="url(#w-th-cld)"/>
-    
-    <!-- Big Lightning Bolt -->
-    <polygon points="270,230 190,340 255,340 220,460 330,310 265,310" fill="url(#w-th-bolt)"/>
-    
-    <!-- Little Rain Streaks -->
-    <line x1="130" y1="320" x2="110" y2="380" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"/>
-    <line x1="390" y1="320" x2="370" y2="380" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"/>
+    <!-- Storm Cloud -->
+    <g fill="url(#w-th-cld)">
+      <circle cx="165" cy="205" r="60"/>
+      <circle cx="255" cy="170" r="80"/>
+      <circle cx="345" cy="205" r="62"/>
+      <rect x="110" y="205" width="290" height="100" rx="34"/>
+    </g>
+    <!-- Rain Streaks -->
+    <g stroke="#38bdf8" stroke-width="10" stroke-linecap="round" opacity="0.9">
+      <line x1="150" y1="330" x2="132" y2="392"/>
+      <line x1="256" y1="340" x2="238" y2="402"/>
+      <line x1="362" y1="330" x2="344" y2="392"/>
+    </g>
+    <!-- Lightning Bolt -->
+    <polygon points="262,250 200,350 248,350 218,458 330,312 270,312 305,250" fill="url(#w-th-bolt)" filter="url(#w-th-glow)"/>
   </g>
 </svg>

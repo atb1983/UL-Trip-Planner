@@ -151,6 +151,17 @@
    * effort via POST /api/auth/preferences on each toggle.
    */
 
+  // Module-level i18n helper (same contract as the per-function `_t`
+  // shims — typeof-guarded so it degrades to the English fallback when
+  // the deferred i18n bridge hasn't loaded).
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+    return fallback || key;
+  }
+
   const PREFERENCES_NAV = [
     { id: 'preferences', label: 'Preferences', i18nKey: 'preferences.quickjump.preferences', icon: '🎨', section: 'sec-preferences' },
     { id: 'apikeys', label: 'API Keys', i18nKey: 'preferences.quickjump.apikeys', icon: '🔑', section: 'sec-apikeys' },
@@ -979,20 +990,20 @@
     var safeName = _esc(p.label || p.id || 'Extension');
     var safeDesc = _esc(p.desc || '');
     var safeCat = _esc(p.category || 'Other');
-    var lockTitle = st.isProLocked ? 'Pro only — upgrade to enable'
-      : (isDependencyBlocked ? 'Requires Map — enable the Map extension first' : '');
+    var lockTitle = st.isProLocked ? _t('preferences.plugins.proOnlyLock', 'Pro only — upgrade to enable')
+      : (isDependencyBlocked ? _t('preferences.plugins.requiresMap', 'Requires Map — enable the Map extension first') : '');
     // Key status cell: 🔑 verified / ⚠️ missing (demo-capable) / 🔒 locked / — none.
     var keyCell = '';
     if (st.keyInfo) {
-      if (st.isProLocked) keyCell = '<span class="pref-plugin-table-key is-locked" title="Pro only">🔒</span>';
-      else if (st.hasKey) keyCell = '<span class="pref-plugin-table-key is-verified" title="API key configured">🔑</span>';
+      if (st.isProLocked) keyCell = '<span class="pref-plugin-table-key is-locked" title="' + _t('preferences.plugins.keyProOnly', 'Pro only') + '">🔒</span>';
+      else if (st.hasKey) keyCell = '<span class="pref-plugin-table-key is-verified" title="' + _t('preferences.plugins.keyConfigured', 'API key configured') + '">🔑</span>';
       // User request: the missing-key warning must be clickable — tapping
       // the ⚠️ jumps straight to THAT plugin's API-key config (same
       // api-keys sub-panel + focusKey the tile CTA and whole-tile nav use).
       // The data-plugin-configure hook makes the delegated row/tile handler
       // open the right panel; the row's data-plugin-card-click excludes
       // [data-plugin-configure] so both don't fire.
-      else keyCell = '<span class="pref-plugin-table-key is-missing is-clickable" title="API key missing — click to configure" role="button" tabindex="0" data-plugin-configure="api-keys" data-plugin-configure-id="' + p.id + '">⚠️</span>';
+      else keyCell = '<span class="pref-plugin-table-key is-missing is-clickable" title="' + _t('preferences.plugins.keyMissing', 'API key missing — click to configure') + '" role="button" tabindex="0" data-plugin-configure="api-keys" data-plugin-configure-id="' + p.id + '">⚠️</span>';
     } else {
       keyCell = '<span class="pref-plugin-table-key is-none" aria-hidden="true">—</span>';
     }
@@ -1000,7 +1011,7 @@
       : (function () {
         var target = prefConfigureTarget(p);
         var needsId = (target === 'plugin-detail' || target === 'api-keys');
-        return '<button type="button" class="pref-plugin-table-configure" data-plugin-configure="' + target + '"' + (needsId ? ' data-plugin-configure-id="' + p.id + '"' : '') + ' title="Configure" aria-label="Configure"><span class="pref-chevron" aria-hidden="true"></span></button>';
+        return '<button type="button" class="pref-plugin-table-configure" data-plugin-configure="' + target + '"' + (needsId ? ' data-plugin-configure-id="' + p.id + '"' : '') + ' title="' + _t('preferences.configure', 'Configure') + '" aria-label="' + _t('preferences.configure', 'Configure') + '"><span class="pref-chevron" aria-hidden="true"></span></button>';
       })();
     var rowCls = 'pref-plugin-table-row'
       + (st.isProLocked ? ' is-pro-locked' : '')
@@ -1015,7 +1026,7 @@
       + '<div class="pref-plugin-table-desc" title="' + safeDesc + '">' + safeDesc + '</div>'
       + '</div>'
       + '<div class="pref-plugin-table-cat" role="cell">' + safeCat + '</div>'
-      + '<div class="pref-plugin-table-tier ' + tier + '" role="cell">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</div>'
+      + '<div class="pref-plugin-table-tier ' + tier + '" role="cell">' + (tier === 'pro' ? _t('preferences.tier.pro', 'Pro') : _t('preferences.tier.basic', 'Basic')) + '</div>'
       + '<div class="pref-plugin-table-keywrap" role="cell">' + keyCell + '</div>'
       + '<div class="pref-plugin-table-switch" role="cell">'
       + '<button type="button" role="switch" data-plugin-id="' + p.id + '" data-plugin-tier="' + tier + '" aria-checked="' + (isChecked ? 'true' : 'false') + '" class="pref-switch pref-tile-switch"' + (switchLocked ? ' disabled' : '') + (switchLocked && lockTitle ? ' title="' + lockTitle + '" aria-label="' + lockTitle + '"' : '') + '></button>'
@@ -1089,9 +1100,9 @@
           <div class="pref-plugin-table" ${tableId ? 'id="' + tableId + '"' : ''} role="table" aria-label="${headingLabel}">
             <div class="pref-plugin-table-head" role="row">
               <div class="pref-plugin-table-ico" aria-hidden="true"></div>
-              <div class="pref-plugin-table-id" role="columnheader">Extension</div>
-              <div class="pref-plugin-table-cat" role="columnheader">Category</div>
-              <div class="pref-plugin-table-tier" role="columnheader">Tier</div>
+              <div class="pref-plugin-table-id" role="columnheader" data-i18n="preferences.table.extension">Extension</div>
+              <div class="pref-plugin-table-cat" role="columnheader" data-i18n="preferences.table.category">Category</div>
+              <div class="pref-plugin-table-tier" role="columnheader" data-i18n="preferences.table.tier">Tier</div>
               <div class="pref-plugin-table-keywrap" role="columnheader">Key</div>
               <div class="pref-plugin-table-switch" role="columnheader">On</div>
             </div>
@@ -1122,7 +1133,7 @@
             </div>
           </div>
           <div class="pref-section-actions pref-section-actions--plugins">
-            <span class="pref-recent-chip" title="Changed in this session" hidden><span class="pref-recent-dot"></span>Recently changed</span>
+            <span class="pref-recent-chip" data-i18n-title="preferences.changedInSession" title="Changed in this session" hidden><span class="pref-recent-dot"></span><span data-i18n="preferences.recentlyChanged">Recently changed</span></span>
             <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
@@ -1186,7 +1197,7 @@
             </div>
           </div>
           <div class="pref-section-actions">
-            <span class="pref-recent-chip" title="Changed in this session" hidden><span class="pref-recent-dot"></span>Recently changed</span>
+            <span class="pref-recent-chip" data-i18n-title="preferences.changedInSession" title="Changed in this session" hidden><span class="pref-recent-dot"></span><span data-i18n="preferences.recentlyChanged">Recently changed</span></span>
             <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
@@ -1313,7 +1324,7 @@
             </div>
           </div>
           <div class="pref-section-actions">
-            <span class="pref-recent-chip" title="Changed in this session" hidden><span class="pref-recent-dot"></span>Recently changed</span>
+            <span class="pref-recent-chip" data-i18n-title="preferences.changedInSession" title="Changed in this session" hidden><span class="pref-recent-dot"></span><span data-i18n="preferences.recentlyChanged">Recently changed</span></span>
             <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
@@ -1397,22 +1408,22 @@
         <div class="pref-section-body">
         <div class="pref-dev-status" role="status">
           <span class="pref-dev-status-dot" aria-hidden="true"></span>
-          Developer mode active. These tools are only available for developer accounts.
+          <span data-i18n="preferences.developer.active">Developer mode active. These tools are only available for developer accounts.</span>
         </div>
         <div class="pref-dev-actions">
-          <button type="button" class="pref-dev-btn pref-dev-btn--tools" data-dev-action="tools" data-i18n="preferences.developer.tools" aria-label="preferences.developer.tools">
+          <button type="button" class="pref-dev-btn pref-dev-btn--tools" data-dev-action="tools" data-i18n-aria-label="preferences.developer.tools" aria-label="Developer Tools">
             <span class="pref-dev-icon" aria-hidden="true">🛠️</span>
-            <span class="pref-dev-label">Developer Tools</span>
+            <span class="pref-dev-label" data-i18n="preferences.developer.tools">Developer Tools</span>
             <span class="pref-dev-arrow" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="pref-dev-btn pref-dev-btn--factory" data-dev-action="factory" data-i18n="preferences.developer.factoryReset" aria-label="preferences.developer.factoryReset">
+          <button type="button" class="pref-dev-btn pref-dev-btn--factory" data-dev-action="factory" data-i18n-aria-label="preferences.developer.factoryReset" aria-label="Factory Reset">
             <span class="pref-dev-icon" aria-hidden="true">🗑️</span>
-            <span class="pref-dev-label">Factory Reset</span>
+            <span class="pref-dev-label" data-i18n="preferences.developer.factoryReset">Factory Reset</span>
             <span class="pref-dev-arrow" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="pref-dev-btn pref-dev-btn--cache" data-dev-action="cache" data-i18n="preferences.developer.clearCache" aria-label="preferences.developer.clearCache">
+          <button type="button" class="pref-dev-btn pref-dev-btn--cache" data-dev-action="cache" data-i18n-aria-label="preferences.developer.clearCache" aria-label="Clear Local Cache">
             <span class="pref-dev-icon" aria-hidden="true">🧹</span>
-            <span class="pref-dev-label">Clear Local Cache</span>
+            <span class="pref-dev-label" data-i18n="preferences.developer.clearCache">Clear Local Cache</span>
             <span class="pref-dev-arrow" aria-hidden="true">›</span>
           </button>
         </div>
@@ -2475,9 +2486,9 @@
         }
         if (action === 'factory' && typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2(
-            'Factory Reset?',
-            'This will clear all local data, cache, and reset the application. You will be logged out.',
-            'Reset', 'Cancel', 'globalClearCache', '🗑️', '#ef4444', 'danger'
+            _t('preferences.dev.confirmFactoryTitle', 'Factory Reset?'),
+            _t('preferences.dev.confirmFactoryBody', 'This will clear all local data, cache, and reset the application. You will be logged out.'),
+            _t('preferences.dev.confirmReset', 'Reset'), _t('preferences.dev.confirmCancel', 'Cancel'), 'globalClearCache', '🗑️', '#ef4444', 'danger'
           );
           return;
         }
@@ -3865,10 +3876,12 @@
     const tierSegHtml = `
   <div data-tier-segmented role="group" aria-label="User mode" class="pref-tier-segmented">
     <button type="button" class="pref-tier-seg-btn${userPro ? '' : ' is-active is-basic'}" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}" aria-pressed="${userPro ? 'false' : 'true'}">
-      <span data-i18n="preferences.tier.basic">👤 Basic</span>
+      <span class="pref-tier-seg-icon" aria-hidden="true">👤</span>
+      <span data-i18n="preferences.tier.basic">Basic</span>
     </button>
     <button type="button" class="pref-tier-seg-btn${userPro ? ' is-active is-pro' : ''}" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}" aria-pressed="${userPro ? 'true' : 'false'}">
-      <span data-i18n="preferences.tier.pro">⭐ Pro</span>
+      <span class="pref-tier-seg-icon" aria-hidden="true">⭐</span>
+      <span data-i18n="preferences.tier.pro">Pro</span>
     </button>
    </div>
 `;
@@ -6213,10 +6226,12 @@
           border-radius: var(--radius, 12px);
           background: rgba(255,255,255,0.04);
         }
+        /* User request: icon stacked ABOVE the label (column layout) so the
+           👤/⭐ glyph reads as the button's identity and the text below it. */
         .pref-tier-seg-btn {
-          min-height: 40px;
+          min-height: 46px;
           margin: 0;
-          padding: 8px 18px;
+          padding: 6px 16px;
           border: 0;
           border-radius: 7px;
           color: var(--text-secondary, #94a3b8);
@@ -6225,7 +6240,17 @@
           font-weight: 800;
           letter-spacing: 0.3px;
           cursor: pointer;
+          display: inline-flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          line-height: 1.1;
           transition: background 0.15s ease, color 0.15s ease, filter 0.15s ease;
+        }
+        .pref-tier-seg-icon {
+          font-size: 15px;
+          line-height: 1;
         }
         .pref-tier-seg-btn.is-active.is-basic {
           background: rgba(16,185,129,0.18);

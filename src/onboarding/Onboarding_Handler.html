@@ -38,7 +38,7 @@
 // resolved by a future globalUpdateLoader i18n bridge; until then the
 // English fallback is correct per the locale-default convention.
 const FIRST_RUN_STUCK_MSG = 'Checking identity';
-const FIRST_RUN_STUCK_SUB = 'Verifying gear data on server…';
+const FIRST_RUN_STUCK_SUB = 'Checking account preferences…';
 
 /**
  * Checks if the welcome message has been seen and shows the import
@@ -54,7 +54,7 @@ async function handleFirstRun() {
   // them per locale. Falls back to the literal English for the current
   // globalUpdateLoader shim which doesn't read the keys yet.
   if (typeof globalUpdateLoader === 'function') {
-    globalUpdateLoader(35, 'Checking identity', 'Verifying gear data on server…', {
+    globalUpdateLoader(35, 'Checking identity', 'Checking account preferences…', {
       msgKey: 'onboarding.boot.checkingMsg',
       subKey: 'onboarding.boot.checkingSub'
     });
@@ -72,27 +72,38 @@ async function handleFirstRun() {
     }
   }
 
-  let hasServerData = false;
-  if (typeof window.API !== 'undefined' && window.API.rpc) {
-    try {
-      hasServerData = await window.API.rpc('hasUserGearData').catch(() => false);
-    } catch (e) {
-      console.warn("Error checking server for gear data:", e);
+  // USER REQUEST (2026-08): the MongoDB `user.preferences.has_seen_welcome_message`
+  // flag is the AUTHORITATIVE "welcome shown" signal — it is written by the
+  // wizard's completion paths (Onboarding_Welcome.html OK button +
+  // applySelectedPreset POST to /api/auth/preferences) and read back here
+  // per account. Because the flag lives on the USER document, a re-created
+  // account (user deleted from MongoDB + same email re-registered, cookies
+  // never cleared) starts with empty preferences and the welcome correctly
+  // shows again — the previous per-email localStorage key survived the
+  // account deletion and silently skipped the wizard.
+  // The old `hasUserGearData` gear-data proxy is GONE (user direction):
+  // gear on the server no longer implies the welcome was shown.
+  let welcomeShownServer = false;
+  try {
+    const prefsRes = await fetch('/api/auth/preferences', { credentials: 'same-origin' });
+    if (prefsRes.ok) {
+      const prefsData = await prefsRes.json();
+      const p = prefsData && prefsData.preferences;
+      welcomeShownServer = !!(p && (p.has_seen_welcome_message === 'true' || p.has_seen_welcome_message === true));
     }
+  } catch (e) {
+    console.warn("Error reading welcome preference:", e);
   }
 
   // Phase 110 PR-N: AUTH + COMPLETION GATE.
-  // Two conditions short-circuit the welcome dialog:
-  //   (a) `hasServerData` — the user has imported gear onto the server
-  //       before, which is the practical proof they've onboarded.
-  //   (b) `hasCompletedWelcome` — localStorage.has_seen_welcome_message === 'true'
-  //       (the OK-button click in Onboarding_Welcome.html sets this).
-  //       This flag is now STICKY across boots — the previous
-  //       localStorage.removeItem('has_seen_welcome_message') line on
-  //       the !hasServerData branch was the smoking gun that defeated
-  //       persistence: every page load would re-strip the flag and
-  //       re-show the welcome, even after the user had completed the
-  //       wizard. Closing that gap was the user-reported bug.
+  // Conditions short-circuit the welcome dialog:
+  //   (a) `welcomeShownServer` — MongoDB user preference says this ACCOUNT
+  //       has seen the welcome (authoritative; survives browser changes).
+  //   (b) `hasCompletedWelcome` — localStorage fallback for accounts that
+  //       completed the wizard BEFORE the server flag existed (legacy
+  //       per-email + flat `has_seen_welcome_message` keys). Registering a
+  //       NEW account clears these keys (src/auth/Login.html), so a
+  //       re-registered email never inherits a stale "seen" flag.
   // A third condition gates anonymously-deep-linked users (shouldn't
   // happen in practice since the dashboard is auth-gated, but
   // defensive — the new td_signed_in_once flag is set by
@@ -123,13 +134,14 @@ async function handleFirstRun() {
     }
   };
 
-  if (hasServerData) {
-    // (a) has data → onboarded → preserve preferences, skip welcome.
-    globalThis._Logger?.info("> [FIRST_RUN] MongoDB has gear data, preserving preferences.");
+  if (welcomeShownServer) {
+    // (a) MongoDB preference: this account has already seen the welcome.
+    globalThis._Logger?.info("> [FIRST_RUN] Welcome preference set on account, skipping dialog.");
     hideLoaderOnce();
   } else if (hasCompletedWelcome) {
-    // (b) completed welcome previously → never re-show (Phase 110 PR-N
-    // smoking-gun fix — see the docblock above for the full rationale).
+    // (b) completed welcome previously (legacy localStorage fallback) →
+    // never re-show (Phase 110 PR-N smoking-gun fix — see the docblock
+    // above for the full rationale).
     globalThis._Logger?.info("> [FIRST_RUN] User has previously completed welcome, skipping dialog.");
     hideLoaderOnce();
   } else if (!signedInOnce) {
@@ -169,7 +181,7 @@ async function handleFirstRun() {
   // src/utils/GlobalPreferences.html + src/auth/Login.html + others.
 
   // SAFETY NET: Make sure the loader cannot strand at "Checking identity" /
-  // "Verifying gear data on server…" forever. In a healthy boot the next
+  // "Checking account preferences…" forever. In a healthy boot the next
   // event is src/controllers/DashboardController.html's window.load handler (which fires
   // within ~150ms, ticks the loader message to "Connecting to Server" /
   // "Restoring Session", and renders the dashboard). If that handler never

@@ -3,7 +3,7 @@
  *
  * Coverage:
  *   1. Source check — ESM-safe, window-attached, interval cleanup.
- *   2. Mount renders ONE rotating tip card (card + dots + counter), not a
+ *   2. Mount renders ONE rotating tip card (no dots/counter), not a
  *      static 3-card list.
  *   3. Mini (collapsed) preview shows the current tip.
  *   4. Contextual pool filtering — Basic user sees the Pro-upgrade tip and
@@ -50,6 +50,7 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TipsWidget.mjs'), 'utf8');
+const tipsDataSrc = fs.readFileSync(path.join(WIDGET_DIR, 'tipsData.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -135,6 +136,21 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  // Mirror the browser: the widget imports tipsData.mjs. stripEsm removes the
+  // `import`, so expose the data module's exports as sandbox globals (same
+  // pattern as TrailTipsWidget.tests.js).
+  try {
+    const dataNoExport = tipsDataSrc.replace(/^\s*export\s+/gm, '');
+    vm.runInContext(
+      dataNoExport +
+      '\n; this.TIPS = TIPS;' +
+      ' this.resolveTipsContext = resolveTipsContext;' +
+      ' this.getRelevantTips = getRelevantTips;' +
+      ' this.tipText = tipText;' +
+      ' this.detectLocale = detectLocale;',
+      sb
+    );
+  } catch (_) { /* best-effort data load */ }
   return { sandbox: sb };
 }
 
@@ -163,11 +179,11 @@ function tipsI18nDict() {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('TipsWidget.mjs: static source check (ESM-safe, window-attached)', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'TipsWidget.mjs has NO `import ...;` statements');
-    t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
-      'TipsWidget.mjs has NO `export ...` statements');
+  await tester.group('TipsWidget.mjs: static source check (ESM data import, window-attached)', (t) => {
+    t.assert(/import\s*\{[^}]*\}\s*from\s*['"]\.\/tipsData\.mjs['"]/.test(mjsSrc),
+      'TipsWidget.mjs imports tip data from ./tipsData.mjs (shared with TipsFullWidget)');
+    t.assert(/export\s*\{\s*mountTipsWidget,\s*unmountTipsWidget\s*\}/.test(mjsSrc),
+      'canonical mount/unmount exports present');
     t.assert(/window\.mountTipsWidget\s*=/.test(mjsSrc),
       'mount function attached to window.mountTipsWidget');
     t.assert(/window\.unmountTipsWidget\s*=/.test(mjsSrc),
@@ -178,7 +194,7 @@ async function runTests() {
       'tips auto-rotate every 8s');
   });
 
-  await tester.group('mount renders ONE rotating tip (card + dots + counter, no 3-card list)', (t) => {
+  await tester.group('mount renders ONE rotating tip (card, no dots/counter, no 3-card list)', (t) => {
     const i18n = tipsI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -195,13 +211,6 @@ async function runTests() {
       'exactly ONE tip card (single-tip-at-a-time contract)');
     t.assert(!slot._innerHTML.includes('tips-card-1'),
       'no second static tip card remains');
-    // Dots + counter.
-    const dotsEl = slot.querySelector('[data-bind="tp-dots"]');
-    t.assert(dotsEl && dotsEl.innerHTML.includes('tp-dot'),
-      'dot indicators rendered');
-    const metaEl = slot.querySelector('[data-bind="tips-meta"]');
-    t.assert(metaEl && /^\d+ tips$/.test(metaEl.textContent),
-      'meta counter shows the pool size (got "' + (metaEl && metaEl.textContent) + '")');
   });
 
   await tester.group('mini (collapsed) preview shows the current tip', (t) => {
@@ -211,14 +220,11 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountTipsWidget(slot);
     const miniTxtEl = slot.querySelector('[data-bind="tips-mini-txt"]');
-    const miniNumEl = slot.querySelector('[data-bind="tips-mini-num"]');
     const titleEl = slot.querySelector('[data-bind="tp-title"]');
     t.assert(miniTxtEl && miniTxtEl.textContent.length > 0,
       'mini preview carries the current tip title');
     t.assert(miniTxtEl && titleEl && miniTxtEl.textContent === titleEl.textContent,
       'mini title matches the expanded card title');
-    t.assert(miniNumEl && /^\d+\/\d+$/.test(miniNumEl.textContent),
-      'mini counter shows position/total');
   });
 
   await tester.group('contextual pool: Basic user gets Pro + missing-key tips; Pro does not', (t) => {
@@ -310,7 +316,7 @@ async function runTests() {
     t.assert(missing.title === 'Pool fallback', 'missing dict entry falls back to pool text');
   });
 
-  await tester.group('action labels + meta counter localize (no English leak in es)', (t) => {
+  await tester.group('action labels localize (no English leak in es)', (t) => {
     const i18n = tipsI18nDict();
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -319,19 +325,6 @@ async function runTests() {
     const pro = resolve({ key: 'upgradePro', title: 'X', body: 'Y', actionLabel: 'Explore Pro' }, 'es', i18n);
     t.assert(pro.action === 'Explorar Pro',
       'es locale resolves the localized action label (got "' + pro.action + '")');
-    // Meta counter uses the {n} dict entry.
-    const count = sb.sandbox.window._tipsResolveCount('es', i18n, 12);
-    t.assert(count === '12 consejos', 'es meta counter: "12 consejos" (got "' + count + '")');
-    const countEn = sb.sandbox.window._tipsResolveCount('en', i18n, 12);
-    t.assert(countEn === '12 tips', 'en meta counter: "12 tips"');
-    // Mounting es: the meta counter (set on every tip) must be Spanish.
-    // (The action-button text is covered deterministically via the seam above
-    // because the first tip shown is randomized.)
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountTipsWidget(slot, { locale: 'es' });
-    const metaEl = slot.querySelector('[data-bind="tips-meta"]');
-    t.assert(metaEl && /^\d+ consejos$/.test(metaEl.textContent),
-      'es mount: meta counter in Spanish (got "' + (metaEl && metaEl.textContent) + '")');
   });
 
   await tester.group('unmountTipsWidget clears the slot and stops rotation', (t) => {

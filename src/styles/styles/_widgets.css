@@ -154,8 +154,16 @@
     gap: 6px;
 }
 
+/* When a meta badge precedes the actions, the badge's own margin-left:
+   auto absorbs ALL the free space and pushes it to the right edge; the
+   actions must then sit FLUSH beside it. A second margin-left: auto here
+   would split the free space between the two auto margins, leaving the
+   badge floating mid-header with a wide gap before the action buttons
+   (e.g. Forecast's "Demo data" badge + trend toggle). Zero margin lets
+   the .w-h flex gap (8px) space the group, same rhythm as the rest of
+   the header. */
 .widget .w-meta + .widget-actions {
-    margin-left: auto;
+    margin-left: 0;
 }
 
 .widget .widget-action-btn {

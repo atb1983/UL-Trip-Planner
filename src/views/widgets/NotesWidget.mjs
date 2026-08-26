@@ -41,11 +41,11 @@ var NOTES_CSS = ''
   + '.nt-widget{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc);}'
   // Popover open state — allow emoji popover to escape widget container (GearPack parity).
   + '.nt-widget.nt-pop-open{overflow:visible !important;z-index:60;}'
-  // Header — icon box + title + "N · M open" mono badge + sort + section tools.
-  + '.nt-widget .w-h{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--border-subtle,rgba(255,255,255,0.08));margin-bottom:10px;}'
-  + '.nt-widget .w-h .w-emoji{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);font-size:16px;line-height:1;flex-shrink:0;}'
-  + '.nt-widget .w-h .w-title{font-family:var(--font-display,"Sora",sans-serif);font-weight:700;font-size:14px;letter-spacing:-0.01em;text-transform:none;color:var(--text-primary,#f8fafc);flex:1;}'
-  + '.nt-widget .w-h .nt-head-count{font-size:11px;font-weight:700;color:var(--text-accent,#22d3ee);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);padding:3px 10px;border-radius:999px;font-family:var(--font-mono,monospace);letter-spacing:-0.01em;margin-left:auto;white-space:nowrap;}'
+  // Header — the canonical .widget .w-h chrome (BaseWidget.header) with
+  // NO local overrides, so the header height matches every other widget
+  // (Forecast, Gear, etc.). An earlier local re-skin (32px emoji box +
+  // 14px title + 10px padding-bottom) made the Notes header visibly
+  // taller than its siblings.
   // Footer badge — total/open count.
   + '.nt-foot .nt-head-count{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);background:rgba(15,23,42,0.6);border:1px solid var(--border-subtle,rgba(255,255,255,0.12));padding:2px 8px;border-radius:999px;font-family:var(--font-mono,monospace);letter-spacing:-0.01em;white-space:nowrap;flex-shrink:0;}'
   + '.nt-foot .nt-head-count:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.08);border-color:var(--border-strong,rgba(255,255,255,0.2));}'

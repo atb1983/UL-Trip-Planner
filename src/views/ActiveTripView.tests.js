@@ -1581,7 +1581,7 @@ tester.group('Group 12 — Secondary grid declares canonical widget slots', func
   const sandbox = runOrchestratorInSandbox();
   const sg = sandbox.window.AT_SECONDARY_GRID_TEMPLATE;
   tester.assert(typeof sg === 'string' && sg.length > 0, 'AT_SECONDARY_GRID_TEMPLATE is a non-empty string');
-  ['Forecast', 'Lunar', 'Trends', 'Advice', 'MissionTips'].forEach(function (name) {
+  ['Forecast', 'Lunar', 'Trends', 'Advice', 'TrailTips'].forEach(function (name) {
     tester.assertContains(sg, 'data-widget="' + name + '"', 'Secondary grid has ' + name + ' slot');
   });
   tester.assertContains(sg, 'ov-secondary-grid', 'Secondary grid container id present');

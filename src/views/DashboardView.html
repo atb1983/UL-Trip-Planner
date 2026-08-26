@@ -476,6 +476,19 @@
     background: rgba(255, 255, 255, 0.03);
   }
 
+  /* Light-canvas readability (user request): on a light bg the section
+     heads float directly on the canvas, so the light-gray label/count
+     text disappears. Give them the same dark-glass surface as the
+     canvas-filters pills (.pill / .canvas-tools .ul-cta) — the rule's
+     higher specificity wins over the :hover tint above, so the heads
+     stay solid while the rail is over a bright canvas. */
+  html[data-bg-tone="light"] .dw-section-head {
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
   .dw-section-head .lbl {
     font-family: 'Sora', sans-serif;
     font-weight: 800;
@@ -747,21 +760,30 @@
   }
 
   /* Sidebar-mode padding alignment for the canvas zone (TODO list).
-     Auto-hide collapses the rail grid column to 0, so the canvas sits
-     flush against the left edge — give it a touch of breathing room.
-     Icon+text (labels) mode widens the rail (~284px), so the canvas
-     needs NO extra left padding — the inner content insets (canvas
-     head / section heads / widget grid) are trimmed too so the
-     dashboard hugs the wide rail instead of drifting right. The labels
-     rule explicitly wins over the auto-hide rule when both are active
-     (a wide overlay rail still owns the left anchor). */
-  #shell.sidebar-auto-hide .dashboard-canvas-zone { padding-left: 10px; }
-  #shell.sidebar-labels .dashboard-canvas-zone,
-  #shell.sidebar-labels.sidebar-auto-hide .dashboard-canvas-zone { padding-left: 0; }
-   #shell.sidebar-labels .dashboard-canvas-zone .dashboard-hero { padding-left: 0; }
-   #shell.sidebar-labels .dashboard-canvas-zone .canvas-filters-bar { padding-left: 8px; }
-   #shell.sidebar-labels .dashboard-canvas-zone .dw-section-head,
-   #shell.sidebar-labels .dashboard-canvas-zone .dashboard-widget-grid { padding-left: 8px; }
+     Auto-hide collapses the rail grid column to 0 and pins a 22px peek
+     tab (hover strip) to the left edge, so the canvas needs enough left
+     padding to CLEAR the tab while the rail is hidden — the previous 10px
+     left the first column of content underneath the tab. When the rail is
+     revealed (hover/focus) the grid restores its real track, so the
+     content sits beside the rail. Icon+text (labels) mode widens the rail
+     (~284px); with the rail FIXED the canvas needs NO extra left padding —
+     the inner content insets (canvas head / section heads / widget grid)
+     are trimmed too so the dashboard hugs the wide rail instead of
+     drifting right. Labels+auto-hide still hides the rail, so it clears
+     the peek tab exactly like the icon-only auto-hide case. */
+  #shell.sidebar-auto-hide .dashboard-canvas-zone { padding-left: 28px; }
+  /* Autohide: the widget zone (Focus + Everything else sections) gets its
+     own left padding on top of the canvas offset so the section heads and
+     widget cards clear the 22px peek tab with a bit of breathing room —
+     the grid's own 14px inset alone reads as flush against the edge when
+     the rail is hidden. Labels+autohide also hides the rail, so the same
+     rule applies there (the labels trim below is fixed-rail only). */
+  #shell.sidebar-auto-hide .dashboard-widget-zone { padding-left: 10px; }
+  #shell.sidebar-labels:not(.sidebar-auto-hide) .dashboard-canvas-zone { padding-left: 0; }
+  #shell.sidebar-labels:not(.sidebar-auto-hide) .dashboard-canvas-zone .dashboard-hero { padding-left: 0; }
+  #shell.sidebar-labels:not(.sidebar-auto-hide) .dashboard-canvas-zone .canvas-filters-bar { padding-left: 8px; }
+  #shell.sidebar-labels:not(.sidebar-auto-hide) .dashboard-canvas-zone .dw-section-head,
+  #shell.sidebar-labels:not(.sidebar-auto-hide) .dashboard-canvas-zone .dashboard-widget-grid { padding-left: 8px; }
 
   /* UI control alignment contract: keep the filter groups and Customize
      action on one shared visual box. Direct children get the same geometry;
@@ -1742,6 +1764,10 @@
     'dashboard.widget.tripDialerDash.disabledPlugins': { en: '{n} plugins are off — discover what they unlock: {list}.', es: '{n} plugins están desactivados — descubre lo que desbloquean: {list}.' },
     'dashboard.widget.tripDialerDash.disabledPluginsOne': { en: '1 plugin is off — discover what it unlocks: {list}.', es: '1 plugin está desactivado — descubre lo que desbloquea: {list}.' },
     'dashboard.widget.tripDialerDash.actManagePlugins': { en: '⚙️ Manage Plugins', es: '⚙️ Gestionar Plugins' },
+    'dashboard.widget.tripDialerDash.profileIncompleteName': { en: 'Add your name to personalize your dashboard.', es: 'Añade tu nombre para personalizar tu panel.' },
+    'dashboard.widget.tripDialerDash.profileIncompleteAvatar': { en: 'Add a profile photo to personalize your dashboard.', es: 'Añade una foto de perfil para personalizar tu panel.' },
+    'dashboard.widget.tripDialerDash.profileIncompleteBoth': { en: 'Add your name and a profile photo to personalize your dashboard.', es: 'Añade tu nombre y una foto de perfil para personalizar tu panel.' },
+    'dashboard.widget.tripDialerDash.actCompleteProfile': { en: '👤 Complete Profile', es: '👤 Completar Perfil' },
     'weatherTimeline.applyLabel': { en: 'Apply', es: 'Aplicar' },
     'weatherTimeline.applyAria': { en: 'Apply', es: 'Aplicar' },
     'weatherTimeline.applyDepartTitle': { en: 'Apply recommended start?', es: '¿Aplicar la salida recomendada?' },
@@ -2046,6 +2072,30 @@
     'dashboard.widget.tips.tenEssentials.body': { en: 'Navigation, headlamp, sun protection, insulation, repair kit, fire, first aid, shelter, food, water.', es: 'Navegación, frontal, protección solar, abrigo, reparación, fuego, primeros auxilios, refugio, comida y agua.' },
     'dashboard.widget.tips.leaveNoTrace.title': { en: 'Leave No Trace', es: 'No dejes rastro' },
     'dashboard.widget.tips.leaveNoTrace.body': { en: 'Pack out all trash, respect wildlife, and camp on durable surfaces.', es: 'Llévate toda la basura, respeta la fauna y acampa en superficies resistentes.' },
+    'dashboard.widget.tips.paperMap.title': { en: 'Carry a backup map', es: 'Lleva un mapa de respaldo' },
+    'dashboard.widget.tips.paperMap.body': { en: 'A paper map and compass never run out of battery. Mark your route and key waypoints before you leave.', es: 'Un mapa en papel y una brújula nunca se quedan sin batería. Marca tu ruta y los puntos clave antes de salir.' },
+    'dashboard.widget.tips.sharePlan.title': { en: 'Share your plan', es: 'Comparte tu plan' },
+    'dashboard.widget.tips.sharePlan.body': { en: 'Tell someone your route and return time before heading out — it is the fastest way to get help if plans change.', es: 'Cuéntale a alguien tu ruta y hora de regreso antes de salir — es la forma más rápida de recibir ayuda si algo cambia.' },
+    'dashboard.widget.tips.sockLayers.title': { en: 'Beat blisters before they start', es: 'Evita las ampollas antes de que empiecen' },
+    'dashboard.widget.tips.sockLayers.body': { en: 'Liner socks under wool socks, trimmed toenails, and tape the first hot spot the moment you feel it.', es: 'Calcetines finos bajo los de lana, uñas cortadas, y cubre el primer punto caliente en cuanto lo sientas.' },
+    'dashboard.widget.tips.sunSafety.title': { en: 'Protect your skin at altitude', es: 'Protege tu piel en altitud' },
+    'dashboard.widget.tips.sunSafety.body': { en: 'UV increases roughly 10% per 1000 m. Wear a hat, sunglasses and SPF 50, and reapply often.', es: 'La radiación UV aumenta aproximadamente un 10 % por cada 1000 m. Lleva gorra, gafas de sol y SPF 50, y reaplícalo a menudo.' },
+    'dashboard.widget.tips.bearAware.title': { en: 'Be bear aware', es: 'Precaución con osos' },
+    'dashboard.widget.tips.bearAware.body': { en: 'Make noise on blind corners, keep food sealed and stored away from camp, and know how to use your spray.', es: 'Haz ruido en las curvas sin visibilidad, guarda la comida sellada lejos del campamento y aprende a usar tu spray.' },
+    'dashboard.widget.tips.layerUp.title': { en: 'Layer, do not overheat', es: 'Vístete por capas, no te sobrecalientes' },
+    'dashboard.widget.tips.layerUp.body': { en: 'Wear a breathable base layer and add insulation when you stop — sweating early leads to chills later.', es: 'Lleva una capa base transpirable y añade abrigo al parar — sudar al principio provoca frío después.' },
+    'dashboard.widget.tips.powerBank.title': { en: 'Pack power', es: 'Lleva energía' },
+    'dashboard.widget.tips.powerBank.body': { en: 'A 10,000 mAh power bank keeps your phone, headlamp and GPS alive on a multi-day trip.', es: 'Una batería de 10 000 mAh mantiene vivo el móvil, el frontal y el GPS en una ruta de varios días.' },
+    'dashboard.widget.tips.rainShell.title': { en: 'Rain gear is non-negotiable', es: 'La ropa de lluvia no se negocia' },
+    'dashboard.widget.tips.rainShell.body': { en: 'A light shell weighs little and saves the trip when the weather turns. Check the seams before you go.', es: 'Una capa ligera pesa poco y salva el viaje cuando el tiempo cambia. Revisa las costuras antes de salir.' },
+    'dashboard.widget.tips.offlineMaps.title': { en: 'Download offline maps', es: 'Descarga mapas sin conexión' },
+    'dashboard.widget.tips.offlineMaps.body': { en: 'Cell signal dies fast in the backcountry. Download the area map before you leave.', es: 'La señal se pierde rápido en la montaña. Descarga el mapa de la zona antes de salir.' },
+    'dashboard.widget.tips.startEarly.title': { en: 'Start early, finish early', es: 'Sal temprano, llega temprano' },
+    'dashboard.widget.tips.startEarly.body': { en: 'Leave at first light to beat afternoon storms, heat and crowded trailheads.', es: 'Sal con la primera luz para adelantarte a las tormentas, el calor y las aglomeraciones.' },
+    'dashboard.widget.tips.checkGear.title': { en: 'Inspect your gear the night before', es: 'Revisa tu equipo la noche anterior' },
+    'dashboard.widget.tips.checkGear.body': { en: 'Check straps, buckles and batteries before the trailhead — fixes are easier at home.', es: 'Comprueba correas, hebillas y baterías antes del sendero — arreglar en casa es más fácil.' },
+    'dashboard.widget.tips.trailSnacks.title': { en: 'Fuel on the move', es: 'Combustible en marcha' },
+    'dashboard.widget.tips.trailSnacks.body': { en: 'Pack salty and sweet snacks and eat before you are hungry — trail energy is a marathon, not a sprint.', es: 'Lleva snacks salados y dulces y come antes de tener hambre — la energía en ruta es una maratón, no un sprint.' },
 
     // ── Sponsor widget (the "Enjoying Trip Dialed?" support card) ───
     'dashboard.widget.sponsor.title': { en: 'Enjoying Trip Dialed?', es: '¿Disfrutas Trip Dialed?' },

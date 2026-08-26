@@ -476,7 +476,8 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-1" data-widget-cat="planning" data-widget-tint="orange"></div>
       <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="gold"></div>
-      <div id="slot-notes" data-widget="Notes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate-light"></div>
+      <!-- User request: My Notes lives in "Everything else" (dw-secondary-grid),
+           not the Focus grid. -->
       <!-- User request: Trip Preparation is an Active-Trip widget ONLY — no
            dashboard slot (the AT mounts it in slot-trip-dialer-at / via the
            TripDialerFull inspector panel with trip context). -->
@@ -500,7 +501,7 @@ var WIDGET_GRID_TEMPLATE = `
       <!-- User request: Trip Insights & Warnings is an Active-Trip widget
            ONLY — no dashboard slot (the AT mounts it in slot-insights-at
            with its trip context). -->
-      <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="gold"></div>
+      <div id="slot-mission-tips" data-widget="TrailTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="gold"></div>
       <div id="slot-support" data-widget="Support" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="slate"></div>
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="yellow"></div>
@@ -529,7 +530,9 @@ var WIDGET_GRID_TEMPLATE = `
       </span>
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
-    <div class="dashboard-widget-grid" id="dw-secondary-grid"></div>
+    <div class="dashboard-widget-grid" id="dw-secondary-grid">
+      <div id="slot-notes" data-widget="Notes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate-light"></div>
+    </div>
     <div class="dw-section-empty-state" id="dw-secondary-empty" hidden aria-hidden="true">
       <span class="dw-section-empty-ic" aria-hidden="true">📂</span>
       <span class="dw-section-empty-txt">No additional items configured.</span>
@@ -614,7 +617,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'LunarPhase': 'slot-lunar-phase',
   'GearCloset': 'slot-gear-closet',
   'GearOptimizer': 'slot-gear-optimizer',
-  'MissionTips': 'slot-mission-tips',
+  'TrailTips': 'slot-mission-tips',
   'Support': 'slot-support',
   'Sponsor': 'slot-sponsor',
   'Achievements': 'slot-achievements',
@@ -661,7 +664,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-gear-closet': 'GearCloset',
   'slot-gear-optimizer': 'GearOptimizer',
   'slot-hydration': 'HydrationTracker',
-  'slot-mission-tips': 'MissionTips',
+  'slot-mission-tips': 'TrailTips',
   'slot-support': 'Support',
   'slot-sponsor': 'Sponsor',
   'slot-achievements': 'Achievements',
@@ -783,7 +786,8 @@ function _registerDashboardProfiles() {
       typeof window.WidgetRegistry.setProfile !== 'function') return;
 
   // Scenario 1a: First-Time User (No Trips Logged, No Active Trip)
-  var profile_welcome = ['Forecast', 'Inspiration', 'Tips', 'Notes', 'NearEvents'];
+  // User request: My Notes lives in "Everything else", not Focus.
+  var profile_welcome = ['Forecast', 'Inspiration', 'Tips', 'NearEvents'];
 
   // Scenario 1b: Trip Active in Progress
   // User requests: Trip Score, Gear Pack AND Trip Insights & Warnings are
@@ -795,20 +799,21 @@ function _registerDashboardProfiles() {
   // Scenario 1c: Past Trips Logged, No Active Trip (Returning User)
   // Trip Dialer leads Focus here too — its idle state is the launch prompt
   // for the next trip (user request 2026-08).
-  var profile_returning = ['TripDialer', 'Forecast', 'LifetimeStats', 'Inspiration', 'Notes', 'NearEvents'];
+  // User request: My Notes lives in "Everything else", not Focus.
+  var profile_returning = ['TripDialer', 'Forecast', 'LifetimeStats', 'Inspiration', 'NearEvents'];
 
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
   window.WidgetRegistry.setProfile('at-dashboard-active', profile_active);
 }  // ── Default widget state (product default, user spec) ────────────────
   // The Focus section renders EXPANDED by default; the "Everything else"
-  // section renders COLLAPSED (mini) — except Sponsor and Support, which
-  // always start expanded so the revenue/support surfaces are never hidden
-  // by default. Per-widget entries in td_widget_state always win; this
-  // default only fills gaps for widgets the user has never toggled. Once
-  // the user expands/collapses a widget via its ⋯ menu, that choice
-  // persists and is respected.
-  var DW_DEFAULT_MINI_EXEMPT = { 'Sponsor': true, 'Support': true };
+  // section renders COLLAPSED (mini) — except Support, which always starts
+  // expanded so the support surface is never hidden by default (Sponsor
+  // collapses with the rest). Per-widget entries in td_widget_state always
+  // win; this default only fills gaps for widgets the user has never
+  // toggled. Once the user expands/collapses a widget via its ⋯ menu, that
+  // choice persists and is respected.
+  var DW_DEFAULT_MINI_EXEMPT = { 'Support': true };
   function _defaultWidgetState(widgetName, inFocus) {
     if (DW_DEFAULT_MINI_EXEMPT[widgetName]) return undefined; // never mini by default
     return inFocus ? undefined : 'mini';                      // Focus expanded, rest mini
@@ -1067,13 +1072,14 @@ function globalArrangeDashboardWidgets() {
   }
 
   var DW_SCENARIO_FOCUS_ORDER = {
-    'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-notes', 'slot-near-events'],
+    'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-near-events'],
     'at-dashboard-active': ['slot-trip-dialer', 'slot-forecast', 'slot-gear-optimizer'],
-    'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-notes', 'slot-near-events']
+    'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
   };
 
   var DW_SCENARIO_SECONDARY_ORDER = {
     'at-dashboard-welcome': [
+      'slot-notes',
       'slot-gear-closet', 'slot-gear-optimizer', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
       'slot-lunar-phase', 'slot-support', 'slot-sponsor'
     ],
@@ -1083,8 +1089,9 @@ function globalArrangeDashboardWidgets() {
       'slot-saved-routes', 'slot-tips', 'slot-notes', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
     'at-dashboard-returning': [
+      'slot-notes',
       'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-achievements',
-      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-notes', 'slot-support', 'slot-sponsor', 'slot-map'
+      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-map'
     ]
   };
 
@@ -1356,7 +1363,7 @@ function globalArrangeDashboardWidgets() {
         // ── Mini-state re-apply ──────────────────────────
         // Persisted per-widget entries (td_widget_state) always win. In the
         // welcome (no trips) profile, untouched widgets fall back to the
-        // product default: mini for everything except Sponsor/Support.
+        // product default: mini for everything except Support.
         // The profile is re-read fresh (not the arrange-time closure) so a
         // deferred pass can never collapse widgets on a dashboard that has
         // since gained an active trip.
@@ -1366,10 +1373,10 @@ function globalArrangeDashboardWidgets() {
         } else {
           // Product default (user spec): Focus widgets render EXPANDED,
           // "Everything else" widgets render COLLAPSED (mini) — except
-          // Sponsor/Support, which always start expanded. Section
-          // membership comes from the LIVE grid placement (arrange already
-          // moved each slot into its final grid before this re-applies
-          // state), so the default adapts to every profile.
+          // Support, which always starts expanded. Section membership
+          // comes from the LIVE grid placement (arrange already moved
+          // each slot into its final grid before this re-applies state),
+          // so the default adapts to every profile.
           needsMini = _defaultWidgetState(rn, rs.parentNode === focusGridEl) === 'mini';
         }
         if (needsMini) {
@@ -1542,8 +1549,8 @@ if (typeof window !== 'undefined') {
   // PR: custom widget order — test hook for the grid reorder helper.
   window._applyWidgetOrderToGrid = _applyWidgetOrderToGrid;
   // Exposed for tests: dashboard default widget state (Focus expanded,
-  // Everything else mini, Sponsor/Support always expanded) — user spec,
-  // see _defaultWidgetState above.
+  // Everything else mini, Support always expanded) — user spec, see
+  // _defaultWidgetState above.
   window._defaultWidgetState = _defaultWidgetState;
 }
 
