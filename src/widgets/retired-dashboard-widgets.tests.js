@@ -50,6 +50,33 @@ const requiredGalleryWidgets = [
   { id: 'slot-hydration', pluginId: 'weather', label: 'Hydration & Nutrition' },
   { id: 'slot-saved-routes', pluginId: 'map', label: 'Routes' },
 ];
+
+// Trip Dialer is its own basic toggleable plugin (user request 2026-08):
+// both its dashboard + Active-Trip surfaces gate on the `tripDialer` toggle.
+// The fixture (authority), generated catalog, gallery catalogue, dashboard
+// static maps, and WidgetRegistry meta must all agree — otherwise the audit
+// (audit:widget-plugins) fails, but lock the intent down here too so a future
+// "move it back to system" edit is caught at the catalogue level.
+present(fixture, "id: 'tripDialer',\n    tier: 'basic'", 'plugin-surfaces.json5: tripDialer is its own basic plugin');
+present(fixture, "{ slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['active', 'returning'] }", 'plugin-surfaces.json5: dashboard slot owned by tripDialer');
+present(fixture, "{ slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['active'] }", 'plugin-surfaces.json5: Active-Trip slot owned by tripDialer');
+present(widgetCatalogue, "id: 'slot-trip-dialer', label: 'Trip Dialer', icon: '🤖', accent: '#64748b', category: 'planning', type: 'grid', pluginId: 'tripDialer'", 'gallery catalogue: Trip Dialer dashboard entry owned by tripDialer');
+present(widgetCatalogue, "id: 'slot-trip-dialer-at', label: 'Trip Dialer', icon: '🤖', accent: '#64748b', category: 'planning', type: 'grid', pluginId: 'tripDialer'", 'gallery catalogue: Trip Dialer AT entry owned by tripDialer');
+present(registryCatalogue, "pluginId: 'tripDialer'", 'WidgetRegistry meta: TripDialer gates on tripDialer plugin');
+present(dashboard, "'slot-trip-dialer': 'tripDialer'", 'DashboardView static plugin map: slot-trip-dialer → tripDialer');
+present(generatedCatalog, 'id: "tripDialer"', 'generated catalog carries the tripDialer plugin entry');
+// The generated system entry must no longer own the Trip Dialer surfaces.
+// Each plugin is a single line in the generated array, so isolate the system
+// line (the tripDialer entry follows it on a later line) and assert it does
+// not declare slot-trip-dialer / slot-trip-dialer-at.
+const systemGenLine = generatedCatalog.split('\n').find((line) => line.includes('id: "system"'));
+if (systemGenLine && /"slot":"slot-trip-dialer(-at)?"/.test(systemGenLine)) {
+  throw new Error('generated system plugin still declares a Trip Dialer widget surface');
+}
+const tripDialerGenLine = generatedCatalog.split('\n').find((line) => line.includes('id: "tripDialer"'));
+if (!tripDialerGenLine || !/"slot":"slot-trip-dialer"/.test(tripDialerGenLine) || !/"slot":"slot-trip-dialer-at"/.test(tripDialerGenLine)) {
+  throw new Error('generated tripDialer plugin must declare both Trip Dialer widget surfaces');
+}
 for (const widget of requiredGalleryWidgets) {
   const entryLine = widgetCatalogue.split('\n').find((line) =>
     line.includes("id: '" + widget.id + "'") &&

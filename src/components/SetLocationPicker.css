@@ -496,14 +496,22 @@
 .sl-footer {
   /* Sticky footer: pins the Apply CTA to the bottom of the scrollable
      drawer/panel (the picker body is the nearest scroll container) so
-     the action is always reachable. Translucent surface + blur matches
-     the .panel-bulk-bar pattern so scrolled content never bleeds
-     through. */
+     the action is always reachable. Restyled (user request: "the bg is
+     black and just a rectangle") — instead of a flat near-black strip
+     it reads as a floating rounded action card: soft gradient surface,
+     hairline border, rounded corners and a lift shadow over the content
+     scrolling underneath. */
   position: sticky; bottom: 0; z-index: 10;
-  padding-top: 10px; display: flex; flex-direction: column; gap: 6px;
-  background: rgba(7, 10, 19, 0.82);
+  margin-top: 12px;
+  padding: 12px 14px 14px;
+  display: flex; flex-direction: column; gap: 6px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent, #06b6d4) 7%, transparent), transparent 60%),
+    rgba(10, 15, 28, 0.88);
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  border-top: 1px solid rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  box-shadow: 0 -8px 24px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.04);
 }
 .sl-apply {
   padding: 10px; border-radius: var(--radius, 12px);

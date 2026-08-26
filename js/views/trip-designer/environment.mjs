@@ -146,7 +146,7 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   if (daysCount < 2) return null;
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) return null;
-  var lows = [], highs = [], winds = [];
+  var lows = [], highs = [], winds = [], rains = [], hums = [];
   var rawDays = (wxRaw && Array.isArray(wxRaw.days)) ? wxRaw.days : [];
   for (var i = 0; i < rawDays.length && i < daysCount; i++) {
     var d = rawDays[i];
@@ -157,13 +157,27 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
     if (d.peak && typeof d.peak.wind === 'number') w = d.peak.wind;
     else if (d.start && typeof d.start.wind === 'number') w = d.start.wind;
     if (w != null) winds.push(w);
+    // Tile ranges (user request): every metric becomes a range for
+    // multi-day trips. Per-day slot values (start/peak/cold — the canonical
+    // WeatherSlot shape: wind km/h, rain = precipitation probability %,
+    // humidity %) feed min/max across the window.
+    var daySlots = [d.start, d.peak, d.cold].filter(function (s) { return s && typeof s === 'object'; });
+    for (var si = 0; si < daySlots.length; si++) {
+      var s = daySlots[si];
+      if (typeof s.wind === 'number') winds.push(s.wind);
+      if (typeof s.rain === 'number') rains.push(s.rain);
+      if (typeof s.humidity === 'number') hums.push(s.humidity);
+    }
   }
   var lo = null, hi = null, wind = null;
+  var windLo = null, windHi = null, rainLo = null, rainHi = null, humLo = null, humHi = null;
   if (lows.length && highs.length) {
     lo = Math.min.apply(null, lows);
     hi = Math.max.apply(null, highs);
   }
-  if (winds.length) wind = Math.max.apply(null, winds);
+  if (winds.length) { wind = Math.max.apply(null, winds); windLo = Math.min.apply(null, winds); windHi = Math.max.apply(null, winds); }
+  if (rains.length) { rainLo = Math.min.apply(null, rains); rainHi = Math.max.apply(null, rains); }
+  if (hums.length) { humLo = Math.min.apply(null, hums); humHi = Math.max.apply(null, hums); }
   if (lo == null && wxAll && typeof wxAll.temp === 'number') { lo = wxAll.temp - 8; hi = wxAll.temp + 5; }
   if (lo == null) {
     // Deterministic seasonal fallback (same formula as the inspector's
@@ -189,6 +203,12 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
     lo: Math.round(lo),
     hi: Math.round(hi),
     wind: wind != null ? Math.round(wind) : null,
+    windLo: windLo != null ? Math.round(windLo) : null,
+    windHi: windHi != null ? Math.round(windHi) : null,
+    rainLo: rainLo != null ? Math.round(rainLo) : null,
+    rainHi: rainHi != null ? Math.round(rainHi) : null,
+    humLo: humLo != null ? Math.round(humLo) : null,
+    humHi: humHi != null ? Math.round(humHi) : null,
     days: daysCount
   };
 };;
@@ -271,6 +291,15 @@ globalThis.tdToggleEnvCard = function tdToggleEnvCard(card) {
   if (!card || !card.classList) return;
   var collapsed = card.classList.toggle('collapsed');
   var hdr = card.querySelector ? card.querySelector('#td-env-head-toggle') : null;
+  if (hdr && typeof hdr.setAttribute === 'function') {
+    hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+};;
+
+globalThis.tdToggleSunCard = function tdToggleSunCard(card) {
+  if (!card || !card.classList) return;
+  var collapsed = card.classList.toggle('collapsed');
+  var hdr = card.querySelector ? card.querySelector('#td-env-sun-toggle') : null;
   if (hdr && typeof hdr.setAttribute === 'function') {
     hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
   }

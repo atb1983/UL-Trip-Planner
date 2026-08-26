@@ -67,6 +67,39 @@ function _resolveHomeCoords() {
   return out;
 }
 
+/** True when a stored location "name" is actually a raw coordinate pair
+ *  ("38.9840, -3.9306", optionally with the reverse-geocoder failure
+ *  marker) rather than a real place name. Mirrors the SetLocationPicker's
+ *  _isCoordLikeName so the topbar badge and the picker agree on what
+ *  counts as "no real name". */
+function _isCoordLikeName(name) {
+  var s = String(name || '').trim().replace(/^\(no-server-geocoder\)\s*/i, '').trim();
+  if (!s) return false;
+  return /^-?\d{1,3}(?:\.\d+)?\s*[°\s]?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*[°\s]?$/.test(s);
+}
+
+/** Shell-locale string lookup (module-scope twin of the t() helper used
+ *  inside the setup-card renderer, which lives in a different scope).
+ *  Prefers the shell bridge (window.globalT → TD_ATTR_BRIDGE_DICT, where
+ *  the shell.* keys live) and falls back to window.i18nDict. */
+function _topbarT(key, enVal) {
+  if (typeof window === 'undefined') return enVal;
+  try {
+    if (typeof window.globalT === 'function') {
+      var bridged = window.globalT(key);
+      if (bridged) return bridged;
+    }
+    var dict = window.i18nDict;
+    if (dict && dict[key]) {
+      var locale = window.__tripDesignerLocale
+        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale())
+        || 'en';
+      return dict[key][locale] || dict[key].en || enVal;
+    }
+  } catch (_) { /* best-effort */ }
+  return enVal;
+}
+
 /**
  * D.1 PR-N — Compute sunrise/sunset from lat/lon using the NOAA
  * solar declination algorithm. Self-contained, no API needed.
@@ -1203,9 +1236,13 @@ function globalMountTopbar(container) {
           let hasRealName = false;
           try {
             var homedLoc = typeof home === 'object' && home ? home : _resolveHomeCoords();
-            if (homedLoc && homedLoc.name) { loc = homedLoc.name; hasRealName = true; }
+            if (homedLoc && homedLoc.name && !_isCoordLikeName(homedLoc.name)) { loc = homedLoc.name; hasRealName = true; }
             else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
-              loc = homedLoc.lat.toFixed(1) + ', ' + homedLoc.lon.toFixed(1);
+              // Coordinates without a real place name (GPS detection / raw
+              // coord entry): the badge reads "My Location" instead of the
+              // raw pair (user request: "better to show just My Location or
+              // Home base here").
+              loc = _topbarT('shell.topbar.myLocation', 'My Location');
             }
           } catch (_) {}
           if (loc) {
@@ -1244,13 +1281,14 @@ function globalMountTopbar(container) {
         let hasRealName = false;
         try {
           var homedLoc = _resolveHomeCoords();
-          if (homedLoc && homedLoc.name) {
+          if (homedLoc && homedLoc.name && !_isCoordLikeName(homedLoc.name)) {
             loc = homedLoc.name;
             hasRealName = true;
           } else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
-            // No human-readable name → fall back to a short coordinate pair
-            // (1 decimal: "38.9, -3.9"), never the full precision.
-            loc = homedLoc.lat.toFixed(1) + ', ' + homedLoc.lon.toFixed(1);
+            // No human-readable name → the badge reads "My Location" (user
+            // request: GPS-detected / raw-coordinate home base should not
+            // show the raw pair "38.9, -3.9").
+            loc = _topbarT('shell.topbar.myLocation', 'My Location');
           }
         } catch (_) { /* best-effort */ }
 
@@ -1639,18 +1677,22 @@ function _renderTopbarUserPill(userPillEl, identity) {
     if (avatar) {
       // Reset children so we don't accumulate across re-renders.
       avatar.replaceChildren();
+      var initialSpan = document.createElement('span');
+      initialSpan.className = 'topbar-user-avatar-initial';
+      initialSpan.textContent = identity.initial || '?';
+      // The photo (z-index 1) sits behind the initial (z-index 2), so hide
+      // the initial when a real avatar is present; only reveal it if the
+      // image fails to load, otherwise the letter covers the photo.
+      if (identity.avatarUrl) initialSpan.style.display = 'none';
       if (identity.avatarUrl) {
         var img = document.createElement('img');
         img.className = 'topbar-user-avatar-img';
         img.src = identity.avatarUrl;
         img.alt = '';
         img.setAttribute('aria-hidden', 'true');
-        img.onerror = function () { this.style.display = 'none'; };
+        img.onerror = function () { this.style.display = 'none'; initialSpan.style.display = ''; };
         avatar.appendChild(img);
       }
-      var initialSpan = document.createElement('span');
-      initialSpan.className = 'topbar-user-avatar-initial';
-      initialSpan.textContent = identity.initial || '?';
       avatar.appendChild(initialSpan);
       if (identity.isPro) {
         var proPill = document.createElement('span');

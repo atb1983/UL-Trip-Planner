@@ -102,6 +102,35 @@ async function csrfHeaders() {
   }
 }
 
+// Deleted-user / expired-session detection (user request: "if the user was
+// deleted from MongoDB the app needs to detect this situation and sign
+// out"). The SERVER already flags it — passport's deserializeUser resolves
+// `false` when the session's user no longer exists, so every protected
+// endpoint 401s with AUTHENTICATION_REQUIRED. When such a 401 arrives
+// while the client still believes it is signed in, the session is dead:
+// hand off to the shell's silent sign-out
+// (ModalsController.globalHandleSessionInvalidated) so the stale identity
+// + local user data are cleared and the user lands on the signed-out
+// experience instead of a half-broken "signed in" UI. Anonymous 401s (no
+// identity) are normal and never trigger it.
+function _maybeSessionInvalidated(status, code) {
+  if (status !== 401) return;
+  if (typeof window === 'undefined') return;
+  let believedSignedIn = false;
+  try {
+    const id = window.__userIdentity;
+    // Canonical identity only (PR-A4: the retired window.currentUser mirror
+    // is never read by browser code — nothing writes it anymore).
+    believedSignedIn = !!(id && (id.email || id.username || id.displayName));
+  } catch (_) { return; }
+  if (!believedSignedIn) return;
+  try {
+    if (typeof window.globalHandleSessionInvalidated === 'function') {
+      window.globalHandleSessionInvalidated({ code: code || 'AUTHENTICATION_REQUIRED' });
+    }
+  } catch (_) { /* best-effort */ }
+}
+
 /**
  * Generic API request handler
  */
@@ -127,6 +156,10 @@ export async function apiRequest(endpoint, method = 'GET', data = null) {
     // PR-R1.10: route through the offline-aware wrapper — OFFLINE short-circuit,
     // degraded GET/HEAD retry with bounded backoff, stable error codes.
     const response = await offlineAwareFetch(url, options);
+
+    // Deleted-user / expired-session detection fires on ANY 401 (even a
+    // non-JSON error body, before parsing) — see _maybeSessionInvalidated.
+    _maybeSessionInvalidated(response.status, 'AUTHENTICATION_REQUIRED');
 
     if (!response.ok) {
       const error = await response.json();
@@ -197,6 +230,9 @@ export async function rpc(method, ...args) {
       signal: controller.signal
     });
     clearTimeout(timeoutId);
+    // Deleted-user / expired-session detection fires on ANY 401 (even a
+    // non-JSON error body, before parsing) — see _maybeSessionInvalidated.
+    _maybeSessionInvalidated(response.status, 'AUTHENTICATION_REQUIRED');
   } catch (err) {
     clearTimeout(timeoutId);
     // Network failure (offline, DNS, blocked by browser, etc).

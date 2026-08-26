@@ -562,14 +562,14 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
   // + refresh inside it.
   var opts = tdEnvLocOptions(state);
   if (!opts.length) { return; }
-  var sel = card.querySelector('#td-env-loc-select');
+  var chips = card.querySelector('#td-env-loc-chips');
   var locRow = card.querySelector('.td-env-loc-row-inner');
   var selected = tdEnvSelectedLocKey(state);
   // Self-heal a stale selection: the persisted key can point at a field
   // that was cleared since (destination removed in the Where section,
   // route cleared, Reset, or an extra stop removed). When the key no
   // longer exists among the current options, reset it to the first
-  // available option (origin) so the dropdown, freshness banner, and
+  // available option (origin) so the chips, freshness banner, and
   // payload-coverage checks all follow the live state instead of a
   // vanished location (user report: preview not updated after clearing
   // the destination).
@@ -583,32 +583,48 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
   }
   var hasChoice = opts.length > 1 || selected !== 'origin';
   // The refresh button lives in the STATUS row (owned by tdWireEnvRefresh:
-  // live weather only). The dropdown row is what hides without a location
+  // live weather only). The chip row is what hides without a location
   // choice — the card itself stays visible so the freshness text always
   // renders.
   if (locRow) locRow.hidden = !hasChoice;
-  if (sel) sel.hidden = !hasChoice;
+  if (chips) chips.hidden = !hasChoice;
   if (!hasChoice) return;
-  if (sel) {
-    // Rebuild options each render (labels follow origin/dest edits).
-    sel.innerHTML = '';
-    for (var i = 0; i < opts.length; i++) {
-      var opt = document.createElement('option');
-      opt.value = opts[i].key;
-      opt.textContent = opts[i].label;
-      if (opts[i].key === selected) opt.selected = true;
-      sel.appendChild(opt);
+  if (chips) {
+    // Route-order chips (user request): Start → waypoints → Destination.
+    // tdEnvLocOptions lists origin/destination/waypoints; reorder so the
+    // pills read as the route (home, then each extra stop, then the
+    // primary destination). Rebuild each render (labels follow edits).
+    var ordered = [];
+    var byKey = {};
+    for (var oi2 = 0; oi2 < opts.length; oi2++) byKey[opts[oi2].key] = opts[oi2];
+    if (byKey.origin) ordered.push(byKey.origin);
+    if (state && state.destinations && state.destinations.length) {
+      for (var wi = 0; wi < state.destinations.length; wi++) {
+        var wpKey = 'destination-' + (wi + 1);
+        if (byKey[wpKey]) ordered.push(byKey[wpKey]);
+      }
     }
-    if (!sel._wired) {
-      sel._wired = true;
-      sel.addEventListener('change', function () {
-        var st = tdGetState();
-        // Preview-only selection: mark the new forecast location; the card
-        // flips to the "No forecast yet" state until the user hits Refresh
-        // (no auto-fetch on dropdown change — deliberate).
-        st.envForecastLoc = sel.value;
-        tdRefreshEnvironmentPreview(null, st);
-      });
+    if (byKey.destination) ordered.push(byKey.destination);
+    chips.innerHTML = '';
+    for (var ci = 0; ci < ordered.length; ci++) {
+      (function (opt) {
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'td-env-loc-chip' + (opt.key === selected ? ' active' : '');
+        chip.setAttribute('data-loc-key', opt.key);
+        chip.setAttribute('aria-pressed', opt.key === selected ? 'true' : 'false');
+        chip.setAttribute('aria-label', opt.label);
+        chip.textContent = opt.label;
+        chip.addEventListener('click', function () {
+          var st = tdGetState();
+          // Preview-only selection: mark the new forecast location; the
+          // card flips to the "No forecast yet" state until the user hits
+          // Refresh (no auto-fetch on chip tap — deliberate).
+          st.envForecastLoc = opt.key;
+          tdRefreshEnvironmentPreview(null, st);
+        });
+        chips.appendChild(chip);
+      })(ordered[ci]);
     }
   }
 };

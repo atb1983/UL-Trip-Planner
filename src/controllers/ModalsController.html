@@ -3023,62 +3023,97 @@
   window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
   window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
 
+  // The actual sign-out work, shared by the user-initiated flow
+  // (globalLogout, behind its confirmation modal) and the automatic
+  // deleted-user / expired-session flow (globalHandleSessionInvalidated):
+  // wipe local user-owned data, clear the API cache + IndexedDB, POST the
+  // server logout (idempotent — clears the session cookie), and land on
+  // the marketing page. Never shows a confirmation — it is the action, not
+  // a prompt.
+  function _runSilentLogout() {
+    // PR-R1.7: app-owned reset instead of localStorage.clear() — wipes
+    // user-owned data (gear, favourites, trips, mission, journal,
+    // location, caches) but keeps application preferences (locale,
+    // theme, units, widget layout). Fall back to the old wipe-all if
+    // the adapter hasn't loaded.
+    if (typeof window.TripDialedStorage === 'object' && typeof window.TripDialedStorage.resetOwned === 'function') {
+      try { window.TripDialedStorage.resetOwned(); } catch (_) {}
+    } else {
+      try { localStorage.clear(); } catch (_) { /* sandboxed contexts can block localStorage */ }
+    }
+    // Logout cache clearing (PR-R1.7): never serve user A's cached API
+    // responses to a later user on this browser.
+    if (typeof window.AppCache === 'object' && typeof window.AppCache.clear === 'function') {
+      try { window.AppCache.clear(); } catch (_) {}
+    }
+    try {
+      indexedDB.deleteDatabase('GearDataDB');
+    } catch (e) {
+      console.warn("Failed to delete IndexedDB:", e);
+    }
+
+    // Post-logout destination: the marketing landing page at '/'. When the
+    // app runs embedded (iframe/webview) the sign-out modal is appended to
+    // the top document, so navigate the TOP-MOST window — a frame-local
+    // navigation would leave the surrounding chrome on the old page and
+    // make sign-out look like it "did nothing".
+    const goLanding = () => {
+      try {
+        const topWin = (window.top && window.top !== window) ? window.top : window;
+        topWin.location.href = '/';
+      } catch (_) {
+        // Cross-origin top frame — fall back to navigating this frame.
+        window.location.href = '/';
+      }
+    };
+
+    // Call server logout endpoint. Local user state is already wiped, so
+    // land on the landing page even if the server call fails (the endpoint
+    // is idempotent). One retry covers transient network blips before we
+    // fall through to the landing page; a rate-limited response still
+    // resolves (non-2xx) and lands on the landing page.
+    const attemptLogout = (retriesLeft) => {
+      fetch('/api/auth/logout', { method: 'POST' })
+        .then(goLanding)
+        .catch(err => {
+          console.error('Logout error:', err);
+          if (retriesLeft > 0) attemptLogout(retriesLeft - 1);
+          else goLanding();
+        });
+    };
+    attemptLogout(1);
+  }
+
+  // Deleted-user / expired-session sign-out (user request: "if the user was
+  // deleted from MongoDB the app needs to detect this situation and sign
+  // out"). The SERVER already detects it — passport's deserializeUser
+  // resolves `false` when the session's user no longer exists, so
+  // /api/auth/check returns { authenticated: false } and every protected
+  // endpoint 401s. The client previously ignored those signals and kept
+  // rendering stale identity with every RPC failing. This handler runs the
+  // silent logout the moment a transport 401 / unauthenticated check
+  // arrives while the client still believed it was signed in.
+  let _sessionInvalidatedHandled = false;
+  function globalHandleSessionInvalidated() {
+    if (_sessionInvalidatedHandled) return; // one silent sign-out per page life
+    _sessionInvalidatedHandled = true;
+    // Clear the canonical identity cache immediately so no surface keeps
+    // rendering the deleted/expired user while the async logout runs (this
+    // also stops any further 401s from re-triggering the handler). The
+    // retired `window.currentUser` mirror is intentionally NOT written —
+    // PR-A4 bans browser-side writers (scripts/audit-current-user-mirror)
+    // and nothing sets it anymore, so the fallback readers see it unset.
+    try {
+      window.__userIdentity = null;
+    } catch (_) { /* best-effort */ }
+    _runSilentLogout();
+  }
+  window.globalHandleSessionInvalidated = globalHandleSessionInvalidated;
+
   function globalLogout() {
     // The actual sign-out work — invoked from the branded confirmation modal
     // (or the native fallback if the modal helper isn't loaded yet).
-    const runLogout = () => {
-      // PR-R1.7: app-owned reset instead of localStorage.clear() — wipes
-      // user-owned data (gear, favourites, trips, mission, journal,
-      // location, caches) but keeps application preferences (locale,
-      // theme, units, widget layout). Fall back to the old wipe-all if
-      // the adapter hasn't loaded.
-      if (typeof window.TripDialedStorage === 'object' && typeof window.TripDialedStorage.resetOwned === 'function') {
-        try { window.TripDialedStorage.resetOwned(); } catch (_) {}
-      } else {
-        try { localStorage.clear(); } catch (_) { /* sandboxed contexts can block localStorage */ }
-      }
-      // Logout cache clearing (PR-R1.7): never serve user A's cached API
-      // responses to a later user on this browser.
-      if (typeof window.AppCache === 'object' && typeof window.AppCache.clear === 'function') {
-        try { window.AppCache.clear(); } catch (_) {}
-      }
-      try {
-        indexedDB.deleteDatabase('GearDataDB');
-      } catch (e) {
-        console.warn("Failed to delete IndexedDB:", e);
-      }
-
-      // Post-logout destination: the marketing landing page at '/'. When the
-      // app runs embedded (iframe/webview) the sign-out modal is appended to
-      // the top document, so navigate the TOP-MOST window — a frame-local
-      // navigation would leave the surrounding chrome on the old page and
-      // make sign-out look like it "did nothing".
-      const goLanding = () => {
-        try {
-          const topWin = (window.top && window.top !== window) ? window.top : window;
-          topWin.location.href = '/';
-        } catch (_) {
-          // Cross-origin top frame — fall back to navigating this frame.
-          window.location.href = '/';
-        }
-      };
-
-      // Call server logout endpoint. Local user state is already wiped, so
-      // land on the landing page even if the server call fails (the endpoint
-      // is idempotent). One retry covers transient network blips before we
-      // fall through to the landing page; a rate-limited response still
-      // resolves (non-2xx) and lands on the landing page.
-      const attemptLogout = (retriesLeft) => {
-        fetch('/api/auth/logout', { method: 'POST' })
-          .then(goLanding)
-          .catch(err => {
-            console.error('Logout error:', err);
-            if (retriesLeft > 0) attemptLogout(retriesLeft - 1);
-            else goLanding();
-          });
-      };
-      attemptLogout(1);
-    };
+    const runLogout = () => _runSilentLogout();
 
     // Slim, neutral-styled sign-out confirmation modal. Separate from the
     // destructive-styled `globalShowDeleteConfirmModal` because sign-out
@@ -3320,23 +3355,61 @@
     // (`devEnvKeys` cache is also repopulated in the success handler
     // below via globalFetchDeveloperEnvApiKeys — that call is the
     // idem-potent helper that fires once at module load time too.)
+    // The client believed it was signed in BEFORE this check resolved
+    // (identity cache populated) — if the server now says unauthenticated,
+    // the session's user is gone (deleted from the DB / wiped DB) or the
+    // session expired, so we sign out instead of leaving stale identity up.
+    const hadIdentity = !!(window.__userIdentity
+      && (window.__userIdentity.email || window.__userIdentity.username || window.__userIdentity.displayName));
     return fetch('/api/auth/check')
       .then(res => res.json())
       .then(data => {
-        if (data.authenticated && data.user) {
+          if (data.authenticated && data.user) {
           const user = data.user;
-          const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
+          let initial = (user.displayName || (user.username || 'U')).charAt(0).toUpperCase();
+          // Resolve the avatar from the best available source WITHOUT
+          // clobbering a real profile photo with an empty roster fallback:
+          //   1. server user.photo (authoritative when the account has one)
+          //   2. the persisted profile avatar (td_user_profile.avatarUrl) —
+          //      this is what the Profile panel writes on save, so the topbar
+          //      mirrors the user's chosen avatar
+          //   3. the crew roster's first explorer imgUrl (legacy fallback)
+          //   4. ''
+          const _serverPhoto = (user.photo && typeof user.photo === 'string' && user.photo.trim()) ? user.photo.trim() : '';
+          const _profileAvatar = (function () {
+            try {
+              var raw = window.localStorage && window.localStorage.getItem('td_user_profile');
+              if (raw) { var p = JSON.parse(raw); if (p && p.avatarUrl) return p.avatarUrl; }
+            } catch (_) {}
+            return '';
+          })();
+          const _rosterAvatar = (typeof window.globalRosterService !== 'undefined')
+            ? ((window.globalRosterService.getExplorers()[0] && window.globalRosterService.getExplorers()[0].imgUrl) || '')
+            : '';
+          const _avatarUrl = _serverPhoto || _profileAvatar || _rosterAvatar || '';
+          // Prefer the user's chosen profile name (persisted client-side in
+          // td_user_profile) over the server username when the account has no
+          // server-side displayName. The username remains the ultimate
+          // fallback so the pill is never empty.
+          const _profileName = (function () {
+            try {
+              var raw = window.localStorage && window.localStorage.getItem('td_user_profile');
+              if (raw) { var p = JSON.parse(raw); if (p && p.name) return p.name; }
+            } catch (_) {}
+            return '';
+          })();
+          const _displayName = user.displayName || _profileName || user.username || 'User';
+          // Keep the avatar initial in sync with the resolved display name.
+          initial = _displayName.charAt(0).toUpperCase();
           // Cache identity for components that need to render a user chip
           // (e.g. src/components/PreferencesPanel.html's User Identity Header) without
           // round-tripping /api/auth/check. Sync displays only, no auth here.
           window.__userIdentity = {
-            displayName: user.displayName || user.username || 'User',
+            displayName: _displayName,
             username: user.username || user.displayName || 'User',
             email: user.email || '',
             initial: initial,
-            avatarUrl: (typeof window.globalRosterService !== 'undefined')
-              ? ((window.globalRosterService.getExplorers()[0] && window.globalRosterService.getExplorers()[0].imgUrl) || '')
-              : '',
+            avatarUrl: _avatarUrl,
             tier: (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic',
             isDeveloper: !!user.isDeveloper
           };
@@ -3362,7 +3435,7 @@
           if (userInfoDisplay) {
             userInfoDisplay.style.display = 'flex';
             if (userAvatar) userAvatar.textContent = initial;
-            if (userName) userName.textContent = user.displayName || user.username || 'User';
+            if (userName) userName.textContent = _displayName;
             if (userEmail) userEmail.textContent = user.email || '';
           }
 
@@ -3372,7 +3445,7 @@
             const avatar = container.querySelector('.header-user-avatar');
             const name = container.querySelector('.header-user-name');
             if (avatar) avatar.textContent = initial;
-            if (name) name.textContent = user.displayName || user.username || 'User';
+            if (name) name.textContent = _displayName;
           });
           const setupGear = document.getElementById('setup-header-gear');
           if (setupGear) setupGear.style.display = 'none';
@@ -3400,6 +3473,15 @@
           const devFlagCached = !!window.__developerEnvApiKeysIsDev;
           if (devFlagNow !== devFlagCached && typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
             window.globalFetchDeveloperEnvApiKeys();
+          }
+        } else if (hadIdentity) {
+          // Session no longer valid while the client believed it was signed
+          // in — deleted account / wiped DB / expired session. Sign out
+          // silently (identity cleared + local user data wiped + landing).
+          // Identity is read exclusively from window.__userIdentity (PR-A4:
+          // the retired window.currentUser mirror is never consulted).
+          if (typeof window.globalHandleSessionInvalidated === 'function') {
+            window.globalHandleSessionInvalidated();
           }
         }
       })

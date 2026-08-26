@@ -221,13 +221,18 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
   // which may be a different instance when the same preview is mounted on
   // another surface via window.ConditionsPreview).
   var previewCard = card;
-  if (!state.startDate || !state.durationDays) { strip.hidden = true; return; }
+  // The day-row wrapper holds the date-label button + the chip strip; it
+  // hides together with the strip (user request: the date button moved
+  // from the header into the day row, so single-day trips hide the row).
+  var dayRow = card.querySelector('#td-env-day-row');
+  if (!state.startDate || !state.durationDays) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
   var days = Math.max(1, Math.ceil((typeof state.durationDays === 'number' ? state.durationDays : 0.1)));
   // Multi-day only: a 1-day trip has nothing to select between.
-  if (days < 2) { strip.hidden = true; return; }
+  if (days < 2) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
   var start = new Date(state.startDate);
-  if (isNaN(start.getTime())) { strip.hidden = true; return; }
+  if (isNaN(start.getTime())) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
   strip.hidden = false;
+  if (dayRow) dayRow.hidden = false;
   var previewDay = (tdEnvPreviewDate(state) || state.startDate).slice(0, 10);
   strip.innerHTML = '';
   for (var i = 0; i < days; i++) {
@@ -415,42 +420,75 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   // just this card. The canvas is threaded down from
   // tdRefreshEnvironmentPreview(canvasEl, …) so the chain runs on the same
   // root the rest of the designer refreshes use.
-  var canvas = (typeof card.canvasRoot === 'object' && card.canvasRoot) ? card.canvasRoot : null;
+  // Canvas resolution for the apply chain (user report: tapping the
+  // depart/arrive pills "didn't work"). tdApplyStartISO no-ops without a
+  // canvas, and the card-threaded canvasRoot can be stale/null when the
+  // render ran with a null canvasEl — so resolve the LIVE designer canvas
+  // at tap time as a fallback (never fail silently).
+  var resolveCanvas = function () {
+    if (card.canvasRoot && typeof card.canvasRoot.querySelector === 'function') return card.canvasRoot;
+    if (typeof document !== 'undefined') {
+      try {
+        var el = document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null;
+        if (el && typeof el.querySelector === 'function') return el;
+      } catch (_) { /* best-effort */ }
+    }
+    return null;
+  };
+  // Toast feedback — mirrors tdFixPastStart so an applied pill never feels
+  // like a no-op (user request: "apply those as we do when we click on
+  // Fix"). The message shows the CLEAN applied HH:MM.
+  var showApplyToast = function (message) {
+    if (typeof window === 'undefined') return;
+    var toastFn = window.globalShowToast || window.showToast || null;
+    if (typeof toastFn === 'function') {
+      try { toastFn(message, 'success'); } catch (_) { /* best-effort */ }
+    }
+  };
+  var wireApplyPill = function (el, isoVal, valueBind, toastKey, toastFallback) {
+    if (!el) return;
+    // The apply ISO is refreshed every render (a re-rendered element gets
+    // the fresh recommendation); the listener itself wires once.
+    el._applyIso = isoVal;
+    if (el._envPillWired) return;
+    el._envPillWired = true;
+    el.addEventListener('click', function () {
+      var s = tdGetState();
+      var iso = el._applyIso;
+      // Read the CURRENT display value at tap time — the value child is
+      // re-rendered in place, so a closure-captured label would be stale
+      // (user report: the applied time didn't match what the pill showed).
+      var valEl = (typeof el.querySelector === 'function')
+        ? el.querySelector('[data-bind="' + valueBind + '"]') : null;
+      var timeLabel = (valEl && valEl.textContent) ? String(valEl.textContent) : '';
+      var cleanTime = timeLabel.split(' · ')[0].trim();
+      if (!iso && s && s.startDate) {
+        // Fallback build from the base trip date + a CLEAN HH:MM — the
+        // display label may carry a relative-day suffix ("08:30 · tomorrow")
+        // that would poison the ISO.
+        var parts = String(s.startDate).split('T');
+        iso = parts[0] + 'T' + cleanTime + ':00';
+      }
+      var c = resolveCanvas();
+      if (c && typeof tdApplyStartISO === 'function') {
+        tdApplyStartISO(c, iso);
+        showApplyToast(tdI18nFmt(toastKey, toastFallback, { time: cleanTime }));
+      }
+    });
+  };
   if (departEl) {
     var departVal = departEl.querySelector('[data-bind="env-best-depart"]');
     if (departVal) departVal.textContent = departLabel;
     if (departDay) departEl.setAttribute('aria-label', 'Apply recommended start time — ' + departDay);
-    departEl._applyIso = departApply;
-    if (!departEl._envPillWired) {
-      departEl._envPillWired = true;
-      departEl.addEventListener('click', function () {
-        var s = tdGetState();
-        var iso = departEl._applyIso;
-        if (!iso && s && s.startDate) {
-          var parts = String(s.startDate).split('T');
-          iso = parts[0] + 'T' + departLabel + ':00';
-        }
-        if (canvas) tdApplyStartISO(canvas, iso);
-      });
-    }
+    wireApplyPill(departEl, departApply, 'env-best-depart',
+      'designer.env.appliedStart', 'Start set to {time}');
   }
   if (arriveEl) {
     var arriveVal = arriveEl.querySelector('[data-bind="env-best-arrive"]');
     if (arriveVal) arriveVal.textContent = arriveLabel;
     if (arriveDay) arriveEl.setAttribute('aria-label', 'Apply recommended return time — ' + arriveDay);
-    arriveEl._applyIso = arriveApply;
-    if (!arriveEl._envPillWired) {
-      arriveEl._envPillWired = true;
-      arriveEl.addEventListener('click', function () {
-        var s = tdGetState();
-        var iso = arriveEl._applyIso;
-        if (!iso && s && s.startDate) {
-          var parts = String(s.startDate).split('T');
-          iso = parts[0] + 'T' + arriveLabel + ':00';
-        }
-        if (canvas) tdApplyStartISO(canvas, iso);
-      });
-    }
+    wireApplyPill(arriveEl, arriveApply, 'env-best-arrive',
+      'designer.env.appliedReturn', 'Return set to {time}');
   }
 };
 

@@ -574,7 +574,7 @@ All keys follow the flat-key pattern in `DashboardView.html`'s i18n dict (§9, `
 | `dashboard.widget.tripDialerDash.nearbyCelestialEventFull` | Full Moon tonight — bright moonlight along the route. | Luna Llena esta noche — luz de luna brillante a lo largo de la ruta. |
 | `dashboard.widget.tripDialerDash.actSkyOutlook` | 🔭 Sky Outlook | 🔭 Perspectiva del Cielo |
 | `dashboard.widget.tripDialerDash.allClearDashboard` | All set on the dashboard. Ready to plan your next adventure? (passive fallback What's-next hint — shows only once `all_set_ready` is dismissed) | Todo listo en el panel. ¿Listo para planificar tu próxima aventura? |
-| `dashboard.widget.tripDialerDash.allSetReady` | Everything's ready — gear, routes and spots are synced. Plan your next adventure. | Todo está listo — equipo, rutas y lugares sincronizados. Planifica tu próxima aventura. |
+| `dashboard.widget.tripDialerDash.allSetReady` | Everything's ready. Plan your next adventure. | Todo está listo. Planifica tu próxima aventura. |
 | `dashboard.widget.tripDialerDash.actPlanTrip` | 🧭 Plan New Trip | 🧭 Planificar Nuevo Viaje |
 | `dashboard.widget.tripDialerDash.activeTripInProgress` | Your trip is live — track progress on the Active Trip surface. | Tu viaje está en marcha — haz seguimiento en la superficie de Viaje Activo. |
 | `dashboard.widget.tripDialerDash.actViewActiveTrip` | 🎯 View Active Trip | 🎯 Ver Viaje Activo |

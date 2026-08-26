@@ -518,6 +518,25 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   };
 
+  // Element lookup across the Conditions card AND its standalone sun-path
+  // sibling (user request: the sun card moved OUT of the Conditions card
+  // into its own inspector card, so sun bindings no longer live under
+  // #td-canvas-env). Searches the card, then the card's parent (the
+  // sibling container — covers both the designer inspector and the
+  // Briefing's ConditionsPreview slot), then the document as a last
+  // resort. Sun bindings (env-sunrise/env-sunset/env-daylight*) only
+  // exist in the sun card, so widening the scope never collides.
+  var q = function (sel) {
+    var el = card.querySelector(sel);
+    if (!el && card.parentNode && typeof card.parentNode.querySelector === 'function') {
+      el = card.parentNode.querySelector(sel);
+    }
+    if (!el && typeof document !== 'undefined' && document.querySelector) {
+      el = document.querySelector(sel);
+    }
+    return el;
+  };
+
   // Preview day: the day-strip selection when set (multi-day browsing),
   // else the trip's actual start. Every condition below (sun times, date
   // label, best depart/arrive, freshness) reads the preview day so the
@@ -600,14 +619,14 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   }
 
   var setText = function (bind, val) {
-    var el = card.querySelector('[data-bind="' + bind + '"]');
+    var el = q('[data-bind="' + bind + '"]');
     if (el) el.textContent = val;
   };
 
-  var daylightSubEl = card.querySelector('[data-bind="env-daylight-sub"]');
-  var sunCard = card.querySelector('#td-env-sun-card');
-  var sunMarker = card.querySelector('#td-env-sun-marker');
-  var daylightIcon = card.querySelector('[data-bind="env-daylight-icon"]');
+  var daylightSubEl = q('[data-bind="env-daylight-sub"]');
+  var sunCard = q('#td-env-sun-card');
+  var sunMarker = q('#td-env-sun-marker');
+  var daylightIcon = q('[data-bind="env-daylight-icon"]');
   var setNightStart = function (night) {
     if (sunCard) sunCard.classList.toggle('td-env-night', !!night);
     if (daylightIcon) daylightIcon.textContent = night ? '🌙' : '☀️';
@@ -664,7 +683,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setNightStart(nightStart);
     // Label follows the mode: "Daylight left" by day, "Darkness left" on
     // the moon card (same element — runtime i18n swap via the dict).
-    var daylightLabelEl = card.querySelector('[data-bind="env-daylight-label"]');
+    var daylightLabelEl = q('[data-bind="env-daylight-label"]');
     if (daylightLabelEl) {
       daylightLabelEl.textContent = tdResolveBadgeText(
         nightStart ? 'designer.env.darkness' : 'designer.env.daylight',
@@ -691,6 +710,24 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     if (daylightSubEl) daylightSubEl.hidden = true;
     setNightStart(false);
     setSunMarker();
+  }
+  // Sun-card collapse toggle (canonical .td-insp-head pattern, user
+  // request: "td-env-sun-card needs a header and a collapsable/expandable
+  // toggle"). The daylight value stays in the header, so a collapsed card
+  // still reads the remaining time; the arc + times body hides. Wired once
+  // per element (same _wired guard as the env-card toggle).
+  var sunToggleEl = q('#td-env-sun-toggle');
+  if (sunToggleEl && !sunToggleEl._wired) {
+    sunToggleEl._wired = true;
+    sunToggleEl.addEventListener('click', function () {
+      tdToggleSunCard(sunCard);
+    });
+    sunToggleEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        tdToggleSunCard(sunCard);
+      }
+    });
   }
 
   // Weather availability + demo strategy (docs/widget-readiness-demo-strategy.md):
@@ -755,7 +792,11 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       wind: num(cur.wind != null ? cur.wind : (cur.wind && cur.wind.speed)),
       windDeg: num(cur.windDeg != null ? cur.windDeg : (cur.wind && cur.wind.deg)),
       humidity: num(cur.humidity != null ? cur.humidity : main.humidity),
-      rain: num(cur.rain != null ? cur.rain : (main.pop != null ? main.pop * 100 : null)),
+      // Rain = precipitation probability % (canonical WeatherSlot contract).
+      // Prefer main.pop (0-1 → %) when present; a numeric cur.rain is
+      // already a probability on demo/seasonal payloads. An OWM-style
+      // current.rain OBJECT (mm buckets) has no place here — num() rejects it.
+      rain: num(main.pop != null ? main.pop * 100 : (typeof cur.rain === 'number' ? cur.rain : null)),
       uvi: num(cur.uvi != null ? cur.uvi : (main.uvi != null ? main.uvi : null)),
       clouds: num(cur.clouds != null ? cur.clouds : (cur.clouds && cur.clouds.all)),
       condition: String(cur.condition || (cur.weather && cur.weather[0] && cur.weather[0].main) || ''),
@@ -784,7 +825,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       clouds: 20 + (doy % 60), condition: demoAvg >= 20 ? 'Clear' : 'Clouds', icon: '' };
   }
   var setGrad = function (bind, grad, color) {
-    var el = card.querySelector('[data-bind="' + bind + '"]');
+    var el = q('[data-bind="' + bind + '"]');
     if (el) {
       el.setAttribute('data-grad', grad || '');
       if (color) el.style.setProperty('--gx', color);
@@ -796,17 +837,38 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     if (w < 40) return '#fb923c';
     return '#f87171';
   };
+  // Rain color grading reads PROBABILITY % (the canonical WeatherSlot
+  // contract) — not mm. Low chance reads cool/blue, high chance deep blue.
   var rainColor = function (r) {
-    if (r <= 0) return '#93c5fd';
-    if (r < 5) return '#60a5fa';
-    if (r < 15) return '#38bdf8';
+    if (r <= 10) return '#93c5fd';
+    if (r < 30) return '#60a5fa';
+    if (r < 60) return '#38bdf8';
     return '#2563eb';
   };
   var humidityColor = function (h) {
     if (h == null) return null;
     return h > 80 ? '#38bdf8' : '#7dd3fc';
   };
+  // Temperature color grading (user request: the banner temp was never
+  // color-graded): cold = blue, cool = cyan, mild = green, warm = amber,
+  // hot = orange, scorching = red — same grading language as the tiles.
+  var tempColor = function (t) {
+    if (t == null) return null;
+    if (t <= 0) return '#93c5fd';
+    if (t <= 8) return '#67e8f9';
+    if (t <= 16) return '#6ee7b7';
+    if (t <= 24) return '#fcd34d';
+    if (t <= 32) return '#fb923c';
+    return '#f87171';
+  };
   var na = tdI18nText('designer.env.rain.na', 'n/a');
+  // Multi-day window aggregate — computed BEFORE the tiles so every tile
+  // can switch to a range for 2+ day trips (user request: "if multi day
+  // every value should be a range"). The raw payload is passed only when it
+  // covers the SELECTED forecast location (real, or the demo payload
+  // resolved for it) — a cached payload for another place must never feed
+  // the window summary.
+  var winAgg = wxAll ? tdEnvWindowAggregate(state, (hasReal && hasForLoc) ? wx : wxDemo, wxAll) : null;
   if (wxAll && wxAll.temp !== null) {
     var condTxt = wxAll.condition;
     if (condTxt) {
@@ -815,20 +877,52 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         : (condTxt === 'Snow' ? '🌨️' : (condTxt === 'Thunderstorm' ? '⛈️'
         : (condTxt === 'Clouds' ? '☁️' : '☀️')))));
     }
-    setText('env-temp-now', Math.round(wxAll.temp) + '°C');
+    // Temperature (user requests): multi-day trips show the window lo–hi
+    // range (coldest low to warmest high) directly in the banner temp —
+    // the old #td-env-wx-range line was removed; single-day keeps the
+    // current temp. Color-graded by the warmest value.
+    setText('env-temp-now', winAgg && winAgg.lo != null && winAgg.hi != null
+      ? winAgg.lo + '–' + winAgg.hi + '°C'
+      : Math.round(wxAll.temp) + '°C');
+    setGrad('env-temp-now', 'temp', tempColor((winAgg && winAgg.hi != null) ? winAgg.hi : wxAll.temp));
     setText('env-feel', wxAll.feel !== null
       ? tdI18nText('designer.env.feel', 'feels like') + ' ' + Math.round(wxAll.feel) + '°C'
       : '');
-    setText('env-wind', wxAll.wind !== null
-      ? Math.round(wxAll.wind) + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
-      : '\u2014');
-    setText('env-humidity', wxAll.humidity !== null ? Math.round(wxAll.humidity) + '%' : '\u2014');
-    setText('env-rain', wxAll.rain !== null
-      ? Math.round(wxAll.rain) + ' mm'
-      : na);
-    setGrad('env-wind', 'wind', wxAll.wind !== null ? windColor(wxAll.wind) : null);
-    setGrad('env-rain', 'rain', wxAll.rain !== null ? rainColor(wxAll.rain) : null);
-    setGrad('env-humidity', 'hum', humidityColor(wxAll.humidity));
+    // Rain = precipitation PROBABILITY % (user request: "Rain 0 mm — it is
+    // better to use rain probability"). The realtime "current" slot always
+    // carries rain: 0 (the OWM current endpoint has no pop), so the first
+    // day's slot probabilities (start/peak/cold — real pop-derived values)
+    // are the honest reading when the payload has days[]; demo/seasonal
+    // payloads carry the probability directly.
+    var rainProb = (typeof wxAll.rain === 'number') ? wxAll.rain : null;
+    if (wx && Array.isArray(wx.days) && wx.days[0] && typeof wx.days[0] === 'object') {
+      var daySlots = [wx.days[0].start, wx.days[0].peak, wx.days[0].cold]
+        .filter(function (s) { return s && typeof s.rain === 'number'; });
+      if (daySlots.length) {
+        rainProb = Math.max.apply(null, daySlots.map(function (s) { return s.rain; }));
+      }
+    }
+    // Multi-day ranges: every tile becomes a lo–hi range across the window
+    // (coldest low / warmest high handled by the banner line; the tiles
+    // carry wind/rain/humidity ranges). Peak-risk value (the range max)
+    // drives the color grading.
+    var windVal = (winAgg && winAgg.windHi != null) ? winAgg.windHi : wxAll.wind;
+    var humVal = (winAgg && winAgg.humHi != null) ? winAgg.humHi : wxAll.humidity;
+    var rainVal = (winAgg && winAgg.rainHi != null) ? winAgg.rainHi : rainProb;
+    setText('env-wind', winAgg && winAgg.windLo != null && winAgg.windHi != null
+      ? winAgg.windLo + '–' + winAgg.windHi + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
+      : (wxAll.wind !== null
+        ? Math.round(wxAll.wind) + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
+        : '\u2014'));
+    setText('env-humidity', winAgg && winAgg.humLo != null && winAgg.humHi != null
+      ? winAgg.humLo + '–' + winAgg.humHi + '%'
+      : (wxAll.humidity !== null ? Math.round(wxAll.humidity) + '%' : '\u2014'));
+    setText('env-rain', winAgg && winAgg.rainLo != null && winAgg.rainHi != null
+      ? winAgg.rainLo + '–' + winAgg.rainHi + '%'
+      : (rainProb !== null ? Math.round(rainProb) + '%' : na));
+    setGrad('env-wind', 'wind', windVal != null ? windColor(windVal) : null);
+    setGrad('env-rain', 'rain', rainVal != null ? rainColor(rainVal) : null);
+    setGrad('env-humidity', 'hum', humidityColor(humVal));
   } else {
     // No data — honest dashes everywhere.
     setText('env-temp-now', '\u2014');
@@ -838,34 +932,20 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setText('env-humidity', '\u2014');
     setText('env-cond', '');
     setText('env-cond-ico', '🌡️');
+    setGrad('env-temp-now', '', null);
     setGrad('env-wind', '', null);
     setGrad('env-rain', '', null);
     setGrad('env-humidity', '', null);
   }
   // Multi-day window aggregate (user requirement): for trips spanning 2+
   // days the banner cond line becomes "Variable conditions across the
-  // window" with a summary line under it — start–end date · coldest low–
-  // warmest high · peak wind across the days[] payload (see
-  // tdEnvWindowAggregate). Skipped when the card shows no data for the
-  // selected location (wxAll null), so a cached payload for ANOTHER place
-  // can never masquerade as the selected window. Falls back to the unified
-  // current payload / deterministic seasonal sample when days[] is absent
-  // (demo + seasonal modes), so the line never reads "—".
-  var wxRangeEl = card.querySelector('#td-env-wx-range');
-  var wxCondEl = card.querySelector('[data-bind="env-cond"]');
-  var winAgg = wxAll ? tdEnvWindowAggregate(state, (hasReal && hasForLoc) ? wx : null, wxAll) : null;
-  if (wxRangeEl) {
-    if (winAgg) {
-      wxRangeEl.textContent = winAgg.dateRange + ' · ' + winAgg.lo + '–' + winAgg.hi + '°C'
-        + (winAgg.wind != null
-          ? ' · ' + tdI18nText('designer.env.wind', 'Wind') + ' ' + winAgg.wind + ' km/h'
-          : '');
-      wxRangeEl.hidden = false;
-      if (wxCondEl) wxCondEl.textContent = tdI18nText('designer.env.window.variable', 'Variable conditions across the window');
-    } else {
-      wxRangeEl.hidden = true;
-      wxRangeEl.textContent = '';
-    }
+  // window" (the temp lo–hi range now lives in env-temp-now; the old
+  // #td-env-wx-range line was removed per user request). Skipped when the
+  // card shows no data for the selected location (wxAll null), so a cached
+  // payload for ANOTHER place can never masquerade as the selected window.
+  var wxCondEl = q('[data-bind="env-cond"]');
+  if (winAgg && wxCondEl) {
+    wxCondEl.textContent = tdI18nText('designer.env.window.variable', 'Variable conditions across the window');
   }
   // Weather grid visibility: show when we have real weather data for the
   // selected location or demo data.

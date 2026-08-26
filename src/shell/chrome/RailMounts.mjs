@@ -1296,6 +1296,19 @@ const BADGE_SOURCES = {
     return 0;
   },
   'crew': function () {
+    // Use the canonical crew source, which de-duplicates the self entry
+    // (ModalsController's per-user seed + CrewPanel's __self__ leader are
+    // the same person). Reading the raw localStorage lists would double
+    // count a solo user as 2. appDataStore.getCrewMembers() collapses that
+    // and matches every other crew-count consumer (TripDialer, Briefing…).
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getCrewMembers === 'function') {
+        var members = window.appDataStore.getCrewMembers();
+        return Array.isArray(members) ? members.length : 0;
+      }
+    } catch (_) { /* appDataStore may be unavailable */ }
+    // Fallback: raw localStorage without self-dedup.
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var explorers = [];

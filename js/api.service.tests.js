@@ -1590,6 +1590,88 @@ async function runTests() {
   });
 
   // ─────────────────────────────────────────────────────────────────────
+  // Deleted-user / expired-session detection (user request: "if the user
+  // was deleted from MongoDB the app needs to detect this situation and
+  // sign out"). The SERVER already 401s (passport deserialize resolves
+  // false → unauthenticated), so the transport must hand a 401 that
+  // arrives while the client believes it is signed in to
+  // globalHandleSessionInvalidated — and must NOT fire for anonymous
+  // 401s or non-401 errors.
+  const withWindow = async (win, fn) => {
+    const original = globalThis.window;
+    globalThis.window = win;
+    try { return await fn(); }
+    finally {
+      if (original === undefined) delete globalThis.window;
+      else globalThis.window = original;
+    }
+  };
+
+  await tester.group('API.rpc — 401 while signed in triggers the silent session-invalidated sign-out', (t) => {
+    setMockFetch(() => errorStatus(401, { error: 'Authentication required.', code: 'AUTHENTICATION_REQUIRED' }));
+    let invalidated = 0;
+    return withWindow(
+      { __userIdentity: { email: 'deleted@example.com' }, globalHandleSessionInvalidated: () => { invalidated++; } },
+      () => t.assertThrows(
+        () => rpc('getGearData'),
+        err => /Authentication required/i.test(err.message) && err.code === 'AUTHENTICATION_REQUIRED',
+        'rpc rejects with the AUTHENTICATION_REQUIRED error'
+      ).then(() => {
+        t.assert(invalidated === 1,
+          'deleted-user 401 while signed in hands off to globalHandleSessionInvalidated (got ' + invalidated + ')');
+      })
+    ).finally(restoreFetch);
+  });
+
+  await tester.group('API.rpc — 401 while anonymous does NOT sign out', (t) => {
+    setMockFetch(() => errorStatus(401, { error: 'Authentication required.', code: 'AUTHENTICATION_REQUIRED' }));
+    let invalidated = 0;
+    return withWindow(
+      { globalHandleSessionInvalidated: () => { invalidated++; } },
+      () => t.assertThrows(
+        () => rpc('getGearData'),
+        () => true,
+        'anonymous 401 still rejects'
+      ).then(() => {
+        t.assert(invalidated === 0,
+          'anonymous 401 is a normal signed-out state — no sign-out triggered');
+      })
+    ).finally(restoreFetch);
+  });
+
+  await tester.group('API.rpc — 500 while signed in does NOT sign out', (t) => {
+    setMockFetch(() => errorStatus(500, { error: 'Internal server error', code: 'RPC_EXECUTION_ERROR' }));
+    let invalidated = 0;
+    return withWindow(
+      { __userIdentity: { email: 'x@example.com' }, globalHandleSessionInvalidated: () => { invalidated++; } },
+      () => t.assertThrows(
+        () => rpc('getGearData'),
+        () => true,
+        '500 rejects like before'
+      ).then(() => {
+        t.assert(invalidated === 0, 'only 401s trigger the session-invalidated sign-out');
+      })
+    ).finally(restoreFetch);
+  });
+
+  await tester.group('API.apiRequest — 401 while signed in triggers the silent session-invalidated sign-out', async (t) => {
+    setMockFetch(() => errorStatus(401, { error: 'Authentication required.', code: 'AUTHENTICATION_REQUIRED' }));
+    let invalidated = 0;
+    const mod = await import(apiServiceUrl);
+    return withWindow(
+      { __userIdentity: { email: 'deleted@example.com' }, globalHandleSessionInvalidated: () => { invalidated++; } },
+      () => t.assertThrows(
+        () => mod.apiRequest('/favorite-places', 'GET'),
+        () => true,
+        'apiRequest 401 rejects'
+      ).then(() => {
+        t.assert(invalidated === 1,
+          'REST 401 while signed in also hands off to globalHandleSessionInvalidated (got ' + invalidated + ')');
+      })
+    ).finally(restoreFetch);
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
   return tester.report();
 }
 
