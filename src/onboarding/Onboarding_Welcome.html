@@ -301,28 +301,40 @@
     box-shadow: 0 0 6px rgba(16, 185, 129, 0.35);
   }
 
-  /* ── Language switcher (EN/ES) — user request ────────────────────── */
-  .ob-locale-switcher {
+  /* ── Language switcher (EN/ES) — user request ──────────────────────
+     Lives in the shared-modal header (.smc-header-actions), right before
+     the close X — same slot as the PreferencesPanel fullscreen button.
+     Compact pill sized to the ~32px header row (an explicit header-chrome
+     exception to the 44px body touch target, matching the X / fullscreen
+     buttons per AGENTS.md §5.2). */   .ob-locale-switcher {
     display: inline-flex;
+    align-items: center;
     gap: 4px;
     padding: 3px;
-    margin: 0 0 16px;
+    /* margin-left:auto flushes the switcher to the right edge of the
+       modal header. The header is a flex row with justify-content:
+       space-between and a flex:1 leading group; right-aligned regardless
+       of whether it lands in .smc-header-actions or falls back to a
+       direct .smc-header child (this is the same flex right-push the
+       Preferences fullscreen button relies on). */
+    margin: 0 8px 0 auto;
+    flex-shrink: 0;
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
+    border-radius: 9px;
     background: rgba(255, 255, 255, 0.04);
   }
 
   .ob-locale-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    min-height: 34px;
-    padding: 5px 12px;
+    gap: 4px;
+    min-height: 30px;
+    padding: 4px 9px;
     border: none;
-    border-radius: 7px;
+    border-radius: 6px;
     background: transparent;
     color: #94a3b8;
-    font: 800 11px/1 Inter, system-ui, sans-serif;
+    font: 800 10.5px/1 Inter, system-ui, sans-serif;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
   }
@@ -636,7 +648,10 @@
    // it, so the options branch is a silent no-op there.
    window.globalSetPresetMode = function (mode, isUserAction = false) {
       selectedPreset = mode;
-      wizardMaxStep = 4;
+     // NB: wizardMaxStep stays at its module default (2 = Welcome → Gear
+     // generator). The old 4-step import wizard was retired, so we must
+     // NOT reset it here — doing so rebuilt the step indicator with 4 dots
+     // for a 2-step flow.
      // Apply the chosen preset locally when the user clicks a card so the
      // dashboard reflects the plugin/tier differences immediately. We skip
      // this on initial render to avoid overwriting existing preferences
@@ -1179,6 +1194,31 @@
     } catch (_) {}
   }
 
+  // Mount the EN/ES switcher into the shared-modal HEADER (.smc-header-
+  // actions), right before the close X — same slot the PreferencesPanel
+  // fullscreen button uses. Keeps the welcome bodies' hero content (robot
+  // logo + steps) unshifted instead of pushing it downward (AGENTS.md
+  // §5.x layout), and reuses the existing switcher markup + i18n aria
+  // label. The switcher still lives inside `overlay`, so _obApplyLocale's
+  // global [data-ob-locale] refresh + the data-i18n walker keep working.
+  function _obMountLocaleSwitcher(overlay) {
+    if (!overlay || typeof overlay.querySelector !== 'function') return;
+    if (overlay.querySelector('.ob-locale-switcher')) return; // idempotent
+    var headerActions = overlay.querySelector('.smc-header-actions');
+    var host = headerActions || overlay.querySelector('.smc-header');
+    if (!host) return; // header not present → leave switcher out (rare)
+    var wrap = document.createElement('div');
+    wrap.innerHTML = _obLocaleSwitcherHtml();
+    var switcherEl = wrap.firstElementChild;
+    if (!switcherEl) return;
+    var closeBtn = overlay.querySelector('.smc-btn-close');
+    if (closeBtn && closeBtn.parentNode === host) {
+      host.insertBefore(switcherEl, closeBtn);
+    } else {
+      host.appendChild(switcherEl);
+    }
+  }
+
   function _obWireLocaleSwitcher(overlay) {
     if (!overlay || typeof overlay.querySelectorAll !== 'function') return;
     overlay.querySelectorAll('[data-ob-locale]').forEach(btn => {
@@ -1265,7 +1305,6 @@
     globalThis._Logger?.info("> [FIRST_RUN] Data exists, showing welcome back dialog.");
 
     const dialogInnerHTML = `
-    ${_obLocaleSwitcherHtml()}
 
     <img class="ob-robot-logo" src="assets/welcome full robot.svg" alt="" aria-hidden="true" draggable="false">
 
@@ -1284,6 +1323,12 @@
     // ── Modal path: open the welcome-back dialog as a shared-modal overlay. ──
     const overlay = globalShowSharedModal({
       id: 'smc-onboarding-welcome-back',
+      // Onboarding is non-skippable: noClose hides the ✕ X and disables
+      // backdrop-click + ESC dismissal, so the user can only leave via the
+      // OK button, which marks the welcome complete. (Phase 24 PR-N13
+      // modality-critical pattern; the locale switcher stays in the header,
+      // to the left of where the X was.)
+      noClose: true,
       icon: '👋',
       // Phase 53d: pre-translate modal title at call site (shared-modal
       // renders the title synchronously, so we want it in Spanish at
@@ -1295,8 +1340,9 @@
       bodyHtml: dialogInnerHTML
     });
 
-    // Language switcher (user request): wire the EN/ES toggle inside the
-    // dialog body.
+    // Language switcher (user request): show the EN/ES toggle in the modal
+    // header (top-right, next to the X), then wire its buttons.
+    _obMountLocaleSwitcher(overlay);
     _obWireLocaleSwitcher(overlay);
 
     // Phase 53d: re-walk the modal body IMMEDIATELY after mount so the
@@ -1366,7 +1412,6 @@
     // on each step div, no re-mount needed. The OK button on step 2 navigates
     // back to the dashboard (inline) or closes the modal (legacy).
     const dialogInnerHTML = `
-    ${_obLocaleSwitcherHtml()}
 
     <img class="ob-robot-logo" src="assets/welcome full robot.svg" alt="" aria-hidden="true" draggable="false">
 
@@ -1412,6 +1457,10 @@
     // ── Modal path: open the 4-step wizard as a shared-modal overlay. ──
     const overlay = globalShowSharedModal({
       id: 'smc-onboarding-welcome',
+      // Onboarding is non-skippable: noClose hides the ✕ X and disables
+      // backdrop-click + ESC dismissal, so the user can only leave via the
+      // OK button, which marks the welcome complete.
+      noClose: true,
       icon: '🚀',
       // Phase 53d: pre-translate modal title at call site (see the matching
       // comment in showWelcomeBackDialog above for the rationale).
@@ -1419,8 +1468,9 @@
       bodyHtml: dialogInnerHTML
     });
 
-    // Language switcher (user request): wire the EN/ES toggle inside the
-    // dialog body.
+    // Language switcher (user request): show the EN/ES toggle in the modal
+    // header (top-right, next to the X), then wire its buttons.
+    _obMountLocaleSwitcher(overlay);
     _obWireLocaleSwitcher(overlay);
 
     // Phase 53d: re-walk the modal body IMMEDIATELY after mount so the
