@@ -201,6 +201,28 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     return { success: true, message: 'Password changed successfully.' };
   }
 
+  /** Update the user's profile name — the single name concept (user request:
+   *  no username + profile name duality). The name is written to BOTH
+   *  displayName (what every surface renders) and username (the stable unique
+   *  handle the register flow seeds) so they can never drift apart. The new
+   *  name must not collide with another account's username (the unique index
+   *  would reject it server-side; a pre-check turns that into a clean 400). */
+  async function updateProfile(req) {
+    const name = String(req.body && req.body.name ? req.body.name : '').trim();
+    if (!name) throw Object.assign(new Error('Name is required'), { status: 400 });
+    if (name.length > 80) throw Object.assign(new Error('Name is too long'), { status: 400 });
+    const user = await User.findById(req.user.id);
+    if (!user) throw Object.assign(new Error('User not found.'), { status: 404 });
+    const clash = await User.findOne({ username: name, _id: { $ne: req.user.id } });
+    if (clash) {
+      throw Object.assign(new Error('That name is already in use. Please pick another.'), { status: 400 });
+    }
+    user.displayName = name;
+    user.username = name;
+    await user.save();
+    return { user };
+  }
+
   /** Delete a user's account. Returns deletion summary or throws. */
   async function deleteAccount(req) {
     const { password } = req.body;
@@ -270,6 +292,7 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     forgotPassword,
     resetPassword,
     changePassword,
+    updateProfile,
     deleteAccount,
     resendVerification,
   };

@@ -1,14 +1,14 @@
 /**
- * MissionTipsWidget.tests.js — dashboard Mission Tips widget tests.
+ * TrailTipsWidget.tests.js — dashboard Trail Tips widget tests.
  *
  * Coverage (5 groups):
- *   1. Source check — no ESM, window-attached.
+ *   1. Source check — ESM module importing its data, window-attached.
  *   2. Mount renders a tip card with emoji, title, body.
  *   3. Locale folding — en vs es.
  *   4. Unmount clears slot.
  *   5. Auto-rotate + hover pause still functional.
  *
- * Run:    node src/views/widgets/MissionTipsWidget.tests.js
+ * Run:    node src/views/widgets/TrailTipsWidget.tests.js
  */
 
 'use strict';
@@ -45,7 +45,8 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'MissionTipsWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TrailTipsWidget.mjs'), 'utf8');
+const dataSrc = fs.readFileSync(path.join(WIDGET_DIR, 'trailTipsData.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -70,7 +71,7 @@ function buildMockSlot() {
       if (idMatch && this._innerHTML.indexOf('id="' + idMatch[1] + '"') !== -1) {
         return this._mkNode(idMatch[1]);
       }
-      if (selector === '.mt-body' || selector === '.mt-dots') {
+      if (selector === '.tt-body' || selector === '.tt-dots') {
         return this._mkNode(selector);
       }
       return null;
@@ -126,6 +127,33 @@ function buildSandbox(opts) {
   return { sandbox: sb };
 }
 
+// Build a sandbox with TRAIL_TIPS loaded (mirrors the browser, where the
+// widget imports trailTipsData.mjs). The widget's `import` is stripped by
+// stripEsm, so we expose TRAIL_TIPS on the context as a free global.
+function buildSandboxWithTips(opts) {
+  const { sandbox } = buildSandbox(opts);
+  const dataNoExport = dataSrc.replace(/^\s*export\s+/gm, '');
+  // `this` at top level of runInContext is the context's global object.
+  vm.runInContext(dataNoExport + '\n; this.TRAIL_TIPS = TRAIL_TIPS;', sandbox);
+  return { sandbox };
+}
+
+// Sandbox whose Trip Designer draft holds an active (overnight) trip, so
+// Trail Tips has something to tailor to.
+function activeTripSandbox(opts) {
+  const { sandbox } = buildSandboxWithTips(opts);
+  sandbox.window.localStorage = {
+    getItem(k) {
+      if (k === 'td_shell_designer_draft') {
+        return JSON.stringify({ activity: 'hike', durationDays: 2 });
+      }
+      return null;
+    },
+    setItem() {}, removeItem() {},
+  };
+  return { sandbox };
+}
+
 function minimalI18nDict() {
   return {
     'dashboard.widget.missionTips.title': { en: 'Trail Tips', es: 'Consejos de Ruta' },
@@ -135,66 +163,159 @@ function minimalI18nDict() {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('MissionTipsWidget.mjs: static source check (no ESM, window-attached)', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'MissionTipsWidget.mjs has NO `import ...;` statements');
+  await tester.group('TrailTipsWidget.mjs: static source check (ESM data import, window-attached)', (t) => {
+    t.assert(/import\s*\{\s*TRAIL_TIPS\s*\}\s*from\s*['"]\.\/trailTipsData\.mjs['"]/.test(mjsSrc),
+      'TrailTipsWidget.mjs imports TRAIL_TIPS from ./trailTipsData.mjs');
     t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
-      'MissionTipsWidget.mjs has NO `export ...` statements');
-    t.assert(/window\.mountMissionTipsWidget\s*=/.test(mjsSrc),
-      'mount function attached to window.mountMissionTipsWidget');
-    t.assert(/window\.unmountMissionTipsWidget\s*=/.test(mjsSrc),
-      'unmount function attached to window.unmountMissionTipsWidget');
+      'TrailTipsWidget.mjs has no default/function/const/let/var/class export (only named export {})');
+    t.assert(/window\.mountTrailTipsWidget\s*=/.test(mjsSrc),
+      'mount function attached to window.mountTrailTipsWidget');
+    t.assert(/window\.unmountTrailTipsWidget\s*=/.test(mjsSrc),
+      'unmount function attached to window.unmountTrailTipsWidget');
   });
 
-  await tester.group('mount renders a tip card with emoji, title, body', (t) => {
+  await tester.group('mount renders a tip card with emoji, title, body (active trip)', (t) => {
     const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    const sb = activeTripSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountMissionTipsWidget(slot);
-    t.assert(slot._innerHTML.includes('mt-body'),
+    sb.sandbox.window.mountTrailTipsWidget(slot);
+    t.assert(slot._innerHTML.includes('tt-body'),
       'widget body container rendered');
     t.assert(slot._innerHTML.includes('🎒') || slot._innerHTML.includes('Pack Light') ||
       slot._innerHTML.indexOf('gram') !== -1,
       'emoji or text content rendered');
-    t.assert(slot._innerHTML.indexOf('mt-card') !== -1,
-      'mt-card data-bind present');
-    t.assert(slot._innerHTML.indexOf('mt-dots') === -1,
-      'mt-dots removed (no stepper)');
-    t.assert(slot._innerHTML.indexOf('mt-counter') === -1,
-      'mt-counter removed (no stepper)');
+    t.assert(slot._innerHTML.indexOf('tt-card') !== -1,
+      'tt-card data-bind present');
+    t.assert(slot._innerHTML.indexOf('tt-dots') === -1,
+      'tt-dots still absent (dots style not used)');
+    const body0 = slot.querySelector('[data-bind="tt-body-text"]').textContent;
+    t.assert(body0 && body0.trim().length > 0,
+      'first tip renders a non-empty description (body or desc)');
   });
 
   await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
     const i18n = minimalI18nDict();
-    const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
+    const sb = activeTripSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountMissionTipsWidget(slot, { locale: 'es' });
-    t.assert(slot._innerHTML.indexOf('mt-body') !== -1,
+    sb.sandbox.window.mountTrailTipsWidget(slot, { locale: 'es' });
+    t.assert(slot._innerHTML.indexOf('tt-body') !== -1,
       'locale=es: widget body rendered');
     t.assert(slot._innerHTML.includes('🎒') || slot._innerHTML.includes('Pack Light'),
       'locale=es: tip content rendered');
   });
 
-  await tester.group('unmountMissionTipsWidget clears the slot', (t) => {
+  await tester.group('no active trip shows the empty state (trip-scoped by default)', (t) => {
     const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    const sb = buildSandboxWithTips({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountMissionTipsWidget(slot);
+    sb.sandbox.window.mountTrailTipsWidget(slot);
+    t.assert(slot._innerHTML.indexOf('tt-card') !== -1,
+      'card element still rendered (empty state, not blank)');
+    const title = slot.querySelector('[data-bind="tt-title"]').textContent;
+    t.assert(title === 'No active trip yet',
+      'empty-state title is set (no trail tip title shown)');
+    const body = slot.querySelector('[data-bind="tt-body-text"]').textContent;
+    t.assert(/active trip/i.test(body),
+      'empty state prompts the user to plan an active trip');
+    t.assert(body.indexOf('gram') === -1 && body.indexOf('Pack Light') === -1,
+      'no trail tip body is shown when there is no active trip');
+    t.assert(slot.__ttInterval === null,
+      'rotation interval is not started when there are no tips');
+  });
+
+  await tester.group('unmountTrailTipsWidget clears the slot', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandboxWithTips({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTrailTipsWidget(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
-    sb.sandbox.window.unmountMissionTipsWidget(slot);
+    sb.sandbox.window.unmountTrailTipsWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
+  });
+
+  await tester.group('trailTipsData: seasonal + condition tips tailor to the trip context', (t) => {
+    const { sandbox } = buildSandboxWithTips({});
+    const tips = sandbox.TRAIL_TIPS;
+    const find = (title) => tips.find((tip) => tip.title === title);
+    const seasonal = ['Spring Mud Season', 'Beat the Midday Heat', 'Fall Temperature Swings', 'Winter Daylight Is Precious'];
+    seasonal.forEach((title) => t.assert(find(title), title + ' exists in the pool'));
+    // Each seasonal tip shows ONLY in its season.
+    t.assert(find('Spring Mud Season').when({ season: 'spring' }) === true, 'spring tip shows in spring');
+    t.assert(find('Spring Mud Season').when({ season: 'summer' }) === false, 'spring tip hidden in summer');
+    t.assert(find('Beat the Midday Heat').when({ season: 'summer' }) === true, 'summer tip shows in summer');
+    t.assert(find('Beat the Midday Heat').when({ season: 'winter' }) === false, 'summer tip hidden in winter');
+    t.assert(find('Fall Temperature Swings').when({ season: 'fall' }) === true, 'fall tip shows in fall');
+    t.assert(find('Winter Daylight Is Precious').when({ season: 'winter' }) === true, 'winter tip shows in winter');
+    // Live-condition tips key off the hydrated current temperature.
+    t.assert(find('Hot Day Protocol').when({ tempC: 32 }) === true, 'hot tip shows at 32 °C');
+    t.assert(find('Hot Day Protocol').when({ tempC: 12 }) === false, 'hot tip hidden at 12 °C');
+    t.assert(find('Cold Snap Ready').when({ tempC: -2 }) === true, 'cold tip shows at -2 °C');
+    t.assert(find('Cold Snap Ready').when({ tempC: 15 }) === false, 'cold tip hidden at 15 °C');
+    t.assert(find('Cold Snap Ready').when({}) === false, 'cold tip hidden when temp unknown');
+    // Trip-parameter tips: distance / pack weight / dog / crew / intensity.
+    t.assert(find('Structure the Long Day').when({ distance: 25 }) === true, 'long-day tip shows at 25 km');
+    t.assert(find('Structure the Long Day').when({ distance: 8 }) === false, 'long-day tip hidden at 8 km');
+    t.assert(find('Question the Heavy Pack').when({ packWeight: 15 }) === true, 'heavy-pack tip shows at 15 kg');
+    t.assert(find('Question the Heavy Pack').when({ packWeight: 5 }) === false, 'heavy-pack tip hidden at 5 kg');
+    t.assert(find('Dog on Trail').when({ dogComing: true }) === true, 'dog tip shows when dogComing');
+    t.assert(find('Dog on Trail').when({ dogComing: false }) === false, 'dog tip hidden without a dog');
+    t.assert(find('Hiking Solo').when({ crew: 'solo' }) === true, 'solo tip shows for solo crew');
+    t.assert(find('Hiking Solo').when({ crew: 'partner' }) === false, 'solo tip hidden with a partner');
+    t.assert(find('High-Intensity Pacing').when({ intensity: 'high' }) === true, 'intensity tip shows for high intensity');
+    t.assert(find('High-Intensity Pacing').when({ intensity: 'low' }) === false, 'intensity tip hidden for low intensity');
+    t.assert(find('Ultralight Sleep').when({ sleepMode: 1 }) === true, 'ultralight sleep tip shows in ultralight mode');
+    t.assert(find('Ultralight Sleep').when({ sleepMode: 0 }) === false, 'ultralight sleep tip hidden in comfort mode');
+    t.assert(find('Trip Is Live').when({ phase: 'active' }) === true, 'live tip shows while the trip is active');
+    t.assert(find('Trip Is Live').when({ phase: 'pre-deploy' }) === false, 'live tip hidden before deployment');
+    // Evergreen additions always show (no when predicate).
+    ['Reapply Sunscreen', 'Crossing Creeks', 'Prevent Cramps'].forEach((title) => {
+      t.assert(find(title) && !find(title).when, title + ' is an evergreen (no when) tip');
+    });
+  });
+
+  await tester.group('resolveTripContext derives season + tailored params from the draft', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandboxWithTips({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage = {
+      getItem(k) {
+        if (k === 'td_shell_designer_draft') {
+          return JSON.stringify({
+            activity: 'hike', durationDays: 1, crew: 'solo', intensity: 'moderate',
+            distance: 25, packWeight: 15, startDate: '2026-07-15'
+          });
+        }
+        return null;
+      },
+      setItem() {}, removeItem() {},
+    };
+    sb.sandbox.window.lastApiResult = {
+      weather: { current: { temp: 31 } },
+      missionParams: { dogComing: true, sleepMode: 0 },
+    };
+    sb.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const ctx = sb.sandbox.resolveTripContext();
+    t.assert(ctx.hasTrip === true, 'draft recognized as an active trip');
+    t.assert(ctx.season === 'summer', 'July startDate derives summer (got ' + ctx.season + ')');
+    t.assert(ctx.distance === 25, 'distance read from draft (got ' + ctx.distance + ')');
+    t.assert(ctx.packWeight === 15, 'packWeight read from draft (got ' + ctx.packWeight + ')');
+    t.assert(ctx.tempC === 31, 'live temp read from lastApiResult (got ' + ctx.tempC + ')');
+    t.assert(ctx.dogComing === true, 'dogComing read from mission params');
+    t.assert(ctx.sleepMode === 0, 'sleepMode read from mission params (got ' + ctx.sleepMode + ')');
+    t.assert(ctx.phase === 'pre-deploy', 'phase from atDeriveTripState (got ' + ctx.phase + ')');
   });
 
   await tester.group('auto-rotate and hover-pause are functional', (t) => {
     const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    const sb = activeTripSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountMissionTipsWidget(slot);
-    t.assert(slot.querySelector('[data-bind="mt-card"]') !== null,
+    sb.sandbox.window.mountTrailTipsWidget(slot);
+    t.assert(slot.querySelector('[data-bind="tt-card"]') !== null,
       'card element present for hover pause');
     t.assert(slot._clickHandlers['mouseenter'] && slot._clickHandlers['mouseenter'].length > 0,
       'mouseenter handler registered');

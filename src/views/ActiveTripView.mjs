@@ -1132,7 +1132,7 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <div id="slot-lunar-at" data-widget="Lunar" data-widget-cat="celestial"></div>
       <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
       <div id="slot-advice-at" data-widget="Advice" data-widget-cat="planning"></div>
-      <div id="slot-mission-tips-at" data-widget="MissionTips" data-widget-cat="planning"></div>
+      <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning"></div>
     </div>
     <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">📋</span>
@@ -6983,11 +6983,11 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'Achievements', 'Notes'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'TrailTips', 'Achievements', 'Notes'
       ]);
       wr.setProfile('at-active', [
         'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'ElevationProfile', 'Achievements', 'Notes'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes'
       ]);
       wr.setProfile('at-complete', [
         'Debrief', 'Insights', 'Score', 'Journal', 'Forecast', 'GearPack',

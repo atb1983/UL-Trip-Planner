@@ -2102,6 +2102,15 @@
     // (loaded via index-shell.html BEFORE this file). Reference window.__wgRender
     // for all HTML-generation functions.
     var _render = window.__wgRender.render;
+
+    // i18n helpers for this file (mirror the renderer's S.t contract —
+    // window._sharedPanel.t wraps globalT with an English fallback).
+    var S = window._sharedPanel;
+    function _s(key, fb) { return (S && typeof S.t === 'function') ? S.t(key, fb) : fb; }
+    function _wLabel(w) { return _s('widget.gallery.w.' + w.id + '.label', w.label); }
+    function _wDesc(w) { return _s('widget.gallery.w.' + w.id + '.desc', w.desc || ''); }
+    function _catLabel(cat) { return _s('widget.gallery.cat.' + cat, CAT_LABELS[cat] || cat); }
+    function _pluginLabel(pluginId) { return _s('widget.gallery.plugin.' + pluginId, PLUGIN_LABELS[pluginId] || pluginId || ''); }
     var _buildGridView = window.__wgRender.buildGridView;
     var _buildGridCards = window.__wgRender.buildGridCards;
     var _buildTableView = window.__wgRender.buildTableView;
@@ -2160,7 +2169,7 @@
       'slot-score-at': 'Score',
       // User request: Trip Insights & Warnings is an Active-Trip widget
       // only — no dashboard slot, so no preview mount entry here.
-      'slot-mission-tips': 'MissionTips',
+      'slot-mission-tips': 'TrailTips',
       'slot-support': 'Support',
       'slot-sponsor': 'Sponsor',
       'slot-near-events': 'NearEvents',
@@ -2588,7 +2597,7 @@
       if (icon) icon.style.background = widget.accent + '15';
       if (icon) icon.style.color = widget.accent;
       if (icon) icon.textContent = widget.icon;
-      if (title) title.textContent = widget.label;
+      if (title) title.textContent = _wLabel(widget);
 
       // Store widget reference for view-size switching
       _previewOverlayEl._previewWidget = widget;
@@ -2621,12 +2630,12 @@
         var fullBtn = toggleContainer.querySelector('[data-size="full"]');
         if (fullBtn) {
           fullBtn.disabled = !hasFull;
-          fullBtn.title = hasFull ? 'Switch to full view' : 'Full version not available';
+          fullBtn.title = hasFull ? _s('widget.gallery.fullToggle', 'Switch to full view') : _s('widget.gallery.noFull', 'Full version not available');
         }
       }
 
-      var pluginLabel = PLUGIN_LABELS[widget.pluginId] || (widget.pluginId ? widget.pluginId.charAt(0).toUpperCase() + widget.pluginId.slice(1) : 'Standalone');
-      if (meta) meta.textContent = (CAT_LABELS[widget.category] || widget.category) + ' · ' + pluginLabel + ' · ' + widget.type;
+      var pluginLabel = _pluginLabel(widget.pluginId);
+      if (meta) meta.textContent = _catLabel(widget.category) + ' · ' + pluginLabel + ' · ' + widget.type;
 
       // Reset state — make sure full grid is hidden
       _unmountPreviewWidget();
@@ -2635,7 +2644,7 @@
       if (loading) loading.style.display = 'block';
 
       var vis = _loadVis()[widget.id];
-      var placeHint = vis ? 'Active' : 'Hidden';
+      var placeHint = vis ? _s('widget.gallery.pv.active', 'Active') : _s('widget.gallery.pv.hidden', 'Hidden');
 
       // Attempt real mount, fall back to static preview
       _mountRealWidget(widget).then(function () {
@@ -2643,7 +2652,7 @@
         // widget to its real mini state so Compact is a designed mini
         // version, not a crop of the full widget.
         _applyPreviewState('compact');
-        if (hint) hint.textContent = placeHint + ' · Mini · Real widget';
+        if (hint) hint.textContent = placeHint + ' · ' + _s('widget.gallery.pv.mini', 'Mini') + ' · ' + _s('widget.gallery.pv.realWidget', 'Real widget');
       }).catch(function () {
         var gridEl = document.getElementById('wg-pv-grid');
         var fallbackEl = document.getElementById('wg-pv-fallback');
@@ -2654,7 +2663,7 @@
           // Compact is the default view — render the static mini variant.
           fallbackEl.innerHTML = _buildRealisticPreview(widget, 'compact');
         }
-        if (hint) hint.textContent = placeHint + ' · Mini · Preview';
+        if (hint) hint.textContent = placeHint + ' · ' + _s('widget.gallery.pv.mini', 'Mini') + ' · ' + _s('widget.gallery.pv.preview', 'Preview');
       });
 
       _previewOverlayEl.classList.add('active');
@@ -2691,11 +2700,11 @@
       // Compact must still look like a designed mini (header + one stat
       // row), not a cut-off full version.
       if (size === 'compact') {
-        var compactStat = '<span class="l">' + (w.category || 'Widget') + '</span><span class="v" style="color:' + w.accent + '">' + w.icon + '</span>';
+        var compactStat = '<span class="l">' + _catLabel(w.category) + '</span><span class="v" style="color:' + w.accent + '">' + w.icon + '</span>';
         return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-stat-row"><span class="l">' + _escHtml(w.label) + '</span><span class="v" style="color:' + w.accent + '">Mini</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _escHtml(_wLabel(w)) + '</span><span class="v" style="color:' + w.accent + '">' + _s('widget.gallery.pv.mini', 'Mini') + '</span></div>'
           + '<div class="wg-pv-stat-row">' + compactStat + '</div>'
-          + '<div class="wg-pv-desc" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-desc" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>';
       }
 
@@ -2708,19 +2717,19 @@
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' 22°C</div>'
           + '<div class="wg-pv-grid">'
-          + '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">12 km/h</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">5%</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">UV</span><span class="v">3</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Humidity</span><span class="v">45%</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.wind', 'Wind') + '</span><span class="v">12 km/h</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.rain', 'Rain') + '</span><span class="v">5%</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.uv', 'UV') + '</span><span class="v">3</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.humidity', 'Humidity') + '</span><span class="v">45%</span></div>'
           + '</div></div>';
       }
 
       if (w.category === 'gear' || w.id.indexOf('stats') >= 0 || w.id.indexOf('lifetime') >= 0) {
         return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-stat-row"><span class="l">Distance</span><span class="v" style="color:' + w.accent + '">1,247 km</span></div>'
-          + '<div class="wg-pv-stat-row"><span class="l">Elevation</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
-          + '<div class="wg-pv-stat-row"><span class="l">Trips</span><span class="v" style="color:' + w.accent + '">42</span></div>'
-          + '<div class="wg-pv-desc" style="margin-top:8px">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.distance', 'Distance') + '</span><span class="v" style="color:' + w.accent + '">1,247 km</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.elevation', 'Elevation') + '</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.trips', 'Trips') + '</span><span class="v" style="color:' + w.accent + '">42</span></div>'
+          + '<div class="wg-pv-desc" style="margin-top:8px">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>';
       }
 
@@ -2728,21 +2737,21 @@
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:60%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">60%</span></div>'
           + '<div class="wg-pv-grid" style="grid-template-columns:1fr 1fr">'
-          + '<div class="wg-pv-cell"><span class="k">Days</span><span class="v">3 / 5</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Gear</span><span class="v">12 kg</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.days', 'Days') + '</span><span class="v">3 / 5</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.gear', 'Gear') + '</span><span class="v">12 kg</span></div>'
           + '</div>'
-          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-desc">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>';
       }
 
       if (w.id.indexOf('inspiration') >= 0 || w.id.indexOf('discovery') >= 0) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
-          + '<span class="tag" style="color:' + w.accent + '">FEATURED</span>'
-          + '<span class="title">Create plan</span>'
-          + '<span class="sub">Curated trails &amp; seasonal ideas</span>'
+          + '<span class="tag" style="color:' + w.accent + '">' + _s('widget.gallery.pv.featured', 'FEATURED') + '</span>'
+          + '<span class="title">' + _s('widget.gallery.pv.createPlan', 'Create plan') + '</span>'
+          + '<span class="sub">' + _s('widget.gallery.pv.curatedSub', 'Curated trails &amp; seasonal ideas') + '</span>'
           + '</div>'
-          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-desc">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>';
       }
 
@@ -2752,17 +2761,17 @@
           + '<div class="slide" style="background:' + w.accent + '10;border:1px solid ' + w.accent + '22"><span style="font-size:20px">' + w.icon + '</span></div>'
           + '<div class="dots"><span class="dot active" style="background:' + w.accent + '"></span><span class="dot"></span><span class="dot"></span></div>'
           + '</div>'
-          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-desc">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>';
       }
 
       if (w.category === 'activity' || w.id.indexOf('history') >= 0 || w.id.indexOf('adventure') >= 0) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-activity">'
-          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">2d ago</span></div>'
-          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">5d ago</span></div>'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '2') + '</span></div>'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '5') + '</span></div>'
           + '</div>'
-          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-desc">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>';
       }
 
@@ -2773,7 +2782,7 @@
         + '<span class="line" style="width:90%"></span>'
         + '<span class="line" style="width:55%"></span>'
         + '</div>'
-        + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+        + '<div class="wg-pv-desc">' + _escHtml(_wDesc(w)) + '</div>'
         + '</div>';
     }
 
@@ -2783,63 +2792,63 @@
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' 22°C</div>'
           + '<div class="wg-pv-grid">'
-          + '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">12 km/h</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">5%</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">UV</span><span class="v">3</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Humidity</span><span class="v">45%</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.wind', 'Wind') + '</span><span class="v">12 km/h</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.rain', 'Rain') + '</span><span class="v">5%</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.uv', 'UV') + '</span><span class="v">3</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.humidity', 'Humidity') + '</span><span class="v">45%</span></div>'
           + '</div></div>';
       },
       'slot-stats': function (w) {
         return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-stat-row"><span class="l">Distance</span><span class="v" style="color:' + w.accent + '">1,247 km</span></div>'
-          + '<div class="wg-pv-stat-row"><span class="l">Elevation</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
-          + '<div class="wg-pv-stat-row"><span class="l">Trips</span><span class="v" style="color:' + w.accent + '">42</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.distance', 'Distance') + '</span><span class="v" style="color:' + w.accent + '">1,247 km</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.elevation', 'Elevation') + '</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.trips', 'Trips') + '</span><span class="v" style="color:' + w.accent + '">42</span></div>'
           + '</div>';
       },
       'slot-gear-checklist': function (w) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:66%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">8 / 12</span></div>'
-          + '<div class="wg-pv-desc" style="margin-top:6px">Base weight: 2.4 kg</div>'
+          + '<div class="wg-pv-desc" style="margin-top:6px">' + _s('widget.gallery.pv.baseWeight', 'Base weight') + ': 2.4 kg</div>'
           + '</div>';
       },
       'slot-gear-optimizer': function (w) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '20 0%,' + w.accent + '08 100%);border:1px solid ' + w.accent + '33">'
-          + '<div class="wg-pv-hero-stat"><span class="wg-pv-stat-num" style="color:' + w.accent + '">−1.2 kg</span><span class="wg-pv-stat-cap">going ultralight</span></div>'
+          + '<div class="wg-pv-hero-stat"><span class="wg-pv-stat-num" style="color:' + w.accent + '">−1.2 kg</span><span class="wg-pv-stat-cap">' + _s('widget.gallery.pv.goingUltralight', 'going ultralight') + '</span></div>'
           + '<div class="wg-pv-progress" style="margin-top:6px"><span class="bar" style="background:' + w.accent + '20"><i style="width:38%;background:' + w.accent + '"></i></span></div>'
-          + '<div class="wg-pv-desc" style="margin-top:4px">See savings vs. recommended picks.</div>'
+          + '<div class="wg-pv-desc" style="margin-top:4px">' + _s('widget.gallery.pv.savings', 'See savings vs. recommended picks.') + '</div>'
           + '</div></div>';
       },
       'slot-inspiration': function (w) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
-          + '<span class="tag" style="color:' + w.accent + '">FEATURED</span>'
-          + '<span class="title">Your next adventure</span>'
-          + '<span class="sub">Enable this widget to see personalized trail recommendations</span>'
+          + '<span class="tag" style="color:' + w.accent + '">' + _s('widget.gallery.pv.featured', 'FEATURED') + '</span>'
+          + '<span class="title">' + _s('widget.gallery.pv.nextAdventure', 'Your next adventure') + '</span>'
+          + '<span class="sub">' + _s('widget.gallery.pv.inspirationSub', 'Enable this widget to see personalized trail recommendations') + '</span>'
           + '</div></div>';
       },
       'slot-history': function (w) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-activity">'
-          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">2d ago</span></div>'
-          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">5d ago</span></div>'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '2') + '</span></div>'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '5') + '</span></div>'
           + '</div></div>';
       },
       'floating-weather-widget': function (w) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' 19°C</div>'
           + '<div class="wg-pv-grid">'
-          + '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">8 km/h</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">0%</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Sunrise</span><span class="v">06:12</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Sunset</span><span class="v">20:45</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.wind', 'Wind') + '</span><span class="v">8 km/h</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.rain', 'Rain') + '</span><span class="v">0%</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.sunrise', 'Sunrise') + '</span><span class="v">06:12</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">' + _s('widget.gallery.pv.sunset', 'Sunset') + '</span><span class="v">20:45</span></div>'
           + '</div></div>';
       },
       'floating-lifetime-metrics': function (w) {
         return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-stat-row"><span class="l">Total Distance</span><span class="v" style="color:' + w.accent + '">1,247 km</span></div>'
-          + '<div class="wg-pv-stat-row"><span class="l">Elevation Gain</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
-          + '<div class="wg-pv-stat-row"><span class="l">Trips</span><span class="v" style="color:' + w.accent + '">42</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.totalDistance', 'Total Distance') + '</span><span class="v" style="color:' + w.accent + '">1,247 km</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.elevationGain', 'Elevation Gain') + '</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.trips', 'Trips') + '</span><span class="v" style="color:' + w.accent + '">42</span></div>'
           + '</div>';
       },
       'sponsor-slideshow-widget': function (w) {

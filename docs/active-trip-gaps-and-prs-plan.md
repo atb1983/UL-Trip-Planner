@@ -4,7 +4,7 @@
 **Associated Source Files (canonical seams):**
 - `src/views/ActiveTripView.mjs` / `src/views/ActiveTripView.html` — orchestrator, step machine, hero/telemetry, step→slot maps, side-panel routing
 - `src/views/widgets/WidgetRegistry.mjs` / `src/views/widgets/WidgetCatalogue.mjs` / `src/views/widgets/BaseWidget.mjs` — mount/profile/meta + full-variant resolution
-- Canvas widgets: `ForecastWidget.mjs` (weather), `InsightsWidget.mjs`, `ScoreWidget.mjs`, `GearPackWidget.mjs` / `GearPackCore.mjs` / `GearPackRender.mjs` / `GearKit.mjs`, `HydrationWidget.mjs`, `TodayWidget.mjs`, `TimerWidget.mjs`, `MapWidget.mjs` / `ElevationProfileWidget.mjs`, `PitchWidget.mjs`, `JournalWidget.mjs`, `DebriefWidget.mjs`, `CelestialWidget.mjs`, `LunarPhaseWidget.mjs`, `MissionTipsWidget.mjs`, `TripHistoryWidget.mjs`
+- Canvas widgets: `ForecastWidget.mjs` (weather), `InsightsWidget.mjs`, `ScoreWidget.mjs`, `GearPackWidget.mjs` / `GearPackCore.mjs` / `GearPackRender.mjs` / `GearKit.mjs`, `HydrationWidget.mjs`, `TodayWidget.mjs`, `TimerWidget.mjs`, `MapWidget.mjs` / `ElevationProfileWidget.mjs`, `PitchWidget.mjs`, `JournalWidget.mjs`, `DebriefWidget.mjs`, `CelestialWidget.mjs`, `LunarPhaseWidget.mjs`, `TrailTipsWidget.mjs`, `TripHistoryWidget.mjs`
 - Full/companion variants: `ActiveTripFullWidget.mjs`, `JournalFullWidget.mjs`, `SummaryFullWidget.mjs`, `WeatherFullWidget.mjs`, `ForecastFullWidget.mjs`, `HydrationFullWidget.mjs`, `GearWeightWidget.mjs` / `GearCategoryWidget.mjs` (AT side-panel companions)
 - `proposal/active_trip_missing_widgets_mockup.html`
 

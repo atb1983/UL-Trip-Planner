@@ -1335,15 +1335,29 @@
     max-height: 52px !important;
   }
 
-  /* Keep the expanded rail a bounded grid item. Without an explicit
-     min/max-width contract, a fixed-position host control or a transient
-     intrinsic-width calculation can let the Preferences row paint across
-     the canvas and underneath that control. The width still comes from
-     Shell.html's single --shell-rail-w token (284px in labels mode). */
-  #shell.sidebar-labels #shell-rail {
-    width: var(--shell-rail-w, 284px) !important;
+  /* Keep the expanded rail a bounded grid item that exactly fills its
+     grid column. Without an explicit min/max-width contract, a
+     fixed-position host control or a transient intrinsic-width
+     calculation can let the Preferences row paint across the canvas and
+     underneath that control.
+
+     Width is `100%` of the grid area (the containing block of a grid
+     item), NOT var(--shell-rail-w): the labels token is
+     min(284px, max(0px, calc(100% - 56px))), and the percentage inside
+     it re-resolves against the rail's containing block — the grid area
+     is itself 284px wide, so calc(100% - 56px) = 228px wins and the
+     rail paints 56px narrower than its column, leaving a visible gap
+     between the sidebar and the canvas. `100%` tracks the column by
+     construction on every viewport width (284px desktop, clamped on
+     narrow/zoomed layouts) and keeps the rail bounded.
+
+     Scoped :not(.sidebar-auto-hide) so the fixed overlay (containing
+     block = viewport) keeps its var(--shell-rail-w) width from
+     Shell.html instead of becoming full-viewport. */
+  #shell.sidebar-labels:not(.sidebar-auto-hide) #shell-rail {
+    width: 100% !important;
     min-width: 0 !important;
-    max-width: var(--shell-rail-w, 284px) !important;
+    max-width: 100% !important;
     box-sizing: border-box !important;
   }
 

@@ -1,50 +1,87 @@
 /**
- * TipsFullWidget.mjs — Extended Travel Tips inspector panel.
- * Visual reskin with clean card layout.
+ * TipsFullWidget.mjs — Extended "Today's Tips" inspector panel.
+ * ============================================================
+ * Renders the SAME contextual tip pool as the dashboard widget
+ * (TipsWidget.mjs) — both consume tipsData.mjs so the tips never
+ * diverge between the collapsed widget and the expanded panel.
+ *
+ * The dashboard widget rotates one tip at a time; this panel lists every
+ * relevant tip at once as clean cards, with an optional deep-link button
+ * per tip (routed through the canonical globalOpenPreferencesModal seam).
+ *
+ * Mount contract:
+ *   window.mountTipsFull(slotEl, props)
+ *   window.unmountTipsFull(slotEl)
  */
 
   'use strict';
 
-  var TIPS = [
-    { icon: '🌍', title: 'Check Trail Conditions', desc: 'Verify trail status, snow levels, and recent reports before heading out.' },
-    { icon: '⛈️', title: 'Weather Briefing', desc: 'Check forecast for duration of trip, especially high-elevation conditions.' },
-    { icon: '📱', title: 'Share Itinerary', desc: 'Leave your trip plan with someone who can raise the alarm if you\'re overdue.' },
-    { icon: '🛡️', title: 'Pack Safety Gear', desc: 'First aid kit, emergency shelter, fire starter, and personal locator beacon.' },
-    { icon: '💧', title: 'Hydration Plan', desc: 'Carry enough water capacity and know your refill sources along the route.' },
-    { icon: '🎒', title: 'Ten Essentials', desc: 'Navigation, headlamp, sun protection, insulation, repair kit, fire, first aid, shelter, food, water.' },
-    { icon: '🔋', title: 'Battery Management', desc: 'Power bank for phone/GPS, spare batteries for headlamp and camera.' },
-    { icon: '🌿', title: 'Leave No Trace', desc: 'Pack out all trash, respect wildlife, camp on durable surfaces.' },
-  ];
+  import { resolveTipsContext, getRelevantTips, tipText, detectLocale } from './tipsData.mjs';
+
+  var FULL_CSS = ''
+    + '.tips-full-wrap{padding:16px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc)}'
+    + '.tips-full-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}'
+    + '.tips-full-head .tf-ic{font-size:20px}'
+    + '.tips-full-head .tf-title{font-family:Outfit,sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+    + '.tips-full-head .tf-sub{font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px}'
+    + '.tips-full-list{display:flex;flex-direction:column;gap:6px}'
+    + '.tips-full-card{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px}'
+    + '.tips-full-card .tf-emoji{font-size:18px;line-height:1;flex-shrink:0;margin-top:1px}'
+    + '.tips-full-card .tf-body{flex:1;min-width:0}'
+    + '.tips-full-card .tf-title{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;margin-bottom:2px}'
+    + '.tips-full-card .tf-text{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5}'
+    + '.tips-full-card .tf-action{display:inline-block;margin-top:6px;font-size:10px;font-weight:700;color:var(--accent,#7c9cff);cursor:pointer;background:none;border:none;padding:0;font-family:inherit}'
+    + '.tips-full-card .tf-action:hover{text-decoration:underline}';
 
   function mountTipsFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
+    var locale = props.locale || detectLocale();
+    var dict = (typeof window !== 'undefined' && window.i18nDict) ? window.i18nDict : null;
+    var ctx = resolveTipsContext();
+    var tips = getRelevantTips(ctx);
 
-    var html =
-      '<div style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
-        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
-          '<span style="font-size:20px;">💡</span>' +
-          '<div style="flex:1;min-width:0;">' +
-            '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Travel Tips & Safety</div>' +
-            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + TIPS.length + ' tips for safe hiking</div>' +
-          '</div>' +
-        '</div>' +
-        '<div style="display:flex;flex-direction:column;gap:6px;">';
+    var html = '<style>' + FULL_CSS + '</style>'
+      + '<div class="tips-full-wrap">'
+      +   '<div class="tips-full-head">'
+      +     '<span class="tf-ic" aria-hidden="true">💡</span>'
+      +     '<div>'
+      +       '<div class="tf-title">Today\'s Tips</div>'
+      +       '<div class="tf-sub">' + tips.length + ' tips for you</div>'
+      +     '</div>'
+      +   '</div>'
+      +   '<div class="tips-full-list">';
 
-    for (var i = 0; i < TIPS.length; i++) {
-      var t = TIPS[i];
-      html +=
-        '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
-          '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + t.icon + '</span>' +
-          '<div style="flex:1;min-width:0;">' +
-            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;margin-bottom:2px;">' + t.title + '</div>' +
-            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + t.desc + '</div>' +
-          '</div>' +
-        '</div>';
+    for (var i = 0; i < tips.length; i++) {
+      var tip = tips[i];
+      var txt = tipText(tip, locale, dict);
+      html += '<div class="tips-full-card">'
+        + '<span class="tf-emoji" aria-hidden="true">' + tip.emoji + '</span>'
+        + '<div class="tf-body">'
+        +   '<div class="tf-title">' + (txt.title || '') + '</div>'
+        +   '<div class="tf-text">' + (txt.body || '') + '</div>';
+      if (tip.actionLabel && tip.actionSection) {
+        html += '<button type="button" class="tf-action" data-tips-action="' + tip.actionSection + '">'
+          + (txt.action || tip.actionLabel) + '</button>';
+      }
+      html += '</div></div>';
     }
 
     html += '</div></div>';
     slotEl.innerHTML = html;
+
+    // Wire deep-link actions through the canonical preferences seam.
+    var buttons = slotEl.querySelectorAll('[data-tips-action]');
+    for (var b = 0; b < buttons.length; b++) {
+      buttons[b].addEventListener('click', function (e) {
+        var section = e.currentTarget.getAttribute('data-tips-action');
+        try {
+          if (typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal(section);
+          }
+        } catch (_) {}
+      });
+    }
   }
 
   function unmountTipsFull(slotEl) {
@@ -52,7 +89,6 @@
   }
 
   if (typeof window !== 'undefined') {
-    window.TipsFullTemplate = null;
     window.mountTipsFull = mountTipsFull;
     window.unmountTipsFull = unmountTipsFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {

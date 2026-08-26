@@ -161,7 +161,6 @@ function minimalI18n() {
     'widget.forecastFull.demoTitle': { en: 'Weather API key required for live data — showing demo data. Click to manage API keys', es: 'Se requiere la clave API del clima para datos en directo — mostrando datos de demo. Haz clic para gestionar las claves API' },
     'widget.forecast.status.live': { en: 'Live data', es: 'Datos en directo' },
     'widget.forecast.demo.badge': { en: 'Demo data', es: 'Datos de demo' },
-    'widget.forecast.demo.location': { en: 'Set a home location to unlock your local forecast.', es: 'Define una ubicación para desbloquear tu pronóstico local.' },
     'widget.forecast.demo.apiKey': { en: 'Add an OpenWeather API key to unlock live forecasts.', es: 'Añade una clave de OpenWeather para desbloquear los pronósticos en directo.' },
     'widget.forecast.demo.action.location': { en: 'Set location', es: 'Definir ubicación' },
     'widget.forecast.demo.action.apiKey': { en: 'Add API key', es: 'Añadir clave API' },
@@ -237,37 +236,53 @@ async function runTests() {
     t.assert(/data-forecast-demo/.test(source), 'demo state is marked on the slot');
     t.assert(/Demo data/.test(source), 'demo state has an explicit label');
     t.assert(/computeStatus\('weather'\)/.test(source), 'key status uses the centralized availability seam');
-    t.assert(source.includes('.fc-demo-action{display:inline-flex;'), 'demo action uses inline-flex instead of stretching');
-    t.assert(source.includes('flex:0 0 auto;width:auto;'), 'demo action does not grow to the full notice width');
-    t.assert(source.includes('min-height:44px;'), 'demo action preserves the 44px touch target');
-    t.assert(source.includes('.fc-demo-copy{flex-basis:calc(100% - 34px)}'), 'narrow notices reserve room for the icon while wrapping');
+    t.assert(source.indexOf('fc-demo-notice') === -1, 'inline fc-demo-notice banner removed (badge owns the demo flow)');
+    t.assert(source.indexOf('fc-demo-action') === -1, 'inline demo notice action button removed');
   });
 
   await tester.group('missing location renders useful demo forecast and routes to location setup', (t) => {
     const calls = [];
-    const context = buildSandbox({ calls });
+    const demoDialog = {
+      open: function (opts) { calls.push({ type: 'demo-dialog', opts: opts }); },
+      openApiKeyConfig: function (key) { calls.push({ type: 'apikey-config', key: key }); },
+    };
+    const context = buildSandbox({ calls, demoDataDialog: demoDialog });
     vm.runInContext(stripEsm(source), context.sandbox);
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot);
     t.assert(slot.getAttribute('data-forecast-demo') === 'location', 'marks the missing-location demo state');
-    t.assert(slot._innerHTML.includes('fc-demo-notice'), 'renders demo explanation');
-    t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Demo data', 'shows the demo badge');
-    t.assert(slot.querySelector('[data-bind="fc-demo-notice"]').hidden === false, 'location notice is visible');
-    t.assert(slot.querySelector('[data-bind="fc-demo-text"]').textContent === 'Set a home location to unlock your local forecast.', 'location notice explains the next step');
+    t.assert(slot._innerHTML.indexOf('fc-demo-notice') === -1, 'no inline demo notice (badge owns the demo flow)');
+    const badge = slot.querySelector('[data-bind="fc-meta"]');
+    t.assert(badge.textContent === 'Demo data', 'shows the demo badge');
+    t.assert(badge.getAttribute('role') === 'button', 'location badge is the demo entry point (role=button)');
+    t.assert(badge.getAttribute('tabindex') === '0', 'location badge is keyboard-reachable');
+    t.assert(badge.getAttribute('aria-label') === 'Demo data — set location',
+      'location badge has the set-location aria label (got "' + badge.getAttribute('aria-label') + '")');
     t.assert(slot.querySelector('[data-bind="fc-high-0"]').textContent === '22°', 'renders deterministic demo values');
+    // Badge tap → the shared demo dialog explaining the missing home base,
+    // with a Set location action (canonical demo-badge behaviour).
+    calls.length = 0;
+    slot.dispatchClick(badge);
+    const locDialog = calls.find((call) => call.type === 'demo-dialog');
+    t.assert(locDialog, 'badge tap opens the shared demo dialog');
+    t.assert(locDialog && locDialog.opts && locDialog.opts.titleFallback === 'Demo forecast — set your home base',
+      'location dialog explains the missing home base');
+    t.assert(locDialog && typeof locDialog.opts.customAction === 'function',
+      'location dialog carries a Set location action');
+    calls.length = 0;
+    if (locDialog) locDialog.opts.customAction();
+    t.assert(calls.some((call) => call.type === 'panel' && call.id === 'set-location'),
+      'Set location action opens the Set Location right panel');
+    t.assert(!calls.some((call) => call.type === 'toast'),
+      'Set location action from the dialog does not double-toast (dialog already explains)');
     // Card background tap → the FULL panel (demo dialog stays badge-only).
+    calls.length = 0;
     const target = { closest() { return null; } };
     slot.dispatchClick(target);
     t.assert(calls.some((call) => call.type === 'full-panel' && call.name === 'Forecast'),
       'card background tap opens the full Forecast panel');
     t.assert(!calls.some((call) => call.type === 'panel' && call.id === 'set-location'),
       'card background tap does not hijack to Set Location (full panel owns the state)');
-    // The notice action button keeps its explicit setup flow.
-    calls.length = 0;
-    const actionButton = { closest() { return { classList: { contains: (cls) => cls === 'fc-demo-action' } }; } };
-    slot.dispatchClick(actionButton);
-    t.assert(calls.some((call) => call.type === 'toast' && call.level === 'warning'), 'notice action explains missing location with a warning toast');
-    t.assert(calls.some((call) => call.type === 'panel' && call.id === 'set-location'), 'notice action button opens Set Location');
   });
 
   await tester.group('missing API key renders demo forecast and routes to API-key setup', (t) => {
@@ -289,8 +304,6 @@ async function runTests() {
     t.assert(badge.textContent === 'Demo data', 'badge reads Demo data when the weather key is missing');
     t.assert(badge.getAttribute('role') === 'button', 'badge is the demo entry point (role=button)');
     t.assert(badge.getAttribute('tabindex') === '0', 'badge is keyboard-reachable');
-    t.assert(slot.querySelector('[data-bind="fc-demo-notice"]').hidden === true,
-      'no inline demo banner for the API-key state');
     slot.dispatchClick(badge);
     t.assert(calls.some((call) => call.type === 'demo-dialog' && call.opts && call.opts.providerKey === 'openweather'),
       'badge tap opens the shared demo dialog focused on OpenWeather');
@@ -665,7 +678,7 @@ async function runTests() {
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot);
     t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Datos de demo', 'Spanish demo label is rendered');
-    t.assert(slot.querySelector('[data-bind="fc-demo-action"]').textContent === 'Definir ubicación', 'Spanish setup action is rendered');
+    t.assert(slot._innerHTML.indexOf('fc-demo-notice') === -1, 'Spanish demo state has no inline notice');
   });
 
   await tester.group('trend chart toggle hides/shows + persists; hero temp theme-graded', (t) => {

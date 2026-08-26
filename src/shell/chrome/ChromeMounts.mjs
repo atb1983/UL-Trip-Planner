@@ -346,6 +346,21 @@ function _openWeatherApiKeyConfig() {
  * Rebuilding the CTA innerHTML wipes the live spans, so the live restore
  * branch re-creates the standard pill chrome before filling sun times.
  */
+// Dev-only gate for the topbar mock weather scenario selector (user
+// request 2026-08): the select is a developer/testing surface, so it must
+// never appear for regular accounts. Uses the canonical dev gate
+// (window.globalIsUserDeveloper — same source as the DEV pill, env API
+// keys, and the error overlay), falling back to the identity cache.
+function _isDevUser() {
+  try {
+    if (typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) return true;
+  } catch (_) { /* best-effort */ }
+  try {
+    return !!(window.__userIdentity && window.__userIdentity.isDeveloper);
+  } catch (_) { /* best-effort */ }
+  return false;
+}
+
 function _renderTopbarWeatherState(container) {
   if (!container) return;
   var weatherPill = container.querySelector('#topbar-weather');
@@ -368,9 +383,20 @@ function _renderTopbarWeatherState(container) {
   weatherPill.removeAttribute('aria-hidden');
   weatherPill.removeAttribute('tabindex');
   if (mockSelect) {
-    mockSelect.classList.remove('weather-plugin-disabled');
-    mockSelect.hidden = false;
-    mockSelect.removeAttribute('aria-hidden');
+    // DEV-only surface (user request 2026-08): regular accounts never see
+    // the mock weather scenario selector, even with the weather plugin on.
+    // The base rule is `display:inline-flex !important`, which beats the
+    // hidden attribute — so the hidden state reuses the
+    // `.weather-plugin-disabled` class (the only authoritative display:none).
+    if (_isDevUser()) {
+      mockSelect.classList.remove('weather-plugin-disabled');
+      mockSelect.hidden = false;
+      mockSelect.removeAttribute('aria-hidden');
+    } else {
+      mockSelect.classList.add('weather-plugin-disabled');
+      mockSelect.hidden = true;
+      mockSelect.setAttribute('aria-hidden', 'true');
+    }
   }
   var home = _resolveHomeCoords();
   var hasLoc = home && typeof home.lat === 'number' && typeof home.lon === 'number';
@@ -380,7 +406,7 @@ function _renderTopbarWeatherState(container) {
     weatherPill.classList.remove('w-unset-key', 'w-live');
     if (weatherPill.getAttribute('data-w-state') !== 'loc') {
       weatherPill.setAttribute('data-w-state', 'loc');
-      weatherPill.innerHTML = '<span aria-hidden="true">' + window.UL_ICONS.pin + '</span><span>Set home base location</span>';
+      weatherPill.innerHTML = '<span aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sun) || '☀️') + '</span><span>Set home base location</span>';
     }
     weatherPill.title = 'Set your home base to see sunrise, sunset and weather';
     weatherPill.setAttribute('aria-label', 'Set your home base');
@@ -1462,6 +1488,13 @@ function globalMountTopbar(container) {
             const maybePromise = window.globalUpdateUserInfo();
             Promise.resolve(maybePromise).then(function () {
               try { _renderTopbarUserPill(userPillEl, _resolveUserIdentity()); } catch (_) {}
+              // Re-evaluate the weather state once identity resolves so the
+              // DEV-only mock scenario selector appears for dev accounts
+              // that mounted before /api/auth/check populated the cache.
+              try {
+                var _tpElDev = document.getElementById('shell-topbar');
+                if (_tpElDev && typeof _renderTopbarWeatherState === 'function') _renderTopbarWeatherState(_tpElDev);
+              } catch (_) { /* best-effort */ }
             }).catch(function () { /* best-effort */ });
           } catch (_) { /* best-effort */ }
         }
@@ -2421,10 +2454,12 @@ function globalMountKeyboardShortcuts() {
       if (_topbarEl && typeof _renderTopbarWeatherState === 'function') _renderTopbarWeatherState(_topbarEl);
     } catch (_) { /* best-effort */ }
     // Keep the mock scenario selector in sync with the weather plugin toggle.
+    // DEV-only (user request 2026-08): the select only appears for developer
+    // accounts — regular accounts stay hidden regardless of the plugin.
     try {
       var _mockSel = document.getElementById('topbar-mock-select');
       if (_mockSel) {
-        if (weatherOn) {
+        if (weatherOn && _isDevUser()) {
           _mockSel.classList.remove('weather-plugin-disabled');
           _mockSel.hidden = false;
           _mockSel.removeAttribute('aria-hidden');

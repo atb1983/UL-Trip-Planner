@@ -1051,8 +1051,14 @@ function _runDashboardAdvisorAction(rule, slotEl, props) {
         window.globalShowPanel('activetrip');
       }
     } else if (rule === 'no_home_location') {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('location');
-      else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Location');
+      // Canonical home-base entry point: mount the set-location panel in the
+      // right inspector (registered as 'set-location' — the old 'location'
+      // id was unregistered and silently did nothing).
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('set-location'); } catch (_) {}
+      } else if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('set-location');
+      }
     } else if (rule === 'gear_closet_empty') {
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearCloset');
     } else if (rule === 'favourites_empty') {
@@ -1338,8 +1344,11 @@ function _runReadinessAction(key) {
   if (typeof window === 'undefined') return;
   try {
     if (key === 'home') {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('location');
-      else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Location');
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('set-location'); } catch (_) {}
+      } else if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('set-location');
+      }
     } else if (key === 'gear') {
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearCloset');
       else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gearcloset');

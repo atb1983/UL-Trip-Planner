@@ -1130,14 +1130,15 @@ async function runTests() {
 
       // Verify profile contents. Returning/active are derived from
       // WIDGET_FOCUS_MAP; the welcome profile is the no-trips product
-      // default: exactly Forecast → NearEvents → Tips, in that order.
+      // default: Forecast → Inspiration → Tips → NearEvents (My Notes lives
+      // in "Everything else", not Focus).
       var welcome = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-welcome');
       var returning = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-returning');
       var active = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-active');
 
-      t.assert(Array.isArray(welcome) && welcome.length === 5 &&
-        welcome[0] === 'Forecast' && welcome[1] === 'Inspiration' && welcome[2] === 'Tips' && welcome[3] === 'Notes' && welcome[4] === 'NearEvents',
-        'at-dashboard-welcome is exactly [Forecast, Inspiration, Tips, Notes, NearEvents] in order (got ' + JSON.stringify(welcome) + ')');
+      t.assert(Array.isArray(welcome) && welcome.length === 4 &&
+        welcome[0] === 'Forecast' && welcome[1] === 'Inspiration' && welcome[2] === 'Tips' && welcome[3] === 'NearEvents',
+        'at-dashboard-welcome is exactly [Forecast, Inspiration, Tips, NearEvents] in order (got ' + JSON.stringify(welcome) + ')');
       t.assert(Array.isArray(returning) && returning.length > 0,
         'at-dashboard-returning has ' + (returning ? returning.length : 0) + ' widgets');
       t.assert(Array.isArray(active) && active.length > 0,
@@ -1147,6 +1148,10 @@ async function runTests() {
         'at-dashboard-welcome excludes TripDialer (no-trips product default)');
       t.assert(welcome.indexOf('DashboardMap') === -1,
         'at-dashboard-welcome excludes DashboardMap (no-trips product default)');
+      t.assert(welcome.indexOf('Notes') === -1,
+        'at-dashboard-welcome excludes Notes (My Notes lives in Everything else)');
+      t.assert(returning.indexOf('Notes') === -1,
+        'at-dashboard-returning excludes Notes (My Notes lives in Everything else)');
 
       // 'returning' widgets mapped to returning profile.
       t.assert(returning.indexOf('Forecast') !== -1,
@@ -1189,15 +1194,15 @@ async function runTests() {
 
   // Group 10b — Default widget state (user spec): Focus-section widgets
   // render EXPANDED, "Everything else" widgets render COLLAPSED (mini),
-  // except Sponsor and Support which always start expanded. Persisted
+  // except Support which always starts expanded. Persisted
   // td_widget_state entries override this per-widget.
-  await tester.group('default widget state: Focus expanded, Everything else mini, Sponsor/Support expanded', (t) => {
+  await tester.group('default widget state: Focus expanded, Everything else mini, Support expanded', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     try {
       const fn = sb.sandbox.window._defaultWidgetState;
       t.assert(typeof fn === 'function', '_defaultWidgetState exposed on window');
-      t.assert(fn('Sponsor', false) === undefined, 'Sponsor stays expanded (no mini default)');
+      t.assert(fn('Sponsor', false) === 'mini', 'Sponsor (Everything else) defaults to mini now');
       t.assert(fn('Support', false) === undefined, 'Support stays expanded (no mini default)');
       t.assert(fn('Forecast', true) === undefined, 'Forecast (Focus) defaults to expanded');
       t.assert(fn('NearEvents', true) === undefined, 'NearEvents (Focus) defaults to expanded');

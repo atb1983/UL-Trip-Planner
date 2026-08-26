@@ -27,7 +27,7 @@ The product already uses "Gear Closet" in the widget, panel, onboarding, and use
 
 | Location | Term Used | Context |
 |---|---|---|
-| `js/i18n-dict.mjs:115` | "Fill Your Gear Closet" | Onboarding wizard |
+| `js/i18n-dict.mjs` | "Creating Your Starter Gear" (wizard step 2, 2026-08: the welcome dialog now generates a starter Gear Closet instead of offering import options) | Onboarding wizard |
 | `js/i18n-dict.mjs:421` | "Gear Closet" | Widget title |
 | `js/i18n-dict.mjs:501` | "add gear in the Gear Closet" | Empty state |
 | `js/i18n-dict.mjs:950` | "Gear Closet 2" | Panel title |

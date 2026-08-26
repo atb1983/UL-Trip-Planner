@@ -301,6 +301,56 @@
     box-shadow: 0 0 6px rgba(16, 185, 129, 0.35);
   }
 
+  /* ── Language switcher (EN/ES) — user request ────────────────────── */
+  .ob-locale-switcher {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    margin: 0 0 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .ob-locale-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 34px;
+    padding: 5px 12px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #94a3b8;
+    font: 800 11px/1 Inter, system-ui, sans-serif;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .ob-locale-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f8fafc;
+  }
+
+  .ob-locale-btn:focus-visible {
+    outline: 2px solid rgba(6, 182, 212, 0.9);
+    outline-offset: 2px;
+  }
+
+  .ob-locale-btn.active {
+    background: rgba(6, 182, 212, 0.16);
+    color: #06b6d4;
+  }
+
+  /* ── Welcome robot logo (brand asset) ─────────────────────────── */
+  .ob-robot-logo {
+    display: block;
+    width: 128px;
+    height: 128px;
+    margin: 0 auto 14px;
+    object-fit: contain;
+  }
+
   /* ── Wizard step headings ─────────────────────────────────────────── */
   .ob-step-heading {
     font-family: 'Outfit', sans-serif;
@@ -506,7 +556,7 @@
    * the app already has.
    *
    * Stable modal ids (PR-N11 §2 convention + FirstRun-specific naming):
-   *   - smc-onboarding-welcome         (showImportSampleDataDialog — 4-step wizard)
+   *   - smc-onboarding-welcome         (showImportSampleDataDialog — 2-step wizard)
    *   - smc-onboarding-welcome-back    (showWelcomeBackDialog — single-screen)
    *
    * Include order (Dialog.html):
@@ -518,9 +568,10 @@
    *   - showImportSampleDataDialog()          (called by handleFirstRun)
    *   - showWelcomeBackDialog()               (called by handleFirstRun)
    *   - window.globalSetPresetMode(mode)      (highlight Basic/Pro card, render wizard options)
-   *   - window.globalHandleGearClosetChoice(choice) (step-3 → step-4 picker)
-   *   - window.globalImportSampleData(onProgress)   (CSV: clothing + sleep)
-   *   - window.globalImportMasterGearSample(onProgress) (CSV: atb1983's Pack)
+   *   - window.globalGenerateSampleGear()     (generic starter Gear Closet — GearKit catalog)
+   *   - window.globalGenerateSampleGearRows() (2D seed rows for the same closet)
+   *   - window.globalImportSampleGear(onProgress) (generate + seed + cache, returns item count)
+   *   - window.globalImportSampleData(onProgress)   (rule systems — ImportDialog only)
    *   - window.globalTogglePresetDetails(event, mode) (expand/collapse tier details)
    *
    * Cleanup: the original src/onboarding/Onboarding_Handler duplicated `let selectedPreset = 'basic'`
@@ -538,7 +589,10 @@
    // ─── Module-level state ────────────────────────────────────────────────
    // Single selectedPreset — both dialogs read/write this through globalSetPresetMode.
     let selectedPreset = 'basic';
-    let wizardMaxStep = 4; // Both tiers: preset → import → gear closet → success
+    // 2-step flow (user request 2026-08): preset → generate starter gear.
+    // The old 4-step import wizard (sample CSV / Pack Wizard / empty-closet
+    // choices) is gone — the welcome dialog no longer imports data.
+    let wizardMaxStep = 2;
 
    // ─── Preset card highlight + (optional) options render ───────────────
    // Unified window.globalSetPresetMode that powers BOTH the welcome-back
@@ -604,8 +658,8 @@
           handleStartImport();
         });
       } else {
-        // Phase — Pro: run the full import flow, including the Gear Closet
-        // step, so users can import the gear optimizer + master gear library.
+        // Both presets generate the same starter Gear Closet from the
+        // canonical GearKit catalog; the Pro CTA just keeps the gold tint.
         optionsContainer.innerHTML = `
           <div class="preset-options-panel">
             <p><span data-i18n="onboarding.welcome.pro.options.desc">Both Basic and Pro load the same default gear optimizer rules and starter gear. Pro unlocks advanced plugins: Celestial, Lunar, Pack Wizard, Map, and Gear Inventory.</span></p>
@@ -980,14 +1034,18 @@
   };
 
   // ─── Step switcher + success-message builder ──────────────────────────
-  // Hoisted to module level so globalSetPresetMode + globalHandleGearClosetChoice
-  // can call showStep without a closure reference.
+  // Hoisted to module level so globalSetPresetMode can call showStep
+  // without a closure reference.
   function showStep(stepNumber) {
-    document.getElementById('first-run-step-1').classList.add('hidden');
-    document.getElementById('first-run-step-2').classList.add('hidden');
-    document.getElementById('first-run-step-3').classList.add('hidden');
-    document.getElementById('first-run-step-4').classList.add('hidden');
-    document.getElementById(`first-run-step-${stepNumber}`).classList.remove('hidden');
+    // Hide every step in the current flow, then reveal the requested one.
+    // Loops over wizardMaxStep so a flow reduction (2 steps) never
+    // references a step container that no longer exists.
+    for (let i = 1; i <= wizardMaxStep; i++) {
+      const stepEl = document.getElementById('first-run-step-' + i);
+      if (stepEl) stepEl.classList.add('hidden');
+    }
+    const target = document.getElementById('first-run-step-' + stepNumber);
+    if (target) target.classList.remove('hidden');
 
     const indicator = document.getElementById('ob-step-indicator');
     if (indicator) {
@@ -1002,114 +1060,134 @@
     }
   }
 
-  // Builds the success step's body for the current state. Master gear is
-  // omitted from the count when the user opted for "Start Empty" or
-  // "Import from Pack Wizard / CSV" so the summary reflects what was
-  // actually loaded.
-  function buildFirstRunSuccessMessage(clothingCount, sleepCount, masterCount, opts) {
-    const lines = ['Successfully configured workspace and imported:'];
-    if (clothingCount) lines.push(`• <b>${clothingCount}</b> Clothing & Activities rules`);
-    if (sleepCount) lines.push(`• <b>${sleepCount}</b> Sleep recommendations`);
-    if (masterCount) lines.push(`• <b>${masterCount}</b> Gear Inventory items`);
-    let html = lines.join('<br>');
-    if (opts && opts.hint) html += `<br><span style="color: #5dade2; font-size: 12px; font-weight: 600;">${opts.hint}</span>`;
-    return html;
+  // ─── Language switcher (EN/ES) — user request ────────────────────────
+  // A compact toggle inside the welcome dialogs. Switching persists
+  // `td_locale` (+ the server preference), re-walks the document via the
+  // canonical globalReapplyI18n seam, and re-translates the shared-modal
+  // title (set at mount, not a data-i18n node).
+  function _obGetCurrentLocale() {
+    try { return localStorage.getItem('td_locale') === 'es' ? 'es' : 'en'; } catch (_) { return 'en'; }
   }
 
-  // Toggle the expandable details panel for a preset card.
-  function toggleDetails(card, detailsId) {
-    const details = document.getElementById(detailsId);
-    const toggle = card.querySelector('.preset-card-details-toggle');
-    if (!details || !toggle) return;
-    const isExpanded = details.classList.contains('expanded');
-    if (isExpanded) {
-      details.classList.remove('expanded');
-      toggle.classList.remove('expanded');
-      toggle.querySelector('span:last-child').textContent = 'See details';
-      toggle.setAttribute('aria-expanded', 'false');
-    } else {
-      details.classList.add('expanded');
-      toggle.classList.add('expanded');
-      toggle.querySelector('span:last-child').textContent = 'Hide details';
-      toggle.setAttribute('aria-expanded', 'true');
-    }
+  function _obLocaleSwitcherHtml() {
+    const current = _obGetCurrentLocale();
+    const enActive = current === 'en';
+    const esActive = current === 'es';
+    return `
+    <div class="ob-locale-switcher" role="group" data-i18n-aria-label="onboarding.welcome.locale.aria" aria-label="Language">
+      <button type="button" class="ob-locale-btn${enActive ? ' active' : ''}" data-ob-locale="en" aria-pressed="${enActive ? 'true' : 'false'}">🇬🇧 English</button>
+      <button type="button" class="ob-locale-btn${esActive ? ' active' : ''}" data-ob-locale="es" aria-pressed="${esActive ? 'true' : 'false'}">🇪🇸 Español</button>
+    </div>
+  `;
   }
 
-  // ─── Gear closet step (3 → 4) ─────────────────────────────────────────
-  // Hoisted to window so the inline onclick strings on the gear-closet
-  // cards can find it via window.globalHandleGearClosetChoice. Reads the
-  // rule-system counts stashed on step-4's dataset by handleStartImport.
-  window.globalHandleGearClosetChoice = async function (choice) {
-    const optionsContainer = document.getElementById('gear-options-container');
-    const progressContainer = document.getElementById('gear-progress-container');
-    const progressMsg = document.getElementById('gear-progress-msg');
-    const progressBar = document.getElementById('gear-progress-bar');
-    const step4 = document.getElementById('first-run-step-4');
-    const clothingCount = parseInt((step4 && step4.dataset.clothingCount) || '0', 10);
-    const sleepCount = parseInt((step4 && step4.dataset.sleepCount) || '0', 10);
-
-    // Lock the cards: disable hover/click so a double-tap doesn't fire two
-    // import RPCs. We don't `disabled` the divs (no such attribute on divs)
-    // so we just hide the container.
-    if (optionsContainer) optionsContainer.classList.add('hidden');
-
-    let masterCount = 0;
-    let hint = null;
-
-    if (choice === 'sample') {
-      if (progressContainer) progressContainer.classList.remove('hidden');
+  function _obApplyLocale(next, overlay) {
+    const prev = _obGetCurrentLocale();
+    if (next === prev) return;
+    try { localStorage.setItem('td_locale', next); } catch (_) {}
+    try {
+      fetch('/api/auth/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: { td_locale: next } })
+      }).catch(() => {});
+    } catch (_) {}
+    // Re-walk the whole document so every data-i18n node flips locale.
+    if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
+    // Re-translate the shared-modal title (mount-time _t, not a data-i18n
+    // node — the walker would skip it).
+    if (overlay && typeof overlay.querySelector === 'function') {
       try {
-        masterCount = await window.globalImportMasterGearSample((percent, msg) => {
-          if (progressBar) progressBar.style.width = percent + '%';
-          if (progressMsg) progressMsg.innerText = msg;
-        });
-      } catch (e) {
-        console.error('> [FIRST_RUN] Master gear import failed:', e);
-        masterCount = 0;
-        hint = 'Sample gear import failed. You can try again from Settings → All Gear Manager.';
-      }
-      if (progressContainer) progressContainer.classList.add('hidden');
-    } else if (choice === 'import') {
-      // Defer the actual import to the existing onboarding import dialog.
-      // The "OK, Let's Go!" handler picks this up and opens the dialog
-      // after the welcome overlay is removed, so no extra hint is needed
-      // on the success step (the dialog speaks for itself).
-      window._firstRunOpenImportDialog = true;
-    } else if (choice === 'empty') {
-      // No import, no hint. The success step just lists the two rule systems.
+        const titleKey = (overlay.id === 'smc-onboarding-welcome')
+          ? 'onboarding.welcome.modalTitle.fresh'
+          : 'onboarding.welcome.modalTitle.welcomeBack';
+        const titleEl = overlay.querySelector('.smc-title');
+        if (titleEl) titleEl.textContent = _t(titleKey, titleEl.textContent || '');
+        const cardEl = overlay.querySelector('.shared-modal-card');
+        if (cardEl) cardEl.setAttribute('aria-label', _t(titleKey, cardEl.getAttribute('aria-label') || ''));
+      } catch (_) { /* best-effort */ }
     }
+    // Update the switcher's own active state + aria-pressed.
+    try {
+      document.querySelectorAll('[data-ob-locale]').forEach(btn => {
+        const id = btn.getAttribute('data-ob-locale');
+        btn.classList.toggle('active', id === next);
+        if (btn.setAttribute) btn.setAttribute('aria-pressed', id === next ? 'true' : 'false');
+      });
+    } catch (_) {}
+    // Toast confirmation (canonical pattern — same key as Preferences).
+    try {
+      if (typeof globalShowToast === 'function') {
+        const t = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
+        globalShowToast(
+          t(next === 'es' ? 'preferences.language.switchedToEs' : 'preferences.language.switchedToEn',
+            next === 'es' ? 'Idioma cambiado a Español.' : 'Language changed to English.'),
+          'success'
+        );
+      }
+    } catch (_) {}
+  }
 
-    const successMsg = document.getElementById('first-run-success-msg');
-    if (successMsg) successMsg.innerHTML = buildFirstRunSuccessMessage(clothingCount, sleepCount, masterCount, { hint });
-    showStep(4);
-  };
+  function _obWireLocaleSwitcher(overlay) {
+    if (!overlay || typeof overlay.querySelectorAll !== 'function') return;
+    overlay.querySelectorAll('[data-ob-locale]').forEach(btn => {
+      if (btn.__obLocaleWired) return;
+      btn.__obLocaleWired = true;
+      btn.addEventListener('click', () => _obApplyLocale(btn.getAttribute('data-ob-locale'), overlay));
+    });
+  }
 
+  // Builds the success step's body for the generated starter gear. Returns
+  // { text, count }: `text` is the English fallback (count baked in, plus an
+  // optional failure hint), `count` is the number the i18n walker
+  // interpolates into the `{count}` placeholder on #first-run-success-msg.
+  function buildFirstRunSuccessMessage(itemCount, opts) {
+    const count = Math.max(0, parseInt(itemCount, 10) || 0);
+    let text = 'Your workspace is ready with ' + count + ' starter gear items covering all activities and temperatures.';
+    if (opts && opts.hint) text += ' ' + opts.hint;
+    return { text: text, count: count };
+  }
+
+  // ─── Step 2: generate starter gear (user request 2026-08) ─────────────
+  // Fired by the Continue button on step 1. Both presets apply their
+  // preference flags, then GENERATE a generic starter Gear Closet from the
+  // canonical GearKit catalog (covers every activity × temperature band),
+  // seed it, and surface the imported item count on the success step.
+  // Import options (sample CSV / Pack Wizard / empty) are gone — the
+  // welcome dialog no longer offers manual or automatic data import.
   async function handleStartImport() {
     globalThis._Logger?.info(`> [FIRST_RUN] Starting setup for preset: ${selectedPreset}`);
     applySelectedPreset();
-    showStep(3);
-  }
+    showStep(2);
 
-  // ─── Quick setup for Pro preset (skip import) ─────────────────────────
-  // When the user taps Continue on the Pro preset, we skip the CSV import
-  // flow entirely (no Clothing & Activities, no Sleep, no Gear
-  // Closet step). Just apply the preset flags and jump straight to the
-  // success step. The gear onboarding is deferred to the Suggestions
-  // floating widget on the dashboard post-setup.
-  function handleProQuickSetup() {
-    globalThis._Logger?.info('> [FIRST_RUN] Quick setup for Pro preset (no import).');
-    applySelectedPreset();
+    const progressWrap = document.getElementById('first-run-progress-wrap');
+    const successWrap = document.getElementById('first-run-success-wrap');
+    const progressMsg = document.getElementById('first-run-progress-msg');
+    const progressBar = document.getElementById('first-run-progress-bar');
+    const successMsg = document.getElementById('first-run-success-msg');
+    const failHint = document.getElementById('first-run-import-fail-hint');
+    if (progressWrap) progressWrap.classList.remove('hidden');
+    if (successWrap) successWrap.classList.add('hidden');
 
-    // Set a zero-count success message so the user knows everything worked
-    // but no data was imported.
-    var successMsg = document.getElementById('first-run-success-msg');
-    if (successMsg) {
-      successMsg.innerHTML = 'Pro workspace configured with all advanced plugins enabled. ' +
-        'No gear data was imported. You can add items manually from the ' +
-        '<b>Gear Closet</b> or import sample data anytime from the ' +
-        '<b>Suggestions</b> widget on your dashboard.';
+    let count = 0;
+    try {
+      count = await window.globalImportSampleGear((percent, msg) => {
+        if (progressBar) progressBar.style.width = percent + '%';
+        if (progressMsg) progressMsg.innerText = msg;
+      });
+    } catch (e) {
+      console.error('> [FIRST_RUN] Sample gear generation failed:', e);
+      count = 0;
     }
-    showStep(4);
+
+    if (progressWrap) progressWrap.classList.add('hidden');
+    if (successWrap) successWrap.classList.remove('hidden');
+    if (successMsg) {
+      successMsg.textContent = buildFirstRunSuccessMessage(count).text;
+      successMsg.dataset.count = String(count);
+    }
+    if (failHint) failHint.classList.toggle('hidden', count > 0);
+    if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
   }
 
   // ─── Welcome BACK dialog (single-screen for users with existing data) ───
@@ -1117,6 +1195,10 @@
     globalThis._Logger?.info("> [FIRST_RUN] Data exists, showing welcome back dialog.");
 
     const dialogInnerHTML = `
+    ${_obLocaleSwitcherHtml()}
+
+    <img class="ob-robot-logo" src="assets/welcome full robot.svg" alt="" aria-hidden="true" draggable="false">
+
     <p class="ob-welcome-subtitle" data-i18n="onboarding.welcomeBack.subtitle">Great to see you again. Choose your workspace preset before we launch.</p>
 
     <div class="welcome-preset-cards-row">
@@ -1130,7 +1212,7 @@
   `;
 
     // ── Modal path: open the welcome-back dialog as a shared-modal overlay. ──
-    globalShowSharedModal({
+    const overlay = globalShowSharedModal({
       id: 'smc-onboarding-welcome-back',
       icon: '👋',
       // Phase 53d: pre-translate modal title at call site (shared-modal
@@ -1142,6 +1224,10 @@
       title: _t('onboarding.welcome.modalTitle.welcomeBack', 'WELCOME BACK'),
       bodyHtml: dialogInnerHTML
     });
+
+    // Language switcher (user request): wire the EN/ES toggle inside the
+    // dialog body.
+    _obWireLocaleSwitcher(overlay);
 
     // Phase 53d: re-walk the modal body IMMEDIATELY after mount so the
     // subtitle + Basic/Pro card titles + descriptions render in Spanish
@@ -1183,6 +1269,13 @@
   function showImportSampleDataDialog() {
     globalThis._Logger?.info("> [FIRST_RUN] Starting first run setup flow.");
 
+    // USER REQUEST (2026-08): brand-new users get sample hiking notes in
+    // the My Notes widget. Seeded here (at wizard display) so the notes
+    // exist for the whole onboarding flow; the helper never clobbers
+    // existing notes and is a no-op for returning users (the gate above
+    // already skipped them, but the guard is cheap).
+    try { globalSeedSampleNotes(); } catch (_) { /* non-fatal */ }
+
     // Phase 53d: username greeting for fresh accounts.
     const identity = (typeof window.__userIdentity === 'object' && window.__userIdentity)
       ? window.__userIdentity
@@ -1199,10 +1292,14 @@
       return html;
     };
 
-    // All 4 steps live inside ONE bodyHtml — showStep() toggles `.hidden`
-    // on each step div, no re-mount needed. The OK button on step 4 navigates
+    // Both steps live inside ONE bodyHtml — showStep() toggles `.hidden`
+    // on each step div, no re-mount needed. The OK button on step 2 navigates
     // back to the dashboard (inline) or closes the modal (legacy).
     const dialogInnerHTML = `
+    ${_obLocaleSwitcherHtml()}
+
+    <img class="ob-robot-logo" src="assets/welcome full robot.svg" alt="" aria-hidden="true" draggable="false">
+
     <div id="ob-step-indicator" class="ob-step-indicator" aria-hidden="true">
       ${_buildStepIndicator(wizardMaxStep, 1)}
     </div>
@@ -1220,74 +1317,29 @@
     </div>
 
     <div id="first-run-step-2" class="hidden">
-      <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">📥</div>
-      <h2 class="ob-step-heading" data-i18n="onboarding.welcome.importing.title">Configuring Workspace</h2>
-      <p id="first-run-progress-msg" class="ob-progress-text" data-i18n="onboarding.welcome.importing.initial">Initializing...</p>
-      <div class="ob-progress">
-        <div id="first-run-progress-bar" class="ob-progress-bar" style="width: 0%;"></div>
-      </div>
-    </div>
-
-    <div id="first-run-step-3" class="hidden">
-      <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎒</div>
-      <h2 class="ob-step-heading" data-i18n="onboarding.welcome.gearCloset.title">Fill Your Gear Closet</h2>
-      <p class="ob-step-subtitle" data-i18n="onboarding.welcome.gearCloset.subtitle">
-        Choose starter gear for your closet or import your existing pack.
-      </p>
-
-      <div id="gear-options-container" class="ob-gear-choices">
-        <button type="button" class="ob-gear-card ob-gear-recommended"
-          onclick="window.globalHandleGearClosetChoice('sample')"
-          aria-label="Use sample data">
-          <div class="ob-gear-title">
-            <span aria-hidden="true">📥</span>
-            <span data-i18n="onboarding.welcome.gearCloset.sample.title">Use Sample Data</span>
-            <span class="ob-gear-badge" data-i18n="onboarding.welcome.gearCloset.recommended">RECOMMENDED</span>
-          </div>
-          <div class="ob-gear-desc" data-i18n="onboarding.welcome.gearCloset.sample.desc">Import atb1983's curated ultralight pack (~200 items). Perfect for getting started right away.</div>
-        </button>
-
-        <button type="button" class="ob-gear-card"
-          onclick="window.globalHandleGearClosetChoice('import')"
-          aria-label="Import from Pack Wizard or CSV">
-          <div class="ob-gear-title">
-            <span aria-hidden="true">📄</span>
-            <span data-i18n="onboarding.welcome.gearCloset.import.title">Import from Pack Wizard / CSV</span>
-          </div>
-          <div class="ob-gear-desc" data-i18n="onboarding.welcome.gearCloset.import.desc">Opens the file picker so you can drop in a PackWizard.com CSV/JSON, or your own gear list, right now.</div>
-        </button>
-
-        <button type="button" class="ob-gear-card"
-          onclick="window.globalHandleGearClosetChoice('empty')"
-          aria-label="Start with empty closet">
-          <div class="ob-gear-title">
-            <span aria-hidden="true">✨</span>
-            <span data-i18n="onboarding.welcome.gearCloset.empty.title">Start Empty</span>
-          </div>
-          <div class="ob-gear-desc" data-i18n="onboarding.welcome.gearCloset.empty.desc">Begin with an empty closet. You can add items manually or import later.</div>
-        </button>
-      </div>
-
-      <div id="gear-progress-container" class="hidden" style="margin-top: 16px;">
-        <p id="gear-progress-msg" class="ob-progress-text" data-i18n="onboarding.welcome.gearLoading">Loading gear…</p>
+      <div id="first-run-progress-wrap">
+        <img class="ob-robot-logo" src="assets/welcome full robot.svg" alt="" aria-hidden="true" draggable="false">
+        <h2 class="ob-step-heading" data-i18n="onboarding.welcome.generating.title">Creating Your Starter Gear</h2>
+        <p id="first-run-progress-msg" class="ob-progress-text" data-i18n="onboarding.welcome.generating.initial">Generating sample gear…</p>
         <div class="ob-progress">
-          <div id="gear-progress-bar" class="ob-progress-bar" style="width: 0%;"></div>
+          <div id="first-run-progress-bar" class="ob-progress-bar" style="width: 0%;"></div>
         </div>
       </div>
-    </div>
 
-    <div id="first-run-step-4" class="hidden">
-      <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎉</div>
-      <h2 class="ob-success-title" data-i18n="onboarding.welcome.success.title">You're all set!</h2>
-      <p id="first-run-success-msg" class="ob-success-body"></p>
-      <button id="first-run-ok-btn" class="preset-cta-primary preset-cta-primary-basic" data-i18n="onboarding.welcome.success.ok">
-        OK, Let's Go!
-      </button>
+      <div id="first-run-success-wrap" class="hidden">
+        <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎉</div>
+        <h2 class="ob-success-title" data-i18n="onboarding.welcome.success.title">You're all set!</h2>
+        <p id="first-run-success-msg" class="ob-success-body" data-i18n="onboarding.welcome.success.imported" data-count="0">Your workspace is ready with 0 starter gear items covering all activities and temperatures.</p>
+        <p id="first-run-import-fail-hint" class="hidden ob-hint" data-i18n="onboarding.welcome.generating.failed">Sample gear could not be created. You can add items anytime from Settings → All Gear Manager.</p>
+        <button id="first-run-ok-btn" class="preset-cta-primary preset-cta-primary-basic" data-i18n="onboarding.welcome.success.ok">
+          OK, Let's Go!
+        </button>
+      </div>
     </div>
   `;
 
     // ── Modal path: open the 4-step wizard as a shared-modal overlay. ──
-    globalShowSharedModal({
+    const overlay = globalShowSharedModal({
       id: 'smc-onboarding-welcome',
       icon: '🚀',
       // Phase 53d: pre-translate modal title at call site (see the matching
@@ -1295,6 +1347,10 @@
       title: _t('onboarding.welcome.modalTitle.fresh', 'WELCOME TO TRIP DIALED APP'),
       bodyHtml: dialogInnerHTML
     });
+
+    // Language switcher (user request): wire the EN/ES toggle inside the
+    // dialog body.
+    _obWireLocaleSwitcher(overlay);
 
     // Phase 53d: re-walk the modal body IMMEDIATELY after mount so the
     // step-1 content (subtitle + Basic/Pro cards + the EMPTY options
@@ -1334,23 +1390,195 @@
           window.globalShowToast('Welcome to Trip Dialed, Scout! Your workspace is ready. 🎒', 'success', 5000);
         }, 600);
       }
-      // If the user picked "Import from Pack Wizard / CSV" on the gear
-      // closet step, open the onboarding import dialog so they can
-      // immediately drop in their CSV. The dialog is best-effort — if the
-      // helper isn't loaded (older static copies) we silently skip.
-      if (window._firstRunOpenImportDialog) {
-        window._firstRunOpenImportDialog = false;
-        if (typeof window.globalOpenOnboardingImportDialog === 'function') {
-          window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
-        }
-      }
     });
   }
 
-  // ─── CSV sample-data import helpers ────────────────────────────────────
+  // ─── Sample My Notes seeding (user request 2026-08) ────────────────────
+  // Brand-new users get a few hiking-related sample notes in the My Notes
+  // base widget so it isn't an empty slate right after onboarding. Notes are
+  // USER data — this only writes when the list is empty/absent, never
+  // clobbers, and every seeded note is editable/deletable by the user. Note
+  // shape mirrors NotesWidget.mjs: { id, emoji, text, done, createdAt,
+  // priority }. Persistence uses the same canonical TripDialedStorage
+  // adapter (namespaced tripdialed.storage.v1.td_notes) with the legacy
+  // flat-key fallback, and fires notes:changed so mounted widgets refresh.
+  const SAMPLE_HIKING_NOTES = [
+    { id: 'sample-note-essentials', emoji: '📌', text: 'Pack the hiking essentials: map, headlamp, first-aid kit, extra layers and a whistle.', priority: 'high' },
+    { id: 'sample-note-weather', emoji: '⚠️', text: 'Check the trailhead weather before you go — afternoon storms are common in the high country.', priority: 'high' },
+    { id: 'sample-note-water', emoji: '💧', text: 'Plan water refills: filter from streams every 5–8 km along the ridge.', priority: 'medium' },
+    { id: 'sample-note-weight', emoji: '🎒', text: 'Weigh your pack after packing — aim for a base weight under 4.5 kg.', priority: 'low' }
+  ];
+  function globalSeedSampleNotes() {
+    try {
+      if (typeof window === 'undefined') return;
+      var existing = [];
+      if (window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
+        var v = window.TripDialedStorage.get('td_notes', []);
+        if (Array.isArray(v)) existing = v;
+      }
+      if (existing.length === 0 && window.localStorage) {
+        var raw = window.localStorage.getItem('td_notes');
+        if (raw) {
+          try {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) existing = parsed;
+          } catch (_) { /* malformed — treat as empty */ }
+        }
+      }
+      if (existing.length > 0) return; // never clobber user notes
+      var now = new Date().toISOString();
+      var notes = SAMPLE_HIKING_NOTES.map(function (n) {
+        return { id: n.id, emoji: n.emoji, text: n.text, done: false, createdAt: now, priority: n.priority };
+      });
+      if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
+        window.TripDialedStorage.set('td_notes', notes, { migrate: true });
+      } else if (window.localStorage) {
+        window.localStorage.setItem('td_notes', JSON.stringify(notes));
+      }
+      if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        try { window.dispatchEvent(new CustomEvent('notes:changed', { detail: { notes: notes } })); } catch (_) {}
+      }
+      globalThis._Logger?.info('> [FIRST_RUN] Seeded sample hiking notes into My Notes.');
+    } catch (_) { /* private mode / quota — non-fatal */ }
+  }
+  window.globalSeedSampleNotes = globalSeedSampleNotes;
+
+  // ─── Starter-gear generator + importer (user request 2026-08) ─────────
+  // The welcome dialog no longer imports any CSV (atb1983's Pack.csv and the
+  // Pack Wizard / empty-closet choices are gone). Instead it GENERATES a
+  // generic starter Gear Closet from the CANONICAL GearKit SUGGEST catalog
+  // (src/services/GearKit.mjs) + GearTaxonomy (src/services/GearTaxonomy.mjs):
+  // every SUGGEST entry already encodes the expert layer × temperature-band ×
+  // activity coverage (all 8 GearKit TEMPS bands, the 4 canonical activities
+  // for Clothing, every band for Sleep, 'any' for the kit categories), so the
+  // generated closet is complete by construction — no hand-rolled parallel
+  // catalog, no CSV. The same generator backs the AllGear Manager "Import
+  // sample gear" button (gearClosetData.mjs / gearImporter.js) and the
+  // ImportDialog defaults path.
+
+  // Layer → canonical subcategory name (reverse of GearKit.layerFor), keyed
+  // to the GearTaxonomy sub lists so stored subcategory tokens render in the
+  // closet/optimizer exactly like hand-entered items.
+  const SAMPLE_GEAR_SUBCATS = {
+    Clothing: { active: 'Active Layer', bottom: 'Bottoms', shoes: 'Shoes', socks: 'Socks', acc: 'Accessories', gloves: 'Gloves', shell: 'Shell', static: 'Camp Layer' },
+    Sleep: { pad: 'Pad', bag: 'Bag', top: 'Top', bottom: 'Bottoms', acc: 'Accessories' },
+    Shelter: { tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy', ground: 'Groundsheet', foot: 'Footprint', stakes: 'Stakes' },
+    'Cook & Hydration': { stove: 'Stove', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food' },
+    Essentials: { nav: 'Navigation', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection' },
+    Companion: { dog: 'Dog Gear', 'dog-sleep': 'Dog Sleep' },
+    Other: {}
+  };
+
+  // Builds the generic sample Gear Closet: one item per SUGGEST catalog entry,
+  // rated for its catalog temperature bands + activities. Returns the item
+  // OBJECT list (the shape GearDataImporter.cacheData + importGearItemsBulk
+  // consume). Guarded: returns [] when the canonical vocabularies are not
+  // loaded (early boot / test harness) — callers then no-op or surface an
+  // error instead of seeding an empty closet.
+  function globalGenerateSampleGear() {
+    const kit = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
+    const tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+    if (!kit || !kit.SUGGEST || !tax) return [];
+    const items = [];
+    const tempTokens = kit.TEMP_TOKEN_BY_KEY || {};
+    Object.keys(kit.SUGGEST).forEach(function (catKey) {
+      const storageCat = tax.storageId(catKey);
+      const subs = SAMPLE_GEAR_SUBCATS[catKey] || {};
+      (kit.SUGGEST[catKey] || []).forEach(function (entry) {
+        const subName = subs[entry.layer] || '';
+        const bestForTemp = (Array.isArray(entry.temp) ? entry.temp : ['any'])
+          .map(function (k) { return tempTokens[k] || k; })
+          .join(';');
+        const bestForActivity = (Array.isArray(entry.act) ? entry.act : ['any']).join(';');
+        const weightGrams = parseInt(String(entry.wt == null ? '' : entry.wt).replace(/[^0-9.]/g, ''), 10) || 0;
+        items.push({
+          name: entry.name,
+          category: storageCat,
+          subcategory: subName ? [storageCat + '>' + subName] : [],
+          weight: weightGrams,
+          unit: 'g',
+          bestForTemp: bestForTemp,
+          bestForActivity: bestForActivity,
+          brand: '',
+          description: '',
+          imageUrl: '',
+          price: '',
+          url: '',
+          quantity: 1,
+          markedAsWeightType: 0,
+          tags: ['sample']
+        });
+      });
+    });
+    return items;
+  }
+  window.globalGenerateSampleGear = globalGenerateSampleGear;
+
+  // 2D rows form (header row + data rows) for seedCategoryServer — mirrors
+  // the canonical Master Gear header order (MASTER_GEAR_HEADERS in
+  // server/rpc/gear-items.js) so the sheets mirror keeps aligned columns.
+  function globalGenerateSampleGearRows() {
+    const headers = ['brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle',
+      'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url',
+      'bestForTemp', 'bestForActivity', 'weight', 'tags', 'subcategory'];
+    const items = globalGenerateSampleGear();
+    const rows = items.map(function (it) {
+      return [
+        it.brand, it.category, it.description, it.imageUrl, it.name, '', '',
+        String(it.markedAsWeightType), it.price, String(it.quantity), it.unit, it.url,
+        it.bestForTemp, it.bestForActivity, String(it.weight), it.tags.join(';'),
+        it.subcategory.join(';')
+      ];
+    });
+    return [headers].concat(rows);
+  }
+  window.globalGenerateSampleGearRows = globalGenerateSampleGearRows;
+
   /**
-   * Initializes sample configuration.
+   * Generates + seeds the starter Gear Closet (server seed, local cache, and
+   * the gear_items bulk mirror — the same write sequence the old CSV import
+   * used). Returns the number of items imported.
    */
+  async function globalImportSampleGear(onProgress) {
+    if (typeof window.GearDataImporter === 'undefined') {
+      throw new Error("GearDataImporter not loaded on client");
+    }
+    const reportProgress = (percent, msg) => {
+      if (typeof globalUpdateLoader === 'function') {
+        const outerPercent = Math.round(45 + percent * 0.4);
+        globalUpdateLoader(outerPercent, 'Creating sample gear', msg);
+      }
+      if (typeof onProgress === 'function') {
+        onProgress(percent, msg);
+      }
+    };
+
+    reportProgress(10, "Generating starter gear...");
+    await new Promise(r => setTimeout(r, 200));
+
+    const items = globalGenerateSampleGear();
+    const seedRows = globalGenerateSampleGearRows();
+    if (!items.length || !seedRows || seedRows.length < 2) {
+      throw new Error('Sample gear catalog is unavailable. Reload and try again.');
+    }
+
+    reportProgress(50, "Saving gear to your workspace...");
+    await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
+    await window.GearDataImporter.cacheData('Master Gear', items);
+    window.API.rpc('importGearItemsBulk', items).catch(function() {});
+    await new Promise(r => setTimeout(r, 200));
+    // Phase 6a §10.5 — defensive write (see Storage.mjs).
+    Storage?.importState?.markSampleLoaded?.();
+
+    reportProgress(100, "Starter gear ready!");
+    return items.length;
+  }
+  window.globalImportSampleGear = globalImportSampleGear;
+
+  // ─── Rule-system sample import (Clothing + Sleep) ─────────────────────
+  // Used by the ImportDialog "Load default data" (non-gear) path only — NOT
+  // part of the welcome flow. Imports the hardcoded rule systems; closet
+  // items now come from globalImportSampleGear above.
   async function globalImportSampleData(onProgress) {
     reportProgress(80, "Caching Sleep...");
     await window.GearDataImporter.cacheData('Sleep', sleepData);
@@ -1358,11 +1586,6 @@
     window.API.rpc('importGearItemsBulk', sleepData).catch(function() {});
     await new Promise(r => setTimeout(r, 400));
 
-    // Master gear (atb1983's Pack) is intentionally NOT imported here. The
-    // welcome flow shows a dedicated "Gear Closet" step (#first-run-step-3)
-    // that lets the user opt in to the curated pack, import from Pack Wizard /
-    // CSV, or start with an empty closet. Other callers that need the legacy
-    // "all three" behavior should chain globalImportMasterGearSample().
     reportProgress(100, "Core rules ready!");
     // Phase 6a §10.5 — defensive write (see Storage.mjs).
     Storage?.importState?.markSampleLoaded?.();
@@ -1373,57 +1596,6 @@
     };
   }
   window.globalImportSampleData = globalImportSampleData;
-
-  /**
-   * Imports the curated atb1983's Pack.csv as the user's "Master Gear" library.
-   * Split out of globalImportSampleData so the welcome dialog can defer the
-   * master-gear step behind an explicit user choice on the new "Gear Closet"
-   * step. Mirrors the same fetch → parse → cacheData → seedCategoryServer
-   * pattern used for the clothing and sleep imports so the result is
-   * indistinguishable from a single combined import.
-   */
-  async function globalImportMasterGearSample(onProgress) {
-    if (typeof window.GearDataImporter === 'undefined') {
-      throw new Error("GearDataImporter not loaded on client");
-    }
-    const reportProgress = (percent, msg) => {
-      if (typeof globalUpdateLoader === 'function') {
-        const outerPercent = Math.round(45 + percent * 0.4);
-        globalUpdateLoader(outerPercent, 'Importing default systems', msg);
-      }
-      if (typeof onProgress === 'function') {
-        onProgress(percent, msg);
-      }
-    };
-
-    reportProgress(10, "Loading atb1983's Master Gear Pack...");
-    await new Promise(r => setTimeout(r, 400));
-
-    const masterCsvText = await fetch("/fixtures/atb1983%27s%20Pack.csv").then(res => {
-      if (!res.ok) throw new Error("Failed to fetch master gear CSV");
-      return res.text();
-    });
-    const masterData = window.GearDataImporter.parseCSV(masterCsvText);
-    const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
-    const prepareDefaultGearRows = window.globalPrepareDefaultGearRows;
-    const safeMasterData = typeof prepareDefaultGearRows === 'function'
-      ? prepareDefaultGearRows(masterData)
-      : null;
-    const seedRows = typeof prepareDefaultGearRows === 'function'
-      ? prepareDefaultGearRows(master2D)
-      : null;
-    if (!safeMasterData || !seedRows) throw new Error('Default gear sanitizer is unavailable. Reload and try again.');
-
-    reportProgress(60, "Caching Master Gear Pack...");
-    await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
-    await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
-    window.API.rpc('importGearItemsBulk', masterData).catch(function() {});
-    await new Promise(r => setTimeout(r, 400));
-
-    reportProgress(100, "Master Gear Pack ready!");
-    return masterData.length;
-  }
-  window.globalImportMasterGearSample = globalImportMasterGearSample;
 
   // ─── Explicit window attaches for cross-file call chain ───────────────
   // Classic-script hoisting already puts function declarations at the top
@@ -1438,7 +1610,7 @@
   window.showWelcomeBackDialog = showWelcomeBackDialog;
 
   // ─── Welcome-active guard ──────────────────────────────────────────
-  // The 4-step wizard sets this flag so (a) NavigationController doesn't
+  // The 2-step wizard sets this flag so (a) NavigationController doesn't
   // reset the step during boot hydration, (b) DashboardView's inline mount
   // doesn't double-show the wizard, and (c) handleFirstRun's modal fallback
   // skips when the inline wizard is already up. The flag is READ as

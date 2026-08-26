@@ -8,8 +8,8 @@ const {
   resolvePublicFixturePath,
 } = require('./public-fixtures');
 
-assert.equal(PUBLIC_FIXTURE_FILES.size, 3);
-assert.equal(decodeFixtureFilename("atb1983%27s%20Pack.csv"), "atb1983's Pack.csv");
+assert.equal(PUBLIC_FIXTURE_FILES.size, 2);
+assert.equal(decodeFixtureFilename('UL%20Hiking%20System%20-%20Sleep%20System.csv'), 'UL Hiking System - Sleep System.csv');
 assert.equal(decodeFixtureFilename('%E0%A4%A'), null);
 
 const fixturesRoot = '/project/fixtures';
@@ -52,9 +52,9 @@ const handler = createPublicFixtureHandler({
 });
 
 const validResponse = makeResponse();
-handler({ params: { filename: 'atb1983%27s%20Pack.csv' } }, validResponse);
+handler({ params: { filename: 'UL%20Hiking%20System%20-%20Clothing%20%26%20Activities.csv' } }, validResponse);
 assert.equal(validResponse.statusCode, 200);
-assert.equal(validResponse.filePath, `${fixturesRoot}/atb1983's Pack.csv`);
+assert.equal(validResponse.filePath, `${fixturesRoot}/UL Hiking System - Clothing & Activities.csv`);
 
 const privateResponse = makeResponse();
 handler({ params: { filename: 'gear-optimizer-engine.json5' } }, privateResponse);

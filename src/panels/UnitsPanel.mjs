@@ -9,22 +9,39 @@
  * NO `import` statements — GAS include-pipeline requirement.
  */
 
+function _t(key, fallback) {
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    return window.globalT(key) || fallback || key;
+  }
+  return fallback || key;
+}
+
 var UNIT_PRESETS = [
   {
     id: 'g',
+    labelKey: 'preferences.units.metric.label',
     label: 'Metric',
+    detailKey: 'preferences.units.metric.detail',
     detail: 'Celsius · kilometres · grams',
+    summaryKey: 'preferences.units.metric.summary',
     summary: '°C · km · g',
     icon: '🌍'
   },
   {
     id: 'oz',
+    labelKey: 'preferences.units.imperial.label',
     label: 'Imperial',
+    detailKey: 'preferences.units.imperial.detail',
     detail: 'Fahrenheit · miles · ounces',
+    summaryKey: 'preferences.units.imperial.summary',
     summary: '°F · mi · oz',
     icon: '🧭'
   }
 ];
+
+function _unitLabel(preset) { return _t(preset.labelKey, preset.label); }
+function _unitDetail(preset) { return _t(preset.detailKey, preset.detail); }
+function _unitSummary(preset) { return _t(preset.summaryKey, preset.summary); }
 
 function _unitsGetCurrent() {
   try {
@@ -69,13 +86,12 @@ function _unitsBuildHtml() {
     var active = preset.id === current;
     return ''
       + '<button type="button" class="units-option" data-unit-option="' + preset.id + '"'
-      + ' aria-pressed="' + (active ? 'true' : 'false') + '">'
-      +   '<span class="units-option-icon" aria-hidden="true">' + preset.icon + '</span>'
+      + ' aria-pressed="' + (active ? 'true' : 'false') + '">'      + '<span class="units-option-icon" aria-hidden="true">' + preset.icon + '</span>'
       +   '<span class="units-option-copy">'
-      +     '<span class="units-option-label">' + preset.label + '</span>'
-      +     '<span class="units-option-detail">' + preset.detail + '</span>'
+      +     '<span class="units-option-label">' + _unitLabel(preset) + '</span>'
+      +     '<span class="units-option-detail">' + _unitDetail(preset) + '</span>'
       +   '</span>'
-      +   '<span class="units-option-summary">' + preset.summary + '</span>'
+      +   '<span class="units-option-summary">' + _unitSummary(preset) + '</span>'
       +   (active ? '<span class="units-option-check" aria-hidden="true">✓</span>' : '')
       + '</button>';
   }).join('');
@@ -85,9 +101,9 @@ function _unitsBuildHtml() {
 
   return ''
     + '<div class="units-panel">'
-    +   '<div class="units-intro">Choose the measurement system used across trip planning, weather, maps, and gear.</div>'
-    +   '<div class="units-current" data-units-current aria-live="polite">Current system: <strong>' + currentPreset.label + '</strong> <span>· ' + currentPreset.summary + '</span></div>'
-    +   '<div class="units-list" role="group" aria-label="Standard Units">' + options + '</div>'
+    +   '<div class="units-intro">' + _t('preferences.units.intro', 'Choose the measurement system used across trip planning, weather, maps, and gear.') + '</div>'
+    +   '<div class="units-current" data-units-current aria-live="polite">' + _t('preferences.units.current', 'Current system:') + ' <strong>' + _unitLabel(currentPreset) + '</strong> <span>· ' + _unitSummary(currentPreset) + '</span></div>'
+    +   '<div class="units-list" role="group" aria-label="' + _t('preferences.units.listAria', 'Standard Units') + '">' + options + '</div>'
     + '</div>';
 }
 
@@ -119,11 +135,11 @@ function unitsPanelMount(slotEl) {
         return preset.id === unit ? preset : found;
       }, UNIT_PRESETS[0]);
       if (current) {
-        current.innerHTML = 'Current system: <strong>' + selected.label + '</strong> <span>· ' + selected.summary + '</span>';
+        current.innerHTML = _t('preferences.units.current', 'Current system:') + ' <strong>' + _unitLabel(selected) + '</strong> <span>· ' + _unitSummary(selected) + '</span>';
       }
 
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Units set to ' + selected.label, 'success');
+        window.globalShowToast(_t('preferences.units.toast', 'Units set to {name}').replace('{name}', _unitLabel(selected)), 'success');
       }
     });
   });

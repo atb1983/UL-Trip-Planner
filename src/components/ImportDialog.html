@@ -1000,21 +1000,19 @@
               activeOptions.onComplete({ category: 'Master Gear', count: 0, source: 'default' });
             }
           } else {
-            // Fallback fetch. CSVs live in <project>/fixtures/, served at /fixtures/ via
-            // express.static in server/server.js. Keep this path in lockstep with the
-            // server-side csvDir in the DriveApp mock and src/onboarding/Onboarding_Handler.html's fetches.
-            const res = await fetch("/fixtures/atb1983%27s%20Pack.csv");
-            const text = await res.text();
-            const parsed2D = parseSimpleCSV(text);
-            const seedRows = typeof window.globalPrepareDefaultGearRows === 'function'
-              ? window.globalPrepareDefaultGearRows(parsed2D)
-              : null;
-            if (!seedRows) throw new Error('Default gear sanitizer is unavailable. Reload and try again.');
-            await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
-            if (typeof window.GearDataImporter !== 'undefined') {
-              const parsedData = window.GearDataImporter.parseCSV(text);
-              await window.GearDataImporter.cacheData('Master Gear', parsedData);
+            // Fallback: generate the sample Gear Closet from the canonical
+            // GearKit catalog (defined in src/onboarding/Onboarding_Welcome.html
+            // in the main page). In an iframe host the parent window owns the
+            // generator — resolve through the parent chain like the other
+            // cross-frame helpers. The old /fixtures/atb1983's Pack.csv fetch
+            // is gone (user request 2026-08).
+            const genImport = window.globalImportSampleGear
+              || (window.parent && window.parent.globalImportSampleGear)
+              || (window.top && window.top.globalImportSampleGear);
+            if (typeof genImport !== 'function') {
+              throw new Error('Sample gear generator is unavailable. Reload and try again.');
             }
+            await genImport();
             if (typeof activeOptions.onComplete === 'function') {
               activeOptions.onComplete({ category: 'Master Gear', count: 0, source: 'default' });
             }

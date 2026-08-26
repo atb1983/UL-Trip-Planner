@@ -520,12 +520,13 @@ export default defineConfig({
         path.resolve(projectRoot, 'src/utils/Config.mjs'),
         path.resolve(projectRoot, 'src/utils/Theme.mjs'),
         path.resolve(projectRoot, 'public/js'),
-        // Phase 144 PR-N: serve the entire fixtures/ directory in dev so
-        // globalImportDefaultGear's fetch('/fixtures/atb1983%27s%20Pack.csv')
-        // succeeds at http://127.0.0.1:3000. Same public exposure profile as
-        // server/server.js:92 `app.use('/fixtures', express.static(...))`;
-        // dev/prod parity. Any future addition of files under fixtures/
-        // must be reviewed under the assumption that they are publicly readable.
+        // Phase 144 PR-N: serve the fixtures/ directory in dev, mirroring
+        // server/bootstrap/middleware.mjs's bounded /fixtures/:filename route
+        // (public-fixtures allowlist) for dev/prod parity. The old sample-gear
+        // CSV fetch is gone (user request 2026-08 — sample gear is generated
+        // client-side), but the rule-system CSVs + JSON5 SOTs remain public
+        // fixtures. Any future addition of files under fixtures/ must be
+        // reviewed under the assumption that they are publicly readable.
         path.resolve(projectRoot, 'fixtures')
       ]
     }

@@ -187,6 +187,21 @@ const mockLocalStorage = (() => {
     _all() { return { ...store }; },
   };
 })();
+// Separate store for sessionStorage — performAuthAction() calls
+// sessionStorage.clear() on auth success; sharing the localStorage mock
+// would wipe local user state mid-flow (the real browser keeps them apart).
+const mockSessionStorage = (() => {
+  const store = {};
+  return {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+    setItem(k, v) { store[k] = String(v); },
+    removeItem(k) { delete store[k]; },
+    clear() { Object.keys(store).forEach((k) => delete store[k]); },
+    get length() { return Object.keys(store).length; },
+    key(i) { return Object.keys(store)[i] || null; },
+    _all() { return { ...store }; },
+  };
+})();
 
 const fetchCalls = [];
 const mockFetch = (url, init) => {
@@ -212,6 +227,7 @@ const sandbox = {
   document: mockDocument,
   window: mockWindow,
   localStorage: mockLocalStorage,
+  sessionStorage: mockSessionStorage,
   fetch: mockFetch,
   URLSearchParams,
   DOMException,
@@ -219,6 +235,7 @@ const sandbox = {
 };
 sandbox.window.document = mockDocument;
 sandbox.window.localStorage = mockLocalStorage;
+sandbox.window.sessionStorage = mockSessionStorage;
 sandbox.window.fetch = mockFetch;
 sandbox.window.URLSearchParams = URLSearchParams;
 
@@ -235,7 +252,8 @@ const exportBridge =
   '\n;globalThis.setAuthButtonLoading = setAuthButtonLoading;\n' +
   '\n;globalThis.togglePassword = togglePassword;\n' +
   '\n;globalThis.switchTab = switchTab;\n' +
-  '\n;globalThis.activeTurnstileToken = activeTurnstileToken;\n';
+  '\n;globalThis.activeTurnstileToken = activeTurnstileToken;\n' +
+  '\n;globalThis.performAuthAction = performAuthAction;\n';
 
 vm.createContext(sandbox);
 try {
@@ -249,6 +267,7 @@ try {
 const {
   tOr, i18n, escapeHtml, clearLocalStoragePreservingLocale,
   setAuthButtonLoading, togglePassword, switchTab,
+  performAuthAction,
 } = sandbox;
 
 if (typeof escapeHtml !== 'function') {
@@ -449,7 +468,61 @@ async function runTests() {
       'error-message is hidden on tab swap (clears stale submit error)');
   });
 
-  // ── 9. i18n.apply — attr-bridge correctness ────────────────────
+  // ── 9b. performAuthAction — register clears stale welcome flags ─
+  // USER REQUEST (2026-08): deleting a user from MongoDB then re-registering
+  // the same email (cookies never cleared) must re-show the welcome wizard.
+  // The per-email completion key written by the PREVIOUS account survives the
+  // owned-key wipe, so registration must clear it explicitly — the new
+  // account has not completed onboarding. Login must NOT clear it (a
+  // returning user keeps their completion state).
+  await tester.group('performAuthAction — register resets welcome-seen flags (re-registration fix)', async (t) => {
+    const email = 'rereg@example.com';
+    const perEmailKey = 'has_seen_welcome_message_' + email;
+    const originalFetch = sandbox.fetch;
+    const authOkResponse = () => ({ ok: true, status: 200, json: () => Promise.resolve({ success: true, user: {} }) });
+
+    try {
+      // ── Register success (auto-login path — the real server flow) ──
+      sandbox.fetch = () => Promise.resolve(authOkResponse());
+      mockLocalStorage.clear();
+      mockLocalStorage.setItem(perEmailKey, 'true');
+      mockLocalStorage.setItem('has_seen_welcome_message', 'true');
+      mockLocalStorage.setItem('td_signed_in_once', 'true');
+      await performAuthAction('/api/auth/register', { email, username: 'rereg', password: 'x' }, 'failed');
+      t.assert(mockLocalStorage.getItem(perEmailKey) === null,
+        'register success removes the stale per-email welcome key (re-registration after Mongo deletion)');
+      t.assert(mockLocalStorage.getItem('has_seen_welcome_message') === null,
+        'register success removes the flat welcome key');
+      t.assert(mockLocalStorage.getItem('td_signed_in_once') === 'true',
+        'td_signed_in_once is preserved across the reset (welcome auth gate keeps working)');
+
+      // ── Login success must NOT clear the flags ──
+      sandbox.fetch = () => Promise.resolve(authOkResponse());
+      mockLocalStorage.clear();
+      mockLocalStorage.setItem(perEmailKey, 'true');
+      mockLocalStorage.setItem('has_seen_welcome_message', 'true');
+      await performAuthAction('/api/auth/login', { email, password: 'x' }, 'failed');
+      const afterLogin = mockLocalStorage.getItem(perEmailKey);
+      t.assert(afterLogin === 'true',
+        'login success PRESERVES the per-email welcome key (returning user keeps completion state) — got: ' + JSON.stringify(afterLogin) + ' | all: ' + JSON.stringify(mockLocalStorage._all()));
+
+      // ── Register needsVerification branch also clears ──
+      sandbox.fetch = () => Promise.resolve({
+        ok: true,
+        status: 201,
+        json: () => Promise.resolve({ success: true, needsVerification: true, message: 'check email' }),
+      });
+      mockLocalStorage.clear();
+      mockLocalStorage.setItem(perEmailKey, 'true');
+      await performAuthAction('/api/auth/register', { email, username: 'rereg', password: 'x' }, 'failed');
+      t.assert(mockLocalStorage.getItem(perEmailKey) === null,
+        'register needsVerification success also clears the per-email welcome key');
+    } finally {
+      sandbox.fetch = originalFetch;
+    }
+  });
+
+  // ── 10. i18n.apply — attr-bridge correctness ───────────────────
   await tester.group('i18n.apply — title / aria-label / placeholder attr-bridge', (t) => {
     // Build a tiny fake document with a few hook elements so we can
     // exercise the i18n.apply() walker against a deterministic DOM.
@@ -480,6 +553,29 @@ async function runTests() {
       sandbox.document = originalDoc;
       sandbox.window.document = originalDoc;
     }
+  });
+
+  await tester.group('register form — single Name concept (no username duality)', (t) => {
+    // User request: drop the confusing username concept — the register form
+    // has ONE name field, and autocomplete="name" stops browsers from
+    // autofilling the email prefix into it (the mechanism that stored
+    // username == email prefix for the reported account).
+    t.assert(html.indexOf('id="register-username"') !== -1
+      && html.indexOf('autocomplete="name"') !== -1
+      && html.indexOf('autocomplete="username"') === -1,
+      'register name input uses autocomplete="name" (never autofills the email prefix)');
+    t.assert(html.indexOf('data-i18n="auth.name.label"') !== -1 && html.indexOf('>Name<') !== -1,
+      'register field is labeled Name (not Username)');
+    t.assert(html.indexOf('auth.username.label') === -1 && html.indexOf('auth.username.placeholder') === -1,
+      'stale auth.username.* i18n keys fully removed');
+    t.assert(/auth\.name\.label': 'Name'/.test(html) && /auth\.name\.placeholder': 'Your name'/.test(html),
+      'EN dict: Name / Your name');
+    t.assert(/auth\.name\.label': 'Nombre'/.test(html) && /auth\.name\.placeholder': 'Tu nombre'/.test(html),
+      'ES dict: Nombre / Tu nombre');
+    // The payload still travels as `username` (server schema + unique handle)
+    // — only the visible concept changed.
+    t.assert(html.indexOf("const username = document.getElementById('register-username').value;") !== -1,
+      'register handler still sends the name via the username payload field');
   });
 
   return tester.report();

@@ -141,7 +141,10 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
     if (localVersion !== serverVersion) {
       if (typeof GearDataImporter !== 'undefined' && GearDataImporter.loadGearData) {
         try {
-          const items = await GearDataImporter.loadGearData('Master Gear', "atb1983's Pack.csv");
+          // The csvFilePath arg is vestigial (loadGearData reads IndexedDB →
+          // server RPC; it never fetches the fixture). The old
+          // "atb1983's Pack.csv" reference is gone (user request 2026-08).
+          const items = await GearDataImporter.loadGearData('Master Gear', '');
           if (items && items.length > 0) {
             window.cachedRichGearLibrary = items;
             await GearDB.save(items);

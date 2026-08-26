@@ -32,6 +32,7 @@ export function setupRateLimits() {
     logout: createRateLimiter({ name: 'auth:logout', windowMs: 15 * 60 * 1000, max: 20, keyFn: keyByUser }),
     preferences: createRateLimiter({ name: 'auth:preferences', windowMs: 60 * 60 * 1000, max: 120, keyFn: keyByUser }),
     changePassword: createRateLimiter({ name: 'auth:change-password', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByUser }),
+    profile: createRateLimiter({ name: 'auth:profile', windowMs: 60 * 60 * 1000, max: 60, keyFn: keyByUser }),
     deleteAccount: createRateLimiter({ name: 'auth:delete-account', windowMs: 60 * 24 * 60 * 60 * 1000, max: 3, keyFn: keyByUser }),
     factoryReset: createRateLimiter({ name: 'auth:factory-reset', windowMs: 60 * 60 * 1000, max: 3, keyFn: keyByUser }),
     feedback: createRateLimiter({ name: 'feedback', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByUser }),

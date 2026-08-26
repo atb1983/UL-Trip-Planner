@@ -1166,9 +1166,9 @@
         <!-- Register form -->
         <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)" novalidate>
           <div class="input-group">
-            <label class="input-label" for="register-username"><span data-i18n="auth.username.label">Username</span></label>
+            <label class="input-label" for="register-username"><span data-i18n="auth.name.label">Name</span></label>
             <div class="input-wrapper">
-              <input type="text" id="register-username" placeholder="Trail runner 42" data-i18n-placeholder="auth.username.placeholder" autocomplete="username" required>
+              <input type="text" id="register-username" placeholder="Your name" data-i18n-placeholder="auth.name.placeholder" autocomplete="name" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -1279,7 +1279,7 @@
         'auth.register.subtitle': 'Start dialing in your next adventure',
         'tab.login': 'Login',
         'tab.register': 'Register',
-        'auth.username.label': 'Username',
+        'auth.name.label': 'Name',
         'auth.email.label': 'Email',
         'auth.password.label': 'Password',
         'auth.password.hint': 'Use 6+ characters with a mix of letters, numbers & symbols.',
@@ -1304,7 +1304,7 @@
         'auth.email.placeholder': 'you@example.com',
         'auth.password.placeholder': 'Your password',
         'auth.password.placeholder.short': 'At least 6 characters',
-        'auth.username.placeholder': 'Trail runner 42',
+        'auth.name.placeholder': 'Your name',
         'auth.signin.loading': 'Signing In\u2026',
         'auth.signup.loading': 'Creating Account\u2026',
         'auth.resend.cta': 'Resend verification email',
@@ -1338,7 +1338,7 @@
         'auth.register.subtitle': 'Empieza a optimizar tu próxima aventura',
         'tab.login': 'Iniciar sesión',
         'tab.register': 'Registrarse',
-        'auth.username.label': 'Usuario',
+        'auth.name.label': 'Nombre',
         'auth.email.label': 'Email',
         'auth.password.label': 'Contraseña',
         'auth.password.hint': 'Usa 6+ caracteres con mezcla de letras, números y símbolos.',
@@ -1357,7 +1357,7 @@
         'auth.email.placeholder': 'tu@ejemplo.com',
         'auth.password.placeholder': 'Tu contraseña',
         'auth.password.placeholder.short': 'Mínimo 6 caracteres',
-        'auth.username.placeholder': 'Senderista 42',
+        'auth.name.placeholder': 'Tu nombre',
         'auth.signin.loading': 'Iniciando sesi\u00f3n\u2026',
         'auth.signup.loading': 'Creando cuenta\u2026',
         'auth.resend.cta': 'Reenviar email de verificaci\u00f3n',
@@ -1624,7 +1624,12 @@
       'lastApiResult',
       // location-derived caches + astro cache
       'td_astro_events_v3', 'nearby_discovery_cache', 'nearby_inspiration_cache',
-      'trip_dialed_pastLogs_cache', 'td_discovery_places',
+      'trip_dialed_pastLogs_cache',
+      // trip history (localStorage copies of trip_logs — see canonical
+      // manifest comment; wiped at account boundaries so a fresh signup
+      // never inherits the previous account km)
+      'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips',
+      'td_discovery_places',
       // My Notes list (base plugin) — user data that survives trip changes
       // but must be wiped on logout / account reset.
       'td_notes',
@@ -1667,11 +1672,30 @@
       } catch (e) { /* localStorage may be unavailable */ }
     }
     // ── Generic auth action (login or register POST) ──────────────────────
+    // USER REQUEST (2026-08): a RE-REGISTERED account (user deleted from
+    // MongoDB, cookies never cleared, same email re-created) must see the
+    // welcome wizard again. The per-email completion key
+    // `has_seen_welcome_message_<email>` written by the previous account's
+    // wizard survives the owned-key wipe below (it is not in
+    // LOGIN_RESET_OWNED_KEYS), so a fresh registration inherits a stale
+    // "seen" flag and the wizard silently skips. Registration starts a NEW
+    // account lifecycle — clear both welcome keys for the registered email.
+    // Login intentionally does NOT clear them: a returning user keeps their
+    // completion state. The authoritative flag for new accounts is the
+    // MongoDB preference (Onboarding_Handler.html reads it at boot).
+    const clearWelcomeSeenForEmail = (email) => {
+      try {
+        const perEmail = 'has_seen_welcome_message_' + String(email || '').replace(/[^a-zA-Z0-9@._-]/g, '_');
+        localStorage.removeItem(perEmail);
+        localStorage.removeItem('has_seen_welcome_message');
+      } catch (_) { /* localStorage may be unavailable */ }
+    };
     async function performAuthAction(url, body, defaultErrorMsg) {
       const errorDiv = document.getElementById('error-message');
       const unverifiedDiv = document.getElementById('unverified-message');
       errorDiv.classList.add('hidden');
       unverifiedDiv.classList.add('hidden');
+      const isRegister = String(url).indexOf('/register') !== -1;
       try {
         const response = await fetch(url, {
           method: 'POST',
@@ -1682,6 +1706,7 @@
         if (response.ok) {
           if (data.needsVerification) {
             // Registration success — show check-email message, don't redirect
+            if (isRegister) clearWelcomeSeenForEmail(body.email);
             errorDiv.style.background = 'rgba(46, 204, 113, 0.1)';
             errorDiv.style.color = '#2ecc71';
             errorDiv.style.borderColor = 'rgba(46, 204, 113, 0.35)';
@@ -1689,7 +1714,8 @@
             errorDiv.classList.remove('hidden');
             return { ok: true, needsVerification: true };
           } else {
-            // Successful login — clear storage and redirect
+            // Successful login/auto-login — clear storage and redirect
+            if (isRegister) clearWelcomeSeenForEmail(body.email);
             clearLocalStoragePreservingLocale();
             sessionStorage.clear();
             // Phase 110 PR-N: mark this session as having signed in, so

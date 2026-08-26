@@ -134,7 +134,7 @@
     desc: 'Per-category packing progress bars.'
   });
 
-  WR.registerMeta('MissionTips', {
+  WR.registerMeta('TrailTips', {
     label: 'Trail Tips', icon: '💡', accent: '#f59e0b',
     category: 'activity', type: 'grid',
     desc: 'Rotating ultralight backpacking tips and advice.',

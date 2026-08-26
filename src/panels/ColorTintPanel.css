@@ -385,6 +385,8 @@ html[data-bg-tone="light"] #shell-inspector .insp-subpanel-panel {
 
 html[data-backdrop="invaders"] #shell,
 html[data-backdrop="invaders"] #shell-canvas,
+html[data-backdrop="robot"] #shell,
+html[data-backdrop="robot"] #shell-canvas,
 html[data-backdrop="topo"] #shell,
 html[data-backdrop="summit"] #shell,
 html[data-backdrop="compass"] #shell,
@@ -404,6 +406,14 @@ html[data-backdrop="cyber"] #shell-canvas {
 
 .td-svg-backdrop-layer[data-svg-mode="invaders"] {
   background-color: #050711;
+}
+
+/* Trip Dialer Robot wallpaper (user request): the app mascot on a bright
+   blue-sky scene (assets/wallpaper 2.svg). Full-bleed cover; a solid blue
+   fallback covers the gap while the image loads. */
+.td-svg-backdrop-layer[data-svg-mode="robot"] {
+  background: url("assets/wallpaper 2.svg") center / cover no-repeat;
+  background-color: #2563eb;
 }
 
 /* ═══════════════════════════════════════════════════════════════════

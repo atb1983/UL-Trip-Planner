@@ -2671,6 +2671,29 @@ async function runTests() {
       && dashA._innerHTML.indexOf('class="td-readiness-dial"') === -1,
       'dashboard: no readiness dial — readiness is an Active-Trip concern, hidden on the dashboard');
 
+    // (a2) Set Home action opens the canonical set-location panel in the
+    //     RIGHT INSPECTOR (regression: it called globalShowPanel('location'),
+    //     an unregistered panel id, so the click dismissed the suggestion and
+    //     opened nothing). The home-base panel is registered as
+    //     'set-location' and mounts via globalRightInspector.mountPanel —
+    //     the same route as the topbar location badge and the setup card.
+    const sbA2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock() } });
+    vm.runInContext(stripEsm(mjsSrc), sbA2.sandbox);
+    const openedPanels = [];
+    sbA2.sandbox.window.globalRightInspector = {
+      mountPanel: function (panel, opts) { openedPanels.push([panel, opts]); return true; },
+    };
+    const dashA2 = mountDash(sbA2);
+    const homeAct = dashA2.querySelector('#tp-dash-act-home');
+    t.assert(!!homeAct && Array.isArray(homeAct._handlers.click) && homeAct._handlers.click.length > 0,
+      'dashboard: Set Home action is wired');
+    homeAct._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(openedPanels.length === 1 && openedPanels[0][0] === 'set-location',
+      'Set Home opens the set-location panel in the right inspector (not the unregistered \'location\')');
+    const dismissedHome = JSON.parse(sbA2.sandbox.window.localStorage.getItem('td_guide_dashboard_dismissed') || '[]');
+    t.assert(dismissedHome.indexOf('no_home_location') !== -1,
+      'Set Home dismisses the no_home_location suggestion');
+
     // (b) Draft in progress → ONLY the §12 draft-in-progress card (spec
     //     §12.4) — onboarding cards are suppressed so the grid is not
     //     cluttered with both "continue planning" and onboarding.
@@ -2717,6 +2740,10 @@ async function runTests() {
       td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
       td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
       td_tips_viewed: JSON.stringify(['tip1']),
+      // Completed profile (name + photo) → profile_incomplete stays silent:
+      // these cases assert the fully-configured feed (all_set_ready / active
+      // trip), not the profile nudge.
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
     }) } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const dashD = mountDash(sbD);
@@ -2759,6 +2786,9 @@ async function runTests() {
       plugin_pitch: 'false',
       plugin_celestial: 'false',
       plugin_gearManager: 'false',
+      // Completed profile → the plugins card is the top suggestion (not the
+      // profile nudge) in this discovery scenario.
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
     }), pluginList: pluginList } });
     vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
     const dashE = mountDash(sbE);
@@ -2785,6 +2815,7 @@ async function runTests() {
     const sbE2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
       td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
       plugin_gearManager: 'false',
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
     }), pluginList: pluginList } });
     vm.runInContext(stripEsm(mjsSrc), sbE2.sandbox);
     const dashE2 = mountDash(sbE2);
@@ -2798,6 +2829,7 @@ async function runTests() {
     //     fabricated plugin list).
     const sbF = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
       td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
     }), pluginList: pluginList } });
     vm.runInContext(stripEsm(mjsSrc), sbF.sandbox);
     const dashF = mountDash(sbF);
@@ -2811,6 +2843,7 @@ async function runTests() {
     //     the What's-next slot (spec §12.8 allClearDashboard).
     const sbF2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
       td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps.concat('all_set_ready')),
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
     }), pluginList: pluginList } });
     vm.runInContext(stripEsm(mjsSrc), sbF2.sandbox);
     const dashF2 = mountDash(sbF2);
@@ -2828,6 +2861,10 @@ async function runTests() {
       td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
       td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
       td_tips_viewed: JSON.stringify(['tip1']),
+      // Completed profile (name + photo) → profile_incomplete stays silent:
+      // these cases assert the fully-configured feed (all_set_ready / active
+      // trip), not the profile nudge.
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
     }) } });
     sbG.sandbox.window.atDeriveTripState = function () { return 'active'; };
     vm.runInContext(stripEsm(mjsSrc), sbG.sandbox);
@@ -2849,6 +2886,10 @@ async function runTests() {
       td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
       td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
       td_tips_viewed: JSON.stringify(['tip1']),
+      // Completed profile (name + photo) → profile_incomplete stays silent:
+      // these cases assert the fully-configured feed (all_set_ready / active
+      // trip), not the profile nudge.
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
     }) } });
     sbG2.sandbox.window.atDeriveTripState = function () { return 'complete'; };
     vm.runInContext(stripEsm(mjsSrc), sbG2.sandbox);
@@ -2857,6 +2898,76 @@ async function runTests() {
       && dashG2._innerHTML.indexOf('Plan your next adventure') !== -1
       && dashG2._innerHTML.indexOf('id="tp-dash-sug-active-trip"') === -1,
       'dashboard (completed trip): all_set_ready next-adventure card returns (no live trip)');
+
+    // (h) profile_incomplete (Tier 3, 75, system): the dashboard nudges the
+    //     user to complete their profile (trip-guide spec user-profile
+    //     feature). Profile is core — not plugin-gated. The feed renders one
+    //     card at a time, so the higher-priority data-gap rules (home/gear/
+    //     fav/routes/tips) are dismissed to make the profile card the
+    //     visible one.
+    const profGaps = ['no_home_location', 'gear_closet_empty', 'favourites_empty', 'no_saved_routes', 'tips_not_started'];
+    const sbH = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(profGaps),
+    }) } });
+    const openedProfiles = [];
+    sbH.sandbox.window.globalRightInspector = {
+      mountPanel: function (panel, opts) { openedProfiles.push([panel, opts]); return true; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbH.sandbox);
+    const dashH = mountDash(sbH);
+    t.assert(dashH._innerHTML.indexOf('id="tp-dash-sug-profile"') !== -1
+      && dashH._innerHTML.indexOf('Add your name and a profile photo') !== -1,
+      'dashboard: no name + no photo → profile card with the both-gaps copy');
+    // Complete Profile → right-inspector Profile panel + dismissal (same
+    // canonical route as the Profile rail tab).
+    const profAct = dashH.querySelector('#tp-dash-act-profile');
+    t.assert(!!profAct && Array.isArray(profAct._handlers.click) && profAct._handlers.click.length > 0,
+      'dashboard: Complete Profile action is wired');
+    profAct._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(openedProfiles.length === 1 && openedProfiles[0][0] === 'profile',
+      'Complete Profile opens the Profile panel in the right inspector');
+    t.assert(JSON.parse(sbH.sandbox.window.localStorage.getItem('td_guide_dashboard_dismissed') || '[]').indexOf('profile_incomplete') !== -1,
+      'Complete Profile dismisses the profile_incomplete suggestion');
+
+    // (h2) Name set (td_user_profile.name) but NO photo → photo-only copy
+    //     (the name is not re-flagged).
+    const sbH2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(profGaps),
+      td_user_profile: JSON.stringify({ name: 'Alex' }),
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbH2.sandbox);
+    const dashH2 = mountDash(sbH2);
+    t.assert(dashH2._innerHTML.indexOf('id="tp-dash-sug-profile"') !== -1
+      && dashH2._innerHTML.indexOf('Add a profile photo') !== -1
+      && dashH2._innerHTML.indexOf('Add your name') === -1,
+      'dashboard: name set, no photo → photo-only copy (no name nudge)');
+
+    // (h3) The SERVER identity name (__userIdentity.displayName) counts as a
+    //     name — so a user whose name equals their email prefix (e.g. 'alex'
+    //     with alex@example.com) is NOT flagged for a name, only for the
+    //     photo. Regression for the email-prefix false-positive.
+    const sbH3 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(profGaps),
+    }) } });
+    sbH3.sandbox.window.__userIdentity = { displayName: 'alex', email: 'alex@example.com' };
+    vm.runInContext(stripEsm(mjsSrc), sbH3.sandbox);
+    const dashH3 = mountDash(sbH3);
+    t.assert(dashH3._innerHTML.indexOf('id="tp-dash-sug-profile"') !== -1
+      && dashH3._innerHTML.indexOf('Add a profile photo') !== -1
+      && dashH3._innerHTML.indexOf('Add your name') === -1,
+      'dashboard: server displayName set → photo-only copy (name not re-flagged)');
+
+    // (h4) Complete profile (name + photo) → the rule stays silent: even
+    //     with every data gap handled, no profile card appears and the feed
+    //     falls through to the plugins/all-set rules.
+    const sbH4 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(profGaps),
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sbH4.sandbox);
+    const dashH4 = mountDash(sbH4);
+    t.assert(dashH4._innerHTML.indexOf('id="tp-dash-sug-profile"') === -1,
+      'dashboard: complete profile → profile_incomplete rule stays silent');
   });
 
   // User request: the dashboard-mode Trip Dialer shows the radar block

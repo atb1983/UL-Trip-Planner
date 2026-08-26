@@ -101,7 +101,10 @@ async function runTests() {
     t.assert(/open:\s*openDemoDataDialog/.test(MODULE_SRC), 'DemoDataDialog.open exposed');
     t.assert(/openApiKeyConfig:\s*openApiKeyConfig/.test(MODULE_SRC), 'DemoDataDialog.openApiKeyConfig exposed');
     t.assert(/id:\s*'smc-demo-data'/.test(MODULE_SRC), 'dialog uses the stable smc-demo-data id');
-    t.assert(/data-dmd-action="apikeys"/.test(MODULE_SRC), 'Add API key button carries the apikeys action');
+    t.assert(/data-dmd-action="' \+ actionKind/.test(MODULE_SRC),
+      'primary action attribute is built from actionKind (apikeys default / custom)');
+    t.assert(/actionKind = \(opts\.customAction[^)]*\) \? 'custom' : 'apikeys'/.test(MODULE_SRC),
+      'actionKind defaults to apikeys and switches to custom only for a caller action');
     t.assert(/data-dmd-action="dismiss"/.test(MODULE_SRC), 'dismiss button carries the dismiss action');
     t.assert(/openSubPanel\('api-keys'/.test(MODULE_SRC), 'right-inspector path opens the api-keys sub-panel');
     t.assert(/focusKey/.test(MODULE_SRC), 'provider focus is passed to the api-keys panel');
@@ -180,6 +183,51 @@ async function runTests() {
         resolve();
       }, 100);
     });
+  });
+
+  await tester.group('custom action (e.g. Set location) replaces the API-key deep link', (t) => {
+    let closed = 0;
+    let actionRan = 0;
+    let captured = null;
+    const customBtn = { listeners: {} };
+    const sb = buildSandbox({
+      globalShowSharedModal: (opts) => { captured = opts; return fakeOverlay({ custom: customBtn }); },
+      globalCloseTopmostModal: () => { closed++; },
+    });
+    vm.runInContext(stripEsm(MODULE_SRC), sb.sandbox);
+    sb.sandbox.window.DemoDataDialog.open({
+      icon: '📍',
+      titleFallback: 'Demo forecast — set your home base',
+      bodyFallback: 'Set a home base to unlock your local forecast.',
+      actionFallback: 'Set location',
+      dismissFallback: 'Got it',
+      customAction: function () { actionRan++; },
+    });
+    t.assert(captured && captured.bodyHtml.indexOf('data-dmd-action="custom">Set location') !== -1,
+      'custom action button renders with the caller label + custom action kind');
+    t.assert(captured && captured.bodyHtml.indexOf('data-dmd-action="apikeys"') === -1,
+      'custom action replaces the Add-API-key button (no apikeys action rendered)');
+    customBtn.listeners.click({ stopPropagation: function () {} });
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        t.assert(closed === 1, 'custom action closes the dialog before running');
+        t.assert(actionRan === 1, 'custom action callback invoked exactly once');
+        resolve();
+      }, 100);
+    });
+  });
+
+  await tester.group('open() with customAction and no shared-modal runtime jumps straight to the action', (t) => {
+    let actionRan = 0;
+    const sb = buildSandbox({
+      globalShowSharedModal: undefined,
+    });
+    vm.runInContext(stripEsm(MODULE_SRC), sb.sandbox);
+    sb.sandbox.window.DemoDataDialog.open({
+      actionFallback: 'Set location',
+      customAction: function () { actionRan++; },
+    });
+    t.assert(actionRan === 1, 'no modal runtime → customAction runs directly (no dialog hop)');
   });
 
   await tester.group('Maybe later dismisses without opening the config', (t) => {

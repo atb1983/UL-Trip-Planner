@@ -10,6 +10,13 @@
  * NO `import` statements — GAS include-pipeline gotcha.
  */
 
+function _t(key, fallback) {
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    return window.globalT(key) || fallback || key;
+  }
+  return fallback || key;
+}
+
 /** Map of removed tint IDs → nearest alternative for migration. */
 var TINT_MIGRATIONS = {
   plum: 'violet', lavender: 'midnight', amethyst: 'violet',
@@ -57,6 +64,14 @@ var BACKDROP_SECTIONS = [
     ]
   },
   {
+    id: 'brand',
+    title: '🤖 Trip Dialed Brand',
+    desc: 'Trip Dialer mascot wallpaper',
+    items: [
+      { id: 'robot', label: 'Trip Dialer Robot', icon: '🤖', desc: 'Sky-blue wallpaper with the app robot', badge: 'BRAND' }
+    ]
+  },
+  {
     id: 'animated',
     title: '👾 Animated & Pixel Art',
     desc: 'Space Invaders 8-bit arcade aliens, retro starfield & neon wireframe',
@@ -81,6 +96,9 @@ var BACKDROP_SECTIONS = [
 var BACKDROP_MODES = [
   { id: 'none',     label: 'Custom Canvas',    icon: '🎨', desc: 'Solid canvas background', isDefault: true },
   { id: 'tod',      label: 'Dynamic Time of Day', icon: '🌤️', desc: 'Live solar sky cycle' },
+  // User request: the Trip Dialer app robot wallpaper (assets/wallpaper 2.svg)
+  // sits right after the time-of-day backdrop in the picker.
+  { id: 'robot',    label: 'Trip Dialer Robot', icon: '🤖', desc: 'Sky-blue wallpaper with the app robot' },
   { id: 'invaders', label: 'Space Invaders',   icon: '👾', desc: '8-Bit arcade alien formation' },
   { id: 'stars',    label: '8-Bit Starfield',  icon: '⭐', desc: 'Twinkling retro night sky' },
   { id: 'cyber',    label: 'Cyber Grid',       icon: '🌐', desc: 'Futuristic neon grid' },
@@ -99,40 +117,41 @@ var RENDER_MODES = [
 ];
 
 var BACKDROP_MODE_PREVIEWS = {
-  none:     { style: 'background: #0b0f19; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🎨 Canvas Background Color</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Clean Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Solid canvas with customized background tone</div>' },
-  tod:      { style: 'background: radial-gradient(circle at 20% 30%, rgba(255,215,0,0.5), transparent 50%), linear-gradient(180deg, #1d1836 0%, #7d3544 100%); border: 1px solid rgba(255,215,0,0.4); color: #fff;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌤️ Dynamic Time of Day</span><span style="font-size:10px;padding:2px 6px;background:rgba(245,158,11,0.25);color:#fbbf24;border-radius:6px;font-weight:600;">Live Solar Sky</span></div><div style="font-size:10.5px;color:rgba(255,255,255,0.85);line-height:1.35;">Real-time sun &amp; sky lighting synced to your clock</div>' },
-  invaders: { style: 'background-color: #050711; background-image: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'88\' height=\'64\' viewBox=\'0 0 11 8\'%3E%3Cpath fill=\'%2306b6d4\' opacity=\'0.85\' d=\'M2,0h1v1h-1z M8,0h1v1h-1z M3,1h1v1h-1z M7,1h1v1h-1z M2,2h7v1h-7z M1,3h2v1h-2z M4,3h3v1h-3z M8,3h2v1h-2z M0,4h11v1h-11z M0,5h1v1h-1z M2,5h7v1h-7z M10,5h1v1h-1z M0,6h1v1h-1z M2,6h1v1h-1z M8,6h1v1h-1z M10,6h1v1h-1z M3,7h2v1h-2z M6,7h2v1h-2z\'/%3E%3C/svg%3E"); background-size: 88px 64px; border: 1px solid rgba(6,182,212,0.5); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">👾 Space Invaders 8-Bit</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Arcade Pixel</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Retro 8-bit space alien formation with marching arcade animation</div>' },
-  compass:  { style: 'background-color: #0b1220; background-image: radial-gradient(circle at center, transparent 28%, rgba(6,182,212,0.15) 29%, transparent 31%), linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px); background-size: 60px 60px, 30px 30px, 30px 30px; border: 1px solid rgba(6,182,212,0.4); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🧭 Compass Grid</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Azimuth Map</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Navigational bearing rings, cardinal lines &amp; azimuth markers</div>' },
-  aurora:   { style: 'background: radial-gradient(ellipse at 25% 0%, rgba(74,222,128,0.35) 0%, transparent 60%), radial-gradient(ellipse at 80% 10%, rgba(6,182,212,0.3) 0%, transparent 55%), linear-gradient(180deg, #132238 0%, #0d1527 100%); border: 1px solid rgba(74,222,128,0.4); color: #86efac;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌌 Lighter Aurora</span><span style="font-size:10px;padding:2px 6px;background:rgba(74,222,128,0.25);color:#86efac;border-radius:6px;font-weight:600;">Northern Glow</span></div><div style="font-size:10.5px;color:#cbd5e1;line-height:1.35;">Lighter ambient glow with luminous emerald &amp; cyan sky curtains</div>' },
-  stars:    { style: 'background-color: #05070f; background-image: radial-gradient(rgba(255,255,255,0.5) 1px, transparent 0), radial-gradient(rgba(255,255,255,0.3) 1px, transparent 0); background-size: 36px 36px, 52px 52px; background-position: 0 0, 18px 18px; border: 1px solid rgba(255,255,255,0.25); color: #e2e8f0;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⭐ 8-Bit Starfield</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.15);color:#e2e8f0;border-radius:6px;font-weight:600;">Retro Night</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Twinkling retro starfield night sky with gentle animation</div>' },
-  summit:   { style: 'background: linear-gradient(180deg, #0b1220 0%, #152238 100%); border: 1px solid rgba(6,182,212,0.4); color: #7dd3fc;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🏔️ Summit Peaks</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Expedition</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Distant range silhouettes with contour peak markers</div>' },
-  cyber:    { style: 'background-color: #060913; background-image: linear-gradient(rgba(6,182,212,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.22) 1px, transparent 1px), radial-gradient(circle at 50% 100%, rgba(6,182,212,0.25), transparent 70%); background-size: 20px 20px, 20px 20px, 100% 100%; border: 1px solid rgba(6,182,212,0.5); color: #06b6d4;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌐 Cyber Perspective Grid</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Neon Wireframe</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Tron-style luminous neon grid horizon overlay</div>' }
+  none:     { style: 'background: #0b0f19; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🎨 ' + _t('preferences.colorTint.preview.backdrop.none.title', 'Canvas Background Color') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.backdrop.none.badge', 'Clean Tint') + '</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">' + _t('preferences.colorTint.preview.backdrop.none.desc', 'Solid canvas with customized background tone') + '</div>' },
+  tod:      { style: 'background: radial-gradient(circle at 20% 30%, rgba(255,215,0,0.5), transparent 50%), linear-gradient(180deg, #1d1836 0%, #7d3544 100%); border: 1px solid rgba(255,215,0,0.4); color: #fff;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌤️ ' + _t('preferences.colorTint.preview.backdrop.tod.title', 'Dynamic Time of Day') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(245,158,11,0.25);color:#fbbf24;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.backdrop.tod.badge', 'Live Solar Sky') + '</span></div><div style="font-size:10.5px;color:rgba(255,255,255,0.85);line-height:1.35;">' + _t('preferences.colorTint.preview.backdrop.tod.desc', 'Real-time sun & sky lighting synced to your clock') + '</div>' },
+  robot:    { style: 'background: linear-gradient(180deg, #3B82F6 0%, #2563EB 45%, #1D4ED8 100%); border: 1px solid rgba(147,197,253,0.5); color: #dbeafe;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🤖 ' + _t('preferences.colorTint.preview.backdrop.robot.title', 'Trip Dialer Robot') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(147,197,253,0.25);color:#dbeafe;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.backdrop.robot.badge', 'Sky Wallpaper') + '</span></div><div style="font-size:10.5px;color:rgba(219,234,254,0.85);line-height:1.35;">' + _t('preferences.colorTint.preview.backdrop.robot.desc', 'Trip Dialer mascot on a bright blue-sky wallpaper') + '</div>' },
+  invaders: { style: 'background-color: #050711; background-image: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'88\' height=\'64\' viewBox=\'0 0 11 8\'%3E%3Cpath fill=\'%2306b6d4\' opacity=\'0.85\' d=\'M2,0h1v1h-1z M8,0h1v1h-1z M3,1h1v1h-1z M7,1h1v1h-1z M2,2h7v1h-7z M1,3h2v1h-2z M4,3h3v1h-3z M8,3h2v1h-2z M0,4h11v1h-11z M0,5h1v1h-1z M2,5h7v1h-7z M10,5h1v1h-1z M0,6h1v1h-1z M2,6h1v1h-1z M8,6h1v1h-1z M10,6h1v1h-1z M3,7h2v1h-2z M6,7h2v1h-2z\'/%3E%3C/svg%3E"); background-size: 88px 64px; border: 1px solid rgba(6,182,212,0.5); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">👾 ' + _t('preferences.colorTint.preview.backdrop.invaders.title', 'Space Invaders 8-Bit') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.backdrop.invaders.badge', 'Arcade Pixel') + '</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">' + _t('preferences.colorTint.preview.backdrop.invaders.desc', 'Retro 8-bit space alien formation with marching arcade animation') + '</div>' },
+  compass:  { style: 'background-color: #0b1220; background-image: radial-gradient(circle at center, transparent 28%, rgba(6,182,212,0.15) 29%, transparent 31%), linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px); background-size: 60px 60px, 30px 30px, 30px 30px; border: 1px solid rgba(6,182,212,0.4); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🧭 ' + _t('preferences.colorTint.preview.backdrop.compass.title', 'Compass Grid') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.backdrop.compass.badge', 'Azimuth Map') + '</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">' + _t('preferences.colorTint.preview.backdrop.compass.desc', 'Navigational bearing rings, cardinal lines & azimuth markers') + '</div>' },
+  aurora:   { style: 'background: radial-gradient(ellipse at 25% 0%, rgba(74,222,128,0.35) 0%, transparent 60%), radial-gradient(ellipse at 80% 10%, rgba(6,182,212,0.3) 0%, transparent 55%), linear-gradient(180deg, #132238 0%, #0d1527 100%); border: 1px solid rgba(74,222,128,0.4); color: #86efac;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌌 ' + _t('preferences.colorTint.preview.backdrop.aurora.title', 'Lighter Aurora') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(74,222,128,0.25);color:#86efac;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.backdrop.aurora.badge', 'Northern Glow') + '</span></div><div style="font-size:10.5px;color:#cbd5e1;line-height:1.35;">' + _t('preferences.colorTint.preview.backdrop.aurora.desc', 'Lighter ambient glow with luminous emerald & cyan sky curtains') + '</div>' },
+  stars:    { style: 'background-color: #05070f; background-image: radial-gradient(rgba(255,255,255,0.5) 1px, transparent 0), radial-gradient(rgba(255,255,255,0.3) 1px, transparent 0); background-size: 36px 36px, 52px 52px; background-position: 0 0, 18px 18px; border: 1px solid rgba(255,255,255,0.25); color: #e2e8f0;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⭐ ' + _t('preferences.colorTint.preview.backdrop.stars.title', '8-Bit Starfield') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.15);color:#e2e8f0;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.backdrop.stars.badge', 'Retro Night') + '</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">' + _t('preferences.colorTint.preview.backdrop.stars.desc', 'Twinkling retro starfield night sky with gentle animation') + '</div>' },
+  summit:   { style: 'background: linear-gradient(180deg, #0b1220 0%, #152238 100%); border: 1px solid rgba(6,182,212,0.4); color: #7dd3fc;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🏔️ ' + _t('preferences.colorTint.preview.backdrop.summit.title', 'Summit Peaks') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.backdrop.summit.badge', 'Expedition') + '</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">' + _t('preferences.colorTint.preview.backdrop.summit.desc', 'Distant range silhouettes with contour peak markers') + '</div>' },
+  cyber:    { style: 'background-color: #060913; background-image: linear-gradient(rgba(6,182,212,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.22) 1px, transparent 1px), radial-gradient(circle at 50% 100%, rgba(6,182,212,0.25), transparent 70%); background-size: 20px 20px, 20px 20px, 100% 100%; border: 1px solid rgba(6,182,212,0.5); color: #06b6d4;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌐 ' + _t('preferences.colorTint.preview.backdrop.cyber.title', 'Cyber Perspective Grid') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.backdrop.cyber.badge', 'Neon Wireframe') + '</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">' + _t('preferences.colorTint.preview.backdrop.cyber.desc', 'Tron-style luminous neon grid horizon overlay') + '</div>' }
 };
 
 var RENDER_MODE_PREVIEWS = {
   standard: {
     style: 'background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); color: #f8fafc; font-family: Inter, sans-serif; border-radius: 10px;',
-    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:5px;">🏔️ Sierra Trail</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.2);color:#06b6d4;border-radius:6px;font-weight:600;">4.8 kg · 12 km</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:4px 10px;background:#06b6d4;color:#0b1021;border:none;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;">⚡ OPTIMIZE</button><span style="font-size:10.5px;color:#94a3b8;">Weather: Clear 18°C</span></div>'
+    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:5px;">🏔️ ' + _t('preferences.colorTint.preview.render.standard.title', 'Sierra Trail') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.2);color:#06b6d4;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.render.standard.badge', '4.8 kg · 12 km') + '</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:4px 10px;background:#06b6d4;color:#0b1021;border:none;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;">⚡ ' + _t('preferences.colorTint.preview.render.demo.optimize', 'OPTIMIZE') + '</button><span style="font-size:10.5px;color:#94a3b8;">' + _t('preferences.colorTint.preview.render.standard.weather', 'Weather: Clear 18°C') + '</span></div>'
   },
   pixel: {
     style: 'background: #0b1021; border: 2px solid #06b6d4; color: #06b6d4; font-family: "Pixelify Sans", cursive; font-size: 13px; box-shadow: 3px 3px 0 #000; border-radius: 0px;',
-    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:13px;">👾 SIERRA_TRAIL.EXE</span><span style="font-size:11px;padding:1px 5px;background:#06b6d4;color:#0b1021;font-weight:700;box-shadow:2px 2px 0 #000;">4.8KG</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:3px 8px;background:#06b6d4;color:#0b1021;border:1px solid #000;font-size:11px;font-weight:700;box-shadow:2px 2px 0 #000;cursor:pointer;">[START]</button><span style="font-size:11px;">18°C CLEAR</span></div>'
+    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:13px;">👾 ' + _t('preferences.colorTint.preview.render.pixel.title', 'SIERRA_TRAIL.EXE') + '</span><span style="font-size:11px;padding:1px 5px;background:#06b6d4;color:#0b1021;font-weight:700;box-shadow:2px 2px 0 #000;">' + _t('preferences.colorTint.preview.render.pixel.badge', '4.8KG') + '</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:3px 8px;background:#06b6d4;color:#0b1021;border:1px solid #000;font-size:11px;font-weight:700;box-shadow:2px 2px 0 #000;cursor:pointer;">' + _t('preferences.colorTint.preview.render.demo.start', '[START]') + '</button><span style="font-size:11px;">' + _t('preferences.colorTint.preview.render.pixel.temp', '18°C CLEAR') + '</span></div>'
   },
   monochrome: {
     style: 'background: #0d0d0d; border: 1px solid #94a3b8; color: #e2e8f0; filter: grayscale(100%); font-family: Inter, sans-serif; border-radius: 8px;',
-    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:5px;">🎬 Sierra Trail</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.2);color:#fff;border-radius:4px;font-weight:600;">4.8 kg · 12 km</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:4px 10px;background:#fff;color:#000;border:none;border-radius:4px;font-size:10px;font-weight:700;">OPTIMIZE</button><span style="font-size:10.5px;color:#888;">Noir Mode</span></div>'
+    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:5px;">🎬 ' + _t('preferences.colorTint.preview.render.monochrome.title', 'Sierra Trail') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.2);color:#fff;border-radius:4px;font-weight:600;">' + _t('preferences.colorTint.preview.render.monochrome.badge', '4.8 kg · 12 km') + '</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:4px 10px;background:#fff;color:#000;border:none;border-radius:4px;font-size:10px;font-weight:700;">' + _t('preferences.colorTint.preview.render.demo.optimize', 'OPTIMIZE') + '</button><span style="font-size:10.5px;color:#888;">' + _t('preferences.colorTint.preview.render.demo.noirMode', 'Noir Mode') + '</span></div>'
   },
   sepia: {
     style: 'background: #1a1610; border: 1px solid #d4a359; color: #d4a359; filter: sepia(70%); font-family: Inter, sans-serif; border-radius: 8px;',
-    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:5px;">📜 Sierra Expedition</span><span style="font-size:10px;padding:2px 6px;background:rgba(212,163,89,0.2);color:#d4a359;border-radius:4px;font-weight:600;">4.8 kg · 12 km</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:4px 10px;background:#d4a359;color:#1a1610;border:none;border-radius:4px;font-size:10px;font-weight:700;">INSPECT</button><span style="font-size:10.5px;color:#a88548;">Parchment View</span></div>'
+    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:5px;">📜 ' + _t('preferences.colorTint.preview.render.sepia.title', 'Sierra Expedition') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(212,163,89,0.2);color:#d4a359;border-radius:4px;font-weight:600;">' + _t('preferences.colorTint.preview.render.sepia.badge', '4.8 kg · 12 km') + '</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:4px 10px;background:#d4a359;color:#1a1610;border:none;border-radius:4px;font-size:10px;font-weight:700;">' + _t('preferences.colorTint.preview.render.demo.inspect', 'INSPECT') + '</button><span style="font-size:10.5px;color:#a88548;">' + _t('preferences.colorTint.preview.render.demo.parchmentView', 'Parchment View') + '</span></div>'
   },
   'crt-green': {
     style: 'background: #031405; border: 1px solid #33ff33; color: #33ff33; font-family: "VT323", monospace; font-size: 15px; text-shadow: 0 0 5px #33ff33; border-radius: 0px;',
-    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:4px;"><span style="font-weight:700;font-size:15px;">📟 > SIERRA_LOG.SYS</span><span style="font-size:13px;padding:1px 4px;border:1px solid #33ff33;">[4.8KG]</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:2px 6px;background:#33ff33;color:#031405;border:none;font-size:13px;font-weight:700;">> EXECUTE</button><span style="font-size:13px;opacity:0.8;">[SYS_OK]</span></div>'
+    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:4px;"><span style="font-weight:700;font-size:15px;">📟 > ' + _t('preferences.colorTint.preview.render.crtGreen.title', 'SIERRA_LOG.SYS') + '</span><span style="font-size:13px;padding:1px 4px;border:1px solid #33ff33;">' + _t('preferences.colorTint.preview.render.crtGreen.badge', '[4.8KG]') + '</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:2px 6px;background:#33ff33;color:#031405;border:none;font-size:13px;font-weight:700;">> ' + _t('preferences.colorTint.preview.render.demo.execute', 'EXECUTE') + '</button><span style="font-size:13px;opacity:0.8;">' + _t('preferences.colorTint.preview.render.crtGreen.sysok', '[SYS_OK]') + '</span></div>'
   },
   retro: {
     style: 'background: #1a1410; border: 1px solid #d4a373; color: #d4a373; font-family: Georgia, serif; font-size: 13px; filter: sepia(35%) contrast(105%); border-radius: 10px;',
-    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:5px;">📺 Sierra Retro</span><span style="font-size:10px;padding:2px 6px;background:rgba(212,163,115,0.2);color:#d4a373;border-radius:6px;font-weight:600;">VHS Glow</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:4px 10px;background:#d4a373;color:#1a1410;border:none;border-radius:6px;font-size:10px;font-weight:700;">PLAY ▶</button><span style="font-size:10.5px;color:#a88548;">Warm 70s television warmth</span></div>'
+    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:5px;">📺 ' + _t('preferences.colorTint.preview.render.retro.title', 'Sierra Retro') + '</span><span style="font-size:10px;padding:2px 6px;background:rgba(212,163,115,0.2);color:#d4a373;border-radius:6px;font-weight:600;">' + _t('preferences.colorTint.preview.render.retro.badge', 'VHS Glow') + '</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:4px 10px;background:#d4a373;color:#1a1410;border:none;border-radius:6px;font-size:10px;font-weight:700;">' + _t('preferences.colorTint.preview.render.demo.play', 'PLAY ▶') + '</button><span style="font-size:10.5px;color:#a88548;">' + _t('preferences.colorTint.preview.render.demo.warm70s', 'Warm 70s television warmth') + '</span></div>'
   }
 };
 
@@ -222,9 +241,9 @@ function _buildSpaceInvadersGameHtml() {
   return ''
     + '<div class="space-invaders-game">'
     + '<div class="si-hud">'
-    + '<div class="si-hud-col"><span class="si-hud-label">SCORE &lt;1&gt;</span><span class="si-hud-val">00980</span></div>'
-    + '<div class="si-hud-col"><span class="si-hud-label">HI-SCORE</span><span class="si-hud-val">09990</span></div>'
-    + '<div class="si-hud-col"><span class="si-hud-label">SCORE &lt;2&gt;</span><span class="si-hud-val">00000</span></div>'
+    + '<div class="si-hud-col"><span class="si-hud-label">' + _t('preferences.colorTint.invaders.score', 'SCORE') + ' &lt;1&gt;</span><span class="si-hud-val">00980</span></div>'
+    + '<div class="si-hud-col"><span class="si-hud-label">' + _t('preferences.colorTint.invaders.hiscore', 'HI-SCORE') + '</span><span class="si-hud-val">09990</span></div>'
+    + '<div class="si-hud-col"><span class="si-hud-label">' + _t('preferences.colorTint.invaders.score', 'SCORE') + ' &lt;2&gt;</span><span class="si-hud-val">00000</span></div>'
     + '</div>'
     + '<div class="si-ufo-lane">'
     + '<div class="si-ufo">'
@@ -264,7 +283,7 @@ function _buildSpaceInvadersGameHtml() {
     + '</div>'
     + '<div class="si-footer-bar">'
     + '<div class="si-lives"><span>3</span><div class="si-mini-cannon"></div><div class="si-mini-cannon"></div></div>'
-    + '<div class="si-credit">CREDIT 00</div>'
+    + '<div class="si-credit">' + _t('preferences.colorTint.invaders.credit', 'CREDIT') + ' 00</div>'
     + '</div>'
     + '</div>'
     + '</div>';
@@ -332,6 +351,10 @@ function _applyAllVisualSettings(tintId, backdropMode, renderMode, customBgColor
   } else if (backdropMode === 'tod') {
     var todWrap = document.getElementById('tod-backdrop');
     if (todWrap && todWrap.getAttribute('data-is-day') === 'true') tone = 'light';
+  } else if (backdropMode === 'robot') {
+    // The robot wallpaper is a bright sky-blue scene — treat it as a light
+    // canvas so the chrome/section-head light-tone rules keep text readable.
+    tone = 'light';
   }
   doc.setAttribute('data-bg-tone', tone);
 
@@ -366,9 +389,9 @@ function _tintBuildHtml(activeSubTab) {
 
   var subnavTabs = ''
     + '<div class="tint-subnav-bar">'
-    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'tint' ? ' active' : '') + '" data-subtab="tint">🖼️ Color Tint</button>'
-    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'backdrop' ? ' active' : '') + '" data-subtab="backdrop">🌤️ Backdrop</button>'
-    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'render' ? ' active' : '') + '" data-subtab="render">🖥️ Render Mode</button>'
+    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'tint' ? ' active' : '') + '" data-subtab="tint">🖼️ ' + _t('preferences.colorTint.tab.tint', 'Color Tint') + '</button>'
+    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'backdrop' ? ' active' : '') + '" data-subtab="backdrop">🌤️ ' + _t('preferences.colorTint.tab.backdrop', 'Backdrop') + '</button>'
+    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'render' ? ' active' : '') + '" data-subtab="render">🖥️ ' + _t('preferences.colorTint.tab.render', 'Render Mode') + '</button>'
     + '</div>';
 
   var bodyContent = '';
@@ -376,7 +399,7 @@ function _tintBuildHtml(activeSubTab) {
   if (activeSubTab === 'tint') {
     var swatches = COLOR_TINTS.map(function (t) {
       var active = t.id === currentTint;
-      var badgeHtml = t.isDefault ? '<span class="tint-badge-default">DEFAULT</span>' : '';
+      var badgeHtml = t.isDefault ? '<span class="tint-badge-default">' + _t('preferences.colorTint.badge.default', 'DEFAULT') + '</span>' : '';
       // The whole card takes the tint color (user request) so each button
       // previews the ACTUAL tinted surface — the tint is the card's
       // background, not a tiny swatch. The inner swatch becomes a neutral
@@ -388,15 +411,15 @@ function _tintBuildHtml(activeSubTab) {
         + (active ? '<span class="tint-swatch-check">✓</span>' : '')
         + '</span>'
         + '<span class="tint-info">'
-        + '<span class="tint-label">' + t.label + ' ' + badgeHtml + '</span>'
-        + '<span class="tint-desc">' + t.desc + '</span>'
+        + '<span class="tint-label">' + _t('preferences.colorTint.tint.' + t.id, t.label) + ' ' + badgeHtml + '</span>'
+        + '<span class="tint-desc">' + _t('preferences.colorTint.tint.' + t.id + '.desc', t.desc) + '</span>'
         + '</span>'
         + '</button>';
     }).join('');
 
     bodyContent = ''
       + '<div class="tint-subtab-view">'
-      + '<div class="tint-intro">Choose an accent color wash for surface cards and highlights.</div>'
+      + '<div class="tint-intro">' + _t('preferences.colorTint.intro.tint', 'Choose an accent color wash for surface cards and highlights.') + '</div>'
       + '<div class="tint-list">' + swatches + '</div>'
       + '</div>';
   } else if (activeSubTab === 'backdrop') {
@@ -417,23 +440,23 @@ function _tintBuildHtml(activeSubTab) {
     // permanent inline row.
     var bgColorPickerSection = '<div class="tint-bg-picker-section" id="tint-bg-picker-section">'
       + '<div class="tint-bg-picker-header">'
-      + '<span class="tint-bg-picker-title">Canvas Background Color</span>'
+      + '<span class="tint-bg-picker-title">' + _t('preferences.colorTint.bgPicker.title', 'Canvas Background Color') + '</span>'
       // The hex readout was removed from the header (user request) — the
       // current color is visible on the toggle's mini swatch + the Custom
       // Canvas pill preview, so the extra monospace text is noise.
       + '<span class="tint-bg-picker-actions">'
       + '<button type="button" class="tint-bg-custom-toggle" id="tint-custom-bg-toggle" aria-expanded="false" aria-haspopup="dialog" title="Pick a custom background color">'
       + '<span class="tint-bg-custom-swatch" style="background: ' + currentCustomBg + ';"></span>'
-      + '🎨 Custom'
+      + '🎨 ' + _t('preferences.colorTint.bgPicker.custom', 'Custom')
       + '</button>'
       + '</span>'
       + '</div>'
       + '<div class="tint-bg-tone-row">'
-      + '<span class="tint-bg-tone-label">Dark tones</span>'
+      + '<span class="tint-bg-tone-label">' + _t('preferences.colorTint.tone.dark', 'Dark tones') + '</span>'
       + '<div class="tint-bg-presets-grid">' + darkSwatches + '</div>'
       + '</div>'
       + '<div class="tint-bg-tone-row">'
-      + '<span class="tint-bg-tone-label">Light tones</span>'
+      + '<span class="tint-bg-tone-label">' + _t('preferences.colorTint.tone.light', 'Light tones') + '</span>'
       + '<div class="tint-bg-presets-grid">' + lightSwatches + '</div>'
       + '</div>'
       + '<div class="tint-bg-popover" id="tint-bg-custom-popover" hidden>'
@@ -442,7 +465,7 @@ function _tintBuildHtml(activeSubTab) {
       + '<input type="color" class="tint-bg-color-input" id="tint-custom-bg-input" value="' + currentCustomBg + '" aria-label="Pick background color" />'
       + '</div>'
       + '<input type="text" class="tint-bg-hex-input" id="tint-custom-bg-hex" value="' + currentCustomBg + '" placeholder="#0b0f19" maxlength="7" spellcheck="false" aria-label="Hex color code" />'
-      + '<button type="button" class="tint-bg-reset-btn" id="tint-custom-bg-reset" title="Reset to default background">Reset</button>'
+      + '<button type="button" class="tint-bg-reset-btn" id="tint-custom-bg-reset" title="Reset to default background">' + _t('preferences.colorTint.reset', 'Reset') + '</button>'
       + '</div>'
       + '</div>'
       + '</div>';
@@ -458,21 +481,21 @@ function _tintBuildHtml(activeSubTab) {
     // thumb border + active ring stay consistent).
     var backdropPills = BACKDROP_MODES.map(function (b) {
       var active = b.id === currentBackdrop;
-      var badgeHtml = b.isDefault ? '<span class="tint-badge-default">DEFAULT</span>' : '';
+      var badgeHtml = b.isDefault ? '<span class="tint-badge-default">' + _t('preferences.colorTint.badge.default', 'DEFAULT') + '</span>' : '';
       var pillPrevStyle = (b.id === 'none')
         ? 'background: ' + currentCustomBg + ';'
         : (BACKDROP_MODE_PREVIEWS[b.id] || BACKDROP_MODE_PREVIEWS.none).style.replace(/border:[^;]+;/g, '');
       return '<button type="button" class="tint-pill-btn' + (active ? ' active' : '') + '" data-backdrop-id="' + b.id + '">'
         + badgeHtml
         + '<span class="tint-pill-preview" style="' + pillPrevStyle + '" aria-hidden="true"></span>'
-        + '<span class="tint-pill-title">' + b.icon + ' ' + b.label + '</span>'
-        + '<span class="tint-pill-desc">' + b.desc + '</span>'
+        + '<span class="tint-pill-title">' + b.icon + ' ' + _t('preferences.colorTint.backdrop.' + b.id, b.label) + '</span>'
+        + '<span class="tint-pill-desc">' + _t('preferences.colorTint.backdrop.' + b.id + '.desc', b.desc) + '</span>'
         + '</button>';
     }).join('');
 
     bodyContent = ''
       + '<div class="tint-subtab-view">'
-      + '<div class="tint-intro">Choose an ambient background atmosphere \u2014 or keep a solid custom canvas color.</div>'
+      + '<div class="tint-intro">' + _t('preferences.colorTint.intro.backdrop', 'Choose an ambient background atmosphere \u2014 or keep a solid custom canvas color.') + '</div>'
       + '<div class="tint-pills-row">' + backdropPills + '</div>'
       // Custom canvas color picker — only relevant for the Custom Canvas
       // (none) mode; the click handler toggles its visibility.
@@ -484,19 +507,19 @@ function _tintBuildHtml(activeSubTab) {
     // stripped so the pill thumb border + active ring stay consistent.
     var renderPills = RENDER_MODES.map(function (r) {
       var active = r.id === currentRender;
-      var badgeHtml = r.isDefault ? '<span class="tint-badge-default">DEFAULT</span>' : '';
+      var badgeHtml = r.isDefault ? '<span class="tint-badge-default">' + _t('preferences.colorTint.badge.default', 'DEFAULT') + '</span>' : '';
       var pillPrevStyle = (RENDER_MODE_PREVIEWS[r.id] || RENDER_MODE_PREVIEWS.standard).style.replace(/border:[^;]+;/g, '');
       return '<button type="button" class="tint-pill-btn' + (active ? ' active' : '') + '" data-render-id="' + r.id + '">'
         + badgeHtml
         + '<span class="tint-pill-preview" style="' + pillPrevStyle + '" aria-hidden="true"></span>'
-        + '<span class="tint-pill-title">' + r.icon + ' ' + r.label + '</span>'
-        + '<span class="tint-pill-desc">' + r.desc + '</span>'
+        + '<span class="tint-pill-title">' + r.icon + ' ' + _t('preferences.colorTint.render.' + r.id, r.label) + '</span>'
+        + '<span class="tint-pill-desc">' + _t('preferences.colorTint.render.' + r.id + '.desc', r.desc) + '</span>'
         + '</button>';
     }).join('');
 
     bodyContent = ''
       + '<div class="tint-subtab-view">'
-      + '<div class="tint-intro">Select global visual engine rendering mode and filter effects.</div>'
+      + '<div class="tint-intro">' + _t('preferences.colorTint.intro.render', 'Select global visual engine rendering mode and filter effects.') + '</div>'
       + '<div class="tint-pills-row">' + renderPills + '</div>'
       + '</div>';
   }
@@ -557,23 +580,23 @@ function _comboPreviewHtml() {
     + '<div class="tint-combo-stage" style="' + stageStyle + '">'
     + '<div class="tint-combo-card" style="background: ' + tintColor + ';">'
     + '<div class="tint-combo-card-head">'
-    + '<span class="tint-combo-card-title">🏔️ Sierra Trail</span>'
-    + '<span class="tint-combo-card-chip">4.8 kg · 12 km</span>'
+    + '<span class="tint-combo-card-title">🏔️ ' + _t('preferences.colorTint.combo.cardTitle', 'Sierra Trail') + '</span>'
+    + '<span class="tint-combo-card-chip">' + _t('preferences.colorTint.combo.metric', '4.8 kg · 12 km') + '</span>'
     + '</div>'
     + '<div class="tint-combo-card-lines">'
     + '<span class="tint-combo-line" style="width:82%;"></span>'
     + '<span class="tint-combo-line" style="width:64%;"></span>'
     + '<span class="tint-combo-line tint-combo-line-accent" style="width:71%;"></span>'
     + '</div>'
-    + '<div class="tint-combo-card-btn">⚡ OPTIMIZE</div>'
+    + '<div class="tint-combo-card-btn">⚡ ' + _t('preferences.colorTint.combo.optimize', 'OPTIMIZE') + '</div>'
     + '</div>'
     + '</div>'
     + '<div class="tint-combo-caption">'
-    + '<span class="tint-combo-caption-item">🖼️ ' + tintLabel + '</span>'
+    + '<span class="tint-combo-caption-item">🖼️ ' + _t('preferences.colorTint.tint.' + tint, tintLabel) + '</span>'
     + '<span class="tint-combo-caption-sep">·</span>'
-    + '<span class="tint-combo-caption-item">🌤️ ' + backdropLabel + '</span>'
+    + '<span class="tint-combo-caption-item">🌤️ ' + _t('preferences.colorTint.backdrop.' + backdrop, backdropLabel) + '</span>'
     + '<span class="tint-combo-caption-sep">·</span>'
-    + '<span class="tint-combo-caption-item">🖥️ ' + renderLabel + '</span>'
+    + '<span class="tint-combo-caption-item">🖥️ ' + _t('preferences.colorTint.render.' + render, renderLabel) + '</span>'
     + '</div>'
     + '</div>';
 }
