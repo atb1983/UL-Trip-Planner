@@ -10,7 +10,7 @@
  * NO `import` statements — GAS include-pipeline gotcha.
  */
 
-function _t(key, fallback) {
+var _t = function _t(key, fallback) {
   if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
     return window.globalT(key) || fallback || key;
   }
@@ -191,13 +191,30 @@ var BACKDROP_BG_PRESETS_LIGHT = [
   { color: '#e0e0df', label: 'Pearl' }
 ];
 
+// USER REQUEST: visual theme prefs are scoped per signed-in account via
+// window.getThemePrefKey (defined in Onboarding_Welcome.html, same precedent
+// as getWelcomeSeenKey). Falls back to the bare legacy key when the helper
+// is unavailable (early boot, anonymous, tests).
+function _themeKey(baseKey) {
+  if (typeof window !== 'undefined' && typeof window.getThemePrefKey === 'function') {
+    return window.getThemePrefKey(baseKey);
+  }
+  return baseKey;
+}
+function _themeGetItem(baseKey) {
+  try { return localStorage.getItem(_themeKey(baseKey)); } catch (e) { return null; }
+}
+function _themeSetItem(baseKey, value) {
+  try { localStorage.setItem(_themeKey(baseKey), value); } catch (e) { /* private mode */ }
+}
+
 function _tintGetCurrent() {
   try {
-    var saved = localStorage.getItem('pref_color_tint') || 'default';
+    var saved = _themeGetItem('pref_color_tint') || 'default';
     if (saved === 'tod') saved = 'default'; // Legacy ToD migration to backdrop mode
     if (TINT_MIGRATIONS[saved]) {
       saved = TINT_MIGRATIONS[saved];
-      try { localStorage.setItem('pref_color_tint', saved); } catch (_) { }
+      _themeSetItem('pref_color_tint', saved);
     }
     return saved;
   } catch (e) { return 'default'; }
@@ -205,9 +222,9 @@ function _tintGetCurrent() {
 
 function _backdropGetCurrent() {
   try {
-    var saved = localStorage.getItem('pref_backdrop_mode');
+    var saved = _themeGetItem('pref_backdrop_mode');
     if (!saved) {
-      var tint = localStorage.getItem('pref_color_tint');
+      var tint = _themeGetItem('pref_color_tint');
       saved = (tint === 'tod') ? 'tod' : 'none';
     }
     return saved;
@@ -216,13 +233,13 @@ function _backdropGetCurrent() {
 
 function _backdropGetCustomColor() {
   try {
-    return localStorage.getItem('pref_backdrop_custom_color') || '#0b0f19';
+    return _themeGetItem('pref_backdrop_custom_color') || '#0b0f19';
   } catch (e) { return '#0b0f19'; }
 }
 
 function _renderGetCurrent() {
   try {
-    return localStorage.getItem('pref_render_mode') || 'standard';
+    return _themeGetItem('pref_render_mode') || 'standard';
   } catch (e) { return 'standard'; }
 }
 
@@ -311,11 +328,11 @@ function _isLightHexColor(hex) {
 function _applyAllVisualSettings(tintId, backdropMode, renderMode, customBgColor) {
   customBgColor = customBgColor || _backdropGetCustomColor();
   try {
-    localStorage.setItem('pref_color_tint', tintId);
-    localStorage.setItem('pref_backdrop_mode', backdropMode);
-    localStorage.setItem('pref_render_mode', renderMode);
+    _themeSetItem('pref_color_tint', tintId);
+    _themeSetItem('pref_backdrop_mode', backdropMode);
+    _themeSetItem('pref_render_mode', renderMode);
     if (customBgColor) {
-      localStorage.setItem('pref_backdrop_custom_color', customBgColor);
+      _themeSetItem('pref_backdrop_custom_color', customBgColor);
     }
   } catch (_) { }
 

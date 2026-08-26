@@ -3462,6 +3462,14 @@
 
           if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
 
+          // USER REQUEST: visual theme is scoped per-account. Now that
+          // __userIdentity is resolved, restore THIS account's saved theme
+          // (tint / backdrop / render mode / custom bg). A new signup with
+          // no per-account keys keeps the neutral default applied at boot.
+          if (typeof window.globalApplyAccountTheme === 'function') {
+            try { window.globalApplyAccountTheme(); } catch (_) { /* best-effort */ }
+          }
+
           // Repopulate the developer-only env API keys cache now that we
           // know the user is authenticated and what their developer flag
           // is. Use the cache's `isDeveloper` snapshot to skip the
@@ -3488,6 +3496,93 @@
       .catch(err => console.error('Failed to fetch user info:', err));
   }
   window.globalUpdateUserInfo = globalUpdateUserInfo;
+
+  // USER REQUEST: application of the per-account visual theme once identity
+  // resolves. Reads the per-account theme keys (via window.getThemePrefKey,
+  // defined in Onboarding_Welcome — falls back to the bare legacy keys when
+  // no identity / helper is available) and applies the data-* attributes +
+  // custom bg the same way the old boot block did. A brand-new account with
+  // no per-account keys keeps the neutral default the boot applied, so one
+  // user's backdrop never leaks to a subsequent signup on the same browser.
+  function globalApplyAccountTheme() {
+    const doc = document.documentElement;
+    if (!doc) return;
+    const themeKey = (typeof window.getThemePrefKey === 'function')
+      ? window.getThemePrefKey
+      : function (k) { return k; };
+    try {
+      let savedColorTint = localStorage.getItem(themeKey('pref_color_tint')) || '';
+      // Migrate removed tint IDs to nearest alternatives (consolidation).
+      const tints = { plum: 'violet', amethyst: 'violet', lavender: 'midnight', blush: 'rose', peony: 'rose', honey: 'golden', saffron: 'golden', pearl: 'fog', cream: 'warm', unsplash: 'default' };
+      if (tints[savedColorTint]) {
+        savedColorTint = tints[savedColorTint];
+        try { localStorage.setItem(themeKey('pref_color_tint'), savedColorTint); } catch (_) {}
+      }
+      if (savedColorTint && savedColorTint !== 'tod') {
+        doc.setAttribute('data-color-tint', savedColorTint);
+      } else {
+        doc.removeAttribute('data-color-tint');
+      }
+      const savedBackdrop = localStorage.getItem(themeKey('pref_backdrop_mode')) || '';
+      if (savedBackdrop) doc.setAttribute('data-backdrop', savedBackdrop);
+      else doc.removeAttribute('data-backdrop');
+      const savedCustomBg = localStorage.getItem(themeKey('pref_backdrop_custom_color')) || '';
+      if (savedCustomBg && (!savedBackdrop || savedBackdrop === 'none')) {
+        doc.style.setProperty('--bg', savedCustomBg);
+      } else {
+        doc.style.removeProperty('--bg');
+      }
+      const savedRender = localStorage.getItem(themeKey('pref_render_mode')) || '';
+      if (savedRender) doc.setAttribute('data-render-mode', savedRender);
+      else doc.removeAttribute('data-render-mode');
+      if (savedRender === 'pixel' || savedRender === 'crt-green') {
+        if (!document.getElementById('td-custom-render-fonts')) {
+          const lk = document.createElement('link');
+          lk.id = 'td-custom-render-fonts';
+          lk.rel = 'stylesheet';
+          lk.href = 'https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=VT323&display=swap';
+          document.head.appendChild(lk);
+        }
+      }
+      // Light-canvas tone (mirrors ColorTintPanel._applyAllVisualSettings):
+      // the robot wallpaper and light custom colors need the light tone so
+      // the light-canvas chrome rules keep text readable.
+      let tone = 'dark';
+      if (savedBackdrop === 'robot') tone = 'light';
+      else if (savedBackdrop === 'none' && savedCustomBg) {
+        const n = savedCustomBg.replace('#', '');
+        if (n.length === 6) {
+          const r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16);
+          if (!isNaN(r) && !isNaN(g) && !isNaN(b)) {
+            const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+            const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+            if (lum > 0.3) tone = 'light';
+          }
+        }
+      }
+      doc.setAttribute('data-bg-tone', tone);
+      // Keep the depth-of-day backdrop renderer in sync.
+      if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
+        try { window.globalRenderTimeOfDayBackdrop(new Date().getHours(), savedBackdrop === 'tod'); } catch (_) { /* non-fatal */ }
+      }
+    } catch (e) { /* best-effort — non-fatal if localStorage/theme helpers unavailable */ }
+  }
+  window.globalApplyAccountTheme = globalApplyAccountTheme;
+
+  // User request: read a per-account scoped visual-theme preference value
+  // (tint / backdrop / render mode / custom bg). Mirrors getThemePrefKey: a
+  // signed-in account reads `pref_xxx_<email>` and an anonymous/early-boot
+  // caller (no identity) reads the bare `pref_xxx`. Being scoped means a new
+  // signup never inherits the prior account's theme. Runtime consumers that
+  // check a theme flag (e.g. the ToD backdrop 'tod' gate) must use this
+  // instead of reading the bare key directly.
+  function globalGetThemePrefValue(baseKey) {
+    const key = (typeof window.getThemePrefKey === 'function')
+      ? window.getThemePrefKey(baseKey)
+      : baseKey;
+    try { return localStorage.getItem(key); } catch (_) { return null; }
+  }
+  window.globalGetThemePrefValue = globalGetThemePrefValue;
 
   // Phase 133 PR-N2 (2026-08): the duplicate `globalToggleStats` /
   // `_renderProfileStats` load-order safety-net delegates were REMOVED —

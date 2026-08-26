@@ -1399,6 +1399,78 @@
       color: var(--text-secondary);
       line-height: 1.5;
     }
+    /* ── Browse-all plugin catalogue ── */
+    .plugins-catalogue .boxed-head { max-width: 680px; }
+    .plugins-browse {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-top: 28px;
+      overflow: hidden;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .plugins-browse-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 22px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text);
+      cursor: pointer;
+      list-style: none;
+      border-bottom: 1px solid transparent;
+      transition: color 0.2s ease, background-color 0.2s ease;
+    }
+    .plugins-browse-toggle::-webkit-details-marker { display: none; }
+    .plugins-browse-toggle:hover { color: var(--accent); background-color: rgba(17, 25, 40, 0.5); }
+    .plugins-browse-toggle .chev { transition: transform 0.2s ease; color: var(--text-secondary); font-size: 12px; }
+    .plugins-browse[open] .plugins-browse-toggle { border-bottom-color: var(--border); }
+    .plugins-browse[open] .plugins-browse-toggle .chev { transform: rotate(180deg); }
+    .plugins-browse-list {
+      margin: 0;
+      padding: 6px 22px 14px;
+      list-style: none;
+      display: grid;
+      gap: 2px;
+    }
+    .plugin-line {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      gap: 0 12px;
+      align-items: baseline;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      line-height: 1.4;
+    }
+    .plugin-line:last-child { border-bottom: none; }
+    .plugin-line-icon { align-self: center; font-size: 18px; }
+    .plugin-line-name { font-weight: 700; color: var(--text); font-size: 14px; }
+    .plugin-line-tier {
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 3px;
+      align-self: center;
+    }
+    .plugin-line-tier.basic { background: rgba(46, 204, 113, 0.15); color: #2ecc71; }
+    .plugin-line-tier.pro { background: rgba(241, 196, 15, 0.15); color: #f1c40f; }
+    .plugin-line-desc {
+      grid-column: 3;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    /* When the name + tier sit on one line and the desc wraps below, keep
+       the desc aligned under the name column on narrow screens. */
+    @media (max-width: 560px) {
+      .plugin-line { grid-template-columns: auto 1fr auto; }
+      .plugin-line-desc { grid-column: 2 / -1; }
+    }
     /* ── Buy Me a Coffee strip ── */
     .bmc-strip {
       padding: 60px 0;
@@ -1994,6 +2066,103 @@
     </div>
   </section>
 
+  <!-- Browse all plugins — the showcase spotlights 6; the full free
+       catalogue is bigger. Phase: user request to make the "20+ Plugins"
+       claim tangible. An expandable list with one line per plugin (name,
+       tier badge, one-line desc) — reuses the same plugin ids/labels as the
+       widget gallery catalogue so the landing stays in sync. -->
+  <section class="section-pad plugins-catalogue" role="region" aria-labelledby="h-plugins-full">
+    <div class="container">
+      <div class="section-header boxed-head">
+        <h2 id="h-plugins-full"><span data-i18n="plugins.full.title">The Full Free Plugin Catalogue</span></h2>
+        <p data-i18n="plugins.full.subtitle">Every plugin below is free and opt-in. Pro mode surfaces the advanced ones; Basic users can switch modes any time in Settings.</p>
+      </div>
+      <details class="plugins-browse" id="plugins-browse">
+        <summary class="plugins-browse-toggle" data-i18n="plugins.full.toggle"><span>Browse all 20+ plugins</span> <span class="chev" aria-hidden="true">▾</span></summary>
+        <ul class="plugins-browse-list" role="list">
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">✨</span>
+            <span class="plugin-line-name" data-i18n="plugins.idea.name">Inspiration &amp; Discovery</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.idea.desc">Featured trail picks, seasonal ideas, and curated hike suggestions.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">⛺</span>
+            <span class="plugin-line-name" data-i18n="plugins.pitch.name">Pitch Guide</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.pitch.desc">Wind-optimized tent placement, camp conditions, and campsite scoring.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🔭</span>
+            <span class="plugin-line-name" data-i18n="plugins.celestial.name">Celestial Outlook</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.celestial.desc">Near-Earth objects, meteor showers, eclipses, and planetary alignments.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">📍</span>
+            <span class="plugin-line-name" data-i18n="plugins.locations.name">Locations</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.locations.desc">Save multiple home bases and reverse-geocode without an API key.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🎒</span>
+            <span class="plugin-line-name" data-i18n="plugins.gear.name">Gear Manager</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.gear.desc">Gear closet, packing lists, weight tracking, and the pack optimizer.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🛡️</span>
+            <span class="plugin-line-name" data-i18n="plugins.insights.name">Trip Insights</span>
+            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
+            <span class="plugin-line-desc" data-i18n="plugins.insights.desc">Tactical warnings, advisories, and the trip safety score.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">📊</span>
+            <span class="plugin-line-name" data-i18n="plugins.lifetime.name">Lifetime Stats</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.lifetime.desc">Cumulative trip distance, elevation, and lifetime adventure metrics.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🏆</span>
+            <span class="plugin-line-name" data-i18n="plugins.achievements.name">Achievements</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.achievements.desc">Milestones and adventure goals tracked across your trips.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">📜</span>
+            <span class="plugin-line-name" data-i18n="plugins.history.name">History</span>
+            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
+            <span class="plugin-line-desc" data-i18n="plugins.history.desc">Timeline of completed trips with activity and stats.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">📓</span>
+            <span class="plugin-line-name" data-i18n="plugins.journal.name">Trip Journal</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.journal.desc">Trip notes, reminders, and a trail log for every adventure.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">👥</span>
+            <span class="plugin-line-name" data-i18n="plugins.crew.name">Adventure Team</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.crew.desc">Coordinate crew, split gear, and share trip logistics.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🏃</span>
+            <span class="plugin-line-name" data-i18n="plugins.activities.name">Activities</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.activities.desc">Activity-specific packing profiles and per-activity rules.</span>
+          </li>
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🚶</span>
+            <span class="plugin-line-name" data-i18n="plugins.tripDialer.name">Trip Dialer</span>
+            <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
+            <span class="plugin-line-desc" data-i18n="plugins.tripDialer.desc">Pre-trip checklist and departure readiness for every outing.</span>
+          </li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
 
     <!-- Basic vs Pro — explain the FREE dual-mode toggle philosophy.
          Phase 108 PR-N: id="tiers" added so the Phase 108 nav-links
@@ -2443,8 +2612,7 @@
       <div class="faq-list">
         <details class="faq-item">
           <summary data-i18n="faq.q1">Is Trip Dialed really free?</summary>
-          <p data-i18n="faq.a1">Yes — 100% free with all features unlocked, forever. No paywalls, no "Pro" tier for the core tools.
-            We&rsquo;re supported by optional sponsorships from the hiking community.</p>
+          <p data-i18n="faq.a1">Yes — 100% free, forever. The app has two workspace modes (Basic and Pro) that control which plugins are visible. Every plugin is free — Pro just surfaces the advanced ones. Switch anytime in Settings. We&rsquo;re supported by optional sponsorships from the hiking community.</p>
         </details>
         <details class="faq-item">
           <summary data-i18n="faq.q2">Do I need an account?</summary>
@@ -2586,6 +2754,35 @@
         'plugins.tips.desc': 'Safety checklists, tactical warnings, and trip-prep advice.',
         'plugins.logicManager.name': 'Pack Optimizer',
         'plugins.logicManager.desc': 'Access clothing recommendation logic and tuner rules.',
+        'plugins.full.title': 'The Full Free Plugin Catalogue',
+        'plugins.full.subtitle': 'Every plugin below is free and opt-in. Pro mode surfaces the advanced ones; Basic users can switch modes any time in Settings.',
+        'plugins.full.toggle': 'Browse all 20+ plugins',
+        'plugins.idea.name': 'Inspiration & Discovery',
+        'plugins.idea.desc': 'Featured trail picks, seasonal ideas, and curated hike suggestions.',
+        'plugins.pitch.name': 'Pitch Guide',
+        'plugins.pitch.desc': 'Wind-optimized tent placement, camp conditions, and campsite scoring.',
+        'plugins.celestial.name': 'Celestial Outlook',
+        'plugins.celestial.desc': 'Near-Earth objects, meteor showers, eclipses, and planetary alignments.',
+        'plugins.locations.name': 'Locations',
+        'plugins.locations.desc': 'Save multiple home bases and reverse-geocode without an API key.',
+        'plugins.gear.name': 'Gear Manager',
+        'plugins.gear.desc': 'Gear closet, packing lists, weight tracking, and the pack optimizer.',
+        'plugins.insights.name': 'Trip Insights',
+        'plugins.insights.desc': 'Tactical warnings, advisories, and the trip safety score.',
+        'plugins.lifetime.name': 'Lifetime Stats',
+        'plugins.lifetime.desc': 'Cumulative trip distance, elevation, and lifetime adventure metrics.',
+        'plugins.achievements.name': 'Achievements',
+        'plugins.achievements.desc': 'Milestones and adventure goals tracked across your trips.',
+        'plugins.history.name': 'History',
+        'plugins.history.desc': 'Timeline of completed trips with activity and stats.',
+        'plugins.journal.name': 'Trip Journal',
+        'plugins.journal.desc': 'Trip notes, reminders, and a trail log for every adventure.',
+        'plugins.crew.name': 'Adventure Team',
+        'plugins.crew.desc': 'Coordinate crew, split gear, and share trip logistics.',
+        'plugins.activities.name': 'Activities',
+        'plugins.activities.desc': 'Activity-specific packing profiles and per-activity rules.',
+        'plugins.tripDialer.name': 'Trip Dialer',
+        'plugins.tripDialer.desc': 'Pre-trip checklist and departure readiness for every outing.',
         'tiers.title': 'Two Free Modes, Your Call',
         'tiers.subtitle': 'Trip Dialed ships with every feature unlocked. Switch between user modes any time \u2014 no paywall, no upgrade prompt.',
         'tiers.basic.badge': '\ud83d\udfe2 BASIC',
@@ -2702,7 +2899,7 @@
         'faq.title': 'Frequently Asked Questions',
         'faq.subtitle': 'Quick answers to the things hikers ask most.',
         'faq.q1': 'Is Trip Dialed really free?',
-        'faq.a1': 'Yes \u2014 100% free with all features unlocked, forever. No paywalls, no "Pro" tier for the core tools. We\u2019re supported by optional sponsorships from the hiking community.',
+        'faq.a1': 'Yes \u2014 100% free, forever. The app has two workspace modes (Basic and Pro) that control which plugins are visible. Every plugin is free \u2014 Pro just surfaces the advanced ones. Switch anytime in Settings. We\u2019re supported by optional sponsorships from the hiking community.',
         'faq.q2': 'Do I need an account?',
         'faq.a2': 'To save your trips, sync across devices, and share with crew, yes. Account creation takes about 30 seconds and you can sign in with Google or email.',
         'faq.q3': 'Can I import my existing gear list?',
@@ -2736,6 +2933,35 @@
         'plugins.tips.desc': 'Listas de seguridad, avisos t\u00e1cticos y consejos de preparaci\u00f3n.',
         'plugins.logicManager.name': 'Optimizador de Carga',
         'plugins.logicManager.desc': 'Accede a la l\u00f3gica de recomendaci\u00f3n de ropa y reglas afinables.',
+        'plugins.full.title': 'El Cat\u00e1logo Completo de Plugins Gratuitos',
+        'plugins.full.subtitle': 'Cada plugin de abajo es gratis y opcional. El modo Pro muestra los avanzados; los usuarios B\u00e1sico pueden cambiar de modo cuando quieran en Ajustes.',
+        'plugins.full.toggle': 'Explorar los 20+ plugins',
+        'plugins.idea.name': 'Inspiraci\u00f3n y Descubrimiento',
+        'plugins.idea.desc': 'Rutas destacadas, ideas de temporada y sugerencias de excursiones.',
+        'plugins.pitch.name': 'Gu\u00eda de Campamento',
+        'plugins.pitch.desc': 'Colocaci\u00f3n de tienda optimizada contra el viento, condiciones y puntuaci\u00f3n del campamento.',
+        'plugins.celestial.name': 'Perspectiva Celeste',
+        'plugins.celestial.desc': 'Objetos cercanos a la Tierra, lluvias de meteoros, eclipses y alineaciones planetarias.',
+        'plugins.locations.name': 'Ubicaciones',
+        'plugins.locations.desc': 'Guarda varias bases y realiza geocodificaci\u00f3n inversa sin clave API.',
+        'plugins.gear.name': 'Gestor de Equipo',
+        'plugins.gear.desc': 'Cl\u00f3set de equipo, listas de empaque, seguimiento de peso y el optimizador de carga.',
+        'plugins.insights.name': 'Informaci\u00f3n del Viaje',
+        'plugins.insights.desc': 'Advertencias t\u00e1cticas, avisos y la puntuaci\u00f3n de seguridad del viaje.',
+        'plugins.lifetime.name': 'Estad\u00edsticas de por vida',
+        'plugins.lifetime.desc': 'Distancia total, elevaci\u00f3n y m\u00e9tricas de aventura acumuladas.',
+        'plugins.achievements.name': 'Logros',
+        'plugins.achievements.desc': 'Hitos y metas de aventura registrados en tus viajes.',
+        'plugins.history.name': 'Historial',
+        'plugins.history.desc': 'Cronolog\u00eda de viajes completados con actividad y estad\u00edsticas.',
+        'plugins.journal.name': 'Diario de Viaje',
+        'plugins.journal.desc': 'Notas, recordatorios y una bit\u00e1cora de sendero para cada aventura.',
+        'plugins.crew.name': 'Equipo de Aventura',
+        'plugins.crew.desc': 'Coordina al equipo, reparte el equipo y comparte la log\u00edstica del viaje.',
+        'plugins.activities.name': 'Actividades',
+        'plugins.activities.desc': 'Perfiles de empaque por actividad y reglas por actividad.',
+        'plugins.tripDialer.name': 'Planificador de Viaje',
+        'plugins.tripDialer.desc': 'Lista previa al viaje y preparaci\u00f3n para la salida de cada salida.',
         'tiers.title': 'Dos Modos Gratis, T\u00fa Decides',
         'tiers.subtitle': 'Trip Dialed incluye todas las funciones desbloqueadas. Cambia de modo cuando quieras \u2014 sin muros de pago ni mensajes de upgrade.',
         'tiers.basic.badge': '\ud83d\udfe2 B\u00c1SICO',
@@ -2846,7 +3072,7 @@
         'faq.title': 'Preguntas Frecuentes',
         'faq.subtitle': 'Respuestas rápidas a lo que más preguntan los senderistas.',
         'faq.q1': '¿Trip Dialed es realmente gratis?',
-        'faq.a1': 'Sí \u2014 100% gratis con todas las funciones desbloqueadas, para siempre. Sin muros de pago, sin nivel "Pro" para las herramientas principales. Nos sostienen patrocinios opcionales de la comunidad senderista.',
+        'faq.a1': 'Sí \u2014 100% gratis, para siempre. La app tiene dos modos de trabajo (Básico y Pro) que controlan qué plugins son visibles. Todos los plugins son gratis \u2014 Pro solo muestra los avanzados. Cambia de modo cuando quieras en Ajustes. Nos sostienen patrocinios opcionales de la comunidad senderista.',
         'faq.q2': '¿Necesito una cuenta?',
         'faq.a2': 'Para guardar tus viajes, sincronizar entre dispositivos y compartir con el grupo, sí. Crearla lleva unos 30 segundos y puedes entrar con Google o email.',
         'faq.q3': '¿Puedo importar mi lista de equipo?',

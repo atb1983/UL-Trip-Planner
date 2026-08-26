@@ -10,18 +10,18 @@
 | Emoji | Name / Purpose | Primary Locations (src/) |
 |-------|----------------|--------------------------|
 | 🎯 | Target / Goal / Score | `widgets/ScoreWidget.mjs`, `widgets/ScoreFullWidget.mjs`, `widgets/GearOptimizerPanel.mjs`, `components/DemoDataDialog.mjs`, `components/LifetimeStats.html`, `controllers/DashboardController.html` |
-| 🎽 | Running singlet / Activity | `components/TripDistancePicker.mjs`, `onboarding/Step_TripProfile.html` |
+| 🎽 | Running singlet / Activity | `components/TripDistancePicker.mjs`, `onboarding/Onboarding_Welcome.html` |
 | 🎾 | Tennis / Sports | — (generated catalog only) |
 | 🎿 | Ski / Snow sport | `panels/HistoryPanel.mjs`, `widgets/TripHistoryFullWidget.mjs` |
-| 🏁 | Start / Finish flag / Trip start | `components/StartDateSelection.html`, `components/TripMapPreviewCard.mjs`, `widgets/TripDialerWidget.mjs`, `widgets/ActiveTripFullWidget.mjs`, `widgets/WeatherTimelineWidget.mjs`, `views/TripDesignerView.mjs`, `onboarding/Step_Duration.html` |
-| 🏃 | Running / Runner / High intensity | `components/TripDistancePicker.mjs`, `components/TripMapPreviewCard.mjs`, `components/GearEditDialog.html`, `components/CrewQuickEditor.html`, `panels/ActivitiesConfigPanel.mjs`, `panels/CrewPanel.mjs`, `views/TripDesignerView.mjs`, `widgets/InspirationWidget.mjs`, `widgets/SavedRoutesWidget.mjs`, `widgets/TripHistoryWidget.mjs`, `onboarding/Step_TripProfile.html` |
+| 🏁 | Start / Finish flag / Trip start | `components/StartDateSelection.html`, `components/TripMapPreviewCard.mjs`, `widgets/TripDialerWidget.mjs`, `widgets/ActiveTripFullWidget.mjs`, `widgets/WeatherTimelineWidget.mjs`, `views/TripDesignerView.mjs`, `onboarding/Onboarding_Welcome.html` |
+| 🏃 | Running / Runner / High intensity | `components/TripDistancePicker.mjs`, `components/TripMapPreviewCard.mjs`, `components/GearEditDialog.html`, `components/CrewQuickEditor.html`, `panels/ActivitiesConfigPanel.mjs`, `panels/CrewPanel.mjs`, `views/TripDesignerView.mjs`, `widgets/InspirationWidget.mjs`, `widgets/SavedRoutesWidget.mjs`, `widgets/TripHistoryWidget.mjs`, `onboarding/Onboarding_Welcome.html` |
 | 🏅 | Medal / Achievement | `widgets/TripDistancePicker.mjs`, `widgets/TripDialerWidget.mjs`, `controllers/DashboardController.html` |
 | 🏆 | Trophy / Achievements | `widgets/AchievementsWidget.mjs`, `widgets/AchievementsFullWidget.mjs`, `widgets/TripDialerWidget.mjs`, `widget-catalogue.mjs`, `components/LifetimeStats.html`, `widgets/WidgetCatalogue.mjs` |
 | 🏠 | Home / Base location | `panels/DiscoveryPanel.mjs`, `panels/FavouritesPanel.mjs`, `components/MapView.html` |
 | 🏥 | Hospital / Medical | — (generated catalog only) |
 | 🏹 | Bow / Hunting / Target | `widgets/InsightsWidget.mjs`, `components/PluginCatalog.generated.html` |
 | 🐌 | Snail / Slow pace | `panels/ActivitiesConfigPanel.mjs` |
-| 🐕 | Dog / Pet | `js/gear-preview.mjs`, `components/CrewQuickEditor.html`, `panels/CrewPanel.mjs`, `panels/GearClosetPanel.mjs`, `panels/GearOptimizerPanel.mjs`, `widgets/TrailTipsWidget.mjs`, `widgets/TrailTipsFullWidget.mjs`, `widgets/GearPackRender.mjs`, `widgets/GearPackCore.mjs`, `onboarding/Step_TripProfile.html` |
+| 🐕 | Dog / Pet | `js/gear-preview.mjs`, `components/CrewQuickEditor.html`, `panels/CrewPanel.mjs`, `panels/GearClosetPanel.mjs`, `panels/GearOptimizerPanel.mjs`, `widgets/TrailTipsWidget.mjs`, `widgets/TrailTipsFullWidget.mjs`, `widgets/GearPackRender.mjs`, `widgets/GearPackCore.mjs`, `onboarding/Onboarding_Welcome.html` |
 | 🐘 | Elephant / Heavy weight | `components/TripWeightPicker.mjs` |
 | 🐛 | Bug / Debug | `controllers/SystemController.html` |
 | 🐢 | Turtle / Slow | `panels/ActivitiesConfigPanel.mjs` |
@@ -40,22 +40,22 @@
 | 👖 | Pants / Clothing | `js/gear-preview.mjs`, `panels/GearOptimizerPanel.mjs`, `views/PackingView.html`, `widgets/GearPackRender.mjs`, `widgets/GearPackCore.mjs` |
 | 👟 | Shoes / Footwear | `js/gear-preview.mjs`, `panels/GearOptimizerPanel.mjs`, `widgets/GearPackRender.mjs`, `widgets/GearPackCore.mjs`, `components/GearEditDialog.html` |
 | 👣 | Footprints | — (generated catalog only) |
-| 👤 | Person / Solo / User | `utils/GlobalRoster.html`, `components/CrewQuickEditor.html`, `panels/CrewPanel.mjs`, `controllers/ModalsController.html`, `widgets/TripSummaryChips.mjs`, `onboarding/Step_TripProfile.html` |
-| 👥 | Group / Team / Crew | `components/CrewQuickEditor.html`, `panels/CrewPanel.mjs`, `controllers/QuickEditorsController.html`, `widgets/TripDialerFullWidget.mjs`, `widgets/TripDialerWidget.mjs`, `widget-catalogue.mjs`, `widgets/WidgetCatalogue.mjs`, `onboarding/Step_TripProfile.html` |
+| 👤 | Person / Solo / User | `utils/GlobalRoster.html`, `components/CrewQuickEditor.html`, `panels/CrewPanel.mjs`, `controllers/ModalsController.html`, `widgets/TripSummaryChips.mjs`, `onboarding/Onboarding_Welcome.html` |
+| 👥 | Group / Team / Crew | `components/CrewQuickEditor.html`, `panels/CrewPanel.mjs`, `controllers/QuickEditorsController.html`, `widgets/TripDialerFullWidget.mjs`, `widgets/TripDialerWidget.mjs`, `widget-catalogue.mjs`, `widgets/WidgetCatalogue.mjs`, `onboarding/Onboarding_Welcome.html` |
 | 👾 | Alien / Monster / Fun | `panels/ColorTintPanel.mjs` |
 | 💀 | Skull / Danger | — (generated catalog only) |
 | 💉 | Syringe / Medical | `widgets/TrailTipsWidget.mjs`, `widgets/TrailTipsFullWidget.mjs` |
 | 💊 | Pill / Medication | `widgets/TrailTipsWidget.mjs`, `widgets/TrailTipsFullWidget.mjs` |
 | 💎 | Gem / Sponsored / Premium | `widgets/SponsorWidget.mjs`, `widgets/WidgetCatalogue.mjs`, `widget-catalogue.mjs`, `views/JournalView.html`, `components/PluginCatalog.generated.html` |
 | 💜 | Purple heart | `panels/ColorTintPanel.mjs` |
-| 💡 | Lightbulb / Tip / Idea / Advice | `widgets/InsightsWidget.mjs`, `widgets/TipsWidget.mjs`, `widgets/TrailTipsWidget.mjs`, `widgets/TrailTipsFullWidget.mjs`, `widgets/WidgetCatalogue.mjs`, `widget-catalogue.mjs`, `components/AdviceTipsCard.html`, `panels/PreferencesPanel.html`, `controllers/ModalsController.html`, `components/DemoDataDialog.mjs`, `onboarding/Step_TripProfile.html` |
+| 💡 | Lightbulb / Tip / Idea / Advice | `widgets/InsightsWidget.mjs`, `widgets/TipsWidget.mjs`, `widgets/TrailTipsWidget.mjs`, `widgets/TrailTipsFullWidget.mjs`, `widgets/WidgetCatalogue.mjs`, `widget-catalogue.mjs`, `components/AdviceTipsCard.html`, `panels/PreferencesPanel.html`, `controllers/ModalsController.html`, `components/DemoDataDialog.mjs`, `onboarding/Onboarding_Welcome.html` |
 | 💤 | Sleep / Rest | `js/gear-preview.mjs`, `components/LifetimeStats.html` |
 | 💧 | Water / Hydration / Rain | **Ubiquitous** — 40+ files including: `widgets/HydrationTrackerWidget.mjs`, `widgets/WaterRadarWidget.mjs`, `widgets/PitchWidget.mjs`, `widgets/PitchFullWidget.mjs`, `widgets/ForecastFullWidget.mjs`, `widgets/GearPackCore.mjs`, `widgets/GearPackRender.mjs`, `widgets/NotesWidget.mjs`, `widgets/NotesFullWidget.mjs`, `widgets/ActiveTripFullWidget.mjs`, `widgets/WeatherTimelineWidget.mjs`, `panels/GearOptimizerPanel.mjs`, `views/JournalView.html`, `views/PackingView.html`, `components/TripWeightPicker.mjs` |
 | 💨 | Wind / Gust / Speed | `widgets/ForecastFullWidget.mjs`, `widgets/WeatherTimelineWidget.mjs`, `widgets/ScoreWidget.mjs`, `panels/GearOptimizerPanel.mjs`, `panels/BriefingPanel.mjs`, `views/ActiveTripView.mjs` |
 | 💬 | Chat / Message | `controllers/ModalsController.html` |
 | 📁 | Folder / File | `components/TripCommonCard.html`, `controllers/ModalsController.html` |
 | 📂 | Open folder | `widgets/WidgetCatalogue.mjs`, `controllers/ModalsController.html` |
-| 📅 | Calendar / Date / Duration | `components/TripRangePicker.mjs`, `widgets/TodayWidget.mjs`, `widgets/WeatherTimelineFullWidget.mjs`, `panels/CelestialOutlookPanel.mjs`, `widgets/WidgetCatalogue.mjs`, `widget-catalogue.mjs`, `widgets/TripSummaryChips.mjs`, `components/LifetimeStats.html`, `controllers/DashboardController.html`, `views/index-shell.html`, `onboarding/Step_Duration.html` |
+| 📅 | Calendar / Date / Duration | `components/TripRangePicker.mjs`, `widgets/TodayWidget.mjs`, `widgets/WeatherTimelineFullWidget.mjs`, `panels/CelestialOutlookPanel.mjs`, `widgets/WidgetCatalogue.mjs`, `widget-catalogue.mjs`, `widgets/TripSummaryChips.mjs`, `components/LifetimeStats.html`, `controllers/DashboardController.html`, `views/index-shell.html`, `onboarding/Onboarding_Welcome.html` |
 | 📈 | Chart up / Trends | `widgets/LifetimeStatsWidget.mjs`, `widgets/WidgetCatalogue.mjs`, `widget-catalogue.mjs`, `widgets/TripDialerFullWidget.mjs`, `components/EnvironmentView.html`, `components/LifetimeStats.html` |
 | 📉 | Chart down | `views/JournalView.html`, `components/LifetimeStats.html` |
 | 📊 | Bar chart / Stats / Analytics | `widgets/LifetimeStatsWidget.mjs`, `widgets/WidgetCatalogue.mjs`, `widget-catalogue.mjs`, `widgets/AlpineConditionsWidget.mjs`, `widgets/WeatherTimelineWidget.mjs`, `widgets/WeatherTimelineFullWidget.mjs`, `components/DemoDataDialog.mjs`, `components/EnvironmentView.html`, `components/LifetimeStats.html`, `views/JournalView.html` |
@@ -105,7 +105,7 @@
 | 😵 | Dizzy face | `views/JournalView.html` |
 | 🙂 | Slight smile | `components/LifetimeStats.html`, `controllers/DashboardController.html`, `views/JournalView.html` |
 | 🙈 | See-no-evil / Hide | `panels/PreferencesPanel.html`, `panels/ApiKeysPanel.mjs` |
-| 🚀 | Rocket / Launch / Start | `views/index-shell.html`, `widgets/TripDialerWidget.mjs`, `widgets/ActiveTripFullWidget.mjs`, `widgets/WeatherTimelineWidget.mjs`, `views/TripDesignerView.mjs`, `components/StartDateSelection.html`, `panels/CelestialOutlookPanel.mjs`, `onboarding/Onboarding_Welcome.html`, `onboarding/Step_Duration.html`, `views/ActiveTripView.mjs` |
+| 🚀 | Rocket / Launch / Start | `views/index-shell.html`, `widgets/TripDialerWidget.mjs`, `widgets/ActiveTripFullWidget.mjs`, `widgets/WeatherTimelineWidget.mjs`, `views/TripDesignerView.mjs`, `components/StartDateSelection.html`, `panels/CelestialOutlookPanel.mjs`, `onboarding/Onboarding_Welcome.html`, `views/ActiveTripView.mjs` |
 | 🚌 | Bus / Transport | — (generated catalog only) |
 | 🚐 | Van / Camper | `panels/CrewPanel.mjs` |
 | 🚗 | Car / Drive | `widgets/TripHistoryWidget.mjs` |
@@ -116,9 +116,9 @@
 | 🚩 | Flag / Wind alert / Marker | `views/ActiveTripView.mjs` (hazard chips), `panels/BriefingPanel.mjs`, `widgets/InsightsWidget.mjs`, `components/MapView.html`, `panels/GearOptimizerPanel.mjs`, `components/EnvironmentView.html` |
 | 🚪 | Door / Entrance | `widgets/PitchFullWidget.mjs` |
 | 🚰 | Water fountain / Potable water | `widgets/TrailTipsWidget.mjs`, `widgets/TrailTipsFullWidget.mjs` |
-| 🚴 | Cycling / Bike | `components/TripDistancePicker.mjs`, `components/TripMapPreviewCard.mjs`, `components/GearEditDialog.html`, `views/TripDesignerView.mjs`, `widgets/SavedRoutesWidget.mjs`, `widgets/TripHistoryWidget.mjs`, `onboarding/Step_TripProfile.html`, `panels/CrewPanel.mjs`, `components/CrewQuickEditor.html` |
+| 🚴 | Cycling / Bike | `components/TripDistancePicker.mjs`, `components/TripMapPreviewCard.mjs`, `components/GearEditDialog.html`, `views/TripDesignerView.mjs`, `widgets/SavedRoutesWidget.mjs`, `widgets/TripHistoryWidget.mjs`, `onboarding/Onboarding_Welcome.html`, `panels/CrewPanel.mjs`, `components/CrewQuickEditor.html` |
 | 🚵 | Mountain biking | `components/TripDistancePicker.mjs`, `components/GearEditDialog.html`, `panels/HistoryPanel.mjs`, `widgets/TripHistoryWidget.mjs`, `widgets/TripHistoryFullWidget.mjs`, `panels/CrewPanel.mjs`, `components/CrewQuickEditor.html` |
-| 🚶 | Walking / Hiking | `components/TripDistancePicker.mjs`, `components/TripMapPreviewCard.mjs`, `components/GearEditDialog.html`, `views/TripDesignerView.mjs`, `widgets/SavedRoutesWidget.mjs`, `widgets/TripHistoryWidget.mjs`, `widgets/TripHistoryFullWidget.mjs`, `panels/ActivitiesConfigPanel.mjs`, `onboarding/Step_TripProfile.html`, `components/CrewQuickEditor.html` |
+| 🚶 | Walking / Hiking | `components/TripDistancePicker.mjs`, `components/TripMapPreviewCard.mjs`, `components/GearEditDialog.html`, `views/TripDesignerView.mjs`, `widgets/SavedRoutesWidget.mjs`, `widgets/TripHistoryWidget.mjs`, `widgets/TripHistoryFullWidget.mjs`, `panels/ActivitiesConfigPanel.mjs`, `onboarding/Onboarding_Welcome.html`, `components/CrewQuickEditor.html` |
 | 🚻 | Restroom | — (generated catalog only) |
 | 🛌 | Bed / Sleep / Shelter | `panels/GearClosetPanel.mjs`, `panels/GearOptimizerPanel.mjs`, `widgets/GearPackCore.mjs`, `widgets/GearPackRender.mjs`, `widgets/SummaryFullWidget.mjs`, `views/PackingView.html`, `components/GearEditDialog.html`, `js/gear-preview.mjs` |
 | 🛠 | Hammer / Tools | `controllers/ModalsController.html`, `onboarding/Onboarding_Welcome.html` |

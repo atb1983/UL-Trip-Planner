@@ -91,6 +91,16 @@
   // body is mounted, so fast double-fire on the same error payload no
   // longer strands the user on a stale message. Z-index 100040 derives
   // from stack position (Phase 51 PR-N10).
+  // Maps known technical errors to a friendly, human-readable title for
+  // non-developers. Unknown errors fall back to a generic copy. Kept in
+  // sync with src/utils/GlobalCore.html mirror.
+  function friendlyErrorTitle(r) {
+    const msg = String((r && r.error) || '');
+    // A script-level redeclaration/parse failure is the most confusing for a
+    // normal user — surface it as a generic recovery prompt instead.
+    return 'Something went wrong on our end';
+  }
+
   function globalShowErrorOverlay(r) {
     // Default-dev: only the explicit `isDeveloper === false` path
     // demotes to the user-friendly branch. `window.currentUser`
@@ -98,6 +108,13 @@
     // (RPC still in flight) both keep the dev mode so the diagnostic
     // surface is available for whoever's on the other end.
     const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
+    // Non-dev users see a friendly heading instead of raw technical
+    // error text; developers keep the precise error message as the
+    // headline so it can be copied/reported verbatim. Mirrored in
+    // src/utils/GlobalCore.html — keep both in sync.
+    const heading = isDev
+      ? `⚠️ ${r.error || 'Unknown Error'}`
+      : `⚠️ ${friendlyErrorTitle(r)}`;
     const errMsg = r.error || "Unknown Error";
     const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}${r.colNumber ? ', col ' + r.colNumber : ''}`;
     const snippetTxt = r.snippet || "// No code snippet available.";
@@ -114,7 +131,7 @@
     // (now-deprecated) `#error-overlay` rules.
     const bodyHtml = `
       <div class="error-box" id="smc-error-box" style="max-width:100%; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
-        <h3 id="error-msg" style="margin-top:0; color:var(--warning,#fbbf24); font-size:15px;">⚠️ ${escapeHtml(errMsg)}</h3>
+        <h3 id="error-msg" style="margin-top:0; color:var(--warning,#fbbf24); font-size:15px;">${heading}</h3>
         <p style="margin:6px 0 0; font-size:12.5px; line-height:1.6; color:var(--text-secondary,#94a3b8);">Something went wrong on our end. Reload the app to get back on track, or report the issue and we&rsquo;ll take a look.</p>
 
         /* Developer-only technical detail block. Toggled by the

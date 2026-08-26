@@ -101,7 +101,7 @@ function _detectLocale() {
   return (typeof navigator !== 'undefined' && /^es(?:-|$)/i.test(navigator.language || '')) ? 'es' : 'en';
 }
 
-function _t(key, fallback) {
+var _t = function _t(key, fallback) {
   try {
     var dict = typeof window !== 'undefined' && window.i18nDict;
     var entry = dict && dict[key];

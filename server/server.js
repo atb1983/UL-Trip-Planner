@@ -1694,10 +1694,11 @@ try {
     //    locations" dialog shell — 3,196 lines with 2 include directives).
     //
     //    Allowlisted in server/rpc-schemas.js line ~158 as `permissive`.
-    //    Called from 3 client sites (all 0-arg today):
+    //    Called from 2 client sites today (all 0-arg):
     //      • global_menu 'bucketList' case (src/controllers/ModalsController.html + public/modals.html)
     //      • src/onboarding/Onboarding_Home "Favourite Locations" mgmt-card onclick
-    //      • Step_Environment saved-locations shortcut button
+    //        (the legacy Step_Environment shortcut button was removed with
+    //        the dead wizard files)
     //    Permissive schema accepts any args; we use (...args) so future
     //    callers can forward a location-filter / sort-mode hint through
     //    renderVars and the dialog template's <?!= … ?> scriptlets can

@@ -480,46 +480,23 @@
       // Boot stages: Booting Trip Planner (10%) → Loading workspace (20%).
       // Stage 30 ("Checking identity") is set by src/onboarding/Onboarding_Handler just before
       // its server RPC, so we don't double-update here.
-      // Restore saved font scale and color tint from localStorage
+      // Restore the saved font scale (device-level accessibility preference)
+      // at boot. Visual theme (tint / backdrop / render mode / custom bg) is
+      // now scoped PER-ACCOUNT (user request): it is NOT applied here in
+      // early boot because `__userIdentity` isn't resolved yet, and the
+      // device may still hold the PREVIOUS account's theme keys. Instead the
+      // correct per-account theme is applied by globalApplyAccountTheme()
+      // once identity resolves (called from globalUpdateUserInfo). Starting
+      // with a neutral default avoids flashing another user's backdrop.
       (function () {
         try {
           var savedFontScale = localStorage.getItem('pref_font_scale');
           if (savedFontScale) document.documentElement.setAttribute('data-font-scale', savedFontScale);
-          var savedColorTint = localStorage.getItem('pref_color_tint');
-          // Migrate removed tint IDs to nearest alternatives (consolidation)
-          if (savedColorTint === 'plum' || savedColorTint === 'amethyst') { savedColorTint = 'violet'; try { localStorage.setItem('pref_color_tint', 'violet'); } catch (_) {} }
-          else if (savedColorTint === 'lavender') { savedColorTint = 'midnight'; try { localStorage.setItem('pref_color_tint', 'midnight'); } catch (_) {} }
-          else if (savedColorTint === 'blush' || savedColorTint === 'peony') { savedColorTint = 'rose'; try { localStorage.setItem('pref_color_tint', 'rose'); } catch (_) {} }
-          else if (savedColorTint === 'honey' || savedColorTint === 'saffron') { savedColorTint = 'golden'; try { localStorage.setItem('pref_color_tint', 'golden'); } catch (_) {} }
-          else if (savedColorTint === 'pearl') { savedColorTint = 'fog'; try { localStorage.setItem('pref_color_tint', 'fog'); } catch (_) {} }
-          else if (savedColorTint === 'cream') { savedColorTint = 'warm'; try { localStorage.setItem('pref_color_tint', 'warm'); } catch (_) {} }
-          // 2026-08: the Unsplash Adventures photo-background mode was removed.
-          else if (savedColorTint === 'unsplash') { savedColorTint = 'default'; try { localStorage.setItem('pref_color_tint', 'default'); } catch (_) {} }
-          if (savedColorTint) {
-            if (savedColorTint === 'tod') {
-              // Time of Day mode: no static tint, show the backdrop when dashboard loads
-              document.documentElement.removeAttribute('data-color-tint');
-            } else {
-              document.documentElement.setAttribute('data-color-tint', savedColorTint);
-            }
-          }
-          var savedBackdrop = localStorage.getItem('pref_backdrop_mode');
-          if (savedBackdrop) document.documentElement.setAttribute('data-backdrop', savedBackdrop);
-          var savedCustomBg = localStorage.getItem('pref_backdrop_custom_color');
-          if (savedCustomBg && (!savedBackdrop || savedBackdrop === 'none')) {
-            document.documentElement.style.setProperty('--bg', savedCustomBg);
-          }
-          var savedRender = localStorage.getItem('pref_render_mode');
-          if (savedRender) document.documentElement.setAttribute('data-render-mode', savedRender);
-          if (savedRender === 'pixel' || savedRender === 'crt-green') {
-            if (!document.getElementById('td-custom-render-fonts')) {
-              var lk = document.createElement('link');
-              lk.id = 'td-custom-render-fonts';
-              lk.rel = 'stylesheet';
-              lk.href = 'https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=VT323&display=swap';
-              document.head.appendChild(lk);
-            }
-          }
+          // Neutral default until the per-account theme is applied.
+          document.documentElement.removeAttribute('data-color-tint');
+          document.documentElement.removeAttribute('data-backdrop');
+          document.documentElement.removeAttribute('data-render-mode');
+          document.documentElement.style.removeProperty('--bg');
         } catch (_) {}
       })();
 
