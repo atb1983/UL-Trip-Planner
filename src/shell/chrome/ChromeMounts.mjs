@@ -1161,7 +1161,7 @@ function globalMountTopbar(container) {
     <div class="topbar-inner">
       <div class="topbar-left">
         <span class="topbar-brand">
-          <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>
+          <span class="topbar-brand-icon" aria-hidden="true"><img class="topbar-brand-logo" src="assets/logo.svg" alt="" draggable="false"></span>
           <span class="topbar-brand-text">TRIP DIALED</span>
         </span>
       </div>

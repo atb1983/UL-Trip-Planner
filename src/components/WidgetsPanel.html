@@ -101,6 +101,15 @@
     margin: 0;
   }
 
+  /* Widget Gallery hero — robot SVG replaces the puzzle emoji. object-fit
+     keeps the 500×500 robot centered inside the 42px .hero-icon--sm tile. */
+  .wg-gallery .hero-icon--sm img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
   .wg-hero-stats {
     display: flex;
     gap: 8px;
@@ -2169,7 +2178,10 @@
       'slot-score-at': 'Score',
       // User request: Trip Insights & Warnings is an Active-Trip widget
       // only — no dashboard slot, so no preview mount entry here.
-      'slot-mission-tips': 'TrailTips',
+      // User request: Trail Tips is an Active-Trip widget ONLY — the
+      // gallery preview mounts the real widget into a slot-mission-tips-at
+      // stand-in (same pattern as slot-score-at above).
+      'slot-mission-tips-at': 'TrailTips',
       'slot-support': 'Support',
       'slot-sponsor': 'Sponsor',
       'slot-near-events': 'NearEvents',
@@ -2194,7 +2206,7 @@
       'slot-gear-checklist': { packed: 8, total: 12, baseWeight: 2.4, items: [{ name: 'Tent', packed: true }, { name: 'Bag', packed: true }, { name: 'Stove', packed: false }] },
       'slot-gear-closet': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
       'slot-gear-optimizer': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
-      'slot-mission-tips': { data: { tips: ['Check trail conditions', 'Pack extra water', 'Tell someone your plan'] } },
+      'slot-mission-tips-at': { data: { tips: ['Check trail conditions', 'Pack extra water', 'Tell someone your plan'] } },
       'slot-support': { data: { title: 'Support Trip Dialed' } },
       'slot-sponsor': { data: { items: [{ name: 'Ultralight Tent', price: '$299', image: null }] } },
       'slot-near-events': { data: { events: [{ name: 'Perseid Meteor Shower', date: '2026-08-12', type: 'meteor' }] } },

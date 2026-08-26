@@ -125,7 +125,7 @@
         // ── Hero banner ──
         + '<div class="wg-hero">'
         + '<div class="wg-hero-top">'
-        + '<div class="hero-icon hero-icon--sm" aria-hidden="true">\ud83e\udde9</div>'
+        + '<div class="hero-icon hero-icon--sm" aria-hidden="true"><img class="wg-hero-robot" src="assets/robot.svg" alt="" draggable="false"></div>'
         + '<div class="wg-hero-title">' + S.t('widget.gallery.title', 'Widget Gallery') + '</div>'
         + '<div class="panel-overflow-wrap" id="wg-overflow-wrap">'
         + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="wg-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">\u22ef</span></button>'

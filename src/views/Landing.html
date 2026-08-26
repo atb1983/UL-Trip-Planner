@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trip Dialed - Modern Ultralight Trip Planner</title>
-  <meta name="description" content="Free ultralight trip planner for backpackers. Optimize gear, sync weather + lunar forecasts, coordinate crew logistics. 20+ free plugins.">
+  <title>Trip Dialed - Plan Trips, Dial In Your Pack</title>
+  <meta name="description" content="Free trip planner for backpackers. Weather windows, gear optimizer, celestial + lunar tracking, crew logistics, and trail-ready mission control.">
   <!-- OpenGraph + Twitter Card meta for social-share previews (marketing-page standard, see ARCHITECTURE.md §17.1 row 19). -->
-  <meta property="og:title" content="Trip Dialed - Modern Ultralight Trip Planner">
-  <meta property="og:description" content="Active beta · 20+ free plugins · weather + lunar forecasts · crew logistics · gear optimizer. Sponsor placements launching 2026.">
+  <meta property="og:title" content="Trip Dialed - Plan Trips, Dial In Your Pack">
+  <meta property="og:description" content="Free forever · weather windows · gear optimizer · celestial + lunar forecasts · crew logistics · mission control.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://tripdialed.com/landing.html">
   <meta name="robots" content="index, follow">
@@ -18,8 +18,8 @@
   <meta property="og:image" content="https://tripdialed.com/og-image.png">
   <meta property="og:image:alt" content="Trip Dialed — Ultralight trip planner with gear optimizer, weather + lunar forecasts, crew coordination.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Trip Dialed - Modern Ultralight Trip Planner">
-  <meta name="twitter:description" content="Active beta · 20+ free plugins · weather + lunar forecasts · crew logistics · gear optimizer.">
+  <meta name="twitter:title" content="Trip Dialed - Plan Trips, Dial In Your Pack">
+  <meta name="twitter:description" content="Free forever · weather windows · gear optimizer · celestial + lunar forecasts · crew logistics · mission control.">
   <!-- PR-N14g: preload Inter + Outfit variable fonts (AGENTS.md §3.3 / §5.4 — matches Dialog.html PR-N46 9.3.D pattern, prevents FOIT on first paint) -->
   <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <link rel="preload" href="/assets/fonts/Sora-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
@@ -614,6 +614,10 @@
       margin-bottom: 24px;
       transition: all 0.3s ease;
     }
+    .feature-icon-emoji {
+      font-size: 22px;
+      line-height: 1;
+    }
     .feature-card:hover .feature-icon-wrapper {
       background: var(--accent-grad);
       color: white;
@@ -748,68 +752,6 @@
       color: var(--accent);
     }
     /* About Us Section */
-    .about {
-      padding: 100px 0;
-      border-top: 1px solid var(--border);
-    }
-    .about-grid {
-      display: grid;
-      grid-template-columns: 1.12fr 0.88fr;
-      gap: 64px;
-      align-items: center;
-    }
-    .about-text h2 {
-      font-family: var(--font-display);
-      font-size: 40px;
-      font-weight: 800;
-      letter-spacing: -1px;
-      margin-bottom: 24px;
-    }
-    .about-text p {
-      color: var(--text-secondary);
-      font-size: 16px;
-      line-height: 1.8;
-      margin-bottom: 20px;
-    }
-    .about-values {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .value-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 16px;
-      background-color: rgba(255, 255, 255, 0.02);
-      border: 1px solid var(--border);
-      padding: 20px;
-      border-radius: 16px;
-      transition: all 0.2s ease;
-    }
-    .value-item:hover {
-      border-color: var(--border-hover);
-      background-color: rgba(255, 255, 255, 0.04);
-    }
-    .value-icon-circle {
-      width: 32px;
-      height: 32px;
-      background-color: rgba(16, 185, 129, 0.1);
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--accent-secondary);
-      flex-shrink: 0;
-    }
-    .value-content h4 {
-      font-size: 15px;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-    .value-content p {
-      color: var(--text-secondary);
-      font-size: 13px;
-    }
     /* CTA Section */
     .cta {
       padding: 80px 0;
@@ -939,39 +881,6 @@
         padding: 0 24px 24px;
         justify-content: center;
       }
-    }
-    /* Stats Strip — slim social-proof band between hero and features */
-    .stats-strip {
-      padding: 40px 0;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      background: rgba(17, 25, 40, 0.35);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 24px;
-      text-align: center;
-    }
-    .stat-value {
-      font-family: var(--font-display);
-      font-size: 36px;
-      font-weight: 900;
-      background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 6px;
-      line-height: 1.1;
-    }
-    .stat-label {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 1px;
     }
     /* Support / Beta Banner */
     .support-section {
@@ -1798,7 +1707,6 @@
         <li><a href="#features" data-i18n="nav.features">Features</a></li>
         <li><a href="#how-it-works" data-i18n="nav.howItWorks">How It Works</a></li>
         <li><a href="#tiers" data-i18n="nav.tiers">Tiers</a></li>
-        <li><a href="#about" data-i18n="nav.about">About</a></li>
       </ul>
       <div class="nav-actions" id="navActions">
         <!-- Phase 54 ✅ REUSABLE LANGUAGE BADGE — sits next to the BMC + sponsor
@@ -1834,11 +1742,11 @@
           <svg class="sparkle" viewBox="0 0 24 24">
             <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
           </svg>
-          <span data-i18n="hero.badge">Active Beta &bull; Free Forever &bull; Looking for Sponsors</span>
+          <span data-i18n="hero.badge">Free Forever &bull; No Paywall &bull; Built for Hikers</span>
         </div>
         <h1 id="h-hero" class="hero-title"><span data-i18n="hero.title1">Your Backpack,</span> <br><span data-i18n="hero.title2">Fully Dialed.</span></h1>
-        <p class="hero-subtitle" data-i18n="hero.subtitle">Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize
-          base weight, analyze gear lists, sync real-time weather forecasts, and track astronomical conditions.</p>
+        <p class="hero-subtitle" data-i18n="hero.subtitle">Plan trips, dial in your pack, and launch with confidence. Weather windows, gear optimization,
+          celestial tracking, and mission-control readiness \u2014 all in one free workspace.</p>
         <div class="hero-actions">
           <a href="/login.html" class="btn btn-primary hero-cta-primary" data-i18n="hero.launch">Launch Web App</a>
           <a href="#features" class="btn btn-secondary hero-cta-secondary" data-i18n="hero.learn">Learn More</a>
@@ -1855,51 +1763,38 @@
               <span class="mockup-dot"></span>
               <span class="mockup-dot"></span>
             </div>
-            <span class="mockup-title" data-i18n="mockup.title">Live Weight Stats</span>
+            <span class="mockup-title" data-i18n="mockup.title">Trip Dialer &middot; Mission Control</span>
           </div>
           <div class="mockup-weight-circle">
             <div class="mockup-weight-circle-content">
-              <div class="mockup-weight-display">4.2 kg</div>
-              <div class="mockup-weight-lbl" data-i18n="mockup.weightLabel">Base Weight</div>
+              <div class="mockup-weight-display">87</div>
+              <div class="mockup-weight-lbl" data-i18n="mockup.readiness">Departure Ready</div>
             </div>
           </div>
           <div class="mockup-item-list">
             <div class="mockup-item">
               <div class="mockup-item-info">
                 <span class="mockup-item-color"></span>
-                <span>Zpacks Duplex Tent</span>
+                <span data-i18n="mockup.weather">Weather Window &middot; 18&deg; &middot; Partly Cloudy</span>
               </div>
-              <span class="mockup-item-weight">525g</span>
+              <span class="mockup-item-weight">&#9748;&#65039;</span>
             </div>
             <div class="mockup-item">
               <div class="mockup-item-info">
                 <span class="mockup-item-color"></span>
-                <span>Enlightened Equipment Quilt</span>
+                <span data-i18n="mockup.tips">Trail Tips &middot; 3 fresh tips</span>
               </div>
-              <span class="mockup-item-weight">610g</span>
+              <span class="mockup-item-weight">&#128161;</span>
             </div>
           </div>
         </div>
         <div class="floating-accent-card">
-          <div class="floating-card-icon">✓</div>
+          <div class="floating-card-icon">&#10003;</div>
           <div class="floating-card-text">
-            <span data-i18n="mockup.ultralight">Ultralight Class</span>
+            <span data-i18n="mockup.baseWeight">Base Weight 4.2 kg</span>
             <span data-i18n="mockup.dialed">Pack Status: Dialed</span>
           </div>
         </div>
-      </div>
-    </div>
-  </section>
-  <!-- Stats Strip — quick social proof between hero and features -->
-  <section class="stats-strip" role="region" aria-label="Project at a glance">
-    <div class="container stats-grid">
-      <div class="stat-item">
-        <div class="stat-value">🧭</div>
-        <div class="stat-label" data-i18n="stats.activeBeta">Active Beta</div>
-      </div>
-      <div class="stat-item">
-        <div class="stat-value">🏔️</div>
-        <div class="stat-label" data-i18n="stats.builtByHikers">Built by Hikers</div>
       </div>
     </div>
   </section>
@@ -1907,89 +1802,58 @@
   <section class="features" id="features" role="region" aria-labelledby="h-features">
     <div class="container">
       <div class="section-header">
-        <h2 id="h-features" data-i18n="features.title">Engineered for the Backcountry</h2>
-        <p data-i18n="features.subtitle">A full suite of professional tools built to get your gear list down to the essentials so you can cover more
-          ground.</p>
+        <h2 id="h-features" data-i18n="features.title">Engineered for the Trail</h2>
+        <p data-i18n="features.subtitle">A full planning workspace for backpackers — mission control, weather windows, gear optimization,
+          and trail intelligence in one place.</p>
       </div>
       <div class="feature-grid">
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="10" rx="2" ry="2" />
-              <path d="M12 2v9" />
-              <path d="M8 5h8" />
-            </svg>
+            <span class="feature-icon-emoji" aria-hidden="true">🤖</span>
           </div>
-          <h3 data-i18n="features.gear.title">Packing Analyzer</h3>
-          <p data-i18n="features.gear.desc">Break down gear lists by categories. Instantly calculate base weight, track consumable ratios, and pinpoint
-            weight-saving opportunities.</p>
+          <h3 data-i18n="features.dialer.title">Trip Dialer</h3>
+          <p data-i18n="features.dialer.desc">Adaptive mission control for every outing. Departure-readiness radar, proactive trail suggestions,
+            and a pre-trip checklist that knows when you&rsquo;re really ready.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path
-                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
+            <span class="feature-icon-emoji" aria-hidden="true">🌤️</span>
           </div>
-          <h3 data-i18n="features.weather.title">Weather Intelligence</h3>
-          <p data-i18n="features.weather.desc">Get exact elevation-adjusted climate forecasts. Track expected temperatures, precipitation risks, wind
-            speeds, and solar indexes.</p>
+          <h3 data-i18n="features.weather.title">Weather Window</h3>
+          <p data-i18n="features.weather.desc">Multi-day forecasts with hourly atmospheric conditions, elevation-aware trends, solar data, and wind
+            tracking for the exact window you&rsquo;re hiking.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
+            <span class="feature-icon-emoji" aria-hidden="true">🎒</span>
           </div>
-          <h3 data-i18n="features.crew.title">Crew Logistics</h3>
-          <p data-i18n="features.crew.desc">Coordinate packing lists with travel companions. Easily assign shared group gear like cook kits, water
-            filters, and safety beacons.</p>
+          <h3 data-i18n="features.gear.title">Gear Closet &amp; Optimizer</h3>
+          <p data-i18n="features.gear.desc">Catalog your gear, calculate base weight instantly, and let the optimizer show exactly how much
+            you could save with lighter picks.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-              <path d="M2 12h20" />
-            </svg>
+            <span class="feature-icon-emoji" aria-hidden="true">🛡️</span>
           </div>
-          <h3 data-i18n="features.sky.title">Sky Tracker</h3>
-          <p data-i18n="features.sky.desc">Track lunar phases, moonrise/moonset timestamps, and solar transitions to perfect night-hiking itineraries
-            and capture clear stargazing nights.</p>
+          <h3 data-i18n="features.insights.title">Trip Insights &amp; Trail Tips</h3>
+          <p data-i18n="features.insights.desc">Tactical warnings, gear-logic advice, and safety highlights — plus rotating ultralight tips to
+            keep your pack honest.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-              <path d="M8 7h8M8 11h6" />
-            </svg>
+            <span class="feature-icon-emoji" aria-hidden="true">🌙</span>
           </div>
-          <h3 data-i18n="features.journal.title">Trip Journal</h3>
-          <p data-i18n="features.journal.desc">Log past trips with notes, photos, and lessons learned. Build a personal archive of every adventure
-            that informs your next pack list.</p>
+          <h3 data-i18n="features.sky.title">Skyline &amp; Celestial</h3>
+          <p data-i18n="features.sky.desc">Skyline &amp; sun-curve timelines, lunar phases, and celestial events — so night-hiking itineraries and
+            stargazing nights land exactly when the sky cooperates.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 1l4 4-4 4" />
-              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
-              <path d="M7 23l-4-4 4-4" />
-              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
-            </svg>
+            <span class="feature-icon-emoji" aria-hidden="true">🗺️</span>
           </div>
-          <h3 data-i18n="features.sync.title">Smart Sync</h3>
-          <p data-i18n="features.sync.desc">Your trips, gear, and crew sync across every device. Plan on the desktop, reference the dashboard from
-            the trail — no manual exports.</p>
+          <h3 data-i18n="features.map.title">Map, Crew &amp; Journal</h3>
+          <p data-i18n="features.map.desc">Plan with an in-app map, coordinate shared gear across your crew, and log every adventure in a
+            journal that remembers.</p>
         </div>
       </div>
     </div>
@@ -1998,19 +1862,19 @@
   <section class="section-pad plugins-showcase" role="region" aria-labelledby="h-plugins">
     <div class="container">
       <div class="section-header">
-        <h2 id="h-plugins"><span data-i18n="plugins.title">20+ Plugins, One Subscription-Free Workspace</span></h2>
-        <p data-i18n="plugins.subtitle">From weather overlays to celestial events, every plugin is opt-in and free. Here's a taste of what powers the platform.</p>
+        <h2 id="h-plugins"><span data-i18n="plugins.title">Every Tool, Free &amp; Opt-In</span></h2>
+        <p data-i18n="plugins.subtitle">From weather windows to celestial events, every plugin is free. Here&rsquo;s a taste of what powers the workspace.</p>
       </div>
       <div class="plugins-grid" role="list">
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Sky Map plugin — Pro tier">
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Trip Dialer plugin — Basic tier">
           <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">🌌</div>
+            <div class="plugin-tile-icon" aria-hidden="true">🤖</div>
             <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.sky.name">Sky Map</span></div>
-              <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
+              <div class="plugin-tile-name"><span data-i18n="plugins.dialer.name">Trip Dialer</span></div>
+              <span class="plugin-tile-meta basic" data-i18n="plugins.tier.basic">BASIC</span>
             </div>
           </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.sky.desc">Interactive night-sky timelines, star transits, and stargazing guides.</p>
+          <p class="plugin-tile-desc" data-i18n="plugins.dialer.desc">Mission control, proactive trail suggestions, and departure-readiness radar.</p>
         </article>
         <article class="plugin-tile-showcase" role="listitem" aria-label="Detailed Forecast plugin — Basic tier">
           <div class="plugin-tile-header">
@@ -2022,6 +1886,16 @@
           </div>
           <p class="plugin-tile-desc" data-i18n="plugins.weather.desc">Hourly atmospheric conditions, solar data, and wind tracking.</p>
         </article>
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Trip Insights plugin — Basic tier">
+          <div class="plugin-tile-header">
+            <div class="plugin-tile-icon" aria-hidden="true">🛡️</div>
+            <div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.insightsTile.name">Trip Insights</span></div>
+              <span class="plugin-tile-meta basic" data-i18n="plugins.tier.basic">BASIC</span>
+            </div>
+          </div>
+          <p class="plugin-tile-desc" data-i18n="plugins.insightsTile.desc">Tactical warnings, gear-logic advice, and safety highlights.</p>
+        </article>
         <article class="plugin-tile-showcase" role="listitem" aria-label="Lunar Forecast plugin — Pro tier">
           <div class="plugin-tile-header">
             <div class="plugin-tile-icon" aria-hidden="true">🌙</div>
@@ -2032,35 +1906,25 @@
           </div>
           <p class="plugin-tile-desc" data-i18n="plugins.lunar.desc">Moon phases, orbital data, and night-hike advisories.</p>
         </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="In-App Map plugin — Pro tier">
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Sky Map plugin — Pro tier">
           <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">🌍</div>
+            <div class="plugin-tile-icon" aria-hidden="true">🌌</div>
             <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.map.name">In-App Map</span></div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.sky.name">Sky Map</span></div>
               <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
             </div>
           </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.map.desc">Explore your location with foot-hiking routes (OpenRouteService key required).</p>
+          <p class="plugin-tile-desc" data-i18n="plugins.sky.desc">Interactive night-sky timelines, star transits, and stargazing guides.</p>
         </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Travel Tips plugin — Basic tier">
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Gear Manager plugin — Pro tier">
           <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">💡</div>
+            <div class="plugin-tile-icon" aria-hidden="true">🎒</div>
             <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.tips.name">Travel Tips</span></div>
-              <span class="plugin-tile-meta basic" data-i18n="plugins.tier.basic">BASIC</span>
-            </div>
-          </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.tips.desc">Safety checklists, tactical warnings, and trip-prep advice.</p>
-        </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Pack Optimizer plugin — Pro tier">
-          <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">⚙️</div>
-            <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.logicManager.name">Pack Optimizer</span></div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.gearTile.name">Gear Manager</span></div>
               <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
             </div>
           </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.logicManager.desc">Access clothing recommendation logic and tuner rules.</p>
+          <p class="plugin-tile-desc" data-i18n="plugins.gearTile.desc">Gear Closet, pack optimizer, and weight tracking in one extension.</p>
         </article>
       </div>
     </div>
@@ -2078,7 +1942,7 @@
         <p data-i18n="plugins.full.subtitle">Every plugin below is free and opt-in. Pro mode surfaces the advanced ones; Basic users can switch modes any time in Settings.</p>
       </div>
       <details class="plugins-browse" id="plugins-browse">
-        <summary class="plugins-browse-toggle" data-i18n="plugins.full.toggle"><span>Browse all 20+ plugins</span> <span class="chev" aria-hidden="true">▾</span></summary>
+        <summary class="plugins-browse-toggle" data-i18n="plugins.full.toggle"><span>Browse every plugin</span> <span class="chev" aria-hidden="true">▾</span></summary>
         <ul class="plugins-browse-list" role="list">
           <li class="plugin-line" role="listitem">
             <span class="plugin-line-icon" aria-hidden="true">✨</span>
@@ -2179,10 +2043,10 @@
           <h3 id="tier-basic-title" class="tier-title" data-i18n="tiers.basic.title">Sensible Defaults, Ready to Go</h3>
           <p class="tier-tagline" data-i18n="tiers.basic.tagline">Perfect for hikers who want to plan, not configure.</p>
           <ul class="tier-features" role="list">
-            <li role="listitem"><span data-i18n="tiers.basic.f1">Core planning engine: gear, nutrition, safety scoring</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f2">Daily weather forecast + 24h timeline</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f3">Trip history + activity toggles</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f4">Travel-tips wisdom cards</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f1">Trip Dialer mission control + departure readiness</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f2">Weather window + hourly forecast timeline</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f3">Trip Insights warnings + Travel Tips cards</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f4">Trip history + activity tracking</span></li>
           </ul>
         </article>
         <article class="tier-card pro" aria-labelledby="tier-pro-title">
@@ -2193,8 +2057,8 @@
             <li role="listitem"><span data-i18n="tiers.pro.f1">Everything in Basic, plus:</span></li>
             <li role="listitem"><span data-i18n="tiers.pro.f2">Sky Map, Lunar Forecast, Celestial Outlook</span></li>
             <li role="listitem"><span data-i18n="tiers.pro.f3">In-App Map with OpenRouteService foot-hiking</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f4">Pack Optimizer logic-tuner + Gear Closet</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f5">Notifications for celestial + weather advisories</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f4">Gear Closet + Pack Optimizer + weight tracking</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f5">Adventure Team, Trip Journal, Lifetime Stats &amp; Achievements</span></li>
           </ul>
         </article>
       </div>
@@ -2224,7 +2088,7 @@
     <div class="container">
       <div class="section-header">
         <h2 id="h-screenshots"><span data-i18n="screenshots.title">A Glimpse of the Interface</span></h2>
-        <p data-i18n="screenshots.subtitle">Screenshots and live captures coming soon — placeholders below show the layout of each surface.</p>
+        <p data-i18n="screenshots.subtitle">Real surfaces from the app — dashboard, mission control, weather window, and more.</p>
       </div>
       <!-- Phase 108 PR-N: 6 detailed SVG product mockups replacing old placeholder rectangles.
            Uses actual design tokens; shows realistic UI (dashboard, gear, weather, crew, etc.).
@@ -2275,7 +2139,7 @@
               </linearGradient>
             </defs>
             <!-- Header: title + total weight -->
-            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">PACK OPTIMIZER</text>
+            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">GEAR OPTIMIZER</text>
             <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">4.2 / 5.0 kg</text>
             <!-- Search bar -->
             <rect x="16" y="26" width="288" height="16" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
@@ -2321,7 +2185,7 @@
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
             <rect width="320" height="200" fill="#0b0f19"/>
             <!-- Header -->
-            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">WEATHER · 5 DAYS</text>
+            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">WEATHER WINDOW</text>
             <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">Yosemite Valley</text>
             <!-- Current temp hero -->
             <text x="16" y="50" font-family="Outfit" font-size="26" fill="#fff" font-weight="900">18°</text>
@@ -2371,10 +2235,10 @@
             <text x="298" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)" text-anchor="end">9p</text>
           </svg>
           <figcaption class="screenshot-overlay">
-            <span class="screenshot-overlay-text" data-i18n="screenshots.weather">Weather Forecast</span>
+            <span class="screenshot-overlay-text" data-i18n="screenshots.weather">Weather Window</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Sky Tracker — moon phase visualization, sun arc, celestial timeline">
+        <figure class="screenshot-tile" role="img" aria-label="Skyline &amp; Sun Curve — moon phase visualization, sun arc, celestial timeline">
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
             <rect width="320" height="200" fill="#0b1021"/>
             <!-- Star field -->
@@ -2395,7 +2259,7 @@
             <circle cx="220" cy="140" r="0.8" fill="#fff" opacity="0.6"/>
             <circle cx="270" cy="130" r="0.6" fill="#fff" opacity="0.4"/>
             <!-- Header -->
-            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">SKY TRACKER</text>
+            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">SKYLINE &amp; SUN</text>
             <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">79% illumination</text>
             <!-- Moon: waning gibbous -->
             <circle cx="160" cy="80" r="28" fill="rgba(220,220,255,0.9)"/>
@@ -2423,7 +2287,7 @@
             <text x="188" y="160" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Moonset 8:12a</text>
           </svg>
           <figcaption class="screenshot-overlay">
-            <span class="screenshot-overlay-text" data-i18n="screenshots.sky">Sky Tracker</span>
+            <span class="screenshot-overlay-text" data-i18n="screenshots.sky">Skyline &amp; Sun Curve</span>
           </figcaption>
         </figure>
         <figure class="screenshot-tile" role="img" aria-label="Crew Coordination — crew member cards, shared gear list, total weight">
@@ -2547,57 +2411,21 @@
       <div class="steps-grid">
         <div class="step-card">
           <div class="step-number">1</div>
-          <h3 data-i18n="howItWorks.step1.title">Plan Your Route</h3>
-          <p data-i18n="howItWorks.step1.desc">Pick a location, set your dates, and invite your crew. The dashboard calculates your window of optimal
-            conditions automatically based on elevation, weather, and celestial data.</p>
+          <h3 data-i18n="howItWorks.step1.title">Sign Up &amp; Get Started</h3>
+          <p data-i18n="howItWorks.step1.desc">Create a free account and pick your workspace mode. A starter gear closet and home location are
+            ready for you immediately \u2014 no setup, no spreadsheet imports required.</p>
         </div>
         <div class="step-card">
           <div class="step-number">2</div>
           <h3 data-i18n="howItWorks.step2.title">Dial In Your Pack</h3>
-          <p data-i18n="howItWorks.step2.desc">Build your gear list from the shared library. Watch your base weight update in real time as you swap
-            items, and run the Pack Optimizer to surface the heaviest offenders.</p>
+          <p data-i18n="howItWorks.step2.desc">Set your trip dates and crew, then build your gear list in the closet. Watch base weight update in
+            real time and let the optimizer surface the heaviest offenders.</p>
         </div>
         <div class="step-card">
           <div class="step-number">3</div>
-          <h3 data-i18n="howItWorks.step3.title">Hit The Trail</h3>
-          <p data-i18n="howItWorks.step3.desc">Export a printable PDF, sync your trip to your phone, and check conditions one last time before you
-            go. The journal is waiting when you get back.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-  <!-- About Us Section -->
-  <section class="about" id="about" role="region" aria-labelledby="h-about">
-    <div class="container about-grid">
-      <div class="about-text">
-        <h2 id="h-about"><span data-i18n="about.title1">Built by Hikers,</span> <br><span data-i18n="about.title2">For Wilderness Explorers</span></h2>
-        <p data-i18n="about.p1">At Trip Dialed, we grew tired of clunky spreadsheets, static checklists, and guesswork. Preparing for a
-          multi-day trip should be as clean and satisfying as the hike itself.</p>
-        <p data-i18n="about.p2">Our mission is to help you pack lighter, travel safer, and coordinate effortlessly. By combining lightweight
-          calculations, astronomical schedules, and deep weather tracking, Trip Dialed gets you ready for any
-          environment.</p>
-      </div>
-      <div class="about-values">
-        <div class="value-item">
-          <div class="value-icon-circle">✓</div>
-          <div class="value-content">
-            <h4 data-i18n="about.precision.title">Precision Planning</h4>
-            <p data-i18n="about.precision.desc">Every gram counts. We focus on accurate calculations and simple breakdowns.</p>
-          </div>
-        </div>
-        <div class="value-item">
-          <div class="value-icon-circle">✓</div>
-          <div class="value-content">
-            <h4 data-i18n="about.safety.title">Safety Syncing</h4>
-            <p data-i18n="about.safety.desc">Integrating real-time weather and celestial data to prevent hazardous encounters.</p>
-          </div>
-        </div>
-        <div class="value-item">
-          <div class="value-icon-circle">✓</div>
-          <div class="value-content">
-            <h4 data-i18n="about.noFatigue.title">No Spreadsheet Fatigue</h4>
-            <p data-i18n="about.noFatigue.desc">Say goodbye to copy-pasting tables. Create, clone, and build your lists in a gorgeous UI.</p>
-          </div>
+          <h3 data-i18n="howItWorks.step3.title">Launch &amp; Log</h3>
+          <p data-i18n="howItWorks.step3.desc">Check your mission-control readiness, weather window, and sky forecast before you go \u2014 then log
+            the adventure in your journal when you&rsquo;re back.</p>
         </div>
       </div>
     </div>
@@ -2621,8 +2449,8 @@
         </details>
         <details class="faq-item">
           <summary data-i18n="faq.q3">Can I import my existing gear list?</summary>
-          <p data-i18n="faq.a3">Yes. The Pack Wizard accepts both CSV and JSON imports. New accounts also get a
-            ready-made starter Gear Closet covering all activities and temperatures.</p>
+          <p data-i18n="faq.a3">Yes. The Gear Closet imports CSV and JSON \u2014 including exports from PackWizard and LighterPack.
+            New accounts also get a ready-made starter closet covering all activities and temperatures.</p>
         </details>
         <details class="faq-item">
           <summary data-i18n="faq.q4">Does it work offline?</summary>
@@ -2642,7 +2470,7 @@
     <div class="container">
       <div class="section-header">
         <h2 id="h-sponsors"><span data-i18n="sponsors.title">Your Logo Could Be Here</span></h2>
-        <p data-i18n="sponsors.subtitle">Trip Dialed is a high-intent audience of active ultralight hikers. Sponsor placements launch in 2026 — claim a slot now.</p>
+        <p data-i18n="sponsors.subtitle">Trip Dialed reaches a high-intent audience of active ultralight hikers. Sponsor placements are open now — claim a slot.</p>
       </div>
       <div class="sponsor-marquee" aria-label="Available sponsor slots (placeholders)">
         <div class="sponsor-slot">
@@ -2738,25 +2566,25 @@
     // rules; markup uses single lookups via dotted paths ("plugins.title").
     const i18nDict = {
       en: {
-        'plugins.title': '20+ Plugins, One Subscription-Free Workspace',
-        'plugins.subtitle': 'From weather overlays to celestial events, every plugin is opt-in and free. Here\u2019s a taste of what powers the platform.',
+        'plugins.title': 'Every Tool, Free & Opt-In',
+        'plugins.subtitle': 'From weather windows to celestial events, every plugin is free. Here\u2019s a taste of what powers the workspace.',
         'plugins.tier.basic': 'BASIC',
         'plugins.tier.pro': 'PRO',
-        'plugins.sky.name': 'Sky Map',
-        'plugins.sky.desc': 'Interactive night-sky timelines, star transits, and stargazing guides.',
+        'plugins.dialer.name': 'Trip Dialer',
+        'plugins.dialer.desc': 'Mission control, proactive trail suggestions, and departure-readiness radar.',
         'plugins.weather.name': 'Detailed Forecast',
         'plugins.weather.desc': 'Hourly atmospheric conditions, solar data, and wind tracking.',
+        'plugins.insightsTile.name': 'Trip Insights',
+        'plugins.insightsTile.desc': 'Tactical warnings, gear-logic advice, and safety highlights.',
         'plugins.lunar.name': 'Lunar Forecast',
         'plugins.lunar.desc': 'Moon phases, orbital data, and night-hike advisories.',
-        'plugins.map.name': 'In-App Map',
-        'plugins.map.desc': 'Explore your location with foot-hiking routes (OpenRouteService key required).',
-        'plugins.tips.name': 'Travel Tips',
-        'plugins.tips.desc': 'Safety checklists, tactical warnings, and trip-prep advice.',
-        'plugins.logicManager.name': 'Pack Optimizer',
-        'plugins.logicManager.desc': 'Access clothing recommendation logic and tuner rules.',
+        'plugins.sky.name': 'Sky Map',
+        'plugins.sky.desc': 'Interactive night-sky timelines, star transits, and stargazing guides.',
+        'plugins.gearTile.name': 'Gear Manager',
+        'plugins.gearTile.desc': 'Gear Closet, pack optimizer, and weight tracking in one extension.',
         'plugins.full.title': 'The Full Free Plugin Catalogue',
         'plugins.full.subtitle': 'Every plugin below is free and opt-in. Pro mode surfaces the advanced ones; Basic users can switch modes any time in Settings.',
-        'plugins.full.toggle': 'Browse all 20+ plugins',
+        'plugins.full.toggle': 'Browse every plugin',
         'plugins.idea.name': 'Inspiration & Discovery',
         'plugins.idea.desc': 'Featured trail picks, seasonal ideas, and curated hike suggestions.',
         'plugins.pitch.name': 'Pitch Guide',
@@ -2788,18 +2616,18 @@
         'tiers.basic.badge': '\ud83d\udfe2 BASIC',
         'tiers.basic.title': 'Sensible Defaults, Ready to Go',
         'tiers.basic.tagline': 'Perfect for hikers who want to plan, not configure.',
-        'tiers.basic.f1': 'Core planning engine: gear, nutrition, safety scoring',
-        'tiers.basic.f2': 'Daily weather forecast + 24h timeline',
-        'tiers.basic.f3': 'Trip history + activity toggles',
-        'tiers.basic.f4': 'Travel-tips wisdom cards',
+        'tiers.basic.f1': 'Trip Dialer mission control + departure readiness',
+        'tiers.basic.f2': 'Weather window + hourly forecast timeline',
+        'tiers.basic.f3': 'Trip Insights warnings + Travel Tips cards',
+        'tiers.basic.f4': 'Trip history + activity tracking',
         'tiers.pro.badge': '\u2b50 PRO',
         'tiers.pro.title': 'Fully Customizable, Bring Your Own',
         'tiers.pro.tagline': 'For experts who want every setting, every plugin, every override.',
         'tiers.pro.f1': 'Everything in Basic, plus:',
         'tiers.pro.f2': 'Sky Map, Lunar Forecast, Celestial Outlook',
         'tiers.pro.f3': 'In-App Map with OpenRouteService foot-hiking',
-        'tiers.pro.f4': 'Pack Optimizer logic-tuner + Gear Closet',
-        'tiers.pro.f5': 'Notifications for celestial + weather advisories',
+        'tiers.pro.f4': 'Gear Closet + Pack Optimizer + weight tracking',
+        'tiers.pro.f5': 'Adventure Team, Trip Journal, Lifetime Stats & Achievements',
         'tiers.footer': 'Both modes are <strong>free forever</strong>. Switch any time from Settings \u2192 User Mode. Your data, your choice.',
         'bmc.title': 'If Trip Dialed Helps You Plan Better Adventures\u2026',
         'bmc.desc': 'Consider fueling the next update with a coffee. Every contribution funds weather API quotas, server time, and the gear database.',
@@ -2810,17 +2638,17 @@
         'locale.current': 'English',
         'locale.target': 'Español',
         'screenshots.title': 'A Glimpse of the Interface',
-        'screenshots.subtitle': 'Screenshots and live captures coming soon \u2014 placeholders below show the layout of each surface.',
+        'screenshots.subtitle': 'Real surfaces from the app \u2014 dashboard, mission control, weather window, and more.',
         'screenshots.tag.placeholder': 'PLACEHOLDER',
         'screenshots.dashboard': 'Trip Dashboard',
         'screenshots.gearOpt': 'Gear Optimizer',
-        'screenshots.weather': 'Weather Forecast',
-        'screenshots.sky': 'Sky Tracker',
+        'screenshots.weather': 'Weather Window',
+        'screenshots.sky': 'Skyline & Sun Curve',
         'screenshots.crew': 'Crew Coordination',
         'screenshots.journal': 'Trip Journal',
         'sponsors.badge': 'Sponsor Us',
         'sponsors.title': 'Your Logo Could Be Here',
-        'sponsors.subtitle': 'Trip Dialed is a high-intent audience of active ultralight hikers. Sponsor placements launch in 2026 \u2014 claim a slot now.',
+        'sponsors.subtitle': 'Trip Dialed reaches a high-intent audience of active ultralight hikers. Sponsor placements are open now \u2014 claim a slot.',
         'sponsors.slot.yourLogo': 'YOUR LOGO',
         'sponsors.cta.pill': 'SPONSOR A PLACEMENT',
         'sponsors.cta.title': 'Become a Sponsor',
@@ -2834,7 +2662,6 @@
         // the data-i18n wrappers in the body above.
         'nav.home': 'Home',
         'nav.features': 'Features',
-        'nav.about': 'About',
         // Phase 108 PR-N: new nav anchors (were referenced by the
         // Phase 108 nav reordering — ux_audit.md 1.7). The user-facing
         // nav order is Features → How It Works → Tiers → About; the
@@ -2847,55 +2674,44 @@
         'nav.tiers': 'Tiers',
         'nav.login': 'Login',
         'nav.getStarted': 'Get Started',
-        'hero.badge': 'Active Beta • Free Forever • Looking for Sponsors',
+        'hero.badge': 'Free Forever • No Paywall • Built for Hikers',
         'hero.title1': 'Your Backpack,',
         'hero.title2': 'Fully Dialed.',
-        'hero.subtitle': 'Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize base weight, analyze gear lists, sync real-time weather forecasts, and track astronomical conditions.',
+        'hero.subtitle': 'Plan trips, dial in your pack, and launch with confidence. Weather windows, gear optimization, celestial tracking, and mission-control readiness \u2014 all in one free workspace.',
         'hero.launch': 'Launch Web App',
         'hero.learn': 'Learn More',
         'bridge.title': 'Welcome back',
         'bridge.sub': 'Taking you to your trip planner…',
         'bridge.skip': 'Stay on this page',
-        'hero.webHint': '🌐 Aplicación web — funciona en cualquier dispositivo con un navegador moderno',
         'hero.webHint': '🌐 Web app — works on any device with a modern browser',
-        'mockup.title': 'Live Weight Stats',
-        'mockup.weightLabel': 'Base Weight',
-        'mockup.ultralight': 'Ultralight Class',
+        'mockup.title': 'Trip Dialer · Mission Control',
+        'mockup.readiness': 'Departure Ready',
+        'mockup.weather': 'Weather Window · 18° · Partly Cloudy',
+        'mockup.tips': 'Trail Tips · 3 fresh tips',
+        'mockup.baseWeight': 'Base Weight 4.2 kg',
         'mockup.dialed': 'Pack Status: Dialed',
-        'stats.activeBeta': 'Active Beta',
-        'stats.builtByHikers': 'Built by Hikers',
-        'features.title': 'Engineered for the Backcountry',
-        'features.subtitle': 'A full suite of professional tools built to get your gear list down to the essentials so you can cover more ground.',
-        'features.gear.title': 'Packing Analyzer',
-        'features.gear.desc': 'Break down gear lists by categories. Instantly calculate base weight, track consumable ratios, and pinpoint weight-saving opportunities.',
-        'features.weather.title': 'Weather Intelligence',
-        'features.weather.desc': 'Get exact elevation-adjusted climate forecasts. Track expected temperatures, precipitation risks, wind speeds, and solar indexes.',
-        'features.crew.title': 'Crew Logistics',
-        'features.crew.desc': 'Coordinate packing lists with travel companions. Easily assign shared group gear like cook kits, water filters, and safety beacons.',
-        'features.sky.title': 'Sky Tracker',
-        'features.sky.desc': 'Track lunar phases, moonrise/moonset timestamps, and solar transitions to perfect night-hiking itineraries and capture clear stargazing nights.',
-        'features.journal.title': 'Trip Journal',
-        'features.journal.desc': 'Log past trips with notes, photos, and lessons learned. Build a personal archive of every adventure that informs your next pack list.',
-        'features.sync.title': 'Smart Sync',
-        'features.sync.desc': 'Your trips, gear, and crew sync across every device. Plan on the desktop, reference the dashboard from the trail \u2014 no manual exports.',
+        'features.title': 'Engineered for the Trail',
+        'features.subtitle': 'A full planning workspace for backpackers — mission control, weather windows, gear optimization, and trail intelligence in one place.',
+        'features.dialer.title': 'Trip Dialer',
+        'features.dialer.desc': 'Adaptive mission control for every outing. Departure-readiness radar, proactive trail suggestions, and a pre-trip checklist that knows when you\u2019re really ready.',
+        'features.weather.title': 'Weather Window',
+        'features.weather.desc': 'Multi-day forecasts with hourly atmospheric conditions, elevation-aware trends, solar data, and wind tracking for the exact window you\u2019re hiking.',
+        'features.gear.title': 'Gear Closet & Optimizer',
+        'features.gear.desc': 'Catalog your gear, calculate base weight instantly, and let the optimizer show exactly how much you could save with lighter picks.',
+        'features.insights.title': 'Trip Insights & Trail Tips',
+        'features.insights.desc': 'Tactical warnings, gear-logic advice, and safety highlights — plus rotating ultralight tips to keep your pack honest.',
+        'features.sky.title': 'Skyline & Celestial',
+        'features.sky.desc': 'Skyline & sun-curve timelines, lunar phases, and celestial events — so night-hiking itineraries and stargazing nights land exactly when the sky cooperates.',
+        'features.map.title': 'Map, Crew & Journal',
+        'features.map.desc': 'Plan with an in-app map, coordinate shared gear across your crew, and log every adventure in a journal that remembers.',
         'howItWorks.title': 'How It Works',
         'howItWorks.subtitle': 'Three steps from planning to trailhead. No spreadsheet fatigue.',
-        'howItWorks.step1.title': 'Plan Your Route',
-        'howItWorks.step1.desc': 'Pick a location, set your dates, and invite your crew. The dashboard calculates your window of optimal conditions automatically based on elevation, weather, and celestial data.',
+        'howItWorks.step1.title': 'Sign Up & Get Started',
+        'howItWorks.step1.desc': 'Create a free account and pick your workspace mode. A starter gear closet and home location are ready for you immediately \u2014 no setup, no spreadsheet imports required.',
         'howItWorks.step2.title': 'Dial In Your Pack',
-        'howItWorks.step2.desc': 'Build your gear list from the shared library. Watch your base weight update in real time as you swap items, and run the Pack Optimizer to surface the heaviest offenders.',
-        'howItWorks.step3.title': 'Hit The Trail',
-        'howItWorks.step3.desc': 'Export a printable PDF, sync your trip to your phone, and check conditions one last time before you go. The journal is waiting when you get back.',
-        'about.title1': 'Built by Hikers,',
-        'about.title2': 'For Wilderness Explorers',
-        'about.p1': 'At Trip Dialed, we grew tired of clunky spreadsheets, static checklists, and guesswork. Preparing for a multi-day trip should be as clean and satisfying as the hike itself.',
-        'about.p2': 'Our mission is to help you pack lighter, travel safer, and coordinate effortlessly. By combining lightweight calculations, astronomical schedules, and deep weather tracking, Trip Dialed gets you ready for any environment.',
-        'about.precision.title': 'Precision Planning',
-        'about.precision.desc': 'Every gram counts. We focus on accurate calculations and simple breakdowns.',
-        'about.safety.title': 'Safety Syncing',
-        'about.safety.desc': 'Integrating real-time weather and celestial data to prevent hazardous encounters.',
-        'about.noFatigue.title': 'No Spreadsheet Fatigue',
-        'about.noFatigue.desc': 'Say goodbye to copy-pasting tables. Create, clone, and build your lists in a gorgeous UI.',
+        'howItWorks.step2.desc': 'Set your trip dates and crew, then build your gear list in the closet. Watch base weight update in real time and let the optimizer surface the heaviest offenders.',
+        'howItWorks.step3.title': 'Launch & Log',
+        'howItWorks.step3.desc': 'Check your mission-control readiness, weather window, and sky forecast before you go \u2014 then log the adventure in your journal when you\u2019re back.',
         'faq.title': 'Frequently Asked Questions',
         'faq.subtitle': 'Quick answers to the things hikers ask most.',
         'faq.q1': 'Is Trip Dialed really free?',
@@ -2903,7 +2719,7 @@
         'faq.q2': 'Do I need an account?',
         'faq.a2': 'To save your trips, sync across devices, and share with crew, yes. Account creation takes about 30 seconds and you can sign in with Google or email.',
         'faq.q3': 'Can I import my existing gear list?',
-        'faq.a3': 'Yes. The Pack Wizard accepts both CSV and JSON imports. New accounts also get a ready-made starter Gear Closet covering all activities and temperatures.',
+        'faq.a3': 'Yes. The Gear Closet imports CSV and JSON \u2014 including exports from PackWizard and LighterPack. New accounts also get a ready-made starter closet covering all activities and temperatures.',
         'faq.q4': 'Does it work offline?',
         'faq.a4': 'Your saved gear lists and trip data are cached locally, so they work offline. Weather forecasts and celestial data need an internet connection to refresh.',
         'faq.q5': 'Will my data be there tomorrow?',
@@ -2917,25 +2733,25 @@
         'locale.switch': 'Switch interface language'
       },
       es: {
-        'plugins.title': '20+ Plugins, Una Plataforma Sin Suscripci\u00f3n',
-        'plugins.subtitle': 'Desde overlays meteorol\u00f3gicos hasta eventos celestes, cada plugin es opcional y gratis. Aqu\u00ed va una muestra de los que dan vida a la plataforma.',
+        'plugins.title': 'Cada Herramienta, Gratis y Opcional',
+        'plugins.subtitle': 'Desde ventanas meteorol\u00f3gicas hasta eventos celestes, cada plugin es gratis. Aqu\u00ed va una muestra de lo que da vida al espacio de trabajo.',
         'plugins.tier.basic': 'B\u00c1SICO',
         'plugins.tier.pro': 'PRO',
-        'plugins.sky.name': 'Mapa del Cielo',
-        'plugins.sky.desc': 'L\u00edneas temporales del cielo nocturno, tr\u00e1nsitos estelares y gu\u00edas de observaci\u00f3n.',
+        'plugins.dialer.name': 'Planificador de Viaje',
+        'plugins.dialer.desc': 'Centro de mando, sugerencias de ruta y radar de preparaci\u00f3n para la salida.',
         'plugins.weather.name': 'Pron\u00f3stico Detallado',
         'plugins.weather.desc': 'Condiciones atmosf\u00e9ricas horarias, datos solares y seguimiento del viento.',
+        'plugins.insightsTile.name': 'Informaci\u00f3n del Viaje',
+        'plugins.insightsTile.desc': 'Advertencias t\u00e1cticas, consejos de l\u00f3gica de equipo y aspectos destacados de seguridad.',
         'plugins.lunar.name': 'Pron\u00f3stico Lunar',
         'plugins.lunar.desc': 'Fases lunares, datos orbitales y avisos para rutas nocturnas.',
-        'plugins.map.name': 'Mapa en la App',
-        'plugins.map.desc': 'Explora tu ubicaci\u00f3n con rutas a pie (requiere clave de OpenRouteService).',
-        'plugins.tips.name': 'Consejos de Viaje',
-        'plugins.tips.desc': 'Listas de seguridad, avisos t\u00e1cticos y consejos de preparaci\u00f3n.',
-        'plugins.logicManager.name': 'Optimizador de Carga',
-        'plugins.logicManager.desc': 'Accede a la l\u00f3gica de recomendaci\u00f3n de ropa y reglas afinables.',
+        'plugins.sky.name': 'Mapa del Cielo',
+        'plugins.sky.desc': 'L\u00edneas temporales del cielo nocturno, tr\u00e1nsitos estelares y gu\u00edas de observaci\u00f3n.',
+        'plugins.gearTile.name': 'Gestor de Equipo',
+        'plugins.gearTile.desc': 'Armario de equipo, optimizador de carga y seguimiento de peso en una sola extensi\u00f3n.',
         'plugins.full.title': 'El Cat\u00e1logo Completo de Plugins Gratuitos',
         'plugins.full.subtitle': 'Cada plugin de abajo es gratis y opcional. El modo Pro muestra los avanzados; los usuarios B\u00e1sico pueden cambiar de modo cuando quieran en Ajustes.',
-        'plugins.full.toggle': 'Explorar los 20+ plugins',
+        'plugins.full.toggle': 'Explorar todos los plugins',
         'plugins.idea.name': 'Inspiraci\u00f3n y Descubrimiento',
         'plugins.idea.desc': 'Rutas destacadas, ideas de temporada y sugerencias de excursiones.',
         'plugins.pitch.name': 'Gu\u00eda de Campamento',
@@ -2967,18 +2783,18 @@
         'tiers.basic.badge': '\ud83d\udfe2 B\u00c1SICO',
         'tiers.basic.title': 'Ajustes Sensatos, Listo Para Salir',
         'tiers.basic.tagline': 'Para excursionistas que quieren planificar, no configurar.',
-        'tiers.basic.f1': 'Motor principal: equipamiento, nutrici\u00f3n, puntuaci\u00f3n de seguridad',
-        'tiers.basic.f2': 'Pron\u00f3stico diario + l\u00ednea temporal de 24h',
-        'tiers.basic.f3': 'Historial de viajes + actividades conmutables',
-        'tiers.basic.f4': 'Tarjetas de consejos de senderismo',
+        'tiers.basic.f1': 'Centro de mando de viaje + preparaci\u00f3n para la salida',
+        'tiers.basic.f2': 'Ventana meteorol\u00f3gica + l\u00ednea temporal horaria',
+        'tiers.basic.f3': 'Avisos de Informaci\u00f3n del Viaje + tarjetas de Consejos de Viaje',
+        'tiers.basic.f4': 'Historial de viajes + seguimiento de actividades',
         'tiers.pro.badge': '\u2b50 PRO',
         'tiers.pro.title': 'Totalmente Personalizable, Trae Lo Tuyo',
         'tiers.pro.tagline': 'Para expertos que quieren cada ajuste, cada plugin, cada override.',
         'tiers.pro.f1': 'Todo lo del modo B\u00e1sico, adem\u00e1s:',
         'tiers.pro.f2': 'Mapa del Cielo, Pron\u00f3stico Lunar, Eventos Celestes',
         'tiers.pro.f3': 'Mapa en la app con rutas a pie (OpenRouteService)',
-        'tiers.pro.f4': 'Optimizador de carga afinable + Armario de Equipo',
-        'tiers.pro.f5': 'Avisos celestiales y meteorol\u00f3gicos',
+        'tiers.pro.f4': 'Armario de Equipo + Optimizador de Carga + seguimiento de peso',
+        'tiers.pro.f5': 'Equipo de Aventura, Diario de Viaje, Estad\u00edsticas y Logros',
         'tiers.footer': 'Ambos modos son <strong>gratis para siempre</strong>. Cambia cuando quieras desde Ajustes \u2192 Modo de Usuario. Tus datos, tu decisi\u00f3n.',
         'bmc.title': 'Si Trip Dialed Te Ayuda a Planificar Mejores Aventuras\u2026',
         'bmc.desc': 'Considera apoyar la pr\u00f3xima actualizaci\u00f3n con un caf\u00e9. Cada contribuci\u00f3n financia cuotas de APIs, tiempo del servidor y la base de datos de equipo.',
@@ -2987,17 +2803,17 @@
         'locale.current': 'Español',
         'locale.target': 'English',
         'screenshots.title': 'Un Vistazo a la Interfaz',
-        'screenshots.subtitle': 'Pronto publicaremos capturas reales \u2014 los placeholders muestran la disposici\u00f3n de cada pantalla.',
+        'screenshots.subtitle': 'Superficies reales de la app \u2014 panel, centro de mando, ventana meteorol\u00f3gica y m\u00e1s.',
         'screenshots.tag.placeholder': 'PLACEHOLDER',
         'screenshots.dashboard': 'Panel de Viaje',
         'screenshots.gearOpt': 'Optimizador de Equipo',
-        'screenshots.weather': 'Pron\u00f3stico Meteorol\u00f3gico',
-        'screenshots.sky': 'Rastreador del Cielo',
+        'screenshots.weather': 'Ventana Meteorol\u00f3gica',
+        'screenshots.sky': 'L\u00ednea del Cielo y Curva Solar',
         'screenshots.crew': 'Coordinaci\u00f3n de Equipo',
         'screenshots.journal': 'Diario de Viaje',
         'sponsors.badge': 'Patroc\u00ednanos',
         'sponsors.title': 'Tu Logo Podr\u00eda Estar Aqu\u00ed',
-        'sponsors.subtitle': 'Trip Dialed es una audiencia muy espec\u00edfica de senderistas ultraligeros. Lanzamos plazas de sponsor en 2026 \u2014 reserva ya.',
+        'sponsors.subtitle': 'Trip Dialed llega a una audiencia muy espec\u00edfica de senderistas ultraligeros. Las plazas de patrocinio est\u00e1n abiertas ahora \u2014 reserva la tuya.',
         'sponsors.slot.yourLogo': 'TU LOGO',
         'sponsors.cta.pill': 'PATROCINAR',
         'sponsors.cta.title': 'Convi\u00e9rtete en Patrocinador',
@@ -3011,7 +2827,6 @@
         // the source — proper nouns, not translated.
         'nav.home': 'Inicio',
         'nav.features': 'Funciones',
-        'nav.about': 'Acerca de',
         // Phase 108 PR-N: Spanish counterparts of the new nav anchors
         // added in the en block above. Natural es-ES phrasing
         // ('Cómo Funciona' is the standard literal; 'Planes' reads
@@ -3022,53 +2837,44 @@
         'nav.tiers': 'Planes',
         'nav.login': 'Iniciar sesión',
         'nav.getStarted': 'Empezar',
-        'hero.badge': 'Beta Activo • Gratis Siempre • Buscando Patrocinadores',
+        'hero.badge': 'Gratis Siempre • Sin Muros de Pago • Hecho para Senderistas',
         'hero.title1': 'Tu Mochila,',
         'hero.title2': 'Totalmente Optimizada.',
-        'hero.subtitle': 'Mejora tus aventuras en la naturaleza con el mejor planificador ultraligero. Optimiza el peso base, analiza listas de equipo, sincroniza pronósticos meteorológicos en tiempo real y sigue las condiciones astronómicas.',
+        'hero.subtitle': 'Planifica viajes, ajusta tu carga y sal con confianza. Ventanas meteorol\u00f3gicas, optimizaci\u00f3n de equipo, seguimiento celeste y preparaci\u00f3n de misi\u00f3n \u2014 todo en un espacio de trabajo gratuito.',
         'hero.launch': 'Abrir la Web',
         'hero.learn': 'Saber Más',
         'bridge.title': 'Bienvenido de nuevo',
         'bridge.sub': 'Te llevamos a tu planificador…',
         'bridge.skip': 'Quedarme en esta página',
-        'mockup.title': 'Estadísticas en Vivo',
-        'mockup.weightLabel': 'Peso Base',
-        'mockup.ultralight': 'Categoría Ultraligera',
+        'hero.webHint': '🌐 Aplicación web — funciona en cualquier dispositivo con un navegador moderno',
+        'mockup.title': 'Planificador de Viaje · Centro de Mando',
+        'mockup.readiness': 'Preparado Para Salir',
+        'mockup.weather': 'Ventana Meteorol\u00f3gica · 18° · Parcialmente Nublado',
+        'mockup.tips': 'Consejos de Ruta · 3 consejos nuevos',
+        'mockup.baseWeight': 'Peso Base 4.2 kg',
         'mockup.dialed': 'Estado: Optimizado',
-        'stats.activeBeta': 'Beta Activo',
-        'stats.builtByHikers': 'Creado por Senderistas',
-        'features.title': 'Diseñado para la Montaña',
-        'features.subtitle': 'Un conjunto completo de herramientas profesionales para reducir tu lista de equipo a lo esencial y cubrir más terreno.',
-        'features.gear.title': 'Analizador de Carga',
-        'features.gear.desc': 'Desglosa las listas de equipo por categorías. Calcula al instante el peso base, controla la proporción de consumibles y detecta oportunidades para ahorrar peso.',
-        'features.weather.title': 'Inteligencia Meteorológica',
-        'features.weather.desc': 'Obtén pronósticos ajustados por elevación. Sigue temperaturas, riesgo de lluvia, velocidad del viento e índices solares.',
-        'features.crew.title': 'Logística del Grupo',
-        'features.crew.desc': 'Coordina listas de equipo con tus compañeros. Asigna fácilmente material compartido como kits de cocina, filtros de agua y balizas de seguridad.',
-        'features.sky.title': 'Rastreador del Cielo',
-        'features.sky.desc': 'Sigue las fases lunares, horarios de salida y puesta de la luna y las transiciones solares para planificar rutas nocturnas y aprovechar noches estrelladas.',
-        'features.journal.title': 'Diario de Viaje',
-        'features.journal.desc': 'Registra viajes pasados con notas, fotos y lecciones aprendidas. Construye un archivo personal de cada aventura para mejorar tu próxima lista.',
-        'features.sync.title': 'Sincronización Inteligente',
-        'features.sync.desc': 'Tus viajes, equipo y grupo se sincronizan en todos los dispositivos. Planifica en el escritorio, consulta el panel desde la ruta \u2014 sin exportaciones manuales.',
-        'howItWorks.title': 'Cómo Funciona',
-        'howItWorks.subtitle': 'Tres pasos, de la planificación al sendero. Sin fatiga de hojas de cálculo.',
-        'howItWorks.step1.title': 'Planifica Tu Ruta',
-        'howItWorks.step1.desc': 'Elige una ubicación, marca las fechas e invita a tu grupo. El panel calcula automáticamente la ventana de condiciones óptimas según elevación, clima y datos celestes.',
-        'howItWorks.step2.title': 'Optimiza Tu Carga',
-        'howItWorks.step2.desc': 'Crea tu lista de equipo desde la biblioteca compartida. Observa cómo el peso base se actualiza al instante y usa el Optimizador para localizar los elementos más pesados.',
-        'howItWorks.step3.title': 'Sal a la Ruta',
-        'howItWorks.step3.desc': 'Exporta un PDF imprimible, sincroniza tu viaje al móvil y consulta las condiciones una última vez antes de partir. El diario te espera al volver.',
-        'about.title1': 'Creado por Senderistas,',
-        'about.title2': 'Para Exploradores de la Naturaleza',
-        'about.p1': 'En Trip Dialed nos cansamos de las hojas de cálculo incómodas, las listas estáticas y las suposiciones. Preparar un viaje de varios días debería ser tan limpio y satisfactorio como la propia caminata.',
-        'about.p2': 'Nuestra misión es ayudarte a llevar menos peso, viajar más seguro y coordinarte sin esfuerzo. Combinando cálculos ligeros, horarios astronómicos y seguimiento meteorológico profundo, Trip Dialed te prepara para cualquier entorno.',
-        'about.precision.title': 'Planificación Precisa',
-        'about.precision.desc': 'Cada gramo cuenta. Nos centramos en cálculos exactos y desgloses sencillos.',
-        'about.safety.title': 'Sincronización Segura',
-        'about.safety.desc': 'Integramos datos meteorológicos y celestes en tiempo real para prevenir situaciones de riesgo.',
-        'about.noFatigue.title': 'Sin Fatiga de Hojas de Cálculo',
-        'about.noFatigue.desc': 'Adiós al copiar y pegar tablas. Crea, clona y construye tus listas en una interfaz cuidada.',
+        'features.title': 'Diseñado para el Sendero',
+        'features.subtitle': 'Un espacio de planificaci\u00f3n completo para mochileros \u2014 centro de mando, ventanas meteorol\u00f3gicas, optimizaci\u00f3n de equipo e inteligencia de ruta en un solo lugar.',
+        'features.dialer.title': 'Planificador de Viaje',
+        'features.dialer.desc': 'Centro de mando adaptativo para cada salida. Radar de preparaci\u00f3n, sugerencias proactivas de ruta y una lista previa al viaje que sabe cu\u00e1ndo est\u00e1s listo de verdad.',
+        'features.weather.title': 'Ventana Meteorol\u00f3gica',
+        'features.weather.desc': 'Pron\u00f3sticos de varios d\u00edas con condiciones horarias, tendencias seg\u00fan elevaci\u00f3n, datos solares y seguimiento del viento para la ventana exacta en la que caminas.',
+        'features.gear.title': 'Armario de Equipo y Optimizador',
+        'features.gear.desc': 'Cataloga tu equipo, calcula el peso base al instante y deja que el optimizador muestre exactamente cu\u00e1nto podr\u00edas ahorrar con opciones m\u00e1s ligeras.',
+        'features.insights.title': 'Informaci\u00f3n del Viaje y Consejos de Ruta',
+        'features.insights.desc': 'Advertencias t\u00e1cticas, consejos de l\u00f3gica de equipo y aspectos de seguridad \u2014 m\u00e1s consejos ultraligeros rotativos para mantener tu carga honesta.',
+        'features.sky.title': 'L\u00ednea del Cielo y Eventos Celestes',
+        'features.sky.desc': 'Cronolog\u00edas de l\u00ednea del cielo y curva solar, fases lunares y eventos celestes \u2014 para que las rutas nocturnas y las noches de estrellas coincidan con un cielo que coopera.',
+        'features.map.title': 'Mapa, Equipo y Diario',
+        'features.map.desc': 'Planifica con un mapa integrado, coordina el equipo compartido con tu grupo y registra cada aventura en un diario que lo recuerda todo.',
+        'howItWorks.title': 'C\u00f3mo Funciona',
+        'howItWorks.subtitle': 'Tres pasos, de la planificaci\u00f3n al sendero. Sin fatiga de hojas de c\u00e1lculo.',
+        'howItWorks.step1.title': 'Reg\u00edstrate y Empieza',
+        'howItWorks.step1.desc': 'Crea una cuenta gratis y elige tu modo de trabajo. Un armario de equipo inicial y una ubicaci\u00f3n base estar\u00e1n listos para ti de inmediato \u2014 sin configuraci\u00f3n ni importaciones de hojas de c\u00e1lculo.',
+        'howItWorks.step2.title': 'Ajusta Tu Carga',
+        'howItWorks.step2.desc': 'Define fechas y equipo del viaje, luego construye tu lista en el armario. Observa c\u00f3mo el peso base se actualiza en tiempo real y deja que el optimizador encuentre lo m\u00e1s pesado.',
+        'howItWorks.step3.title': 'Lanza y Registra',
+        'howItWorks.step3.desc': 'Revisa la preparaci\u00f3n de tu misi\u00f3n, la ventana meteorol\u00f3gica y el pron\u00f3stico del cielo antes de partir \u2014 y registra la aventura en tu diario al volver.',
         'faq.title': 'Preguntas Frecuentes',
         'faq.subtitle': 'Respuestas rápidas a lo que más preguntan los senderistas.',
         'faq.q1': '¿Trip Dialed es realmente gratis?',
@@ -3076,7 +2882,7 @@
         'faq.q2': '¿Necesito una cuenta?',
         'faq.a2': 'Para guardar tus viajes, sincronizar entre dispositivos y compartir con el grupo, sí. Crearla lleva unos 30 segundos y puedes entrar con Google o email.',
         'faq.q3': '¿Puedo importar mi lista de equipo?',
-        'faq.a3': 'Sí. El Asistente de Carga acepta CSV y JSON. Las cuentas nuevas también reciben un Armario de Equipo inicial listo para usar que cubre todas las actividades y temperaturas.',
+        'faq.a3': 'Sí. El Armario de Equipo importa CSV y JSON \u2014 incluidos los archivos de PackWizard y LighterPack. Las cuentas nuevas también reciben un armario inicial listo para usar que cubre todas las actividades y temperaturas.',
         'faq.q4': '¿Funciona sin conexión?',
         'faq.a4': 'Tus listas de equipo y datos de viaje se guardan en caché local, así que funcionan sin conexión. Los pronósticos y datos celestes requieren internet para actualizarse.',
         'faq.q5': '¿Mis datos seguirán ahí mañana?',

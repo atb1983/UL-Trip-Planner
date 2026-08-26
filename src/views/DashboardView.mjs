@@ -501,7 +501,9 @@ var WIDGET_GRID_TEMPLATE = `
       <!-- User request: Trip Insights & Warnings is an Active-Trip widget
            ONLY — no dashboard slot (the AT mounts it in slot-insights-at
            with its trip context). -->
-      <div id="slot-mission-tips" data-widget="TrailTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="gold"></div>
+      <!-- User request: Trail Tips is an Active-Trip widget ONLY — no
+           dashboard slot (the AT mounts it in slot-mission-tips-at with
+           trip context). -->
       <div id="slot-support" data-widget="Support" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="slate"></div>
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="yellow"></div>
@@ -546,7 +548,6 @@ var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 's
   'slot-inspiration', 'slot-tips', 'slot-notes',
   'slot-history',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-hydration',
-  'slot-mission-tips',
   'slot-support', 'slot-sponsor',
   'slot-achievements', 'slot-map', 'slot-near-events'];
 
@@ -617,7 +618,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'LunarPhase': 'slot-lunar-phase',
   'GearCloset': 'slot-gear-closet',
   'GearOptimizer': 'slot-gear-optimizer',
-  'TrailTips': 'slot-mission-tips',
   'Support': 'slot-support',
   'Sponsor': 'slot-sponsor',
   'Achievements': 'slot-achievements',
@@ -664,7 +664,6 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-gear-closet': 'GearCloset',
   'slot-gear-optimizer': 'GearOptimizer',
   'slot-hydration': 'HydrationTracker',
-  'slot-mission-tips': 'TrailTips',
   'slot-support': 'Support',
   'slot-sponsor': 'Sponsor',
   'slot-achievements': 'Achievements',
@@ -679,7 +678,7 @@ var DASHBOARD_SLOT_CATEGORIES = {
   'slot-trip-dialer': 'planning', 'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
   'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-lunar-phase': 'celestial', 'slot-gear-checklist': 'gear',
   'slot-gear-closet': 'gear', 'slot-gear-optimizer': 'gear', 'slot-hydration': 'activity',
-  'slot-mission-tips': 'planning', 'slot-support': 'discovery', 'slot-sponsor': 'discovery',
+  'slot-support': 'discovery', 'slot-sponsor': 'discovery',
   'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-near-events': 'celestial',
   'slot-waypoint': 'trips', 'slot-water-radar': 'activity', 'slot-weather-timeline': 'weather',
   'slot-alpine-conditions': 'weather'
@@ -786,8 +785,12 @@ function _registerDashboardProfiles() {
       typeof window.WidgetRegistry.setProfile !== 'function') return;
 
   // Scenario 1a: First-Time User (No Trips Logged, No Active Trip)
-  // User request: My Notes lives in "Everything else", not Focus.
-  var profile_welcome = ['Forecast', 'Inspiration', 'Tips', 'NearEvents'];
+  // User requests: My Notes AND Today's Tips live in "Everything else",
+  // not Focus. User request (2026-08): the Trip Dialer leads the Focus
+  // section on EVERY dashboard profile — including the welcome/new-user
+  // profile — as the highest-priority slot (its idle state is the launch
+  // prompt for the first trip).
+  var profile_welcome = ['TripDialer', 'Forecast', 'Inspiration', 'NearEvents'];
 
   // Scenario 1b: Trip Active in Progress
   // User requests: Trip Score, Gear Pack AND Trip Insights & Warnings are
@@ -807,16 +810,14 @@ function _registerDashboardProfiles() {
   window.WidgetRegistry.setProfile('at-dashboard-active', profile_active);
 }  // ── Default widget state (product default, user spec) ────────────────
   // The Focus section renders EXPANDED by default; the "Everything else"
-  // section renders COLLAPSED (mini) — except Support, which always starts
-  // expanded so the support surface is never hidden by default (Sponsor
-  // collapses with the rest). Per-widget entries in td_widget_state always
-  // win; this default only fills gaps for widgets the user has never
-  // toggled. Once the user expands/collapses a widget via its ⋯ menu, that
-  // choice persists and is respected.
-  var DW_DEFAULT_MINI_EXEMPT = { 'Support': true };
+  // section renders COLLAPSED (mini) — ALL of them, including Support
+  // (user request: every Everything-else widget starts collapsed).
+  // Per-widget entries in td_widget_state always win; this default only
+  // fills gaps for widgets the user has never toggled. Once the user
+  // expands/collapses a widget via its ⋯ menu, that choice persists and is
+  // respected.
   function _defaultWidgetState(widgetName, inFocus) {
-    if (DW_DEFAULT_MINI_EXEMPT[widgetName]) return undefined; // never mini by default
-    return inFocus ? undefined : 'mini';                      // Focus expanded, rest mini
+    return inFocus ? undefined : 'mini';  // Focus expanded, Everything else mini
   }
 
 // Helper: true when the slot has a rendered, visible widget card.
@@ -1071,8 +1072,10 @@ function globalArrangeDashboardWidgets() {
     profileSet[profileWidgets[pw]] = true;
   }
 
+  // User request: Today's Tips (slot-tips) stays in "Everything else" on
+  // the welcome profile too — it never joins the Focus grid.
   var DW_SCENARIO_FOCUS_ORDER = {
-    'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-near-events'],
+    'at-dashboard-welcome': ['slot-trip-dialer', 'slot-forecast', 'slot-inspiration', 'slot-near-events'],
     'at-dashboard-active': ['slot-trip-dialer', 'slot-forecast', 'slot-gear-optimizer'],
     'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
   };
@@ -1081,7 +1084,7 @@ function globalArrangeDashboardWidgets() {
     'at-dashboard-welcome': [
       'slot-notes',
       'slot-gear-closet', 'slot-gear-optimizer', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
-      'slot-lunar-phase', 'slot-support', 'slot-sponsor'
+      'slot-lunar-phase', 'slot-tips', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
       'slot-gear-closet', 'slot-map',
@@ -1363,7 +1366,8 @@ function globalArrangeDashboardWidgets() {
         // ── Mini-state re-apply ──────────────────────────
         // Persisted per-widget entries (td_widget_state) always win. In the
         // welcome (no trips) profile, untouched widgets fall back to the
-        // product default: mini for everything except Support.
+        // product default: mini for everything in "Everything else"
+        // (including Support — user request).
         // The profile is re-read fresh (not the arrange-time closure) so a
         // deferred pass can never collapse widgets on a dashboard that has
         // since gained an active trip.
@@ -1372,11 +1376,11 @@ function globalArrangeDashboardWidgets() {
           needsMini = state[rn] === 'mini';
         } else {
           // Product default (user spec): Focus widgets render EXPANDED,
-          // "Everything else" widgets render COLLAPSED (mini) — except
-          // Support, which always starts expanded. Section membership
-          // comes from the LIVE grid placement (arrange already moved
-          // each slot into its final grid before this re-applies state),
-          // so the default adapts to every profile.
+          // "Everything else" widgets render COLLAPSED (mini) — all of
+          // them. Section membership comes from the LIVE grid placement
+          // (arrange already moved each slot into its final grid before
+          // this re-applies state), so the default adapts to every
+          // profile.
           needsMini = _defaultWidgetState(rn, rs.parentNode === focusGridEl) === 'mini';
         }
         if (needsMini) {
@@ -1549,7 +1553,7 @@ if (typeof window !== 'undefined') {
   // PR: custom widget order — test hook for the grid reorder helper.
   window._applyWidgetOrderToGrid = _applyWidgetOrderToGrid;
   // Exposed for tests: dashboard default widget state (Focus expanded,
-  // Everything else mini, Support always expanded) — user spec, see
+  // Everything else mini, including Support) — user spec, see
   // _defaultWidgetState above.
   window._defaultWidgetState = _defaultWidgetState;
 }

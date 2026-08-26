@@ -125,12 +125,16 @@ const KNOWN_DOM_IDS = new Set([
   'welcome-back-ok-btn', 'first-run-ok-btn', 'preset-info-close-btn',
   // 2-step wizard (user request 2026-08): preset → generate starter gear.
   // The old steps 3/4 (gear-closet picker + separate success screen) are gone.
-  'first-run-step-1', 'first-run-step-2',
+  'first-run-step-1', 'first-run-step-2', 'ob-step-indicator',
   'first-run-progress-wrap', 'first-run-success-wrap',
   'first-run-progress-msg', 'first-run-progress-bar',
   'first-run-success-msg', 'first-run-import-fail-hint',
   'preset-info-popover', 'preset-info-popover-wrapper',
 ]);
+// The wizard's body-level robot logo (.ob-robot-logo) is queried by
+// showStep (hidden on the importing step, restored on the preset picker).
+// The mock returns a cached recorder element for that selector.
+const mockRobotLogo = makeMockElement('ob-robot-logo');
 function makeMockElement(id) {
   return {
     id,
@@ -151,8 +155,10 @@ function makeMockElement(id) {
     },
     style: {},
     dataset: {},
+    offsetHeight: 0,
     addEventListener(type, fn) { this['on' + type] = fn; },
     querySelector() { return null; },
+    querySelectorAll() { return []; },
   };
 }
 function makeMockHead() {
@@ -168,6 +174,11 @@ function makeMockHead() {
 // populate this array, then assert classList/aria-pressed updates.
 const mockLocaleButtons = [];
 
+// Known-id elements are CACHED per id (like the real DOM returns the same
+// node), so a test can capture an element, call a wizard function that
+// mutates it (e.g. showStep setting #ob-step-indicator.style.display), and
+// read the mutation back on the same reference.
+const knownElements = {};
 const mockDocument = {
   getElementById: (id) => {
     // The two injected-style ids follow the real-DOM contract:
@@ -179,7 +190,8 @@ const mockDocument = {
       return injected || null;
     }
     if (KNOWN_DOM_IDS.has(id)) {
-      return makeMockElement(id);
+      if (!knownElements[id]) knownElements[id] = makeMockElement(id);
+      return knownElements[id];
     }
     // Any unknown id returns null (the browser contract: an id not
     // in the document returns null from getElementById).
@@ -191,6 +203,10 @@ const mockDocument = {
   querySelectorAll(sel) {
     if (sel === '[data-ob-locale]') return mockLocaleButtons;
     return [];
+  },
+  querySelector(sel) {
+    if (sel === '.ob-robot-logo') return mockRobotLogo;
+    return null;
   },
   createElement(tag) {
     return {
@@ -323,7 +339,10 @@ const exportBridge =
   '\n;globalThis._obGetCurrentLocale = _obGetCurrentLocale;\n' +
   '\n;globalThis._obLocaleSwitcherHtml = _obLocaleSwitcherHtml;\n' +
   '\n;globalThis._obApplyLocale = _obApplyLocale;\n' +
-  '\n;globalThis._obWireLocaleSwitcher = _obWireLocaleSwitcher;\n';
+  '\n;globalThis._obWireLocaleSwitcher = _obWireLocaleSwitcher;\n' +
+  // Expose showStep so the step-indicator visibility contract (hidden while
+  // importing, restored on the preset picker) is testable.
+  '\n;globalThis.showStep = showStep;\n';
 
 vm.createContext(sandbox);
 // Inject the CANONICAL vocabularies (GearKit + GearTaxonomy) before the
@@ -354,6 +373,7 @@ const {
   globalSeedSampleNotes,
   globalGenerateSampleGear, globalGenerateSampleGearRows, globalGetSampleGearBreakdown,
   _obGetCurrentLocale, _obLocaleSwitcherHtml, _obApplyLocale, _obWireLocaleSwitcher,
+  showStep,
 } = sandbox;
 
 if (typeof _presetInfoEscapeHtml !== 'function') {
@@ -672,6 +692,8 @@ async function runTests() {
       t.assert(TAX.isCanonical(g.key), 'group key is a canonical category: ' + g.key);
       t.assert(typeof g.label === 'string' && g.label, 'group has a display label');
       t.assert(typeof g.icon === 'string' && g.icon, 'group has a category icon');
+      t.assert(typeof g.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(g.color),
+        'group carries a #rrggbb category accent color (user request: chip accents): ' + g.color);
       t.assert(typeof g.labelKey === 'string' && g.labelKey.startsWith('onboarding.welcome.breakdown.cat.'),
         'group carries an i18n label key');
     });
@@ -682,6 +704,25 @@ async function runTests() {
     t.assert(names.has('Sleep'), 'generated gear includes Sleep');
     t.assert(names.has('Cook & Hydration'), 'generated gear includes a cook kit group');
     t.assert(names.has('Essentials'), 'generated gear includes Essentials');
+  });
+
+  // ── 6b3. Chip render contract — icons survive the i18n walker ──
+  // USER REQUEST: the success chips were rendering as flat text — the i18n
+  // walker sets textContent on [data-i18n] nodes, so a data-i18n on the
+  // OUTER chip span wiped the icon/label/count children. The render now
+  // puts data-i18n on the inner label span (walker-safe, text-only) and
+  // keeps data-i18n-title on the outer chip (setAttribute path, safe).
+  await tester.group('success chips — data-i18n on the label span + per-category accent (walker-safe render)', (t) => {
+    t.assert(!/class=\"ob-gear-chip\" data-i18n=/.test(scriptBody),
+      'the outer chip span does NOT carry data-i18n (that flattened the chips to plain text via textContent)');
+    t.assert(/class=\"ob-gear-chip-label\" data-i18n=/.test(scriptBody),
+      'data-i18n lives on the inner label span (walker translates text only, icon/count survive)');
+    t.assert(/class=\"ob-gear-chip\" data-i18n-title=/.test(scriptBody),
+      'the outer chip keeps data-i18n-title (setAttribute path, safe with children)');
+    t.assert(scriptBody.includes('--chip-accent:'),
+      'the chip render sets the per-category --chip-accent custom property (user request: chip accents)');
+    t.assert(/ob-gear-chip-ico/.test(scriptBody) && /ob-gear-chip-count/.test(scriptBody),
+      'the icon + count child spans are still rendered inside the chip');
   });
 
   // ── 6c. CSV import removal pins (user request 2026-08) ───────────
@@ -700,14 +741,17 @@ async function runTests() {
       'window.globalImportSampleGear is exposed (generate + seed + cache)');
 
     // Brand logo (user request): the welcome dialog uses the canonical
-    // `welcome full robot.svg` asset — in both dialog bodies (fresh + welcome
-    // back) and on the step-2 generating screen (replacing the old backpack
-    // emoji). Decorative: alt="" + aria-hidden.
-    const robotLogoMatches = scriptBody.match(/src="assets\/welcome full robot\.svg"/g) || [];
-    t.assert(robotLogoMatches.length === 3,
-      'welcome full robot.svg appears in all 3 dialog templates (fresh body, welcome-back body, step-2 progress)');
-    t.assert(/<img class="ob-robot-logo" src="assets\/welcome full robot\.svg" alt="" aria-hidden="true" draggable="false">/.test(scriptBody),
-      'robot logo img carries the canonical decorative contract (alt="", aria-hidden, draggable=false)');
+    // `welcome full robot.svg` asset — in the two dialog bodies (fresh +
+    // welcome back). NOT on the step-2 generating screen (user request
+    // 2026-08: the robot was removed from the importing step). Decorative:
+    // alt="" + aria-hidden.
+    const robotLogoMatches = scriptBody.match(/src="assets\/welcome full robot\.svg\?v=\d+"/g) || [];
+    t.assert(robotLogoMatches.length === 2,
+      'welcome full robot.svg appears in the 2 dialog bodies (fresh + welcome-back), not on step 2');
+    t.assert(/<img class="ob-robot-logo" src="assets\/welcome full robot\.svg\?v=2" alt="" aria-hidden="true" draggable="false">/.test(scriptBody),
+      'robot logo img carries the canonical decorative contract (alt="", aria-hidden, draggable=false) with the ?v=2 cache-buster (browser kept serving the pre-redesign SVG from cache otherwise)');
+    t.assert(!/id=\"first-run-step-2\"[\s\S]*?ob-robot-logo/.test(scriptBody),
+      'step-2 generating screen has NO robot logo (user request 2026-08)');
     t.assert(!scriptBody.includes('font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎒'),
       'the old backpack emoji on the generating step is gone');
   });
@@ -977,6 +1021,44 @@ async function runTests() {
       'double wire → single click listener (the __obLocaleWired guard is idempotent)');
     t.assert(_obWireLocaleSwitcher(null) === undefined,
       'missing overlay is a safe no-op');
+  });
+
+  // ── 10c. Step indicator hides during importing (user request) ──
+  // The preset-picker dots (1 of 2) only make sense on step 1; showStep(2)
+  // (the importing/generating step) hides #ob-step-indicator and step 1
+  // restores it.
+  await tester.group('showStep — step chrome hidden while importing, restored on the preset picker; dialog height pinned', (t) => {
+    t.assert(typeof showStep === 'function',
+      'showStep is exposed to the sandbox');
+    const indicator = mockDocument.getElementById('ob-step-indicator');
+    const robot = mockDocument.querySelector('.ob-robot-logo');
+    const step1 = mockDocument.getElementById('first-run-step-1');
+    const step2 = mockDocument.getElementById('first-run-step-2');
+    t.assert(indicator !== null && step1 !== null && step2 !== null,
+      'mock document provides the step containers + indicator');
+    t.assert(robot !== null, 'mock document provides the body-level .ob-robot-logo');
+
+    // Give the step-1 layout a measurable footprint (robot 128 + indicator
+    // 4 + step-1 content 300) so the pinning math is observable.
+    robot.offsetHeight = 128;
+    indicator.offsetHeight = 4;
+    step1.offsetHeight = 300;
+
+    showStep(2);
+    t.assert(indicator.style.display === 'none',
+      'step 2 (importing/generating) hides the step indicator (style.display = none)');
+    t.assert(robot.style.display === 'none',
+      'step 2 hides the body-level robot logo (user request: no robot on the importing step)');
+    t.assert(step2.style.minHeight === '432px',
+      'step 2 pins its height to the step-1 footprint (128 robot + 4 indicator + 300 content = 432) so the dialog never resizes (got "' + step2.style.minHeight + '")');
+
+    showStep(1);
+    t.assert(indicator.style.display === '',
+      'step 1 (preset picker) restores the step indicator');
+    t.assert(robot.style.display === '',
+      'step 1 restores the body-level robot logo');
+    t.assert(step2.style.minHeight === '',
+      'step 1 clears the step-2 height pin (dialog returns to natural layout)');
   });
 
   await tester.group('window.globalSetWelcomeActive — defined and maintains isWelcomeActive', (t) => {

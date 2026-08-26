@@ -221,8 +221,10 @@
       sidebar: [],
       widget: [
         // Dashboard focus slot (user request 2026-08: "see the trip dialer
-        // on the dashboard as well") — the primary surface.
-        { slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['active', 'returning'] },
+        // on the dashboard as well") — the primary surface. Leads the Focus
+        // section on EVERY dashboard profile, including the welcome/new-user
+        // profile (user request: first one, highest priority).
+        { slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['first-time', 'active', 'returning'] },
         // Active-Trip canvas alias (mounted via the AT profiles; the
         // gallery card's per-surface switch uses this slot for visibility).
         { slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['active'] },
@@ -716,8 +718,12 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-tips',         span: 1, tint: 'gold',  label: 'Tips',         focus: ['first-time'] },
-        { slot: 'slot-mission-tips', span: 1, tint: 'gold', label: 'Mission Tips', focus: [] },
+        // User request: Today's Tips lives in "Everything else", not Focus.
+        { slot: 'slot-tips',         span: 1, tint: 'gold',  label: 'Tips',         focus: [] },
+        // Active-Trip-only Trail Tips widget (user request): no dashboard
+        // slot — the gallery card uses the AT slot for per-surface
+        // visibility, same pattern as Advice below.
+        { slot: 'slot-mission-tips-at', span: 1, tint: 'gold', label: 'Trail Tips', focus: ['active'] },
         // Active-Trip-only Advice widget (2026-08): gallery card uses the AT
         // slot for per-surface visibility.
         { slot: 'slot-advice-at',    span: 1, tint: 'gold-light', label: 'Advice',       focus: ['active'] },

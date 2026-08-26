@@ -50,7 +50,7 @@ const dataSrc = fs.readFileSync(path.join(WIDGET_DIR, 'trailTipsData.mjs'), 'utf
 
 function buildMockSlot() {
   const slot = {
-    id: 'slot-mission-tips',
+    id: 'slot-mission-tips-at',
     _innerHTML: '',
     _textByFingerprint: {},
     _clickHandlers: {},

@@ -303,7 +303,7 @@ the widget from the **Active Trip** grid too, not just the gallery):
 The audit's "Registry meta plugin" check (added 2026-08) now blocks this class
 in `npm run audit:widget-plugins` / `npm test`.
 | `slot-tips` (Travel Tips) | `missionTips` ❌ | `tips` |
-| `slot-mission-tips` (Trail Tips) | `missionTips` ❌ | `tips` |
+| `slot-mission-tips-at` (Trail Tips, Active-Trip-only) | `missionTips` ❌ | `tips` |
 | `slot-last-adventure` | `history` ❌ | `lastAdventure` |
 | `slot-lunar-phase` | `celestial` ❌ | `lunar` |
 | `slot-skyline` | `celestial` ❌ | `sky` |

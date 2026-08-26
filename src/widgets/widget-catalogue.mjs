@@ -38,7 +38,11 @@
       // ONLY — no dashboard slot, so no gallery entries here (the AT mounts
       // them in slot-gearpack-at / at-insp-pack-weight via its own profiles,
       // not the dashboard catalogue).
-      { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#eab308', category: 'planning', type: 'grid', pluginId: 'tips', tripSlot: 'slot-mission-tips-at', desc: 'Rotating ultralight backpacking tips and advice.' },
+      // User request: Trail Tips is an Active-Trip widget ONLY — no
+      // dashboard slot, so the gallery entry uses its AT slot so the toggle
+      // writes td_widget_visibility for slot-mission-tips-at, which the AT
+      // arrange honors. When the tips plugin is disabled the slot clears.
+      { id: 'slot-mission-tips-at', label: 'Trail Tips', icon: '💡', accent: '#eab308', category: 'planning', type: 'grid', pluginId: 'tips', dashboardSlot: null, tripSlot: 'slot-mission-tips-at', desc: 'Rotating ultralight backpacking tips and advice.' },
       { id: 'slot-support', label: 'Support the App', icon: '☕', accent: '#64748b', category: 'discovery', type: 'grid', pluginId: 'system', desc: 'Support the Trip Dialed project with a coffee donation.' },
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
       { id: 'slot-near-events', label: 'Near Events', icon: '🔭', accent: '#8b5cf6', category: 'celestial', type: 'grid', pluginId: 'celestial', tier: 'pro', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
