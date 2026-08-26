@@ -2589,43 +2589,16 @@ function globalMountDashboardView(canvasEl, props) {
   // up out of the way); skipped in the warn state, where the destructive
   // orange pulse already owns the CTA's attention. Re-arm guard: a fresh
   // mount clears any prior timer/classes so the glow restarts cleanly.
-  var DASH_CTA_ATTENTION_MS = 4800; // matches TD_GATE_HINT_DISMISS_MS
-  var dashCtaHint = heroRoot.querySelector('#dashboard-cta-hint');
-  function _clearPlanCtaAttention() {
-    if (heroRoot._dashCtaAttentionTimer) {
-      try { clearTimeout(heroRoot._dashCtaAttentionTimer); } catch (_) {}
-      heroRoot._dashCtaAttentionTimer = null;
-    }
-    if (planCta && typeof planCta.classList === 'object' && planCta.classList) {
-      planCta.classList.remove('attention');
-    }
-    if (dashCtaHint && typeof dashCtaHint.classList === 'object' && dashCtaHint.classList) {
-      dashCtaHint.classList.add('dash-cta-hint-out');
-    }
-  }
-  function _armPlanCtaAttention() {
-    if (!planCta || typeof planCta.classList !== 'object' || !planCta.classList) return;
-    _clearPlanCtaAttention();
-    planCta.classList.add('attention');
-    if (dashCtaHint && typeof dashCtaHint.classList === 'object' && dashCtaHint.classList) {
-      dashCtaHint.classList.remove('dash-cta-hint-out');
-      dashCtaHint.classList.add('show');
-    }
-    heroRoot._dashCtaAttentionTimer = setTimeout(function () {
-      heroRoot._dashCtaAttentionTimer = null;
-      if (planCta && typeof planCta.classList === 'object' && planCta.classList) {
-        planCta.classList.remove('attention');
-      }
-      if (dashCtaHint && typeof dashCtaHint.classList === 'object' && dashCtaHint.classList) {
-        dashCtaHint.classList.add('dash-cta-hint-out');
-      }
-    }, DASH_CTA_ATTENTION_MS);
-  }
+  // The badge arm/clear logic lives in the shared module-scope helpers
+  // (globalClearDashboardStartHere / globalArmDashboardStartHere) so a
+  // pending welcome dialog can suppress it and re-arm it when the welcome
+  // is dismissed. The helpers locate the mounted hero by element id and
+  // self-guard: they no-op while window.isWelcomeActive is truthy.
   if (atActive) {
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan a new trip — your active trip will be discarded'); }
     if (isEl(resumeCta)) resumeCta.hidden = false;
     _setWarn(true);
-    _clearPlanCtaAttention();
+    window.globalClearDashboardStartHere();
   } else {
     // UX1: plan-first button consolidated into plan-new — both new-user
     // ("Plan Your First Trip") and returning ("Plan New Trip") profiles
@@ -2633,7 +2606,7 @@ function globalMountDashboardView(canvasEl, props) {
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan new trip — opens Trip Designer'); }
     if (isEl(resumeCta)) resumeCta.hidden = true;
     _setWarn(false);
-    _armPlanCtaAttention();
+    window.globalArmDashboardStartHere();
   }
 
   // Wire hero action buttons.
@@ -2975,10 +2948,7 @@ function globalUnmountDashboardView(canvasEl) {
   if (!canvasEl) return;
   // Clear the "START here" attention timer so a later re-mount re-arms
   // cleanly and a stale dismiss can't touch a re-rendered hero.
-  if (canvasEl._dashCtaAttentionTimer) {
-    try { clearTimeout(canvasEl._dashCtaAttentionTimer); } catch (_) {}
-    canvasEl._dashCtaAttentionTimer = null;
-  }
+  window.globalClearDashboardStartHere();
   // Unregister the plugin:toggled listener to avoid leaking across view transitions.
   if (_dashPluginToggledUnsub) {
     try { _dashPluginToggledUnsub(); } catch (_) {}
@@ -3076,10 +3046,52 @@ function _globalRefreshDashboardViewImmediate(data) {
 // (because each include becomes a separate <script>/style block in the
 // rendered page, scripts run in source order before mount()).
 
+// ── "START here" CTA attention helpers ─────────────────────────────────
+// Shared arm/clear for the Plan New Trip "👇 Start here" badge. Routed from
+// the mount (plan state) AND from the welcome-dialog dismissal handlers so
+// the badge only appears AFTER the welcome dialog is dismissed, never behind
+// or under it. Located via element id so they stay idempotent across
+// re-mounts; the module-level timer lets clear() cancel an in-flight
+// auto-dismiss from any caller (e.g. a later welcome dialog opening).
+var DASH_CTA_ATTENTION_MS = 4800; // matches TD_GATE_HINT_DISMISS_MS
+var _dashCtaAttentionTimer = null;
+function globalClearDashboardStartHere() {
+  if (_dashCtaAttentionTimer) {
+    try { clearTimeout(_dashCtaAttentionTimer); } catch (_) {}
+    _dashCtaAttentionTimer = null;
+  }
+  if (typeof document === 'undefined') return;
+  var cta = document.getElementById('dashboard-btn-plan-new');
+  var hint = document.getElementById('dashboard-cta-hint');
+  if (cta && cta.classList) cta.classList.remove('attention');
+  if (hint && hint.classList) hint.classList.add('dash-cta-hint-out');
+}
+function globalArmDashboardStartHere() {
+  if (typeof document === 'undefined') return;
+  // Suppressed while a welcome dialog is up — re-armed once it is dismissed.
+  if (window.isWelcomeActive) return;
+  var cta = document.getElementById('dashboard-btn-plan-new');
+  var hint = document.getElementById('dashboard-cta-hint');
+  if (!cta || !hint) return; // hero not mounted yet
+  // Active trip → destructive warn state owns the CTA's attention.
+  if (cta.classList && cta.classList.contains('warn')) { globalClearDashboardStartHere(); return; }
+  globalClearDashboardStartHere();
+  cta.classList.add('attention');
+  hint.classList.remove('dash-cta-hint-out');
+  hint.classList.add('show');
+  _dashCtaAttentionTimer = setTimeout(function () {
+    _dashCtaAttentionTimer = null;
+    cta.classList.remove('attention');
+    hint.classList.add('dash-cta-hint-out');
+  }, DASH_CTA_ATTENTION_MS);
+}
+
 if (typeof window !== 'undefined') {
   // Expose the mount contract on window so P3/P4 + tests can introspect /
   // override.
   window.globalMountDashboardView = globalMountDashboardView;
+  window.globalClearDashboardStartHere = globalClearDashboardStartHere;
+  window.globalArmDashboardStartHere = globalArmDashboardStartHere;
   window.globalArrangeDashboardWidgets = globalArrangeDashboardWidgets;
   window.globalUnmountDashboardView = globalUnmountDashboardView;
   window.globalRefreshDashboardView = globalRefreshDashboardView;
@@ -3092,6 +3104,7 @@ if (typeof window !== 'undefined') {
   // (generated by build-plugin-catalog.mjs from plugin-surfaces.json5):
   //   'returning'  → at-dashboard-returning
   //   'active'     → at-dashboard-active
+
   // The welcome profile is a hard no-trips product default
   // (Forecast → NearEvents → Tips), NOT derived from the focus map.
   // Registration happens at module init so mount() can use

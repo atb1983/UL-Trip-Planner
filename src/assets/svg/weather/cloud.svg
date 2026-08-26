@@ -13,7 +13,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#w-c-bg)"/>
   <g id="weather-cloud" filter="url(#w-c-sh)">
     <!-- Back Cloud Outline -->
     <path d="M180 340 C140 340 120 305 120 270 C120 235 150 210 185 210 C200 170 245 150 290 150 C350 150 390 190 390 235 C420 240 442 265 442 300 C442 335 410 340 370 340 Z" fill="#64748b" opacity="0.5" transform="translate(20, -30)"/>

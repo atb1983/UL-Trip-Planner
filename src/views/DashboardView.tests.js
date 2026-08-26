@@ -1131,15 +1131,17 @@ async function runTests() {
 
       // Verify profile contents. Returning/active are derived from
       // WIDGET_FOCUS_MAP; the welcome profile is the no-trips product
-      // default: Forecast → Inspiration → NearEvents (My Notes AND Today's
-      // Tips live in "Everything else", not Focus — user requests).
+      // default: TripDialer → Forecast → Inspiration → NearEvents. The Trip
+      // Dialer leads EVERY dashboard profile (incl. welcome) since its idle
+      // state is the launch prompt for the first trip (user request 2026-08).
+      // My Notes AND Today's Tips live in "Everything else", not Focus.
       var welcome = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-welcome');
       var returning = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-returning');
       var active = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-active');
 
-      t.assert(Array.isArray(welcome) && welcome.length === 3 &&
-        welcome[0] === 'Forecast' && welcome[1] === 'Inspiration' && welcome[2] === 'NearEvents',
-        'at-dashboard-welcome is exactly [Forecast, Inspiration, NearEvents] in order (got ' + JSON.stringify(welcome) + ')');
+      t.assert(Array.isArray(welcome) && welcome.length === 4 &&
+        welcome[0] === 'TripDialer' && welcome[1] === 'Forecast' && welcome[2] === 'Inspiration' && welcome[3] === 'NearEvents',
+        'at-dashboard-welcome is exactly [TripDialer, Forecast, Inspiration, NearEvents] in order (got ' + JSON.stringify(welcome) + ')');
       t.assert(welcome.indexOf('Tips') === -1,
         'at-dashboard-welcome excludes Tips (Today\'s Tips lives in Everything else)');
       t.assert(Array.isArray(returning) && returning.length > 0,
@@ -1147,8 +1149,8 @@ async function runTests() {
       t.assert(Array.isArray(active) && active.length > 0,
         'at-dashboard-active has ' + (active ? active.length : 0) + ' widgets');
 
-      t.assert(welcome.indexOf('TripDialer') === -1,
-        'at-dashboard-welcome excludes TripDialer (no-trips product default)');
+      t.assert(welcome.indexOf('TripDialer') === 0,
+        'at-dashboard-welcome has TripDialer leading Focus (user request 2026-08)');
       t.assert(welcome.indexOf('DashboardMap') === -1,
         'at-dashboard-welcome excludes DashboardMap (no-trips product default)');
       t.assert(welcome.indexOf('Notes') === -1,

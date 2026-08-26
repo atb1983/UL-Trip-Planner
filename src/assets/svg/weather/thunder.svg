@@ -20,7 +20,6 @@
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#w-th-bg)"/>
   <g id="weather-thunder" filter="url(#w-th-sh)">
     <!-- Storm Cloud -->
     <g fill="url(#w-th-cld)">

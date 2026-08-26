@@ -125,8 +125,11 @@
         // ── Hero banner ──
         + '<div class="wg-hero">'
         + '<div class="wg-hero-top">'
-        + '<div class="hero-icon hero-icon--sm" aria-hidden="true"><img class="wg-hero-robot" src="assets/robot.svg" alt="" draggable="false"></div>'
+        + '<div class="hero-icon hero-icon--sm wg-hero-robot-tile" aria-hidden="true"><img class="wg-hero-robot" src="assets/widget robot.svg" alt="" draggable="false"></div>'
+        + '<div class="wg-hero-head">'
         + '<div class="wg-hero-title">' + S.t('widget.gallery.title', 'Widget Gallery') + '</div>'
+        + '<p class="wg-hero-desc">' + S.t('widget.gallery.desc', 'Manage dashboard widgets \u2014 toggle visibility, configure plugins, and more.') + '</p>'
+        + '</div>'
         + '<div class="panel-overflow-wrap" id="wg-overflow-wrap">'
         + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="wg-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">\u22ef</span></button>'
         + '<div class="panel-overflow-popover" id="wg-overflow-popover" role="menu" hidden>'
@@ -141,7 +144,6 @@
         + '</div>'
         + '</div>'
         + '</div>'
-        + '<p class="wg-hero-desc">' + S.t('widget.gallery.desc', 'Manage dashboard widgets \u2014 toggle visibility, configure plugins, and more.') + '</p>'
         + '<div class="wg-hero-stats">'
         + '<span class="wg-hero-stat">\ud83d\udccb <span class="wg-hero-stat-value">' + available.length + '</span> ' + S.t('widget.gallery.total', 'total') + '</span>'
         + '<span class="wg-hero-stat">\ud83d\udcc1 <span class="wg-hero-stat-value">' + categories.length + '</span> ' + S.t('widget.gallery.categories', 'categories') + '</span>'
@@ -160,11 +162,14 @@
         + '<button type="button" class="wg-search-clear is-hidden" id="wg-search-clear" aria-label="' + S.t('widget.gallery.clearSearch', 'Clear search') + '">\u2715</button>'
         + '</div>'
         + '</div>'
-        // ── Categories ──
+        // ── Category / plugin filter (chips group by the current Group By
+        // mode, so the header names the active grouping) ──
+        + '<div class="wg-filter-label">' + (groupBy === 'plugin' ? S.t('widget.gallery.plugin', 'Plugin') : S.t('widget.gallery.category', 'Category')) + '</div>'
         + '<div class="wg-categories" id="wg-categories">' + catChipsHtml + '</div>'
         // ── Surface scope filter (mockup: widget-gallery-v2) ──
-        // One chip per surface + a "hidden everywhere" chip. Filtering by
+        // One chip per surface + a "hidden in both" chip. Filtering by
         // surface never persists — it is a view filter like search.
+        + '<div class="wg-filter-label">' + S.t('widget.gallery.surfaces', 'Surfaces') + '</div>'
         + '<div class="wg-surface-chips" id="wg-surface-chips" role="group" aria-label="' + S.t('widget.gallery.surfaces', 'Surfaces') + '">' + _buildSurfaceChips(surface) + '</div>'
         // ── Filter-active indicator (icon/label source matches group-by mode) ──
         + (activeCat !== 'all' ? '<div class="wg-filter-indicator" id="wg-filter-indicator"><span class="wg-fi-label">' + S.t('widget.gallery.showing', 'Showing') + '</span> <span class="wg-fi-name">' + (chipIcons[activeCat] || '\u25a6') + ' ' + (groupBy === 'plugin' ? _pluginLabel(activeCat) : _catLabel(activeCat)) + '</span><span class="wg-fi-count">' + filtered.length + '</span><button type="button" class="wg-filter-clear" id="wg-filter-clear" aria-label="' + S.t('widget.gallery.clearFilter', 'Clear filter') + '">\u2715</button></div>' : '')
@@ -234,8 +239,14 @@
       var html = '';
       groups.forEach(function (grp) {
         var collapsed = !!collapsedGroups[grp.cat];
+        // Group header tint mirrors the canonical per-widget accent
+        // (the owning plugin/widget tint family from the catalogue, e.g.
+        // weather=sky blue, gear=red, insights=teal). Keeps the header in
+        // sync with the plugin's real tint instead of the shared blue accent.
+        var accent = (grp.widgets[0] && grp.widgets[0].accent) || '';
+        var accentStyle = accent ? ' style="--gs-accent:' + accent + '"' : '';
         html += '<div class="wg-grid-section' + (collapsed ? ' collapsed' : '') + '" data-grid-group="' + grp.cat + '">'
-          + '<div class="wg-grid-section-head" data-grid-group-head="' + grp.cat + '">'
+          + '<div class="wg-grid-section-head" data-grid-group-head="' + grp.cat + '"' + accentStyle + '>'
           + '<span class="gs-ico">' + grp.icon + '</span>'
           + '<span class="gs-label">' + grp.label + '</span>'
           + '<span class="gs-cnt">' + grp.widgets.length + '</span>'
@@ -270,23 +281,27 @@
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
 
-        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="' + (locked ? '-1' : '0') + '" role="switch" aria-checked="' + (!!visState[w.id]) + '" aria-label="' + _escHtml(_wLabel(w)) + ' ' + (locked ? lockHint : S.t('widget.gallery.toggleAria', 'Toggle on dashboard')) + '" title="' + (locked ? lockHint : (visState[w.id] ? S.t('widget.gallery.toggleHintOn', 'Click to hide \u2022 Preview for details') : S.t('widget.gallery.toggleHintOff', 'Click to show \u2022 Preview for details'))) + '">'
+        // The card OPENS THE PREVIEW (same primary action as table view). A
+        // dedicated on-dashboard switch carries the visibility toggle, so a
+        // stray click while browsing never hides a widget. The scope switches
+        // below offer per-surface (Dashboard / Active Trip) fine control.
+        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="' + (locked ? '-1' : '0') + '" role="button" aria-label="' + _escHtml(_wLabel(w)) + ' ' + S.t('widget.gallery.preview', 'Preview') + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
           + '<div class="wg-card-name">' + _wLabel(w) + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>'
-          // Dedicated preview affordance: the whole card toggles visibility
-          // (the most common action); this button is the preview entry point.
-          + (locked ? '' : '<button type="button" class="wg-inspect-btn" data-inspect="' + w.id + '" aria-label="' + S.t('widget.gallery.preview', 'Preview') + ' ' + _escHtml(_wLabel(w)) + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">👁</button>')
+          // Dedicated visibility switch: an explicit on/off control. The card
+          // (role="button") opens the preview; this switch toggles dashboard
+          // visibility and opts out of the card's preview click.
+          + (locked ? '' : '<button type="button" class="wg-card-toggle" data-toggle="' + w.id + '" role="switch" aria-checked="' + (!!visState[w.id]) + '" aria-label="' + S.t('widget.gallery.toggleAria', 'Toggle on dashboard') + ' ' + _escHtml(_wLabel(w)) + '" title="' + (visState[w.id] ? S.t('widget.gallery.toggleHintOn', 'Click to hide') : S.t('widget.gallery.toggleHintOff', 'Click to show')) + '">' + '</button>')
+          + '<button type="button" class="wg-inspect-btn" data-inspect="' + w.id + '" aria-label="' + S.t('widget.gallery.preview', 'Preview') + ' ' + _escHtml(_wLabel(w)) + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">👁</button>'
           + '</div>'
           // Surface scopes — two explicitly-labeled switches (Dashboard /
           // Active Trip), availability-aware. Unavailable surfaces render
-          // a greyed n/a chip instead of a switch. The card role="switch"
-          // on the OUTER card + these inner switches is intentional: the card
-          // toggle is a quick dashboard on/off; the scopes offer per-surface
-          // fine control.
+          // a greyed n/a chip instead of a switch. These offer per-surface
+          // fine control on top of the quick on/off switch above.
           + _buildScopesBlock(w, visState, locked)
           + '</div>';
       }).join('');
@@ -358,8 +373,10 @@
         + '</tr></thead><tbody>';
       groups.forEach(function (grp) {
         var collapsed = !!collapsedGroups[grp.cat];
+        var accent = (grp.widgets[0] && grp.widgets[0].accent) || '';
+        var accentStyle = accent ? ' style="--gs-accent:' + accent + '"' : '';
         var groupCls = 'wg-group-head' + (collapsed ? ' collapsed' : '');
-        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"><td colspan="5">'
+        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"' + accentStyle + '><td colspan="5">'
           + '<span class="wg-group-ico">' + grp.icon + '</span>'
           + '<span class="wg-group-label">' + grp.label + '</span>'
           + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
@@ -459,9 +476,9 @@
     function _buildSurfaceChips(surface) {
       var chips = [
         { id: 'all', label: S.t('widget.gallery.surfaceAll', 'All') },
-        { id: 'dash', label: '\ud83d\udcca ' + S.t('widget.gallery.surfaceDash', 'On Dashboard') },
-        { id: 'trip', label: '\ud83e\udd94 ' + S.t('widget.gallery.surfaceTrip', 'In Active Trip') },
-        { id: 'hidden', label: '\ud83d\ude48 ' + S.t('widget.gallery.surfaceHidden', 'Hidden everywhere') },
+        { id: 'dash', label: '\ud83d\udcca ' + S.t('widget.gallery.surfaceDash', 'Only Dashboard') },
+        { id: 'trip', label: '\ud83e\udd94 ' + S.t('widget.gallery.surfaceTrip', 'Only Active Trip') },
+        { id: 'hidden', label: '\ud83d\ude48 ' + S.t('widget.gallery.surfaceHidden', 'Hidden in both') },
       ];
       return chips.map(function (c) {
         var active = c.id === surface ? ' wg-surface-active' : '';

@@ -1769,63 +1769,6 @@
     }
   });
 
-  // Interactive loader feature showcase (user request): the loader doubles
-  // as a product teaser that cycles Gear Optimizer / Trip Dialer / the
-  // ultralight focus as lightweight animated previews. Kept here (with the
-  // other loader helpers) rather than a new classic <script> in Loader.html
-  // to stay on the right side of the audit:gas-style gate. Self-contained
-  // and idempotent — safe whether or not the shell/widgets are mounted.
-  function globalWireLoaderShowcase() {
-    const loader = document.getElementById('loader');
-    const dots = loader && document.getElementById('ld-fx-dots');
-    const prev = loader && document.getElementById('ld-fx-prev');
-    const next = loader && document.getElementById('ld-fx-next');
-    if (!loader || !dots || !prev || !next) return;
-    if (loader.dataset.ldShowcaseWired) return;
-    loader.dataset.ldShowcaseWired = '1';
-    const count = 3;
-    let idx = 0;
-    let timer = null;
-    const reduceMotion = window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const apply = (i) => {
-      idx = ((i % count) + count) % count;
-      loader.style.setProperty('--ld-fx-offset', (-idx * 100) + '%');
-      const cards = [...loader.querySelectorAll('.ld-fx-card')];
-      cards.forEach((c, k) => c.classList.toggle('is-active', k === idx));
-      dots.querySelectorAll('.ld-showcase-dot').forEach((d, k) =>
-        d.classList.toggle('is-active', k === idx));
-    };
-    const stopTimer = () => { if (timer) { clearInterval(timer); timer = null; } };
-    const startTimer = () => {
-      if (reduceMotion) return;
-      stopTimer();
-      timer = setInterval(() => apply(idx + 1), 4800);
-    };
-    const scheduleTimer = () => { stopTimer(); startTimer(); };
-    // Card surface is the primary interactive carpet — tap to advance.
-    const viewport = loader.querySelector('.ld-showcase-viewport');
-    if (viewport) viewport.addEventListener('click', () => { apply(idx + 1); scheduleTimer(); });
-    dots.querySelectorAll('.ld-showcase-dot').forEach((d) => {
-      d.addEventListener('click', (e) => {
-        apply(parseInt(e.currentTarget.getAttribute('data-fx'), 10) || 0);
-        scheduleTimer();
-      });
-    });
-    prev.addEventListener('click', (e) => { e.stopPropagation(); apply(idx - 1); scheduleTimer(); });
-    next.addEventListener('click', (e) => { e.stopPropagation(); apply(idx + 1); scheduleTimer(); });
-    // Paint the first card immediately (animates the gauge during boot) and
-    // auto-rotate for longer boots.
-    apply(0);
-    startTimer();
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', globalWireLoaderShowcase);
-  } else {
-    globalWireLoaderShowcase();
-  }
-  window.globalWireLoaderShowcase = globalWireLoaderShowcase;
-
   /**
    * Updates the storage quota indicator in the global menu.
    */

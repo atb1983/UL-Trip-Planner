@@ -459,6 +459,13 @@
     box-shadow: inset 0 1px rgba(255, 255, 255, .08);
     transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
   }
+  /* Dashboard "full robot" SVG mark inside the 28px compact icon tile. */
+  #shell-rail .rail-icon-wrap img.rail-tab-ico-img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    display: block;
+  }
   @media (hover: hover) {
     #shell-rail .rail-tab:hover .rail-icon-wrap {
       border-color: color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
@@ -949,6 +956,13 @@
     width: 34px;
     height: 34px;
     flex-basis: 34px;
+  }
+  /* Dashboard "full robot" SVG mark inside the 34px labels-mode tile. */
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap img.rail-tab-ico-img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    display: block;
   }
   /* Dashboard glyph stays centered inside its 34px tile — the
      flattened-row top-alignment rules are scoped to :not([data-tab=
