@@ -53,9 +53,6 @@
     .stroke-thin { stroke: #0F172A; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
   </style>
 
-  <!-- Ambient Backdrop -->
-  <rect width="500" height="500" rx="32" fill="url(#bgGlow)"/>
-
   <!-- Sparkles & Motion Effects -->
   <!-- Top Left Star -->
   <g transform="translate(85, 95)">

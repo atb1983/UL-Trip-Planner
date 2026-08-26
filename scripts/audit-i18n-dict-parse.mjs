@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   190_000, // raised 175K → 190K for the Trip Dialer guide + weather-timeline catalog expansion (dashboard.widget.tripDialer.* / weatherTimeline.* / widget.notes.* / widget.hydration.* / widget.forecast.* / widget.score.* keys, EN+ES); baseline ≈182K
+  charcountMax:   380_000, // raised 190K → 380K for the i18n-gap closure (2026-08): auth/landing/trip-designer/widget/panel keys referenced by `data-i18n`/`S.t` were missing from the catalog and now carry EN+ES entries (~1.9K keys, ~300K chars). Same reasoning as prior raises — a legitimate catalog expansion, not runaway insertion.
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence

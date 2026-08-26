@@ -34,6 +34,25 @@
 
   @media (max-width: 560px) {
     .wg-gallery { padding: 14px; }
+
+    /* Narrow screens: stack the hero head below the icon + overflow
+       menu so the robot stays big without squeezing the description. */
+    .wg-hero-top {
+      flex-wrap: wrap;
+    }
+    .wg-hero-robot-tile {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+    }
+    .wg-hero-head {
+      flex-basis: 100%;
+      margin-top: 4px;
+      max-width: 100%;
+    }
+    .wg-hero-desc {
+      max-width: none;
+    }
   }
 
   .wg-gallery * {
@@ -71,6 +90,17 @@
 
   .wg-hero-top .panel-overflow-wrap { margin-left: auto; }
 
+  /* Column to the right of the robot icon: title (top) + description
+     (below), so the desc sits beside the icon instead of under the
+     whole hero row. Flex: 1 keeps the overflow menu pushed right. */
+  .wg-hero-head {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
   .wg-hero-icon {
     width: 42px;
     height: 42px;
@@ -88,21 +118,34 @@
   .wg-hero-title {
     font-family: 'Outfit', sans-serif;
     font-weight: 850;
-    font-size: 18px;
+    font-size: 20px;
     color: #ffffff;
     letter-spacing: -0.01em;
     text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    line-height: 1.15;
   }
 
   .wg-hero-desc {
-    font-size: 12px;
+    font-size: 12.5px;
     color: rgba(255, 255, 255, 0.9);
     line-height: 1.5;
     margin: 0;
+    /* Clamp wrap next to the icon so long translated strings
+       (e.g. ES desc) don't overflow the row */
+    max-width: 52ch;
   }
 
   /* Widget Gallery hero — robot SVG replaces the puzzle emoji. object-fit
-     keeps the 500×500 robot centered inside the 42px .hero-icon--sm tile. */
+     keeps the 500×500 robot centered inside the tile. Sized up from the
+   42px shared .hero-icon--sm default so the robot reads as the hero
+   focal point beside the title + description. */
+  .wg-gallery .hero-icon--sm.wg-hero-robot-tile {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    flex-shrink: 0;
+  }
+
   .wg-gallery .hero-icon--sm img {
     width: 100%;
     height: 100%;
@@ -477,6 +520,37 @@
     margin-left: 4px;
   }
 
+  /* Section header above a chip-row filter (categories/plugins + surface
+     scope) so users know what the chips below group or filter by. Reads as
+     a scannable heading: brighter text, accent marker, and a hairline rule. */
+  .wg-filter-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.3;
+  }
+  .wg-filter-label::before {
+    content: '';
+    width: 3px;
+    height: 11px;
+    border-radius: 2px;
+    background: var(--accent, #06b6d4);
+    flex: 0 0 auto;
+  }
+  .wg-filter-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    margin-left: 6px;
+    background: var(--border-mockup, rgba(255, 255, 255, 0.08));
+  }
+
   /* ── Surface scope chips (All / On Dashboard / In Active Trip / Hidden) ── */
   .wg-surface-chips {
     display: flex;
@@ -616,7 +690,11 @@
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.06));
     border-radius: var(--radius-sm, 8px);
-    border-left: 3px solid var(--accent, #06b6d4);
+    /* Left accent bar follows the owning group's per-plugin tint
+       (--gs-accent set inline from the catalogue accent), not the shared
+       blue accent. Group-by-plugin headers then read the plugin's color
+       (sky / red / teal / emerald / …) exactly like the widget cards. */
+    border-left: 3px solid var(--gs-accent, var(--accent, #06b6d4));
     cursor: pointer;
     user-select: none;
     transition: background 0.15s;
@@ -629,7 +707,7 @@
   .wg-sec-chevron {
     font-size: 16px;
     font-weight: 800;
-    color: var(--accent, #06b6d4);
+    color: var(--gs-accent, var(--accent, #06b6d4));
     transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
     display: inline-flex;
     align-items: center;
@@ -637,14 +715,14 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: rgba(6, 182, 212, 0.12);
-    border: 1px solid rgba(6, 182, 212, 0.3);
+    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 30%, transparent);
     flex-shrink: 0;
     line-height: 1;
   }
 
   .wg-grid-section-head:hover .wg-sec-chevron {
-    background: rgba(6, 182, 212, 0.25);
+    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 25%, transparent);
   }
 
   .wg-grid-section.collapsed .wg-sec-chevron {
@@ -754,10 +832,17 @@
     border: 1px solid color-mix(in srgb, var(--card-accent, #94a3b8) 35%, transparent);
   }
 
-  /* Category chip icon */
+  /* Category chip icon. Emoji glyphs (🌤️ 🏔️ 📋 …) carry a large intrinsic
+     line box and a low baseline, so a plain inline span sits below the label
+     ("pushed downwards"). Give the icon its own centered flex box + line-height:1
+     so the emoji centers on the chip label regardless of font metrics. */
   .wg-cat-chip-ico {
     font-size: 13px;
-    vertical-align: -1px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
   /* Table column widths (extracted from inline styles) */
@@ -1310,7 +1395,7 @@
   .wg-group-head .wg-sec-chevron {
     font-size: 16px;
     font-weight: 800;
-    color: var(--accent, #06b6d4);
+    color: var(--gs-accent, var(--accent, #06b6d4));
     transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
     display: inline-flex;
     align-items: center;
@@ -1318,15 +1403,15 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: rgba(6, 182, 212, 0.12);
-    border: 1px solid rgba(6, 182, 212, 0.3);
+    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 30%, transparent);
     vertical-align: middle;
     line-height: 1;
     flex-shrink: 0;
   }
 
   .wg-group-head:hover .wg-sec-chevron {
-    background: rgba(6, 182, 212, 0.25);
+    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 25%, transparent);
   }
 
   .wg-group-head.collapsed .wg-sec-chevron {
@@ -3036,25 +3121,28 @@
         });
       });
 
-      // ── Card click = TOGGLE visibility (the card is role="switch")
-      // ── Preview is the dedicated 👁 (.wg-inspect-btn) affordance.
-      // The whole card is a switch, so a tap toggles the widget on/off;
-      // the inner scope-switches, the visible toggle, and the tiny preview
-      // button opt out of this (they have their own handlers).
+      // ── Card click = OPEN PREVIEW (matches table view; the card is
+      // role="button"). Visibility is the dedicated .wg-card-toggle switch;
+      // the inner scope-switches and the 👁 button opt out of this so their
+      // own handlers win. Locked (Pro-gated) cards are not actionable.
       container.querySelectorAll('.wg-card[data-widget-id]').forEach(function (card) {
         var widgetId = card.getAttribute('data-widget-id');
         card.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
             if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch') || e.target.closest('.wg-inspect-btn')) return;
           }
-          // Locked (Pro-gated) cards can't be toggled — ignore card taps so
-          // the disabled switch doesn't pretend to work.
+          // Locked (Pro-gated) cards have no preview/toggle — ignore taps.
           if (card.classList.contains('wg-card--locked')) return;
-          _softToggle(container, widgetId);
+          _togglePreviewModal(container, widgetId);
         });
 
         card.addEventListener('keydown', function (e) {
           if (!e.target || !e.target.closest) return;
+          // Don't hijack keydown originating from the card's inner controls
+          // (.wg-card-toggle / .wg-scope-switch / 👁). When such a button has
+          // focus, Space/Enter must activate THAT control, not trigger the
+          // card's preview (the event bubbles up to this card handler).
+          if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch') || e.target.closest('.wg-inspect-btn')) return;
           var currentCard = e.target.closest('.wg-card[data-widget-id]');
           if (!currentCard) return;
 
@@ -3077,7 +3165,7 @@
           } else if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             if (!currentCard.classList.contains('wg-card--locked')) {
-              _softToggle(container, widgetId);
+              _togglePreviewModal(container, widgetId);
             }
             return;
           } else {
@@ -3133,8 +3221,23 @@
       }
       var hideAllBtn = container.querySelector('#wg-hide-all');
       if (hideAllBtn) {
+        // Hide All is a bulk-destructive sweep (every enabled, non-locked
+        // widget off) whose only recovery is Reset in the ⋯ overflow menu.
+        // Confirm before sweeping so a stray click can't wipe the dashboard.
         hideAllBtn.addEventListener('click', function () {
-          _setAllVisibility(container, opts, false);
+          var doHide = function () { _setAllVisibility(container, opts, false); };
+          if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+            window.globalShowConfirmDialogV2({
+              title: _s('widget.gallery.hideAllConfirmTitle', 'Hide all widgets?'),
+              message: _s('widget.gallery.hideAllConfirmMsg', 'This hides every widget from the Dashboard and Active Trip. You can bring them back with Reset in the ⋯ menu.'),
+              confirmLabel: _s('widget.gallery.hideAllConfirmAction', 'Hide all'),
+              cancelLabel: _s('widget.gallery.hideAllCancel', 'Cancel'),
+              type: 'warning',
+              onConfirm: doHide
+            });
+          } else {
+            doHide();
+          }
         });
       }
 
@@ -3327,7 +3430,17 @@
 
     window.globalRenderWidgetGallery = function (container, opts) {
       if (!container) return;
-      _render(container, opts || {});
+      opts = opts || {};
+      // Every fresh open defaults to group-by Category. The session-sticky
+      // _wgGroupBy (which remembers the user's last choice within one open)
+      // must never carry a prior "Plugin" selection into a later mount/reopen
+      // — otherwise plugin appears as the default. Per-open switching still
+      // works via the overflow toggle's _setGroup, which writes _wgGroupBy
+      // and re-renders through _render.
+      if (opts.groupBy == null) {
+        window._wgGroupBy = 'category';
+      }
+      _render(container, opts);
     };
 
     // ── Legacy compat ───────────────────────────────────────────────

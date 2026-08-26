@@ -611,11 +611,18 @@ function daysUntil(iso) {
     // Draft timestamps are local wall-clock values. Normalize consistently
     // with the designer instead of treating date-only values as UTC.
     var text = String(iso);
-    var ms = /^\d{4}-\d{2}-\d{2}$/.test(text)
-      ? new Date(text + 'T00:00:00').getTime()
-      : Date.parse(text);
+    var isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(text);
+    var ms = isDateOnly ? new Date(text + 'T00:00:00').getTime() : Date.parse(text);
     if (isNaN(ms)) return null;
-    var diff = ms - Date.now();
+    // Date-only values (no time) mean "that whole day starts at local
+    // midnight", so measure from the START OF TODAY rather than Date.now().
+    // Otherwise, when the current time is past mid-day, up to a full day of
+    // fraction is lost and a start 5 calendar days out reads "4d left"
+    // instead of "5d left". Timestamp values keep measuring from Date.now().
+    var nowMs = isDateOnly ? (function () {
+      var t = new Date(); t.setHours(0, 0, 0, 0); return t.getTime();
+    })() : Date.now();
+    var diff = ms - nowMs;
     if (diff <= 0) return 0;
     // Round to the nearest day WITHOUT a floor of 1: a start later today
     // (e.g. 6h away) must read "Today" (0), not "1d left" (user request:

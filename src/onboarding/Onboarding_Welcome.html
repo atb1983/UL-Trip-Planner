@@ -1444,6 +1444,12 @@
     _obMountLocaleSwitcher(overlay);
     _obWireLocaleSwitcher(overlay);
 
+    // Welcome dialog is now up (user request): mark it active so the
+    // dashboard's "Start here" badge stays suppressed until dismissal, and
+    // clear any badge that may have armed before this dialog opened.
+    if (typeof window.globalSetWelcomeActive === 'function') window.globalSetWelcomeActive(true);
+    if (typeof window.globalClearDashboardStartHere === 'function') window.globalClearDashboardStartHere();
+
     // Phase 53d: re-walk the modal body IMMEDIATELY after mount so the
     // subtitle + Basic/Pro card titles + descriptions render in Spanish
     // before the user perceives the mounted DOM (no English flash). The
@@ -1460,6 +1466,10 @@
     document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
       applySelectedPreset();
       globalCloseTopmostModal();
+      // Welcome dismissed (user request): the dashboard's "Start here" badge
+      // should appear AFTER the welcome dialog is gone, not behind/under it.
+      if (typeof window.globalSetWelcomeActive === 'function') window.globalSetWelcomeActive(false);
+      if (typeof window.globalArmDashboardStartHere === 'function') window.globalArmDashboardStartHere();
       const welcomeKey = (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message');
       localStorage.setItem(welcomeKey, 'true');
       try {
@@ -1572,6 +1582,12 @@
     _obMountLocaleSwitcher(overlay);
     _obWireLocaleSwitcher(overlay);
 
+    // Welcome dialog is now up (user request): mark it active so the
+    // dashboard's "Start here" badge stays suppressed until dismissal, and
+    // clear any badge that may have armed before this dialog opened.
+    if (typeof window.globalSetWelcomeActive === 'function') window.globalSetWelcomeActive(true);
+    if (typeof window.globalClearDashboardStartHere === 'function') window.globalClearDashboardStartHere();
+
     // Phase 53d: re-walk the modal body IMMEDIATELY after mount so the
     // step-1 content (subtitle + Basic/Pro cards + the EMPTY options
     // container) render in Spanish before the user perceives the mounted
@@ -1587,6 +1603,10 @@
 
     document.getElementById('first-run-ok-btn').addEventListener('click', () => {
       globalCloseTopmostModal();
+      // Welcome dismissed (user request): show the dashboard's "Start here"
+      // badge only now, not behind/under the welcome dialog.
+      if (typeof window.globalSetWelcomeActive === 'function') window.globalSetWelcomeActive(false);
+      if (typeof window.globalArmDashboardStartHere === 'function') window.globalArmDashboardStartHere();
       const welcomeKey = (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message');
       localStorage.setItem(welcomeKey, 'true');
       try {

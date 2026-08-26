@@ -400,7 +400,7 @@ const staticFilesPlugin = {
     // ship them alongside src/assets/** so the URLs resolve at runtime.
     const brandAssetsDir = path.join(projectRoot, 'assets');
     if (fs.existsSync(brandAssetsDir)) {
-      const brandAssets = ['robot.svg', 'support robot.svg', 'world robot.svg', 'start trip.svg', 'logo.svg'];
+      const brandAssets = ['robot.svg', 'support robot.svg', 'world robot.svg', 'start trip.svg', 'logo.svg', 'dashboard - full robot.svg', 'widget robot.svg'];
       const brandPublicDir = path.join(PUBLIC_DIR, 'assets');
       fs.mkdirSync(brandPublicDir, { recursive: true });
       brandAssets.forEach((name) => {
