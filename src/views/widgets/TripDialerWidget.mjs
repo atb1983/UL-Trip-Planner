@@ -600,7 +600,12 @@ function readHomeBaseName() {
 function daysUntil(iso) {
   if (!iso) return null;
   try {
-    var ms = Date.parse(iso);
+    // Draft timestamps are local wall-clock values. Normalize consistently
+    // with the designer instead of treating date-only values as UTC.
+    var text = String(iso);
+    var ms = /^\\d{4}-\\d{2}-\\d{2}$/.test(text)
+      ? new Date(text + 'T00:00:00').getTime()
+      : Date.parse(text);
     if (isNaN(ms)) return null;
     var diff = ms - Date.now();
     if (diff <= 0) return 0;
@@ -968,6 +973,28 @@ function detectPhase(draft) {
   return 'prep';
 }
 
+// Dashboard-surface trip awareness: is an ACTIVE trip (started / in-progress)
+// under way right now? The dashboard dialer must know this so it never says
+// "plan your next adventure" while a trip is actually live (user report). It
+// reads the Active Trip's persisted state DIRECTLY (atDeriveTripState /
+// mission_deployed_at) — the dashboard surface passes no designer draft, so
+// detectPhase(draft) alone would return 'idle' and miss the live trip.
+function hasActiveTripInProgress() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+      var st = window.atDeriveTripState();
+      if (st === 'active') return true;
+    }
+  } catch (_) {}
+  try {
+    var locked = typeof window !== 'undefined' && window.isMissionLocked === true;
+    var deployed = !!(typeof window !== 'undefined' && window.localStorage &&
+      window.localStorage.getItem('mission_deployed_at'));
+    return locked || deployed;
+  } catch (_) {}
+  return false;
+}
+
 // Surface awareness (user request): the Trip Dialer must know whether it is
 // mounted on the DASHBOARD (slot-trip-dialer) or the ACTIVE TRIP canvas
 // (slot-trip-dialer-at). Active-phase suggestions (sunset_pitch, water_refill)
@@ -1250,6 +1277,9 @@ function isStartPassed(draft) {
 // ── 5-Pillar readiness model (real data; 'n/a' when a plugin is off) ────────
 // Returns { pillars: [{icon,title,desc,done,na}], pct, done, pending }
 function buildReadiness(draft, wData, gc, phase) {
+  // Keep this legacy-compatible presentation adapter. The ordered pillar keys
+  // and state semantics mirror the shared model in trip-dialer-readiness.mjs.
+
   var pillars = [];
   var startPassed = isStartPassed(draft);
   // Route & Timing
@@ -1520,6 +1550,23 @@ function buildDashboardSuggestions(locale, draft) {
     }
   }
 
+  // active_trip_inprogress (user report): an ACTIVE trip is under way, so the
+  // dashboard must NEVER fall through to "plan your next adventure". It
+  // surfaces the live trip instead and outranks all_set_ready. Fires only
+  // when no data-gap / discovery rule already claimed the feed.
+  if (sugs.length === 0 && !isDashboardSuggestionDismissed('active_trip_inprogress')
+      && hasActiveTripInProgress()) {
+    push({
+      cls: 'tp-sug-succ', icon: '🎯', id: 'tp-dash-sug-active-trip',
+      title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+      html: _t(locale, 'dashboard.widget.tripDialerDash.activeTripInProgress',
+        'Your trip is live — track progress on the Active Trip surface.'),
+      actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewActiveTrip', '🎯 View Active Trip'), actionId: 'tp-dash-act-active-trip',
+      dismissId: 'tp-dash-dsm-active-trip', rule: 'active_trip_inprogress',
+      weight: 12, dashRule: true
+    });
+  }
+
   // all_set_ready (Tier 0, forward action): when the dashboard is fully
   // configured — no draft (that early-returns above), no data gap, no
   // disabled plugins worth surfacing — the dialer must still offer a useful
@@ -1706,6 +1753,12 @@ function mountTripDialerWidget(slotEl, props) {
   _wireLiveSync(slotEl, props);
 
   var phase = detectPhase(draft);
+  // A dashboard must not present a stale draft as an active trip. Active-trip
+  // lifecycle content is reserved for the AT canvas; dashboard uses its own
+  // onboarding/active-trip bridge state.
+  if (detectSurface(slotEl, props) === 'dashboard' && hasActiveTripInProgress()) {
+    phase = 'active';
+  }
   // Surface awareness (user request): dashboard slot vs Active-Trip canvas.
   // Active-phase suggestions are blocked on the dashboard; prep-phase
   // suggestions are blocked on the Active Trip (see the suggestion gates
@@ -2381,11 +2434,35 @@ function mountTripDialerWidget(slotEl, props) {
           + '<button type="button" class="tp-btn-action tp-btn-red" id="tp-act-wn-confirm-weather" title="' + _esc(hazardsLabel) + '">🚩 ' + _esc(hazardsLabel) + '</button>'
           + '</div>';
       } else {
-        whatsNextClass = 'tp-wn-succ';
-        whatsNextActionHtml = '<div class="tp-wn-actions">'
-          + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-confirm-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '">🌤️ ' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '</button>'
-          + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '</button>'
-          + '</div>';
+        // Briefing confirmed? The Active Trip's weather step is satisfied
+        // once the user confirms the forecast OR no high/med weather warnings
+        // remain (atWeatherStepSatisfied — the same gate the deploy CTA
+        // uses). When satisfied (hazards acknowledged + forecast confirmed),
+        // the hint must NOT keep saying "review the weather briefing": it
+        // reads as a ready-to-start confirmation with just the Start Trip
+        // action (user report: the dialer stayed on the review copy after
+        // acknowledging hazards + confirming).
+        var wxSatisfied = false;
+        try {
+          if (typeof window !== 'undefined' && typeof window.atWeatherStepSatisfied === 'function') {
+            wxSatisfied = !!window.atWeatherStepSatisfied();
+          }
+        } catch (_) {}
+        if (wxSatisfied) {
+          whatsNextClass = 'tp-wn-succ';
+          whatsNextIcon = '✅';
+          whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextReady',
+            'Briefing confirmed — ready to start when you are.');
+          whatsNextActionHtml = '<div class="tp-wn-actions">'
+            + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '</button>'
+            + '</div>';
+        } else {
+          whatsNextClass = 'tp-wn-succ';
+          whatsNextActionHtml = '<div class="tp-wn-actions">'
+            + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-confirm-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '">🌤️ ' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '</button>'
+            + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '</button>'
+            + '</div>';
+        }
       }
     }
   } else if (phase === 'active') {
@@ -2849,9 +2926,9 @@ function mountTripDialerWidget(slotEl, props) {
       if (typeof window !== 'undefined' && window.localStorage) {
         var draftKey = (typeof window !== 'undefined' && window.AT_DRAFT_KEY) ? window.AT_DRAFT_KEY : 'td_shell_designer_draft';
         var r = window.localStorage.getItem(draftKey);
-        var dObj = r ? JSON.parse(r) : {};
-        dObj.startDate = nowIso;
-        dObj.startTime = timeStr;
+        var dObj = r ? JSON.parse(r) : {};          dObj.startDate = nowIso;
+          dObj.startTime = timeStr;
+          dObj.startSource = 'now';
         dObj.startSource = 'now';
         window.localStorage.setItem(draftKey, JSON.stringify(dObj));
         // Keep both keys in sync if alternate key used
@@ -3223,8 +3300,8 @@ function mountTripDialerWidget(slotEl, props) {
           dObj.startTime = (clearHour < 10 ? '0' + clearHour : clearHour) + ':00';
           if (dObj.startDate) {
             try {
-              var sDate = new Date(dObj.startDate);
-              sDate.setHours(clearHour, 0, 0, 0);
+            var sDate = new Date(dObj.startDate);
+            sDate.setHours(clearHour, 0, 0, 0);
               var pad = function (n) { return String(n).padStart(2, '0'); };
               dObj.startDate = sDate.getFullYear() + '-' + pad(sDate.getMonth() + 1) + '-' + pad(sDate.getDate()) + 'T' + pad(clearHour) + ':00';
             } catch (_) {}
@@ -3265,6 +3342,26 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dash-dsm-ready', function () { dismissDashboardSuggestionId('all_set_ready'); mountTripDialerWidget(slotEl, props); });
+
+  // active_trip_inprogress View Active Trip → mount the Active Trip canvas
+  // (shell mode 'deployed', the same way a started trip is shown), so the
+  // dashboard dialer hands off to the live trip rather than suggesting a new
+  // one while one is running (user report).
+  wireById('tp-dash-act-active-trip', function () {
+    dismissDashboardSuggestionId('active_trip_inprogress');
+    try {
+      if (typeof window !== 'undefined' && window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('deployed');
+        mountTripDialerWidget(slotEl, props);
+        return;
+      }
+    } catch (_) {}
+    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('activetrip');
+    }
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-active-trip', function () { dismissDashboardSuggestionId('active_trip_inprogress'); mountTripDialerWidget(slotEl, props); });
 
   wireById('tp-dash-act-home', function () {
     dismissDashboardSuggestionId('no_home_location');

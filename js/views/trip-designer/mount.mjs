@@ -601,6 +601,8 @@ if (typeof window !== 'undefined') {
   window.tdEnvLocOptions = tdEnvLocOptions;
   window.tdEnvHasForecastFor = tdEnvHasForecastFor;
   window.tdComputeSunTimes = tdComputeSunTimes;
+  window.tdComputeMoonPhase = tdComputeMoonPhase;
+  window.tdMoonPhaseGlyph = tdMoonPhaseGlyph;
   window.tdRemainingDaylightMinutes = tdRemainingDaylightMinutes;
   window.tdFormatRemainingDaylight = tdFormatRemainingDaylight;
   window.tdDarknessRemainingMinutes = tdDarknessRemainingMinutes;

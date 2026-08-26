@@ -5819,8 +5819,12 @@ async function runTests() {
     t.assert(envDaylightLabel && envDaylightLabel.textContent === 'Darkness left',
       'env card: night label flips to "Darkness left" (got: ' + (envDaylightLabel && envDaylightLabel.textContent) + ')');
     const envSunMarker = sb.canvas.querySelector('#td-env-sun-marker');
-    t.assert(envSunMarker && envSunMarker.textContent === '🌙',
-      'env card: arc marker is the moon on the night card (got: ' + (envSunMarker && envSunMarker.textContent) + ')');
+    // Night marker is the ILLUMINATION moon: a moon-phase glyph (2026-08-07
+    // is a Last Quarter, 🌗) when moon data computes, not just the generic 🌙.
+    t.assert(envSunMarker && envSunMarker.textContent === '🌗',
+      'env card: night marker is the moon-phase glyph (Last Quarter 🌗, got: ' + (envSunMarker && envSunMarker.textContent) + ')');
+    t.assert(envSunMarker && (envSunMarker.title || '').indexOf('Last Quarter') !== -1,
+      'env card: night marker carries the phase + illumination tooltip');
 
     // (d) The canonical Time picker receives the day's sun times as pills
     //     (the old timing-panel Daylight Outlook is gone with the drawer).
@@ -5860,6 +5864,13 @@ async function runTests() {
       'after-sunset start: Sun-path card carries .td-env-night (amber highlight)');
     t.assert(nightIcon && nightIcon.textContent === '🌙',
       'after-sunset start: Daylight icon is the moon (got: ' + (nightIcon && nightIcon.textContent) + ')');
+    // Night sky (user request): the sun-path harnesses the starfield + lunar
+    // trajectory arc layers, revealed by .td-env-night via CSS (replacing
+    // the day sun arc). Day starts keep them hidden.
+    const nightStars = sb.canvas.querySelector('.td-env-stars');
+    const nightMoonArc = sb.canvas.querySelector('.td-env-moon-arc');
+    t.assert(!!nightStars && !!nightMoonArc,
+      'sun-path carries the night layers (stars + moon trajectory arc)');
 
     st.startDate = '2026-08-07T12:00';
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);

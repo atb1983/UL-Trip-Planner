@@ -1059,6 +1059,40 @@ async function runTests() {
     t.assert(slotHidden._innerHTML.indexOf('class="tp-btn-action tp-btn-red"') === -1
       && slotHidden._innerHTML.indexOf('id="tp-act-wn-start-trip"') !== -1,
       'hidden warn-red CTA: hazard gate stays closed, Start Trip renders');
+
+    // (g) Briefing confirmed (regression, user report): after the user reviews
+    //     + acknowledges the hazards and confirms the forecast, the Active
+    //     Trip's atWeatherStepSatisfied() is true. The hint must STOP saying
+    //     "Review the weather briefing and confirm your forecast" and instead
+    //     read as ready-to-start, collapsing to just the Start Trip action.
+    const lsReady = {
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sbReady = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsReady } });
+    sbReady.sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
+    sbReady.sandbox.window.atWeatherStepSatisfied = function () { return true; };
+    const slotReady = mountBriefingHint(sbReady);
+    t.assert(slotReady._innerHTML.indexOf('Briefing confirmed') !== -1
+      && slotReady._innerHTML.indexOf('ready to start') !== -1,
+      'confirmed briefing: hint reads as ready-to-start (no more "review the weather briefing")');
+    t.assert(slotReady._innerHTML.indexOf('Review the weather briefing') === -1,
+      'confirmed briefing: stale review copy is gone');
+    t.assert(slotReady._innerHTML.indexOf('id="tp-act-wn-start-trip"') !== -1
+      && slotReady._innerHTML.indexOf('id="tp-act-wn-confirm-weather"') === -1,
+      'confirmed briefing: only Start Trip renders (redundant Confirm Forecast is dropped)');
+    t.assert(slotReady._innerHTML.indexOf('class="tp-btn-action tp-btn-red"') === -1
+      && slotReady._innerHTML.indexOf('tp-wn-succ') !== -1,
+      'confirmed briefing: no hazard tint, hint stays success-styled');
+    // Same-tab sync flips the dialoger back to the review copy when a NEW
+    // serious hazard lands (weather step no longer satisfied).
+    sbReady.sandbox.window.atWeatherStepSatisfied = function () { return false; };
+    sbReady.sandbox.window.dispatchEvent('at:confirm-state-changed');
+    t.assert(slotReady._innerHTML.indexOf('Review the weather briefing') !== -1
+      && slotReady._innerHTML.indexOf('id="tp-act-wn-confirm-weather"') !== -1,
+      're-arm: new unmet weather step → review copy + Confirm Forecast return');
   });
 
   await tester.group('hazard advice interpolates {temp} from the i18n dict (no literal placeholder)', (t) => {
@@ -2756,6 +2790,46 @@ async function runTests() {
     t.assert(dashF2._innerHTML.indexOf('id="tp-dash-sug-ready"') === -1
       && dashF2._innerHTML.indexOf('All set on the dashboard') !== -1,
       'dashboard: all_set_ready dismissed → passive all-clear hint renders again');
+
+    // (g) ACTIVE (started/in-progress) trip on a fully-configured dashboard
+    //     (regression, user report): the dialer must NOT say "plan your next
+    //     adventure" while a trip is live — it surfaces the active-trip card
+    //     (atDeriveTripState()==='active') and suppresses all_set_ready.
+    const sbG = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      user_location_name: 'Lisbon',
+      td_gear_closet: JSON.stringify([{ name: 'Tent' }]),
+      td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
+      td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
+      td_tips_viewed: JSON.stringify(['tip1']),
+    }) } });
+    sbG.sandbox.window.atDeriveTripState = function () { return 'active'; };
+    vm.runInContext(stripEsm(mjsSrc), sbG.sandbox);
+    const dashG = mountDash(sbG);
+    t.assert(dashG._innerHTML.indexOf('id="tp-dash-sug-active-trip"') !== -1
+      && dashG._innerHTML.indexOf('View Active Trip') !== -1,
+      'dashboard (active trip): live-trip card renders (not "plan your next adventure")');
+    t.assert(dashG._innerHTML.indexOf('id="tp-dash-sug-ready"') === -1
+      && dashG._innerHTML.indexOf('Plan your next adventure') === -1,
+      'dashboard (active trip): all_set_ready "plan your next adventure" is suppressed');
+    t.assert(dashG._innerHTML.indexOf('id="tp-dash-act-active-trip"') !== -1,
+      'dashboard (active trip): View Active Trip action is wired');
+
+    // (g2) After the trip ends (atDeriveTripState()==='complete'), the
+    //     all_set_ready next-adventure card returns (no active trip to track).
+    const sbG2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      user_location_name: 'Lisbon',
+      td_gear_closet: JSON.stringify([{ name: 'Tent' }]),
+      td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
+      td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
+      td_tips_viewed: JSON.stringify(['tip1']),
+    }) } });
+    sbG2.sandbox.window.atDeriveTripState = function () { return 'complete'; };
+    vm.runInContext(stripEsm(mjsSrc), sbG2.sandbox);
+    const dashG2 = mountDash(sbG2);
+    t.assert(dashG2._innerHTML.indexOf('id="tp-dash-sug-ready"') !== -1
+      && dashG2._innerHTML.indexOf('Plan your next adventure') !== -1
+      && dashG2._innerHTML.indexOf('id="tp-dash-sug-active-trip"') === -1,
+      'dashboard (completed trip): all_set_ready next-adventure card returns (no live trip)');
   });
 
   // User request: the dashboard-mode Trip Dialer shows the radar block

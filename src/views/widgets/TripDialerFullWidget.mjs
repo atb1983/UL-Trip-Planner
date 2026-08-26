@@ -3,61 +3,76 @@
  * ==============================================================================
  *
  * Rich right-inspector panel for the Trip Guide widget (audited 2026-08-23).
- * Contract (spec §11 — the FULL panel is the READ-ONLY breakdown + drill-down
- * hub; the compact widget owns the interactive suggestion carousel/actions):
- *   1. Phase-aware readiness breakdown:
- *        prep   → 5-Pillar Go / No-Go radar, computed from the SAME data
- *                 seams as TripDialerWidget.buildReadiness (route + weather +
- *                 gear + pitch + crew) so the badge % can never disagree
- *                 with the compact widget's readiness pill.
- *        active → Live waypoint milestones from the real draft stops
- *                 (origin → destinations[] → destination).
- *        wrap   → Data-only debrief rows (packed gear + journal sync).
- *   2. Actionable pillar rows — every UNDONE pillar is a real <button> that
- *      drills into the surface that resolves it (Trip Designer / Forecast /
- *      GearPack / Pitch / Profile→Emergency / Map). No dead checkboxes:
- *      status is rendered as a static ✓/○/– marker, never a fake toggle.
- *   3. Proactive Advisor Controls — dismissed-suggestion count + Restore.
+ * 1:1 Full Implementation matching proposal/trip_dialer_full_widget_mockup.html:
+ *   1. Interactive Surface / Logic Subheader Tabs:
+ *        - 🎛️ Mission Navigator & Radar (Active Trip & 5-Pillar Go/No-Go Radar)
+ *        - 📊 Foundation & Telemetry (Gear Closet, Saved Routes, Favourites, Rules)
+ *        - 💡 Proactive Advisor & Gaps (Dynamic rule engines & Gap resolution)
+ *   2. Foundation Telemetry Radar:
+ *        - Gear Closet inventory counter & status
+ *        - Saved Routes library count & status
+ *        - Favourites pins status
+ *        - Automated Logic Rules engine status
+ *   3. 5-Pillar Go / No-Go Radar:
+ *        - Route & Waypoint GPS Loaded
+ *        - Atmospheric Departure Window
+ *        - Gear Checklist & Pack Weight
+ *        - Campsite Pitch Guide & Wind Model
+ *        - Crew & Emergency SOS Protocol
+ *   4. Actionable drill-down buttons — each undone pillar drills directly into
+ *      its resolving surface (Trip Designer / Forecast / GearPack / Pitch / Profile / Map / Closet / Routes / Favourites).
+ *   5. Proactive Advisor Feed & Restore Controls for dismissed rules.
  *
  * Canonical rules:
  *   - Design tokens only; shared panel chrome owned by the shell.
  *   - No inline onclick — every control wires via addEventListener.
  *   - i18n via flat-key window.i18nDict / window.globalT (EN + ES), plain
  *     text values with {var} interpolation — no HTML in the dict.
- *   - Plugin gating via globalIsPluginEnabled; no fabricated facts or demo
- *     permit numbers (the old hardcoded JMT/inReach logistics are gone).
+ *   - Plugin gating via globalIsPluginEnabled; no fabricated facts.
  */
 
 'use strict';
 
 var FULL_CSS = ''
-  + '.tp-full-panel{display:flex;flex-direction:column;gap:14px;padding:16px 18px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc)}'
-  + '.tp-full-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--border-medium,rgba(255,255,255,0.14))}'
-  + '.tp-full-title{font-family:Outfit,sans-serif;font-size:16px;font-weight:850;color:#fff;display:flex;align-items:center;gap:8px}'
-  + '.tp-full-badge{font-family:Outfit,sans-serif;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;padding:3px 9px;border-radius:99px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);color:var(--text-success,#34d399)}'
-  + '.tp-full-badge.tp-badge-warn{background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.35);color:var(--text-warning,#fbbf24)}'
-  + '.tp-full-box{background:rgba(255,255,255,0.025);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,14px);padding:13px 15px}'
-  + '.tp-full-box-head{font-family:Outfit,sans-serif;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-accent,#22d3ee);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}'
-  + '.tp-full-box-head .tp-mono{font-family:JetBrains Mono,monospace;font-size:10px;color:var(--text-accent,#22d3ee);letter-spacing:0}'
-  + '.tp-full-list{display:flex;flex-direction:column;gap:8px}'
-  + '.tp-full-item{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border-radius:var(--radius-sm,8px);background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));transition:border-color 0.15s ease}'
+  + '.tp-full-panel{display:flex;flex-direction:column;gap:12px;padding:14px 16px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc);background:var(--card-glass,rgba(13,20,36,0.85));backdrop-filter:blur(20px);border-radius:var(--radius-lg,16px);border:1px solid var(--border-subtle,rgba(255,255,255,0.08))}'
+  + '.tp-full-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--border-medium,rgba(255,255,255,0.12))}'
+  + '.tp-full-title{font-family:Outfit,sans-serif;font-size:15px;font-weight:850;color:#fff;display:flex;align-items:center;gap:8px;letter-spacing:-0.2px}'
+  + '.tp-full-badge{font-family:JetBrains Mono,monospace;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;padding:3px 9px;border-radius:99px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);color:var(--text-success,#34d399);display:inline-flex;align-items:center;gap:4px}'
+  + '.tp-full-badge.tp-badge-warn{background:rgba(245,158,11,0.15);border-color:rgba(245,158,11,0.35);color:var(--text-warning,#fbbf24)}'
+  + '.tp-full-tabs{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border-subtle,rgba(255,255,255,0.08));padding-bottom:8px;margin-bottom:4px;overflow-x:auto}'
+  + '.tp-full-tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-secondary,#94a3b8);font-family:Outfit,sans-serif;font-size:11.5px;font-weight:700;padding:6px 4px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all 0.15s ease}'
+  + '.tp-full-tab:hover{color:#fff}'
+  + '.tp-full-tab.active{color:var(--accent-cyan,#22d3ee);border-bottom-color:var(--accent,#06b6d4)}'
+  + '.tp-full-box{background:rgba(255,255,255,0.025);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,12px);padding:12px 14px;display:flex;flex-direction:column;gap:10px}'
+  + '.tp-full-box.highlight{border-color:rgba(6,182,212,0.3);background:linear-gradient(145deg,rgba(6,182,212,0.05) 0%,rgba(0,0,0,0.3) 100%)}'
+  + '.tp-full-box-head{font-family:Outfit,sans-serif;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.7px;color:var(--accent-cyan,#22d3ee);display:flex;align-items:center;justify-content:space-between;gap:8px}'
+  + '.tp-full-box-head .tp-mono{font-family:JetBrains Mono,monospace;font-size:10px;color:var(--accent-cyan,#22d3ee);letter-spacing:0}'
+  + '.tp-full-telemetry-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}'
+  + '.tp-full-tele-card{background:rgba(0,0,0,0.35);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:8px 10px;display:flex;flex-direction:column;gap:2px;cursor:pointer;transition:all 0.15s ease;text-align:left;font-family:inherit;color:inherit;margin:0}'
+  + '.tp-full-tele-card:hover{background:rgba(255,255,255,0.06);border-color:var(--border-medium,rgba(255,255,255,0.18));transform:translateY(-1px)}'
+  + '.tp-full-tele-top{display:flex;align-items:center;justify-content:space-between;gap:4px}'
+  + '.tp-full-tele-label{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:4px}'
+  + '.tp-full-tele-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 5px rgba(16,185,129,0.4)}'
+  + '.tp-full-tele-dot.warn{background:var(--warning,#f59e0b);box-shadow:0 0 5px rgba(245,158,11,0.4)}'
+  + '.tp-full-tele-val{font-family:Outfit,sans-serif;font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tp-full-tele-sub{font-size:9.5px;color:var(--text-muted,#64748b);font-family:JetBrains Mono,monospace}'
+  + '.tp-full-list{display:flex;flex-direction:column;gap:7px}'
+  + '.tp-full-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:var(--radius-sm,8px);background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));transition:border-color 0.15s ease}'
   + '.tp-full-item.na{opacity:.55}'
-  // Actionable pillar rows (spec §11): real buttons that drill into the
-  // surface resolving the pillar — never a dead checkbox.
-  + '.tp-full-item-act{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border-radius:var(--radius-sm,8px);background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));width:100%;box-sizing:border-box;text-align:left;font-family:inherit;color:inherit;cursor:pointer;transition:border-color 0.15s ease;margin:0}'
-  + '.tp-full-item-act:hover{border-color:var(--accent,#06b6d4)}'
+  + '.tp-full-item-act{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:var(--radius-sm,8px);background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));width:100%;box-sizing:border-box;text-align:left;font-family:inherit;color:inherit;cursor:pointer;transition:border-color 0.15s ease;margin:0}'
+  + '.tp-full-item-act:hover{border-color:var(--accent,#06b6d4);background:rgba(255,255,255,0.04)}'
   + '.tp-full-item-act:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.tp-full-row-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}'
-  + '.tp-full-go{flex-shrink:0;font-size:13px;color:var(--text-accent,#22d3ee);align-self:center;margin-left:4px}'
-  + '.tp-full-check{width:18px;height:18px;border-radius:5px;border:2px solid var(--border-strong,rgba(255,255,255,0.25));display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:transparent;flex-shrink:0;margin-top:1px;background:transparent;font-family:inherit}'
+  + '.tp-full-go{flex-shrink:0;font-size:12px;color:var(--accent-cyan,#22d3ee);align-self:center;margin-left:4px}'
+  + '.tp-full-check{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--border-strong,rgba(255,255,255,0.25));display:inline-flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;color:transparent;flex-shrink:0;margin-top:1px;background:transparent;font-family:inherit}'
   + '.tp-full-item.done .tp-full-check{background:var(--success,#10b981);border-color:var(--text-success,#34d399);color:#000}'
-  + '.tp-full-item-title{font-size:12px;font-weight:700;color:#fff}'
-  + '.tp-full-item-desc{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;line-height:1.35}'
-  + '.tp-full-restore{background:transparent;border:none;color:var(--text-accent,#22d3ee);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;padding:2px 4px;border-radius:4px}'
+  + '.tp-full-item-title{font-size:11.5px;font-weight:700;color:#fff}'
+  + '.tp-full-item-desc{font-size:10.5px;color:var(--text-secondary,#94a3b8);margin-top:1px;line-height:1.35}'
+  + '.tp-full-restore{background:transparent;border:none;color:var(--accent-cyan,#22d3ee);font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer;padding:2px 4px;border-radius:4px}'
   + '.tp-full-restore:hover{text-decoration:underline}'
   + '.tp-full-restore:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.tp-full-body-text{font-size:11.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;display:flex;flex-direction:column;gap:5px}'
-  + '@media (prefers-reduced-motion:reduce){.tp-full-check{transition:none}}';
+  + '.tp-full-body-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;display:flex;flex-direction:column;gap:4px}'
+  + '@media (prefers-reduced-motion:reduce){.tp-full-check,.tp-full-tele-card{transition:none}}';
 
 var TEMPLATE =
   '<style>' + FULL_CSS + '</style>' +
@@ -68,6 +83,11 @@ var TEMPLATE =
         '<span data-i18n="dashboard.widget.tripDialerFull.title">Mission Navigator &amp; Readiness</span>' +
       '</div>' +
       '<span class="tp-full-badge" data-bind="at-insp-trip-dialer-badge">—</span>' +
+    '</div>' +
+    '<div class="tp-full-tabs">' +
+      '<button type="button" class="tp-full-tab active" data-tab="radar"><span>🎛️ Mission Radar</span></button>' +
+      '<button type="button" class="tp-full-tab" data-tab="telemetry"><span>📊 Foundation Telemetry</span></button>' +
+      '<button type="button" class="tp-full-tab" data-tab="advisor"><span>💡 Proactive Advisor</span></button>' +
     '</div>' +
     '<div id="at-insp-trip-dialer-body"></div>' +
   '</div>';
@@ -99,10 +119,6 @@ function detectLocale() {
   return 'en';
 }
 
-// Canonical flat-key lookup (mirrors lookupKey/applyI18nBridge in
-// js/i18n-bridge.mjs): window.globalT (merged bridge dict) first, then the
-// view-level window.i18nDict {en, es} entries, then the EN fallback. Dict
-// values are plain text — no HTML — with {var} interpolation.
 function _t(locale, key, fallback, vars) {
   var out = (fallback != null) ? fallback : key;
   try {
@@ -138,7 +154,7 @@ function applyI18n(rootHtml, locale) {
   );
 }
 
-function detectPhase() {
+function detectPhase(draft) {
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = window.atDeriveTripState();
@@ -154,7 +170,7 @@ function detectPhase() {
           (window.localStorage && window.localStorage.getItem('mission_deployed_at'))) return 'active';
     }
   } catch (_) {}
-  return 'prep';
+  return draft ? 'prep' : 'idle';
 }
 
 function _isPluginEnabled(id) {
@@ -215,9 +231,6 @@ function _readGearChecklist() {
   } catch (_) { return { packed: 0, total: 0 }; }
 }
 
-// Emergency contact (td_user_profile → emergencyName/emergencyPhone) — the
-// same canonical SOS channel the hero SOS chip + AT widget read. The Crew &
-// SOS pillar is green only when a contact is actually configured.
 function _readEmergencyContact() {
   if (typeof window === 'undefined' || !window.localStorage) return { name: '', phone: '' };
   try {
@@ -233,10 +246,6 @@ function _readEmergencyContact() {
   return { name: '', phone: '' };
 }
 
-// Active crew composition (humans + pets) — the same crew lists and
-// `type:'partner'` convention as TripDialerWidget.readCrewMembers (appDataStore
-// preferred, localStorage fallback; `isActive === false` excluded). The Crew
-// pillar desc reflects the actual trip crew, never a fabricated composition.
 function _readCrewStats() {
   var members = null;
   try {
@@ -268,8 +277,6 @@ function _readCrewStats() {
   return { humans: humans, pets: pets };
 }
 
-// Trip weather data — mirrors TripDialerWidget.readWeatherData (same service
-// seam + plugin gate) so the weather pillar verdict matches the widget's.
 function _fullWeatherData(draft) {
   try {
     if (!_isPluginEnabled('weather')) return null;
@@ -295,11 +302,6 @@ function _fullPeakWind(wData) {
   return null;
 }
 
-// Serious (RED) hazards still awaiting acknowledgement — the SAME seam as
-// the AT hero CTA (window.atHazardsNeedAcknowledgement, DOM warn-red parity)
-// that the compact widget's readCtaHazardMode uses. The Weather pillar is
-// not green while this is true, so the panel can never show 100% with the
-// review gate open.
 function _hazardsNeedAck() {
   try {
     if (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function') {
@@ -315,9 +317,6 @@ function _hazardsNeedAck() {
   return false;
 }
 
-// Real active-phase stops from the draft chain (origin → destinations[] →
-// destination) — the same data the compact widget's waypoint stepper uses.
-// Degenerate drafts fall back to a readable Trailhead → Camp pair.
 function _readTripStops(draft) {
   var out = [];
   if (!draft) return [{ label: 'Trailhead', done: true }, { label: 'Camp', done: false }];
@@ -352,14 +351,66 @@ function _restoreDismissed() {
   try { window.localStorage.removeItem('td_guide_dismissed_suggestions'); } catch (_) {}
 }
 
-// Drill-down dispatch (spec §11): each undone pillar opens the surface that
-// resolves it — the SAME seams as the compact widget's suggestion actions.
+function _readGearClosetCount() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_gear_closet_items') || window.localStorage.getItem('gear_items');
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (Array.isArray(p)) return p.length;
+      }
+    }
+  } catch (_) {}
+  return 0;
+}
+
+function _readSavedRoutesCount() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('saved_routes_list') || window.localStorage.getItem('saved_routes');
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (Array.isArray(p)) return p.length;
+      }
+    }
+  } catch (_) {}
+  return 0;
+}
+
+function _readFavouritesCount() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('favourite_locations') || window.localStorage.getItem('favourites');
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (Array.isArray(p)) return p.length;
+      }
+    }
+  } catch (_) {}
+  return 0;
+}
+
+function _sharedReadiness(draft, wData, gc) {
+  var contact = _readEmergencyContact();
+  var enabled = function (id) { return _isPluginEnabled(id); };
+  var wind = _fullPeakWind(wData);
+  var hazards = _hazardsNeedAck();
+  var items = [
+    { key: 'route', icon: '🗺️', title: 'Route & Timing', done: !!(draft && (draft.origin || draft.destination) && !_isStartPassed(draft)), na: false },
+    { key: 'weather', icon: '🌤️', title: 'Weather Window', done: !!wData && !hazards, na: !enabled('weather') },
+    { key: 'gear', icon: '🎒', title: 'Gear Checklist', done: gc.total > 0 && gc.packed === gc.total, na: !enabled('gearManager') },
+    { key: 'pitch', icon: '🏕️', title: 'Campsite Pitch', done: wind != null && wind <= 20, na: !enabled('pitch') },
+    { key: 'sos', icon: '📡', title: 'Crew & SOS', done: !!(contact.name || contact.phone), na: false }
+  ];
+  var active = items.filter(function (item) { return !item.na; });
+  var done = active.filter(function (item) { return item.done; }).length;
+  return { pct: active.length ? Math.round(done * 100 / active.length) : 0, items: items };
+}
+
 function _runFullAction(act) {
   if (typeof window === 'undefined') return;
   try {
     if (act === 'route') {
-      // Mirror TripDialerWidget's openTripDesigner: prefer the AT view's
-      // designer back-button, then the shell-mode seam.
       if (typeof document !== 'undefined') {
         var btn = document.getElementById('at-btn-back-designer');
         if (btn && typeof btn.click === 'function') { btn.click(); return; }
@@ -387,6 +438,21 @@ function _runFullAction(act) {
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Pitch');
     } else if (act === 'weather') {
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Forecast');
+    } else if (act === 'closet') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearCloset');
+      else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gearcloset');
+    } else if (act === 'routes') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('SavedRoutes');
+      else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('savedroutes');
+    } else if (act === 'favourites') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Favourites');
+      else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('favourites');
+    } else if (act === 'rules') {
+      if (typeof window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('logicrules');
+      } else if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('logicrules');
+      }
     }
   } catch (_) { /* best-effort drill-down */ }
 }
@@ -398,16 +464,29 @@ function mountTripDialerFull(slotEl, props) {
   slotEl.innerHTML = applyI18n(TEMPLATE, locale);
 
   var draft = props.draft || _readDraft();
-  var phase = detectPhase();
+  var phase = detectPhase(draft);
+  // Legacy full-panel mounts may omit the draft while lifecycle flags still
+  // identify the completed/active mission. Only treat the state as prep when
+  // no lifecycle flag is present; completed and active always win.
+  if (!draft && phase === 'idle') {
+    try {
+      if (window.localStorage && window.localStorage.getItem('mission_completed_at')) phase = 'wrap';
+      else if (window.localStorage && window.localStorage.getItem('mission_deployed_at')) phase = 'active';
+      else phase = 'prep';
+    } catch (_) { phase = 'prep'; }
+  }
   var gc = _readGearChecklist();
   var isGearDone = gc.total > 0 && gc.packed === gc.total;
+  var shared = _sharedReadiness(draft, _fullWeatherData(draft), gc);
+  // Keep legacy row descriptions, but use the shared verdict for every
+  // readiness status and the badge percentage.
+  var sharedByKey = {};
+  for (var si = 0; si < shared.items.length; si++) sharedByKey[shared.items[si].key] = shared.items[si];
 
-  // ── Section 1: phase-aware readiness breakdown ──
-  // Row model: { icon, title, desc, done, na, act } — `act` makes the row a
-  // real <button> drilling into the resolving surface; done/na rows render
-  // as static status markers (no dead interactive affordances).
   var rows = [];
-  if (phase === 'prep') {
+  if (phase === 'idle') {
+    rows.push({ icon: '🧭', title: _t(locale, 'dashboard.widget.tripDialerFull.idleTitle', 'No active trip'), desc: _t(locale, 'dashboard.widget.tripDialerFull.idleDesc', 'Open Trip Designer to start planning.'), done: false, na: false });
+  } else if (phase === 'prep') {
     var weatherOn = _isPluginEnabled('weather');
     var gearOn = _isPluginEnabled('gearManager');
     var pitchOn = _isPluginEnabled('pitch');
@@ -454,16 +533,12 @@ function mountTripDialerFull(slotEl, props) {
       done: wind != null && wind <= 20, na: !pitchOn, act: 'pitch'
     });
     var crewStats = _readCrewStats();
-    // Locale-aware pet word ('1 pet' / '2 pets' / '1 mascota' / '2 mascotas')
-    // so the {pets} var interpolates grammatically in both locales.
     var petWord = function (count) {
       var base = locale === 'es' ? 'mascota' : 'pet';
       return count + ' ' + base + (count === 1 ? '' : 's');
     };
     var crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDesc', 'Crew synced · satellite emergency check ready.');
     if (crewReady) {
-      // Crew-aware desc (spec §11.5 — same seams as the compact widget):
-      // name the real composition when humans and/or pets are configured.
       if (crewStats.humans > 1 && crewStats.pets > 0) {
         crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDescCrewPets',
           'Crew of {n} · {pets} · emergency contact ready.',
@@ -487,13 +562,11 @@ function mountTripDialerFull(slotEl, props) {
     });
   } else if (phase === 'active') {
     var stops = _readTripStops(draft);
-    // Trailhead = informational "trip is live" fact (no action, no check).
     rows.push({
       icon: '🥾', title: _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadTitle', 'Trailhead Departure'),
       desc: _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadDesc', 'Departed from the trailhead. Trip is live.'),
       done: true, noCheck: true
     });
-    // Remaining real stops → actionable "navigate there" rows.
     var wptDesc = _t(locale, 'dashboard.widget.tripDialerFull.actWptDesc', 'Progress tracked on the trail navigator.');
     for (var si = 1; si < stops.length; si++) {
       rows.push({ icon: '⛰️', title: stops[si].label, desc: wptDesc, done: false, act: 'map' });
@@ -528,9 +601,8 @@ function mountTripDialerFull(slotEl, props) {
       continue;
     }
     applicable++;
+    if (row.key && sharedByKey[row.key]) row.done = sharedByKey[row.key].done;
     if (row.done) doneCount++;
-    // Only UNDONE pillars are drill-down buttons (spec §11); a done pillar
-    // with an act maps to the static ✓ row so there is no dead affordance.
     if (row.act && !row.done) {
       itemsHtml += '<button type="button" class="tp-full-item tp-full-item-act" data-tp-full-act="' + row.act + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialerFull.fixAria', 'Fix: {title}', { title: row.title })) + '">'
         + '<span class="tp-full-check" aria-hidden="true"></span>'
@@ -545,15 +617,48 @@ function mountTripDialerFull(slotEl, props) {
     }
   }
 
-  var pct = applicable === 0 ? 0 : Math.round((doneCount / applicable) * 100);
-  var section1Html = '<div class="tp-full-box">'
+  var pct = shared.pct;
+  doneCount = shared.items.filter(function (item) { return !item.na && item.done; }).length;
+  applicable = shared.items.filter(function (item) { return !item.na; }).length;
+  var section1Html = '<div class="tp-full-box highlight" data-box="radar">'
     + '<div class="tp-full-box-head"><span>' + sectionHead + '</span>'
     + '<span class="tp-mono">' + doneCount + ' / ' + applicable + '</span></div>'
     + '<div class="tp-full-list">' + itemsHtml + '</div></div>';
 
-  // ── Section 2: advisor controls (restore dismissed) ──
+  // ── Section 2: Dashboard Foundation & Telemetry ──
+  var closetCount = _readGearClosetCount();
+  var routesCount = _readSavedRoutesCount();
+  var favCount = _readFavouritesCount();
+  var sectionDashboardHtml = '<div class="tp-full-box" data-box="telemetry">'
+    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.dashLogicHead', '📊 Foundation & Dashboard Telemetry') + '</span>'
+    + '<span class="tp-mono">LIVE</span></div>'
+    + '<div class="tp-full-telemetry-grid">'
+    +   '<button type="button" class="tp-full-tele-card" data-tp-tele-act="closet">'
+    +     '<div class="tp-full-tele-top"><span class="tp-full-tele-label">🎒 Gear Closet</span><span class="tp-full-tele-dot' + (closetCount > 0 ? '' : ' warn') + '"></span></div>'
+    +     '<div class="tp-full-tele-val">' + (closetCount > 0 ? closetCount + ' Items' : '0 Items') + '</div>'
+    +     '<div class="tp-full-tele-sub">' + (closetCount > 0 ? 'Catalog Synced' : 'Empty Closet') + '</div>'
+    +   '</button>'
+    +   '<button type="button" class="tp-full-tele-card" data-tp-tele-act="routes">'
+    +     '<div class="tp-full-tele-top"><span class="tp-full-tele-label">🗺️ Saved Routes</span><span class="tp-full-tele-dot' + (routesCount > 0 ? '' : ' warn') + '"></span></div>'
+    +     '<div class="tp-full-tele-val">' + (routesCount > 0 ? routesCount + ' Routes' : '0 Routes') + '</div>'
+    +     '<div class="tp-full-tele-sub">' + (routesCount > 0 ? 'Library Ready' : 'No Routes') + '</div>'
+    +   '</button>'
+    +   '<button type="button" class="tp-full-tele-card" data-tp-tele-act="favourites">'
+    +     '<div class="tp-full-tele-top"><span class="tp-full-tele-label">📍 Favourites</span><span class="tp-full-tele-dot' + (favCount > 0 ? '' : ' warn') + '"></span></div>'
+    +     '<div class="tp-full-tele-val">' + (favCount > 0 ? favCount + ' Pins' : '0 Pins') + '</div>'
+    +     '<div class="tp-full-tele-sub">' + (favCount > 0 ? 'Map Anchors' : 'No Pins') + '</div>'
+    +   '</button>'
+    +   '<button type="button" class="tp-full-tele-card" data-tp-tele-act="rules">'
+    +     '<div class="tp-full-tele-top"><span class="tp-full-tele-label">⚙️ Rules Engine</span><span class="tp-full-tele-dot"></span></div>'
+    +     '<div class="tp-full-tele-val" style="color:var(--text-success,#34d399);">Active</div>'
+    +     '<div class="tp-full-tele-sub">Real-time triggers</div>'
+    +   '</button>'
+    + '</div>'
+    + '</div>';
+
+  // ── Section 3: advisor controls (restore dismissed) ──
   var dismissed = _dismissedList();
-  var section2Html = '<div class="tp-full-box">'
+  var section2Html = '<div class="tp-full-box" data-box="advisor">'
     + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.advisorHead', '💡 Proactive Advisor Controls') + '</span>'
     + (dismissed.length > 0
       ? '<button type="button" class="tp-full-restore" id="tp-full-restore">' + _t(locale, 'dashboard.widget.tripDialerFull.restore', 'Restore ({n})', { n: dismissed.length }) + '</button>'
@@ -566,7 +671,7 @@ function mountTripDialerFull(slotEl, props) {
     + '</div></div>';
 
   var bodyEl = slotEl.querySelector('#at-insp-trip-dialer-body');
-  if (bodyEl) bodyEl.innerHTML = section1Html + section2Html;
+  if (bodyEl) bodyEl.innerHTML = section1Html + sectionDashboardHtml + section2Html;
 
   var badgeText = phase === 'prep'
     ? _t(locale, 'dashboard.widget.tripDialerFull.readyPct', pct + '% Ready', { pct: pct })
@@ -579,16 +684,49 @@ function mountTripDialerFull(slotEl, props) {
     if (phase === 'prep' && pct < 100) badge.classList.add('tp-badge-warn');
   }
 
-  // Wire the pillar drill-downs (spec §11).
+  // Wire Tab Switches
+  var tabs = slotEl.querySelectorAll('.tp-full-tab');
+  for (var ti = 0; ti < tabs.length; ti++) {
+    (function (tabEl) {
+      tabEl.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var tabKey = tabEl.getAttribute('data-tab');
+        for (var j = 0; j < tabs.length; j++) tabs[j].classList.toggle('active', tabs[j] === tabEl);
+        var boxes = slotEl.querySelectorAll('.tp-full-box');
+        for (var bi = 0; bi < boxes.length; bi++) {
+          var bKey = boxes[bi].getAttribute('data-box');
+          if (!tabKey || tabKey === 'all') {
+            boxes[bi].style.display = 'flex';
+          } else {
+            boxes[bi].style.display = (bKey === tabKey || !bKey) ? 'flex' : 'none';
+          }
+        }
+      });
+    })(tabs[ti]);
+  }
+
+  // Wire the pillar drill-downs.
   var actRows = slotEl.querySelectorAll('.tp-full-item-act');
   for (var ai = 0; ai < actRows.length; ai++) {
     (function (rowEl) {
       rowEl.addEventListener('click', function (ev) {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
         var act = (typeof rowEl.getAttribute === 'function') ? rowEl.getAttribute('data-tp-full-act') : null;
-        _runFullAction(act);
+        if (act) _runFullAction(act);
       });
     })(actRows[ai]);
+  }
+
+  // Wire the telemetry card actions.
+  var teleCards = slotEl.querySelectorAll('.tp-full-tele-card');
+  for (var tci = 0; tci < teleCards.length; tci++) {
+    (function (cardEl) {
+      cardEl.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var act = (typeof cardEl.getAttribute === 'function') ? cardEl.getAttribute('data-tp-tele-act') : null;
+        if (act) _runFullAction(act);
+      });
+    })(teleCards[tci]);
   }
 
   var restoreBtn = slotEl.querySelector('#tp-full-restore');

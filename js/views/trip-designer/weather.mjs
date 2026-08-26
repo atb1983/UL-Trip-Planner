@@ -226,6 +226,47 @@ globalThis.tdComputeSunTimes = function tdComputeSunTimes(date) {
   }
 };
 
+// Moon phase + illumination for a date (night-time sun-path card): used to
+// render the "illumination moon" — the moon-phase glyph marker + phase/
+// illumination tooltip when the trip starts at/after sunset. Prefers a
+// TripTimeAdvisor lunar seam when present; otherwise a self-contained
+// astronomical fallback (same synodic formula as BriefingPanel._brMoonPhase
+// and the Lunar/Skytime panels, ref epoch = New Moon 2024-01-11). Returns
+// null on failure so callers can fall back to the generic 🌙.
+globalThis.tdComputeMoonPhase = function tdComputeMoonPhase(date) {
+  try {
+    if (typeof window !== 'undefined' && window.TripTimeAdvisor && typeof window.TripTimeAdvisor.computeLunarPhase === 'function') {
+      var res = window.TripTimeAdvisor.computeLunarPhase(date);
+      if (res && res.phaseName && typeof res.illumination === 'number') {
+        return { phaseName: res.phaseName, illumination: res.illumination, fraction: res.fraction };
+      }
+    }
+  } catch (_) { /* fall through to astronomical fallback */ }
+  try {
+    var d = new Date(date);
+    var ref = Date.UTC(2024, 0, 11, 11, 57, 0);
+    var tripMs = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    var daysSince = (tripMs - ref) / 86400000;
+    var frac = ((daysSince / 29.53059) % 1 + 1) % 1;
+    var names = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
+                 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+    var idx = Math.round(frac * 8) % 8;
+    var illumination = Math.round(((1 - Math.cos(2 * Math.PI * frac)) / 2) * 100);
+    return { phaseName: names[idx], illumination: illumination, fraction: frac };
+  } catch (_) {
+    return null;
+  }
+};
+
+// Moon-phase glyph for the night sun-path marker (illumination moon): reads
+// "how lit the moon is" at a glance along the arc. Falls back to the generic
+// 🌙 when no moon data is present.
+globalThis.tdMoonPhaseGlyph = function tdMoonPhaseGlyph(moon) {
+  if (!moon || typeof moon.fraction !== 'number') return '🌙';
+  var glyphs = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+  return glyphs[Math.min(7, Math.round(moon.fraction * 8) % 8)];
+};
+
 globalThis.tdHasOpenWeatherKey = function tdHasOpenWeatherKey() {
   if (typeof window === 'undefined') return false;
   try {

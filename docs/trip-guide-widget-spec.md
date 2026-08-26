@@ -445,7 +445,8 @@ When multiple triggers fire, suggestions sort deterministically by severity tier
 
 | Tier | Rule ID | Priority | Plugin | Trigger | Style | Action |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tier 0 (Forward Action)** | `all_set_ready` | 10 | `system` | Fully configured dashboard — no draft, no data gap, no disabled plugins (the feed would otherwise be empty) | Success `.tp-sug-succ` | `[🧭 Plan New Trip]` → opens Trip Designer |
+| **Tier 0 (Live Trip)** | `active_trip_inprogress` | 12 | `system` | An ACTIVE (started/in-progress) trip is under way (`atDeriveTripState()==='active'` / `mission_deployed_at`) while the dashboard feed would otherwise be empty | Success `.tp-sug-succ` | `[🎯 View Active Trip]` → mounts the Active Trip canvas |
+| **Tier 0 (Forward Action)** | `all_set_ready` | 10 | `system` | Fully configured dashboard — no draft, no data gap, no disabled plugins, no active trip (the feed would otherwise be empty) | Success `.tp-sug-succ` | `[🧭 Plan New Trip]` → opens Trip Designer |
 | **Tier 1 (Blocking / Safety)** | `no_home_location` | 100 | `geolocation` | No home location configured (`user_location_name` empty AND `user_location_coords` absent) | Warning `.tp-sug-warn` | `[📍 Set Home]` → opens location picker |
 | **Tier 2 (Data Gap)** | `gear_closet_empty` | 90 | `gearManager` | `getGearCount()` === 0 | Warning `.tp-sug-warn` | `[🎒 Add Items]` / `[⬆️ Import]` |
 | **Tier 2 (Data Gap)** | `favourites_empty` | 88 | `locations` | `getFavourites().length` === 0 | Info `.tp-sug-box` | `[🌟 Add Favourite]` → opens Favourites panel |
@@ -520,6 +521,12 @@ When multiple triggers fire, suggestions sort deterministically by severity tier
 - **Actions:** `[🧭 Plan New Trip]` routes to the Trip Designer via the widget's `openTripDesigner()` seam (same as `draft_in_progress` / `actContinuePlanning`). `[✕ Dismiss]` silences — in which case the passive `allClearDashboard` all-clear hint (§12.8) returns to the What's-next slot.
 - **Rationale:** a fully-configured dashboard must still offer a useful next step rather than look "out of ideas" (same intent as `plugins_discover` but for the case where nothing is disabled); the Plan New Trip card replaces the former passive "All set on the dashboard" hint, which now only shows once this card is dismissed.
 
+#### Plugin: `system` — Rule `active_trip_inprogress`
+- **Trigger:** an ACTIVE (started/in-progress) trip is under way via `atDeriveTripState()==='active'` (fallback: `isMissionLocked` / `mission_deployed_at`), AND the dashboard feed would otherwise be empty. The dashboard dialer must be aware of a live trip and never advertise "plan your next adventure" while one is running.
+- **Visual:** Success banner (`.tp-sug-succ`, 🎯 icon).
+- **Actions:** `[🎯 View Active Trip]` mounts the Active Trip canvas (`globalShellMode.set('deployed')`, falling back to `globalShowPanel('activetrip')`). `[✕ Dismiss]` silences — after which the passive `allClearDashboard` hint / `all_set_ready` card can take the feed.
+- **Priority:** outranks `all_set_ready` (12 > 10); data-gap + discovery rules (which describe prep for a future trip) still outrank it, so onboarding gaps surface first.
+
 ### 12.5 Suggestion Carousel & Dismissal
 
 - The v2 renders a **single focused suggestion at a time** (highest priority), with `1 of N` counter + `‹`/`›` navigation + inline `[✕ Dismiss]` — reusing the **exact same carousel DOM pattern** as the Active-Trip widget (§4.1, `.tp-sug-nav` / `.tp-sug-counter` / `.tp-sug-nav-btn`).
@@ -569,6 +576,8 @@ All keys follow the flat-key pattern in `DashboardView.html`'s i18n dict (§9, `
 | `dashboard.widget.tripDialerDash.allClearDashboard` | All set on the dashboard. Ready to plan your next adventure? (passive fallback What's-next hint — shows only once `all_set_ready` is dismissed) | Todo listo en el panel. ¿Listo para planificar tu próxima aventura? |
 | `dashboard.widget.tripDialerDash.allSetReady` | Everything's ready — gear, routes and spots are synced. Plan your next adventure. | Todo está listo — equipo, rutas y lugares sincronizados. Planifica tu próxima aventura. |
 | `dashboard.widget.tripDialerDash.actPlanTrip` | 🧭 Plan New Trip | 🧭 Planificar Nuevo Viaje |
+| `dashboard.widget.tripDialerDash.activeTripInProgress` | Your trip is live — track progress on the Active Trip surface. | Tu viaje está en marcha — haz seguimiento en la superficie de Viaje Activo. |
+| `dashboard.widget.tripDialerDash.actViewActiveTrip` | 🎯 View Active Trip | 🎯 Ver Viaje Activo |
 
 ---
 
