@@ -673,6 +673,17 @@ function globalMountRail(container) {
         + '</span>';
     };
 
+    // The Dashboard (overview) tab uses a dedicated "full robot" SVG mark
+    // instead of the emoji; every other tab keeps its emoji glyph. The img
+    // is purely decorative (the button already carries aria-label), so
+    // alt="" + aria-hidden keep it out of the a11y tree.
+    const _railIconHtml = (tab) => {
+      if (tab.id === 'overview') {
+        return '<img class="rail-tab-ico-img" src="assets/dashboard - full robot.svg" alt="" aria-hidden="true" draggable="false">';
+      }
+      return '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>';
+    };
+
     const tabHtmlFor = (tab) => {
       const subtext = tab.subtext || railSubtextByTab.get(tab.id) || '';
       const labelHtml = escapeRailText(tab.label);
@@ -695,7 +706,7 @@ function globalMountRail(container) {
         aria-label="${labelHtml}"
       >
         <span class="rail-icon-wrap">
-          <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
+          ${_railIconHtml(tab)}
           <span class="${_badgeClass(tab.id)}" data-badge-for="${tab.id}" style="display:none">0</span>
         </span>
         ${tab.id === 'overview'
