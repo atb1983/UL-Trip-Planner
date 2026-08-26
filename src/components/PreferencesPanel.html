@@ -151,17 +151,6 @@
    * effort via POST /api/auth/preferences on each toggle.
    */
 
-  // Module-level i18n helper (same contract as the per-function `_t`
-  // shims — typeof-guarded so it degrades to the English fallback when
-  // the deferred i18n bridge hasn't loaded).
-  function _t(key, fallback) {
-    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-      var v = window.globalT(key);
-      if (v && v !== key) return v;
-    }
-    return fallback || key;
-  }
-
   const PREFERENCES_NAV = [
     { id: 'preferences', label: 'Preferences', i18nKey: 'preferences.quickjump.preferences', icon: '🎨', section: 'sec-preferences' },
     { id: 'apikeys', label: 'API Keys', i18nKey: 'preferences.quickjump.apikeys', icon: '🔑', section: 'sec-apikeys' },
@@ -973,6 +962,16 @@
   // switch, data-plugin-configure, data-plugin-card-click → detail
   // sub-panel), so no new wiring is needed for table mode.
   function renderPluginTableRow(entry, userApiKeys) {
+    // Local i18n shim (same contract as the removed module-level helper —
+    // function-local so it can't collide with another classic script's `_t`
+    // in the shared global scope on index-shell.html).
+    var _t = function (key, fallback) {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+      return fallback || key;
+    };
     var p = entry.p;
     var tier = entry.tier || 'basic';
     var st = resolvePluginState(p, tier, userApiKeys);
@@ -2480,6 +2479,14 @@
     root.querySelectorAll('[data-dev-action]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var action = btn.getAttribute('data-dev-action');
+        // Local i18n shim (function-local — see renderPluginTableRow).
+        var _t = function (key, fallback) {
+          if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+            var v = window.globalT(key);
+            if (v && v !== key) return v;
+          }
+          return fallback || key;
+        };
         if (action === 'tools' && typeof window.globalOpenDeveloperToolsModal === 'function') {
           window.globalOpenDeveloperToolsModal();
           return;
