@@ -16,7 +16,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#unlk-bg)"/>
   <g id="unlock" filter="url(#unlk-shadow)">
     <!-- Shackle / Arch (Open / Swiveled) -->
     <path d="M176 210 L176 130 C176 85 212 50 256 50 C300 50 336 85 336 130" fill="none" stroke="url(#unlk-shackle)" stroke-width="32" stroke-linecap="round"/>

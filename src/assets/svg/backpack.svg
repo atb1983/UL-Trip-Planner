@@ -16,7 +16,6 @@
       <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#bp-bg)"/>
   <g id="backpack" filter="url(#bp-shadow)">
     <!-- Top Handle -->
     <path d="M216 110 C216 75 296 75 296 110" fill="none" stroke="#78350f" stroke-width="18" stroke-linecap="round"/>

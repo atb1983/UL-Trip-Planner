@@ -13,7 +13,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#tip-bg)"/>
   <g id="lightbulb" filter="url(#tip-shadow)">
     <!-- Glow Rays -->
     <g stroke="#facc15" stroke-width="8" stroke-linecap="round" opacity="0.8">

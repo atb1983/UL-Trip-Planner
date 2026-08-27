@@ -868,40 +868,6 @@
     line-height: 1.45;
   }
 
-  /* Dedicated preview affordance (mockup parity) — sits between the card
-     info and the visibility toggle; excluded from the card's own
-     click-to-preview handler. */
-  .wg-inspect-btn {
-    flex-shrink: 0;
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    min-height: 30px;
-    margin: 0;
-    padding: 0;
-    border-radius: 8px;
-    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-    background: rgba(255, 255, 255, 0.02);
-    color: var(--text-tertiary, #64748b);
-    font-size: 13px;
-    line-height: 1;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    transition: all 0.15s ease;
-  }
-  .wg-inspect-btn:hover {
-    color: var(--text-primary, #f8fafc);
-    border-color: var(--accent, #06b6d4);
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .wg-inspect-btn:focus-visible {
-    outline: 2px solid var(--accent, #06b6d4);
-    outline-offset: 2px;
-  }
-
   .wg-card-toggle {
     position: relative;
     width: 44px;
@@ -1347,7 +1313,9 @@
     vertical-align: middle;
   }
 
-  /* Table group headers */
+  /* Table group headers — the td is a normal stretching table cell; the
+     flex layout lives on an inner wrapper so the header spans the full row
+     width instead of collapsing to the narrowest column. */
   .wg-group-head td {
     padding: 14px 12px 6px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -1361,6 +1329,9 @@
     user-select: none;
     transition: opacity 0.15s;
     vertical-align: middle;
+  }
+
+  .wg-group-head-inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1509,8 +1480,11 @@
   .wg-empty-action {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    margin-top: 16px;
+    width: fit-content;
+    align-self: center;
+    margin: 16px auto 0;
     padding: 10px 20px;
     border-radius: var(--radius-sm, 8px);
     font-size: 11.5px;
@@ -2332,10 +2306,10 @@
           + '<div class="wg-pv-full-grid" id="wg-pv-full-grid"></div>'
           + '<div class="wg-pv-fallback" id="wg-pv-fallback" style="display:none;"></div>'
           + '</div>'
-          + '<div class="wg-pv-size-toggle" id="wg-pv-size-toggle">'
-          + '<button type="button" class="wg-pv-size-btn active" data-size="compact">Compact</button>'
-          + '<button type="button" class="wg-pv-size-btn" data-size="expanded">Expanded</button>'
-          + '<button type="button" class="wg-pv-size-btn" data-size="full">Full</button>'
+          + '<div class="wg-pv-size-toggle" id="wg-pv-size-toggle" role="group" aria-label="' + _s('widget.gallery.size.groupLabel', 'Preview size') + '">'
+          + '<button type="button" class="wg-pv-size-btn active" data-size="compact">' + _s('widget.gallery.size.compact', 'Compact') + '</button>'
+          + '<button type="button" class="wg-pv-size-btn" data-size="expanded">' + _s('widget.gallery.size.expanded', 'Expanded') + '</button>'
+          + '<button type="button" class="wg-pv-size-btn" data-size="full">' + _s('widget.gallery.size.full', 'Full') + '</button>'
           + '</div>'
           + '<div class="wg-preview-modal-hint" id="wg-pv-modal-hint"></div>'
           + '</div>';
@@ -2483,10 +2457,10 @@
           _previewFullWidgetName = fullName;
           fullGrid.classList.add('active');
         } catch (err) {
-          fullGrid.innerHTML = '<div class="wg-pv-empty-text">⚠ Full widget render failed</div>';
+          fullGrid.innerHTML = '<div class="wg-pv-empty-text">⚠ ' + _s('widget.gallery.pv.fullFailed', 'Full widget render failed') + '</div>';
         }
       } else {
-        fullGrid.innerHTML = '<div class="wg-pv-empty-text">Full version not available</div>';
+        fullGrid.innerHTML = '<div class="wg-pv-empty-text">' + _s('widget.gallery.pv.fullUnavailable', 'Full version not available') + '</div>';
       }
     }
 
@@ -2569,7 +2543,7 @@
         if (compactFallback && compactFallback.style.display !== 'none') {
           compactFallback.innerHTML = _buildRealisticPreview(widget, 'compact');
         }
-        if (hint) hint.textContent = 'Mini · Real widget mini version';
+        if (hint) hint.textContent = _s('widget.gallery.pv.hintMini', 'Mini · Real widget mini version');
       } else if (size === 'expanded') {
         // Full normal view — widget at natural height, same dialog width
         _unmountFullWidget();
@@ -2583,14 +2557,14 @@
         if (fallbackEl && fallbackEl.style.display !== 'none') {
           fallbackEl.innerHTML = _buildRealisticPreview(widget, 'expanded');
         }
-        if (hint) hint.textContent = 'Expanded · Real widget mounted';
+        if (hint) hint.textContent = _s('widget.gallery.pv.hintExpanded', 'Expanded · Real widget mounted');
       } else if (size === 'full') {
         // Full widget version in wide dialog
         if (grid) grid.style.display = 'none';
         modal.classList.add('full');
 
         _mountFullWidget(widget);
-        if (hint) hint.textContent = 'Full view · Interactive';
+        if (hint) hint.textContent = _s('widget.gallery.pv.hintFull', 'Full view · Interactive');
       }
     }
 
@@ -3067,68 +3041,15 @@
         });
       });
 
-      // Inspect buttons — open subpanel. The 👁 preview button
-      // (.wg-inspect-btn) is NOT an inspect/toggle control: it is the
-      // dedicated preview entry point and is bound exclusively to the
-      // preview modal below (`.wg-card [data-inspect]`). Skipping it here
-      // prevents the same click from firing BOTH the right-subpanel AND the
-      // preview-modal handlers (a pre-existing double-binding).
-      container.querySelectorAll('[data-inspect]').forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-          if (btn.classList && btn.classList.contains('wg-inspect-btn')) return;
-          e.stopPropagation();
-          var widgetId = btn.getAttribute('data-inspect');
-          var w = WIDGETS.find(function (d) { return d.id === widgetId; });
-          if (w) {
-            var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
-              + '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
-              +   '<div style="width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:' + w.accent + '15;color:' + w.accent + ';border:1px solid rgba(255,255,255,0.12);">' + w.icon + '</div>'
-              +   '<div>'
-              +     '<div style="font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);">' + _escHtml(w.label) + '</div>'
-              +     '<div style="font-size:12px;color:var(--accent,#06b6d4);font-weight:700;margin-top:2px;">🧩 ' + _escHtml(w.category) + ' Widget (' + _escHtml(w.type) + ')</div>'
-              +   '</div>'
-              + '</div>'
-              + '<div style="line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px;">'
-              +   '<p>' + _escHtml(w.desc) + '</p>'
-              + '</div>'
-              + '</div>';
-
-            if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-              window.globalRightInspector.openSubPanel('widget-detail', {
-                title: w.label,
-                icon: w.icon,
-                props: { html: detailHtml }
-              });
-            } else {
-              // Phase 158 PR-N: lightweight modal fallback instead of bare alert()
-              var existingModal = document.getElementById('wg-inspect-toast');
-              if (existingModal) existingModal.remove();
-              var overlay = document.createElement('div');
-              overlay.id = 'wg-inspect-toast';
-              overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);';
-              overlay.setAttribute('tabindex', '-1');
-              overlay.innerHTML = '<div style="max-width:360px;width:90%;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-mockup,rgba(255,255,255,0.1));border-radius:12px;padding:20px 24px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.4);"><div style="font-size:32px;margin-bottom:10px;">' + (w.icon || '📋') + '</div><h3 style="font-family:Outfit,sans-serif;font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);margin:0 0 6px;">' + _esc(w.label) + '</h3><p style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin:0 0 14px;">' + _esc(w.desc || '') + '</p><button id="wg-inspect-toast-close" style="background:var(--accent,#06b6d4);border:none;color:#fff;padding:7px 20px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Close</button></div>';
-              document.body.appendChild(overlay);
-              overlay.focus();
-              // Close handlers
-              var closeBtn = overlay.querySelector('#wg-inspect-toast-close');
-              if (closeBtn) closeBtn.addEventListener('click', function () { overlay.remove(); });
-              overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
-              overlay.addEventListener('keydown', function (e) { if (e.key === 'Escape') overlay.remove(); });
-            }
-          }
-        });
-      });
-
       // ── Card click = OPEN PREVIEW (matches table view; the card is
       // role="button"). Visibility is the dedicated .wg-card-toggle switch;
-      // the inner scope-switches and the 👁 button opt out of this so their
-      // own handlers win. Locked (Pro-gated) cards are not actionable.
+      // the inner scope-switches opt out of this so their own handlers win.
+      // Locked (Pro-gated) cards are not actionable.
       container.querySelectorAll('.wg-card[data-widget-id]').forEach(function (card) {
         var widgetId = card.getAttribute('data-widget-id');
         card.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch') || e.target.closest('.wg-inspect-btn')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch')) return;
           }
           // Locked (Pro-gated) cards have no preview/toggle — ignore taps.
           if (card.classList.contains('wg-card--locked')) return;
@@ -3138,10 +3059,10 @@
         card.addEventListener('keydown', function (e) {
           if (!e.target || !e.target.closest) return;
           // Don't hijack keydown originating from the card's inner controls
-          // (.wg-card-toggle / .wg-scope-switch / 👁). When such a button has
+          // (.wg-card-toggle / .wg-scope-switch). When such a button has
           // focus, Space/Enter must activate THAT control, not trigger the
           // card's preview (the event bubbles up to this card handler).
-          if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch') || e.target.closest('.wg-inspect-btn')) return;
+          if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch')) return;
           var currentCard = e.target.closest('.wg-card[data-widget-id]');
           if (!currentCard) return;
 
@@ -3182,20 +3103,9 @@
         var widgetId = row.getAttribute('data-widget-id');
         row.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch') || e.target.closest('.wg-inspect-btn')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch')) return;
           }
           _togglePreviewModal(container, widgetId);
-        });
-      });
-
-      // Preview button (mockup parity): the 👁 button opens the same preview
-      // modal as a card tap, without toggling visibility.
-      container.querySelectorAll('.wg-card [data-inspect]').forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-          if (e && e.stopPropagation) e.stopPropagation();
-          if (e && e.preventDefault) e.preventDefault();
-          var id = btn.getAttribute('data-inspect');
-          if (id) _togglePreviewModal(container, id);
         });
       });
 

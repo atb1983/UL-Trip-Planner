@@ -89,11 +89,12 @@
         return matchSearch && matchCat && matchSurface;
       });
 
-      // Sort for table view
+      // Sort for table view (visState enables Dash/Trip column sorting by
+      // the widget's visibility on that surface).
       var sortField = window.__wgSort.field;
       var sortDir = window.__wgSort.dir;
       if (view === 'table') {
-        filtered = _sortWidgets(filtered, sortField, sortDir);
+        filtered = _sortWidgets(filtered, sortField, sortDir, visState);
       }
 
       // ── Category/plugin chips (source depends on group-by mode) ──
@@ -300,7 +301,6 @@
           // (role="button") opens the preview; this switch toggles dashboard
           // visibility and opts out of the card's preview click.
           + (locked ? '' : '<button type="button" class="wg-card-toggle" data-toggle="' + w.id + '" role="switch" aria-checked="' + (!!visState[w.id]) + '" aria-label="' + S.t('widget.gallery.toggleAria', 'Toggle on dashboard') + ' ' + _escHtml(_wLabel(w)) + '" title="' + (visState[w.id] ? S.t('widget.gallery.toggleHintOn', 'Click to hide') : S.t('widget.gallery.toggleHintOff', 'Click to show')) + '">' + '</button>')
-          + '<button type="button" class="wg-inspect-btn" data-inspect="' + w.id + '" aria-label="' + S.t('widget.gallery.preview', 'Preview') + ' ' + _escHtml(_wLabel(w)) + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">👁</button>'
           + '</div>'
           // Surface scopes — two explicitly-labeled switches (Dashboard /
           // Active Trip), availability-aware. Unavailable surfaces render
@@ -316,9 +316,12 @@
     function _buildTableView(widgets, visState, activeCat, groupBy) {
       var sortField = window.__wgSort.field;
       var sortDir = window.__wgSort.dir;
-      var nameArrow = '', catArrow = '', pluginArrow = '';
+      var nameArrow = '', catArrow = '', pluginArrow = '', dashArrow = '', tripArrow = '';
       if (sortField === 'name') nameArrow = sortDir === 'asc' ? ' \u25b2' : ' \u25bc';
+      if (sortField === 'pluginId') pluginArrow = sortDir === 'asc' ? ' \u25b2' : ' \u25bc';
       if (sortField === 'category') catArrow = sortDir === 'asc' ? ' \u25b2' : ' \u25bc';
+      if (sortField === 'dash') dashArrow = sortDir === 'asc' ? ' \u25b2' : ' \u25bc';
+      if (sortField === 'trip') tripArrow = sortDir === 'asc' ? ' \u25b2' : ' \u25bc';
 
       var showPluginCol = true;
 
@@ -328,8 +331,8 @@
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">' + S.t('widget.gallery.plugin', 'Plugin') + '<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
           + '<th class="wg-sortable' + (sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">' + S.t('widget.gallery.category', 'Category') + '<span class="wg-sort-arrow">' + catArrow + '</span></th>'
-          + '<th class="wg-th-dash">' + S.t('widget.gallery.dashShort', 'Dash') + '</th>'
-          + '<th class="wg-th-trip">' + S.t('widget.gallery.tripShort', 'Trip') + '</th>'
+          + '<th class="wg-sortable wg-th-dash' + (sortField === 'dash' ? ' wg-sorted' : '') + '" data-sort="dash">' + S.t('widget.gallery.dashShort', 'Dash') + '<span class="wg-sort-arrow">' + dashArrow + '</span></th>'
+          + '<th class="wg-sortable wg-th-trip' + (sortField === 'trip' ? ' wg-sorted' : '') + '" data-sort="trip">' + S.t('widget.gallery.tripShort', 'Trip') + '<span class="wg-sort-arrow">' + tripArrow + '</span></th>'
           + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table></div>';
       }
 
@@ -339,8 +342,8 @@
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">' + S.t('widget.gallery.plugin', 'Plugin') + '<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
           + '<th class="wg-sortable' + (sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">' + S.t('widget.gallery.category', 'Category') + '<span class="wg-sort-arrow">' + catArrow + '</span></th>'
-          + '<th class="wg-th-dash">' + S.t('widget.gallery.dashShort', 'Dash') + '</th>'
-          + '<th class="wg-th-trip">' + S.t('widget.gallery.tripShort', 'Trip') + '</th>'
+          + '<th class="wg-sortable wg-th-dash' + (sortField === 'dash' ? ' wg-sorted' : '') + '" data-sort="dash">' + S.t('widget.gallery.dashShort', 'Dash') + '<span class="wg-sort-arrow">' + dashArrow + '</span></th>'
+          + '<th class="wg-sortable wg-th-trip' + (sortField === 'trip' ? ' wg-sorted' : '') + '" data-sort="trip">' + S.t('widget.gallery.tripShort', 'Trip') + '<span class="wg-sort-arrow">' + tripArrow + '</span></th>'
           + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table></div>';
       }
 
@@ -372,8 +375,8 @@
         + '<th class="wg-th-icon" aria-label="' + S.t('widget.gallery.icon', 'Icon') + '"></th>'
         + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
         + '<th class="wg-sortable' + (sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">' + S.t('widget.gallery.category', 'Category') + '<span class="wg-sort-arrow">' + catArrow + '</span></th>'
-        + '<th class="wg-th-dash">' + S.t('widget.gallery.dashShort', 'Dash') + '</th>'
-        + '<th class="wg-th-trip">' + S.t('widget.gallery.tripShort', 'Trip') + '</th>'
+        + '<th class="wg-sortable wg-th-dash' + (sortField === 'dash' ? ' wg-sorted' : '') + '" data-sort="dash">' + S.t('widget.gallery.dashShort', 'Dash') + '<span class="wg-sort-arrow">' + dashArrow + '</span></th>'
+        + '<th class="wg-sortable wg-th-trip' + (sortField === 'trip' ? ' wg-sorted' : '') + '" data-sort="trip">' + S.t('widget.gallery.tripShort', 'Trip') + '<span class="wg-sort-arrow">' + tripArrow + '</span></th>'
         + '</tr></thead><tbody>';
       groups.forEach(function (grp) {
         var collapsed = !!collapsedGroups[grp.cat];
@@ -381,10 +384,12 @@
         var accentStyle = accent ? ' style="--gs-accent:' + accent + '"' : '';
         var groupCls = 'wg-group-head' + (collapsed ? ' collapsed' : '');
         html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"' + accentStyle + '><td colspan="5">'
+          + '<div class="wg-group-head-inner">'
           + '<span class="wg-group-ico">' + grp.icon + '</span>'
           + '<span class="wg-group-label">' + grp.label + '</span>'
           + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
           + '<span class="wg-sec-chevron" aria-hidden="true">\u25be</span>'
+          + '</div>'
           + '</td></tr>';
         grp.widgets.forEach(function (w) {
           html += '<tr data-widget-id="' + w.id + '" class="wg-group-row' + (collapsed ? ' hidden' : '') + '" data-group-row="' + grp.cat + '">' + _buildTableRows([w], visState, true) + '</tr>';

@@ -13,7 +13,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#wt-bg)"/>
   <g id="water-drop" filter="url(#wt-shadow)">
     <!-- Water Ripple at Bottom -->
     <ellipse cx="256" cy="420" rx="110" ry="22" fill="none" stroke="#38bdf8" stroke-width="8" opacity="0.4"/>
