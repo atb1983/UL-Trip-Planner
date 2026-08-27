@@ -369,7 +369,9 @@ var WIDGET_PANEL_ID = 'widgets';
 
     var fullSlot = slotEl.querySelector('#widget-panel-full-body');
     if (fullSlot && typeof window.globalRenderWidgetGallery === 'function') {
-      window.globalRenderWidgetGallery(fullSlot, { view: 'grid', category: 'all' });
+      // No hard-coded view/category here — the gallery resolves the
+      // persisted (or default) view/group-by/category itself.
+      window.globalRenderWidgetGallery(fullSlot, {});
     }
   }
 

@@ -65,7 +65,11 @@
       var view = opts.view || persistedView || 'grid';
       var activeCat = opts.category || persistedCategory || 'all';
       var surface = opts.surface || 'all'; // 'all' | 'dash' | 'trip' | 'hidden'
-      var groupBy = opts.groupBy || window._wgGroupBy || 'category';
+      // Group-by preference: explicit opts > session-sticky _wgGroupBy >
+      // persisted td_widget_groupby > default 'plugin' (user request:
+      // group by plugin is the default value).
+      var persistedGroupBy = window.__wgSort.persistedGroupBy;
+      var groupBy = opts.groupBy || window._wgGroupBy || persistedGroupBy || 'plugin';
       window._wgGroupBy = groupBy;
       var categories = _buildCategories(groupBy);
 

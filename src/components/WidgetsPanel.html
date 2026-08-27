@@ -2183,13 +2183,14 @@
     var _scrollGalleryToTop = window.__wg.scrollGalleryToTop;
     var _saveSortPref = window.__wg.saveSortPref;
     var _saveCollapsePref = window.__wg.saveCollapsePref;
+    var _saveViewPref = window.__wg.saveViewPref;
+    var _saveCategoryPref = window.__wg.saveCategoryPref;
+    var _saveGroupByPref = window.__wg.saveGroupByPref;
 
     // Sort state aliases (backed by getters/setters in __wg + __wgSort)
     var _sortField = window.__wgSort.field;
     var _sortDir = window.__wgSort.dir;
     var _collapsedGroups = window.__wgSort.collapsedGroups;
-    var _persistedView = window.__wgSort.persistedView;
-    var _persistedCategory = window.__wgSort.persistedCategory;
     var _searchTimer = window.__wg.searchTimer;
 
     // P165 round 3: renderer functions live in src/widgets/widget-renderer.mjs
@@ -3017,8 +3018,7 @@
       container.querySelectorAll('.wg-cat-chip').forEach(function (chip) {
         chip.addEventListener('click', function () {
           opts.category = chip.getAttribute('data-cat');
-          _persistedCategory = opts.category;
-          try { localStorage.setItem(CATEGORY_KEY, opts.category); } catch (_) { }
+          _saveCategoryPref(opts.category);
           _render(container, opts);
           _scrollGalleryToTop(container);
         });
@@ -3039,8 +3039,7 @@
       if (clearFilter) {
         clearFilter.addEventListener('click', function () {
           opts.category = 'all';
-          _persistedCategory = 'all';
-          try { localStorage.setItem(CATEGORY_KEY, 'all'); } catch (_) { }
+          _saveCategoryPref('all');
           _render(container, opts);
           _scrollGalleryToTop(container);
         });
@@ -3266,8 +3265,7 @@
       function _setView(val) {
         if (val === opts.view) return;
         opts.view = val;
-        _persistedView = val;
-        try { localStorage.setItem(VIEW_KEY, val); } catch (_) { }
+        _saveViewPref(val);
         var gridBtn = container.querySelector('#wg-ov-grid');
         var tableBtn = container.querySelector('#wg-ov-table');
         if (gridBtn) gridBtn.setAttribute('aria-checked', val === 'grid' ? 'true' : 'false');
@@ -3285,12 +3283,12 @@
       function _setGroup(val) {
         if (val === window._wgGroupBy) return;
         window._wgGroupBy = val;
+        _saveGroupByPref(val);
         // Reset category filter when group-by changes — plugin IDs and
         // category IDs are different namespaces, so a stale activeCat
         // would match nothing in the new group-by mode.
         opts.category = 'all';
-        _persistedCategory = 'all';
-        try { localStorage.setItem(CATEGORY_KEY, 'all'); } catch (_) { }
+        _saveCategoryPref('all');
         var catBtn = container.querySelector('#wg-ov-grp-cat');
         var pluginBtn = container.querySelector('#wg-ov-grp-plugin');
         var noneBtn = container.querySelector('#wg-ov-grp-none');
@@ -3431,14 +3429,13 @@
     window.globalRenderWidgetGallery = function (container, opts) {
       if (!container) return;
       opts = opts || {};
-      // Every fresh open defaults to group-by Category. The session-sticky
-      // _wgGroupBy (which remembers the user's last choice within one open)
-      // must never carry a prior "Plugin" selection into a later mount/reopen
-      // — otherwise plugin appears as the default. Per-open switching still
-      // works via the overflow toggle's _setGroup, which writes _wgGroupBy
-      // and re-renders through _render.
-      if (opts.groupBy == null) {
-        window._wgGroupBy = 'category';
+      // Group-by preference: explicit opts > session-sticky _wgGroupBy >
+      // persisted td_widget_groupby > default 'plugin' (user request:
+      // group by plugin is the default value). The session-sticky
+      // _wgGroupBy only records an in-session switch via _setGroup, so a
+      // fresh open always lands on the persisted (or default) grouping.
+      if (opts.groupBy == null && window._wgGroupBy == null) {
+        window._wgGroupBy = window.__wgSort.persistedGroupBy || 'plugin';
       }
       _render(container, opts);
     };
@@ -3448,7 +3445,9 @@
     function _initLegacy() {
       var container = document.getElementById('widgets-inline-container');
       if (!container) return;
-      window.globalRenderWidgetGallery(container, { view: container.dataset.view || 'grid', category: container.dataset.category || 'all' });
+      // No hard-coded view/category — the gallery resolves the persisted
+      // (or default) view/group-by/category itself.
+      window.globalRenderWidgetGallery(container, {});
     }
 
     window.globalOpenWidgetsPanelInline = function () {

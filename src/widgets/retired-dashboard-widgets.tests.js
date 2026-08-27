@@ -439,6 +439,65 @@ if (sidebarRefreshes !== 1 || Object.prototype.hasOwnProperty.call(JSON.parse(vi
   throw new Error('locked Hydration widget changed visibility or refreshed the sidebar badge');
 }
 
+// ── Widget Gallery ⋯ overflow persistence + default group-by ─────────
+// User request: the gallery's ⋯ menu selections must persist, and group-by
+// Plugin is the default. The persistence module owns the canonical keys
+// (td_widget_view / td_widget_category / td_widget_groupby) and the save
+// helpers; WidgetsPanel.html must route every write through them instead of
+// referencing undefined local VIEW_KEY/CATEGORY_KEY (which silently threw
+// in the try/catch and never persisted).
+present(persistence, "var GROUPBY_KEY = 'td_widget_groupby';", 'widget-persistence defines the td_widget_groupby key');
+present(persistence, 'saveViewPref: _saveViewPref,', 'widget-persistence exposes saveViewPref');
+present(persistence, 'saveCategoryPref: _saveCategoryPref,', 'widget-persistence exposes saveCategoryPref');
+present(persistence, 'saveGroupByPref: _saveGroupByPref,', 'widget-persistence exposes saveGroupByPref');
+present(persistence, 'persistedGroupBy: _persistedGroupBy,', 'widget-persistence mirrors persistedGroupBy on __wgSort');
+present(widgetsPanelSource, '_saveViewPref(val);', 'WidgetsPanel persists the view choice via __wg.saveViewPref');
+present(widgetsPanelSource, '_saveGroupByPref(val);', 'WidgetsPanel persists the group-by choice via __wg.saveGroupByPref');
+present(widgetsPanelSource, '_saveCategoryPref(opts.category);', 'WidgetsPanel persists the category chip via __wg.saveCategoryPref');
+present(widgetsPanelSource, "window._wgGroupBy = window.__wgSort.persistedGroupBy || 'plugin';", 'WidgetsPanel fresh-open default group-by reads persisted value, falls back to plugin');
+present(widgetsPanelSource, "window.globalRenderWidgetGallery(container, {});", 'WidgetsPanel legacy inline init no longer hard-defaults view/category');
+present(renderer, "var groupBy = opts.groupBy || window._wgGroupBy || persistedGroupBy || 'plugin';", 'renderer default group-by is plugin (falls back through persisted value)');
+
+// Runtime: the persistence module's save helpers write the canonical keys
+// and update the live __wgSort mirror (so the renderer's next read sees the
+// persisted group-by immediately).
+{
+  const subWindow = {
+    __WIDGETS_CATALOGUE: [],
+    __WIDGET_CAT_LABELS: {},
+    __WIDGET_PLUGIN_LABELS: {},
+    _sharedPanel: { t: (_key, fallback) => fallback },
+    globalIsPluginEnabled: () => true,
+    globalGetUserTier: () => 'basic',
+  };
+  const subStore = {};
+  subWindow.localStorage = {
+    getItem: (key) => Object.prototype.hasOwnProperty.call(subStore, key) ? subStore[key] : null,
+    setItem: (key, value) => { subStore[key] = String(value); },
+    removeItem: (key) => { delete subStore[key]; },
+  };
+  const subSandbox = {
+    window: subWindow,
+    localStorage: subWindow.localStorage,
+    document: { getElementById: () => null },
+    setTimeout,
+    clearTimeout,
+    console,
+  };
+  vm.createContext(subSandbox);
+  vm.runInContext(persistenceExecutable, subSandbox);
+  subSandbox.window.__wgSort.saveGroupBy('plugin');
+  subSandbox.window.__wgSort.saveView('table');
+  subSandbox.window.__wgSort.saveCategory('gear');
+  const readBack = subSandbox.window.__wgSort;
+  if (subStore.td_widget_groupby !== 'plugin' || subStore.td_widget_view !== 'table' || subStore.td_widget_category !== 'gear') {
+    throw new Error('widget-persistence save helpers did not write the canonical td_widget_* keys');
+  }
+  if (readBack.persistedGroupBy !== 'plugin' || readBack.persistedView !== 'table' || readBack.persistedCategory !== 'gear') {
+    throw new Error('widget-persistence __wgSort mirror did not refresh after save helpers');
+  }
+}
+
 // PR-N 2026-08: every registered active-trip widget must ship a designed
 // mini version (.widget-mini-preview block inside a .widget wrapper with a
 // .w-h header) so the ⋯ collapse menu / mini state shows a real mini card
