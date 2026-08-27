@@ -4469,7 +4469,7 @@ async function runTests() {
     t.assert(tintCss.includes('data-svg-mode="invaders"') && tintCss.includes('.space-invaders-game') && tintCss.includes('siFleetSway'),
       'Space Invaders arcade game CSS rules, sprites, and animations are defined');
 
-    // User request: Trip Dialer Robot backdrop (assets/wallpaper 2.svg),
+    // User request: Trip Dialer Robot backdrop (assets/svg/wallpaper 2.svg),
     // placed right after the time-of-day backdrop in the picker. The robot
     // wallpaper is a bright sky scene — it also flags data-bg-tone=light so
     // the light-canvas readability rules (dark chrome + section-head glass)
@@ -4480,7 +4480,7 @@ async function runTests() {
     t.assert(robotToneIdx !== -1 && tintMjs.indexOf("tone = 'light'", robotToneIdx) !== -1
       && tintMjs.indexOf("tone = 'light'", robotToneIdx) < tintMjs.indexOf("doc.setAttribute('data-bg-tone'", robotToneIdx),
       'robot backdrop flags data-bg-tone=light (bright sky wallpaper)');
-    t.assert(tintCss.includes('data-svg-mode="robot"') && tintCss.includes('assets/wallpaper 2.svg'),
+    t.assert(tintCss.includes('data-svg-mode="robot"') && tintCss.includes('assets/svg/wallpaper 2.svg'),
       'robot backdrop CSS paints the wallpaper SVG full-bleed');
     t.assert(tintCss.includes('html[data-backdrop="robot"] #shell'),
       'robot backdrop makes the shell/canvas transparent so the wallpaper shows');

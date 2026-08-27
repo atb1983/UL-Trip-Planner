@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Outer Bezel Metal Gradient -->
+    <linearGradient id="bezelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="35%" stop-color="#E2E8F0"/>
+      <stop offset="70%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+
+    <!-- Watch Strap / Lug Hardware Gradient -->
+    <linearGradient id="strapGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Brass / Gold Dial Accents Gradient -->
+    <linearGradient id="brassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- North Needle Ruby Gradient -->
+    <linearGradient id="needleNorthGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="50%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#BE123C"/>
+    </linearGradient>
+
+    <!-- South Needle Steel Gradient -->
+    <linearGradient id="needleSouthGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+
+    <!-- Dark Visor Dial Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .cardinal    { fill: #38BDF8; font-family: monospace, sans-serif; font-size: 16px; font-weight: 900; text-anchor: middle; dominant-baseline: central; }
+  </style>
+
+  <!-- ================= WATCH STRAPS & HARDWARE ================= -->
+  <!-- Top Watch Strap & Antenna Mount -->
+  <g id="top-strap">
+    <path d="M 195 90 L 205 25 H 295 L 305 90 Z" fill="url(#strapGrad)" class="stroke-bold"/>
+    <line x1="210" y1="45" x2="290" y2="45" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="213" y1="65" x2="287" y2="65" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+    <!-- Top Crown Winder / Antenna -->
+    <g transform="translate(250, 20)">
+      <line x1="0" y1="5" x2="0" y2="-15" class="stroke-bold"/>
+      <circle cx="0" cy="-18" r="8" fill="url(#glowCyan)" class="stroke-mid"/>
+      <circle cx="-2" cy="-20" r="2" fill="#FFFFFF"/>
+    </g>
+  </g>
+
+  <!-- Bottom Watch Strap / Stand -->
+  <g id="bottom-strap">
+    <path d="M 205 410 L 195 475 H 305 L 295 410 Z" fill="url(#strapGrad)" class="stroke-bold"/>
+    <line x1="213" y1="435" x2="287" y2="435" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="210" y1="455" x2="290" y2="455" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Side Chronograph Pushers & Ear Bolt Modules -->
+  <!-- Left Ear / Sensor Module -->
+  <rect x="42" y="228" width="22" height="44" rx="6" fill="url(#strapGrad)" class="stroke-bold"/>
+  <circle cx="53" cy="250" r="4.5" fill="url(#glowCyan)"/>
+
+  <!-- Right Crown Winder Button -->
+  <path d="M 436 230 H 458 V 270 H 436 Z" fill="url(#brassGrad)" class="stroke-bold"/>
+  <line x1="446" y1="234" x2="446" y2="266" stroke="#0F172A" stroke-width="3"/>
+  <line x1="452" y1="234" x2="452" y2="266" stroke="#0F172A" stroke-width="3"/>
+
+  <!-- ================= COMPASS WATCH BODY ================= -->
+  <!-- Outer Metallic Bezel -->
+  <circle cx="250" cy="250" r="190" fill="url(#bezelGrad)" class="stroke-bold"/>
+
+  <!-- Bezel Knurling Grips / Compass Degree Marks -->
+  <g stroke="#0F172A" stroke-width="3" stroke-linecap="round">
+    <line x1="250" y1="64" x2="250" y2="76"/>
+    <line x1="381" y1="119" x2="373" y2="127"/>
+    <line x1="436" y1="250" x2="424" y2="250"/>
+    <line x1="381" y1="381" x2="373" y2="373"/>
+    <line x1="250" y1="436" x2="250" y2="424"/>
+    <line x1="119" y1="381" x2="127" y2="373"/>
+    <line x1="64" y1="250" x2="76" y2="250"/>
+    <line x1="119" y1="119" x2="127" y2="127"/>
+  </g>
+
+  <!-- Inner Compass Stepped Ring (Golden Rim) -->
+  <circle cx="250" cy="250" r="162" fill="none" stroke="url(#brassGrad)" stroke-width="8" class="stroke-mid"/>
+
+  <!-- Main Visor Cockpit & Dial Face Screen -->
+  <circle cx="250" cy="250" r="150" fill="url(#screenGrad)" class="stroke-bold"/>
+
+  <!-- Top Glass Highlight Reflection -->
+  <path d="M 135 155 C 165 120, 335 120, 365 155 C 330 135, 170 135, 135 155 Z" fill="#FFFFFF" opacity="0.35"/>
+
+  <!-- Cardinal Points Indicators -->
+  <text x="250" y="125" class="cardinal">N</text>
+  <text x="375" y="250" class="cardinal">E</text>
+  <text x="250" y="375" class="cardinal">S</text>
+  <text x="125" y="250" class="cardinal">W</text>
+
+  <!-- Compass Dial Track / Degree Ticks -->
+  <circle cx="250" cy="250" r="132" stroke="#38BDF8" stroke-width="2" stroke-dasharray="4 8" opacity="0.6"/>
+
+  <!-- ================= ROBOT FACE & VISOR ================= -->
+  <!-- Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <rect x="182" y="200" width="36" height="42" rx="14" fill="#0B0F19" class="stroke-mid"/>
+    <ellipse cx="200" cy="221" rx="13" ry="16" fill="url(#glowCyan)"/>
+    <circle cx="195" cy="214" r="5" fill="#FFFFFF"/>
+    <circle cx="205" cy="227" r="2.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <rect x="282" y="200" width="36" height="42" rx="14" fill="#0B0F19" class="stroke-mid"/>
+    <ellipse cx="300" cy="221" rx="13" ry="16" fill="url(#glowCyan)"/>
+    <circle cx="295" cy="214" r="5" fill="#FFFFFF"/>
+    <circle cx="305" cy="227" r="2.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Blush Indicators -->
+  <ellipse cx="168" cy="245" rx="9" ry="5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="332" cy="245" rx="9" ry="5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Visor Smile -->
+  <path d="M 236 242 Q 250 252 264 242" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- ================= COMPASS NEEDLE ROBOT SNOUT / HUB ================= -->
+  <g id="compass-needle" transform="rotate(28 250 250)">
+    <!-- North Arrow (Ruby Red / Glowing) -->
+    <polygon points="250,250 240,250 250,140" fill="url(#needleNorthGrad)" class="stroke-mid"/>
+    <polygon points="250,250 260,250 250,140" fill="#F43F5E" class="stroke-mid"/>
+
+    <!-- South Arrow (Sleek Steel) -->
+    <polygon points="250,250 240,250 250,335" fill="url(#needleSouthGrad)" class="stroke-mid"/>
+    <polygon points="250,250 260,250 250,335" fill="#E2E8F0" class="stroke-mid"/>
+
+    <!-- Center Pivot Hardware (Robot Nose Hub) -->
+    <circle cx="250" cy="250" r="16" fill="url(#brassGrad)" class="stroke-bold"/>
+    <circle cx="250" cy="250" r="7" fill="url(#glowCyan)" class="stroke-thin"/>
+    <circle cx="248" cy="248" r="2" fill="#FFFFFF"/>
+  </g>
+</svg>

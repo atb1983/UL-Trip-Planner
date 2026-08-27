@@ -667,7 +667,7 @@ var AT_HERO_TEMPLATE = `
        only the grid placement. -->
   <!-- User request: the hero icon is the nature-robot SVG (static image —
        the per-activity emoji derivation was retired with the 🏔️ glyph). -->
-  <div class="hero-icon ha-icon" aria-hidden="true"><img class="ha-icon-img" src="assets/nature robot icon.svg" alt="" draggable="false"></div>
+  <div class="hero-icon ha-icon" aria-hidden="true"><img class="ha-icon-img" src="assets/svg/nature robot icon.svg" alt="" draggable="false"></div>
   <!-- Row 1: title stack + state badge, to the right of the icon. -->
   <div class="ha-row1">
     <div class="ha-title-stack">

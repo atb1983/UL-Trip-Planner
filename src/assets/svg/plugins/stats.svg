@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Bar Chart Data Gradients (Ascending Heights) -->
+    <!-- Bar 1 (Leftmost / Lowest) -->
+    <linearGradient id="barGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="50%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+
+    <!-- Bar 2 -->
+    <linearGradient id="barGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+
+    <!-- Bar 3 -->
+    <linearGradient id="barGrad3" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="50%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+
+    <!-- Bar 4 (Rightmost / Peak Stat) -->
+    <linearGradient id="barGrad4" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="50%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+
+    <!-- Hardware / Metal Joint Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Dark Cockpit Visor Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Gold Trend Indicator Gradient -->
+    <linearGradient id="trendGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .grid-line   { stroke: #CBD5E1; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 4 6; }
+    .trend-line  { stroke: #FACC15; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="455" rx="190" ry="16" fill="#0F172A" opacity="0.15"/>
+
+  <!-- ================= TOP ANTENNAS & ARROW INDICATORS ================= -->
+  <!-- Peak Bar Upward Growth Arrow Antenna (Bar 4) -->
+  <g transform="translate(395, 60)">
+    <line x1="0" y1="40" x2="0" y2="8" class="stroke-bold"/>
+    <!-- Arrowhead Beacon -->
+    <polygon points="-12,12 12,12 0,-8" fill="url(#trendGrad)" class="stroke-mid"/>
+    <circle cx="0" cy="3" r="3" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Secondary Sensor Antenna (Bar 2) -->
+  <g transform="translate(205, 120)">
+    <line x1="0" y1="35" x2="0" y2="10" class="stroke-bold"/>
+    <circle cx="0" cy="4" r="7" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2" cy="2" r="2" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Side Hardware Lugs / Bus Connectors -->
+  <rect x="42" y="310" width="20" height="42" rx="5" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="438" y="210" width="20" height="42" rx="5" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- ================= STAT GRAPH ROBOT BODY (ASCENDING BARS) ================= -->
+  <!-- Bar 1: X=60, Width=75, Height=175 (Y: 245 to 420) -->
+  <rect x="60" y="245" width="75" height="175" rx="18" fill="url(#barGrad1)" class="stroke-bold"/>
+  <path d="M 72 258 Q 97 250 123 258" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- Bar 2: X=155, Width=75, Height=260 (Y: 160 to 420) -->
+  <rect x="155" y="160" width="75" height="260" rx="18" fill="url(#barGrad2)" class="stroke-bold"/>
+  <path d="M 167 173 Q 192 165 218 173" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- Bar 3: X=250, Width=75, Height=310 (Y: 110 to 420) -->
+  <rect x="250" y="110" width="75" height="310" rx="18" fill="url(#barGrad3)" class="stroke-bold"/>
+  <path d="M 262 123 Q 287 115 313 123" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- Bar 4: X=345, Width=75, Height=340 (Y: 80 to 420) -->
+  <rect x="345" y="80" width="75" height="340" rx="18" fill="url(#barGrad4)" class="stroke-bold"/>
+  <path d="M 357 93 Q 382 85 408 93" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- ================= BASELINE / X-AXIS STAND ================= -->
+  <!-- Robot Axis Footing / Platform -->
+  <rect x="45" y="415" width="390" height="25" rx="8" fill="url(#metalJoint)" class="stroke-bold"/>
+  <!-- Axis Ticks -->
+  <line x1="97" y1="420" x2="97" y2="435" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+  <line x1="192" y1="420" x2="192" y2="435" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+  <line x1="287" y1="420" x2="287" y2="435" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+  <line x1="382" y1="420" x2="382" y2="435" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- ================= STAT GRAPH OVERLAYS (LINE CHART & DATA NODES) ================= -->
+  <!-- Upward Trend Line Overlay connecting bar peaks -->
+  <path d="M 97 235 L 192 150 L 287 100 L 382 70" fill="none" class="trend-line"/>
+  <circle cx="97" cy="235" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3.5"/>
+  <circle cx="192" cy="150" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3.5"/>
+  <circle cx="287" cy="100" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3.5"/>
+  <circle cx="382" cy="70" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3.5"/>
+
+  <!-- Background Data Grid Lines across Columns -->
+  <line x1="60" y1="365" x2="420" y2="365" class="grid-line"/>
+  <line x1="60" y1="320" x2="420" y2="320" class="grid-line"/>
+
+  <!-- ================= ROBOT VISOR & FACE ================= -->
+  <!-- Dark Visor Display Screen spanning across center bars -->
+  <rect x="135" y="195" width="210" height="115" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 160 210 Q 240 198 320 210" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="185" cy="245" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="178" cy="236" r="7" fill="#FFFFFF"/>
+    <circle cx="192" cy="253" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="295" cy="245" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="288" cy="236" r="7" fill="#FFFFFF"/>
+    <circle cx="302" cy="253" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Blush Indicators -->
+  <ellipse cx="155" cy="275" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="325" cy="275" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Smile Waveform -->
+  <path d="M 225 272 Q 240 285 255 272" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Lower Stats Digital Readout -->
+  <rect x="190" y="340" width="100" height="26" rx="6" fill="#0F172A" class="stroke-thin"/>
+  <line x1="205" y1="353" x2="275" y2="353" stroke="#34D399" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

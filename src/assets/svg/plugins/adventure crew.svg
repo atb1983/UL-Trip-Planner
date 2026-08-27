@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Primary Robot Chassis Gradient -->
+    <linearGradient id="primaryChassis" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Side Companion Robot Chassis Gradient -->
+    <linearGradient id="companionChassis" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="55%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+
+    <!-- Hardware & Metal Joints -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= COMPANION ROBOT (RIGHT) ================= -->
+  <g id="companion-robot">
+    <!-- Antenna -->
+    <g transform="translate(390, 185)">
+      <line x1="0" y1="35" x2="0" y2="10" class="stroke-bold"/>
+      <circle cx="0" cy="3" r="8" fill="url(#glowCyan)" class="stroke-mid"/>
+      <circle cx="-2" cy="1" r="2" fill="#FFFFFF"/>
+      <rect x="-6" y="28" width="12" height="7" rx="2.5" fill="url(#metalJoint)" class="stroke-thin"/>
+    </g>
+
+    <!-- Ear Modules -->
+    <rect x="302" y="275" width="14" height="34" rx="4" fill="url(#metalJoint)" class="stroke-bold"/>
+    <rect x="464" y="275" width="14" height="34" rx="4" fill="url(#metalJoint)" class="stroke-bold"/>
+
+    <!-- Main Body Chassis -->
+    <rect x="312" y="215" width="156" height="195" rx="34" fill="url(#companionChassis)" class="stroke-bold"/>
+    <path d="M 335 228 Q 390 218 445 228" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/>
+
+    <!-- Feet -->
+    <rect x="335" y="410" width="34" height="24" rx="8" fill="url(#metalJoint)" class="stroke-bold"/>
+    <rect x="411" y="410" width="34" height="24" rx="8" fill="url(#metalJoint)" class="stroke-bold"/>
+
+    <!-- Visor Cockpit -->
+    <rect x="328" y="252" width="124" height="78" rx="22" fill="url(#screenGrad)" class="stroke-bold"/>
+    <path d="M 342 263 Q 390 254 438 263" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.2"/>
+
+    <!-- Eyes (Looking Left at Main Robot) -->
+    <g id="companion-eyes">
+      <ellipse cx="358" cy="288" rx="12" ry="15" fill="url(#glowCyan)"/>
+      <circle cx="355" cy="282" r="4.5" fill="#FFFFFF"/>
+      <circle cx="360" cy="290" r="2" fill="#FFFFFF"/>
+
+      <ellipse cx="422" cy="288" rx="12" ry="15" fill="url(#glowCyan)"/>
+      <circle cx="419" cy="282" r="4.5" fill="#FFFFFF"/>
+      <circle cx="424" cy="290" r="2" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Blush -->
+    <ellipse cx="342" cy="310" rx="7" ry="4" fill="url(#blushGlow)" opacity="0.95"/>
+    <ellipse cx="438" cy="310" rx="7" ry="4" fill="url(#blushGlow)" opacity="0.95"/>
+
+    <!-- Smile -->
+    <path d="M 382 310 Q 390 320 398 310" fill="none" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+
+    <!-- Chest Grille -->
+    <rect x="366" y="355" width="48" height="26" rx="6" fill="#0F172A" class="stroke-thin"/>
+    <line x1="376" y1="365" x2="404" y2="365" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="376" y1="372" x2="396" y2="372" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ================= NORMAL / MAIN ROBOT (LEFT) ================= -->
+  <g id="main-robot">
+    <!-- Antenna -->
+    <g transform="translate(170, 75)">
+      <line x1="0" y1="40" x2="0" y2="10" class="stroke-bold"/>
+      <circle cx="0" cy="2" r="10" fill="url(#glowCyan)" class="stroke-mid"/>
+      <circle cx="-2.5" cy="-0.5" r="2.5" fill="#FFFFFF"/>
+      <rect x="-8" y="32" width="16" height="8" rx="3" fill="url(#metalJoint)" class="stroke-thin"/>
+    </g>
+
+    <!-- Ear Modules -->
+    <rect x="42" y="215" width="20" height="46" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+    <rect x="278" y="215" width="20" height="46" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+
+    <!-- Main Body Chassis -->
+    <rect x="58" y="115" width="224" height="295" rx="44" fill="url(#primaryChassis)" class="stroke-bold"/>
+    <path d="M 90 132 Q 170 120 250 132" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+
+    <!-- Feet -->
+    <rect x="90" y="410" width="48" height="32" rx="10" fill="url(#metalJoint)" class="stroke-bold"/>
+    <rect x="202" y="410" width="48" height="32" rx="10" fill="url(#metalJoint)" class="stroke-bold"/>
+
+    <!-- Visor Cockpit -->
+    <rect x="80" y="170" width="180" height="112" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+    <path d="M 100 185 Q 170 174 240 185" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+    <!-- Eyes (Looking Right toward Companion) -->
+    <g id="main-eyes">
+      <ellipse cx="132" cy="222" rx="17" ry="21" fill="url(#glowCyan)"/>
+      <circle cx="136" cy="214" r="6.5" fill="#FFFFFF"/>
+      <circle cx="142" cy="224" r="3" fill="#FFFFFF"/>
+
+      <ellipse cx="208" cy="222" rx="17" ry="21" fill="url(#glowCyan)"/>
+      <circle cx="212" cy="214" r="6.5" fill="#FFFFFF"/>
+      <circle cx="218" cy="224" r="3" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Blush -->
+    <ellipse cx="104" cy="252" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+    <ellipse cx="236" cy="252" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+    <!-- Smile -->
+    <path d="M 158 250 Q 170 264 182 250" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+    <!-- Chest Grille -->
+    <rect x="135" y="325" width="70" height="38" rx="8" fill="#0F172A" class="stroke-mid"/>
+    <line x1="148" y1="338" x2="192" y2="338" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+    <line x1="148" y1="348" x2="180" y2="348" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

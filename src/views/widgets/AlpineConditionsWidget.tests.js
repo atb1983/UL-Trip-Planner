@@ -257,11 +257,11 @@ const tester = new SimpleTester();
     t.assert(!slot.innerHTML.includes('w-meta warning'), 'No .w-meta.warning pill (replaced by the in-line plugin-demo-badge)');
     t.assert(slot.innerHTML.includes('plugin-demo-badge') && slot.innerHTML.includes('plugin-demo-badge-icon'), 'Renders the canonical in-line .plugin-demo-badge (with icon) when weather key is missing');
     t.assert(slot.innerHTML.includes('Demo data'), 'Badge carries the canonical Demo data label');
-    t.assert(!slot.innerHTML.includes('data-gp-action="demo-api-keys"'), 'Badge no longer uses the legacy demo-api-keys inline-onclick action');
+    t.assert(slot.innerHTML.includes('data-gp-action="demo-api-keys"'), 'Badge uses the canonical data-gp-action="demo-api-keys" action seam');
     t.assert(!slot.innerHTML.includes('wt-demo-banner') && !slot.innerHTML.includes('DEMO MODE'), 'Legacy body demo banner removed');
     // The badge must sit in the header (.w-h), NOT in the body. lastIndexOf
     // skips the .ac-mini-preview rule inside the inline <style>.
-    const badgeIdx = slot.innerHTML.indexOf('ac-demo-meta');
+    const badgeIdx = slot.innerHTML.indexOf('plugin-demo-badge');
     const headerIdx = slot.innerHTML.indexOf('class="w-h"');
     const bodyIdx = slot.innerHTML.lastIndexOf('ac-mini-preview');
     t.assert(headerIdx !== -1 && badgeIdx > headerIdx && badgeIdx < bodyIdx,

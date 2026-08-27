@@ -146,7 +146,7 @@ function _openWeatherDemoDialog() {
 
 function _wireDemoBadge(slotEl) {
   if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-  var meta = slotEl.querySelector('[data-bind="ac-demo-meta"]');
+  var meta = slotEl.querySelector('[data-gp-action="demo-api-keys"]');
   if (!meta || typeof meta.addEventListener !== 'function') return;
   if (meta.style) meta.style.cursor = 'pointer';
   if (meta.setAttribute) {
@@ -209,7 +209,10 @@ function _renderHeader(isDemo) {
   // ac-demo-meta (the _wireDemoBadge handler below) — no separate
   // widget-actions badge that opens API-key config directly.
   var metaHtml = isDemo
-    ? '<span class="plugin-demo-badge" data-bind="ac-demo-meta"><span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>'
+    ? '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"'
+      + ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"'
+      + ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">'
+      + '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>'
     : '<span class="w-meta accent">LAPSE ENGINE</span>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {

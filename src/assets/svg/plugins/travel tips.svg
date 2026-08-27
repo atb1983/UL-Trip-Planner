@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Warm Glowing Lightbulb Glass Gradient -->
+    <radialGradient id="bulbGlassGrad" cx="50%" cy="38%" r="58%">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="35%" stop-color="#FDE047"/>
+      <stop offset="70%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#EAB308"/>
+    </radialGradient>
+
+    <!-- Glowing Filament Core Gradient -->
+    <linearGradient id="filamentGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <!-- Metal Screw Base Hardware Gradient -->
+    <linearGradient id="metalBaseGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="30%" stop-color="#94A3B8"/>
+      <stop offset="70%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Bottom Contact Terminal -->
+    <linearGradient id="contactGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ground Glow & Shadow -->
+  <ellipse cx="250" cy="465" rx="140" ry="14" fill="#0F172A" opacity="0.14"/>
+
+  <!-- ================= TOP ANTENNA ================= -->
+  <g id="top-antenna" transform="translate(250, 24)">
+    <line x1="0" y1="36" x2="0" y2="10" class="stroke-bold"/>
+    <circle cx="0" cy="2" r="9" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-0.5" r="2.5" fill="#FFFFFF"/>
+    <rect x="-7" y="28" width="14" height="8" rx="2.5" fill="url(#metalBaseGrad)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= LIGHTBULB MAIN GLASS CHASSIS ================= -->
+  <!-- Bulb Glass Contour (Spherical top tapering to screw base) -->
+  <path d="
+    M 175 320 
+    C 160 300, 100 240, 100 165 
+    C 100 82, 167 15, 250 15 
+    C 333 15, 400 82, 400 165 
+    C 400 240, 340 300, 325 320 
+    Z" 
+    fill="url(#bulbGlassGrad)" 
+    class="stroke-bold"/>
+
+  <!-- Specular Reflection Highlight along Glass Dome -->
+  <path d="M 140 100 A 120 120 0 0 1 250 45" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- Glowing Robot Filament Loops in Crown -->
+  <path d="M 195 125 Q 220 70 250 95 Q 280 70 305 125" fill="none" stroke="url(#filamentGlow)" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="220" cy="85" r="3.5" fill="#FFFFFF"/>
+  <circle cx="280" cy="85" r="3.5" fill="#FFFFFF"/>
+
+  <!-- Side Hardware Lugs / Glass Clips -->
+  <rect x="88" y="150" width="16" height="34" rx="4" fill="url(#metalBaseGrad)" class="stroke-bold"/>
+  <rect x="396" y="150" width="16" height="34" rx="4" fill="url(#metalBaseGrad)" class="stroke-bold"/>
+
+  <!-- ================= VISOR COCKPIT & ROBOT FACE ================= -->
+  <!-- Dark Visor Display Screen -->
+  <rect x="145" y="145" width="210" height="115" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 170 160 Q 250 148 330 160" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="195" cy="195" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="188" cy="186" r="7" fill="#FFFFFF"/>
+    <circle cx="202" cy="203" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="305" cy="195" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="298" cy="186" r="7" fill="#FFFFFF"/>
+    <circle cx="312" cy="203" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="165" cy="225" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="335" cy="225" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Visor Smile -->
+  <path d="M 235 222 Q 250 234 265 222" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Lower Circuit Detail / Filament Mounts -->
+  <line x1="210" y1="280" x2="210" y2="320" class="stroke-mid"/>
+  <line x1="290" y1="280" x2="290" y2="320" class="stroke-mid"/>
+  <circle cx="210" cy="280" r="4.5" fill="url(#metalBaseGrad)" class="stroke-thin"/>
+  <circle cx="290" cy="280" r="4.5" fill="url(#metalBaseGrad)" class="stroke-thin"/>
+
+  <!-- ================= SCREW BASE & TERMINAL FOOT ================= -->
+  <!-- Metal Collar Transition -->
+  <rect x="165" y="320" width="170" height="18" rx="6" fill="url(#metalBaseGrad)" class="stroke-bold"/>
+
+  <!-- Thread Ring 1 -->
+  <rect x="175" y="342" width="150" height="22" rx="10" fill="url(#metalBaseGrad)" class="stroke-bold"/>
+  <line x1="188" y1="353" x2="312" y2="353" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- Thread Ring 2 -->
+  <rect x="180" y="368" width="140" height="22" rx="10" fill="url(#metalBaseGrad)" class="stroke-bold"/>
+  <line x1="192" y1="379" x2="308" y2="379" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- Thread Ring 3 -->
+  <rect x="185" y="394" width="130" height="22" rx="10" fill="url(#metalBaseGrad)" class="stroke-bold"/>
+  <line x1="198" y1="405" x2="302" y2="405" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- Bottom Electrical Contact Point -->
+  <path d="M 200 420 H 300 C 300 445, 275 455, 250 455 C 225 455, 200 445, 200 420 Z" fill="url(#contactGrad)" class="stroke-bold"/>
+  <circle cx="250" cy="442" r="4" fill="url(#glowCyan)"/>
+</svg>

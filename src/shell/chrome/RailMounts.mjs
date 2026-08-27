@@ -679,7 +679,7 @@ function globalMountRail(container) {
     // alt="" + aria-hidden keep it out of the a11y tree.
     const _railIconHtml = (tab) => {
       if (tab.id === 'overview') {
-        return '<img class="rail-tab-ico-img" src="assets/dashboard - full robot.svg" alt="" aria-hidden="true" draggable="false">';
+        return '<img class="rail-tab-ico-img" src="assets/svg/dashboard - full robot.svg" alt="" aria-hidden="true" draggable="false">';
       }
       return '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>';
     };

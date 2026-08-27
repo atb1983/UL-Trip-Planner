@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Map Parchment / Digital Grid Panel Gradients -->
+    <!-- Left Panel (Folded Forward/Angled) -->
+    <linearGradient id="mapPanelLeft" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="60%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Center Panel (Main Recessed Face) -->
+    <linearGradient id="mapPanelCenter" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+
+    <!-- Right Panel (Folded Forward/Angled) -->
+    <linearGradient id="mapPanelRight" x1="100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="60%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Map Pin (Antenna/Waypoint) Ruby Gradient -->
+    <linearGradient id="pinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="50%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#BE123C"/>
+    </linearGradient>
+
+    <!-- Hardware & Hinges -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Gold Waypoint / Treasure Gradient -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .map-route   { stroke: #F43F5E; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 6 6; }
+    .contour     { stroke: #94A3B8; stroke-width: 2.5; stroke-linecap: round; fill: none; opacity: 0.6; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="455" rx="180" ry="16" fill="#0F172A" opacity="0.15"/>
+
+  <!-- ================= MAP PIN ANTENNA ================= -->
+  <g id="map-pin-antenna" transform="translate(250, 42)">
+    <line x1="0" y1="48" x2="0" y2="28" class="stroke-bold"/>
+    <!-- Teardrop Map Pin Head -->
+    <path d="M 0 0 C -14 0, -22 10, -22 22 C -22 36, 0 54, 0 54 C 0 54, 22 36, 22 22 C 22 10, 14 0, 0 0 Z" 
+          fill="url(#pinGrad)" 
+          class="stroke-mid"/>
+    <circle cx="0" cy="20" r="7" fill="#FFFFFF" class="stroke-thin"/>
+    <circle cx="0" cy="20" r="3" fill="url(#glowCyan)"/>
+  </g>
+
+  <!-- ================= MECHANICAL HARDWARE HINGES ================= -->
+  <!-- Top Fold Hinges -->
+  <rect x="168" y="76" width="16" height="24" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+  <rect x="316" y="76" width="16" height="24" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+
+  <!-- Bottom Fold Hinges -->
+  <rect x="168" y="398" width="16" height="24" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+  <rect x="316" y="398" width="16" height="24" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+
+  <!-- Side Ear Bolts -->
+  <rect x="42" y="235" width="18" height="42" rx="5" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="440" y="235" width="18" height="42" rx="5" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- ================= ACCORDION TRI-FOLD MAP BODY ================= -->
+  <!-- Left Panel -->
+  <polygon points="55,120 175,85 175,415 55,445" fill="url(#mapPanelLeft)" class="stroke-bold"/>
+
+  <!-- Right Panel -->
+  <polygon points="325,85 445,120 445,445 325,415" fill="url(#mapPanelRight)" class="stroke-bold"/>
+
+  <!-- Center Panel (Robot Core) -->
+  <polygon points="175,85 325,85 325,415 175,415" fill="url(#mapPanelCenter)" class="stroke-bold"/>
+
+  <!-- Top Specular Highlight Glare -->
+  <path d="M 68 128 L 175 97 L 325 97 L 432 128" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- ================= MAP CARTOGRAPHY & TERRAIN CONTOURS ================= -->
+  <!-- Left Panel Contours & Compass Rose -->
+  <path d="M 75 160 Q 115 150 155 180" class="contour"/>
+  <path d="M 75 190 Q 120 175 155 210" class="contour"/>
+  <g transform="translate(115, 335) rotate(15)">
+    <polygon points="0,-22 5,-5 22,0 5,5 0,22 -5,5 -22,0 -5,-5" fill="url(#goldGrad)" class="stroke-thin"/>
+    <circle cx="0" cy="0" r="3" fill="#0F172A"/>
+  </g>
+
+  <!-- Right Panel Contours & Destination 'X' -->
+  <path d="M 345 180 Q 385 150 425 160" class="contour"/>
+  <path d="M 345 210 Q 380 175 425 190" class="contour"/>
+  <!-- Target Waypoint X -->
+  <g transform="translate(385, 335)">
+    <line x1="-10" y1="-10" x2="10" y2="10" stroke="#F43F5E" stroke-width="5" stroke-linecap="round"/>
+    <line x1="10" y1="-10" x2="-10" y2="10" stroke="#F43F5E" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="0" cy="0" r="16" fill="none" stroke="#F43F5E" stroke-width="2" stroke-dasharray="3 3"/>
+  </g>
+
+  <!-- GPS Dotted Navigation Trail across Panels -->
+  <path d="M 115 335 Q 145 270 205 320 Q 250 350 295 320 Q 355 270 385 335" class="map-route"/>
+
+  <!-- ================= CENTRAL ROBOT VISOR & FACE ================= -->
+  <!-- Dark Visor Display Screen -->
+  <rect x="135" y="175" width="230" height="115" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 160 190 Q 250 178 340 190" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="192" cy="225" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="185" cy="216" r="7" fill="#FFFFFF"/>
+    <circle cx="199" cy="233" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="308" cy="225" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="301" cy="216" r="7" fill="#FFFFFF"/>
+    <circle cx="315" cy="233" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="162" cy="255" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="338" cy="255" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Smile Waveform -->
+  <path d="M 235 254 Q 250 268 265 254" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Bottom Coordinates Display / Grille -->
+  <rect x="205" y="375" width="90" height="22" rx="6" fill="#0F172A" class="stroke-thin"/>
+  <line x1="218" y1="386" x2="282" y2="386" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+</svg>

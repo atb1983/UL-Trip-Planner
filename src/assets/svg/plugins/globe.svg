@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Globe Ocean Blue Gradient -->
+    <radialGradient id="oceanGrad" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </radialGradient>
+
+    <!-- Globe Continents Earth Green Gradient -->
+    <linearGradient id="landGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#86EFAC"/>
+      <stop offset="50%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#16A34A"/>
+    </linearGradient>
+
+    <!-- Meridian Arc & Stand Brass/Gold Gradient -->
+    <linearGradient id="brassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="45%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- Mechanical Joints / Base Stand Hardware -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+
+    <!-- Clip Path for Landmasses inside Globe Sphere -->
+    <clipPath id="globeSphereClip">
+      <circle cx="250" cy="210" r="140"/>
+    </clipPath>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .graticule   { stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 4 6; opacity: 0.35; fill: none; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="462" rx="155" ry="14" fill="#0F172A" opacity="0.15"/>
+
+  <!-- ================= STAND BASE & STEM ================= -->
+  <!-- Base Pedestal Flange -->
+  <path d="M 155 450 C 155 430, 345 430, 345 450 Z" fill="url(#brassGrad)" class="stroke-bold"/>
+  <rect x="140" y="448" width="220" height="15" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- Vertical Base Pillar / Stem -->
+  <rect x="236" y="380" width="28" height="60" rx="4" fill="url(#brassGrad)" class="stroke-bold"/>
+  <circle cx="250" cy="385" r="16" fill="url(#metalJoint)" class="stroke-mid"/>
+
+  <!-- ================= SEMI-MERIDIAN ARM (C-RING) ================= -->
+  <!-- Back / Supporting Brass Meridian Ring -->
+  <path d="M 250 48 A 165 165 0 0 0 250 372" fill="none" stroke="url(#brassGrad)" stroke-width="20" stroke-linecap="round" class="stroke-bold"/>
+
+  <!-- Degree Tick Notches on Meridian Ring -->
+  <g stroke="#0F172A" stroke-width="2.5" stroke-linecap="round">
+    <line x1="98" y1="140" x2="110" y2="146"/>
+    <line x1="85" y1="210" x2="98" y2="210"/>
+    <line x1="98" y1="280" x2="110" y2="274"/>
+  </g>
+
+  <!-- ================= TOP ANTENNA & NORTH POLE PIN ================= -->
+  <!-- Polar Axis Pivot Hardware -->
+  <rect x="238" y="58" width="24" height="16" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+  <rect x="238" y="346" width="24" height="16" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+
+  <!-- Top Satellite Antenna Mast -->
+  <g id="top-antenna" transform="translate(250, 48)">
+    <line x1="0" y1="12" x2="0" y2="-18" class="stroke-bold"/>
+    <circle cx="0" cy="-24" r="8.5" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-26.5" r="2.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- ================= GLOBE BODY (ROBOT SPHERE CHASSIS) ================= -->
+  <!-- Main Blue Ocean Sphere -->
+  <circle cx="250" cy="210" r="140" fill="url(#oceanGrad)" class="stroke-bold"/>
+
+  <!-- Globe Contents (Masked inside Sphere) -->
+  <g clip-path="url(#globeSphereClip)">
+    <!-- Graticule Latitude / Longitude Grid Lines -->
+    <line x1="110" y1="210" x2="390" y2="210" class="graticule"/>
+    <ellipse cx="250" cy="140" rx="120" ry="25" class="graticule"/>
+    <ellipse cx="250" cy="280" rx="120" ry="25" class="graticule"/>
+    <ellipse cx="250" cy="210" rx="65" ry="140" class="graticule"/>
+
+    <!-- Stylized Continents / Islands -->
+    <!-- Northwest Continent (North America / Eurasia blend) -->
+    <path d="M 130 110 Q 170 85 225 100 Q 255 120 240 150 Q 210 160 170 145 Q 125 155 130 110 Z" fill="url(#landGrad)" class="stroke-thin"/>
+    <!-- Northeast Island Mass -->
+    <path d="M 285 95 Q 345 80 365 120 Q 340 145 305 130 Q 275 125 285 95 Z" fill="url(#landGrad)" class="stroke-thin"/>
+    <!-- Southwest Continent Mass -->
+    <path d="M 135 270 Q 185 260 195 300 Q 180 345 145 330 Q 120 305 135 270 Z" fill="url(#landGrad)" class="stroke-thin"/>
+    <!-- Southeast Continent (Oceania / Australia blend) -->
+    <path d="M 305 280 Q 365 270 375 310 Q 350 345 315 335 Q 290 310 305 280 Z" fill="url(#landGrad)" class="stroke-thin"/>
+
+    <!-- Specular Globe Gloss Arc -->
+    <path d="M 145 130 A 120 120 0 0 1 275 92" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.6"/>
+  </g>
+
+  <!-- Re-stroked Outer Border for Clean Silhouette -->
+  <circle cx="250" cy="210" r="140" fill="none" class="stroke-bold"/>
+
+  <!-- Side Hardware Lugs / Orbit Pivot Screws -->
+  <rect x="100" y="195" width="14" height="30" rx="4" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="386" y="195" width="14" height="30" rx="4" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- ================= VISOR COCKPIT & ROBOT FACE ================= -->
+  <!-- Dark Visor Display Screen (Equatorial Module) -->
+  <rect x="150" y="155" width="200" height="110" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 175 170 Q 250 158 325 170" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="198" cy="205" rx="17" ry="21" fill="url(#glowCyan)"/>
+    <circle cx="191" cy="196" r="6.5" fill="#FFFFFF"/>
+    <circle cx="205" cy="213" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="302" cy="205" rx="17" ry="21" fill="url(#glowCyan)"/>
+    <circle cx="295" cy="196" r="6.5" fill="#FFFFFF"/>
+    <circle cx="309" cy="213" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="170" cy="235" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="330" cy="235" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Visor Smile -->
+  <path d="M 238 232 Q 250 244 262 232" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

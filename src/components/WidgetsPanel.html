@@ -324,6 +324,8 @@
     border-radius: var(--radius-sm, 8px);
     font-size: 11px;
     font-weight: 600;
+    font-family: inherit;
+    line-height: 1;
     cursor: pointer;
     font-family: inherit;
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
@@ -518,6 +520,7 @@
     font-size: 10px;
     color: var(--text-tertiary, #64748b);
     margin-left: 4px;
+    align-self: center;
   }
 
   /* Section header above a chip-row filter (categories/plugins + surface
@@ -544,11 +547,7 @@
     flex: 0 0 auto;
   }
   .wg-filter-label::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    margin-left: 6px;
-    background: var(--border-mockup, rgba(255, 255, 255, 0.08));
+    content: none;
   }
 
   /* ── Surface scope chips (All / On Dashboard / In Active Trip / Hidden) ── */
@@ -843,6 +842,7 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    align-self: center;
   }
 
   /* Table column widths (extracted from inline styles) */
