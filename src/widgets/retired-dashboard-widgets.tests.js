@@ -222,6 +222,28 @@ present(renderer, 'wg-pro-badge', 'widget-renderer renders Pro badge');
 present(renderer, 'wg-card--locked', 'widget-renderer renders locked card state');
 present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconciles the Widgets rail badge on render');
 
+// User request: the 👁 inspect/preview button is redundant with the card
+// tap (the whole card opens the preview) — removed from grid cards, its
+// CSS, and its event bindings.
+absent(renderer, 'wg-inspect-btn', 'widget-renderer');
+absent(renderer, 'data-inspect', 'widget-renderer');
+absent(widgetsPanelSource, 'wg-inspect-btn', 'WidgetsPanel');
+absent(widgetsPanelSource, 'data-inspect', 'WidgetsPanel');
+// Table view: every meaningful column sorts (Dash/Trip by visibility
+// state) and the grouped headers span the full row width via an inner
+// flex wrapper instead of collapsing into one column.
+present(renderer, 'data-sort="dash"', 'widget-renderer table Dash column is sortable');
+present(renderer, 'data-sort="trip"', 'widget-renderer table Trip column is sortable');
+present(renderer, "_sortWidgets(filtered, sortField, sortDir, visState)", 'widget-renderer passes visibility state into table sorting');
+present(renderer, 'wg-group-head-inner', 'widget-renderer table group head uses the full-width inner wrapper');
+present(persistence, "_surfaceSortRank(a, field, visState)", 'widget-persistence sorts Dash/Trip columns by surface visibility');
+// Preview dialog localization: the size toggle, hints, and full-view
+// errors route through _s (were hardcoded English).
+present(widgetsPanelSource, "_s('widget.gallery.size.compact'", 'WidgetsPanel preview size buttons are localized');
+present(widgetsPanelSource, "_s('widget.gallery.pv.hintMini'", 'WidgetsPanel preview mini hint is localized');
+present(widgetsPanelSource, "_s('widget.gallery.pv.hintFull'", 'WidgetsPanel preview full hint is localized');
+present(widgetsPanelSource, "_s('widget.gallery.pv.fullFailed'", 'WidgetsPanel full-widget render error is localized');
+
 // Runtime regression: the full renderer HIDES widgets whose owning plugin
 // is disabled (Map disabled → Saved Routes card is absent). Load the real
 // catalogue source into the same VM before loading the renderer so this
