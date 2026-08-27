@@ -677,9 +677,39 @@ function globalMountRail(container) {
     // instead of the emoji; every other tab keeps its emoji glyph. The img
     // is purely decorative (the button already carries aria-label), so
     // alt="" + aria-hidden keep it out of the a11y tree.
+    // Sidebar (rail) tab icons — plugin-backed tabs render the matching brand
+    // SVG (filename matches the plugin's human-readable name); tabs without a
+    // matching SVG keep their emoji. Spaces in filenames are percent-encoded.
+    const _railIconSvg = {
+      overview: 'assets/svg/plugins/dashboard.svg',
+      preferences: 'assets/svg/preferences.svg',
+      active: 'assets/svg/rocket.svg',
+      gear: 'assets/svg/plugins/gear closet.svg',
+      'gear-checklist': 'assets/svg/plugins/gear closet.svg',
+      'gear-optimizer': 'assets/svg/plugins/gear optimizer.svg',
+      celestial: 'assets/svg/plugins/celestial outlook.svg',
+      lunar: 'assets/svg/plugins/lunar phase.svg',
+      stats: 'assets/svg/plugins/stats.svg',
+      achievements: 'assets/svg/plugins/achivements.svg',
+      discovery: 'assets/svg/plugins/discovery.svg',
+      crew: 'assets/svg/plugins/adventure crew.svg',
+      favourites: 'assets/svg/plugins/favourites.svg',
+      'saved-routes': 'assets/svg/plugins/routes.svg',
+      skytime: 'assets/svg/plugins/skyline.svg',
+      journal: 'assets/svg/plugins/journal.svg',
+      pitch: 'assets/svg/plugins/pitch guide.svg',
+      'trip-history': 'assets/svg/plugins/history.svg',
+      'trip-designer': 'assets/svg/plugins/globe.svg',
+      briefing: 'assets/svg/plugins/briefing.svg',
+      widgets: 'assets/svg/plugins/widget.svg',
+      summary: 'assets/svg/plugins/summary.svg',
+      tips: 'assets/svg/rocket.svg',
+      trips: 'assets/svg/plugins/trips.svg'
+    };
     const _railIconHtml = (tab) => {
-      if (tab.id === 'overview') {
-        return '<img class="rail-tab-ico-img" src="assets/svg/dashboard - full robot.svg" alt="" aria-hidden="true" draggable="false">';
+      const svg = _railIconSvg[tab.id];
+      if (svg) {
+        return '<img class="rail-tab-ico-img" src="' + svg.replace(/ /g, '%20') + '" alt="" aria-hidden="true" draggable="false">';
       }
       return '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>';
     };

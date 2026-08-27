@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Green Chassis Gradient for Puzzle Piece -->
+    <linearGradient id="puzzleGreenChassis" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#86EFAC"/>
+      <stop offset="45%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+
+    <!-- Metal Bolt Hardware -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Screen Dark Navy -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= JIGSAW PUZZLE ROBOT PIECE ================= -->
+  <!-- Center Top Antenna (Integrated on Top Tab) -->
+  <g id="antenna" transform="translate(250, 45)">
+    <line x1="0" y1="35" x2="0" y2="0" class="stroke-bold"/>
+    <circle cx="0" cy="-6" r="12" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-3" cy="-9" r="3" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Side Ear Bolts -->
+  <rect x="70" y="225" width="20" height="50" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="410" y="225" width="20" height="50" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- Main Green Jigsaw Piece Body (Top tab, Right tab, Bottom hole, Left hole) -->
+  <path d="
+    M 120 120 
+    H 215 
+    C 205 85, 295 85, 285 120 
+    H 380 
+    V 215 
+    C 415 205, 415 295, 380 285 
+    V 380 
+    H 285 
+    C 295 345, 205 345, 215 380 
+    H 120 
+    V 285 
+    C 155 295, 155 205, 120 215 
+    Z" 
+    fill="url(#puzzleGreenChassis)" 
+    class="stroke-bold"/>
+
+  <!-- Top Specular Highlight on Puzzle Tab -->
+  <path d="M 140 135 H 205 C 215 105, 285 105, 295 135 H 360" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- ================= ROBOT VISOR & FACE ================= -->
+  <!-- Visor Screen -->
+  <rect x="150" y="170" width="200" height="120" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 175 188 Q 250 175 325 188" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Eyes -->
+  <g id="eyes">
+    <!-- Left Eye -->
+    <ellipse cx="200" cy="225" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="193" cy="216" r="7" fill="#FFFFFF"/>
+    <circle cx="207" cy="233" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye -->
+    <ellipse cx="300" cy="225" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="293" cy="216" r="7" fill="#FFFFFF"/>
+    <circle cx="307" cy="233" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="165" cy="255" rx="11" ry="6" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="335" cy="255" rx="11" ry="6" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Visor Smile -->
+  <path d="M 235 256 Q 250 268 265 256" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Lower Mechanical Connection Status / Rivets -->
+  <circle cx="160" cy="335" r="5" fill="url(#metalJoint)" class="stroke-thin"/>
+  <circle cx="340" cy="335" r="5" fill="url(#metalJoint)" class="stroke-thin"/>
+  <line x1="230" y1="325" x2="270" y2="325" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.7"/>
+</svg>

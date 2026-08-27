@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Radiant Golden Sun Gradient -->
+    <radialGradient id="sunSphereGrad" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="30%" stop-color="#FDE047"/>
+      <stop offset="65%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </radialGradient>
+
+    <!-- Fluffy Cloud Chassis Gradient -->
+    <linearGradient id="cloudBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Solar Rays Gold Gradient -->
+    <linearGradient id="sunRayGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="60%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+
+    <!-- Hardware / Mechanical Joint Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="460" rx="165" ry="15" fill="#0F172A" opacity="0.14"/>
+
+  <!-- ================= RADIANT SUN (TOP-RIGHT EMITTER) ================= -->
+  <!-- Mechanical Solar Rays -->
+  <g id="solar-rays" transform="translate(325, 140)">
+    <!-- North -->
+    <path d="M 0 -85 L 0 -105" stroke="url(#sunRayGrad)" stroke-width="8" stroke-linecap="round" class="stroke-bold"/>
+    <circle cx="0" cy="-105" r="4" fill="#FFFFFF"/>
+    <!-- North-East -->
+    <path d="M 60 -60 L 76 -76" stroke="url(#sunRayGrad)" stroke-width="8" stroke-linecap="round" class="stroke-bold"/>
+    <circle cx="76" cy="-76" r="4" fill="#FFFFFF"/>
+    <!-- East -->
+    <path d="M 85 0 L 105 0" stroke="url(#sunRayGrad)" stroke-width="8" stroke-linecap="round" class="stroke-bold"/>
+    <circle cx="105" cy="0" r="4" fill="#FFFFFF"/>
+    <!-- North-West -->
+    <path d="M -60 -60 L -76 -76" stroke="url(#sunRayGrad)" stroke-width="8" stroke-linecap="round" class="stroke-bold"/>
+    <circle cx="-76" cy="-76" r="4" fill="#FFFFFF"/>
+    <!-- South-East -->
+    <path d="M 60 60 L 76 76" stroke="url(#sunRayGrad)" stroke-width="8" stroke-linecap="round" class="stroke-bold"/>
+    <circle cx="76" cy="76" r="4" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Golden Sun Core Sphere -->
+  <circle cx="325" cy="140" r="82" fill="url(#sunSphereGrad)" class="stroke-bold"/>
+  
+  <!-- Sun Surface Highlight Curve -->
+  <path d="M 285 92 A 65 65 0 0 1 375 105" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- ================= TOP SATELLITE ANTENNA ================= -->
+  <g id="top-antenna" transform="translate(230, 95)">
+    <line x1="0" y1="36" x2="0" y2="6" class="stroke-bold"/>
+    <circle cx="0" cy="-2" r="9" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-4.5" r="2.5" fill="#FFFFFF"/>
+    <rect x="-7" y="26" width="14" height="8" rx="2.5" fill="url(#metalJoint)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= FOREGROUND CLOUD ROBOT CHASSIS ================= -->
+  <!-- Side Mechanical Lug Ears -->
+  <rect x="52" y="275" width="20" height="42" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="428" y="275" width="20" height="42" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- Cloud Robot Body Shell -->
+  <path d="
+    M 125 390 
+    H 375 
+    C 415 390, 440 355, 435 315 
+    C 430 270, 395 245, 360 250 
+    C 345 200, 290 165, 235 175 
+    C 180 185, 145 225, 140 270 
+    C 105 270, 65 295, 68 340 
+    C 70 375, 95 390, 125 390 
+    Z" 
+    fill="url(#cloudBodyGrad)" 
+    class="stroke-bold"/>
+
+  <!-- Specular Reflection Highlight Arcs along Cloud Lobes -->
+  <path d="M 160 240 C 180 200, 240 190, 275 205" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.75"/>
+  <path d="M 88 325 C 88 300, 115 285, 135 285" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- Base Support Studs / Feet -->
+  <rect x="145" y="390" width="50" height="22" rx="8" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="305" y="390" width="50" height="22" rx="8" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- ================= VISOR COCKPIT & ROBOT FACE ================= -->
+  <!-- Dark Visor Display Screen -->
+  <rect x="145" y="225" width="210" height="115" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 170 240 Q 250 228 330 240" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="195" cy="275" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="188" cy="266" r="7" fill="#FFFFFF"/>
+    <circle cx="202" cy="283" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="305" cy="275" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="298" cy="266" r="7" fill="#FFFFFF"/>
+    <circle cx="312" cy="283" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="165" cy="305" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="335" cy="305" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Visor Smile -->
+  <path d="M 235 302 Q 250 314 265 302" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- ================= LOWER HULL: CONDENSATION & SUN POWER METER ================= -->
+  <rect x="180" y="352" width="140" height="24" rx="7" fill="#0F172A" class="stroke-thin"/>
+  <!-- Status Indicator Dots -->
+  <circle cx="205" cy="364" r="4.5" fill="url(#sunSphereGrad)"/>
+  <circle cx="235" cy="364" r="4.5" fill="url(#glowCyan)"/>
+  <circle cx="265" cy="364" r="4.5" fill="url(#glowCyan)"/>
+  <circle cx="295" cy="364" r="4.5" fill="url(#glowCyan)"/>
+</svg>

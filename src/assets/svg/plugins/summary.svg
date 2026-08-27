@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Clipboard Board Wooden / Technical Composite Gradient -->
+    <linearGradient id="boardBacking" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="45%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <!-- Summary Report Document Sheet Gradient -->
+    <linearGradient id="sheetBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+
+    <!-- Top Metal Heavy Clamp Gradient -->
+    <linearGradient id="clipMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="35%" stop-color="#CBD5E1"/>
+      <stop offset="70%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+
+    <!-- Hardware / Mechanical Joint Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Dark Visor Display Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Status Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Verification Checkmark Green Gradient -->
+    <linearGradient id="checkGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#86EFAC"/>
+      <stop offset="50%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .summary-line { stroke: #94A3B8; stroke-linecap: round; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="460" rx="170" ry="15" fill="#0F172A" opacity="0.14"/>
+
+  <!-- ================= TOP ANTENNA ================= -->
+  <g id="top-antenna" transform="translate(250, 42)">
+    <line x1="0" y1="36" x2="0" y2="8" class="stroke-bold"/>
+    <circle cx="0" cy="0" r="9" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-2.5" r="2.5" fill="#FFFFFF"/>
+    <rect x="-7" y="24" width="14" height="8" rx="2.5" fill="url(#metalJoint)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= CLIPBOARD BACKING & DOCUMENT CHASSIS ================= -->
+  <!-- Hard Clipboard Backing Shell -->
+  <rect x="75" y="80" width="350" height="365" rx="34" fill="url(#boardBacking)" class="stroke-bold"/>
+
+  <!-- Side Hardware Lugs / Modular Clips -->
+  <rect x="58" y="225" width="18" height="36" rx="4" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="424" y="225" width="18" height="36" rx="4" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- Front Summary Report Page (Robot Body/Face Surface) -->
+  <path d="
+    M 105 105 
+    H 395 
+    V 400 
+    C 395 412, 385 422, 372 422 
+    H 128 
+    C 115 422, 105 412, 105 400 
+    Z" 
+    fill="url(#sheetBody)" 
+    class="stroke-bold"/>
+
+  <!-- Page Sheet Specular Highlight -->
+  <path d="M 125 120 H 375" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- Stand Studs / Feet -->
+  <rect x="135" y="440" width="48" height="15" rx="5" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="317" y="440" width="48" height="15" rx="5" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- ================= TOP CLIP APPARATUS ================= -->
+  <!-- Metal Clamp Plate -->
+  <path d="M 180 80 L 195 55 H 305 L 320 80 Z" fill="url(#clipMetal)" class="stroke-bold"/>
+  <!-- Clamp Spring / Hanging Loop -->
+  <ellipse cx="250" cy="55" rx="24" ry="10" fill="url(#metalJoint)" class="stroke-mid"/>
+  <circle cx="250" cy="55" r="5" fill="#0F172A"/>
+  <!-- Front Clamp Fastener Bar -->
+  <rect x="170" y="78" width="160" height="24" rx="8" fill="url(#clipMetal)" class="stroke-bold"/>
+  <circle cx="195" cy="90" r="4" fill="#0F172A"/>
+  <circle cx="305" cy="90" r="4" fill="#0F172A"/>
+
+  <!-- ================= VISOR COCKPIT & ROBOT FACE ================= -->
+  <!-- Dark Visor Display Screen -->
+  <rect x="140" y="140" width="220" height="115" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 165 155 Q 250 143 335 155" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="192" cy="190" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="185" cy="181" r="7" fill="#FFFFFF"/>
+    <circle cx="199" cy="198" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="308" cy="190" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="301" cy="181" r="7" fill="#FFFFFF"/>
+    <circle cx="315" cy="198" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="162" cy="220" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="338" cy="220" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Summary Smile -->
+  <path d="M 235 218 Q 250 230 265 218" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- ================= SUMMARY BULLET POINTS & EXECUTIVE KEY TAKEAWAYS ================= -->
+  <!-- Row 1: Checked Summary Point -->
+  <g id="summary-row-1" transform="translate(135, 280)">
+    <circle cx="14" cy="10" r="12" fill="url(#checkGreen)" class="stroke-mid"/>
+    <path d="M 8 10 L 12 14 L 20 6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="38" y1="10" x2="215" y2="10" stroke-width="6" class="summary-line stroke-mid"/>
+  </g>
+
+  <!-- Row 2: In-Progress / Key Metric Point -->
+  <g id="summary-row-2" transform="translate(135, 320)">
+    <circle cx="14" cy="10" r="12" fill="url(#glowCyan)" class="stroke-mid"/>
+    <path d="M 9 10 H 19" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="38" y1="10" x2="185" y2="10" stroke-width="6" class="summary-line stroke-mid"/>
+  </g>
+
+  <!-- Row 3: Concluding Takeaway Point -->
+  <g id="summary-row-3" transform="translate(135, 360)">
+    <circle cx="14" cy="10" r="12" fill="url(#checkGreen)" class="stroke-mid"/>
+    <path d="M 8 10 L 12 14 L 20 6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="38" y1="10" x2="200" y2="10" stroke-width="6" class="summary-line stroke-mid"/>
+  </g>
+
+  <!-- Bottom Page Footnote Rule -->
+  <line x1="170" y1="402" x2="330" y2="402" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6"/>
+</svg>

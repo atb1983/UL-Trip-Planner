@@ -18,7 +18,9 @@ delete class="prof-section prof-section--extensions"
 - Alpine Conditions & Summit Lapse Rate, timeline , On-Trail Water Radar widgets shouldn´t not be allowed to be shown on the dashboard
 
 
-- 
 
+- Waypoint Fast Check-In widget shouldn´t be shown in the dashboard it is a active trip only widget
+
+- inspiration widget mini version only say <loading class=""></loading>
 
 

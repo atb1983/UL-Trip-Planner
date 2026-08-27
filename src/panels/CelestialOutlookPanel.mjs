@@ -662,7 +662,7 @@ function _celestialPanelBuildBodyHtml(props) {
   // because the mini-stats row right below already shows the same three
   // figures (Events / Days to next / Showers) — the text sub was a repeat.
   html += '<div class="panel-condensed-header">'
-    + '<div class="panel-condensed-emoji">🔭</div>'
+    + '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('celestial', '🔭') : '🔭') + '</div>'
     + '<div class="panel-condensed-title">' + S.t('panel.celestial.title', 'Celestial Outlook') + '</div>'
     + '</div>';
 

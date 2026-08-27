@@ -741,6 +741,15 @@
     flex-shrink: 0;
   }
 
+  /* Plugin-icon SVGs (user request 2026-08): render the matched brand SVG
+     inside the existing icon containers. Emoji icons fall through unchanged. */
+  .wg-ico-img { display: block; object-fit: contain; }
+  .gs-ico img.wg-ico-img { width: 18px; height: 18px; }
+  .wg-card-icon img.wg-ico-img { width: 26px; height: 26px; }
+  .wg-cat-chip-ico img.wg-ico-img { width: 15px; height: 15px; }
+  .wg-group-ico img.wg-ico-img { width: 18px; height: 18px; }
+  .wg-td-icon img.wg-ico-img { width: 20px; height: 20px; }
+
   .gs-label {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;

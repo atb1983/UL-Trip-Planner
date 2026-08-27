@@ -260,7 +260,7 @@ var WIDGET_PANEL_ID = 'widgets';
       '<div class="panel-condensed">' +
         '<div class="wg-hero-banner">' +
           '<div class="panel-condensed-header">' +
-            '<div class="panel-condensed-emoji">🧩</div>' +
+            '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('widgets', '🧩') : '🧩') + '</div>' +
             '<div class="panel-condensed-header-body">' +
               '<div class="panel-condensed-title">Widget Gallery</div>' +
               '<div class="panel-condensed-sub">🟢 ' + activeCount + ' active · ' + totalCount + ' total widgets</div>' +

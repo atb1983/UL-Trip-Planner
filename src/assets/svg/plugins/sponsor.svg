@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Brilliant Diamond Facet Bright Gradient -->
+    <linearGradient id="facetLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#F0F9FF"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+
+    <!-- Diamond Table / Mid-Tone Facet Gradient -->
+    <linearGradient id="facetMid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="60%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+
+    <!-- Pavilion / Deep Refraction Blue Gradient -->
+    <linearGradient id="facetDeep" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+
+    <!-- Hardware / Mechanical Joint Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Brilliant Sparkle Star Gold Gradient -->
+    <linearGradient id="sparkleGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="460" rx="145" ry="14" fill="#0F172A" opacity="0.14"/>
+
+  <!-- ================= GLINT & SPARKLE STARS ================= -->
+  <!-- Top-Left Big Sparkle -->
+  <g transform="translate(95, 85)">
+    <path d="M0 -18 C0 -4 4 0 18 0 C4 0 0 4 0 18 C0 4 -4 0 -18 0 C-4 0 0 -4 0 -18 Z" fill="url(#sparkleGold)" class="stroke-thin"/>
+    <circle cx="0" cy="0" r="3" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Right Accent Sparkle -->
+  <g transform="translate(420, 155)">
+    <path d="M0 -12 C0 -3 3 0 12 0 C3 0 0 3 0 12 C0 3 -3 0 -12 0 C-3 0 0 -3 0 -12 Z" fill="url(#glowCyan)" class="stroke-thin"/>
+    <circle cx="0" cy="0" r="2" fill="#FFFFFF"/>
+  </g>
+
+  <!-- ================= TOP ANTENNA ================= -->
+  <g id="top-antenna" transform="translate(250, 40)">
+    <line x1="0" y1="36" x2="0" y2="10" class="stroke-bold"/>
+    <circle cx="0" cy="2" r="9" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-0.5" r="2.5" fill="#FFFFFF"/>
+    <rect x="-7" y="28" width="14" height="8" rx="2.5" fill="url(#metalJoint)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= DIAMOND GEM ROBOT CHASSIS ================= -->
+  <!-- Side Prongs / Setting Hardware (Ear Modules) -->
+  <rect x="52" y="165" width="20" height="42" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+  <circle cx="62" cy="186" r="4" fill="url(#glowCyan)"/>
+
+  <rect x="428" y="165" width="20" height="42" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+  <circle cx="438" cy="186" r="4" fill="url(#glowCyan)"/>
+
+  <!-- Pavilion / Lower Triangular Facets (Bottom Cone) -->
+  <!-- Left Lower Pavilion Facet -->
+  <polygon points="68,185 250,440 160,185" fill="url(#facetDeep)" class="stroke-bold"/>
+  <!-- Right Lower Pavilion Facet -->
+  <polygon points="432,185 250,440 340,185" fill="url(#facetDeep)" class="stroke-bold"/>
+  <!-- Center Lower Pavilion Facet -->
+  <polygon points="160,185 250,440 340,185" fill="url(#facetMid)" class="stroke-bold"/>
+
+  <!-- Crown / Upper Facets (Top Trapezoid Row) -->
+  <!-- Crown Left Kite Facet -->
+  <polygon points="135,80 68,185 160,185" fill="url(#facetMid)" class="stroke-bold"/>
+  <!-- Crown Right Kite Facet -->
+  <polygon points="365,80 432,185 340,185" fill="url(#facetMid)" class="stroke-bold"/>
+  <!-- Crown Center Table Facet (Main Brow) -->
+  <polygon points="135,80 365,80 340,185 160,185" fill="url(#facetLight)" class="stroke-bold"/>
+
+  <!-- Outer Brilliant Cut Silhouette Reinforcement -->
+  <polygon points="135,80 365,80 432,185 250,440 68,185" fill="none" class="stroke-bold"/>
+
+  <!-- Table Edge Specular Gloss Highlight -->
+  <path d="M 148 92 H 352" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.8"/>
+  <path d="M 85 180 L 145 95" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- Base Culet / Setting Pivot Stud (Footing) -->
+  <path d="M 235 440 H 265 L 255 455 H 245 Z" fill="url(#metalJoint)" class="stroke-mid"/>
+
+  <!-- ================= VISOR COCKPIT & ROBOT FACE ================= -->
+  <!-- Dark Visor Display Screen -->
+  <rect x="145" y="195" width="210" height="115" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 170 210 Q 250 198 330 210" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="195" cy="245" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="188" cy="236" r="7" fill="#FFFFFF"/>
+    <circle cx="202" cy="253" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="305" cy="245" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="298" cy="236" r="7" fill="#FFFFFF"/>
+    <circle cx="312" cy="253" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="165" cy="275" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="335" cy="275" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Visor Smile -->
+  <path d="M 235 272 Q 250 284 265 272" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- ================= LOWER PAVILION REFRACTION METER ================= -->
+  <!-- Carat / Brilliance Status Light Panel -->
+  <rect x="210" y="340" width="80" height="24" rx="7" fill="#0F172A" class="stroke-thin"/>
+  <circle cx="225" cy="352" r="4" fill="url(#glowCyan)"/>
+  <circle cx="250" cy="352" r="4" fill="url(#glowCyan)"/>
+  <circle cx="275" cy="352" r="4" fill="url(#sparkleGold)"/>
+</svg>

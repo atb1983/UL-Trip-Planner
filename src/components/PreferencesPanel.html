@@ -739,6 +739,13 @@
    * plugin's own icon for plugins that don't surface in the rail.
    */
   function resolvePrefPluginIcon(p) {
+    var pid = p && p.id;
+    var wmap = (typeof window !== 'undefined' && window.__WIDGET_PLUGIN_SVG) || null;
+    var pmap = (typeof window !== 'undefined' && window.__PANEL_ICON_SVG) || null;
+    var svg = (pid && wmap && wmap[pid]) || (pid && pmap && pmap[pid]) || null;
+    if (svg) {
+      return '<img class="pref-plugin-icon-img" src="' + svg.replace(/ /g, '%20') + '" alt="" aria-hidden="true" draggable="false">';
+    }
     var iconMap = (typeof window !== 'undefined' && window._ICON_FOR_TAB) || {};
     var sidebar = (p && p.surfaces && p.surfaces.sidebar) || [];
     for (var i = 0; i < sidebar.length; i++) {
@@ -2245,21 +2252,38 @@
 
     // Resolve the real app icon for a surface item based on its type and content.
     function _resolveItemIcon(it, type) {
+      // Brand-SVG helper (user request 2026-08): matched plugins render the
+      // SVG, otherwise fall back to the canonical emoji for that surface.
+      function _svgFor(pid) {
+        if (!pid) return null;
+        var wmap = (typeof window.__WIDGET_PLUGIN_SVG !== 'undefined') ? window.__WIDGET_PLUGIN_SVG : null;
+        var pmap = (typeof window.__PANEL_ICON_SVG !== 'undefined') ? window.__PANEL_ICON_SVG : null;
+        var s = (wmap && wmap[pid]) || (pmap && pmap[pid]) || null;
+        return s ? '<img class="pref-plugin-icon-img" src="' + s.replace(/ /g, '%20') + '" alt="" aria-hidden="true" draggable="false">' : null;
+      }
       // Widgets: look up from the widget catalogue by slot id.
       if (type === 'widget' && it.slot) {
         var wc = (typeof window.__WIDGETS_CATALOGUE !== 'undefined') ? window.__WIDGETS_CATALOGUE : [];
         for (var wi = 0; wi < wc.length; wi++) {
-          if (wc[wi].id === it.slot && wc[wi].icon) return wc[wi].icon;
+          if (wc[wi].id === it.slot) {
+            var wSvg = _svgFor(wc[wi].pluginId);
+            if (wSvg) return wSvg;
+            if (wc[wi].icon) return wc[wi].icon;
+          }
         }
       }
       // Sidebar, active-trip, inspector: look up from the rail tab icon map.
       if ((type === 'sidebar' || type === 'active' || type === 'inspector') && (it.tab || it.panel || it.panelId)) {
         var key = it.tab || it.panel || it.panelId;
+        var sSvg = _svgFor(key);
+        if (sSvg) return sSvg;
         var iconMap = (typeof window._ICON_FOR_TAB !== 'undefined') ? window._ICON_FOR_TAB : {};
         if (iconMap[key]) return iconMap[key];
       }
       // Badges: use the app's plugin-level icon map.
       if (type === 'badge') {
+        var bSvg = _svgFor(it.id);
+        if (bSvg) return bSvg;
         var plIcons = (typeof window.__WIDGET_PLUGIN_ICONS !== 'undefined') ? window.__WIDGET_PLUGIN_ICONS : {};
         if (plIcons[it.id]) return plIcons[it.id];
       }
@@ -4147,6 +4171,8 @@
         }
         .pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; flex: 1 1 auto; }
         .pref-tile-icon { font-size: 17px; padding: 4px 7px; background: linear-gradient(135deg, rgba(6, 182, 212, 0.18), rgba(139, 92, 246, 0.15)); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 8px; flex-shrink: 0; line-height: 1; box-shadow: 0 2px 8px rgba(6, 182, 212, 0.15); }
+        .pref-tile-icon img, .pref-plugin-table-ico img { width: 18px; height: 18px; object-fit: contain; display: block; }
+        .pref-surface-item-icon img { width: 12px; height: 12px; object-fit: contain; vertical-align: middle; }
         .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
         .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .pref-tile-name { font-family: 'Sora', sans-serif; font-size: 12.5px; font-weight: 800; color: var(--text-primary, #f8fafc); }
