@@ -556,7 +556,7 @@
   // Build functions
   // ═════════════════════════════════════════════════════════════════════
 
-  function _buildHero(places) {
+  function _buildHero(places, actionsHtml) {
     var total = places.length;
     var minDist = null;
     for (var i = 0; i < places.length; i++) {
@@ -568,7 +568,7 @@
     var hasHome = home.lat != null && home.lon != null;
     var distText = minDist != null ? (minDist + ' km') : '—';
 
-    return '<div class="fav-v2-hero">' +
+    return '<div class="fav-v2-hero panel-hero-tinted panel-hero-tint--pink">' +
       '<div class="fav-v2-hero-ico" aria-hidden="true">⭐</div>' +
       '<div class="fav-v2-hero-body">' +
         '<div class="fav-v2-hero-title">' + S.t('panel.favourites.title', 'Your Favourite Locations') + '</div>' +
@@ -582,6 +582,7 @@
         '<div class="fav-v2-hero-home-label">' + S.t('panel.favourites.homeBase', 'Home Base') + '</div>' +
         '<b class="fav-v2-hero-home-val">' + _esc(hasHome ? home.name : S.t('panel.favourites.setHome', 'Set home →')) + '</b>' +
       '</div>' +
+      (actionsHtml || '') +
     '</div>';
   }
 
@@ -793,7 +794,7 @@
     }
     var distText = minDist != null ? (minDist + ' km') : '—';
 
-    var html = '<div class="panel-condensed">' +
+    var html = '<div class="panel-condensed panel-hero-tint--pink">' +
       '<div class="panel-condensed-header">' +
         '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('favourites', '⭐') : '⭐') + '</div>' +
 '<div class="panel-condensed-title">' + S.t('panel.favourites.condensedTitle', 'Saved Favourites') + '</div>' +
@@ -863,8 +864,7 @@
     if (!hasHome) {
       return '<div class="fav-v2-full fav-v2-full-empty">' +
         '<div class="fav-v2-header">' +
-          _buildHero(places) +
-          headerActionsHtml +
+          _buildHero(places, headerActionsHtml) +
         '</div>' +
         '<div class="panel-empty" id="fav-empty-state">' +
           '<div class="panel-empty-ico">🏠</div>' +
@@ -877,8 +877,7 @@
     if (total === 0) {
       return '<div class="fav-v2-full fav-v2-full-empty">' +
         '<div class="fav-v2-header">' +
-          _buildHero(places) +
-          headerActionsHtml +
+          _buildHero(places, headerActionsHtml) +
         '</div>' +
         _buildEmptyState() +
       '</div>';
@@ -887,8 +886,7 @@
     var html = '<div class="fav-v2-full">' +
       // ── Header: hero banner + add location + view toggle ──────────────
       '<div class="fav-v2-header">' +
-        _buildHero(places) +
-        headerActionsHtml +
+        _buildHero(places, headerActionsHtml) +
       '</div>' +
 
       // ── Toolbar (select-all + search) — sort moves to overflow ⋯ menu ─

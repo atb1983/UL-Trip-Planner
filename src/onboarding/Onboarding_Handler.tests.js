@@ -203,20 +203,22 @@ async function runTests() {
     t.assert(!env.storage['user_location_coords'], 'existing legacy location → canonical keys NOT written');
   });
 
-  // USER REQUEST: a developer account ALWAYS sees the welcome dialog,
-  // regardless of the completion/preferences gates — devs re-run the full
-  // onboarding flow on every boot to exercise it.
-  await tester.group('handleFirstRun — developer account always shows welcome (overrides all gates)', async (t) => {
-    // Dev + server flag present (would normally skip) → still shows.
+  // USER REQUEST: developer accounts are NO LONGER force-shown the welcome
+  // dialog on every boot — the dev "always show" override was removed. Devs
+  // follow the same gates as every other account: server preference → legacy
+  // completion → signed-in-once decide, and the wizard only appears for a
+  // genuinely first-run dev account.
+  await tester.group('handleFirstRun — developer accounts respect the normal welcome gates (no dev override)', async (t) => {
+    // Dev + server flag present → skipped (same as non-dev).
     let env = makeSandbox({
       preferences: { has_seen_welcome_message: 'true' },
       signedInOnce: true,
       isDeveloper: true,
     });
     await runHandleFirstRun(env.sandbox);
-    t.assert(env.wizardCalls() === 1, 'dev user + server "seen" flag → welcome still shown (dev overrides)');
+    t.assert(env.wizardCalls() === 0, 'dev user + server "seen" flag → welcome skipped (dev no longer overrides)');
 
-    // Dev + legacy per-email completed key (would normally skip) → still shows.
+    // Dev + legacy per-email completed key → skipped (same as non-dev).
     env = makeSandbox({
       preferences: {},
       signedInOnce: true,
@@ -225,9 +227,9 @@ async function runTests() {
       identityEmail: 'dev@example.com',
     });
     await runHandleFirstRun(env.sandbox);
-    t.assert(env.wizardCalls() === 1, 'dev user + legacy per-email completion → welcome still shown');
+    t.assert(env.wizardCalls() === 0, 'dev user + legacy per-email completion → welcome skipped');
 
-    // Dev clears the cached/sample flags so each boot behaves like fresh.
+    // Dev + flat seen key → skipped (same as non-dev).
     env = makeSandbox({
       preferences: { has_seen_welcome_message: true },
       signedInOnce: true,
@@ -236,9 +238,19 @@ async function runTests() {
     });
     env.storage['sampleDataImported'] = 'true';
     await runHandleFirstRun(env.sandbox);
-    t.assert(env.wizardCalls() === 1, 'dev user + flat seen + sampleDataImported → welcome still shown');
-    t.assert(!('sampleDataImported' in env.storage), "dev welcome clears the stale 'sampleDataImported' flag so gear re-seeds fresh");
-    t.assert(!('has_seen_welcome_message' in env.storage), "dev welcome clears the flat 'has_seen_welcome_message' key");
+    t.assert(env.wizardCalls() === 0, 'dev user + flat seen + sampleDataImported → welcome skipped');
+    t.assert('sampleDataImported' in env.storage, "dev skip leaves the 'sampleDataImported' flag untouched (no forced re-seed)");
+    t.assert('has_seen_welcome_message' in env.storage, "dev skip leaves the flat 'has_seen_welcome_message' key untouched");
+
+    // Dev + genuinely fresh account (no seen flags) → welcome SHOWN once
+    // (devs still get onboarding for a real first run).
+    env = makeSandbox({
+      preferences: {},
+      signedInOnce: true,
+      isDeveloper: true,
+    });
+    await runHandleFirstRun(env.sandbox);
+    t.assert(env.wizardCalls() === 1, 'dev user + genuinely fresh account → welcome shown (normal first-run gate)');
   });
 
   return tester.report();

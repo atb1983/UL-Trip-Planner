@@ -2380,9 +2380,20 @@
       _previewOriginalServices.API = window.API;
       window.API = {
         rpc: function (method, args, mode, cache) {
-          if (method === 'getCurrentWeather') return { temp: 22, wind: 12, rain: 5, humidity: 45, uv: 3, feelsLike: 21, description: 'Partly cloudy', icon: '⛅' };
-          if (method === 'reverseGeocode') return 'Sierra Nevada, CA';
-          return null;
+          // Preview stub must honor the async contract of the real
+          // API.rpc (js/api.service.mjs is promise-based). Returning sync
+          // values/null crashed widget mounts that call .then() on the
+          // result (e.g. Inspiration: "can't access property 'then',
+          // window.API.rpc(...) is null"). Resolve known stubs, reject
+          // unknown methods so widgets fall into their designed error
+          // paths instead of throwing during mount.
+          if (method === 'getCurrentWeather') {
+            return Promise.resolve({ temp: 22, wind: 12, rain: 5, humidity: 45, uv: 3, feelsLike: 21, description: 'Partly cloudy', icon: '⛅' });
+          }
+          if (method === 'reverseGeocode') {
+            return Promise.resolve('Sierra Nevada, CA');
+          }
+          return Promise.reject(new Error('[preview] rpc not stubbed: ' + method));
         }
       };
 
@@ -2462,7 +2473,7 @@
       if (typeof mountFn === 'function') {
         try {
           fullGrid.innerHTML = '<div class="wg-pv-empty-text"></div>';
-          mountFn(fullGrid.firstChild, { locale: typeof window.detectLocale === 'function' ? window.detectLocale() : 'en' });
+          mountFn(fullGrid.firstChild, { locale: _previewLocale() });
           _previewFullWidgetName = fullName;
           fullGrid.classList.add('active');
         } catch (err) {
@@ -2577,6 +2588,23 @@
       }
     }
 
+    /** Active app locale ('en' | 'es') for previewed widget props.
+     *  Mirrors the canonical source (localStorage.td_locale, with the
+     *  preferences store as fallback) so previewed widgets render in the
+     *  same language as the gallery chrome. Previously hardcoded 'en'. */
+    function _previewLocale() {
+      try {
+        var l = localStorage.getItem('td_locale');
+        if (l === 'es' || l === 'en') return l;
+      } catch (_) { /* localStorage may be unavailable */ }
+      if (typeof window !== 'undefined' && window.globalUserPreferencesStore &&
+          typeof window.globalUserPreferencesStore.getLocale === 'function') {
+        var g = window.globalUserPreferencesStore.getLocale();
+        if (g === 'es' || g === 'en') return g;
+      }
+      return 'en';
+    }
+
     function _buildSlotElement(widgetId) {
       var widgetName = _resolveWidgetName(widgetId);
       var dummyProps = _WIDGET_DUMMY_PROPS[widgetId] || {};
@@ -2587,7 +2615,7 @@
       slot.setAttribute('data-widget-cat', 'preview');
       slot.setAttribute('data-widget-tint', 'slate');
       if (Object.keys(dummyProps).length > 0) {
-        var propsPayload = { locale: 'en' };
+        var propsPayload = { locale: _previewLocale() };
         for (var k in dummyProps) {
           if (dummyProps.hasOwnProperty(k)) propsPayload[k] = dummyProps[k];
         }
@@ -2627,7 +2655,7 @@
 
         try {
           if (typeof window.WidgetRegistry === 'object' && typeof window.WidgetRegistry.mountSlots === 'function') {
-            var result = window.WidgetRegistry.mountSlots(gridEl, { locale: 'en' });
+            var result = window.WidgetRegistry.mountSlots(gridEl, { locale: _previewLocale() });
             clearTimeout(timeout);
             var targetName = slot.getAttribute('data-widget');
             if (result.errored && result.errored.length > 0) {
@@ -2642,6 +2670,12 @@
               // Remember the mounted slot so the size toggle can drive
               // its real mini/expanded state (data-widget-state).
               _previewOverlayEl._previewMountedSlot = slot;
+              // The mounted widget may carry [data-i18n] nodes (e.g. the
+              // support/history minis). Run the global walker so they
+              // render in the active locale like the gallery chrome.
+              if (typeof window.globalReapplyI18n === 'function') {
+                try { window.globalReapplyI18n(); } catch (_) { /* best-effort */ }
+              }
               resolve(slot);
             }
           } else {

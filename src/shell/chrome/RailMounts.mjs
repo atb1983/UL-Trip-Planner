@@ -67,6 +67,79 @@ const FALLBACK_DASHBOARD_TABS = [
   { id: 'widgets',        icon: '🧩', label: 'Widgets' },
 ];
 
+/** Sidebar-locale string lookup — same globalT bridge seam as
+ *  RailContextMenu.mjs / ChromeMounts.mjs (the shell.* + sidebar.* keys
+ *  live in the TD_ATTR_BRIDGE_DICT). Falls back to window.i18nDict,
+ *  then the English literal. */
+function _railT(key, fallback) {
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    const bridged = window.globalT(key);
+    if (bridged && bridged !== key) return bridged;
+  }
+  try {
+    const dict = window.i18nDict;
+    if (dict && dict[key]) {
+      // Same locale resolution as ChromeMounts._topbarT: the app sets
+      // __tripDesignerLocale / the preferences store before the rail mounts.
+      const locale = window.__tripDesignerLocale
+        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale())
+        || 'en';
+      return dict[key][locale] || dict[key].en || fallback;
+    }
+  } catch (_) { /* best-effort */ }
+  return fallback || key;
+}
+
+/** Localized label for a rail tab (keyed by stable tab id). */
+function _railTabLabel(tab) {
+  return _railT('sidebar.tab.' + tab.id, (tab && tab.label) || tab.id);
+}
+
+/** Slugify a plugin category ('Planning Utilities' → 'planning-utilities'). */
+function _railCatSlug(cat) {
+  return String(cat || 'Other').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'other';
+}
+
+/** Localized category heading. */
+function _railCatLabel(cat) {
+  return _railT('sidebar.cat.' + _railCatSlug(cat), cat || 'Other');
+}
+
+// Tab id → onboarding plugin desc key. The onboarding preset-picker already
+// ships translated plugin descriptions (onboarding.presetInfo.w.<id>.desc in
+// en + es), so the rail subtext reuses those instead of duplicating the
+// catalogue descriptions. Tabs without a matching onboarding key fall back
+// to the raw English catalogue desc (data, not chrome).
+const _RAIL_SUBTEXT_ONBOARDING_KEY = {
+  'widgets': null, // system plugin — dedicated sidebar.tab.widgets.sub key
+  'celestial': 'onboarding.presetInfo.w.celestial.desc',
+  'lunar': 'onboarding.presetInfo.w.lunar.desc',
+  'skytime': 'onboarding.presetInfo.w.sky.desc',
+  'favourites': 'onboarding.presetInfo.w.locations.desc',
+  'discovery': 'onboarding.presetInfo.w.discovery.desc',
+  'saved-routes': 'onboarding.presetInfo.w.map.desc',
+  'gear': 'onboarding.presetInfo.w.gearManager.desc',
+  'gear-optimizer': 'onboarding.presetInfo.w.gearManager.desc',
+  'crew': 'onboarding.presetInfo.w.adventureTeam.desc',
+  'stats': 'onboarding.presetInfo.w.lifetime.desc',
+  'achievements': 'onboarding.presetInfo.w.achievements.desc',
+  'trip-history': 'onboarding.presetInfo.w.history.desc',
+  'pitch': 'onboarding.presetInfo.w.pitch.desc',
+};
+
+/** Localized subtext for a rail tab (reuses the onboarding desc keys). */
+function _railSubtext(tabId, fallbackDesc) {
+  const key = _RAIL_SUBTEXT_ONBOARDING_KEY[tabId];
+  if (key) {
+    const v = _railT(key, fallbackDesc || '');
+    if (v && v !== key) return v;
+  }
+  if (tabId === 'widgets') {
+    return _railT('sidebar.tab.widgets.sub', fallbackDesc || '');
+  }
+  return fallbackDesc || '';
+}
+
 /**
  * Assemble the dashboard rail tab list from the enabled plugin catalog.
  * Falls back to FALLBACK_DASHBOARD_TABS only when the catalog is unavailable
@@ -113,6 +186,7 @@ function buildDashboardTabs(includeHidden) {
     const marked = list.map(function (t) {
       const pinned = t.id === 'overview' || t.id === 'preferences';
       return Object.assign({}, t, {
+        label: _railTabLabel(t),
         pinned: pinned,
         // Dashboard grouping is metadata-driven. Pinned controls are kept
         // outside the category groups; dynamic tabs receive their owning
@@ -279,7 +353,7 @@ function buildDeployedTabs() {
   // User request: mirror the stepper — tabs whose plugin is disabled are
   // omitted (journal / gear-checklist), same as the stepper skips the step.
   return [...DEPLOYED_PINNED_TOP, ...deployedTabsVisible(), ...DEPLOYED_PINNED_BOTTOM].map(function (t) {
-    return Object.assign({}, t, { pinned: true, hidden: false, category: '' });
+    return Object.assign({}, t, { label: _railTabLabel(t), pinned: true, hidden: false, category: '' });
   });
 }
 
@@ -327,7 +401,8 @@ function _isDeployedTabVisible(tabId) {
 // every render/wiring path so the rail never shows a button for a plugin
 // that's disabled (matches the stepper's hidden steps).
 function deployedTabsVisible() {
-  return DEPLOYED_TABS.filter(function (t) { return _isDeployedTabVisible(t.id); });
+  return DEPLOYED_TABS.filter(function (t) { return _isDeployedTabVisible(t.id); })
+    .map(function (t) { return Object.assign({}, t, { label: _railTabLabel(t) }); });
 }
 const DEPLOYED_STEP_TO_TAB = {};
 for (const _t in DEPLOYED_TAB_TO_STEP) {
@@ -563,13 +638,18 @@ function globalMountRail(container) {
     return 'dashboard';
   }
 
+  /** Localize a tab list's labels (tab ids are the stable key). */
+  function localizeTabs(tabs) {
+    return (tabs || []).map(function (t) { return Object.assign({}, t, { label: _railTabLabel(t) }); });
+  }
+
   /** Return the tab list for the given mode. */
   function tabsForMode(mode) {
     if (mode === 'dashboard') return buildDashboardTabs();
-    if (mode === 'designing') return DESIGNING_TABS;
+    if (mode === 'designing') return localizeTabs(DESIGNING_TABS);
     // User request: deployed (Active Trip) sidebar mirrors the stepper —
     // plugins disabled → their tabs are hidden (journal/gear-checklist).
-    if (mode === 'deployed') return [...DEPLOYED_PINNED_TOP, ...deployedTabsVisible(), ...DEPLOYED_PINNED_BOTTOM];
+    if (mode === 'deployed') return [...localizeTabs(DEPLOYED_PINNED_TOP), ...deployedTabsVisible(), ...localizeTabs(DEPLOYED_PINNED_BOTTOM)];
     return buildDashboardTabs(); // fallback
   }
 
@@ -638,7 +718,7 @@ function globalMountRail(container) {
       });
       groups.sort(function (a, b) { return a.firstPriority - b.firstPriority; });
       return groups.map(function (group) {
-        const label = escapeRailText(group.category);
+        const label = escapeRailText(_railCatLabel(group.category));
         const heading = '<li class="rail-section-label" aria-label="' + label + '">' + label + '</li>';
         return heading + group.tabs.map(tabHtmlFor).join('');
       }).join('');
@@ -657,7 +737,7 @@ function globalMountRail(container) {
       if (!description || !Array.isArray(surfaces)) return;
       surfaces.forEach(function (surface) {
         if (surface && surface.tab && !railSubtextByTab.has(surface.tab)) {
-          railSubtextByTab.set(surface.tab, description);
+          railSubtextByTab.set(surface.tab, _railSubtext(surface.tab, description));
         }
       });
     });

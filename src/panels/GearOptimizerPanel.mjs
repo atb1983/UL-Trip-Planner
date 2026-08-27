@@ -1505,7 +1505,7 @@
       '</div>';
     }
     return '<div class="gop-condensed">' +
-      '<div class="gop-cond-head">' +
+      '<div class="gop-cond-head panel-hero-tinted panel-hero-tint--red">' +
         '<div class="gop-cond-ico" aria-hidden="true">⚡</div>' +
         '<div class="gop-cond-title-group">' +
           '<div class="gop-cond-title">Gear Optimizer</div>' +
@@ -2191,7 +2191,7 @@
     '</div>';
 
     var html = '<div class="gop-hero-zone">' +
-      '<div class="gop-hero">' +
+      '<div class="gop-hero panel-hero-tinted panel-hero-tint--red">' +
         '<div class="gop-hero-top">' +
           '<div class="gop-hero-brand">' +
             '<div class="gop-hero-ico" aria-hidden="true">⚡</div>' +

@@ -685,16 +685,17 @@
     // title ("Routes") + route count via _syncSheetHead — skip the in-body
     // condensed header to avoid duplicated text (same guard as _buildHeader).
     // Standalone mounts keep the header as a fallback.
-    var html = '<div class="sheet-condensed"><div class="panel-condensed">' +
-      (!_hasSheetHead()
-        ? '<div class="panel-condensed-header">' +
-            '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('saved-routes', '🗺️') : '🗺️') + '</div>' +
-            '<div class="panel-condensed-title">' + _t('panel.savedRoutes.title', 'Routes') + '</div>' +
-            '<div class="panel-condensed-sub">' + (total === 1
-              ? '1 ' + _t('panel.savedRoutes.condRoute', 'route')
-              : total + ' ' + _t('panel.savedRoutes.routes', 'routes')) + '</div>' +
-          '</div>'
-        : '') +
+    var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--emerald">' +
+      // Hero header always renders (same panel-condensed-header pattern as
+      // Favourites/Celestial) — the inspector sheet head is an additional
+      // chrome, not a replacement for the condensed hero.
+      '<div class="panel-condensed-header">' +
+        '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('saved-routes', '🗺️') : '🗺️') + '</div>' +
+        '<div class="panel-condensed-title">' + _t('panel.savedRoutes.title', 'Routes') + '</div>' +
+        '<div class="panel-condensed-sub">' + (total === 1
+          ? '1 ' + _t('panel.savedRoutes.condRoute', 'route')
+          : total + ' ' + _t('panel.savedRoutes.routes', 'routes')) + '</div>' +
+      '</div>' +
       '<div class="panel-mini-stats">' +
         '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">' + _t('panel.savedRoutes.condRoutes', 'Routes') + '</div></div>' +
         '<div class="panel-mini-stat"><div class="v v--accent">' + (totalKm > 0 ? totalKm.toFixed(1) : '0') + ' km</div><div class="l">' + _t('panel.savedRoutes.condTotal', 'Total km') + '</div></div>' +
@@ -799,7 +800,7 @@
       '<div class="sr-search-wrap">' +
       '<span class="search-ico" aria-hidden="true">🔍</span>' +
       '<input type="text" id="sr-search" placeholder="' + _t('panel.savedRoutes.search', 'Search routes…') + '" value="' + _esc(_searchQuery) + '">' +
-      '<button type="button" class="sr-filter-toggle" id="sr-filter-toggle" aria-label="' + _t('panel.savedRoutes.filter', 'Filters') + '" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
+      '<button type="button" class="sr-filter-toggle" id="sr-filter-toggle" aria-label="' + _t('panel.savedRoutes.filter', 'Filters') + '" title="' + _t('panel.savedRoutes.filter', 'Filters') + '" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⚙</span><span class="sr-filter-toggle-label">' + _t('panel.savedRoutes.filter', 'Filters') + '</span></button>' +
       '<div class="sr-filter-popover" id="sr-filter-popover">' +
       '<div class="sr-popover-section">' +
       '<div class="sr-popover-label">' + _t('panel.savedRoutes.activity', 'Activity') + '</div>' +

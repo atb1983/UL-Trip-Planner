@@ -216,7 +216,7 @@
 
     // Hero card with the clean location name (no internal marker, no fake
     // elevation — the coordinates live inside the map itself).
-    h += '<div class="mp-cond-hero">'
+    h += '<div class="mp-cond-hero panel-hero-tinted panel-hero-tint--emerald">'
       + '<div class="mp-cond-hero-ico" aria-hidden="true">📍</div>'
       + '<div class="mp-cond-hero-body">'
       + '<div class="mp-cond-hero-title">' + _escM(_friendlyName(home.name)) + '</div>'

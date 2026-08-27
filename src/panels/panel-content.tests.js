@@ -5229,18 +5229,20 @@ async function runTests() {
     const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
     t.assert(!/\.hist-toolbar \{[^}]*overflow-x/.test(cssSrc),
       'toolbar is not an overflow scroll container (popover would be clipped)');
-    t.assert(/\.hist-toolbar \.panel-overflow-popover \{[^}]*z-index: 40[^}]*max-height: ?min\(480px, 60vh\)[^}]*overflow-y: ?auto/.test(cssSrc),
-      'popover z-index is elevated above the grid cards and scrolls internally on short viewports');
+    t.assert(/\.hist-hero-right \.panel-overflow-popover \{[^}]*z-index: 40[^}]*max-height: ?min\(480px, 60vh\)[^}]*overflow-y: ?auto/.test(cssSrc),
+      'hero popover z-index is elevated above the grid cards and scrolls internally on short viewports');
 
-    // Alignment: every toolbar control is 40px tall and vertically centered;
+    // Alignment: every toolbar control is 36px tall and vertically centered;
     // the search input must neutralize the legacy `_forms.css` margin-top:10px
-    // leak (otherwise it drops below the ⋯ button inside its wrapper).
+    // leak (otherwise it drops below the toolbar's other controls). The ⋯
+    // overflow lives in the hero action zone (.hist-hero-right) at the same
+    // canonical 36px geometry — not in the toolbar anymore.
     t.assert(/\.hist-toolbar \{[^}]*align-items: ?center/.test(cssSrc),
       'toolbar row vertically centers its children');
-    t.assert(/\.hist-toolbar \.search-input-canonical \{[^}]*height: ?40px;[^}]*margin: ?0/.test(cssSrc),
-      'search input is 40px with margin:0 (no legacy margin-top push)');
-    t.assert(/\.hist-toolbar \.panel-overflow-btn \{[^}]*height: ?40px[^}]*align-items: ?center/.test(cssSrc),
-      '⋯ button is 40px and centers its glyph');
+    t.assert(/\.hist-toolbar \.search-input-canonical \{[^}]*height: ?36px;[^}]*margin: ?0/.test(cssSrc),
+      'search input is 36px with margin:0 (no legacy margin-top push)');
+    t.assert(/\.hist-hero-right \.panel-overflow-btn \{[^}]*width: ?36px;[^}]*height: ?36px[^}]*align-items: ?center/.test(cssSrc),
+      '⋯ button is 36px and centers its glyph (hero action zone, not toolbar)');
     // The Grid/Table toggle chips must neutralize the legacy _forms.css
     // `button { margin-top: 25px }` leak (AGENTS.md §5.2) — margin:0 keeps
     // them vertically centered inside the toggle (mirrors .at-qa-btn). The
@@ -5410,8 +5412,8 @@ async function runTests() {
     const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
     const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
 
-    t.assert(/openSubPanel\('journal', \{[^}]*title: 'Trip Details'/.test(panelSrc),
-      'trip details open via openSubPanel(journal) so the history panel stays mounted');
+    t.assert(/openSubPanel\('journal', \{[^}]*title: S && S\.t \? S\.t\('widget\.trip\.detailsTitle', 'Trip Details'\)/.test(panelSrc),
+      'trip details open via openSubPanel(journal) with the translated title so the history panel stays mounted');
     t.assert(/props: \{ mode: 'summary', readOnly: true, trip: tripObj \}/.test(panelSrc),
       'the sub-panel mounts the canonical journal summary with the trip object');
     const ospIdx = panelSrc.indexOf("openSubPanel('journal'");

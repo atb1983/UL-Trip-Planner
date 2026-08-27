@@ -406,10 +406,10 @@ function _renderTopbarWeatherState(container) {
     weatherPill.classList.remove('w-unset-key', 'w-live');
     if (weatherPill.getAttribute('data-w-state') !== 'loc') {
       weatherPill.setAttribute('data-w-state', 'loc');
-      weatherPill.innerHTML = '<span aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sun) || '☀️') + '</span><span>Set home base location</span>';
+      weatherPill.innerHTML = '<span aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sun) || '☀️') + '</span><span>' + _topbarT('shell.topbar.weatherSetLoc', 'Set home base location') + '</span>';
     }
-    weatherPill.title = 'Set your home base to see sunrise, sunset and weather';
-    weatherPill.setAttribute('aria-label', 'Set your home base');
+    weatherPill.title = _topbarT('shell.topbar.weatherSetLocTitle', 'Set your home base to see sunrise, sunset and weather');
+    weatherPill.setAttribute('aria-label', _topbarT('shell.topbar.weatherSetLocAria', 'Set your home base'));
     weatherPill.style.display = '';
     return;
   }
@@ -419,10 +419,10 @@ function _renderTopbarWeatherState(container) {
     weatherPill.classList.remove('w-unset-loc', 'w-live');
     if (weatherPill.getAttribute('data-w-state') !== 'key') {
       weatherPill.setAttribute('data-w-state', 'key');
-      weatherPill.innerHTML = '<span aria-hidden="true">' + window.UL_ICONS.key + '</span><span>Add weather key</span>';
+      weatherPill.innerHTML = '<span aria-hidden="true">' + window.UL_ICONS.key + '</span><span>' + _topbarT('shell.topbar.weatherAddKey', 'Add weather key') + '</span>';
     }
-    weatherPill.title = 'Add an OpenWeather API key for live temperatures';
-    weatherPill.setAttribute('aria-label', 'Add an OpenWeather API key');
+    weatherPill.title = _topbarT('shell.topbar.weatherAddKeyTitle', 'Add an OpenWeather API key for live temperatures');
+    weatherPill.setAttribute('aria-label', _topbarT('shell.topbar.weatherAddKeyAria', 'Add an OpenWeather API key'));
     weatherPill.style.display = '';
     return;
   }
@@ -1127,6 +1127,35 @@ function _netSnapshot() {
   return fallback;
 }
 
+/** Localized network-state label (Online/Offline/Degraded) — used by both
+ *  the footer render (paint-time) and the live _updateNet refresh path so
+ *  the dot + popover stay translated when the connection state flips.
+ *  Resolves via the shell bridge when available, English otherwise. */
+function _netStatusT(raw) {
+  var key = raw === 'Offline' ? 'shell.network.offline'
+    : raw === 'Degraded' ? 'shell.network.degraded'
+    : raw === 'Online' ? 'shell.network.online'
+    : '';
+  if (!key) return raw;
+  try {
+    if (typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+  } catch (_) { /* best-effort */ }
+  try {
+    var dict = window.i18nDict;
+    if (dict && dict[key]) {
+      var locale = window.__tripDesignerLocale
+        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale())
+        || 'en';
+      var r = dict[key][locale] || dict[key].en;
+      if (r) return r;
+    }
+  } catch (_) { /* best-effort */ }
+  return raw;
+}
+
 /**
  * Humanize the raw Network Information API effectiveType for display
  * ('4g' → '4G', 'slow-2g' → '2G slow'). Keeps the popover readable for
@@ -1166,7 +1195,7 @@ function globalMountTopbar(container) {
         </span>
       </div>
       <div class="topbar-right">
-         <button type="button" class="topbar-weather-pill" id="topbar-weather" title="View weather details" style="display:none">
+         <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" style="display:none">
            <span aria-hidden="true" style="margin-right:2px;">${window.UL_ICONS.sun}</span>
            <span id="tw-sunrise">--:--</span>
            <span class="tw-sep" aria-hidden="true"></span>
@@ -1177,7 +1206,7 @@ function globalMountTopbar(container) {
            <span class="tw-sep-dot" aria-hidden="true">·</span>
            <span id="tw-sync">---</span>
          </button>
-         <select class="topbar-mock-select" id="topbar-mock-select" aria-label="Weather data source" style="display:none">
+         <select class="topbar-mock-select" id="topbar-mock-select" aria-label="${_topbarT('shell.topbar.weatherSource', 'Weather data source')}" style="display:none">
            <option value="live">Live</option>
            <option disabled>──────────</option>
            <option value="clear">Clear</option>
@@ -1188,15 +1217,15 @@ function globalMountTopbar(container) {
            <option value="extreme">Extreme</option>
            <option value="night">Night</option>
          </select>
-         <button type="button" class="topbar-loc-badge" id="topbar-location" title="Set home base" aria-label="Set home base" style="display:none">
+         <button type="button" class="topbar-loc-badge" id="topbar-location" title="${_topbarT('shell.topbar.setHomeBase', 'Set home base')}" aria-label="${_topbarT('shell.topbar.setHomeBase', 'Set home base')}" style="display:none">
            <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
          </button>
-        <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="Notifications" aria-label="Notifications" style="display:none">
+        <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="${_topbarT('shell.topbar.notifications', 'Notifications')}" aria-label="${_topbarT('shell.topbar.notifications', 'Notifications')}" style="display:none">
           <span class="topbar-notif-bell" aria-hidden="true">🔔</span>
           <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
         </button>
         <!-- Sync status merged into #topbar-weather pill -->
-        <span class="topbar-user-pill" id="topbar-user" title="User profile">
+        <span class="topbar-user-pill" id="topbar-user" title="${_topbarT('shell.topbar.userProfile', 'User profile')}">
           <span class="topbar-user-avatar" aria-hidden="true"><span class="topbar-user-avatar-initial">?</span></span>
           <span class="topbar-user-name">User</span>
         </span>
@@ -1282,8 +1311,8 @@ function globalMountTopbar(container) {
               span.removeAttribute('data-i18n');
               span.textContent = loc;
             }
-            locEl.setAttribute('title', 'Home base: ' + loc + '. Change home base');
-            locEl.setAttribute('aria-label', 'Home base: ' + loc + '. Change home base');
+            locEl.setAttribute('title', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));
+            locEl.setAttribute('aria-label', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));
           } else {
             locEl.setAttribute('data-td-loc-set', 'false');
             locEl.removeAttribute('data-td-loc-name');
@@ -1292,8 +1321,8 @@ function globalMountTopbar(container) {
               span.setAttribute('data-i18n', 'shell.topbar.location');
               span.textContent = _topbarT('shell.topbar.location', 'Location');
             }
-            locEl.setAttribute('title', 'No home base set. Set your location');
-            locEl.setAttribute('aria-label', 'No home base set. Set your location');
+            locEl.setAttribute('title', _topbarT('shell.topbar.noHomeBase', 'No home base set. Set your location'));
+            locEl.setAttribute('aria-label', _topbarT('shell.topbar.noHomeBase', 'No home base set. Set your location'));
           }
         }
       });
@@ -1357,8 +1386,8 @@ function globalMountTopbar(container) {
           span.removeAttribute('data-i18n');
           span.textContent = loc;
         }
-        locEl.setAttribute('title', 'Home base: ' + loc + '. Change home base');
-        locEl.setAttribute('aria-label', 'Home base: ' + loc + '. Change home base');
+        locEl.setAttribute('title', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));
+        locEl.setAttribute('aria-label', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));
       } else {
         locEl.setAttribute('data-td-loc-set', 'false');
         locEl.removeAttribute('data-td-loc-name');
@@ -1367,8 +1396,8 @@ function globalMountTopbar(container) {
           span.setAttribute('data-i18n', 'shell.topbar.location');
           span.textContent = _topbarT('shell.topbar.location', 'Location');
         }
-        locEl.setAttribute('title', 'No home base set. Set your location');
-        locEl.setAttribute('aria-label', 'No home base set. Set your location');
+        locEl.setAttribute('title', _topbarT('shell.topbar.noHomeBase', 'No home base set. Set your location'));
+        locEl.setAttribute('aria-label', _topbarT('shell.topbar.noHomeBase', 'No home base set. Set your location'));
       }
 
       // Wire the click → open the set-location panel. Idempotent.
@@ -1809,43 +1838,43 @@ function globalMountFooter(container) {
     if (mode === 'designing') {
       return `
         <span class="footer-shortcuts" id="footer-shortcuts">
-          <span class="footer-shortcut" style="margin-right:auto;">${_mod}S Save preset</span>
+          <span class="footer-shortcut" style="margin-right:auto;">${_mod}S ${_topbarT('shell.footer.savePreset', 'Save preset')}</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">${_mod}1 Where</span>
+          <span class="footer-shortcut">${_mod}1 ${_topbarT('shell.footer.where', 'Where')}</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">${_mod}2 What</span>
+          <span class="footer-shortcut">${_mod}2 ${_topbarT('shell.footer.what', 'What')}</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">${_mod}3 When</span>
+          <span class="footer-shortcut">${_mod}3 ${_topbarT('shell.footer.when', 'When')}</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">${_mod}4 Conditions</span>
+          <span class="footer-shortcut">${_mod}4 ${_topbarT('shell.footer.conditions', 'Conditions')}</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">${_mod}↩ Deploy</span>
+          <span class="footer-shortcut">${_mod}↩ ${_topbarT('shell.footer.deploy', 'Deploy')}</span>
         </span>
       `;
     }
     if (mode === 'deployed') {
       return `
         <span class="footer-shortcuts" id="footer-shortcuts">
-          <span class="footer-shortcut">${_mod}G Gear</span>
+          <span class="footer-shortcut">${_mod}G ${_topbarT('shell.footer.gear', 'Gear')}</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">${_mod}J Journal</span>
+          <span class="footer-shortcut">${_mod}J ${_topbarT('shell.footer.journal', 'Journal')}</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">${_mod}B Briefing</span>
+          <span class="footer-shortcut">${_mod}B ${_topbarT('shell.footer.briefing', 'Briefing')}</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">${_mod}D Deploy</span>
+          <span class="footer-shortcut">${_mod}D ${_topbarT('shell.footer.deploy', 'Deploy')}</span>
         </span>
       `;
     }
     // dashboard (default)
     return `
       <span class="footer-shortcuts" id="footer-shortcuts">
-        <span class="footer-shortcut">${_mod}N New Trip</span>
+        <span class="footer-shortcut">${_mod}N ${_topbarT('shell.footer.newTrip', 'New Trip')}</span>
         <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-        <span class="footer-shortcut">${_mod}D Trip Designer</span>
+        <span class="footer-shortcut">${_mod}D ${_topbarT('shell.footer.tripDesigner', 'Trip Designer')}</span>
         <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-        <span class="footer-shortcut">${_mod}F Favourites</span>
+        <span class="footer-shortcut">${_mod}F ${_topbarT('shell.footer.favourites', 'Favourites')}</span>
         <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-        <span class="footer-shortcut">${_mod}, Preferences</span>
+        <span class="footer-shortcut">${_mod}, ${_topbarT('shell.footer.preferences', 'Preferences')}</span>
       </span>
     `;
   }
@@ -1905,9 +1934,10 @@ function globalMountFooter(container) {
       const dot = container.querySelector('#footer-status-dot');
       if (!dot) return;
       const snap = _netSnapshot();
+      const snapLabel = _netStatusT(snap.label);
       dot.setAttribute('data-status', snap.status);
       const labelEl = dot.querySelector('.topbar-status-dot-label');
-      if (labelEl) labelEl.textContent = snap.label;
+      if (labelEl) labelEl.textContent = snapLabel;
       // The popover may live in the footer (fresh render) OR in document.body
       // (moved there while open) — resolve via document lookup so live
       // updates reach whichever location is current.
@@ -1915,7 +1945,7 @@ function globalMountFooter(container) {
       if (!pop) return;
       const stateEl = pop.querySelector('[data-net-state]');
       if (stateEl) {
-        stateEl.textContent = snap.label;
+        stateEl.textContent = snapLabel;
         stateEl.setAttribute('data-net-state', snap.status);
       }
       const speedEl = pop.querySelector('[data-net-speed]');
@@ -1971,12 +2001,30 @@ function globalMountFooter(container) {
       }
     } catch (_) { /* best-effort */ }
   };
+  const _footerClockLocale = function () {
+    try {
+      var loc = window.__tripDesignerLocale
+        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale())
+        || 'en';
+      return loc === 'es' ? 'es-ES' : 'en-US';
+    } catch (_) { return 'en-US'; }
+  };
   const _footerClockParts = function (d) {
     try {
       if (!d || isNaN(d.getTime())) return null;
-      const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
-      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      const day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+      // Locale-aware weekday + month abbreviations (e.g. es-ES → 'mar, sept') so
+      // the clock readout matches the active language. Falls back to English
+      // abbreviations when Intl is unavailable.
+      let day;
+      try {
+        const wd = d.toLocaleDateString(_footerClockLocale(), { weekday: 'short' });
+        const mo = d.toLocaleDateString(_footerClockLocale(), { month: 'short' });
+        day = wd + ', ' + mo + ' ' + d.getDate();
+      } catch (_) {
+        const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+      }
       const h = d.getHours();
       const mm = String(d.getMinutes()).padStart(2, '0');
       const ss = String(d.getSeconds()).padStart(2, '0');
@@ -2101,6 +2149,9 @@ function globalMountFooter(container) {
       } catch (_) { /* best-effort */ }
       return fallback;
     };
+    // Resolve the network state label through the locale (Online/Offline/
+    // Degraded are surfaced in the footer dot + popover).
+    net.label = _netStatusT(net.label);
     const safeNetAria = String(netT('shell.network.aria', 'Network status'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -2134,7 +2185,7 @@ function globalMountFooter(container) {
              hero's now-clock moved here so the chrome strip always shows the
              clock while the workspace is in the deployed/trip-active mode.
              Ticks every second via the footer clock interval. -->
-        <span id="footer-datetime" class="footer-datetime" role="button" tabindex="0" title="Tap to switch 12h / 24h" aria-label="Current date and time — tap to switch 12h / 24h">
+        <span id="footer-datetime" class="footer-datetime" role="button" tabindex="0" title="${_topbarT('shell.footer.datetimeTitle', 'Tap to switch 12h / 24h')}" aria-label="${_topbarT('shell.footer.datetimeAria', 'Current date and time — tap to switch 12h / 24h')}">
           <span class="footer-datetime-ico" aria-hidden="true">🕒</span>
           <span class="footer-datetime-day">—</span>
           <span class="footer-datetime-sep" aria-hidden="true">·</span>

@@ -508,7 +508,7 @@
     // ── Condensed view ──
     var html = '<div class="sheet-condensed stats-container">';
 
-    html += '<div class="stats-condensed-hero">'
+    html += '<div class="stats-condensed-hero panel-hero-tinted panel-hero-tint--purple">'
       + '<div class="stats-condensed-top">'
       +   '<span class="stats-condensed-icon" aria-hidden="true">\u{1F30D}</span>'
       +   '<div class="stats-condensed-title">' + _t('panel.stats.title', 'Lifetime Stats') + '</div>'
@@ -553,7 +553,7 @@
     html += '<div class="stats-main stats-main-content">';
 
     // ── Unified Level-ring header & hero ──
-    html += '<div class="stats-hero stats-hero-v2">'
+    html += '<div class="stats-hero stats-hero-v2 panel-hero-tinted panel-hero-tint--purple">'
       + '<div class="stats-hero-ring-wrap">'
       +   _renderLevelRing(prog)
       + '</div>'

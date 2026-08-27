@@ -588,6 +588,34 @@
 }
 .sl-apply:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .sl-apply:disabled { opacity: 0.4; cursor: not-allowed; }
+/* Footer action group — Cancel (left) + Apply (right) sit side-by-side
+   in edit mode (user request). Explicit [hidden] overrides mirror the
+   .sl-apply pattern because both rules use display:inline-flex. */
+.sl-footer-actions {
+  display: flex; flex-direction: row; gap: 8px; align-items: stretch;
+}
+.sl-cancel {
+  flex: 0 0 auto;
+  padding: 10px 14px; border-radius: var(--radius, 12px);
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: var(--text-secondary, #94a3b8); font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: all .15s; font-family: inherit;
+  height: 38px; box-sizing: border-box; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  /* width/margin: auto — neutralize the legacy unscoped `_forms.css`
+     `button { width: 100%; margin-top: 10px }` leak so Cancel stays
+     compact and vertically centered next to Apply. */
+  width: auto; margin: 0;
+}
+.sl-cancel[hidden] { display: none; }
+.sl-cancel:hover:not(:disabled) {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.2);
+  color: var(--text-primary, #f8fafc);
+}
+.sl-cancel:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.sl-footer[hidden] { display: none; }
 .sl-hint {
   font-size: 10px; color: var(--text-tertiary, #64748b);
   text-align: center; font-style: italic; line-height: 1.5;

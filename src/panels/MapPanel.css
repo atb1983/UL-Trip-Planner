@@ -112,7 +112,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   max-width: 220px; flex-shrink: 1;
 }
-.mp-header-toolbar { display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
+.mp-header-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; min-height: 36px; }
 /* Reset margins on ALL direct children */
 .mp-header-toolbar > * { margin-top: 0; margin-bottom: 0; }
 /* Reset margins on form elements specifically */
@@ -175,7 +175,7 @@
 
 /* ── More (⋮) button ────────────────────────────────────────────── */
 .mp-more-btn {
-  width: 34px; height: 34px; border-radius: 6px;
+  width: 36px; height: 36px; border-radius: 8px;
   border: 1px solid rgba(255,255,255,0.10);
   background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
   font-size: 18px; font-weight: 800; cursor: pointer;
@@ -284,7 +284,7 @@
 
 /* ── Search bar in sidebar ──────────────────────────────────────── */
 .mp-search-wrap {
-  display: flex; align-items: center; gap: 6px; height: 56px;
+  display: flex; align-items: center; gap: 6px; height: 44px;
   padding: 0 10px; border-radius: var(--radius-sm, 8px);
   background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -318,7 +318,7 @@
 .mp-search-wrap input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
 /* ── GO / Enter button ─────────────────────────────────────────── */
 .mp-search-go {
-  width: 36px; height: 36px; padding: 0; border-radius: 6px; flex-shrink: 0;
+  width: 36px; height: 36px; padding: 0; border-radius: 8px; flex-shrink: 0;
   border: 1px solid rgba(255,255,255,0.12);
   background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
   font-size: 13px; font-weight: 800; cursor: pointer;

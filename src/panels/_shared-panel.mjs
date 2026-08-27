@@ -227,6 +227,10 @@
 
     html += '</div>'; // .hero-body
 
+    if (opts.actionsHtml) {
+      html += '<div class="' + cp + 'hero-actions">' + opts.actionsHtml + '</div>';
+    }
+
     // Wrap pills in a container for flex layout (only if at least one pill exists)
     if (opts.sidePill || opts.sidePill2) {
       html += '<div class="' + cp + 'hero-pills">';

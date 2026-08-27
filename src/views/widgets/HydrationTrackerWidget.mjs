@@ -235,15 +235,15 @@
       (typeof window !== 'undefined' && !!(window.__tdWeatherService || window.lastApiResult));
     var label;
     if (hasExplicitWeather && tempC >= 35) {
-      label = '🔥 Heat warning · ' + Math.round(tempC) + '°C';
+      label = '🔥 ' + _t('widget.hydration.label.heatWarning', 'Heat warning') + ' · ' + Math.round(tempC) + '°C';
     } else if (hasExplicitWeather && tempC >= 28) {
-      label = '☀️ Heat advisory · ' + Math.round(tempC) + '°C';
+      label = '☀️ ' + _t('widget.hydration.label.heatAdvisory', 'Heat advisory') + ' · ' + Math.round(tempC) + '°C';
     } else if (hasExplicitWeather && tempC > 25) {
-      label = '🌤️ Warm weather · ' + Math.round(tempC) + '°C';
+      label = '🌤️ ' + _t('widget.hydration.label.warmWeather', 'Warm weather') + ' · ' + Math.round(tempC) + '°C';
     } else if (hasExplicitWeather && tempC <= 5) {
-      label = '❄️ Cold weather · ' + Math.round(tempC) + '°C';
+      label = '❄️ ' + _t('widget.hydration.label.coldWeather', 'Cold weather') + ' · ' + Math.round(tempC) + '°C';
     } else {
-      label = intensity === 'high' ? 'High exertion' : (intensity === 'low' ? 'Mild activity' : 'Moderate activity');
+      label = intensity === 'high' ? _t('widget.hydration.label.highExertion', 'High exertion') : (intensity === 'low' ? _t('widget.hydration.label.mildActivity', 'Mild activity') : _t('widget.hydration.label.moderateActivity', 'Moderate activity'));
     }
     return { water: water, rate: rate, lytes: lytes, sources: sources, label: label, tempC: tempC, envMult: envMult };
   }

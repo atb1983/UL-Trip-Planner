@@ -363,6 +363,37 @@ function run() {
     t.assert(mapInvalidates === 1,
       'resize callback invalidates the map (deterministic blank-map fix)');
 
+    // Container not attached at boot tick (slot attach / sheet reveal racing
+    // the caller's timer): bootInlineMap must self-heal with a bounded retry
+    // instead of permanently missing the map. The console.warn only fires
+    // after the retry budget is exhausted, so a late-arriving container still
+    // boots and calls openMap exactly once.
+    {
+      let attached = false;
+      const warns = [];
+      const retryWin = loadMapLeafletV2({
+        getElementById: (id) => {
+          if (id !== 'map-inline-container') return null;
+          return attached ? { isConnected: true } : null;
+        }
+      });
+      retryWin.window.console.warn = function (msg) { warns.push(msg); };
+      retryWin.document.body.contains = () => attached;
+      let openCount = 0;
+      let openedHome = null;
+      retryWin.mapLeaflet.registerMapOpener((bundle) => { openCount++; openedHome = bundle.opts; return 'opened'; });
+      retryWin.mapLeaflet.bootInlineMap({ home: { lat: 40, lon: -3, name: 'Madrid' } });
+      // Container still missing a moment later → retry scheduled, no warn yet.
+      t.assert(openCount === 0 && warns.length === 0,
+        'transient container miss schedules a retry without logging a warning');
+      // Simulate the container attaching just before the next retry tick.
+      attached = true;
+      await new Promise((r) => setTimeout(r, 80));
+      t.assert(openCount === 1, 'retry boots the inline map once the container attaches (got ' + openCount + ')');
+      t.assert(openedHome && openedHome.lat === 40 && openedHome.lon === -3, 'retry carries the original home opts');
+      t.assert(warns.length === 0, 'no bailed warning when the retry succeeds (got ' + warns.length + ')');
+    }
+
     if (!t.report()) process.exit(1);
   })();
 }

@@ -462,7 +462,18 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         return null;
       }
       var inlineContainer = preferredContainer || document.getElementById('map-inline-container');
-      if (!inlineContainer || !document.body.contains(inlineContainer)) {
+      if (!inlineContainer || (typeof document !== 'undefined' && document.body && !document.body.contains(inlineContainer))) {
+        // Transient miss: the panel mounts its inline container right around
+        // this boot tick (slot attach / sheet reveal racing the caller's timer).
+        // Callers treat a null boot as "retry on next render", which may never
+        // come — so self-heal with a bounded retry before bailing. The noisy
+        // console.warn is only emitted after the retry budget is exhausted.
+        var _bootTries = (opts && typeof opts._bootTry === 'number') ? opts._bootTry : 0;
+        if (_bootTries < 8) {
+          var _retryOpts = Object.assign({}, opts, { _bootTry: _bootTries + 1 });
+          setTimeout(function () { bootInlineMap(_retryOpts); }, 60);
+          return null;
+        }
         console.warn('[mapLeaflet] bootInlineMap bailed — #map-inline-container not in the DOM');
         return null;
       }

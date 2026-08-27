@@ -16,8 +16,8 @@
    ═════════════════════════════════════════════════════════════════════ */
 .lunar-hero{
   position:relative;display:flex;align-items:center;gap:16px;padding:16px 18px;
-  background:linear-gradient(135deg,rgba(99,102,241,0.15) 0%,rgba(15,23,42,0.92) 50%,rgba(6,182,212,0.12) 100%);
-  border:1px solid rgba(6,182,212,0.25);border-top:2px solid var(--accent,#06b6d4);border-radius:14px;margin-bottom:14px;
+  background:linear-gradient(135deg,color-mix(in srgb, var(--panel-hero-tint,#818cf8) 22%, transparent) 0%,rgba(15,23,42,0.92) 50%,color-mix(in srgb, var(--panel-hero-tint,#818cf8) 14%, transparent) 100%);
+  border:1px solid color-mix(in srgb, var(--panel-hero-tint,#818cf8) 45%, transparent);border-top:2px solid var(--panel-hero-tint,#818cf8);border-radius:14px;margin-bottom:14px;
   box-shadow:0 8px 24px rgba(0,0,0,0.3),inset 0 1px 0 rgba(255,255,255,0.1);
   animation:fadeInUp 0.5s ease-out
 }
@@ -38,6 +38,9 @@
 .lunar-hero-meta{font-size:11px;color:#cbd5e1;margin-top:4px;line-height:1.4}
 .lunar-hero-hint{font-size:11px;color:var(--success,#10b981);font-weight:700;padding:3px 8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:999px;display:inline-block;flex-shrink:0}
 .lunar-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.lunar-hero-action-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lunar-hero-overflow-wrap{position:relative;flex:0 0 auto;margin-left:auto}
+.lunar-hero-overflow-wrap .panel-overflow-popover{top:calc(100% + 6px);right:0;z-index:40}
 
 /* ── Home base CTA — canonical FavouritesPanel pattern ── */
 .lunar-hero-home{font-size:10px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.4;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 8px;margin:0;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2)}
@@ -68,6 +71,7 @@
 /* ═════════════════════════════════════════════════════════════════════
    Toolbar (full view) — with AGENTS.md margin resets
    ═════════════════════════════════════════════════════════════════════ */
+.lunar-full-view{padding:16px 20px 24px;font-family:'Inter',sans-serif}
 .lunar-full-toolbar{
   display:flex;align-items:center;gap:10px;
   margin-bottom:16px;flex-wrap:wrap;
@@ -78,8 +82,8 @@
 .lunar-full-toolbar button,.lunar-full-toolbar input,.lunar-full-toolbar label{margin:0}
 .lunar-search-wrap{position:relative;flex:1;min-width:180px;height:36px;display:flex;align-items:center}
 .lunar-search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);pointer-events:none}
-.lunar-search-wrap .search-input-canonical{width:100%;padding-top:8px;padding-bottom:8px;padding-left:34px}
-.lunar-full-toolbar .panel-overflow-btn{height:36px}
+.lunar-search-wrap .search-input-canonical{width:100%;height:36px;padding-top:8px;padding-bottom:8px;padding-left:34px;margin:0}
+.lunar-full-toolbar .panel-overflow-btn{height:36px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 /* Explicit overflow popover positioning (self-contained, not relying on shared primitives) */
 .lunar-full-toolbar .panel-overflow-wrap{position:relative;flex-shrink:0}
 .lunar-full-toolbar .panel-overflow-popover{
@@ -176,6 +180,9 @@
    (.rail-sheet-wrapper.fullscreen .sheet-condensed { display:none }) can
    hide this pane when the panel is expanded. NEVER set display inline. */
 .lunar-sheet-condensed{padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.lunar-condensed-hero{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--radius-lg,16px);margin-bottom:0}
+.lunar-condensed-hero-icon{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:color-mix(in srgb,var(--panel-hero-tint,#818cf8) 25%,transparent);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#818cf8) 40%,transparent);font-size:22px}
+.lunar-condensed-hero-body{min-width:0;flex:1}
 
 /* ═════════════════════════════════════════════════════════════════════
    Full view root

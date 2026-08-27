@@ -17,8 +17,8 @@
     padding: 18px 20px;
     margin-bottom: 18px;
     background: linear-gradient(135deg, rgba(99,102,241,0.28) 0%, rgba(15,23,42,0.88) 50%, rgba(6,182,212,0.24) 100%);
-    border: 1px solid rgba(99,102,241,0.45);
-    border-top: 2px solid #a78bfa;
+    border: 1px solid rgba(167,139,250,0.45);
+    border-top: 2px solid var(--panel-hero-tint, #a78bfa);
     box-shadow: 0 8px 30px rgba(99,102,241,0.22), inset 0 1px 0 rgba(255,255,255,0.2);
 }
 
@@ -100,11 +100,12 @@
 /* ── Full view: toolbar ──────────────────────────────────────────── */
 .cel-full-toolbar {
     display: flex; align-items: center; gap: 8px;
-    margin-bottom: 16px; flex-wrap: wrap;
+    margin-bottom: 14px; flex-wrap: wrap;
+    min-height: 36px;
     border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
     padding-bottom: 12px;
 }
-.cel-search-wrap { position: relative; flex: 1; min-width: 180px; }
+.cel-search-wrap { position: relative; display: flex; align-items: center; flex: 1; min-width: 120px; height: 36px; }
 .cel-search-icon {
     position: absolute; left: 12px; top: 50%;
     transform: translateY(-50%); font-size: 13px;
@@ -112,7 +113,8 @@
 }
 .cel-toolbar-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
 .cel-view-btn {
-    padding: 14px 12px;
+    height: 36px;
+    padding: 0 12px;
     border-radius: var(--radius-sm, 8px);
     font-size: 11px; font-weight: 600;
     border: 1px solid rgba(6,182,212,0.4);
@@ -121,7 +123,8 @@
     cursor: pointer;
 }
 .cel-sync-btn {
-    padding: 14px 12px;
+    height: 36px;
+    padding: 0 12px;
     border-radius: var(--radius-sm, 8px);
     font-size: 11px; font-weight: 600;
     border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
@@ -170,11 +173,12 @@
 /* ── Full view: category filter chips ────────────────────────────── */
 .cel-filters {
     display: flex; gap: 6px; margin-bottom: 16px;
-    flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px;
+    flex-wrap: wrap; overflow-x: auto; padding-bottom: 4px;
 }
 .cel-filter-chip {
-    padding: 6px 14px; border-radius: 999px;
+    min-height: 32px; padding: 0 12px; border-radius: 999px;
     border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    display: inline-flex; align-items: center;
     background: rgba(255,255,255,0.03);
     color: var(--text-secondary, #94a3b8);
     font-size: 11px; font-weight: 600; cursor: pointer;
@@ -498,8 +502,8 @@
   z-index: 20;
 }
 .cel-full-root .cel-hero-zone .panel-overflow-btn {
-  height: 40px;
-  min-width: 40px;
+  height: 36px;
+  min-width: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -515,7 +519,7 @@
     linear-gradient(135deg, rgba(30, 27, 75, 0.75) 0%, rgba(15, 23, 42, 0.95) 45%, rgba(8, 47, 73, 0.8) 100%),
     rgba(7, 10, 19, 0.85);
   border: 1px solid rgba(167, 139, 250, 0.35);
-  border-top: 2px solid rgba(56, 189, 248, 0.8);
+  border-top: 2px solid var(--panel-hero-tint, #a78bfa);
   box-shadow:
     0 16px 44px -8px rgba(99, 102, 241, 0.35),
     0 0 28px rgba(6, 182, 212, 0.18),

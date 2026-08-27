@@ -535,7 +535,7 @@
     html += '<div class="sheet-condensed">';
 
     // Hero card
-    html += '<div class="cv2-hero">' +
+    html += '<div class="cv2-hero panel-hero-tinted panel-hero-tint--navy">' +
       '<div class="cv2-hero-glyph" aria-hidden="true">👥</div>' +
       '<div class="cv2-hero-body">' +
       '<div class="cv2-hero-title">' + _t('panel.crew.title', 'Adventure Crew') + '</div>' +
@@ -562,7 +562,7 @@
     html += '<div class="sheet-full-only cv2-full-view-pad">';
 
     // Hero card
-    html += '<div class="cv2-hero cv2-hero--full">' +
+    html += '<div class="cv2-hero cv2-hero--full panel-hero-tinted panel-hero-tint--navy">' +
       '<div class="cv2-hero-glyph" aria-hidden="true">👥</div>' +
       '<div class="cv2-hero-body">' +
       '<div class="cv2-hero-title">' + _t('panel.crew.title', 'Adventure Crew') + '</div>' +

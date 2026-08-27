@@ -172,7 +172,7 @@
   animation:fadeInUp 0.5s ease-out
 }
 .sky-hero .panel-overflow-wrap{order:10;align-self:center;position:relative;flex-shrink:0}
-.sky-hero .panel-overflow-btn{align-self:center}
+.sky-hero .panel-overflow-btn{align-self:center;width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .sky-hero .sky-hero-ring{order:9}
 .sky-hero .sky-hero-home{order:8}
 .sky-hero-glyph{
