@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Tent Fabric Earthy Brown Front Gradient -->
+    <linearGradient id="tentBrownFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D7A97B"/>
+      <stop offset="45%" stop-color="#B47B48"/>
+      <stop offset="100%" stop-color="#7C4A27"/>
+    </linearGradient>
+
+    <!-- Tent Side Panel Darker Shade Gradient -->
+    <linearGradient id="tentBrownSide" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9A6337"/>
+      <stop offset="60%" stop-color="#6B3F1D"/>
+      <stop offset="100%" stop-color="#4A2810"/>
+    </linearGradient>
+
+    <!-- Guyline Stakes & Hardware Accent Gold -->
+    <linearGradient id="stakeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- Mechanical Hardware / Metal Joint Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .guyline     { stroke: #FACC15; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="455" rx="190" ry="16" fill="#0F172A" opacity="0.14"/>
+
+  <!-- ================= GUYLINES & GROUND STAKES ================= -->
+  <!-- Left Guyline & Ground Peg -->
+  <g id="left-guyline">
+    <line x1="125" y1="280" x2="45" y2="435" class="guyline"/>
+    <line x1="45" y1="420" x2="45" y2="450" class="stroke-bold" stroke="#D97706"/>
+    <circle cx="45" cy="425" r="5" fill="url(#stakeGrad)" class="stroke-thin"/>
+  </g>
+
+  <!-- Right Guyline & Ground Peg -->
+  <g id="right-guyline">
+    <line x1="375" y1="280" x2="455" y2="435" class="guyline"/>
+    <line x1="455" y1="420" x2="455" y2="450" class="stroke-bold" stroke="#D97706"/>
+    <circle cx="455" cy="425" r="5" fill="url(#stakeGrad)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= TOP APEX APPARATUS & ANTENNA ================= -->
+  <!-- Apex Ridge Cap Pole Hub -->
+  <path d="M 220 85 L 250 55 L 280 85 Z" fill="url(#metalJoint)" class="stroke-mid"/>
+
+  <!-- Standard Antenna Mast -->
+  <g id="top-antenna" transform="translate(250, 42)">
+    <line x1="0" y1="24" x2="0" y2="0" class="stroke-bold"/>
+    <circle cx="0" cy="-6" r="9" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-8.5" r="2.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- ================= TENT STRUCTURE / ROBOT BODY ================= -->
+  <!-- Left/Right Guyline Attachment Points (Ear Hardware) -->
+  <rect x="115" y="265" width="16" height="32" rx="4" fill="url(#metalJoint)" class="stroke-bold" transform="rotate(-25 123 281)"/>
+  <rect x="369" y="265" width="16" height="32" rx="4" fill="url(#metalJoint)" class="stroke-bold" transform="rotate(25 377 281)"/>
+
+  <!-- Main A-Frame Pyramid Tent Chassis -->
+  <polygon points="250,75 425,420 75,420" fill="url(#tentBrownFront)" class="stroke-bold"/>
+
+  <!-- Left Side Facet Panel Shading -->
+  <polygon points="250,75 140,420 75,420" fill="url(#tentBrownSide)" opacity="0.45" class="stroke-mid"/>
+
+  <!-- Bathtub Floor Base Frame -->
+  <rect x="75" y="415" width="350" height="22" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- Ridge Highlight Seam -->
+  <line x1="250" y1="78" x2="250" y2="170" stroke="#FDE68A" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- ================= VISOR COCKPIT & ROBOT FACE ================= -->
+  <!-- Dark Visor Display Screen (Vestibule Window) -->
+  <rect x="145" y="170" width="210" height="115" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 170 185 Q 250 173 330 185" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="195" cy="222" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="188" cy="213" r="7" fill="#FFFFFF"/>
+    <circle cx="202" cy="230" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="305" cy="222" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="298" cy="213" r="7" fill="#FFFFFF"/>
+    <circle cx="312" cy="230" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="165" cy="252" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="335" cy="252" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Smile Waveform -->
+  <path d="M 235 250 Q 250 262 265 250" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- ================= TENT DOOR ZIPPER & VENTILATION ================= -->
+  <!-- Lower Front Door Inverted-T Zipper -->
+  <line x1="250" y1="290" x2="250" y2="415" class="stroke-mid"/>
+  <line x1="160" y1="415" x2="340" y2="415" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Zipper Pull Hardware -->
+  <g transform="translate(250, 345)">
+    <rect x="-8" y="-6" width="16" height="12" rx="3" fill="url(#metalJoint)" class="stroke-thin"/>
+    <path d="M 0 6 L -4 18 H 4 Z" fill="url(#stakeGrad)" class="stroke-thin"/>
+  </g>
+
+  <!-- Apex Vent Grille Lines -->
+  <line x1="235" y1="125" x2="265" y2="125" stroke="#0F172A" stroke-width="3" stroke-linecap="round"/>
+  <line x1="240" y1="135" x2="260" y2="135" stroke="#0F172A" stroke-width="3" stroke-linecap="round"/>
+</svg>

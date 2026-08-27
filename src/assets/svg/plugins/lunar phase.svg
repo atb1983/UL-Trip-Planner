@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Deep Cosmos Radial Glow -->
+    <radialGradient id="cosmosBg" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="45%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+
+    <!-- Lunar Robot Armor Shell Gradient -->
+    <linearGradient id="moonMetalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="40%" stop-color="#E2E8F0"/>
+      <stop offset="80%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+
+    <!-- Mechanical Joint / Hardware Gradient -->
+    <linearGradient id="hardwareGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="visorScreenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Sparkle Gold Gradient -->
+    <linearGradient id="goldGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#EAB308"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Glow -->
+    <radialGradient id="cheekGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ambient Space Canvas -->
+  <rect width="500" height="500" rx="32" fill="url(#cosmosBg)"/>
+
+  <!-- Orbiting Stardust & Stars -->
+  <g transform="translate(80, 85)">
+    <path d="M0 -14 C0 -3 3 0 14 0 C3 0 0 3 0 14 C0 3 -3 0 -14 0 C-3 0 0 -3 0 -14 Z" fill="url(#goldGlow)" class="stroke-thin"/>
+  </g>
+  <g transform="translate(425, 110)">
+    <path d="M0 -16 C0 -4 4 0 16 0 C4 0 0 4 0 16 C0 4 -4 0 -16 0 C-4 0 0 -4 0 -16 Z" fill="url(#glowCyan)" class="stroke-thin"/>
+  </g>
+  <circle cx="410" cy="390" r="3.5" fill="#E2E8F0"/>
+  <circle cx="95" cy="410" r="2.5" fill="#E2E8F0"/>
+
+  <!-- ================= MOON-ROBOT BODY ================= -->
+  <!-- Hydraulic External Conduit Cable -->
+  <path d="M 125 155 C 65 215, 55 305, 120 380" fill="none" stroke="#0F172A" stroke-width="15" stroke-linecap="round"/>
+  <path d="M 125 155 C 65 215, 55 305, 120 380" fill="none" stroke="url(#hardwareGrad)" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- Lunar Communication Antenna (Mounted on Top Horn) -->
+  <g id="lunar-antenna" transform="translate(255, 30)">
+    <line x1="0" y1="35" x2="0" y2="0" class="stroke-bold"/>
+    <circle cx="0" cy="-6" r="11" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-3" cy="-9" r="3" fill="#FFFFFF"/>
+    <rect x="-8" y="28" width="16" height="8" rx="3" fill="url(#hardwareGrad)" class="stroke-thin"/>
+  </g>
+
+  <!-- Side Mechanical Hinges / Panel Bolts -->
+  <g transform="translate(80, 240) rotate(-20)">
+    <rect x="0" y="0" width="22" height="46" rx="6" fill="url(#hardwareGrad)" class="stroke-bold"/>
+    <circle cx="11" cy="13" r="3.5" fill="#E2E8F0"/>
+    <circle cx="11" cy="33" r="3.5" fill="#E2E8F0"/>
+  </g>
+
+  <!-- Main Crescent Moon Body Shell -->
+  <path d="
+    M 285 60 
+    C 135 60, 45 180, 45 295 
+    C 45 365, 85 425, 135 445 
+    C 310 490, 420 350, 435 240 
+    C 320 365, 185 345, 155 250 
+    C 130 170, 195 95, 285 60 
+    Z" 
+    fill="url(#moonMetalGrad)" 
+    class="stroke-bold"/>
+
+  <!-- Lunar Crater Mechanical Hatches -->
+  <!-- Top Small Crater Port -->
+  <ellipse cx="105" cy="190" rx="12" ry="16" fill="url(#hardwareGrad)" class="stroke-mid" transform="rotate(-25 105 190)"/>
+  <ellipse cx="103" cy="188" rx="7" ry="10" fill="#1E293B" transform="rotate(-25 103 188)"/>
+
+  <!-- Mid Large Crater Port -->
+  <ellipse cx="90" cy="330" rx="16" ry="22" fill="url(#hardwareGrad)" class="stroke-mid" transform="rotate(10 90 330)"/>
+  <ellipse cx="88" cy="328" rx="10" ry="14" fill="#1E293B" transform="rotate(10 88 328)"/>
+
+  <!-- Bottom Exhaust Crater Port -->
+  <ellipse cx="180" cy="425" rx="18" ry="13" fill="url(#hardwareGrad)" class="stroke-mid" transform="rotate(-15 180 425)"/>
+  <circle cx="180" cy="425" r="5" fill="#38BDF8"/>
+
+  <!-- Armor Highlight Glare along Outer Spine -->
+  <path d="M 265 75 C 165 105, 80 190, 75 285" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- ================= CRESCENT VISOR COCKPIT ================= -->
+  <!-- Dark Visor Screen -->
+  <path d="
+    M 275 75 
+    C 200 105, 140 175, 160 245 
+    C 185 330, 305 335, 415 235 
+    C 355 305, 265 315, 205 275 
+    C 155 240, 170 155, 275 75 
+    Z" 
+    fill="url(#visorScreenGrad)" 
+    stroke="#0F172A" 
+    stroke-width="5.5" 
+    stroke-linejoin="round"/>
+
+  <!-- Cybernetic Circuit Details on Screen -->
+  <path d="M 180 155 L 200 175 L 225 175" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+  <circle cx="225" cy="175" r="3" fill="#38BDF8"/>
+
+  <!-- Glowing Robot Eyes -->
+  <g id="eyes" transform="translate(20, -10)">
+    <!-- Left Eye Module -->
+    <rect x="185" y="215" width="36" height="42" rx="14" fill="#0B0F19" class="stroke-mid"/>
+    <ellipse cx="203" cy="236" rx="13" ry="16" fill="url(#glowCyan)"/>
+    <circle cx="198" cy="229" r="5" fill="#FFFFFF"/>
+    <circle cx="208" cy="242" r="2.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <rect x="248" y="232" width="34" height="40" rx="14" fill="#0B0F19" class="stroke-mid"/>
+    <ellipse cx="265" cy="252" rx="12" ry="15" fill="url(#glowCyan)"/>
+    <circle cx="260" cy="245" r="4.5" fill="#FFFFFF"/>
+    <circle cx="270" cy="257" r="2" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="215" cy="265" rx="8" ry="4.5" fill="url(#cheekGlow)" opacity="0.95"/>
+  <ellipse cx="295" cy="280" rx="8" ry="4.5" fill="url(#cheekGlow)" opacity="0.95"/>
+
+  <!-- Digital Smile Waveform -->
+  <path d="M 235 268 Q 252 280 270 272" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

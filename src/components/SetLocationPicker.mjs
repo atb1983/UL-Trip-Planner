@@ -349,11 +349,11 @@
     var id = function (suffix) { return prefix + '-' + suffix; };
     var hasLocation = !!opts.hasLocation;
     var home = opts.home || { name: '', lat: null, lon: null };
-    var title = opts.title || 'Set Location';
-    var sub = opts.sub || 'Home base configuration';
+    var title = opts.title || _t('setlocation.title', 'Set Location');
+    var sub = opts.sub || _t('setlocation.sub', 'Home base configuration');
     var icon = opts.icon || '📍';
-    var applyLabel = opts.applyLabel || (hasLocation ? 'Update Location' : 'Save Location');
-    var hint = opts.hint || 'Type a place name or coordinates. Tap 📍 to use your current location.';
+    var applyLabel = opts.applyLabel || _t(hasLocation ? 'setlocation.update' : 'setlocation.save', hasLocation ? 'Update Location' : 'Save Location');
+    var hint = opts.hint || _t('setlocation.hint', 'Type a place name or coordinates. Tap 📍 to use your current location.');
     // Auto-detect the In-App Map plugin gate unless the caller pins it
     // explicitly (SetLocationPanel passes nothing → same gate as before;
     // tests can force mapEnabled true/false).
@@ -422,7 +422,10 @@
     // Smart input card
     html += '<div class="sl-input-card" id="' + id('input-card') + '"'
       + ((hasLocation && !startInEdit) ? ' style="display:none"' : '') + '>'
+      + '<div class="sl-input-label-row">'
       + '<div class="sl-input-label">' + _esc(_t('setlocation.inputLabel', 'Location')) + '</div>'
+      + (hasLocation ? '<button class="sl-clear-loc-edit" id="' + id('clear-loc-edit') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocationAria', 'Clear selected location')) + '">' + _esc(_t('setlocation.clearLocation', 'Clear location')) + '</button>' : '')
+      + '</div>'
       + '<div class="sl-input-row">'
       + '<span class="sl-loc-icon" id="' + id('type-icon') + '" aria-hidden="true">🔍</span>'
       + '<div class="sl-input-wrap">'
@@ -572,6 +575,7 @@
     var validationCoords = el('validation-coords');
     var editBtn = el('edit');
     var clearLocBtn = el('clear-loc');
+    var clearLocEditBtn = el('clear-loc-edit');
     var inputCard = el('input-card');
     var actionsRow = (inputCard && inputCard.querySelector) ? inputCard.querySelector('.sl-actions-row') : null;
     var mapPreview = el('map-preview');
@@ -853,6 +857,7 @@
       if (extraEl && revealExtra) extraEl.classList.add('revealed');
       if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: name, lat: state.lat, lon: state.lon });
       if (!_isCoordLikeName(name)) _fetchLocationInfo(name);
+      _updateContextVisibility();
     }
 
     function setInvalid(msg) {
@@ -863,7 +868,7 @@
       }
       updateIcon();
       updateVerifyBtn();
-      updateValidationRow('&#9888;', msg || _t('setlocation.lookupFailed', 'Could not resolve that place'), 'error');
+      updateValidationRow('⚠️', msg || _t('setlocation.lookupFailed', 'Could not resolve that place'), 'error');
       if (applyBtn) applyBtn.disabled = true;
       if (extraEl && revealExtra) extraEl.classList.remove('revealed');
       // No valid location → bring the search affordances back.
@@ -887,7 +892,7 @@
       updateIcon();
       updateClearBtn();
       updateVerifyBtn();
-      updateValidationRow('&#129470;', _t('setlocation.coordsAccepted', 'Coordinates accepted'), 'warning', '');
+      updateValidationRow('📌', _t('setlocation.coordsAccepted', 'Coordinates accepted'), 'warning', '');
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
       _saveHistory(label, lat, lon);
@@ -896,6 +901,7 @@
       if (extraEl && revealExtra) extraEl.classList.add('revealed');
       if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: label, lat: lat, lon: lon });
       _hideLocationInfo();
+      _updateContextVisibility();
     }
 
     // In-flight Wikipedia summary requests carry a sequence number so a
@@ -1165,7 +1171,7 @@
 
     function doGps() {
       if (!navigator || !navigator.geolocation) {
-        updateValidationRow('&#9888;', _t('setlocation.geoUnavailable', 'Geolocation not available'), 'error');
+        updateValidationRow('⚠️', _t('setlocation.geoUnavailable', 'Geolocation not available'), 'error');
         return;
       }
       if (gpsBtn) gpsBtn.classList.add('loading');
@@ -1175,7 +1181,7 @@
       }
       updateIcon();
       updateClearBtn();
-      updateValidationRow('&#9203;', _t('setlocation.detecting', 'Detecting your location…'), 'info');
+      updateValidationRow('⏳', _t('setlocation.detecting', 'Detecting your location…'), 'info');
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
 
       navigator.geolocation.getCurrentPosition(
@@ -1189,13 +1195,13 @@
         },
         function () {
           if (gpsBtn) gpsBtn.classList.remove('loading');
-          updateValidationRow('&#9203;', _t('setlocation.detectingIp', 'Detecting via IP…'), 'info');
+          updateValidationRow('⏳', _t('setlocation.detectingIp', 'Detecting via IP…'), 'info');
           clearTimeout(gpsFallbackTimer);
           gpsFallbackTimer = setTimeout(function () {
             _reverseGeocode(40.7128, -74.0060).then(function (name) {
               setValid(name, 40.7128, -74.0060);
             }).catch(function () {
-              updateValidationRow('&#9888;', _t('setlocation.detectFailed', 'Location detection failed'), 'error');
+              updateValidationRow('⚠️', _t('setlocation.detectFailed', 'Location detection failed'), 'error');
               if (input) input.value = '';
               updateIcon();
               updateClearBtn();
@@ -1470,53 +1476,59 @@
     if (applyBtn) applyBtn.addEventListener('click', function (e) { e.stopPropagation(); doApply(); });
     if (editBtn) editBtn.addEventListener('click', function (e) { e.stopPropagation(); enterEditMode(); });
 
-    // ✕ on the status card (user request): clear the selected location WITH
-    // a confirmation dialog. On confirm the picker state resets and the
-    // caller's onClear callback (if any) persists the removal.
+    // Shared "clear the selected location" flow — wired to BOTH the view-
+    // mode ✕ on the status card AND the edit-mode ✕ in the input card.
+    // Confirms first, then resets the picker state and persists the removal
+    // via the caller's onClear callback (if any).
+    function requestClearLocation() {
+      var doClear = function () {
+        clearAll();
+        if (typeof callbacks.onClear === 'function') {
+          try { callbacks.onClear(); } catch (_) {}
+        }
+        // Drop the status card — the caller (panel) re-mounts into the
+        // no-location state on the store event; here we fall back to
+        // showing the input card directly when it doesn't.
+        state.inEditMode = true;
+        if (statusEl) statusEl.style.display = 'none';
+        if (inputCard) inputCard.style.display = 'block';
+        if (applyBtn) applyBtn.hidden = false;
+        if (clearLocEditBtn) clearLocEditBtn.style.display = 'none';
+        renderChips();
+        _updateContextVisibility();
+        if (input) input.focus();
+      };
+      var title = _t('setlocation.clearTitle', 'Clear this location?');
+      var message = _t('setlocation.clearMsg', 'Your home base will be removed. You can set a new one anytime.');
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+        try {
+          window.globalShowConfirmDialogV2({
+            title: title,
+            message: message,
+            confirmLabel: _t('setlocation.clearConfirm', 'Clear location'),
+            cancelLabel: _t('setlocation.cancel', 'Cancel'),
+            type: 'danger',
+            onConfirm: doClear
+          });
+          return;
+        } catch (_) { /* fall through */ }
+      }
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
+        try {
+          window.globalShowConfirmDialog(title, message,
+            _t('setlocation.clearConfirm', 'Clear location'),
+            _t('setlocation.cancel', 'Cancel'), doClear);
+          return;
+        } catch (_) { /* fall through */ }
+      }
+      doClear();
+    }
+
     if (clearLocBtn) {
-      clearLocBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var doClear = function () {
-          clearAll();
-          if (typeof callbacks.onClear === 'function') {
-            try { callbacks.onClear(); } catch (_) {}
-          }
-          // Drop the status card — the caller (panel) re-mounts into the
-          // no-location state on the store event; here we fall back to
-          // showing the input card directly when it doesn't.
-          state.inEditMode = true;
-          if (statusEl) statusEl.style.display = 'none';
-          if (inputCard) inputCard.style.display = 'block';
-          if (applyBtn) applyBtn.hidden = false;
-          renderChips();
-          _updateContextVisibility();
-          if (input) input.focus();
-        };
-        var title = _t('setlocation.clearTitle', 'Clear this location?');
-        var message = _t('setlocation.clearMsg', 'Your home base will be removed. You can set a new one anytime.');
-        if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
-          try {
-            window.globalShowConfirmDialogV2({
-              title: title,
-              message: message,
-              confirmLabel: _t('setlocation.clearConfirm', 'Clear location'),
-              cancelLabel: _t('setlocation.cancel', 'Cancel'),
-              type: 'danger',
-              onConfirm: doClear
-            });
-            return;
-          } catch (_) { /* fall through */ }
-        }
-        if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
-          try {
-            window.globalShowConfirmDialog(title, message,
-              _t('setlocation.clearConfirm', 'Clear location'),
-              _t('setlocation.cancel', 'Cancel'), doClear);
-            return;
-          } catch (_) { /* fall through */ }
-        }
-        doClear();
-      });
+      clearLocBtn.addEventListener('click', function (e) { e.stopPropagation(); requestClearLocation(); });
+    }
+    if (clearLocEditBtn) {
+      clearLocEditBtn.addEventListener('click', function (e) { e.stopPropagation(); requestClearLocation(); });
     }
 
     // Click-to-expand: the live preview (or its ⛶ affordance) opens the

@@ -2786,7 +2786,7 @@ function mountTripDialerWidget(slotEl, props) {
   var tmpl = '<style>' + TP_CSS + '</style>'
     + '<div class="widget trip-dialer-widget tp-widget-shell ' + spanClass + (surface === 'dashboard' ? ' tp-widget-shell--dash' : '') + '" role="region" aria-labelledby="tp-title">'
     + '<div class="w-h">'
-    + '<span class="w-emoji" aria-hidden="true"><img class="w-emoji-img" src="assets/support robot.svg" alt="" draggable="false"></span>'
+    + '<span class="w-emoji" aria-hidden="true"><img class="w-emoji-img" src="assets/svg/support robot.svg" alt="" draggable="false"></span>'
     + '<span class="w-title" id="tp-title" data-i18n="' + headTitleKey + '">' + headTitle + '</span>'
     + '<button type="button" class="td-span-toggle" id="tp-span-toggle" aria-pressed="' + (span === 2 ? 'true' : 'false') + '" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.' + (span === 2 ? 'spanToggleCompact' : 'spanToggleWide'), span === 2 ? 'Switch to compact layout' : 'Switch to wide layout')) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.' + (span === 2 ? 'spanToggleCompact' : 'spanToggleWide'), span === 2 ? 'Switch to compact layout' : 'Switch to wide layout')) + '">' + (span === 2 ? '⤡' : '⤢') + '</button>'
     + dialHtml

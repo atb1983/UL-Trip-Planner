@@ -104,7 +104,9 @@
         // Chip labels come from the data catalogue (English); route them
         // through the locale-aware helpers so chips render in the active
         // language (group headers already do this).
-        var chipLabel = groupBy === 'plugin' ? _pluginLabel(cat.id) : _catLabel(cat.id);
+        var chipLabel = cat.id === 'all'
+          ? S.t('widget.gallery.all', 'All')
+          : (groupBy === 'plugin' ? _pluginLabel(cat.id) : _catLabel(cat.id));
         return '<button type="button" class="wg-cat-chip' + active + '" data-cat="' + cat.id + '">'
           + '<span class="wg-cat-chip-ico">' + (chipIcons[cat.id] || '\u25a6') + '</span> '
           + chipLabel + '<span class="wg-cat-count">' + cat.count + '</span></button>';
@@ -130,7 +132,7 @@
         // ── Hero banner ──
         + '<div class="wg-hero">'
         + '<div class="wg-hero-top">'
-        + '<div class="hero-icon hero-icon--sm wg-hero-robot-tile" aria-hidden="true"><img class="wg-hero-robot" src="assets/widget robot.svg" alt="" draggable="false"></div>'
+        + '<div class="hero-icon hero-icon--sm wg-hero-robot-tile" aria-hidden="true"><img class="wg-hero-robot" src="assets/svg/widget robot.svg" alt="" draggable="false"></div>'
         + '<div class="wg-hero-head">'
         + '<div class="wg-hero-title">' + S.t('widget.gallery.title', 'Widget Gallery') + '</div>'
         + '<p class="wg-hero-desc">' + S.t('widget.gallery.desc', 'Manage dashboard widgets \u2014 toggle visibility, configure plugins, and more.') + '</p>'

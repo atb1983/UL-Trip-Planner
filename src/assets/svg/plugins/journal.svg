@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Notebook Cover Purple Gradient -->
+    <linearGradient id="notebookCoverPurple" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="45%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#7E22CE"/>
+    </linearGradient>
+
+    <!-- Inner Paper Stack Edge Gradient -->
+    <linearGradient id="paperStack" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+
+    <!-- Bookmark Ribbon Yellow/Gold Accent Gradient -->
+    <linearGradient id="ribbonGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- Spiral Wire / Metal Hardware Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Spiral Wire Highlight Gradient -->
+    <linearGradient id="spiralGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Stylus / Pencil Gold Gradient -->
+    <linearGradient id="pencilGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .page-line   { stroke: #E9D5FF; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 4 6; opacity: 0.75; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="255" cy="455" rx="165" ry="16" fill="#0F172A" opacity="0.14"/>
+
+  <!-- ================= BOOKMARK RIBBON (BOTTOM TAIL) ================= -->
+  <path d="M 230 405 V 450 L 245 438 L 260 450 V 405 Z" fill="url(#ribbonGrad)" class="stroke-mid"/>
+
+  <!-- ================= TOP ANTENNA ================= -->
+  <g id="top-antenna" transform="translate(265, 52)">
+    <line x1="0" y1="36" x2="0" y2="10" class="stroke-bold"/>
+    <circle cx="0" cy="2" r="9" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-0.5" r="2.5" fill="#FFFFFF"/>
+    <rect x="-7" y="28" width="14" height="8" rx="2.5" fill="url(#metalJoint)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= ATTACHED STYLUS / PENCIL (RIGHT SIDE) ================= -->
+  <g id="side-stylus" transform="translate(415, 120)">
+    <!-- Pen Loop Elastic Holder -->
+    <rect x="-8" y="100" width="16" height="40" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+    <!-- Pencil Body -->
+    <rect x="-5" y="20" width="16" height="200" rx="4" fill="url(#pencilGrad)" class="stroke-mid"/>
+    <!-- Stylus Tip (Cone) -->
+    <polygon points="-5,220 11,220 3,242" fill="#E2E8F0" class="stroke-mid"/>
+    <polygon points="0,234 6,234 3,242" fill="#0F172A"/>
+    <!-- Stylus Eraser / Glow Sensor -->
+    <rect x="-5" y="6" width="16" height="14" rx="3" fill="url(#glowCyan)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= NOTEBOOK ROBOT CHASSIS ================= -->
+  <!-- Back Paper Block Pages Layer (Visible on right edge) -->
+  <rect x="135" y="105" width="280" height="305" rx="32" fill="url(#paperStack)" class="stroke-bold"/>
+  <line x1="400" y1="125" x2="400" y2="390" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Main Purple Hardcover Body (Robot Face & Chest) -->
+  <rect x="110" y="95" width="290" height="315" rx="36" fill="url(#notebookCoverPurple)" class="stroke-bold"/>
+  <path d="M 145 115 Q 260 102 375 115" fill="none" stroke="#F3E8FF" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- Bookmark Ribbon Top Anchor -->
+  <path d="M 235 95 V 125 H 255 V 95 Z" fill="url(#ribbonGrad)" class="stroke-thin"/>
+
+  <!-- Stand / Foot Hardware -->
+  <rect x="160" y="410" width="45" height="26" rx="8" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="315" y="410" width="45" height="26" rx="8" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- ================= VISOR COCKPIT & ROBOT FACE ================= -->
+  <!-- Dark Visor Display Screen -->
+  <rect x="155" y="165" width="210" height="115" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 180 180 Q 260 168 340 180" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="205" cy="217" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="198" cy="208" r="7" fill="#FFFFFF"/>
+    <circle cx="212" cy="225" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="315" cy="217" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="308" cy="208" r="7" fill="#FFFFFF"/>
+    <circle cx="322" cy="225" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="175" cy="247" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="345" cy="247" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Visor Smile -->
+  <path d="M 245 245 Q 260 257 275 245" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- ================= NOTEBOOK RULED LINES / CHEST GRILLE ================= -->
+  <!-- Notebook Sheet Grid Lines on Lower Torso -->
+  <g id="ruled-lines">
+    <line x1="165" y1="315" x2="355" y2="315" class="page-line"/>
+    <line x1="165" y1="340" x2="355" y2="340" class="page-line"/>
+    <line x1="165" y1="365" x2="355" y2="365" class="page-line"/>
+    <!-- Left Margin Line -->
+    <line x1="180" y1="300" x2="180" y2="385" stroke="#F43F5E" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+  </g>
+
+  <!-- Status / Battery LED Dots on Margin -->
+  <circle cx="215" cy="340" r="3.5" fill="url(#glowCyan)"/>
+  <circle cx="235" cy="340" r="3.5" fill="url(#glowCyan)"/>
+  <circle cx="255" cy="340" r="3.5" fill="url(#glowCyan)"/>
+
+  <!-- ================= WIRE-O / SPIRAL BINDING RINGS (LEFT SPINE) ================= -->
+  <g id="spiral-binding">
+    <!-- Ring 1 -->
+    <rect x="92" y="115" width="34" height="12" rx="6" fill="url(#spiralGrad)" class="stroke-mid"/>
+    <circle cx="120" cy="121" r="3.5" fill="#0F172A"/>
+
+    <!-- Ring 2 -->
+    <rect x="92" y="155" width="34" height="12" rx="6" fill="url(#spiralGrad)" class="stroke-mid"/>
+    <circle cx="120" cy="161" r="3.5" fill="#0F172A"/>
+
+    <!-- Ring 3 -->
+    <rect x="92" y="195" width="34" height="12" rx="6" fill="url(#spiralGrad)" class="stroke-mid"/>
+    <circle cx="120" cy="201" r="3.5" fill="#0F172A"/>
+
+    <!-- Ring 4 -->
+    <rect x="92" y="235" width="34" height="12" rx="6" fill="url(#spiralGrad)" class="stroke-mid"/>
+    <circle cx="120" cy="241" r="3.5" fill="#0F172A"/>
+
+    <!-- Ring 5 -->
+    <rect x="92" y="275" width="34" height="12" rx="6" fill="url(#spiralGrad)" class="stroke-mid"/>
+    <circle cx="120" cy="281" r="3.5" fill="#0F172A"/>
+
+    <!-- Ring 6 -->
+    <rect x="92" y="315" width="34" height="12" rx="6" fill="url(#spiralGrad)" class="stroke-mid"/>
+    <circle cx="120" cy="321" r="3.5" fill="#0F172A"/>
+
+    <!-- Ring 7 -->
+    <rect x="92" y="355" width="34" height="12" rx="6" fill="url(#spiralGrad)" class="stroke-mid"/>
+    <circle cx="120" cy="361" r="3.5" fill="#0F172A"/>
+  </g>
+</svg>

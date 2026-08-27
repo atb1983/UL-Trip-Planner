@@ -1,8 +1,6 @@
 - Hidratation Widget button type="button" class="htfp-opt" role="option" aria-selected="false" data-scenario-activity="walk"><span aria-hidden="true">🚶</span>Walk</button> this is pushed downwards see agents.md
 
 
-- alphine conditions widget got a demo data badge. make it canonical, including the behaviour when you tap on it  (confirmation dialog and option that takes you to api key right panel). apply this to any widget with a demo badge. make sure teh demo badge and behaviour is consistent across widgets
-- widget.alpineConditions.demo.dialog.body this is not translated
 - Trip history widget and full pnael is not fully translated
 
 
@@ -22,12 +20,5 @@ delete class="prof-section prof-section--extensions"
 
 - 
 
-GET
-http://127.0.0.1:3000/assets/support robot.svg
-[HTTP/1.1 404 Not Found 120ms]
-GET
-http://127.0.0.1:3000/assets/support robot.svg
-[HTTP/1.1 404 Not Found 139ms]
-GET
-http://127.0.0.1:3000/assets/widget robot.svg
-[HTTP/1.1 404 Not Found 122ms] 
+
+

@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Brushed Steel / Scale Housing Gradient -->
+    <linearGradient id="scaleBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="35%" stop-color="#F1F5F9"/>
+      <stop offset="70%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Top Stainless Steel Weighing Platform Plate -->
+    <linearGradient id="platformGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="45%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+
+    <!-- Chrome Bezel & Mechanical Joint Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Main Analog Dial Gauge Inner Gradient -->
+    <radialGradient id="dialFace" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="75%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </radialGradient>
+
+    <!-- Glowing Cyan Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .dial-tick   { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; }
+    .major-tick  { stroke: #0F172A; stroke-width: 3.5; stroke-linecap: round; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="460" rx="180" ry="14" fill="#0F172A" opacity="0.15"/>
+
+  <!-- ================= TOP WEIGHING PLATFORM (SCALE PAN) ================= -->
+  <!-- Platform Support Pillar -->
+  <rect x="220" y="55" width="60" height="35" rx="4" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- Wide Steel Weighing Tray -->
+  <path d="M 60 45 C 60 30, 440 30, 440 45 L 420 62 H 80 Z" fill="url(#platformGrad)" class="stroke-bold"/>
+  <line x1="85" y1="42" x2="415" y2="42" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- ================= MAIN SCALE BODY (ANGLED HOUSING) ================= -->
+  <!-- Scale Body Trapeze Shell -->
+  <path d="
+    M 125 85 
+    H 375 
+    L 425 425 
+    C 425 435, 415 445, 400 445 
+    H 100 
+    C 85 445, 75 435, 75 425 
+    Z" 
+    fill="url(#scaleBodyGrad)" 
+    class="stroke-bold"/>
+
+  <!-- Top Specular Highlight Edge -->
+  <path d="M 135 98 H 365" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- Base Rubber Feet Pads -->
+  <rect x="95" y="445" width="50" height="15" rx="5" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="355" y="445" width="50" height="15" rx="5" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- ================= LARGE PROMINENT DIAL SCALE ================= -->
+  <!-- Outer Chrome Dial Bezel Ring -->
+  <circle cx="250" cy="240" r="130" fill="url(#metalJoint)" class="stroke-bold"/>
+  <circle cx="250" cy="240" r="118" fill="url(#dialFace)" class="stroke-mid"/>
+
+  <!-- Radial Dial Scale Measurement Ticks -->
+  <g id="scale-measure-ticks" transform="rotate(-120 250 240)">
+    <!-- 0 to 240 degree tick cluster -->
+    <line x1="250" y1="130" x2="250" y2="142" class="major-tick"/>
+    <line x1="250" y1="130" x2="250" y2="138" class="dial-tick" transform="rotate(20 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="138" class="dial-tick" transform="rotate(40 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="142" class="major-tick" transform="rotate(60 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="138" class="dial-tick" transform="rotate(80 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="138" class="dial-tick" transform="rotate(100 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="142" class="major-tick" transform="rotate(120 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="138" class="dial-tick" transform="rotate(140 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="138" class="dial-tick" transform="rotate(160 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="142" class="major-tick" transform="rotate(180 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="138" class="dial-tick" transform="rotate(200 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="138" class="dial-tick" transform="rotate(220 250 240)"/>
+    <line x1="250" y1="130" x2="250" y2="142" class="major-tick" transform="rotate(240 250 240)"/>
+  </g>
+
+  <!-- Dial Glass Glare Reflection -->
+  <path d="M 165 170 C 190 145, 310 145, 335 170 C 305 155, 195 155, 165 170 Z" fill="#FFFFFF" opacity="0.6"/>
+
+  <!-- ================= SUBTLE ROBOT FACE INTEGRATED INTO DIAL ================= -->
+  <!-- Glowing Cyan Eyes Inside Dial -->
+  <g id="dial-eyes">
+    <!-- Left Eye -->
+    <ellipse cx="205" cy="235" rx="14" ry="18" fill="url(#glowCyan)"/>
+    <circle cx="199" cy="228" r="5" fill="#FFFFFF"/>
+    <circle cx="210" cy="242" r="2.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye -->
+    <ellipse cx="295" cy="235" rx="14" ry="18" fill="url(#glowCyan)"/>
+    <circle cx="289" cy="228" r="5" fill="#FFFFFF"/>
+    <circle cx="300" cy="242" r="2.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="185" cy="256" rx="8" ry="4.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="315" cy="256" rx="8" ry="4.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Smile Arc -->
+  <path d="M 238 255 Q 250 265 262 255" fill="none" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Red Indicator Needle Pointing Upward -->
+  <g id="indicator-needle" transform="rotate(22 250 240)">
+    <polygon points="247,240 253,240 250,135" fill="#EF4444" class="stroke-thin"/>
+    <circle cx="250" cy="240" r="11" fill="url(#metalJoint)" class="stroke-mid"/>
+    <circle cx="250" cy="240" r="4" fill="#FFFFFF"/>
+  </g>
+
+  <!-- ================= LOWER CONTROL PANEL & TARE BUTTONS ================= -->
+  <!-- Digital Tare / Zero Calibration Dial Knobs -->
+  <circle cx="145" cy="400" r="16" fill="url(#metalJoint)" class="stroke-mid"/>
+  <circle cx="145" cy="400" r="6" fill="url(#glowCyan)"/>
+
+  <circle cx="355" cy="400" r="16" fill="url(#metalJoint)" class="stroke-mid"/>
+  <circle cx="355" cy="400" r="6" fill="#FACC15"/>
+
+  <!-- Centered LCD Digital Sub-Display Readout -->
+  <rect x="200" y="388" width="100" height="25" rx="6" fill="#0F172A" class="stroke-thin"/>
+  <line x1="215" y1="400" x2="275" y2="400" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="283" cy="400" r="2" fill="#38BDF8"/>
+</svg>

@@ -200,7 +200,7 @@
           item = { key: key, icon: crewCount > 1 ? '👥' : '👤', label: crew };
           // User request: a solo crew chip wears the robot SVG (Trip
           // Dialer brand) instead of the 👤 emoji. Group crews keep 👥.
-          if (crewCount <= 1) item.iconHtml = '<img class="trip-chip-ico-img" src="assets/robot.svg" alt="" draggable="false">';
+          if (crewCount <= 1) item.iconHtml = '<img class="trip-chip-ico-img" src="assets/svg/robot.svg" alt="" draggable="false">';
         }
       } else if (key === 'start') {
         var start = formatStartRange(values.startDate, values.durationDays);

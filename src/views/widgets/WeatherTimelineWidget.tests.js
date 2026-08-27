@@ -100,7 +100,7 @@ function createMockElement(tag) {
       if (selector === '.wt-stats-toggle') return this._wtStatsToggle || (this._wtStatsToggle = createMockElement('button'));
       if (selector === '.mn-stats') return this._mnStats || (this._mnStats = createMockElement('div'));
       if (selector === '.wt-mn-tabs') return this._mnTabs || (this._mnTabs = createMockElement('div'));
-      if (selector === '[data-bind="wt-demo-meta"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
+      if (selector === '[data-gp-action="demo-api-keys"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
       return null;
     },
     querySelectorAll(selector) { return []; }
@@ -230,15 +230,15 @@ const tester = new SimpleTester();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineWidget(slot);
 
-    t.assert(slot.innerHTML.includes('w-meta warning'), 'Renders the gold .w-meta.warning demo badge when weather key is missing');
+    t.assert(slot.innerHTML.includes('plugin-demo-badge'), 'Renders the canonical .plugin-demo-badge demo badge when weather key is missing');
     t.assert(slot.innerHTML.includes('Demo data'), 'Badge carries the canonical Demo data label');
-    t.assert(!slot.innerHTML.includes('plugin-demo-badge'), 'No separate widget-actions plugin-demo-badge (Forecast canon)');
-    t.assert(!slot.innerHTML.includes('data-gp-action="demo-api-keys"'), 'Badge no longer uses the legacy demo-api-keys inline-onclick action');
+    t.assert(slot.innerHTML.includes('plugin-demo-badge'), 'Badge uses the canonical .plugin-demo-badge (Forecast canon)');
+    t.assert(slot.innerHTML.includes('data-gp-action="demo-api-keys"'), 'Badge uses the canonical data-gp-action="demo-api-keys" action seam');
     t.assert(!slot.innerHTML.includes('wt-demo-banner') && !slot.innerHTML.includes('DEMO MODE'), 'Legacy body demo banner removed');
     // The badge must sit in the header (.w-h), NOT in the body. The literal
     // rendered <div class="wt-mini-body"> only appears once in the HTML (the
     // CSS rule is `.wt-mini-body{` — no leading `<div`).
-    const badgeIdx = slot.innerHTML.indexOf('wt-demo-meta');
+    const badgeIdx = slot.innerHTML.indexOf('plugin-demo-badge');
     const headerIdx = slot.innerHTML.indexOf('class="w-h"');
     const bodyIdx = slot.innerHTML.indexOf('<div class="wt-mini-body">');
     t.assert(headerIdx !== -1 && badgeIdx > headerIdx && (bodyIdx === -1 || badgeIdx < bodyIdx),

@@ -115,7 +115,7 @@ function createMockElement(tag) {
       if (selector === '.wtf-filters-pop') return this._filtersPop || (this._filtersPop = createMockElement('div'));
       if (selector === '.wtf-filters-trigger') return this._filtersTrig || (this._filtersTrig = createMockElement('button'));
       if (selector === '[data-wtf-haz-toggle]') return this._hazChip || (this._hazChip = createMockElement('button'));
-      if (selector === '[data-bind="wt-demo-meta"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
+      if (selector === '[data-gp-action="demo-api-keys"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
       return null;
     },
     querySelectorAll(selector) {
@@ -352,7 +352,7 @@ const tester = new SimpleTester();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineFull(slot);
 
-    t.assert(slot.innerHTML.includes('w-meta warning'), 'Renders the gold .w-meta.warning demo badge when weather key is missing');
+    t.assert(slot.innerHTML.includes('plugin-demo-badge'), 'Renders the canonical .plugin-demo-badge demo badge when weather key is missing');
     t.assert(slot.innerHTML.includes('Demo data'), 'Badge carries the canonical Demo data label');
     t.assert(!slot.innerHTML.includes('wt-haz-chip show'), 'No hazard chip in demo mode');
     t.assert(!slot.innerHTML.includes('<div class="wtf-hazard-note'), 'No hazard banner in demo mode');
@@ -570,16 +570,16 @@ const tester = new SimpleTester();
     t.assert((slot.innerHTML.match(/data-wtf-filter=/g) || []).length === 4,
       'all four filter toggles live inside the popover');
     t.assert(slot.innerHTML.includes('⋯'), 'compact ⋯ button label renders');
-    // The trigger lives in the header, right after the w-meta badge / hazard
-    // chip (user request: move wtf-filters to the right of w-meta warning).
+    // The trigger lives in the header, right after the demo badge / hazard
+    // chip (user request: move wtf-filters to the right of the demo badge).
     // Use markup-only patterns — the <style> block contains the CSS selectors
     // (e.g. .wtf-day-tab{) but never class=". The default mount shows the
-    // hazard chip; demo mode shows the w-meta warning badge — either must
+    // hazard chip; demo mode shows the .plugin-demo-badge badge — either must
     // precede the trigger.
     const trigMarkup = 'class="wtf-filters-trigger"';
     const tabMarkup = 'class="wtf-day-tab';
     const iTrig = slot.innerHTML.indexOf(trigMarkup);
-    const iBadge = Math.max(slot.innerHTML.indexOf('wt-haz-chip show'), slot.innerHTML.indexOf('w-meta warning'));
+    const iBadge = Math.max(slot.innerHTML.indexOf('wt-haz-chip show'), slot.innerHTML.indexOf('plugin-demo-badge'));
     const iTab = slot.innerHTML.indexOf(tabMarkup);
     t.assert(iTrig !== -1 && iBadge !== -1 && iTab !== -1, 'precondition: trigger, badge, and day tabs all render');
     t.assert(iTrig > iBadge && iTrig < iTab,

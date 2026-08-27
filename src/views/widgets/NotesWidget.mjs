@@ -122,6 +122,12 @@ var NOTES_CSS = ''
   + '.nt-row:focus-within .nt-del{opacity:1;}'
   + '.nt-del:hover{color:var(--critical,#f87171);background:rgba(248,113,113,0.12);}'
   + '.nt-del:focus-visible{opacity:1;outline:2px solid var(--critical,#f87171);outline-offset:1px;}'
+  + '.nt-edit-btn{width:26px;height:26px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border:none;background:transparent;border-radius:5px;color:var(--text-tertiary,#64748b);font-size:14px;line-height:1;cursor:pointer;padding:0;margin:0 2px;opacity:0.7;transition:all 0.15s ease;align-self:center;}'
+  + '.nt-row:hover .nt-edit-btn{opacity:1;}'
+  + '.nt-row:focus-within .nt-edit-btn{opacity:1;}'
+  + '.nt-edit-btn:hover{color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);}'
+  + '.nt-edit-btn:focus-visible{opacity:1;outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+  + '.nt-row.editing .nt-edit-btn{display:none;}'
   // Editing mode for note rows.
   + '.nt-row.editing{cursor:text;background:rgba(15,23,42,0.4);border-color:var(--accent,#06b6d4);}'
   + '.nt-row.editing .nt-text{display:none;}'
@@ -310,6 +316,7 @@ function _renderRows(notes) {
       + '<span class="nt-priority-badge ' + pri + '">' + priLabel + '</span>'
       + '</span>'
       + '</span>'
+      + '<button type="button" class="nt-edit-btn" data-nt-edit-btn="' + _esc(n.id) + '" aria-label="' + _esc(_t('widget.notes.editAria', 'Edit note')) + '" title="' + _esc(_t('widget.notes.editTitle', 'Edit note')) + '">✎</button>'
       + '<button type="button" class="nt-del" data-nt-del="' + _esc(n.id) + '" aria-label="' + _esc(_t('widget.notes.removeAria', 'Remove note')) + '" title="Remove">×</button>'
       + '</div>';
   }
@@ -602,14 +609,13 @@ function mountNotesWidget(slotEl, props) {
       }
     });
 
-    // Double-click to edit note text.
-    listEl.addEventListener('dblclick', function (ev) {
-      var row = ev.target.closest && ev.target.closest('.nt-row');
-      if (!row) return;
+    // Enter edit mode for a note row (shared by double-click + edit button).
+    function enterEdit(row) {
       var editInput = row.querySelector('.nt-edit-input');
       var textEl = row.querySelector('.nt-text');
       var metaEl = row.querySelector('.nt-meta');
       var delBtn = row.querySelector('.nt-del');
+      var editBtn = row.querySelector('.nt-edit-btn');
       var checkBox = row.querySelector('.nt-check');
       if (!editInput || !textEl) return;
 
@@ -618,6 +624,7 @@ function mountNotesWidget(slotEl, props) {
       textEl.style.display = 'none';
       if (metaEl) metaEl.style.display = 'none';
       if (delBtn) delBtn.style.display = 'none';
+      if (editBtn) editBtn.style.display = 'none';
       if (checkBox) checkBox.style.display = 'none';
       editInput.style.display = 'block';
       editInput.focus();
@@ -672,12 +679,29 @@ function mountNotesWidget(slotEl, props) {
         textEl.style.display = '';
         if (metaEl) metaEl.style.display = '';
         if (delBtn) delBtn.style.display = '';
+        if (editBtn) editBtn.style.display = '';
         if (checkBox) checkBox.style.display = '';
         editInput.style.display = 'none';
       }
       editInput.addEventListener('keydown', onKeyDown);
       editInput.addEventListener('blur', onBlur);
       editInput.addEventListener('input', autoGrow);
+    }
+
+    // Edit button (explicit, discoverable + touch-friendly) on each row.
+    listEl.addEventListener('click', function (ev) {
+      var btn = ev.target.closest && ev.target.closest('.nt-edit-btn');
+      if (!btn) return;
+      ev.preventDefault();
+      var row = btn.closest('.nt-row');
+      if (row) enterEdit(row);
+    });
+
+    // Double-click to edit note text.
+    listEl.addEventListener('dblclick', function (ev) {
+      var row = ev.target.closest && ev.target.closest('.nt-row');
+      if (!row) return;
+      enterEdit(row);
     });
   }
 

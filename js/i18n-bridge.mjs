@@ -121,6 +121,11 @@ export function applyI18nBridge(doc, dict, locale) {
     : [];
   textNodes.forEach((el) => {
     const key = el.getAttribute('data-i18n');
+    // Skip the topbar location badge once it carries a real place name:
+    // ChromeMounts writes the resolved home-base name into the span and
+    // strips data-i18n, but a later re-walk of a freshly rendered shell
+    // would otherwise reset it to the generic "Location"/"Ubicación" label.
+    if (el.getAttribute('data-td-loc-set') === 'true') return;
     let v = lookupKey(key, dict, locale);
     if (v && typeof v === 'string' && v !== key) {
       // Interpolate {varName} placeholders from el.dataset. Skips unknown

@@ -27,7 +27,7 @@ globalThis.TD_HERO_RING_MARKUP = (typeof window !== 'undefined' && window.HeroRi
 globalThis.HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
   <div class="row1">
-    <div class="peak hero-icon hero-icon--lg" aria-hidden="true"><img class="td-peak-img" src="assets/world robot.svg" alt="" draggable="false"></div>
+    <div class="peak hero-icon hero-icon--lg" aria-hidden="true"><img class="td-peak-img" src="assets/svg/world robot.svg" alt="" draggable="false"></div>
     <div class="td-header-content">
       <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
       <div class="sub">
@@ -43,7 +43,7 @@ globalThis.HEADER_TEMPLATE = `
          surface the Active Trip hero reuses). Hidden until a start is set. -->
     <div class="td-hero-end">
       <div class="td-hero-start" id="td-hero-start" hidden>
-        <span class="td-hero-start-ico" aria-hidden="true"><img class="td-hero-start-ico-img" src="assets/start trip.svg" alt="" draggable="false"></span>
+        <span class="td-hero-start-ico" aria-hidden="true"><img class="td-hero-start-ico-img" src="assets/svg/start trip.svg" alt="" draggable="false"></span>
         <span class="td-hero-start-day" id="td-hero-start-day">—</span>
         <span class="td-hero-start-sep" aria-hidden="true">·</span>
         <span class="td-hero-start-time" id="td-hero-start-time">—</span>

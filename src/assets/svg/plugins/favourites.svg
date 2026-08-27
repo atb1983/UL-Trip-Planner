@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Warm Yellow Star Armor Gradient -->
+    <linearGradient id="starYellowChassis" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="35%" stop-color="#FDE047"/>
+      <stop offset="75%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#EAB308"/>
+    </linearGradient>
+
+    <!-- Top Peak Specular Highlight Gradient -->
+    <linearGradient id="peakHighlight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FEF08A"/>
+    </linearGradient>
+
+    <!-- Limb / Joint Dark Hardware Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Glowing Amber Port Accents -->
+    <linearGradient id="glowAmber" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="50%" stop-color="#FDE68A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- ================= LIMBS / EXTREMITIES ================= -->
+  <!-- Left Arm -->
+  <g id="left-arm">
+    <path d="M 170 310 Q 130 325 110 335" fill="none" class="stroke-bold"/>
+    <circle cx="150" cy="320" r="10" fill="url(#metalJoint)" class="stroke-mid"/>
+    <!-- Left Hand / Gripper -->
+    <path d="M 110 335 C 95 320, 85 340, 100 355 C 80 345, 75 365, 95 375 C 110 380, 125 365, 120 350 Z" 
+          fill="url(#starYellowChassis)" 
+          class="stroke-bold"/>
+  </g>
+
+  <!-- Right Arm -->
+  <g id="right-arm">
+    <path d="M 330 310 Q 370 325 390 335" fill="none" class="stroke-bold"/>
+    <circle cx="350" cy="320" r="10" fill="url(#metalJoint)" class="stroke-mid"/>
+    <!-- Right Hand / Gripper -->
+    <path d="M 390 335 C 405 320, 415 340, 400 355 C 420 345, 425 365, 405 375 C 390 380, 375 365, 380 350 Z" 
+          fill="url(#starYellowChassis)" 
+          class="stroke-bold"/>
+  </g>
+
+  <!-- Left Foot / Stand -->
+  <g id="left-foot" transform="translate(170, 455)">
+    <rect x="-14" y="-12" width="28" height="14" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+    <path d="M -26 12 C -26 -4, 26 -4, 26 12 Z" fill="url(#starYellowChassis)" class="stroke-bold"/>
+  </g>
+
+  <!-- Right Foot / Stand -->
+  <g id="right-foot" transform="translate(330, 455)">
+    <rect x="-14" y="-12" width="28" height="14" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+    <path d="M -26 12 C -26 -4, 26 -4, 26 12 Z" fill="url(#starYellowChassis)" class="stroke-bold"/>
+  </g>
+
+  <!-- ================= TOP ANTENNA ================= -->
+  <g id="top-antenna" transform="translate(250, 42)">
+    <line x1="0" y1="36" x2="0" y2="0" class="stroke-bold"/>
+    <circle cx="0" cy="-6" r="9" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-8.5" r="2.5" fill="#FFFFFF"/>
+    <rect x="-8" y="24" width="16" height="8" rx="3" fill="url(#metalJoint)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= STAR ROBOT MAIN CHASSIS ================= -->
+  <!-- 5-Pointed Star Armored Body -->
+  <polygon points="
+    250,72 
+    306,182 
+    432,198 
+    341,286 
+    363,412 
+    250,352 
+    137,412 
+    159,286 
+    68,198 
+    194,182" 
+    fill="url(#starYellowChassis)" 
+    class="stroke-bold"/>
+
+  <!-- Armor Segment Creases (Facet Seams) -->
+  <line x1="250" y1="72" x2="250" y2="200" class="stroke-mid"/>
+  <line x1="432" y1="198" x2="330" y2="245" class="stroke-mid"/>
+  <line x1="68" y1="198" x2="170" y2="245" class="stroke-mid"/>
+  <line x1="363" y1="412" x2="295" y2="335" class="stroke-mid"/>
+  <line x1="137" y1="412" x2="205" y2="335" class="stroke-mid"/>
+
+  <!-- Top Point Specular Glare -->
+  <polygon points="250,78 298,178 250,195" fill="url(#peakHighlight)" opacity="0.6"/>
+
+  <!-- ================= MECHANICAL ACCENTS & GLOW PORTS ================= -->
+  <!-- Left Arm Exhaust Vent Grille -->
+  <g transform="translate(170, 185)">
+    <line x1="0" y1="0" x2="0" y2="14" stroke="#0F172A" stroke-width="3" stroke-linecap="round"/>
+    <line x1="6" y1="0" x2="6" y2="14" stroke="#0F172A" stroke-width="3" stroke-linecap="round"/>
+    <line x1="12" y1="0" x2="12" y2="14" stroke="#0F172A" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- LED Light Strips on Tips -->
+  <rect x="150" y="90" width="8" height="24" rx="4" fill="url(#glowCyan)" class="stroke-thin" transform="rotate(-30 154 102)"/>
+  <rect x="342" y="90" width="8" height="24" rx="4" fill="url(#glowCyan)" class="stroke-thin" transform="rotate(30 346 102)"/>
+
+  <!-- Indicator Light / Rivet Ports -->
+  <circle cx="85" cy="205" r="7.5" fill="url(#glowCyan)" class="stroke-mid"/>
+  <circle cx="415" cy="205" r="7.5" fill="url(#glowAmber)" class="stroke-mid"/>
+  <circle cx="150" cy="395" r="7.5" fill="url(#glowAmber)" class="stroke-mid"/>
+  <circle cx="350" cy="395" r="7.5" fill="url(#glowAmber)" class="stroke-mid"/>
+
+  <!-- ================= VISOR COCKPIT & ROBOT FACE ================= -->
+  <!-- Visor Housing Frame -->
+  <rect x="150" y="195" width="200" height="110" rx="32" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 175 210 Q 250 198 325 210" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="200" cy="245" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="193" cy="236" r="7" fill="#FFFFFF"/>
+    <circle cx="207" cy="253" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="300" cy="245" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="293" cy="236" r="7" fill="#FFFFFF"/>
+    <circle cx="307" cy="253" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Blush Indicators -->
+  <ellipse cx="170" cy="275" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="330" cy="275" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Visor Smile -->
+  <path d="M 238 272 Q 250 284 262 272" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Lower Torso Grille Lines -->
+  <line x1="230" y1="322" x2="270" y2="322" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+  <line x1="235" y1="332" x2="265" y2="332" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+</svg>

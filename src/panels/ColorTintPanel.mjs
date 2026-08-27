@@ -96,7 +96,7 @@ var BACKDROP_SECTIONS = [
 var BACKDROP_MODES = [
   { id: 'none',     label: 'Custom Canvas',    icon: '🎨', desc: 'Solid canvas background', isDefault: true },
   { id: 'tod',      label: 'Dynamic Time of Day', icon: '🌤️', desc: 'Live solar sky cycle' },
-  // User request: the Trip Dialer app robot wallpaper (assets/wallpaper 2.svg)
+  // User request: the Trip Dialer app robot wallpaper (assets/svg/wallpaper 2.svg)
   // sits right after the time-of-day backdrop in the picker.
   { id: 'robot',    label: 'Trip Dialer Robot', icon: '🤖', desc: 'Sky-blue wallpaper with the app robot' },
   { id: 'invaders', label: 'Space Invaders',   icon: '👾', desc: '8-Bit arcade alien formation' },
