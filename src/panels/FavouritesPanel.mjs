@@ -573,9 +573,9 @@
       '<div class="fav-v2-hero-body">' +
         '<div class="fav-v2-hero-title">' + S.t('panel.favourites.title', 'Your Favourite Locations') + '</div>' +
         '<div class="fav-v2-hero-stats">' +
-          '<span>📍 <strong>' + total + '</strong> ' + S.t('panel.favourites.saved', 'saved') + '</span>' +
-          '<span>📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> ' + S.t('panel.favourites.nearest', 'nearest') + '</span>' +
-          '<span>🏷️ <strong class="fav-v2-hero-warning">' + _countCategories(places) + '</strong> ' + S.t('panel.favourites.categories', 'categories') + '</span>' +
+          '<span class="fav-v2-hero-stat">📍 <strong>' + total + '</strong> ' + S.t('panel.favourites.saved', 'saved') + '</span>' +
+          '<span class="fav-v2-hero-stat">📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> ' + S.t('panel.favourites.nearest', 'nearest') + '</span>' +
+          '<span class="fav-v2-hero-stat">🏷️ <strong class="fav-v2-hero-warning">' + _countCategories(places) + '</strong> ' + S.t('panel.favourites.categories', 'categories') + '</span>' +
         '</div>' +
       '</div>' +
       '<div class="fav-v2-hero-home' + (hasHome ? '' : ' fav-v2-hero-home-unset') + '" id="fav-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.favourites.changeHome', 'Change home base') : S.t('panel.favourites.setHomeBase', 'Set home base')) + '">' +
@@ -584,6 +584,25 @@
       '</div>' +
       (actionsHtml || '') +
     '</div>';
+  }
+
+  /** Hero header: the canonical hero banner on the LEFT plus a base-location
+   *  map tile on the RIGHT (matches the other location-aware panels). When no
+   *  home base is set the map tile is omitted and the hero's unset pill
+   *  handles the prompt. Clicking the map tile opens SetLocation. */
+  function _buildHeroHeader(places, actionsHtml) {
+    var hero = _buildHero(places, actionsHtml);
+    var home = _readHomeLocation();
+    var hasHome = home.lat != null && home.lon != null;
+    var mapTile = hasHome ?
+      '<div class="fav-v2-hero-map-tile" id="fav-hero-map" role="button" tabindex="0" aria-label="' + _esc(S.t('panel.favourites.homeBase', 'Home Base')) + ': ' + _esc(home.name || '') + '">'
+        + '<div class="fav-v2-hero-map-pin" aria-hidden="true">📍</div>'
+        + '<div class="fav-v2-hero-map-overlay">'
+          + '<div class="fav-v2-hero-map-label">' + S.t('panel.favourites.homeBase', 'Home Base') + '</div>'
+          + '<b class="fav-v2-hero-map-val">' + _esc(home.name || S.t('panel.favourites.setHome', 'Set home →')) + '</b>'
+        + '</div>'
+      + '</div>' : '';
+    return '<div class="fav-v2-hero-row">' + hero + mapTile + '</div>';
   }
 
   /** Canonical toolbar — select-all + search only. Sort/view/group-by
@@ -864,7 +883,7 @@
     if (!hasHome) {
       return '<div class="fav-v2-full fav-v2-full-empty">' +
         '<div class="fav-v2-header">' +
-          _buildHero(places, headerActionsHtml) +
+          _buildHeroHeader(places, headerActionsHtml) +
         '</div>' +
         '<div class="panel-empty" id="fav-empty-state">' +
           '<div class="panel-empty-ico">🏠</div>' +
@@ -877,7 +896,7 @@
     if (total === 0) {
       return '<div class="fav-v2-full fav-v2-full-empty">' +
         '<div class="fav-v2-header">' +
-          _buildHero(places, headerActionsHtml) +
+          _buildHeroHeader(places, headerActionsHtml) +
         '</div>' +
         _buildEmptyState() +
       '</div>';
@@ -886,7 +905,7 @@
     var html = '<div class="fav-v2-full">' +
       // ── Header: hero banner + add location + view toggle ──────────────
       '<div class="fav-v2-header">' +
-        _buildHero(places, headerActionsHtml) +
+        _buildHeroHeader(places, headerActionsHtml) +
       '</div>' +
 
       // ── Toolbar (select-all + search) — sort moves to overflow ⋯ menu ─
@@ -2433,6 +2452,26 @@
         }
       });
       heroHome.addEventListener('keydown', function (e) {
+        if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.openSubPanel === 'function') {
+          _openSetLocationSubpanel();
+        }
+      });
+    }
+
+    // Header map tile (base-location OSM preview) → Set Location
+    var heroMap = slotEl.querySelector('#fav-hero-map');
+    if (heroMap) {
+      heroMap.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.openSubPanel === 'function') {
+          _openSetLocationSubpanel();
+        }
+      });
+      heroMap.addEventListener('keydown', function (e) {
         if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
         if (typeof window !== 'undefined' && window.globalRightInspector &&

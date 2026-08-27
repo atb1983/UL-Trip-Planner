@@ -67,6 +67,11 @@ function _escCele(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// stop() returned by the canonical SetLocation subpanel opener. Declared at
+// module scope (mirrors LunarForecastPanel/FavouritesPanel/DiscoveryPanel) so
+// an open picker is cleaned up on panel unmount and re-mount.
+var _setlocStop = null;
+
 /** Range options for the celestial events timeline. */
 var _DAYS_AHEAD_OPTIONS = [
   { label: '1 Month', days: 30 },
@@ -856,13 +861,16 @@ function _celestialPanelBuildBodyHtml(props) {
       countdownId: 'cel-hero-countdown',
       countdownText: nextEvCount
     } : null,
-    // Base-location pill — mirrors the Favourites/Discovery hero pattern so
-    // the user sees which location the celestial events pertain to. Hidden
-    // when no location is resolved yet.
-    sidePill: missionCtx.name ? {
-      label: S.t('panel.celestial.baseLocation', 'Base location'),
-      value: missionCtx.name
-    } : null
+    // Base-location home pill — renders INSIDE the hero (left of the ⋯
+    // button, vertically centered) via buildHeroBanner's sidePill, so it
+    // stays anchored to the hero rather than dropping below it. Clicking it
+    // opens SetLocation (wired by id).
+    sidePill: {
+      id: 'cel-hero-home',
+      className: missionCtx.name ? '' : 'cel-hero-home-unset',
+      label: S.t('panel.celestial.homeBase', 'Home Base'),
+      value: missionCtx.name || S.t('panel.celestial.setHome', 'Set home →')
+    }
   })
     + '<div class="panel-overflow-wrap" id="cel-overflow-wrap">'
     +   '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="cel-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + S.t('panel.celestial.moreOptions', 'More options') + '">⋯</button>'
@@ -888,10 +896,12 @@ function _celestialPanelBuildBodyHtml(props) {
     +       '</div>'
     +     '</div>'
     +     '<div class="panel-overflow-divider"></div>'
+    +     '<button class="panel-overflow-action" id="cel-add-cal-btn" type="button">' + S.t('panel.celestial.addAllCalendar', '\uD83D\uDCC5 Add all events to calendar') + '</button>'
+    +     '<div class="panel-overflow-divider"></div>'
     +     '<button class="panel-overflow-action" id="cel-refresh-btn" type="button">' + S.t('panel.celestial.refresh', '\uD83D\uDD04 Refresh') + '</button>'
     +   '</div>'
     + '</div>'
-    + '</div>';  // close panel-overflow-wrap + cel-hero-zone
+    + '</div>';  // close cel-hero-zone 
 
   // Toolbar: search only (⋯ overflow menu lives in the hero zone)
   html += '<div class="cel-full-toolbar">'
@@ -1298,6 +1308,18 @@ function celestialPanelMount(slotEl, props) {
         });
       }
 
+      // Wire "Add all events to calendar" (exports an .ics download)
+      var addCalBtn = slotEl.querySelector('#cel-add-cal-btn');
+      if (addCalBtn) {
+        addCalBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          ovPopover.hidden = true;
+          if (window._exportCelestialICS && typeof window._exportCelestialICS === 'function') {
+            window._exportCelestialICS(S);
+          }
+        });
+      }
+
       // Wire grouping option buttons
       var groupRow = slotEl.querySelector('#cel-group-row');
       if (groupRow) {
@@ -1330,6 +1352,31 @@ function celestialPanelMount(slotEl, props) {
       }
 
     }
+  }
+
+  // ── Home base pill wiring ────────────────────────────────────
+  // Clicking the hero's base-location pill opens the canonical SetLocation
+  // subpanel (mirrors LunarForecastPanel/DiscoveryPanel/FavouritesPanel).
+  var homePill = slotEl.querySelector('#cel-hero-home');
+  if (homePill) {
+    function _openCelSetLoc(ev) {
+      ev.stopPropagation();
+      if (typeof window !== 'undefined' && typeof window.globalOpenSetLocationSubpanel === 'function') {
+        if (_setlocStop) _setlocStop();
+        _setlocStop = window.globalOpenSetLocationSubpanel({
+          onHomeChange: function () {
+            if (slotEl && slotEl.isConnected) celestialPanelMount(slotEl, props);
+          }
+        });
+      }
+    }
+    homePill.addEventListener('click', _openCelSetLoc);
+    homePill.addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      _openCelSetLoc(ev);
+    });
   }
 
   function _updateCelGroupHeaders() {
@@ -1632,6 +1679,7 @@ function celestialPanelMount(slotEl, props) {
 }
 
 function celestialPanelUnmount(slotEl) {
+  if (_setlocStop) { _setlocStop(); _setlocStop = null; }
   _cleanupCelestialMount(slotEl);
 }
 function celestialPanelRefresh(slotEl, props) { celestialPanelMount(slotEl, props); }
@@ -1639,6 +1687,62 @@ var CelestialOutlookPanel = { mount: celestialPanelMount, unmount: celestialPane
 
 if (typeof window !== 'undefined') {
   window.CelestialOutlookPanel = CelestialOutlookPanel;
+
+  /** Export all upcoming celestial events as an .ics file (mirrors Lunar's
+   *  dark-sky export so the overflow menu can offer "Add all events").
+   *  @param {Object} S - shared panel helper (for i18n labels) */
+  window._exportCelestialICS = function (S) {
+    var events = _celestialPanelReadEvents();
+    var list = [];
+    for (var i = 0; i < events.length; i++) {
+      if (events[i] && events[i].date) list.push(events[i]);
+    }
+    if (!list.length) {
+      if (window.globalShowToast) window.globalShowToast((S && typeof S.t === 'function' ? S.t('panel.celestial.noEventsToExport', 'No upcoming events to export') : 'No upcoming events to export'), 'info');
+      return;
+    }
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//UL Trip Planner//Celestial Outlook//EN'];
+    for (var e = 0; e < list.length; e++) {
+      var ev = list[e];
+      var dt = ev.date;
+      var uid = 'cel-' + dt.getTime() + '-' + e + '@ultripplanner';
+      lines.push('BEGIN:VEVENT');
+      lines.push('UID:' + uid);
+      lines.push('DTSTART:' + _celICSStamp(dt));
+      lines.push('DTEND:' + _celICSStamp(new Date(dt.getTime() + 3600000)));
+      lines.push('SUMMARY:' + _celICSsafe(ev.name || 'Celestial Event'));
+      lines.push('DESCRIPTION:' + _celICSsafe((ev.type || 'celestial') + ' event from UL Trip Planner'));
+      lines.push('END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    var blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8;' });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', 'celestial_events.ics');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    var exportMsg = (S && typeof S.t === 'function')
+      ? String(S.t('panel.celestial.exportedICS', '\uD83D\uDCC5 ' + list.length + ' celestial events exported as ICS')).replace(/\{count\}/g, String(list.length))
+      : '📅 ' + list.length + ' celestial events exported as ICS';
+    if (window.globalShowToast) window.globalShowToast(exportMsg, 'info', 6000);
+  };
+
+  /** Build an ICS date-time stamp (YYYYMMDDTHHMMSSZ) from a Date. */
+  function _celICSStamp(d) {
+    return String(d.getUTCFullYear())
+      + String(d.getUTCMonth() + 1).padStart(2, '0')
+      + String(d.getUTCDate()).padStart(2, '0')
+      + 'T' + String(d.getUTCHours()).padStart(2, '0')
+      + String(d.getUTCMinutes()).padStart(2, '0')
+      + String(d.getUTCSeconds()).padStart(2, '0')
+      + 'Z';
+  }
+
+  /** Escape ICS text-field line breaks / commas to keep the blob well-formed. */
+  function _celICSsafe(s) {
+    return String(s == null ? '' : s).replace(/[\r\n]+/g, ' ').replace(/;/g, '\\;').replace(/,/g, '\\,');
+  }
 
   window._openCelestialGoogleCalendar = function (btn) {
     if (!btn) return;

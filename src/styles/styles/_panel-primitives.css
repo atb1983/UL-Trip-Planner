@@ -146,8 +146,13 @@
   content: '';
   position: absolute;
   top: -2px;
-  left: 1px;
-  right: 1px;
+  /* Inset by the corner radius: a full-width strip's square ends painted
+     OVER the rounded-corner cutout (the card's border only starts x=radius
+     in at the top edge), which made the tint line read as square corners
+     on every tinted hero. The card's own rounded 2px top border finishes
+     the line through the corner arc (same color — seamless). */
+  left: var(--radius-lg, 16px);
+  right: var(--radius-lg, 16px);
   height: 2px;
   border-radius: var(--radius-lg, 16px) var(--radius-lg, 16px) 0 0;
   background: var(--panel-hero-tint);
@@ -1501,6 +1506,11 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 }
 .panel-overflow-action {
     width: 100%;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
+       `button { margin-top: 25px }` leak: menu action rows were pushed
+       25px low inside the popover (AGENTS.md §5.2). Same reset as
+       .panel-overflow-chk above. */
+    margin: 0;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1530,6 +1540,11 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 }
 .panel-overflow-toggle {
     width: 100%;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
+       `button { margin-top: 25px }` leak: the toggle row was pushed 25px
+       low inside the popover (AGENTS.md §5.2). Same reset as
+       .panel-overflow-chk / .panel-overflow-action. */
+    margin: 0;
     display: flex;
     align-items: center;
     gap: 10px;

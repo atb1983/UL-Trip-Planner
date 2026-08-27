@@ -311,9 +311,22 @@
 
     const backdropMode = (function() {
       try {
-        return typeof window.globalGetThemePrefValue === 'function'
-          ? window.globalGetThemePrefValue('pref_backdrop_mode')
-          : localStorage.getItem('pref_backdrop_mode');
+        if (typeof window.globalGetThemePrefValue === 'function') {
+          // Per-account theme scoping: globalGetThemePrefValue falls back to
+          // the BARE pref key while identity is unresolved (early boot), and
+          // the bare key can hold a STALE value from a previous account or
+          // the legacy pre-scoping era. The authoritative per-account
+          // backdrop is applied by globalApplyAccountTheme once identity
+          // resolves (it re-calls this renderer). Until then keep the
+          // neutral default — never light the TOD sky from an untrusted
+          // bare-key read (visible as a brief TOD flash before the real
+          // backdrop lands).
+          const identity = (typeof window.__userIdentity === 'object' && window.__userIdentity)
+            ? window.__userIdentity : null;
+          if (!identity || !identity.email) return null;
+          return window.globalGetThemePrefValue('pref_backdrop_mode');
+        }
+        return localStorage.getItem('pref_backdrop_mode');
       } catch(_) { return null; }
     })();
 

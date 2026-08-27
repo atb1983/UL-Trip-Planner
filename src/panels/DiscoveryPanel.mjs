@@ -454,8 +454,11 @@
 
   /** Canonical hero banner — matches FavouritesPanel _buildHero() pattern.
    *  Manual HTML (not S.buildHeroBanner) so the home pill gets its own
-   *  dedicated .disc-hero-home class with border-left separator. */
-  function _buildHeroBanner(places, actionsHtml) {
+   *  dedicated .disc-hero-home class with border-left separator.
+   *  The stats render as pills and the header actions row is placed BELOW
+   *  the stats inside the hero body; the home pill + ⋯ overflow stay on the
+   *  hero's right side. */
+  function _buildHeroBanner(places, actionsHtml, overflowHtml) {
     var total = places.length;
     var savedCount = _countSaved(places);
     var home = _readHomeLocation();
@@ -466,15 +469,16 @@
       '<div class="disc-hero-body">' +
         '<div class="disc-hero-title">' + S.t('panel.discovery.title', 'Discovery Feed') + '</div>' +
         '<div class="disc-hero-stats">' +
-          '<span>🧭 <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
-          '<span>⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
+          '<span class="disc-hero-stat">🧭 <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
+          '<span class="disc-hero-stat">⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
         '</div>' +
+        (actionsHtml || '') +
       '</div>' +
       '<div class="disc-hero-home' + (hasHome ? '' : ' disc-hero-home-unset') + '" id="disc-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? 'Change home base' : 'Set home base') + '">' +
         '<div class="disc-hero-home-label">' + S.t('panel.discovery.home', 'Home Base') + '</div>' +
         '<b class="disc-hero-home-val">' + _esc(hasHome ? home.name : S.t('panel.discovery.setHome', 'Set home →')) + '</b>' +
       '</div>' +
-      (actionsHtml || '') +
+      (overflowHtml || '') +
     '</div>';
   }
 
@@ -582,14 +586,15 @@
               '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem">🔄 Refresh</button>' +
               '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem">🗑️ Clear all</button>' +
             '</div></div>' : '');
-    var headerInnerHtml =
-      '<div class="disc-header">' +
-      _buildHeroBanner(places, '<div class="disc-header-actions">' +
+    var belowStatsActions =
+      '<div class="disc-header-actions disc-header-actions--below-stats">' +
         (hasHome ? '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By ' + _esc(home.name || 'Home') + '</button>' : '') +
         (hasHome ? '<div class="disc-hero-pill" id="disc-hero-radius" role="button" tabindex="0" aria-label="' + _discT('panel.discovery.radius', 'Scan radius') + '"><span aria-hidden="true">📡</span><div class="disc-hero-pill-label">' + _discT('panel.discovery.radius', 'Scan radius') + '</div><b class="disc-hero-pill-val">' + _readDiscoveryRadius() + ' km</b></div>' : '') +
         (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🌍 Map</button>' : '') +
-        overflowHtml +
-      '</div>') +
+      '</div>';
+    var headerInnerHtml =
+      '<div class="disc-header">' +
+      _buildHeroBanner(places, belowStatsActions, overflowHtml) +
       '</div>';
 
     // Cancel (✕) button lets the user dismiss the scan overlay while the

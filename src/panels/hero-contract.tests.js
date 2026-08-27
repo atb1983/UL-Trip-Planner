@@ -28,8 +28,12 @@ for (const [file, tint] of cases) {
 
 const favourites = fs.readFileSync(`${__dirname}/FavouritesPanel.mjs`, 'utf8');
 assert.ok(
-  /_buildHero\(places, headerActionsHtml\)/.test(favourites),
-  'Favourites: full-panel actions are passed into the hero'
+  /_buildHeroHeader\(places, headerActionsHtml\)/.test(favourites),
+  'Favourites: full-panel actions are passed into the hero header'
+);
+assert.ok(
+  /function _buildHeroHeader[\s\S]*_buildHero\(places, actionsHtml\)/.test(favourites),
+  'Favourites: hero header delegates full-panel actions to the hero'
 );
 assert.ok(
   /panel-condensed panel-hero-tint--pink/.test(favourites),
@@ -38,8 +42,12 @@ assert.ok(
 
 const discovery = fs.readFileSync(`${__dirname}/DiscoveryPanel.mjs`, 'utf8');
 assert.ok(
-  /_buildHeroBanner\(places, '<div class="disc-header-actions">/.test(discovery),
-  'Discovery: full-panel actions are passed into the hero'
+  /_buildHeroBanner\(places, belowStatsActions, overflowHtml\)/.test(discovery),
+  'Discovery: full-panel actions + overflow are passed into the hero'
+);
+assert.ok(
+  /_buildHeroBanner[\s\S]*\(actionsHtml \|\| ''\)[\s\S]*disc-hero-home/.test(discovery),
+  'Discovery: actions row renders inside the hero body (before the home pill, below the stats)'
 );
 assert.ok(
   /disc-condensed-hero panel-hero-tinted panel-hero-tint--orange/.test(discovery),

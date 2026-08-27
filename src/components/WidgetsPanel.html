@@ -192,10 +192,9 @@
   }
 
   /* ── Toolbar ──────────────────────────────────────────────────── */
-  /* All children vertically centered at consistent height. Follows
-     discovery/favourites toolbar pattern (align-items: center) so
-     text-based controls like panel-select-all-wrap don't get
-     over-stretched by the taller search input. */
+  /* Holds the search input only — the bulk visibility actions (Show all /
+     Hide all) moved into the ⋯ overflow menu (user request), so the
+     toolbar is a single centered 36px search row. */
   .wg-toolbar {
     display: flex;
     align-items: center;
@@ -214,19 +213,9 @@
   .wg-toolbar input,
   .wg-toolbar label { margin: 0; }
 
-  /* Bulk visibility actions (Show all / Hide all) — always visible,
-     one-click, no selection required. Match the 36px toolbar row. */
-  .wg-vis-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-    height: 36px;
-  }
-  .wg-vis-actions .panel-btn-sm {
-    height: 36px;
-    white-space: nowrap;
-  }
+  /* Bulk visibility actions now render as ⋯ overflow menu items
+     (.panel-overflow-action). Keep the green/red hover tints so Show all
+     reads positive and Hide all reads destructive at a glance. */
   #wg-show-all:hover {
     background: rgba(16, 185, 129, 0.14);
     border-color: rgba(16, 185, 129, 0.35);
@@ -481,6 +470,10 @@
 
   .wg-cat-chip {
     width: auto;
+    /* margin: 0 neutralizes the legacy unscoped _forms.css `button {
+       margin-top: 25px }` leak (AGENTS.md §5.2) — without it every chip
+       inside #wg-categories is pushed downwards by a 25px top margin. */
+    margin: 0;
     padding: 7px 14px;
     border-radius: var(--radius-full, 20px);
     font-size: 11px;

@@ -22,6 +22,16 @@ var WIDGET_PANEL_ID = 'widgets';
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // i18n helper (mirrors WidgetsPanel.html's _s contract): route through
+  // window._sharedPanel.t with an English fallback so the condensed panel
+  // picks up the active locale when the shared helper is loaded.
+  function _t(key, fallback) {
+    return (typeof window !== 'undefined' && window._sharedPanel &&
+            typeof window._sharedPanel.t === 'function')
+      ? window._sharedPanel.t(key, fallback)
+      : fallback;
+  }
+
   // ── C2: Delegate ALL persistence to the shared __wg API ────────────
   // widget-persistence.mjs sets window.__wg (loadVis, saveVis, softToggle,
   // syncDashboard, etc.) and window.__wgSort. This panel no longer reads
@@ -259,7 +269,7 @@ var WIDGET_PANEL_ID = 'widgets';
     var html = '<div class="sheet-condensed">' +
       '<div class="panel-condensed panel-hero-tint--slate">' +
         '<div class="panel-condensed-header">' +
-          '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('widgets', '🧩') : '🧩') + '</div>' +
+          '<div class="panel-condensed-emoji wp-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('widgets', '🧩') : '🧩') + '</div>' +
           '<div class="panel-condensed-header-body">' +
             '<div class="panel-condensed-title">Widget Gallery</div>' +
             '<div class="panel-condensed-sub">🟢 ' + activeCount + ' active · ' + totalCount + ' total widgets</div>' +
@@ -276,13 +286,17 @@ var WIDGET_PANEL_ID = 'widgets';
       var w = featured[i];
       var realIdx = catalogue.findIndex(function(item){ return item.id === w.id; });
       var wLocked = _isLockedWidget(w);
-      var pluginLabels = (typeof window !== 'undefined' && window.__WIDGET_PLUGIN_LABELS) || {};
-      var pluginLabel = w.pluginId ? (pluginLabels[w.pluginId] || w.pluginId) : '';
-      var lockLabel = w.pluginId ? (_esc(pluginLabel) + ' plugin required') : 'Pro feature — upgrade to enable';
+      // Locked items in the condensed list are ALWAYS Pro-tier widgets with
+      // an ENABLED plugin (disabled-plugin widgets were filtered out above,
+      // and _isPluginUnavailable is purely the plugin-disabled gate) — so
+      // the lock is a Pro-tier gate, never a missing plugin. Label the badge
+      // "Pro" (same as the full gallery) instead of the plugin name, which
+      // would wrongly imply the owning plugin is disabled.
+      var lockLabel = _t('widget.gallery.proHint', 'Pro feature — upgrade to enable');
       html += '<div class="panel-featured-item wg-item-clickable' + (wLocked ? ' is-pro-locked' : '') + '" data-wg-idx="' + realIdx + '" tabindex="0" role="button" aria-label="' + _esc(w.name) + '" title="' + (wLocked ? lockLabel : '') + '">' +
         '<div class="panel-featured-ico" style="background:' + _esc(w.bg) + '22;border-color:' + _esc(w.bg) + '55">' + w.emoji + '</div>' +
         '<div class="panel-featured-body">' +
-          '<div class="panel-featured-name">' + _esc(w.name) + (wLocked ? '<span class="wg-pro-badge">🔒 ' + (w.pluginId ? _esc(pluginLabel) : 'Pro') + '</span>' : '') + '</div>' +
+          '<div class="panel-featured-name">' + _esc(w.name) + (wLocked ? '<span class="wg-pro-badge">🔒 ' + _t('widget.gallery.pro', 'Pro') + '</span>' : '') + '</div>' +
           '<div class="panel-featured-cat">' + _esc(w.category) + ' · ' + _esc(w.type) + '</div>' +
         '</div>' +
         '<span class="panel-featured-dist">' + (w.active ? '🟢' : (wLocked ? '🔒' : '⚪')) + '</span>' +

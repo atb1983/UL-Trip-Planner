@@ -563,6 +563,12 @@
     // mapEnabled pin from the caller.)
     var revealExtra = !!opts.revealExtra;
     var exitEditOnApply = opts.exitEditOnApply !== false;
+    // The footer-class used to resolve the footer element BELOW must be
+    // defined here — the html builder's `var footerClass` is function-scoped
+    // to globalGetSetLocationPickerHtml, so referencing it here threw
+    // `ReferenceError: footerClass is not defined` on EVERY init with an
+    // apply button, killing all wiring (✕ / ✏️ / apply / cancel dead).
+    var footerClass = opts.footerClass || 'sl-footer';
 
     function el(suffix) { return document.getElementById(id(suffix)); }
 

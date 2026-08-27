@@ -667,42 +667,30 @@
 .cel-full-root .cel-hero-stats,
 .cel-full-root .cel-hero-spotlight { position: relative; z-index: 1; }
 
-/* ── Hero: base-location side pill (via buildHeroBanner sidePill) ── */
+/* ── Hero: home-base pill inside the hero (sidePill via buildHeroBanner),
+ *  styled like the .disc/.lunar/.fav home-base pill and vertically centered
+ *  to the left of the ⋯ overflow button. ── */
 .cel-full-root .cel-hero-pills {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  align-items: center;
+  align-self: center; /* vertically pinned to the hero midline, left of ⋯ */
   gap: 8px;
   position: relative;
   z-index: 1;
 }
-.cel-full-root .cel-hero-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(167, 139, 250, 0.12);
-  border: 1px solid rgba(167, 139, 250, 0.35);
-  font-size: 11px;
-  white-space: nowrap;
-  cursor: default;
+.cel-full-root #cel-hero-home.cel-hero-pill {
+  font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;
+  line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;
+  padding:4px 10px;background:rgba(245,158,11,0.10);
+  border:1px solid rgba(245,158,11,0.28);align-self:center;
 }
-.cel-full-root .cel-hero-pill-label {
-  color: var(--text-secondary, #cbd5e1);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  font-size: 10px;
-}
-.cel-full-root .cel-hero-pill-val {
-  color: #ffffff;
-  font-family: 'Sora', sans-serif;
-  font-weight: 800;
-}
-@media (max-width: 500px) {
-  .cel-full-root .cel-hero-pill { white-space: normal; }
-}
+.cel-full-root #cel-hero-home.cel-hero-pill:hover{background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.50)}
+.cel-full-root #cel-hero-home.cel-hero-pill:active{transform:scale(0.97)}
+.cel-full-root #cel-hero-home.cel-hero-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.cel-full-root #cel-hero-home .cel-hero-pill-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
+.cel-full-root #cel-hero-home .cel-hero-pill-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px;font-family:'Sora',sans-serif}
+.cel-full-root #cel-hero-home.cel-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.40)}
+.cel-full-root #cel-hero-home.cel-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.60)}
 
 /* ── Constellations visible tonight (key-less, deterministic) ─────── */
 .cel-viscon {

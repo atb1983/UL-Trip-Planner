@@ -1464,6 +1464,20 @@ async function runTests() {
     t.assert(/var headerClass = opts\.headerClass \|\| 'sl-header';/.test(pickerSrc)
       && /var footerClass = opts\.footerClass \|\| 'sl-footer';/.test(pickerSrc),
       'default chrome classes stay sl-header / sl-footer (structured path unchanged)');
+    // Regression: the init function must define footerClass ITSELF — the
+    // html builder's var is function-scoped, so globalInitSetLocationPicker
+    // referencing it threw ReferenceError on every real init (apply button
+    // present), killing the ✕ / ✏️ / apply / cancel wiring while the static
+    // HTML still rendered (user report: celestial Set Home Location shows
+    // the location but the buttons do nothing).
+    const initBlock = pickerSrc.slice(
+      pickerSrc.indexOf('function globalInitSetLocationPicker'),
+      pickerSrc.indexOf('function globalDestroySetLocationPicker')
+    );
+    t.assert(/var footerClass = opts\.footerClass \|\| 'sl-footer';/.test(initBlock),
+      'globalInitSetLocationPicker defines footerClass itself (no ReferenceError on init)');
+    t.assert(/applyBtn\.closest\('\.' \+ footerClass\)/.test(initBlock),
+      'the footer lookup uses the locally-scoped footerClass');
     t.assert(/if \(showHeader\) {/.test(pickerSrc)
       && /if \(headerHtml\) {/.test(pickerSrc)
       && /if \(showFooter\) {/.test(pickerSrc)
@@ -1889,6 +1903,21 @@ async function runTests() {
     t.assert(/emit\('location:changed', \{\}\)/.test(pluginsSrc)
       && /user_location_coords/.test(pluginsSrc),
       'globalSyncUserPreferences announces the restored location on the bus so reactive surfaces re-read storage');
+    // Boot arrange-dedup (2026-08 round 2): the server preferences are
+    // re-restored by several overlapping cold-start identity paths, and the
+    // old code scheduled a dashboard re-arrange whenever the payload
+    // CONTAINED td_widget_visibility/td_widget_order — even when the values
+    // were identical to localStorage, remounting every dashboard widget per
+    // restore (the boot burst of duplicate widget-mount logs). The restore
+    // must snapshot the current keys and only re-arrange when a value
+    // actually changed.
+    t.assert(/const prevVisibility = localStorage\.getItem\('td_widget_visibility'\);/.test(pluginsSrc)
+      && /const prevOrder = localStorage\.getItem\('td_widget_order'\);/.test(pluginsSrc),
+      'globalSyncUserPreferences snapshots the current layout keys before the restore write-loop');
+    t.assert(/const layoutChanged =/.test(pluginsSrc)
+      && /if \(layoutChanged\) \{\s*_scheduleDashboardArrange\(\);/.test(pluginsSrc)
+      && /if \(layoutChanged\) \{\s*window\.globalAppEventBus\.emit\('widgets:visibility-changed'/.test(pluginsSrc),
+      'identical layout restores from overlapping boot paths do not schedule a dashboard re-arrange (only real changes remount the grid)');
   });
 
   // ─── Set Location map-plugin gate regression ────────────────────────
@@ -2126,6 +2155,121 @@ async function runTests() {
       `no panel sets display inline on a sheet-condensed/sheet-full-only wrapper (offenders: ${offenders.join(', ') || 'none'})`);
   });
 
+  // ─── Lunar full-panel hero: illumination ring removed ─────────────
+  // User request: the 56px SVG progress ring (.lunar-illum-ring) next to
+  // the moon glyph is gone from the full hero. The wrapper + svg markup
+  // and its sizing CSS must both be removed together. The detail dialog's
+  // own ring (.lunar-detail-ring) is a separate element and stays.
+  await tester.group('LunarForecastPanel: full hero has no illumination ring', (t) => {
+    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    t.assert(lunarSrc.indexOf('lunar-illum-ring') === -1,
+      'hero markup no longer emits the lunar-illum-ring wrapper');
+    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    t.assert(lunarCss.indexOf('lunar-illum-ring') === -1,
+      'dead .lunar-illum-ring sizing CSS removed');
+  });
+
+  // ─── Lunar full hero: stats row separated by a horizontal line ──────
+  // User request: the hero stats row (🌕 date / 💡 % / 🌑 dark-sky) gets the
+  // widget-gallery treatment — a 1px horizontal separator above it
+  // (mirrors .wg-hero-stats border-top) so the chips read as a detached
+  // strip under the phase/rise-set text instead of a floating row.
+  await tester.group('LunarForecastPanel: hero stats row has the gallery-style separator', (t) => {
+    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    t.assert(/\.lunar-hero-stats\{[^}]*border-top:1px solid rgba\(255,255,255,0\.12\)/.test(lunarCss)
+      && /\.lunar-hero-stats\{[^}]*padding-top:12px/.test(lunarCss),
+      '.lunar-hero-stats carries the wg-hero-stats separator (border-top line + padding)');
+  });
+
+  // ─── Lunar full hero: gallery-style column layout ──────────────────
+  // Audit fix: the hero was a single flex ROW (glyph + all text + home CTA
+  // + ⋯), so at inspector widths (~480px) the right-side furniture ate the
+  // text column down to ~80px and the card ballooned to 400px+ with wrapped
+  // narrow text. Restructured to mirror .wg-hero: a .lunar-hero-top row
+  // (glyph + phase text + home CTA + ⋯) with the stats + actions rows
+  // spanning the full hero width below.
+  await tester.group('LunarForecastPanel: hero uses the gallery-style column layout', (t) => {
+    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    t.assert(/<div class="lunar-hero-top">/.test(lunarSrc)
+      && /lunar-hero-stats">/.test(lunarSrc)
+      && /lunar-hero-actions">/.test(lunarSrc),
+      'hero markup wraps the top row in .lunar-hero-top with stats + actions as hero-level siblings');
+    // The top row is assembled with the homeCTA / overflowBtn variables, so
+    // the source order is: glyph → pp-flex-1 → + homeCTA → + overflowBtn →
+    // </div> → stats row (stats no longer nested inside the text column).
+    t.assert(/lunar-hero-top">[\s\S]*?lunar-hero-glyph[\s\S]*?pp-flex-1[\s\S]*?\bhomeCTA\b[\s\S]*?\boverflowBtn\b[\s\S]*?<\/div>[\s\S]*?lunar-hero-stats/.test(lunarSrc),
+      'top row holds glyph + text column + home CTA + ⋯; stats row follows it');
+    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    t.assert(/\.lunar-hero\{[^}]*flex-direction:column/.test(lunarCss)
+      && !/\.lunar-hero\{[^}]*padding-right:56px/.test(lunarCss),
+      '.lunar-hero is a column flex with the dead 56px right padding removed');
+    t.assert(/\.lunar-hero-top\{[^}]*display:flex/.test(lunarCss),
+      '.lunar-hero-top row wrapper defined');
+    t.assert(!/\.lunar-hero-overflow-wrap\{[^}]*position:absolute/.test(lunarCss),
+      'dead absolute ⋯ button rules removed (shared contract handles row placement)');
+    t.assert(/\.lunar-hero-top \.lunar-hero-overflow-wrap\{[^}]*margin-left:auto/.test(lunarCss),
+      '⋯ menu is pushed right inside the hero top row');
+    t.assert(/\.lunar-hero\.panel-hero-tinted \.lunar-hero-actions\{[^}]*width:100%/.test(lunarCss),
+      'actions row overrides the shared child-scoped margin-left:auto so it stays full width');
+  });
+
+  // ─── Lunar grid: stargazing bar is a darkness meter, not inverted ────
+  // Audit fix: the bar height/opacity grew with illumination, so a bright
+  // full moon drew the tallest bar while its quality color said the night
+  // was worst for stargazing. The bar is now a dark-sky meter: it grows as
+  // illumination DROPS (size + opacity + quality color all agree; the moon
+  // glyph already shows illumination).
+  await tester.group('LunarForecastPanel: stargazing bar grows with darkness', (t) => {
+    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    t.assert(/\(100 - il\) \/ 100\) \* 10/.test(lunarSrc)
+      && /\(100 - il\) \/ 100\) \* 0\.6/.test(lunarSrc),
+      'bar height + opacity are driven by (100 - il) — they grow as illumination drops');
+    t.assert(!/\(il \/ 100\) \* 10/.test(lunarSrc),
+      'bar no longer grows with illumination (old inverted encoding removed)');
+  });
+
+  // ─── Lunar grid: search matches phase names in grid view ─────────────
+  // Audit fix: grid cells only expose glyph + day number in textContent — the
+  // phase name / stargazing text lives in aria-label + title, so phase-name
+  // searches silently hid every grid cell. Search now reads those too.
+  await tester.group('LunarForecastPanel: grid search matches aria-label/title', (t) => {
+    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    t.assert(/getAttribute\('aria-label'\)/.test(lunarSrc)
+      && /getAttribute\('title'\)/.test(lunarSrc)
+      && /gEl\.textContent/.test(lunarSrc),
+      'grid search text includes aria-label + title + textContent (phase names match in grid view)');
+  });
+
+  // ─── Lunar table: today row is highlighted ───────────────────────────
+  // Audit fix: the grid marks today (.lunar-cell-today) but the table had no
+  // temporal anchor — switching views lost the today marker.
+  await tester.group('LunarForecastPanel: table view highlights today', (t) => {
+    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    t.assert(/lunar-table-row-today/.test(lunarSrc)
+      && /\(k === 0\)/.test(lunarSrc),
+      'today row class is applied when k === 0 (day indices are offsets from now)');
+    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    t.assert(/\.lunar-table tr\.lunar-table-row-today\{[^}]*inset 2px 0 0 var\(--accent/.test(lunarCss),
+      'today row has the accent inset bar + subtle background in CSS');
+  });
+
+  // ─── Lunar full hero: calendar export lives in the ⋯ overflow menu ──
+  // User request: "Add All Events to Calendar" moved out of the hero action
+  // row into the ⋯ popover (as a panel-overflow-action item, same pattern as
+  // HistoryPanel / widget gallery actions). The .lunar-cal-ev-btn class is
+  // kept on the moved button because the mount wiring selects it.
+  await tester.group('LunarForecastPanel: calendar export moved into the overflow menu', (t) => {
+    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    t.assert(lunarSrc.indexOf('lunar-calendar-btn') === -1,
+      'hero action row no longer renders the standalone calendar button');
+    t.assert(/panel-overflow-action lunar-cal-ev-btn/.test(lunarSrc)
+      && /Add All Events to Calendar/.test(lunarSrc)
+      && /aria-label="Export dark-sky windows as \.ics calendar file"/.test(lunarSrc),
+      'the calendar export is a panel-overflow-action item inside the ⋯ popover (label + aria-label preserved)');
+    t.assert(/\.lunar-cal-ev-btn'/.test(lunarSrc) || /querySelectorAll\('\.lunar-cal-ev-btn'/.test(lunarSrc),
+      'the mount wiring still selects .lunar-cal-ev-btn (moved button stays wired)');
+  });
+
   // ─── Widget Gallery discovery keeps unavailable Hydration visible ────
   await tester.group('WidgetPanel: disabled-plugin widgets are hidden from the gallery', (t) => {
     const nutritionCatalogue = [
@@ -2168,6 +2312,13 @@ async function runTests() {
     const earlyBootHtml = earlyBootWin.WidgetPanel.getContent({});
     t.assert(earlyBootHtml.indexOf('is-pro-locked') !== -1,
       'Pro Hydration with an ENABLED plugin remains visible but locked');
+    // User request: the lock is a Pro-tier gate (the plugin is enabled), so
+    // the badge must say "Pro" — NOT the plugin name, which would wrongly
+    // imply the Weather plugin is disabled.
+    t.assert(earlyBootHtml.indexOf('>🔒 Pro</span>') !== -1,
+      'Pro-locked widget badge reads 🔒 Pro (tier gate, plugin is enabled)');
+    t.assert(earlyBootHtml.indexOf('>🔒 Weather</span>') === -1,
+      'Pro-locked badge no longer shows the plugin name (🔒 Weather)');
 
     // Fallback path: no __wg (early boot) → localStorage plugin flag is
     // the authority; a missing flag means enabled, so the widget shows.
@@ -4707,6 +4858,16 @@ async function runTests() {
       && todSrc.indexOf("isDay ? 'light' : 'dark'") !== -1,
       'the TOD renderer syncs data-bg-tone from data-is-day (sunrise/sunset flip)');
 
+    // Boot flash regression (user report): the bare pref_backdrop_mode key
+    // can hold a STALE 'tod' from a previous account / legacy era, and
+    // globalGetThemePrefValue falls back to it while identity is unresolved
+    // (early boot). The renderer must NOT light the TOD sky from that
+    // bare-key read — it returns null (neutral) until identity is known, and
+    // globalApplyAccountTheme applies the real per-account backdrop after.
+    t.assert(todSrc.indexOf('if (!identity || !identity.email) return null;') !== -1
+      && todSrc.indexOf("typeof window.__userIdentity === 'object'") !== -1,
+      'the TOD renderer refuses the bare-key backdrop read before identity resolves (no stale-TOD flash on boot)');
+
     // CSS: containers get the dark-navy shadow, chrome bars + widget cards +
     // inspector sheets get near-opaque dark glass.
     t.assert(tintCss.indexOf('html[data-bg-tone="light"] #shell-topbar') !== -1
@@ -5014,6 +5175,12 @@ async function runTests() {
     t.assert(condHtml.indexOf('hist-drawer-hint') !== -1, 'condensed drawer keeps the compact count hint');
 
     t.assert(fullHtml.indexOf('hist-hero') !== -1, 'full section keeps the hero banner');
+    // User request: the hero icon renders the history brand SVG (not the
+    // emoji tile) — same sheet-title-icon-img contract as the sheet title.
+    t.assert(fullHtml.indexOf('src="assets/svg/plugins/history.svg"') !== -1,
+      'full hero renders the history brand SVG');
+    t.assert(/<div class="hero-icon">📜<\/div>/.test(fullHtml) === false,
+      'full hero no longer renders the emoji tile');
     t.assert(fullHtml.indexOf('hist-toolbar') !== -1, 'full section keeps the toolbar');
     t.assert(fullHtml.indexOf('hist-filters') !== -1, 'full section keeps the year-filter chips');
     t.assert(fullHtml.indexOf('hist-grid-cont') !== -1, 'full section keeps the trip grid');
@@ -5123,6 +5290,27 @@ async function runTests() {
     t.assert(tbl2.indexOf('aria-sort="ascending"') !== -1, 'active column carries aria-sort="ascending"');
   });
 
+  // User request: the table's Date cell also shows the trip's time of day
+  // (HH:MM from the trip timestamp) — same as the grid card's date tile.
+  await tester.group('HistoryPanel: table view shows the trip time in the Date cell', (t) => {
+    const trips = [
+      { name: 'Sunrise Summit', activity: 'hike', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20T08:30:00' },
+      { name: 'Dusk Ridge', activity: 'walk', km: 4, elevationGain: 80, durationHrs: 1.5, date: '2025-09-01T18:45:00' },
+    ];
+    const win = loadPanel('HistoryPanel.mjs', { TripLogsRepository: { getAll: () => trips } });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+    const tStart = html.indexOf('id="hist-view-table-container"');
+    const tbl = tStart === -1 ? '' : html.slice(tStart);
+
+    t.assert(tbl.indexOf('Jul 20 · 08:30') !== -1, 'table date cell shows the trip time (Jul 20 · 08:30)');
+    t.assert(tbl.indexOf('Sep 1 · 18:45') !== -1, 'second trip renders its time too (Sep 1 · 18:45)');
+    t.assert(/<td class="hist-td-date">[^<]*·[^<]*<\/td>/.test(tbl),
+      'the time is appended inside the date cell');
+  });
+
   // User report: the ⋯ menu sort options "allowed selecting both" — the
   // template hardcodes aria-checked="true" on Newest and the initial-state
   // loop only set the matched option, so a re-render left TWO radios
@@ -5191,13 +5379,13 @@ async function runTests() {
       'seeded oldest: Newest unchecked, Oldest checked (no double-selection after re-render)');
   });
 
-  // User request: the Grid/Table view switch is a visible, prominent toggle
-  // in the toolbar (matching the trip_history_v2_mockup spec) — it is NO
-  // longer buried inside the ⋯ overflow menu. The ⋯ menu now carries only
-  // Sort + Group. The popover must also paint ABOVE the grid cards, so the
-  // toolbar must not be an overflow scroll container (overflow-x:auto clips
-  // the absolutely-positioned popover).
-  await tester.group('HistoryPanel: Grid/Table toggle is visible in the toolbar; ⋯ holds Sort + Group', (t) => {
+  // User request: the Grid/Table view switch lives INSIDE the ⋯ overflow
+  // menu (View section) — same pattern as the other panels (discovery,
+  // celestial, widget gallery). The toolbar now carries search only, and
+  // the ⋯ menu holds View + Sort + Group. The popover must still paint
+  // ABOVE the grid cards, so the toolbar must not be an overflow scroll
+  // container (overflow-x:auto clips the absolutely-positioned popover).
+  await tester.group('HistoryPanel: Grid/Table toggle lives in the ⋯ menu; toolbar is search-only', (t) => {
     const trips = [
       { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20' },
       { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, date: '2025-09-01' },
@@ -5210,16 +5398,15 @@ async function runTests() {
     win.HistoryPanel.mount(slotEl);
     const html = slotEl.innerHTML;
 
-    t.assert(html.indexOf('panel-view-toggle') !== -1,
-      'the Grid/Table toggle is visible in the toolbar (matching the mockup spec)');
-    t.assert(html.indexOf('hist-view-toggle-slot') !== -1,
-      'the toolbar toggle is wrapped in its own slot');
-    t.assert(html.indexOf('id="hist-view-grid"') === -1 && html.indexOf('id="hist-view-table"') === -1,
-      'the Grid/Table view options are NOT in the ⋯ popover anymore');
+    t.assert(html.indexOf('panel-view-toggle') === -1,
+      'no toolbar Grid/Table toggle remains (moved into the ⋯ menu)');
+    t.assert(html.indexOf('hist-view-toggle-slot') === -1,
+      'the toolbar view-toggle slot is gone');
+    t.assert(html.indexOf('id="hist-ov-grid"') !== -1 && html.indexOf('id="hist-ov-table"') !== -1,
+      'the ⋯ popover carries Grid/Table view options (hist-ov-grid / hist-ov-table)');
     t.assert(html.indexOf('hist-overflow-popover') !== -1, 'the ⋯ popover still renders');
-    t.assert(html.indexOf('>Sort<') !== -1 && html.indexOf('>Group<') !== -1
-      && html.indexOf('>View<') === -1,
-      'the ⋯ popover carries Sort + Group only (no View section)');
+    t.assert(html.indexOf('>View<') !== -1 && html.indexOf('>Sort<') !== -1 && html.indexOf('>Group<') !== -1,
+      'the ⋯ popover carries View + Sort + Group sections');
     t.assert(html.indexOf('panel-overflow-toggle-track') !== -1
       && html.indexOf('panel-overflow-toggle-knob') !== -1
       && html.indexOf('panel-overflow-toggle-label') === -1
@@ -5231,6 +5418,12 @@ async function runTests() {
       'toolbar is not an overflow scroll container (popover would be clipped)');
     t.assert(/\.hist-hero-right \.panel-overflow-popover \{[^}]*z-index: 40[^}]*max-height: ?min\(480px, 60vh\)[^}]*overflow-y: ?auto/.test(cssSrc),
       'hero popover z-index is elevated above the grid cards and scrolls internally on short viewports');
+    // User request: the hero tint must wash across the whole banner
+    // (canonical panel-hero-tinted gradient) — not a left-edge accent line.
+    t.assert(/\.hist-hero \{[^}]*color-mix\(in srgb, var\(--panel-hero-tint/.test(cssSrc),
+      'hist hero uses the tint-driven gradient (canonical panel-hero-tinted contract)');
+    t.assert(!/\.hist-hero \{[^}]*border-left: ?4px/.test(cssSrc),
+      'hist hero no longer draws a left-edge accent line');
 
     // Alignment: every toolbar control is 36px tall and vertically centered;
     // the search input must neutralize the legacy `_forms.css` margin-top:10px
@@ -5275,23 +5468,23 @@ async function runTests() {
       'persisted table view hides the grid container');
     t.assert(htmlT.indexOf('id="hist-view-table-container" style="display:;"') !== -1,
       'persisted table view shows the table container');
-    t.assert(htmlT.indexOf('panel-view-chip active" data-view="table"') !== -1,
-      'the toolbar toggle marks Table as active when td_hist_view=table');
+    t.assert(htmlT.indexOf('id="hist-ov-table" role="menuitemradio" aria-checked="true"') !== -1,
+      'the ⋯ View section marks Table as active when td_hist_view=table');
 
     const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
-    t.assert(/wireViewToggle/.test(panelSrc) && /td_hist_view/.test(panelSrc),
-      'the toolbar toggle is wired and persists the selected view');
+    t.assert(/hist-ov-/.test(panelSrc) && /td_hist_view/.test(panelSrc),
+      'the ⋯ view options are wired and persist the selected view');
   });
 
-  // User request: "Group by year" needs headers. When td_hist_group is
-  // 'year' (the default), the grid renders full-width year headers
-  // (2026 / 2025 / …) above their cards, sorted newest-first, with a trip
+  // User request: the History grid groups by YEAR-MONTH (e.g. "Aug 2026").
+  // When td_hist_group is 'month' (the default), the grid renders full-width
+  // year-month headers above their cards, sorted newest-first, with a trip
   // count; the container carries hist-grouping-on. _histSyncGroupHeaders
   // hides any header whose cards are all filtered out by search/chips.
-  await tester.group('HistoryPanel: year-group headers render above their cards, newest first', (t) => {
+  await tester.group('HistoryPanel: year-month group headers render above their cards, newest first', (t) => {
     const trips = [
       { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20' },
-      { name: 'South Loop', locationName: 'Yosemite', km: 8, date: '2026-03-10' },
+      { name: 'South Loop', locationName: 'Yosemite', km: 8, date: '2026-07-05' },
       { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, date: '2025-09-01' },
     ];
     const win = loadPanel('HistoryPanel.mjs', {
@@ -5302,26 +5495,28 @@ async function runTests() {
     win.HistoryPanel.mount(slotEl);
     const html = slotEl.innerHTML;
 
-    t.assert(html.indexOf('hist-grouping-on') !== -1, 'grid container marks grouping as on (default is group by year)');
-    const h2026 = html.indexOf('data-group-year="2026"');
-    const h2025 = html.indexOf('data-group-year="2025"');
-    t.assert(h2026 !== -1 && h2025 !== -1 && h2026 < h2025,
-      'year headers render, sorted newest first (2026 before 2025)');
-    t.assert(html.indexOf('class="hgh-year"') !== -1 && html.indexOf('class="hgh-count"') !== -1,
-      'each header carries the year label + count elements');
+    t.assert(html.indexOf('hist-grouping-on') !== -1, 'grid container marks grouping as on (default is group by year-month)');
+    const hJul26 = html.indexOf('data-group-year-month="2026-Jul"');
+    const hSep25 = html.indexOf('data-group-year-month="2025-Sep"');
+    t.assert(hJul26 !== -1 && hSep25 !== -1 && hJul26 < hSep25,
+      'year-month headers render, sorted newest first (2026-Jul before 2025-Sep)');
+    t.assert(html.indexOf('<span class="hgh-year">Jul 2026</span>') !== -1
+      && html.indexOf('<span class="hgh-year">Sep 2025</span>') !== -1,
+      'header labels read "Month Year" (Jul 2026 / Sep 2025)');
     t.assert(html.indexOf('>2 trips<') !== -1 && html.indexOf('>1 trip<') !== -1,
-      'header counts pluralize correctly (2 trips / 1 trip)');
+      'header counts pluralize per year-month group (2 trips / 1 trip)');
 
-    // Cards sit under their own year header: the 2026 cards render between
-    // the 2026 header and the 2025 header (absolute positions in the full
-    // html — the table view below also carries data-year rows, so slice
-    // between the two headers rather than scanning the whole document).
-    const seg2026 = html.slice(h2026, h2025);
-    t.assert(seg2026.indexOf('data-year="2026"') !== -1 && seg2026.indexOf('data-year="2025"') === -1,
-      '2026 cards render under the 2026 header, before the 2025 header');
-    const seg2025 = html.slice(h2025);
-    t.assert(seg2025.indexOf('data-year="2025"') !== -1,
-      '2025 card renders under the 2025 header');
+    // Cards sit under their own year-month header: the 2026-Jul cards render
+    // between the 2026-Jul header and the 2025-Sep header (absolute
+    // positions in the full html — the table view below also carries
+    // data-year rows, so slice between the two headers rather than scanning
+    // the whole document).
+    const segJul26 = html.slice(hJul26, hSep25);
+    t.assert(segJul26.indexOf('data-year="2026"') !== -1 && segJul26.indexOf('data-year="2025"') === -1,
+      '2026-Jul cards render under the 2026-Jul header, before the 2025-Sep header');
+    const segSep25 = html.slice(hSep25);
+    t.assert(segSep25.indexOf('data-year="2025"') !== -1,
+      '2025-Sep card renders under the 2025-Sep header');
 
     const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
     const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
@@ -5332,6 +5527,24 @@ async function runTests() {
       'headers span the full grid width and stay hidden in the flat grid');
     t.assert(/\.hist-grouping-on \.hist-group-head \{[^}]*display: flex/.test(cssSrc),
       'headers become visible only when grouping is on');
+  });
+
+  // User request: the group header label must read "Aug 2026" (month year) —
+  // the old single-capture regex passed the match OFFSET as the "month",
+  // rendering "0 2026Aug".
+  await tester.group('HistoryPanel: group header labels read "Month Year" (not offset garbage)', (t) => {
+    const trips = [
+      { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-08-15' },
+    ];
+    const win = loadPanel('HistoryPanel.mjs', { TripLogsRepository: { getAll: () => trips } });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+    const m = html.match(/<span class="hgh-year">([^<]*)<\/span>/);
+    t.assert(!!m, 'a group header label renders');
+    t.assert(m && m[1].trim() === 'Aug 2026', 'header label reads "Aug 2026" (was "0 2026Aug")');
+    t.assert(html.indexOf('0 2026') === -1, 'no offset-garbage labels ("0 2026…") remain');
   });
 
   // User request: "the group by option works but I can't disable using the
@@ -5491,6 +5704,132 @@ async function runTests() {
     // them) so they sit centered in the filter row at content width.
     t.assert(/\.hist-filter-btn \{[^}]*margin: ?0[^}]*width: ?auto/.test(cssSrc),
       'chip buttons neutralize the legacy button margin/width leaks (fit content, not pushed down)');
+  });
+
+  // User request: activity filter pills (one per distinct activity in the
+  // trips) render in the full view ONLY when the activities-customization
+  // plugin is enabled. Cards + table rows carry data-activity, the pills
+  // show canonical labels + counts (custom → the user's activity name), and
+  // the row is gated to fullscreen like the year chips.
+  await tester.group('HistoryPanel: activity filter pills gated on the activities plugin', (t) => {
+    const trips = [
+      { name: 'North Peak', activity: 'hike', km: 12.5, date: '2026-07-20' },
+      { name: 'River Run', activity: 'run', km: 6, date: '2026-06-01' },
+      { name: 'Long Haul', activity: 'cycle', km: 40, date: '2025-09-01' },
+    ];
+
+    // Plugin ON (default sandbox — localStorage has no plugin_activities key):
+    // the pill row renders with labels + counts.
+    const win = loadPanel('HistoryPanel.mjs', { TripLogsRepository: { getAll: () => trips } });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+
+    t.assert(html.indexOf('hist-act-chips') !== -1, 'activity pill row renders when the activities plugin is enabled');
+    t.assert(html.indexOf('Hike (1)') !== -1 && html.indexOf('Run (1)') !== -1 && html.indexOf('Cycle (1)') !== -1,
+      'pills carry canonical activity labels + counts');
+    t.assert(html.indexOf('data-activity="hike"') !== -1 && html.indexOf('data-activity="run"') !== -1 && html.indexOf('data-activity="cycle"') !== -1,
+      'grid cards + table rows carry data-activity for filtering');
+
+    // Plugin OFF: the pill row and data-activity attributes disappear.
+    const winOff = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+      localStorage: { getItem: (k) => (k === 'plugin_activities' ? 'false' : null), setItem: () => {}, removeItem: () => {} },
+    });
+    const slotOff = winOff.document.createElement('div');
+    winOff.document.body.appendChild(slotOff);
+    winOff.HistoryPanel.mount(slotOff);
+    const htmlOff = slotOff.innerHTML;
+    t.assert(htmlOff.indexOf('hist-act-chips') === -1, 'no activity pill row when the plugin is disabled');
+    t.assert(htmlOff.indexOf('data-activity=') === -1, 'no data-activity attributes when the plugin is disabled');
+
+    // Custom activity: the pill resolves the user-defined activity name.
+    const winCustom = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => [{ name: 'Custom Trip', activity: 'custom', date: '2026-07-20' }] },
+      localStorage: {
+        getItem: (k) => (k === 'td_custom_activity' ? JSON.stringify({ name: 'Trail running', intensity: 'mod' }) : null),
+        setItem: () => {}, removeItem: () => {},
+      },
+    });
+    const slotCustom = winCustom.document.createElement('div');
+    winCustom.document.body.appendChild(slotCustom);
+    winCustom.HistoryPanel.mount(slotCustom);
+    t.assert(slotCustom.innerHTML.indexOf('Trail running (1)') !== -1,
+      'custom-activity pill shows the user-defined activity name');
+
+    // Wiring: the year chips are no longer wired through one shared
+    // wireCatChips pass (which would let the year row clobber the activity
+    // row's active state) — rows toggle independently and intersect.
+    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    t.assert(/S\.wireCatChips\(slotEl, '\.hist-filter-btn'/.test(panelSrc) === false,
+      'year + activity chip rows no longer share one wireCatChips pass');
+    t.assert(/_histWireChipFilters\(slotEl\)/.test(panelSrc),
+      'chip rows wire through the combined _histWireChipFilters handler');
+    t.assert(/_histApplyChipFilters\(slotEl\)/.test(panelSrc),
+      'combined year+activity filter re-applies via _histApplyChipFilters');
+
+    // Click wiring: selecting a pill moves the hist-chip-active highlight
+    // (the CSS contract the legacy wireCatChips 'active' class never
+    // updated) and the year row keeps its own active pill untouched.
+    const actRowEl = slotEl.querySelectorAll('#hist-act-chips')[0];
+    const actPills = actRowEl.querySelectorAll('.hist-filter-btn');
+    const hikePill = actPills.find((b) => b.getAttribute('data-cat') === 'hike');
+    hikePill.dispatchEvent('click');
+    t.assert(hikePill.classList.contains('hist-chip-active'),
+      'clicking an activity pill moves the hist-chip-active highlight onto it');
+    const allActPill = actPills.find((b) => b.getAttribute('data-cat') === 'all');
+    t.assert(allActPill && !allActPill.classList.contains('hist-chip-active'),
+      'the activity row All pill loses its highlight when another pill is selected');
+    const yearRowEl = slotEl.querySelectorAll('#hist-cat-chips')[0];
+    const allYearPill = yearRowEl.querySelectorAll('.hist-filter-btn')
+      .find((b) => b.getAttribute('data-cat') === 'all');
+    t.assert(allYearPill && allYearPill.classList.contains('hist-chip-active'),
+      'the year row keeps its own active pill (rows toggle independently)');
+
+    // Fullscreen gating mirrors the year chips.
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    t.assert(/\.hist-root #hist-act-chips \{[^}]*display: none !important;/.test(cssSrc),
+      'activity chip row is hidden at its own level (never leaks into the condensed drawer)');
+    t.assert(/\.rail-sheet-wrapper\.fullscreen \.hist-root #hist-act-chips[\s\S]*?display: flex !important;/.test(cssSrc),
+      'activity chip row is restored only under a fullscreen rail-sheet wrapper');
+  });
+
+  // User report: the hero shows the top tint line but with SQUARE corners —
+  // the shared .panel-hero-tinted::before tint strip ran the full width, so
+  // its square ends painted over the rounded-corner cutout (the card's own
+  // top border only starts x=radius in at the top edge). Fix: inset the
+  // strip by the corner radius so the line hugs the rounded corners; the
+  // card's rounded 2px top border finishes the line through the arc.
+  await tester.group('panel-hero-tinted: tint line follows the rounded corners (inset by the radius)', (t) => {
+    const prim = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
+    const block = prim.match(/\.panel-hero-tinted::before \{[^}]*\}/);
+    t.assert(!!block, '.panel-hero-tinted::before rule exists in the shared primitives');
+    t.assert(block && /left:\s*var\(--radius-lg,\s*16px\)/.test(block[0])
+      && /right:\s*var\(--radius-lg,\s*16px\)/.test(block[0]),
+      'shared tint strip is inset by the corner radius (no square ends over the corner cutout)');
+
+    const gop = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+    const gopBlock = gop.match(/\.gop-hero::before \{[^}]*\}/);
+    t.assert(!!gopBlock && /left:\s*var\(--radius-lg,\s*16px\)/.test(gopBlock[0])
+      && /right:\s*var\(--radius-lg,\s*16px\)/.test(gopBlock[0]),
+      'GearOptimizer gradient line is inset by the corner radius too');
+  });
+
+  // User report: the ⋯ menu Group-by toggle (history #hist-group-toggle,
+  // discovery #disc-ov-groupby) was pushed ~25px low — the shared
+  // .panel-overflow-toggle primitive carries width:100% + padding but no
+  // margin:0, so the legacy unscoped `_forms.css` `button { margin-top:
+  // 25px }` leak applied (AGENTS.md §5.2). Same reset as the adjacent
+  // .panel-overflow-chk / .panel-overflow-action primitives.
+  await tester.group('panel-overflow-toggle neutralizes the legacy button margin leak', (t) => {
+    const prim = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
+    const block = prim.match(/\.panel-overflow-toggle \{[^}]*\}/);
+    t.assert(!!block, '.panel-overflow-toggle rule exists in the shared primitives');
+    t.assert(block && /margin:\s*0/.test(block[0]),
+      '.panel-overflow-toggle carries margin:0 (neutralizes the legacy button { margin-top: 25px } leak that pushed the Group-by toggle down)');
+    t.assert(block && /width:\s*100%/.test(block[0]),
+      '.panel-overflow-toggle keeps its full-width row layout');
   });
 
 
@@ -7935,8 +8274,10 @@ async function runTests() {
     const listBtn = slot.querySelector('#achievements-view-list-btn');
     t.assert(cardsBtn && cardsBtn.classList.contains('active'), 'cards view button active by default');
 
-    // Switching to Grid
-    if (gridBtn) gridBtn.dispatchEvent({ type: 'click' });
+    // Switching to Grid — the refactored handler reads ev.currentTarget, which
+    // real browsers always set during dispatch; pass it like the view-chip
+    // tests below do (the bare {type:'click'} mock event has no currentTarget).
+    if (gridBtn) gridBtn.dispatchEvent({ type: 'click', target: gridBtn, currentTarget: gridBtn });
     t.assert(cardsView.style.display === 'none' && gridView.style.display !== 'none', 'switching to grid shows grid container');
 
     // Unlocked-only filter button
@@ -8206,6 +8547,22 @@ async function runTests() {
       'preview stat labels are routed through _s (no raw "Wind" label remains)');
     t.assert(/_s\('widget\.gallery\.pv\.daysAgo'/.test(panelHtml),
       'preview relative-time uses the localized {n}d ago pattern');
+  });
+
+  await tester.group('widget gallery — category chips neutralize the legacy button leak (fit content, not pushed down)', (t) => {
+    // User request: the chips inside #wg-categories were pushed downwards by
+    // the legacy unscoped _forms.css `button { margin-top: 25px }` leak
+    // (AGENTS.md §5.2). The chip must carry margin:0 + width:auto so it hugs
+    // its content and stays vertically centered in the chip row — same
+    // neutralization as .wg-surface-chip directly below it and
+    // .hist-filter-btn in HistoryPanel.css.
+    const panelHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'WidgetsPanel.html'), 'utf8');
+    const block = panelHtml.match(/\.wg-cat-chip \{[^}]*\}/);
+    t.assert(!!block, '.wg-cat-chip rule exists in WidgetsPanel.html');
+    t.assert(block && /margin:\s*0/.test(block[0]),
+      '.wg-cat-chip carries margin:0 (neutralizes the legacy button { margin-top: 25px } leak that pushed the chips down)');
+    t.assert(block && /width:\s*auto/.test(block[0]),
+      '.wg-cat-chip carries width:auto (overrides the legacy button { width:100% } stretch)');
   });
 
   const ok = tester.report();

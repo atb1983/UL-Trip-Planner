@@ -109,9 +109,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   function heroPhaseCard(showCalendar, planMoonTs) {
     showCalendar = typeof showCalendar !== 'undefined' ? showCalendar : false;
-    var calendarBtn = showCalendar
-      ? '<button type="button" class="lunar-calendar-btn lunar-cal-ev-btn" aria-label="Export dark-sky windows as .ics calendar file">📅 Add All Events to Calendar</button>'
-      : '';
     var planTripBtn = showCalendar && planMoonTs
       ? '<button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + planMoonTs + '" aria-label="Plan a trip during this dark-sky window">🧭 Plan Trip</button>'
       : '';
@@ -126,7 +123,10 @@ function _lunarForecastPanelBuildBodyHtml(props) {
         + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Days</div><div class="panel-overflow-row">'
         + '<button class="panel-overflow-chk' + (_getLunarDays() === 28 ? ' active' : '') + '" data-days="28" type="button" role="menuitem">📅 28 Days</button>'
         + '<button class="panel-overflow-chk' + (_getLunarDays() === 60 ? ' active' : '') + '" data-days="60" type="button" role="menuitem">📅 60 Days</button>'
-        + '</div></div></div></div>'
+        + '</div></div>'
+        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Calendar</div>'
+        + '<button type="button" class="panel-overflow-action lunar-cal-ev-btn" role="menuitem" aria-label="Export dark-sky windows as .ics calendar file">📅 Add All Events to Calendar</button>'
+        + '</div></div></div>'
       : '';
     // Home base CTA (canonical pattern — matches FavouritesPanel + DiscoveryPanel)
     var home = _readHomeLocation();
@@ -140,32 +140,37 @@ function _lunarForecastPanelBuildBodyHtml(props) {
           : 'Set home →') + '</b>'
       + '</div>'
       : '';
-    var circumference = 2 * Math.PI * 24;
-    var dashOffset = circumference - (illum / 100) * circumference;
+    // Count dark-sky nights (illumination ≤ 20%) across the current view range.
+    var darkSkyCount = 0;
+    for (var dsI = pageOffset; dsI < pageOffset + lunarDays; dsI++) {
+      if (L.lunarIllum(L.lunarFrac(new Date(now + dsI * 86400000).getTime())) <= 20) darkSkyCount++;
+    }
+    // Gallery-style hero (mirrors WidgetsPanel .wg-hero): a top row with
+    // glyph + phase text + home CTA + ⋯ menu, then the stats row and the
+    // actions row span the FULL hero width — so the text column never gets
+    // squeezed by the right-side furniture at inspector widths.
     return '<div class="lunar-hero panel-hero-tinted panel-hero-tint--indigo">'
+      + '<div class="lunar-hero-top">'
       + '<div class="lunar-hero-glyph" aria-hidden="true">' + glyph + '</div>'
       + '<div class="pp-flex-1">'
       + '<div class="lunar-hero-phase">' + phase + '</div>'
       + '<div class="lunar-hero-illum">' + illum + '% Illuminated</div>'
       + '<div class="lunar-hero-meta">Next full moon · ' + L.lunarDateLabel(nextFull) + '</div>'
       + '<div class="lunar-hero-meta lunar-hero-rise-set">🌅 Rise ' + rs.moonrise + ' · 🌇 Set ' + rs.moonset + '</div>'
+      + '</div>'
+      + homeCTA
+      + overflowBtn
+      + '</div>'
+      + '<div class="lunar-hero-stats">'
+      + '<span class="lunar-hero-stat">🌕 <b>' + L.lunarDateLabel(nextFull) + '</b></span>'
+      + '<span class="lunar-hero-stat">💡 <b>' + illum + '%</b></span>'
+      + '<span class="lunar-hero-stat">🌑 <b>' + darkSkyCount + '</b> dark-sky</span>'
+      + '</div>'
       + '<div class="lunar-hero-actions">'
       + '<div class="lunar-hero-action-group">'
       + planTripBtn
-      + calendarBtn
       + '</div>'
-      + overflowBtn
       + '<div class="lunar-hero-hint">' + _esc(hint) + '</div>'
-      + '</div>'
-      + '</div>'
-      + homeCTA
-      + '<div class="lunar-illum-ring" aria-label="' + illum + '% illuminated">'
-      + '<svg viewBox="0 0 56 56" role="img" aria-label="Moon illumination: ' + illum + '%">'
-      + '<title>Moon illumination: ' + illum + '%</title>'
-      + '<circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>'
-      + '<circle cx="28" cy="28" r="24" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + circumference + '" stroke-dashoffset="' + dashOffset + '" style="transition:stroke-dashoffset 1s ease-out"/>'
-      + '</svg>'
-      + '<div class="lunar-illum-value">' + illum + '%</div>'
       + '</div>'
       + '</div>';
   }
@@ -187,8 +192,13 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       var txtColor = (il > 55 || isFull) ? 'var(--lunar-text-dark)' : 'var(--lunar-text-light)';
       var todayClass = (cellIdx === 0 && startDay === 0) ? ' lunar-cell-today' : '';
       var cellSq = L.stargazingLabel(il);
-      var barH = Math.max(3, (il / 100) * 10);
-      var barOp = 0.4 + (il / 100) * 0.6;
+      // Stargazing "darkness" meter: height/opacity grow as illumination
+      // DROPS, so size, opacity and the quality color all agree (audit fix —
+      // the bar used to grow with illumination, inverting the stargazing
+      // meaning: bright moon = tall bar). The moon glyph already shows
+      // illumination, so the bar is the dark-sky quality signal.
+      var barH = Math.max(3, ((100 - il) / 100) * 10);
+      var barOp = 0.4 + ((100 - il) / 100) * 0.6;
       s += '<div class="lunar-cell lunar-night-clickable ' + L.lunarCellClass(f) + todayClass + '" data-night-idx="' + i + '" data-phase="' + L.lunarCellClass(f) + '" title="' + L.lunarDateLabel(d) + ' · ' + pname + ' · ' + il + '% · Stargazing: ' + cellSq.label + '" '
         + 'style="background:' + cellBg + ';border:1px solid ' + borderColor + ';color:' + txtColor + ';animation:fadeInUp 0.4s ease-out backwards;animation-delay:' + (cellIdx * 25) + 'ms;" '
         + 'aria-label="' + L.lunarDateLabel(d) + ' ' + pname + ' ' + il + '% Stargazing ' + cellSq.label + '" tabindex="0" role="gridcell">'
@@ -312,7 +322,10 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     var tpname = L.lunarPhaseName(tf);
     var trat = til <= 20 ? '🌌 Ideal Stargazing' : (til >= 70 ? '🌕 Bright Moonlight' : '🌓 Moderate Sky');
     var epochMs = td.getTime();
-    html += '<tr class="lunar-night-clickable lunar-table-row ' + L.lunarCellClass(tf) + '" data-night-idx="' + k + '" data-phase="' + L.lunarCellClass(tf) + '">'
+    // Today anchor in table view (grid equivalent: .lunar-cell-today). k === 0
+    // is today by construction — day indices are offsets from `now`.
+    var tblToday = (k === 0) ? ' lunar-table-row-today' : '';
+    html += '<tr class="lunar-night-clickable lunar-table-row ' + L.lunarCellClass(tf) + tblToday + '" data-night-idx="' + k + '" data-phase="' + L.lunarCellClass(tf) + '">'
       + '<td class="lunar-td-icon">' + tgl + '</td>'
       + '<td class="lunar-td-date" data-epoch-ms="' + epochMs + '">' + L.lunarDateLabel(td) + '</td>'
       + '<td class="lunar-td-phase">' + tpname + '</td>'
@@ -660,9 +673,14 @@ function lunarForecastPanelMount(slotEl, props) {
       var gridItems = slotEl.querySelectorAll('#lunar-view-grid-container .lunar-night-clickable');
       var tableRows = slotEl.querySelectorAll('#lunar-view-table-container .lunar-night-clickable');
       for (var i = 0; i < gridItems.length; i++) {
-        var txt = gridItems[i].textContent.toLowerCase();
+        var gEl = gridItems[i];
+        // Grid cells only expose the glyph + day number in textContent — the
+        // phase name / stargazing text lives in aria-label + title. Include
+        // both so phase-name + date searches match in grid view too (the
+        // table rows already include the phase name in their text).
+        var txt = ((gEl.getAttribute('aria-label') || '') + ' ' + (gEl.getAttribute('title') || '') + ' ' + gEl.textContent).toLowerCase();
         var txtNorm = txt.replace(/\b0+(\d)/g, '$1');
-        gridItems[i].style.display = (!q || txt.indexOf(q) !== -1 || (qNorm !== q && txtNorm.indexOf(qNorm) !== -1)) ? '' : 'none';
+        gEl.style.display = (!q || txt.indexOf(q) !== -1 || (qNorm !== q && txtNorm.indexOf(qNorm) !== -1)) ? '' : 'none';
       }
       for (var j = 0; j < tableRows.length; j++) {
         var txt2 = tableRows[j].textContent.toLowerCase();

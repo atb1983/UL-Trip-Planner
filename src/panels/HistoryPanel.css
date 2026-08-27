@@ -231,22 +231,25 @@
    ═══════════════════════════════════════════════════════════════════ */
 
 /* ── Hero Banner ───────────────────────────────────────────────── */
+/* Tint-driven gradient frame (canonical panel-hero-tinted contract, same
+   as discovery/favourites/lunar heroes) — the tint washes across the whole
+   banner instead of a hardcoded dark gradient + left accent line. */
 .hist-hero {
   display: flex;
   flex-direction: column;
   gap: 12px;
   margin-bottom: 20px;
   padding: 20px 24px;
-  background:
-    radial-gradient(ellipse 120% 70% at 0% 50%, rgba(6, 182, 212, 0.18) 0%, transparent 70%),
-    radial-gradient(circle at 100% 0%, rgba(59, 130, 246, 0.12) 0%, transparent 50%),
-    linear-gradient(160deg, #182337 0%, #0f1828 100%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-left: 4px solid var(--accent, #06b6d4);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--panel-hero-tint, #94a3b8) 22%, transparent) 0%,
+    rgba(15, 23, 42, 0.92) 50%,
+    color-mix(in srgb, var(--panel-hero-tint, #94a3b8) 14%, transparent) 100%);
+  border: 1px solid color-mix(in srgb, var(--panel-hero-tint, #94a3b8) 42%, transparent);
+  border-top: 2px solid var(--panel-hero-tint, #94a3b8);
   border-radius: var(--radius-lg, 16px);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 0 28px rgba(6, 182, 212, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 10px 30px color-mix(in srgb, var(--panel-hero-tint, #94a3b8) 18%, transparent);
   position: relative;
-  overflow: hidden;
 }
 
 .hist-hero-row {
@@ -402,50 +405,11 @@
   box-shadow: 0 0 18px rgba(6, 182, 212, 0.25);
 }
 
-/* Overflow belongs to the hero action zone (the toolbar renders search +
-   view toggle only — the ⋯ menu lives in .hist-hero-right). */
+/* Overflow + Grid/Table view toggle live in the hero action zone (⋯ menu);
+   the toolbar renders search only — same pattern as the other panels. */
 .hist-hero-right .panel-overflow-wrap { display:flex; align-items:center; position:relative; flex-shrink:0; }
 .hist-hero-right .panel-overflow-btn { width:36px; height:36px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
 .hist-hero-right .panel-overflow-popover { top:calc(100% + 6px); right:0; z-index: 40; max-height: min(480px, 60vh); overflow-y: auto; }
-
-/* Visible Grid/Table view toggle (matches mockup toolbar control) */
-.hist-view-toggle-slot { flex-shrink: 0; }
-.hist-view-toggle-slot .panel-view-toggle {
-  height: 40px;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  gap: 3px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-}
-.hist-view-toggle-slot .panel-view-chip {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 7px;
-  border: none;
-  background: transparent;
-  color: var(--text-secondary, #94a3b8);
-  font-size: 11.5px;
-  font-weight: 750;
-  font-family: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s ease;
-}
-.hist-view-toggle-slot .panel-view-chip:hover { color: #fff; }
-.hist-view-toggle-slot .panel-view-chip.active {
-  background: rgba(6, 182, 212, 0.22);
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-}
-.hist-view-toggle-slot .panel-view-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-
-@media (max-width: 480px) {
-  .hist-view-toggle-slot .panel-view-chip { padding: 0 10px; }
-}
 
 /* ── Year Filter Chips ─────────────────────────────────────────── */
 .hist-filters {
@@ -1034,6 +998,15 @@
 .hist-root #hist-cat-chips { display: none !important; }
 .rail-sheet-wrapper.fullscreen .hist-root #hist-cat-chips,
 .rail-sheet-panel.fullscreen .hist-root #hist-cat-chips { display: flex !important; }
+
+/* Activity filter pills (full-view only, same gating as the year chips). */
+.hist-root #hist-act-chips { display: none !important; }
+.rail-sheet-wrapper.fullscreen .hist-root #hist-act-chips,
+.rail-sheet-panel.fullscreen .hist-root #hist-act-chips { display: flex !important; }
+
+/* Two chip rows (year + activity) stack tightly instead of doubling the
+   18px row gap between the toolbar and the grid. */
+.hist-filters + .hist-filters { margin-top: -10px; }
 
 .rail-sheet-wrapper.fullscreen .hist-root .sheet-condensed,
 .rail-sheet-panel.fullscreen .hist-root .sheet-condensed { display: none !important; }
