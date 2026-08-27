@@ -8,7 +8,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#c-cn-bg)"/>
   <g id="celestial-constellation" filter="url(#c-cn-sh)">
     <!-- Big Dipper / Constellation Lines -->
     <polyline points="100,160 180,180 240,240 300,270 380,250 420,340 330,360 300,270" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>

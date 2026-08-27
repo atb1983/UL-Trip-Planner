@@ -25,6 +25,20 @@
  *  - setContent with invalid type throws (loud-failure contract)
  */
 
+/** Shell-locale string lookup for the rail-sheet chrome. Prefers the shell
+ *  bridge (window.globalT → TD_ATTR_BRIDGE_DICT, where the shell.* keys
+ *  live); returns the English fallback when the key is absent or the
+ *  bridge is unavailable (mirrors _shared-panel's t()). */
+function _sheetT(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      const v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+  } catch (_) { /* best-effort */ }
+  return fallback;
+}
+
 export class InspectorSlot {
   /**
    * @param {string} [slotId='shell-inspector'] — DOM id of the slot container
@@ -372,13 +386,13 @@ export class InspectorSlot {
               <span class="sub sheet-title-sub"></span>
             </div>
             <div class="actions">
-              <button class="rail-sheet-back" data-sheet-back="true" aria-label="Back" hidden>←</button>
-              <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="Toggle full screen">
+              <button class="rail-sheet-back" data-sheet-back="true" aria-label="${_sheetT('shell.sheet.back', 'Back')}" hidden>←</button>
+              <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="${_sheetT('shell.sheet.fullscreen', 'Toggle full screen')}">
                 <span class="fs-ico">⛶</span>
-                <span class="fs-enter-label">Full screen</span>
-                <span class="fs-exit-label">Exit</span>
+                <span class="fs-enter-label">${_sheetT('shell.sheet.fullEnter', 'Full screen')}</span>
+                <span class="fs-exit-label">${_sheetT('shell.sheet.fullExit', 'Exit')}</span>
               </button>
-              <button class="rail-sheet-close" data-sheet-close="true" aria-label="Close">✕</button>
+              <button class="rail-sheet-close" data-sheet-close="true" aria-label="${_sheetT('shell.sheet.close', 'Close')}">✕</button>
             </div>
           </div>
           <div class="rail-sheet-body"></div>
@@ -556,8 +570,8 @@ export class InspectorSlot {
       // hiding — it must never re-show the toggle the map/Full rules hid.
       const fullToggle = c.querySelector('[data-sheet-fullscreen]');
       if (fullToggle) fullToggle.hidden = (panelId === 'map') || /Full$/.test(panelId);
-      if (textEl) textEl.textContent = TITLES[panelId]
-        || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+      if (textEl) textEl.textContent = _sheetT('shell.sheet.title.' + panelId, TITLES[panelId]
+        || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2'));
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
 
       // Hide fullscreen toggle when the back button is visible (user is in

@@ -14,7 +14,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#c-se-bg)"/>
   <g id="celestial-solar-eclipse" filter="url(#c-se-sh)">
     <!-- Corona Glowing Ring -->
     <circle cx="256" cy="256" r="170" fill="url(#c-se-corona)"/>

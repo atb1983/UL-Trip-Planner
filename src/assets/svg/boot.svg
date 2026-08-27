@@ -12,7 +12,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#bt-bg)"/>
   <g id="boot" filter="url(#bt-shadow)">
     <!-- Heavy Lug Sole (Black/Dark Charcoal) -->
     <path d="M80 390 L432 390 C440 390 445 400 440 408 L430 425 C425 432 418 435 410 435 L90 435 C80 435 72 425 75 415 L80 390 Z" fill="#0f172a"/>

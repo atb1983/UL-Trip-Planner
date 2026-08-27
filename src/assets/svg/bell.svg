@@ -13,7 +13,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#bel-bg)"/>
   <g id="bell" filter="url(#bel-shadow)">
     <!-- Top Bell Loop -->
     <circle cx="256" cy="100" r="24" fill="none" stroke="#ca8a04" stroke-width="12"/>

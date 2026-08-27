@@ -1,0 +1,36 @@
+- Hidratation Widget button type="button" class="htfp-opt" role="option" aria-selected="false" data-scenario-activity="walk"><span aria-hidden="true">🚶</span>Walk</button> this is pushed downwards see agents.md
+
+
+- alphine conditions widget got a demo data badge. make it canonical, including the behaviour when you tap on it  (confirmation dialog and option that takes you to api key right panel). apply this to any widget with a demo badge. make sure teh demo badge and behaviour is consistent across widgets
+- widget.alpineConditions.demo.dialog.body this is not translated
+- Trip history widget and full pnael is not fully translated
+
+
+-  Set location 
+  needs to be translated
+  move <span class="sl-revgeo-badge-ico" aria-hidden="true">⚠️</span><span class="sl-revgeo-badge-txt" id="setloc-revgeo-badge-txt">Búsqueda inversa desactivada — añade las claves de API de Geolocalización IP y Clima</span><button type="button" class="sl-revgeo-badge-link" id="setloc-revgeo-badge-link" data-revgeo-target="apikeys">Añadir clave</button> above of setloc-input-card
+<div class="sl-validation-row" id="setloc-validation" role="status" aria-live="polite"><span class="sl-validation-icon" id="setloc-validation-icon"></span><span class="sl-validation-text" id="setloc-validation-text"></span><span class="sl-validation-coords" id="setloc-validation-coords"></span></div> not all the text pressented here is translated
+
+  <button class="sl-gps-btn" id="setloc-gps" type="button" aria-label="Use my current location">📍 My location</button> use the available width
+sl-actions-row : fix &#9888;API not available. we get that  &#9888; and similar a lot.  can you examine the text we show at the sl-actions-row and setloc-input when validating?
+we also got this error: ET
+http://127.0.0.1:3000/api/providers/wikipedia/summary?title=Cerro del Aljibe&lang=en
+[HTTP/1.1 502 Bad Gateway 1037ms]
+  hide setloc-chips and sl-actions-row  if the user has already a valid location . show it when the user has cleared the setloc-input or location is not valid
+setloc-edit add a X button that allow us to clear the selected lcoation (need a confirmation dialog
+)
+
+<span class="fc-day-emoji" data-bind="fc-emoji-0"><svg width="24" height="24" class="fc-svg-ico" style="display:inline-block;vertical-align:middle;border-radius:4px;flex-shrink:0;" role="img" aria-label="Thunderstorm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-th-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"></stop><stop offset="100%" stop-color="#0f172a"></stop></linearGradient><linearGradient id="w-th-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#64748b"></stop><stop offset="100%" stop-color="#334155"></stop></linearGradient><linearGradient id="w-th-bolt" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fde047"></stop><stop offset="100%" stop-color="#f59e0b"></stop></linearGradient><filter id="w-th-sh" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.4"></feDropShadow></filter><filter id="w-th-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"></feGaussianBlur><feMerge><feMergeNode in="b"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-th-bg)"></rect><g id="weather-thunder" filter="url(#w-th-sh)"><g fill="url(#w-th-cld)"><circle cx="165" cy="205" r="60"></circle><circle cx="255" cy="170" r="80"></circle><circle cx="345" cy="205" r="62"></circle><rect x="110" y="205" width="290" height="100" rx="34"></rect></g><g stroke="#38bdf8" stroke-width="10" stroke-linecap="round" opacity="0.9"><line x1="150" y1="330" x2="132" y2="392"></line><line x1="256" y1="340" x2="238" y2="402"></line><line x1="362" y1="330" x2="344" y2="392"></line></g><polygon points="262,250 200,350 248,350 218,458 330,312 270,312 305,250" fill="url(#w-th-bolt)" filter="url(#w-th-glow)"></polygon></g></svg></span>
+
+
+we selected 
+ Location active
+Cerro del Aljibe · 39.0046, -3.8158
+
+but here: <button type="button" class="topbar-loc-badge" id="topbar-location" title="Home base: Cerro del Aljibe. Change home base" aria-label="Home base: Cerro del Aljibe. Change home base" style="" data-td-loc-set="true" data-td-loc-name="Cerro del Aljibe" data-td-loc-wired="true">
+           <span aria-hidden="true">📍</span> <span data-i18n="shell.topbar.location">Ubicación</span>
+         </button>. just show ubication.  we could use the location name as it is available
+
+
+
+

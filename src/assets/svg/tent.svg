@@ -16,7 +16,6 @@
       <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#tent-bg)"/>
   <g id="tent" filter="url(#tent-shadow)">
     <!-- Ground / Peg lines -->
     <line x1="70" y1="410" x2="442" y2="410" stroke="#334155" stroke-width="8" stroke-linecap="round"/>

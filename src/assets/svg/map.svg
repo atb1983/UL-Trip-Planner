@@ -20,7 +20,6 @@
       <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#map-bg)"/>
   <g id="map" filter="url(#map-shadow)">
     <!-- Fold 1 (Left) -->
     <polygon points="90,140 196,105 196,375 90,410" fill="url(#map-p1)"/>

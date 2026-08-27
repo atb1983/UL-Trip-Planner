@@ -12,7 +12,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#cl-bg)"/>
   <g id="clipboard" filter="url(#cl-shadow)">
     <!-- Clipboard Board -->
     <rect x="96" y="80" width="320" height="370" rx="30" fill="url(#cl-board)"/>

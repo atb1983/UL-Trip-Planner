@@ -414,7 +414,15 @@
       return cats;
     }
 
-    function _sortWidgets(list, field, dir) {
+    /** Sort rank for the Dash/Trip surface columns: unavailable (n/a)
+     *  first, then hidden, then shown. */
+    function _surfaceSortRank(w, surface, vis) {
+      var on = _isVisibleOnSurface(w, surface, vis);
+      if (on === null) return -1;
+      return on ? 1 : 0;
+    }
+
+    function _sortWidgets(list, field, dir, visState) {
       return list.slice().sort(function (a, b) {
         var va, vb;
         if (field === 'category') {
@@ -423,6 +431,9 @@
         } else if (field === 'pluginId') {
           va = (PLUGIN_LABELS[a.pluginId] || a.pluginId || '').toLowerCase();
           vb = (PLUGIN_LABELS[b.pluginId] || b.pluginId || '').toLowerCase();
+        } else if (field === 'dash' || field === 'trip') {
+          va = _surfaceSortRank(a, field, visState);
+          vb = _surfaceSortRank(b, field, visState);
         } else {
           va = a.label.toLowerCase();
           vb = b.label.toLowerCase();
