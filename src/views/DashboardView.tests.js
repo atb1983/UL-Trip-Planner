@@ -1131,19 +1131,22 @@ async function runTests() {
 
       // Verify profile contents. Returning/active are derived from
       // WIDGET_FOCUS_MAP; the welcome profile is the no-trips product
-      // default: TripDialer → Forecast → Inspiration → NearEvents. The Trip
+      // default: TripDialer → Forecast → Inspiration. The Trip
       // Dialer leads EVERY dashboard profile (incl. welcome) since its idle
       // state is the launch prompt for the first trip (user request 2026-08).
-      // My Notes AND Today's Tips live in "Everything else", not Focus.
+      // My Notes, Today's Tips AND Near Events live in "Everything else" and
+      // never join the Focus grid (user requests).
       var welcome = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-welcome');
       var returning = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-returning');
       var active = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-active');
 
-      t.assert(Array.isArray(welcome) && welcome.length === 4 &&
-        welcome[0] === 'TripDialer' && welcome[1] === 'Forecast' && welcome[2] === 'Inspiration' && welcome[3] === 'NearEvents',
-        'at-dashboard-welcome is exactly [TripDialer, Forecast, Inspiration, NearEvents] in order (got ' + JSON.stringify(welcome) + ')');
+      t.assert(Array.isArray(welcome) && welcome.length === 3 &&
+        welcome[0] === 'TripDialer' && welcome[1] === 'Forecast' && welcome[2] === 'Inspiration',
+        'at-dashboard-welcome is exactly [TripDialer, Forecast, Inspiration] in order (got ' + JSON.stringify(welcome) + ')');
       t.assert(welcome.indexOf('Tips') === -1,
         'at-dashboard-welcome excludes Tips (Today\'s Tips lives in Everything else)');
+      t.assert(welcome.indexOf('NearEvents') === -1,
+        'at-dashboard-welcome excludes NearEvents (Near Events lives in Everything else)');
       t.assert(Array.isArray(returning) && returning.length > 0,
         'at-dashboard-returning has ' + (returning ? returning.length : 0) + ' widgets');
       t.assert(Array.isArray(active) && active.length > 0,
@@ -1157,6 +1160,8 @@ async function runTests() {
         'at-dashboard-welcome excludes Notes (My Notes lives in Everything else)');
       t.assert(returning.indexOf('Notes') === -1,
         'at-dashboard-returning excludes Notes (My Notes lives in Everything else)');
+      t.assert(returning.indexOf('NearEvents') === -1,
+        'at-dashboard-returning excludes NearEvents (Near Events lives in Everything else)');
 
       // 'returning' widgets mapped to returning profile.
       t.assert(returning.indexOf('Forecast') !== -1,
@@ -1210,7 +1215,9 @@ async function runTests() {
       t.assert(fn('Sponsor', false) === 'mini', 'Sponsor (Everything else) defaults to mini now');
       t.assert(fn('Support', false) === 'mini', 'Support (Everything else) defaults to mini (user request: all of them)');
       t.assert(fn('Forecast', true) === undefined, 'Forecast (Focus) defaults to expanded');
-      t.assert(fn('NearEvents', true) === undefined, 'NearEvents (Focus) defaults to expanded');
+      // User request: Near Events moved to "Everything else" — it defaults
+      // to mini (collapsed) like the other secondary widgets.
+      t.assert(fn('NearEvents', false) === 'mini', 'NearEvents (Everything else) defaults to mini');
       // User request: Today's Tips lives in "Everything else", so it
       // defaults to mini (collapsed) like the other secondary widgets.
       t.assert(fn('Tips', false) === 'mini', 'Tips (Everything else) defaults to mini');

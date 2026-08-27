@@ -790,7 +790,9 @@ function _registerDashboardProfiles() {
   // section on EVERY dashboard profile — including the welcome/new-user
   // profile — as the highest-priority slot (its idle state is the launch
   // prompt for the first trip).
-  var profile_welcome = ['TripDialer', 'Forecast', 'Inspiration', 'NearEvents'];
+  // User request: Near Events lives in "Everything else" — every profile's
+  // Focus grid stays without the celestial-event widget.
+  var profile_welcome = ['TripDialer', 'Forecast', 'Inspiration'];
 
   // Scenario 1b: Trip Active in Progress
   // User requests: Trip Score, Gear Pack AND Trip Insights & Warnings are
@@ -803,7 +805,7 @@ function _registerDashboardProfiles() {
   // Trip Dialer leads Focus here too — its idle state is the launch prompt
   // for the next trip (user request 2026-08).
   // User request: My Notes lives in "Everything else", not Focus.
-  var profile_returning = ['TripDialer', 'Forecast', 'LifetimeStats', 'Inspiration', 'NearEvents'];
+  var profile_returning = ['TripDialer', 'Forecast', 'LifetimeStats', 'Inspiration'];
 
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
@@ -1074,17 +1076,19 @@ function globalArrangeDashboardWidgets() {
 
   // User request: Today's Tips (slot-tips) stays in "Everything else" on
   // the welcome profile too — it never joins the Focus grid.
+  // User request: Near Events (slot-near-events) also lives in "Everything
+  // else" — removed from the Focus grid on every profile.
   var DW_SCENARIO_FOCUS_ORDER = {
-    'at-dashboard-welcome': ['slot-trip-dialer', 'slot-forecast', 'slot-inspiration', 'slot-near-events'],
+    'at-dashboard-welcome': ['slot-trip-dialer', 'slot-forecast', 'slot-inspiration'],
     'at-dashboard-active': ['slot-trip-dialer', 'slot-forecast', 'slot-gear-optimizer'],
-    'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
+    'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-stats', 'slot-inspiration']
   };
 
   var DW_SCENARIO_SECONDARY_ORDER = {
     'at-dashboard-welcome': [
       'slot-notes',
       'slot-gear-closet', 'slot-gear-optimizer', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
-      'slot-lunar-phase', 'slot-tips', 'slot-support', 'slot-sponsor'
+      'slot-lunar-phase', 'slot-tips', 'slot-near-events', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
       'slot-gear-closet', 'slot-map',
@@ -1094,7 +1098,7 @@ function globalArrangeDashboardWidgets() {
     'at-dashboard-returning': [
       'slot-notes',
       'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-achievements',
-      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-map'
+      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-near-events', 'slot-support', 'slot-sponsor', 'slot-map'
     ]
   };
 
