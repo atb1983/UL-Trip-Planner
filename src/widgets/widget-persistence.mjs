@@ -75,12 +75,14 @@
     var CATEGORY_KEY = 'td_widget_category';
     var SORT_KEY = 'td_widget_sort';
     var COLLAPSE_KEY = 'td_widget_collapsed';
+    var GROUPBY_KEY = 'td_widget_groupby';
 
     var _sortField = 'name';
     var _sortDir = 'asc';
     var _collapsedGroups = {};
     var _persistedView = '';
     var _persistedCategory = '';
+    var _persistedGroupBy = '';
     var _searchTimer = null;
 
     // Load persisted preferences on init.
@@ -92,6 +94,7 @@
         if (collapseRaw) _collapsedGroups = JSON.parse(collapseRaw) || {};
         _persistedView = localStorage.getItem(VIEW_KEY) || '';
         _persistedCategory = localStorage.getItem(CATEGORY_KEY) || '';
+        _persistedGroupBy = localStorage.getItem(GROUPBY_KEY) || '';
       } catch (_) { }
     })();
 
@@ -100,6 +103,18 @@
     }
     function _saveCollapsePref() {
       try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(_collapsedGroups)); } catch (_) { }
+    }
+    function _saveViewPref(val) {
+      _persistedView = val;
+      try { localStorage.setItem(VIEW_KEY, val); } catch (_) { }
+    }
+    function _saveCategoryPref(val) {
+      _persistedCategory = val;
+      try { localStorage.setItem(CATEGORY_KEY, val); } catch (_) { }
+    }
+    function _saveGroupByPref(val) {
+      _persistedGroupBy = val;
+      try { localStorage.setItem(GROUPBY_KEY, val); } catch (_) { }
     }
 
     // ── Module-level state (fixes closure staleness in bulk actions) ──
@@ -438,6 +453,9 @@
       scrollGalleryToTop: _scrollGalleryToTop,
       saveSortPref: _saveSortPref,
       saveCollapsePref: _saveCollapsePref,
+      saveViewPref: _saveViewPref,
+      saveCategoryPref: _saveCategoryPref,
+      saveGroupByPref: _saveGroupByPref,
 
       // Plugin enablement + tier gates (shared with the renderer)
       pluginEnabled: _pluginEnabled,
@@ -452,19 +470,26 @@
       sortDir: _sortDir,
       persistedView: _persistedView,
       persistedCategory: _persistedCategory,
+      persistedGroupBy: _persistedGroupBy,
       searchTimer: _searchTimer,
     };
 
-    // Also expose as __wgSort for direct state access (plain values, no
-    // getter/setter — WidgetsPanel.html copies to local vars on init).
+    // Also expose as __wgSort for direct state access. The persisted-*
+    // fields are getters so reads always reflect the current module state
+    // (the save helpers update the module-level vars, and the renderer
+    // reads __wgSort.persistedGroupBy on every render).
     window.__wgSort = {
       field: _sortField,
       dir: _sortDir,
       collapsedGroups: _collapsedGroups,
-      persistedView: _persistedView,
-      persistedCategory: _persistedCategory,
+      get persistedView() { return _persistedView; },
+      get persistedCategory() { return _persistedCategory; },
+      get persistedGroupBy() { return _persistedGroupBy; },
       saveSort: _saveSortPref,
       saveCollapse: _saveCollapsePref,
+      saveView: _saveViewPref,
+      saveCategory: _saveCategoryPref,
+      saveGroupBy: _saveGroupByPref,
     };
 
   })();

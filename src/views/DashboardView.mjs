@@ -1908,7 +1908,9 @@ function globalUpdateCanvasTools() {
         if (!opened && typeof window !== 'undefined' && typeof window.globalRenderWidgetGallery === 'function') {
           var container = document.getElementById('widgets-inline-container');
           if (container) {
-            window.globalRenderWidgetGallery(container, { view: container.dataset.view || 'grid', category: container.dataset.category || 'all' });
+            // No hard-coded view/category here — persisted/group-by
+            // defaults resolve inside globalRenderWidgetGallery.
+            window.globalRenderWidgetGallery(container, {});
             opened = true;
           }
         }
