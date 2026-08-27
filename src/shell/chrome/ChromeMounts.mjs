@@ -1275,14 +1275,23 @@ function globalMountTopbar(container) {
             locEl.setAttribute('data-td-loc-set', 'true');
             locEl.setAttribute('data-td-loc-name', loc);
             locEl.classList.remove('loc-unset');
-            if (span) span.textContent = loc;
+            if (span) {
+              // Drop the data-i18n hook so the i18n walker never overwrites
+              // the real place name with the generic "Location" label
+              // (user request: "just show the location name when set").
+              span.removeAttribute('data-i18n');
+              span.textContent = loc;
+            }
             locEl.setAttribute('title', 'Home base: ' + loc + '. Change home base');
             locEl.setAttribute('aria-label', 'Home base: ' + loc + '. Change home base');
           } else {
             locEl.setAttribute('data-td-loc-set', 'false');
             locEl.removeAttribute('data-td-loc-name');
             locEl.classList.add('loc-unset');
-            if (span) span.textContent = 'Set home base';
+            if (span) {
+              span.setAttribute('data-i18n', 'shell.topbar.location');
+              span.textContent = _topbarT('shell.topbar.location', 'Location');
+            }
             locEl.setAttribute('title', 'No home base set. Set your location');
             locEl.setAttribute('aria-label', 'No home base set. Set your location');
           }
@@ -1342,14 +1351,22 @@ function globalMountTopbar(container) {
         locEl.setAttribute('data-td-loc-set', 'true');
         locEl.setAttribute('data-td-loc-name', loc);
         locEl.classList.remove('loc-unset');
-        if (span) span.textContent = loc;
+        if (span) {
+          // Drop the data-i18n hook so the walker keeps the real name
+          // (user request: show the location name when set).
+          span.removeAttribute('data-i18n');
+          span.textContent = loc;
+        }
         locEl.setAttribute('title', 'Home base: ' + loc + '. Change home base');
         locEl.setAttribute('aria-label', 'Home base: ' + loc + '. Change home base');
       } else {
         locEl.setAttribute('data-td-loc-set', 'false');
         locEl.removeAttribute('data-td-loc-name');
         locEl.classList.add('loc-unset');
-        if (span) span.textContent = 'Set home base';
+        if (span) {
+          span.setAttribute('data-i18n', 'shell.topbar.location');
+          span.textContent = _topbarT('shell.topbar.location', 'Location');
+        }
         locEl.setAttribute('title', 'No home base set. Set your location');
         locEl.setAttribute('aria-label', 'No home base set. Set your location');
       }

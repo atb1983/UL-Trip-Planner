@@ -40,7 +40,6 @@
       'slot-hydration',
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',
       'slot-near-events', 'slot-pitch', 'slot-waypoint',
-      'slot-water-radar', 'slot-weather-timeline', 'slot-alpine-conditions',
       // ── Active Trip grid slots (`slot-*-at`) ─────────────────────
       // The AT canvas mounts these in AT_STEP_FOCUS_SLOTS / AT_STEP_SECONDARY_SLOTS
       // (ActiveTripView.mjs). They are canonical so the gallery's per-surface

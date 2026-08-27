@@ -93,18 +93,12 @@ function _solarStatusBadge() {
     }
   } catch (_) {}
   if (_isDemo) {
-    var onClickAttr = '';
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
-        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
-      } else if (typeof window !== 'undefined' && window.DemoDataDialog &&
-          typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
-        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
-      } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
-      }
-    } catch (_) {}
-    return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
+    // Canonical demo badge (user request): NO inline onclick — role=button
+    // + tabindex; the mount's delegated click/keydown handler opens the
+    // shared DemoDataDialog explainer whose "Add API key" action deep-links
+    // to the OpenWeather key config.
+    return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
+      ' aria-label="Demo data — add API key"' +
       ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
       '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
   }
@@ -1007,6 +1001,54 @@ function mountActiveTripFull(slotEl, props) {
   slotEl.innerHTML = html;
 
   // ── Wiring Interactions ──────────────────────────────────────────────────
+
+  // Canonical demo badge (user request): the solar "Demo data" pill opens
+  // the shared demo-data dialog → API-key deep link. Delegated on the slot
+  // so re-renders stay wired; Enter/Space honor the role=button contract.
+  function _openDemoDialog() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
+      try {
+        window.DemoDataDialog.open({
+          providerKey: 'openweather',
+          icon: '🌤️',
+          accent: '#38bdf8',
+          accent2: '#0e7490',
+          accentSoft: 'rgba(56,189,248,0.14)',
+          accentBorder: 'rgba(56,189,248,0.4)',
+          titleKey: 'widget.demoData.dialog.title',
+          titleFallback: 'Demo data',
+          bodyKey: 'widget.demoData.dialog.body',
+          bodyFallback: 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock real conditions at your destination.',
+          actionKey: 'widget.demoData.dialog.action.apiKey',
+          actionFallback: 'Add API key',
+          dismissKey: 'widget.demoData.dialog.dismiss',
+          dismissFallback: 'Maybe later'
+        });
+        return;
+      } catch (_) { /* fall through */ }
+    }
+    if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+      try { window.globalOpenWeatherApiKeyConfig(); return; } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && window.DemoDataDialog &&
+        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      try { window.DemoDataDialog.openApiKeyConfig('openweather'); } catch (_) {}
+    }
+  }
+  var demoBadgeEl = slotEl.querySelector('[data-gp-action="demo-api-keys"]');
+  if (demoBadgeEl && demoBadgeEl.addEventListener) {
+    demoBadgeEl.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (ev && ev.preventDefault) ev.preventDefault();
+      _openDemoDialog();
+    });
+    demoBadgeEl.addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      if (ev.preventDefault) ev.preventDefault();
+      _openDemoDialog();
+    });
+  }
 
   // Tabs switching
   var tabs = slotEl.querySelectorAll('.atf-tab');

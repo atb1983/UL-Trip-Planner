@@ -41,7 +41,7 @@
     // current value; clicking opens a small option menu below it. Options
     // are real buttons (keyboard-operable), the menu is a listbox, and the
     // pill carries aria-expanded + aria-haspopup.
-    + '.htfp-pickers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.htfp-picker{position:relative;min-width:0}.htfp-picker-pill{width:100%;min-height:40px;padding:5px 8px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:rgba(255,255,255,.035);color:var(--text-secondary,#94a3b8);font:750 9.5px/1.1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease;}.htfp-picker-pill:hover{color:var(--text-primary,#f8fafc);border-color:rgba(56,189,248,.4)}.htfp-picker-pill[aria-expanded="true"]{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.55);color:#e0f2fe;box-shadow:0 0 0 1px rgba(56,189,248,.08) inset}.htfp-picker-ico{font-size:14px;line-height:1;flex-shrink:0}.htfp-picker-val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-picker-caret{margin-left:auto;font-size:8px;opacity:.75;flex-shrink:0}.htfp-picker-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:30;display:grid;gap:3px;padding:5px;border:1px solid rgba(56,189,248,.35);border-radius:10px;background:#0d1526;box-shadow:0 12px 30px rgba(0,0,0,.45)}.htfp-picker-menu[hidden]{display:none}.htfp-opt{width:100%;padding:7px 8px;display:flex;align-items:center;gap:7px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text-secondary,#94a3b8);font:750 10px/1.15 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .14s ease,color .14s ease}.htfp-opt:hover{background:rgba(56,189,248,.1);color:var(--text-primary,#f8fafc)}.htfp-opt.is-active{background:rgba(56,189,248,.13);color:#e0f2fe}.htfp-opt span{font-size:13px;line-height:1;flex-shrink:0}.htfp-picker-pill:focus-visible,.htfp-opt:focus-visible,.htfp-member input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+    + '.htfp-pickers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.htfp-picker{position:relative;min-width:0}.htfp-picker-pill{width:100%;min-height:40px;padding:5px 8px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:rgba(255,255,255,.035);color:var(--text-secondary,#94a3b8);font:750 9.5px/1.1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease;margin:0;}.htfp-picker-pill:hover{color:var(--text-primary,#f8fafc);border-color:rgba(56,189,248,.4)}.htfp-picker-pill[aria-expanded="true"]{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.55);color:#e0f2fe;box-shadow:0 0 0 1px rgba(56,189,248,.08) inset}.htfp-picker-ico{font-size:14px;line-height:1;flex-shrink:0}.htfp-picker-val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-picker-caret{margin-left:auto;font-size:8px;opacity:.75;flex-shrink:0}.htfp-picker-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:30;display:grid;gap:3px;padding:5px;border:1px solid rgba(56,189,248,.35);border-radius:10px;background:#0d1526;box-shadow:0 12px 30px rgba(0,0,0,.45)}.htfp-picker-menu[hidden]{display:none}.htfp-opt{width:100%;padding:7px 8px;display:flex;align-items:center;gap:7px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text-secondary,#94a3b8);font:750 10px/1.15 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .14s ease,color .14s ease;margin:0;}.htfp-opt:hover{background:rgba(56,189,248,.1);color:var(--text-primary,#f8fafc)}.htfp-opt.is-active{background:rgba(56,189,248,.13);color:#e0f2fe}.htfp-opt span{font-size:13px;line-height:1;flex-shrink:0}.htfp-picker-pill:focus-visible,.htfp-opt:focus-visible,.htfp-member input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Outfit,Inter,sans-serif;}'
     + '.htfp-members{display:grid;gap:6px}.htfp-member{display:grid;grid-template-columns:auto 28px minmax(0,1fr) 64px auto;align-items:center;gap:7px;padding:7px 8px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.025);line-height:1}.htfp-member.is-off{opacity:.48}.htfp-member input[type=checkbox]{width:16px;height:16px;margin:0;padding:0;accent-color:var(--htfp-green);flex-shrink:0}.htfp-member-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(167,139,250,.2));font-size:15px}.htfp-member-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:800;line-height:1.2}.htfp-member-type{display:block;margin-top:1px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:650}.htfp-member-weight{width:64px;padding:4px 5px;margin:0;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(0,0,0,.16);color:var(--text-primary,#f8fafc);font:750 10px Inter,system-ui,sans-serif;text-align:right;line-height:1.1}.htfp-member-unit{color:var(--text-tertiary,#64748b);font-size:8px}.htfp-crew-note{margin-top:7px;color:var(--text-tertiary,#64748b);font-size:9px;line-height:1.35}.htfp-crew-note strong{color:var(--htfp-green);}'
     + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px;}.htfp-results.htfp-pulse{animation:htfp-pulse .35s ease}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Outfit,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-meter{height:11px;margin:10px 0 13px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden}.htfp-meter-fill{height:100%;width:var(--htfp-water-pct);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;animation:htfp-fill .7s cubic-bezier(.22,1,.36,1) both}.htfp-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Outfit,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
@@ -104,17 +104,46 @@
     return false;
   }
 
+  // Canonical demo badge (Alpine/Forecast/GearPack parity — user request):
+  // NO inline onclick — the badge carries role=button + tabindex and the
+  // widget's delegated click/keydown handler opens the shared DemoDataDialog
+  // explainer (confirm dialog) whose "Add API key" action deep-links to the
+  // OpenWeather key config. Fallback: straight to the API-key config.
   function _demoBadgeHtml() {
     if (!_isDemoMode()) return '';
-    var onClickAttr = '';
-    try {
-      if (typeof window !== 'undefined' && typeof window.DemoDataDialog !== 'undefined' && typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
-        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
-      }
-    } catch (_) {}
-    return '<span class="plugin-demo-badge" role="status" tabindex="0" aria-label="Demo data — add API key"' + onClickAttr +
+    return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
+      ' aria-label="Demo data — add API key"' +
       ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
       '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
+  }
+
+  function _openDemoDialog() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
+      try {
+        window.DemoDataDialog.open({
+          providerKey: 'openweather',
+          icon: '💧',
+          accent: '#38bdf8',
+          accent2: '#0e7490',
+          accentSoft: 'rgba(56,189,248,0.14)',
+          accentBorder: 'rgba(56,189,248,0.4)',
+          titleKey: 'widget.demoData.dialog.title',
+          titleFallback: 'Demo data',
+          bodyKey: 'widget.demoData.dialog.body',
+          bodyFallback: 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock real conditions at your destination.',
+          actionKey: 'widget.demoData.dialog.action.apiKey',
+          actionFallback: 'Add API key',
+          dismissKey: 'widget.demoData.dialog.dismiss',
+          dismissFallback: 'Maybe later'
+        });
+        return;
+      } catch (_) { /* fall through */ }
+    }
+    if (typeof window !== 'undefined' && window.DemoDataDialog &&
+        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      try { window.DemoDataDialog.openApiKeyConfig('openweather'); } catch (_) {}
+    }
   }
 
   function _t(key, fallback) {
@@ -410,6 +439,15 @@
       });
     }
     var onClick = function (event) {
+      // Canonical demo badge → shared demo-data dialog (confirm + API-key
+      // deep link), never the card's other actions.
+      var demoBadge = event.target.closest ? event.target.closest('[data-gp-action="demo-api-keys"]') : null;
+      if (demoBadge) {
+        if (event.stopPropagation) event.stopPropagation();
+        if (event.preventDefault) event.preventDefault();
+        _openDemoDialog();
+        return;
+      }
       // Scenario controls collapse/expand toggle (user request).
       var collapseBtn = event.target.closest ? event.target.closest('[data-htfp-scenario-toggle]') : null;        if (collapseBtn) {
           var scenarioBlock = collapseBtn.closest ? collapseBtn.closest('.htfp-scenario') : null;
@@ -455,6 +493,14 @@
     };
     var onKeyDown = function (event) {
       if (event && (event.key === 'Escape' || event.key === 'Esc')) _closePickers();
+      // Canonical demo badge keyboard contract (role=button): Enter/Space
+      // opens the shared demo dialog.
+      if (event && (event.key === 'Enter' || event.key === ' ') &&
+          event.target && typeof event.target.closest === 'function' &&
+          event.target.closest('[data-gp-action="demo-api-keys"]')) {
+        if (event.preventDefault) event.preventDefault();
+        _openDemoDialog();
+      }
     };
     var onDocClick = function (event) {
       var t = event && event.target;

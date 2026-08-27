@@ -297,52 +297,6 @@
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill prof-pill--success">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill prof-pill--accent" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>'
       + '</div>';
 
-    // ── Extensions Section (real plugin data from pluginList) ──
-    html += '<div class="prof-section prof-section--extensions">'
-      + '<div class="prof-section-h">'
-      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔌</span>' + _t('panel.profile.plugins', 'Extensions') + '</div>'
-      + '</div>'
-      + '<div class="prof-plugins-grid">';
-    // Read real plugin data via the canonical catalog (it excludes
-    // settings/system entries AND dev-only extensions for non-developers).
-    // Fall back to the raw list only before PluginsManager publishes
-    // globalGetPluginCatalog, still dropping dev-only entries (fail closed).
-    var _pluginList = (typeof window !== 'undefined' && typeof window.globalGetPluginCatalog === 'function')
-      ? window.globalGetPluginCatalog()
-      : ((typeof window !== 'undefined' && Array.isArray(window.pluginList))
-        ? window.pluginList.filter(function (pl) { return !(pl && pl.isDeveloper && !_profileIsDev()); })
-        : []);
-    var _enabledCount = 0;
-    var _totalPlugins = 0;
-    for (var pi = 0; pi < _pluginList.length; pi++) {
-      var pl = _pluginList[pi];
-      if (!pl || pl.tier === 'system' || pl.id === 'statusBar' || pl.id === 'ultralight') continue;
-      _totalPlugins++;
-      var plEnabled = true;
-      try { plEnabled = localStorage.getItem('plugin_' + pl.id) !== 'false'; } catch (_) { }
-      // Gate Pro plugins by user tier
-      if (pl.tier === 'pro' && !p.isPro) plEnabled = false;
-      if (plEnabled) _enabledCount++;
-      // Render every plugin as a card; the grid scrolls horizontally instead
-      // of collapsing the remainder into a "+ N more" tile. Cards are
-      // interactive — they open Preferences → Extensions.
-      html += '<div class="prof-plugin-card" role="button" tabindex="0" aria-label="' + _esc((pl.label || pl.id) + ' — ' + _t('panel.profile.plugins', 'Extensions')) + '">'
-        + '<div class="prof-plugin-icon" aria-hidden="true">' + (pl.icon || '🔌') + '</div>'
-        + '<div class="prof-plugin-name">' + _esc(pl.label || pl.id) + '</div>'
-        + '<div class="prof-plugin-status' + (plEnabled ? '' : ' prof-plugin-status--off') + '">'
-        + (plEnabled ? _t('panel.profile.connected', 'On') : _t('panel.profile.notConnected', 'Off'))
-        + '</div>'
-        + '</div>';
-    }
-    if (_totalPlugins === 0) {
-      html += '<div class="prof-plugins-placeholder"><span>' + _t('panel.profile.pluginsHint', 'No extensions available.') + '</span></div>';
-    }
-    html += '</div>'
-      + '<div class="prof-plugins-summary">'
-      + '<span>' + _enabledCount + '/' + _totalPlugins + ' ' + _t('panel.profile.enabled', 'enabled') + '</span>'
-      + '</div>'
-      + '</div>';
-
     // ── Emergency Contact Section (SOS — shown on the active trip card) ──
     html += '<div class="prof-section prof-section--emergency">'
       + '<div class="prof-section-h">'
@@ -788,34 +742,6 @@
     // Contact subpanel directly, so the setup shortcut lands on the form.
     if (props && props.section === 'emergency') {
       setTimeout(function () { _openEmergencyPanel(); }, 0);
-    }
-
-    // Extension cards open Preferences → Extensions (interactive grid).
-    var pluginsGrid = slotEl.querySelector('.prof-plugins-grid');
-    if (pluginsGrid) {
-      function _openPluginsPrefs() {
-        try {
-          if (typeof window.globalOpenPreferencesModal === 'function') {
-            window.globalOpenPreferencesModal('plugins');
-            return;
-          }
-        } catch (_) { /* fall through */ }
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('⚠️ ' + _t('panel.profile.editUnavailable', 'Edit panel unavailable'), 'error');
-        }
-      }
-      function _cardFromEvent(ev) {
-        return ev.target && ev.target.closest ? ev.target.closest('.prof-plugin-card') : null;
-      }
-      pluginsGrid.addEventListener('click', function (ev) {
-        if (_cardFromEvent(ev)) _openPluginsPrefs();
-      });
-      pluginsGrid.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          var card = _cardFromEvent(ev);
-          if (card) { ev.preventDefault(); _openPluginsPrefs(); }
-        }
-      });
     }
 
     // Export data — real JSON download

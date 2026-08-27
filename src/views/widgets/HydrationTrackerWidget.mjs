@@ -161,17 +161,45 @@
     return false;
   }
 
+  // Canonical demo badge (Alpine/Forecast/GearPack parity — user request):
+  // NO inline onclick — role=button + tabindex and the widget's delegated
+  // click/keydown handler opens the shared DemoDataDialog explainer whose
+  // "Add API key" action deep-links to the OpenWeather key config.
   function _demoBadgeHtml() {
     if (!_isDemoMode()) return '';
-    var onClickAttr = '';
-    try {
-      if (typeof window !== 'undefined' && typeof window.DemoDataDialog !== 'undefined' && typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
-        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
-      }
-    } catch (_) {}
-    return '<span class="plugin-demo-badge" role="status" tabindex="0" aria-label="Demo data — add API key"' + onClickAttr +
+    return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
+      ' aria-label="Demo data — add API key"' +
       ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
       '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
+  }
+
+  function _openDemoDialog() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
+      try {
+        window.DemoDataDialog.open({
+          providerKey: 'openweather',
+          icon: '💧',
+          accent: '#38bdf8',
+          accent2: '#0e7490',
+          accentSoft: 'rgba(56,189,248,0.14)',
+          accentBorder: 'rgba(56,189,248,0.4)',
+          titleKey: 'widget.demoData.dialog.title',
+          titleFallback: 'Demo data',
+          bodyKey: 'widget.demoData.dialog.body',
+          bodyFallback: 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock real conditions at your destination.',
+          actionKey: 'widget.demoData.dialog.action.apiKey',
+          actionFallback: 'Add API key',
+          dismissKey: 'widget.demoData.dialog.dismiss',
+          dismissFallback: 'Maybe later'
+        });
+        return;
+      } catch (_) { /* fall through */ }
+    }
+    if (typeof window !== 'undefined' && window.DemoDataDialog &&
+        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      try { window.DemoDataDialog.openApiKeyConfig('openweather'); } catch (_) {}
+    }
   }
 
   function _getEnvMultiplier(tempC) {
@@ -440,6 +468,24 @@
     };
     slotEl.__htFullTap = handler;
     slotEl.addEventListener('click', handler);
+
+    // Canonical demo badge (user request): the header's "Demo data" pill
+    // opens the shared demo-data dialog — never the full-panel tap. The
+    // badge is re-rendered with the header on every mount, so delegate on
+    // the slot (idempotent per mount).
+    var badge = slotEl.querySelector('[data-gp-action="demo-api-keys"]');
+    if (badge && badge.addEventListener) {
+      badge.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (ev && ev.preventDefault) ev.preventDefault();
+        _openDemoDialog();
+      });
+      badge.addEventListener('keydown', function (ev) {
+        if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        if (ev.preventDefault) ev.preventDefault();
+        _openDemoDialog();
+      });
+    }
   }
 
   function unmountHydrationTrackerWidget(slotEl) {

@@ -60,6 +60,31 @@
 .sl-status-edit:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
+/* Status-card action group (✕ clear + ✏️ edit) — right-justified. */
+.sl-status-actions {
+  display: flex; align-items: center; gap: 4px;
+  margin-left: auto; flex-shrink: 0;
+}
+.sl-status-actions .sl-status-edit { margin-left: 0; }
+/* ✕ clear button on the status card (user request) — danger tint on hover. */
+.sl-status-clear {
+  padding: 4px 8px; border-radius: 6px;
+  background: none; border: 1px solid transparent;
+  color: var(--text-tertiary, #64748b); cursor: pointer; font-size: 14px;
+  transition: all .12s; flex-shrink: 0; font-family: inherit; line-height: 1;
+  /* width: auto + margin: 0 — neutralize the legacy `button { width: 100%;
+     margin-top: 25px }` leak from _forms.css (AGENTS.md §5.2). */
+  width: auto; margin: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sl-status-clear:hover {
+  color: var(--critical, #f87171);
+  background: rgba(248,113,113,0.1);
+  border-color: rgba(248,113,113,0.25);
+}
+.sl-status-clear:focus-visible {
+  outline: 2px solid var(--critical, #ef4444); outline-offset: 2px;
+}
 
 /* ── Unified location input ─────────────────────────────────────── */
 .sl-input-card {
@@ -173,6 +198,11 @@
   grid-template-columns: 1fr 1fr;
   gap: 6px;
   margin-top: 6px;
+}
+/* Single action (map plugin off): the 📍 button spans the full width
+   (user request: "use the available width"). */
+.sl-actions-row--single {
+  grid-template-columns: 1fr;
 }
 .sl-actions-row > .sl-gps-btn,
 .sl-actions-row > .sl-map-btn {
@@ -456,8 +486,8 @@
 }
 
 /* ── Reverse-lookup availability badge ──────────────────────────── */
-/* Shown inside the input card when 📍 My location / 🌍 Pick on map
-   cannot resolve place names (IP Geolocation extension off, or the
+/* Shown ABOVE the input card (user request) when 📍 My location / 🌍 Pick
+   on map cannot resolve place names (IP Geolocation extension off, or the
    reverse-lookup API key missing). Warns + deep-links to Preferences. */
 .sl-revgeo-badge {
   display: flex; align-items: center; gap: 6px;
