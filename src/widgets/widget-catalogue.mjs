@@ -165,5 +165,99 @@
       'pitch': '⛺',
     };
 
+    // ── Plugin icon SVGs (user request 2026-08) ───────────────────────────
+    // Each plugin's emoji icon is matched to the brand SVG in
+    // src/assets/svg/plugins/<name>.svg (filename matches the plugin's
+    // human-readable name). Exposed as a SEPARATE map so the change stays
+    // scoped to the Widget Gallery: the catalog `icon` globals keep their
+    // emoji (DashboardCustomizeMenu / InspectorSlot / PreferencesPanel render
+    // them via textContent and would break on a path), while widget-renderer
+    // emits an <img> from this map when the owning plugin has a match.
+    // Plugins without a matching SVG keep their emoji as a graceful fallback.
+    var PLUGIN_SVG = {
+      'tripDialer': 'trip dialer.svg',
+      'celestial': 'celestial outlook.svg',
+      'lunar': 'lunar phase.svg',
+      'sky': 'skyline.svg',
+      'discovery': 'discovery.svg',
+      'journal': 'journal.svg',
+      'gearManager': 'gear closet.svg',
+      'achievements': 'achivements.svg',
+      'tips': 'travel tips.svg',
+      'adventureTeam': 'adventure crew.svg',
+      'activities': 'activities customization.svg',
+      'pitch': 'pitch guide.svg',
+      'lifetime': 'stats.svg',
+      'system': 'support.svg',
+      'geolocation': 'globe.svg',
+      'locations': 'favourites.svg',
+      'history': 'history.svg',
+      'weather': 'weather.svg',
+      'sponsorslideshow': 'sponsor.svg',
+      'insights': 'score.svg',
+      'map': 'routes.svg'
+    };
+    var PLUGIN_SVG_PATHS = {};
+    Object.keys(PLUGIN_SVG).forEach(function (pid) {
+      PLUGIN_SVG_PATHS[pid] = 'assets/svg/plugins/' + PLUGIN_SVG[pid];
+    });
+    window.__WIDGET_PLUGIN_SVG = PLUGIN_SVG_PATHS;
+
+    // Widget-level SVG overrides (user request 2026-08): some widgets share a
+    // plugin but deserve their own brand icon. Keyed by widget id (and full
+    // panel id) → SVG path. Checked before the plugin-level map.
+    var WIDGET_ICON_SVG = {
+      'slot-hydration': 'assets/svg/plugins/hidratation.svg',
+      'slot-hydration-at': 'assets/svg/plugins/hidratation.svg',
+      'slot-water-radar': 'assets/svg/plugins/hidratation.svg',
+      'slot-water-radar-at': 'assets/svg/plugins/hidratation.svg',
+      'HydrationTrackerFull': 'assets/svg/plugins/hidratation.svg',
+      'WaterRadarFull': 'assets/svg/plugins/hidratation.svg'
+    };
+    window.__WIDGET_ICON_SVG = WIDGET_ICON_SVG;
+
+    // ── Panel / condensed-icon SVGs (user request 2026-08) ────────────────
+    // Right-hand panels (sheet title + condensed header) opened from the
+    // sidebar should render the owning plugin's brand SVG instead of the
+    // emoji. Keyed by panel/plugin id; any id without a match falls back to
+    // its emoji. __renderPanelIcon(id, fallback) returns an <img> for a match
+    // or the fallback string (emoji) otherwise.
+    var PANEL_ICON_SVG = {
+      'overview': 'assets/svg/plugins/dashboard.svg',
+      'preferences': 'assets/svg/preferences.svg',
+      'active': 'assets/svg/rocket.svg',
+      'gear': 'assets/svg/plugins/gear closet.svg',
+      'gear-checklist': 'assets/svg/plugins/gear closet.svg',
+      'gear-closet': 'assets/svg/plugins/gear closet.svg',
+      'gear-optimizer': 'assets/svg/plugins/gear optimizer.svg',
+      'celestial': 'assets/svg/plugins/celestial outlook.svg',
+      'lunar': 'assets/svg/plugins/lunar phase.svg',
+      'stats': 'assets/svg/plugins/stats.svg',
+      'achievements': 'assets/svg/plugins/achivements.svg',
+      'discovery': 'assets/svg/plugins/discovery.svg',
+      'crew': 'assets/svg/plugins/adventure crew.svg',
+      'favourites': 'assets/svg/plugins/favourites.svg',
+      'saved-routes': 'assets/svg/plugins/routes.svg',
+      'skytime': 'assets/svg/plugins/skyline.svg',
+      'journal': 'assets/svg/plugins/journal.svg',
+      'pitch': 'assets/svg/plugins/pitch guide.svg',
+      'briefing': 'assets/svg/plugins/briefing.svg',
+      'trip-designer': 'assets/svg/plugins/globe.svg',
+      'trips': 'assets/svg/plugins/trips.svg',
+      'summary': 'assets/svg/plugins/summary.svg',
+      'widgets': 'assets/svg/plugins/widget.svg',
+      'trip-history': 'assets/svg/plugins/history.svg',
+      'tips': 'assets/svg/plugins/travel tips.svg',
+      'TipsFull': 'assets/svg/plugins/travel tips.svg'
+    };
+    window.__PANEL_ICON_SVG = PANEL_ICON_SVG;
+    window.__renderPanelIcon = function (id, fallback) {
+      var svg = id && PANEL_ICON_SVG[id];
+      if (svg) {
+        return '<img class="panel-icon-img" src="' + svg.replace(/ /g, '%20') + '" alt="" aria-hidden="true" draggable="false">';
+      }
+      return (fallback != null) ? fallback : '';
+    };
+
   })();
 </script>

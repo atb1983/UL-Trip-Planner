@@ -31,6 +31,32 @@
     // Utility helpers (local copies, also exist in WidgetsPanel.html)
     function _escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function _escAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    // Render an icon value: if it is an SVG path (contains '/') emit an
+    // <img>, otherwise emit the raw emoji glyph. Spaces in SVG filenames
+    // are percent-encoded for the URL.
+    function _iconHtml(v) {
+      if (v && v.indexOf('/') >= 0) {
+        var src = v.replace(/ /g, '%20');
+        return '<img class="wg-ico-img" src="' + _escAttr(src) + '" alt="" draggable="false">';
+      }
+      return v || '';
+    }
+    // Plugin-aware icon: prefer a widget-level SVG override, then the brand
+    // SVG for the owning plugin (keyed by pluginId / category id); fall back
+    // to the plain emoji glyph otherwise.
+    function _pluginIconHtml(icon, key, widgetId) {
+      var widMap = (typeof window !== 'undefined' && window.__WIDGET_ICON_SVG) || null;
+      if (widgetId && widMap && widMap[widgetId]) {
+        return '<img class="wg-ico-img" src="' + _escAttr(widMap[widgetId].replace(/ /g, '%20')) + '" alt="" aria-hidden="true" draggable="false">';
+      }
+      var wmap = (typeof window !== 'undefined' && window.__WIDGET_PLUGIN_SVG) || null;
+      var pmap = (typeof window !== 'undefined' && window.__PANEL_ICON_SVG) || null;
+      var src = (key && wmap && wmap[key]) || (key && pmap && pmap[key]) || null;
+      if (src) {
+        return '<img class="wg-ico-img" src="' + _escAttr(src.replace(/ /g, '%20')) + '" alt="" aria-hidden="true" draggable="false">';
+      }
+      return _iconHtml(icon);
+    }
 
     // Full-gallery localization (user request): widget labels/descs and the
     // category/plugin names come from the data catalogue (English). Route
@@ -108,7 +134,7 @@
           ? S.t('widget.gallery.all', 'All')
           : (groupBy === 'plugin' ? _pluginLabel(cat.id) : _catLabel(cat.id));
         return '<button type="button" class="wg-cat-chip' + active + '" data-cat="' + cat.id + '">'
-          + '<span class="wg-cat-chip-ico">' + (chipIcons[cat.id] || '\u25a6') + '</span> '
+           + '<span class="wg-cat-chip-ico">' + _pluginIconHtml(chipIcons[cat.id] || '\u25a6', cat.id) + '</span> '
           + chipLabel + '<span class="wg-cat-count">' + cat.count + '</span></button>';
       }).join('');
 
@@ -132,7 +158,7 @@
         // ── Hero banner ──
         + '<div class="wg-hero">'
         + '<div class="wg-hero-top">'
-        + '<div class="hero-icon hero-icon--sm wg-hero-robot-tile" aria-hidden="true"><img class="wg-hero-robot" src="assets/svg/widget robot.svg" alt="" draggable="false"></div>'
+        + '<div class="hero-icon hero-icon--sm wg-hero-robot-tile" aria-hidden="true"><img class="wg-hero-robot" src="assets/svg/plugins/widget.svg" alt="" draggable="false"></div>'
         + '<div class="wg-hero-head">'
         + '<div class="wg-hero-title">' + S.t('widget.gallery.title', 'Widget Gallery') + '</div>'
         + '<p class="wg-hero-desc">' + S.t('widget.gallery.desc', 'Manage dashboard widgets \u2014 toggle visibility, configure plugins, and more.') + '</p>'
@@ -254,7 +280,7 @@
         var accentStyle = accent ? ' style="--gs-accent:' + accent + '"' : '';
         html += '<div class="wg-grid-section' + (collapsed ? ' collapsed' : '') + '" data-grid-group="' + grp.cat + '">'
           + '<div class="wg-grid-section-head" data-grid-group-head="' + grp.cat + '"' + accentStyle + '>'
-          + '<span class="gs-ico">' + grp.icon + '</span>'
+          + '<span class="gs-ico">' + _pluginIconHtml(grp.icon, grp.cat) + '</span>'
           + '<span class="gs-label">' + grp.label + '</span>'
           + '<span class="gs-cnt">' + grp.widgets.length + '</span>'
           + '<span class="wg-sec-chevron" aria-hidden="true">\u25be</span>'
@@ -294,7 +320,7 @@
         // below offer per-surface (Dashboard / Active Trip) fine control.
         return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="' + (locked ? '-1' : '0') + '" role="button" aria-label="' + _escHtml(_wLabel(w)) + ' ' + S.t('widget.gallery.preview', 'Preview') + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">'
           + '<div class="wg-card-head">'
-          + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
+           + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + _pluginIconHtml(w.icon, w.pluginId, w.id) + '</div>'
           + '<div class="wg-card-info">'
           + '<div class="wg-card-name">' + _wLabel(w) + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(_wDesc(w)) + '</div>'
@@ -387,7 +413,7 @@
         var groupCls = 'wg-group-head' + (collapsed ? ' collapsed' : '');
         html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"' + accentStyle + '><td colspan="5">'
           + '<div class="wg-group-head-inner">'
-          + '<span class="wg-group-ico">' + grp.icon + '</span>'
+           + '<span class="wg-group-ico">' + _iconHtml(grp.icon) + '</span>'
           + '<span class="wg-group-label">' + grp.label + '</span>'
           + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
           + '<span class="wg-sec-chevron" aria-hidden="true">\u25be</span>'
@@ -418,7 +444,7 @@
         var proBadge = locked
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
-        return '<td class="wg-td-icon">' + w.icon + '</td>'
+        return '<td class="wg-td-icon">' + _pluginIconHtml(w.icon, w.pluginId) + '</td>'
           + '<td class="wg-td-name">' + _wLabel(w) + proBadge + '</td>'
           + (showPluginCol ? '<td><span class="wg-plugin-label">' + _pluginLabel(w.pluginId) + '</span></td>' : '')
           + '<td><span class="wg-td-cat">' + (CAT_ICONS[w.category] || '') + ' ' + _catLabel(w.category) + '</span></td>'

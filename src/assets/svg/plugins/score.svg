@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Paper Exam Sheet Gradient -->
+    <linearGradient id="sheetGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+
+    <!-- Perfect Score Crimson Red Gradient -->
+    <linearGradient id="scoreRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="40%" stop-color="#EF4444"/>
+      <stop offset="100%" stop-color="#B91C1C"/>
+    </linearGradient>
+
+    <!-- Golden Winner / Star Accent Gradient -->
+    <linearGradient id="starGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+
+    <!-- Hardware / Mechanical Joint Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold  { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid   { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin  { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .ink-bold     { stroke: url(#scoreRed); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+    .ink-double   { stroke: url(#scoreRed); stroke-width: 5; stroke-linecap: round; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="460" rx="165" ry="15" fill="#0F172A" opacity="0.14"/>
+
+  <!-- ================= CELEBRATION SPARKLES ================= -->
+  <g transform="translate(85, 80)">
+    <path d="M0 -15 C0 -4 4 0 15 0 C4 0 0 4 0 15 C0 4 -4 0 -15 0 C-4 0 0 -4 0 -15 Z" fill="url(#starGold)" class="stroke-thin"/>
+  </g>
+  <g transform="translate(420, 95)">
+    <path d="M0 -12 C0 -3 3 0 12 0 C3 0 0 3 0 12 C0 3 -3 0 -12 0 C-3 0 0 -3 0 -12 Z" fill="url(#glowCyan)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= TOP ANTENNA ================= -->
+  <g id="top-antenna" transform="translate(250, 42)">
+    <line x1="0" y1="36" x2="0" y2="8" class="stroke-bold"/>
+    <circle cx="0" cy="0" r="9" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-2.5" r="2.5" fill="#FFFFFF"/>
+    <rect x="-7" y="24" width="14" height="8" rx="2.5" fill="url(#metalJoint)" class="stroke-thin"/>
+  </g>
+
+  <!-- ================= TEST PAPER / REPORT CARD CHASSIS ================= -->
+  <!-- Side Mechanical Lug Ears / Binder Clips -->
+  <rect x="68" y="215" width="20" height="46" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="412" y="215" width="20" height="46" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- Main Sheet Body -->
+  <rect x="85" y="85" width="330" height="340" rx="38" fill="url(#sheetGrad)" class="stroke-bold"/>
+
+  <!-- Page Margin Accent Line (Left Edge) -->
+  <line x1="125" y1="95" x2="125" y2="415" stroke="#FCA5A5" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- Specular Reflection Highlight -->
+  <path d="M 140 105 H 375" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- Rubberized Base Support Feet -->
+  <rect x="135" y="420" width="55" height="22" rx="8" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="310" y="420" width="55" height="22" rx="8" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- ================= VISOR COCKPIT & PROUD ROBOT FACE ================= -->
+  <!-- Dark Visor Display Screen -->
+  <rect x="140" y="130" width="220" height="112" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 165 145 Q 250 133 335 145" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Joyful Squint / Perfect Score Eyes -->
+  <g id="happy-eyes">
+    <!-- Left Eye Arc -->
+    <path d="M 172 188 Q 192 165 212 188" fill="none" stroke="url(#glowCyan)" stroke-width="6.5" stroke-linecap="round"/>
+    <!-- Right Eye Arc -->
+    <path d="M 288 188 Q 308 165 328 188" fill="none" stroke="url(#glowCyan)" stroke-width="6.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="162" cy="208" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="338" cy="208" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Proud Beaming Smile -->
+  <path d="M 235 204 Q 250 218 265 204" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Small Gold Star Badge on Forehead -->
+  <path d="M 250 142 L 252 147 L 257 148 L 253 152 L 254 157 L 250 154 L 246 157 L 247 152 L 243 148 L 248 147 Z" fill="url(#starGold)" class="stroke-thin"/>
+
+  <!-- ================= 100/100 ICONIC SCORE EMBLEM ================= -->
+  <g id="score-100" transform="translate(250, 335)">
+    <!-- Stamp Glow Circle -->
+    <ellipse cx="0" cy="8" rx="125" ry="58" fill="#FEE2E2" opacity="0.6"/>
+
+    <!-- Digit: "1" -->
+    <path d="M -92 -16 L -80 -26 V 26" fill="none" class="ink-bold"/>
+
+    <!-- Digit: "0" (First Zero) -->
+    <ellipse cx="-38" cy="2" rx="25" ry="28" fill="none" class="ink-bold"/>
+
+    <!-- Digit: "0" (Second Zero) -->
+    <ellipse cx="24" cy="2" rx="25" ry="28" fill="none" class="ink-bold"/>
+
+    <!-- Slash / Denominator Divider -->
+    <line x1="60" y1="28" x2="88" y2="-24" class="ink-bold"/>
+
+    <!-- Denominator "100" (Compact Sub-score) -->
+    <g transform="translate(85, 16) scale(0.48)" stroke="url(#scoreRed)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M -22 -14 L -12 -22 V 18" fill="none"/>
+      <ellipse cx="12" cy="0" rx="16" ry="20" fill="none"/>
+      <ellipse cx="52" cy="0" rx="16" ry="20" fill="none"/>
+    </g>
+
+    <!-- Authentic Double Underline / Perfect Grade Flourish -->
+    <path d="M -105 42 Q 0 46 105 38" fill="none" class="ink-double"/>
+    <path d="M -95 52 Q 0 56 95 48" fill="none" class="ink-double"/>
+  </g>
+</svg>

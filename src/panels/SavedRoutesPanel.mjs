@@ -688,7 +688,7 @@
     var html = '<div class="sheet-condensed"><div class="panel-condensed">' +
       (!_hasSheetHead()
         ? '<div class="panel-condensed-header">' +
-            '<div class="panel-condensed-emoji">🗺️</div>' +
+            '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('saved-routes', '🗺️') : '🗺️') + '</div>' +
             '<div class="panel-condensed-title">' + _t('panel.savedRoutes.title', 'Routes') + '</div>' +
             '<div class="panel-condensed-sub">' + (total === 1
               ? '1 ' + _t('panel.savedRoutes.condRoute', 'route')

@@ -194,7 +194,20 @@
     var ico = document.createElement('span');
     ico.className = 'rail-ctx-ico';
     ico.setAttribute('aria-hidden', 'true');
-    ico.textContent = icon;
+    // Plugin-aware SVG (user request 2026-08): matched plugins render the
+    // brand SVG; everything else keeps its emoji glyph.
+    var svgKey = (meta && meta.pluginId) || entry.name;
+    var svgMap = (typeof window !== 'undefined' && window.__WIDGET_PLUGIN_SVG) || null;
+    if (svgMap && svgKey && svgMap[svgKey]) {
+      var img = document.createElement('img');
+      img.className = 'rail-ctx-ico-img';
+      img.src = svgMap[svgKey].replace(/ /g, '%20');
+      img.alt = '';
+      img.draggable = false;
+      ico.appendChild(img);
+    } else {
+      ico.textContent = icon;
+    }
     item.appendChild(ico);
 
     var lbl = document.createElement('span');

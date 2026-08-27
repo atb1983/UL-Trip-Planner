@@ -302,13 +302,22 @@ function globalRenderSharedModal(opts) {
   // API contract: z-index 100050 keeps shared-modal above #webapp-modal-overlay
   // (10002), floating tooltips (99999), and any future webapp-modal z-index bump.
   // Inline (not CSS) so the contract survives stylesheet refactors.
+  // Modal header icon: matched brand SVGs (e.g. the rocket) or any path icon
+  // render as an <img>; all other glyphs stay as the original emoji span.
+  const iconHtml = !icon ? '' :
+    (icon.indexOf('/') >= 0)
+      ? `<img class="smc-icon" src="${_smcEscapeAttr(icon)}" alt="" aria-hidden="true" draggable="false">`
+      : (icon === '🚀'
+        ? `<img class="smc-icon" src="assets/svg/rocket.svg" alt="" aria-hidden="true" draggable="false">`
+        : `<span class="smc-icon" aria-hidden="true">${_smcEscapeHtml(icon)}</span>`);
+
   return `
             <div id="${id}" class="${panel ? 'shared-modal-overlay panel' : (initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay')}" data-open="true" role="presentation" style="z-index: 100040;" title="API contract: z-index is derived from stack position at mount (100040 + stackIndex). Layering convention: 100040-100057 = shared-modal stack; 100060 = clothing-layout; 100070 = clothing-tooltip; 1000000 = loading-overlay.">
         <div class="shared-modal-card" role="dialog" aria-modal="true"${title          ? ' aria-label="' + _smcEscapeAttr(title) + '"' : ''}>
                       <div class="smc-header">
               <div class="smc-header-leading">
                 <button type="button" class="smc-back-btn" data-action="back-modal" data-smc-back-id="${id}" aria-label="Back" title="Back" style="display:none;">←</button>
-                ${icon ? `<span class="smc-icon" aria-hidden="true">${_smcEscapeHtml(icon)}</span>` : ''}
+                ${iconHtml}
                 <h3 class="smc-title">${_smcEscapeHtml(title)}</h3>
                 ${saveHtml}
                 <span class="smc-stack-badge" data-smc-stack-badge-id="${id}" aria-live="polite" style="display:none;"></span>

@@ -544,18 +544,47 @@ export class InspectorSlot {
       // camelCase so FullWidget bridges read "Weather Full" / "Insights
       // Full" instead of "WeatherFull"/"InsightsFull".
 
-      if (iconEl) iconEl.textContent = ICONS[panelId]
-        || (function () {
-          var wr = (typeof window !== 'undefined' && window.WidgetRegistry) ? window.WidgetRegistry : null;
-          if (!wr || typeof wr.getMeta !== 'function') return null;
-          // Try exact match first, then title-case (WidgetCatalogue uses PascalCase keys)
-          var meta = wr.getMeta(panelId);
-          if (!meta || !meta.icon) {
-            meta = wr.getMeta(panelId.charAt(0).toUpperCase() + panelId.slice(1));
+      if (iconEl) {
+        // Resolve the brand SVG for this panel: direct panel/plugin id match,
+        // then the owning plugin's id (covers full-widget panels whose id is
+        // e.g. ForecastFull but whose pluginId is 'weather'/'tripDialer'/…).
+        var _panelSvg = null;
+        var _pMap = (typeof window !== 'undefined' && window.__PANEL_ICON_SVG) || null;
+        var _wMap = (typeof window !== 'undefined' && window.__WIDGET_PLUGIN_SVG) || null;
+        var _widMap = (typeof window !== 'undefined' && window.__WIDGET_ICON_SVG) || null;
+        if (_widMap && _widMap[panelId]) {
+          _panelSvg = _widMap[panelId];
+        } else if (_pMap && _pMap[panelId]) {
+          _panelSvg = _pMap[panelId];
+        } else {
+          var _wr = (typeof window !== 'undefined' && window.WidgetRegistry) ? window.WidgetRegistry : null;
+          var _pid = null;
+          if (_wr && typeof _wr.getMeta === 'function') {
+            var _m = _wr.getMeta(panelId) || _wr.getMeta(panelId.charAt(0).toUpperCase() + panelId.slice(1));
+            _pid = _m && _m.pluginId;
           }
-          return (meta && meta.icon) ? meta.icon : null;
-        })()
-        || '📋';
+          if (_pid) {
+            if (_pMap && _pMap[_pid]) _panelSvg = _pMap[_pid];
+            else if (_wMap && _wMap[_pid]) _panelSvg = _wMap[_pid];
+          }
+        }
+        if (_panelSvg) {
+          iconEl.innerHTML = '<img class="sheet-title-icon-img" src="' + _panelSvg.replace(/ /g, '%20') + '" alt="" aria-hidden="true" draggable="false">';
+        } else {
+          iconEl.textContent = ICONS[panelId]
+            || (function () {
+              var wr = (typeof window !== 'undefined' && window.WidgetRegistry) ? window.WidgetRegistry : null;
+              if (!wr || typeof wr.getMeta !== 'function') return null;
+              // Try exact match first, then title-case (WidgetCatalogue uses PascalCase keys)
+              var meta = wr.getMeta(panelId);
+              if (!meta || !meta.icon) {
+                meta = wr.getMeta(panelId.charAt(0).toUpperCase() + panelId.slice(1));
+              }
+              return (meta && meta.icon) ? meta.icon : null;
+            })()
+            || '📋';
+        }
+      }
 
       // The fullscreen toggle (⛶ Full screen / Exit) is redundant — and
       // therefore hidden — when the panel is one of:

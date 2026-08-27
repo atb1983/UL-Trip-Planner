@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Background Glow -->
+    <radialGradient id="bgGlow" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="65%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </radialGradient>
+
+    <!-- Robot House Roof / Visor Hood Gradient -->
+    <linearGradient id="roofGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+
+    <!-- Main Robot House Chassis Body Gradient -->
+    <linearGradient id="houseBotChassis" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Hardware / Metal Joints -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Front Visor Screen (Attic Window / Eye Display) -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Sparkle Gold Gradient -->
+    <linearGradient id="sparkleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ambient Backdrop removed: transparent so the mark has no white background -->
+
+
+  <!-- Magic Sparkles -->
+  <g transform="translate(85, 75)">
+    <path d="M0 -18 C0 -5 5 0 18 0 C5 0 0 5 0 18 C0 5 -5 0 -18 0 C-5 0 0 -5 0 -18 Z" fill="url(#sparkleGrad)" class="stroke-thin"/>
+  </g>
+  <g transform="translate(425, 95)">
+    <path d="M0 -12 C0 -3 3 0 12 0 C3 0 0 3 0 12 C0 3 -3 0 -12 0 C-3 0 0 -3 0 -12 Z" fill="url(#glowCyan)" class="stroke-thin"/>
+  </g>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="455" rx="170" ry="16" fill="#0F172A" opacity="0.16"/>
+
+  <!-- ================= ROBOT HOUSE ================= -->
+  <!-- Chimney-Antenna Assembly (Right Roof) -->
+  <g id="chimney-antenna" transform="translate(350, 40)">
+    <line x1="18" y1="30" x2="18" y2="-5" class="stroke-bold"/>
+    <circle cx="18" cy="-10" r="10" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="15" cy="-13" r="2.5" fill="#FFFFFF"/>
+    <!-- Chimney Body Base -->
+    <rect x="0" y="35" width="36" height="55" rx="6" fill="url(#metalJoint)" class="stroke-bold"/>
+    <rect x="-4" y="32" width="44" height="12" rx="4" fill="#334155" class="stroke-mid"/>
+  </g>
+
+  <!-- Left Roof Antenna -->
+  <g id="left-antenna" transform="translate(135, 65)">
+    <line x1="0" y1="20" x2="-20" y2="-15" class="stroke-bold"/>
+    <circle cx="-22" cy="-18" r="8" fill="url(#glowCyan)" class="stroke-mid"/>
+  </g>
+
+  <!-- Side Mechanical Ear Windows / Bolts -->
+  <rect x="58" y="250" width="22" height="55" rx="7" fill="url(#metalJoint)" class="stroke-bold"/>
+  <rect x="420" y="250" width="22" height="55" rx="7" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- House Body / Robot Face Chassis -->
+  <rect x="75" y="185" width="350" height="245" rx="36" fill="url(#houseBotChassis)" class="stroke-bold"/>
+
+  <!-- Gabled Roof Cap (Robot Head Crest) -->
+  <path d="M45 205 L250 45 L455 205" fill="url(#roofGrad)" class="stroke-bold"/>
+  <path d="M75 190 L250 54 L425 190" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.4"/>
+
+  <!-- ================= VISOR (Upper Floor / Head Screen) ================= -->
+  <rect x="110" y="195" width="280" height="110" rx="28" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M135 210 Q250 195 365 210" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.18"/>
+
+  <!-- Glowing Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye -->
+    <ellipse cx="190" cy="245" rx="22" ry="26" fill="url(#glowCyan)"/>
+    <circle cx="182" cy="235" r="8.5" fill="#FFFFFF"/>
+    <circle cx="198" cy="255" r="4" fill="#FFFFFF"/>
+
+    <!-- Right Eye -->
+    <ellipse cx="310" cy="245" rx="22" ry="26" fill="url(#glowCyan)"/>
+    <circle cx="302" cy="235" r="8.5" fill="#FFFFFF"/>
+    <circle cx="318" cy="255" r="4" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="140" cy="275" rx="14" ry="7" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="360" cy="275" rx="14" ry="7" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Subtle Visor Smile -->
+  <path d="M232 278 Q250 290 268 278" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- ================= LOWER HOUSE FEATURES / CONTROLS ================= -->
+  <!-- Left Side Vent / Window -->
+  <rect x="115" y="335" width="48" height="42" rx="10" fill="#0F172A" class="stroke-mid"/>
+  <line x1="125" y1="348" x2="153" y2="348" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+  <line x1="125" y1="362" x2="145" y2="362" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Right Side Status Gauge / Window -->
+  <rect x="337" y="335" width="48" height="42" rx="10" fill="#0F172A" class="stroke-mid"/>
+  <circle cx="361" cy="356" r="11" fill="none" stroke="#334155" stroke-width="3"/>
+  <path d="M353 356 A8 8 0 0 1 366 350" fill="none" stroke="#22C55E" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="361" cy="356" r="2.5" fill="#22C55E"/>
+
+  <!-- Front Door / Mouth Hatch -->
+  <path d="M210 430 V350 C210 332 290 332 290 350 V430 Z" fill="#0F172A" class="stroke-bold"/>
+  <circle cx="275" cy="390" r="4" fill="#38BDF8" stroke="#FFFFFF" stroke-width="1.5"/>
+
+  <!-- Doorstep / Ground Base Support -->
+  <rect x="180" y="426" width="140" height="14" rx="6" fill="url(#roofGrad)" class="stroke-bold"/>
+</svg>

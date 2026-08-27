@@ -795,7 +795,7 @@
 
     var html = '<div class="panel-condensed">' +
       '<div class="panel-condensed-header">' +
-        '<div class="panel-condensed-emoji">⭐</div>' +
+        '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('favourites', '⭐') : '⭐') + '</div>' +
 '<div class="panel-condensed-title">' + S.t('panel.favourites.condensedTitle', 'Saved Favourites') + '</div>' +
         '<div class="panel-condensed-sub">' + (hasHome ? '📍 ' + _esc(home.name) + ' · ' + total + ' saved locations' : 'Set your home base to add favourites') + '</div>' +
       '</div>' +

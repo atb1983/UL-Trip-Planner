@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Suitcase / Luggage Chassis Gradient -->
+    <linearGradient id="luggageBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Leather Straps & Corner Guards Gradient -->
+    <linearGradient id="leatherGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D7A97B"/>
+      <stop offset="50%" stop-color="#B47B48"/>
+      <stop offset="100%" stop-color="#7C4A27"/>
+    </linearGradient>
+
+    <!-- Hardware / Telescopic Handle Metal Gradient -->
+    <linearGradient id="metalJoint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Brass Clasps & Luggage Tag Accent -->
+    <linearGradient id="goldAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <!-- Visor Cockpit Screen Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+
+    <!-- Glowing Cyan/Teal Accents -->
+    <linearGradient id="glowCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Travel Stamp Rose/Red Gradient -->
+    <linearGradient id="stampRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+
+    <!-- Travel Stamp Emerald Gradient -->
+    <linearGradient id="stampGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#86EFAC"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+
+    <!-- Soft Cheek Blush -->
+    <radialGradient id="blushGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FECDD3"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .stroke-bold { stroke: #0F172A; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-mid  { stroke: #0F172A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .stroke-thin { stroke: #0F172A; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="250" cy="465" rx="165" ry="14" fill="#0F172A" opacity="0.14"/>
+
+  <!-- ================= TELESCOPIC TROLLEY HANDLE & ANTENNA ================= -->
+  <!-- Telescopic Handle Rails -->
+  <rect x="195" y="32" width="14" height="75" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+  <rect x="291" y="32" width="14" height="75" rx="4" fill="url(#metalJoint)" class="stroke-mid"/>
+
+  <!-- Top Handle Grip -->
+  <path d="M 180 32 C 180 20, 320 20, 320 32 L 305 44 H 195 Z" fill="url(#metalJoint)" class="stroke-bold"/>
+
+  <!-- Center Navigator Antenna (GPS Beacon) -->
+  <g id="top-antenna" transform="translate(250, 22)">
+    <line x1="0" y1="20" x2="0" y2="-6" class="stroke-bold"/>
+    <circle cx="0" cy="-12" r="8.5" fill="url(#glowCyan)" class="stroke-mid"/>
+    <circle cx="-2.5" cy="-14.5" r="2.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- ================= TRAVEL SUITCASE ROBOT CHASSIS ================= -->
+  <!-- Side Handle / Ear Module Hardware -->
+  <rect x="70" y="225" width="20" height="48" rx="6" fill="url(#leatherGrad)" class="stroke-bold"/>
+  <rect x="410" y="225" width="20" height="48" rx="6" fill="url(#leatherGrad)" class="stroke-bold"/>
+
+  <!-- Hanging Luggage Tag (Left Side) -->
+  <g id="luggage-tag" transform="translate(68, 260) rotate(15)">
+    <line x1="0" y1="0" x2="-15" y2="25" stroke="#0F172A" stroke-width="3" stroke-linecap="round"/>
+    <rect x="-30" y="25" width="28" height="42" rx="4" fill="url(#goldAccent)" class="stroke-mid"/>
+    <circle cx="-16" cy="32" r="3" fill="#0F172A"/>
+    <line x1="-26" y1="45" x2="-6" y2="45" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="-26" y1="54" x2="-12" y2="54" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Main Hard-Shell Trunk Body -->
+  <rect x="85" y="95" width="330" height="330" rx="42" fill="url(#luggageBody)" class="stroke-bold"/>
+
+  <!-- Body Highlight Reflection -->
+  <path d="M 125 115 H 375" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- Leather Reinforced Protective Corners (Top & Bottom) -->
+  <path d="M 85 145 V 125 C 85 105, 105 95, 125 95 H 145 Z" fill="url(#leatherGrad)" class="stroke-mid"/>
+  <path d="M 415 145 V 125 C 415 105, 395 95, 375 95 H 355 Z" fill="url(#leatherGrad)" class="stroke-mid"/>
+  <path d="M 85 375 V 395 C 85 415, 105 425, 125 425 H 145 Z" fill="url(#leatherGrad)" class="stroke-mid"/>
+  <path d="M 415 375 V 395 C 415 415, 395 425, 375 425 H 355 Z" fill="url(#leatherGrad)" class="stroke-mid"/>
+
+  <!-- Corner Stud Rivets -->
+  <circle cx="115" cy="115" r="3.5" fill="#FFFFFF"/>
+  <circle cx="385" cy="115" r="3.5" fill="#FFFFFF"/>
+  <circle cx="115" cy="405" r="3.5" fill="#FFFFFF"/>
+  <circle cx="385" cy="405" r="3.5" fill="#FFFFFF"/>
+
+  <!-- Vertical Travel Straps -->
+  <rect x="145" y="95" width="22" height="330" fill="url(#leatherGrad)" class="stroke-mid"/>
+  <rect x="333" y="95" width="22" height="330" fill="url(#leatherGrad)" class="stroke-mid"/>
+
+  <!-- Brass Strap Buckles -->
+  <rect x="141" y="275" width="30" height="20" rx="4" fill="url(#goldAccent)" class="stroke-thin"/>
+  <rect x="329" y="275" width="30" height="20" rx="4" fill="url(#goldAccent)" class="stroke-thin"/>
+
+  <!-- ================= VISOR COCKPIT & ROBOT FACE ================= -->
+  <!-- Dark Visor Display Screen -->
+  <rect x="150" y="150" width="200" height="115" rx="30" fill="url(#screenGrad)" class="stroke-bold"/>
+  <path d="M 175 165 Q 250 153 325 165" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Glowing Cyan Robot Eyes -->
+  <g id="eyes">
+    <!-- Left Eye Module -->
+    <ellipse cx="195" cy="202" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="188" cy="193" r="7" fill="#FFFFFF"/>
+    <circle cx="202" cy="210" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Right Eye Module -->
+    <ellipse cx="305" cy="202" rx="18" ry="22" fill="url(#glowCyan)"/>
+    <circle cx="298" cy="193" r="7" fill="#FFFFFF"/>
+    <circle cx="312" cy="210" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="168" cy="232" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+  <ellipse cx="332" cy="232" rx="10" ry="5.5" fill="url(#blushGlow)" opacity="0.95"/>
+
+  <!-- Cheerful Explorer Smile -->
+  <path d="M 235 230 Q 250 242 265 230" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- ================= SOUVENIR TRAVEL STAMPS (LOWER CHASSIS) ================= -->
+  <!-- Passport Stamp 1 (Globe / Circle Stamp - Center) -->
+  <g id="stamp-globe" transform="translate(250, 350)">
+    <circle cx="0" cy="0" r="28" fill="none" stroke="url(#stampRed)" stroke-width="3" stroke-dasharray="6 4" class="stroke-mid"/>
+    <circle cx="0" cy="0" r="22" fill="none" stroke="url(#stampRed)" stroke-width="1.5"/>
+    <path d="M -12 0 H 12 M 0 -12 V 12" stroke="#E11D48" stroke-width="2" stroke-linecap="round"/>
+    <path d="M -8 -8 Q 0 0 8 -8 M -8 8 Q 0 0 8 8" fill="none" stroke="#E11D48" stroke-width="1.5"/>
+  </g>
+
+  <!-- Passport Stamp 2 (Mountain Adventure Hexagon Stamp - Left) -->
+  <g id="stamp-mountain" transform="translate(118, 325) rotate(-12)">
+    <polygon points="0,-18 16,-9 16,9 0,18 -16,9 -16,-9" fill="none" stroke="url(#stampGreen)" stroke-width="2.5"/>
+    <path d="M -10 8 L -2 -6 L 4 2 L 8 -2 L 12 8 Z" fill="none" stroke="#059669" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Passport Stamp 3 (Flight / Arrow Stamp - Right) -->
+  <g id="stamp-flight" transform="translate(382, 335) rotate(15)">
+    <rect x="-18" y="-12" width="36" height="24" rx="5" fill="none" stroke="#0284C7" stroke-width="2.5" stroke-dasharray="4 3"/>
+    <!-- Tiny Jet Icon -->
+    <path d="M -8 2 L 0 -6 L 8 2 M 0 -6 V 8" stroke="#0284C7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- ================= 360-DEGREE SPINNER WHEELS (FEET) ================= -->
+  <!-- Left Spinner Caster Wheel -->
+  <g id="left-wheel">
+    <rect x="135" y="420" width="32" height="15" rx="3" fill="url(#metalJoint)" class="stroke-mid"/>
+    <circle cx="151" cy="442" r="16" fill="url(#metalJoint)" class="stroke-bold"/>
+    <circle cx="151" cy="442" r="6" fill="#CBD5E1"/>
+  </g>
+
+  <!-- Right Spinner Caster Wheel -->
+  <g id="right-wheel">
+    <rect x="333" y="420" width="32" height="15" rx="3" fill="url(#metalJoint)" class="stroke-mid"/>
+    <circle cx="349" cy="442" r="16" fill="url(#metalJoint)" class="stroke-bold"/>
+    <circle cx="349" cy="442" r="6" fill="#CBD5E1"/>
+  </g>
+</svg>
