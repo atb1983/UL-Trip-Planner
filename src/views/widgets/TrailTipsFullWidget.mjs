@@ -37,7 +37,7 @@
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:20px;">💡</span>' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Trail Tips</div>' +
+            '<div style="font-family:\'Sora\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Trail Tips</div>' +
             '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + TIPS.length + ' essential tips</div>' +
           '</div>' +
         '</div>' +
@@ -49,7 +49,7 @@
         '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
           '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + t.icon + '</span>' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;margin-bottom:2px;">' + t.title + '</div>' +
+            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;margin-bottom:2px;">' + t.title + '</div>' +
             '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + t.desc + '</div>' +
           '</div>' +
         '</div>';

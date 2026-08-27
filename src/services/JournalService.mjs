@@ -429,7 +429,7 @@ function countSectionsNeedingAttention(dayData) {
 // the Journal's social-card preview. Kept free of window/localStorage so it
 // runs in the Node RPC context (server.js delegates generateSocialShareHtml
 // to this export). Mirrors the design language of src/views/SocialShareCard.html
-// (dark navy surface, Inter/Outfit, cyan→blue accent gradient, rounded
+// (dark navy surface, Inter/Sora, cyan→blue accent gradient, rounded
 // corners) but as a self-contained fragment so no template engine is needed.
 function _escHtml(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -531,7 +531,7 @@ function generateSocialShareHtml(draft, lastApiResult) {
 
   // Reskin (polishing pass): mirrors the deployed app language — navy glass
   // surface, cyan→blue→purple tri-color top bar (the Active Trip card
-  // accent), Outfit display type over the hero photo (fallback: tri-color
+  // accent), Sora display type over the hero photo (fallback: tri-color
   // gradient), glass stat chips with cyan labels, and a brand footer
   // instead of the old #ULAdventurePlanner hashtag. All styles are inline
   // because the fragment renders inside a sandboxed iframe.
@@ -546,11 +546,11 @@ function generateSocialShareHtml(draft, lastApiResult) {
     '<div style="height:4px;background:linear-gradient(90deg,#06b6d4 0%,#3b82f6 55%,#8b5cf6 100%);"></div>' +
     '<div style="height:190px;' + photoStyle + 'position:relative;display:flex;align-items:flex-end;padding:18px 24px;box-sizing:border-box;">' +
       '<div style="position:absolute;top:16px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:center;">' +
-        '<span style="font-family:Outfit,Inter,sans-serif;font-weight:800;letter-spacing:0.14em;font-size:11px;color:rgba(255,255,255,0.92);text-shadow:0 1px 6px rgba(0,0,0,0.45);">TRIP DIALED</span>' +
+        '<span style="font-family:Sora,Inter,sans-serif;font-weight:800;letter-spacing:0.14em;font-size:11px;color:rgba(255,255,255,0.92);text-shadow:0 1px 6px rgba(0,0,0,0.45);">TRIP DIALED</span>' +
         '<span style="background:rgba(8,12,24,0.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:5px 12px;border-radius:999px;font-size:10px;font-weight:800;border:1px solid rgba(255,255,255,0.20);color:' + scoreColor + ';box-shadow:0 4px 14px rgba(0,0,0,0.35);">&#128737;&#65039; ' + score + '/100</span>' +
       '</div>' +
       '<div style="width:100%;">' +
-        '<div style="font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:23px;line-height:1.18;color:#ffffff;text-transform:uppercase;letter-spacing:0.6px;text-shadow:0 2px 10px rgba(0,0,0,0.5);">' + escTitle + '</div>' +
+        '<div style="font-family:Sora,Inter,sans-serif;font-weight:800;font-size:23px;line-height:1.18;color:#ffffff;text-transform:uppercase;letter-spacing:0.6px;text-shadow:0 2px 10px rgba(0,0,0,0.5);">' + escTitle + '</div>' +
         '<div style="margin-top:7px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.88);text-shadow:0 1px 6px rgba(0,0,0,0.45);">' + (escLocation ? '&#128205; ' + escLocation + ' &nbsp;&middot;&nbsp; ' : '') + _escHtml(date) + '</div>' +
       '</div>' +
     '</div>' +

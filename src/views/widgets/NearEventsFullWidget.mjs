@@ -28,7 +28,7 @@
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:20px;">🔭</span>' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Near Events</div>' +
+            '<div style="font-family:\'Sora\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Near Events</div>' +
             '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="nef-sub">Celestial events, sun times, and seasonal markers</div>' +
           '</div>' +
         '</div>' +
@@ -195,7 +195,7 @@
               '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + ev.emoji + '</span>' +
               '<div style="flex:1;min-width:0;">' +
                 '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">' +
-                  '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(ev.name) + '</span>' +
+                  '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(ev.name) + '</span>' +
                   (ev.time ? '<span style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(ev.time) + '</span>' : '') +
                 '</div>' +
                 '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _esc(ev.desc || '') + '</div>' +

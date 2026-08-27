@@ -42,7 +42,7 @@
       '</div>'+
       '<div style="text-align:center;padding:12px 6px 6px;">'+
         '<div style="font-size:32px;margin-bottom:8px;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.5));">🧭</div>'+
-        '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:4px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.tripHistory.empty">No trips yet</div>'+
+        '<div style="font-family:\'Sora\',sans-serif;font-weight:800;font-size:14px;margin-bottom:4px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.tripHistory.empty">No trips yet</div>'+
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:12px;" data-i18n="dashboard.widget.tripHistory.emptyDesc">Your adventures will appear here as a timeline.</div>'+
         '<button id="trip-history-empty-cta" type="button" class="ul-cta ul-cta--primary" data-i18n="dashboard.widget.tripHistory.cta" style="font-weight:800;font-size:11.5px;padding:8px 16px;">🚀 Plan a Trip →</button>'+
       '</div>',
@@ -61,9 +61,9 @@
     var h = window.BaseWidget.header('📜', 'Trip History', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
       h + '<div class="widget-mini-preview thw-mini-preview" style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:10px;">'+
-        '<span data-bind="thw-mini-count" style="font-size:13px;font-weight:900;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">0</span>'+
+        '<span data-bind="thw-mini-count" style="font-size:13px;font-weight:900;color:var(--accent,#06b6d4);font-family:\'Sora\',sans-serif;">0</span>'+
         '<span data-bind="thw-mini-label" style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.4px;">trips</span>'+
-        '<span data-bind="thw-mini-km" style="margin-left:auto;font-size:10.5px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;"></span>'+
+        '<span data-bind="thw-mini-km" style="margin-left:auto;font-size:10.5px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;"></span>'+
       '</div>'+
       '<div class="thw-timeline" style="position:relative;display:flex;flex-direction:column;gap:4px;">',
       'trip-history-widget',
@@ -79,7 +79,7 @@
           '<div style="flex:1;min-width:0;padding-bottom:1px;">'+
             '<div style="display:flex;align-items:center;gap:6px;">'+
               '<span class="thw-emoji" style="font-size:14px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.5));">EMOJI</span>'+
-              '<span class="thw-name" data-bind="thw-name" style="font-family:\'Outfit\',sans-serif;font-weight:750;font-size:12.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">NAME</span>'+
+              '<span class="thw-name" data-bind="thw-name" style="font-family:\'Sora\',sans-serif;font-weight:750;font-size:12.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">NAME</span>'+
             '</div>'+
             '<div style="display:flex;align-items:center;gap:8px;margin-top:2px;">'+
               '<span class="thw-when" style="font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;">__WHEN__</span>'+
@@ -376,7 +376,7 @@
         '<div style="width:20px;display:flex;flex-direction:column;align-items:center;flex-shrink:0;">' +
           '<div style="width:6px;height:6px;border-radius:50%;background:var(--accent,#06b6d4);z-index:1;"></div>' +
         '</div>' +
-        '<div style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.3);border-radius:8px;padding:6px 10px;transition:background 0.15s ease;">' +
+        '<div style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Sora\',sans-serif;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.3);border-radius:8px;padding:6px 10px;transition:background 0.15s ease;">' +
           '<span>' + _t('widget.trip.more', '+{n} more logged adventures').replace('{n}', items.length - maxShow) + '</span>' +
           '<span aria-hidden="true">→</span>' +
         '</div>' +

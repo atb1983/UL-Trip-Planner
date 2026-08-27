@@ -142,7 +142,7 @@
         '<div class="tt-card" data-bind="tt-card" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">'+
           '<span class="tt-emoji" data-bind="tt-emoji" style="font-size:24px;line-height:1;flex-shrink:0;">🎒</span>'+
           '<div style="flex:1;min-width:0;">'+
-            '<div class="tt-title" data-bind="tt-title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">Pack Light</div>'+
+            '<div class="tt-title" data-bind="tt-title" style="font-family:\'Sora\',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">Pack Light</div>'+
             '<div class="tt-body-text" data-bind="tt-body-text" style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;">Every gram counts. Aim for a base weight under 4.5 kg.</div>'+
           '</div>'+
         '</div>'+

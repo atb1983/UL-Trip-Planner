@@ -42,7 +42,7 @@
     + '.tp-card:hover{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}'
     + '.tp-emoji{font-size:22px;line-height:1;flex-shrink:0;margin-top:1px}'
     + '.tp-body{flex:1;min-width:0}'
-    + '.tp-title{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px}'
+    + '.tp-title{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px}'
     + '.tp-text{font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.45}'
     + '.tips-mini{display:flex;align-items:center;gap:8px;min-width:0}'
     + '.tips-mini-ico{font-size:15px;flex-shrink:0}'

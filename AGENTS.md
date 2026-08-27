@@ -194,7 +194,7 @@ The shell owns header/title chrome, close/fullscreen, positioning/responsive, pa
 
 ### 5.1 Design system
 
-Canonical design tokens live in `src/styles/styles/_tokens.css`; use `var(--accent/--success/--warning/--critical)`, `var(--text-primary/secondary/tertiary)`, shared radius/border/surface/shadow tokens; Inter/system for body, Outfit for headings/numeric emphasis; existing `.ul-*`/panel/widget/shell primitives. Run `npm run sync:styles` when changing `src/styles/Styles.html` composition. Do not introduce the retired flat palette or new one-off systems; when touching legacy UI, migrate the area toward current tokens.
+Canonical design tokens live in `src/styles/styles/_tokens.css`; use `var(--accent/--success/--warning/--critical)`, `var(--text-primary/secondary/tertiary)`, shared radius/border/surface/shadow tokens; Inter/system for body, Sora for headings/numeric emphasis; existing `.ul-*`/panel/widget/shell primitives. Run `npm run sync:styles` when changing `src/styles/Styles.html` composition. Do not introduce the retired flat palette or new one-off systems; when touching legacy UI, migrate the area toward current tokens.
 
 ### 5.2 Accessibility baseline
 

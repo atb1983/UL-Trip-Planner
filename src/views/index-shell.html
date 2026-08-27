@@ -39,7 +39,7 @@
      Only the truly pre-src/styles/Styles.html selectors are extracted (theme :root vars,
      box-sizing reset, html/body bg+font, html min-height for full-viewport
      bg). The 9.3.D font preloads above ensure @font-face resolves from cache,
-     so first paint picks Inter and Outfit (no FOIT). The bulk (~110KB of
+     so first paint picks Inter and Sora (no FOIT). The bulk (~110KB of
      cards/modals/animations/themes) stays in src/styles/Styles.html. Cost: ~700 bytes
      of inline-block bloat in <head>. Benefit: no theme-token FOUC. See
      §9.4 acceptance metrics.
@@ -1212,7 +1212,7 @@
        itself is pure (no side effects on import), so test sandboxes
        (vm.runInContext) load it without firing the mount. The bootstrap
        below waits for DOMContentLoaded + document.fonts.ready (prevents
-       Inter/Outfit FOUC flicker on activation) before calling
+       Inter/Sora FOUC flicker on activation) before calling
        window.globalMountShell(). Phase 105: the feature-flag system
        (?shell=new|old / localStorage.td_shell_v2) is DECOMMISSIONED —
        the shell always mounts when #shell is present in the DOM. -->

@@ -17,7 +17,7 @@
 /* ── Header ─────────────────────────────────────────────────────── */
 .stats-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; gap: 16px; flex-wrap: wrap; }
 .header-aside { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.stats-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.2px; color: var(--text-primary, #f8fafc); }
+.stats-title { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.2px; color: var(--text-primary, #f8fafc); }
 .stats-sub { color: var(--text-secondary, #94a3b8); font-size: 11px; margin-top: 2px; }
 
 /* ── Canon hero banner (via S.buildHeroBanner) ─────────────────── */
@@ -37,7 +37,7 @@
   box-shadow: 0 0 24px rgba(6,182,212,0.15);
 }
 .stats-hero-body { flex: 1; min-width: 0; }
-.stats-hero-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); margin-bottom: 4px; }
+.stats-hero-title { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); margin-bottom: 4px; }
 .stats-earned { color: var(--success, #10b981); }
 .stats-hero-accent { color: var(--accent, #06b6d4); }
 .stats-hero-warning { color: var(--warning, #f59e0b); }
@@ -126,7 +126,7 @@
 .stats-mt-green::before { background: linear-gradient(90deg, rgba(16,185,129,0.8), rgba(16,185,129,0.2), transparent 80%); }
 .stats-mt-purple::before { background: linear-gradient(90deg, rgba(167,139,250,0.8), rgba(167,139,250,0.2), transparent 80%); }
 .stats-mt-icon { font-size: 18px; margin-bottom: 4px; display: block; }
-.stats-mt-value { font-family: 'Outfit', sans-serif; font-size: 19px; font-weight: 850; line-height: 1.1; color: var(--text-primary, #f8fafc); }
+.stats-mt-value { font-family: 'Sora', sans-serif; font-size: 19px; font-weight: 850; line-height: 1.1; color: var(--text-primary, #f8fafc); }
 .stats-mt-label { font-size: 9px; color: var(--text-secondary, #94a3b8); margin-top: 2px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
 
 /* ── Progress donut ─────────────────────────────────────────────── */
@@ -147,9 +147,9 @@
   background: linear-gradient(135deg, #0b0f1a, #131a2e);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
-.stats-progress-pct { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 850; color: var(--text-primary, #f8fafc); line-height: 1; }
+.stats-progress-pct { font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 850; color: var(--text-primary, #f8fafc); line-height: 1; }
 .stats-progress-info { flex: 1; min-width: 0; }
-.stats-progress-tier { font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+.stats-progress-tier { font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .stats-progress-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }
 
 /* ── Next achievement card ──────────────────────────────────────── */
@@ -167,7 +167,7 @@
   margin-right: 16px;
 }
 .stats-next-label { font-size: 9px; font-weight: 800; color: var(--accent, #06b6d4); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 4px; }
-.stats-next-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); margin-bottom: 8px; }
+.stats-next-name { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); margin-bottom: 8px; }
 .stats-next-track {
   height: 6px;
   border-radius: 999px;
@@ -273,7 +273,7 @@
   padding: 10px 10px 6px;
   flex: 1;
 }
-.stats-badge-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12.5px; margin-bottom: 3px; color: var(--text-primary, #f8fafc); }
+.stats-badge-name { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 12.5px; margin-bottom: 3px; color: var(--text-primary, #f8fafc); }
 .stats-badge-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .stats-badge-footer {
   padding: 6px 10px 8px;
@@ -305,10 +305,10 @@
   width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-size: 16px;
   background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
 }
-.stats-trip-name { font-weight: 700; color: var(--text-primary, #f8fafc); font-family: 'Outfit', sans-serif; font-size: 13px; }
+.stats-trip-name { font-weight: 700; color: var(--text-primary, #f8fafc); font-family: 'Sora', sans-serif; font-size: 13px; }
 .stats-trip-date { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }
 .stats-trip-stat-label { font-size: 9px; color: var(--text-tertiary, #64748b); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
-.stats-trip-stat-value { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary, #f8fafc); }
+.stats-trip-stat-value { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary, #f8fafc); }
 
 /* ── Achievements Hero Banner V2 ───────────────────────────────── */
 .ach-hero-v2 {
@@ -355,7 +355,7 @@
 }
 
 .ach-flow-track-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 13px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
@@ -417,7 +417,7 @@
 .sp-detail-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
 .sp-detail-ico { font-size: 36px; flex-shrink: 0; width: 56px; height: 56px; display: grid; place-items: center; background: rgba(255,255,255,0.04); border-radius: 14px; border: 1px solid rgba(255,255,255,0.08); }
 .sp-detail-ico.earned { background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(6, 182, 212, 0.15)); border-color: rgba(245, 158, 11, 0.45); box-shadow: 0 0 20px rgba(245, 158, 11, 0.3); }
-.sp-detail-name { font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+.sp-detail-name { font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .sp-detail-status { font-size: 11px; font-weight: 600; margin-top: 4px; }
 .sp-detail-status-earned { color: var(--success, #10b981); }
 .sp-detail-status-locked { color: var(--text-tertiary, #64748b); }
@@ -445,7 +445,7 @@
 /* ── Condensed view ─────────────────────────────────────────────── */
 .stats-condensed-hero { padding: 16px 16px 6px; }
 .stats-condensed-icon { font-size: 24px; margin-bottom: 2px; display: block; }
-.stats-condensed-title { font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 850; color: var(--text-primary, #f8fafc); letter-spacing: -0.2px; }
+.stats-condensed-title { font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 850; color: var(--text-primary, #f8fafc); letter-spacing: -0.2px; }
 .stats-condensed-sub { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 1px; font-weight: 600; }
 
 .stats-condensed-metrics { display: flex; gap: 6px; padding: 0 16px 8px; }
@@ -463,7 +463,7 @@
 .stats-cm-green::before { background: linear-gradient(90deg, rgba(16,185,129,0.8), transparent 80%); }
 .stats-cm-amber::before { background: linear-gradient(90deg, rgba(245,158,11,0.8), transparent 80%); }
 .stats-cm-purple::before { background: linear-gradient(90deg, rgba(167,139,250,0.8), transparent 80%); }
-.stats-cm-val { font-family: 'Outfit', sans-serif; font-size: 17px; font-weight: 850; line-height: 1.1; }
+.stats-cm-val { font-family: 'Sora', sans-serif; font-size: 17px; font-weight: 850; line-height: 1.1; }
 .stats-cm-lbl { font-size: 9px; color: var(--text-secondary, #94a3b8); margin-top: 1px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
 .stats-cm-val-cyan { color: var(--accent, #06b6d4); }
 .stats-cm-val-green { color: var(--success, #10b981); }
@@ -473,9 +473,9 @@
 .stats-condensed-donut { display: flex; align-items: center; gap: 12px; padding: 0 16px 10px; }
 .stats-cd-ring { width: 56px; height: 56px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .stats-cd-inner { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #0b0f1a, #131a2e); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.stats-cd-pct { font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 850; color: var(--text-primary, #f8fafc); line-height: 1; }
+.stats-cd-pct { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 850; color: var(--text-primary, #f8fafc); line-height: 1; }
 .stats-cd-info { flex: 1; min-width: 0; }
-.stats-cd-tier { font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+.stats-cd-tier { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .stats-cd-sub { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 1px; }
 
 /* ── Hidden views ───────────────────────────────────────────────── */
@@ -485,20 +485,20 @@
 .stats-mb-14 { margin-bottom: 14px; }
 .stats-empty { text-align: center; padding: 24px 16px; }
 .stats-empty-icon { font-size: 32px; margin-bottom: 8px; }
-.stats-empty-title { font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 800; color: var(--text-primary, #f8fafc); margin-bottom: 4px; }
+.stats-empty-title { font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 800; color: var(--text-primary, #f8fafc); margin-bottom: 4px; }
 .stats-empty-desc { font-size: 12px; color: var(--text-secondary, #94a3b8); line-height: 1.5; }
 
 /* ── Keep existing sp- classes for SVG charts & tooltips ────────── */
 .sp-chart-tooltip { position: fixed; pointer-events: none; padding: 6px 10px; border-radius: var(--radius-sm,8px); background: var(--glass-strong,rgba(7,10,19,0.92)); border: 1px solid var(--border-mockup,rgba(255,255,255,0.10)); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); font-size:11px; font-weight:700; color:var(--text-primary,#f8fafc); white-space:nowrap; z-index:9999; opacity:0; transition:opacity 0.15s ease; }
 .sp-chart-tooltip.visible { opacity:1; }
 .sp-chart-tooltip .tt-label { color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:600; }
-.sp-chart-tooltip .tt-value { font-family:'Outfit',sans-serif; font-weight:800; }
+.sp-chart-tooltip .tt-value { font-family:'Sora',sans-serif; font-weight:800; }
 
 .sp-chart-card {
   padding: 16px; margin-bottom: 14px;
 }
 .sp-chart-card .sp-chart-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
-.sp-chart-card .sp-chart-title { font-family:'Outfit',sans-serif; font-size:13px; font-weight:800; color:var(--text-primary,#f8fafc); }
+.sp-chart-card .sp-chart-title { font-family:'Sora',sans-serif; font-size:13px; font-weight:800; color:var(--text-primary,#f8fafc); }
 .sp-chart-card .sp-chart-total { font-size:11px; font-weight:800; letter-spacing:0.2px; }
 .sp-chart-total-cyan { color:var(--accent,#06b6d4); }
 .sp-chart-total-amber { color:var(--warning,#f59e0b); }
@@ -625,7 +625,7 @@
 .stats-ss-amber .stats-ss-ico{ background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.30); }
 .stats-ss-purple .stats-ss-ico{ background: rgba(167,139,250,0.16); border: 1px solid rgba(167,139,250,0.30); }
 .stats-ss-body{ display: flex; flex-direction: column; min-width: 0; }
-.stats-ss-body b{ font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 850; line-height: 1.15; color: var(--text-primary, #f8fafc); white-space: nowrap; }
+.stats-ss-body b{ font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 850; line-height: 1.15; color: var(--text-primary, #f8fafc); white-space: nowrap; }
 .stats-ss-lbl{ font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text-secondary, #94a3b8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Motion respect — cover the reskin effects too */
@@ -667,7 +667,7 @@
   gap: 1px;
 }
 .stats-hero-ring-val b{
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 16px;
   font-weight: 850;
   line-height: 1;
@@ -687,7 +687,7 @@
   gap: 10px;
 }
 .stats-hero-v2 .stats-title{
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 18px;
   font-weight: 850;
   line-height: 1.2;
@@ -706,7 +706,7 @@
   color: var(--text-secondary, #94a3b8);
   max-width: 320px;
 }
-.stats-hero-next b{ color: var(--accent, #06b6d4); font-family: 'Outfit', sans-serif; font-weight: 850; }
+.stats-hero-next b{ color: var(--accent, #06b6d4); font-family: 'Sora', sans-serif; font-weight: 850; }
 .stats-hero-next-max{ color: var(--warning, #f59e0b); }
 .stats-hero-track{
   display: block;
@@ -751,7 +751,7 @@
   min-width: 0;
 }
 .stats-mini-tile .stats-mt-value {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 15px;
   font-weight: 850;
   line-height: 1;
@@ -802,7 +802,7 @@
 .stats-year-lbl{
   width: 38px;
   flex-shrink: 0;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 850;
   font-size: 11.5px;
   color: var(--text-primary, #f8fafc);
@@ -828,8 +828,8 @@
   white-space: nowrap;
   font-size: 10.5px;
 }
-.stats-year-val-cyan{ color: var(--accent, #06b6d4); font-family: 'Outfit', sans-serif; font-weight: 850; }
-.stats-year-val-amber{ color: var(--warning, #f59e0b); font-family: 'Outfit', sans-serif; font-weight: 850; }
+.stats-year-val-cyan{ color: var(--accent, #06b6d4); font-family: 'Sora', sans-serif; font-weight: 850; }
+.stats-year-val-amber{ color: var(--warning, #f59e0b); font-family: 'Sora', sans-serif; font-weight: 850; }
 
 .stats-longest-row{
   display: flex;
@@ -852,7 +852,7 @@
 }
 .stats-longest-body{ flex: 1; min-width: 0; }
 .stats-longest-name{
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 11.5px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
@@ -869,7 +869,7 @@
   text-overflow: ellipsis;
 }
 .stats-longest-km{
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 850;
   font-size: 11.5px;
   color: var(--accent, #06b6d4);
@@ -888,7 +888,7 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .stats-trip-section-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 13.5px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
@@ -953,7 +953,7 @@
   padding: 10px 12px 6px;
 }
 .stats-trip-card-name {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 13.5px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
@@ -1172,7 +1172,7 @@
   margin-bottom: 10px;
 }
 .td-ach-overlay-title {
-  font-family: 'Outfit', 'Sora', sans-serif;
+  font-family: 'Sora', 'Sora', sans-serif;
   font-size: 20px;
   font-weight: 850;
   line-height: 1.2;
@@ -1202,7 +1202,7 @@
   justify-content: center;
 }
 .td-ach-mat-num {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 15px;
   font-weight: 850;
   color: var(--text-primary, #f8fafc);

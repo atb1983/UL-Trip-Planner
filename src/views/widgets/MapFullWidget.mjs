@@ -19,22 +19,22 @@
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:20px;">🌍</span>' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Route Map</div>' +
+            '<div style="font-family:\'Sora\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Route Map</div>' +
             '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="at-insp-map-badge">--</div>' +
           '</div>' +
         '</div>' +
         '<div class="at-insp-map-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px;">' +
           '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
             '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Distance</div>' +
-            '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-map-dist">--</div>' +
+            '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-map-dist">--</div>' +
           '</div>' +
           '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
             '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Ascent</div>' +
-            '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-map-asc">--</div>' +
+            '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-map-asc">--</div>' +
           '</div>' +
           '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
             '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Days</div>' +
-            '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-map-days">--</div>' +
+            '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-map-days">--</div>' +
           '</div>' +
         '</div>' +
       '</div>';

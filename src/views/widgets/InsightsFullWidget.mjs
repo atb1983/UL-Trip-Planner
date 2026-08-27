@@ -22,7 +22,7 @@
       '<div class="at-insp-summary" id="at-insp-insights-summary" style="display:flex;align-items:center;gap:12px;padding:8px 0 12px;border-bottom:1px solid rgba(255,255,255,0.06);margin-bottom:0;">' +
         '<span style="font-size:28px;" aria-hidden="true">\u26A0\uFE0F</span>' +
         '<div style="flex:1;">' +
-          '<div style="font-family:\'Outfit\',sans-serif;font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);">' +
+          '<div style="font-family:\'Sora\',sans-serif;font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);">' +
             '<span style="color:#ef4444;" id="at-insp-high-count" data-bind="at-insp-high-count">--</span>' +
             ' &middot; ' +
             '<span style="color:#f59e0b;" id="at-insp-med-count" data-bind="at-insp-med-count">--</span>' +
@@ -469,7 +469,7 @@
         html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:6px;background:' + accentBg + ';border:1px solid ' + accentBorder + ';border-radius:10px;">' +
           '<span style="font-size:18px;line-height:1;flex-shrink:0;color:' + accentColor + ';" aria-hidden="true">' + (a.icon || '\u26A0\uFE0F') + '</span>' +
           '<div style="min-width:0;">' +
-            '<div style="font-family:\'Outfit\',sans-serif;font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.3;">' + (a.title || '') + '</div>' +
+            '<div style="font-family:\'Sora\',sans-serif;font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.3;">' + (a.title || '') + '</div>' +
             '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px;line-height:1.5;">' + (a.sub || '') + '</div>' +
           '</div>' +
         '</div>';

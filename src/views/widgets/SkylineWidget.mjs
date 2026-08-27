@@ -272,9 +272,9 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     var h = window.BaseWidget.header('🌇', 'Skyline & Sun Curve', null, { i18nKey: 'widget.title.skyline' });
     var miniPreview = '<div class="widget-mini-preview" style="gap:10px;">' +
       '<span style="font-size:18px;" aria-hidden="true">🌅</span>' +
-      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + _esc(sky.sunrise) + '</span>' +
+      '<span style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + _esc(sky.sunrise) + '</span>' +
       '<span style="color:var(--text-tertiary,#64748b);">→</span>' +
-      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + _esc(sky.sunset) + '</span>' +
+      '<span style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + _esc(sky.sunset) + '</span>' +
       '<span style="margin-left:auto;font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(sky.daylightHrs) + '</span>' +
     '</div>';
 

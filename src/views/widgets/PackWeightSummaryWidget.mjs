@@ -26,7 +26,7 @@
     + '.pw-dot.worn{background:var(--text-tertiary,#64748b)}'
     + '.pw-dot.cons{background:var(--warning,#f59e0b)}'
     + '.pw-dot.base{background:var(--success,#10b981)}'
-    + '.pw-val{font-family:Outfit,sans-serif;font-weight:850;color:var(--text-primary,#f8fafc);font-size:12px;font-variant-numeric:tabular-nums}'
+    + '.pw-val{font-family:Sora,sans-serif;font-weight:850;color:var(--text-primary,#f8fafc);font-size:12px;font-variant-numeric:tabular-nums}'
     + '.pw-val.base{color:var(--accent,#06b6d4);font-size:14px}'
     + '.pw-target{padding-top:6px;margin-top:4px;border-top:1px dashed rgba(255,255,255,0.06);font-size:10px;color:var(--text-tertiary,#64748b);display:flex;align-items:center;justify-content:space-between}'
     + '.pw-target .pw-val{font-size:11px}'
@@ -42,7 +42,7 @@
     // ── Collapse preview — standard .widget-mini-preview pattern ──
     + '.pw-mini-preview{display:flex;align-items:center;gap:8px;padding:4px 2px 6px}'
     + '.pw-mp-ico{font-size:16px;line-height:1;flex-shrink:0}'
-    + '.pw-mp-val{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}'
+    + '.pw-mp-val{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}'
     + '.pw-mp-lbl{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700}'
     + '.widget-mini-preview .pw-body{display:none}'
     + '[data-widget-state="mini"] .pw-body{display:none!important}'

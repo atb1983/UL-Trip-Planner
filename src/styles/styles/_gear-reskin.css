@@ -266,7 +266,7 @@
 }
 
 .glm-stats-bar .glm-count {
-  font-family: 'Sora', 'Outfit', sans-serif;
+  font-family: 'Sora', 'Sora', sans-serif;
   font-weight: 850;
   color: var(--accent);
 }
@@ -361,7 +361,7 @@
 }
 
 .agm-category-group-wrapper h3 {
-  font-family: 'Sora', 'Outfit', sans-serif;
+  font-family: 'Sora', 'Sora', sans-serif;
   font-weight: 850;
   font-size: 13px;
   padding: 10px 14px;
@@ -462,7 +462,7 @@
 
 #gc-drawer h3,
 #gc-drawer #gcd-name {
-  font-family: 'Sora', 'Outfit', sans-serif;
+  font-family: 'Sora', 'Sora', sans-serif;
   font-weight: 850;
   font-size: 16px;
   color: var(--text-primary);
@@ -510,7 +510,7 @@
 }
 
 .import-modal-card h3 {
-  font-family: 'Sora', 'Outfit', sans-serif;
+  font-family: 'Sora', 'Sora', sans-serif;
   font-weight: 850;
   font-size: 16px;
   color: var(--text-primary);

@@ -33,11 +33,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // (no more custom SVG tiles), so the box sizes the glyph via font-size.
     + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;font-size:26px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));}'
     + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}'
-    + '.fc-hero-today{font-family:Outfit,sans-serif;font-weight:800;font-size:9px;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;}'
+    + '.fc-hero-today{font-family:Sora,sans-serif;font-weight:800;font-size:9px;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;}'
     + '.fc-hero-cond{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);text-transform:capitalize;line-height:1.15;}'
     + '.fc-hero-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.3;}'
     + '.fc-hero-right{flex-shrink:0;text-align:right;}'
-    + '.fc-hero-temp{font-family:Outfit,sans-serif;font-weight:850;font-size:24px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;letter-spacing:-0.5px;}'
+    + '.fc-hero-temp{font-family:Sora,sans-serif;font-weight:850;font-size:24px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;letter-spacing:-0.5px;}'
     + '.fc-hero-range{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-top:3px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fc-trend-wrap{margin:0 0 10px;position:relative;}'
     + '.fc-trend-wrap[hidden]{display:none!important}'
@@ -74,9 +74,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-day-rain.fc-rain-yellow{color:var(--warning,#f59e0b)}'
     + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25);transform:translateY(-1px)}'
     + '.fc-day-today{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.28)}'
-    + '.fc-day-name{font-family:Outfit,sans-serif;font-weight:800;font-size:9px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.4px;line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
+    + '.fc-day-name{font-family:Sora,sans-serif;font-weight:800;font-size:9px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.4px;line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
     + '.fc-day-emoji{display:flex;align-items:center;justify-content:center;width:24px;height:24px;margin:2px 0;font-size:16px;line-height:1}'
-    + '.fc-day-high{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.2}'
+    + '.fc-day-high{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.2}'
     + '.fc-day-low{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.2}'
     + '.fc-day-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;line-height:1}'
     // User request: the card shows WHERE the forecast is for + when it was
@@ -96,8 +96,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-grade-freezing{color:#7dd3fc}.fc-grade-cold{color:#60a5fa}.fc-grade-mild{color:#2dd4bf}.fc-grade-warm{color:#fbbf24}.fc-grade-hot{color:#f87171}'
     + '.fc-mini-preview{display:none;gap:10px;align-items:center}'
     + '.fc-mp-emoji{display:flex;align-items:center;justify-content:center;width:22px;height:22px;font-size:15px;line-height:1;}'
-    + '.fc-mp-txt{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-secondary,#94a3b8)}'
-    + '.fc-mp-high{font-family:Outfit,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc)}'
+    + '.fc-mp-txt{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-secondary,#94a3b8)}'
+    + '.fc-mp-high{font-family:Sora,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc)}'
     + '.fc-mp-low{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700}'
     + '[data-widget-state="mini"] .fc-card-strip{display:none!important}'
     + '[data-widget-state="mini"] .fc-hero{display:none!important}'
@@ -242,7 +242,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     for (var g = Math.ceil(min / gridStep) * gridStep; g <= max; g += gridStep) {
       var gy = y(g);
       grid += '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + gy.toFixed(1) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>';
-      grid += '<text x="' + (padL - 6) + '" y="' + (gy + 3).toFixed(1) + '" fill="#64748b" font-size="8" font-weight="700" text-anchor="end" font-family="Outfit,sans-serif">' + g + '°</text>';
+      grid += '<text x="' + (padL - 6) + '" y="' + (gy + 3).toFixed(1) + '" fill="#64748b" font-size="8" font-weight="700" text-anchor="end" font-family="Sora,sans-serif">' + g + '°</text>';
     }
 
     var hiPts = [], loPts = [], dots = '', labels = '';
@@ -252,7 +252,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       var dayDate = days[i2].dateLabel || label;
       var hiTitle = highs[i2] !== null ? dayDate + '\nHigh: ' + Math.round(highs[i2]) + '°' : null;
       var loTitle = lows[i2] !== null ? dayDate + '\nLow: ' + Math.round(lows[i2]) + '°' : null;
-      labels += '<text x="' + xi + '" y="' + (h - 7) + '" fill="' + (i2 === 0 ? 'var(--accent,#06b6d4)' : 'var(--text-tertiary,#64748b)') + '" font-size="9" font-weight="800" text-anchor="middle" font-family="Outfit,sans-serif">' + _esc(label) + '</text>';
+      labels += '<text x="' + xi + '" y="' + (h - 7) + '" fill="' + (i2 === 0 ? 'var(--accent,#06b6d4)' : 'var(--text-tertiary,#64748b)') + '" font-size="9" font-weight="800" text-anchor="middle" font-family="Sora,sans-serif">' + _esc(label) + '</text>';
       if (highs[i2] !== null) {
         var yh = y(highs[i2]).toFixed(1);
         hiPts.push(xi + ',' + yh);

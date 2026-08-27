@@ -1543,7 +1543,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     style.textContent =
       '.gp-em{position:fixed;inset:0;z-index:9990;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(10,16,30,0.985),rgba(8,12,24,0.995));color:var(--text-primary,#f8fafc);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:gp-em-in 0.18s ease;}@keyframes gp-em-in{from{opacity:0}to{opacity:1}} ' +
       '.gp-em-head{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.9);} ' +
-      '.gp-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Outfit,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
+      '.gp-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
       '.gp-em-ico{font-size:20px;filter:drop-shadow(0 0 10px rgba(6,182,212,0.6));} ' +
       '.gp-em-head-note{margin-left:auto;font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
       // Segmented control (user request): EDIT PACK / DEAD WEIGHT / SUMMARY
@@ -4121,7 +4121,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // pushes the row's visual center off. Scoped under .widget .w-h so this
       // rule WINS the cascade; the ⋯ trigger centers via margin-left:auto.
       '.gp-main-left { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; } ' +
-      '.gp-main-title { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; } ' +
+      '.gp-main-title { font-family:Sora,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; } ' +
       '.activity-badge { font-size:10px; font-weight:800; font-family:Plus Jakarta Sans,sans-serif; padding:2px 8px; border-radius:20px; display:inline-flex; align-items:center; gap:4px; text-transform:uppercase; letter-spacing:0.4px; } ' +
       '.activity-badge.alpine { background:rgba(6,182,212,0.18); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.4); } ' +
       '.activity-badge.sub-activity { background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.3); } ' +
@@ -4172,7 +4172,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-summary-overlay[hidden] { display:none; } ' +
       '.gp-summary-modal { width:min(460px,100%); margin:auto; background:#0f1629; border:1px solid rgba(255,255,255,0.14); border-radius:14px; padding:18px; box-shadow:0 20px 50px rgba(0,0,0,0.7); max-height:82%; overflow-y:auto; } ' +
       '.gp-sm-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } ' +
-      '.gp-sm-header h3 { font-family:Outfit,sans-serif; font-size:14px; font-weight:850; text-transform:uppercase; letter-spacing:0.8px; margin:0; } ' +
+      '.gp-sm-header h3 { font-family:Sora,sans-serif; font-size:14px; font-weight:850; text-transform:uppercase; letter-spacing:0.8px; margin:0; } ' +
       // Summary close — the CANONICAL close-button treatment (same as the
       // swap picker's .gp-close and the shared dialog's .dh-close: bordered
       // centered ✕ with red hover). margin:0/padding:0/width:30px neutralize
@@ -4183,14 +4183,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-sm-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:14px; } ' +
       '.gp-sm-metric { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:8px 6px; text-align:center; } ' +
       '.gp-sm-metric .lbl { display:block; font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-tertiary,#64748b); } ' +
-      '.gp-sm-metric .val { display:block; font-size:12px; font-weight:800; color:var(--text-primary,#f8fafc); margin-top:2px; font-family:Outfit,sans-serif; } ' +
+      '.gp-sm-metric .val { display:block; font-size:12px; font-weight:800; color:var(--text-primary,#f8fafc); margin-top:2px; font-family:Sora,sans-serif; } ' +
       '.gp-sm-cat { margin-bottom:12px; } ' +
       '.gp-sm-cat-head { display:flex; align-items:center; justify-content:space-between; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); margin-bottom:6px; } ' +
       '.gp-sm-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); margin-bottom:6px; } ' +
       '.gp-sm-row .nm { display:flex; align-items:center; gap:6px; min-width:0; font-size:11.5px; font-weight:600; color:var(--text-primary,#f8fafc); } ' +
       '.gp-sm-row .nm .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       '.gp-sm-row .right { display:flex; align-items:center; gap:8px; flex:0 0 auto; } ' +
-      '.gp-sm-row .wt { font-size:11px; font-weight:700; font-family:Outfit,sans-serif; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
+      '.gp-sm-row .wt { font-size:11px; font-weight:700; font-family:Sora,sans-serif; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gp-sm-role { font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; padding:2px 5px; border-radius:4px; } ' +
       '.gp-sm-role.role-worn { background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.35); } ' +
       '.gp-sm-role.role-packed { background:rgba(96,165,250,0.12); color:#93c5fd; border:1px solid rgba(96,165,250,0.35); } ' +
@@ -4208,14 +4208,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-drift-overlay[hidden] { display:none; } ' +
       '.gp-drift-modal { width:min(460px,100%); margin:auto; background:#0f1629; border:1px solid rgba(255,255,255,0.14); border-radius:14px; padding:18px; box-shadow:0 20px 50px rgba(0,0,0,0.7); max-height:82%; overflow-y:auto; } ' +
       '.gp-drift-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } ' +
-      '.gp-drift-head h3 { font-family:Outfit,sans-serif; font-size:14px; font-weight:850; text-transform:uppercase; letter-spacing:0.8px; margin:0; } ' +
+      '.gp-drift-head h3 { font-family:Sora,sans-serif; font-size:14px; font-weight:850; text-transform:uppercase; letter-spacing:0.8px; margin:0; } ' +
       '.gp-drift-head .gp-sd-close { margin:0; padding:0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#9aa7bd; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; font-family:inherit; line-height:1; } ' +
       '.gp-drift-head .gp-sd-close:hover { background:rgba(231,76,60,0.2); border-color:rgba(231,76,60,0.4); color:#ff7675; } ' +
       '.gp-drift-sec { margin-bottom:14px; } ' +
       '.gp-drift-sec-h { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); margin-bottom:6px; } ' +
       '.gp-drift-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); margin-bottom:6px; } ' +
       '.gp-drift-row .nm { min-width:0; font-size:11.5px; font-weight:600; color:var(--text-primary,#f8fafc); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
-      '.gp-drift-row .dl { font-size:11px; font-weight:700; font-family:Outfit,sans-serif; color:var(--text-secondary,#94a3b8); white-space:nowrap; flex:0 0 auto; } ' +
+      '.gp-drift-row .dl { font-size:11px; font-weight:700; font-family:Sora,sans-serif; color:var(--text-secondary,#94a3b8); white-space:nowrap; flex:0 0 auto; } ' +
       '.gp-drift-row .tag { font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; padding:2px 5px; border-radius:4px; background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.35); white-space:nowrap; flex:0 0 auto; } ' +
       '.gp-drift-empty { font-size:11px; color:var(--text-secondary,#94a3b8); padding:14px; text-align:center; } ' +
       '.gp-btn-balance { color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.2); background:rgba(6,182,212,0.06); } ' +
@@ -4382,12 +4382,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.35); background:rgba(6,182,212,0.06); transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,0.3); } ' +
       '.gp-fc-ico { font-size:13px; line-height:1; } ' +
       '.gp-fc-l { font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-fc-v { font-family:var(--font-display,Outfit,monospace); font-weight:800; font-size:10px; color:var(--text-primary,#f8fafc); margin-left:2px; } ' +
+      '.gp-fc-v { font-family:var(--font-display,Sora,monospace); font-weight:800; font-size:10px; color:var(--text-primary,#f8fafc); margin-left:2px; } ' +
       '.gp-progress-wrap { display:flex; align-items:center; gap:12px; margin-bottom:8px; } ' +
       '.gp-progress-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; } ' +
       '.gp-progress-track { flex:1; height:10px; background:rgba(0,0,0,0.35); border-radius:99px; position:relative; overflow:hidden; border:1px solid rgba(255,255,255,0.08); box-shadow:inset 0 1px 3px rgba(0,0,0,0.5); } ' +
       '.gp-progress-fill { position:absolute; inset:0; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#34d399); box-shadow:0 0 14px rgba(16,185,129,0.4); transition:width 0.4s cubic-bezier(0.34,1.56,0.64,1); } ' +
-      '.gp-progress-count { font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:15px; white-space:nowrap; } ' +
+      '.gp-progress-count { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:15px; white-space:nowrap; } ' +
       '.gp-progress-sep { color:var(--text-tertiary,#64748b); font-weight:400; } ' +
       '.gp-progress-total { color:var(--text-tertiary,#64748b); } ' +
       '.gp-group { margin-bottom:10px; border-radius:14px; border:1px solid rgba(255,255,255,0.07); background:rgba(15,23,42,0.45); box-shadow:0 6px 20px rgba(0,0,0,0.25); transition:border-color 0.2s ease,box-shadow 0.2s ease; } ' +
@@ -4426,7 +4426,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-group[data-gp-cat*="Essential"] .gp-item:hover, .gp-group[data-gp-cat*="Safety"] .gp-item:hover { background: rgba(245,158,11,0.06); } ' +
       '.gp-group-h:hover { background:rgba(255,255,255,0.04); } ' +
       '.gp-group.gp-collapsed .gp-group-h { border-bottom:none; border-radius:14px; } ' +
-      '.gp-glabel { font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; display:flex; align-items:center; gap:8px; } ' +
+      '.gp-glabel { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; display:flex; align-items:center; gap:8px; } ' +
       '.gp-gi { font-size:16px; } ' +
       '.gp-gcount { font-size:8.5px; font-weight:800; letter-spacing:0.5px; padding:2px 8px; border-radius:99px; background:rgba(255,255,255,0.06); color:var(--text-secondary,#94a3b8); border:1px solid rgba(255,255,255,0.08); } ' +
       // gp-gcount state colors (user request): red until required elements
@@ -4501,7 +4501,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-worn-toggle--cons:hover { background:rgba(245,158,11,0.2); border-color:rgba(245,158,11,0.5); color:#fcd34d; } ' +
       '.gp-worn-hint { cursor:default; pointer-events:none; } ' +
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
-      '.gp-weight { width:48px; font-family:var(--font-display,Outfit,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
+      '.gp-weight { width:48px; font-family:var(--font-display,Sora,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
       '.gp-weight:hover { color:var(--text-primary,#f8fafc); } ' +
       '.row-more, .gp-row-more, .gp-ra { width:26px; height:26px; border-radius:7px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.10); color:var(--text-tertiary,#64748b); font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s; padding:0; margin:0; flex-shrink:0; } ' +
       // User request: on touch devices (mobile) show the more button always;
@@ -4581,11 +4581,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-weight-overlay[hidden] { display:none; } ' +
       '.gp-weight-popover { width:min(300px, 100%); margin:auto; background:#131d2f; border:1px solid rgba(255,255,255,0.15); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); } ' +
       '.gwp-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:nowrap; } ' +
-      '.gwp-title { font-family:Outfit,sans-serif; font-size:13px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-primary,#f8fafc); white-space:nowrap; } ' +
+      '.gwp-title { font-family:Sora,sans-serif; font-size:13px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-primary,#f8fafc); white-space:nowrap; } ' +
       '.gwp-close { background:none; border:none; color:var(--text-tertiary,#64748b); font-size:15px; cursor:pointer; padding:2px 6px; border-radius:6px; flex-shrink:0; font-family:inherit; line-height:1; } ' +
       '.gwp-close:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.06); } ' +
       '.gwp-display { text-align:center; margin-bottom:10px; } ' +
-      '.gwp-value { font-family:Outfit,sans-serif; font-size:26px; font-weight:800; letter-spacing:-0.5px; color:var(--text-primary,#f8fafc); } ' +
+      '.gwp-value { font-family:Sora,sans-serif; font-size:26px; font-weight:800; letter-spacing:-0.5px; color:var(--text-primary,#f8fafc); } ' +
       '.gwp-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; } ' +
       '.gwp-step { width:36px; height:26px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:800; cursor:pointer; font-family:inherit; flex-shrink:0; margin:0; padding:0; } ' +
       '.gwp-step:hover { background:rgba(255,255,255,0.12); color:var(--text-primary,#f8fafc); } ' +
@@ -4606,7 +4606,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-wx-ctx--nw .gp-wx-ico { color:var(--warning,#f59e0b); } ' +
       '.gp-mobile-summary { display:none; position:fixed; left:0; right:0; bottom:0; z-index:1200; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,0.94); border-top:1px solid rgba(255,255,255,0.1); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); } ' +
       '.gp-mss-left { display:flex; align-items:center; gap:10px; min-width:0; } ' +
-      '.gp-mss-bpw { font-family:Outfit,sans-serif; font-weight:850; font-size:14px; color:var(--accent,#06b6d4); white-space:nowrap; } ' +
+      '.gp-mss-bpw { font-family:Sora,sans-serif; font-weight:850; font-size:14px; color:var(--accent,#06b6d4); white-space:nowrap; } ' +
       '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
       '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ' +
@@ -4614,10 +4614,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // with packed percentage, count, weight, and a thin progress bar.
       '.gearpack-mini { display:flex; flex-direction:column; gap:6px; padding:6px 0 2px !important; } ' +
       '.gp-mini-row { display:flex; align-items:center; gap:8px; } ' +
-      '.gp-mini-pct { font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:18px; letter-spacing:-0.5px; color:var(--success,#10b981); line-height:1; min-width:42px; } ' +
+      '.gp-mini-pct { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:18px; letter-spacing:-0.5px; color:var(--success,#10b981); line-height:1; min-width:42px; } ' +
       '.gp-mini-info { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; } ' +
       '.gp-mini-label { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-mini-wt { font-family:var(--font-display,Outfit,sans-serif); font-weight:800; font-size:12px; color:var(--text-primary,#f8fafc); letter-spacing:-0.2px; } ' +
+      '.gp-mini-wt { font-family:var(--font-display,Sora,sans-serif); font-weight:800; font-size:12px; color:var(--text-primary,#f8fafc); letter-spacing:-0.2px; } ' +
       '.gp-mini-bar { height:4px; border-radius:99px; background:rgba(255,255,255,0.06); overflow:hidden; } ' +
       '.gp-mini-bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#a3e635); transition:width 0.4s cubic-bezier(0.22,1,0.36,1); } ' +
       // Collapse rules — when the widget is collapsed (data-widget-state="mini"),

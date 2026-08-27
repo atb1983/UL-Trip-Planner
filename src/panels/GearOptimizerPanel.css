@@ -73,7 +73,7 @@
   display: grid; place-items: center; font-size: 20px; box-shadow: 0 0 16px rgba(34,211,238,0.12);
 }
 .gop-cond-title-group { min-width: 0; }
-.gop-cond-title { font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 850; font-size: 16px; color: var(--text-primary, #f8fafc); }
+.gop-cond-title { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 850; font-size: 16px; color: var(--text-primary, #f8fafc); }
 .gop-cond-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; line-height: 1.4; }
 /* Coverage summary card — same insight + heatstrip as the full hero */
 .gop-cond-cov {
@@ -83,7 +83,7 @@
 }
 .gop-cond-cov[hidden] { display: none; }
 .gop-cond-insight { font-size: 11px; font-weight: 600; color: var(--text-secondary, #9aa7b8); line-height: 1.45; }
-.gop-cond-insight strong { font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 800; color: var(--text-primary, #f8fafc); }
+.gop-cond-insight strong { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; color: var(--text-primary, #f8fafc); }
 .gop-cond-insight .gop-next-missing { color: var(--warning, #f59e0b); }
 .gop-cond-heatstrip { display: flex; flex-wrap: wrap; gap: 3px; }
 .gop-cond-heatstrip[hidden] { display: none; }
@@ -111,7 +111,7 @@
   width: 100%; padding: 10px; border: 1px solid rgba(6,182,212,0.4); border-radius: 10px;
   background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(59,130,246,0.1));
   color: var(--accent, #06b6d4); font-size: 12px; font-weight: 800; cursor: pointer;
-  font-family: var(--font-display, 'Outfit', sans-serif); transition: all 0.15s;
+  font-family: var(--font-display, 'Sora', sans-serif); transition: all 0.15s;
   margin: 0; /* reset legacy unscoped button margin leak */
 }
 .gop-cond-open:hover { filter: brightness(1.15); }
@@ -144,7 +144,7 @@
 }
 .gop-hero-title-group { min-width: 0; }
 .gop-hero-title {
-  font-family: var(--font-display, 'Outfit', 'Inter', system-ui, sans-serif); font-weight: 800; font-size: 18px;
+  font-family: var(--font-display, 'Sora', 'Inter', system-ui, sans-serif); font-weight: 800; font-size: 18px;
   color: var(--text-primary, #f8fafc); letter-spacing: -0.4px;
 }
 .gop-hero-subtitle { font-size: 11.5px; color: var(--text-secondary, #9aa7b8); margin-top: 2px; }
@@ -249,7 +249,7 @@
 .gop-kit-view[hidden] { display: none; }
 .gop-kit-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .gop-kit-ico { font-size: 22px; }
-.gop-kit-name { font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 800; font-size: 15px; }
+.gop-kit-name { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 15px; }
 .gop-kit-meta { font-size: 11px; color: var(--text-tertiary, #64748b); }
 .gop-kit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .gop-kit-card {
@@ -329,11 +329,11 @@
 }
 .gop-compact-pick:hover { border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
 .gop-compact-pick .gop-c-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gop-compact-pick .gop-c-wt { font-size: 8px; color: var(--text-tertiary, #64748b); font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 750; flex-shrink: 0; }
+.gop-compact-pick .gop-c-wt { font-size: 8px; color: var(--text-tertiary, #64748b); font-family: var(--font-display, 'Sora', sans-serif); font-weight: 750; flex-shrink: 0; }
 .gop-compact-pick--sug { border-style: dashed; border-color: rgba(167,139,250,0.45); }
 .gop-compact-pick--create { border-style: dashed; border-color: rgba(34,211,238,0.45); }
 .gop-compact-pick--create:hover { border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
-.gop-compact-pick .gop-c-create-hint { font-size: 8px; color: var(--text-tertiary, #64748b); font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 700; flex-shrink: 0; }
+.gop-compact-pick .gop-c-create-hint { font-size: 8px; color: var(--text-tertiary, #64748b); font-family: var(--font-display, 'Sora', sans-serif); font-weight: 700; flex-shrink: 0; }
 
 /* ── Badge legend (unified badge palette) — lives INSIDE the footer note
    (user: "move this to the footer, embed it with the keyboard footer"). */
@@ -345,7 +345,7 @@
 .gop-bl-item {
   display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
   padding: 1.5px 7px; border-radius: 4px; border: 1px solid;
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Sora', sans-serif);
 }
 .gop-bl-must   { color: #fca5a5; background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.35); }
 .gop-bl-rec    { color: #fcd34d; background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.35); }
@@ -387,7 +387,7 @@
 .gop-cov-left { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--text-secondary, #9aa7b8); }
 .gop-cov-bulb { font-size: 13px; flex-shrink: 0; }
 .gop-cov-insight { min-width: 0; line-height: 1.45; }
-.gop-cov-insight strong { font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 800; color: var(--text-primary, #f8fafc); }
+.gop-cov-insight strong { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; color: var(--text-primary, #f8fafc); }
 .gop-cov-insight .gop-next-missing { color: var(--warning, #f59e0b); }
 .gop-cov-heatstrip {
   display: flex; align-items: center; gap: 3px; flex-shrink: 0;
@@ -537,7 +537,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-tg-label-cell { white-space: nowrap; }
 .gop-tg-left { display: flex; align-items: center; gap: 9px; flex-wrap: nowrap; }
 .gop-tg-ico { font-size: 15px; flex-shrink: 0; }
-.gop-tg-name { font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 850; font-size: 12.5px; flex-shrink: 0; white-space: nowrap; }
+.gop-tg-name { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 850; font-size: 12.5px; flex-shrink: 0; white-space: nowrap; }
 
 .gop-root tr.gop-rule-row td {
   padding: 7px 8px; border-bottom: 1px solid var(--gop-row-border); vertical-align: top;
@@ -566,7 +566,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    them vertically instead of hugging the top of the row. */
 .gop-root tr.gop-rule-row td:first-child,
 .gop-root tr.gop-rule-row td:nth-child(2) { vertical-align: middle; }
-.gop-combo-temp { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 800; font-size: 12px; color: var(--tg-c, var(--text-primary, #f8fafc)); white-space: nowrap; }
+.gop-combo-temp { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 12px; color: var(--tg-c, var(--text-primary, #f8fafc)); white-space: nowrap; }
 .gop-combo-act { display: inline-flex; }
 .gop-act-badge { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 8.5px; font-weight: 800; padding: 2px 8px; border-radius: 5px; border: 1px solid; width: 84px; box-sizing: border-box; }
 .gop-act-badge.gop-ab-hike { background: var(--gop-green-soft); color: var(--success, #10b981); border-color: rgba(16,185,129,0.35); }
@@ -658,7 +658,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .gop-chip .gop-c-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gop-chip .gop-c-ico { font-size: 11px; flex-shrink: 0; }
-.gop-chip .gop-c-wt { font-size: 8px; color: var(--text-tertiary, #64748b); font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 750; white-space: nowrap; }
+.gop-chip .gop-c-wt { font-size: 8px; color: var(--text-tertiary, #64748b); font-family: var(--font-display, 'Sora', sans-serif); font-weight: 750; white-space: nowrap; }
 .gop-chip.gop-chip-any { border-style: dashed; border-color: rgba(96,165,250,0.4); background: rgba(96,165,250,0.10); }
 .gop-chip.gop-chip-any .gop-any-tag {
   font-size: 7px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: #93c5fd;
@@ -764,7 +764,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-mcp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .gop-mcp-title { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
 .gop-mcp-ico { font-size: 15px; flex-shrink: 0; }
-.gop-mcp-name { font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 800; font-size: 12.5px; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gop-mcp-name { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 12.5px; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gop-mcp-close {
   margin: 0; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
   color: var(--text-secondary, #94a3b8); width: 20px; height: 20px; border-radius: 6px; cursor: pointer;
@@ -798,7 +798,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   background: rgba(34,211,238,0.12); border-color: rgba(34,211,238,0.35); color: #67e8f9;
 }
 .gop-mcp-meta { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.55; margin-bottom: 10px; }
-.gop-mcp-meta strong { color: #f8fafc; font-family: var(--font-display, 'Outfit', sans-serif); }
+.gop-mcp-meta strong { color: #f8fafc; font-family: var(--font-display, 'Sora', sans-serif); }
 .gop-mcp-actions { display: flex; gap: 6px; }
 .gop-mcp-btn {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
@@ -838,7 +838,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 @keyframes gopSwapIn { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .gop-swap-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.gop-swap-title { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 850; font-size: 13.5px; color: #f8fafc; }
+.gop-swap-title { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-display, 'Sora', sans-serif); font-weight: 850; font-size: 13.5px; color: #f8fafc; }
 .gop-swap-ico { font-size: 14px; }
 .gop-swap-close {
   width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.14);
@@ -974,7 +974,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 @keyframes simPulse { 0% { transform: scale(0.9); opacity: 0.7; } 50% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(0.9); opacity: 0.7; } }
 .sim-cockpit-title {
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Sora', sans-serif);
   font-size: 14px; font-weight: 800; color: #fbbf24; letter-spacing: 0.3px;
 }
 .sim-live-badge {
@@ -1010,7 +1010,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   display: flex; flex-direction: column;
 }
 .sim-temp-big {
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Sora', sans-serif);
   font-size: 26px; font-weight: 900; color: #fff; line-height: 1;
 }
 .sim-temp-unit { font-size: 14px; font-weight: 700; color: #fbbf24; margin-left: 2px; }
@@ -1050,7 +1050,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   font-size: 11px;
 }
 .stll-lbl { color: var(--text-secondary, #94a3b8); font-weight: 700; }
-.stll-val { font-family: var(--font-display, 'Outfit', sans-serif); font-size: 13px; font-weight: 900; color: #fff; }
+.stll-val { font-family: var(--font-display, 'Sora', sans-serif); font-size: 13px; font-weight: 900; color: #fff; }
 .sim-actions-body {
   display: flex; flex-direction: column; gap: 6px;
 }
@@ -1114,7 +1114,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sim-slider::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fbbf24; cursor: pointer; box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
 }
-.sim-temp-display { font-family: var(--font-display, 'Outfit', sans-serif); font-size: 13px; font-weight: 900; color: #fef08a; }
+.sim-temp-display { font-family: var(--font-display, 'Sora', sans-serif); font-size: 13px; font-weight: 900; color: #fef08a; }
 .pop-quick-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-top: 1px solid var(--gop-border); padding-top: 8px; }
 .preset-btn {
   background: var(--gop-bg-surface, #141b26); border: 1px solid var(--gop-border); border-radius: 6px;
@@ -1202,7 +1202,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .anatomy-modal-title, .summary-modal-title {
-  font-family: var(--font-display, 'Outfit', sans-serif); font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; color: #fff;
+  font-family: var(--font-display, 'Sora', sans-serif); font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; color: #fff;
 }
 .summary-condition-badge {
   font-size: 10px; font-weight: 750; padding: 3px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24;
@@ -1239,7 +1239,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .thermal-layer-row:hover { border-color: var(--accent, #22d3ee); transform: translateX(3px); }
 .thermal-order-badge {
   width: 24px; height: 24px; border-radius: 50%; background: var(--gop-cyan-soft); color: var(--accent, #22d3ee);
-  font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 800; display: grid; place-items: center; font-size: 11px; flex-shrink: 0;
+  font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; display: grid; place-items: center; font-size: 11px; flex-shrink: 0;
 }
 
 /* 5. Pack List Summary Modal */
@@ -1251,13 +1251,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   background: #141b26; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 7px 10px; display: flex; flex-direction: column;
 }
 .sum-metric-lbl { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary, #94a3b8); }
-.sum-metric-val { font-family: var(--font-display, 'Outfit', sans-serif); font-size: 13.5px; font-weight: 800; color: #fff; }
+.sum-metric-val { font-family: var(--font-display, 'Sora', sans-serif); font-size: 13.5px; font-weight: 800; color: #fff; }
 
 .summary-modal-body { padding: 14px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 .summary-cat-section { background: #141b26; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; overflow: hidden; }
 .summary-cat-head {
   padding: 8px 12px; background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 800; font-family: var(--font-display, 'Outfit', sans-serif);
+  display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 800; font-family: var(--font-display, 'Sora', sans-serif);
 }
 .summary-cat-items { padding: 6px 12px; display: flex; flex-direction: column; gap: 4px; }
 .summary-item-row {

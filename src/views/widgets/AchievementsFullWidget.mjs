@@ -56,7 +56,7 @@
     if (count === 0) {
       return '<div style="padding:40px 20px;text-align:center;">' +
         '<div style="font-size:40px;margin-bottom:10px;opacity:0.5;">🏆</div>' +
-        '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:16px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">' + _t('stats.panel.no.achievements') + '</div>' +
+        '<div style="font-family:\'Sora\',sans-serif;font-weight:800;font-size:16px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">' + _t('stats.panel.no.achievements') + '</div>' +
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _t('stats.panel.complete.trips') + '</div>' +
         '</div>';
     }
@@ -66,7 +66,7 @@
       '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0;margin-bottom:10px;">' +
         '<div style="display:flex;align-items:center;gap:8px;">' +
           '<span style="font-size:16px;">🏆</span>' +
-          '<span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">' + _t('stats.panel.achievements.title') + '</span>' +
+          '<span style="font-family:\'Sora\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">' + _t('stats.panel.achievements.title') + '</span>' +
         '</div>' +
         '<span style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:var(--warning,#fbbf24);padding:2px 10px;border-radius:999px;font-size:10px;font-weight:800;">' +
           '<span data-bind="at-insp-achievements-earned">' + earned + '</span><span style="opacity:0.5;">/</span><span data-bind="at-insp-achievements-total">' + totalCount + '</span>' +
@@ -77,11 +77,11 @@
           'background:conic-gradient(var(--warning,#f59e0b) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);' +
           'display:flex;align-items:center;justify-content:center;">' +
           '<div style="width:36px;height:36px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,0.75));display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.04);">' +
-            '<span style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>' +
+            '<span style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>' +
           '</div>' +
         '</div>' +
         '<div style="flex:1;min-width:0;">' +
-          '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _t('stats.panel.overall.progress') + '</div>' +
+          '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _t('stats.panel.overall.progress') + '</div>' +
           '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;"><span data-bind="at-insp-achievements-pct">' + percent + '%</span> ' + _t('stats.panel.complete') + ' — ' + earned + ' of ' + totalCount + ' badges earned</div>' +
         '</div>' +
       '</div>' +

@@ -29,7 +29,7 @@
     + '.ls-ring-track{stroke:rgba(255,255,255,.08)}'
     + '.ls-ring-fill{stroke:#06b6d4;stroke-linecap:round;stroke-dasharray:251.2;stroke-dashoffset:251.2;animation:lsRingDraw 1.1s cubic-bezier(.22,1,.36,1) .15s forwards}'
     + '.ls-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}'
-    + '.ls-ring-level{font-family:Outfit,sans-serif;font-size:11px;font-weight:850;color:var(--text-primary,#f8fafc);max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.ls-ring-level{font-family:Sora,sans-serif;font-size:11px;font-weight:850;color:var(--text-primary,#f8fafc);max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.ls-ring-caption{font-size:8px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-top:4px}'
     + '.ls-hero-copy{min-width:0;flex:1}'
     + '.ls-hero-kicker{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:800;letter-spacing:1.1px;text-transform:uppercase}'

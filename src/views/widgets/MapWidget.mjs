@@ -34,19 +34,19 @@ import { WikiService } from '/js/services/WikiService.mjs';
     // Bottom gradient veil so the name chip stays legible over any tile
     + '.dash-map-veil{position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(to top,rgba(7,10,19,0.92),rgba(7,10,19,0));pointer-events:none;z-index:500}'
     // Location chip pinned to the preview's bottom-left
-    + '.dash-map-preview-chip{position:absolute;left:10px;bottom:9px;z-index:600;display:inline-flex;align-items:center;gap:6px;max-width:70%;padding:4px 10px;border-radius:999px;background:rgba(7,10,19,0.72);border:1px solid rgba(255,255,255,0.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:Outfit,sans-serif;font-weight:800;font-size:10.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.dash-map-preview-chip{position:absolute;left:10px;bottom:9px;z-index:600;display:inline-flex;align-items:center;gap:6px;max-width:70%;padding:4px 10px;border-radius:999px;background:rgba(7,10,19,0.72);border:1px solid rgba(255,255,255,0.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:Sora,sans-serif;font-weight:800;font-size:10.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.dash-map-preview-chip .dash-map-chip-dot{width:7px;height:7px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 8px rgba(6,182,212,0.9);flex-shrink:0}'
     // Map pin — glowing cyan dot with soft pulse
-    + '.dash-map-pin{width:22px;height:22px;border-radius:50%;background:var(--accent,#06b6d4);border:3px solid #fff;box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7);display:flex;align-items:center;justify-content:center;font-size:9px;color:#06222b;font-weight:900;font-family:Outfit,sans-serif;animation:dashMapPinPulse 2.2s ease-in-out infinite}'
+    + '.dash-map-pin{width:22px;height:22px;border-radius:50%;background:var(--accent,#06b6d4);border:3px solid #fff;box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7);display:flex;align-items:center;justify-content:center;font-size:9px;color:#06222b;font-weight:900;font-family:Sora,sans-serif;animation:dashMapPinPulse 2.2s ease-in-out infinite}'
     + '@keyframes dashMapPinPulse{0%,100%{box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7)}50%{box-shadow:0 0 0 9px rgba(6,182,212,0.06),0 2px 16px rgba(6,182,212,0.95)}}'
-    + '.dash-map-loc{font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:2px;line-height:1.3}'
+    + '.dash-map-loc{font-family:Sora,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:2px;line-height:1.3}'
     + '.dash-map-coords{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-variant-numeric:tabular-nums}'
     + '.dash-map-summary{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
     + '.dash-map-empty{text-align:center;padding:14px 6px 8px}'
     + '.dash-map-empty-ico{width:52px;height:52px;margin:0 auto 10px;border-radius:16px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.1));border:1px solid rgba(6,182,212,0.3);display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 20px rgba(6,182,212,0.15)}'
-    + '.dash-map-empty-title{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:4px}'
+    + '.dash-map-empty-title{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:4px}'
     + '.dash-map-empty-desc{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin-bottom:12px;max-width:220px;margin-left:auto;margin-right:auto}'
-    + '.dash-map-set-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:linear-gradient(135deg,#06b6d4,#0891b2);color:#f0feff;border:none;padding:9px 16px;border-radius:var(--radius-sm,8px);font-family:Outfit,sans-serif;font-weight:800;font-size:10.5px;cursor:pointer;box-shadow:0 2px 10px rgba(6,182,212,0.3);transition:all 0.18s ease}'
+    + '.dash-map-set-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:linear-gradient(135deg,#06b6d4,#0891b2);color:#f0feff;border:none;padding:9px 16px;border-radius:var(--radius-sm,8px);font-family:Sora,sans-serif;font-weight:800;font-size:10.5px;cursor:pointer;box-shadow:0 2px 10px rgba(6,182,212,0.3);transition:all 0.18s ease}'
     + '.dash-map-set-btn:hover{filter:brightness(1.1);transform:translateY(-1px);box-shadow:0 6px 18px rgba(6,182,212,0.4)}'
     + '.dash-map-set-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.widget-mini-preview .dash-map-preview{display:none}'
@@ -54,7 +54,7 @@ import { WikiService } from '/js/services/WikiService.mjs';
     + '.dash-map-mini{display:flex;align-items:center;gap:10px;padding:6px 2px 4px}'
     + '.dash-map-mini-ico{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.1));border:1px solid rgba(6,182,212,0.3);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;box-shadow:0 4px 14px rgba(6,182,212,0.12)}'
     + '.dash-map-mini-body{flex:1;min-width:0}'
-    + '.dash-map-mini-name{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.dash-map-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.dash-map-mini-coords{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;letter-spacing:0.2px;margin-top:1px}'
     + '@media (prefers-reduced-motion:reduce){.dash-map-pin{animation:none}.dash-map-set-btn,.dash-map-preview{transition:none!important}}';
 

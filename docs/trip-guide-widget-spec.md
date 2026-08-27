@@ -322,7 +322,7 @@ The 5-Pillar readiness model evaluates:
 
 ## 9. Canonical Implementation Rules
 
-- **Design tokens only:** `var(--accent)`, `var(--success)`, `var(--warning)`, `var(--text-*)`, `var(--radius-*)`, Outfit/Inter/JetBrains Mono.
+- **Design tokens only:** `var(--accent)`, `var(--success)`, `var(--warning)`, `var(--text-*)`, `var(--radius-*)`, Sora/Inter/JetBrains Mono.
 - **Shared card contract:** Shell conforms to `.widget`/`--widget-card-bg` system with the shared top-accent line (no custom `::before` override).
 - **No inline `onclick`:** All interactions wired via `addEventListener` after DOM mount.
 - **i18n:** Every user-facing string goes through `window.globalT` / `window.i18nDict` with EN + ES entries (`dashboard.widget.tripDialer.*`, `dashboard.widget.tripDialerFull.*`). Keys live in `js/i18n-dict.mjs` (bridge, flat) and the AT view dict (`src/views/DashboardView.html`, object form).

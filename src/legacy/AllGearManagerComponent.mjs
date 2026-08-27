@@ -971,7 +971,7 @@ export var Component_AllGearManager = {
                   <div id="gcd-img" style="width:72px; height:72px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid var(--border-soft); display:flex; align-items:center; justify-content:center; font-size:32px;">🏕️</div>
                   <div>
                     <div id="gcd-brand" style="font-size:11px; text-transform:uppercase; color:var(--text-mute); font-weight:700;">Zpacks</div>
-                    <div id="gcd-name" style="font-family:'Outfit'; font-weight:850; font-size:18px; color:#fff;">Plex Solo</div>
+                    <div id="gcd-name" style="font-family:'Sora'; font-weight:850; font-size:18px; color:#fff;">Plex Solo</div>
                   </div>
                 </div>
                 <div class="mini-section" style="margin-bottom: 20px;">

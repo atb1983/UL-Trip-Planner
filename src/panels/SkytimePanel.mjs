@@ -264,15 +264,15 @@
       + '<path d="' + sunArea + '" fill="url(#skyElevGrad' + (dayOffset || 0) + ')" />'
       + '<path d="' + sunPath + '" fill="none" stroke="var(--warning, #f59e0b)" stroke-width="2.5" />'
       + '<circle cx="' + (12 / 24 * 360) + '" cy="' + (100 - (_elevationAt(12, riseH, setH, 64) / 90) * 80) + '" r="4.5" fill="var(--sky-sunrise, #fde68a)" stroke="var(--warning, #f59e0b)" stroke-width="1.5" />'
-      + '<text x="' + (riseH / 24 * 360) + '" y="134" fill="var(--sky-noon, #fbbf24)" font-size="7" text-anchor="middle" font-family="\'Outfit\',sans-serif" font-weight="700">' + _esc(sky.sunrise) + '</text>'
-      + '<text x="' + (12 / 24 * 360) + '" y="134" fill="var(--sky-day, #38bdf8)" font-size="7" text-anchor="middle" font-family="\'Outfit\',sans-serif" font-weight="700">' + S.t('panel.sky.noon', 'Noon') + '</text>'
-      + '<text x="' + (setH / 24 * 360) + '" y="134" fill="var(--warning, #f59e0b)" font-size="7" text-anchor="middle" font-family="\'Outfit\',sans-serif" font-weight="700">' + _esc(sky.sunset) + '</text>'
+      + '<text x="' + (riseH / 24 * 360) + '" y="134" fill="var(--sky-noon, #fbbf24)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + _esc(sky.sunrise) + '</text>'
+      + '<text x="' + (12 / 24 * 360) + '" y="134" fill="var(--sky-day, #38bdf8)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + S.t('panel.sky.noon', 'Noon') + '</text>'
+      + '<text x="' + (setH / 24 * 360) + '" y="134" fill="var(--warning, #f59e0b)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + _esc(sky.sunset) + '</text>'
       + '</g>'
       // Moon group — hidden in Day mode via data-sky-type filter
       + '<g data-sky-type="moon">'
       + '<path d="' + moonPath + '" fill="none" stroke="var(--accent-purple, #a78bfa)" stroke-width="1.5" stroke-dasharray="4,3" />'
       + '<circle cx="' + (lunarRiseH / 24 * 360) + '" cy="' + (100 - (_elevationAt(lunarRiseH, lunarRiseH, lunarSetH, lunarPeakElev) / 90) * 80) + '" r="3" fill="var(--sky-moonUp, #e2e8f0)" stroke="var(--accent-purple, #a78bfa)" stroke-width="1" />'
-      + '<text x="' + (lunarRiseH / 24 * 360) + '" y="148" fill="var(--accent-purple, #a78bfa)" font-size="7" text-anchor="middle" font-family="\'Outfit\',sans-serif" font-weight="700">' + S.t('panel.sky.moonrise', 'Moonrise') + '</text>'
+      + '<text x="' + (lunarRiseH / 24 * 360) + '" y="148" fill="var(--accent-purple, #a78bfa)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + S.t('panel.sky.moonrise', 'Moonrise') + '</text>'
       + '</g>'
       + '</svg>';
     return svg;
@@ -786,7 +786,7 @@
     // ── Condensed view ──
     var html = '<div class="sheet-condensed sky-condensed-simple">'
       // Hero banner header (widget-gallery .wg-hero pattern) — gradient
-      // surface, glowing emoji tile, Outfit title.
+      // surface, glowing emoji tile, Sora title.
       + '<div class="sky-condensed-hero panel-hero-tinted panel-hero-tint--amber">'
       + '<div class="sky-condensed-hero-ico" aria-hidden="true">🌅</div>'
       + '<div class="sky-condensed-hero-body">'

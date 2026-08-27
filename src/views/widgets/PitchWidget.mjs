@@ -31,12 +31,12 @@
     + '.pw-score-ring .pw-ring-bg{fill:none;stroke:rgba(255,255,255,0.06);stroke-width:5}'
     + '.pw-score-ring .pw-ring-fg{fill:none;stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset 0.6s ease}'
     + '.pw-score-center{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px}'
-    + '.pw-score-num{font-family:Outfit,sans-serif;font-weight:850;font-size:20px;line-height:1;letter-spacing:-0.3px}'
+    + '.pw-score-num{font-family:Sora,sans-serif;font-weight:850;font-size:20px;line-height:1;letter-spacing:-0.3px}'
     + '.pw-score-label{font-size:7px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;opacity:0.7}'
     + '.pw-info{flex:1;min-width:0}'
     + '.pw-wind-row{display:flex;align-items:center;gap:8px;margin-bottom:4px}'
     + '.pw-wind-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:700}'
-    + '.pw-wind-val{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}'
+    + '.pw-wind-val{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}'
     + '.pw-wind-unit{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600}'
     + '.pw-wind-dir{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600}'
     + '.pw-cond-row{display:flex;gap:6px;flex-wrap:wrap}'
@@ -502,7 +502,7 @@
     // card never claims a real quality grade without live weather.
     var miniPreviewHtml = '<div class="widget-mini-preview" style="gap:10px;">' +
       '<span style="font-size:20px;" aria-hidden="true">🏕️</span>' +
-      '<span data-bind="pw-mini-score" style="font-family:Outfit,sans-serif;font-weight:850;font-size:18px;color:' + scoreColor + ';">' + score + '</span>' +
+      '<span data-bind="pw-mini-score" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:' + scoreColor + ';">' + score + '</span>' +
       '<span data-bind="pw-mini-badge" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;background:' + badgeBg + ';color:' + badgeColor + ';">' + badgeTxt + '</span>' +
       '<span style="margin-left:auto;font-size:12px;color:var(--text-secondary,#94a3b8);">' + _esc(data.windDirName) + '</span>' +
     '</div>';

@@ -33,8 +33,8 @@
   background:radial-gradient(circle,rgba(6,182,212,0.15),transparent 70%);
   z-index:-1;animation:lunarPulse 3s ease-in-out infinite
 }
-.lunar-hero-phase{font-size:18px;font-weight:850;color:#ffffff;font-family:"Outfit",sans-serif;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,0.5)}
-.lunar-hero-illum{font-size:24px;font-weight:850;color:#38bdf8;font-family:"Outfit",sans-serif;margin-top:1px;text-shadow:0 0 10px rgba(56,189,248,0.3)}
+.lunar-hero-phase{font-size:18px;font-weight:850;color:#ffffff;font-family:"Sora",sans-serif;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,0.5)}
+.lunar-hero-illum{font-size:24px;font-weight:850;color:#38bdf8;font-family:"Sora",sans-serif;margin-top:1px;text-shadow:0 0 10px rgba(56,189,248,0.3)}
 .lunar-hero-meta{font-size:11px;color:#cbd5e1;margin-top:4px;line-height:1.4}
 .lunar-hero-hint{font-size:11px;color:var(--success,#10b981);font-weight:700;padding:3px 8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:999px;display:inline-block;flex-shrink:0}
 .lunar-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
@@ -108,7 +108,7 @@
 .lunar-stat-pill-clickable:hover{background:rgba(255,255,255,0.08);border-color:rgba(6,182,212,0.35);transform:translateY(-1px)}
 .lunar-stat-icon{font-size:22px;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.2);flex-shrink:0}
 .lunar-stat-label{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px}
-.lunar-stat-value{font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif;margin-top:1px}
+.lunar-stat-value{font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Sora",sans-serif;margin-top:1px}
 
 /* ═════════════════════════════════════════════════════════════════════
    Filter chips
@@ -152,7 +152,7 @@
 .lunar-dark-sky-card:active{animation:lunarPulseClick 0.4s ease-out}
 .lunar-dark-sky-card::before{content:"";position:absolute;top:-50%;right:-30%;width:120px;height:120px;background:radial-gradient(circle,rgba(6,182,212,0.2),transparent 70%);border-radius:50%;pointer-events:none}
 .lunar-dark-sky-label{font-size:10px;font-weight:800;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}
-.lunar-dark-sky-range{font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif}
+.lunar-dark-sky-range{font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Sora",sans-serif}
 .lunar-dark-sky-desc{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px}
 .lunar-dark-sky-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
 
@@ -161,7 +161,7 @@
    ═════════════════════════════════════════════════════════════════════ */
 .lunar-illum-ring{position:relative;width:56px;height:56px;flex-shrink:0}
 .lunar-illum-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.lunar-illum-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif}
+.lunar-illum-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Sora",sans-serif}
 
 /* ═════════════════════════════════════════════════════════════════════
    Stars decoration
@@ -213,9 +213,9 @@
 .lunar-table td{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.03);vertical-align:middle}
 .lunar-table tr:hover{background:rgba(6,182,212,0.04)}
 .lunar-table .lunar-td-icon{font-size:16px;width:40px;text-align:center}
-.lunar-table .lunar-td-date{font-weight:700;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;font-size:12px}
+.lunar-table .lunar-td-date{font-weight:700;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;font-size:12px}
 .lunar-table .lunar-td-phase{color:var(--text-secondary,#94a3b8)}
-.lunar-table .lunar-td-illum{color:var(--accent,#06b6d4);font-weight:750;font-family:'Outfit',sans-serif}
+.lunar-table .lunar-td-illum{color:var(--accent,#06b6d4);font-weight:750;font-family:'Sora',sans-serif}
 .lunar-table .lunar-td-vis{color:var(--text-secondary,#94a3b8);font-weight:600}
 .lunar-table .lunar-td-vis-ideal{color:var(--success,#10b981)}
 .lunar-table .lunar-td-action{text-align:right;width:100px}
@@ -249,13 +249,13 @@
   content:"";position:absolute;inset:-4px;border-radius:12px;
   background:radial-gradient(circle,rgba(6,182,212,0.1),transparent 70%);z-index:-1;animation:lunarPulse 3s ease-in-out infinite
 }
-.lunar-detail-phase{font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif;line-height:1.2}
-.lunar-detail-illum{font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:"Outfit",sans-serif;margin-top:1px}
+.lunar-detail-phase{font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Sora",sans-serif;line-height:1.2}
+.lunar-detail-illum{font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:"Sora",sans-serif;margin-top:1px}
 .lunar-detail-meta{font-size:10.5px;color:var(--text-secondary,#94a3b8);margin-top:4px;line-height:1.4}
 .lunar-detail-hint{font-size:10.5px;color:var(--success,#10b981);font-weight:700;margin-top:5px;padding:3px 8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:999px;display:inline-block}
 .lunar-detail-ring{position:relative;width:48px;height:48px;flex-shrink:0}
 .lunar-detail-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.lunar-detail-ring-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif}
+.lunar-detail-ring-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Sora",sans-serif}
 .lunar-detail-body{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-top:4px}
 .lunar-detail-body p{margin:0}
 .lunar-detail-body strong{color:var(--text-primary,#f8fafc)}
@@ -356,7 +356,7 @@
   padding: 0 16px;
   font-size: 11px;
   font-weight: 850;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   color: var(--accent, #06b6d4);
   text-transform: uppercase;
   letter-spacing: 0.8px;

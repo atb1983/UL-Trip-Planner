@@ -662,7 +662,7 @@
 }
 
 .gc-sum-v {
-  font-family: 'Sora', 'Outfit', sans-serif;
+  font-family: 'Sora', 'Sora', sans-serif;
   font-weight: 850;
   font-size: var(--widget-font-lg);
   color: var(--text-primary);
@@ -709,7 +709,7 @@
 
 .gc-empty-state h3,
 .sheet-empty-state h3 {
-  font-family: 'Sora', 'Outfit', sans-serif;
+  font-family: 'Sora', 'Sora', sans-serif;
   font-weight: 850;
   font-size: var(--widget-font-lg);
   color: var(--text-primary);
