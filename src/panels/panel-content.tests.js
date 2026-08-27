@@ -8192,7 +8192,11 @@ async function runTests() {
     ['pv.wind', 'pv.rain', 'pv.uv', 'pv.humidity', 'pv.sunrise', 'pv.sunset',
       'pv.distance', 'pv.totalDistance', 'pv.elevation', 'pv.elevationGain', 'pv.trips',
       'pv.days', 'pv.gear', 'pv.featured', 'pv.createPlan', 'pv.curatedSub',
-      'pv.nextAdventure', 'pv.inspirationSub', 'pv.baseWeight', 'pv.goingUltralight', 'pv.savings', 'pv.daysAgo'].forEach((k) => {
+      'pv.nextAdventure', 'pv.inspirationSub', 'pv.baseWeight', 'pv.goingUltralight', 'pv.savings', 'pv.daysAgo',
+      'pv.active', 'pv.hidden', 'pv.realWidget', 'pv.preview', 'pv.hintMini',
+      'pv.hintExpanded', 'pv.hintFull', 'pv.fullFailed', 'pv.fullUnavailable',
+      'size.groupLabel', 'size.compact', 'size.expanded', 'size.full',
+      'fullToggle', 'noFull'].forEach((k) => {
       t.assert(dict.includes("'widget.gallery." + k + "'"), 'dict has widget.gallery.' + k);
     });
     // No raw English label leaks in the preview renderers' stat rows.
