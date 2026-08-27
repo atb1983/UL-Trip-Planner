@@ -35,7 +35,7 @@
       h +
       '<div class="widget-mini-preview" style="gap:10px;">' +
         '<span style="font-size:22px;" aria-hidden="true">🛡️</span>' +
-        '<span data-bind="ov-scorecard-num" style="font-family:Outfit,sans-serif;font-weight:850;font-size:18px;color:var(--text-primary,#f8fafc);">--</span>' +
+        '<span data-bind="ov-scorecard-num" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:var(--text-primary,#f8fafc);">--</span>' +
         // User request: the mini version showed the demo badge TWICE — the
         // canonical badge lives in the header (#ov-scorecard-badge); the
         // cyan duplicate in the mini preview is removed.

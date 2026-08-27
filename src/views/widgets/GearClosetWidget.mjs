@@ -115,7 +115,7 @@
     var miniHtml = '<div class="widget-mini-preview" style="gap:8px;">' +
       '<span style="font-size:15px;" aria-hidden="true">🎒</span>' +
       '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">' + countText + '</span>' +
-      '<span style="margin-left:auto;font-size:11px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + (count > 0 ? fmtWeight(stats.total) : '') + '</span>' +
+      '<span style="margin-left:auto;font-size:11px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Sora\',sans-serif;">' + (count > 0 ? fmtWeight(stats.total) : '') + '</span>' +
     '</div>';
 
     var body = miniHtml;

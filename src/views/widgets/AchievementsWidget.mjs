@@ -148,20 +148,20 @@
             '<span style="font-size:12px;">🔜</span>' +
             '<span style="font-size:9px;font-weight:700;color:var(--warning,#fbbf24);text-transform:uppercase;letter-spacing:0.6px;">' + _t('stats.panel.next.achievement') + '</span>' +
           '</div>' +
-          '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(nearest.badge.name || nearest.badge.id) + '</div>' +
+          '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(nearest.badge.name || nearest.badge.id) + '</div>' +
           '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin:1px 0 6px;">' + _esc(label) + '</div>' +
           '<div style="display:flex;align-items:center;gap:8px;">' +
             '<div style="flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;">' +
               '<div style="height:100%;width:' + pct + '%;border-radius:99px;background:linear-gradient(90deg,var(--warning,#f59e0b),#fbbf24);transition:width 0.4s ease;"></div>' +
             '</div>' +
-            '<span style="font-size:10px;font-weight:800;color:var(--warning,#fbbf24);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + pct + '%</span>' +
+            '<span style="font-size:10px;font-weight:800;color:var(--warning,#fbbf24);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;">' + pct + '%</span>' +
           '</div>' +
         '</div>';
     } else if (stats.tripsCount === 0 && earnedCount === 0) {
       nearestHtml =
         '<div style="text-align:center;padding:8px 0 10px;">' +
           '<div style="font-size:28px;margin-bottom:6px;opacity:0.6;">🌍</div>' +
-          '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">' + _t('stats.panel.no.achievements') + '</div>' +
+          '<div style="font-family:\'Sora\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">' + _t('stats.panel.no.achievements') + '</div>' +
           '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;">' + _t('stats.panel.log.first') + '</div>' +
         '</div>';
     }
@@ -173,13 +173,13 @@
           'background:conic-gradient(var(--warning,#f59e0b) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);' +
           'display:flex;align-items:center;justify-content:center;">' +
           '<div style="width:36px;height:36px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,0.75));display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.04);">' +
-            '<span style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>' +
+            '<span style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>' +
           '</div>' +
         '</div>' +
         '<div style="flex:1;min-width:0;">' +
           '<div style="display:flex;align-items:center;gap:6px;">' +
             '<span style="font-size:12px;">🏆</span>' +
-            '<span style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(tier) + ' Tier</span>' +
+            '<span style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(tier) + ' Tier</span>' +
           '</div>' +
           '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + earnedCount + ' of ' + totalCount + ' ' + _t('stats.panel.badges.earned') + '</div>' +
         '</div>' +
@@ -213,7 +213,7 @@
       '<div class="widget-mini-preview">' +
         '<span style="font-size:14px;" aria-hidden="true">🏆</span>' +
         '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">' + earnedCount + ' / ' + totalCount + ' badges</span>' +
-        '<span style="margin-left:auto;font-size:12px;font-weight:800;color:var(--warning,#fbbf24);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>' +
+        '<span style="margin-left:auto;font-size:12px;font-weight:800;color:var(--warning,#fbbf24);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>' +
       '</div>';
 
     var bodyHtml =
@@ -245,11 +245,11 @@
     + '.aw-ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,.88));border:1px solid rgba(255,255,255,.06);}'
     + '.aw-ring::after{content:"";position:absolute;inset:3px;border-radius:50%;border:1px solid rgba(251,191,36,.18);}'
     + '.aw-ring-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;line-height:1;}'
-    + '.aw-ring-percent{font-family:Outfit,sans-serif;font-size:19px;font-weight:900;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;}'
+    + '.aw-ring-percent{font-family:Sora,sans-serif;font-size:19px;font-weight:900;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;}'
     + '.aw-ring-fraction{margin-top:5px;font-size:8px;font-weight:800;color:var(--text-tertiary,#64748b);letter-spacing:.4px;}'
     + '.aw-hero-copy{min-width:0;}'
     + '.aw-kicker{font-size:8px;font-weight:850;color:var(--warning,#fbbf24);letter-spacing:1px;text-transform:uppercase;}'
-    + '.aw-tier{margin-top:4px;font-family:Outfit,sans-serif;font-size:17px;font-weight:850;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+    + '.aw-tier{margin-top:4px;font-family:Sora,sans-serif;font-size:17px;font-weight:850;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
     + '.aw-sub{margin-top:3px;font-size:10px;line-height:1.35;color:var(--text-secondary,#94a3b8);}'
     + '.aw-next{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 9px;border:1px solid rgba(245,158,11,.2);border-radius:10px;background:linear-gradient(135deg,rgba(245,158,11,.1),rgba(255,255,255,.025));}'
     + '.aw-next-icon{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:rgba(245,158,11,.14);font-size:17px;}'
@@ -258,7 +258,7 @@
     + '.aw-next-name{margin-top:2px;font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
     + '.aw-next-track{height:5px;margin-top:5px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;}'
     + '.aw-next-fill{height:100%;width:var(--aw-next-progress,0%);border-radius:inherit;background:linear-gradient(90deg,var(--warning,#f59e0b),#fbbf24);transform-origin:left;animation:awFillIn .9s cubic-bezier(.22,1,.36,1) .2s both;}'
-    + '.aw-next-pct{font-family:Outfit,sans-serif;font-size:11px;font-weight:900;color:var(--warning,#fbbf24);font-variant-numeric:tabular-nums;}'
+    + '.aw-next-pct{font-family:Sora,sans-serif;font-size:11px;font-weight:900;color:var(--warning,#fbbf24);font-variant-numeric:tabular-nums;}'
     + '.aw-next--empty{grid-template-columns:30px minmax(0,1fr);border-color:rgba(6,182,212,.18);background:rgba(6,182,212,.05);}'
     + '.aw-next--empty .aw-next-label{color:var(--accent,#06b6d4);}'
     + '@keyframes awRingIn{from{opacity:0;transform:scale(.72) rotate(-35deg)}to{opacity:1;transform:scale(1) rotate(0)}}'

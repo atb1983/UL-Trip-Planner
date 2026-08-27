@@ -120,7 +120,7 @@ assert(mjsBlocks[0].includes('.mjs-rule'), 'extractStyleBlocks preserves .mjs ru
 console.log('--- Declaration normalization ---');
 
 assert(normDecl('color: red') === 'color:red', 'normDecl normalizes color');
-assert(normDecl('font-family: \'Outfit\'') === 'font-family:outfit', 'normDecl strips quotes');
+assert(normDecl('font-family: \'Sora\'') === 'font-family:sora', 'normDecl strips quotes');
 assert(normDecl('font-size: 0.30').includes('font-size:'), 'normDecl handles zero decimals');
 
 // ---------------------------------------------------------------------------

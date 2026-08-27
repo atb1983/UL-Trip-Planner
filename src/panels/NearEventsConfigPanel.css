@@ -5,5 +5,5 @@
 .necfg-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 12px; }
 .necfg-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 8px; }
 .necfg-body { flex: 1; min-width: 0; }
-.necfg-title { font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+.necfg-title { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .necfg-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin-top: 2px; }

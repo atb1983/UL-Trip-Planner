@@ -56,7 +56,7 @@
 .sky-nav-bar-btn--right{margin-left:0;margin-right:0}
 .sky-nav-bar-btn:disabled{opacity:0.35;cursor:default;background:rgba(255,255,255,0.02);border-color:transparent}
 .sky-nav-bar-btn:disabled:hover{background:rgba(255,255,255,0.02);color:var(--text-secondary,#94a3b8);border-color:transparent}
-.sky-nav-bar-label{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;white-space:nowrap;flex-shrink:1;text-align:center}
+.sky-nav-bar-label{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;white-space:nowrap;flex-shrink:1;text-align:center}
 
 /* ═══════════════════════════════════════════════════════════════════
    PHASE BAR
@@ -77,7 +77,7 @@
    STAT PILLS
    ═══════════════════════════════════════════════════════════════════ */
 .sky-stat{flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:6px;text-align:center;min-width:0}
-.sky-stat .v{font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sky-stat .v{font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sky-stat .l{font-size:8px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;margin-top:1px}
 .sky-stat .v--sunrise{color:#fbbf24}
 .sky-stat .v--sunset{color:#f59e0b}
@@ -109,7 +109,7 @@
 .sky-event-body{min-width:0}
 .sky-event-name{font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sky-event-sub{font-size:9px;color:var(--text-secondary,#94a3b8);margin-top:1px}
-.sky-event-time{font-size:11px;font-weight:800;font-family:'Outfit',sans-serif;flex-shrink:0}
+.sky-event-time{font-size:11px;font-weight:800;font-family:'Sora',sans-serif;flex-shrink:0}
 
 /* ═══════════════════════════════════════════════════════════════════
    CONDENSED VIEW
@@ -132,7 +132,7 @@
   box-shadow:0 4px 14px rgba(245,158,11,0.25);position:relative
 }
 .sky-condensed-hero-body{min-width:0}
-.sky-condensed-hero-title{font-family:'Outfit',sans-serif;font-weight:850;font-size:19px;line-height:1.15;color:#fff;letter-spacing:-0.01em;text-shadow:0 2px 10px rgba(0,0,0,0.4)}
+.sky-condensed-hero-title{font-family:'Sora',sans-serif;font-weight:850;font-size:19px;line-height:1.15;color:#fff;letter-spacing:-0.01em;text-shadow:0 2px 10px rgba(0,0,0,0.4)}
 .sky-condensed-hero-sub{font-size:11.5px;color:rgba(255,255,255,0.85);margin-top:3px;line-height:1.4}
 
 /* ── Section labels ──────────────────────────────────────────────── */
@@ -160,7 +160,7 @@
 
 /* ── Daylight summary line — duration + golden-hour chips ── */
 .sky-condensed-daylight{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:8px;font-weight:600;text-align:center;letter-spacing:0.2px}
-.sky-condensed-daylight b{color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;font-weight:800;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.sky-condensed-daylight b{color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;font-weight:800;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:6px;padding:1px 7px;white-space:nowrap}
 
 /* ═══════════════════════════════════════════════════════════════════
    HERO CARD
@@ -181,20 +181,20 @@
   background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);
   animation:skyPulse 3s ease-in-out infinite;position:relative;flex-shrink:0
 }
-.sky-hero-title{font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;line-height:1.2;margin-bottom:6px}
+.sky-hero-title{font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;line-height:1.2;margin-bottom:6px}
 .sky-hero-day-label{font-size:12px;font-weight:600;color:var(--text-secondary,#94a3b8);font-family:'Inter',sans-serif;margin-left:6px}
 .sky-hero-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:4px}
-.sky-hero-stats strong{color:var(--accent,#06b6d4);font-weight:800;font-family:'Outfit',sans-serif}
+.sky-hero-stats strong{color:var(--accent,#06b6d4);font-weight:800;font-family:'Sora',sans-serif}
 .sky-hero-stat-sep{color:var(--text-tertiary,#64748b);font-size:10px}
 .sky-hero-moon{font-size:12px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:3px;flex-wrap:wrap}
 .sky-hm-emoji{font-size:14px;line-height:1}
-.sky-hm-name{font-weight:700;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;font-size:11px;white-space:nowrap}
+.sky-hm-name{font-weight:700;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;font-size:11px;white-space:nowrap}
 .sky-hm-sep{color:var(--text-tertiary,#64748b);font-size:9px}
 .sky-hm-icon{font-size:9px;line-height:1}
-.sky-hm-time{font-weight:700;color:var(--accent,#06b6d4);font-size:11px;font-family:'Outfit',sans-serif}
+.sky-hm-time{font-weight:700;color:var(--accent,#06b6d4);font-size:11px;font-family:'Sora',sans-serif}
 .sky-hero-ring{position:relative;width:48px;height:48px;flex-shrink:0}
 .sky-hero-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.sky-hero-ring-val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--accent,#06b6d4);font-family:'Outfit',sans-serif}
+.sky-hero-ring-val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--accent,#06b6d4);font-family:'Sora',sans-serif}
 
 /* ═══════════════════════════════════════════════════════════════════
    DETAIL SUBPANEL
@@ -202,7 +202,7 @@
 .sky-detail-root{padding:20px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);background:linear-gradient(180deg,rgba(6,182,212,0.035),transparent 180px)}
 .sky-detail-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
 .sky-detail-ico{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3)}
-.sky-detail-title{font-family:'Outfit',sans-serif;font-size:20px;line-height:1.15;font-weight:800;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px}
+.sky-detail-title{font-family:'Sora',sans-serif;font-size:20px;line-height:1.15;font-weight:800;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px}
 .sky-detail-time{font-size:12px;color:var(--warning,#f59e0b);font-weight:700;margin-top:4px}
 .sky-detail-section-label{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:10px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:1px}
 .sky-detail-section-label::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--accent,#06b6d4)}
@@ -212,7 +212,7 @@
 .sky-detail-metric:hover{transform:translateY(-1px);background:rgba(255,255,255,0.06);border-color:rgba(6,182,212,0.25)}
 .sky-detail-metric-icon{grid-row:1 / span 2;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;font-size:17px;background:rgba(245,158,11,0.12)}
 .sky-detail-metric-moon .sky-detail-metric-icon{background:rgba(167,139,250,0.14)}
-.sky-detail-metric-value{font-family:'Outfit',sans-serif;font-size:16px;line-height:1;font-weight:800;color:var(--text-primary,#f8fafc)}
+.sky-detail-metric-value{font-family:'Sora',sans-serif;font-size:16px;line-height:1;font-weight:800;color:var(--text-primary,#f8fafc)}
 .sky-detail-metric-sun .sky-detail-metric-value{color:var(--warning,#f59e0b)}
 .sky-detail-metric-moon .sky-detail-metric-value{color:var(--accent-purple,#a78bfa)}
 .sky-detail-metric-label{font-size:9px;line-height:1.2;color:var(--text-tertiary,#64748b);white-space:nowrap}
@@ -284,10 +284,10 @@
 /* ═══════════════════════════════════════════════════════════════════
    RING VALUE — moon % + stargazing quality (merged)
    ═══════════════════════════════════════════════════════════════════ */
-.sky-rv-pct{font-size:10px;font-weight:800;color:var(--accent,#06b6d4);font-family:'Outfit',sans-serif;line-height:1.1}
+.sky-rv-pct{font-size:10px;font-weight:800;color:var(--accent,#06b6d4);font-family:'Sora',sans-serif;line-height:1.1}
 .sky-rv-sq{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:1px}
 .sky-rv-dot{width:4px;height:4px;border-radius:50%;display:inline-block;flex-shrink:0}
-.sky-rv-label{font-size:6px;font-weight:700;font-family:'Outfit',sans-serif;white-space:nowrap;line-height:1}
+.sky-rv-label{font-size:6px;font-weight:700;font-family:'Sora',sans-serif;white-space:nowrap;line-height:1}
 
 /* ═══════════════════════════════════════════════════════════════════
    HOURLY CARDS — 24-card scrollable timeline
@@ -303,7 +303,7 @@
 
 /* Day summary strip under the hourly cards */
 .sky-cards-summary{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-top:4px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;font-size:11px;color:var(--text-secondary,#94a3b8)}
-.sky-cards-summary b{color:var(--accent,#06b6d4);font-family:'Outfit',sans-serif;font-weight:800;margin-left:2px}
+.sky-cards-summary b{color:var(--accent,#06b6d4);font-family:'Sora',sans-serif;font-weight:800;margin-left:2px}
 .sky-cs-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .sky-cs-ico{font-size:12px;line-height:1}
 .sky-cs-sep{opacity:0.4}
@@ -329,7 +329,7 @@
 .sky-hr-now::after{
   content:'NOW';
   position:absolute;top:4px;right:4px;
-  font-size:7px;font-weight:800;font-family:'Outfit',sans-serif;
+  font-size:7px;font-weight:800;font-family:'Sora',sans-serif;
   color:var(--accent,#06b6d4);
   background:rgba(6,182,212,0.15);
   border:1px solid rgba(6,182,212,0.35);
@@ -390,7 +390,7 @@
 .sky-tbl-period-dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex-shrink:0}
 .sky-tbl-period-label{font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap}
 .sky-tbl-td-elev{text-align:center;vertical-align:middle}
-.sky-tbl-elev-val{font-weight:700;font-size:11px;font-family:'Outfit',sans-serif}
+.sky-tbl-elev-val{font-weight:700;font-size:11px;font-family:'Sora',sans-serif}
 .sky-tbl-elev-up{color:var(--warning,#f59e0b)}
 .sky-tbl-evel-down{color:var(--text-tertiary,#64748b)}
 .sky-tbl-td-bar{vertical-align:middle}
@@ -419,13 +419,13 @@
 @keyframes skyTooltipIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 .sky-ht-header{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.06)}
 .sky-ht-icon{font-size:18px;line-height:1;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);flex-shrink:0}
-.sky-ht-time{font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif}
-.sky-ht-period{font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;margin-left:auto;white-space:nowrap;font-family:'Outfit',sans-serif}
+.sky-ht-time{font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif}
+.sky-ht-period{font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;margin-left:auto;white-space:nowrap;font-family:'Sora',sans-serif}
 .sky-ht-body{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
 .sky-ht-stat{font-size:11px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:4px}
 .sky-ht-ico{font-size:12px;line-height:1}
-.sky-ht-sun strong{color:var(--warning,#f59e0b);font-family:'Outfit',sans-serif}
-.sky-ht-moon strong{color:#a78bfa;font-family:'Outfit',sans-serif}
+.sky-ht-sun strong{color:var(--warning,#f59e0b);font-family:'Sora',sans-serif}
+.sky-ht-moon strong{color:#a78bfa;font-family:'Sora',sans-serif}
 .sky-ht-footer{font-size:10px;color:var(--text-tertiary,#64748b);padding-top:6px;border-top:1px solid rgba(255,255,255,0.04);font-style:italic}
 
 @media (max-width: 767px){

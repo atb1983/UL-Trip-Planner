@@ -26,11 +26,11 @@
       }) +
       '<div class="widget-mini-preview" style="gap:10px;">' +
         '<span style="font-size:20px;" aria-hidden="true">⚠️</span>' +
-        '<span data-bind="ov-insight-high" style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:#ef4444;">--</span>' +
+        '<span data-bind="ov-insight-high" style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:#ef4444;">--</span>' +
         '<span style="color:var(--text-tertiary,#64748b);">·</span>' +
-        '<span data-bind="ov-insight-med" style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:#f59e0b;">--</span>' +
+        '<span data-bind="ov-insight-med" style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:#f59e0b;">--</span>' +
         '<span style="color:var(--text-tertiary,#64748b);">·</span>' +
-        '<span data-bind="ov-insight-low" style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:#10b981;">--</span>' +
+        '<span data-bind="ov-insight-low" style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:#10b981;">--</span>' +
         '<span data-bind="ov-insight-sub" style="margin-left:auto;font-size:10px;color:var(--text-secondary,#94a3b8);">--</span>' +
       '</div>' +
       '<div class="ov-insight-summary" id="ov-insight-summary">' +

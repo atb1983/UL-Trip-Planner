@@ -20,11 +20,11 @@
 
   var FULL_CSS = ''
     + '.at-insp-elev-hero{margin-bottom:10px}'
-    + '.at-insp-elev-route{font-family:Outfit,sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.at-insp-elev-route{font-family:Sora,sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.at-insp-elev-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}'
     + '.at-insp-elev-tile{background:linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:11px;padding:9px 6px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,0.05)}'
     + '.at-insp-elev-tile span{display:block;font-size:8px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:3px}'
-    + '.at-insp-elev-tile strong{display:block;font-family:Outfit,sans-serif;font-size:14px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1}'
+    + '.at-insp-elev-tile strong{display:block;font-family:Sora,sans-serif;font-size:14px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1}'
     + '.at-insp-elev-tile--gain strong{color:var(--accent,#06b6d4)}'
     + '.at-insp-elev-tile--loss strong{color:var(--warning,#f59e0b)}'
     + '.at-insp-elev-tile--high strong{color:var(--accent-purple,#a78bfa)}'
@@ -37,7 +37,7 @@
     // Sparkline rules are scoped under .at-insp-elev-chart so this injected
     // <style> can never bleed onto the dashboard mini widget's identical
     // class names (each widget ships its own style block).
-    + '.at-insp-elev-chart .ep-spark-peak-label{font-family:Outfit,sans-serif;font-size:9px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
+    + '.at-insp-elev-chart .ep-spark-peak-label{font-family:Sora,sans-serif;font-size:9px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
     + '.at-insp-elev-chart .ep-spark-area{opacity:0;animation:epSparkFade 0.5s ease 0.25s forwards}'
     + '.at-insp-elev-chart .ep-spark-line{stroke-dasharray:1200;stroke-dashoffset:1200;animation:epSparkDraw 0.9s cubic-bezier(0.16,1,0.3,1) 0.1s forwards}'
     + '@keyframes epSparkDraw{to{stroke-dashoffset:0}}'

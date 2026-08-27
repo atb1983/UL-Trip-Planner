@@ -2,7 +2,7 @@
  * WidgetPanel — P5.4 / P.1+ PR-N — inspector-slot adapter for Widget Gallery.
  * ===========================================================================
  * Visual pass following Widget Panel & UIKit design tokens:
- *   - Outfit headings (font-weight: 800) & Inter body text
+ *   - Sora headings (font-weight: 800) & Inter body text
  *   - Glassmorphic widget cards with category gradient avatars
  *   - Mini stats: Active Widgets, Available Catalogue
  *   - Subpanel Inspector Overlay on Card Click (globalRightInspector.openSubPanel)

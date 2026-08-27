@@ -152,7 +152,7 @@ Mockup `dashboard_mockup.html:82–166` (`hero` / `hero-card`):
   var(--accent-blue) 100%);` — `.dashboard-hero-card::before` currently uses
   `var(--palette-success)` etc. (line 63–65); keep visual, prefer the canonical
   `--success`/`--accent`/`--accent-blue` names.
-- `h1` → `'Outfit', 850 weight, 26px, letter-spacing:-0.3px` (lines 72–79).
+- `h1` → `'Sora', 850 weight, 26px, letter-spacing:-0.3px` (lines 72–79).
 - Greeting time-of-day classes: `dashboard-greeting-morning` / `-afternoon` /
   `-evening` (resolved by `resolveTimeOfDay()` lines 360–369) — keep the three
   palettes.
@@ -163,7 +163,7 @@ Mockup `dashboard_mockup.html:82–166` (`hero` / `hero-card`):
   color:var(--text-secondary); border:1px solid var(--border);`.
 - `.chip.ok` → `background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.25);
   color:var(--success);` + `.dot` with glow `box-shadow:0 0 6px rgba(16,185,129,.6)`.
-- `.chip .num` → `color:var(--accent); font-family:'Outfit'; font-weight:850;
+- `.chip .num` → `color:var(--accent); font-family:'Sora'; font-weight:850;
   font-size:11px;` (the total-km number).
 - The `.mjs` `HERO_TEMPLATE` (lines 70–82) already emits `.dashboard-chip.ok` /
   `.dashboard-chip` with a `.dot` and `[data-bind="total-km"]`. **Gap alert:**

@@ -123,7 +123,7 @@
   font-size: 13px;
   font-weight: 800;
   color: var(--td-text-primary, #f8fafc);
-  font-family: 'Outfit', 'Sora', sans-serif;
+  font-family: 'Sora', 'Sora', sans-serif;
 }
 
 .tdp-nav-btn {
@@ -779,7 +779,7 @@
 }
 
 .tdist-value {
-  font-family: 'Outfit', 'Inter', sans-serif;
+  font-family: 'Sora', 'Inter', sans-serif;
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.5px;
@@ -1032,7 +1032,7 @@
 }
 
 .twt-value {
-  font-family: 'Outfit', 'Inter', sans-serif;
+  font-family: 'Sora', 'Inter', sans-serif;
   font-size: 34px;
   font-weight: 800;
   letter-spacing: -1px;

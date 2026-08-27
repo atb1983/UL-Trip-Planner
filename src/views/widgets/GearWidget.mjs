@@ -30,7 +30,7 @@
           '<span class="gv"><b><span id="ov-gear-packed" data-bind="ov-gear-packed">--</span>/<span id="ov-gear-total" data-bind="ov-gear-total">--</span></b><span class="gu">packed</span></span>' +
         '</div>' +
         '<div class="ov-gear-info">' +
-          '<div class="ov-gear-weight" style="font-family:\'Outfit\';font-weight:850;font-size:18px;color:var(--text-primary);"><span id="ov-gear-weight" data-bind="ov-gear-weight">--</span><span class="u" style="font-size:11px;color:var(--text-tertiary);"> kg</span></div>' +
+          '<div class="ov-gear-weight" style="font-family:\'Sora\';font-weight:850;font-size:18px;color:var(--text-primary);"><span id="ov-gear-weight" data-bind="ov-gear-weight">--</span><span class="u" style="font-size:11px;color:var(--text-tertiary);"> kg</span></div>' +
           '<div class="ov-progress" style="margin-top:8px;"><div class="fill warning" id="ov-gear-fill" style="width:0%;"></div></div>' +
           '<div class="ov-progress-cap" id="ov-gear-cap" data-bind="ov-gear-cap">--</div>' +
         '</div>' +

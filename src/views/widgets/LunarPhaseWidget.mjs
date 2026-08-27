@@ -26,9 +26,9 @@
     + '.lunar-hero-card{display:flex;align-items:center;gap:14px;padding:12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(59,130,246,0.14),rgba(167,139,250,0.09) 55%,rgba(6,182,212,0.06)),rgba(7,10,19,0.42);border:1px solid rgba(167,139,250,0.24);box-shadow:inset 0 1px 0 rgba(255,255,255,0.07),0 8px 20px rgba(0,0,0,0.16)}'
     + '.lunar-hero-content{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}'
     + '.lunar-eyebrow{font-size:8px;font-weight:850;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent-purple,#a78bfa)}'
-    + '.lunar-phase-name{font-family:Outfit,sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);line-height:1.15;margin:0}'
+    + '.lunar-phase-name{font-family:Sora,sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);line-height:1.15;margin:0}'
     + '.lunar-illum-copy{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:700;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px}'
-    + '.lunar-illum-copy strong{font-family:Outfit,sans-serif;font-size:17px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums;line-height:1}'
+    + '.lunar-illum-copy strong{font-family:Sora,sans-serif;font-size:17px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums;line-height:1}'
     + '.lunar-illum-bar{flex-basis:100%;position:relative;display:block;width:100%;height:6px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.05);overflow:hidden}'
     + '.lunar-illum-bar-fill{position:absolute;top:0;left:0;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent-blue,#3b82f6) 0%,var(--accent-purple,#a78bfa) 50%,var(--accent,#06b6d4) 100%);box-shadow:0 0 10px rgba(6,182,212,0.4)}'
     + '.lunar-stargazing{display:flex;align-items:center;gap:5px;font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700}'
@@ -38,8 +38,8 @@
     + '.lunar-next{font-size:9px;color:var(--text-primary,#f8fafc);font-weight:800;line-height:1.25}'
     + '.lunar-phase-widget .widget-mini-preview{gap:10px}'
     + '.lunar-mini-emoji{font-size:22px;line-height:1}'
-    + '.lunar-mini-phase{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc)}'
-    + '.lunar-mini-illum{margin-left:auto;font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums}'
+    + '.lunar-mini-phase{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc)}'
+    + '.lunar-mini-illum{margin-left:auto;font-family:Sora,sans-serif;font-weight:800;font-size:14px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums}'
     + '.lunar-emoji-wrap{position:relative;display:flex;align-items:center;justify-content:center;width:84px;height:84px;flex-shrink:0;border-radius:50%;overflow:visible}'
     // Starfield canvas — animated pseudo-elements + multi-layered box-shadows
     + '.lunar-emoji-wrap::before' + String.fromCharCode(123) + 'content:' + String.fromCharCode(39,39) + ';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at center,rgba(10,20,40,0.92) 0%,rgba(5,10,25,0.98) 100%)}'
@@ -50,7 +50,7 @@
     // so JS only needs to set stroke-dashoffset = (100 - illum).
     + '.lunar-orb-ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible}'
     + '.lunar-orb-pct{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;justify-content:center;padding:3px 8px;border-radius:99px;border:1px solid rgba(167,139,250,0.45);background:rgba(7,10,19,0.78);backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(0,0,0,0.35)}'
-    + '.lunar-orb-pct strong{font-family:Outfit,sans-serif;font-weight:850;font-size:11px;color:rgba(255,255,255,0.96);font-variant-numeric:tabular-nums;letter-spacing:.3px}'
+    + '.lunar-orb-pct strong{font-family:Sora,sans-serif;font-weight:850;font-size:11px;color:rgba(255,255,255,0.96);font-variant-numeric:tabular-nums;letter-spacing:.3px}'
     + '.lunar-emoji-wrap .lunar-stars::before' + String.fromCharCode(123) + 'content:' + String.fromCharCode(39,39) + ';position:absolute;inset:-10px;background:transparent;box-shadow:'
       + '8px 12px 0 0 rgba(255,255,255,0.5),'
       + '52px 18px 0 0 rgba(255,255,255,0.3),'
@@ -82,7 +82,7 @@
     + '@keyframes lunar-stars-drift{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}'
     + '@keyframes lunar-glow-pulse{0%,100%{filter:drop-shadow(0 0 8px rgba(167,139,250,0.4)) drop-shadow(0 0 2px rgba(255,255,255,0.6))}50%{filter:drop-shadow(0 0 14px rgba(167,139,250,0.55)) drop-shadow(0 0 4px rgba(255,255,255,0.8))}}'
     // Phase name + next transition
-    + '.lunar-phase-name{font-family:Outfit,sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);line-height:1.15;margin:0}'
+    + '.lunar-phase-name{font-family:Sora,sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);line-height:1.15;margin:0}'
     + '.lunar-next{font-size:9px;color:var(--text-primary,#f8fafc);font-weight:800;line-height:1.25}'
     // Empty state
     + '.lunar-empty-emoji{font-size:48px;margin:8px 0 4px;opacity:0.4}'

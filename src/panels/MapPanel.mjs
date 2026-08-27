@@ -2123,14 +2123,14 @@
       var kx = padX + (km / totalDist) * (W - padX * 2);
       if (kx > W - padX) break;
       kmMarkers += '<line x1="' + kx.toFixed(1) + '" y1="' + padY + '" x2="' + kx.toFixed(1) + '" y2="' + (H - padY + 4) + '" stroke="rgba(255,255,255,0.06)" stroke-width="0.5"/>';
-      kmMarkers += '<text x="' + kx.toFixed(0) + '" y="' + (H - 2) + '" fill="var(--text-tertiary, #64748b)" font-size="8" font-weight="700" text-anchor="middle" font-family="Outfit,sans-serif">' + km + '</text>';
+      kmMarkers += '<text x="' + kx.toFixed(0) + '" y="' + (H - 2) + '" fill="var(--text-tertiary, #64748b)" font-size="8" font-weight="700" text-anchor="middle" font-family="Sora,sans-serif">' + km + '</text>';
     }
     // ── Waypoint dots on the chart ──
     var wpDots = '';
     for (var w = 0; w < wpMarkers.length; w++) {
       var wm = wpMarkers[w];
       wpDots += '<circle cx="' + wm.x.toFixed(1) + '" cy="' + wm.y.toFixed(1) + '" r="4" fill="' + wm.color + '" stroke="#fff" stroke-width="1.5" class="mp-elev-wp-dot"/>';
-      wpDots += '<text x="' + wm.x.toFixed(0) + '" y="' + (wm.y - 8) + '" fill="' + wm.color + '" font-size="9" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">' + wm.num + '</text>';
+      wpDots += '<text x="' + wm.x.toFixed(0) + '" y="' + (wm.y - 8) + '" fill="' + wm.color + '" font-size="9" font-weight="900" text-anchor="middle" font-family="Sora,sans-serif">' + wm.num + '</text>';
     }
     chartEl.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart" id="mp-elev-svg">'
       + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>'
@@ -2143,10 +2143,10 @@
       // Waypoint markers
       + wpDots
       // Min/max elevation labels
-      + '<text x="' + padX + '" y="12" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="700" font-family="Outfit,sans-serif">' + Math.round(minE).toLocaleString() + 'm</text>'
-      + '<text x="' + (W - padX) + '" y="12" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">' + Math.round(maxE).toLocaleString() + 'm</text>'
+      + '<text x="' + padX + '" y="12" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="700" font-family="Sora,sans-serif">' + Math.round(minE).toLocaleString() + 'm</text>'
+      + '<text x="' + (W - padX) + '" y="12" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="700" font-family="Sora,sans-serif" text-anchor="end">' + Math.round(maxE).toLocaleString() + 'm</text>'
       // Total distance label
-      + '<text x="' + (W / 2) + '" y="' + (H - 2) + '" fill="var(--accent, #06b6d4)" font-size="9" font-weight="800" text-anchor="middle" font-family="Outfit,sans-serif">' + totalDist.toFixed(0) + ' km</text>'
+      + '<text x="' + (W / 2) + '" y="' + (H - 2) + '" fill="var(--accent, #06b6d4)" font-size="9" font-weight="800" text-anchor="middle" font-family="Sora,sans-serif">' + totalDist.toFixed(0) + ' km</text>'
       // Interactive cursor line + tooltip (hidden initially)
       + '<line x1="0" y1="' + padY + '" x2="0" y2="' + (H - padY) + '" class="mp-elev-cursor" id="mp-elev-cursor" style="display:none;"/>'
       + '<rect x="0" y="0" width="0" height="0" class="mp-elev-tooltip" id="mp-elev-tooltip" style="display:none;"/>'

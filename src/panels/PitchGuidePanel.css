@@ -127,7 +127,7 @@
 }
 
 .pg-sim-title {
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Sora', sans-serif);
   font-size: 15px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
@@ -1055,7 +1055,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Sora', sans-serif);
   font-size: 16px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
@@ -1122,7 +1122,7 @@
 }
 
 .pg-drawer-status-title {
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Sora', sans-serif);
   font-size: 14px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);

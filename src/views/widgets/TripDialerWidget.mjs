@@ -118,7 +118,7 @@ var TP_CSS = ''
   // bordered ghost (btn-action-ghost). The glow IS the hierarchy signal —
   // the primary (rightmost) button always carries it; the order in the
   // markup keeps ghost/secondary on the left, primary glow on the right.
-  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),#3b82f6);color:#fff;border:none;font-family:Outfit,sans-serif;font-size:11px;font-weight:800;padding:6px 13px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease,box-shadow 0.15s ease;margin:0;width:auto;box-shadow:0 4px 14px rgba(6,182,212,0.35)}'
+  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),#3b82f6);color:#fff;border:none;font-family:Sora,sans-serif;font-size:11px;font-weight:800;padding:6px 13px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease,box-shadow 0.15s ease;margin:0;width:auto;box-shadow:0 4px 14px rgba(6,182,212,0.35)}'
   + '.tp-btn-action:hover{transform:translateY(-1px);filter:brightness(1.1);box-shadow:0 6px 20px rgba(6,182,212,0.5)}'
   + '.tp-btn-action.tp-btn-warn{background:linear-gradient(135deg,var(--warning,#f59e0b),#d97706);box-shadow:0 4px 14px rgba(245,158,11,0.35)}'
   + '.tp-btn-action.tp-btn-warn:hover{box-shadow:0 6px 20px rgba(245,158,11,0.5)}'
@@ -137,7 +137,7 @@ var TP_CSS = ''
   + '.tp-btn-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   // V2 secondary/ghost action (btn-action-ghost): bordered translucent, no
   // glow — sits LEFT of the primary glow action.
-  + '.tp-btn-ghost{background:rgba(255,255,255,0.06);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);font-family:Outfit,sans-serif;font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:99px;cursor:pointer;transition:all 0.15s;margin:0;width:auto;white-space:nowrap}'
+  + '.tp-btn-ghost{background:rgba(255,255,255,0.06);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);font-family:Sora,sans-serif;font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:99px;cursor:pointer;transition:all 0.15s;margin:0;width:auto;white-space:nowrap}'
   + '.tp-btn-ghost:hover{background:rgba(255,255,255,0.12);color:#fff}'
   + '.tp-btn-ghost:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   // Neutralize the legacy unscoped _forms.css `button { width:100%; margin-top:10px; padding:20px }` / `button { margin-top:25px }` leaks (AGENTS.md §5.2): the ✕ was pushed downwards into the box. Same width:auto/margin:0/box-sizing pattern as .tp-btn-action and the other in-card buttons.
@@ -177,7 +177,7 @@ var TP_CSS = ''
   // Telemetry Metrics Strip
   + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
   + '.tp-metric-item{font-size:10.5px;color:var(--text-secondary,#cbd5e1);display:flex;align-items:center;gap:4px;min-width:0}'
-  + '.tp-metric-item strong{font-family:Outfit,sans-serif;font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+  + '.tp-metric-item strong{font-family:Sora,sans-serif;font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
   // Tappable metric (weather → Forecast full panel). Neutralizes the legacy
   // _forms.css button leak (width:100%;margin-top:10px;padding:20px) the same
   // way .tp-btn-dismiss does.

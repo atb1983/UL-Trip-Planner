@@ -19,34 +19,34 @@ function mountLifetimeStatsFull(slotEl, props) {
       '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
         '<span style="font-size:20px;">📊</span>' +
         '<div style="flex:1;min-width:0;">' +
-          '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Lifetime Metrics</div>' +
+          '<div style="font-family:\'Sora\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Lifetime Metrics</div>' +
           '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="at-insp-lifetime-level">Scout</div>' +
         '</div>' +
       '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:14px;">' +
         '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:10px;text-align:center;">' +
           '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Total Distance</div>' +
-          '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-dist">-- km</div>' +
+          '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-dist">-- km</div>' +
         '</div>' +
         '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:10px;text-align:center;">' +
           '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Elevation Gain</div>' +
-          '<div style="font-size:16px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-elev">-- m</div>' +
+          '<div style="font-size:16px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-elev">-- m</div>' +
         '</div>' +
         '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:10px;text-align:center;">' +
           '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Longest Trek</div>' +
-          '<div style="font-size:16px;font-weight:800;color:#f59e0b;font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-long">-- km</div>' +
+          '<div style="font-size:16px;font-weight:800;color:#f59e0b;font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-long">-- km</div>' +
         '</div>' +
         '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:10px;text-align:center;">' +
           '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Avg Base Weight</div>' +
-          '<div style="font-size:16px;font-weight:800;color:var(--success,#10b981);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-bw">-- kg</div>' +
+          '<div style="font-size:16px;font-weight:800;color:var(--success,#10b981);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-bw">-- kg</div>' +
         '</div>' +
         '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:10px;text-align:center;">' +
           '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Total Trips</div>' +
-          '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-trips">--</div>' +
+          '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-trips">--</div>' +
         '</div>' +
         '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:10px;text-align:center;">' +
           '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Nights Out</div>' +
-          '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-nights">--</div>' +
+          '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="at-insp-lifetime-nights">--</div>' +
         '</div>' +
       '</div>' +
       '<div>' +
@@ -147,7 +147,7 @@ function mountLifetimeStatsFull(slotEl, props) {
         '<div style="flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden;">' +
           '<div style="height:100%;width:' + barPct + '%;border-radius:99px;background:linear-gradient(90deg,var(--accent,#06b6d4),var(--accent-blue,#3b82f6));transition:width 0.4s ease;"></div>' +
         '</div>' +
-        '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;width:60px;text-align:right;">' + (distVal > 0 ? Math.round(distVal) + ' km' : '--') + '</span>' +
+        '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;font-variant-numeric:tabular-nums;width:60px;text-align:right;">' + (distVal > 0 ? Math.round(distVal) + ' km' : '--') + '</span>' +
       '</div>';
     }
     yearsEl.innerHTML = yh;

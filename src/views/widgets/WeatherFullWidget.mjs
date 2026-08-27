@@ -199,7 +199,7 @@
         '<span style="font-size:44px;line-height:1;flex-shrink:0;">' + _esc(icon) + '</span>' +
         '<div style="flex:1;min-width:0;">' +
           '<div style="display:flex;align-items:baseline;gap:6px;">' +
-            '<span style="font-size:26px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;letter-spacing:-0.5px;">' + _esc(temp) + ' </span>' +
+            '<span style="font-size:26px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;letter-spacing:-0.5px;">' + _esc(temp) + ' </span>' +
             (lo ? '<span style="font-size:14px;font-weight:600;color:var(--text-tertiary,#64748b);">' + _esc(lo) + '</span>' : '') +
           '</div>' +
           '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:1px;">feels like ' + _esc(feel) + ' · wind ' + _esc(wind) + '</div>' +
@@ -210,15 +210,15 @@
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;">' +
         '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:10px;font-weight:600;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;">Wind</span>' +
-          '<span style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(wind) + '</span>' +
+          '<span style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(wind) + '</span>' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:10px;font-weight:600;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;">Rain</span>' +
-          '<span style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(rain) + '</span>' +
+          '<span style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(rain) + '</span>' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:10px;font-weight:600;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;">UV</span>' +
-          '<span style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(uvi) + '</span>' +
+          '<span style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(uvi) + '</span>' +
         '</div>' +
       '</div>';
   }
@@ -264,7 +264,7 @@
         '<div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));">' +
           '<span style="font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;">' + _esc(days[di]) + '</span>' +
           '<span style="font-size:18px;line-height:1;">' + _esc(dayIcon) + '</span>' +
-          '<span style="font-size:9px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + dayHigh + '°</span>' +
+          '<span style="font-size:9px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + dayHigh + '°</span>' +
           '<span style="font-size:8px;font-weight:600;color:var(--text-tertiary,#64748b);">' + dayLow + '°</span>' +
         '</div>';
     }
@@ -313,7 +313,7 @@
   var WF_P1_CSS = ''
     + '.wf-alp,.wf-tl{display:flex;flex-direction:column;gap:10px;padding:14px;margin-top:14px;border-radius:var(--radius,12px);background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));}'
     + '.wf-card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}'
-    + '.wf-card-title{font-family:Outfit,sans-serif;font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);letter-spacing:0.2px;}'
+    + '.wf-card-title{font-family:Sora,sans-serif;font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);letter-spacing:0.2px;}'
     + '.wf-card-badge{font-size:8px;font-weight:900;letter-spacing:0.6px;text-transform:uppercase;padding:2px 7px;border-radius:999px;}'
     + '.wf-card-badge.cyan{color:#22d3ee;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);}'
     + '.wf-card-badge.amber{color:#fbbf24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);}'
@@ -329,7 +329,7 @@
     + '.wf-tag{font-size:8px;font-weight:900;letter-spacing:0.5px;text-transform:uppercase;padding:1px 6px;border-radius:999px;}'
     + '.wf-tag.green{color:#34d399;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3);}'
     + '.wf-tag.amber{color:#fbbf24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);}'
-    + '.wf-alp-temp{font-family:Outfit,sans-serif;font-size:26px;font-weight:850;line-height:1;color:#38bdf8;margin-bottom:8px;font-variant-numeric:tabular-nums;}'
+    + '.wf-alp-temp{font-family:Sora,sans-serif;font-size:26px;font-weight:850;line-height:1;color:#38bdf8;margin-bottom:8px;font-variant-numeric:tabular-nums;}'
     + '.wf-alp-temp.warm{color:#fcd34d;}'
     + '.wf-alp-chill{font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);margin-bottom:8px;}'
     + '.wf-alp-chill strong{color:var(--text-primary,#f8fafc);font-family:var(--font-mono,ui-monospace,monospace);}'

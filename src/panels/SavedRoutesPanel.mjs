@@ -597,14 +597,14 @@
       var isEndpoint = (d === 0 || d === wps.length - 1);
       svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : (d === wps.length - 1 ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)')) + '" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';
       if (isEndpoint) {
-        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : 'var(--sr-dest, #e67e22)') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">' + (d + 1) + '</text>';
+        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : 'var(--sr-dest, #e67e22)') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Sora,sans-serif">' + (d + 1) + '</text>';
       }
     }
 
     // Axis labels
     var totalDist = route.distance || 0;
-    svg += '<text x="' + VB.padX + '" y="' + (VB.H + 4) + '" fill="var(--text-tertiary, #64748b)" font-size="7" font-weight="700" font-family="Outfit,sans-serif">0</text>' +
-      '<text x="' + (VB.W - VB.padX) + '" y="' + (VB.H + 4) + '" fill="var(--text-tertiary, #64748b)" font-size="7" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">' + totalDist.toFixed(1) + ' km</text>';
+    svg += '<text x="' + VB.padX + '" y="' + (VB.H + 4) + '" fill="var(--text-tertiary, #64748b)" font-size="7" font-weight="700" font-family="Sora,sans-serif">0</text>' +
+      '<text x="' + (VB.W - VB.padX) + '" y="' + (VB.H + 4) + '" fill="var(--text-tertiary, #64748b)" font-size="7" font-weight="700" font-family="Sora,sans-serif" text-anchor="end">' + totalDist.toFixed(1) + ' km</text>';
 
     svg += '</svg></div></div>';
     return svg;
@@ -1697,7 +1697,7 @@
     var h = '<div style="padding:14px 18px;">' +
       '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">' +
       '<span style="font-size:20px;">📂</span>' +
-      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + total + ' ' + _t('panel.savedRoutes.routes', 'routes') + '</span>' +
+      '<span style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + total + ' ' + _t('panel.savedRoutes.routes', 'routes') + '</span>' +
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto;">';
     for (var i = 0; i < Math.min(total, 3); i++) {

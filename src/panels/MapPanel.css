@@ -39,7 +39,7 @@
 }
 .mp-cond-hero-body { flex: 1; min-width: 0; }
 .mp-cond-hero-title {
-  font-family: 'Outfit', sans-serif; font-weight: 800;
+  font-family: 'Sora', sans-serif; font-weight: 800;
   font-size: 13px; color: var(--text-primary, #f8fafc);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: color 0.2s ease;
@@ -94,7 +94,7 @@
     linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01));
 }
 .mp-header-title {
-  font-family: 'Outfit', sans-serif; font-weight: 800;
+  font-family: 'Sora', sans-serif; font-weight: 800;
   font-size: 13px; color: var(--text-primary, #f8fafc);
   display: flex; align-items: center; gap: 10px;
   text-transform: uppercase; letter-spacing: 1px;
@@ -323,7 +323,7 @@
   background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
   font-size: 13px; font-weight: 800; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
-  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: 'Outfit', sans-serif;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: 'Sora', sans-serif;
   text-transform: uppercase; letter-spacing: 0.5px;
   transform: translateY(0);
 }
@@ -363,7 +363,7 @@
 }
 .mp-stat-val {
   font-size: 15px; font-weight: 800; color: var(--text-primary, #f8fafc);
-  font-family: 'Outfit', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums;
   transition: color 0.18s ease;
 }
 .mp-stat:hover .mp-stat-val { color: var(--accent, #06b6d4); }
@@ -460,7 +460,7 @@
 .mp-wp-num {
   width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  font-size: 9px; font-weight: 900; font-family: 'Outfit', sans-serif;
+  font-size: 9px; font-weight: 900; font-family: 'Sora', sans-serif;
   color: #0b0f19; line-height: 1;
 }
 .mp-wp-num.origin { background: #10b981; }
@@ -475,11 +475,11 @@
   font-weight: 600; font-family: inherit; padding: 2px 6px; outline: none;
   box-shadow: 0 0 0 2px rgba(6,182,212,0.15);
 }
-.mp-wp-seg { font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 700; font-family: 'Outfit', sans-serif; white-space: nowrap; flex-shrink: 0; }
+.mp-wp-seg { font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 700; font-family: 'Sora', sans-serif; white-space: nowrap; flex-shrink: 0; }
 .mp-wp-eta {
   color: var(--text-tertiary, #64748b); font-size: 10px;
   font-variant-numeric: tabular-nums; flex-shrink: 0;
-  font-family: 'Outfit', sans-serif; font-weight: 700; letter-spacing: 0.2px;
+  font-family: 'Sora', sans-serif; font-weight: 700; letter-spacing: 0.2px;
   background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
   padding: 1px 6px; border-radius: 5px; cursor: help;
 }
@@ -563,7 +563,7 @@
   position: relative;
 }
 .mp-pending-pin-num {
-  font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 14px;
+  font-family: 'Sora', sans-serif; font-weight: 900; font-size: 14px;
   color: #fff; line-height: 1;
 }
 .mp-pending-pin-arrow {
@@ -726,7 +726,7 @@
   display: flex; align-items: center; justify-content: center;
   font-size: 11px; color: #fff;
   background: rgba(6,182,212,0.25); border-radius: 50%;
-  font-family: 'Outfit', sans-serif; font-weight: 900;
+  font-family: 'Sora', sans-serif; font-weight: 900;
   transition: background 0.15s ease, transform 0.15s ease;
 }
 .mp-route-step-icon {
@@ -778,7 +778,7 @@
   background: transparent !important; border: none !important;
   box-shadow: none !important; color: #fff !important;
   font-size: 10px !important; font-weight: 900 !important;
-  font-family: 'Outfit', sans-serif !important;
+  font-family: 'Sora', sans-serif !important;
   padding: 0 !important; line-height: 1 !important;
 }
 .leaflet-tooltip.mp-step-map-label::before { display: none !important; }
@@ -806,12 +806,12 @@
 }
 .map-compass-label {
   position: absolute; top: 2px; font-size: 7px; font-weight: 900;
-  color: #f8fafc; font-family: 'Outfit', sans-serif; letter-spacing: 0.5px;
+  color: #f8fafc; font-family: 'Sora', sans-serif; letter-spacing: 0.5px;
   transition: color 0.3s ease;
 }
 .map-compass-bearing {
   position: absolute; bottom: 3px; font-size: 7px; font-weight: 700;
-  color: #94a3b8; font-family: 'Outfit', sans-serif;
+  color: #94a3b8; font-family: 'Sora', sans-serif;
   font-variant-numeric: tabular-nums;
   transition: color 0.2s ease;
 }
@@ -821,7 +821,7 @@
   background: transparent !important; border: none !important;
   box-shadow: none !important; color: #fbbf24 !important;
   font-size: 9px !important; font-weight: 800 !important;
-  font-family: 'Outfit', sans-serif !important;
+  font-family: 'Sora', sans-serif !important;
   padding: 0 !important; line-height: 1 !important;
   text-shadow: 0 1px 3px rgba(0,0,0,0.6) !important;
 }
@@ -846,7 +846,7 @@
   border: 1px solid rgba(251,191,36,0.4) !important;
   color: #fbbf24 !important;
   font-size: 12px !important; font-weight: 800 !important;
-  font-family: 'Outfit', sans-serif !important;
+  font-family: 'Sora', sans-serif !important;
   padding: 3px 9px !important; border-radius: 6px !important;
   box-shadow: 0 2px 10px rgba(0,0,0,0.4) !important;
 }
@@ -912,7 +912,7 @@
   background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(6,182,212,0.05));
   border: 1px solid rgba(6,182,212,0.35);
   color: var(--accent, #06b6d4);
-  font-weight: 800; font-size: 12px; font-family: 'Outfit', sans-serif;
+  font-weight: 800; font-size: 12px; font-family: 'Sora', sans-serif;
   cursor: pointer; transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   transform: translateY(0);
@@ -1008,7 +1008,7 @@
   pointer-events: none;
   fill: #f8fafc;
   font-size: 9px; font-weight: 700;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   text-anchor: middle;
 }
 /* Waypoint dots on the chart */
@@ -1035,7 +1035,7 @@
 }
 .mp-empty-ico { font-size: 40px; opacity: 0.6; margin-bottom: 4px; }
 .mp-empty-title {
-  font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 15px;
+  font-family: 'Sora', sans-serif; font-weight: 800; font-size: 15px;
   color: var(--text-primary, #f8fafc); letter-spacing: -0.2px;
 }
 .mp-empty-desc {

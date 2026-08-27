@@ -646,7 +646,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       '.gw-card:hover::after { transform:translateX(110%); } ' +
       '.gw-confirm-subtext { text-align:center; font-size:10px; color:var(--text-tertiary,#94a3b8); margin-top:6px; font-weight:600; } ' +
       '.gw-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; } ' +
-      '.gw-title { display:flex; align-items:center; gap:8px; font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
+      '.gw-title { display:flex; align-items:center; gap:8px; font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
       '.gw-emoji { font-size:15px; filter:drop-shadow(0 0 8px rgba(6,182,212,0.65)); } ' +
       // BPW hero display (mockup bpw-hero-display).
       '.gw-bpw-hero { position:relative; display:flex; align-items:center; gap:14px; padding:14px 16px; margin-top:4px; background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(16,185,129,0.07)); border:1px solid rgba(6,182,212,0.25); border-radius:14px; transition:transform 0.2s ease,box-shadow 0.2s ease,border-color 0.2s ease; } ' +
@@ -655,7 +655,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       '.gw-bpw-num-group { display:flex; flex-direction:column; min-width:0; flex:1; } ' +
       '.gw-bpw-label { font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); } ' +
       '.gw-bpw-value { display:flex; align-items:baseline; gap:4px; margin-top:2px; } ' +
-      '.gw-bpw-num { font-family:var(--font-display,Outfit,monospace); font-size:30px; font-weight:850; color:#fff; line-height:1.05; letter-spacing:-0.5px; } ' +
+      '.gw-bpw-num { font-family:var(--font-display,Sora,monospace); font-size:30px; font-weight:850; color:#fff; line-height:1.05; letter-spacing:-0.5px; } ' +
       '.gw-bpw-unit { font-size:14px; font-weight:600; color:var(--accent,#06b6d4); } ' +
       '.gw-bpw-note { margin-top:4px; font-size:10.5px; display:flex; align-items:center; gap:5px; } ' +
       '.gw-note-under { color:#34d399; font-weight:700; } ' +
@@ -695,7 +695,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       '.gw-progress-card { margin-top:14px; background:linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.03)); border:1px solid rgba(255,255,255,0.09); border-radius:14px; padding:13px 14px; display:flex; flex-direction:column; gap:10px; transition:border-color 0.2s ease,box-shadow 0.2s ease; box-shadow:0 6px 20px rgba(0,0,0,0.3); } ' +
       '.gw-progress-card:hover { border-color:rgba(6,182,212,0.3); box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 16px rgba(6,182,212,0.1); } ' +
       '.gw-pp-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
-      '.gw-pp-status { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; font-family:var(--font-display,Outfit,sans-serif); } ' +
+      '.gw-pp-status { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; font-family:var(--font-display,Sora,sans-serif); } ' +
       '.gw-pp-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } ' +
       '.gw-pack-btn { width:100%; margin:0; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:750; padding:6px 4px; border-radius:8px; cursor:pointer; transition:all 0.15s ease; display:inline-flex; align-items:center; justify-content:center; gap:4px; text-align:center; } ' +
       '.gw-pack-btn:hover { background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.22); transform:translateY(-1px); } ' +
@@ -704,7 +704,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       '.gw-pp-fill { height:100%; border-radius:6px; background:linear-gradient(90deg,#06b6d4,#10b981); box-shadow:0 0 10px rgba(16,185,129,0.35); transition:width 0.4s ease; } ' +
       '.gw-pp-fill.warn { background:linear-gradient(90deg,#f59e0b,#d97706); box-shadow:0 0 10px rgba(245,158,11,0.35); } ' +
       '.gw-confirm-wrap { margin-top:2px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); display:flex; flex-direction:column; gap:6px; } ' +
-      '.gw-confirm-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:0; padding:12px; border:none; border-radius:10px; font-family:var(--font-display,Outfit,sans-serif); font-size:13px; font-weight:850; letter-spacing:0.3px; color:#fff; cursor:pointer; transition:all 0.2s cubic-bezier(.16,1,.3,1); } ' +
+      '.gw-confirm-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:0; padding:12px; border:none; border-radius:10px; font-family:var(--font-display,Sora,sans-serif); font-size:13px; font-weight:850; letter-spacing:0.3px; color:#fff; cursor:pointer; transition:all 0.2s cubic-bezier(.16,1,.3,1); } ' +
       // User request: the CTA label reads fully uppercase (like the other
       // header/CTA chrome) — CSS transform keeps the persisted/source text
       // intact while the label displays in caps.
@@ -734,7 +734,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       '.gw-ghost-overlay { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(7,10,19,0.6); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); } ' +
       '.gw-ghost-modal { width:min(380px,100%); max-height:78vh; overflow-y:auto; background:#0f1629; border:1px solid rgba(168,85,247,0.4); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); } ' +
       '.gw-ghost-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; } ' +
-      '.gw-ghost-head strong { font-family:Outfit,sans-serif; font-size:13px; font-weight:850; letter-spacing:0.5px; color:#e9d5ff; text-transform:uppercase; } ' +
+      '.gw-ghost-head strong { font-family:Sora,sans-serif; font-size:13px; font-weight:850; letter-spacing:0.5px; color:#e9d5ff; text-transform:uppercase; } ' +
       '.gw-ghost-close { margin:0; padding:0; width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#9aa7bd; font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; font-family:inherit; line-height:1; } ' +
       '.gw-ghost-close:hover { background:rgba(231,76,60,0.2); border-color:rgba(231,76,60,0.4); color:#ff7675; } ' +
       '.gw-ghost-sub { margin:0 0 10px; font-size:10px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
@@ -742,7 +742,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       '.gw-ghost-item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:9px; background:rgba(168,85,247,0.07); border:1px solid rgba(168,85,247,0.22); } ' +
       '.gw-ghost-item-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:750; color:var(--text-primary,#f8fafc); } ' +
       '.gw-ghost-item-cat { flex-shrink:0; font-size:8.5px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:#c084fc; } ' +
-      '.gw-ghost-item-wt { flex-shrink:0; font-family:Outfit,monospace; font-size:11px; font-weight:800; color:var(--text-secondary,#94a3b8); } ' +
+      '.gw-ghost-item-wt { flex-shrink:0; font-family:Sora,monospace; font-size:11px; font-weight:800; color:var(--text-secondary,#94a3b8); } ' +
       // Packed Items Summary modal (the weight card's 🎒 Summary button).
       // Content comes from the SHARED _buildPackSummaryHtml (gp-sm-* classes)
       // — the scoped styles below keep it rendering standalone, matching the
@@ -750,20 +750,20 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       '.gw-summary-overlay { position:fixed; inset:0; z-index:9999; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:20px; background:rgba(7,10,19,0.6); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); } ' +
       '.gw-summary-modal { width:min(460px,100%); margin:auto; background:#0f1629; border:1px solid rgba(96,165,250,0.35); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); max-height:82%; overflow-y:auto; } ' +
       '.gw-summary-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; } ' +
-      '.gw-summary-head strong { font-family:Outfit,sans-serif; font-size:13px; font-weight:850; letter-spacing:0.5px; color:#e0f2fe; text-transform:uppercase; } ' +
+      '.gw-summary-head strong { font-family:Sora,sans-serif; font-size:13px; font-weight:850; letter-spacing:0.5px; color:#e0f2fe; text-transform:uppercase; } ' +
       '.gw-summary-close { margin:0; padding:0; width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#9aa7bd; font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; font-family:inherit; line-height:1; } ' +
       '.gw-summary-close:hover { background:rgba(231,76,60,0.2); border-color:rgba(231,76,60,0.4); color:#ff7675; } ' +
       '.gw-summary-modal .gp-sm-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:14px; } ' +
       '.gw-summary-modal .gp-sm-metric { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:8px 6px; text-align:center; } ' +
       '.gw-summary-modal .gp-sm-metric .lbl { display:block; font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-tertiary,#64748b); } ' +
-      '.gw-summary-modal .gp-sm-metric .val { display:block; font-size:12px; font-weight:800; color:var(--text-primary,#f8fafc); margin-top:2px; font-family:Outfit,sans-serif; } ' +
+      '.gw-summary-modal .gp-sm-metric .val { display:block; font-size:12px; font-weight:800; color:var(--text-primary,#f8fafc); margin-top:2px; font-family:Sora,sans-serif; } ' +
       '.gw-summary-modal .gp-sm-cat { margin-bottom:12px; } ' +
       '.gw-summary-modal .gp-sm-cat-head { display:flex; align-items:center; justify-content:space-between; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); margin-bottom:6px; } ' +
       '.gw-summary-modal .gp-sm-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); margin-bottom:6px; } ' +
       '.gw-summary-modal .gp-sm-row .nm { display:flex; align-items:center; gap:6px; min-width:0; font-size:11.5px; font-weight:600; color:var(--text-primary,#f8fafc); } ' +
       '.gw-summary-modal .gp-sm-row .nm .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       '.gw-summary-modal .gp-sm-row .right { display:flex; align-items:center; gap:8px; flex:0 0 auto; } ' +
-      '.gw-summary-modal .gp-sm-row .wt { font-size:11px; font-weight:700; font-family:Outfit,sans-serif; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
+      '.gw-summary-modal .gp-sm-row .wt { font-size:11px; font-weight:700; font-family:Sora,sans-serif; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gw-summary-modal .gp-sm-role { font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; padding:2px 5px; border-radius:4px; } ' +
       '.gw-summary-modal .gp-sm-role.role-worn { background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.35); } ' +
       '.gw-summary-modal .gp-sm-role.role-packed { background:rgba(96,165,250,0.12); color:#93c5fd; border:1px solid rgba(96,165,250,0.35); } ' +

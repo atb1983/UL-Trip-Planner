@@ -55,7 +55,7 @@
 .cel-mini-title {
     font-size: 13px; font-weight: 800;
     color: #ffffff;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cel-mini-sub {
@@ -94,7 +94,7 @@
     font-size: 12px; font-weight: 800;
     color: var(--text-primary, #f8fafc);
     margin-top: 1px;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
 }
 
 /* ── Full view: toolbar ──────────────────────────────────────────── */
@@ -146,7 +146,7 @@
     font-size: 13px; font-weight: 800;
     color: var(--text-primary, #f8fafc);
     margin-top: 2px;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
 }
 
 /* ── Overflow popover: range selector row ────────────────────────── */
@@ -223,7 +223,7 @@
 .cel-card-row-inner { display: flex; align-items: center; gap: 10px; }
 .cel-card-ava { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
 .cel-card-name {
-    font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px;
+    font-family: 'Sora', sans-serif; font-weight: 800; font-size: 14px;
     color: var(--text-primary, #f8fafc); line-height: 1.2;
 }
 .cel-card-desc { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }
@@ -258,7 +258,7 @@
 .cel-table .cel-sort-th { cursor: pointer; user-select: none; }
 .cel-table td { border-bottom: 1px solid rgba(255,255,255,0.04); }
 .cel-table .cel-td-icon { font-size: 18px; text-align: center; }
-.cel-table .cel-td-name { font-weight: 700; color: var(--text-primary, #f8fafc); font-family: 'Outfit', sans-serif; }
+.cel-table .cel-td-name { font-weight: 700; color: var(--text-primary, #f8fafc); font-family: 'Sora', sans-serif; }
 .cel-table .cel-td-cat { color: var(--text-secondary, #94a3b8); text-transform: capitalize; }
 .cel-table .cel-td-date { color: var(--accent, #06b6d4); font-weight: 700; white-space: nowrap; }
 .cel-table .cel-td-desc { color: var(--text-secondary, #94a3b8); }
@@ -306,7 +306,7 @@
     border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
 }
 .cel-detail-ava { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
-.cel-detail-title { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+.cel-detail-title { font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .cel-detail-date { font-size: 12px; color: var(--accent, #06b6d4); font-weight: 700; margin-top: 2px; }
 .cel-detail-type-pill {
     display: inline-flex; align-items: center; gap: 4px;
@@ -401,7 +401,7 @@
     display: block;
     margin-bottom: 3px;
     color: var(--text-primary, #f8fafc);
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.15px;
@@ -550,7 +550,7 @@
   min-width: 0;
 }
 .cel-full-root .cel-hero-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 20px;
   font-weight: 850;
   color: #ffffff;
@@ -613,7 +613,7 @@
 }
 .cel-full-root .cel-hero-spot-count {
   margin-left: auto;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 850;
   color: var(--accent, #06b6d4);
   background: rgba(6, 182, 212, 0.16);
@@ -697,7 +697,7 @@
 }
 .cel-full-root .cel-hero-pill-val {
   color: #ffffff;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 800;
 }
 @media (max-width: 500px) {
@@ -721,7 +721,7 @@
   margin-bottom: 8px;
 }
 .cel-viscon-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 12px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
@@ -779,7 +779,7 @@
 }
 
 .cel-flow-track-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 13px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);

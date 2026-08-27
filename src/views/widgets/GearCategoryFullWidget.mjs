@@ -276,7 +276,7 @@
     style.textContent =
       '.at-insp-cat-overall { padding:6px 2px 12px; } ' +
       '.at-insp-cat-overall-top { display:flex; align-items:center; justify-content:space-between; font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:5px; } ' +
-      '.at-insp-cat-overall-val { font-family:Outfit,sans-serif; font-weight:850; font-size:13px; color:var(--accent,#06b6d4); } ' +
+      '.at-insp-cat-overall-val { font-family:Sora,sans-serif; font-weight:850; font-size:13px; color:var(--accent,#06b6d4); } ' +
       '.at-insp-cat-overall-bar { height:7px; background:rgba(255,255,255,0.04); border-radius:99px; overflow:hidden; } ' +
       '.at-insp-cat-overall-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--accent,#06b6d4),#3b82f6); transition:width 0.5s ease; } ' +
       '.at-insp-cat-list { display:flex; flex-direction:column; gap:6px; } ' +

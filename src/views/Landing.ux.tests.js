@@ -109,9 +109,9 @@ test('AGENTS.md §3 row 4: all <img> tags have alt (incl. empty for decorative)'
 // §5 Typography & Fonts
 // ---------------------------------------------------------------------------
 
-test('AGENTS.md §5 row 2: Inter + Outfit variable fonts preloaded as font/woff2 + crossorigin', () => {
+test('AGENTS.md §5 row 2: Inter + Sora variable fonts preloaded as font/woff2 + crossorigin', () => {
   const links = getFontPreloadLinks(html);
-  assert.ok(links.length >= 2, `expected ≥2 font preloads (Inter + Outfit), found ${links.length}`);
+  assert.ok(links.length >= 2, `expected ≥2 font preloads (Inter + Sora), found ${links.length}`);
   // Both fonts must be preloaded — the file uses these exact paths.
   for (const path of ['/assets/fonts/Inter-Variable.woff2', '/assets/fonts/Sora-Variable.woff2']) {
     assert.ok(

@@ -199,7 +199,7 @@
       '.sf-head { display:flex;align-items:center;justify-content:space-between;margin-bottom:10px; }' +
       '.sf-head-l { display:flex;align-items:center;gap:8px; }' +
       '.sf-head-icon { font-size:16px; }' +
-      '.sf-head-title { font-family:\'Outfit\',sans-serif;font-weight:800;font-size:11px;letter-spacing:1px;text-transform:uppercase; }' +
+      '.sf-head-title { font-family:\'Sora\',sans-serif;font-weight:800;font-size:11px;letter-spacing:1px;text-transform:uppercase; }' +
       '.sf-badge { font-size:8px;font-weight:800;padding:1px 5px;border-radius:3px;letter-spacing:0.4px; }' +
       '.sf-badge-green { background:rgba(16,185,129,0.12);color:var(--success,#10b981); }' +
       '.sf-badge-amber { background:rgba(245,158,11,0.12);color:var(--warning,#f59e0b); }' +
@@ -211,7 +211,7 @@
       '.sf-ring-wrap { display:flex;align-items:center;gap:14px;margin-bottom:6px; }' +
       '.sf-ring { width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative; }' +
       '.sf-ring-inner { width:48px;height:48px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,0.75));display:flex;align-items:center;justify-content:center;flex-direction:column; }' +
-      '.sf-ring-val { font-family:\'Outfit\',sans-serif;font-weight:900;font-size:18px;color:var(--text-primary,#f8fafc);line-height:1; }' +
+      '.sf-ring-val { font-family:\'Sora\',sans-serif;font-weight:900;font-size:18px;color:var(--text-primary,#f8fafc);line-height:1; }' +
       '.sf-ring-label { font-size:7px;color:var(--text-tertiary,#64748b);font-weight:700; }' +
       '.sf-verdict { font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:2px; }' +
       '.sf-verdict-sub { font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4; }' +
@@ -220,20 +220,20 @@
       '.sf-subrow { display:flex;align-items:center;gap:8px;padding:4px 0;font-size:11px; }' +
       '.sf-subrow .si { font-size:11px;flex-shrink:0; }' +
       '.sf-subrow .sl { flex:1;min-width:0;color:var(--text-secondary,#94a3b8); }' +
-      '.sf-subrow .sv { font-family:\'Outfit\',sans-serif;font-weight:850;font-size:11px;flex-shrink:0; }' +
+      '.sf-subrow .sv { font-family:\'Sora\',sans-serif;font-weight:850;font-size:11px;flex-shrink:0; }' +
       '.sf-strack { width:60px;height:4px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden;flex-shrink:0; }' +
       '.sf-sfill { height:100%;border-radius:99px;transition:width 0.5s ease; }' +
       // Divider
       '.sf-divider { height:1px;background:rgba(255,255,255,0.05);margin:8px 0; }' +
       // Big number
       '.sf-big { text-align:center;padding:8px 0; }' +
-      '.sf-big-num { font-family:\'Outfit\',sans-serif;font-weight:900;font-size:32px;background:linear-gradient(135deg,var(--success,#10b981),var(--accent,#06b6d4));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1; }' +
+      '.sf-big-num { font-family:\'Sora\',sans-serif;font-weight:900;font-size:32px;background:linear-gradient(135deg,var(--success,#10b981),var(--accent,#06b6d4));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1; }' +
       '.sf-big-label { font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px; }' +
       // Stat rows
       '.sf-row { display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:11px; }' +
       '.sf-row:last-child { border-bottom:none; }' +
       '.sf-row .k { display:flex;align-items:center;gap:6px;color:var(--text-secondary,#94a3b8); }' +
-      '.sf-row .v { font-family:\'Outfit\',sans-serif;font-weight:850;color:var(--text-primary,#f8fafc);font-size:12px; }' +
+      '.sf-row .v { font-family:\'Sora\',sans-serif;font-weight:850;color:var(--text-primary,#f8fafc);font-size:12px; }' +
       // Tag
       '.sf-tag { display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:4px;font-size:8px;font-weight:800;letter-spacing:0.3px; }' +
       '.sf-tag-green { background:rgba(16,185,129,0.12);color:var(--success,#10b981); }' +

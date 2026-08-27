@@ -90,7 +90,7 @@
     style.textContent =
       '.at-insp-supp-hero { text-align:center; padding:8px 4px 14px; } ' +
       '.at-insp-supp-emoji { font-size:40px; display:block; line-height:1; margin-bottom:8px; } ' +
-      '.at-insp-supp-title { font-family:Outfit,sans-serif; font-weight:850; font-size:17px; color:var(--text-primary,#f8fafc); line-height:1.2; } ' +
+      '.at-insp-supp-title { font-family:Sora,sans-serif; font-weight:850; font-size:17px; color:var(--text-primary,#f8fafc); line-height:1.2; } ' +
       '.at-insp-supp-sub { font-size:11px; color:var(--text-secondary,#94a3b8); line-height:1.5; max-width:260px; margin:6px auto 0; } ' +
       '.at-insp-supp-rows { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; } ' +
       '.at-insp-supp-row { display:flex; align-items:center; gap:10px; padding:8px 11px; border-radius:var(--radius-sm,8px); background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); } ' +

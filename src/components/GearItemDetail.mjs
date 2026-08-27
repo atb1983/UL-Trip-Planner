@@ -96,7 +96,7 @@
   function css() {
     return '' +
       '.gid-pop .dh-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px; } ' +
-      '.gid-pop .dt { font-family:Outfit,sans-serif; font-weight:800; font-size:13.5px; color:var(--text-primary,#f8fafc); line-height:1.25; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } ' +
+      '.gid-pop .dt { font-family:Sora,sans-serif; font-weight:800; font-size:13.5px; color:var(--text-primary,#f8fafc); line-height:1.25; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } ' +
       '.gid-pop .dh-close { margin:0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-tertiary,#94a3b8); width:22px; height:22px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
       // Tier badges row below the photo (user request): wraps so MUST + NOT
       // IN CLOSET + any stay on one line when they fit.
@@ -113,7 +113,7 @@
       '.gid-pop .dh-temp .dh-temp-bar { width:38px; height:6px; border-radius:99px; flex-shrink:0; } ' +
       '.gid-pop .dh-temp .dh-temp-lbl { font-size:9.5px; font-weight:800; color:var(--text-secondary,#cbd5e1); letter-spacing:0.2px; } ' +
       '.gid-pop .dm { font-size:10px; color:var(--text-secondary,#94a3b8); line-height:1.5; margin-bottom:6px; } ' +
-      '.gid-pop .dm strong { color:#f8fafc; font-family:Outfit,sans-serif; } ' +
+      '.gid-pop .dm strong { color:#f8fafc; font-family:Sora,sans-serif; } ' +
       // Category + subcategory BADGES (user: "the ACTIVE could be a badge
       // with an icon (subcategory) we need the category (clothing) as well
       // before the active") — icon pills in a wrap row. The category badge
@@ -128,7 +128,7 @@
       // shown to the left, leaving a lot of empty space to the right").
       '.gid-pop .gid-meta-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; min-width:0; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); } ' +
       '.gid-pop .gid-meta-left { flex:1; min-width:0; } ' +
-      '.gid-pop .gid-wt { font-family:Outfit,sans-serif; font-weight:850; font-size:16px; color:var(--text-primary,#f8fafc); line-height:1; white-space:nowrap; flex-shrink:0; text-shadow:0 1px 4px rgba(0,0,0,0.5); } ' +
+      '.gid-pop .gid-wt { font-family:Sora,sans-serif; font-weight:850; font-size:16px; color:var(--text-primary,#f8fafc); line-height:1; white-space:nowrap; flex-shrink:0; text-shadow:0 1px 4px rgba(0,0,0,0.5); } ' +
       // In-your-closet badge — green with a CSS-drawn wardrobe + ✓ (the
       // purple NOT-IN-CLOSET badge draws its wardrobe + ✕; emoji glyphs
       // ignore CSS color, so the icon is drawn like its sibling).

@@ -51,7 +51,7 @@
   background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent);
 }
 .sr-header h2 {
-  font-family: 'Outfit', sans-serif; font-weight: 800;
+  font-family: 'Sora', sans-serif; font-weight: 800;
   font-size: 13px; color: var(--text-primary, #f8fafc);
   display: flex; align-items: center; gap: 8px;
   text-transform: uppercase; letter-spacing: 1px;
@@ -296,7 +296,7 @@
   font-size: 18px; flex-shrink: 0; width: 22px; text-align: center; line-height: 1;
 }
 .sr-course-name {
-  font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 800;
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
   color: var(--text-primary, #f8fafc); flex: 1; min-width: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -430,7 +430,7 @@
   flex-shrink: 0;
 }
 .sr-detail-title {
-  font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 800;
+  font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
   color: var(--text-primary, #f8fafc); display: flex; align-items: center; gap: 10px;
 }
 .sr-detail-title .route-id {
@@ -468,7 +468,7 @@
 }
 .sr-stat-val {
   font-size: 15px; font-weight: 800; color: var(--text-primary, #f8fafc);
-  font-family: 'Outfit', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums;
   transition: color 0.18s ease; position: relative; z-index: 1;
 }
 .sr-stat:hover .sr-stat-val { color: var(--accent, #06b6d4); }
@@ -574,7 +574,7 @@
 .sr-empty-icon-side { font-size: 36px; opacity: 0.5; }
 .sr-empty-icon-select { font-size: 40px; }
 .sr-empty-title {
-  font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800;
+  font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800;
   color: var(--text-primary, #f8fafc); margin-bottom: 6px;
 }
 .sr-empty-desc {
@@ -602,7 +602,7 @@
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
 }
 .sr-draw-counter {
-  font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 800;
+  font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800;
   color: var(--text-primary, #f8fafc);
   background: rgba(255,255,255,0.06);
   padding: 4px 12px; border-radius: 20px;
@@ -624,7 +624,7 @@
 .sr-no-results-content { text-align: center; max-width: 280px; }
 .sr-no-results-ico { font-size: 36px; opacity: 0.6; margin-bottom: 8px; }
 .sr-no-results-title {
-  font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 800;
+  font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800;
   color: var(--text-primary, #f8fafc); margin-bottom: 4px;
 }
 .sr-no-results-desc {

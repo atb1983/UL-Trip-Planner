@@ -592,7 +592,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     function makeWaypointMarker(L, lat, lon, num, color) {
       var marker = L.marker([lat, lon], {
         icon: L.divIcon({
-          html: '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Outfit,sans-serif;color:#0b0f19;">' + num + '</span>',
+          html: '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Sora,sans-serif;color:#0b0f19;">' + num + '</span>',
           className: 'mp-wp-map-marker',
           iconSize: [24, 24], iconAnchor: [12, 12]
         })

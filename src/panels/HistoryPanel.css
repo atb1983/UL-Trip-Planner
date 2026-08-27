@@ -56,7 +56,7 @@
 .hist-stat-v {
   font-size: 20px;
   font-weight: 850;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   line-height: 1.1;
   letter-spacing: -0.3px;
 }
@@ -159,7 +159,7 @@
 }
 
 .hist-mini-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 13.5px;
   font-weight: 750;
   color: #fff;
@@ -205,7 +205,7 @@
   border: 1px solid rgba(6, 182, 212, 0.45);
   border-radius: 12px;
   color: #fff;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-size: 12.5px;
   font-weight: 800;
   letter-spacing: 0.3px;
@@ -275,7 +275,7 @@
 }
 
 .hist-hero-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 850;
   font-size: 19px;
   color: #fff;
@@ -337,7 +337,7 @@
 }
 
 .hist-chips-val {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 900;
   font-size: 19px;
   font-variant-numeric: tabular-nums;
@@ -685,7 +685,7 @@
   font-weight: 900;
   color: #f8fafc;
   line-height: 1;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
 }
 
 .hist-card-date-mon {
@@ -718,7 +718,7 @@
 .hist-group-head:first-child { padding-top: 4px; }
 
 .hgh-year {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 850;
   font-size: 17px;
   color: var(--text-primary, #f8fafc);
@@ -739,7 +739,7 @@
 }
 
 .hist-card-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 850;
   font-size: 16px;
   color: #fff;
@@ -893,7 +893,7 @@
 .hist-th-sort[aria-sort="descending"] .hist-th-ind { color: var(--accent, #06b6d4); }
 
 .hist-td-date { font-weight: 800; color: var(--accent, #06b6d4); }
-.hist-td-name { font-weight: 800; color: var(--text-primary, #f8fafc); font-family: 'Outfit', sans-serif; }
+.hist-td-name { font-weight: 800; color: var(--text-primary, #f8fafc); font-family: 'Sora', sans-serif; }
 .hist-td-sub { color: var(--text-secondary, #94a3b8); font-size: 11.5px; }
 .hist-td-stats { color: var(--text-secondary, #94a3b8); font-size: 11.5px; }
 
@@ -943,7 +943,7 @@
 }
 
 .hist-empty-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 800;
   font-size: 15px;
   color: var(--text-primary, #f8fafc);
@@ -973,7 +973,7 @@
 }
 
 .hist-full-empty-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Sora', sans-serif;
   font-weight: 850;
   font-size: 18px;
   color: var(--text-primary, #f8fafc);
@@ -1000,7 +1000,7 @@
   border: 1px solid rgba(6, 182, 212, 0.5);
   background: linear-gradient(135deg, rgba(6, 182, 212, 0.22) 0%, rgba(59, 130, 246, 0.18) 100%);
   color: var(--accent, #06b6d4);
-  font: 800 13px/1 'Outfit', sans-serif;
+  font: 800 13px/1 'Sora', sans-serif;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);

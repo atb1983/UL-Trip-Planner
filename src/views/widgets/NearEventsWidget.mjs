@@ -134,7 +134,7 @@
     + '.ne-hero-body{position:relative;z-index:2;flex:1;min-width:0}'
     + '.ne-hero-tag{display:inline-flex;align-items:center;gap:5px;font-size:8px;font-weight:850;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent-purple,#a78bfa);margin-bottom:5px}'
     + '.ne-hero-tag::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 8px rgba(6,182,212,0.8)}'
-    + '.ne-hero-name{font-family:Outfit,sans-serif;font-weight:800;font-size:16px;line-height:1.25;color:var(--text-primary,#f8fafc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.ne-hero-name{font-family:Sora,sans-serif;font-weight:800;font-size:16px;line-height:1.25;color:var(--text-primary,#f8fafc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.ne-hero-when{position:relative;z-index:2;margin-top:4px;font-size:10px;font-weight:750;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     // ── Next-up card (the single row below the hero) ──
     + '.ne-list{display:flex;flex-direction:column;gap:8px}'
@@ -153,7 +153,7 @@
     + '.ne-next-tile-img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}'
     + '.ne-next-body{flex:1;min-width:0}'
     + '.ne-next-kicker{font-size:7.5px;font-weight:850;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:2px}'
-    + '.ne-next-name{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.ne-next-name{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.ne-next-when{font-size:9px;color:var(--text-secondary,#94a3b8);margin-top:1px}'
     // ── Empty / loading states ──
     + '.ne-empty{display:flex;align-items:center;justify-content:center;min-height:54px;padding:12px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius,12px);background:rgba(255,255,255,0.02);color:var(--text-tertiary,#64748b);font-size:10.5px}'
