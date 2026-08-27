@@ -1182,6 +1182,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.sortOldest': 'Oldest',
     'panel.history.grid': 'Grid',
     'panel.history.table': 'Table',
+    'panel.history.view': 'View',
     'panel.history.groupByYear': 'Group by year',
     'panel.history.detail': 'Details',
     'panel.history.action': 'Action',
@@ -1189,7 +1190,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.emptyDesc': 'Your completed adventures will appear here. Plan and finish a trip to start building your history.',
     'panel.history.fullEmptyDesc': 'Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.',
     'panel.history.group': 'Group',
-    'panel.history.groupByMonth': 'Group by month',
+    'panel.history.groupByMonth': 'Group by year & month',
     'panel.history.heroSub': 'Your complete adventure log — every trail, peak & journey',
     'panel.history.inspect': 'Inspect',
     'panel.history.lifetimePerformance': 'Lifetime Performance',
@@ -1218,6 +1219,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.crewPeople': '{n} people',
     'panel.history.crewWith': 'with {crew}',
     'panel.history.sortFilter': 'Sort & filter options',
+    'panel.history.activityFilter': 'Filter by activity',
+    'panel.history.allActivities': 'All',
 
     // Phase 159b PR-N — Panel i18n keys (en) — favourites extra
     'panel.favourites.saved': 'saved',
@@ -1342,7 +1345,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.range': 'Range',
     'panel.celestial.refresh': '\uD83D\uDD04 Refresh',
     'panel.celestial.openFull': 'Open Celestial Outlook',
-    'panel.celestial.baseLocation': 'Base location',
+    'panel.celestial.homeBase': 'Home Base',
+    'panel.celestial.setHomeBase': 'Set home base',
+    'panel.celestial.setHome': 'Set home →',
+    'panel.celestial.addAllCalendar': '\uD83D\uDCC5 Add all events to calendar',
+    'panel.celestial.noEventsToExport': 'No upcoming events to export',
+    'panel.celestial.exportedICS': '\uD83D\uDCC5 {count} celestial events exported as ICS',
     'panel.celestial.visibleCon': 'Constellations visible tonight',
     'panel.celestial.visibleConSub': 'Best around local midnight',
     'panel.celestial.range1m': '1 Month',
@@ -1511,6 +1519,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.hideAllConfirmAction': 'Hide all',
     'widget.gallery.hideAllCancel': 'Cancel',
     'widget.gallery.visibility': 'Visibility',
+    // Scope descriptor + tooltips for the ⋯ menu bulk-visibility actions
+    // (user request: "Show all" alone doesn't say what it governs).
+    'widget.gallery.visibilityScope': 'Dashboard + Active Trip',
+    'widget.gallery.showAllHint': 'Enable every widget on the Dashboard and in the Active Trip',
+    'widget.gallery.hideAllHint': 'Hide every widget from the Dashboard and the Active Trip',
     'widget.gallery.widget': 'Widget',
     'widget.gallery.on': 'On',
     // Per-surface visibility (mockup: widget-gallery-v2) — two switches
@@ -3874,6 +3887,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.sortOldest': 'Más antiguos',
     'panel.history.grid': 'Cuadrícula',
     'panel.history.table': 'Tabla',
+    'panel.history.view': 'Vista',
     'panel.history.groupByYear': 'Agrupar por año',
     'panel.history.detail': 'Detalles',
     'panel.history.action': 'Acción',
@@ -3881,7 +3895,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.emptyDesc': 'Tus aventuras completadas aparecerán aquí. Planifica y termina un viaje para empezar a construir tu historial.',
     'panel.history.fullEmptyDesc': 'Completa un viaje y aparecerá aquí. Tu historial de aventuras se construye automáticamente mientras planificas y terminas salidas.',
     'panel.history.group': 'Agrupar',
-    'panel.history.groupByMonth': 'Agrupar por mes',
+    'panel.history.groupByMonth': 'Agrupar por año y mes',
     'panel.history.heroSub': 'Tu registro completo de aventuras — cada sendero, cima y travesía',
     'panel.history.inspect': 'Inspeccionar',
     'panel.history.lifetimePerformance': 'Rendimiento de por vida',
@@ -3910,6 +3924,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.crewPeople': '{n} personas',
     'panel.history.crewWith': 'con {crew}',
     'panel.history.sortFilter': 'Opciones de orden y filtros',
+    'panel.history.activityFilter': 'Filtrar por actividad',
+    'panel.history.allActivities': 'Todos',
 
     // Phase 159b PR-N — Panel i18n keys (es) — favourites extra
     'panel.favourites.saved': 'guardados',
@@ -4033,7 +4049,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.range': 'Rango',
     'panel.celestial.refresh': '\uD83D\uDD04 Actualizar',
     'panel.celestial.openFull': 'Abrir Pronóstico Celeste',
-    'panel.celestial.baseLocation': 'Ubicación base',
+    'panel.celestial.homeBase': 'Base',
+    'panel.celestial.setHomeBase': 'Establecer base',
+    'panel.celestial.setHome': 'Establecer base →',
+    'panel.celestial.addAllCalendar': '\uD83D\uDCC5 Añadir todos los eventos al calendario',
+    'panel.celestial.noEventsToExport': 'No hay eventos próximos para exportar',
+    'panel.celestial.exportedICS': '\uD83D\uDCC5 {count} eventos celestes exportados como ICS',
     'panel.celestial.visibleCon': 'Constelaciones visibles esta noche',
     'panel.celestial.visibleConSub': 'Mejor cerca de la medianoche local',
     'panel.celestial.range1m': '1 Mes',
@@ -4200,6 +4221,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.hideAllConfirmAction': 'Ocultar todo',
     'widget.gallery.hideAllCancel': 'Cancelar',
     'widget.gallery.visibility': 'Visibilidad',
+    // Descriptor de alcance + tooltips para las acciones de visibilidad
+    // del menú ⋯ (solicitud del usuario: "Mostrar todo" no dice qué abarca).
+    'widget.gallery.visibilityScope': 'Panel + Viaje Activo',
+    'widget.gallery.showAllHint': 'Activa todos los widgets en el Panel y en el Viaje Activo',
+    'widget.gallery.hideAllHint': 'Oculta todos los widgets del Panel y del Viaje Activo',
     'widget.gallery.widget': 'Widget',
     'widget.gallery.on': 'Activo',
     // Visibilidad por superficie (mockup: widget-gallery-v2) — dos

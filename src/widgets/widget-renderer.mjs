@@ -164,13 +164,23 @@
         + '<p class="wg-hero-desc">' + S.t('widget.gallery.desc', 'Manage dashboard widgets \u2014 toggle visibility, configure plugins, and more.') + '</p>'
         + '</div>'
         + '<div class="panel-overflow-wrap" id="wg-overflow-wrap">'
-        + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="wg-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">\u22ef</span></button>'
+        + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="wg-overflow-btn" type="button" title="View, group & visibility options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">\u22ef</span></button>'
         + '<div class="panel-overflow-popover" id="wg-overflow-popover" role="menu" hidden>'
         + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + S.t('widget.gallery.view', 'View') + '</div>'
         + '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="wg-ov-grid" role="menuitemradio" aria-checked="' + (view === 'grid' ? 'true' : 'false') + '">\u229e ' + S.t('widget.gallery.grid', 'Grid') + '</button><button class="panel-overflow-chk" id="wg-ov-table" role="menuitemradio" aria-checked="' + (view === 'table' ? 'true' : 'false') + '">\u2630 ' + S.t('widget.gallery.table', 'Table') + '</button></div>'
         + '</div>'
         + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + S.t('widget.gallery.groupBy', 'Group By') + '</div>'
         + '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="wg-ov-grp-cat" role="menuitemradio" aria-checked="' + (groupBy === 'category' ? 'true' : 'false') + '">\ud83d\udcc2 ' + S.t('widget.gallery.category', 'Category') + '</button><button class="panel-overflow-chk" id="wg-ov-grp-plugin" role="menuitemradio" aria-checked="' + (groupBy === 'plugin' ? 'true' : 'false') + '">\ud83d\udd0c ' + S.t('widget.gallery.plugin', 'Plugin') + '</button><button class="panel-overflow-chk" id="wg-ov-grp-none" role="menuitemradio" aria-checked="' + (groupBy === 'none' ? 'true' : 'false') + '">\u229f ' + S.t('widget.gallery.off', 'Off') + '</button></div>'
+        + '</div>'
+        // Bulk visibility (Show all / Hide all) lives in the ⋯ overflow
+        // menu (user request) — the toolbar keeps search only. The section
+        // label names the scope (Dashboard + Active Trip) so the actions'
+        // meaning is self-evident, and each button carries a title tooltip
+        // spelling out exactly what it does. The section keeps an
+        // accessible label so screen readers announce the group.
+        + '<div class="panel-overflow-section" role="group" aria-label="' + S.t('widget.gallery.visibility', 'Visibility') + '"><div class="panel-overflow-section-label">' + S.t('widget.gallery.visibility', 'Visibility') + ' \u00b7 ' + S.t('widget.gallery.visibilityScope', 'Dashboard + Active Trip') + '</div>'
+        + '<button class="panel-overflow-action wg-vis-action" id="wg-show-all" role="menuitem" title="' + S.t('widget.gallery.showAllHint', 'Enable every widget on the Dashboard and in the Active Trip') + '">\ud83d\udc41 ' + S.t('widget.gallery.showAll', 'Show all') + '</button>'
+        + '<button class="panel-overflow-action wg-vis-action" id="wg-hide-all" role="menuitem" title="' + S.t('widget.gallery.hideAllHint', 'Hide every widget from the Dashboard and the Active Trip') + '">\ud83d\ude48 ' + S.t('widget.gallery.hideAll', 'Hide all') + '</button>'
         + '</div>'
         + '<div class="panel-overflow-divider"></div>'
         + '<button class="panel-overflow-action" id="wg-reset" role="menuitem">\u21ba ' + S.t('widget.gallery.reset', 'Reset') + '</button>'
@@ -183,12 +193,9 @@
         + '<span class="wg-hero-stat">\ud83d\udfe2 <span class="wg-hero-stat-value">' + visibleCount + '</span> ' + S.t('widget.gallery.shown', 'shown') + '</span>'
         + '</div>'
         + '</div>'
-        // ── Toolbar: bulk visibility actions + search ──
+        // ── Toolbar: search only (bulk visibility actions moved into the
+        // ⋯ overflow menu) ──
         + '<div class="wg-toolbar">'
-        + '<div class="wg-vis-actions" role="group" aria-label="' + S.t('widget.gallery.visibility', 'Visibility') + '">'
-        + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm wg-vis-action" id="wg-show-all" title="' + S.t('widget.gallery.showAll', 'Show all') + '"><span aria-hidden="true">\ud83d\udc41</span> ' + S.t('widget.gallery.showAll', 'Show all') + '</button>'
-        + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm wg-vis-action" id="wg-hide-all" title="' + S.t('widget.gallery.hideAll', 'Hide all') + '"><span aria-hidden="true">\ud83d\ude48</span> ' + S.t('widget.gallery.hideAll', 'Hide all') + '</button>'
-        + '</div>'
         + '<div class="wg-search-wrap">'
         + '<span class="wg-search-icon">\ud83d\udd0d</span>'
         + '<input type="text" class="search-input-canonical" id="wg-search" placeholder="' + S.t('widget.gallery.searchPlaceholder', 'Filter widgets\u2026') + '" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'

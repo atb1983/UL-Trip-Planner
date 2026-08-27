@@ -341,7 +341,7 @@
     for (var fci = 0; fci < badges.length; fci++) {
       var fbd = badges[fci];
       var fcardCls = fbd.earned ? 'ach-flow-card earned' : 'ach-flow-card locked';
-      html += '<div class="' + fcardCls + '" data-badge-idx="' + fci + '" data-cat="' + (fbd.cat || 'milestone') + '" role="button" tabindex="0" style="flex:0 0 160px;cursor:pointer;padding:14px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);text-align:center;">'
+      html += '<div class="' + fcardCls + '" data-badge-idx="' + fci + '" data-cat="' + (fbd.cat || 'milestone') + '" data-badge-name="' + _esc(fbd.name || fbd.id) + '" data-badge-desc="' + _esc(fbd.desc || '') + '" role="button" tabindex="0" style="flex:0 0 160px;cursor:pointer;padding:14px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);text-align:center;">'
         + '<div style="font-size:32px;margin-bottom:8px;">' + (fbd.earned ? fbd.emoji : '🔒') + '</div>'
         + '<div style="font-weight:750;font-size:12px;margin-bottom:4px;">' + _esc(fbd.name || fbd.id) + '</div>'
         + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(fbd.desc || '') + '</div>'
@@ -358,7 +358,7 @@
       var statusCls = bd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
       var statusText = bd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
       var catName = (bd.cat || 'milestone').toUpperCase();
-      html += '<div class="' + cardCls + '" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" data-earned="' + (bd.earned ? 'true' : 'false') + '" role="button" tabindex="0" aria-label="' + _esc(bd.name || bd.id) + '">'
+      html += '<div class="' + cardCls + '" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" data-earned="' + (bd.earned ? 'true' : 'false') + '" data-badge-name="' + _esc(bd.name || bd.id) + '" data-badge-desc="' + _esc(bd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(bd.name || bd.id) + '">'
         + '<div class="stats-badge-stage">'
         +   '<span class="stats-badge-cat-tag">' + _esc(catName) + '</span>'
         +   '<span class="stats-badge-emoji" aria-hidden="true">' + (bd.earned ? bd.emoji : '\u{1F512}') + '</span>'
@@ -387,7 +387,7 @@
       var lbd = badges[li];
       var lstatusCls = lbd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
       var lstatusText = lbd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
-      html += '<tr class="stats-badge-list-row trip-item-clickable" data-badge-idx="' + li + '" data-cat="' + (lbd.cat || 'milestone') + '">'
+      html += '<tr class="stats-badge-list-row trip-item-clickable" data-badge-idx="' + li + '" data-cat="' + (lbd.cat || 'milestone') + '" data-badge-name="' + _esc(lbd.name || lbd.id) + '" data-badge-desc="' + _esc(lbd.desc || '') + '">'
         + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + (lbd.earned ? lbd.emoji : '\u{1F512}') + '</div><div class="stats-trip-name">' + _esc(lbd.name || lbd.id) + '</div></div></td>'
         + '<td><span class="stats-badge-cat-tag" style="position:static;">' + _esc((lbd.cat || 'milestone').toUpperCase()) + '</span></td>'
         + '<td><div class="stats-badge-desc" style="-webkit-line-clamp:1;">' + _esc(lbd.desc || '') + '</div></td>'
@@ -406,12 +406,31 @@
     var badges = _readAchievements();
     slotEl.innerHTML = _buildHtml(props, badges);
 
+    var _listeners = [];
+
+    function _on(els, type, fn) {
+      (Array.isArray(els) ? els : [els]).forEach(function (el) {
+        if (!el) return;
+        el.addEventListener(type, fn);
+        _listeners.push({ el: el, type: type, fn: fn });
+      });
+    }
+
+    function _cleanup() {
+      _listeners.forEach(function (entry) {
+        if (entry && entry.el && typeof entry.el.removeEventListener === 'function') {
+          entry.el.removeEventListener(entry.type, entry.fn);
+        }
+      });
+      _listeners = [];
+    }
+
     // Open full btn
     var cta = slotEl.querySelector('#achievements-panel-open-full');
     if (cta && typeof S.wireOpenFullBtn === 'function') {
       S.wireOpenFullBtn(slotEl, 'achievements-panel-open-full');
     } else if (cta) {
-      cta.addEventListener('click', function () {
+      _on(cta, 'click', function () {
         var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
         if (wrapper) wrapper.classList.add('fullscreen');
       });
@@ -420,7 +439,7 @@
     // Refresh button
     var refreshBtn = slotEl.querySelector('#achievements-refresh-btn');
     if (refreshBtn) {
-      refreshBtn.addEventListener('click', function () {
+      _on(refreshBtn, 'click', function () {
         mount(slotEl, props);
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast('\u{1F504} ' + _t('panel.stats.refreshed', 'Achievements refreshed'), 'info');
@@ -440,24 +459,16 @@
       if (cardsWrap) cardsWrap.style.display = v === 'cards' ? '' : 'none';
       if (gridWrap) gridWrap.style.display = v === 'grid' ? '' : 'none';
       if (listWrap) listWrap.style.display = v === 'list' ? '' : 'none';
-      if (cardsBtn) {
-        if (v === 'cards') cardsBtn.classList.add('active');
-        else cardsBtn.classList.remove('active');
-      }
-      if (gridBtn) {
-        if (v === 'grid') gridBtn.classList.add('active');
-        else gridBtn.classList.remove('active');
-      }
-      if (listBtn) {
-        if (v === 'list') listBtn.classList.add('active');
-        else listBtn.classList.remove('active');
-      }
+      if (cardsBtn) cardsBtn.classList.toggle('active', v === 'cards');
+      if (gridBtn) gridBtn.classList.toggle('active', v === 'grid');
+      if (listBtn) listBtn.classList.toggle('active', v === 'list');
       try { window.localStorage.setItem('td_achievements_view', v); } catch (_) {}
     }
 
-    if (cardsBtn) cardsBtn.addEventListener('click', function () { applyAchView('cards'); });
-    if (gridBtn) gridBtn.addEventListener('click', function () { applyAchView('grid'); });
-    if (listBtn) listBtn.addEventListener('click', function () { applyAchView('list'); });
+    _on([cardsBtn, gridBtn, listBtn], 'click', function (ev) {
+      var view = ev.currentTarget && ev.currentTarget.getAttribute('data-view');
+      if (view === 'cards' || view === 'grid' || view === 'list') applyAchView(view);
+    });
 
     var viewMode = 'cards';
     try {
@@ -481,9 +492,10 @@
       function applyFilter(el) {
         var cat = el.getAttribute('data-cat') || 'milestone';
         var isEarned = el.classList.contains('earned');
-        var txt = el.textContent.toLowerCase();
-        var catMatch = (currentCat === 'all' || cat === currentCat);
-        var qMatch = (!currentQuery || txt.indexOf(currentQuery) !== -1);
+        var name = (el.getAttribute('data-badge-name') || '').toLowerCase();
+        var desc = (el.getAttribute('data-badge-desc') || '').toLowerCase();
+        var catMatch = currentCat === 'all' || cat === currentCat;
+        var qMatch = !currentQuery || name.indexOf(currentQuery) !== -1 || desc.indexOf(currentQuery) !== -1;
         var unlockMatch = !unlockedOnly || isEarned;
         el.style.display = (catMatch && qMatch && unlockMatch) ? '' : 'none';
       }
@@ -494,7 +506,7 @@
 
     var unlockFilterBtn = slotEl.querySelector('#achievements-filter-unlocked-btn');
     if (unlockFilterBtn) {
-      unlockFilterBtn.addEventListener('click', function () {
+      _on(unlockFilterBtn, 'click', function () {
         unlockedOnly = !unlockedOnly;
         if (unlockedOnly) unlockFilterBtn.classList.add('active');
         else unlockFilterBtn.classList.remove('active');
@@ -505,7 +517,7 @@
     // Search input
     var searchInput = slotEl.querySelector('#achievements-search');
     if (searchInput) {
-      searchInput.addEventListener('input', function () {
+      _on(searchInput, 'input', function () {
         currentQuery = searchInput.value.toLowerCase().trim();
         filterBadges();
       });
@@ -515,7 +527,7 @@
     var catChips = slotEl.querySelectorAll('#achievements-cat-chips .stats-cat-chip');
     for (var cc = 0; cc < catChips.length; cc++) {
       (function (chip) {
-        chip.addEventListener('click', function () {
+        _on(chip, 'click', function () {
           catChips.forEach(function (c) { c.classList.remove('active'); });
           chip.classList.add('active');
           currentCat = chip.getAttribute('data-cat') || 'all';
@@ -537,44 +549,58 @@
     }
 
     var flowCardEls = slotEl.querySelectorAll('.ach-flow-card');
-    for (var fci = 0; fci < flowCardEls.length; fci++) {
-      (function (card) {
-        card.addEventListener('click', function () {
+    flowCardEls.forEach(function (card, fci) {
+      _on(card, 'click', function () {
+        var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
+        onBadgeClick(idx);
+      });
+      _on(card, 'keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
           var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
           onBadgeClick(idx);
-        });
-      })(flowCardEls[fci]);
-    }
+        }
+      });
+    });
 
     var badgeCards = slotEl.querySelectorAll('.stats-badge-card');
-    for (var bc = 0; bc < badgeCards.length; bc++) {
-      (function (card) {
-        card.addEventListener('click', function () {
+    badgeCards.forEach(function (card, bc) {
+      _on(card, 'click', function () {
+        var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
+        onBadgeClick(idx);
+      });
+      _on(card, 'keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
           var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
           onBadgeClick(idx);
-        });
-        card.addEventListener('keydown', function (ev) {
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
-            onBadgeClick(idx);
-          }
-        });
-      })(badgeCards[bc]);
-    }
+        }
+      });
+    });
 
     var badgeRows = slotEl.querySelectorAll('.stats-badge-list-row');
-    for (var br = 0; br < badgeRows.length; br++) {
-      (function (row) {
-        row.addEventListener('click', function () {
-          var idx = parseInt(row.getAttribute('data-badge-idx'), 10);
-          onBadgeClick(idx);
-        });
-      })(badgeRows[br]);
-    }
+    badgeRows.forEach(function (row, br) {
+      _on(row, 'click', function () {
+        var idx = parseInt(row.getAttribute('data-badge-idx'), 10);
+        onBadgeClick(idx);
+      });
+    });
+
+    slotEl._achievementsListeners = _listeners;
   }
 
-  function unmount() {}
+  function unmount(slotEl) {
+    if (!slotEl) return;
+    if (slotEl._achievementsListeners && Array.isArray(slotEl._achievementsListeners)) {
+      slotEl._achievementsListeners.forEach(function (entry) {
+        if (entry && entry.el && typeof entry.el.removeEventListener === 'function') {
+          entry.el.removeEventListener(entry.type, entry.fn);
+        }
+      });
+      slotEl._achievementsListeners = [];
+    }
+    slotEl.innerHTML = '';
+  }
   function refresh(slotEl, props) { mount(slotEl, props); }
 
   var AchievementsPanel = {

@@ -139,9 +139,24 @@ present(registryCatalogue, "WR.registerMeta('Pitch'", 'canonical Pitch metadata 
 
 const persistence = read('src/widgets/widget-persistence.mjs');
 const renderer = read('src/widgets/widget-renderer.mjs');
-present(renderer, 'id="wg-show-all"', 'widget-renderer renders the Show all toolbar action');
-present(renderer, 'id="wg-hide-all"', 'widget-renderer renders the Hide all toolbar action');
+present(renderer, 'id="wg-show-all"', 'widget-renderer renders the Show all action');
+present(renderer, 'id="wg-hide-all"', 'widget-renderer renders the Hide all action');
 present(renderer, "S.t('widget.gallery.hideAll'", 'widget-renderer labels Hide all via i18n');
+// User request: bulk visibility (Show all / Hide all) moved OUT of the
+// toolbar into the ⋯ overflow menu — the actions must render inside
+// #wg-overflow-popover and the toolbar must no longer carry the
+// wg-vis-actions group.
+present(renderer, 'panel-overflow-action wg-vis-action" id="wg-show-all"', 'widget-renderer renders Show all as an ⋯ overflow menu action');
+present(renderer, 'panel-overflow-action wg-vis-action" id="wg-hide-all"', 'widget-renderer renders Hide all as an ⋯ overflow menu action');
+present(renderer, "aria-label=\"' + S.t('widget.gallery.visibility'", 'widget-renderer labels the visibility menu section for screen readers');
+absent(renderer, 'wg-vis-actions"', 'widget-renderer no longer renders the toolbar wg-vis-actions group');
+{
+  const showAllIdx = renderer.indexOf('id="wg-show-all"');
+  const popoverIdx = renderer.indexOf('id="wg-overflow-popover"');
+  if (showAllIdx === -1 || popoverIdx === -1 || showAllIdx < popoverIdx) {
+    throw new Error('Show all / Hide all must live inside the ⋯ overflow popover (#wg-overflow-popover), not the toolbar');
+  }
+}
 absent(renderer, 'wg-bulk-bar', 'widget-renderer');
 absent(renderer, 'wg-select-all-cb', 'widget-renderer');
 absent(renderer, 'panel-card-chk', 'widget-renderer');
@@ -353,8 +368,8 @@ present(widgetsPanelSource, "_s('widget.gallery.pv.fullFailed'", 'WidgetsPanel f
 
 // Runtime regression: the selection-based bulk bar (Select-all checkbox,
 // per-card checkboxes, Hide-selected / Clear) was REMOVED (PR-N 2026-08)
-// in favour of the always-visible Show all / Hide all toolbar actions —
-// one-click bulk visibility, no selection required. The gallery must
+// in favour of the one-click Show all / Hide all bulk visibility actions
+// (now in the ⋯ overflow menu — no selection required). The gallery must
 // render neither the bulk bar nor any selection surface.
 {
   const catalogueExecutable = widgetCatalogue
@@ -405,15 +420,15 @@ present(widgetsPanelSource, "_s('widget.gallery.pv.fullFailed'", 'WidgetsPanel f
   if (container.innerHTML.includes('panel-card-chk')) {
     throw new Error('per-card selection checkboxes must NOT be rendered (removed with the bulk bar)');
   }
-  // One-click bulk visibility — Show all / Hide all live in the toolbar
-  // (always visible, no selection required) and are labelled with their
-  // i18n keys.
+  // One-click bulk visibility — Show all / Hide all live in the ⋯
+  // overflow menu (user request: moved out of the toolbar, which now
+  // carries search only) and are labelled with their i18n keys.
   if (!container.innerHTML.includes('id="wg-show-all"') ||
       !container.innerHTML.includes('id="wg-hide-all"')) {
-    throw new Error('toolbar must expose Show all / Hide all bulk visibility actions');
+    throw new Error('⋯ overflow menu must expose Show all / Hide all bulk visibility actions');
   }
   if (!container.innerHTML.includes('aria-label="Visibility"')) {
-    throw new Error('bulk visibility group must carry an accessible Visibility label');
+    throw new Error('bulk visibility section must carry an accessible Visibility label');
   }
 }
 

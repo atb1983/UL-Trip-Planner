@@ -132,6 +132,72 @@ function _historyPanelActivityEmoji(activity, idx) {
   return pool[Math.abs(idx || 0) % pool.length];
 }
 
+/** Canonical pill emoji per activity id — matches the trip designer's
+ *  activity grid (walk 🚶 / hike 🏔️ / run 🏃 / cycle 🚴 / custom ✏️). */
+var HIST_ACT_EMOJI = { walk: '🚶', hike: '🏔️', run: '🏃', cycle: '🚴', custom: '✏️' };
+function _historyPanelActivityPillEmoji(key, idx) {
+  if (HIST_ACT_EMOJI[key]) return HIST_ACT_EMOJI[key];
+  return _historyPanelActivityEmoji(key, idx || 0);
+}
+
+/** True when the activities-customization plugin is enabled (mirrors
+ *  tdIsPluginEnabled('activities'): default ON, off only when localStorage
+ *  explicitly stores 'false'). Gates the activity filter pills. */
+function _historyPanelActivitiesOn() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    return window.localStorage.getItem('plugin_activities') !== 'false';
+  } catch (_) { return true; }
+}
+
+/** Distinct activities present in the trips, keyed by lowercase value with
+ *  a display label + count — like the year buckets. 'custom' resolves to
+ *  the user's defined activity name when available. */
+function _historyPanelActivityBuckets(trips) {
+  var byAct = {};
+  for (var i = 0; i < trips.length; i++) {
+    var t = trips[i];
+    var a = (t && typeof t.activity === 'string') ? t.activity.trim() : '';
+    if (!a) continue;
+    var key = a.toLowerCase();
+    if (!byAct[key]) byAct[key] = { key: key, label: _historyPanelActivityLabel(key, a), count: 0 };
+    byAct[key].count++;
+  }
+  var out = [];
+  for (var k in byAct) {
+    if (Object.prototype.hasOwnProperty.call(byAct, k)) out.push(byAct[k]);
+  }
+  out.sort(function (x, y) {
+    if (y.count !== x.count) return y.count - x.count;
+    return x.label < y.label ? -1 : (x.label > y.label ? 1 : 0);
+  });
+  return out;
+}
+
+/** Display label for an activity pill: canonical names for the designer's
+ *  activity ids; the user's custom name for 'custom'; otherwise the stored
+ *  value capitalized (legacy entries may carry free-form labels). */
+function _historyPanelActivityLabel(key, raw) {
+  if (key === 'custom') {
+    try {
+      var customRaw = window && window.localStorage && window.localStorage.getItem('td_custom_activity');
+      if (customRaw) {
+        var parsed = JSON.parse(customRaw);
+        if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) return parsed.name.trim();
+      }
+      var legacy = window && window.localStorage && window.localStorage.getItem('customActivityName');
+      if (legacy && String(legacy).trim()) return String(legacy).trim();
+    } catch (_) {}
+    return 'Custom';
+  }
+  if (key === 'walk') return 'Walk';
+  if (key === 'hike') return 'Hike';
+  if (key === 'run') return 'Run';
+  if (key === 'cycle') return 'Cycle';
+  var s = String(raw).trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 // Format a raw "lat, lon" coordinate string to a 2-decimal display label
 // ('' when not coordinates) — coords-only trips must never show raw
 // 4-decimal coords as the trip name or an empty location line.
@@ -349,6 +415,12 @@ function _historyPanelBuildBodyHtml(props, trips) {
   }
   var stats = _historyPanelReadStats(trips);
   var years = _historyPanelReadYearBuckets(trips);
+  // Activity filter pills only make sense with the activities-customization
+  // plugin enabled (user request) — otherwise the row (and the data-activity
+  // attributes it filters on) is omitted entirely, keeping the plugin-off
+  // output identical to before this feature.
+  var actsEnabled = _historyPanelActivitiesOn();
+  var actBuckets = actsEnabled ? _historyPanelActivityBuckets(trips) : [];
   var hasTrips = trips.length > 0;
   // Defense-in-depth NaN guards: ensure every rendered stat is a valid
   // number so the HTML never leaks "NaN" text into the panel.
@@ -436,18 +508,29 @@ function _historyPanelBuildBodyHtml(props, trips) {
       + '</div>';
   } else {
     html += '<div class="sheet-full-only hist-pad-16-20-24">'
+    // Grid/Table view mode (persisted) — read before the hero so the ⋯
+    // popover's View section can mark the active option.
+    var viewMode = 'grid';
+    try { viewMode = _tdsGet('td_hist_view', 'grid'); } catch (_) {}
     // ── Hero banner ──────────────────────────────────────────────
     html += '<div class="hist-hero panel-hero-tinted panel-hero-tint--slate">'
     + '<div class="hist-hero-row">'
     +   '<div class="hist-hero-left">'
-    +     '<div class="hero-icon">📜</div>'
+    +     '<img class="sheet-title-icon-img" src="assets/svg/plugins/history.svg" alt="" aria-hidden="true" draggable="false">'
     +     '<div class="hist-hero-text">'
     +       '<div class="hist-hero-title">' + (S && S.t ? S.t('panel.history.title', 'Trip History') : 'Trip History') + '</div>'
       +       '<div class="hist-hero-sub">' + S.t('panel.history.heroSub', 'Your complete adventure log — every trail, peak & journey') + '</div>'
     +     '</div>'
     +   '</div>'
     +   '<div class="hist-hero-right">'    +   '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="' + _escH(S.t('panel.history.sortFilter', 'Sort & filter options')) + '" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>'
-    +     '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>'    +     '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _escH(S.t('panel.history.sort', 'Sort')) + '</div>'
+    +     '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>'
+    +     '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _escH(S.t('panel.history.view', 'View')) + '</div>'
+    +         '<div class="panel-overflow-row">'
+    +           '<button class="panel-overflow-chk" id="hist-ov-grid" role="menuitemradio" aria-checked="' + (viewMode === 'grid' ? 'true' : 'false') + '">▦ ' + S.t('panel.history.grid', 'Grid') + '</button>'
+    +           '<button class="panel-overflow-chk" id="hist-ov-table" role="menuitemradio" aria-checked="' + (viewMode === 'table' ? 'true' : 'false') + '">☰ ' + S.t('panel.history.table', 'Table') + '</button>'
+    +         '</div>'
+    +       '</div>'
+    +     '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _escH(S.t('panel.history.sort', 'Sort')) + '</div>'
     +         '<div class="panel-overflow-row">'
     +           '<button class="panel-overflow-chk" id="hist-sort-newest" role="menuitemradio" aria-checked="true">📅 ' + S.t('panel.history.sortNewest', 'Newest') + '</button>'
     +           '<button class="panel-overflow-chk" id="hist-sort-oldest" role="menuitemradio" aria-checked="false">📅 ' + S.t('panel.history.sortOldest', 'Oldest') + '</button>'
@@ -459,7 +542,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
     +       '</div>'
     +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + S.t('panel.history.group', 'Group') + '</div>'
     +         '<div class="panel-overflow-row">'
-    +           '<button class="panel-overflow-row panel-overflow-toggle" id="hist-group-toggle" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> ' + S.t('panel.history.groupByMonth', 'Group by month') + '</button>'
+    +           '<button class="panel-overflow-row panel-overflow-toggle" id="hist-group-toggle" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> ' + S.t('panel.history.groupByMonth', 'Group by year & month') + '</button>'
     +         '</div>'
     +       '</div>'
     +     '</div>'
@@ -474,18 +557,13 @@ function _historyPanelBuildBodyHtml(props, trips) {
     + '</div>'
     + '</div>'
     + '\n';
-    // Single-Row Controls Toolbar (Search + visible Grid/Table toggle + Sort/Group overflow)
-    var viewMode = 'grid';
-    try { viewMode = _tdsGet('td_hist_view', 'grid'); } catch (_) {}
-    var viewToggleHtml = (S && typeof S.buildViewToggle === 'function')
-      ? S.buildViewToggle('▦ ' + S.t('panel.history.grid', 'Grid'), '☰ ' + S.t('panel.history.table', 'Table'), viewMode)
-      : '';
+    // Toolbar: search only — the Grid/Table view toggle lives in the ⋯
+    // overflow menu alongside Sort/Group (same pattern as other panels).
     html += '<div class="hist-toolbar">'
     +   '<div class="hist-search-wrap">'
     +     '<span class="hist-search-icon">🔍</span>'
     +     '<input type="text" id="hist-panel-search" placeholder="' + S.t('panel.history.searchPlaceholder', 'Search past trips by name or location…') + '" class="search-input-canonical" />'
     +   '</div>'
-    +   (viewToggleHtml ? '<div class="hist-view-toggle-slot">' + viewToggleHtml + '</div>' : '')
     + '</div>';
 
   // Horizontal Year filter chips
@@ -495,6 +573,19 @@ function _historyPanelBuildBodyHtml(props, trips) {
     for (var fi = 0; fi < years.length; fi++) {
       var fy = years[fi];
       html += '<button type="button" class="chip hist-filter-btn" data-cat="' + fy.year + '">' + fy.year + ' (' + fy.count + ')</button>';
+    }
+    html += '</div>';
+  }
+
+  // Activity filter pills — one pill per distinct activity in the trips,
+  // same chip styling + fullscreen gating as the year chips (the row only
+  // exists when the activities-customization plugin is enabled).
+  if (actBuckets.length) {
+    html += '<div id="hist-act-chips" class="hist-filters" role="group" aria-label="' + _escH(S.t('panel.history.activityFilter', 'Filter by activity')) + '">'
+       + '<button type="button" class="chip hist-filter-btn hist-chip-active" data-cat="all">' + S.t('panel.history.allActivities', 'All') + '</button>';
+    for (var ai = 0; ai < actBuckets.length; ai++) {
+      html += '<button type="button" class="chip hist-filter-btn" data-cat="' + _escH(actBuckets[ai].key) + '">'
+        + _historyPanelActivityPillEmoji(actBuckets[ai].key, ai) + ' ' + _escH(actBuckets[ai].label) + ' (' + actBuckets[ai].count + ')</button>';
     }
     html += '</div>';
   }
@@ -527,7 +618,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
          + '<span class="hist-card-cover-emoji" aria-hidden="true">' + rf.emoji + '</span>';
      }
 
-     var cardHtml = '<div class="hist-card trip-item-clickable' + (hasPhoto ? ' hist-card--has-photo' : '') + '" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" data-year-month="' + _escH(ymKey) + '" role="button" tabindex="0" aria-label="' + _escH(S.t('widget.trip.viewDetails', 'View details for {name}').replace('{name}', rf.name)) + '">'
+     var cardHtml = '<div class="hist-card trip-item-clickable' + (hasPhoto ? ' hist-card--has-photo' : '') + '" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" data-year-month="' + _escH(ymKey) + '"' + (actsEnabled ? ' data-activity="' + _escH(String(rf.activity || '').trim().toLowerCase()) + '"' : '') + ' role="button" tabindex="0" aria-label="' + _escH(S.t('widget.trip.viewDetails', 'View details for {name}').replace('{name}', rf.name)) + '">'
        +   '<div class="hist-card-cover' + (hasPhoto ? ' has-photo' : '') + '"' + coverStyle + '>'
        +     '<div class="hist-card-cover-shade"></div>'
        +     stageContent
@@ -555,7 +646,11 @@ function _historyPanelBuildBodyHtml(props, trips) {
    for (var gy = 0; gy < groupKeys.length; gy++) {
      var gKey = groupKeys[gy];
      var gCount = byYearMonth[gKey].length;
-     var gLabel = gKey.replace(/^(.*?)-/, function (_, y, m) { return m + ' ' + y; });
+     // "2026-Aug" → "Aug 2026". (The old single-group regex passed the match
+     // OFFSET as the "month", rendering "0 2026Aug".) split('-') is
+     // locale-safe: short month names can carry periods/accents (es "ago.").
+     var gParts = gKey.split('-');
+     var gLabel = gParts.length >= 2 ? gParts.slice(1).join('-') + ' ' + gParts[0] : gKey;
      html += '<div class="hist-group-head" data-group-year-month="' + _escH(gKey) + '">'
        + '<span class="hgh-year">' + _escH(gLabel) + '</span>'
         + '<span class="hgh-count">' + gCount + ' ' + (gCount === 1 ? S.t('panel.history.tripSingular', 'trip') : S.t('panel.history.tripPlural', 'trips')) + '</span>'
@@ -589,8 +684,8 @@ function _historyPanelBuildBodyHtml(props, trips) {
   for (var k = 0; k < tRows.length; k++) {
     var tr = _historyPanelTripFields(tRows[k].trip);
     var yrVal = _historyPanelTripFields(tRows[k].trip).year || '2026';
-    html += '<tr class="trip-item-clickable" data-idx="' + tRows[k].idx + '" data-trip-idx="' + tRows[k].idx + '" data-year="' + yrVal + '">'
-      + '<td class="hist-td-date">' + _escH(tr.month + ' ' + tr.day) + '</td>'
+    html += '<tr class="trip-item-clickable" data-idx="' + tRows[k].idx + '" data-trip-idx="' + tRows[k].idx + '" data-year="' + yrVal + '"' + (actsEnabled ? ' data-activity="' + _escH(String((tRows[k].trip && tRows[k].trip.activity) || '').trim().toLowerCase()) + '"' : '') + '>'
+      + '<td class="hist-td-date">' + _escH(tr.month + ' ' + tr.day + (tr.time ? ' · ' + tr.time : '')) + '</td>'
       + '<td class="hist-td-name">' + _escH(tr.name) + '</td>'
       + '<td class="hist-td-sub">' + _escH(tr.sub) + '</td>'
       + '<td class="hist-td-stats">' + _escH(tr.stats) + '</td>'
@@ -662,23 +757,14 @@ function historyPanelMount(slotEl, props) {
     }
   }
 
-  // Wire year filter chips
-  if (S && typeof S.wireCatChips === 'function') {
-    S.wireCatChips(slotEl, '.hist-filter-btn', '.sheet-full-only .trip-item-clickable', 'data-year', function () { _histSyncGroupHeaders(slotEl); });
-  }
+  // Wire year + activity filter chips. Each row toggles its OWN active
+  // state and the combined filter intersects both rows (selecting a year
+  // AND an activity narrows, instead of one clobbering the other).
+  _histWireChipFilters(slotEl);
 
-  // Wire overflow menu (⋯)
+  // Wire overflow menu (⋯) — includes the Grid/Table view toggle (moved
+  // into the ⋯ menu, same pattern as other panels)
   _wireOverflowMenu(slotEl);
-
-  // Wire visible Grid/Table view toggle (matches mockup toolbar control)
-  if (S && typeof S.wireViewToggle === 'function') {
-    S.wireViewToggle(slotEl, function (view) {
-      try { _tdsSet('td_hist_view', view); } catch (_) {}
-      if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
-        historyPanelMount(slotEl, {});
-      }
-    });
-  }
 
   // Wire sortable table headers
   _wireTableSort(slotEl);
@@ -711,6 +797,58 @@ function historyPanelMount(slotEl, props) {
 
   // Apply i18n
   if (S && typeof S.applyI18n === 'function') S.applyI18n(slotEl);
+}
+
+function _histWireChipFilters(slotEl) {
+  if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+  var rows = slotEl.querySelectorAll('.hist-filters');
+  for (var r = 0; r < rows.length; r++) {
+    (function (row) {
+      var chips = row.querySelectorAll('.hist-filter-btn');
+      for (var c = 0; c < chips.length; c++) {
+        (function (btn) {
+          btn.addEventListener('click', function () {
+            for (var j = 0; j < chips.length; j++) {
+              chips[j].classList.remove('hist-chip-active');
+            }
+            // hist-chip-active is the CSS contract for the selected pill
+            // (the legacy wireCatChips toggled a bare 'active' class that no
+            // rule styles — the highlight never moved).
+            btn.classList.add('hist-chip-active');
+            _histApplyChipFilters(slotEl);
+          });
+        })(chips[c]);
+      }
+    })(rows[r]);
+  }
+  _histApplyChipFilters(slotEl);
+}
+
+/** Combined year + activity chip filter. Both rows' active chip must match
+ *  (intersection), and group headers re-sync so empty groups collapse. */
+function _histApplyChipFilters(slotEl) {
+  if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+  var year = 'all', act = 'all';
+  var rows = slotEl.querySelectorAll('.hist-filters');
+  for (var r = 0; r < rows.length; r++) {
+    var rowId = rows[r].getAttribute ? rows[r].getAttribute('id') : '';
+    var chips = rows[r].querySelectorAll('.hist-filter-btn');
+    for (var c = 0; c < chips.length; c++) {
+      if (chips[c].classList && chips[c].classList.contains('hist-chip-active')) {
+        var cat = chips[c].getAttribute('data-cat') || 'all';
+        if (rowId === 'hist-cat-chips') year = cat;
+        else if (rowId === 'hist-act-chips') act = cat;
+      }
+    }
+  }
+  var items = slotEl.querySelectorAll('.sheet-full-only .trip-item-clickable');
+  for (var j = 0; j < items.length; j++) {
+    var y = items[j].getAttribute('data-year');
+    var a = items[j].getAttribute('data-activity');
+    var show = (year === 'all' || y === year) && (act === 'all' || a === act);
+    items[j].style.display = show ? '' : 'none';
+  }
+  _histSyncGroupHeaders(slotEl);
 }
 
 function _histSyncGroupHeaders(slotEl) {
@@ -825,6 +963,28 @@ function _wireOverflowMenu(slotEl) {
         historyPanelMount(slotEl, {});
       }
     });
+  }
+
+  // Grid/Table view toggle (⋯ menu View section). Persists td_hist_view;
+  // the re-render rebuilds the popover with the fresh aria-checked state.
+  var viewMode = 'grid';
+  try { viewMode = _tdsGet('td_hist_view', 'grid'); } catch (_) {}
+  var viewBtns = slotEl.querySelectorAll('[id^="hist-ov-"]');
+  for (var vi = 0; vi < viewBtns.length; vi++) {
+    (function (vb) {
+      vb.setAttribute('aria-checked', vb.id === 'hist-ov-' + viewMode ? 'true' : 'false');
+      vb.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var val = String(vb.id).replace('hist-ov-', '');
+        if (val !== 'grid' && val !== 'table') return;
+        _tdsSet('td_hist_view', val);
+        popover.setAttribute('hidden', '');
+        btn.setAttribute('aria-expanded', 'false');
+        if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
+          historyPanelMount(slotEl, {});
+        }
+      });
+    })(viewBtns[vi]);
   }
 }
 

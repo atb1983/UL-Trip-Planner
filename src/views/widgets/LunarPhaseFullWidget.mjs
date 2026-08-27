@@ -4,7 +4,20 @@
  */
 
   'use strict';
+  // Minimal grid styling for the next-7-nights strip (the widget ships no
+  // dedicated CSS; sibling widgets carry their styles inline, see
+  // AchievementsWidget). The strip was previously unstyled + decorative.
+  var LUNAR_FULL_CSS =
+    '.at-insp-lunar-cal-header{font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);margin:12px 0 8px}' +
+    '.at-insp-lunar-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}' +
+    '.at-insp-lunar-cal-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06)}' +
+    '.at-insp-lunar-cal-day .cd{font-size:8.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap}' +
+    '.at-insp-lunar-cal-day .ci{font-size:16px;line-height:1}' +
+    '.at-insp-lunar-cal-day .cp{font-size:8.5px;font-weight:800;color:var(--accent,#06b6d4)}' +
+    '.at-insp-lunar-cal-day .csq{width:5px;height:5px;border-radius:50%;display:inline-block}' +
+    '.at-insp-lunar-cal-today{outline:1px solid var(--accent,#06b6d4);outline-offset:-1px;background:rgba(6,182,212,0.08)}';
   var TEMPLATE =
+    '<style>' + LUNAR_FULL_CSS + '</style>' +
     '<div class="at-insp-panel" data-panel-name="lunar" id="at-insp-lunar" role="region" aria-labelledby="at-insp-lunar-title">' +
       '<div class="at-insp-panel-head">' +
         '<span class="at-insp-panel-icon" aria-hidden="true">\uD83C\uDF19</span>' +
@@ -61,15 +74,38 @@
       else adv = lunar.phaseName + ' moon means limited natural light. Bring a reliable headlamp with fresh batteries.';
       setBind(slotEl, 'at-insp-lunar-advisory-text', adv);
     }
-    // Calendar for next 7 days
+    // Calendar for the next 7 nights — bound to real per-day moon data
+    // (P-R4.5 audit fix: every night previously rendered the same hard-coded
+    // 🌒 glyph with no illumination / phase / stargazing info, so the strip
+    // was decorative only). Uses LunarUtils (the same synodic model as the
+    // Lunar Forecast panel) and falls back to the old static glyph when it
+    // is unavailable.
     var calEl = slotEl.querySelector('#at-insp-lunar-calendar');
     if (calEl) {
       var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      var LU = (typeof window !== 'undefined' && window.LunarUtils) ? window.LunarUtils : null;
       var calHtml = '<div class="at-insp-lunar-cal-header">Next 7 Nights</div><div class="at-insp-lunar-cal-grid">';
       for (var di = 0; di < 7; di++) {
         var d = new Date();
         d.setDate(d.getDate() + di);
-        calHtml += '<div class="at-insp-lunar-cal-day"><span class="cd">' + days[d.getDay()] + ' ' + d.getDate() + '</span><span class="ci">\uD83C\uDF12</span></div>';
+        var cell = '<div class="at-insp-lunar-cal-day' + (di === 0 ? ' at-insp-lunar-cal-today' : '') + '">'
+          + '<span class="cd">' + days[d.getDay()] + ' ' + d.getDate() + '</span>';
+        if (LU) {
+          try {
+            var frac = LU.lunarFrac(d.getTime());
+            var il = LU.lunarIllum(frac);
+            var sq = LU.stargazingLabel(il);
+            cell += '<span class="ci" title="' + LU.lunarPhaseName(frac) + ' · ' + il + '%">' + LU.lunarGlyph(frac) + '</span>'
+              + '<span class="cp">' + il + '%</span>'
+              + '<span class="csq" style="background:' + sq.color + '" title="' + sq.label + '"></span>';
+          } catch (_) {
+            cell += '<span class="ci">\uD83C\uDF12</span>';
+          }
+        } else {
+          cell += '<span class="ci">\uD83C\uDF12</span>';
+        }
+        cell += '</div>';
+        calHtml += cell;
       }
       calHtml += '</div>';
       calEl.innerHTML = calHtml;

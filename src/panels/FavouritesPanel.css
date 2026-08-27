@@ -4,11 +4,14 @@
 .fav-v2-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:16px;flex-wrap:wrap}
 .fav-v2-header > *{margin-top:0;margin-bottom:0}
 .fav-v2-header button,.fav-v2-header input,.fav-v2-header label{margin:0}
-.fav-v2-hero{position:relative;background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#ec4899) 30%,transparent) 0%,color-mix(in srgb,#0ea5e9 18%,transparent) 50%,color-mix(in srgb,#a855f7 22%,transparent) 100%);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#ec4899) 42%,transparent);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}
+.fav-v2-hero{position:relative;background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#ec4899) 30%,transparent) 0%,color-mix(in srgb,#0ea5e9 18%,transparent) 50%,color-mix(in srgb,#a855f7 22%,transparent) 100%);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#ec4899) 42%,transparent);border-top:2px solid var(--panel-hero-tint,#ec4899);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}
 .fav-v2-hero-ico{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}
 .fav-v2-hero-body{flex:1;min-width:0}
 .fav-v2-hero-title{font-family:'Sora',sans-serif;font-weight:800;font-size:16px;margin-bottom:6px;color:var(--text-primary,#f8fafc)}
-.fav-v2-hero-stats{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary,#94a3b8)}
+/* Stat pills (matches .cel-hero-stat / lunar / discovery hero pill styling) */
+.fav-v2-hero-stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fav-v2-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);font-size:10.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);white-space:nowrap}
+.fav-v2-hero-stat strong{font-family:'Sora',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc)}
 .fav-v2-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.28)}
 .fav-v2-hero-home:hover{background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.50)}
 .fav-v2-hero-home:active{transform:scale(0.97)}
@@ -66,12 +69,22 @@
 
 
 .fav-v2-hero-accent{color:var(--accent,#06b6d4)}
-.fav-v2-hero-warning{color:var(--warning,#f59e0b)}
-.fav-v2-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
+.fav-v2-hero-warning{color:var(--warning,#f59e0b)}.fav-v2-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
 .fav-v2-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}
-
-
 .panel-btn.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border:1px solid rgba(6,182,212,0.30);padding-left:14px}
+
+/* ── Two-column hero: banner left + base-location map tile right ── */
+.fav-v2-hero-row{display:flex;align-items:stretch;gap:14px;flex-wrap:wrap;flex:1;min-width:0}
+.fav-v2-hero-row .fav-v2-hero{flex:1 1 260px;min-width:0}
+.fav-v2-hero-map-tile{position:relative;flex:0 0 auto;width:240px;min-height:110px;border-radius:var(--radius-lg,16px);overflow:hidden;border:1px solid rgba(245,158,11,0.28);cursor:pointer;background:rgba(15,23,42,0.6);transition:border-color .15s ease,box-shadow .15s ease;display:flex;align-items:flex-end;flex-shrink:0}
+.fav-v2-hero-map-tile:hover{border-color:rgba(245,158,11,0.55);box-shadow:0 8px 22px rgba(0,0,0,0.35)}
+.fav-v2-hero-map-tile:active{transform:scale(0.995)}
+.fav-v2-hero-map-tile:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.fav-v2-hero-map-pin{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:24px;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.55));pointer-events:none;z-index:2}
+.fav-v2-hero-map-overlay{position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(transparent,rgba(7,10,19,0.9));border-radius:0 0 var(--radius-lg,16px) var(--radius-lg,16px);z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center}
+.fav-v2-hero-map-label{font-size:8px;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-tertiary,#94a3b8);margin-bottom:1px}
+.fav-v2-hero-map-val{font-family:'Sora',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:680px){.fav-v2-hero-map-tile{width:100%;min-height:120px}}
 
 
 

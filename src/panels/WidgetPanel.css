@@ -24,6 +24,18 @@
   filter: drop-shadow(0 2px 8px color-mix(in srgb, var(--panel-hero-tint, #06b6d4) 40%, transparent));
 }
 
+/* User request: the condensed widget gallery's plugin icon renders at
+   double size (26px → 52px). Scoped via .wp-condensed-emoji so the other
+   panels' condensed headers (which share .panel-condensed-emoji + the
+   global .panel-icon-img sizing in _panel-primitives.css) stay at 26px. */
+.panel-condensed-emoji.wp-condensed-emoji {
+  font-size: 48px;
+}
+.panel-condensed-emoji.wp-condensed-emoji .panel-icon-img {
+  width: 52px;
+  height: 52px;
+}
+
 .panel-condensed-header-body {
   flex: 1;
   min-width: 0;

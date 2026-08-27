@@ -15,12 +15,28 @@
    Hero card
    ═════════════════════════════════════════════════════════════════════ */
 .lunar-hero{
-  position:relative;display:flex;align-items:center;gap:16px;padding:16px 18px;
+  position:relative;display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:16px 18px;
   background:linear-gradient(135deg,color-mix(in srgb, var(--panel-hero-tint,#818cf8) 22%, transparent) 0%,rgba(15,23,42,0.92) 50%,color-mix(in srgb, var(--panel-hero-tint,#818cf8) 14%, transparent) 100%);
-  border:1px solid color-mix(in srgb, var(--panel-hero-tint,#818cf8) 45%, transparent);border-top:2px solid var(--panel-hero-tint,#818cf8);border-radius:14px;margin-bottom:14px;
+  /* Radius matches the canonical panel-hero-tinted frame (var(--radius-lg,16px))
+     so the ::before top border strip rounding lines up with the card corners. */
+  border-radius:var(--radius-lg,16px);margin-bottom:14px;
+  /* Explicit 2px tinted top border that follows the rounded corners (matches
+     the celestial hero), so the hero top tint line rounds cleanly. */
+  border-top:2px solid var(--panel-hero-tint,#818cf8);
   box-shadow:0 8px 24px rgba(0,0,0,0.3),inset 0 1px 0 rgba(255,255,255,0.1);
   animation:fadeInUp 0.5s ease-out
 }
+/* Gallery-style hero (mirrors .wg-hero): a top row holds the glyph + phase
+   text + home CTA + ⋯ menu; the stats row and the actions row below span the
+   full hero width, so the text column never gets squeezed by the right-side
+   furniture at inspector widths. */
+.lunar-hero-top{display:flex;align-items:center;gap:16px;min-width:0}
+/* The canonical .panel-hero-tinted frame provides the 1px border + 2px tinted
+   border-top + rounded ::before strip — the local radius (16px) now lines up
+   with that strip so the top corners round cleanly. */
+.lunar-hero .lunar-hero-glyph,
+.lunar-hero .pp-flex-1,
+.lunar-hero .lunar-hero-home { position:relative; z-index:1 }
 .lunar-hero-glyph{
   font-size:44px;line-height:1;width:60px;height:60px;border-radius:12px;
   display:flex;align-items:center;justify-content:center;
@@ -37,10 +53,30 @@
 .lunar-hero-illum{font-size:24px;font-weight:850;color:#38bdf8;font-family:"Sora",sans-serif;margin-top:1px;text-shadow:0 0 10px rgba(56,189,248,0.3)}
 .lunar-hero-meta{font-size:11px;color:#cbd5e1;margin-top:4px;line-height:1.4}
 .lunar-hero-hint{font-size:11px;color:var(--success,#10b981);font-weight:700;padding:3px 8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:999px;display:inline-block;flex-shrink:0}
-.lunar-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.lunar-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
 .lunar-hero-action-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.lunar-hero-overflow-wrap{position:relative;flex:0 0 auto;margin-left:auto}
-.lunar-hero-overflow-wrap .panel-overflow-popover{top:calc(100% + 6px);right:0;z-index:40}
+/* ⋯ menu in the hero top row (nested under .lunar-hero-top, so the shared
+   child-scoped .panel-hero-tinted > [class*="hero-overflow-wrap"] rule no
+   longer reaches it — declare the row placement locally). */
+.lunar-hero-top .lunar-hero-overflow-wrap{flex:0 0 auto;margin-left:auto;align-self:center}
+.lunar-hero-top .lunar-hero-overflow-wrap .panel-overflow-btn{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+/* .lunar-hero-actions is now a direct child of the tinted frame, so the
+   shared `.panel-hero-tinted > [class*="hero-actions"] { margin-left:auto;
+   flex-shrink:0 }` would shrink the row to its content and push it right.
+   Stronger selector keeps the full-width actions row (Plan Trip + hint). */
+.lunar-hero.panel-hero-tinted .lunar-hero-actions{width:100%;margin-left:0;flex-shrink:1}
+@media (max-width:560px){
+  .lunar-hero-top{flex-wrap:wrap}
+  .lunar-hero-top .lunar-hero-home{order:1}
+  .lunar-hero-top .lunar-hero-overflow-wrap{order:2}
+  .lunar-hero-top .pp-flex-1{order:3;flex-basis:100%;margin-top:2px}
+}
+/* ── Hero stats row (compact canonical pills) ── */
+.lunar-hero-stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid rgba(255,255,255,0.12)}
+.lunar-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);font-size:10.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);white-space:nowrap}
+.lunar-hero-stat b{color:var(--accent,#38bdf8);font-family:'Sora',sans-serif;font-weight:800}
+.lunar-hero .lunar-hero-stats .lunar-hero-stat b{font-size:11px}
+@media (max-width:500px){.lunar-hero-stats{flex-wrap:wrap}.lunar-hero-stat{white-space:normal}}
 
 /* ── Home base CTA — canonical FavouritesPanel pattern ── */
 .lunar-hero-home{font-size:10px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.4;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 8px;margin:0;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2)}
@@ -57,8 +93,6 @@
 
 /* ── Location badge (shown after async fetch succeeds) ── */
 .lunar-loc-badge{display:inline-block;font-size:11px;vertical-align:middle;margin-left:2px}
-.lunar-calendar-btn{padding:4px 8px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;transition:all 0.2s;white-space:nowrap;line-height:1.2;width:auto;flex-shrink:0}
-.lunar-calendar-btn:hover{background:rgba(16,185,129,0.2)}
 .lunar-plan-btn{padding:4px 8px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;transition:all 0.2s;white-space:nowrap;line-height:1.2;width:auto;flex-shrink:0}
 .lunar-plan-btn:hover{background:rgba(6,182,212,0.2)}
 
@@ -157,13 +191,6 @@
 .lunar-dark-sky-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
 
 /* ═════════════════════════════════════════════════════════════════════
-   Illumination ring (SVG progress)
-   ═════════════════════════════════════════════════════════════════════ */
-.lunar-illum-ring{position:relative;width:56px;height:56px;flex-shrink:0}
-.lunar-illum-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.lunar-illum-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Sora",sans-serif}
-
-/* ═════════════════════════════════════════════════════════════════════
    Stars decoration
    ═════════════════════════════════════════════════════════════════════ */
 .lunar-star{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;animation:starTwinkle 2s ease-in-out infinite}
@@ -212,6 +239,7 @@
 .lunar-table th:hover{color:var(--text-primary,#f8fafc)}
 .lunar-table td{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.03);vertical-align:middle}
 .lunar-table tr:hover{background:rgba(6,182,212,0.04)}
+.lunar-table tr.lunar-table-row-today{background:rgba(6,182,212,0.06);box-shadow:inset 2px 0 0 var(--accent,#06b6d4)}
 .lunar-table .lunar-td-icon{font-size:16px;width:40px;text-align:center}
 .lunar-table .lunar-td-date{font-weight:700;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;font-size:12px}
 .lunar-table .lunar-td-phase{color:var(--text-secondary,#94a3b8)}
@@ -277,8 +305,6 @@
   color:#fff;transform:translateY(-1px)
 }
 .lunar-hero-rise-set{margin-top:2px;font-size:11px;color:var(--accent,#06b6d4)}
-.lunar-cal-ev-btn{padding:4px 8px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;transition:all 0.2s;white-space:nowrap;line-height:1.2;width:auto;flex-shrink:0}
-.lunar-cal-ev-btn:hover{background:rgba(16,185,129,0.2)}
 
 /* ═════════════════════════════════════════════════════════════════════
    60-day pagination nav

@@ -151,11 +151,31 @@
       .then(res => res.json())
       .then(data => {
         if (data.preferences) {
+          // Snapshot the current widget-layout keys BEFORE the restore
+          // write-loop below. The server preferences are re-restored on
+          // every cold-start identity path (topbar cold-start, Onboarding
+          // handler, ModalsController, DashboardController), and the old
+          // code scheduled a dashboard re-arrange whenever these keys were
+          // present in the payload — even when the restored values were
+          // byte-identical to what localStorage already held. That
+          // remounted every dashboard widget once per restore (the boot
+          // burst of duplicate widget-mount logs). Only a value that
+          // actually changes needs the grid re-arranged.
+          const prevVisibility = localStorage.getItem('td_widget_visibility');
+          const prevOrder = localStorage.getItem('td_widget_order');
           Object.keys(data.preferences).forEach(key => {
             const val = data.preferences[key];
             const strVal = typeof val === 'object' && val !== null ? JSON.stringify(val) : String(val);
             localStorage.setItem(key, strVal);
           });
+          // True when the restored widget layout (visibility map / custom
+          // order) actually differs from the pre-restore snapshot. Same-tab
+          // writes do NOT fire the native `storage` event, so a real change
+          // must be announced + re-arranged here; an identical restore from
+          // an overlapping boot path must NOT remount the grid.
+          const layoutChanged =
+            localStorage.getItem('td_widget_visibility') !== prevVisibility ||
+            localStorage.getItem('td_widget_order') !== prevOrder;
           if (data.preferences.pref_unit) {
             try {
               if (typeof Storage !== 'undefined' && Storage.agm && typeof Storage.agm.setWeightUnit === 'function') {
@@ -179,17 +199,18 @@
               if (localStorage.getItem('user_location_coords') || localStorage.getItem('td_home_location')) {
                 window.globalAppEventBus.emit('location:changed', {});
               }
-              if (data.preferences.td_widget_visibility || data.preferences.td_widget_order) {
+              if (layoutChanged) {
                 window.globalAppEventBus.emit('widgets:visibility-changed', {});
               }
             }
           } catch (_) { /* best-effort */ }
           // The home location and widget layout were restored into
-          // localStorage directly above. Same-tab writes do NOT fire the
-          // native `storage` event, so re-arrange the grid here — routed
+          // localStorage directly above. Re-arrange the grid here — routed
           // through the same-tick coalescer so a plugin-flags change from
-          // the globalApplyPlugins() call above lands as ONE remount.
-          if (data.preferences.td_widget_visibility || data.preferences.td_widget_order) {
+          // the globalApplyPlugins() call above lands as ONE remount. Only
+          // when the restored layout actually changed (identical restores
+          // from overlapping boot paths must not remount the grid).
+          if (layoutChanged) {
             _scheduleDashboardArrange();
           }
           if (data.preferences.has_seen_welcome_message === 'true' || data.preferences.has_seen_welcome_message === true) {

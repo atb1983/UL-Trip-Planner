@@ -239,7 +239,8 @@
     // Optional side pill (home base, scan radius, etc.)
     if (opts.sidePill) {
       var pillId = opts.sidePill.id ? ' id="' + opts.sidePill.id + '"' : '';
-      html += '<div class="' + cp + 'hero-pill"' + pillId + ' role="button" tabindex="0" aria-label="' + _esc(opts.sidePill.label || '') + '">' +
+      var pillExtra = opts.sidePill.className ? ' ' + opts.sidePill.className : '';
+      html += '<div class="' + cp + 'hero-pill' + pillExtra + '"' + pillId + ' role="button" tabindex="0" aria-label="' + _esc(opts.sidePill.label || '') + '">' +
         '<div class="' + cp + 'hero-pill-label">' + (opts.sidePill.label || '') + '</div>' +
         '<b class="' + cp + 'hero-pill-val">' + _esc(String(opts.sidePill.value || '')) + '</b>' +
       '</div>';
