@@ -371,6 +371,117 @@ function _resolveMissionContext() {
   return { name: '', lat: null, lon: null };
 }
 
+// ── Constellation visibility (client-side, key-less, deterministic) ──
+// Approximate real-sky geometry so "Constellations visible tonight" renders
+// without any external API. Each entry is a well-known constellation's
+// approximate geocentric center: { name, raHrs, decDeg, circumpolar? }.
+// `raHrs` is the central Right Ascension in hours (0-24); `decDeg` the mean
+// declination. A constellation is shown when it is either: (1) circumpolar
+// for the observer's latitude (never sets — always up), or (2) transiting
+// near local midnight that night (its RA is roughly opposite the Sun's RA,
+// so it rides high in the dark sky). Proper nouns — the constellation names
+// stay literal in every locale by design (no translation).
+var _CEL_CONSTELLATIONS = [
+  // Zodiac (transits seasonally, sun-opposite criterion applies)
+  { name: 'Pisces',   raHrs: 0.7,  decDeg: 11 },
+  { name: 'Aries',    raHrs: 2.0,  decDeg: 23 },
+  { name: 'Taurus',   raHrs: 4.6,  decDeg: 15 },
+  { name: 'Gemini',   raHrs: 7.0,  decDeg: 22 },
+  { name: 'Cancer',   raHrs: 8.7,  decDeg: 20 },
+  { name: 'Leo',      raHrs: 10.5, decDeg: 13 },
+  { name: 'Virgo',    raHrs: 13.3, decDeg: -2 },
+  { name: 'Libra',    raHrs: 15.2, decDeg: -16 },
+  { name: 'Scorpius', raHrs: 16.5, decDeg: -26 },
+  { name: 'Sagittarius', raHrs: 19.2, decDeg: -25 },
+  { name: 'Capricornus', raHrs: 21.0, decDeg: -20 },
+  { name: 'Aquarius', raHrs: 22.3, decDeg: -13 },
+  // Prominent northern-hemisphere favourites
+  { name: 'Orion',    raHrs: 5.4,  decDeg: 5 },
+  { name: 'Canis Major', raHrs: 6.8,  decDeg: -25 },
+  { name: 'Lyra',     raHrs: 18.8, decDeg: 36 },
+  { name: 'Cygnus',   raHrs: 20.6, decDeg: 42 },
+  { name: 'Pegasus',  raHrs: 22.7, decDeg: 20 }
+];
+
+// Circumpolar-north set appended only when the observer is in the northern
+// hemisphere (these stay up all night regardless of date).
+var _CEL_CIRCUMPOLAR_N = [
+  { name: 'Ursa Major' },
+  { name: 'Ursa Minor' },
+  { name: 'Cassiopeia' },
+  { name: 'Draco' }
+];
+// Circumpolar-south (visible year-round from deep southern latitudes).
+var _CEL_CIRCUMPOLAR_S = [
+  { name: 'Crux' },
+  { name: 'Centaurus' }
+];
+
+/**
+ * Estimate the Sun's Right Ascension (hours, 0-24) for a given date using
+ * the mean ecliptic longitude approximation (ignores equation of time —
+ * plenty accurate for "which constellations are up" purposes).
+ */
+function _celSunRaHrs(date) {
+  var start = new Date(date.getFullYear(), 0, 1);
+  var doy = Math.round((date.getTime() - start.getTime()) / 86400000) + 1;
+  var lambda = ((doy - 80) / 365) * 360; // degrees of ecliptic longitude
+  var eps = 23.44 * Math.PI / 180;
+  var lamR = lambda * Math.PI / 180;
+  var raDeg = Math.atan2(Math.cos(eps) * Math.sin(lamR), Math.cos(lamR)) * 180 / Math.PI;
+  if (raDeg < 0) raDeg += 360;
+  return (raDeg / 15) % 24;
+}
+
+/**
+ * Compute the constellations well placed for viewing tonight from a
+ * latitude. Returns an array of { name, circumpolar? }. Never throws.
+ * @param {number|null} lat - observer latitude in degrees (null → neutral).
+ * @param {Date} [date] - reference date (defaults to now) for the season.
+ */
+function _celestialVisibleConstellations(lat, date) {
+  var now = date instanceof Date ? date : new Date();
+  try {
+    var sunRa = _celSunRaHrs(now);
+    // At local midnight the meridian's RA ≈ Sun RA + 12h (the constellation
+    // exactly opposite the Sun transits high overhead in the middle of night).
+    var midTransit = (sunRa + 12) % 24;
+    var result = [];
+    var seen = {};
+    var add = function (name, circumpolar) {
+      if (!name || seen[name]) return;
+      seen[name] = true;
+      result.push({ name: name, circumpolar: !!circumpolar });
+    };
+
+    var dec = (typeof lat === 'number' && !isNaN(lat)) ? lat : 0;
+
+    for (var i = 0; i < _CEL_CONSTELLATIONS.length; i++) {
+      var c = _CEL_CONSTELLATIONS[i];
+      // Angular distance (hours) of the constellation's RA to the midnight
+      // meridian; 0 = transiting right overhead at local midnight.
+      var raw = Math.abs(c.raHrs - midTransit) % 24;
+      var angDelta = Math.min(raw, 24 - raw);
+      if (angDelta <= 3.5) add(c.name, false);
+    }
+
+    // Always-visible circumpolar sets by hemisphere — the standard sky
+    // figures that genuinely never set for the observer's latitude band.
+    // Skipped for equatorial/unknown (lat≈0) locations where nothing is
+    // circumpolar; the seasonal (sun-opposite) list still applies there.
+    if (dec >= 45) {
+      for (var n = 0; n < _CEL_CIRCUMPOLAR_N.length; n++) add(_CEL_CIRCUMPOLAR_N[n].name, true);
+    } else if (dec <= -35) {
+      for (var s = 0; s < _CEL_CIRCUMPOLAR_S.length; s++) add(_CEL_CIRCUMPOLAR_S[s].name, true);
+    }
+
+    // Cap the list so the panel never overwhelms on very wide windows.
+    return result.slice(0, 9);
+  } catch (_) {
+    return [];
+  }
+}
+
 /**
   * Fetch real astro events from the API and cache them.
   * Returns a Promise that resolves with the events array.
@@ -383,7 +494,7 @@ function _fetchCelestialEvents(forceRefresh) {
       var loc = (ctx.lat != null && ctx.lon != null)
         ? { lat: ctx.lat, lon: ctx.lon, name: ctx.name || '' }
         : { name: ctx.name || 'Current Location' };
-      return window.cachedRpc('getAstroEventsData', loc, 'live', { forceRefresh: !!forceRefresh })
+      return window.cachedRpc('getAstroEventsData', loc, 'live', !!forceRefresh)
         .then(function (result) {
           if (result && result.events && Array.isArray(result.events)) {
             events = result.events;
@@ -639,6 +750,11 @@ function _celestialPanelBuildBodyHtml(props) {
   var sunRows = _celestialPanelReadSunTimes();
   var hasEvents = events.length > 0;
 
+  // Base-location context (mirrors the Favourites/Discovery hero pattern) so
+  // the celestial hero shows where events are being computed for.
+  var missionCtx = _resolveMissionContext();
+  var constells = _celestialVisibleConstellations(missionCtx.lat, new Date());
+
   // Summary metrics
   var meteorCount = 0, eclipseCount = 0, moonCount = 0;
   for (var m = 0; m < events.length; m++) {
@@ -739,6 +855,13 @@ function _celestialPanelBuildBodyHtml(props) {
       dateText: nextEv.date ? _celSpotlightDateLabel(nextEv.date) : '',
       countdownId: 'cel-hero-countdown',
       countdownText: nextEvCount
+    } : null,
+    // Base-location pill — mirrors the Favourites/Discovery hero pattern so
+    // the user sees which location the celestial events pertain to. Hidden
+    // when no location is resolved yet.
+    sidePill: missionCtx.name ? {
+      label: S.t('panel.celestial.baseLocation', 'Base location'),
+      value: missionCtx.name
     } : null
   })
     + '<div class="panel-overflow-wrap" id="cel-overflow-wrap">'
@@ -788,6 +911,27 @@ function _celestialPanelBuildBodyHtml(props) {
         + '</div>';
     }
     html += '</div>';
+  }
+
+  // Constellations visible tonight — deterministic, key-less (no API).
+  // Only rendered in the full view; a small chip row listing the notable
+  // constellations best placed for observing from the base location. If no
+  // location is set, lat resolves to 0 (equator) and circumpolar extras are
+  // skipped — the seasonal zodiac/northern favourites still show.
+  if (constells.length) {
+    html += '<div class="cel-viscon">'
+      + '<div class="cel-viscon-head">'
+      +   '<span class="cel-viscon-title">✨ ' + S.t('panel.celestial.visibleCon', 'Constellations visible tonight') + '</span>'
+      +   '<span class="cel-viscon-sub">' + S.t('panel.celestial.visibleConSub', 'Best around local midnight') + '</span>'
+      + '</div>'
+      + '<div class="cel-viscon-chips">';
+    for (var vc = 0; vc < constells.length; vc++) {
+      var conName = constells[vc].name;
+      html += '<span class="cel-viscon-chip' + (constells[vc].circumpolar ? ' cel-viscon-chip--circ' : '') + '">'
+        + (constells[vc].circumpolar ? '♾ ' : '') + _escCele(conName)
+        + '</span>';
+    }
+    html += '</div></div>';
   }
 
   // Category Filter Chips
@@ -1140,12 +1284,17 @@ function celestialPanelMount(slotEl, props) {
           e.stopPropagation();
           ovPopover.hidden = true;
           _fetchCelestialEvents(true).then(function (fresh) {
-            if (fresh && fresh.length) {
-              celestialPanelMount(slotEl, props);
-            } else if (window.globalShowToast) {
-              window.globalShowToast('Celestial data refreshed', 'success');
+            // ALWAYS re-mount after a force refresh — even when the server
+            // returns zero events — so the panel reflects the freshest
+            // server response (empty state, updated location pill) instead
+            // of keeping a stale render. Only toast on a genuine error,
+            // never a misleading "success" when nothing came back.
+            celestialPanelMount(slotEl, props);
+          }).catch(function () {
+            if (window.globalShowToast) {
+              window.globalShowToast('Could not refresh celestial data', 'error');
             }
-          }).catch(function () {});
+          });
         });
       }
 

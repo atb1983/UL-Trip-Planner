@@ -318,9 +318,28 @@
 .widget[data-widget-state="mini"] {
     padding: 14px;
     padding-bottom: 12px;
-    /* Uniform collapsed card height: header + one consistent mini row. */
-    min-height: 84px;
+    /* Uniform collapsed card height: header + one consistent mini row.
+       Fixed (not min-) height so every mini widget in a grid row is the
+       SAME size — taller mini content is clipped (the widget's accent bar
+       + one-line preview stay intact) instead of stretching the card
+       out of alignment (user request: same height for all mini widgets). */
+    height: 84px;
+    box-sizing: border-box;
     justify-content: flex-start;
+    overflow: hidden;
+}
+
+.widget[data-widget-state="mini"] > *:not(.w-h):not(.wam-trigger) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.widget[data-widget-state="mini"] .widget-mini-preview {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-height: 0;
 }
 
 .widget[data-widget-state="mini"] .w-h {
