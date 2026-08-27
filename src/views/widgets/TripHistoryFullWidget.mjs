@@ -72,41 +72,70 @@ var TH_FULL_CSS = ''
   + '.th-inspect-btn{height:28px;padding:0 12px;border-radius:8px;font-size:10.5px;font-weight:800;border:1px solid rgba(6,182,212,0.35);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer}'
   + '@media (prefers-reduced-motion:reduce){.th-3d-card,.th-3d-card:hover{transform:none!important;transition:none!important}}';
 
-var TEMPLATE =
-  '<style>' + TH_FULL_CSS + '</style>' +
+// Locale-aware template build (user request: the full pane must be fully
+// translated). Built per mount so a locale switch is honored; the module-
+// level TEMPLATE compat export is built once with the current locale.
+function _detectLocaleFull() {
+  try {
+    var stored = window.localStorage && window.localStorage.getItem('td_locale');
+    if (stored === 'en' || stored === 'es') return stored;
+  } catch (_) {}
+  return (typeof navigator !== 'undefined' && /^es(?:-|$)/i.test(navigator.language || '')) ? 'es' : 'en';
+}
+
+function _t(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+    var dict = typeof window !== 'undefined' && window.i18nDict;
+    var entry = dict && dict[key];
+    if (entry && typeof entry === 'object') {
+      return entry[_detectLocaleFull()] || entry.en || fallback;
+    }
+  } catch (_) {}
+  return fallback || key;
+}
+
+function _buildTemplate() {
+  return '<style>' + TH_FULL_CSS + '</style>' +
   '<div class="at-insp-panel at-insp-trip-history" data-panel-name="trip-history" id="at-insp-trip-history" role="region" aria-labelledby="at-insp-trip-history-title">' +
     '<div class="th-full-hero" id="th-full-hero">' +
       '<div class="th-full-hero-top">' +
         '<div class="th-full-hero-title-wrap">' +
           '<span class="th-full-hero-ico" aria-hidden="true">📜</span>' +
           '<div>' +
-            '<span class="th-full-hero-title" id="at-insp-trip-history-title">Trip History</span>' +
-            '<div class="th-full-hero-sub">Your complete adventure log — every trail, peak &amp; journey</div>' +
+            '<span class="th-full-hero-title" id="at-insp-trip-history-title">' + _esc(_t('widget.trip.detailsTitle', 'Trip History')) + '</span>' +
+            '<div class="th-full-hero-sub">' + _esc(_t('widget.trip.fullSub', 'Your complete adventure log — every trail, peak & journey')) + '</div>' +
           '</div>' +
         '</div>' +
-        '<span class="th-full-badge" data-bind="at-insp-trip-history-badge">-- trips</span>' +
+        '<span class="th-full-badge" data-bind="at-insp-trip-history-badge">' + _esc(_t('widget.trip.badgeCount', '-- trips')) + '</span>' +
       '</div>' +
       '<div class="th-full-hero-chips">' +
-        '<div class="th-chip"><span class="th-chip-val th-chip-val--accent" data-bind="th-total-trips">0</span>Trips</div>' +
-        '<div class="th-chip"><span class="th-chip-val th-chip-val--accent" data-bind="th-total-km">0</span>Distance km</div>' +
-        '<div class="th-chip"><span class="th-chip-val th-chip-val--warn" data-bind="th-total-elev">0</span>Elev m</div>' +
-        '<div class="th-chip"><span class="th-chip-val th-chip-val--success" data-bind="th-total-hrs">0</span>Hours</div>' +
+        '<div class="th-chip"><span class="th-chip-val th-chip-val--accent" data-bind="th-total-trips">0</span>' + _esc(_t('widget.trip.fullTrips', 'Trips')) + '</div>' +
+        '<div class="th-chip"><span class="th-chip-val th-chip-val--accent" data-bind="th-total-km">0</span>' + _esc(_t('widget.trip.fullDistance', 'Distance km')) + '</div>' +
+        '<div class="th-chip"><span class="th-chip-val th-chip-val--warn" data-bind="th-total-elev">0</span>' + _esc(_t('widget.trip.fullElev', 'Elev m')) + '</div>' +
+        '<div class="th-chip"><span class="th-chip-val th-chip-val--success" data-bind="th-total-hrs">0</span>' + _esc(_t('widget.trip.fullHours', 'Hours')) + '</div>' +
       '</div>' +
     '</div>' +
     // v2 mockup parity: search + Grid/Table toggle + year filter chips.
     '<div class="th-toolbar">' +
       '<div class="th-search-wrap">' +
         '<span class="th-search-icon" aria-hidden="true">🔍</span>' +
-        '<input type="search" class="th-search-input" id="th-search-input" placeholder="Search past trips by name or location…" aria-label="Search past trips by name or location" />' +
+        '<input type="search" class="th-search-input" id="th-search-input" placeholder="' + _esc(_t('widget.trip.searchPh', 'Search past trips by name or location…')) + '" aria-label="' + _esc(_t('widget.trip.searchPh', 'Search past trips by name or location…')) + '" />' +
       '</div>' +
-      '<div class="th-view-toggles" role="group" aria-label="History view">' +
-        '<button type="button" class="th-view-toggle-btn active" data-th-view="grid" aria-pressed="true">▦ Grid</button>' +
-        '<button type="button" class="th-view-toggle-btn" data-th-view="table" aria-pressed="false">☰ Table</button>' +
+      '<div class="th-view-toggles" role="group" aria-label="' + _esc(_t('widget.trip.historyView', 'History view')) + '">' +
+        '<button type="button" class="th-view-toggle-btn active" data-th-view="grid" aria-pressed="true">▦ ' + _esc(_t('widget.trip.grid', 'Grid')) + '</button>' +
+        '<button type="button" class="th-view-toggle-btn" data-th-view="table" aria-pressed="false">☰ ' + _esc(_t('widget.trip.table', 'Table')) + '</button>' +
       '</div>' +
     '</div>' +
-    '<div class="th-filters" id="th-filters" role="group" aria-label="Filter by year"></div>' +
+    '<div class="th-filters" id="th-filters" role="group" aria-label="' + _esc(_t('widget.trip.filterYear', 'Filter by year')) + '"></div>' +
     '<div class="at-insp-trip-history-list" id="at-insp-trip-history-list"></div>' +
   '</div>';
+}
+
+var TEMPLATE = _buildTemplate();
 
 function _esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -156,7 +185,7 @@ function _openDetail(t) {
   if (insp && typeof insp.openSubPanel === 'function') {
     try {
       insp.openSubPanel('journal', {
-        title: 'Trip Details',
+        title: _t('widget.trip.detailsTitle', 'Trip Details'),
         icon: '📓',
         props: { mode: 'summary', readOnly: true, trip: t }
       });
@@ -199,7 +228,7 @@ function _yearChipsHtml(logs, currentYear) {
     counts[y] = (counts[y] || 0) + 1;
   }
   var years = Object.keys(counts).map(Number).sort(function (a, b) { return b - a; });
-  var html = '<button type="button" class="th-filter-btn' + (currentYear == null ? ' active' : '') + '" data-th-year="all">All Time (' + logs.length + ')</button>';
+  var html = '<button type="button" class="th-filter-btn' + (currentYear == null ? ' active' : '') + '" data-th-year="all">' + _esc(_t('widget.trip.allTime', 'All Time ({n})').replace('{n}', logs.length)) + '</button>';
   for (var j = 0; j < years.length; j++) {
     var y = years[j];
     html += '<button type="button" class="th-filter-btn' + (currentYear === y ? ' active' : '') + '" data-th-year="' + y + '">' + y + ' (' + counts[y] + ')</button>';
@@ -239,7 +268,7 @@ function _gridCardsHtml(logs) {
   var html = '<div class="th-full-grid">';
   for (var j = 0; j < logs.length; j++) {
     var t = logs[j];
-    var tn = _tripDisplayName(t) || 'Trip ' + (j + 1);
+    var tn = _tripDisplayName(t) || _t('widget.trip.trip', 'Trip') + ' ' + (j + 1);
     var loc = _tripLocation(t);
     var photo = t.photoUrl || t.coverPhoto || t.photo || t.image || '';
     var ts = t.completedAt || t.endTs || t.startTs || t.date;
@@ -256,12 +285,12 @@ function _gridCardsHtml(logs) {
     var stageBg = photo ? ' style="background-image:url(&quot;' + _esc(photo) + '&quot;);"' : '';
 
     var tiles = '';
-    if (tKm !== null) tiles += '<div class="th-3d-tile"><span>📏</span><span>' + Math.round(tKm) + ' km</span></div>';
-    if (tElev !== null) tiles += '<div class="th-3d-tile"><span>⛰️</span><span>' + Math.round(tElev) + ' m</span></div>';
+    if (tKm !== null) tiles += '<div class="th-3d-tile"><span>📏</span><span>' + Math.round(tKm) + ' ' + _esc(_t('widget.trip.km', 'km')) + '</span></div>';
+    if (tElev !== null) tiles += '<div class="th-3d-tile"><span>⛰️</span><span>' + Math.round(tElev) + ' ' + _esc(_t('widget.trip.m', 'm')) + '</span></div>';
     if (!tiles) tiles = '<div class="th-3d-tile"><span>🏔️</span><span>' + _esc(tn) + '</span></div>';
 
     html +=
-      '<div class="th-3d-card" data-th-idx="' + j + '" role="button" tabindex="0" aria-label="View details for ' + _esc(tn) + '">' +
+      '<div class="th-3d-card" data-th-idx="' + j + '" role="button" tabindex="0" aria-label="' + _esc(_t('widget.trip.viewDetails', 'View details for {name}').replace('{name}', tn)) + '">' +
         '<div class="th-3d-stage"' + stageBg + '>' +
           '<div class="th-3d-stage-shade" aria-hidden="true"></div>' +
           (!photo ? '<div class="th-3d-glow" aria-hidden="true"></div><div class="th-3d-pedestal" aria-hidden="true"></div><span class="th-3d-emoji" aria-hidden="true">' + emoji + '</span>' : '') +
@@ -273,7 +302,7 @@ function _gridCardsHtml(logs) {
         '</div>' +
         '<div class="th-3d-tiles">' + tiles + '</div>' +
         '<div class="th-3d-footer">' +
-          '<span class="th-3d-cta">View details →</span>' +
+          '<span class="th-3d-cta">' + _esc(_t('widget.trip.viewDetailsCta', 'View details →')) + '</span>' +
         '</div>' +
       '</div>';
   }
@@ -282,11 +311,11 @@ function _gridCardsHtml(logs) {
 
 function _tableRowsHtml(logs) {
   var html = '<div class="th-table-wrap"><table class="th-table"><thead><tr>' +
-    '<th scope="col">Date</th><th scope="col">Trip Name</th><th scope="col">Location</th><th scope="col">Stats</th><th scope="col" style="text-align:right">Action</th>' +
+    '<th scope="col">' + _esc(_t('widget.trip.colDate', 'Date')) + '</th><th scope="col">' + _esc(_t('widget.trip.colName', 'Trip Name')) + '</th><th scope="col">' + _esc(_t('widget.trip.colLocation', 'Location')) + '</th><th scope="col">' + _esc(_t('widget.trip.colStats', 'Stats')) + '</th><th scope="col" style="text-align:right">' + _esc(_t('widget.trip.colAction', 'Action')) + '</th>' +
     '</tr></thead><tbody>';
   for (var j = 0; j < logs.length; j++) {
     var t = logs[j];
-    var tn = _tripDisplayName(t) || 'Trip ' + (j + 1);
+    var tn = _tripDisplayName(t) || _t('widget.trip.trip', 'Trip') + ' ' + (j + 1);
     var loc = _tripLocation(t);
     var ts = t.completedAt || t.endTs || t.startTs || t.date;
     var dateStr = '';
@@ -300,15 +329,15 @@ function _tableRowsHtml(logs) {
     var tElev = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elevation === 'number' ? t.elevation : null);
     var tHrs = (typeof t.durationHrs === 'number') ? t.durationHrs : (typeof t.hours === 'number' ? t.hours : (typeof t.durationDays === 'number' ? t.durationDays * 24 : null));
     var stats = '';
-    if (tKm !== null) stats += '📏 ' + Math.round(tKm) + ' km';
-    if (tElev !== null) stats += (stats ? ' · ' : '') + '⛰️ ' + Math.round(tElev) + ' m';
-    if (tHrs !== null) stats += (stats ? ' · ' : '') + '⏱️ ' + Math.round(tHrs) + ' hrs';
-    html += '<tr data-th-idx="' + j + '" tabindex="0" role="button" aria-label="View details for ' + _esc(tn) + '">' +
+    if (tKm !== null) stats += '📏 ' + Math.round(tKm) + ' ' + _t('widget.trip.km', 'km');
+    if (tElev !== null) stats += (stats ? ' · ' : '') + '⛰️ ' + Math.round(tElev) + ' ' + _t('widget.trip.m', 'm');
+    if (tHrs !== null) stats += (stats ? ' · ' : '') + '⏱️ ' + Math.round(tHrs) + ' ' + _t('widget.trip.hrs', 'hrs');
+    html += '<tr data-th-idx="' + j + '" tabindex="0" role="button" aria-label="' + _esc(_t('widget.trip.viewDetails', 'View details for {name}').replace('{name}', tn)) + '">' + 
       '<td class="th-td-date">' + _esc(dateStr || '—') + '</td>' +
       '<td class="th-td-name">' + _esc(tn) + '</td>' +
       '<td class="th-td-sub">' + (loc ? '📍 ' + _esc(loc) : '—') + '</td>' +
       '<td class="th-td-stats">' + (stats || '—') + '</td>' +
-      '<td class="th-td-action"><button type="button" class="th-inspect-btn">Inspect</button></td>' +
+      '<td class="th-td-action"><button type="button" class="th-inspect-btn">' + _esc(_t('widget.trip.inspect', 'Inspect')) + '</button></td>' +
       '</tr>';
   }
   return html + '</tbody></table></div>';
@@ -330,7 +359,7 @@ function _renderTripHistoryList(listEl, logs, state) {
   filtered.sort(function (a, b) { return _tripSortKey(b) - _tripSortKey(a); });
 
   if (!filtered.length) {
-    listEl.innerHTML = '<div class="at-insp-trip-history-empty">No trips match your search or filters.</div>';
+    listEl.innerHTML = '<div class="at-insp-trip-history-empty">' + _esc(_t('widget.trip.noMatch', 'No trips match your search or filters.')) + '</div>';
     return;
   }
 
@@ -362,18 +391,18 @@ function _renderTripHistoryList(listEl, logs, state) {
 function mountTripHistoryFull(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
-  slotEl.innerHTML = TEMPLATE;
+  slotEl.innerHTML = _buildTemplate();
   var logs = (props.logs && props.logs.slice()) || getTripLogs();
   var state = { query: '', view: 'grid', year: null };
 
   if (!logs || !logs.length) {
-    setBind(slotEl, 'at-insp-trip-history-badge', '0 trips');
+    setBind(slotEl, 'at-insp-trip-history-badge', _t('widget.trip.badgeCount', '-- trips').replace('--', '0'));
     setBind(slotEl, 'th-total-trips', '0');
     setBind(slotEl, 'th-total-km', '0');
     setBind(slotEl, 'th-total-elev', '0');
     setBind(slotEl, 'th-total-hrs', '0');
     var listElEmpty = slotEl.querySelector('#at-insp-trip-history-list');
-    if (listElEmpty) listElEmpty.innerHTML = '<div class="at-insp-trip-history-empty">No trips yet. Plan your first adventure!</div>';
+    if (listElEmpty) listElEmpty.innerHTML = '<div class="at-insp-trip-history-empty">' + _esc(_t('widget.trip.emptyFull', 'No trips yet. Plan your first adventure!')) + '</div>';
     return;
   }
 
@@ -388,7 +417,7 @@ function mountTripHistoryFull(slotEl, props) {
     totalHrs += hrs;
   }
 
-  setBind(slotEl, 'at-insp-trip-history-badge', logs.length + ' trips');
+  setBind(slotEl, 'at-insp-trip-history-badge', _t('widget.trip.tripsCount', '{n} trips').replace('{n}', logs.length));
   setBind(slotEl, 'th-total-trips', String(logs.length));
   setBind(slotEl, 'th-total-km', String(Math.round(totalKm)));
   setBind(slotEl, 'th-total-elev', String(Math.round(totalElev)));

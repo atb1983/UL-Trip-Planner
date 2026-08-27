@@ -29,6 +29,16 @@
 (function () {
   'use strict';
 
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      try {
+        var v = window.globalT(key);
+        if (v) return v;
+      } catch (_) { /* fall through */ }
+    }
+    return fallback;
+  }
+
   function _readHome() {
     var out = { lat: null, lon: null, name: '' };
     if (typeof window === 'undefined' || !window.localStorage) return out;
@@ -66,6 +76,29 @@
       window.localStorage.setItem('user_location_coords', JSON.stringify(coords));
       if (name) window.localStorage.setItem('user_location_name', name);
     } catch (_) {}
+  }
+
+  // Clear the home base (user request: the picker's ✕ with confirmation
+  // dialog). Removes every canonical + legacy home key and broadcasts
+  // location:changed so the panel, topbar badge and widgets refresh.
+  function _clearHome() {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    try {
+      window.localStorage.removeItem('user_location_coords');
+      window.localStorage.removeItem('user_location_name');
+      window.localStorage.removeItem('td_home_location');
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.globalAppEventBus &&
+          typeof window.globalAppEventBus.emit === 'function') {
+        window.globalAppEventBus.emit('location:changed', { coords: null, name: '' });
+      }
+    } catch (_) { /* best-effort */ }
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new Event('homeLocationChanged'));
+      }
+    } catch (_) { /* best-effort */ }
   }
 
   function _getContentHtml(hasLocation, home) {
@@ -115,10 +148,16 @@
             window.globalLocationStore.setHomeLocation({ lat: value.lat, lon: value.lon }, value.name);
           }
           if (typeof globalShowToast === 'function') {
-            globalShowToast('✓ Saved: ' + value.name, 'success');
+            globalShowToast('✓ ' + (value.name || 'Saved'), 'success');
           }
           if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
             window.dispatchEvent(new Event('homeLocationChanged'));
+          }
+        },
+        onClear: function () {
+          _clearHome();
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('✕ ' + _t('setlocation.clearedToast', 'Location cleared'), 'info');
           }
         }
       }, {

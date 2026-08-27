@@ -7808,24 +7808,49 @@ function atWeatherDemoBadge() {
   }
   if (!isDemo) return '';
 
-  var onClickAttr = '';
-  try {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
-      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
-    } else if (typeof window !== 'undefined' && window.DemoDataDialog &&
-        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
-      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
-    } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
-    }
-  } catch (_) { /* best-effort — badge stays informational */ }
-
+  // Canonical demo badge (user request): NO inline onclick — role=button +
+  // tabindex; atWireHeroWeather's delegated handler opens the shared
+  // DemoDataDialog explainer whose "Add API key" action deep-links to the
+  // OpenWeather key config.
   var title = 'Weather API key required for live data — showing demo data. Click to manage API keys' +
     (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
-  return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
-    ' title="' + title + '">' +
+  return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
+    ' aria-label="Demo data — add API key" title="' + title + '">' +
     '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data' +
     '</span>';
+}
+
+/** Canonical OpenWeather demo dialog (Alpine/Forecast/GearPack parity). */
+function atOpenWeatherDemoDialog() {
+  if (typeof window === 'undefined') return;
+  if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
+    try {
+      window.DemoDataDialog.open({
+        providerKey: 'openweather',
+        icon: '🌤️',
+        accent: '#38bdf8',
+        accent2: '#0e7490',
+        accentSoft: 'rgba(56,189,248,0.14)',
+        accentBorder: 'rgba(56,189,248,0.4)',
+        titleKey: 'widget.demoData.dialog.title',
+        titleFallback: 'Demo data',
+        bodyKey: 'widget.demoData.dialog.body',
+        bodyFallback: 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock real conditions at your destination.',
+        actionKey: 'widget.demoData.dialog.action.apiKey',
+        actionFallback: 'Add API key',
+        dismissKey: 'widget.demoData.dialog.dismiss',
+        dismissFallback: 'Maybe later'
+      });
+      return;
+    } catch (_) { /* fall through */ }
+  }
+  if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+    try { window.globalOpenWeatherApiKeyConfig(); return; } catch (_) {}
+  }
+  if (typeof window !== 'undefined' && window.DemoDataDialog &&
+      typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+    try { window.DemoDataDialog.openApiKeyConfig('openweather'); } catch (_) {}
+  }
 }
 
 /**
@@ -7851,9 +7876,28 @@ function atWireHeroWeather(canvas) {
         }
       }
     };
-    wx.addEventListener('click', openBriefing);
+    // Canonical demo badge (user request): the telemetry "Demo data" pill
+    // opens the shared demo-data dialog — never the weather briefing.
+    function openDemoBadge(e) {
+      try { if (e && e.stopPropagation) e.stopPropagation(); } catch (_) {}
+      try { if (e && e.preventDefault) e.preventDefault(); } catch (_) {}
+      atOpenWeatherDemoDialog();
+    }
+    wx.addEventListener('click', function (e) {
+      if (e && e.target && typeof e.target.closest === 'function' &&
+          e.target.closest('[data-gp-action="demo-api-keys"]')) {
+        openDemoBadge(e);
+        return;
+      }
+      openBriefing();
+    });
     wx.addEventListener('keydown', function (e) {
       if (e && (e.key === 'Enter' || e.key === ' ')) {
+        if (e.target && typeof e.target.closest === 'function' &&
+            e.target.closest('[data-gp-action="demo-api-keys"]')) {
+          openDemoBadge(e);
+          return;
+        }
         try { if (e.preventDefault) e.preventDefault(); } catch (_) {}
         openBriefing();
       }

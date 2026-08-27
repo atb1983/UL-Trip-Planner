@@ -127,7 +127,9 @@ var NOTES_CSS = ''
   + '.nt-row.editing .nt-text{display:none;}'
   + '.nt-row.editing .nt-meta{display:none;}'
   + '.nt-row.editing .nt-del{display:none;}'
-  + '.nt-edit-input{width:100%;min-width:0;padding:2px 8px;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--text-primary,#f8fafc);background:transparent;border:none;outline:none;}'
+  // Editing textarea (user request: big notes grow to multiple lines) —
+  // auto-resizes to content; Enter saves, Shift+Enter inserts a newline.
+  + '.nt-edit-input{display:block;width:100%;min-width:0;padding:2px 8px;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--text-primary,#f8fafc);background:transparent;border:none;outline:none;resize:none;overflow:hidden;min-height:22px;box-sizing:border-box;margin:0;}'
   + '.nt-edit-input::placeholder{color:var(--text-tertiary,#64748b);}'
   // Empty state — icon + title + desc.
   + '.nt-empty{text-align:center;padding:14px 6px 8px;}'
@@ -302,7 +304,7 @@ function _renderRows(notes) {
       + '<span class="nt-emoji" aria-hidden="true">' + _esc(n.emoji || NOTES_EMOJI[0]) + '</span>'
       + '<span class="nt-content">'
       + '<span class="nt-text">' + _esc(n.text) + '</span>'
-      + '<input type="text" class="nt-edit-input" data-nt-edit="' + _esc(n.id) + '" value="' + _esc(n.text) + '" aria-label="' + _esc(_t('widget.notes.editAria', 'Edit note')) + '" style="display:none;">'
+      + '<textarea class="nt-edit-input" data-nt-edit="' + _esc(n.id) + '" rows="1" maxlength="140" aria-label="' + _esc(_t('widget.notes.editAria', 'Edit note')) + '" style="display:none;">' + _esc(n.text) + '</textarea>'
       + '<span class="nt-meta">'
       + '<span class="nt-when">' + _esc(_formatWhen(n.createdAt)) + '</span>'
       + '<span class="nt-priority-badge ' + pri + '">' + priLabel + '</span>'
@@ -621,13 +623,23 @@ function mountNotesWidget(slotEl, props) {
       editInput.focus();
       editInput.setSelectionRange(editInput.value.length, editInput.value.length);
 
-      // Save on Enter, cancel on Escape.
+      // Auto-grow the textarea to its content (user request: big notes
+      // grow to multiple lines instead of scrolling inside one row).
+      function autoGrow() {
+        editInput.style.height = 'auto';
+        editInput.style.height = editInput.scrollHeight + 'px';
+      }
+      autoGrow();
+
+      // Save on Enter (Shift+Enter inserts a newline), cancel on Escape.
       function onKeyDown(e) {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           saveEdit();
         } else if (e.key === 'Escape') {
           cancelEdit();
+        } else if (e.key === 'Enter' && e.shiftKey) {
+          autoGrow();
         }
       }
       function onBlur() {
@@ -665,6 +677,7 @@ function mountNotesWidget(slotEl, props) {
       }
       editInput.addEventListener('keydown', onKeyDown);
       editInput.addEventListener('blur', onBlur);
+      editInput.addEventListener('input', autoGrow);
     });
   }
 

@@ -264,11 +264,14 @@
         { slot: 'slot-hydration',  span: 1, tint: 'sky-light',   label: 'Hydration & Nutrition', focus: [] },
         // Active-Trip weather widgets (catalogue gallery entries — mounted on
         // the Active Trip via their slot-*-at slots in ActiveTripView.mjs).
-        { slot: 'slot-alpine-conditions', span: 1, tint: 'sky-dark',  label: 'Alpine Lapse Rate',      focus: ['active'] },
+        // User request: these are AT-only — the -at ids keep them out of the
+        // dashboard's dynamic surface list (_resolveDynamicWidgetSurfaces
+        // skips /-at$/ slots).
+        { slot: 'slot-alpine-conditions-at', span: 1, tint: 'sky-dark',  label: 'Alpine Lapse Rate',      focus: ['active'] },
         // User request: the Timeline widget occupies a single grid column
         // (it was span 2 — too wide for a compact hourly strip).
-        { slot: 'slot-weather-timeline',  span: 1, tint: 'sky',  label: 'Timeline',              focus: ['active'] },
-        { slot: 'slot-water-radar',       span: 1, tint: 'sky-light',       label: 'On-Trail Water Radar',   focus: ['active'] },
+        { slot: 'slot-weather-timeline-at',  span: 1, tint: 'sky',  label: 'Timeline',              focus: ['active'] },
+        { slot: 'slot-water-radar-at',       span: 1, tint: 'sky-light',       label: 'On-Trail Water Radar',   focus: ['active'] },
       ],
       active: [
         { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },

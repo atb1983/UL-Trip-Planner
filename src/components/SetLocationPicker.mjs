@@ -100,14 +100,14 @@
   function _validateLocation(val) {
     return new Promise(function (resolve, reject) {
       if (!window.API || typeof window.API.rpc !== 'function') {
-        return reject(new Error('API not available'));
+        return reject(new Error(_t('setlocation.apiUnavailable', 'Location service unavailable — try again in a moment')));
       }
       window.API.rpc('validateLocation', val)
         .then(function (res) {
           if (res && res.success) {
             resolve({ name: res.name, lat: res.lat, lon: res.lon });
           } else {
-            reject(new Error(res && res.error ? res.error : 'Lookup failed'));
+            reject(new Error(res && res.error ? res.error : _t('setlocation.lookupFailed', 'Could not resolve that place')));
           }
         })
         .catch(function (err) {
@@ -223,7 +223,7 @@
 
   /** Status line: "Name · lat, lon", never the duplicated coord pair. */
   function _statusLine(name, lat, lon) {
-    var label = name && String(name).trim() ? String(name).trim() : 'Home';
+    var label = name && String(name).trim() ? String(name).trim() : _t('setlocation.home', 'Home');
     if (lat == null || lon == null) return _esc(label);
     if (_isCoordLikeName(label)) return _esc(_stripGeocoderFallbackName(label));
     return _esc(label) + ' &middot; ' + lat.toFixed(4) + ', ' + lon.toFixed(4);
@@ -398,24 +398,38 @@
       html += '<div class="sl-status" id="' + id('status') + '">'
         + '<div class="sl-status-dot"></div>'
         + '<div style="flex:1;min-width:0">'
-        + '<div class="sl-status-text">Location active</div>'
+        + '<div class="sl-status-text">' + _esc(_t('setlocation.statusActive', 'Location active')) + '</div>'
         + '<div class="sl-status-coords">' + _statusLine(home.name, home.lat, home.lon) + '</div>'
         + '</div>'
-        + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="Edit location">✏️</button>'
+        + '<div class="sl-status-actions">'
+        + '<button class="sl-status-clear" id="' + id('clear-loc') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '" title="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '">✕</button>'
+        + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="' + _esc(_t('setlocation.editAria', 'Edit location')) + '" title="' + _esc(_t('setlocation.editAria', 'Edit location')) + '">✏️</button>'
+        + '</div>'
         + '</div>';
     }
+
+    // Reverse-lookup availability badge — sits ABOVE the input card (user
+    // request): 📍 / 🌍 resolve coords to names via reverseGeocode, which
+    // needs the IP Geolocation extension + a reverse-lookup API key. When
+    // either is missing the badge warns (hidden until render) and
+    // deep-links to Preferences so the user can enable it.
+    html += '<div class="sl-revgeo-badge" id="' + id('revgeo-badge') + '" hidden>'
+      + '<span class="sl-revgeo-badge-ico" aria-hidden="true">⚠️</span>'
+      + '<span class="sl-revgeo-badge-txt" id="' + id('revgeo-badge-txt') + '"></span>'
+      + '<button type="button" class="sl-revgeo-badge-link" id="' + id('revgeo-badge-link') + '"></button>'
+      + '</div>'
 
     // Smart input card
     html += '<div class="sl-input-card" id="' + id('input-card') + '"'
       + ((hasLocation && !startInEdit) ? ' style="display:none"' : '') + '>'
-      + '<div class="sl-input-label">Location</div>'
+      + '<div class="sl-input-label">' + _esc(_t('setlocation.inputLabel', 'Location')) + '</div>'
       + '<div class="sl-input-row">'
       + '<span class="sl-loc-icon" id="' + id('type-icon') + '" aria-hidden="true">🔍</span>'
       + '<div class="sl-input-wrap">'
-      + '<input type="text" class="sl-loc-input" id="' + id('input') + '" placeholder="City, trail, or lat, lon&hellip;" autocomplete="off"/>'
-      + '<button class="sl-clear-btn" id="' + id('clear') + '" type="button" aria-label="Clear" hidden>✕</button>'
+      + '<input type="text" class="sl-loc-input" id="' + id('input') + '" placeholder="' + _esc(_t('setlocation.inputPlaceholder', 'City, trail, or lat, lon…')) + '" autocomplete="off"/>'
+      + '<button class="sl-clear-btn" id="' + id('clear') + '" type="button" aria-label="' + _esc(_t('setlocation.clearInputAria', 'Clear')) + '" hidden>✕</button>'
       + '</div>'
-      + '<button class="sl-verify-btn" id="' + id('verify') + '" type="button" aria-label="Verify location" disabled>✓</button>'
+      + '<button class="sl-verify-btn" id="' + id('verify') + '" type="button" aria-label="' + _esc(_t('setlocation.verifyAria', 'Verify location')) + '" disabled>✓</button>'
       + '</div>'
       + '<div class="sl-validation-row" id="' + id('validation') + '" role="status" aria-live="polite">'
       + '<span class="sl-validation-icon" id="' + id('validation-icon') + '"></span>'
@@ -424,23 +438,14 @@
       + '</div>'
       // Location action buttons sit BELOW the validation row with text
       // labels (user request): the input row stays a tight input + ✓
-      // verify control, while 📍 My location / 🌍 Pick on map become two
-      // equal side-by-side actions.
-      + '<div class="sl-actions-row">'
-      + '<button class="sl-gps-btn" id="' + id('gps') + '" type="button" aria-label="Use my current location">📍 My location</button>'
+      // verify control, while 📍 GPS / 🌍 Pick on map become equal
+      // side-by-side actions. Single-action row (map plugin off) spans
+      // the full width (user request: "use the available width").
+      + '<div class="sl-actions-row' + (mapEnabled ? '' : ' sl-actions-row--single') + '">'
+      + '<button class="sl-gps-btn" id="' + id('gps') + '" type="button" aria-label="' + _esc(_t('setlocation.gpsAria', 'Use my current location')) + '">📍 ' + _esc(_t('setlocation.gps', 'My location')) + '</button>'
       + (mapEnabled
-        ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="Pick on map">🌍 Pick on map</button>'
+        ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="' + _esc(_t('setlocation.mapAria', 'Pick on map')) + '">🌍 ' + _esc(_t('setlocation.map', 'Pick on map')) + '</button>'
         : '')
-      + '</div>'
-      // Reverse-lookup availability badge: 📍 My location / 🌍 Pick on
-      // map resolve coords to place names via reverseGeocode, which needs
-      // the IP Geolocation extension + a reverse-lookup API key. When
-      // either is missing the badge warns (hidden until render) and
-      // deep-links to Preferences so the user can enable it.
-      + '<div class="sl-revgeo-badge" id="' + id('revgeo-badge') + '" hidden>'
-      + '<span class="sl-revgeo-badge-ico" aria-hidden="true">⚠️</span>'
-      + '<span class="sl-revgeo-badge-txt" id="' + id('revgeo-badge-txt') + '"></span>'
-      + '<button type="button" class="sl-revgeo-badge-link" id="' + id('revgeo-badge-link') + '"></button>'
       + '</div>'
       + '<div class="sl-results" id="' + id('recent') + '" style="display:none"></div>'
       + '</div>';
@@ -452,16 +457,16 @@
       + '<div class="sl-chip-group" id="' + id('chipgroup-recent') + '">'
       + '<div class="sl-chip-group-header">'
       + '<span class="sl-chip-group-icon" aria-hidden="true">🕐</span>'
-      + '<span class="sl-history-label">Recent</span>'
-      + '<button class="sl-chip-group-all" id="' + id('recent-all') + '" type="button" aria-expanded="false" data-all-label="See all recent locations" data-less-label="Show fewer recent locations">All <span aria-hidden="true">→</span></button>'
+      + '<span class="sl-history-label">' + _esc(_t('setlocation.recent', 'Recent')) + '</span>'
+      + '<button class="sl-chip-group-all" id="' + id('recent-all') + '" type="button" aria-expanded="false" data-all-label="' + _esc(_t('setlocation.seeAllRecent', 'See all recent locations')) + '" data-less-label="' + _esc(_t('setlocation.lessRecent', 'Show fewer recent locations')) + '">' + _esc(_t('setlocation.all', 'All')) + ' <span aria-hidden="true">→</span></button>'
       + '</div>'
       + '<div class="sl-history" id="' + id('history-recent') + '"></div>'
       + '</div>'
       + '<div class="sl-chip-group" id="' + id('chipgroup-suggested') + '">'
       + '<div class="sl-chip-group-header">'
       + '<span class="sl-chip-group-icon" aria-hidden="true">⭐</span>'
-      + '<span class="sl-history-label">Favourites &amp; Discovery</span>'
-      + '<button class="sl-chip-group-all" id="' + id('suggested-all') + '" type="button" aria-expanded="false" data-all-label="See all favourites and discovery places" data-less-label="Show fewer favourites and discovery places">All <span aria-hidden="true">→</span></button>'
+      + '<span class="sl-history-label">' + _esc(_t('setlocation.favsDiscovery', 'Favourites & Discovery')) + '</span>'
+      + '<button class="sl-chip-group-all" id="' + id('suggested-all') + '" type="button" aria-expanded="false" data-all-label="' + _esc(_t('setlocation.seeAllFavs', 'See all favourites and discovery places')) + '" data-less-label="' + _esc(_t('setlocation.lessFavs', 'Show fewer favourites and discovery places')) + '">' + _esc(_t('setlocation.all', 'All')) + ' <span aria-hidden="true">→</span></button>'
       + '</div>'
       + '<div class="sl-history" id="' + id('history-suggested') + '"></div>'
       + '</div>'
@@ -477,7 +482,7 @@
       + '<div class="sl-location-info-body">'
       + '<div class="sl-location-info-title" id="' + id('location-info-title') + '"></div>'
       + '<div class="sl-location-info-summary" id="' + id('location-info-summary') + '"></div>'
-      + '<a class="sl-location-info-link" id="' + id('location-info-link') + '" href="#" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>'
+      + '<a class="sl-location-info-link" id="' + id('location-info-link') + '" href="#" target="_blank" rel="noopener noreferrer">' + _esc(_t('setlocation.wikipedia', 'Wikipedia')) + ' ↗</a>'
       + '</div>'
       + '</div>'
       + '</div>';
@@ -566,7 +571,9 @@
     var validationText = el('validation-text');
     var validationCoords = el('validation-coords');
     var editBtn = el('edit');
+    var clearLocBtn = el('clear-loc');
     var inputCard = el('input-card');
+    var actionsRow = (inputCard && inputCard.querySelector) ? inputCard.querySelector('.sl-actions-row') : null;
     var mapPreview = el('map-preview');
     var mapLabel = el('map-label');
     var mapCoordsEl = el('map-coords');
@@ -816,7 +823,7 @@
     function setValidating() {
       if (!input) return;
       input.classList.remove('valid', 'invalid', 'coord-mode');
-      updateValidationRow('⏳', 'Validating&hellip;', 'info');
+      updateValidationRow('⏳', _t('setlocation.validating', 'Validating…'), 'info');
     }
 
     function setValid(name, lat, lon) {
@@ -856,9 +863,11 @@
       }
       updateIcon();
       updateVerifyBtn();
-      updateValidationRow('&#9888;', msg || 'Could not resolve that place', 'error');
+      updateValidationRow('&#9888;', msg || _t('setlocation.lookupFailed', 'Could not resolve that place'), 'error');
       if (applyBtn) applyBtn.disabled = true;
       if (extraEl && revealExtra) extraEl.classList.remove('revealed');
+      // No valid location → bring the search affordances back.
+      _updateContextVisibility();
     }
 
     function setCoordMode(lat, lon) {
@@ -878,7 +887,7 @@
       updateIcon();
       updateClearBtn();
       updateVerifyBtn();
-      updateValidationRow('&#129470;', 'Coordinates accepted', 'warning', '');
+      updateValidationRow('&#129470;', _t('setlocation.coordsAccepted', 'Coordinates accepted'), 'warning', '');
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
       _saveHistory(label, lat, lon);
@@ -908,7 +917,7 @@
       locationInfoEl.style.display = '';
       locationInfoImg.style.display = 'none';
       locationInfoTitle.textContent = name;
-      locationInfoSummary.textContent = 'Loading info…';
+      locationInfoSummary.textContent = _t('setlocation.loadingInfo', 'Loading info…');
       locationInfoLink.href = '#';
       WikiService.getSummary(name).then(function (data) {
         if (seq !== _wikiReqSeq) return; // superseded by a newer request/clear
@@ -956,6 +965,8 @@
       _hideLocationInfo();
       updateMapPreview(null, null, null);
       if (extraEl && revealExtra) extraEl.classList.remove('revealed');
+      // Cleared input → the chips + 📍/🌍 actions become useful again.
+      _updateContextVisibility();
       if (input) input.focus();
     }
 
@@ -1128,6 +1139,7 @@
       // edit mode (Save → exitEditOnApply) hides it again.
       if (applyBtn) applyBtn.hidden = true;
       if (chipsSection) chipsSection.style.display = 'none';
+      if (actionsRow) actionsRow.style.display = 'none';
     }
 
     function validateValue(val) {
@@ -1147,23 +1159,23 @@
         }
         setValid(result.name, result.lat, result.lon);
       }).catch(function (err) {
-        setInvalid(err.message || 'Could not resolve that place');
+        setInvalid(err.message || _t('setlocation.lookupFailed', 'Could not resolve that place'));
       });
     }
 
     function doGps() {
       if (!navigator || !navigator.geolocation) {
-        updateValidationRow('&#9888;', 'Geolocation not available', 'error');
+        updateValidationRow('&#9888;', _t('setlocation.geoUnavailable', 'Geolocation not available'), 'error');
         return;
       }
       if (gpsBtn) gpsBtn.classList.add('loading');
       if (input) {
-        input.value = 'RESOLVING&hellip;';
+        input.value = _t('setlocation.resolving', 'RESOLVING…');
         input.classList.remove('valid', 'invalid', 'coord-mode');
       }
       updateIcon();
       updateClearBtn();
-      updateValidationRow('&#9203;', 'Detecting your location&hellip;', 'info');
+      updateValidationRow('&#9203;', _t('setlocation.detecting', 'Detecting your location…'), 'info');
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
 
       navigator.geolocation.getCurrentPosition(
@@ -1177,13 +1189,13 @@
         },
         function () {
           if (gpsBtn) gpsBtn.classList.remove('loading');
-          updateValidationRow('&#9203;', 'Detecting via IP&hellip;', 'info');
+          updateValidationRow('&#9203;', _t('setlocation.detectingIp', 'Detecting via IP…'), 'info');
           clearTimeout(gpsFallbackTimer);
           gpsFallbackTimer = setTimeout(function () {
             _reverseGeocode(40.7128, -74.0060).then(function (name) {
               setValid(name, 40.7128, -74.0060);
             }).catch(function () {
-              updateValidationRow('&#9888;', 'Location detection failed', 'error');
+              updateValidationRow('&#9888;', _t('setlocation.detectFailed', 'Location detection failed'), 'error');
               if (input) input.value = '';
               updateIcon();
               updateClearBtn();
@@ -1198,7 +1210,7 @@
     function doMap() {
       if (!_isMapPluginEnabled()) {
         if (typeof globalShowToast === 'function') {
-          globalShowToast('In-app map is disabled in Preferences.', 'info');
+          globalShowToast(_t('setlocation.mapDisabledToast', 'In-app map is disabled in Preferences.'), 'info');
         }
         return;
       }
@@ -1228,7 +1240,7 @@
           forceModal: true,
           lat: (typeof state.lat === 'number' && !isNaN(state.lat)) ? state.lat : undefined,
           lon: (typeof state.lon === 'number' && !isNaN(state.lon)) ? state.lon : undefined,
-          name: 'Tap the map to drop your pin, then Confirm'
+          name: _t('setlocation.mapHint', 'Tap the map to drop your pin, then Confirm')
         });
       }
     }
@@ -1296,8 +1308,9 @@
           : (item.kind === 'disc'
             ? '<span class="sl-chip-icon disc" aria-hidden="true">🔭</span>'
             : '<span class="sl-chip-icon" aria-hidden="true">🕐</span>');
-        var title = item.kind === 'recent' ? 'Recently used'
-          : (item.kind === 'fav' ? 'Favourite' : 'Discovery');
+        var title = item.kind === 'recent'
+          ? _t('setlocation.recentlyUsed', 'Recently used')
+          : (item.kind === 'fav' ? _t('setlocation.favourite', 'Favourite') : _t('setlocation.discovery', 'Discovery'));
         var distStr = '';
         if (home && typeof item.lat === 'number' && typeof item.lon === 'number') {
           var dist = calcDist(home.lat, home.lon, item.lat, item.lon);
@@ -1317,8 +1330,8 @@
           ? allBtn.getAttribute('data-less-label') || 'Show fewer'
           : allBtn.getAttribute('data-all-label') || 'See all');
         allBtn.innerHTML = expanded
-          ? 'Less <span aria-hidden="true">↑</span>'
-          : 'All <span aria-hidden="true">→</span>';
+          ? _esc(_t('setlocation.less', 'Less')) + ' <span aria-hidden="true">↑</span>'
+          : _esc(_t('setlocation.all', 'All')) + ' <span aria-hidden="true">→</span>';
       }
       var chipNodes = container.querySelectorAll('.sl-chip');
       chipNodes.forEach(function (chip, i) {
@@ -1337,11 +1350,33 @@
               }
               setValid(res.name, res.lat, res.lon);
             }).catch(function () {
-              setInvalid('Could not resolve that place');
+              setInvalid(_t('setlocation.lookupFailed', 'Could not resolve that place'));
             });
           }
         });
       });
+    }
+
+    /** Context visibility (user request): with a VALID location selected
+     *  the chips + 📍/🌍 action row are hidden — they only matter while
+     *  searching. Clearing the input or failing validation brings them
+     *  back. Chips additionally require edit mode (view mode shows the
+     *  status card only). */
+    function _updateContextVisibility() {
+      var showActions = state.inEditMode && !state.validated;
+      if (actionsRow) actionsRow.style.display = showActions ? '' : 'none';
+      if (chipsSection) {
+        var keepChips = showActions;
+        if (keepChips && chipsSection.style.display !== 'block') {
+          // re-evaluate against real data
+          keepChips = state.inEditMode
+            && (function () {
+              var d = _buildChipData(state.name || '');
+              return d.recent.length || d.favs.length || d.discovery.length;
+            })();
+        }
+        chipsSection.style.display = keepChips ? 'block' : 'none';
+      }
     }
 
     function renderChips() {
@@ -1353,6 +1388,7 @@
         data.recent, chipsExpanded.recent);
       renderChipGroup(suggestedContainer, suggestedGroupEl, suggestedAllBtn,
         data.favs.concat(data.discovery), chipsExpanded.suggested);
+      _updateContextVisibility();
     }
 
     function toggleChipsExpanded(key) {
@@ -1377,6 +1413,9 @@
         // and must not linger while typing a new one).
         _hideLocationInfo();
         updateMapPreview(null, null, null);
+        // Typed over the valid selection → searching again: chips + actions
+        // return (user request).
+        _updateContextVisibility();
       });
 
       input.addEventListener('keydown', function (e) {
@@ -1431,6 +1470,55 @@
     if (applyBtn) applyBtn.addEventListener('click', function (e) { e.stopPropagation(); doApply(); });
     if (editBtn) editBtn.addEventListener('click', function (e) { e.stopPropagation(); enterEditMode(); });
 
+    // ✕ on the status card (user request): clear the selected location WITH
+    // a confirmation dialog. On confirm the picker state resets and the
+    // caller's onClear callback (if any) persists the removal.
+    if (clearLocBtn) {
+      clearLocBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var doClear = function () {
+          clearAll();
+          if (typeof callbacks.onClear === 'function') {
+            try { callbacks.onClear(); } catch (_) {}
+          }
+          // Drop the status card — the caller (panel) re-mounts into the
+          // no-location state on the store event; here we fall back to
+          // showing the input card directly when it doesn't.
+          state.inEditMode = true;
+          if (statusEl) statusEl.style.display = 'none';
+          if (inputCard) inputCard.style.display = 'block';
+          if (applyBtn) applyBtn.hidden = false;
+          renderChips();
+          _updateContextVisibility();
+          if (input) input.focus();
+        };
+        var title = _t('setlocation.clearTitle', 'Clear this location?');
+        var message = _t('setlocation.clearMsg', 'Your home base will be removed. You can set a new one anytime.');
+        if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+          try {
+            window.globalShowConfirmDialogV2({
+              title: title,
+              message: message,
+              confirmLabel: _t('setlocation.clearConfirm', 'Clear location'),
+              cancelLabel: _t('setlocation.cancel', 'Cancel'),
+              type: 'danger',
+              onConfirm: doClear
+            });
+            return;
+          } catch (_) { /* fall through */ }
+        }
+        if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
+          try {
+            window.globalShowConfirmDialog(title, message,
+              _t('setlocation.clearConfirm', 'Clear location'),
+              _t('setlocation.cancel', 'Cancel'), doClear);
+            return;
+          } catch (_) { /* fall through */ }
+        }
+        doClear();
+      });
+    }
+
     // Click-to-expand: the live preview (or its ⛶ affordance) opens the
     // shared map as a fullscreen read-only overlay.
     if (mapPreview) {
@@ -1464,7 +1552,7 @@
     renderChips();
     renderReverseLookupBadge();
     if (hasLocation) {
-      var homeLabel = state.name || 'Home';
+      var homeLabel = state.name || _t('setlocation.home', 'Home');
       var initCoords = _isCoordLikeName(homeLabel) ? ''
         : (state.lat != null ? state.lat.toFixed(4) : '?') + ', ' + (state.lon != null ? state.lon.toFixed(4) : '?');
       updateValidationRow('', '', 'success', initCoords);

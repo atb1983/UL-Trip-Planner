@@ -38,13 +38,13 @@
       h +
       '<div class="widget-mini-preview">'+
         '<span style="font-size:15px;" aria-hidden="true">🧭</span>'+
-        '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">No trips yet</span>'+
+        '<span data-i18n="widget.trip.noTrips" style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">No trips yet</span>'+
       '</div>'+
       '<div style="text-align:center;padding:12px 6px 6px;">'+
         '<div style="font-size:32px;margin-bottom:8px;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.5));">🧭</div>'+
         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:4px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.tripHistory.empty">No trips yet</div>'+
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:12px;" data-i18n="dashboard.widget.tripHistory.emptyDesc">Your adventures will appear here as a timeline.</div>'+
-        '<button id="trip-history-empty-cta" type="button" class="ul-cta ul-cta--primary" style="font-weight:800;font-size:11.5px;padding:8px 16px;">🚀 Plan a Trip →</button>'+
+        '<button id="trip-history-empty-cta" type="button" class="ul-cta ul-cta--primary" data-i18n="dashboard.widget.tripHistory.cta" style="font-weight:800;font-size:11.5px;padding:8px 16px;">🚀 Plan a Trip →</button>'+
       '</div>',
       'trip-history-widget empty',
       { labelledBy: 'trip-history-widget-title' }
@@ -137,6 +137,31 @@
     return 'en';
   }
 
+  // Localize via the shared globalT seam, else the flat i18nDict (mirrors
+  // sibling widgets). Falls back to the literal English string.
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+      var dict = typeof window !== 'undefined' && window.i18nDict;
+      var entry = dict && dict[key];
+      if (entry && typeof entry === 'object') {
+        return entry[detectLocale()] || entry.en || fallback;
+      }
+    } catch (_) { /* pre-boot / tests — keep fallback */ }
+    return fallback || key;
+  }
+
+  function _fmtMonthShort(d) {
+    try {
+      return d.toLocaleDateString(detectLocale() === 'es' ? 'es-ES' : 'en-US', { month: 'short' });
+    } catch (_) {}
+    var fallbackMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return fallbackMonths[d.getMonth()] || '';
+  }
+
   // ─── Service accessors (defensive, verified sources only) ─────────────
   function getTripLogs() {
     if (typeof window === 'undefined') return [];
@@ -162,15 +187,13 @@
     try {
       var diff = Date.now() - d.getTime();
       var day = 24 * 60 * 60 * 1000;
-      var months3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
       var pad3 = function (n) { return String(n).padStart(2, '0'); };
       var hm3 = pad3(d.getHours()) + ':' + pad3(d.getMinutes());
-      if (diff >= 0 && diff < day) return 'Today \u00B7 ' + hm3;
-      if (diff >= 0 && diff < 2 * day) return 'Yesterday \u00B7 ' + hm3;
-      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      if (diff >= 0 && diff < day) return _t('widget.trip.today', 'Today') + ' \u00B7 ' + hm3;
+      if (diff >= 0 && diff < 2 * day) return _t('widget.trip.yesterday', 'Yesterday') + ' \u00B7 ' + hm3;
       var pad = function (n) { return String(n).padStart(2, '0'); };
       var hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
-      var base = months[d.getMonth()] + ' ' + d.getDate();
+      var base = _fmtMonthShort(d) + ' ' + d.getDate();
       if (d.getFullYear() !== new Date().getFullYear()) base += ' ' + d.getFullYear();
       return base + ' \u00B7 ' + hm;
     } catch (_) { return ''; }
@@ -201,10 +224,10 @@
     if (bw === null && trip.missionParams && typeof trip.missionParams === 'object') {
       bw = (typeof trip.missionParams.baseWeight === 'number') ? trip.missionParams.baseWeight : (typeof trip.missionParams.packWeight === 'number' ? trip.missionParams.packWeight : null);
     }
-    if (km !== null) parts.push(Math.round(km).toLocaleString() + ' km');
-    if (elev !== null) parts.push(Math.round(elev).toLocaleString() + ' m');
-    if (hrs !== null) parts.push(Math.round(hrs) + ' hrs');
-    if (bw !== null) parts.push(bw.toFixed(1) + ' kg');
+    if (km !== null) parts.push(Math.round(km).toLocaleString() + ' ' + _t('widget.trip.km', 'km'));
+    if (elev !== null) parts.push(Math.round(elev).toLocaleString() + ' ' + _t('widget.trip.m', 'm'));
+    if (hrs !== null) parts.push(Math.round(hrs) + ' ' + _t('widget.trip.hrs', 'hrs'));
+    if (bw !== null) parts.push(bw.toFixed(1) + ' ' + _t('widget.trip.kg', 'kg'));
     return parts;
   }
 
@@ -234,7 +257,7 @@
       return window._sharedPanel.tripDisplayName(trip);
     }
     var raw = (trip && (trip.name || trip.title || trip.activity || trip.locationName)) || '';
-    if (!raw) return 'Trip';
+    if (!raw) return _t('widget.trip.trip', 'Trip');
     // A raw coordinate pair is not a trip name — prefer the activity label
     // ("Hike"), else show the formatted 2-decimal coords.
     var c = _coordLabel(raw);
@@ -296,8 +319,9 @@
 
     var html = applyI18n(POPULATED_HEADER, locale);
     // Replace count badge
-    var countBadge = '<span class="w-meta" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">' + items.length + ' trips</span>';
-    html = html.replace('data-bind="trip-history-count"', '').replace('0 trips', items.length + ' trips');
+    var tripsLabel = _t('widget.trip.trips', 'trips');
+    var countBadge = '<span class="w-meta" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">' + items.length + ' ' + tripsLabel + '</span>';
+    html = html.replace('data-bind="trip-history-count"', '').replace('0 trips', items.length + ' ' + tripsLabel);
 
     // Add timeline connection line
     html += '<div style="position:absolute;left:10px;top:8px;bottom:8px;width:2px;background:linear-gradient(180deg,rgba(6,182,212,0.4) 0%,rgba(255,255,255,0.06) 100%);z-index:0;" aria-hidden="true"></div>';
@@ -306,14 +330,18 @@
     var miniCountEl = slotEl.querySelector('[data-bind="thw-mini-count"]');
     if (miniCountEl) miniCountEl.textContent = items.length;
     var miniLabelEl = slotEl.querySelector('[data-bind="thw-mini-label"]');
-    if (miniLabelEl) miniLabelEl.textContent = items.length !== 1 ? 'trips' : 'trip';
+    if (miniLabelEl) miniLabelEl.textContent = items.length !== 1
+      ? _t('widget.trip.trips', 'trips')
+      : _t('widget.trip.trip', 'trip');
     var totalKm = 0;
     for (var mi = 0; mi < items.length; mi++) {
       var mk = (typeof items[mi].distance === 'number') ? items[mi].distance : (typeof items[mi].km === 'number' ? items[mi].km : 0);
       totalKm += (typeof mk === 'number' && isFinite(mk)) ? mk : 0;
     }
     var miniKmEl = slotEl.querySelector('[data-bind="thw-mini-km"]');
-    if (miniKmEl) miniKmEl.textContent = totalKm > 0 ? Math.round(totalKm).toLocaleString() + ' km total' : '';
+    if (miniKmEl) miniKmEl.textContent = totalKm > 0
+      ? _t('widget.trip.kmTotal', '{n} km total').replace('{n}', Math.round(totalKm).toLocaleString())
+      : '';
 
     // Render each trip
     var rendered = 0;
@@ -346,7 +374,7 @@
           '<div style="width:6px;height:6px;border-radius:50%;background:var(--accent,#06b6d4);z-index:1;"></div>' +
         '</div>' +
         '<div style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.3);border-radius:8px;padding:6px 10px;transition:background 0.15s ease;">' +
-          '<span>+' + (items.length - maxShow) + ' more logged adventures</span>' +
+          '<span>' + _t('widget.trip.more', '+{n} more logged adventures').replace('{n}', items.length - maxShow) + '</span>' +
           '<span aria-hidden="true">→</span>' +
         '</div>' +
       '</div>';
@@ -365,7 +393,7 @@
       (function (trip) {
         var el = itemEls[ci];
         var label = resolveName(trip);
-        el.setAttribute('aria-label', 'View details for ' + label);
+        el.setAttribute('aria-label', _t('widget.trip.viewDetails', 'View details for {name}').replace('{name}', label));
         function openDetails(ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
           _openTripDetailSubpanel(trip);
@@ -387,7 +415,7 @@
     if (insp && typeof insp.openSubPanel === 'function') {
       try {
         var opened = insp.openSubPanel('journal', {
-          title: 'Trip Details',
+          title: _t('widget.trip.detailsTitle', 'Trip Details'),
           icon: '📓',
           props: { mode: 'summary', readOnly: true, trip: tripObj }
         });

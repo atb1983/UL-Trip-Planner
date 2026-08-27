@@ -94,9 +94,13 @@
       // the dashboard slot so the toggle writes td_widget_visibility for
       // slot-notes, which the dashboard arrange honors.
       { id: 'slot-notes', label: 'My Notes', icon: '📝', accent: '#94a3b8', category: 'planning', type: 'grid', pluginId: 'system', tripSlot: ['slot-notes-at', 'slot-briefing-notes-at'], desc: 'Quick trip notes and reminders.' },
-      { id: 'slot-water-radar', label: 'On-Trail Water Radar', icon: '💧', accent: '#7dd3fc', category: 'activity', type: 'grid', pluginId: 'weather', tier: 'pro', tripSlot: 'slot-water-radar-at', desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.' },
-      { id: 'slot-weather-timeline', label: 'Timeline', icon: '📊', accent: '#38bdf8', category: 'weather', type: 'grid', pluginId: 'weather', tripSlot: 'slot-weather-timeline-at', desc: 'Hourly temperature wave, rain & wind gust timeline with depart & camp window pins.' },
-      { id: 'slot-alpine-conditions', label: 'Alpine Lapse Rate', icon: '⛰️', accent: '#0284c7', category: 'weather', type: 'grid', pluginId: 'weather', tripSlot: 'slot-alpine-conditions-at', desc: 'Interactive mountain ascent profile, 0°C freezing isotherm line, and summit lapse physics.' },
+      // User request: Alpine Conditions / Summit Lapse Rate, Timeline and
+      // On-Trail Water Radar are Active-Trip-only widgets — they must never
+      // be shown on the dashboard (dashboardSlot: null + AT slot id, same
+      // pattern as Pitch Guide / Trip Score / Trip Journal).
+      { id: 'slot-water-radar-at', label: 'On-Trail Water Radar', icon: '💧', accent: '#7dd3fc', category: 'activity', type: 'grid', pluginId: 'weather', tier: 'pro', dashboardSlot: null, tripSlot: 'slot-water-radar-at', desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.' },
+      { id: 'slot-weather-timeline-at', label: 'Timeline', icon: '📊', accent: '#38bdf8', category: 'weather', type: 'grid', pluginId: 'weather', dashboardSlot: null, tripSlot: 'slot-weather-timeline-at', desc: 'Hourly temperature wave, rain & wind gust timeline with depart & camp window pins.' },
+      { id: 'slot-alpine-conditions-at', label: 'Alpine Lapse Rate', icon: '⛰️', accent: '#0284c7', category: 'weather', type: 'grid', pluginId: 'weather', dashboardSlot: null, tripSlot: 'slot-alpine-conditions-at', desc: 'Interactive mountain ascent profile, 0°C freezing isotherm line, and summit lapse physics.' },
     ];
 
     window.__WIDGETS_CATALOGUE = WIDGETS;
