@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Water Radar — Resupply / Shelter / Campsite Trackers</title>
+<style>
+  :root {
+    --bg: #0b1220; --surface: #111827; --border: rgba(255,255,255,0.08);
+    --text: #f8fafc; --text-secondary: #94a4b8; --accent: #06b6d4;
+    --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: linear-gradient(180deg,#0b1220,#0f172a); color: var(--text); font-family: Inter, system-ui, sans-serif; padding: 24px; }
+  h1 { font-family: Outfit, sans-serif; font-size: 18px; font-weight: 800; margin: 0 0 4px; letter-spacing: 0.2px; }
+  .sub { color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; }
+  .integration { color: var(--accent); font-size: 11px; margin-bottom: 18px; font-weight: 700; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: 0 18px 45px rgba(0,0,0,0.35); max-width: 520px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .tab { padding: 6px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; color: var(--text-secondary); background: rgba(255,255,255,0.04); border: 1px solid var(--border); cursor: pointer; transition: all 0.15s ease; }
+  .tab.active { color: var(--accent); background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.35); }
+  .tab:hover { background: rgba(255,255,255,0.08); }
+  .hero { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(135deg,rgba(6,182,212,0.12),rgba(15,23,42,0.6)); border: 1px solid rgba(6,182,212,0.3); }
+  .hero-lbl { font-size: 10px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
+  .hero-val { font-family: Outfit, sans-serif; font-size: 18px; font-weight: 900; }
+  .hero-sub { font-size: 10px; color: var(--text-secondary); }
+  .list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .item { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); transition: all 0.2s ease; }
+  .item:hover { background: rgba(255,255,255,0.06); border-color: rgba(6,182,212,0.25); }
+  .icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; }
+  .name { font-size: 12px; font-weight: 800; }
+  .sub { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+  .meta { text-align: right; }
+  .dist { font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 800; color: var(--accent); }
+  .tag { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 999px; display: inline-block; margin-top: 3px; }
+  .tag.ok { color: var(--success); background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); }
+  .tag.warn { color: var(--warning); background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.25); }
+  .tag.err { color: var(--danger); background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25); }
+  .actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { flex: 1; padding: 9px 10px; border-radius: 10px; font-size: 11px; font-weight: 800; cursor: pointer; border: 1px solid var(--border); color: var(--text); background: rgba(255,255,255,0.04); transition: all 0.15s ease; }
+  .btn:hover { background: rgba(255,255,255,0.08); }
+  .btn.primary { background: linear-gradient(135deg, rgba(6,182,212,0.25), rgba(59,130,246,0.25)); border-color: rgba(6,182,212,0.45); }
+  .integration-note { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2); color: var(--text-secondary); font-size: 10px; line-height: 1.5; }
+  .integration-note strong { color: var(--accent); }
+  .toast { position: fixed; bottom: 20px; right: 20px; padding: 10px 14px; border-radius: 12px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); color: var(--success); font-size: 11px; font-weight: 800; opacity: 0; transform: translateY(10px); transition: all 0.3s ease; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+  <h1>Water Radar — Resupply / Shelter / Campsite Trackers</h1>
+  <div class="sub">Upgrade from water-only to full resource tracker with verified POIs.</div>
+  <div class="integration">🔌 Integration seam: WaterRadarWidget.mjs — replace DEFAULT_WATER_SOURCES with route-proximity service; tab switcher drives POI category filter.</div>
+
+  <div class="card">
+    <div class="tabs" id="tabs">
+      <div class="tab active" data-tab="water">💧 Water</div>
+      <div class="tab" data-tab="shelter">⛺ Shelter</div>
+      <div class="tab" data-tab="camp">🏕️ Campsite</div>
+      <div class="tab" data-tab="resupply">🏪 Resupply</div>
+    </div>
+
+    <div class="hero" id="hero">
+      <div>
+        <div class="hero-lbl">Next verified water</div>
+        <div class="hero-val">Emerald Spring</div>
+        <div class="hero-sub">4.8 km ahead · Recommended carry 1.2 L</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="hero-lbl">Elevation</div>
+        <div class="hero-val">+320 m</div>
+        <div class="hero-sub">to next source</div>
+      </div>
+    </div>
+
+    <div class="list" id="list"></div>
+
+    <div class="actions">
+      <button class="btn primary" id="logBtn">Log flow / quality</button>
+      <button class="btn" id="addBtn">Add POI</button>
+      <button class="btn" id="shareBtn">Share list</button>
+    </div>
+
+    <div class="integration-note">
+      <strong>Integration:</strong> tabs filter WaterRadar source cards by category; hero updates to next nearest POI; "Log flow" persists to route state; share exports GPX waypoint extras.
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DATA = {
+      water: [
+        { icon: '💧', iconBg: 'rgba(6,182,212,0.12)', name: 'Emerald Spring', sub: 'Natural spring · High flow · Verified 2h ago', tag: 'Verified', tagCls: 'ok', dist: '4.8 km', elev: '+320 m' },
+        { icon: '💧', iconBg: 'rgba(239,68,68,0.12)', name: 'Shadow Pool', sub: 'Seasonal · Last report: dry', tag: 'Dry', tagCls: 'err', dist: '12.3 km', elev: '+410 m' }
+      ],
+      shelter: [
+        { icon: '⛺', iconBg: 'rgba(16,185,129,0.12)', name: 'Eagle Ridge Shelter', sub: '3-sided · No fire rings · Maintained', tag: 'Open', tagCls: 'ok', dist: '7.2 km', elev: '+510 m' },
+        { icon: '⛺', iconBg: 'rgba(245,158,11,0.12)', name: 'Pass Bivy', sub: 'Rock wall · Exposed · Winter only', tag: 'Seasonal', tagCls: 'warn', dist: '9.8 km', elev: '+720 m' }
+      ],
+      camp: [
+        { icon: '🏕️', iconBg: 'rgba(245,158,11,0.12)', name: 'Basin Camp', sub: 'Flat · Water nearby · Bear box', tag: 'Popular', tagCls: 'warn', dist: '9.4 km', elev: '+680 m' },
+        { icon: '🏕️', iconBg: 'rgba(16,185,129,0.12)', name: 'Lower Tarn', sub: 'Level · Trees · Filter needed', tag: 'Open', tagCls: 'ok', dist: '11.7 km', elev: '+410 m' }
+      ],
+      resupply: [
+        { icon: '🏪', iconBg: 'rgba(148,163,184,0.12)', name: 'Whitney Portal Store', sub: 'Resupply · Fuel · Ice', tag: 'Open 07:00', tagCls: 'ok', dist: '18.6 km', elev: '+840 m' },
+        { icon: '🏪', iconBg: 'rgba(245,158,11,0.12)', name: 'Trail Junction Post', sub: 'Limited hours · Snacks only', tag: 'Limited', tagCls: 'warn', dist: '22.4 km', elev: '+120 m' }
+      ]
+    };
+    const HERO = {
+      water: { lbl: 'Next verified water', val: 'Emerald Spring', sub: '4.8 km ahead · Recommended carry 1.2 L', elevLbl: 'Elevation', elevVal: '+320 m', elevSub: 'to next source' },
+      shelter: { lbl: 'Next shelter', val: 'Eagle Ridge Shelter', sub: '7.2 km ahead · 3-sided', elevLbl: 'Elevation', elevVal: '+510 m', elevSub: 'to shelter' },
+      camp: { lbl: 'Next campsite', val: 'Basin Camp', sub: '9.4 km ahead · Bear box', elevLbl: 'Elevation', elevVal: '+680 m', elevSub: 'to camp' },
+      resupply: { lbl: 'Next resupply', val: 'Whitney Portal Store', sub: '18.6 km ahead · Open 07:00', elevLbl: 'Elevation', elevVal: '+840 m', elevSub: 'to town' }
+    };
+    const list = document.getElementById('list');
+    const hero = document.getElementById('hero');
+    const tabs = document.querySelectorAll('.tab');
+    const toast = document.getElementById('toast');
+    function render(tab) {
+      const items = DATA[tab] || [];
+      const h = HERO[tab];
+      hero.innerHTML = '<div><div class="hero-lbl">' + h.lbl + '</div><div class="hero-val">' + h.val + '</div><div class="hero-sub">' + h.sub + '</div></div>' +
+        '<div style="text-align:right;"><div class="hero-lbl">' + h.elevLbl + '</div><div class="hero-val">' + h.elevVal + '</div><div class="hero-sub">' + h.elevSub + '</div></div>';
+      list.innerHTML = items.map(it => '<div class="item">' +
+        '<div class="icon" style="background:' + it.iconBg + ';">' + it.icon + '</div>' +
+        '<div><div class="name">' + it.name + '</div><div class="sub">' + it.sub + '</div><span class="tag ' + it.tagCls + '">' + it.tag + '</span></div>' +
+        '<div class="meta"><div class="dist">' + it.dist + '</div><div class="sub">' + it.elev + '</div></div></div>').join('');
+    }
+    tabs.forEach(tab => tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      render(tab.dataset.tab);
+    }));
+    render('water');
+    document.getElementById('logBtn').addEventListener('click', () => { showToast('✅ Water report logged & timestamped'); });
+    document.getElementById('addBtn').addEventListener('click', () => { showToast('📍 Add POI modal would open here'); });
+    document.getElementById('shareBtn').addEventListener('click', () => { showToast('🔗 Share list copied to clipboard'); });
+    function showToast(msg) { toast.textContent = msg; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 2200); }
+  </script>
+</body>
+</html>

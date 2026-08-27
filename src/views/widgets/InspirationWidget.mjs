@@ -418,9 +418,14 @@
     return '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
         _headerHtml() +
+        // The mini-preview spans carry the same data-bind hooks as the
+        // fallback-data path so _renderChoice() can sync the collapsed
+        // mini state when the generator resolves — without them the mini
+        // stayed stuck on "Loading inspiration…" forever (user report:
+        // "inspiration widget mini version only says loading").
         '<div class="widget-mini-preview" aria-hidden="true">' +
-          '<span class="insp-mini-emoji">✨</span>' +
-          '<span class="insp-mini-title">Loading inspiration…</span>' +
+          '<span class="insp-mini-emoji" data-bind="insp-mini-emoji">✨</span>' +
+          '<span class="insp-mini-title" data-bind="insp-mini-title">Loading inspiration…</span>' +
         '</div>' +
         '<div class="insp-loading" id="insp-hero-root" role="status" aria-live="polite" aria-label="Loading inspiration">' +
           '<span class="insp-loading-ring" aria-hidden="true"></span>' +
@@ -438,9 +443,16 @@
       : (reasonKey === 'no-api'
         ? 'Weather API key is missing. Add one in Preferences to unlock live inspiration.'
         : 'Check your connection and try again.');
+    // The error state keeps a .widget-mini-preview block so the collapsed
+    // mini never shows an empty body after the load timeout — the mini
+    // title reuses the existing retry copy (translated by the i18n walker).
     return '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
         _headerHtml() +
+        '<div class="widget-mini-preview" aria-hidden="true">' +
+          '<span class="insp-mini-emoji">✨</span>' +
+          '<span class="insp-mini-title" data-i18n="dashboard.widget.inspiration.retry">Try again</span>' +
+        '</div>' +
         '<div class="insp-error" role="status" aria-live="polite">' +
           '<p class="insp-error-msg" data-i18n="dashboard.widget.inspiration.error">Could not load inspiration right now.</p>' +
           '<p class="insp-error-detail">' + reasonText + '</p>' +

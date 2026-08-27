@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Naismith / Tobler Pace Estimator — Gradient Adjusted</title>
+<style>
+  :root {
+    --bg: #0b1220; --surface: #111827; --border: rgba(255,255,255,0.08);
+    --text: #f8fafc; --text-secondary: #94a4b8; --accent: #06b6d4;
+    --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: linear-gradient(180deg,#0b1220,#0f172a); color: var(--text); font-family: Inter, system-ui, sans-serif; padding: 24px; }
+  h1 { font-family: Outfit, sans-serif; font-size: 18px; font-weight: 800; margin: 0 0 4px; letter-spacing: 0.2px; }
+  .sub { color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; }
+  .integration { color: var(--accent); font-size: 11px; margin-bottom: 18px; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; box-shadow: 0 18px 45px rgba(0,0,0,0.35); }
+  .title { font-weight: 800; font-size: 13px; margin-bottom: 10px; letter-spacing: 0.2px; }
+  .chart { position: relative; height: 160px; border-radius: 12px; background: rgba(0,0,0,0.25); border: 1px solid var(--border); overflow: hidden; }
+  svg { display: block; width: 100%; height: 100%; }
+  .axis { stroke: rgba(255,255,255,0.12); stroke-width: 1; }
+  .label { font-size: 10px; fill: var(--text-secondary); font-family: ui-monospace, Menlo, monospace; }
+  .pace-line { fill: none; stroke: #f59e0b; stroke-width: 2.2; stroke-linejoin: round; transition: d 0.4s ease; }
+  .grade-band { opacity: 0.12; }
+  .kpis { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .kpi { flex: 1; min-width: 90px; padding: 8px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); }
+  .kpi-lbl { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; }
+  .kpi-val { font-family: Outfit, sans-serif; font-size: 15px; font-weight: 900; margin-top: 4px; }
+  .list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .list-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); transition: all 0.2s ease; cursor: pointer; }
+  .list-item:hover { background: rgba(255,255,255,0.06); }
+  .list-item .name { font-size: 12px; font-weight: 800; }
+  .list-item .sub { font-size: 10px; color: var(--text-secondary); margin: 0; }
+  .pill { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(245,158,11,0.12); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); transition: all 0.2s ease; }
+  .pill.fast { color: var(--success); background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.25); }
+  .pill.slow { color: var(--danger); background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.25); }
+  .formula { margin-top: 10px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); font-size: 11px; color: var(--text-secondary); line-height: 1.5; }
+  .formula strong { color: var(--text); }
+  .integration-note { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2); color: var(--text-secondary); font-size: 10px; line-height: 1.5; }
+  .integration-note strong { color: var(--accent); }
+</style>
+</head>
+<body>
+  <h1>Naismith / Tobler Pace Estimator — Gradient Adjusted</h1>
+  <div class="sub">Replaces flat transport-mode ETA with slope-aware trail pace.</div>
+  <div class="integration">🔌 Integration seam: WaypointCheckInWidget.mjs + MapPanel.mjs ETA chips — pace curve feeds per-segment ETA and live pace delta.</div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="title">⏱️ Pace vs Grade — Remaining Route</div>
+      <div class="chart">
+        <svg viewBox="0 0 480 160" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="paceFill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#f59e0b" stop-opacity="0.3"/>
+              <stop offset="1" stop-color="#f59e0b" stop-opacity="0.02"/>
+            </linearGradient>
+          </defs>
+          <line class="axis" x1="40" y1="10" x2="40" y2="140"/>
+          <line class="axis" x1="120" y1="10" x2="120" y2="140"/>
+          <line class="axis" x1="200" y1="10" x2="200" y2="140"/>
+          <line class="axis" x1="280" y1="10" x2="280" y2="140"/>
+          <line class="axis" x1="360" y1="10" x2="360" y2="140"/>
+          <line class="axis" x1="440" y1="10" x2="440" y2="140"/>
+          <line class="axis" x1="40" y1="140" x2="460" y2="140"/>
+
+          <rect class="grade-band" id="gradeBand1" x="40" y="10" width="120" height="130" fill="#ef4444"/>
+          <rect class="grade-band" id="gradeBand2" x="360" y="10" width="80" height="130" fill="#f59e0b"/>
+
+          <path id="paceFillPath" d="M 40 125 L 120 120 L 160 130 L 220 105 L 280 62 L 320 50 L 360 58 L 400 80 L 440 95 L 460 100 L 460 140 L 40 140 Z" fill="url(#paceFill)"/>
+          <path class="pace-line" id="paceLine" d="M 40 125 L 120 120 L 160 130 L 220 105 L 280 62 L 320 50 L 360 58 L 400 80 L 440 95 L 460 100"/>
+
+          <text class="label" x="20" y="25">Steep</text>
+          <text class="label" x="20" y="90">Flat</text>
+          <text class="label" x="20" y="135">Fast</text>
+          <text class="label" x="40" y="152">0 km</text>
+          <text class="label" x="200" y="152">5.8 km</text>
+          <text class="label" x="410" y="152">14.2 km</text>
+        </svg>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-lbl">Avg pace</div><div class="kpi-val" id="avgPace">3.4 km/h</div></div>
+        <div class="kpi"><div class="kpi-lbl">ETA summit</div><div class="kpi-val" id="etaSummit" style="color:var(--accent);">13:10</div></div>
+        <div class="kpi"><div class="kpi-lbl">Remaining</div><div class="kpi-val" id="remaining">7.8 km</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title">🧮 Gradient Segments</div>
+      <div class="list" id="segmentList">
+        <div class="list-item" data-idx="0"><div><div class="name">Start → Creek</div><div class="sub">2.4 km · −3% descent</div></div><div class="pill fast">4.8 km/h</div></div>
+        <div class="list-item" data-idx="1"><div><div class="name">Creek → Pass</div><div class="sub">3.1 km · +12% grade</div></div><div class="pill slow">2.1 km/h</div></div>
+        <div class="list-item" data-idx="2"><div><div class="name">Pass → Summit</div><div class="sub">2.3 km · +18% grade</div></div><div class="pill slow">1.6 km/h</div></div>
+      </div>
+
+      <div class="formula">
+        <strong>Naismith/Tobler:</strong> Base 5 km/h on flat. Reduce by ~0.5 km/h per 5% ascending grade; add ~0.3 km/h on sustained descents until −12%.
+      </div>
+    </div>
+  </div>
+
+  <div class="integration-note">
+    <strong>Integration:</strong> clicking a segment highlights its grade band and updates ETA/pace KPIs; WaypointCheckInWidget reads the same pace math for live delta vs planned ETA.
+  </div>
+
+  <script>
+    const segments = [
+      { name: 'Start → Creek', dist: 2.4, grade: -3, pace: 4.8, color: 'fast' },
+      { name: 'Creek → Pass', dist: 3.1, grade: 12, pace: 2.1, color: 'slow' },
+      { name: 'Pass → Summit', dist: 2.3, grade: 18, pace: 1.6, color: 'slow' }
+    ];
+    const paceLine = document.getElementById('paceLine');
+    const paceFillPath = document.getElementById('paceFillPath');
+    const gradeBand1 = document.getElementById('gradeBand1');
+    const gradeBand2 = document.getElementById('gradeBand2');
+    const avgPace = document.getElementById('avgPace');
+    const etaSummit = document.getElementById('etaSummit');
+    const remaining = document.getElementById('remaining');
+    const list = document.getElementById('segmentList');
+    const PATHS = [
+      'M 40 125 L 120 120 L 160 130 L 220 105 L 280 62 L 320 50 L 360 58 L 400 80 L 440 95 L 460 100',
+      'M 40 125 L 120 120 L 160 130 L 220 105 L 280 62 L 320 50 L 360 58 L 400 80 L 440 95 L 460 100',
+      'M 40 125 L 120 120 L 160 130 L 220 105 L 280 62 L 320 50 L 360 58 L 400 80 L 440 95 L 460 100'
+    ];
+    let activeIdx = 0;
+    function updateFromSegment(idx) {
+      activeIdx = idx;
+      const s = segments[idx];
+      avgPace.textContent = s.pace + ' km/h';
+      avgPace.style.color = s.color === 'fast' ? 'var(--success)' : 'var(--danger)';
+      const etaHours = s.dist / s.pace;
+      const now = new Date();
+      now.setHours(now.getHours() + etaHours);
+      etaSummit.textContent = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+      const rem = segments.slice(idx).reduce((a,b) => a + b.dist, 0);
+      remaining.textContent = rem.toFixed(1) + ' km';
+      const colors = ['rgba(239,68,68,0.12)', 'rgba(245,158,11,0.12)', 'rgba(245,158,11,0.12)'];
+      gradeBand1.setAttribute('fill', colors[idx]);
+      gradeBand2.setAttribute('fill', colors[idx]);
+      list.querySelectorAll('.list-item').forEach((el, i) => {
+        el.style.borderColor = i === idx ? 'rgba(6,182,212,0.5)' : 'var(--border)';
+        el.style.background = i === idx ? 'rgba(6,182,212,0.08)' : 'rgba(255,255,255,0.03)';
+      });
+    }
+    list.addEventListener('click', (e) => {
+      const item = e.target.closest('.list-item');
+      if (!item) return;
+      const idx = parseInt(item.dataset.idx);
+      updateFromSegment(idx);
+    });
+    updateFromSegment(0);
+  </script>
+</body>
+</html>

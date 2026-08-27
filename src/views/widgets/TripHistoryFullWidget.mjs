@@ -83,6 +83,13 @@ function _detectLocaleFull() {
   return (typeof navigator !== 'undefined' && /^es(?:-|$)/i.test(navigator.language || '')) ? 'es' : 'en';
 }
 
+// BCP-47 locale for date formatting, matching the active app locale so
+// trip dates render in the user's language (user request: full panel fully
+// translated — the old code hardcoded 'en-US').
+function _dateLocale() {
+  return _detectLocaleFull() === 'es' ? 'es-ES' : 'en-US';
+}
+
 function _t(key, fallback) {
   try {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
@@ -276,7 +283,7 @@ function _gridCardsHtml(logs) {
     if (ts) {
       try {
         var d = new Date(ts);
-        if (!isNaN(d.getTime())) td = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        if (!isNaN(d.getTime())) td = d.toLocaleDateString(_dateLocale(), { month: 'short', day: 'numeric' });
       } catch (_) {}
     }
     var tKm = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : (typeof t.distance === 'number' ? t.distance : null));
@@ -322,7 +329,7 @@ function _tableRowsHtml(logs) {
     if (ts) {
       try {
         var d = new Date(ts);
-        if (!isNaN(d.getTime())) dateStr = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        if (!isNaN(d.getTime())) dateStr = d.toLocaleDateString(_dateLocale(), { year: 'numeric', month: 'short', day: 'numeric' });
       } catch (_) {}
     }
     var tKm = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : (typeof t.distance === 'number' ? t.distance : null));

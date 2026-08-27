@@ -787,7 +787,7 @@
     var html = '<div class="sheet-condensed sky-condensed-simple">'
       // Hero banner header (widget-gallery .wg-hero pattern) — gradient
       // surface, glowing emoji tile, Outfit title.
-      + '<div class="sky-condensed-hero">'
+      + '<div class="sky-condensed-hero panel-hero-tinted panel-hero-tint--amber">'
       + '<div class="sky-condensed-hero-ico" aria-hidden="true">🌅</div>'
       + '<div class="sky-condensed-hero-body">'
       + '<div class="sky-condensed-hero-title">' + S.t('panel.sky.title', 'Skyline') + '</div>'
@@ -821,7 +821,7 @@
     if (daySky) sky = daySky;
     html += '<div class="sheet-full-only sky-full">'
       // Hero card
-      + '<div class="sky-hero">'
+      + '<div class="sky-hero panel-hero-tinted panel-hero-tint--amber">'
       + '<div class="sky-hero-glyph" aria-hidden="true">☀️</div>'
       + '<div class="pp-flex-1">'
       + '<div class="sky-hero-title">Skyline <span class="sky-hero-day-label">' + _buildDayLabel(dayOffset) + '</span></div>'

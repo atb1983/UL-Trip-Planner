@@ -582,23 +582,16 @@
           }
         } catch (_) { /* best-effort — offline gate is non-fatal */ }
         if (typeof handleFirstRun === 'function') {
-          // Phase 46 9.3.E: defer handleFirstRun() to idle so DOM paint isn't
-          // blocked by the RPC chain (getAccountStatus → showWelcome / applyPreset).
-          // The fallback path is a 50ms setTimeout on browsers without
-          // requestIdleCallback (Safari < 16.4, older mobile). The 2s
-          // timeout option inside requestIdleCallback guarantees the call
-          // isn't deferred past user-perceptible latency — on a packed
-          // main thread, falls back to a normal call within 2s (reviewer
-          // feedback: 5s was too lax; mandatory welcome dialog surfacing
-          // 5s late on a returning user feels like a glitch).
-          const runHandleFirstRun = () => {
-            if (typeof requestIdleCallback === 'function') {
-              requestIdleCallback(handleFirstRun, { timeout: 2000 });
-            } else {
-              setTimeout(handleFirstRun, 50);
-            }
-          };
-          runHandleFirstRun();
+          // USER REQUEST (2026-08): fire handleFirstRun() immediately instead
+          // of deferring to idle. The RPC chain is async — it never blocks
+          // DOM paint — and the loader already stages "Checking identity"
+          // (globalUpdateLoader 35) while it runs, so the old idle-deferral
+          // only delayed the welcome dialog behind the dashboard (up to 2s
+          // of idle wait + two sequential round trips). Starting it right at
+          // DOMContentLoaded means a fresh account sees the wizard as soon
+          // as the auth + preferences fetches resolve, and a returning user
+          // (welcome already seen) skips it without waiting.
+          handleFirstRun();
         }
       });
   </script>
@@ -1142,6 +1135,25 @@
     window.globalT = function (key) {
       return lookupKey(key, TD_ATTR_BRIDGE_DICT, tdGetLocale());
     };
+    // Widgets resolve their own strings via window.i18nDict ({en, es}
+    // object entries, populated by DashboardView.html) — but the canonical
+    // widget.* keys live in TD_ATTR_BRIDGE_DICT as flat per-locale
+    // strings. Merge the bridge keys into window.i18nDict (reshaped to
+    // {en, es}) so every widget._t() lookup resolves instead of falling
+    // back to English. Existing dashboard keys win; bridge keys are added
+    // only when absent.
+    if (typeof window !== 'undefined' && window.i18nDict) {
+      var _bridgeEn = TD_ATTR_BRIDGE_DICT.en || {};
+      var _bridgeEs = TD_ATTR_BRIDGE_DICT.es || {};
+      Object.keys(_bridgeEn).forEach(function (key) {
+        if (!window.i18nDict[key]) {
+          window.i18nDict[key] = {
+            en: _bridgeEn[key],
+            es: _bridgeEs[key] !== undefined ? _bridgeEs[key] : _bridgeEn[key]
+          };
+        }
+      });
+    }
     window.globalReapplyI18n = function () {
       // Merge window.i18nDict (populated by DashboardView.html's inline
       // script + other views) into the bridge dict so dashboard-specific

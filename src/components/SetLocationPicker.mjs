@@ -524,11 +524,16 @@
       if (footerHtml) {
         html += footerHtml;
       } else {
-        html += '<div class="' + footerClass + '">'
+        html += '<div class="' + footerClass + '"' + (applyHidden ? ' hidden' : '') + '>'
+          + '<div class="sl-footer-actions">'
+          + '<button class="sl-cancel" id="' + id('cancel') + '" type="button"' + (applyHidden || !hasLocation ? ' hidden' : '') + '>'
+          + _esc(_t('setlocation.cancel', 'Cancel'))
+          + '</button>'
           + '<button class="sl-apply" id="' + id('apply') + '" type="button"'
           + (applyHidden ? ' hidden' : '') + ' disabled>'
           + _esc(applyLabel)
           + '</button>'
+          + '</div>'
           + '<div class="sl-hint">' + _esc(hint) + '</div>'
           + '</div>';
       }
@@ -569,6 +574,8 @@
     var gpsBtn = el('gps');
     var mapBtn = el('map');
     var applyBtn = el('apply');
+    var cancelBtn = el('cancel');
+    var footerEl = (applyBtn && applyBtn.closest) ? applyBtn.closest('.' + footerClass) : null;
     var statusEl = el('status');
     var validationIcon = el('validation-icon');
     var validationText = el('validation-text');
@@ -1132,6 +1139,13 @@
       if (statusEl) statusEl.style.display = 'none';
       if (inputCard) inputCard.style.display = 'block';
       if (applyBtn) applyBtn.hidden = false;
+      // The whole footer (Apply + Cancel) belongs to edit mode only (user
+      // request): the read-only view shows the status card + map preview
+      // with no action footer. When editing, reveal the footer and the
+      // cancel (escape) button beside Apply.
+      if (footerEl) footerEl.hidden = false;
+      // Cancel only makes sense when there's a set location to return to.
+      if (cancelBtn) cancelBtn.hidden = !hasLocation;
       if (input) input.focus();
       renderChips();
       renderReverseLookupBadge();
@@ -1142,8 +1156,11 @@
       if (statusEl) statusEl.style.display = 'flex';
       if (inputCard) inputCard.style.display = 'none';
       // The apply CTA belongs to edit mode only (user request): leaving
-      // edit mode (Save → exitEditOnApply) hides it again.
+      // edit mode (Save → exitEditOnApply) hides it again — the footer
+      // and its Cancel button too.
+      if (footerEl) footerEl.hidden = true;
       if (applyBtn) applyBtn.hidden = true;
+      if (cancelBtn) cancelBtn.hidden = true;
       if (chipsSection) chipsSection.style.display = 'none';
       if (actionsRow) actionsRow.style.display = 'none';
     }
@@ -1475,6 +1492,12 @@
     }
     if (applyBtn) applyBtn.addEventListener('click', function (e) { e.stopPropagation(); doApply(); });
     if (editBtn) editBtn.addEventListener('click', function (e) { e.stopPropagation(); enterEditMode(); });
+    // Cancel (edit-mode escape): discard the in-progress edits and return to
+    // the read-only status card + map preview without saving. Only wired
+    // when a location was already set (nothing to cancel otherwise).
+    if (cancelBtn && hasLocation) {
+      cancelBtn.addEventListener('click', function (e) { e.stopPropagation(); exitEditMode(); });
+    }
 
     // Shared "clear the selected location" flow — wired to BOTH the view-
     // mode ✕ on the status card AND the edit-mode ✕ in the input card.
@@ -1493,6 +1516,8 @@
         if (statusEl) statusEl.style.display = 'none';
         if (inputCard) inputCard.style.display = 'block';
         if (applyBtn) applyBtn.hidden = false;
+        if (footerEl) footerEl.hidden = false;
+        if (cancelBtn) cancelBtn.hidden = false;
         if (clearLocEditBtn) clearLocEditBtn.style.display = 'none';
         renderChips();
         _updateContextVisibility();
@@ -1570,6 +1595,11 @@
       updateValidationRow('', '', 'success', initCoords);
       if (applyBtn) applyBtn.disabled = false;
       updateMapPreview(homeLabel, state.lat, state.lon);
+      // Show the Wikipedia card above the map preview for a set location
+      // (user request): a resolved place name surfaces its summary + link
+      // without the user re-editing. Skipped for coordinate-only labels
+      // (nothing to look up).
+      if (!_isCoordLikeName(state.name)) _fetchLocationInfo(state.name);
     }
 
     var api = {

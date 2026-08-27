@@ -656,7 +656,7 @@ function _celestialPanelBuildBodyHtml(props) {
   }
 
   // ── Condensed view ──
-  var html = '<div class="sheet-condensed"><div class="panel-condensed">';
+  var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--violet">';
 
   // Canonical header: emoji + title. The numeric summary line was removed
   // because the mini-stats row right below already shows the same three
@@ -719,7 +719,7 @@ function _celestialPanelBuildBodyHtml(props) {
   // wrapped in .cel-hero-zone so the ⋯ overflow menu can anchor to the
   // hero's right edge. The menu is a SIBLING of .cel-hero (not a child)
   // because the hero's overflow:hidden starfield would clip the popover.
-  html += '<div class="cel-hero-zone">'
+  html += '<div class="cel-hero-zone panel-hero-tint--violet">'
     + S.buildHeroBanner({
     classPrefix: 'cel',
     icon: '🔭',

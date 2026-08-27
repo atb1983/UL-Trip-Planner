@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Offline Map — Vector Tile Caching + GPX Snapping + Breadcrumbs</title>
+<style>
+  :root {
+    --bg: #0b1220; --surface: #111827; --border: rgba(255,255,255,0.08);
+    --text: #f8fafc; --text-secondary: #94a3b8; --accent: #06b6d4;
+    --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: linear-gradient(180deg,#0b1220,#0f172a); color: var(--text); font-family: Inter, system-ui, sans-serif; padding: 24px; }
+  h1 { font-family: Outfit, sans-serif; font-size: 18px; font-weight: 800; margin: 0 0 4px; }
+  .sub { color: var(--text-secondary); font-size: 12px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 14px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; box-shadow: 0 18px 45px rgba(0,0,0,0.35); }
+  .title { font-weight: 800; font-size: 13px; margin-bottom: 10px; letter-spacing: 0.2px; }
+  .map { position: relative; height: 320px; border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 30% 40%, rgba(6,182,212,0.08), transparent 55%), linear-gradient(180deg,#0b1220,#0f172a); border: 1px solid var(--border); }
+  .contour { position: absolute; border-radius: 50%; border: 1px dashed rgba(255,255,255,0.08); transform: translate(-50%,-50%); }
+  .trail { position: absolute; top: 18%; left: 22%; width: 46%; height: 46%; border-left: 2px solid rgba(6,182,212,0.7); border-bottom: 2px solid rgba(6,182,212,0.7); border-radius: 0 0 0 18px; transform: rotate(-12deg); transform-origin: top left; }
+  .route { position: absolute; top: 26%; left: 30%; width: 34%; height: 34%; border: 2px solid rgba(255,255,255,0.35); border-radius: 14px; border-top-color: transparent; border-left-color: transparent; transform: rotate(-28deg); transform-origin: top left; }
+  .waypoint { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(6,182,212,0.25); }
+  .wp-label { position: absolute; font-size: 10px; font-weight: 800; color: var(--text); background: rgba(0,0,0,0.55); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); transform: translate(8px, -6px); }
+  .breadcrumb { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.55); }
+  .offline-pill { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); color: var(--success); font-size: 11px; font-weight: 800; }
+  .snap-guide { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); color: var(--warning); font-size: 11px; font-weight: 800; }
+  .alert-toast { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 8px 12px; border-radius: 10px; background: rgba(239,68,68,0.18); border: 1px solid rgba(239,68,68,0.35); color: #fecaca; font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .stat { flex: 1; min-width: 100px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+  .stat-lbl { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; }
+  .stat-val { font-family: Outfit, sans-serif; font-size: 16px; font-weight: 900; margin-top: 4px; }
+  .list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+  .row-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); }
+  .row-item .name { font-size: 12px; font-weight: 700; }
+  .row-item .sub { font-size: 10px; color: var(--text-secondary); margin: 0; }
+  .badge { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+  .badge.ok { color: var(--success); background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); }
+  .badge.warn { color: var(--warning); background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.25); }
+  .badge.err { color: var(--danger); background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25); }
+</style>
+</head>
+<body>
+  <h1>Offline Vector Maps + GPX Snapping + GPS Breadcrumbs</h1>
+  <div class="sub">Offline topo layers, route snapping, breadcrumb trail, and off-trail alerts.</div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="title">🗺️ Offline Topo Map</div>
+      <div class="map">
+        <div class="offline-pill"><span>📶</span> Offline · 3 layers cached</div>
+        <div class="snap-guide"><span>🧲</span> Snap: ON</div>
+
+        <div class="contour" style="width:280px;height:280px;left:40%;top:45%;"></div>
+        <div class="contour" style="width:220px;height:220px;left:40%;top:45%;opacity:0.7;"></div>
+        <div class="contour" style="width:170px;height:170px;left:40%;top:45%;opacity:0.45;"></div>
+
+        <div class="trail"></div>
+        <div class="route"></div>
+
+        <div class="waypoint" style="left:30%;top:26%;"></div><div class="wp-label" style="left:30%;top:26%;">Start</div>
+        <div class="waypoint" style="left:70%;top:55%;"></div><div class="wp-label" style="left:70%;top:55%;">Camp</div>
+        <div class="waypoint" style="left:78%;top:30%;"></div><div class="wp-label" style="left:78%;top:30%;">Summit</div>
+
+        <div class="breadcrumb" style="left:32%;top:28%;"></div>
+        <div class="breadcrumb" style="left:38%;top:35%;"></div>
+        <div class="breadcrumb" style="left:46%;top:44%;"></div>
+        <div class="breadcrumb" style="left:54%;top:50%;"></div>
+        <div class="breadcrumb" style="left:62%;top:54%;"></div>
+
+        <div class="alert-toast"><span>⚠️</span> Off-trail · 180 m from route</div>
+      </div>
+
+      <div class="row">
+        <div class="stat"><div class="stat-lbl">Tiles cached</div><div class="stat-val">48 MB</div></div>
+        <div class="stat"><div class="stat-lbl">GPX snapped</div><div class="stat-val">2 routes</div></div>
+        <div class="stat"><div class="stat-lbl">Last sync</div><div class="stat-val">2h ago</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title">🧭 Off-Trail Alert Log</div>
+      <div class="list">
+        <div class="row-item"><div><div class="name">Deviation detected</div><div class="sub">180 m SE of route corridor</div></div><div class="badge err">Off trail</div></div>
+        <div class="row-item"><div><div class="name">Route snap offered</div><div class="sub">Nearest track: 90 m</div></div><div class="badge warn">Snap</div></div>
+        <div class="row-item"><div><div class="name">GPS breadcrumb saved</div><div class="sub">Point 42 logged</div></div><div class="badge ok">Saved</div></div>
+        <div class="row-item"><div><div class="name">Topo layer status</div><div class="sub">OpenTopo · IGN cached</div></div><div class="badge ok">Ready</div></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

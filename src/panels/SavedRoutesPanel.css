@@ -153,18 +153,22 @@
 }
 /* Reset user-agent margins on form elements inside search for flex alignment */
 .sr-search-wrap button, .sr-search-wrap input, .sr-search-wrap label { margin: 0; }
+.sr-search-wrap .sr-filter-toggle { flex: 0 0 auto; }
+.sr-search-wrap .sr-filter-toggle-label { white-space: nowrap; }
 .sr-search-wrap input::placeholder {
   color: var(--text-tertiary, #64748b); font-weight: 500;
 }
 
 /* ── Filter toggle + popover ──────────────────────────────────── */
 .sr-filter-toggle {
-  height: 26px; width: 26px; min-width: 26px; padding: 0; border-radius: 6px;
+  height: 36px; width: auto; min-width: 36px; padding: 0 10px; border-radius: 8px;
   border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04);
-  color: var(--text-secondary, #94a3b8); cursor: pointer; font-size: 13px;
+  color: var(--text-secondary, #94a3b8); cursor: pointer; font-size: 12px;
   font-family: inherit; display: inline-flex; align-items: center; justify-content: center;
   transition: all 0.15s; flex-shrink: 0; line-height: 1;
 }
+.sr-filter-toggle-label { font-size: 11px; font-weight: 800; }
+
 .sr-filter-toggle:hover {
   background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc);
   border-color: rgba(255,255,255,0.18);
@@ -492,10 +496,11 @@
 
 /* Detail actions — canonical .ul-cta (Edit primary, Plan success) +
    a ⋯ overflow menu consolidating Duplicate / Export GPX / Delete. */
-.sr-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 2px; justify-content: flex-end; }
+.sr-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 36px; padding-top: 2px; justify-content: flex-end; }
 .sr-actions-overflow { position: relative; display: inline-flex; }
 .sr-actions-overflow-btn {
-  min-width: 38px; padding: 0 6px; font-size: 13px; letter-spacing: 0;
+  width: 36px; min-width: 36px; height: 36px; padding: 0; font-size: 16px; letter-spacing: 0;
+  display: inline-flex; align-items: center; justify-content: center;
 }
 .sr-actions-overflow-menu {
   position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 40;

@@ -212,7 +212,7 @@
     // ── Condensed view ──
     var html = '<div class="sheet-condensed stats-container">';
 
-    html += '<div class="stats-condensed-hero">'
+    html += '<div class="stats-condensed-hero panel-hero-tinted panel-hero-tint--yellow">'
       + '<span class="stats-condensed-icon" aria-hidden="true">\u{1F3C6}</span>'
       + '<div class="stats-condensed-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
       + '<div class="stats-condensed-sub">' + _esc(level) + ' \u00B7 ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.unlocked', 'unlocked') + '</div>'
@@ -281,7 +281,7 @@
     }
 
     // ── Unified Level-ring header & hero ──
-    html += '<div class="stats-hero stats-hero-v2 ach-hero-v2">'
+    html += '<div class="stats-hero stats-hero-v2 ach-hero-v2 panel-hero-tinted panel-hero-tint--yellow">'
       + '<div class="stats-hero-ring-wrap">'
       +   '<div class="stats-progress-ring" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);">'
       +     '<div class="stats-progress-inner"><div class="stats-progress-pct">' + percent + '%</div></div>'
@@ -313,8 +313,8 @@
       }
     } catch (_) {}
 
-    html += '<div class="stats-toolbar" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">'
-      + '<div class="stats-search-wrap" style="flex:1;min-width:180px;">'
+    html += '<div class="stats-toolbar panel-toolbar-canonical">'
+      + '<div class="stats-search-wrap panel-search-canonical">'
       +   '<span class="stats-search-icon" aria-hidden="true">\u{1F50D}</span>'
       +   '<input class="stats-search-input" type="text" id="achievements-search" placeholder="' + _t('panel.stats.searchAch', 'Search achievements\u2026') + '" aria-label="' + _t('panel.stats.searchAch', 'Search achievements') + '">'
       + '</div>'

@@ -295,8 +295,11 @@
     var items = (props && Array.isArray(props.items)) ? props.items : getTripLogs();
 
     if (!items || !items.length) {
-      // No trips yet — render friendly empty state with CTA
-      slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
+      // No trips yet — render friendly empty state with CTA. The header's
+      // '0 trips' meta badge has no data-i18n hook, so translate it here
+      // (mirrors the populated branch's count-badge replacement).
+      var emptyTripsLabel = _t('widget.trip.trips', 'trips');
+      slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale).replace('0 trips', '0 ' + emptyTripsLabel);
       var ctaBtn = slotEl.querySelector('#trip-history-empty-cta');
       if (ctaBtn) {
         ctaBtn.addEventListener('click', function () {

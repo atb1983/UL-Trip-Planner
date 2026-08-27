@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-26T12:54:25.571Z
+  Generated: 2026-08-27T10:38:34.451Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -7704,6 +7704,194 @@ input.location-input {
  *    .panel-select-all-wrap — select-all checkbox label
  * ═════════════════════════════════════════════════════════════════════ */
 
+/* ── Panel layout primitives ─────────────────────────────────────── */
+.panel-toolbar-canonical {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 14px;
+  flex-wrap: nowrap;
+}
+.panel-toolbar-canonical > *,
+.panel-toolbar-canonical button,
+.panel-toolbar-canonical input,
+.panel-toolbar-canonical label {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.panel-toolbar-canonical .panel-search-canonical {
+  flex: 1 1 auto;
+  min-width: 120px;
+}
+.panel-search-canonical {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  min-width: 0;
+}
+.panel-search-canonical .search-input-canonical {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-right: 34px;
+}
+.panel-search-canonical > .panel-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  z-index: 1;
+  transform: translateY(-50%);
+  color: var(--text-tertiary, #64748b);
+  font-size: 13px;
+  pointer-events: none;
+}
+.panel-search-canonical > .panel-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.08);
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+}
+.panel-search-canonical > .panel-search-clear:hover {
+  background: rgba(255,255,255,0.14);
+  color: var(--text-primary, #f8fafc);
+}
+.panel-filter-chips-canonical {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.panel-filter-chip-canonical {
+  min-height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 999px;
+  background: rgba(255,255,255,0.03);
+  color: var(--text-secondary, #94a3b8);
+  font: 700 11px/1 inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.panel-filter-chip-canonical:hover:not(.active) {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.24);
+  color: var(--text-primary, #f8fafc);
+}
+.panel-filter-chip-canonical.active,
+.panel-filter-chip-canonical[aria-pressed="true"] {
+  background: rgba(6,182,212,0.12);
+  border-color: rgba(6,182,212,0.40);
+  color: var(--accent, #06b6d4);
+}
+.panel-filter-chip-canonical:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+/* ── Canonical plugin-tinted hero contract ────────────────────────── */
+.panel-hero-tinted {
+  --panel-hero-tint: var(--accent, #06b6d4);
+  position: relative;
+  overflow: visible;
+  border: 1px solid color-mix(in srgb, var(--panel-hero-tint) 42%, transparent);
+  border-top: 2px solid var(--panel-hero-tint);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--panel-hero-tint) 22%, transparent),
+    rgba(15,23,42,0.88) 52%,
+    color-mix(in srgb, var(--panel-hero-tint) 14%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12),
+    0 10px 30px color-mix(in srgb, var(--panel-hero-tint) 18%, transparent);
+}
+.panel-hero-tinted::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 1px;
+  right: 1px;
+  height: 2px;
+  border-radius: var(--radius-lg, 16px) var(--radius-lg, 16px) 0 0;
+  background: var(--panel-hero-tint);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--panel-hero-tint) 60%, transparent);
+  pointer-events: none;
+}
+.panel-hero-tinted .panel-hero-stats,
+.panel-hero-tinted [class*="hero-stats"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--text-secondary, #94a3b8);
+}
+.panel-hero-tinted .panel-hero-stats strong,
+.panel-hero-tinted [class*="hero-stats"] strong {
+  color: var(--panel-hero-tint);
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+}
+.panel-hero-tinted .panel-hero-actions,
+.panel-hero-tinted [class*="hero-actions"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-hero-tinted .panel-overflow-btn {
+  border-color: color-mix(in srgb, var(--panel-hero-tint) 45%, transparent);
+  color: var(--panel-hero-tint);
+}
+
+/* Canonical plugin tint aliases from fixtures/plugin-surfaces.json5. */
+.panel-hero-tint--violet { --panel-hero-tint: #a78bfa; }
+.panel-hero-tint--indigo { --panel-hero-tint: #818cf8; }
+.panel-hero-tint--amber { --panel-hero-tint: #f59e0b; }
+.panel-hero-tint--pink { --panel-hero-tint: #ec4899; }
+.panel-hero-tint--orange { --panel-hero-tint: #f97316; }
+.panel-hero-tint--emerald { --panel-hero-tint: #10b981; }
+.panel-hero-tint--red { --panel-hero-tint: #ef4444; }
+.panel-hero-tint--purple { --panel-hero-tint: #a855f7; }
+.panel-hero-tint--navy { --panel-hero-tint: #1e3a8a; }
+.panel-hero-tint--slate { --panel-hero-tint: #94a3b8; }
+.panel-hero-tint--gray { --panel-hero-tint: #94a3b8; }
+.panel-hero-tint--teal { --panel-hero-tint: #14b8a6; }
+.panel-hero-tint--cyan { --panel-hero-tint: #06b6d4; }
+.panel-hero-tint--green { --panel-hero-tint: #22c55e; }
+.panel-hero-tint--gold { --panel-hero-tint: #eab308; }
+.panel-hero-tint--yellow { --panel-hero-tint: #eab308; }
+
+/* Condensed and full heroes share the same tint/accent contract. */
+.panel-hero-tinted[class*="hero"] { border-top-width: 2px; border-radius: var(--radius-lg, 16px); }
+.panel-hero-tinted[class*="hero"] .panel-condensed-title,
+.panel-hero-tinted[class*="hero"] [class*="hero-title"] { font-family: 'Outfit', sans-serif; font-weight: 800; }
+.panel-hero-tinted[class*="hero"] [class*="hero-ico"],
+.panel-hero-tinted[class*="hero"] [class*="hero-icon"],
+.panel-hero-tinted[class*="hero"] [class*="hero-glyph"] { flex-shrink: 0; }
+.panel-hero-tinted > .panel-overflow-wrap,
+.panel-hero-tinted > [class*="hero-overflow-wrap"] { position: relative; flex: 0 0 auto; margin-left: auto; align-self: center; }
+.panel-hero-tinted > .panel-overflow-wrap .panel-overflow-btn,
+.panel-hero-tinted > [class*="hero-overflow-wrap"] .panel-overflow-btn { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.panel-hero-tinted > [class*="hero-actions"] { margin-left: auto; flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .panel-hero-tinted { animation: none !important; }
+}
+
 /* ── Buttons ──────────────────────────────────────────────────────── */
 .panel-btn {
   height: 44px;
@@ -8909,7 +9097,18 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
  *  Based on DiscoveryPanel's disc-overflow-* pattern (extracted as shared primitive).
  * ═════════════════════════════════════════════════════════════════════ */
 .panel-overflow-wrap { position: relative; }
-.panel-overflow-btn { font-size: 16px; letter-spacing: 2px; font-weight: 800; }
+.panel-overflow-btn {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    letter-spacing: 2px;
+    font-weight: 800;
+}
 .panel-overflow-popover {
     position: absolute;
     top: calc(100% + 4px);
@@ -9135,6 +9334,8 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 /* ── Condensed header ────────────────────────────────────────────── */
 .panel-condensed-header { padding: 18px 20px 10px; }
 .panel-condensed-emoji { font-size: 24px; margin-bottom: 6px; }
+/* Plugin-icon SVGs (user request 2026-08): brand SVG replaces the emoji in
+   sheet titles + condensed headers. Sized to match the old glyph box. */
 .sheet-title-icon-img, .panel-icon-img {
   display: block;
   width: 26px;

@@ -381,7 +381,7 @@
 }
 
 .hist-toolbar .search-input-canonical {
-  height: 40px;
+  height: 36px;
   margin: 0;
   padding: 0 36px 0 38px;
   box-sizing: border-box;
@@ -402,30 +402,11 @@
   box-shadow: 0 0 18px rgba(6, 182, 212, 0.25);
 }
 
-.hist-toolbar .panel-overflow-btn {
-  height: 40px;
-  width: 40px;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-secondary, #94a3b8);
-  font-size: 16px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.hist-toolbar .panel-overflow-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(6, 182, 212, 0.5);
-  color: #fff;
-}
-
-.hist-toolbar .panel-overflow-wrap { flex-shrink: 0; position: relative; }
-.hist-toolbar .panel-overflow-popover { z-index: 40; max-height: min(480px, 60vh); overflow-y: auto; }
+/* Overflow belongs to the hero action zone (the toolbar renders search +
+   view toggle only — the ⋯ menu lives in .hist-hero-right). */
+.hist-hero-right .panel-overflow-wrap { display:flex; align-items:center; position:relative; flex-shrink:0; }
+.hist-hero-right .panel-overflow-btn { width:36px; height:36px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+.hist-hero-right .panel-overflow-popover { top:calc(100% + 6px); right:0; z-index: 40; max-height: min(480px, 60vh); overflow-y: auto; }
 
 /* Visible Grid/Table view toggle (matches mockup toolbar control) */
 .hist-view-toggle-slot { flex-shrink: 0; }

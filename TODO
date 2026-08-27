@@ -1,26 +1,20 @@
-- Hidratation Widget button type="button" class="htfp-opt" role="option" aria-selected="false" data-scenario-activity="walk"><span aria-hidden="true">🚶</span>Walk</button> this is pushed downwards see agents.md
+Set location feature
 
-
-- Trip history widget and full pnael is not fully translated
-
-
-
-
-
-- My notes widget, allow to edit rows (notes)
-if the note is big allow to grow multiple lines
+ - Set location right panel if a location is set and wikipedia is availabe we show display it above the map preview.
+- class="sl-footer" this should be shown only we are editign the location
+ - We need a cancel button to the left of <button class="sl-apply" id="setloc-apply" type="button">Actualizar ubicación</button> this is pushed downards
 
 
 
-delete class="prof-section prof-section--extensions"
+Widgets:
+ - Near by event widget put it outside teh focus section , it must remain on the everything else´s section
+ - All widgets in mini mode should have hte same height
 
 
-- Alpine Conditions & Summit Lapse Rate, timeline , On-Trail Water Radar widgets shouldn´t not be allowed to be shown on the dashboard
+ Celestial outlook full panel 
+   - <div class="cel-filters"><button class="chip cel-filter-chip active" data-cat="all">🌌 Todo (0)</button><button class="chip cel-filter-chip" data-cat="meteor">🌠 Meteoros (0)</button><button class="chip cel-filter-chip" data-cat="moon">🌙 Luna (0)</button><button class="chip cel-filter-chip" data-cat="eclipse">🌑 Eclipses (0)</button></div> this is shown vertically it should be horizontal
 
-
-
-- Waypoint Fast Check-In widget shouldn´t be shown in the dashboard it is a active trip only widget
-
-- inspiration widget mini version only say <loading class=""></loading>
-
-
+   - Celestial outlook is not longer working , the api is not returning anything, I tried to refresh but nothing happens.  
+-    is celestial outlook tailored to a location? if that is the case we need to show the base location in the celestial outlool full panel´s hero as we do with other panels (favourites)
+  - can we add constelation visibility ?
+  

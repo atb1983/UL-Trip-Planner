@@ -115,6 +115,19 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     var planTripBtn = showCalendar && planMoonTs
       ? '<button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + planMoonTs + '" aria-label="Plan a trip during this dark-sky window">🧭 Plan Trip</button>'
       : '';
+    var overflowBtn = showCalendar
+      ? '<div class="lunar-hero-overflow-wrap panel-overflow-wrap" id="lunar-overflow-wrap">'
+        + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="lunar-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More options">⋯</button>'
+        + '<div class="panel-overflow-popover" id="lunar-overflow-popover" hidden role="menu">'
+        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">View</div><div class="panel-overflow-row">'
+        + '<button class="panel-overflow-chk active" data-view="grid" type="button" role="menuitem">🧩 Grid</button>'
+        + '<button class="panel-overflow-chk" data-view="table" type="button" role="menuitem">📋 Table</button>'
+        + '</div></div>'
+        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Days</div><div class="panel-overflow-row">'
+        + '<button class="panel-overflow-chk' + (_getLunarDays() === 28 ? ' active' : '') + '" data-days="28" type="button" role="menuitem">📅 28 Days</button>'
+        + '<button class="panel-overflow-chk' + (_getLunarDays() === 60 ? ' active' : '') + '" data-days="60" type="button" role="menuitem">📅 60 Days</button>'
+        + '</div></div></div></div>'
+      : '';
     // Home base CTA (canonical pattern — matches FavouritesPanel + DiscoveryPanel)
     var home = _readHomeLocation();
     var hasHome = home.lat != null && home.lon != null;
@@ -129,7 +142,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       : '';
     var circumference = 2 * Math.PI * 24;
     var dashOffset = circumference - (illum / 100) * circumference;
-    return '<div class="lunar-hero">'
+    return '<div class="lunar-hero panel-hero-tinted panel-hero-tint--indigo">'
       + '<div class="lunar-hero-glyph" aria-hidden="true">' + glyph + '</div>'
       + '<div class="pp-flex-1">'
       + '<div class="lunar-hero-phase">' + phase + '</div>'
@@ -137,10 +150,11 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<div class="lunar-hero-meta">Next full moon · ' + L.lunarDateLabel(nextFull) + '</div>'
       + '<div class="lunar-hero-meta lunar-hero-rise-set">🌅 Rise ' + rs.moonrise + ' · 🌇 Set ' + rs.moonset + '</div>'
       + '<div class="lunar-hero-actions">'
-      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">'
+      + '<div class="lunar-hero-action-group">'
       + planTripBtn
       + calendarBtn
       + '</div>'
+      + overflowBtn
       + '<div class="lunar-hero-hint">' + _esc(hint) + '</div>'
       + '</div>'
       + '</div>'
@@ -197,10 +211,12 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   // (.rail-sheet-wrapper.fullscreen .sheet-condensed { display:none })
   // and show BOTH panes when the panel is expanded.
   var html = '<div class="sheet-condensed lunar-sheet-condensed">';
-  html += '<div style="position:relative;">'
-    + '<div style="font-size:24px;margin-bottom:3px;animation:lunarFloat 4s ease-in-out infinite">🌙</div>'
+  html += '<div class="lunar-condensed-hero panel-hero-tinted panel-hero-tint--indigo">'
+    + '<div class="lunar-condensed-hero-icon" aria-hidden="true">🌙</div>'
+    + '<div class="lunar-condensed-hero-body">'
     + '<div class="panel-condensed-title">Lunar Forecast</div>'
     + '<div class="panel-condensed-sub">' + lunarDays + '-day moon phases, illumination & dark-sky windows</div>'
+    + '</div>'
     + '</div>';
 
   html += heroPhaseCard();
@@ -225,7 +241,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '</div>';
 
   // ── Full-only view ──
-  html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:\'Inter\',sans-serif;">';
+  html += '<div class="sheet-full-only lunar-full-view">';
 
   // Hero phase card (above toolbar — canonical order)
   html += heroPhaseCard(true, newMoons.length > 0 ? newMoons[0].getTime() : null);
@@ -235,31 +251,12 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     html += '<div class="lunar-loc-warning" id="lunar-loc-warning" role="status">📍 <span>Set your home base for accurate moonrise/moonset times</span></div>';
   }
 
-  // Toolbar: search + overflow (⋯) menu
+  // Toolbar: search only. The overflow menu belongs to the full hero.
   html += '<div class="lunar-full-toolbar">'
     + '<div class="lunar-search-wrap">'
     + '<span class="lunar-search-icon" aria-hidden="true">🔍</span>'
     + '<input type="text" id="lunar-panel-search" placeholder="Filter by date or phase name…" class="search-input-canonical" />'
     + '</div>'
-    + '<div class="panel-overflow-wrap" id="lunar-overflow-wrap">'
-    + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="lunar-overflow-btn" type="button" aria-label="More options">⋯</button>'
-    + '<div class="panel-overflow-popover" id="lunar-overflow-popover" hidden role="menu">'
-+ '<div class="panel-overflow-section">'
-+ '<div class="panel-overflow-section-label">View</div>'
-+ '<div class="panel-overflow-row">'
-+ '<button class="panel-overflow-chk active" data-view="grid" type="button" role="menuitem">🧩 Grid</button>'
-+ '<button class="panel-overflow-chk" data-view="table" type="button" role="menuitem">📋 Table</button>'
-+ '</div>'
-+ '</div>'
-+ '<div class="panel-overflow-section">'
-+ '<div class="panel-overflow-section-label">Days</div>'
-+ '<div class="panel-overflow-row">'
-+ '<button class="panel-overflow-chk' + (lunarDays === 28 ? ' active' : '') + '" data-days="28" type="button" role="menuitem">📅 28 Days</button>'
-+ '<button class="panel-overflow-chk' + (lunarDays === 60 ? ' active' : '') + '" data-days="60" type="button" role="menuitem">📅 60 Days</button>'
-+ '</div>'
-+ '</div>'
-+ '</div>'
-+ '</div>'
 + '</div>';
 
   // Pagination nav bar

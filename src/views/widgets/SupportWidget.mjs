@@ -30,7 +30,7 @@
 
   var SUPPORT_MINI = '<div class="widget-mini-preview">'
     + '<span style="font-size:15px;" aria-hidden="true">☕</span>'
-    + '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Enjoying Trip Dialed?</span>'
+    + '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</span>'
     + '<a class="ul-cta ul-cta--ghost ul-cta--sm" href="https://www.buymeacoffee.com/tripdialed" target="_blank" rel="noopener noreferrer" data-i18n="dashboard.widget.support.cta">☕ Buy a Coffee</a>'
     + '</div>';
 

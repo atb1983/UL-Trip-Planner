@@ -505,7 +505,7 @@
     var html = '<div class="sheet-condensed gc-v2-condensed">';
 
     // Hero header (condensed)
-    html += '<div class="gc-hero">'
+    html += '<div class="gc-hero panel-hero-tinted panel-hero-tint--red">'
       + '<div class="gc-hero-ico" aria-hidden="true">🎒</div>'
       + '<div class="gc-hero-body">'
       + '<div class="gc-hero-title-row"><div class="gc-hero-title">Gear Closet</div></div>'
@@ -612,7 +612,7 @@
 
     // Hero banner with embedded stats & toolbar actions (only when closet has items)
     if (totalItems > 0) {
-      html += '<div class="gc-hero gc-hero--full">'
+      html += '<div class="gc-hero gc-hero--full panel-hero-tinted panel-hero-tint--red">'
         + '<div class="gc-hero-ico" aria-hidden="true">🎒</div>'
         + '<div class="gc-hero-body">'
         + '<div class="gc-hero-title-row">'
