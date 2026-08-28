@@ -335,6 +335,34 @@
     } catch (e) { /* best-effort */ }
   }
 
+  // PR-TF.19: display a browser notification through the service worker when
+  // one is active (showNotification keeps it visible even when the tab is
+  // backgrounded), falling back to a direct Notification object. Returns a
+  // promise resolving true when displayed.
+  function _showBrowserNotification(title, body, opts) {
+    opts = opts || {};
+    var tag = opts.tag || '';
+    var icon = opts.icon || '';
+    function _fallback() {
+      var n = new Notification(title, { body: body });
+      return Promise.resolve(!!n);
+    }
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker
+        && typeof navigator.serviceWorker.ready === 'object') {
+      return navigator.serviceWorker.ready.then(function (reg) {
+        if (reg && typeof reg.showNotification === 'function') {
+          var opt = { body: body };
+          if (tag) opt.tag = tag;
+          if (icon) opt.icon = icon;
+          reg.showNotification(title, opt);
+          return true;
+        }
+        return _fallback();
+      }).catch(function () { return _fallback(); });
+    }
+    return _fallback();
+  }
+
   // _send — the one place where we actually fire a Notification. Handles
   // permission, Pro tier, plugin gate, pref gate, and dedup gates.
   // Returns true if a notification was actually displayed, false otherwise.
@@ -387,7 +415,7 @@
     }
     if (Notification.permission === 'granted') {
       try {
-        new Notification(title, { body: body });
+        _showBrowserNotification(title, body, { tag: id ? ('td-' + type + '-' + id) : '' });
         if (id) _markNotified(type, id);
         _pendingCount++;
         _syncBadge();
@@ -406,7 +434,7 @@
       Notification.requestPermission().then(permission => {
         if (permission === 'granted') {
           try {
-            new Notification(title, { body: body });
+            _showBrowserNotification(title, body, { tag: id ? ('td-' + type + '-' + id) : '' });
             if (id) _markNotified(type, id);
             _pendingCount++;
             _syncBadge();
@@ -680,6 +708,8 @@
     } catch (e) {
       console.warn('[NotificationCenter] registerTrip storage failed:', e);
     }
+    // PR-TF.19: schedule the one-off departure nudge (idempotent by id).
+    NotificationCenter.scheduleDepartureNudge(entry);
     return id;
   };
 
@@ -819,6 +849,42 @@
     try {
       return Notification.requestPermission().then(p => p || 'default');
     } catch (e) { return Promise.resolve('default'); }
+  };
+
+  // PR-TF.19: current browser permission as a stable string for UI labels:
+  // 'granted' | 'denied' | 'default' | 'unsupported'.
+  NotificationCenter.permissionState = function () {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+    return Notification.permission || 'default';
+  };
+
+  /**
+   * NotificationCenter.scheduleDepartureNudge(trip)  — PR-TF.19
+   *
+   * One-off "leave soon" reminder ~1h before the trip's planned start,
+   * stored through the existing durable event scheduler (dedup by id).
+   * No-ops when the start is <2h away or already past (the nudge would
+   * have no lead time) or when a nudge is already scheduled.
+   *
+   * @param {{ id?: string, name?: string, location?: string, startMs: number }} trip
+   * @returns {boolean} true when a nudge was scheduled.
+   */
+  NotificationCenter.scheduleDepartureNudge = function (trip) {
+    if (!trip || typeof trip.startMs !== 'number' || !isFinite(trip.startMs)) return false;
+    var startMs = trip.startMs;
+    var now = Date.now();
+    if (startMs <= now + 2 * 60 * 60 * 1000) return false; // <2h lead: skip
+    var id = 'depart-' + String(trip.id || trip.startMs).slice(0, 120);
+    if (NotificationCenter.isEventScheduled(id)) return false;
+    var name = String(trip.name || 'your trip').trim().slice(0, 80);
+    var location = String(trip.location || '').trim().slice(0, 80);
+    return NotificationCenter.scheduleEvent({
+      id: id,
+      atMs: startMs - 60 * 60 * 1000,
+      title: '⏰ Depart in ~1h',
+      body: location ? (name + ' — ' + location) : name,
+      icon: '⏰'
+    });
   };
 
   /**

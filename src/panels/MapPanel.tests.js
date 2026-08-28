@@ -417,6 +417,8 @@ async function runTests() {
   var fcList = fcSlot.querySelector('#mp-wp-list');
   t.assert(fcList != null && fcList._innerHTML.indexOf('data-action="check-forecast"') !== -1,
     'waypoint menu offers Check Forecast (in-app point forecast)');
+  t.assert(fcList != null && fcList._innerHTML.indexOf('data-action="shadow-check"') !== -1,
+    'waypoint menu offers the ridge Shadow check (PR-TF.6)');
   fcWin.MapPanel.unmount();
 
   // ── 4. View transitions ─────────────────────────────────────────────

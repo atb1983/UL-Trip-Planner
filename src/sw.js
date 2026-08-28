@@ -14,12 +14,15 @@
  *
  * Versioning: bump VERSION to invalidate old caches on activate. Security
  * surface is minimal by design: same-origin scope, no secrets, no message
- * channel, no push.
+ * channel. PR-TF.19 adds push plumbing: the server push provider (VAPID +
+ * subscriptions route) remains a provider decision — see the audit doc —
+ * but the worker is push-ready, and push notifications display through
+ * showNotification so they work even when the tab is backgrounded.
  */
 
 import { strategyFor } from '/js/offline-cache.mjs';
 
-const VERSION = '2026-08-1';
+const VERSION = '2026-08-2';
 const SHELL_CACHE = 'td-shell-' + VERSION;
 const STATIC_CACHE = 'td-static-' + VERSION;
 const TILE_CACHE = 'td-tiles-' + VERSION;
@@ -35,6 +38,43 @@ self.addEventListener('activate', (event) => {
       .filter((k) => k.startsWith('td-') && !k.endsWith(VERSION))
       .map((k) => caches.delete(k)));
     await self.clients.claim();
+  })());
+});
+
+// ── PR-TF.19: push plumbing ────────────────────────────────────────────
+// Push payloads are `{ title, body, tag?, icon?, url? }` (server push
+// provider pending — see audit doc PR-TF.19). Titles/bodies come from
+// server-side alert producers and are escaped by the renderer via
+// showNotification's structured options (never HTML).
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = (event.data && event.data.json()) || {}; } catch (_) {}
+  const title = String(data.title || 'Trip Dialed').slice(0, 80);
+  const options = {
+    body: String(data.body || '').slice(0, 300),
+    icon: data.icon || '/img/icon-192.png',
+    badge: data.badge || '/img/icon-192.png',
+    tag: String(data.tag || 'push').slice(0, 64),
+    data: { url: String(data.url || '/').slice(0, 512) },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of all) {
+      if ('focus' in client) {
+        if (client.url !== url && typeof client.navigate === 'function') {
+          try { await client.navigate(url); } catch (_) {}
+        }
+        await client.focus();
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(url);
   })());
 });
 
