@@ -59,26 +59,75 @@ function _esc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function _renderHeader() {
+// ── PR-TF.9: real pace from waypoint check-ins (no fabricated demo data) ──
+function _loadCheckins(routeKey) {
+  if (typeof window === 'undefined' || !window.WaypointCheckins) return [];
+  try {
+    return window.WaypointCheckins.loadCheckins(window.localStorage, routeKey);
+  } catch (_) {
+    return [];
+  }
+}
+
+function _paceFor(routeKey, opts) {
+  var checkins = _loadCheckins(routeKey);
+  if (typeof window === 'undefined' || !window.WaypointCheckins) {
+    return { ok: false };
+  }
+  return window.WaypointCheckins.paceSummary(checkins, opts || {});
+}
+
+/** Human hero text: "5 Min Ahead of Schedule" / "3 Min Behind Schedule" / neutral. */
+function _heroText(pace) {
+  if (pace && pace.ok) {
+    var a = Math.abs(pace.minutesAhead);
+    return pace.minutesAhead >= 0
+      ? '⏱️ ' + a + ' Min Ahead of Schedule'
+      : '⏱️ ' + a + ' Min Behind Schedule';
+  }
+  return '⏱️ Pace — check in twice to track';
+}
+
+/** Compact header meta: "+5 MIN PACE" / "−3 MIN PACE" / "— MIN PACE". */
+function _paceMeta(pace) {
+  if (pace && pace.ok) {
+    var a = Math.abs(pace.minutesAhead);
+    return (pace.minutesAhead >= 0 ? '+' : '−') + a + ' MIN PACE';
+  }
+  return '— MIN PACE';
+}
+
+/** Mini-preview capsule: "5m ahead" / "3m behind" / "—". */
+function _miniPace(pace) {
+  if (pace && pace.ok) {
+    return pace.minutesAhead >= 0
+      ? pace.minutesAhead + 'm ahead'
+      : Math.abs(pace.minutesAhead) + 'm behind';
+  }
+  return '—';
+}
+
+function _renderHeader(pace) {
+  var meta = '<span class="w-meta accent">' + _esc(_paceMeta(pace)) + '</span>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
-    return window.BaseWidget.header('📍', 'Waypoint Fast Check-In', '<span class="w-meta accent">-12 MIN PACE</span>', {
+    return window.BaseWidget.header('📍', 'Waypoint Fast Check-In', meta, {
       titleId: 'waypoint-checkin-title',
       i18nKey: 'widget.title.waypointCheckin'
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📍</span><span class="w-title" id="waypoint-checkin-title">Waypoint Fast Check-In</span><span class="w-meta accent">-12 MIN PACE</span></div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📍</span><span class="w-title" id="waypoint-checkin-title">Waypoint Fast Check-In</span>' + meta + '</div>';
 }
 
-function _renderMiniPreview(currentWp) {
+function _renderMiniPreview(currentWp, pace) {
   var wp = currentWp || DEFAULT_WAYPOINTS[2];
   return '<div class="wci-mini-preview" aria-hidden="true">'
     + '<div class="wci-mini-capsule"><span style="color:#06b6d4;">📍 Next:</span> <strong>' + _esc(wp.name) + '</strong> (' + _esc(wp.dist) + ')</div>'
-    + '<div class="wci-mini-capsule"><span style="color:#10b981;">Pace:</span> <strong>-12m ahead</strong></div>'
+    + '<div class="wci-mini-capsule"><span style="color:#10b981;">Pace:</span> <strong>' + _esc(_miniPace(pace)) + '</strong></div>'
     + '</div>';
 }
 
-function _renderBody(waypoints) {
+function _renderBody(waypoints, pace) {
   var list = waypoints || DEFAULT_WAYPOINTS;
   var currentWp = list.find(function (w) { return w.isCurrent; }) || list[2];
 
@@ -87,7 +136,7 @@ function _renderBody(waypoints) {
     + '<div class="wci-pace-hero">'
     + '  <div>'
     + '    <div style="font-size:9px;font-weight:800;color:var(--success,#10b981);text-transform:uppercase;letter-spacing:0.5px;">Live Trail Pace vs Plan</div>'
-    + '    <div class="wci-pace-val">⏱️ 12 Min Ahead of Schedule</div>'
+    + '    <div class="wci-pace-val">' + _esc(_heroText(pace)) + '</div>'
     + '  </div>'
     + '  <span class="card-badge green" style="font-size:9px;">BATTERY OPTIMIZED</span>'
     + '</div>'
@@ -127,10 +176,16 @@ function mountWaypointCheckInWidget(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
   var waypoints = props.waypoints ? JSON.parse(JSON.stringify(props.waypoints)) : JSON.parse(JSON.stringify(DEFAULT_WAYPOINTS));
+  var routeKey = props.routeKey || 'default';
+  var pace = _paceFor(routeKey, {
+    totalKm: props.totalKm,
+    elevPts: props.elevPts,
+    baseKph: props.baseKph
+  });
 
-  var headerHtml = _renderHeader();
-  var miniHtml = _renderMiniPreview(waypoints.find(function (w) { return w.isCurrent; }));
-  var bodyHtml = _renderBody(waypoints);
+  var headerHtml = _renderHeader(pace);
+  var miniHtml = _renderMiniPreview(waypoints.find(function (w) { return w.isCurrent; }), pace);
+  var bodyHtml = _renderBody(waypoints, pace);
 
   var fullHtml = '<style>' + WCI_CSS + '</style>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
@@ -145,6 +200,38 @@ function mountWaypointCheckInWidget(slotEl, props) {
 
   slotEl.innerHTML = fullHtml;
 
+  // PR-TF.9: persist the check-in (timestamp + waypoint coords when real)
+  // so the pace hero reflects actual on-trail data, not a hardcoded demo.
+  var recordCheckIn = function (wpId) {
+    var targetIdx = waypoints.findIndex(function (w) { return w.id === wpId; });
+    if (targetIdx < 0) return;
+    var wp = waypoints[targetIdx];
+    var rec = { wpId: wpId, routeKey: routeKey, timestamp: Date.now() };
+    if (wp && typeof wp.lat === 'number' && isFinite(wp.lat)
+        && typeof wp.lon === 'number' && isFinite(wp.lon)) {
+      rec.lat = wp.lat;
+      rec.lon = wp.lon;
+    }
+    if (typeof window !== 'undefined' && window.WaypointCheckins) {
+      try {
+        var list = window.WaypointCheckins.loadCheckins(window.localStorage, routeKey);
+        list = window.WaypointCheckins.recordCheckin(list, rec);
+        window.WaypointCheckins.saveCheckins(list, window.localStorage);
+      } catch (_) { /* non-fatal — pace just stays neutral */ }
+    }
+    return targetIdx;
+  };
+
+  // Refresh the pace hero in place after a check-in (kept outside the list
+  // re-render below, which only touches #wci-list).
+  var refreshPaceHero = function () {
+    var p = _paceFor(routeKey, { totalKm: props.totalKm, elevPts: props.elevPts, baseKph: props.baseKph });
+    var val = slotEl.querySelector ? slotEl.querySelector('.wci-pace-val') : null;
+    if (val) val.textContent = _heroText(p);
+    var mini = slotEl.querySelector ? slotEl.querySelector('.wci-mini-capsule strong') : null;
+    if (mini) mini.textContent = _miniPace(p);
+  };
+
   var bindButtons = function () {
     var checkBtns = slotEl.querySelectorAll('.wci-check-btn');
     checkBtns.forEach(function (btn) {
@@ -153,11 +240,11 @@ function mountWaypointCheckInWidget(slotEl, props) {
         var now = new Date();
         var timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-        var targetIdx = waypoints.findIndex(function (w) { return w.id === wpId; });
+        var targetIdx = recordCheckIn(wpId);
         if (targetIdx >= 0) {
           waypoints[targetIdx].checkedIn = true;
           waypoints[targetIdx].checkTime = timeStr;
-          waypoints[targetIdx].delta = '-12m';
+          waypoints[targetIdx].delta = '✓';
           waypoints[targetIdx].isCurrent = false;
 
           if (targetIdx + 1 < waypoints.length) {
@@ -169,13 +256,14 @@ function mountWaypointCheckInWidget(slotEl, props) {
         var listContainer = slotEl.querySelector('#wci-list');
         if (listContainer) {
           var dummyWrap = document.createElement('div');
-          dummyWrap.innerHTML = _renderBody(waypoints);
+          dummyWrap.innerHTML = _renderBody(waypoints, _paceFor(routeKey, { totalKm: props.totalKm, elevPts: props.elevPts, baseKph: props.baseKph }));
           var newList = dummyWrap.querySelector('#wci-list');
           if (newList) {
             listContainer.innerHTML = newList.innerHTML;
             bindButtons();
           }
         }
+        refreshPaceHero();
       });
     });
   };

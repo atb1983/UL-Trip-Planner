@@ -32,7 +32,8 @@ var TILE_HOST_PATTERNS = [
   /(^|\.)tile\.openstreetmap\.org$/i,
   /(^|\.)tile\.opentopomap\.org$/i,
   /^server\.arcgisonline\.com$/i,
-  /(^|\.)openmeteo\.s3\.amazonaws\.com$/i
+  /(^|\.)openmeteo\.s3\.amazonaws\.com$/i,
+  /(^|\.)tilecache\.rainviewer\.com$/i
 ];
 
 var STATIC_PATH_PREFIXES = [

@@ -210,6 +210,39 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML === '', 'Slot innerHTML cleared on unmount');
   });
 
+  // ── PR-TF.4: real route-proximity distances ────────────────────────
+  await tester.group('6. Real route proximity (PR-TF.4)', (t) => {
+    const fakeGpsTrail = {
+      nearestRouteKm: (point) => {
+        if (!point || typeof point.lon !== 'number') return null;
+        return Math.round(point.lon * 100 * 10) / 10; // lon 0.011 → 1.1 km
+      }
+    };
+    const route = { routeFeature: { geometry: { coordinates: [[0, 40, 0], [0.02, 40, 100], [0.02, 40.01, 200]] } } };
+    const pois = {
+      water: [
+        { id: 'x1', name: 'Route Spring', type: 'Spring', status: 'verified', flow: 'High', lat: 40.0005, lon: 0.011, km: 99 }
+      ],
+      shelter: [
+        { id: 'x2', name: 'Route Shelter', type: 'Hut', status: 'verified', flow: 'Dry', lat: 40.0005, lon: 0.018, km: 99 }
+      ]
+    };
+
+    // 6a. With route geometry + POI coords → computed km replaces the stub.
+    const { sandbox } = runSandbox({ GpsTrail: fakeGpsTrail });
+    const slot = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slot, { poi: pois, route });
+    t.assert(slot.innerHTML.includes('+1.1 km'),
+      'water POI distance computed from the route (got ' + (slot.innerHTML.match(/\+[\d.]+ km/) || ['none'])[0] + ')');
+    t.assert(!slot.innerHTML.includes('+99 km'), 'stub km replaced by the computed distance');
+
+    // 6b. No route geometry → supplied km kept (never fabricated).
+    const { sandbox: sb2 } = runSandbox({ GpsTrail: fakeGpsTrail });
+    const slot2 = createMockElement('div');
+    sb2.mountWaterRadarWidget(slot2, { poi: pois });
+    t.assert(slot2.innerHTML.includes('+99 km'), 'no route → keeps the caller-supplied km');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

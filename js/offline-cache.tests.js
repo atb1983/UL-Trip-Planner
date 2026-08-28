@@ -49,6 +49,7 @@ t('tile hosts are cache-first regardless of origin', () => {
   assert.strictEqual(OC.strategyFor('cors', 'https://tile.opentopomap.org/12/2048/1362.png', 'image', ORIGIN), 'tiles');
   assert.strictEqual(OC.strategyFor('cors', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/12/2048/1362', 'image', ORIGIN), 'tiles');
   assert.strictEqual(OC.strategyFor('cors', 'https://openmeteo.s3.amazonaws.com/data_spatial/icon/12/2048/1362.png', 'image', ORIGIN), 'tiles');
+  assert.strictEqual(OC.strategyFor('cors', 'https://tilecache.rainviewer.com/v2/radar/x/256/12/2048/1362/2/1_1.png', 'image', ORIGIN), 'tiles');
 });
 t('non-tile cross-origin requests are network-only', () => {
   assert.strictEqual(OC.strategyFor('cors', 'https://example.com/logo.png', 'image', ORIGIN), 'network-only');

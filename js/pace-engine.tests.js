@@ -34,7 +34,7 @@ function loadPaceEngine() {
 }
 
 const PaceEngine = loadPaceEngine();
-const { paceForGrade, timeAtDistance, etaForProfile } = PaceEngine;
+const { paceForGrade, timeAtDistance, etaForProfile, checkInPace } = PaceEngine;
 
 let passed = 0, failed = 0;
 function group(name, fn) {
@@ -112,6 +112,47 @@ group('etaForProfile: full-route ETA + average pace', (t) => {
   assert(t, Math.abs(flat.hours - 0.8) < 1e-9, 'null pts → flat fallback (4 km @ 5 = 0.8 h)');
   const empty = etaForProfile(pts, 0);
   assert(t, empty.hours === 0, 'no distance → 0 hours');
+});
+
+// ── PR-TF.9: checkInPace (real vs planned) ───────────────────────
+group('checkInPace: real pace from first/last check-in vs plan', (t) => {
+  // ~1.11 km apart (1° lat); 30 min elapsed → ~2.22 km/h real.
+  const checkins = [
+    { timestamp: '2026-08-28T08:00:00Z', lat: 40, lon: 0 },
+    { timestamp: '2026-08-28T08:30:00Z', lat: 40.01, lon: 0 },
+  ];
+  const res = checkInPace(checkins, {});
+  assert(t, res.ok === true, 'ok with 2 coordinate check-ins');
+  assert(t, res.realKph > 2.1 && res.realKph < 2.3, 'real pace ≈2.2 km/h, got ' + res.realKph);
+  assert(t, res.plannedKph === 5, 'flat plan defaults to base 5 km/h');
+  // 1.11 km @ 5 = 0.222h planned vs 0.5h actual → 16-17 min behind.
+  assert(t, res.minutesAhead < 0, 'slower than plan → behind');
+  assert(t, /behind/.test(res.label), 'label says behind');
+  assert(t, Math.abs(res.minutesAhead) >= 16 && Math.abs(res.minutesAhead) <= 17, 'behind by ~16-17 min, got ' + res.minutesAhead);
+});
+group('checkInPace: ahead when faster, elevation-aware plan', (t) => {
+  const checkins = [
+    { timestamp: '2026-08-28T08:00:00Z', lat: 40, lon: 0 },
+    { timestamp: '2026-08-28T08:10:00Z', lat: 40.01, lon: 0 }, // ~6.7 km/h
+  ];
+  const res = checkInPace(checkins, {});
+  assert(t, res.minutesAhead > 0, 'faster than plan → ahead');
+  assert(t, /ahead/.test(res.label), 'label says ahead');
+  // Steep ascent plan → slower planned pace → ahead widens.
+  const steep = checkInPace(checkins, {
+    elevPts: [{ elev: 0 }, { elev: 600 }],
+    totalKm: 1.11,
+  });
+  assert(t, steep.ok === true, 'elevation-aware plan computes');
+  assert(t, steep.plannedKph < 5, 'ascent lowers planned pace below flat base');
+});
+group('checkInPace: never fabricates without 2 coordinate check-ins', (t) => {
+  assert(t, checkInPace([], {}).ok === false, 'no check-ins → not ok');
+  assert(t, checkInPace([{ timestamp: 'x', lat: 1, lon: 1 }], {}).ok === false, 'single check-in → not ok');
+  assert(t, checkInPace([
+    { timestamp: '2026-08-28T08:00:00Z', lat: 1, lon: 1 },
+    { timestamp: '2026-08-28T08:30:00Z' }, // no coords
+  ], {}).ok === false, 'missing coords → not ok');
 });
 
 // ── Exposure contract ────────────────────────────────────────────

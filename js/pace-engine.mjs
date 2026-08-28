@@ -101,6 +101,16 @@
     };
   }
 
+  // Local haversine (km) — pace-engine stays self-contained.
+  function _haversineKm(a, b) {
+    var dLat = (b.lat - a.lat) * Math.PI / 180;
+    var dLon = (b.lon - a.lon) * Math.PI / 180;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 6371 * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+  }
+
   /** Full-profile walking time + average pace. */
   function etaForProfile(pts, totalKm, baseKph) {
     var km = Number(totalKm);
@@ -111,10 +121,55 @@
     return timeAtDistance(pts, km, km, baseKph);
   }
 
+  /**
+   * Check-in pace (PR-TF.9): real on-trail pace from the first/last waypoint
+   * check-in (haversine distance ÷ elapsed), compared against the planned
+   * pace for the same distance (elevation-aware via timeAtDistance).
+   *
+   * checkins: [{ timestamp, lat?, lon? }, ...] oldest-first. opts:
+   *   { elevPts, totalKm, baseKph } — the route profile; absent → flat plan.
+   * Returns { ok, realKph, plannedKph, minutesAhead, label } or
+   * { ok: false } when there aren't 2 check-ins with coordinates/timestamps.
+   * minutesAhead > 0 = ahead of schedule. Never fabricates data.
+   */
+  function checkInPace(checkins, opts) {
+    var baseKph = (opts && typeof opts.baseKph === 'number' && opts.baseKph > 0)
+      ? opts.baseKph : DEFAULT_BASE_KPH;
+    if (!Array.isArray(checkins) || checkins.length < 2) return { ok: false };
+    var first = checkins[0];
+    var last = checkins[checkins.length - 1];
+    if (!first || !last || typeof first.lat !== 'number' || typeof last.lon !== 'number' ||
+        typeof last.lat !== 'number' || typeof last.lon !== 'number' ||
+        !first.timestamp || !last.timestamp) {
+      return { ok: false };
+    }
+    var elapsedH = (new Date(last.timestamp).getTime() - new Date(first.timestamp).getTime()) / 3600000;
+    if (!isFinite(elapsedH) || elapsedH <= 0) return { ok: false };
+    var distKm = _haversineKm(first, last);
+    if (!isFinite(distKm) || distKm <= 0) return { ok: false };
+    var realKph = distKm / elapsedH;
+    var plan = timeAtDistance(opts && opts.elevPts, opts && opts.totalKm, distKm, baseKph);
+    var plannedKph = plan.avgKph || baseKph;
+    // Minutes ahead/behind at the last check-in: actual elapsed vs planned.
+    var plannedH = distKm / plannedKph;
+    var minutesAhead = Math.round((plannedH - elapsedH) * 60);
+    var label = minutesAhead >= 0
+      ? Math.max(0, minutesAhead) + ' min ahead'
+      : Math.abs(minutesAhead) + ' min behind';
+    return {
+      ok: true,
+      realKph: Math.round(realKph * 10) / 10,
+      plannedKph: Math.round(plannedKph * 10) / 10,
+      minutesAhead: minutesAhead,
+      label: label,
+    };
+  }
+
   var PaceEngine = {
     paceForGrade: paceForGrade,
     timeAtDistance: timeAtDistance,
-    etaForProfile: etaForProfile
+    etaForProfile: etaForProfile,
+    checkInPace: checkInPace
   };
 
   if (typeof window !== 'undefined') {

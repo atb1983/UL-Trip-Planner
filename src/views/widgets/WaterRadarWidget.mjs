@@ -135,6 +135,44 @@ function _fmtKm(km) {
   return isFinite(n) ? (n < 10 ? n.toFixed(1) : Math.round(n)) + ' km' : '--';
 }
 
+// PR-TF.4 — real route-proximity: when POIs carry coordinates AND a route
+// geometry is provided, compute each POI's km-along-route (nearest
+// projection onto the polyline) and sort by it. Entries without coords keep
+// their supplied km. Never fabricates — no route → unchanged lists.
+function _routeAwarePois(pois, route) {
+  if (!pois || typeof pois !== 'object') return pois;
+  var coords = route && route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates;
+  if (!Array.isArray(coords) || coords.length < 2) return pois;
+  var pts = [];
+  for (var i = 0; i < coords.length; i++) {
+    var c = coords[i];
+    if (c && typeof c[1] === 'number' && typeof c[0] === 'number') {
+      pts.push({ lat: c[1], lon: c[0] });
+    }
+  }
+  if (pts.length < 2 || typeof window === 'undefined' || !window.GpsTrail
+      || typeof window.GpsTrail.nearestRouteKm !== 'function') return pois;
+  var out = {};
+  Object.keys(pois).forEach(function (cat) {
+    var list = pois[cat] || [];
+    var mapped = list.map(function (src) {
+      if (!src || typeof src.lat !== 'number' || typeof src.lon !== 'number') return src;
+      var km = null;
+      try { km = window.GpsTrail.nearestRouteKm({ lat: src.lat, lon: src.lon }, pts); } catch (_) { km = null; }
+      if (km == null) return src;
+      var clone = {};
+      Object.keys(src).forEach(function (k) { clone[k] = src[k]; });
+      clone.km = Math.max(0.1, km);
+      clone._computed = true;
+      return clone;
+    });
+    mapped.sort(function (a, b) { return Number(a.km) - Number(b.km); });
+    out[cat] = mapped;
+  });
+  return out;
+}
+
 function _renderCategoryTabs(activeId) {
   return '<div class="wr-tabs" role="tablist" aria-label="Resource categories">'
     + POI_CATEGORIES.map(function (cat) {
@@ -218,9 +256,11 @@ function mountWaterRadarWidget(slotEl, props) {
   props = props || {};
   // PR-TF.4 — accept a category override; default to water. POI sets come
   // from DEFAULT_POI_LISTS unless the caller injects real route data via
-  // props.poi (a { water, shelter, campsite, resupply } map).
+  // props.poi (a { water, shelter, campsite, resupply } map). When props.route
+  // carries geometry AND props.poi entries have coordinates, distances are
+  // computed from the real route (nearest projection, km-along-route).
   var cat = props.category || 'water';
-  var pois = props.poi || DEFAULT_POI_LISTS;
+  var pois = _routeAwarePois(props.poi || DEFAULT_POI_LISTS, props.route);
   var sources = (pois && pois[cat]) || DEFAULT_WATER_SOURCES;
 
   var headerHtml = _renderHeader(cat, sources);

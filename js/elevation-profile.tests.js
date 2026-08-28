@@ -251,6 +251,50 @@ group('buildScrubChart: interactive chart markup', (t) => {
   assert(t, empty === '', 'null pts → empty string');
 });
 
+// ── PR-TF.1: attachScrubber initialKm (GPS cursor start) ─────────
+function mockScrubChart() {
+  const line = { setAttribute() {} };
+  const dot = { setAttribute() {} };
+  const kmEl = { textContent: '' };
+  return {
+    _attrs: {},
+    addEventListener() {},
+    removeEventListener() {},
+    classList: { add() {}, remove() {} },
+    setAttribute(k, v) { this._attrs[k] = v; },
+    getBoundingClientRect: () => ({ left: 0, width: 300 }),
+    querySelector(sel) {
+      if (sel === '.ep-scrub-line') return line;
+      if (sel === '.ep-scrub-dot') return dot;
+      if (sel === '[data-ep-km]') return kmEl;
+      return null;
+    },
+    line, dot, kmEl,
+  };
+}
+
+group('attachScrubber: initialKm places the cursor at the live position', (t) => {
+  // 5 points → 4 segments over 4 km; cursor is quantized to points.
+  // initialKm 0.5 rounds to idx 1 → 1.0 km → 25%.
+  const pts = [{ elev: 100 }, { elev: 150 }, { elev: 200 }, { elev: 180 }, { elev: 120 }];
+  const chart = mockScrubChart();
+  const detach = ElevationProfile.attachScrubber(chart, pts, 4, { initialKm: 0.5 });
+  assert(t, chart._attrs['aria-valuenow'] === 25, 'cursor at nearest point 25% (0.5 km rounds to 1.0 km), got ' + chart._attrs['aria-valuenow']);
+  assert(t, chart.kmEl.textContent === '1.0 km', 'km readout shows the cursor position, got ' + chart.kmEl.textContent);
+  assert(t, typeof detach === 'function', 'detach returned');
+  detach();
+
+  // No initialKm → trailhead (0).
+  const chart2 = mockScrubChart();
+  ElevationProfile.attachScrubber(chart2, pts, 4, {});
+  assert(t, chart2._attrs['aria-valuenow'] === 0, 'default starts at the trailhead');
+
+  // Out-of-range initialKm clamps to the route end.
+  const chart3 = mockScrubChart();
+  ElevationProfile.attachScrubber(chart3, pts, 4, { initialKm: 99 });
+  assert(t, chart3._attrs['aria-valuenow'] === 100, 'initialKm clamps to the route end');
+});
+
 // ── Exposure contract ────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof ElevationProfile.extractPoints === 'function', 'extractPoints exported');

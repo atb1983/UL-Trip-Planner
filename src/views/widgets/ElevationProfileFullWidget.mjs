@@ -119,6 +119,29 @@
     return [];
   }
 
+  // PR-TF.1: km along the route for the latest GPS fix (scrubber cursor
+  // starts at the live position). Null → trailhead default.
+  function _gpsCursorKm(route) {
+    if (typeof window === 'undefined' || !window.GpsTrail
+        || typeof window.GpsTrail.positionAlongRouteKm !== 'function') return null;
+    var coords = route && route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) return null;
+    var pts = [];
+    for (var i = 0; i < coords.length; i++) {
+      var c = coords[i];
+      if (c && typeof c[1] === 'number' && typeof c[0] === 'number') {
+        pts.push({ lat: c[1], lon: c[0] });
+      }
+    }
+    if (pts.length < 2) return null;
+    try {
+      return window.GpsTrail.positionAlongRouteKm(window.GpsTrail.getFixes(), pts);
+    } catch (_) {
+      return null;
+    }
+  }
+
   function _buildSparkline(pts, width, height) {
     if (!pts || pts.length < 2) return '';
     var minE = Infinity, maxE = -Infinity, peakIdx = 0, troughIdx = 0;
@@ -215,7 +238,10 @@
         if (scrubEl && typeof scrubEl.addEventListener === 'function' &&
             typeof window.ElevationProfile.attachScrubber === 'function') {
           try {
-            slotEl._epScrubDetach = window.ElevationProfile.attachScrubber(scrubEl, elevPts, totalKm, {});
+            // PR-TF.1: start the cursor at the live GPS position along the route.
+            var cursorKm = _gpsCursorKm(route);
+            slotEl._epScrubDetach = window.ElevationProfile.attachScrubber(scrubEl, elevPts, totalKm,
+              { initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0 });
           } catch (_) { /* scrubber is progressive enhancement */ }
         }
       } else if (hasChart) {

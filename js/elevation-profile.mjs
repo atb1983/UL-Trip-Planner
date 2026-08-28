@@ -283,7 +283,15 @@
       window.addEventListener('pointercancel', onUp);
     }
     chartEl.addEventListener('keydown', onKey);
-    update(0); // initial cursor at the trailhead
+    // PR-TF.1: start the cursor at a live position (km along the route, e.g.
+    // the latest GPS fix) instead of the trailhead; 0 (default) = trailhead.
+    var initialIdx = 0;
+    if (opts.initialKm != null && Number(totalKm) > 0) {
+      initialIdx = Math.round(
+        Math.max(0, Math.min(1, Number(opts.initialKm) / Number(totalKm))) * (pts.length - 1)
+      );
+    }
+    update(initialIdx);
 
     return function detach() {
       chartEl.removeEventListener('pointerdown', onDown);

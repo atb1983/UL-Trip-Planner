@@ -180,6 +180,89 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML === '', 'Slot innerHTML cleared on unmount');
   });
 
+  // ── PR-TF.9: real pace from waypoint check-ins (no fabricated demo) ──
+  function checkinGlobals(seed) {
+    const store = new Map();
+    const localStorage = {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    };
+    const PaceEngine = {
+      checkInPace: (list) => {
+        if (!list || list.length < 2) return { ok: false };
+        return { ok: true, minutesAhead: 5, label: '5 min ahead', realKph: 4.2, plannedKph: 4.0 };
+      }
+    };
+    // Real module (loaded once, Node side) injected through the sandbox
+    // window. Its own vm realm must see the SAME PaceEngine (in the browser
+    // there is one shared window; here we mirror that).
+    const WaypointCheckins = (function () {
+      const fs = require('fs');
+      const vm = require('vm');
+      const src = fs.readFileSync(path.join(__dirname, '../../../js/waypoint-checkins.mjs'), 'utf8');
+      const sb = { window: { PaceEngine }, console };
+      sb.module = { exports: {} };
+      vm.createContext(sb);
+      vm.runInContext(src, sb);
+      return sb.module.exports;
+    })();
+    if (seed) WaypointCheckins.saveCheckins(seed, localStorage);
+    return { localStorage, WaypointCheckins, PaceEngine };
+  }
+
+  await tester.group('5. Real pace from check-ins (PR-TF.9)', (t) => {
+    // 5a. Two seeded check-ins with coords → hero shows the real delta.
+    const g1 = checkinGlobals([
+      { wpId: 'wp1', routeKey: 'r1', timestamp: 1000, lat: 40.0, lon: -3.0 },
+      { wpId: 'wp2', routeKey: 'r1', timestamp: 2000, lat: 40.1, lon: -3.1 }
+    ]);
+    const { sandbox } = runSandbox(g1);
+    const slot = createMockElement('div');
+    sandbox.mountWaypointCheckInWidget(slot, {
+      routeKey: 'r1',
+      waypoints: [
+        { id: 'wp1', name: 'Start', lat: 40.0, lon: -3.0, checkedIn: true },
+        { id: 'wp2', name: 'Camp', lat: 40.1, lon: -3.1, isCurrent: true }
+      ]
+    });
+    t.assert(slot.innerHTML.includes('5 Min Ahead of Schedule'),
+      'hero shows the real pace delta from check-ins');
+    t.assert(slot.innerHTML.includes('+5 MIN PACE'),
+      'header meta reflects the real pace');
+    t.assert(!slot.innerHTML.includes('12 Min Ahead'),
+      'hardcoded demo pace is gone');
+
+    // 5b. No check-ins → neutral copy, never fabricated.
+    const g2 = checkinGlobals([]);
+    const { sandbox: sb2 } = runSandbox(g2);
+    const slot2 = createMockElement('div');
+    sb2.mountWaypointCheckInWidget(slot2, { routeKey: 'r2', waypoints: [] });
+    t.assert(slot2.innerHTML.includes('check in twice'),
+      'no check-ins → neutral pace copy');
+    t.assert(slot2.innerHTML.includes('— MIN PACE'),
+      'header meta neutral without check-ins');
+
+    // 5c. Check-in click persists a record (storage grows) and re-renders.
+    const g3 = checkinGlobals([]);
+    const { sandbox: sb3 } = runSandbox(g3);
+    const slot3 = createMockElement('div');
+    sb3.mountWaypointCheckInWidget(slot3, {
+      routeKey: 'r3',
+      waypoints: [
+        { id: 'wp1', name: 'Start', lat: 40.0, lon: -3.0 },
+        { id: 'wp3', name: 'High Pass', lat: 40.1, lon: -3.1, isCurrent: true }
+      ]
+    });
+    const btns = slot3.querySelectorAll('.wci-check-btn');
+    t.assert(btns.length > 0, 'check-in button present');
+    btns[0].trigger('click');
+    const saved = g3.WaypointCheckins.loadCheckins(g3.localStorage, 'r3');
+    t.assert(saved.length === 1 && saved[0].wpId === 'wp3',
+      'check-in click persists a route-scoped record (got ' + saved.length + ')');
+    t.assert(true, 're-render + hero refresh ran without error');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

@@ -148,6 +148,10 @@
   var _gpsTrailOn = false;      // PR-TF.2: GPS breadcrumb recording active
   var _gpsWatchId = null;       // navigator.geolocation watch id (cleared on unmount)
   var _gpsOffTrailToastAt = 0;  // throttle off-trail toasts to once/min
+  var _rvOn = false;            // PR-TF.7: RainViewer radar overlay active
+  var _rvManifestAt = 0;        // manifest fetch throttle (5 min)
+  var _rvManifestCache = null;  // last parsed manifest
+  var _sightLinesOn = false;    // PR-TF.3: waypoint sight-line overlay active
 
   // PR-TF.2: stop the breadcrumb geolocation watch. IIFE-level so both the
   // bindEvents toggle and unmount() can reach it (no watcher leaks).
@@ -313,6 +317,8 @@
       + '<div class="mp-popover-item" data-action="export-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export GPX</div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-item" data-action="rain-overlay" id="mp-more-rain" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.rainOverlay">🌧️ Rain overlay</div>'
+      + '<div class="mp-popover-item" data-action="radar-overlay" id="mp-more-radar" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.radarOverlay">🌦️ Radar</div>'
+      + '<div class="mp-popover-item" data-action="sight-lines" id="mp-more-sight" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.sightLines">🧭 Sight lines</div>'
       + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail</div>'
       + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
@@ -691,7 +697,9 @@
                 window.open('https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '&zoom=14', '_blank');
                 break;
               case 'check-forecast':
-                window.open('https://openweathermap.org/weathermap?basemap=map&cities=true&layer=temperature&lat=' + lat + '&lon=' + lon + '&zoom=11', '_blank');
+                // PR-TF.27: in-app point forecast (Open-Meteo) instead of an
+                // external weathermap tab.
+                _openPointForecast(lat, lon);
                 break;
               case 'note':
                 // PR-TF.5: toggle the inline quick-note editor for this waypoint.
@@ -1304,6 +1312,16 @@
     // PR-TF.2: stop GPS breadcrumb recording so no geolocation watcher leaks.
     _stopGpsWatch();
     _gpsTrailOn = false;
+    // PR-TF.7: drop the radar overlay on unmount (the layer dies with the map).
+    _rvOn = false;
+    if (window.mapLeaflet && typeof window.mapLeaflet.toggleRainViewerLayer === 'function') {
+      window.mapLeaflet.toggleRainViewerLayer(null, false);
+    }
+    // PR-TF.3: drop the sight-line layer on unmount.
+    _sightLinesOn = false;
+    if (window.mapLeaflet && typeof window.mapLeaflet.clearSightLines === 'function') {
+      window.mapLeaflet.clearSightLines();
+    }
     clearTimeout(_initTimer);
     _initTimer = null;
     if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
@@ -1738,6 +1756,14 @@
           });
           break;
         }
+        // PR-TF.7: RainViewer radar overlay (past 2h, latest frame).
+        case 'radar-overlay':
+          _toggleRadarOverlay();
+          break;
+        // PR-TF.3: waypoint sight-line overlay (bearing-assist polylines).
+        case 'sight-lines':
+          _toggleSightLines();
+          break;
         // PR-TF.2 slices 2–3: GPS breadcrumb trail — record on/off + clear.
         case 'gps-trail':
           _toggleGpsTrail();
@@ -1748,12 +1774,172 @@
       }
     }
 
+    // PR-TF.7: reflect the radar-overlay toggle state on the More (⋮) item.
+    function _setRadarToggleItem(hostEl, on) {
+      var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-radar') : null;
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on);
+    }
+
+    // PR-TF.7: fetch (throttled 5 min) + parse the RainViewer manifest.
+    function _getRainViewerManifest() {
+      var RV = (typeof window !== 'undefined') ? window.RainViewer : null;
+      if (!RV || typeof RV.parseManifest !== 'function') return Promise.resolve(null);
+      var now = Date.now();
+      if (_rvManifestCache && (now - _rvManifestAt) < 5 * 60 * 1000) {
+        return Promise.resolve(_rvManifestCache);
+      }
+      return fetch(RV.MANIFEST_URL)
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (json) {
+          var parsed = RV.parseManifest(json);
+          if (!parsed) throw new Error('bad manifest');
+          _rvManifestCache = parsed;
+          _rvManifestAt = Date.now();
+          return parsed;
+        })
+        .catch(function (err) {
+          console.warn('[rainviewer] manifest fetch failed: '
+            + (err && err.message ? err.message : String(err)));
+          return null;
+        });
+    }
+
+    // PR-TF.7: toggle the radar overlay. On-enable fetches the manifest and
+    // shows the latest frame; failures toast + leave the toggle off.
+    function _toggleRadarOverlay() {
+      var ml = window.mapLeaflet;
+      if (!ml || typeof ml.toggleRainViewerLayer !== 'function') return;
+      var wantOn = !_rvOn;
+      if (!wantOn) {
+        _setRadarToggleItem(slotEl, false);
+        _rvOn = false;
+        ml.toggleRainViewerLayer(null, false);
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('panel.map.radarOff', 'Radar overlay off'), 'info');
+        }
+        return;
+      }
+      _getRainViewerManifest().then(function (parsed) {
+        if (!parsed) {
+          _setRadarToggleItem(slotEl, false);
+          _rvOn = false;
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('panel.map.radarUnavailable', 'Radar unavailable — check connection'), 'warning');
+          }
+          return;
+        }
+        var frame = (typeof window !== 'undefined' && window.RainViewer)
+          ? window.RainViewer.latestFrame(parsed) : null;
+        ml.toggleRainViewerLayer(frame, true).then(function (on) {
+          _rvOn = !!on;
+          _setRadarToggleItem(slotEl, on);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(on
+              ? _t('panel.map.radarOn', '🌦️ Radar on — past 2 hours')
+              : _t('panel.map.radarUnavailable', 'Radar unavailable — check connection'),
+              on ? 'success' : 'warning');
+          }
+        });
+      });
+    }
+
     // PR-TF.27: reflect the rain-overlay toggle state on the More (⋮) item.
     function _setRainToggleItem(hostEl, on) {
       var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-rain') : null;
       if (!item) return;
       item.setAttribute('aria-checked', String(!!on));
       item.classList.toggle('active', !!on); // reuse .mp-popover-item.active styling
+    }
+
+    // ── PR-TF.3: waypoint sight lines (bearing-assist polylines) ──────
+    function _setSightToggleItem(hostEl, on) {
+      var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-sight') : null;
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on);
+    }
+
+    // PR-TF.3: toggle the sight-line overlay. Requires ≥2 waypoints with
+    // coordinates; geometry computed by SightLines.sightLinesFor, drawn by
+    // the mapLeaflet seam. Toggling with <2 waypoints toasts and stays off.
+    function _toggleSightLines() {
+      var ml = window.mapLeaflet;
+      var SL = (typeof window !== 'undefined') ? window.SightLines : null;
+      var wantOn = !_sightLinesOn;
+      if (!wantOn) {
+        _sightLinesOn = false;
+        _setSightToggleItem(slotEl, false);
+        if (ml && typeof ml.clearSightLines === 'function') ml.clearSightLines();
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('panel.map.sightLinesOff', 'Sight lines off'), 'info');
+        }
+        return;
+      }
+      var wps = _panelState.waypoints || [];
+      var valid = wps.filter(function (w) {
+        return w && typeof w.lat === 'number' && typeof w.lon === 'number';
+      });
+      if (valid.length < 2 || !SL || typeof SL.sightLinesFor !== 'function') {
+        _setSightToggleItem(slotEl, false);
+        _sightLinesOn = false;
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('panel.map.sightLinesNeedWaypoints', 'Add two waypoints to see sight lines'), 'warning');
+        }
+        return;
+      }
+      var lines = SL.sightLinesFor(valid);
+      if (!lines.length || !ml || typeof ml.renderSightLines !== 'function') {
+        _setSightToggleItem(slotEl, false);
+        _sightLinesOn = false;
+        return;
+      }
+      ml.renderSightLines(lines);
+      _sightLinesOn = true;
+      _setSightToggleItem(slotEl, true);
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('panel.map.sightLinesOn', '🧭 Sight lines on'), 'success');
+      }
+    }
+
+    // ── PR-TF.27: in-app waypoint point forecast (Open-Meteo) ─────────
+    // Replaces the old external weathermap tab. The overlay module owns the
+    // DOM; MapPanel supplies the translated labels through the flat-key dict.
+    function _openPointForecast(lat, lon) {
+      var PF = (typeof window !== 'undefined') ? window.PointForecast : null;
+      if (!PF || typeof PF.openForecastDialog !== 'function') {
+        _toast(_t('panel.map.forecastUnavailable', 'Forecast unavailable'), 'warning');
+        return;
+      }
+      var L = function (key, fallback) { return _t(key, fallback); };
+      PF.openForecastDialog({
+        lat: lat, lon: lon,
+        labels: {
+          title: L('panel.map.forecastTitle', 'Point forecast'),
+          close: L('common.close', 'Close'),
+          loading: L('panel.map.forecastLoading', 'Loading forecast…'),
+          error: L('panel.map.forecastError', 'Forecast unavailable — try again later.'),
+          feels: L('panel.map.forecastFeels', 'Feels'),
+          wind: L('panel.map.forecastWind', 'Wind'),
+          precip: L('panel.map.forecastPrecip', 'Precip'),
+          nextHours: L('panel.map.forecastNextHours', 'Next 3 hours'),
+          noHourly: L('panel.map.forecastNoHourly', 'No hourly data'),
+          credit: L('panel.map.forecastCredit', 'Forecast by Open-Meteo (free, no key)'),
+          kind_clear: L('panel.map.forecastKind.clear', 'Clear'),
+          kind_clouds: L('panel.map.forecastKind.clouds', 'Cloudy'),
+          kind_fog: L('panel.map.forecastKind.fog', 'Fog'),
+          kind_drizzle: L('panel.map.forecastKind.drizzle', 'Drizzle'),
+          kind_rain: L('panel.map.forecastKind.rain', 'Rain'),
+          kind_snow: L('panel.map.forecastKind.snow', 'Snow'),
+          kind_showers: L('panel.map.forecastKind.showers', 'Showers'),
+          kind_thunder: L('panel.map.forecastKind.thunder', 'Thunderstorm'),
+          kind_unknown: L('panel.map.forecastKind.unknown', '—'),
+        },
+      });
     }
 
     // ── PR-TF.2 slices 2–3: GPS breadcrumb trail + route snapping ──────

@@ -113,11 +113,31 @@ group('sightLine: full descriptor', (t) => {
   assert(t, noHdg.turn === null && noHdg.isDeadAhead === null, 'no heading → null turn/dead-ahead');
 });
 
+// ── PR-TF.3: sightLinesFor (chain geometry for the map layer) ────
+group('sightLinesFor: bearings between every waypoint pair', (t) => {
+  const chain = [
+    { lat: 40, lon: 0, name: 'Start' },
+    { lat: 40.01, lon: 0, name: 'Mid' },
+    { lat: 40, lon: 0.01, name: 'End' },
+  ];
+  const lines = SL.sightLinesFor(chain);
+  assert(t, lines.length === 3, '3 pairs from 3 waypoints');
+  assert(t, lines[0].from.name === 'Start' && lines[0].to.name === 'Mid', 'first line Start→Mid');
+  assert(t, Math.abs(lines[0].bearing - 0) < 0.1, 'Start→Mid bears north, got ' + lines[0].bearing);
+  assert(t, lines[0].cardinal === 'N', 'cardinal N');
+  assert(t, lines[1].to.name === 'End' && lines[2].to.name === 'End', 'both later targets from Start and Mid');
+  assert(t, SL.sightLinesFor([]).length === 0, 'empty chain → no lines');
+  assert(t, SL.sightLinesFor([{ lat: 1, lon: 1 }]).length === 0, 'single waypoint → no lines');
+  const bad = SL.sightLinesFor([{ lat: 1, lon: 1 }, { name: 'no coords' }]);
+  assert(t, bad.length === 0, 'skips waypoints without coordinates');
+});
+
 // ── Exposure contract ─────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof SL.bearingBetween === 'function', 'bearingBetween exported');
   assert(t, typeof SL.sightLine === 'function', 'sightLine exported');
   assert(t, typeof SL.compassCardinal === 'function', 'compassCardinal exported');
+  assert(t, typeof SL.sightLinesFor === 'function', 'sightLinesFor exported');
   const src = fs.readFileSync(path.join(__dirname, 'sight-lines.mjs'), 'utf8');
   assert(t, /window\.SightLines\s*=/.test(src), 'attaches window.SightLines');
   assert(t, !/^\s*import\s+/m.test(src), 'no ESM import statements (GAS include-pipeline safe)');
