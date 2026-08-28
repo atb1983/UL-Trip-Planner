@@ -937,6 +937,21 @@
       _clearPendingMarker();
       _editRouteId = null;
       _editRouteName = '';
+      // Favourites/Discovery "Create route" seed the map with the selected
+      // location as the first waypoint ({lat, lon, name, type:'origin'}).
+      // The blank-start case (SavedRoutes "New Route") passes an EMPTY
+      // array, so seeding from props.waypoints preserves both flows.
+      if (props && Array.isArray(props.waypoints) && props.waypoints.length) {
+        for (var nrwi = 0; nrwi < props.waypoints.length; nrwi++) {
+          var nrwp = props.waypoints[nrwi];
+          if (!nrwp || typeof nrwp.lat !== 'number' || typeof nrwp.lon !== 'number') continue;
+          _panelState.waypoints.push({
+            lat: nrwp.lat, lon: nrwp.lon,
+            name: nrwp.name || ('Waypoint ' + (nrwi + 1)),
+            type: nrwi === 0 ? 'origin' : (nrwi === props.waypoints.length - 1 ? 'dest' : 'waypt')
+          });
+        }
+      }
     } else if (props && Array.isArray(props.waypoints) && props.waypoints.length) {
       // Editable drill-in (SavedRoutesPanel / designer route picker): keep
       // the route's id + name so a later save OVERRIDES the saved route

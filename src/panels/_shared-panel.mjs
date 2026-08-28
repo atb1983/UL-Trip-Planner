@@ -209,7 +209,11 @@
           html += '<button type="button" class="' + cp + 'hero-stat" data-filter="' + _esc(String(s.filter)) + '">'
             + (s.icon ? s.icon + ' ' : '') + '<strong' + strongCls + '>' + _esc(String(s.value)) + '</strong>' + (s.label ? ' ' + s.label : '') + '</button>';
         } else {
-          html += '<span>' + (s.icon ? s.icon + ' ' : '') + '<strong' + strongCls + '>' + _esc(String(s.value)) + '</strong>' + (s.label ? ' ' + s.label : '') + '</span>';
+          // Informational stats share the same .hero-stat pill styling as
+          // the clickable ones (they just don't carry data-filter and stay
+          // cursor:default via the panel CSS). The old bare <span> left the
+          // stat visually detached from the pill row.
+          html += '<span class="' + cp + 'hero-stat">' + (s.icon ? s.icon + ' ' : '') + '<strong' + strongCls + '>' + _esc(String(s.value)) + '</strong>' + (s.label ? ' ' + s.label : '') + '</span>';
         }
       }
       html += '</div>';

@@ -1,19 +1,9 @@
 Discovery  full panel
 
-remove this label as it is duplicated, <div class="panel-card-region">🔭 
-remove region colum on the tablview 
-table view we have the column called, saved.  rename it to ´saved as favourite´
-id="disc-bulk-bar" here it should say favourite or remove from favourite. (remove or delete shoudl have confirmatio ndialogs)
-table view should allow me to sort by any column
-class="panel-card-chk checked" the bg of this checkbox should be white
-group by category. tableview or grid view mode , it doesen´t work 
 
 
 
-Preferences. extensions. class="wg-detail-body" show if the widget is currenlt on or off on the dashboard or and in the active trip. but this is read only. so class="pref-surface-legend" shoudl actually see. elements associated with this plugin or something like that
 
-Preferences. extensions -> Discovery . we need to show a section in the wg-detail-body with the inspiration configuration. 
 
-in the <div class="pref-surface-row"><span class="pref-surface-type-icon">🔍</span><div class="pref-surface-content"><div class="pref-surface-title">Right Panel <span class="pref-surface-count">2</span></div><div class="pref-surface-chips"><span class="pref-surface-chip"><span class="pref-surface-item-icon"><img class="pref-plugin-icon-img" src="assets/svg/plugins/discovery.svg" alt="" aria-hidden="true" draggable="false"></span>discovery</span> <span class="pref-surface-chip">inspiration-config</span></div></div></div> it is a bit fonusing what thiis is trying to say as the class="pref-surface-chip is different in this case. it is justify right some whoe. 
 
-I think we need to reskin the whole preference surface right panel
+

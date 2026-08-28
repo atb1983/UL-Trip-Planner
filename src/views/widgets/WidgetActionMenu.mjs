@@ -393,6 +393,12 @@
   // PreferencesPanel CONFIG_PANEL_FOR map). Plugins without a dedicated
   // panel fall back to the Preferences section.
   var CONFIG_PANEL_BY_PLUGIN = {
+    // The Inspiration dashboard widget is a Discovery-plugin surface
+    // (catalogue: slot-inspiration under the discovery plugin), so the
+    // ⋯ Settings action must open the inspiration-config right panel.
+    discovery: 'inspiration-config',
+    // The Near Events widget is a Celestial-plugin surface.
+    celestial: 'near-events-config',
     inspiration: 'inspiration-config',
     activities: 'activities-config',
     notifications: 'notifications-config',

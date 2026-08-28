@@ -239,19 +239,10 @@
       vis[widgetId] = !vis[widgetId];
       _saveVis(vis);
 
-      // Update all toggle buttons for this widget (grid + table may coexist in stale DOM).
-      // container may be null when the caller only wants the persisted state to
-      // change (e.g. the condensed widget panel — it re-renders on refresh()).
-      if (container && typeof container.querySelectorAll === 'function') {
-        var btns = container.querySelectorAll('[data-toggle="' + widgetId + '"]');
-        for (var i = 0; i < btns.length; i++) {
-          var btn = btns[i];
-          var on = !!vis[widgetId];
-          if (on) { btn.classList.add('on'); btn.setAttribute('aria-checked', 'true'); }
-          else { btn.classList.remove('on'); btn.setAttribute('aria-checked', 'false'); }
-        }
-      }
-
+      // The gallery's quick on-dashboard toggle was removed (user request),
+      // so there are no [data-toggle] buttons to sync here — the condensed
+      // widget panel re-renders via refresh() and the per-surface scope
+      // switches are updated by _softToggleSurface.
       if (container) _showSavedBadge(container);
       _updateCounts(container);
       _applyFloatingVis(vis);

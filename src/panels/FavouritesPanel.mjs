@@ -793,7 +793,7 @@
         '</div>' +
         '<div class="panel-edit-actions">' +
           '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 Save</button>' +
-          '<button class="panel-btn panel-btn-ghost" id="fav-edit-clear" type="button">✕ ' + S.t('panel.favourites.clearFields', 'Clear fields') + '</button>' +
+          '<button class="panel-btn panel-btn-ghost" id="fav-edit-cancel" type="button">✕ ' + S.t('panel.common.cancel', 'Cancel') + '</button>' +
           (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">🗑️ Delete</button>' : '') +
         '</div>' +
       '</div>' +
@@ -1662,7 +1662,7 @@
   function _wireFavEditForm(container, isNew, placeObj) {
     if (!container) return;
     var saveBtn = container.querySelector('#fav-edit-save');
-    var clearBtn = container.querySelector('#fav-edit-clear');
+    var cancelBtn = container.querySelector('#fav-edit-cancel');
     var deleteBtn = container.querySelector('#fav-edit-delete');
     var validateBtn = container.querySelector('#fav-validate-btn');
     var step2 = container.querySelector('#fav-step-2');
@@ -2033,35 +2033,14 @@
       });
     }
 
-    if (clearBtn) {
-      clearBtn.addEventListener('click', function () {
-        ['fav-field-name', 'fav-field-lat', 'fav-field-lon', 'fav-field-notes', 'fav-field-image', 'fav-field-wikipedia', 'fav-field-description'].forEach(function (id) {
-          var el = container.querySelector('#' + id);
-          if (el) el.value = '';
-        });
-        var catEl = container.querySelector('#fav-field-cat');
-        if (catEl) catEl.value = 'Other';
-        // Reset validation state
-        _validated = false;
-        if (locPreview) {
-          locPreview.classList.remove('fav-v2-loc-preview-validated', 'fav-v2-loc-preview-has-img');
-          locPreview.style.backgroundImage = '';
-          locPreview.style.backgroundSize = '';
-          locPreview.style.backgroundPosition = '';
-        }
-        var thumb = container.querySelector('#fav-image-thumb');
-        if (thumb) { thumb.style.backgroundImage = ''; thumb.classList.remove('has-img'); }
-        if (locBadge) locBadge.textContent = 'Unverified';
-        if (step2) step2.classList.remove('revealed');
-        // Clear also flips the validate button back to enabled + the
-        // canonical label. Without this, leaving it disabled (the pri-
-        // mary UX signal that re-validation is unnecessary) would trap
-        // a user who wants to edit + re-Validate a fresh entry — the
-        // click would no-op and they wouldn't know why. Symmetric to
-        // _commitValidated's disable-and-relabel flip.
-        if (validateBtn) {
-          validateBtn.disabled = false;
-          validateBtn.innerHTML = initialValidateLabel;
+    // Cancel — close the edit subpanel without saving. The old
+    // "Clear fields" button was removed (user request): clearing the form
+    // mid-edit was confusing next to Save, and Cancel is the canonical
+    // escape hatch for the editor.
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+          try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
         }
       });
     }
@@ -2270,7 +2249,10 @@
         });
       }
 
-      // Map button
+      // Map button — the detail subpanel must close BEFORE the map mounts,
+      // otherwise the read-only MapPanel renders underneath the still-open
+      // fav-detail overlay and the user only sees the map peeking behind it
+      // (same fix as Discovery; the create-route action already closes it).
       var mapBtn = content.querySelector('.fav-map-btn');
       if (mapBtn) {
         mapBtn.addEventListener('click', function (e) {
@@ -2279,6 +2261,9 @@
           var lat = parseFloat(mapBtn.getAttribute('data-lat'));
           var lon = parseFloat(mapBtn.getAttribute('data-lon'));
           var name = mapBtn.getAttribute('data-name');
+          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+            try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+          }
           if (!isNaN(lat) && !isNaN(lon) && _openCanonicalMap({
             lat: lat,
             lon: lon,

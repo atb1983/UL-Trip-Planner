@@ -295,6 +295,10 @@
 .panel-btn-save {
   flex: 1;
   height: 44px;
+  /* margin: 0 — neutralize the legacy unscoped `_forms.css`
+     `button { margin-top: 25px }` leak: the Save button was pushed
+     25px down inside edit-form action rows (AGENTS.md §5.2). */
+  margin: 0;
   border-radius: var(--radius-sm, 8px);
   padding: 0 14px;
   font-weight: 800;
