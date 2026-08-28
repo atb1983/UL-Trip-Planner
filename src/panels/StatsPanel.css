@@ -70,8 +70,6 @@
 .stats-toolbar button,
 .stats-toolbar input { margin: 0; }
 .stats-search-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
-/* Refresh button: icon-only — compact padding so search gets maximum space */
-#stats-refresh-btn { padding: 8px 10px; }
 .stats-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--text-tertiary, #64748b); pointer-events: none; }
 .stats-search-input {
   width: 100%; height: 36px; padding: 0 12px 0 34px; background: rgba(255,255,255,0.04);
@@ -106,25 +104,6 @@
 .stats-cat-chip .stats-cat-count { font-size: 10px; opacity: 0.9; }
 .stats-cat-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
-/* ── Mini tiles (4-across) ──────────────────────────────────────── */
-.stats-mini-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
-.stats-mini-tile {
-  padding: 14px 10px; text-align: center;
-  border-radius: var(--radius, 12px);
-  background: linear-gradient(160deg, rgba(22,32,56,0.55), rgba(10,18,36,0.68));
-  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-  position: relative; overflow: hidden;
-  transition: transform .2s ease, border-color .2s;
-}
-.stats-mini-tile:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.12); }
-.stats-mini-tile::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-  border-radius: 12px 12px 0 0;
-}
-.stats-mt-cyan::before { background: linear-gradient(90deg, rgba(6,182,212,0.8), rgba(6,182,212,0.2), transparent 80%); }
-.stats-mt-amber::before { background: linear-gradient(90deg, rgba(245,158,11,0.8), rgba(245,158,11,0.2), transparent 80%); }
-.stats-mt-green::before { background: linear-gradient(90deg, rgba(16,185,129,0.8), rgba(16,185,129,0.2), transparent 80%); }
-.stats-mt-purple::before { background: linear-gradient(90deg, rgba(167,139,250,0.8), rgba(167,139,250,0.2), transparent 80%); }
 .stats-mt-icon { font-size: 18px; margin-bottom: 4px; display: block; }
 .stats-mt-value { font-family: 'Sora', sans-serif; font-size: 19px; font-weight: 850; line-height: 1.1; color: var(--text-primary, #f8fafc); }
 .stats-mt-label { font-size: 9px; color: var(--text-secondary, #94a3b8); margin-top: 2px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
@@ -459,7 +438,7 @@
 .stats-condensed-title { font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 850; color: var(--text-primary, #f8fafc); letter-spacing: -0.2px; }
 .stats-condensed-sub { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 1px; font-weight: 600; }
 
-.stats-condensed-metrics { display: flex; gap: 6px; padding: 0 16px 8px; }
+.stats-condensed-metrics { display: flex; gap: 6px; padding: 8px 16px 8px; }
 .stats-condensed-metric {
   flex: 1; padding: 10px 6px; text-align: center;
   border-radius: var(--radius-sm, 8px);
@@ -509,15 +488,15 @@
   padding: 16px; margin-bottom: 14px;
 }
 .sp-chart-card .sp-chart-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
-.sp-chart-card .sp-chart-title { font-family:'Sora',sans-serif; font-size:13px; font-weight:800; color:var(--text-primary,#f8fafc); }
+.sp-chart-card .sp-chart-title { margin:0; font-family:'Sora',sans-serif; font-size:13px; font-weight:800; color:var(--text-primary,#f8fafc); }
 .sp-chart-card .sp-chart-total { font-size:11px; font-weight:800; letter-spacing:0.2px; }
 .sp-chart-total-cyan { color:var(--accent,#06b6d4); }
 .sp-chart-total-amber { color:var(--warning,#f59e0b); }
 
 /* ── Motion respect ─────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .stats-badge-card, .stats-mini-tile, .stats-btn, .stats-view-chip, .stats-cat-chip { transition: none; }
-  .stats-badge-card:hover, .stats-mini-tile:hover { transform: none; }
+  .stats-badge-card, .stats-btn, .stats-view-chip, .stats-cat-chip { transition: none; }
+  .stats-badge-card:hover { transform: none; }
 }
 
 /* ── Responsive ─────────────────────────────────────────────────── */
@@ -525,7 +504,6 @@
 @media (max-width: 860px) { .stats-badge-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) {
   .stats-badge-grid { grid-template-columns: 1fr; }
-  .stats-mini-tiles { grid-template-columns: repeat(2, 1fr); }
   .stats-summary-strip { grid-template-columns: repeat(2, 1fr); }
 }
 
@@ -560,20 +538,6 @@
   box-shadow: 0 0 28px rgba(6,182,212,0.25);
 }
 
-/* Mini tiles — lighter surface, gradient edge retained, hover glow */
-.stats-mini-tile{
-  background: linear-gradient(160deg, rgba(255,255,255,0.075), rgba(255,255,255,0.03));
-  border-color: rgba(255,255,255,0.12);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
-}
-.stats-mini-tile:hover{
-  transform: translateY(-3px);
-  border-color: rgba(6,182,212,0.30);
-  box-shadow: 0 12px 26px rgba(6,182,212,0.14), inset 0 1px 0 rgba(255,255,255,0.08);
-}
-.stats-mt-cyan::before{ background: linear-gradient(90deg, rgba(6,182,212,0.9), rgba(6,182,212,0.25), transparent 80%); }
-.stats-mt-amber::before{ background: linear-gradient(90deg, rgba(245,158,11,0.9), rgba(245,158,11,0.25), transparent 80%); }
-.stats-mt-green::before{ background: linear-gradient(90deg, rgba(16,185,129,0.9), rgba(16,185,129,0.25), transparent 80%); }
 .stats-mt-purple::before{ background: linear-gradient(90deg, rgba(167,139,250,0.9), rgba(167,139,250,0.25), transparent 80%); }
 
 /* Condensed metric tiles — match the lighter treatment */
@@ -605,7 +569,10 @@
 /* ═══ Highlights summary strip (derived per-trip stats) ═══ */
 .stats-summary-strip{
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* auto-fit keeps every highlight on ONE row when it fits (the strip can
+     carry 4 or 5 items — the Nights-out chip is conditional); items only
+     wrap once a column drops below the ~150px comfortable minimum. */
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   margin-bottom: 18px;
 }
@@ -642,8 +609,8 @@
 /* Motion respect — cover the reskin effects too */
 @media (prefers-reduced-motion: reduce){
   .stats-hero{ animation: none; }
-  .stats-mini-tile, .stats-summary-item{ transition: none; }
-  .stats-mini-tile:hover, .stats-summary-item:hover{ transform: none; }
+  .stats-summary-item{ transition: none; }
+  .stats-summary-item:hover{ transform: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -698,6 +665,7 @@
   gap: 10px;
 }
 .stats-hero-v2 .stats-title{
+  margin: 0;
   font-family: 'Sora', sans-serif;
   font-size: 18px;
   font-weight: 850;
@@ -735,50 +703,73 @@
   transition: width .6s ease;
 }
 
-/* ── Compact low-profile mini tiles (4-across) ───────────────────── */
-.stats-mini-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
+/* ── Hero zone + ⋯ overflow (canonical panel grammar) ────────────── */
+.stats-hero-zone {
+  position: relative;
+  margin-bottom: 14px;
 }
-.stats-mini-tile {
-  padding: 8px 10px;
-  display: flex;
+.stats-hero-zone .panel-overflow-wrap {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  z-index: 20;
+}
+.stats-hero-zone .panel-overflow-btn {
+  height: 36px;
+  min-width: 36px;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  text-align: left;
-  border-radius: var(--radius-sm, 10px);
-  background: linear-gradient(160deg, rgba(255,255,255,0.065), rgba(255,255,255,0.025));
+  justify-content: center;
 }
-.stats-mini-tile .stats-mt-icon {
-  font-size: 16px;
-  margin-bottom: 0;
-  flex-shrink: 0;
-}
-.stats-mini-tile .stats-mt-body {
+/* Keep the pills/progress clear of the absolute ⋯ button */
+.stats-hero-v2 { padding-right: 60px; }
+
+/* ── Hero stat pills (in-hero, replaces the old mini-tiles row) ──── */
+.stats-hero-pills {
   display: flex;
-  flex-direction: column;
-  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
 }
-.stats-mini-tile .stats-mt-value {
+.stats-hero-stat {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 999px;
+  /* width:auto + margin:0 !important neutralize the legacy unscoped
+     _forms.css `button { width:100%; margin-top:10px }` leak that would
+     otherwise stack every pill on its own row (AGENTS.md §3). */
+  width: auto;
+  margin: 0 !important;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  white-space: nowrap;
+  transition: background .15s ease, transform .15s ease, border-color .15s ease;
+}
+.stats-hero-stat strong {
   font-family: 'Sora', sans-serif;
-  font-size: 15px;
   font-weight: 850;
-  line-height: 1;
   color: var(--text-primary, #f8fafc);
 }
-.stats-mini-tile .stats-mt-label {
-  font-size: 8px;
-  color: var(--text-secondary, #94a3b8);
-  margin-top: 2px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.stats-hero-stat:hover { background: rgba(255, 255, 255, 0.08); transform: translateY(-1px); }
+.stats-hero-stat:active { transform: translateY(1px); }
+.stats-hero-stat:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.stats-hs-cyan { border-color: rgba(6, 182, 212, 0.35); }
+.stats-hs-cyan strong { color: var(--accent, #06b6d4); }
+.stats-hs-green { border-color: rgba(16, 185, 129, 0.35); }
+.stats-hs-green strong { color: var(--success, #10b981); }
+.stats-hs-amber { border-color: rgba(245, 158, 11, 0.35); }
+.stats-hs-amber strong { color: var(--warning, #f59e0b); }
+.stats-hs-purple { border-color: rgba(167, 139, 250, 0.35); }
+.stats-hs-purple strong { color: #a78bfa; }
 
 /* ── Charts grid (2-up) ────────────────────────────────────────────── */
 .stats-chart-grid{
@@ -899,10 +890,28 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .stats-trip-section-title {
+  margin: 0;
   font-family: 'Sora', sans-serif;
   font-size: 13.5px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.stats-trip-section-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 850;
+  font-family: 'Sora', sans-serif;
+  color: var(--accent, #06b6d4);
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(6, 182, 212, 0.3);
 }
 .stats-trip-grid {
   display: grid;
@@ -933,16 +942,22 @@
 }
 .stats-trip-card-stage {
   position: relative;
-  height: 85px;
+  height: 88px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.45) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.5) 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
+/* Per-activity stage tint — replaces the flat dark strip with a soft
+   activity-colored wash so each card reads at a glance. */
+.stats-trip-stage--hike { background: linear-gradient(150deg, rgba(6, 182, 212, 0.22) 0%, rgba(15, 23, 42, 0.55) 60%, rgba(0, 0, 0, 0.6) 100%); }
+.stats-trip-stage--bike { background: linear-gradient(150deg, rgba(16, 185, 129, 0.22) 0%, rgba(15, 23, 42, 0.55) 60%, rgba(0, 0, 0, 0.6) 100%); }
+.stats-trip-stage--run  { background: linear-gradient(150deg, rgba(245, 158, 11, 0.22) 0%, rgba(15, 23, 42, 0.55) 60%, rgba(0, 0, 0, 0.6) 100%); }
+.stats-trip-stage--ski  { background: linear-gradient(150deg, rgba(167, 139, 250, 0.24) 0%, rgba(15, 23, 42, 0.55) 60%, rgba(0, 0, 0, 0.6) 100%); }
 .stats-trip-card-emoji {
-  font-size: 30px;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+  font-size: 34px;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
   transition: transform 0.25s ease;
 }
 .stats-trip-card:hover .stats-trip-card-emoji {
@@ -991,20 +1006,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 6px;
-  padding: 4px 2px;
-  font-size: 9.5px;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+  padding: 5px 4px;
+  font-size: 10px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
+  white-space: nowrap;
 }
 .stats-trip-card-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 12px;
+  padding: 8px 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   background: rgba(0, 0, 0, 0.15);
   font-size: 10px;
@@ -1015,7 +1031,27 @@
   font-weight: 800;
   display: inline-flex;
   align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 182, 212, 0.1);
+  border: 1px solid rgba(6, 182, 212, 0.25);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.stats-trip-card:hover .stats-trip-card-cta {
+  background: rgba(6, 182, 212, 0.18);
+  border-color: rgba(6, 182, 212, 0.45);
+}
+.stats-trip-card-badges {
+  display: inline-flex;
+  align-items: center;
   gap: 3px;
+  color: var(--warning, #f59e0b);
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.25);
 }
 .stats-table tbody tr.trip-item-clickable {
   cursor: pointer;
@@ -1115,7 +1151,6 @@
 @media (max-width: 560px){
   .stats-hero-v2{ padding: 14px; flex-wrap: wrap; }
   .stats-year-row{ flex-wrap: wrap; }
-  .stats-mini-tiles { grid-template-columns: repeat(2, 1fr); }
 }
 
 /* Motion respect — cover the redo elements too */
