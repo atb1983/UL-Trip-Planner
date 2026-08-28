@@ -118,9 +118,46 @@
 
   function _assetUrl(url) {
     var value = String(url || '').trim();
-    if (!value || /^(?:data:|https?:|blob:)/i.test(value)) return value;
+    if (!value) return value;
+    if (/^(?:data:|blob:)/i.test(value)) return value;
+    if (/^https?:/i.test(value)) {
+      // The random-photo picker fills the URL field with a fully-qualified
+      // URL; normalize same-origin ones back to a root-relative path so
+      // stored avatars stay portable across environments (localhost vs.
+      // deployed origin). External URLs pass through untouched.
+      if (typeof window !== 'undefined' && window.location && window.location.origin) {
+        try {
+          var parsed = new URL(value);
+          if (parsed.origin === window.location.origin) {
+            // pathname is already percent-encoded; do NOT re-encode or
+            // %20 becomes %2520 and the asset no longer resolves.
+            return parsed.pathname + parsed.search;
+          }
+        } catch (_) {}
+      }
+      return value;
+    }
     if (value.charAt(0) !== '/') value = '/' + value;
-    return encodeURI(value);
+    // Percent-encode only what isn't already encoded so _assetUrl is
+    // idempotent: re-rendering a saved avatar (whose path was already
+    // encoded at save time) must not turn %20 into %2520.
+    return value.replace(/%(?![0-9a-fA-F]{2})|[^a-zA-Z0-9\-._~!$&'()*+,;=:@/?%]/g, function (ch) {
+      return ch === '%' ? '%25' : encodeURIComponent(ch);
+    });
+  }
+
+  // Fully-qualify a local asset path so the URL field holds a real,
+  // clickable URL (e.g. after clicking the 🎲 random button). Values are
+  // normalized back to root-relative paths by _assetUrl on save.
+  function _toAbsoluteAssetUrl(path) {
+    var value = String(path || '').trim();
+    if (!value || /^(?:https?:|data:|blob:)/i.test(value)) return value;
+    if (typeof window === 'undefined' || !window.location || !window.location.origin) return value;
+    try {
+      return new URL(value, window.location.origin).href;
+    } catch (_) {
+      return value;
+    }
   }
 
   function _initials(name) {
@@ -132,6 +169,14 @@
 
   function _uid(prefix) {
     return (prefix || 'exp-') + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  }
+
+  // Pet size is stored as an enum value ('small'|'medium'|'large'); display
+  // a localized label while keeping the stored value untouched.
+  function _petSizeLabel(size) {
+    if (size === 'small') return _t('panel.crew.sizeSmall', 'Small');
+    if (size === 'large') return _t('panel.crew.sizeLarge', 'Large');
+    return _t('panel.crew.sizeMedium', 'Medium');
   }
 
   function _getSelfProfile() {
@@ -277,7 +322,7 @@
       try { window.globalRightInspector.close(); } catch (_) {}
     }
     if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('🧭 Opening trip designer with your crew…', 'info');
+      window.globalShowToast(_t('panel.crew.toast.planningTrip', '🧭 Opening trip designer with your crew…'), 'info');
     }
     if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
       window.globalShellMode.set('designing');
@@ -390,23 +435,23 @@
     var isActive = member.isActive !== false;
     var avatarUrl = member.imgUrl || '';
     var avatarStyle = avatarUrl
-      ? 'background-image:url(' + _escAttr(avatarUrl) + ')'
+      ? 'background-image:url("' + _assetUrl(_escAttr(avatarUrl)) + '");background-size:cover;background-position:center'
       : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
     var initials = avatarUrl ? '' : _initials(member.name);
     var idx = _allMembers.indexOf(member);
 
     return '<div class="cv2-card' + (isPet ? ' is-pet' : '') + (isLeader ? ' is-leader' : '') + (isActive ? '' : ' is-inactive') + (isSelf ? ' is-self' : '') + ' cv2-card-delay-' + (idx % 12) + '" data-idx="' + idx + '" data-member-id="' + _escAttr(member.memberId) + '">' +
       (isLeader ? '<div class="cv2-crown" aria-hidden="true">👑</div>' : '') +
-      (isSelf ? '<div class="cv2-self-label" aria-hidden="true">YOU</div>' : '') +
+      (isSelf ? '<div class="cv2-self-label" aria-hidden="true">' + _t('panel.crew.you', 'You').toUpperCase() + '</div>' : '') +
       '<div class="cv2-pos-badge" title="Position #' + (idx + 1) + ' in _allMembers (sortOrder: ' + (member.sortOrder != null ? member.sortOrder : '?') + ')">#' + (idx + 1) + '</div>' +
-      '<div class="cv2-active-ring' + (isActive ? ' on' : '') + '" title="' + (isActive ? 'Active' : 'Away') + '" role="switch" aria-checked="' + isActive + '" data-action="toggle" data-member-id="' + _escAttr(member.memberId) + '" tabindex="0"></div>' +
+      '<div class="cv2-active-ring' + (isActive ? ' on' : '') + '" title="' + (isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away')) + '" role="switch" aria-checked="' + isActive + '" data-action="toggle" data-member-id="' + _escAttr(member.memberId) + '" tabindex="0"></div>' +
       '<div class="cv2-avatar cv2-avatar-' + (isPet ? 'pet' : 'human') + '-grad" style="' + avatarStyle + '" data-action="view-details" data-idx="' + idx + '">' +
         (avatarUrl ? '' : '<span>' + _esc(initials) + '</span>') +
         '<div class="cv2-emoji-badge" aria-hidden="true">' + _esc(member.emoji || (isPet ? '🐕' : '👤')) + '</div>' +
       '</div>' +
       '<div class="cv2-name">' + _esc(member.name) + '</div>' +
       '<div class="cv2-role">' + _esc(isLeader ? _t('panel.crew.tripLeader', 'Trip Leader') : (member.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')))) + '</div>' +
-      (isPet && member.petSize ? '<div class="cv2-pet-size">' + _esc(member.petSize) + '</div>' : '') +
+      (isPet && member.petSize ? '<div class="cv2-pet-size">' + _esc(_petSizeLabel(member.petSize)) + '</div>' : '') +
       '<div class="cv2-weight">' + (member.weight || 75).toFixed(1) + ' kg</div>' +
       // Reorder arrows: show left arrow only if member can move left within their group,
       // show right arrow only if member can move right within their group.
@@ -425,10 +470,10 @@
           canLeft = idx > 0 && !isSelf;
           canRight = idx < lastExpIdx && !isSelf;
         }
-        return (canLeft ? '<div class="cv2-reorder-left"><button class="cv2-arrow" data-action="left" data-idx="' + idx + '" title="Move left">←</button></div>' : '')
-          + (canRight ? '<div class="cv2-reorder"><button class="cv2-arrow" data-action="right" data-idx="' + idx + '" title="Move right">→</button></div>' : '');
+        return (canLeft ? '<div class="cv2-reorder-left"><button class="cv2-arrow" data-action="left" data-idx="' + idx + '" title="' + _t('panel.crew.moveLeft', 'Move left') + '">←</button></div>' : '')
+          + (canRight ? '<div class="cv2-reorder"><button class="cv2-arrow" data-action="right" data-idx="' + idx + '" title="' + _t('panel.crew.moveRight', 'Move right') + '">→</button></div>' : '');
       })() +
-      (isSelf ? '' : '<button class="cv2-delete-btn" data-action="delete" data-idx="' + idx + '" title="Delete">🗑</button>') +
+      (isSelf ? '' : '<button class="cv2-delete-btn" data-action="delete" data-idx="' + idx + '" title="' + _t('panel.crew.delete', 'Remove') + '">🗑</button>') +
       '</div>';
   }
 
@@ -478,7 +523,7 @@
           (isLeader ? '<div class="cv2-cs-crown" aria-hidden="true">👑</div>' : '') +
         '</div>' +
         '<div class="cv2-cs-info">' +
-          '<div class="cv2-cs-name">' + (isSelf ? _esc(m.name) + ' <span class="cv2-cs-you">(You)</span>' : _esc(m.name)) + '</div>' +
+          '<div class="cv2-cs-name">' + (isSelf ? _esc(m.name) + ' <span class="cv2-cs-you">(' + _esc(_t('panel.crew.you', 'You')) + ')</span>' : _esc(m.name)) + '</div>' +
           '<div class="cv2-cs-role-trunc">' + _esc(roleDisplay) + '</div>' +
         '</div>' +
         '<div class="cv2-cs-status">' +
@@ -492,7 +537,7 @@
     // "More" card only if we couldn't show everyone
     var remaining = total - shown;
     if (remaining > 0) {
-      html += '<div class="cv2-cs-card cv2-cs-card--more" data-action="open-full" title="' + remaining + ' more crew members">' +
+      html += '<div class="cv2-cs-card cv2-cs-card--more" data-action="open-full" title="' + _t('panel.crew.moreMembers', '{n} more crew members').replace('{n}', remaining) + '">' +
         '<div class="cv2-cs-more-icon">+' + remaining + '</div>' +
         '<div class="cv2-cs-info"><div class="cv2-cs-role-trunc">' + _t('panel.crew.more', 'More') + '</div></div>' +
         '</div>';
@@ -643,7 +688,7 @@
               '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." class="cv2-popover-input" spellcheck="false">' +
               '<button id="edit-random-img" class="cv2-popover-rand-btn" type="button" title="' + _t('panel.crew.random', 'Random') + '">🎲</button>' +
             '</div>' +
-            '<div class="cv2-popover-hint">Paste an image URL or click 🎲 for a random photo</div>' +
+            '<div class="cv2-popover-hint">' + _t('panel.crew.imageHint', 'Paste an image URL or click 🎲 for a random photo') + '</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -699,7 +744,7 @@
       '<div id="edit-pet-section" class="cv2-edit-pet-section' + (isPet ? '' : ' cv2-hidden') + '">' +
         '<label class="cv2-form-label pp-mb8" >' + _t('panel.crew.size', 'Size') + ': <span id="edit-pet-weight-val" class="cv2-edit-weight-val">' + ((isPet ? m.weight : 25) || 25).toFixed(1) + ' kg</span></label>' +
         '<div class="cv2-pet-chips" id="edit-pet-size">' +
-          PET_SIZES.map(function (s) { return '<button class="cv2-pet-chip' + (m.petSize === s ? ' active' : '') + '" data-size="' + s + '" type="button">' + s + '</button>'; }).join('') +
+          PET_SIZES.map(function (s) { return '<button class="cv2-pet-chip' + (m.petSize === s ? ' active' : '') + '" data-size="' + s + '" type="button">' + _petSizeLabel(s) + '</button>'; }).join('') +
         '</div>' +
         '<input type="range" id="edit-pet-size-slider" min="1" max="100" value="' + ((isPet ? m.weight : 25) || 25) + '" step="0.5" class="cv2-form-slider cv2-form-slider--purple cv2-pet-slider">' +
       '</div>' +
@@ -712,7 +757,7 @@
         '</button>' +
         '<div id="edit-notes-body" class="cv2-edit-collapsible collapsed">' +
           '<div class="cv2-form-field"><label class="cv2-form-label">' + _t('panel.crew.notes', 'Notes') + '</label>' +
-            '<textarea id="edit-notes" rows="2" placeholder="' + 'Dietary needs, gear sharing, favorites...' + '" class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
+            '<textarea id="edit-notes" rows="2" placeholder="' + _t('panel.crew.notesPlaceholder', 'Dietary needs, gear sharing, favorites...') + '" class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
         '</div>' +
       '</div>' +
 
@@ -730,7 +775,6 @@
       '<div class="cv2-form-actions">' +
         '<button id="edit-cancel-btn" class="cv2-form-btn cv2-form-btn--secondary" type="button">' + _t('panel.common.cancel', 'Cancel') + '</button>' +
         '<button id="edit-save-btn" class="cv2-form-btn cv2-form-btn--primary" type="button">' + (isNew ? '＋ ' + _t('panel.crew.add', 'Add') : '✓ ' + _t('panel.common.save', 'Save')) + '</button>' +
-        (!isNew && !_isSelf(m) ? '<button id="edit-delete-btn" class="cv2-form-btn--danger" type="button">🗑 ' + _t('panel.crew.delete', 'Delete') + '</button>' : '') +
       '</div>' +
 
       '</div>';
@@ -739,7 +783,7 @@
 
   function _openEditPanel(member, preferredType, onSaved) {
     if (typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') {
-      if (typeof window !== 'undefined' && window.globalShowToast) window.globalShowToast('Edit panel unavailable.', 'error');
+      if (typeof window !== 'undefined' && window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.editUnavailable', 'Edit panel unavailable.'), 'error');
       return;
     }
     _pendingEditorCallback = (typeof onSaved === 'function') ? onSaved : null;
@@ -757,17 +801,17 @@
       var usedNames = {};
       for (var ni = 0; ni < _allMembers.length; ni++) {
         var nm = _allMembers[ni].name || '';
-        var match = nm.match(/^Member (\d+)$/);
+        var match = nm.match(/^(Member|Miembro) (\d+)$/);
         if (match) usedNames[parseInt(match[1], 10)] = true;
       }
       while (usedNames[memberNum]) memberNum++;
       member = {
         type: isPet ? 'partner' : 'explorer',
         memberId: null,
-        name: 'Member ' + memberNum,
+        name: _t('panel.crew.defaultName', 'Member {n}').replace('{n}', memberNum),
         role: rolePresets[Math.floor(Math.random() * rolePresets.length)].name,
         emoji: EMOJI_OPTIONS[Math.floor(Math.random() * EMOJI_OPTIONS.length)],
-        imgUrl: images[Math.floor(Math.random() * images.length)],
+        imgUrl: _toAbsoluteAssetUrl(images[Math.floor(Math.random() * images.length)]),
         weight: isPet ? 25 : 75,
         petSize: 'medium',
         notes: '',
@@ -777,7 +821,7 @@
     var html = _buildEditForm(member);
 
     window.globalRightInspector.openSubPanel('crew-edit', {
-      title: isNew ? 'Add Member' : ('Edit ' + (member.name || 'Member')),
+      title: isNew ? _t('panel.crew.addMember', 'Add Member') : _t('panel.crew.editMemberTitle', 'Edit {name}').replace('{name}', member.name || _t('panel.crew.member', 'Member')),
       icon: '✏️',
       props: { html: html, member: member }
     });
@@ -848,7 +892,7 @@
       // ═══ Pet size section (if partner) ══════════════════════════
       (isPet && member.petSize ? '<div class="cv2-detail-section">' +
         '<div class="cv2-detail-section-label">' + _t('panel.crew.size', 'Size') + '</div>' +
-        '<div class="cv2-detail-section-value purple">' + _esc(member.petSize.charAt(0).toUpperCase() + member.petSize.slice(1)) + '</div>' +
+        '<div class="cv2-detail-section-value purple">' + _esc(_petSizeLabel(member.petSize)) + '</div>' +
       '</div>' : '') +
 
       // ═══ Notes section ══════════════════════════════════════════
@@ -871,7 +915,7 @@
       '</div>';  // end root
 
     window.globalRightInspector.openSubPanel('crew-detail', {
-      title: member.name || 'Member',
+      title: member.name || _t('panel.crew.member', 'Member'),
       icon: member.emoji || (isPet ? '🐕' : '👤'),
       props: { html: html }
     });
@@ -889,7 +933,7 @@
       var delBtn = document.getElementById('detail-delete-btn');
       if (delBtn) {
         delBtn.addEventListener('click', function () {
-          var memberName = member.name || 'this member';
+          var memberName = member.name || _t('panel.crew.thisMember', 'this member');
           if (typeof window.globalShowDeleteConfirmModal === 'function') {
             window.globalShowDeleteConfirmModal({
               title: _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + memberName + '?',
@@ -907,15 +951,9 @@
                 }
               }
             });
-          } else {
-            // Fallback: direct delete if modal helper not available
-            var idx = _allMembers.indexOf(member);
-            if (idx >= 0) {
-              _deleteMember(idx);
-              if (window.globalRightInspector && window.globalRightInspector.close) {
-                setTimeout(function () { try { window.globalRightInspector.close(); } catch (_) {} }, 100);
-              }
-            }
+          } else if (window.globalShowToast) {
+            // Fail closed: never delete without a confirmation dialog.
+            window.globalShowToast(_t('panel.crew.toast.deleteUnavailable', 'Delete confirmation unavailable.'), 'error');
           }
         });
       }
@@ -959,7 +997,7 @@
         var currentRole = (document.getElementById('edit-role') || {}).value || '';
         var targetIsPet = currentType === 'partner';
         var targetImages = targetIsPet ? RANDOM_DOGS : RANDOM_IMAGES;
-        var currentImg = targetImages[Math.floor(Math.random() * targetImages.length)];
+        var currentImg = _toAbsoluteAssetUrl(targetImages[Math.floor(Math.random() * targetImages.length)]);
         // Weight comes from the ACTIVE control for the TARGET type: the
         // pet size slider when switching to a pet, the body-weight slider
         // when switching to a human (each clamped to its range). When the
@@ -1220,7 +1258,7 @@
     if (randomBtn && urlInput) {
       randomBtn.addEventListener('click', function () {
         var arr = currentType === 'partner' ? RANDOM_DOGS : RANDOM_IMAGES;
-        urlInput.value = arr[Math.floor(Math.random() * arr.length)];
+        urlInput.value = _toAbsoluteAssetUrl(arr[Math.floor(Math.random() * arr.length)]);
         _updatePreview();
       });
     }
@@ -1237,7 +1275,7 @@
         // Respect the "at least one active" guard
         var currentlyActive = activeToggle.getAttribute('aria-checked') === 'true';
         if (currentlyActive && _activeCount() <= 1) {
-          if (window.globalShowToast) window.globalShowToast('At least one crew member must remain active.', 'warning');
+          if (window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.needActive', 'At least one crew member must remain active.'), 'warning');
           return;
         }
         // Toggle the visual and aria state
@@ -1292,13 +1330,18 @@
       }
     }
 
-    // Cancel — discard form changes. When editing from Crew Details, return
-    // to that detail view; when adding, close the editor as usual.
+    // Cancel — discard form changes and dismiss the edit overlay. When
+    // editing from Crew Details the overlay beneath is the detail view
+    // (re-opening 'crew-detail' here would be a no-op — openSubPanel is
+    // idempotent per panelId — so closeSubPanel dismisses the edit overlay
+    // instead); when adding, it reveals the crew panel. Either way the full
+    // panel stays open. Fall back to closing the inspector if the overlay
+    // API is unavailable.
     var cancelBtn = document.getElementById('edit-cancel-btn');
     if (cancelBtn) {
       cancelBtn.addEventListener('click', function () {
-        if (returnToDetail && member) {
-          _showMemberDetails(member);
+        if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+          window.globalRightInspector.closeSubPanel();
         } else if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
           window.globalRightInspector.close();
         }
@@ -1317,7 +1360,7 @@
         var selEmoji = document.querySelector('.cv2-emoji-sel');
         var name = nameEl ? nameEl.value.trim() : '';
         if (!name) {
-          if (window.globalShowToast) window.globalShowToast('Name is required.', 'error');
+          if (window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.nameRequired', 'Name is required.'), 'error');
           return;
         }
 
@@ -1355,7 +1398,7 @@
 
         _persistMember(saved, function () {
           _saveLocal(_explorers(), _partners());
-          if (window.globalShowToast) window.globalShowToast(isNew ? 'Member added.' : 'Member updated.');
+          if (window.globalShowToast) window.globalShowToast(isNew ? _t('panel.crew.toast.memberAdded', 'Member added.') : _t('panel.crew.toast.memberUpdated', 'Member updated.'));
           // Sync the topbar + canonical profile store when the self member is
           // edited, so the crew leader and the user profile stay in sync in
           // BOTH directions. (Profile → crew is handled on every load via
@@ -1399,47 +1442,24 @@
           }
           // Close the edit subpanel after save/add and show a brief toast
           if (window.globalShowToast) {
-            window.globalShowToast(isNew ? '＋ ' + (saved.name || 'Member') + ' added to crew!' : '✓ Member updated.', 'success');
+            window.globalShowToast(isNew
+              ? _t('panel.crew.toast.addedToCrew', '＋ {name} added to crew!').replace('{name}', saved.name || _t('panel.crew.member', 'Member'))
+              : '✓ ' + _t('panel.crew.toast.memberUpdated', 'Member updated.'), 'success');
           }
-          if (window.globalRightInspector && window.globalRightInspector.close) {
-            setTimeout(function () { try { window.globalRightInspector.close(); } catch (_) {} }, 200);
+          // Dismiss the edit overlay instead of closing the whole inspector
+          // (same fix as Cancel): the crew full panel stays open. When
+          // editing from Crew Details, also dismiss the now-stale detail
+          // overlay and re-open it with the saved member.
+          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+            window.globalRightInspector.closeSubPanel();
+            if (returnToDetail) {
+              window.globalRightInspector.closeSubPanel();
+              _showMemberDetails(saved);
+            }
+          } else if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+            window.globalRightInspector.close();
           }
         });
-      });
-    }
-
-    // Delete
-    var delBtn = document.getElementById('edit-delete-btn');
-    if (delBtn) {
-      delBtn.addEventListener('click', function () {
-        if (!member) return;
-        var memberName = member.name || 'this member';
-        if (typeof window.globalShowDeleteConfirmModal === 'function') {
-          window.globalShowDeleteConfirmModal({
-            title: _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + memberName + '?',
-            message: _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', memberName) + ' ' + _t('panel.crew.confirmRemoveMsgDetail', 'Their stats and gear assignments will be lost.'),
-            confirmText: '🗑 ' + _t('panel.crew.confirmRemove', 'Remove'),
-            cancelText: _t('panel.crew.confirmCancel', 'Keep'),
-            onConfirm: function () {
-              _allMembers = _allMembers.filter(function (m) { return m.memberId !== member.memberId; });
-              _deleteServerMember(member.memberId, function () {
-                _saveLocal(_explorers(), _partners());
-                if (window.globalShowToast) window.globalShowToast('Member removed.');
-                _softRefresh();
-                if (window.globalRightInspector && window.globalRightInspector.close) window.globalRightInspector.close();
-              });
-            }
-          });
-        } else {
-          // Fallback: direct delete if modal helper not available
-          _allMembers = _allMembers.filter(function (m) { return m.memberId !== member.memberId; });
-          _deleteServerMember(member.memberId, function () {
-            _saveLocal(_explorers(), _partners());
-            if (window.globalShowToast) window.globalShowToast('Member removed.');
-            _softRefresh();
-            if (window.globalRightInspector && window.globalRightInspector.close) window.globalRightInspector.close();
-          });
-        }
       });
     }
   }
@@ -1491,7 +1511,7 @@
       if (ring) {
         ring.classList.toggle('on', isActive);
         ring.setAttribute('aria-checked', isActive);
-        ring.setAttribute('title', isActive ? 'Active' : 'Away');
+        ring.setAttribute('title', isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away'));
       }
     }
 
@@ -1552,7 +1572,7 @@
     // Brief success toast so user knows the toggle worked
     if (typeof window !== 'undefined' && window.globalShowToast) {
       var status = isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away');
-      window.globalShowToast(member.name + ' is now ' + status, 'success');
+      window.globalShowToast(_t('panel.crew.toast.nowStatus', '{name} is now {status}').replace('{name}', member.name).replace('{status}', status), 'success');
     }
   }
 
@@ -1596,7 +1616,7 @@
         // Don't allow deactivating the last active member — at least one
         // crew member must always be active (e.g. the user themselves).
         if (_allMembers[i].isActive !== false && _activeCount() <= 1) {
-          if (window.globalShowToast) window.globalShowToast('At least one crew member must remain active.', 'warning');
+          if (window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.needActive', 'At least one crew member must remain active.'), 'warning');
           return;
         }
         _allMembers[i].isActive = !_allMembers[i].isActive;
@@ -1615,7 +1635,7 @@
     var member = _allMembers[idx];
     // Prevent deleting the default user ("You")
     if (_isSelf(member)) {
-      if (window.globalShowToast) window.globalShowToast('You cannot remove yourself from the crew.', 'error');
+      if (window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.cannotRemoveSelf', 'You cannot remove yourself from the crew.'), 'error');
       return;
     }
     _allMembers.splice(idx, 1);
@@ -1623,7 +1643,7 @@
     _deleteServerMember(member.memberId, function () {
       _saveLocal(_explorers(), _partners());
       _softRefresh();
-      if (window.globalShowToast) window.globalShowToast('Member removed.');
+      if (window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.memberRemoved', 'Member removed.'));
     });
   }
 
@@ -1651,6 +1671,18 @@
       openFullCards[ofc].addEventListener('click', function () {
         var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
         if (wrapper) wrapper.classList.add('fullscreen');
+      });
+    }
+
+    // Keyboard: the active-ring is a custom switch (role="switch",
+    // tabindex="0") — Enter/Space must toggle it like a native control.
+    var activeRings = slotEl.querySelectorAll('.cv2-active-ring');
+    for (var ar = 0; ar < activeRings.length; ar++) {
+      activeRings[ar].addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        var ringMemberId = this.getAttribute('data-member-id');
+        if (ringMemberId) _toggleActive(ringMemberId);
       });
     }
 
@@ -1714,7 +1746,7 @@
           var delIdx = parseInt(idxAttr, 10);
           if (isNaN(delIdx) || delIdx < 0 || delIdx >= _allMembers.length) break;
           var delMember = _allMembers[delIdx];
-          var delName = delMember ? (delMember.name || 'this member') : 'this member';
+          var delName = delMember ? (delMember.name || _t('panel.crew.thisMember', 'this member')) : _t('panel.crew.thisMember', 'this member');
           if (typeof window.globalShowDeleteConfirmModal === 'function') {
             window.globalShowDeleteConfirmModal({
               title: _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + delName + '?',
@@ -1723,8 +1755,9 @@
               cancelText: _t('panel.crew.confirmCancel', 'Keep'),
               onConfirm: function () { _deleteMember(delIdx); }
             });
-          } else {
-            _deleteMember(delIdx);
+          } else if (window.globalShowToast) {
+            // Fail closed: never delete without a confirmation dialog.
+            window.globalShowToast(_t('panel.crew.toast.deleteUnavailable', 'Delete confirmation unavailable.'), 'error');
           }
           break;
       }

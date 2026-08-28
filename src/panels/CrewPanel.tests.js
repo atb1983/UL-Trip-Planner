@@ -82,6 +82,39 @@ function _savedMemberId(editMemberId, currentType) {
   return editMemberId || ((currentType === 'partner' ? 'prt-' : 'exp-') + 'generated');
 }
 
+// Mirrors CrewPanel._assetUrl: same-origin absolute URLs normalize back to
+// root-relative paths (portable storage), external URLs pass through, and
+// encoding is idempotent (existing %XX sequences are never re-encoded).
+function _assetUrlMirror(url, origin) {
+  var value = String(url || '').trim();
+  if (!value) return value;
+  if (/^(?:data:|blob:)/i.test(value)) return value;
+  if (/^https?:/i.test(value)) {
+    try {
+      var parsed = new URL(value);
+      // pathname is already percent-encoded; do not re-encode.
+      if (parsed.origin === origin) return parsed.pathname + parsed.search;
+    } catch (_) {}
+    return value;
+  }
+  if (value.charAt(0) !== '/') value = '/' + value;
+  return value.replace(/%(?![0-9a-fA-F]{2})|[^a-zA-Z0-9\-._~!$&'()*+,;=:@/?%]/g, function (ch) {
+    return ch === '%' ? '%25' : encodeURIComponent(ch);
+  });
+}
+
+// Mirrors CrewPanel._toAbsoluteAssetUrl: local paths become fully-qualified
+// URLs; external URLs pass through untouched.
+function _toAbsoluteAssetUrlMirror(path, origin) {
+  var value = String(path || '').trim();
+  if (!value || /^(?:https?:|data:|blob:)/i.test(value)) return value;
+  try {
+    return new URL(value, origin).href;
+  } catch (_) {
+    return value;
+  }
+}
+
 (async function () {
   const tester = new SimpleTester();
 
@@ -113,6 +146,27 @@ function _savedMemberId(editMemberId, currentType) {
     t.assert(_applyMove(members, 2, -1)[2].memberId === 'p1', 'partner cannot cross explorer boundary');
   });
 
+  await tester.group('avatar asset URL normalization', (t) => {
+    const origin = 'https://app.tripdialed.test';
+    const abs = origin + '/assets/svg/adventure%20crew/robot/adventure%20crew%20-%20robot%2010.svg';
+    t.assert(_assetUrlMirror(abs, origin) === '/assets/svg/adventure%20crew/robot/adventure%20crew%20-%20robot%2010.svg',
+      'same-origin absolute URLs normalize back to root-relative paths');
+    t.assert(_assetUrlMirror('https://external.example/img.png', origin) === 'https://external.example/img.png',
+      'external absolute URLs are preserved');
+    t.assert(_assetUrlMirror('data:image/svg+xml;base64,xxx', origin) === 'data:image/svg+xml;base64,xxx',
+      'data: URLs are preserved');
+    t.assert(_assetUrlMirror('assets/svg/a b.svg', origin) === '/assets/svg/a%20b.svg',
+      'relative paths get a leading slash and URL encoding');
+    t.assert(_assetUrlMirror('/assets/svg/adventure%20crew/robot/a.svg', origin) === '/assets/svg/adventure%20crew/robot/a.svg',
+      'already-encoded paths are left untouched (idempotent — %20 never becomes %2520)');
+    t.assert(_assetUrlMirror(_assetUrlMirror('/assets/svg/adventure crew/a b.svg', origin), origin) === '/assets/svg/adventure%20crew/a%20b.svg',
+      'applying _assetUrl twice yields the same result as once');
+    t.assert(_toAbsoluteAssetUrlMirror('/assets/svg/a b.svg', origin) === origin + '/assets/svg/a%20b.svg',
+      'local paths become fully-qualified URLs for the URL field');
+    t.assert(_toAbsoluteAssetUrlMirror('https://external.example/img.png', origin) === 'https://external.example/img.png',
+      'external URLs stay external when randomizing');
+  });
+
   await tester.group('condensed strip ordering', (t) => {
     const members = [
       { memberId: 'p1', type: 'partner', sortOrder: 0 },
@@ -131,9 +185,35 @@ function _savedMemberId(editMemberId, currentType) {
     'crew details expose a confirmation-gated delete action');
   tester.assert(source.includes('id="edit-cancel-btn"') && source.includes('Cancel — discard form changes'),
     'member editor exposes a cancel action that does not save');
+  tester.assert(source.includes("cancelBtn.addEventListener('click', function () {") &&
+    source.includes('window.globalRightInspector.closeSubPanel()'),
+    'edit cancel dismisses the edit overlay (reveals detail/panel) instead of closing the inspector');
+  tester.assert(source.includes("ring.setAttribute('title', isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away'))"),
+    'the active-ring title is localized on runtime toggle (no hardcoded Active/Away)');
+  tester.assert(source.includes("var activeRings = slotEl.querySelectorAll('.cv2-active-ring');") &&
+    source.includes("if (e.key !== 'Enter' && e.key !== ' ') return;"),
+    'the active-ring switch is keyboard-operable (Enter/Space toggles)');
+  tester.assert(source.includes('Dismiss the edit overlay instead of closing the whole inspector') &&
+    source.includes('window.globalRightInspector.closeSubPanel();\n            if (returnToDetail)'),
+    'save dismisses the edit overlay (keeps the crew full panel open, refreshes detail)');
+  tester.assert(source.includes('Fail closed: never delete without a confirmation dialog.') &&
+    source.includes("_t('panel.crew.toast.deleteUnavailable', 'Delete confirmation unavailable.')"),
+    'crew delete always requires a confirmation dialog (no silent fallback)');
   tester.assert(source.includes('var targetImages = targetIsPet ? RANDOM_DOGS : RANDOM_IMAGES;') &&
     source.includes("var currentEmoji = targetIsPet ? '🐕' : '👤';"),
     'switching member type resets the avatar source and emoji to that type');
+  tester.assert(source.includes("var images = isPet ? RANDOM_DOGS : RANDOM_IMAGES;") &&
+    source.includes("imgUrl: _toAbsoluteAssetUrl(images[Math.floor(Math.random() * images.length)]),"),
+    'new members always pre-fill a random avatar image (human → RANDOM_IMAGES, pet → RANDOM_DOGS)');
+  tester.assert(source.includes("var avatarStyle = avatarUrl\n      ? 'background-image:url(\"' + _assetUrl(_escAttr(avatarUrl)) + '\");background-size:cover;background-position:center;'") ||
+    /background-image:url\(\"' \+ _assetUrl\(_escAttr\(avatarUrl\)\)/.test(source),
+    'the pre-filled random image renders in the avatar preview via _assetUrl');
+  tester.assert(source.includes('function _toAbsoluteAssetUrl') && source.includes('new URL(value, window.location.origin).href'),
+    'the random-photo picker fills the field with a fully-qualified URL');
+  tester.assert(source.includes('urlInput.value = _toAbsoluteAssetUrl(arr[Math.floor(Math.random() * arr.length)]);'),
+    'the random button inserts an absolute asset URL');
+  tester.assert(source.includes('parsed.origin === window.location.origin'),
+    'same-origin URLs normalize back to root-relative paths on save');
 
   process.exitCode = tester.report() ? 0 : 1;
 })();

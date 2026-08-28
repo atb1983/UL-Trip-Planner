@@ -35,12 +35,17 @@ function createCrewHandler({ getDb, now = () => new Date() }) {
       emoji: doc.emoji || '',
       icon: doc.icon || '',
       species: doc.species || '',
-      imageUrl: doc.imageUrl || '',
+      // imgUrl is the client-facing avatar field (CrewPanel saves/reads it);
+      // imageUrl is the gear-items naming used by legacy consumers. Both are
+      // populated from whichever field is stored so an avatar survives reload.
+      imageUrl: doc.imageUrl || doc.imgUrl || '',
+      imgUrl: doc.imgUrl || doc.imageUrl || '',
       weight: doc.weight != null ? doc.weight : '',
       isActive: doc.isActive != null ? Boolean(doc.isActive) : true,
       isLead: doc.isLead != null ? Boolean(doc.isLead) : false,
       sortOrder: doc.sortOrder != null ? doc.sortOrder : 0,
       notes: doc.notes || '',
+      petSize: doc.petSize || '',
     };
   }
 

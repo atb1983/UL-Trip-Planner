@@ -87,6 +87,19 @@ async function run() {
   assert.equal(members.every((member) => member.createdAt === undefined && member.updatedAt === undefined), true, 'DTO never leaks timestamps');
   assert.equal(members.every((member) => member._id === undefined && typeof member.id === 'string'), true, 'DTO exposes string id, never raw _id');
 
+  // Avatar round-trip: CrewPanel saves/reads imgUrl; the DTO must preserve it
+  // (and mirror it into the legacy imageUrl field) so avatars survive reload.
+  await handler.execute('saveCrewMember', [{
+    memberId: 'img-1', name: 'Pup', type: 'partner', sortOrder: 9,
+    imgUrl: '/assets/svg/adventure%20crew/pet/adventure%20crew%20-%20full%20pet.svg',
+    petSize: 'large',
+  }], 'user-a');
+  const withImg = await handler.execute('getCrewMembers', [], 'user-a');
+  const pup = withImg.find((member) => member.memberId === 'img-1');
+  assert.equal(pup.imgUrl, '/assets/svg/adventure%20crew/pet/adventure%20crew%20-%20full%20pet.svg', 'DTO preserves imgUrl across save → get');
+  assert.equal(pup.imageUrl, pup.imgUrl, 'DTO mirrors imgUrl into the legacy imageUrl field');
+  assert.equal(pup.petSize, 'large', 'DTO preserves petSize across save → get');
+
   const reordered = await handler.execute('reorderCrewMembers', [['explorer-1', 'explorer-2']], 'user-a');
   assert.deepEqual(reordered, { success: true, persisted: true, count: 2 });
   assert.equal(docs.get('user-a:explorer-1').sortOrder, 0);
