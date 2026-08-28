@@ -74,21 +74,20 @@ var _setlocStop = null;
 
 /** Range options for the celestial events timeline. */
 var _CEL_OPTIONAL_CATEGORIES_KEY = 'cel_optional_categories';
-var _CEL_DEFAULT_OPTIONAL_CATEGORIES = { 'milky-way': true, conjunction: true, aurora: false, satellite: false, comet: false };
+var _CEL_DEFAULT_OPTIONAL_CATEGORIES = { 'milky-way': true, aurora: false, satellite: false, comet: false };
 function _getCelOptionalCategories() {
   var value = _tdsGet(_CEL_OPTIONAL_CATEGORIES_KEY, _CEL_DEFAULT_OPTIONAL_CATEGORIES);
   return value && typeof value === 'object' ? value : _CEL_DEFAULT_OPTIONAL_CATEGORIES;
 }
 function _setCelOptionalCategories(value) { _tdsSet(_CEL_OPTIONAL_CATEGORIES_KEY, value); }
 function _isCelCategoryEnabled(type) {
-  if (type === 'milky-way' || type === 'conjunction') return _getCelOptionalCategories()[type] !== false;
+  if (type === 'milky-way') return _getCelOptionalCategories()['milky-way'] !== false;
   return true;
 }
 function _celOptionalCategoryButtons(S) {
   var prefs = _getCelOptionalCategories();
   var options = [
-    ['milky-way', '🌌 ' + S.t('panel.celestial.milkyWay', 'Milky Way')],
-    ['conjunction', '🌙 ' + S.t('panel.celestial.conjunctions', 'Conjunctions')]
+    ['milky-way', '🌌 ' + S.t('panel.celestial.milkyWay', 'Milky Way')]
   ];
   return options.map(function (item) {
     var enabled = prefs[item[0]] !== false;
@@ -184,7 +183,7 @@ function _celIcon(type, event) {
   }
   if (type === 'milky-way') return '🌌';
   if (type === 'constellation') return '✨';
-  if (type === 'planet') return event && event.icon ? event.icon : (/conjunction|conjunción/.test(text) ? '🪐' : '🔭');
+  if (type === 'planet') return event && event.icon ? event.icon : '🔭';
   return '🌟';
 }
 
@@ -210,6 +209,24 @@ function _celDate(raw) {
 
 var _CEL_MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
+/** Current UI locale ('en' | 'es') — mirrors tdGetLocale() in index-shell.html. */
+function _celLocale() {
+  try {
+    var saved = window.localStorage.getItem('td_locale');
+    if (saved === 'es' || saved === 'en') return saved;
+  } catch (_) {}
+  return 'en';
+}
+
+/** Localized uppercase short month name ("AGO" es / "AUG" en), via Intl. */
+function _celMonthShort(d) {
+  try {
+    return new Intl.DateTimeFormat(_celLocale(), { month: 'short' }).format(d).toUpperCase();
+  } catch (_) {
+    return _CEL_MONTHS[d.getMonth()];
+  }
+}
+
 /** Format a Date as a 24-hour local clock string ("20:42"). */
 function _celTimeLabel(d) {
   if (!d) return '';
@@ -227,7 +244,7 @@ function _celTimeLabel(d) {
  */
 function _celDateLabel(d) {
   if (!d) return '';
-  var base = _CEL_MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  var base = _celMonthShort(d) + ' ' + d.getDate() + ', ' + d.getFullYear();
   if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) {
     return base;
   }
@@ -242,7 +259,10 @@ function _celDateLabel(d) {
 function _celSpotlightDateLabel(d) {
   if (!d) return '';
   var isMidnight = d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0;
-  return _celDateLabel(d) + (isMidnight ? ' · All day' : '');
+  if (!isMidnight) return _celDateLabel(d);
+  var SP = (typeof window !== 'undefined' && window._sharedPanel) ? window._sharedPanel : null;
+  var allDay = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.allDay', 'All day') : 'All day';
+  return _celDateLabel(d) + ' · ' + allDay;
 }
 
 /** True when the event date falls on today's calendar day (urgent treatment). */
@@ -312,7 +332,7 @@ function _celestialPanelReadEvents() {
       events.push({
         name: ev.name || ev.title || 'Celestial Event',
         type: ev.type || ev.category || 'meteor',
-        subtype: ev.subtype || (String(ev.name || '').toLowerCase().indexOf('conjunction') >= 0 ? 'conjunction' : undefined),
+        subtype: ev.subtype,
         zhr: (typeof ev.zhr === 'number') ? ev.zhr : (ev.type === 'meteor' ? 60 : null),
         date: d,
       });
@@ -325,6 +345,14 @@ function _celestialPanelReadEvents() {
     });
 
     events = events.filter(function (ev) { return _isCelCategoryEnabled(ev.type); });
+
+    // Drop planet-planet conjunction entries (the server computes these as
+    // type=planet with a "Conjunction: A & B" name); there are typically
+    // none in the short lookahead, and when there are, this panel does not
+    // surface them (user request — remove conjunctions).
+    events = events.filter(function (ev) {
+      return !(String(ev.name || '').toLowerCase().indexOf('conjunction') >= 0);
+    });
 
     // Apply user-configured range filter (default 180 days = ~6 months)
     var rangeCutoff = now + _getCelRange() * 86400000;
@@ -367,7 +395,6 @@ function _celestialPanelReadSunTimes() {
 /** Human-readable one-line description for an event (best-effort from fields). */
 function _celDesc(ev) {
   if (ev.type === 'constellation') return 'Constellation · visible from this location';
-  if (ev.type === 'planet' && ev.subtype === 'conjunction') return 'Moon–planet conjunction';
   if (ev.type === 'milky-way') return 'Milky Way core · dark-sky target';
   if (ev.type === 'planet') return 'Planet · altitude ' + (ev.altitude || '—') + '°';
   if (ev.type === 'meteor') {
@@ -384,7 +411,6 @@ function _celDesc(ev) {
 function _celDescTranslated(S, ev) {
   if (!S || typeof S.t !== 'function') return _celDesc(ev);
   if (ev.type === 'constellation') return S.t('panel.celestial.eventConstellation', 'Constellation · visible from this location');
-  if (ev.type === 'planet' && ev.subtype === 'conjunction') return S.t('panel.celestial.eventConjunction', 'Moon–planet conjunction');
   if (ev.type === 'milky-way') return S.t('panel.celestial.eventMilkyWay', 'Milky Way core · dark-sky target');
   if (ev.type === 'planet') return S.t('panel.celestial.eventPlanetVisible', 'Planet · altitude {n}°').replace('{n}', ev.altitude || '—');
   if (ev.type === 'meteor') {
@@ -609,7 +635,7 @@ function _groupAndSortEvents(events) {
     if (!grouped[type]) grouped[type] = [];
     grouped[type].push(events[i]);
   }
-  var typeOrder = ['meteor','moon','eclipse','neo','planet','constellation','milky-way','conjunction'];
+  var typeOrder = ['meteor','moon','eclipse','neo','planet','constellation','milky-way'];
   var result = [];
   for (var t = 0; t < typeOrder.length; t++) {
     if (grouped[typeOrder[t]] && grouped[typeOrder[t]].length > 0) {
@@ -878,10 +904,9 @@ function _celestialPanelBuildBodyHtml(props) {
   var missionCtx = _resolveMissionContext();
   var constells = _celestialVisibleConstellations(missionCtx.lat, new Date(), missionCtx.lon, missionCtx.elevation);
   var visiblePlanets = _celestialVisiblePlanets(missionCtx.lat, missionCtx.lon, new Date(), missionCtx.elevation);
-  var optionalEvents = events.filter(function (event) {
-    return event.type === 'milky-way' || event.subtype === 'conjunction' || String(event.name || '').toLowerCase().indexOf('conjunction') >= 0;
-  });
-  optionalEvents.forEach(function (event) { event.type = 'conjunction'; });
+  // Conjunction events (server/engine-computed planet-planet zero crossings)
+  // are intentionally not surfaced in this panel; they rarely fall in the
+  // short lookahead and just showed a misleading 0-count chip.
   constells.forEach(function (con) {
     events.push({
       name: con.name,
@@ -898,8 +923,6 @@ function _celestialPanelBuildBodyHtml(props) {
   var hasEvents = events.length > 0;
 
   // Promote optional astronomy events into the same collection used by all views.
-  // Conjunctions may arrive as type=planet from the server, so normalize their
-  // category for filtering while retaining the original event metadata.
   if (_getCelOptionalCategories()['milky-way'] !== false && !events.some(function (event) { return event.type === 'milky-way'; })) {
     events.push({ name: 'Milky Way Core', type: 'milky-way', quality: 'dark-sky', date: null });
   }
@@ -917,7 +940,7 @@ function _celestialPanelBuildBodyHtml(props) {
       date: null
     });
   });
-  var meteorCount = 0, eclipseCount = 0, moonCount = 0, constellationCount = 0, planetCount = 0, milkyWayCount = 0, conjunctionCount = 0;
+  var meteorCount = 0, eclipseCount = 0, moonCount = 0, constellationCount = 0, planetCount = 0, milkyWayCount = 0;
   for (var m = 0; m < events.length; m++) {
     if (events[m].type === 'meteor') meteorCount++;
     else if (events[m].type === 'eclipse') eclipseCount++;
@@ -925,7 +948,6 @@ function _celestialPanelBuildBodyHtml(props) {
     else if (events[m].type === 'constellation') constellationCount++;
     else if (events[m].type === 'planet') planetCount++;
     else if (events[m].type === 'milky-way') milkyWayCount++;
-    else if (events[m].type === 'conjunction') conjunctionCount++;
   }
   var daysToNext = '—';
   for (var n = 0; n < events.length; n++) {
@@ -1012,16 +1034,6 @@ function _celestialPanelBuildBodyHtml(props) {
       { value: nextEvCount || '—', label: S.t('panel.celestial.nextMainEvent', 'Next main event'), icon: '⭐' },
       { value: meteorCount, label: S.t('panel.celestial.showers', 'Showers'), icon: '🌠', warning: true, filter: 'meteor' }
     ],
-    nextEvent: nextEv ? {
-      icon: _celIcon(nextEv.type, nextEv),
-      label: S.t('panel.celestial.nextUp', 'Next Up'),
-      name: nextEv.name,
-      type: nextEvMode,
-      dateMs: nextEv.date ? nextEv.date.getTime() : '',
-      dateText: nextEv.date ? _celSpotlightDateLabel(nextEv.date) : '',
-      countdownId: 'cel-hero-countdown',
-      countdownText: nextEvCount
-    } : null,
     // Base-location home pill — renders INSIDE the hero (left of the ⋯
     // button, vertically centered) via buildHeroBanner's sidePill, so it
     // stays anchored to the hero rather than dropping below it. Clicking it
@@ -1090,12 +1102,26 @@ function _celestialPanelBuildBodyHtml(props) {
     html += '</div>';
   }
 
-  html += '<section class="cel-solar-context" aria-labelledby="cel-solar-context-title">'
-    + '<div class="cel-solar-context-summary">'
-    + '<span class="cel-solar-context-icon" aria-hidden="true">☀️</span>'
-    + '<span id="cel-solar-context-title"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b> · ' + S.t('panel.celestial.planetsVisible', '{n} planets currently well placed').replace('{n}', visiblePlanets.length) + '</span>'
-    + '<button type="button" class="cel-solar-context-toggle" id="cel-solar-context-toggle" aria-expanded="false" aria-label="' + _escCele(S.t('panel.celestial.showDetails', 'Show details')) + '">' + S.t('panel.celestial.showDetails', 'Show details') + '</button>'
-    + '</div></section>';
+  // Current & Next events card — the "Tonight" planets summary (current)
+  // sits above the moved next-event spotlight (next), so both are one
+  // coherent component below the sky bar instead of splitting across the
+  // hero and this bar.
+  html += '<section class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">'
+    + '<div class="cel-solar-context-current">'
+    +   '<span class="cel-solar-context-icon" aria-hidden="true">☀️</span>'
+    +   '<span class="cel-solar-context-summary"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b> · ' + S.t('panel.celestial.planetsVisible', '{n} planets currently well placed').replace('{n}', visiblePlanets.length) + '</span>'
+    +   '<button type="button" class="cel-solar-context-toggle" id="cel-solar-context-toggle" aria-expanded="false" aria-label="' + _escCele(S.t('panel.celestial.showDetails', 'Show details')) + '">' + S.t('panel.celestial.showDetails', 'Show details') + '</button>'
+    + '</div>'
+    + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
+        + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celIcon(nextEv.type, nextEv) + '</span>'
+        + '<span class="cel-hero-spot-body">'
+        +   '<span class="cel-hero-spot-label">' + S.t('panel.celestial.nextUp', 'Next Up') + '</span>'
+        +   '<span class="cel-hero-spot-name">' + _escCele(nextEv.name) + '</span>'
+        +   (nextEv.date ? '<span class="cel-hero-spot-meta">📅 ' + _escCele(_celSpotlightDateLabel(nextEv.date)) + '</span>' : '')
+        + '</span>'
+        + '<span class="cel-hero-spot-count" id="cel-hero-countdown" data-ts="' + (nextEv.date ? nextEv.date.getTime() : '') + '">' + _escCele(nextEvCount) + '</span>'
+        + '</div>' : '')
+    + '</section>';
 
   // Category Filter Chips
    html += '<div class="cel-filters">'
@@ -1106,7 +1132,6 @@ function _celestialPanelBuildBodyHtml(props) {
     + '<button class="chip cel-filter-chip" data-cat="constellation">✨ ' + S.t('panel.celestial.constellations', 'Constellations') + ' (' + constellationCount + ')</button>'
     + '<button class="chip cel-filter-chip" data-cat="planet">🪐 ' + S.t('panel.celestial.planets', 'Planets') + ' (' + planetCount + ')</button>'
     + '<button class="chip cel-filter-chip" data-cat="milky-way">🌌 ' + S.t('panel.celestial.milkyWay', 'Milky Way') + ' (' + milkyWayCount + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="conjunction">🌙 ' + S.t('panel.celestial.conjunctions', 'Conjunctions') + ' (' + conjunctionCount + ')</button>'
     + '</div>';
 
   // ── 3D Flow Cards View Container (Canonical 3D Flow) ──
@@ -1196,7 +1221,7 @@ function _celestialPanelBuildBodyHtml(props) {
       html += '<tr class="cel-table-row cel-item-clickable" data-event-idx="' + (events.indexOf(etm)) + '" data-cat="' + _escCele(etm.type) + '">'
         + '<td class="cel-td-icon">' + _celIcon(etm.type, etm) + '</td>'
         + '<td class="cel-td-name">' + _escCele(etm.name) + '</td>'
-        + '<td class="cel-td-cat">' + _escCele(etm.type === 'constellation' ? S.t('panel.celestial.constellations', 'Constellations') : etm.type) + '</td>'
+        + '<td class="cel-td-cat">' + _escCele(S.t('panel.celestial.type.' + (etm.type || 'other'), etm.type || 'Other')) + '</td>'
         + '<td class="cel-td-date">' + (etm.date ? _celDateLabel(etm.date) : S.t('panel.celestial.upcoming', 'UPCOMING')) + '</td>'
         + '<td class="cel-td-desc">' + _escCele(_celDescTranslated(S, etm)) + '</td>'
         + '<td class="cel-td-action"><button type="button" class="cel-inspect-btn">' + S.t('panel.celestial.inspect', 'Inspect') + '</button></td>'
@@ -1207,7 +1232,13 @@ function _celestialPanelBuildBodyHtml(props) {
 
   html += '</div>';
 
-  return html;
+  // Return the final events array alongside the HTML so mount/getContent can
+  // wire clicks against the EXACT array the data-event-idx attributes index
+  // into. A separately re-read events array (the old mount bug) produced a
+  // SHORTER list, so appended events (synthetic Milky Way, constellations,
+  // local planet visibility) had stale indices and their Inspect/details did
+  // nothing (user report).
+  return { html: html, events: events };
 }
 
 /** Open detail subpanel overlay for a selected event — enhanced with type pill, external links, Unsplash image, and resource links. */
@@ -1383,8 +1414,13 @@ function celestialPanelMount(slotEl, props) {
   // Read from cache first — after the astro cache-key invalidation the
   // localStorage fallback may be cold, so the panel would render empty on
   // first open; the async fetch below re-renders once real data arrives.
-  var events = _celestialPanelReadEvents();
-  slotEl.innerHTML = _celestialPanelBuildBodyHtml(props);
+  var body = _celestialPanelBuildBodyHtml(props);
+  slotEl.innerHTML = body.html;
+  // Use the SAME events array the body was built with — the builder
+  // appends synthesized milky-way / constellations / local planets after
+  // the base events, so indexing into a separately-read `events` here would
+  // misalign data-event-idx and break detail-open (undefined lookups).
+  var events = body.events;
   if (!events || events.length === 0) {
     // Cold cache: fetch from the API and re-render when it lands. The
     // previous code assigned the fetch Promise to `events` and then coerced
@@ -1927,7 +1963,7 @@ function celestialPanelUnmount(slotEl) {
   _cleanupCelestialMount(slotEl);
 }
 function celestialPanelRefresh(slotEl, props) { celestialPanelMount(slotEl, props); }
-var CelestialOutlookPanel = { mount: celestialPanelMount, unmount: celestialPanelUnmount, refresh: celestialPanelRefresh, getContent: function (props) { return _celestialPanelBuildBodyHtml(props); } };
+var CelestialOutlookPanel = { mount: celestialPanelMount, unmount: celestialPanelUnmount, refresh: celestialPanelRefresh, getContent: function (props) { return _celestialPanelBuildBodyHtml(props).html; } };
 
 if (typeof window !== 'undefined') {
   window.CelestialOutlookPanel = CelestialOutlookPanel;

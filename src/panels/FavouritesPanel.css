@@ -348,13 +348,30 @@
 .fav-v2-layout-inspector .fav-v2-hero{min-width:0;width:100%}
 .fav-v2-layout-inspector .fav-v2-hero-home{display:none}
 .fav-v2-layout-inspector .fav-v2-grid{grid-template-columns:1fr}
-.fav-v2-layout-inspector .fav-v2-table-wrap{display:none}
-
-.fav-v2-layout-full .fav-v2-hero{min-width:260px}
+.fav-v2-layout-inspector .fav-v2-table-wrap{display:none}  .fav-v2-layout-full .fav-v2-hero{min-width:260px}
 .fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(3,1fr)}
 @media(max-width:1100px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:860px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:1fr}}
+
+/* ── Fullscreen-pinned layout ────────────────────────────────────────
+   When the sheet chrome ⛶ button (rail-sheet-full) flips the wrapper to
+   .fullscreen, the JS layout driver may lag a frame behind the width
+   transition, leaving a stale -condensed/-inspector class on the root for
+   that frame (hero shortened + grid single-column — user report). These
+   ancestor-scoped rules FORCE the full layout the moment the wrapper is
+   fullscreen, independent of JS timing; the JS callback then only corrects
+   the non-fullscreen width baseline. Higher specificity than both the
+   -condensed/-inspector qualifiers and the viewport media queries, so they
+   always win while fullscreen. */
+.rail-sheet-wrapper.fullscreen .fav-v2-hero{min-width:260px;width:auto}
+.rail-sheet-wrapper.fullscreen .fav-v2-grid{grid-template-columns:repeat(3,1fr)}
+@media(max-width:1100px){.rail-sheet-wrapper.fullscreen .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:860px){.rail-sheet-wrapper.fullscreen .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.rail-sheet-wrapper.fullscreen .fav-v2-grid{grid-template-columns:1fr}}
+.rail-sheet-wrapper.fullscreen .fav-v2-hero-home{display:flex}
+.rail-sheet-wrapper.fullscreen .fav-v2-table-wrap{display:block}
+
 
 /* ── Empty/no-home state — keep hero home pill visible ────────────── */
 .fav-v2-full-empty.fav-v2-full .fav-v2-hero-home{display:block}

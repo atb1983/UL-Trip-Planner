@@ -1219,6 +1219,24 @@
     rootEl.className = 'fav-v2-root ' + cls;
   }
 
+  // Fullscreen-aware layout driver. Measuring rootEl.clientWidth is
+  // UNRELIABLE during the .rail-sheet-panel 0.3s width transition — it
+  // reports an intermediate (still-narrow) value, so a naive immediate
+  // re-run would compute the wrong (condensed) class and cause the hero /
+  // grid to flash or even snap wrong. Instead we derive the target from
+  // the wrapper's .fullscreen class FIRST (a synchronous, settled boolean),
+  // and only fall back to width measurement when not fullscreen. Callers
+  // invoke this once immediately (no flash) and again after the transition
+  // settles to catch the non-fullscreen width baseline.
+  function _applyFavLayoutForWrapper(rootEl, wrapper) {
+    if (!rootEl) return;
+    if (wrapper && wrapper.classList && wrapper.classList.contains('fullscreen')) {
+      rootEl.className = 'fav-v2-root fav-v2-layout-full';
+      return;
+    }
+    _applyFavLayout(rootEl);
+  }
+
   // ═════════════════════════════════════════════════════════════════════
   // Category collapse/expand helpers (canonical — matches DiscoveryPanel)
   // ═════════════════════════════════════════════════════════════════════
@@ -2238,7 +2256,21 @@
             window.globalRightInspector.mountPanel('map', {
               newRoute: true,
               waypoints: waypoints,
-              transportMode: 'walk'
+              transportMode: 'walk',
+              // User request: the map must be dismissed ON TOP of the item
+              // detail, so closing it (✕/ESC) returns to Favourites → item
+              // detail instead of the base list / a closed inspector. MapPanel
+              // hooks the inspector's close() one-shot and calls this to
+              // rebuild the panel + detail subpanel.
+              onMapClosed: function () {
+                var insp = window.globalRightInspector;
+                if (!insp || typeof insp.open !== 'function' || typeof insp.mountPanel !== 'function') return;
+                try {
+                  insp.open();
+                  insp.mountPanel('favourites', null);
+                  _openDetailSubpanel(placeObj);
+                } catch (_) { /* best-effort */ }
+              }
             }, { push: true });
             if (typeof globalShowToast === 'function') {
               globalShowToast('🗺️ Starting new route from ' + name + '…', 'info');
@@ -2420,12 +2452,21 @@
         try {
           var fLat = parseFloat(lat);
           var fLon = parseFloat(lon);
+          var parsed = (!isNaN(fLat) && !isNaN(fLon));
           if (typeof window !== 'undefined' && window.globalLocationStore
             && typeof window.globalLocationStore.setHomeLocation === 'function'
-            && !isNaN(fLat) && !isNaN(fLon)) {
+            && parsed) {
             window.globalLocationStore.setHomeLocation({ lat: fLat, lon: fLon }, name);
           }
-          window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: lat, lon: lon }));
+          // Legacy mirror must store NUMBER coords — every reader
+          // (ChromeMounts topbar, LunarForecast, mapLeaflet, _readHomeLocation)
+          // expects typeof lat/lon === 'number'; writing the string
+          // getAttribute values silently broke the topbar badge fallback.
+          if (parsed) {
+            window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: fLat, lon: fLon }));
+          } else {
+            window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: lat, lon: lon }));
+          }
           if (typeof globalShowToast === 'function') globalShowToast('🏠 Home location set to "' + name + '".', 'success');
         } catch (_) {
           if (typeof globalShowToast === 'function') globalShowToast('Could not save home location.', 'warning');
@@ -2534,6 +2575,7 @@
   var _cloudSynced = false;  // tracks whether getFavouritePlaces RPC has run
   var _onlineWired = false;   // guards against duplicate 'online' listeners
   var _locationUnsubscribe = null;  // app event bus subscription cleanup
+  var _sheetObserver = null;   // MutationObserver on .rail-sheet-wrapper fullscreen class
 
   // ═════════════════════════════════════════════════════════════════════
   // Sync status helpers
@@ -2681,33 +2723,63 @@
       });
     }
 
-    // Open full button (condensed → fullscreen)
-    var cta = slotEl.querySelector('#favourites-panel-open-full');
-    if (cta) {
-      cta.addEventListener('click', function () {
-        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-        if (wrapper) wrapper.classList.add('fullscreen');
-        setTimeout(function () {
-          if (rootEl && rootEl.parentNode) _applyFavLayout(rootEl);
-        }, 350);
-      });
-    }
-
-    // ── Layout detection: condensed / inspector / full ───────────
     var rootEl = slotEl.querySelector('.fav-v2-root');
     if (rootEl) {
-      _applyFavLayout(rootEl);
+      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+      // Apply immediately so a fresh mount into an already-fullscreen wrapper
+      // renders the full layout on first paint (no condensed flash).
+      _applyFavLayoutForWrapper(rootEl, wrapper);
       var resizeTimer = null;
       var onResize = function () {
         if (resizeTimer) clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function () {
-          if (rootEl && rootEl.parentNode) _applyFavLayout(rootEl);
+          if (rootEl && rootEl.parentNode) _applyFavLayoutForWrapper(rootEl, wrapper);
         }, 120);
       };
       if (typeof window !== 'undefined') {
         window.addEventListener('resize', onResize);
       }
       slotEl._onResize = onResize;
+
+      // Fullscreen toggled from the SHEET chrome ⛶ button (the
+      // [data-sheet-fullscreen] handler in InspectorSlot only flips the
+      // wrapper's .fullscreen class — it does NOT notify the panel) OR the
+      // in-panel "Open Favourites Gallery" button. Without this observer the
+      // panel keeps its inspector/condensed layout classes against a now
+      // fullscreen container: hero banner looked shortened and grid cards
+      // stretched wide (user request). Deriving the target from the
+      // wrapper's class is synchronous, so we re-apply INSTANTLY on the
+      // class change — no 300-350ms wait, no visible wrong-layout flash.
+      if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
+      if (wrapper && typeof window !== 'undefined' && window.MutationObserver) {
+        _sheetObserver = new window.MutationObserver(function () {
+          if (!rootEl || !rootEl.parentNode) return;
+          // Immediate re-apply: set the full layout from the (already
+          // flipped) wrapper class before the width transition paints.
+          _applyFavLayoutForWrapper(rootEl, wrapper);
+          // Then re-settle after the transition so leaving fullscreen
+          // measures the non-fullscreen width baseline correctly.
+          setTimeout(function () {
+            if (rootEl && rootEl.parentNode) _applyFavLayoutForWrapper(rootEl, wrapper);
+          }, 280);
+        });
+        try { _sheetObserver.observe(wrapper, { attributes: true, attributeFilter: ['class'] }); } catch (_) {}
+      }
+
+      // Open full button (condensed → fullscreen) — same immediate+settle
+      // driver as the observer above (avoids double-handling; the observer
+      // already covers the class flip, so this only guarantees the settle
+      // even when MutationObserver is unavailable).
+      var cta = slotEl.querySelector('#favourites-panel-open-full');
+      if (cta) {
+        cta.addEventListener('click', function () {
+          if (wrapper) wrapper.classList.add('fullscreen');
+          if (rootEl && rootEl.parentNode) _applyFavLayoutForWrapper(rootEl, wrapper);
+          setTimeout(function () {
+            if (rootEl && rootEl.parentNode) _applyFavLayoutForWrapper(rootEl, wrapper);
+          }, 280);
+        });
+      }
     }
 
     // ── Add Location button (now in the header) ─────────────────────
@@ -3053,6 +3125,7 @@
 
   // ═════════════════════════════════════════════════════════════════════
   function unmount() {
+    if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
     if (_setlocStop) { _setlocStop(); _setlocStop = null; }
     _slotEl = null;
     _props = null;

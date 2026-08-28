@@ -503,6 +503,43 @@ async function runTests() {
       'Favourites edit form ships a Cancel button (localized)');
     t.assert(/var cancelBtn = container\.querySelector\('#fav-edit-cancel'\);[\s\S]+?closeSubPanel/.test(favSrc),
       'Favourites Cancel button closes the edit subpanel');
+    // Parity: the Discovery edit form must use the same Save + localized
+    // Cancel contract (no misleading "✕ Clear"), with Cancel closing the
+    // subpanel without saving.
+    t.assert(!discSrc.includes('disc-edit-clear'),
+      'Discovery edit form no longer ships the Clear-fields button');
+    t.assert(discSrc.includes('disc-edit-cancel') && discSrc.includes("S.t('panel.common.cancel'", 'Cancel'),
+      'Discovery edit form ships a localized Cancel button');
+    t.assert(/var cancelBtn = container\.querySelector\('#disc-edit-cancel'\);[\s\S]+?closeSubPanel/.test(discSrc),
+      'Discovery Cancel button closes the edit subpanel');
+    // User request: closing the map after "Create route" must return to the
+    // item detail it was created from. Both panels pass onMapClosed to the
+    // map mount; MapPanel hooks inspector.close() and invokes it to rebuild
+    // the base panel + re-open the detail subpanel.
+    t.assert(/onMapClosed: function \(\) \{[\s\S]+?mountPanel\('favourites', null\);[\s\S]+?_openDetailSubpanel\(placeObj\)/.test(favSrc),
+      'Favourites create-route passes onMapClosed that re-opens the item detail');
+    t.assert(/onMapClosed: function \(\) \{[\s\S]+?mountPanel\('discovery', null\);[\s\S]+?_openDetailSubpanel\(place\)/.test(discSrc),
+      'Discovery create-route passes onMapClosed that re-opens the item detail');
+    // Listener-discipline: repeated Discovery detail opens must not
+    // accumulate anonymous document click-outside listeners (the previous
+    // bare `document.addEventListener('click', function _onDocClick...)`
+    // was never removed — a leak). The handler is now stored in
+    // _detailDocListener, replaced before re-add, and removed in unmount().
+    t.assert(!/document\.addEventListener\('click', function _onDocClick/.test(discSrc),
+      'Discovery no longer registers a bare anonymous document click-outside listener per detail open');
+    t.assert(/if \(_detailDocListener && typeof document !== 'undefined'\) \{[\s\S]+?removeEventListener\('click', _detailDocListener\)/.test(discSrc)
+      && /_detailDocListener = function _onDocClick\(e\)/.test(discSrc)
+      && /function unmount\(\) \{[\s\S]+?removeEventListener\('click', _detailDocListener\)/.test(discSrc),
+      'Discovery tracks the detail click-outside handler, replaces it before re-adding, and removes it on unmount');
+    // Set-as-home from the item detail must persist NUMBER coordinates to
+    // the legacy td_home_location mirror (every reader — ChromeMounts
+    // topbar, LunarForecast, mapLeaflet — expects typeof lat/lon ===
+    // 'number'; writing the string getAttribute values silently broke the
+    // topbar badge fallback after a detail set-home).
+    t.assert(favSrc.indexOf("JSON.stringify({ name: name, lat: fLat, lon: fLon })") !== -1,
+      'Favourites set-home persists parsed numeric coordinates to td_home_location');
+    t.assert(favSrc.indexOf("JSON.stringify({ name: name, lat: lat, lon: lon })") !== -1,
+      'Favourites keeps a fallback string write only when coords fail to parse');
   });
 
   // ─── Panel-as-modal fallback regression (A.1) ─────────────────────
@@ -1353,6 +1390,61 @@ async function runTests() {
       'data path: weight line + trips bars carry unit data for the tooltip');
   });
 
+  // ─── Near Events config + Favourites fullscreen-layout contracts ──
+  // User requests: (1) the Near Events widget ⋯ → Settings opened a
+  // near-events-config that relied on .pref-switch styles only loaded by the
+  // Preferences component — opened standalone the switches were unstyled /
+  // over-wide (broken CSS). Fix: self-contained switch visuals scoped to
+  // .necfg (same pattern as InspirationConfigPanel). (2) Favourites "Open
+  // full" via the SHEET chrome ⛶ button only toggled the wrapper's
+  // .fullscreen class without notifying the panel, so it kept its
+  // inspector-width layout classes against a fullscreen container (hero
+  // banner looked shortened + grid single-column). Fix: the panel watches
+  // the wrapper class via MutationObserver and re-applies the layout class.
+  await tester.group('Near Events config self-contained switches + Favourites fullscreen layout observer', (t) => {
+    const neCss = fs.readFileSync(path.join(__dirname, 'NearEventsConfigPanel.css'), 'utf8');
+    // The switches must be self-contained (rendered even when the
+    // Preferences component's .pref-switch styles aren't loaded) and the
+    // width/margin/padding resets neutralize the _forms.css button leak.
+    t.assert(neCss.indexOf('.necfg-row .pref-switch {') !== -1
+      && /necfg-row \.pref-switch \{[\s\S]*?width: 44px;[\s\S]*?min-height: 44px;[\s\S]*?margin: 0;[\s\S]*?padding: 0;[\s\S]*?border: 0/.test(neCss),
+      'near-events config switch is a 44px self-contained control with margin/padding/border resets');
+    t.assert(/necfg-row \.necfg-switch::before \{[\s\S]*?width: 44px;[\s\S]*?height: 24px/.test(neCss)
+      && /necfg-row \.necfg-switch::after \{[\s\S]*?content: '';[\s\S]*?background: #94a3b8/.test(neCss),
+      'near-events config switch renders its own track + knob (no reliance on Preferences styles)');
+    t.assert(/necfg-row \.necfg-switch\[aria-checked="true"\]::after \{[\s\S]*?content: '✓'/.test(neCss),
+      'near-events ON switch shows the ✓ inside the knob (not color-only)');
+    t.assert(/necfg-row \.necfg-switch:focus-visible \{[\s\S]*?outline: 2px solid/.test(neCss),
+      'near-events config switch has a visible keyboard focus outline');
+
+    const favSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    // The panel must observe the .rail-sheet-wrapper class (so the sheet
+    // chrome ⛶ fullscreen button re-triggers the container-based layout) and
+    // disconnect on unmount.
+    t.assert(/_sheetObserver\s*=\s*new window\.MutationObserver/.test(favSrc)
+      && /_sheetObserver\.observe\(wrapper, \{ attributes: true, attributeFilter: \['class'\] \}\)/.test(favSrc),
+      'Favourites panel observes the .rail-sheet-wrapper class to re-apply layout on sheet-fullscreen toggle');
+    // Flicker-free fullscreen layout: the target is derived from the
+    // wrapper's .fullscreen class SYNCHRONOUSLY (not by measuring clientWidth
+    // mid-transition, which reports a stale narrow value and caused a ~1s
+    // wrong-layout flash). The observer applies it immediately on the class
+    // flip, then re-settles after the width transition.
+    t.assert(/function _applyFavLayoutForWrapper\(rootEl, wrapper\) \{[\s\S]+?wrapper\.classList\.contains\('fullscreen'\)[\s\S]+?fav-v2-layout-full/.test(favSrc),
+      'layout driver derives the full layout from the wrapper.s fullscreen class (no width-measure flash)');
+    t.assert(/new window\.MutationObserver\(function \(\) \{[\s\S]+?_applyFavLayoutForWrapper\(rootEl, wrapper\);/.test(favSrc)
+      && /setTimeout\(function \(\) \{[\s\S]+?_applyFavLayoutForWrapper\(rootEl, wrapper\);\s*\}, 280\)/.test(favSrc),
+      'observer applies the full layout immediately on class change, then re-settles after the transition');
+    t.assert(/function unmount\(\) \{[\s\S]+?_sheetObserver\) \{ try \{ _sheetObserver\.disconnect\(\)/.test(favSrc),
+      'Favourites unmount() disconnects the wrapper observer (no leak across mounts)');
+    // CSS timing-independent fallback: when the wrapper is fullscreen the
+    // full layout is forced by CSS regardless of a stale -condensed/-inspector
+    // class (MutationObserver can lag a frame on the rail-sheet-full path).
+    const favCss2 = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.css'), 'utf8');
+    t.assert(favCss2.indexOf('.rail-sheet-wrapper.fullscreen .fav-v2-grid{grid-template-columns:repeat(3,1fr)}') !== -1
+      && favCss2.indexOf('.rail-sheet-wrapper.fullscreen .fav-v2-hero{min-width:260px;width:auto}') !== -1,
+      'CSS forces the full grid + hero layout whenever the wrapper is fullscreen (no JS-timing dependency)');
+  });
+
   // ─── Discovery location-detail reskin regression (2026-08) ─────────
   // The Discovery location detail subpanel gets the same lighter treatment
   // as the Favourites detail: ambient glow, card header, brighter stat
@@ -1387,8 +1479,8 @@ async function runTests() {
       'the separate description thumbnail CSS was removed');
     const discSrc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
     t.assert(/disc-detail-img-cat/.test(discSrc)
-      && /' \+ _esc\(place\.category \|\| 'Other'\) \+ '<\/div>'/.test(discSrc),
-      'detail builder overlays the category badge on the image');
+      && /' \+ _esc\(_catLabel\(place\.category \|\| 'Other'\)\) \+ '<\/div>'/.test(discSrc),
+      'detail builder overlays the localized category badge on the image');
     t.assert(discSrc.indexOf('disc-detail-description--thumb') === -1
       && discSrc.indexOf('disc-detail-desc-thumb') === -1,
       'detail builder no longer renders a description thumbnail');

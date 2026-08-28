@@ -7,3 +7,84 @@
 .necfg-body { flex: 1; min-width: 0; }
 .necfg-title { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .necfg-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin-top: 2px; }
+
+/* ── Self-contained switch visuals ───────────────────────────────────
+   The canonical .pref-switch track/knob styles live inside
+   PreferencesPanel.html's <style> block. Defining them here (scoped to
+   .necfg-switch) guarantees the panel renders the canonical track +
+   knob + ✓ toggle even when opened STANDALONE via the Near Events
+   widget's ⋯ → Settings (inspector sheet, no Preferences component
+   loaded) — same self-contained pattern as InspirationConfigPanel
+   and NotificationsConfigPanel. The width/height/margin/padding resets
+   also neutralize the legacy unscoped `button { width: 100%;
+   padding: 20px; margin-top: 25px }` leak from _forms.css (user request:
+   canonical buttons — no over-wide switches, no vertical alignment
+   drift). */
+.necfg-row .pref-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  align-self: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+.necfg-row .necfg-switch::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  box-sizing: border-box;
+  transition: background-color 0.25s, border-color 0.25s;
+  pointer-events: none;
+}
+.necfg-row .necfg-switch:hover::before { border-color: rgba(255, 255, 255, 0.22); }
+.necfg-row .necfg-switch::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #94a3b8;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+  pointer-events: none;
+}
+.necfg-row .necfg-switch[aria-checked="true"]::before {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+.necfg-row .necfg-switch[aria-checked="true"]::after {
+  content: '✓';
+  background: #10b981;
+  transform: translateX(20px);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+  color: #0f1225;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.necfg-row .necfg-switch:focus-visible {
+  outline: 2px solid rgba(6, 182, 212, 0.55);
+  outline-offset: 2px;
+}

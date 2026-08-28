@@ -323,6 +323,40 @@ async function runTests() {
   // we test that the panel object is correctly structured for view switching.
   t.assert(slotEl4._innerHTML.indexOf('mp-condensed') !== -1, 'After first mount, view is condensed');
 
+  // ── 3b. Return-to-caller close hook (user request) ───────────────────
+  // Favourites/Discovery "Create route" opens the map from an item detail
+  // subpanel. MapPanel hooks the inspector's close() one-shot (via
+  // props.onMapClosed) so dismissing the map (✕/ESC) re-opens the item
+  // detail instead of dropping on the base list / closing the inspector.
+  console.log('\n3b. Return-to-caller close hook');
+  var closeCalls = 0;
+  var restoredCalls = 0;
+  var closeWin = loadMapPanel({
+    globalRightInspector: {
+      close: function () { closeCalls++; },
+      open: function () {},
+      mountPanel: function () {}
+    }
+  });
+  var closeSlot = createSlotEl();
+  closeSlot.closest = function () { return fullWrapper; };
+  closeWin.MapPanel.mount(closeSlot, {
+    newRoute: true,
+    waypoints: [{ lat: 40.0, lon: -3.0, name: 'North Peak', type: 'origin' }],
+    transportMode: 'walk',
+    onMapClosed: function () { restoredCalls++; }
+  });
+  t.equal(closeWin.MapPanel.getWaypoints().length, 1, 'close-hook mount still seeds the origin waypoint');
+  closeWin.globalRightInspector.close();
+  t.equal(closeCalls, 1, 'inspector close() ran once');
+  t.equal(restoredCalls, 1, 'onMapClosed ran after the map closed');
+  // One-shot: the wrapper restored the original close, so a second call
+  // must not fire the callback again.
+  closeWin.globalRightInspector.close();
+  t.equal(closeCalls, 2, 'original close() stays in place after the hook fired');
+  t.equal(restoredCalls, 1, 'close hook is one-shot (not re-armed)');
+  closeWin.MapPanel.unmount();
+
   // ── 5. Waypoints (internal logic) ────────────────────────────────────
   console.log('\n5. Waypoints logic');
   // The waypoint list rendering requires a full view; test internal helpers instead.
