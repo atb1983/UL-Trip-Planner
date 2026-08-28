@@ -1,9 +1,5 @@
-Discovery  full panel
+When I start the app I see a white bg until everything is mounted. it is better if the bg is at least black so there is not such a big contrast
 
+Faovurites item detail´s right panel is not translated
 
-
-
-
-
-
-
+Favourtines fll panel-> item detail -> create route- > close route   it goes back to the item detail but the favourite full panel is closed. same issue with disovery

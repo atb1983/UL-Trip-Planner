@@ -68,6 +68,24 @@ function buildMockSlot() {
       handlers[type].push(fn);
     },
     querySelector(sel) {
+      if (sel === '.sponsor-widget') {
+        if (!this._root) {
+          const rootHandlers = {};
+          this._root = {
+            _rootHandlers: rootHandlers,
+            addEventListener(type, fn) {
+              if (!rootHandlers[type]) rootHandlers[type] = [];
+              rootHandlers[type].push(fn);
+            },
+            trigger(type, evt) {
+              if (rootHandlers[type]) {
+                rootHandlers[type].forEach(fn => fn(evt || { target: this }));
+              }
+            }
+          };
+        }
+        return this._root;
+      }
       if (sel === '.sp-compact-card' || sel === '#compact-card') {
         if (!this._card) {
           const cardHandlers = {};
@@ -217,13 +235,18 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountSponsorWidget(slot);
-    t.assert(slot._innerHTML.includes("window.globalShowPanel('sponsor')"),
-      'container onclick routes to sponsor panel');
+    t.assert(!slot._innerHTML.includes('onclick='),
+      'container has NO inline onclick handler (wired via addEventListener)');
+    const root = slot.querySelector('.sponsor-widget');
+    t.assert(root && root._rootHandlers['click'], 'mount wires container click via addEventListener');
+    root.trigger('click', {});
+    t.assert(sb.sandbox.window._openedPanels.includes('sponsor'),
+      'container click opens sponsor full panel via globalShowPanel');
     const card = slot.querySelector('.sp-compact-card');
     t.assert(card && card._cardHandlers['click'], 'card has click event handler');
     card.trigger('click', { target: { closest: () => null } });
-    t.assert(sb.sandbox.window._openedPanels.includes('sponsor'),
-      'clicking card opens sponsor full panel via globalShowPanel');
+    t.assert(sb.sandbox.window._openedPanels.length >= 2,
+      'card click also opens sponsor full panel');
   });
 
   await tester.group('locale folding — es renders Spanish without English leak', (t) => {

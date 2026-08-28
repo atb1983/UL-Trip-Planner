@@ -51,25 +51,29 @@
   }
   var PET_SIZE_THRESHOLDS = { small: 15, medium: 40 }; // small <15, medium <40, large >=40
 
+  // Local Adventure Crew artwork is the source for generated avatar choices.
+  // Keep these as browser-resolvable source paths; the build copies src/assets
+  // into the public asset tree.
   var RANDOM_IMAGES = [
-    'https://images.unsplash.com/photo-1506794778202-cad84cf45f15?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=300&h=300&fit=crop&crop=face',
+    '/assets/svg/adventure crew/adventure crew - robot and pet.svg',
+    '/assets/svg/adventure crew/robot/adventure crew - robot 2.svg',
+    '/assets/svg/adventure crew/robot/adventure crew - robot 3.svg',
+    '/assets/svg/adventure crew/robot/adventure crew - robot 4.svg',
+    '/assets/svg/adventure crew/robot/adventure crew - robot 5.svg',
+    '/assets/svg/adventure crew/robot/adventure crew - robot 6.svg',
+    '/assets/svg/adventure crew/robot/adventure crew - robot 7.svg',
+    '/assets/svg/adventure crew/robot/adventure crew - robot 8.svg',
+    '/assets/svg/adventure crew/robot/adventure crew - robot 9.svg',
+    '/assets/svg/adventure crew/robot/adventure crew - robot 10.svg'
   ];
 
   var RANDOM_DOGS = [
-    'https://images.unsplash.com/photo-1583511655857-b6948de363d1?w=300&h=300&fit=crop',
-    'https://images.unsplash.com/photo-1552053831-71594a27632d?w=300&h=300&fit=crop',
-    'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=300&h=300&fit=crop',
-    'https://images.unsplash.com/photo-1561037404-61cd46aa615b?w=300&h=300&fit=crop',
-    'https://images.unsplash.com/photo-1544568100-847a948585b9?w=300&h=300&fit=crop',
-    'https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=300&h=300&fit=crop',
-    'https://images.unsplash.com/photo-1598875706250-21faaf804361?w=300&h=300&fit=crop',
+    '/assets/svg/adventure crew/pet/adventure crew - full pet.svg',
+    '/assets/svg/adventure crew/pet/adventure crew - full pet2.svg',
+    '/assets/svg/adventure crew/pet/adventure crew - full pet 3.svg',
+    '/assets/svg/adventure crew/pet/adventure crew - full pet 4.svg',
+    '/assets/svg/adventure crew/pet/adventure crew - full pet 5.svg',
+    '/assets/svg/adventure crew/pet/adventure crew - full pet 6.svg'
   ];
 
   var EMOJI_OPTIONS = ['👤','👑','🧭','⛑️','📷','🎒','🏕️','🔥','🧗','🚵','🎣','🌍','🩺','🔧','📡','🐕','🐕‍🦺','🐩','🐾','🐶','🦮'];
@@ -110,6 +114,13 @@
   function _escAttr(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
       .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function _assetUrl(url) {
+    var value = String(url || '').trim();
+    if (!value || /^(?:data:|https?:|blob:)/i.test(value)) return value;
+    if (value.charAt(0) !== '/') value = '/' + value;
+    return encodeURI(value);
   }
 
   function _initials(name) {
@@ -453,7 +464,7 @@
       var isLeader = !isPet && idx === 0;
       var avatarUrl = m.imgUrl || '';
       var bg = avatarUrl
-        ? 'background-image:url(' + _escAttr(avatarUrl) + ');background-size:cover;background-position:center'
+        ? 'background-image:url("' + _assetUrl(_escAttr(avatarUrl)) + '");background-size:cover;background-position:center'
         : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
       var initials = avatarUrl ? '' : _initials(m.name);
       var roleDisplay = isLeader ? _t('panel.crew.tripLeader', 'Trip Leader') : (m.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')));
@@ -536,15 +547,15 @@
 
     // Hero card
     html += '<div class="cv2-hero panel-hero-tinted panel-hero-tint--navy">' +
-      '<div class="cv2-hero-glyph" aria-hidden="true">👥</div>' +
+      '<div class="cv2-hero-glyph" aria-hidden="true"><img src="assets/svg/adventure crew/adventure crew - robot and pet.svg" alt="" /></div>' +
       '<div class="cv2-hero-body">' +
       '<div class="cv2-hero-title">' + _t('panel.crew.title', 'Adventure Crew') + '</div>' +
+      '<div class="cv2-hero-subtitle">' + _t('panel.crew.subtitle', 'Your trusted team for every adventure') + '</div>' +
+      '<div class="cv2-hero-divider" role="separator"></div>' +
       '<div class="cv2-hero-stats">' +
-      '<span><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
-      '<span class="cv2-hero-sep">·</span>' +
-      '<span><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
-      '<span class="cv2-hero-sep">·</span>' +
-      '<span><strong>' + totalWeight.toFixed(1) + '</strong> ' + 'kg' + '</span>' +
+      '<span class="cv2-hero-pill"><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
+      '<span class="cv2-hero-pill"><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
+      '<span class="cv2-hero-pill"><strong>' + totalWeight.toFixed(1) + '</strong> kg</span>' +
       '</div>' +
       '<button type="button" class="cv2-plan-btn" id="crew-condensed-plan-trip">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
       '</div>' +
@@ -563,20 +574,19 @@
 
     // Hero card
     html += '<div class="cv2-hero cv2-hero--full panel-hero-tinted panel-hero-tint--navy">' +
-      '<div class="cv2-hero-glyph" aria-hidden="true">👥</div>' +
+      '<div class="cv2-hero-glyph" aria-hidden="true"><img src="assets/svg/adventure crew/adventure crew - robot and pet.svg" alt="" /></div>' +
       '<div class="cv2-hero-body">' +
       '<div class="cv2-hero-title">' + _t('panel.crew.title', 'Adventure Crew') + '</div>' +
+      '<div class="cv2-hero-subtitle">' + _t('panel.crew.subtitle', 'Your trusted team for every adventure') + '</div>' +
+      '<div class="cv2-hero-divider" role="separator"></div>' +
       '<div class="cv2-hero-stats">' +
-      '<span><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
-      '<span class="cv2-hero-sep">·</span>' +
-      '<span><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
-      '<span class="cv2-hero-sep">·</span>' +
-      '<span><strong>' + _partners().length + '</strong> ' + _t('panel.crew.partners', 'Trail Partners').toLowerCase() + '</span>' +
+      '<span class="cv2-hero-pill"><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
+      '<span class="cv2-hero-pill"><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
+      '<span class="cv2-hero-pill"><strong>' + _partners().length + '</strong> ' + _t('panel.crew.partners', 'Trail Partners').toLowerCase() + '</span>' +
       '</div>' +
       '<div class="cv2-hero-meta">' +
-      '<span>' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
-      '<span class="cv2-hero-sep">·</span>' +
-      '<span>' + _t('panel.crew.leader', 'Leader') + ' ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
+      '<span class="cv2-hero-pill cv2-hero-pill--meta">' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
+      '<span class="cv2-hero-pill cv2-hero-pill--meta">' + _t('panel.crew.leader', 'Leader') + ' ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
       '</div>' +
       '<button type="button" class="cv2-plan-btn" id="crew-full-plan-trip">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
       '</div>' +
@@ -605,7 +615,7 @@
     var isPet = m.type === 'partner';
     var avatarUrl = m.imgUrl || '';
     var avatarStyle = avatarUrl
-      ? 'background-image:url(' + _escAttr(avatarUrl) + ');background-size:cover;background-position:center;'
+      ? 'background-image:url("' + _assetUrl(_escAttr(avatarUrl)) + '");background-size:cover;background-position:center;'
       : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
     var initials = avatarUrl ? '' : _initials(m.name || '?');
 
@@ -718,6 +728,7 @@
 
       // Action buttons — hide delete for the default user ("You")
       '<div class="cv2-form-actions">' +
+        '<button id="edit-cancel-btn" class="cv2-form-btn cv2-form-btn--secondary" type="button">' + _t('panel.common.cancel', 'Cancel') + '</button>' +
         '<button id="edit-save-btn" class="cv2-form-btn cv2-form-btn--primary" type="button">' + (isNew ? '＋ ' + _t('panel.crew.add', 'Add') : '✓ ' + _t('panel.common.save', 'Save')) + '</button>' +
         (!isNew && !_isSelf(m) ? '<button id="edit-delete-btn" class="cv2-form-btn--danger" type="button">🗑 ' + _t('panel.crew.delete', 'Delete') + '</button>' : '') +
       '</div>' +
@@ -732,6 +743,7 @@
       return;
     }
     _pendingEditorCallback = (typeof onSaved === 'function') ? onSaved : null;
+    var returnToDetail = !!(member && member.memberId);
     var isNew = !member;
     if (isNew) {
       // Pre-fill new member data so adding is quicker: random image,
@@ -771,7 +783,7 @@
     });
 
     setTimeout(function () {
-      _wireEditForm(member);
+      _wireEditForm(member, returnToDetail);
     }, 60);
   }
 
@@ -782,7 +794,7 @@
     var isPet = member.type === 'partner';
     var avatarUrl = member.imgUrl || '';
     var bg = avatarUrl
-      ? 'background-image:url(' + _escAttr(avatarUrl) + ');background-size:cover;background-position:center;'
+      ? 'background-image:url("' + _assetUrl(_escAttr(avatarUrl)) + '");background-size:cover;background-position:center;'
       : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
     var initials = avatarUrl ? '' : _initials(member.name);
     var isActive = member.isActive !== false;
@@ -910,8 +922,13 @@
     }, 60);
   }
 
-  function _wireEditForm(member) {
-    var isNew = !member || !member.memberId;
+  function _wireEditForm(member, returnToDetail) {
+    // Capture edit identity at mount time. The form is re-rendered when the
+    // type changes, so relying on a transient form object can otherwise turn
+    // an edit into an insert.
+    var editMemberId = member && member.memberId ? member.memberId : null;
+    var editSortOrder = member && member.sortOrder != null ? member.sortOrder : null;
+    var isNew = !editMemberId;
     var currentType = member ? member.type : 'explorer';
 
     function _updatePreview() {
@@ -920,11 +937,12 @@
       var urlEl = document.getElementById('edit-img-url');
       var nameEl = document.getElementById('edit-name');
       var imgUrl = urlEl ? urlEl.value.trim() : '';
+      if (imgUrl) imgUrl = _assetUrl(imgUrl);
       var name = nameEl ? nameEl.value.trim() : '';
       var initials = imgUrl ? '' : _initials(name);
       var isPet = currentType === 'partner';
       var bg = imgUrl
-        ? 'background-image:url(' + imgUrl + ');background-size:cover;background-position:center;'
+        ? 'background-image:url("' + _assetUrl(imgUrl) + '");background-size:cover;background-position:center;'
         : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
       preview.style.cssText = 'width:80px;height:80px;border-radius:50%;margin:0 auto 14px;' + bg + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px';
       preview.innerHTML = imgUrl ? '' : '<span>' + _esc(initials) + '</span>';
@@ -935,10 +953,13 @@
     for (var t = 0; t < typeBtns.length; t++) {
       typeBtns[t].addEventListener('click', function () {
         currentType = this.getAttribute('data-edit-type');
-        // Collect current form values
+        // Keep shared text fields, but reset type-specific fields. An avatar
+        // chosen for a pet must not leak into the Human form (or vice versa).
         var currentName = (document.getElementById('edit-name') || {}).value || '';
         var currentRole = (document.getElementById('edit-role') || {}).value || '';
-        var currentImg = (document.getElementById('edit-img-url') || {}).value || '';
+        var targetIsPet = currentType === 'partner';
+        var targetImages = targetIsPet ? RANDOM_DOGS : RANDOM_IMAGES;
+        var currentImg = targetImages[Math.floor(Math.random() * targetImages.length)];
         // Weight comes from the ACTIVE control for the TARGET type: the
         // pet size slider when switching to a pet, the body-weight slider
         // when switching to a human (each clamped to its range). When the
@@ -956,8 +977,8 @@
         var notesBodyEl = document.getElementById('edit-notes-body');
         var notesExpanded = !!(notesBodyEl && !notesBodyEl.classList.contains('collapsed'));
         var selEmoji = document.querySelector('.cv2-emoji-sel');
-        var currentEmoji = selEmoji ? selEmoji.getAttribute('data-emoji') : (member ? member.emoji : (currentType === 'partner' ? '🐕' : '👤'));
-        // Build a temp member with saved values and new type
+        var currentEmoji = targetIsPet ? '🐕' : '👤';
+        // Build a temp member with shared values and fresh type defaults.
         var tmpMember = {
           type: currentType,
           name: currentName || (member ? member.name : ''),
@@ -965,8 +986,8 @@
           emoji: currentEmoji,
           imgUrl: currentImg || (member ? member.imgUrl : ''),
           weight: currentWeight,
-          petSize: member ? member.petSize : 'medium',
-          notes: currentNotes || (member ? member.notes : ''),
+          petSize: targetIsPet ? 'medium' : '',
+          notes: currentNotes,
           isActive: (document.getElementById('edit-active-toggle') || {}).getAttribute === 'function' ? (document.getElementById('edit-active-toggle').getAttribute('aria-checked') === 'true') : (member ? member.isActive !== false : true)
         };
         if (member) { tmpMember.memberId = member.memberId; tmpMember.sortOrder = member.sortOrder; }
@@ -997,7 +1018,7 @@
               if (notesArrow) notesArrow.classList.add('open');
             }
           }
-          _wireEditForm(tmpMember);
+          _wireEditForm(tmpMember, returnToDetail);
           var chosenBtn = subpanelContent.querySelector('[data-edit-type="' + currentType + '"]');
           if (chosenBtn && typeof chosenBtn.focus === 'function') chosenBtn.focus();
         }
@@ -1271,6 +1292,19 @@
       }
     }
 
+    // Cancel — discard form changes. When editing from Crew Details, return
+    // to that detail view; when adding, close the editor as usual.
+    var cancelBtn = document.getElementById('edit-cancel-btn');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        if (returnToDetail && member) {
+          _showMemberDetails(member);
+        } else if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+          window.globalRightInspector.close();
+        }
+      });
+    }
+
     // Save
     var saveBtn = document.getElementById('edit-save-btn');
     if (saveBtn) {
@@ -1288,12 +1322,14 @@
         }
 
         var saved = {
-          memberId: isNew ? _uid(currentType === 'partner' ? 'prt-' : 'exp-') : member.memberId,
+          // Keep the original ID for edits, including after a Human↔Pet
+          // type switch. Only new members receive a generated ID.
+          memberId: isNew ? _uid(currentType === 'partner' ? 'prt-' : 'exp-') : editMemberId,
           type: currentType,
           name: name,
           role: roleEl ? roleEl.value.trim() : '',
           emoji: selEmoji ? selEmoji.getAttribute('data-emoji') : (member ? member.emoji : (currentType === 'partner' ? '🐕' : '👤')),
-          imgUrl: imgEl ? imgEl.value.trim() : '',
+          imgUrl: imgEl ? _assetUrl(imgEl.value) : '',
           weight: (function () {
             if (currentType === 'partner') {
               var pv = parseFloat((document.getElementById('edit-pet-size-slider') || {}).value);
@@ -1306,7 +1342,7 @@
           petSize: currentType === 'partner' ? _derivePetSize(parseFloat((document.getElementById('edit-pet-size-slider') || {}).value) || 25) : '',
           notes: notesEl ? notesEl.value.trim() : '',
           isActive: (document.getElementById('edit-active-toggle') || {}).getAttribute === 'function' ? (document.getElementById('edit-active-toggle').getAttribute('aria-checked') === 'true') : (member ? member.isActive !== false : true),
-          sortOrder: member ? (member.sortOrder != null ? member.sortOrder : _allMembers.length) : _allMembers.length
+          sortOrder: editSortOrder != null ? editSortOrder : _allMembers.length
         };
 
         if (isNew) {
