@@ -36,6 +36,15 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Current UI locale ('en' | 'es') — mirrors tdGetLocale() in index-shell.html. */
+  function _achLocale() {
+    try {
+      var saved = window.localStorage.getItem('td_locale');
+      if (saved === 'es' || saved === 'en') return saved;
+    } catch (_) {}
+    return 'en';
+  }
+
   function _emptyBadges() {
     if (typeof window !== 'undefined' && window.AchievementRepository &&
         typeof window.AchievementRepository.getDefinitions === 'function') {
@@ -134,7 +143,7 @@
         var cleanIso = String(rawDate).replace(/^Date/, '');
         var d = new Date(cleanIso);
         if (!isNaN(d.getTime())) {
-          dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+          dateStr = d.toLocaleDateString(_achLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
         } else {
           dateStr = String(cleanIso);
         }
@@ -173,9 +182,11 @@
 
   function _buildCatMeta(badges) {
     var catCounts = {};
+    var catEarned = {};
     for (var i = 0; i < badges.length; i++) {
       var cat = badges[i].cat || 'milestone';
       catCounts[cat] = (catCounts[cat] || 0) + 1;
+      if (badges[i].earned) catEarned[cat] = (catEarned[cat] || 0) + 1;
     }
     var catMap = {
       milestone: { emoji: '\u{1F3C6}', label: _t('panel.stats.cat.milestone', 'Milestone') },
@@ -189,11 +200,25 @@
     var result = [];
     for (var key in catCounts) {
       if (catCounts.hasOwnProperty(key)) {
-        result.push({ id: key, emoji: (catMap[key] || {}).emoji || '\u{1F3C6}', label: (catMap[key] || {}).label || key, count: catCounts[key] });
+        result.push({ id: key, emoji: (catMap[key] || {}).emoji || '\u{1F3C6}', label: (catMap[key] || {}).label || key, count: catCounts[key], earned: catEarned[key] || 0 });
       }
-    }
-    result.sort(function (a, b) { return b.count - a.count; });
+    }    result.sort(function (a, b) { return b.count - a.count; });
     return { total: badges.length, list: result };
+  }
+
+  /** Earned-by-category rows for the hero-ring hover tooltip. */
+  function _buildRingTipRows(catMeta) {
+    var out = '';
+    for (var i = 0; i < catMeta.list.length; i++) {
+      var c = catMeta.list[i];
+      var filled = c.earned;
+      out += '<div class="stats-ring-tip-row">'
+        + '<span class="stats-ring-tip-ico" aria-hidden="true">' + c.emoji + '</span>'
+        + '<span class="stats-ring-tip-label">' + _esc(c.label) + '</span>'
+        + '<span class="stats-ring-tip-count">' + filled + '/' + c.count + '</span>'
+        + '</div>';
+    }
+    return out;
   }
 
   function _buildHtml(props, achievementSnapshot) {
@@ -209,49 +234,52 @@
     var nearest = _findNearestUnlock(badges, stats);
     var catMeta = _buildCatMeta(badges);
 
-    // ── Condensed view ──
+    // Persisted view mode (cards / grid / list) — surfaced in the ⋯ overflow
+    // menu's View section.
+    var viewMode = 'cards';
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var _savedView = window.localStorage.getItem('td_achievements_view');
+        if (_savedView === 'list' || _savedView === 'grid' || _savedView === 'cards') viewMode = _savedView;
+      }
+    } catch (_) {}
+
+    // Nearest-unlock remaining amount (shared by the condensed metric tile
+    // and the full-view NEXT row).
+    var nearestRemaining = 0;
+    if (nearest && earnedCount < totalCount) {
+      nearestRemaining = nearest.threshold.type === 'trips'
+        ? Math.max(0, nearest.threshold.target - stats.tripsCount)
+        : Math.max(0, nearest.threshold.target - stats.totalDistance);
+    }
+
+    // ── Condensed view — canonical hero + metric-tile grammar (matches
+    // the Stats/Discovery/Favourites condensed pattern: tinted hero with a
+    // right-aligned level pill and progress track, then a row of mini
+    // metric tiles, statt of the older donut + separate NEXT card). ──
     var html = '<div class="sheet-condensed stats-container">';
 
     html += '<div class="stats-condensed-hero panel-hero-tinted panel-hero-tint--yellow">'
-      + '<span class="stats-condensed-icon" aria-hidden="true">\u{1F3C6}</span>'
-      + '<div class="stats-condensed-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
-      + '<div class="stats-condensed-sub">' + _esc(level) + ' \u00B7 ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.unlocked', 'unlocked') + '</div>'
+      + '<div class="stats-condensed-top">'
+      +   '<span class="stats-condensed-icon" aria-hidden="true">\u{1F3C6}</span>'
+      +   '<div class="stats-condensed-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
+      +   '<span class="stats-condensed-level stats-cl-trophy">' + _esc(level) + '</span>'
+      + '</div>'
+      + '<div class="stats-condensed-sub">'
+      +   earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.unlocked', 'unlocked')
+      +   (catMeta.total > 0 ? ' \u00B7 ' + catMeta.list.length + ' ' + _t('panel.stats.categories', 'categories') : '')
+      + '</div>'
+      + '<div class="stats-cd-track" role="progressbar" aria-valuenow="' + percent + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _t('panel.stats.achProgress', 'Achievements progress') + '"><span class="stats-cd-fill" style="width:' + percent + '%;"></span></div>'
       + '</div>';
 
-    // Next unlock (pre-compute for condensed donut + full view)
-    var nearestRemaining = 0;
-    var nearestPct = 0;
-    if (nearest && earnedCount < totalCount) {
-      var nb = nearest.badge;
-      var nt = nearest.threshold;
-      nearestRemaining = nt.type === 'trips' ? Math.max(0, nt.target - stats.tripsCount) : Math.max(0, nt.target - stats.totalDistance);
-      nearestPct = Math.min(99, Math.round(nearest.progress * 100));
-    }
-
-    // Progress donut
-    html += '<div class="stats-condensed-donut">'
-      + '<div class="stats-cd-ring" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);">'
-      +   '<div class="stats-cd-inner"><div class="stats-cd-pct">' + percent + '%</div></div>'
-      + '</div>'
-      + '<div class="stats-cd-info">'
-      +   '<div class="stats-cd-tier">' + _esc(level) + ' ' + _t('panel.stats.tier', 'Tier') + '</div>'
-      +   (nearest && earnedCount < totalCount
-        ? '<div class="stats-cd-sub">' + _esc(nearest.badge.name || nearest.badge.id) + ' · ' + nearestRemaining + ' ' + (nearest.threshold.type === 'trips' ? _t('panel.stats.moreTrips', 'more trip(s)') : _t('panel.stats.moreKm', 'more km')) + '</div>'
-        : '<div class="stats-cd-sub">' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.achievements', 'achievements') + '</div>')
-      + '</div>'
+    // Mini metric tiles (3-across) — match the Stats condensed row
+    html += '<div class="stats-condensed-metrics">'
+      + '<div class="stats-condensed-metric stats-cm-cyan"><div class="stats-cm-val stats-cm-val-cyan">' + earnedCount + '</div><div class="stats-cm-lbl">' + _t('panel.stats.earned', 'Earned') + '</div></div>'
+      + '<div class="stats-condensed-metric stats-cm-amber"><div class="stats-cm-val stats-cm-val-amber">' + percent + '%</div><div class="stats-cm-lbl">' + _t('panel.stats.unlocked', 'Unlocked') + '</div></div>'
+      + (nearest && earnedCount < totalCount
+        ? '<div class="stats-condensed-metric stats-cm-yellow"><div class="stats-cm-val">' + nearestRemaining + '</div><div class="stats-cm-lbl">' + (nearest.threshold.type === 'trips' ? _t('panel.stats.moreTripsShort', 'more trips') : _t('panel.stats.moreKmShort', 'more km')) + '</div></div>'
+        : '<div class="stats-condensed-metric stats-cm-green"><div class="stats-cm-val stats-cm-val-green">' + totalCount + '</div><div class="stats-cm-lbl">' + _t('panel.stats.totalBadges', 'Total badges') + '</div></div>')
       + '</div>';
-
-    // Next unlock
-    if (nearest && earnedCount < totalCount) {
-      var b = nearest.badge;
-      var t = nearest.threshold;
-      var pct = nearestPct;
-      html += '<div class="stats-next-badge">'
-        + '<div class="stats-next-label">' + _t('panel.stats.next', 'NEXT') + '</div>'
-        + '<div class="stats-next-name">' + _esc(b.name || b.id) + '</div>'
-        + '<div class="stats-next-track"><div class="stats-next-fill" style="width:' + pct + '%;"></div></div>'
-        + '</div>';
-    }
 
     // Empty state
     if (earnedCount === 0 && totalCount <= 0) {
@@ -280,54 +308,69 @@
       nPct = Math.min(99, Math.round(nearest.progress * 100));
     }
 
-    // ── Unified Level-ring header & hero ──
-    html += '<div class="stats-hero stats-hero-v2 ach-hero-v2 panel-hero-tinted panel-hero-tint--yellow">'
-      + '<div class="stats-hero-ring-wrap">'
-      +   '<div class="stats-progress-ring" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);">'
-      +     '<div class="stats-progress-inner"><div class="stats-progress-pct">' + percent + '%</div></div>'
+    // ── Canonical hero: level ring + title + stat pills, with the ⋯ overflow
+    // menu in a hero zone (mirrors the Stats panel). The pills surface the
+    // earned / unlocked / categories / level numbers instead of the old
+    // corner ⟳ icon + flat sub copy. ──
+    html += '<div class="stats-hero-zone panel-hero-tint--yellow">'
+      + '<div class="stats-hero stats-hero-v2 ach-hero-v2 panel-hero-tinted panel-hero-tint--yellow">'
+      +   '<div class="stats-hero-ring-wrap">'
+      +     '<div class="stats-progress-ring" data-count-pct="' + percent + '" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);" tabindex="0" role="img" aria-label="' + _t('panel.stats.achProgress', 'Achievements progress') + ' ' + percent + '%">'
+      +       '<div class="stats-progress-inner"><div class="stats-progress-pct">' + percent + '%</div></div>'
+      +     '</div>'
+      +     '<div class="stats-ring-tip" role="tooltip" hidden>'
+      +       '<div class="stats-ring-tip-head">\u{1F4CA} ' + _t('panel.stats.catBreakdown', 'By category') + '</div>'
+      +       _buildRingTipRows(catMeta)
+      +     '</div>'
+      +   '</div>'
+      +   '<div class="stats-hero-body">'
+      +     '<h1 class="stats-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</h1>'
+      +     '<div class="stats-sub">\u{1F3C6} ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + '</div>'
+      +     '<hr class="stats-hero-divider" aria-hidden="true">'
+      +     '<div class="stats-hero-pills">'
+      +       '<button type="button" class="stats-hero-stat stats-hs-green">\u{1F3C6} <strong data-count-up="' + earnedCount + '">' + earnedCount + '</strong> ' + _t('panel.stats.pillEarned', 'Earned') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-cyan">\u{1F31F} <strong data-count-up="' + percent + '">' + percent + '%</strong> ' + _t('panel.stats.pillUnlocked', 'Unlocked') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-purple">\u{1F4CB} <strong>' + catMeta.list.length + '</strong> ' + _t('panel.stats.pillCats', 'Categories') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-amber">\u{1F3C5} <strong>' + _esc(level) + '</strong> ' + _t('panel.stats.pillLevel', 'Level') + '</button>'
+      +     '</div>'
+      +     '<div class="stats-next-card">'
+      +     (nearest && earnedCount < totalCount
+      ?       '<div class="stats-hero-next"><b>\u{1F51C} ' + _t('panel.stats.nextAchievement', 'Next') + ':</b> ' + _esc(nLabel)
+      +         '<span class="stats-hero-track"><span class="stats-hero-fill" style="width:' + nPct + '%;"></span></span></div>'
+      :       '<div class="stats-hero-next stats-hero-next-max">\u{1F3C6} ' + _t('panel.stats.maxLevel', 'All achievements unlocked!') + '</div>')
+      +     '</div>'
       +   '</div>'
       + '</div>'
-      + '<div class="stats-hero-body">'
-      +   '<div class="stats-hero-top-row">'
-      +     '<div>'
-      +       '<div class="stats-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
-      +       '<div class="stats-sub">\u{1F3C6} ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + ' \u00B7 ' + _esc(level) + ' ' + _t('panel.stats.level', 'Level') + '</div>'
+      + '<div class="panel-overflow-wrap" id="achievements-overflow-wrap">'
+      +   '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="achievements-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _t('panel.stats.moreOptions', 'More options') + '">⋯</button>'
+      +   '<div class="panel-overflow-popover" id="achievements-overflow-popover" hidden>'
+      +     '<div class="panel-overflow-section">'
+      +       '<div class="panel-overflow-section-label">' + _t('panel.stats.badgeViewToggle', 'Badge view') + '</div>'
+      +       '<div class="panel-overflow-row">'
+      +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'cards' ? ' active' : '') + '" data-view="cards" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'cards' ? 'true' : 'false') + '">' + _t('panel.stats.cardsView', '🎴 3D Flow') + '</button>'
+      +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'grid' ? 'true' : 'false') + '">' + _t('panel.stats.gridView', '▦ Grid') + '</button>'
+      +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'list' ? ' active' : '') + '" data-view="list" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'list' ? 'true' : 'false') + '">' + _t('panel.stats.listView', '☰ List') + '</button>'
+      +       '</div>'
       +     '</div>'
-      +     '<div class="header-aside">'
-      +       '<button class="stats-btn stats-btn-ghost" id="achievements-refresh-btn" type="button" title="' + _t('panel.stats.refresh', 'Refresh achievements') + '" aria-label="' + _t('panel.stats.refresh', 'Refresh achievements') + '">\u{1F504}</button>'
+      +     '<div class="panel-overflow-section">'
+      +       '<button class="panel-overflow-action" id="achievements-refresh-btn" type="button">\u{1F504} ' + _t('panel.stats.refresh', 'Refresh') + '</button>'
       +     '</div>'
       +   '</div>'
-      +   (nearest && earnedCount < totalCount
-      ?     '<div class="stats-hero-next"><b>\u{1F51C} ' + _t('panel.stats.nextAchievement', 'Next') + ':</b> ' + _esc(nLabel)
-      +       '<span class="stats-hero-track"><span class="stats-hero-fill" style="width:' + nPct + '%;"></span></span></div>'
-      :     '<div class="stats-hero-next stats-hero-next-max">\u{1F3C6} ' + _t('panel.stats.maxLevel', 'All achievements unlocked!') + '</div>')
+      + '</div>'
       + '</div>'
       + '</div>';
 
     // ── Search & View Toggle Toolbar ──
-    var viewMode = 'cards';
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var saved = window.localStorage.getItem('td_achievements_view');
-        if (saved === 'list' || saved === 'grid' || saved === 'cards') viewMode = saved;
-      }
-    } catch (_) {}
-
     html += '<div class="stats-toolbar panel-toolbar-canonical">'
       + '<div class="stats-search-wrap panel-search-canonical">'
       +   '<span class="stats-search-icon" aria-hidden="true">\u{1F50D}</span>'
       +   '<input class="stats-search-input" type="text" id="achievements-search" placeholder="' + _t('panel.stats.searchAch', 'Search achievements\u2026') + '" aria-label="' + _t('panel.stats.searchAch', 'Search achievements') + '">'
       + '</div>'
       + '<button type="button" class="stats-view-chip" id="achievements-filter-unlocked-btn" title="' + _t('panel.stats.unlockedOnlyTitle', 'Show unlocked badges only') + '" aria-pressed="false">🏆 ' + _t('panel.stats.unlockedOnly', 'Unlocked Only') + '</button>'
-      + '<div class="stats-view-toggle" role="group" aria-label="' + _t('panel.stats.badgeViewToggle', 'Badge view') + '">'
-      +   '<button type="button" class="stats-view-chip' + (viewMode === 'cards' ? ' active' : '') + '" id="achievements-view-cards-btn" data-view="cards" title="' + _t('panel.stats.cardsViewTitle', '3D Flow view') + '" aria-pressed="' + (viewMode === 'cards' ? 'true' : 'false') + '">' + _t('panel.stats.cardsView', '🎴 3D Flow') + '</button>'
-      +   '<button type="button" class="stats-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" id="achievements-view-grid-btn" data-view="grid" title="' + _t('panel.stats.gridViewTitle', 'Grid view') + '" aria-pressed="' + (viewMode === 'grid' ? 'true' : 'false') + '">' + _t('panel.stats.gridView', '▦ Grid') + '</button>'
-      +   '<button type="button" class="stats-view-chip' + (viewMode === 'list' ? ' active' : '') + '" id="achievements-view-list-btn" data-view="list" title="' + _t('panel.stats.listViewTitle', 'List view') + '" aria-pressed="' + (viewMode === 'list' ? 'true' : 'false') + '">' + _t('panel.stats.listView', '☰ List') + '</button>'
-      + '</div>'
       + '</div>';
 
     // ── Category Filter Chips ──
-    html += '<div class="stats-cat-chips" id="achievements-cat-chips" role="group" aria-label="Badge category filter">'
+    html += '<div class="stats-cat-chips" id="achievements-cat-chips" role="group" aria-label="' + _t('panel.stats.catFilter', 'Badge category filter') + '">'
       + '<button class="stats-cat-chip active" data-cat="all" type="button">\u{1F31F} ' + _t('panel.stats.all', 'All') + ' <span class="stats-cat-count">(' + catMeta.total + ')</span></button>';
     for (var ci = 0; ci < catMeta.list.length; ci++) {
       var cat = catMeta.list[ci];
@@ -335,13 +378,16 @@
     }
     html += '</div>';
 
+    // Screen-reader announcement for filter results (aria-live, audit L5)
+    html += '<div class="sr-only" role="status" aria-live="polite" id="achievements-live"></div>';
+
     // ── 3D FLOW CARDS VIEW ──
     html += '<div id="achievements-cards-view" style="' + (viewMode === 'cards' ? '' : 'display:none;') + '">';
     html += '<div class="ach-flow-track">';
     for (var fci = 0; fci < badges.length; fci++) {
       var fbd = badges[fci];
       var fcardCls = fbd.earned ? 'ach-flow-card earned' : 'ach-flow-card locked';
-      html += '<div class="' + fcardCls + '" data-badge-idx="' + fci + '" data-cat="' + (fbd.cat || 'milestone') + '" data-badge-name="' + _esc(fbd.name || fbd.id) + '" data-badge-desc="' + _esc(fbd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc((fbd.earned ? '✔ ' : '🔒 ') + (fbd.name || fbd.id)) + '">'
+      html += '<div class="' + fcardCls + '" style="animation-delay:' + ((fci * 35) % 420) + 'ms" data-badge-idx="' + fci + '" data-cat="' + (fbd.cat || 'milestone') + '" data-badge-name="' + _esc(fbd.name || fbd.id) + '" data-badge-desc="' + _esc(fbd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc((fbd.earned ? '✔ ' : '🔒 ') + (fbd.name || fbd.id)) + '">'
         + '<div class="ach-flow-emoji" aria-hidden="true">' + (fbd.earned ? fbd.emoji : '🔒') + '</div>'
         + '<div class="ach-flow-name">' + _esc(fbd.name || fbd.id) + '</div>'
         + '<div class="ach-flow-desc">' + _esc(fbd.desc || '') + '</div>'
@@ -358,7 +404,7 @@
       var statusCls = bd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
       var statusText = bd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
       var catName = (bd.cat || 'milestone').toUpperCase();
-      html += '<div class="' + cardCls + '" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" data-earned="' + (bd.earned ? 'true' : 'false') + '" data-badge-name="' + _esc(bd.name || bd.id) + '" data-badge-desc="' + _esc(bd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(bd.name || bd.id) + '">'
+      html += '<div class="' + cardCls + '" style="animation-delay:' + ((bi * 25) % 300) + 'ms" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" data-earned="' + (bd.earned ? 'true' : 'false') + '" data-badge-name="' + _esc(bd.name || bd.id) + '" data-badge-desc="' + _esc(bd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(bd.name || bd.id) + '">'
         + '<div class="stats-badge-stage">'
         +   '<span class="stats-badge-cat-tag">' + _esc(catName) + '</span>'
         +   '<span class="stats-badge-emoji" aria-hidden="true">' + (bd.earned ? bd.emoji : '\u{1F512}') + '</span>'
@@ -401,10 +447,102 @@
     return html;
   }
 
+  /** Animate progress on mount (delight pass): the full-hero conic ring and
+   *  the condensed mini-track both fill from 0 → target %. */
+  function _runAchProgress(slotEl, percent) {
+    var rings = slotEl.querySelectorAll('[data-count-pct]');
+    var track = slotEl.querySelector('.stats-condensed-metrics') ? slotEl.querySelector('.stats-cd-fill') : null;
+    var trackEl = (track && track.parentNode && track.parentNode.classList.contains('stats-cd-track')) ? track : null;
+    if (!rings.length && !trackEl) return;
+    var targets = [];
+    for (var ri = 0; ri < rings.length; ri++) {
+      targets.push({ ring: rings[ri], pct: rings[ri].querySelector('.stats-progress-pct') });
+    }
+    var reduced = false;
+    try { reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) {}
+    // Safe rAF — falls back to setTimeout in test sandboxes without rAF.
+    var raf = (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function')
+      ? window.requestAnimationFrame.bind(window)
+      : (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (fn) { return setTimeout(fn, 16); });
+    var finalPct = Math.max(0, Math.min(100, percent || 0));
+    function paint(val) {
+      var v = Math.round(val);
+      var grad = 'conic-gradient(var(--accent,#06b6d4) 0% ' + v + '%, rgba(255,255,255,0.06) ' + v + '% 100%)';
+      for (var j = 0; j < targets.length; j++) {
+        if (targets[j].ring) targets[j].ring.style.background = grad;
+        if (targets[j].pct) targets[j].pct.textContent = v + '%';
+      }
+      if (trackEl) trackEl.style.width = v + '%';
+    }
+    if (reduced) { paint(finalPct); return; }
+    var start = null;
+    function frame(ts) {
+      if (start === null) start = ts;
+      var p = Math.min(1, (ts - start) / 700);
+      var eased = 1 - Math.pow(1 - p, 3);
+      paint(finalPct * eased);
+      if (p < 1) raf(frame);
+      else paint(finalPct);
+    }
+    raf(frame);
+  }
+
+  /** Celebration burst when an earned badge is opened — small colored
+   *  particles launched from the badge card. Respects prefers-reduced-motion
+   *  and degrades safely in test sandboxes (no rAF / rich DOM needed). */
+  function _celebrateEarned(slotEl, cardEl, badgeObj) {
+    if (!badgeObj || !badgeObj.earned) return;
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    } catch (_) {}
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    if (!slotEl || typeof slotEl.appendChild !== 'function') return;
+    var host = document.createElement('div');
+    host.className = 'ach-confetti';
+    host.setAttribute('aria-hidden', 'true');
+    var colors = ['#22d3ee', '#10b981', '#f59e0b', '#a78bfa', '#f472b6', '#38bdf8', '#facc15'];
+    var n = 18;
+    for (var i = 0; i < n; i++) {
+      var p = document.createElement('span');
+      p.className = 'ach-confetti-piece';
+      p.style.setProperty('--c', colors[i % colors.length]);
+      p.style.setProperty('--dx', (Math.random() * 200 - 100) + 'px');
+      p.style.setProperty('--dy', (Math.random() * 130 + 50) + 'px');
+      p.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
+      p.style.setProperty('--delay', (Math.random() * 0.16).toFixed(2) + 's');
+      host.appendChild(p);
+    }
+    var rect = null;
+    try { rect = cardEl && typeof cardEl.getBoundingClientRect === 'function' ? cardEl.getBoundingClientRect() : null; } catch (_) {}
+    if (rect) {
+      var slotRect = typeof slotEl.getBoundingClientRect === 'function' ? slotEl.getBoundingClientRect() : null;
+      // Launch from the badge's center relative to the slot
+      var slotW = slotRect && slotRect.width ? slotRect.width : 0;
+      var slotH = slotRect && slotRect.height ? slotRect.height : 0;
+      host.style.left = (slotW ? ((rect.left + rect.width / 2) - (slotRect.left || 0)) : '') + 'px';
+      host.style.top = (slotH ? ((rect.top + rect.height / 2) - (slotRect.top || 0)) : '') + 'px';
+    }
+    slotEl.appendChild(host);
+    // Auto-clean after the fly animation finishes.
+    setTimeout(function () {
+      if (host && host.parentNode) host.parentNode.removeChild(host);
+    }, 950);
+  }
+
   function mount(slotEl, props) {
     if (!slotEl) return;
+    // Tear down any overflow popover document listeners from a previous mount.
+    if (typeof slotEl.__achOverflowCleanup === 'function') {
+      slotEl.__achOverflowCleanup();
+      slotEl.__achOverflowCleanup = null;
+    }
     var badges = _readAchievements();
     slotEl.innerHTML = _buildHtml(props, badges);
+
+    var earnedCount = 0;
+    for (var eci = 0; eci < badges.length; eci++) { if (badges[eci].earned) earnedCount++; }
+    var achPercent = badges.length > 0 ? Math.round((earnedCount / badges.length) * 100) : 0;
+    _runAchProgress(slotEl, achPercent);
 
     var _listeners = [];
 
@@ -427,38 +565,113 @@
       });
     }
 
-    // Refresh button
+    // ── ⋯ overflow menu (canonical hero zone) — outside-click + Esc close,
+    // torn down on remount/unmount via __achOverflowCleanup. ──
+    var overflowWrap = slotEl.querySelector('#achievements-overflow-wrap');
+    if (overflowWrap) {
+      var ovBtn = slotEl.querySelector('#achievements-overflow-btn');
+      var ovPopover = slotEl.querySelector('#achievements-overflow-popover');
+      if (ovBtn && ovPopover) {
+        function toggleAchPopover(forceOpen) {
+          var open = (typeof forceOpen === 'boolean') ? forceOpen : ovPopover.hidden;
+          ovPopover.hidden = !open;
+          ovBtn.setAttribute('aria-expanded', String(!ovPopover.hidden));
+        }
+        _on(ovBtn, 'click', function (e) {
+          e.stopPropagation();
+          toggleAchPopover();
+        });
+        var closeAchPopover = function (e) {
+          if (ovPopover.hidden) return;
+          if (!overflowWrap.contains(e.target)) toggleAchPopover(false);
+        };
+        var achEscClose = function (e) {
+          if (e.key === 'Escape' && !ovPopover.hidden) toggleAchPopover(false);
+        };
+        document.addEventListener('click', closeAchPopover);
+        document.addEventListener('keydown', achEscClose);
+        slotEl.__achOverflowCleanup = function () {
+          document.removeEventListener('click', closeAchPopover);
+          document.removeEventListener('keydown', achEscClose);
+        };
+      }
+    }
+
+    // Hero-ring hover/focus tooltip (earned-by-category breakdown)
+    var achRing = slotEl.querySelector('.stats-progress-ring');
+    var achRingTip = slotEl.querySelector('.stats-ring-tip');
+    if (achRing && achRingTip) {
+      function showAchRingTip() { achRingTip.hidden = false; }
+      function hideAchRingTip() { achRingTip.hidden = true; }
+      _on(achRing, 'mouseenter', showAchRingTip);
+      _on(achRing, 'focus', showAchRingTip);
+      _on(achRing, 'mouseleave', hideAchRingTip);
+      _on(achRing, 'blur', hideAchRingTip);
+    }
+
+    // Refresh action (lives in the ⋯ menu) — actually re-aggregates via
+    // AchievementRepository.refresh() (async) before remounting.
     var refreshBtn = slotEl.querySelector('#achievements-refresh-btn');
     if (refreshBtn) {
-      _on(refreshBtn, 'click', function () {
-        mount(slotEl, props);
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('\u{1F504} ' + _t('panel.stats.refreshed', 'Achievements refreshed'), 'info');
+      refreshBtn.addEventListener('click', function () {
+        var popover = slotEl.querySelector('#achievements-overflow-popover');
+        if (popover) popover.hidden = true;
+        var ovBtnEl = slotEl.querySelector('#achievements-overflow-btn');
+        if (ovBtnEl) ovBtnEl.setAttribute('aria-expanded', 'false');
+        refreshBtn.disabled = true;
+        refreshBtn.innerHTML = '\u23F3';
+        function finishRefresh() {
+          mount(slotEl, props);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('\u{1F504} ' + _t('panel.stats.refreshed', 'Achievements refreshed'), 'info');
+          }
+        }
+        if (window.AchievementRepository && typeof window.AchievementRepository.refresh === 'function') {
+          var p = null;
+          try { p = window.AchievementRepository.refresh(); } catch (_) { p = null; }
+          if (p && typeof p.then === 'function') {
+            p.then(finishRefresh, function () { finishRefresh(); });
+          } else {
+            finishRefresh();
+          }
+        } else {
+          finishRefresh();
         }
       });
     }
 
-    // View toggle (Cards / Grid / List)
-    var cardsBtn = slotEl.querySelector('#achievements-view-cards-btn');
-    var gridBtn = slotEl.querySelector('#achievements-view-grid-btn');
-    var listBtn = slotEl.querySelector('#achievements-view-list-btn');
+    // View picker (Cards / Grid / List) — lives in the ⋯ overflow menu as
+    // .panel-overflow-chk[data-ach-view] items (canonical pattern, mirrors
+    // CelestialOutlookPanel / SkytimePanel / HistoryPanel).
     var cardsWrap = slotEl.querySelector('#achievements-cards-view');
     var gridWrap = slotEl.querySelector('#achievements-grid-view');
     var listWrap = slotEl.querySelector('#achievements-list-view');
+
+    // The only .panel-overflow-chk items in this panel are the three view
+    // chips (Cards / Grid / List) in the ⋯ menu.
+    var achViewChips = slotEl.querySelectorAll('.panel-overflow-chk');
 
     function applyAchView(v) {
       if (cardsWrap) cardsWrap.style.display = v === 'cards' ? '' : 'none';
       if (gridWrap) gridWrap.style.display = v === 'grid' ? '' : 'none';
       if (listWrap) listWrap.style.display = v === 'list' ? '' : 'none';
-      if (cardsBtn) { cardsBtn.classList.toggle('active', v === 'cards'); cardsBtn.setAttribute('aria-pressed', String(v === 'cards')); }
-      if (gridBtn) { gridBtn.classList.toggle('active', v === 'grid'); gridBtn.setAttribute('aria-pressed', String(v === 'grid')); }
-      if (listBtn) { listBtn.classList.toggle('active', v === 'list'); listBtn.setAttribute('aria-pressed', String(v === 'list')); }
+      for (var cki = 0; cki < achViewChips.length; cki++) {
+        var isActive = achViewChips[cki].getAttribute('data-view') === v;
+        achViewChips[cki].classList.toggle('active', isActive);
+        achViewChips[cki].setAttribute('aria-checked', isActive ? 'true' : 'false');
+      }
       try { window.localStorage.setItem('td_achievements_view', v); } catch (_) {}
     }
 
-    _on([cardsBtn, gridBtn, listBtn], 'click', function (ev) {
+    _on(Array.prototype.slice.call(achViewChips), 'click', function (ev) {
       var view = ev.currentTarget && ev.currentTarget.getAttribute('data-view');
-      if (view === 'cards' || view === 'grid' || view === 'list') applyAchView(view);
+      if (view !== 'cards' && view !== 'grid' && view !== 'list') return;
+      applyAchView(view);
+      // Close the popover after picking a view
+      var popover = slotEl.querySelector('#achievements-overflow-popover');
+      if (popover) popover.hidden = true;
+      var ovBtnEl = slotEl.querySelector('#achievements-overflow-btn');
+      if (ovBtnEl) ovBtnEl.setAttribute('aria-expanded', 'false');
     });
 
     var viewMode = 'cards';
@@ -493,6 +706,22 @@
       flowCards.forEach(applyFilter);
       cards.forEach(applyFilter);
       rows.forEach(applyFilter);
+
+      // Announce the visible count for the ACTIVE view (aria-live, audit L5)
+      var activeWrap = null;
+      if (cardsWrap && cardsWrap.style.display !== 'none') activeWrap = cardsWrap;
+      else if (gridWrap && gridWrap.style.display !== 'none') activeWrap = gridWrap;
+      else if (listWrap && listWrap.style.display !== 'none') activeWrap = listWrap;
+      if (activeWrap) {
+        var visEls = activeWrap.querySelectorAll('.ach-flow-card, .stats-badge-card, .stats-badge-list-row');
+        var shown = 0;
+        for (var vi = 0; vi < visEls.length; vi++) { if (visEls[vi].style.display !== 'none') shown++; }
+        var live = slotEl.querySelector('#achievements-live');
+        if (live) {
+          live.textContent = _t('panel.stats.badgesShown', '{n} of {m} badges shown')
+            .replace(/\{n\}/g, String(shown)).replace(/\{m\}/g, String(visEls.length));
+        }
+      }
     }
 
     var unlockFilterBtn = slotEl.querySelector('#achievements-filter-unlocked-btn');
@@ -529,12 +758,13 @@
     }
 
     // Badge item clicks (flow cards, cards & list rows)
-    function onBadgeClick(idx) {
+    function onBadgeClick(idx, cardEl) {
       if (!isNaN(idx) && badges[idx]) {
         _openBadgeDetailSubpanel(badges[idx]);
+        if (badges[idx].earned) _celebrateEarned(slotEl, cardEl, badges[idx]);
         if (typeof window.globalShowToast === 'function') {
           var name = badges[idx].name || badges[idx].id;
-          var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace('{name}', name);
+          var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace(/\{name\}/g, name);
           window.globalShowToast('\u{1F3C6} ' + toastText, 'info');
         }
       }
@@ -544,7 +774,7 @@
     flowCardEls.forEach(function (card, fci) {
       _on(card, 'click', function () {
         var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
-        onBadgeClick(idx);
+        onBadgeClick(idx, card);
       });
       _on(card, 'keydown', function (ev) {
         if (ev.key === 'Enter' || ev.key === ' ') {
@@ -559,13 +789,13 @@
     badgeCards.forEach(function (card, bc) {
       _on(card, 'click', function () {
         var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
-        onBadgeClick(idx);
+        onBadgeClick(idx, card);
       });
       _on(card, 'keydown', function (ev) {
         if (ev.key === 'Enter' || ev.key === ' ') {
           ev.preventDefault();
           var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
-          onBadgeClick(idx);
+          onBadgeClick(idx, card);
         }
       });
     });
@@ -574,13 +804,13 @@
     badgeRows.forEach(function (row, br) {
       _on(row, 'click', function () {
         var idx = parseInt(row.getAttribute('data-badge-idx'), 10);
-        onBadgeClick(idx);
+        onBadgeClick(idx, row);
       });
       _on(row, 'keydown', function (ev) {
         if (ev.key === 'Enter' || ev.key === ' ') {
           ev.preventDefault();
           var idx = parseInt(row.getAttribute('data-badge-idx'), 10);
-          onBadgeClick(idx);
+          onBadgeClick(idx, row);
         }
       });
     });
@@ -590,6 +820,10 @@
 
   function unmount(slotEl) {
     if (!slotEl) return;
+    if (typeof slotEl.__achOverflowCleanup === 'function') {
+      slotEl.__achOverflowCleanup();
+      slotEl.__achOverflowCleanup = null;
+    }
     if (slotEl._achievementsListeners && Array.isArray(slotEl._achievementsListeners)) {
       slotEl._achievementsListeners.forEach(function (entry) {
         if (entry && entry.el && typeof entry.el.removeEventListener === 'function') {

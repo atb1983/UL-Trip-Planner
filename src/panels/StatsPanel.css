@@ -63,8 +63,45 @@
 }
 .stats-view-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
+/* The Achievements 'Unlocked Only' filter is a STANDALONE pill (not a
+   segmented view-toggle chip like .stats-view-chip) — it mirrors the
+   .stats-cat-chip pills beneath it so it reads as a real button. */
+#achievements-filter-unlocked-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.05);
+  color: var(--text-secondary, #94a3b8);
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  transition: all .15s ease;
+}
+#achievements-filter-unlocked-btn:hover {
+  background: rgba(255,255,255,0.09);
+  color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.22);
+}
+#achievements-filter-unlocked-btn.active {
+  background: rgba(6,182,212,0.12);
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: inset 0 0 0 1px rgba(6,182,212,0.20);
+}
+#achievements-filter-unlocked-btn:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
 /* ── Toolbar ────────────────────────────────────────────────────── */
-.stats-toolbar { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 14px; align-items: center; }
+.stats-toolbar { display: flex; flex-wrap: nowrap; gap: 8px; margin-bottom: 12px; align-items: center; padding-left: 8px; padding-right: 8px; }
 /* Margin reset per AGENTS.md §3 — consistent vertical alignment */
 .stats-toolbar > * { margin-top: 0; margin-bottom: 0; }
 .stats-toolbar button,
@@ -93,7 +130,7 @@
 .stats-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
 /* ── Category chips ─────────────────────────────────────────────── */
-.stats-cat-chips { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+.stats-cat-chips { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding: 0 8px 4px; }
 .stats-cat-chip {
   min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.10);
   background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 11px;
@@ -130,59 +167,6 @@
 .stats-progress-info { flex: 1; min-width: 0; }
 .stats-progress-tier { font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .stats-progress-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }
-
-/* ── Next achievement card ──────────────────────────────────────── */
-.stats-next-badge {
-  margin-top: 14px; padding: 16px 18px;
-  border-radius: var(--radius-sm, 8px);
-  background: rgba(6,182,212,0.06);
-  border: 1px solid rgba(6,182,212,0.18);
-}
-/* Condensed drawer: .sheet-condensed has no horizontal padding, so every
-   section self-pads 16px (hero/donut/spark). Inset the badge box to match
-   that rhythm instead of running flush against the drawer edges. */
-.sheet-condensed .stats-next-badge {
-  margin-left: 16px;
-  margin-right: 16px;
-}
-.stats-next-label { font-size: 9px; font-weight: 800; color: var(--accent, #06b6d4); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 4px; }
-.stats-next-name { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); margin-bottom: 8px; }
-.stats-next-track {
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.06);
-  /* No overflow:hidden — lets the fill's glow bloom outward; the fill
-     clips its own shimmer to its rounded shape. At 100% the fill's
-     999px cap aligns with the track's, so nothing pokes out. */
-}
-.stats-next-fill {
-  position: relative;
-  height: 100%;
-  border-radius: 999px;
-  overflow: hidden;
-  background: linear-gradient(90deg, var(--accent, #06b6d4), var(--warning, #f59e0b));
-  box-shadow:
-    0 0 10px rgba(6, 182, 212, 0.45),
-    0 0 22px rgba(6, 182, 212, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.30);
-  transition: width .6s ease;
-}
-/* Sweeping shine across the fill (clipped to the fill shape) */
-.stats-next-fill::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 42%;
-  background: linear-gradient(105deg, transparent, rgba(255,255,255,0.45) 45%, rgba(255,255,255,0.12) 55%, transparent);
-  transform: translateX(-130%);
-  animation: statsNextShimmer 3s ease-in-out infinite;
-}
-@keyframes statsNextShimmer {
-  0% { transform: translateX(-130%); }
-  55%, 100% { transform: translateX(340%); }
-}
 
 /* ── Badge grid (3D Flow Cards) ─────────────────────────────────── */
 .stats-badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
@@ -359,6 +343,8 @@
   display: flex;
   gap: 16px;
   align-items: stretch;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .ach-carousel-card {
@@ -460,14 +446,6 @@
 .stats-cm-val-amber { color: var(--warning, #f59e0b); }
 .stats-chart-section { margin-top: 18px; }
 
-.stats-condensed-donut { display: flex; align-items: center; gap: 12px; padding: 0 16px 10px; }
-.stats-cd-ring { width: 56px; height: 56px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-.stats-cd-inner { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #0b0f1a, #131a2e); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.stats-cd-pct { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 850; color: var(--text-primary, #f8fafc); line-height: 1; }
-.stats-cd-info { flex: 1; min-width: 0; }
-.stats-cd-tier { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
-.stats-cd-sub { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 1px; }
-
 /* ── Hidden views ───────────────────────────────────────────────── */
 .stats-view-hidden { display: none; }
 
@@ -551,7 +529,6 @@
   background: linear-gradient(160deg, rgba(255,255,255,0.07), rgba(255,255,255,0.03));
   border-color: rgba(255,255,255,0.12);
 }
-.stats-next-badge{ background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.22); }
 
 /* Chart cards — give them a proper lighter surface + border */
 .sp-chart-card{
@@ -611,6 +588,8 @@
   .stats-hero{ animation: none; }
   .stats-summary-item{ transition: none; }
   .stats-summary-item:hover{ transform: none; }
+  .stats-badge-card,
+  .ach-flow-card{ animation: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -677,6 +656,100 @@
   color: var(--text-secondary, #94a3b8);
   font-size: 11px;
   margin-top: 1px;
+}
+.stats-hero-v2 .stats-hero-divider{
+  height: 1px;
+  margin: 8px 0 10px;
+  border: none;
+  background: linear-gradient(90deg, rgba(255,255,255,0.28), rgba(255,255,255,0.05));
+  flex: 0 0 auto;
+}
+.stats-next-card{
+  align-self: stretch;
+  margin-top: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.04);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.stats-next-card .stats-hero-next{
+  margin-top: 0;
+  max-width: none;
+}
+.stats-next-card .stats-hero-track{
+  margin-top: 6px;
+}
+
+/* ── Achievements delight: hero-ring tooltip, confetti, card entrance ── */
+.stats-hero-ring-wrap{ position: relative; }
+.stats-ring-tip{
+  position: absolute;
+  left: calc(100% + 14px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 30;
+  width: 178px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(15,23,42,0.95);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  backdrop-filter: blur(6px);
+}
+.stats-ring-tip-head{
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-secondary, #94a3b8);
+  margin-bottom: 8px;
+}
+.stats-ring-tip-row{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 11px;
+  color: var(--text-primary, #f8fafc);
+}
+.stats-ring-tip-ico{ width: 16px; text-align: center; }
+.stats-ring-tip-label{ flex: 1; color: var(--text-secondary, #94a3b8); }
+.stats-ring-tip-count{ font-family: 'Sora', sans-serif; font-weight: 850; color: var(--accent, #06b6d4); }
+
+.ach-confetti{
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.ach-confetti-piece{
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--c, #22d3ee);
+  animation: achConfettiFly .85s cubic-bezier(.17,.89,.32,1.27) forwards;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes achConfettiFly{
+  0%{ transform: translate(0,0) rotate(0) scale(1); opacity: 1; }
+  100%{ transform: translate(var(--dx,60px),var(--dy,90px)) rotate(var(--rot,360deg)) scale(.5); opacity: 0; }
+}
+
+/* Entrance pop — runs once on mount for the badge cards & flow cards.
+   fill-mode: backwards so it never pins transform and kills the hover lift. */
+.stats-badge-card,
+.ach-flow-card{
+  animation: achCardPop .38s ease-out backwards;
+}
+@keyframes achCardPop{
+  from{ opacity: 0; transform: translateY(10px) scale(.97); }
+  to{ opacity: 1; transform: translateY(0) scale(1); }
 }
 .stats-hero-next{
   margin-top: 6px;
@@ -772,6 +845,105 @@
 .stats-hs-purple strong { color: #a78bfa; }
 
 /* ── Charts grid (2-up) ────────────────────────────────────────────── */
+/* ── Charts section — canonical collapse/expand header (Skytime pattern) ── */
+.stats-chart-section-head{
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 8px 0 10px;
+}
+.stats-chart-section-head > *{ margin-top: 0; margin-bottom: 0; }
+.stats-chart-section-title{
+  margin: 0; color: var(--text-secondary, #94a3b8);
+  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px;
+}
+.stats-chart-toggle{
+  display: inline-flex; align-items: center; gap: 5px;
+  /* width:auto + margin:0 !important neutralize the legacy _forms.css
+     `button { width:100%; margin-top:10px }` leak (same defensive reset
+     as the hero stat pills). */
+  width: auto; margin: 0 !important;
+  min-height: 30px; padding: 4px 8px;
+  border: 1px solid rgba(255,255,255,.12); border-radius: 999px;
+  background: rgba(255,255,255,.04); color: var(--text-secondary, #94a3b8);
+  font: inherit; font-size: 10px; font-weight: 700; cursor: pointer;
+}
+.stats-chart-toggle:hover{
+  background: rgba(6,182,212,.12); border-color: rgba(6,182,212,.35); color: var(--accent, #06b6d4);
+}
+.stats-chart-toggle:focus-visible{ outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.stats-chart-toggle-icon{ font-size: 14px; line-height: 1; transition: transform .2s ease; }
+.stats-chart-section.collapsed .stats-chart-toggle-icon{ transform: rotate(-90deg); }
+.stats-chart-section.collapsed .stats-chart-grid{ display: none; }
+
+/* ── Interactive charts — hover + active-month feedback ─────────────── */
+.sp-chart-bar{ cursor: pointer; transition: filter .15s ease; }
+.sp-chart-bar:hover{ filter: brightness(1.35) saturate(1.25); }
+.sp-chart-bar.is-active{ filter: brightness(1.55) saturate(1.35); }
+.sp-chart-dp{ cursor: pointer; transition: filter .15s ease, stroke-width .15s ease; }
+.sp-chart-dp:hover{ stroke-width: 4; filter: drop-shadow(0 0 5px rgba(255,255,255,0.5)); }
+.sp-chart-dp.is-active{ stroke-width: 4; filter: drop-shadow(0 0 6px rgba(255,255,255,0.6)); }
+
+/* Active-month chip (sits in the charts section header next to the toggle) */
+.stats-month-chip{
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0; padding: 3px 6px 3px 10px;
+  border: 1px solid rgba(6,182,212,0.4); border-radius: 999px;
+  background: rgba(6,182,212,0.12);
+  font-size: 10px; font-weight: 750; color: var(--accent, #06b6d4);
+}
+.stats-month-chip[hidden]{ display: none; }
+.stats-month-chip-clear{
+  width: auto; margin: 0; padding: 2px 6px;
+  border: none; border-radius: 999px; background: transparent;
+  color: var(--accent, #06b6d4); font: inherit; font-size: 11px; line-height: 1;
+  cursor: pointer;
+}
+.stats-month-chip-clear:hover{ background: rgba(6,182,212,0.2); }
+.stats-month-chip-clear:focus-visible{ outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* Cross-highlighted trips in the Adventure Log */
+.stats-trip-card{ transition: border-color .2s ease, box-shadow .2s ease; }
+.stats-trip-card.stats-trip--hl{
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 0 1px rgba(6,182,212,0.35), 0 8px 20px rgba(6,182,212,0.15);
+}
+tr.stats-trip--hl td{ background: rgba(6,182,212,0.08); }
+
+/* ── Entrance stagger (motion pass) ─────────────────────────────────── */
+@keyframes stats-rise-in{
+  from{ opacity: 0; transform: translateY(8px); }
+  to{ opacity: 1; transform: translateY(0); }
+}
+.stats-hero-stat, .stats-summary-item, .sp-chart-card{
+  /* backwards (not both): the from-state applies during the delay, but the
+     finished animation must NOT pin transform — that would permanently
+     override the hover-lift on pills/highlights (animations beat normal
+     declarations in the cascade). */
+  animation: stats-rise-in .5s cubic-bezier(.16, 1, .3, 1) backwards;
+}
+.stats-hero-pills .stats-hero-stat:nth-child(1){ animation-delay: .05s; }
+.stats-hero-pills .stats-hero-stat:nth-child(2){ animation-delay: .12s; }
+.stats-hero-pills .stats-hero-stat:nth-child(3){ animation-delay: .19s; }
+.stats-hero-pills .stats-hero-stat:nth-child(4){ animation-delay: .26s; }
+.stats-summary-strip .stats-summary-item:nth-child(1){ animation-delay: .22s; }
+.stats-summary-strip .stats-summary-item:nth-child(2){ animation-delay: .28s; }
+.stats-summary-strip .stats-summary-item:nth-child(3){ animation-delay: .34s; }
+.stats-summary-strip .stats-summary-item:nth-child(4){ animation-delay: .40s; }
+.stats-summary-strip .stats-summary-item:nth-child(5){ animation-delay: .46s; }
+.stats-chart-grid .sp-chart-card:nth-child(1){ animation-delay: .30s; }
+.stats-chart-grid .sp-chart-card:nth-child(2){ animation-delay: .36s; }
+.stats-chart-grid .sp-chart-card:nth-child(3){ animation-delay: .42s; }
+.stats-chart-grid .sp-chart-card:nth-child(4){ animation-delay: .48s; }
+.stats-extras-grid .sp-chart-card:nth-child(1){ animation-delay: .52s; }
+.stats-extras-grid .sp-chart-card:nth-child(2){ animation-delay: .58s; }
+
+/* Level-ring pulse when a milestone is celebrated */
+.stats-hero-ring.pulse svg{ animation: stats-ring-pulse 1.4s ease-out 2; }
+@keyframes stats-ring-pulse{
+  0%{ filter: drop-shadow(0 0 0 rgba(6,182,212,0)); }
+  50%{ filter: drop-shadow(0 0 14px rgba(6,182,212,0.55)); }
+  100%{ filter: drop-shadow(0 0 0 rgba(6,182,212,0)); }
+}
+
 .stats-chart-grid{
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1141,6 +1313,19 @@
   background: linear-gradient(90deg, var(--accent, #06b6d4), var(--success, #10b981));
   transition: width .6s ease;
 }
+
+/* Achievements condensed variants — trophy-tinted level pill + the
+   yellow/amber metric tile accent (matches the panel's yellow tint while
+   reusing the canonical condensed-hero/metric grammar). */
+.stats-condensed-level.stats-cl-trophy{
+  color: var(--warning, #f59e0b);
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.30);
+}
+.stats-cm-yellow::before{ background: linear-gradient(90deg, rgba(234, 179, 8, 0.9), transparent 80%); }
+.stats-cm-yellow .stats-cm-val,
+.stats-cm-yellow.stats-cm-val{ color: var(--warning, #f59e0b); }
+
 .stats-condensed-spark{ padding: 0 16px 10px; }
 
 /* Responsive — collapse the 2-up grids */
@@ -1159,8 +1344,12 @@
   .stats-cd-fill,
   .stats-year-bar i,
   .stats-hero-ring svg circle,
-  .stats-next-fill{ transition: none; }
-  .stats-next-fill::after{ animation: none; }
+  .stats-chart-toggle-icon,
+  .sp-chart-bar,
+  .sp-chart-dp,
+  .stats-trip-card{ transition: none; }
+  .stats-hero-stat, .stats-summary-item, .sp-chart-card{ animation: none; }
+  .stats-hero-ring.pulse svg{ animation: none; }
   .td-ach-overlay, .td-ach-overlay-card { animation: none; }
 }
 

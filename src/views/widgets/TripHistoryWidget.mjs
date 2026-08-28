@@ -67,7 +67,7 @@
       '</div>'+
       '<div class="thw-timeline" style="position:relative;display:flex;flex-direction:column;gap:4px;">',
       'trip-history-widget',
-      { labelledBy: 'trip-history-widget-title', style: 'cursor:pointer;padding-bottom:6px;', onclick: "window.globalShowPanel && window.globalShowPanel('trip-history')" }
+      { labelledBy: 'trip-history-widget-title', style: 'cursor:pointer;padding-bottom:6px;' }
     );
   })();
 
@@ -385,6 +385,15 @@
 
     html += POPULATED_FOOTER;
     slotEl.innerHTML = html;
+
+    // Open the Trip History full panel on tap — wired here instead of an
+    // inline onclick attribute (no inline handlers, AGENTS.md §3.6 / audit 4.1).
+    var thRoot = slotEl.querySelector('.trip-history-widget');
+    if (thRoot) {
+      thRoot.addEventListener('click', function () {
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('trip-history');
+      });
+    }
 
     // Clicking a trip opens the SAME Trip Details as the history full pane
     // (user request): the journal summary subpanel (openSubPanel('journal')

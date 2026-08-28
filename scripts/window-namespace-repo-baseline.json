@@ -1578,10 +1578,6 @@
       "tdGetState",
       "userlocation"
     ],
-    "src/views/widgets/AchievementsFullWidget.mjs": [
-      "mountAchievementsFull",
-      "unmountAchievementsFull"
-    ],
     "src/views/widgets/AchievementsWidget.mjs": [
       "mountAchievementsWidget",
       "refreshAchievementsWidget",
@@ -1819,11 +1815,6 @@
     "src/views/widgets/JournalWidget.mjs": [
       "mountJournalWidget",
       "unmountJournalWidget"
-    ],
-    "src/views/widgets/LifetimeStatsFullWidget.mjs": [
-      "LifetimeStatsFullTemplate",
-      "mountLifetimeStatsFull",
-      "unmountLifetimeStatsFull"
     ],
     "src/views/widgets/LifetimeStatsWidget.mjs": [
       "mountLifetimeStatsWidget",

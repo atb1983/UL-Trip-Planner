@@ -42,13 +42,18 @@
   // strip — one source so bucket indexes always line up with labels.
   var MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
-  /** Current UI locale ('en' | 'es') — mirrors tdGetLocale() in index-shell.html. */
+  /** Current UI locale ('en' | 'es') — mirrors tdGetLocale() in index-shell.html.
+   *  Cached per render cycle (_buildHtml resets _localeCache) so the per-trip
+   *  date formatters don't hit localStorage on every row (audit 4.6). */
+  var _localeCache = null;
+  var _monthLabelsCache = {};
   function _statsLocale() {
+    if (_localeCache) return _localeCache;
     try {
       var saved = window.localStorage.getItem('td_locale');
-      if (saved === 'es' || saved === 'en') return saved;
+      if (saved === 'es' || saved === 'en') { _localeCache = saved; return saved; }
     } catch (_) {}
-    return 'en';
+    return (_localeCache = 'en');
   }
 
   /** Localized short month name ("Ene"/"Jan") via Intl, English fallback. */
@@ -60,10 +65,13 @@
     }
   }
 
-  /** The 12 localized month labels for chart axes. */
+  /** The 12 localized month labels for chart axes (memoized per locale). */
   function _monthLabels() {
+    var loc = _statsLocale();
+    if (_monthLabelsCache[loc]) return _monthLabelsCache[loc];
     var out = [];
     for (var ml = 0; ml < 12; ml++) out.push(_monthName(ml));
+    _monthLabelsCache[loc] = out;
     return out;
   }
 
@@ -71,6 +79,225 @@
   function _levelName(name) {
     if (!name) return '';
     return _t('panel.stats.level.' + String(name).toLowerCase(), name);
+  }
+
+  // ── Charts-section collapse state (canonical persisted toggle — matches
+  // the Skytime elevation-section pattern: TripDialedStorage + fallback). ──
+  var STATS_CHARTS_COLLAPSED_KEY = 'stats_chart_collapsed';
+
+  function _getChartCollapsed() {
+    try {
+      if (window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
+        return window.TripDialedStorage.get(STATS_CHARTS_COLLAPSED_KEY) === true;
+      }
+      return window.localStorage && window.localStorage.getItem(STATS_CHARTS_COLLAPSED_KEY) === 'true';
+    } catch (_) { return false; }
+  }
+
+  function _setChartCollapsed(collapsed) {
+    try {
+      if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
+        window.TripDialedStorage.set(STATS_CHARTS_COLLAPSED_KEY, collapsed, { migrate: true });
+      } else if (window.localStorage) {
+        window.localStorage.setItem(STATS_CHARTS_COLLAPSED_KEY, String(collapsed));
+      }
+    } catch (_) {}
+  }
+
+  // ── Interactive delight helpers (count-up, ring fill, month highlight) ──
+
+  /** 0-11 month index for a trip doc (or -1 when undatable). */
+  function _tripMonthIndex(trip) {
+    if (!trip) return -1;
+    var d = trip.date || trip.timestamp || trip.startTs || trip.completedAt;
+    if (!d) return -1;
+    try {
+      var m = new Date(d).getMonth();
+      return isNaN(m) ? -1 : m;
+    } catch (_) { return -1; }
+  }
+
+  /** Count-up every [data-count-up] number (keeps its suffix, e.g. "km"). */
+  function _runCountUps(slotEl) {
+    var els = slotEl.querySelectorAll('[data-count-up]');
+    if (!els.length) return;
+    var reduced = false;
+    try { reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) {}
+    for (var i = 0; i < els.length; i++) {
+      (function (el, delay) {
+        var target = parseFloat(el.getAttribute('data-count-up'));
+        if (isNaN(target)) return;
+        var text = el.textContent || '';
+        var m = /^([\d.,]+)(\s*)(.*)$/.exec(text);
+        var ws = m ? m[2] : '';
+        var rest = m ? m[3] : '';
+        var decimals = (String(target).split('.')[1] || '').length;
+        var paint = function (val) {
+          el.textContent = (decimals ? val.toFixed(decimals) : Math.round(val)) + ws + rest;
+        };
+        if (reduced) { paint(target); return; }
+        var start = null;
+        function frame(ts) {
+          if (start === null) start = ts;
+          var p = Math.min(1, (ts - start) / 650);
+          var eased = 1 - Math.pow(1 - p, 3);
+          paint(target * eased);
+          if (p < 1) requestAnimationFrame(frame);
+          else paint(target);
+        }
+        setTimeout(function () { requestAnimationFrame(frame); }, delay);
+      })(els[i], 80 + i * 55);
+    }
+  }
+
+  /** Fill the hero level ring from empty on mount (transition does the work). */
+  function _animateRing(slotEl) {
+    var circle = slotEl.querySelector('.stats-hero-ring circle[data-dashoff]');
+    if (!circle) return;
+    var target = parseFloat(circle.getAttribute('data-dashoff'));
+    var circ = parseFloat(circle.getAttribute('data-circ'));
+    if (isNaN(target) || isNaN(circ)) return;
+    circle.style.transition = 'none';
+    circle.style.strokeDashoffset = String(circ);
+    void circle.getBoundingClientRect(); // force reflow so the transition restarts
+    circle.style.transition = '';
+    circle.style.strokeDashoffset = String(target);
+  }
+
+  /** Clear the month cross-highlight (charts + trip cards/rows + chip). */
+  function _clearMonthHighlight(slotEl) {
+    var els = slotEl.querySelectorAll('.sp-chart-dp.is-active, .sp-chart-bar.is-active');
+    for (var i = 0; i < els.length; i++) els[i].classList.remove('is-active');
+    var tripEls = slotEl.querySelectorAll('.stats-trip--hl');
+    for (var j = 0; j < tripEls.length; j++) tripEls[j].classList.remove('stats-trip--hl');
+    var chip = slotEl.querySelector('#stats-month-chip');
+    if (chip) { chip.hidden = true; chip.innerHTML = ''; }
+    slotEl.__statsActiveMonth = null;
+  }
+
+  /** Highlight one month across every monthly chart + the matching trips. */
+  function _setMonthHighlight(slotEl, idx) {
+    if (typeof idx !== 'number' || isNaN(idx)) return;
+    var monthLabel = '';
+    var els = slotEl.querySelectorAll('.sp-chart-dp, .sp-chart-bar');
+    for (var i = 0; i < els.length; i++) {
+      var m = els[i].getAttribute('data-idx');
+      if (m !== null && parseInt(m, 10) === idx) {
+        els[i].classList.add('is-active');
+        if (!monthLabel) monthLabel = els[i].getAttribute('data-month') || '';
+      } else {
+        els[i].classList.remove('is-active');
+      }
+    }
+    var count = 0;
+    var tripEls = slotEl.querySelectorAll('[data-trip-month]');
+    for (var j = 0; j < tripEls.length; j++) {
+      if (parseInt(tripEls[j].getAttribute('data-trip-month'), 10) === idx) {
+        tripEls[j].classList.add('stats-trip--hl');
+        count++;
+      } else {
+        tripEls[j].classList.remove('stats-trip--hl');
+      }
+    }
+    slotEl.__statsActiveMonth = idx;
+    var chip = slotEl.querySelector('#stats-month-chip');
+    if (chip) {
+      chip.innerHTML = '';
+      if (monthLabel && count > 0) {
+        var txt = document.createElement('span');
+        txt.className = 'stats-month-chip-txt';
+        txt.textContent = _t('panel.stats.tripsInMonth', '{n} trips · {month}')
+          .replace(/\{n\}/g, String(count)).replace(/\{month\}/g, monthLabel);
+        var clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'stats-month-chip-clear';
+        clr.setAttribute('aria-label', _t('panel.stats.clearHighlight', 'Clear month highlight'));
+        clr.textContent = '\u2715';
+        clr.addEventListener('click', function () { _clearMonthHighlight(slotEl); });
+        chip.appendChild(txt);
+        chip.appendChild(clr);
+        chip.hidden = false;
+      } else {
+        chip.hidden = true;
+      }
+    }
+  }
+
+  // ── Level-up celebration (reuses the .td-ach-overlay dialog CSS) ──
+  var CELEBRATED_KEY = 'stats_celebrated_levels';
+
+  function _readCelebrated() {
+    try {
+      var raw = window.localStorage.getItem(CELEBRATED_KEY);
+      if (!raw) return [];
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+
+  function _markCelebrated(level) {
+    try {
+      var arr = _readCelebrated();
+      if (arr.indexOf(level) === -1) arr.push(level);
+      window.localStorage.setItem(CELEBRATED_KEY, JSON.stringify(arr));
+    } catch (_) {}
+  }
+
+  /** Pop the level-up trophy overlay once per tier ever reached. */
+  function _maybeCelebrateLevel(slotEl, stats) {
+    if (!stats || !stats.levelProgress || !stats.tripsCount) return;
+    var level = stats.levelProgress.level;
+    if (!level) return;
+    var celebrated = _readCelebrated();
+    if (celebrated.indexOf(level) !== -1) return;
+    _markCelebrated(level);
+    var ring = slotEl.querySelector('.stats-hero-ring');
+    if (ring) ring.classList.add('pulse');
+    var overlay = document.createElement('div');
+    overlay.className = 'td-ach-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', _t('panel.stats.levelUp', 'Level up!'));
+    overlay.innerHTML = '<div class="td-ach-overlay-backdrop"></div>'
+      + '<div class="td-ach-overlay-card">'
+      +   '<div class="td-ach-overlay-sparkles" aria-hidden="true">\u{1F3C6} \u2728</div>'
+      +   '<div class="td-ach-overlay-tier-badge">' + _esc(_levelName(level)) + '</div>'
+      +   '<div class="td-ach-overlay-title">' + _t('panel.stats.levelUp', 'Level up!') + '</div>'
+      +   '<div class="td-ach-overlay-sub">' + _t('panel.stats.levelUpSub', 'You reached the {level} tier — keep exploring!').replace(/\{level\}/g, _esc(_levelName(level))) + '</div>'
+      +   '<div class="td-ach-overlay-actions">'
+      +     '<button type="button" class="td-ach-btn-primary" id="stats-celebrate-close">' + _t('panel.stats.celebrateNice', 'Nice!') + '</button>'
+      +   '</div>'
+      + '</div>';
+    document.body.appendChild(overlay);
+    var prevFocus = document.activeElement;
+    var autoTimer = 0;
+    function dismiss() {
+      if (!overlay.parentNode) return;
+      window.clearTimeout(autoTimer);
+      document.removeEventListener('keydown', escFn);
+      overlay.classList.add('fade-out');
+      var removed = false;
+      function removeNow() {
+        if (removed || !overlay.parentNode) return;
+        removed = true;
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        if (prevFocus && prevFocus.focus && typeof prevFocus.focus === 'function') prevFocus.focus();
+      }
+      overlay.addEventListener('transitionend', removeNow, { once: true });
+      setTimeout(removeNow, 350); // fallback if transitionend never fires
+    }
+    function escFn(e) {
+      if (e.key === 'Escape') dismiss();
+    }
+    document.addEventListener('keydown', escFn);
+    var closeBtn = overlay.querySelector('#stats-celebrate-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', dismiss);
+      try { closeBtn.focus(); } catch (_) {}
+    }
+    var backdrop = overlay.querySelector('.td-ach-overlay-backdrop');
+    if (backdrop) backdrop.addEventListener('click', dismiss);
+    autoTimer = setTimeout(dismiss, 5000);
   }
 
   // Level tiers (trips-based, mirrors UserStatsRepository thresholds).
@@ -295,7 +522,7 @@
       + '<path d="' + pathD + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
     for (var k = 0; k < points.length; k++) {
       var pt = points[k];
-      svg += '<circle class="sp-chart-dp pp-pointer" data-month="' + pt.label + '" data-value="' + pt.val + '" cx="' + pt.x + '" cy="' + pt.y + '" r="3" fill="var(--accent,#06b6d4)" stroke="var(--card,#111a2e)" stroke-width="1.5" />'
+      svg += '<circle class="sp-chart-dp pp-pointer" data-idx="' + k + '" data-month="' + pt.label + '" data-value="' + pt.val + '" cx="' + pt.x + '" cy="' + pt.y + '" r="3" fill="var(--accent,#06b6d4)" stroke="var(--card,#111a2e)" stroke-width="1.5" />'
         + '<text x="' + pt.x + '" y="' + (height - 2) + '" font-size="8" fill="var(--text-tertiary,#64748b)" text-anchor="middle" font-family="Inter,sans-serif" font-weight="500">' + pt.label + '</text>';
     }
     svg += '</svg>';
@@ -320,7 +547,7 @@
       var x = padLeft + i * (barW + 5);
       var barH = (data[i] / maxVal) * chartH;
       var y = (height - padBottom) - barH;
-      svg += '<rect class="sp-chart-bar pp-pointer" data-month="' + months[i] + '" data-value="' + data[i] + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(2, barH) + '" rx="3" fill="url(#g' + uid + ')" />'
+      svg += '<rect class="sp-chart-bar pp-pointer" data-idx="' + i + '" data-month="' + months[i] + '" data-value="' + data[i] + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(2, barH) + '" rx="3" fill="url(#g' + uid + ')" />'
         + '<text x="' + (x + barW / 2) + '" y="' + (height - 2) + '" font-size="8" fill="var(--text-tertiary,#64748b)" font-weight="500" text-anchor="middle" font-family="Inter,sans-serif">' + months[i] + '</text>';
     }
     svg += '</svg>';
@@ -346,7 +573,7 @@
       var x = padLeft + i * (barW + 5);
       var barH = (data[i] / maxVal) * chartH;
       var y = (height - padBottom) - barH;
-      svg += '<rect class="sp-chart-bar pp-pointer" data-month="' + months[i] + '" data-value="' + data[i] + '" data-unit="trips" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(2, barH) + '" rx="3" fill="url(#g' + uid + ')" />'
+      svg += '<rect class="sp-chart-bar pp-pointer" data-idx="' + i + '" data-month="' + months[i] + '" data-value="' + data[i] + '" data-unit="trips" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(2, barH) + '" rx="3" fill="url(#g' + uid + ')" />'
         + '<text x="' + (x + barW / 2) + '" y="' + (height - 2) + '" font-size="8" fill="var(--text-tertiary,#64748b)" font-weight="500" text-anchor="middle" font-family="Inter,sans-serif">' + months[i] + '</text>';
     }
     svg += '</svg>';
@@ -413,9 +640,9 @@
       +     '<stop offset="100%" stop-color="var(--accent-purple,#a78bfa)"/>'
       +   '</linearGradient></defs>'
       +   '<circle cx="36" cy="36" r="' + r + '" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="6"/>'
-      +   '<circle cx="36" cy="36" r="' + r + '" fill="none" stroke="url(#' + uid + ')" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + c + '" stroke-dashoffset="' + off + '" style="transition:stroke-dashoffset 1s ease-out;"/>'
+      +   '<circle data-circ="' + c + '" data-dashoff="' + off + '" cx="36" cy="36" r="' + r + '" fill="none" stroke="url(#' + uid + ')" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + c + '" stroke-dashoffset="' + off + '" style="transition:stroke-dashoffset 1s ease-out;"/>'
       + '</svg>'
-      + '<div class="stats-hero-ring-val"><b>' + pct + '%</b>' + (tripsInfo ? '<span>' + tripsInfo + '</span>' : '<span>\u{1F3C6}</span>') + '</div>'
+      + '<div class="stats-hero-ring-val"><b data-count-up="' + pct + '">' + pct + '%</b>' + (tripsInfo ? '<span>' + tripsInfo + '</span>' : '<span>\u{1F3C6}</span>') + '</div>'
       + '</div>';
   }
 
@@ -530,6 +757,7 @@
   }
 
   function _buildHtml(props) {
+    _localeCache = null; // fresh locale per render (locale can change in Settings)
     var stats = _readStats();
     var level = stats.level || 'Trailblazer';
     var prog = stats.levelProgress || _computeLevelProgress(stats.tripsCount);
@@ -596,10 +824,10 @@
       +     '<h1 class="stats-title">' + _t('panel.stats.title', 'Lifetime Stats') + '</h1>'
       +     '<div class="stats-sub">' + _t('panel.stats.levelLabel', '{level} Level').replace('{level}', _esc(_levelName(prog.level))) + (stats.activeSince ? ' · ' + _t('panel.stats.activeSince', 'Active since') + ' ' + _esc(_fmtMonthYear(stats.activeSince)) : '') + '</div>'
       +     '<div class="stats-hero-pills">'
-      +       '<button type="button" class="stats-hero-stat stats-hs-cyan" data-stat="trips">\u{1F30D} <strong>' + stats.tripsCount + '</strong> ' + _t('panel.stats.pillTrips', 'Trips') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-green" data-stat="distance">\u{1F4CF} <strong>' + stats.totalDistance + '</strong> ' + _t('panel.stats.pillKm', 'Km') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-amber" data-stat="elevation">\u26F0 <strong>' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</strong> ' + _t('panel.stats.pillElev', 'Elev') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-stat="weight">\u{1F392} <strong>' + stats.avgBaseWeight.toFixed(1) + '</strong> ' + _t('panel.stats.pillBase', 'Base') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-cyan" data-stat="trips">\u{1F30D} <strong data-count-up="' + stats.tripsCount + '">' + stats.tripsCount + '</strong> ' + _t('panel.stats.pillTrips', 'Trips') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-green" data-stat="distance">\u{1F4CF} <strong data-count-up="' + stats.totalDistance + '">' + stats.totalDistance + '</strong> ' + _t('panel.stats.pillKm', 'Km') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-amber" data-stat="elevation">\u26F0 <strong data-count-up="' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000) : stats.totalElevation) + '">' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</strong> ' + _t('panel.stats.pillElev', 'Elev') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-stat="weight">\u{1F392} <strong data-count-up="' + stats.avgBaseWeight.toFixed(1) + '">' + stats.avgBaseWeight.toFixed(1) + '</strong> ' + _t('panel.stats.pillBase', 'Base') + '</button>'
       +     '</div>'
       +     (prog.nextLevel
       ?       '<div class="stats-hero-next"><b>' + toNext + '</b> ' + _t('panel.stats.tripsTo', 'trips to') + ' ' + _esc(prog.nextLevel)
@@ -620,17 +848,27 @@
     // ── Highlights strip — useful derived stats (when there is data) ──
     if (stats.hasData && stats.tripsCount > 0) {
       html += '<div class="stats-summary-strip" aria-label="' + _t('panel.stats.highlights', 'Highlights') + '">'
-        + '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F4CF}</span><div class="stats-ss-body"><b>' + stats.avgKmPerTrip + ' km</b><span class="stats-ss-lbl">' + _t('panel.stats.avgPerTrip', 'Avg / trip') + '</span></div></div>'
-        + '<div class="stats-summary-item stats-ss-green"><span class="stats-ss-ico" aria-hidden="true">\u26F0</span><div class="stats-ss-body"><b>' + stats.avgElevPerTrip + ' m</b><span class="stats-ss-lbl">' + _t('panel.stats.avgElevPerTrip', 'Avg climb / trip') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F4CF}</span><div class="stats-ss-body"><b data-count-up="' + stats.avgKmPerTrip + '">' + stats.avgKmPerTrip + ' km</b><span class="stats-ss-lbl">' + _t('panel.stats.avgPerTrip', 'Avg / trip') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-green"><span class="stats-ss-ico" aria-hidden="true">\u26F0</span><div class="stats-ss-body"><b data-count-up="' + stats.avgElevPerTrip + '">' + stats.avgElevPerTrip + ' m</b><span class="stats-ss-lbl">' + _t('panel.stats.avgElevPerTrip', 'Avg climb / trip') + '</span></div></div>'
         + '<div class="stats-summary-item stats-ss-amber"><span class="stats-ss-ico" aria-hidden="true">\u{1F3C5}</span><div class="stats-ss-body"><b>' + (stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.bestMonth', 'Best month') + (stats.bestMonthKm > 0 ? ' \u00b7 ' + stats.bestMonthKm + ' km' : '') + '</span></div></div>'
-        + '<div class="stats-summary-item stats-ss-purple"><span class="stats-ss-ico" aria-hidden="true">\u{1F97E}</span><div class="stats-ss-body"><b>' + (stats.longestTrip ? stats.longestTrip + ' km' : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.longestTrip', 'Longest trip') + '</span></div></div>'
-        + (stats.totalNights > 0 ? '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F3D5}</span><div class="stats-ss-body"><b>' + stats.totalNights + '</b><span class="stats-ss-lbl">' + _t('panel.stats.nights', 'Nights out') + '</span></div></div>' : '')
+        + '<div class="stats-summary-item stats-ss-purple"><span class="stats-ss-ico" aria-hidden="true">\u{1F97E}</span><div class="stats-ss-body">' + (stats.longestTrip ? '<b data-count-up="' + stats.longestTrip + '">' + stats.longestTrip + ' km</b>' : '<b>\u2014</b>') + '<span class="stats-ss-lbl">' + _t('panel.stats.longestTrip', 'Longest trip') + '</span></div></div>'
+        + (stats.totalNights > 0 ? '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F3D5}</span><div class="stats-ss-body"><b data-count-up="' + stats.totalNights + '">' + stats.totalNights + '</b><span class="stats-ss-lbl">' + _t('panel.stats.nights', 'Nights out') + '</span></div></div>' : '')
         + '</div>';
     }
 
     // ── Charts grid + yearly/longest (only with real data) ──
     if (stats.hasData) {
-      html += '<div class="stats-chart-grid">'
+      // Canonical collapsible section: header + ⌄ toggle (persisted state),
+      // mirroring the Skytime elevation-section pattern.
+      html += '<section class="stats-chart-section' + (_getChartCollapsed() ? ' collapsed' : '') + '" id="stats-chart-section" aria-label="' + _t('panel.stats.chartSection', 'Trends') + '">'
+        + '<div class="stats-chart-section-head">'
+        +   '<h2 class="stats-chart-section-title">\u{1F4CA} ' + _t('panel.stats.chartSection', 'Trends') + '</h2>'
+        +   '<button type="button" class="stats-chart-toggle" id="stats-chart-toggle" aria-expanded="' + (!_getChartCollapsed()) + '" aria-controls="stats-chart-grid">'
+        +     '<span class="stats-chart-toggle-icon" aria-hidden="true">⌄</span><span class="stats-chart-toggle-label">' + _t('panel.stats.toggleCharts', 'Toggle charts') + '</span>'
+        +   '</button>'
+        +   '<span class="stats-month-chip" id="stats-month-chip" hidden></span>'
+        + '</div>'
+        + '<div class="stats-chart-grid" id="stats-chart-grid">'
         + '<div class="sp-chart-card">'
         +   '<div class="sp-chart-head"><h2 class="sp-chart-title">' + _t('panel.stats.chartDistance', 'Distance Trend') + '</h2><div class="sp-chart-total sp-chart-total-cyan">' + stats.totalDistance + ' km ' + _t('panel.stats.total', 'Total') + '</div></div>'
         +   _renderDistanceSvgChart(stats.monthlyDistance)
@@ -647,7 +885,8 @@
         +   '<div class="sp-chart-head"><h2 class="sp-chart-title">' + _t('panel.stats.chartWeight', 'Base Weight Trend') + '</h2><div class="sp-chart-total" style="color:var(--success,#10b981);">' + stats.avgBaseWeight.toFixed(1) + ' kg</div></div>'
         +   _renderWeightSvgLine(stats.weightSeries)
         + '</div>'
-        + '</div>';
+        + '</div>'
+        + '</section>';
 
       html += '<div class="stats-extras-grid">'
         + '<div class="sp-chart-card stats-yearly-card">'
@@ -695,7 +934,7 @@
         var gWt = gt.baseWeight || gt.baseWt || gt.packWeight || 0;
         var gStage = gt.activity === 'bike' ? 'stats-trip-stage--bike' : (gt.activity === 'run' ? 'stats-trip-stage--run' : (gt.activity === 'ski' ? 'stats-trip-stage--ski' : 'stats-trip-stage--hike'));
 
-        html += '<div class="stats-trip-card trip-item-clickable" data-trip-idx="' + gi + '" role="button" tabindex="0">'
+        html += '<div class="stats-trip-card trip-item-clickable" data-trip-idx="' + gi + '" data-trip-month="' + _tripMonthIndex(gt) + '" role="button" tabindex="0">'
           + '<div class="stats-trip-card-stage ' + gStage + '">'
           +   '<div class="stats-trip-card-emoji">' + gIcon + '</div>'
           +   (gDate !== '\u2014' ? '<div class="stats-trip-card-date">' + _esc(gDate) + '</div>' : '')
@@ -739,7 +978,7 @@
         var tKm = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : 0);
         var tElev = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elev === 'number' ? t.elev : (typeof t.elevation === 'number' ? t.elevation : 0));
         var tWt = t.baseWeight || t.baseWt || '';
-        html += '<tr class="trip-item-clickable" data-trip-idx="' + tr + '">'
+        html += '<tr class="trip-item-clickable" data-trip-idx="' + tr + '" data-trip-month="' + _tripMonthIndex(t) + '" role="button" tabindex="0">'
           + '<td><div class="stats-row-drag" aria-label="' + _t('panel.stats.dragReorder', 'Drag to reorder') + '">\u22EE\u22EE</div></td>'
           + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + tIcon + '</div><div><div class="stats-trip-name">' + _esc(tName) + '</div>' + (tLoc ? '<div class="stats-trip-date">' + _esc(tLoc) + '</div>' : '') + '</div></div></td>'
           + '<td>' + (tDateFormatted !== '\u2014' ? '<div class="stats-trip-stat-label">' + _t('panel.stats.start', 'Start') + '</div><div class="stats-trip-stat-value">' + _esc(tDateFormatted) + '</div>' : '\u2014') + '</td>'
@@ -773,7 +1012,18 @@
       slotEl.__statsPopoverCleanup();
       slotEl.__statsPopoverCleanup = null;
     }
+    // Drop the previous mount's chart-tooltip listeners (they attach to
+    // slotEl itself, so they'd stack on every remount — audit 2.2).
+    if (typeof slotEl.__statsChartCleanup === 'function') {
+      slotEl.__statsChartCleanup();
+      slotEl.__statsChartCleanup = null;
+    }
     slotEl.innerHTML = _buildHtml(props);
+
+    // Motion pass: numbers count up, the level ring fills from empty, and
+    // the pills/highlights/charts stagger in (CSS entrance animations).
+    _runCountUps(slotEl);
+    _animateRing(slotEl);
 
     var stats = _readStats();
     var trips = stats.trips || [];
@@ -820,7 +1070,10 @@
       }
     }
 
-    // Refresh action (lives inside the ⋯ menu now)
+    // Refresh action (lives inside the ⋯ menu now) — actually re-aggregates
+    // via UserStatsRepository.refresh() (async) before remounting, so the
+    // toast isn't a lie (audit 3.5). Falls back to a straight remount when
+    // the async path is unavailable.
     var refreshBtn = slotEl.querySelector('#stats-refresh-btn');
     if (refreshBtn) {
       refreshBtn.addEventListener('click', function () {
@@ -828,9 +1081,56 @@
         if (popover) popover.hidden = true;
         var ovBtnEl = slotEl.querySelector('#stats-overflow-btn');
         if (ovBtnEl) ovBtnEl.setAttribute('aria-expanded', 'false');
-        mount(slotEl, props);
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('\u{1F504} ' + _t('panel.stats.refreshed', 'Stats refreshed'), 'info');
+        var originalHtml = refreshBtn.innerHTML;
+        refreshBtn.disabled = true;
+        refreshBtn.innerHTML = '\u23F3 ' + _t('panel.stats.refreshing', 'Refreshing…');
+        function finishRefresh() {
+          mount(slotEl, props);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('\u{1F504} ' + _t('panel.stats.refreshed', 'Stats refreshed'), 'info');
+          }
+        }
+        if (window.UserStatsRepository && typeof window.UserStatsRepository.refresh === 'function') {
+          var p = null;
+          try { p = window.UserStatsRepository.refresh(); } catch (_) { p = null; }
+          if (p && typeof p.then === 'function') {
+            p.then(finishRefresh, function () { finishRefresh(); });
+          } else {
+            finishRefresh();
+          }
+        } else {
+          finishRefresh();
+        }
+      });
+    }
+
+    // ── Charts-section expand/collapse toggle (canonical persisted state) ──
+    var chartSection = slotEl.querySelector('#stats-chart-section');
+    if (chartSection) {
+      var chartToggle = slotEl.querySelector('#stats-chart-toggle');
+      if (chartToggle) {
+        chartToggle.addEventListener('click', function () {
+          var collapsed = chartSection.classList.toggle('collapsed');
+          chartToggle.setAttribute('aria-expanded', String(!collapsed));
+          _setChartCollapsed(collapsed);
+        });
+      }
+    }
+
+    // ── Month cross-highlight: click a chart month to highlight that month
+    // across every monthly chart + the matching trips in the Adventure Log. ──
+    var chartGrid = slotEl.querySelector('#stats-chart-grid');
+    if (chartGrid) {
+      chartGrid.addEventListener('click', function (e) {
+        var el = e.target && e.target.closest ? e.target.closest('.sp-chart-dp, .sp-chart-bar') : null;
+        if (!el) return;
+        var idxAttr = el.getAttribute('data-idx');
+        if (idxAttr === null || idxAttr === '') return; // weight points are chronological, not monthly
+        var idx = parseInt(idxAttr, 10);
+        if (slotEl.__statsActiveMonth === idx) {
+          _clearMonthHighlight(slotEl);
+        } else {
+          _setMonthHighlight(slotEl, idx);
         }
       });
     }
@@ -845,10 +1145,10 @@
           if (stat === 'trips') {
             target = slotEl.querySelector('#stats-trips-view');
           } else if (stat === 'distance' || stat === 'elevation') {
-            target = slotEl.querySelector('.stats-chart-grid');
+            target = slotEl.querySelector('#stats-chart-section') || slotEl.querySelector('.stats-chart-grid');
           } else if (stat === 'weight') {
             var weightCard = slotEl.querySelectorAll('.sp-chart-card');
-            target = weightCard[3] || slotEl.querySelector('.stats-chart-grid');
+            target = weightCard[3] || slotEl.querySelector('#stats-chart-section') || slotEl.querySelector('.stats-chart-grid');
           }
           if (target && typeof target.scrollIntoView === 'function') {
             target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -908,6 +1208,9 @@
     var tooltip = null;
     function createTooltip() {
       if (tooltip) return;
+      // Remounts (e.g. ⟳ Refresh) must not stack duplicate tooltip nodes.
+      var existing = document.querySelector('.sp-chart-tooltip');
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
       tooltip = document.createElement('div');
       tooltip.className = 'sp-chart-tooltip';
       tooltip.setAttribute('role', 'tooltip');
@@ -922,7 +1225,7 @@
     }
     function hideTooltip() { if (tooltip) tooltip.classList.remove('visible'); }
 
-    slotEl.addEventListener('mouseover', function (ev) {
+    function onChartMouseover(ev) {
       var dp = ev.target.closest('.sp-chart-dp');
       if (dp) {
         showTooltip(ev,
@@ -935,22 +1238,39 @@
       if (bar) {
         showTooltip(ev, bar.getAttribute('data-month') || '\u2014', bar.getAttribute('data-value'), bar.getAttribute('data-unit') || 'm');
       }
-    });
-    slotEl.addEventListener('mouseout', function (ev) {
+    }
+    function onChartMouseout(ev) {
       if (ev.target.closest('.sp-chart-dp') || ev.target.closest('.sp-chart-bar')) hideTooltip();
-    });
-    slotEl.addEventListener('mousemove', function (ev) {
+    }
+    function onChartMousemove(ev) {
       if (tooltip && tooltip.classList.contains('visible')) {
         tooltip.style.left = (ev.clientX + 12) + 'px';
         tooltip.style.top = (ev.clientY - 40) + 'px';
       }
-    });
+    }
+    slotEl.addEventListener('mouseover', onChartMouseover);
+    slotEl.addEventListener('mouseout', onChartMouseout);
+    slotEl.addEventListener('mousemove', onChartMousemove);
+    slotEl.__statsChartCleanup = function () {
+      slotEl.removeEventListener('mouseover', onChartMouseover);
+      slotEl.removeEventListener('mouseout', onChartMouseout);
+      slotEl.removeEventListener('mousemove', onChartMousemove);
+      if (tooltip && tooltip.parentNode) tooltip.parentNode.removeChild(tooltip);
+      tooltip = null;
+    };
+
+    // Level-up celebration — once per tier ever reached (trophy overlay + ring pulse).
+    _maybeCelebrateLevel(slotEl, stats);
   }
 
   function unmount(slotEl) {
     if (slotEl && typeof slotEl.__statsPopoverCleanup === 'function') {
       slotEl.__statsPopoverCleanup();
       slotEl.__statsPopoverCleanup = null;
+    }
+    if (slotEl && typeof slotEl.__statsChartCleanup === 'function') {
+      slotEl.__statsChartCleanup();
+      slotEl.__statsChartCleanup = null;
     }
   }
   function refresh(slotEl, props) { mount(slotEl, props); }

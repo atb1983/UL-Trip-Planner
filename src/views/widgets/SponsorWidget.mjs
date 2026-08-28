@@ -225,8 +225,7 @@ function _buildHtml(slotIdx) {
 
   return '<style>' + SPONSOR_CSS + '</style>' + window.BaseWidget.container(h + miniPreview + body, 'sponsor-widget', {
     labelledBy: 'sponsor-title',
-    style: 'cursor:pointer;',
-    onclick: "window.globalShowPanel && window.globalShowPanel('sponsor')"
+    style: 'cursor:pointer;'
   });
 }
 
@@ -388,6 +387,15 @@ function mountSponsorWidget(slotEl, props) {
     );
   }
   slotEl.innerHTML = html;
+
+  // Open the Sponsor full panel on tap — wired here instead of an inline
+  // onclick attribute (no inline handlers, AGENTS.md §3.6 / audit 4.1).
+  var sponsorRoot = slotEl.querySelector('.sponsor-widget');
+  if (sponsorRoot) {
+    sponsorRoot.addEventListener('click', function () {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('sponsor');
+    });
+  }
 
   var card = slotEl.querySelector('.sp-compact-card');
   if (card) {

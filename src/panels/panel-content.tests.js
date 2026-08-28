@@ -8543,17 +8543,23 @@ async function runTests() {
     t.assert(gridView && gridView.style.display === 'none', 'grid view hidden by default');
     t.assert(listView && listView.style.display === 'none', 'list view hidden by default');
 
-    // View buttons exist
-    const cardsBtn = slot.querySelector('#achievements-view-cards-btn');
-    const gridBtn = slot.querySelector('#achievements-view-grid-btn');
-    const listBtn = slot.querySelector('#achievements-view-list-btn');
-    t.assert(cardsBtn && cardsBtn.classList.contains('active'), 'cards view button active by default');
+    // View picker lives in the ⋯ overflow menu as .panel-overflow-chk items
+    // (canonical overflow-chk pattern). The mock's querySelector only handles
+    // bare/compound classes, so find the chips and narrow by data-view.
+    const ovChips = slot.querySelectorAll('.panel-overflow-chk');
+    const cardsChip = [].find.call(ovChips, c => c.getAttribute('data-view') === 'cards');
+    const gridChip = [].find.call(ovChips, c => c.getAttribute('data-view') === 'grid');
+    const listChip = [].find.call(ovChips, c => c.getAttribute('data-view') === 'list');
+    t.assert(cardsChip && cardsChip.classList.contains('active'), 'cards view chip active by default');
+    t.assert(cardsChip && cardsChip.getAttribute('aria-checked') === 'true', 'cards view chip aria-checked by default');
+    t.assert(!!gridChip && !!listChip, 'grid + list view chips present in overflow menu');
 
-    // Switching to Grid — the refactored handler reads ev.currentTarget, which
-    // real browsers always set during dispatch; pass it like the view-chip
-    // tests below do (the bare {type:'click'} mock event has no currentTarget).
-    if (gridBtn) gridBtn.dispatchEvent({ type: 'click', target: gridBtn, currentTarget: gridBtn });
+    // Switching to Grid via the ⋯-menu chip — the handler reads
+    // ev.currentTarget, which real browsers set during dispatch; pass it like
+    // the view-chip tests below do.
+    if (gridChip) gridChip.dispatchEvent({ type: 'click', target: gridChip, currentTarget: gridChip });
     t.assert(cardsView.style.display === 'none' && gridView.style.display !== 'none', 'switching to grid shows grid container');
+    if (gridChip) t.assert(gridChip.getAttribute('aria-checked') === 'true' && cardsChip.getAttribute('aria-checked') === 'false', 'grid chip marked checked, cards chip unchecked after toggle');
 
     // Unlocked-only filter button
     const unlockFilterBtn = slot.querySelector('#achievements-filter-unlocked-btn');

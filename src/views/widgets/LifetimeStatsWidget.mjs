@@ -179,7 +179,7 @@
         '<div class="ls-metric" style="--ls-metric-accent:#8b5cf6"><div class="ls-metric-label" data-i18n="dashboard.widget.stats.distance">Total Distance</div><div class="ls-metric-value"><strong data-bind="lifetime-stats-dist">0</strong><span class="u" data-i18n="dashboard.widget.stats.unit.km">km</span><span class="trend" role="img" data-bind="lifetime-stats-trend-dist"></span></div></div>' +
       '</div>',
       'lifetime-stats-widget',
-      { labelledBy: 'lifetime-stats-widget-title', style: 'cursor:pointer;', onclick: "window.globalShowPanel && window.globalShowPanel('stats')" }
+      { labelledBy: 'lifetime-stats-widget-title', style: 'cursor:pointer;' }
     );
   })();
 
@@ -191,6 +191,15 @@
 
     var localized = applyI18n(TEMPLATE, locale);
     slotEl.innerHTML = localized;
+
+    // Open the Stats full panel on tap — wired here instead of an inline
+    // onclick attribute (no inline handlers, AGENTS.md §3.6 / audit 4.1).
+    var root = slotEl.querySelector('.lifetime-stats-widget');
+    if (root) {
+      root.addEventListener('click', function () {
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('stats');
+      });
+    }
 
     var setText = function (sel, val) {
       var el = slotEl.querySelector('[data-bind="' + sel + '"]');
