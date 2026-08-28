@@ -291,6 +291,25 @@ async function runTests() {
     'new-route mount remains empty and is not polluted by read-only markers');
   readOnlyWin.MapPanel.unmount();
 
+  // User request: Favourites/Discovery "Create route" seed the map with
+  // the selected location as the first waypoint (props.waypoints with
+  // newRoute:true). The blank-start case (SavedRoutes New Route) passes an
+  // EMPTY array and must stay empty — only a non-empty props.waypoints
+  // array seeds the editable route.
+  var seededSlot = createSlotEl();
+  seededSlot.closest = function () { return fullWrapper; };
+  readOnlyWin.MapPanel.mount(seededSlot, {
+    newRoute: true,
+    waypoints: [{ lat: 40.0, lon: -3.0, name: 'North Peak', type: 'origin' }],
+    transportMode: 'walk'
+  });
+  var seeded = readOnlyWin.MapPanel.getWaypoints();
+  t.assert(Array.isArray(seeded) && seeded.length === 1, 'new-route mount seeds the selected location as a waypoint');
+  t.assert(seeded[0].lat === 40.0 && seeded[0].lon === -3.0, 'seeded waypoint carries the location coordinates');
+  t.assert(seeded[0].name === 'North Peak', 'seeded waypoint carries the location name');
+  t.assert(seeded[0].type === 'origin', 'first seeded waypoint is typed origin');
+  readOnlyWin.MapPanel.unmount();
+
   // ── 4. View transitions ─────────────────────────────────────────────
   console.log('\n4. View transitions');
   var slotEl4 = createSlotEl();

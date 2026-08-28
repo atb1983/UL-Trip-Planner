@@ -870,72 +870,6 @@
     line-height: 1.45;
   }
 
-  .wg-card-toggle {
-    position: relative;
-    width: 44px;
-    height: 24px;
-    border-radius: 999px;
-    padding: 0;
-    margin: 0;
-    flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-    cursor: pointer;
-    outline: none;
-    transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
-    /* M2: visual divider between card info and toggle area */
-    border-left-width: 2px;
-    border-left-color: rgba(255, 255, 255, 0.08);
-  }
-
-  .wg-card-toggle:hover {
-    border-color: rgba(255, 255, 255, 0.22);
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .wg-card-toggle::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--text-tertiary, #64748b);
-    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
-    pointer-events: none;
-  }
-
-  .wg-card-toggle[aria-checked="true"] {
-    background: rgba(16, 185, 129, 0.18);
-    border-color: rgba(16, 185, 129, 0.6);
-  }
-
-  .wg-card-toggle[aria-checked="true"]::after {
-    background: #10b981;
-    transform: translateX(20px);
-    box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
-    content: '✓';
-    color: #0f1225;
-    font-size: 13px;
-    font-weight: 900;
-    line-height: 18px;
-    text-align: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .wg-card-toggle:focus-visible {
-    outline: 2px solid var(--accent, #06b6d4);
-    outline-offset: 2px;
-    border-color: var(--accent, #06b6d4);
-  }
-
-  .wg-card-toggle-dot {
-    display: none;
-  }
-
   /* Plugin badge (shows which plugin a widget belongs to) */
   .wg-plugin-badge {
     /* Mockup parity: neutral uppercase micro-badge next to the widget
@@ -981,17 +915,6 @@
     background:
       radial-gradient(ellipse 140% 60% at 10% 0%, rgba(245, 158, 11, 0.05) 0%, transparent 70%),
       var(--glass, rgba(15, 23, 42, 0.55));
-  }
-
-  .wg-card--locked .wg-card-toggle {
-    cursor: not-allowed;
-    opacity: 0.45;
-    filter: grayscale(0.6);
-  }
-
-  .wg-card--locked .wg-card-toggle:hover {
-    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
-    background: rgba(255, 255, 255, 0.06);
   }
 
   .wg-card--locked .wg-plugin-badge {
@@ -1059,8 +982,7 @@
     padding: 0 6px;
   }
 
-  /* Per-surface switch — compact pill, same visual language as
-     .wg-card-toggle but sized for the scopes row. */
+  /* Per-surface switch — compact pill switch for the scopes row. */
   .wg-scope-switch {
     position: relative;
     width: 36px;
@@ -1260,25 +1182,6 @@
     font-weight: 600;
     vertical-align: middle;
     line-height: 1.4;
-  }
-
-  .wg-table .wg-card-toggle {
-    width: 44px;
-    height: 24px;
-    vertical-align: middle;
-  }
-
-  .wg-table .wg-card-toggle::after {
-    width: 18px;
-    height: 18px;
-  }
-
-  .wg-table .wg-card-toggle[aria-checked="true"]::after {
-    transform: translateX(20px);
-  }
-
-  .wg-table .wg-card-toggle-dot {
-    display: none;
   }
 
   /* Table surface columns — compact switches + narrow headers */
@@ -3055,19 +2958,11 @@
         });
       }
 
-      // Toggle switches — SOFT REFRESH (no full re-render)
-      container.querySelectorAll('[data-toggle]').forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation(); // prevent card click from opening preview modal
-          var id = btn.getAttribute('data-toggle');
-          _softToggle(container, id);
-        });
-      });
-
       // Per-surface toggle switches (mockup parity: one switch per surface).
-      // data-toggle-dash / data-toggle-trip persist only the touched
-      // surface's slot(s) and re-arrange both the dashboard grid and the
-      // Active Trip canvas.
+      // The quick on-dashboard card toggle (data-toggle) was removed (user
+      // request) — these data-toggle-dash / data-toggle-trip switches persist
+      // only the touched surface's slot(s) and re-arrange both the dashboard
+      // grid and the Active Trip canvas.
       container.querySelectorAll('[data-toggle-dash],[data-toggle-trip]').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
           e.stopPropagation(); // prevent card click from opening preview modal
@@ -3078,14 +2973,13 @@
       });
 
       // ── Card click = OPEN PREVIEW (matches table view; the card is
-      // role="button"). Visibility is the dedicated .wg-card-toggle switch;
-      // the inner scope-switches opt out of this so their own handlers win.
-      // Locked (Pro-gated) cards are not actionable.
+      // role="button"). The inner scope-switches opt out of this so their
+      // own handlers win. Locked (Pro-gated) cards are not actionable.
       container.querySelectorAll('.wg-card[data-widget-id]').forEach(function (card) {
         var widgetId = card.getAttribute('data-widget-id');
         card.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch')) return;
+            if (e.target.closest('.wg-scope-switch')) return;
           }
           // Locked (Pro-gated) cards have no preview/toggle — ignore taps.
           if (card.classList.contains('wg-card--locked')) return;
@@ -3094,11 +2988,11 @@
 
         card.addEventListener('keydown', function (e) {
           if (!e.target || !e.target.closest) return;
-          // Don't hijack keydown originating from the card's inner controls
-          // (.wg-card-toggle / .wg-scope-switch). When such a button has
-          // focus, Space/Enter must activate THAT control, not trigger the
-          // card's preview (the event bubbles up to this card handler).
-          if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch')) return;
+          // Don't hijack keydown originating from the card's inner scope
+          // switches. When such a button has focus, Space/Enter must
+          // activate THAT control, not trigger the card's preview (the
+          // event bubbles up to this card handler).
+          if (e.target.closest('.wg-scope-switch')) return;
           var currentCard = e.target.closest('.wg-card[data-widget-id]');
           if (!currentCard) return;
 
@@ -3139,7 +3033,7 @@
         var widgetId = row.getAttribute('data-widget-id');
         row.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch')) return;
+            if (e.target.closest('.wg-scope-switch')) return;
           }
           _togglePreviewModal(container, widgetId);
         });

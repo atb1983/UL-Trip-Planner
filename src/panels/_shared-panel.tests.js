@@ -117,8 +117,34 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
     'non-coords, no-location trip stays empty (no fabricated location)');
 }
 
+// ─── buildHeroBanner: informational stats carry the hero-stat pill class ──
+// User request: the "Next main event" stat rendered as a bare <span> and
+// looked detached from the pill row. Both clickable (filter) and plain
+// (informational) stats must share the {prefix}hero-stat class; only the
+// clickable ones add data-filter and render as <button>.
+{
+  const html = S.buildHeroBanner({
+    classPrefix: 'cel',
+    title: 'Test',
+    stats: [
+      { value: 3, label: 'Events', icon: '🌌', filter: 'all' },
+      { value: '47m', label: 'Next main event', icon: '⭐' },
+      { value: 2, label: 'Showers', icon: '🌠', warning: true, filter: 'meteor' }
+    ]
+  });
+  assert.ok(html.includes('<button type="button" class="cel-hero-stat" data-filter="all">'),
+    'filtered stat renders as a clickable cel-hero-stat button');
+  assert.ok(html.includes('<span class="cel-hero-stat">⭐ <strong>47m</strong> Next main event</span>'),
+    'informational stat is wrapped in the cel-hero-stat pill class (no bare <span>)');
+  assert.ok(html.includes('<strong class="cel-hero-warning">2</strong>'),
+    'warning accent class survives on the filter stat');
+  assert.ok(!/<span(?! class=")/.test(html.replace(/<span class="cel-hero-stat">/g, '')),
+    'no bare unstyled <span> remains among hero stats');
+}
+
 // ─── openTripDetail: routes through globalRightInspector.openSubPanel ──
 {
+
   const captured = {};
   const fakeBtn = { addEventListener(type, fn) { this._fn = fn; } };
   const fakeOverlay = {

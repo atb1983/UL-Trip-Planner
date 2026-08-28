@@ -321,10 +321,11 @@
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
 
-        // The card OPENS THE PREVIEW (same primary action as table view). A
-        // dedicated on-dashboard switch carries the visibility toggle, so a
-        // stray click while browsing never hides a widget. The scope switches
-        // below offer per-surface (Dashboard / Active Trip) fine control.
+        // The card OPENS THE PREVIEW (same primary action as table view).
+        // The quick on-dashboard toggle was REMOVED (user request): a stray
+        // click while browsing never hides a widget, and the per-surface
+        // scope switches below (Dashboard / Active Trip) are the explicit
+        // visibility controls.
         return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="' + (locked ? '-1' : '0') + '" role="button" aria-label="' + _escHtml(_wLabel(w)) + ' ' + S.t('widget.gallery.preview', 'Preview') + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">'
           + '<div class="wg-card-head">'
            + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + _pluginIconHtml(w.icon, w.pluginId, w.id) + '</div>'
@@ -332,10 +333,6 @@
           + '<div class="wg-card-name">' + _wLabel(w) + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(_wDesc(w)) + '</div>'
           + '</div>'
-          // Dedicated visibility switch: an explicit on/off control. The card
-          // (role="button") opens the preview; this switch toggles dashboard
-          // visibility and opts out of the card's preview click.
-          + (locked ? '' : '<button type="button" class="wg-card-toggle" data-toggle="' + w.id + '" role="switch" aria-checked="' + (!!visState[w.id]) + '" aria-label="' + S.t('widget.gallery.toggleAria', 'Toggle on dashboard') + ' ' + _escHtml(_wLabel(w)) + '" title="' + (visState[w.id] ? S.t('widget.gallery.toggleHintOn', 'Click to hide') : S.t('widget.gallery.toggleHintOff', 'Click to show')) + '">' + '</button>')
           + '</div>'
           // Surface scopes — two explicitly-labeled switches (Dashboard /
           // Active Trip), availability-aware. Unavailable surfaces render

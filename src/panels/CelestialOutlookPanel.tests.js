@@ -49,12 +49,31 @@ assert.match(panelSrc, /cachedRpc\('getAstroEventsData',[\s\S]+?\{ forceRefresh:
   'Celestial refresh forwards an explicit forceRefresh option to cachedRpc');
 assert.match(panelSrc, /_fetchCelestialEvents\(true\)[\s\S]+?celestialPanelMount\(slotEl, props\)/,
   'overflow refresh bypasses cache and remounts with the fresh response');
+assert.match(panelSrc, /function celestialPanelMount\(slotEl, props\)[\s\S]+?var visiblePlanets = _celestialVisiblePlanets\(/,
+  'planet visibility data is available in the mount event-handler scope');
 assert.match(panelSrc, /id="cel-solar-context-toggle"[\s\S]+?openSubPanel\('celestial-planet-visibility'/,
   'solar context opens planet details in the right inspector');
 assert.ok(!panelSrc.includes('id="cel-solar-context-details"'),
   'solar context does not render an inline expanding details panel');
 assert.match(cssSrc, /\.cel-solar-context-toggle\s*\{[\s\S]+?width:auto[\s\S]+?min-width:0[\s\S]+?margin:0 !important[\s\S]+?align-self:center[\s\S]+?white-space:nowrap/,
   'solar details button fits its content and stays vertically aligned');
+// User request: the planet-inspect button was pushed down — two causes:
+// the legacy unscoped _forms.css `button { margin-top:25px }` leak, and a
+// 4-column grid holding 5 children (icon, name, alt, eye, button) which
+// wrapped the button onto a second row. Fix: width:auto + margin:0
+// !important neutralize the leak, and the row now nests name+eye in a
+// .cel-planet-visibility-main column so the button stays on row 1.
+assert.match(cssSrc, /\.cel-planet-inspect-btn[\s\S]+?width:auto[\s\S]+?margin:0 !important[\s\S]+?display:inline-flex/,
+  'planet inspect button resets the _forms.css width/margin leaks');
+assert.ok(panelSrc.includes('cel-planet-visibility-main'),
+  'planet rows nest name + eye status in a main column so the inspect button stays on row 1');
+assert.ok(panelSrc.includes('cel-solar-context-detail-head')
+  && panelSrc.includes('cel-solar-context-detail-head-ico')
+  && panelSrc.includes('cel-solar-context-detail-sub'),
+  'solar context detail renders a visual header with icon + planet count');
+assert.ok(panelSrc.includes("title=\"' + S.t('panel.celestial.altitude', 'Altitude {n}°').replace('{n}', planet.altitude)")
+  && panelSrc.includes("<span aria-hidden=\"true\">⬆</span> ' + planet.altitude"),
+  'altitude chip shows a compact degree value with an icon title');
 assert.match(panelSrc, /id="cel-view-table" class="cel-table"/,
   'Celestial table has a stable translated table surface');
 assert.ok(panelSrc.includes("constellation: '✨ Constellation'")

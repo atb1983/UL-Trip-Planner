@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0f172a"/>
+  <g opacity="0.25">
+    <circle cx="86" cy="92" r="1.1" fill="#fff"/>
+    <circle cx="420" cy="110" r="1" fill="#fff"/>
+    <circle cx="150" cy="408" r="1.2" fill="#fff"/>
+    <circle cx="392" cy="418" r="1" fill="#fff"/>
+    <circle cx="330" cy="76" r="0.8" fill="#fff"/>
+    <circle cx="96" cy="250" r="0.9" fill="#fff"/>
+  </g>
+  <g id="ring-back" stroke="#e2e8f0" stroke-width="6" fill="none" opacity="0.35">
+    <ellipse cx="256" cy="262" rx="168" ry="46"/>
+  </g>
+  <g id="planet">
+    <circle cx="256" cy="262" r="92" fill="#f59e0b" opacity="0.95"/>
+    <circle cx="256" cy="262" r="92" fill="none" stroke="#fde68a" stroke-width="2" opacity="0.6"/>
+    <ellipse cx="256" cy="288" rx="88" ry="26" fill="#b45309" opacity="0.55"/>
+    <ellipse cx="256" cy="238" rx="76" ry="16" fill="#d97706" opacity="0.4"/>
+    <ellipse cx="256" cy="314" rx="62" ry="12" fill="#92400e" opacity="0.45"/>
+  </g>
+  <g id="ring-front" stroke="#e2e8f0" stroke-width="6" fill="none" opacity="0.7">
+    <path d="M 96 246 A 168 46 0 0 0 416 276" />
+  </g>
+</svg>

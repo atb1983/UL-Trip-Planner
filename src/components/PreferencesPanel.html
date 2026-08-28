@@ -254,8 +254,24 @@
   //      visibility toggles + key status) — so no extension is left
   //      without a configuration path.
   // Discovery absorbed the retired Inspiration Card plugin (2026-08), so
-  // its Configure action opens the inspiration-config panel.
-  const CONFIG_PANEL_FOR = { discovery: 'inspiration-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config' };
+  // its Configure action opens the inspiration-config panel. Celestial's
+  // Configure action opens the Near Events widget configuration.
+  const CONFIG_PANEL_FOR = { discovery: 'inspiration-config', celestial: 'near-events-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config' };
+  // Per-config-panel display metadata for the wg-detail-body config card.
+  const CONFIG_PANEL_META = {
+    'inspiration-config': {
+      icon: '💡',
+      titleKey: 'preferences.surface.inspirationSettings', title: 'Inspiration settings',
+      descKey: 'preferences.surface.discoveryConfigDesc', desc: 'Discovery controls the Inspiration sources and configuration.',
+      ctaKey: 'preferences.surface.openInspirationSettings', cta: 'Open Inspiration settings'
+    },
+    'near-events-config': {
+      icon: '🔭',
+      titleKey: 'preferences.surface.nearEventsSettings', title: 'Near Events settings',
+      descKey: 'preferences.surface.nearEventsConfigDesc', desc: 'Celestial controls the Near Events widget and its sources.',
+      ctaKey: 'preferences.surface.openNearEventsSettings', cta: 'Open Near Events settings'
+    }
+  };
   const PLUGIN_KEY_PROVIDER = {};
   API_KEY_INFO.forEach(function (info) {
     (info.pluginIds || []).forEach(function (pid) { PLUGIN_KEY_PROVIDER[pid] = info.keyName; });
@@ -553,6 +569,36 @@
     document.addEventListener('DOMContentLoaded', window.__prefSurfaceVisInit);
   } else {
     window.__prefSurfaceVisInit();
+  }
+
+  // Extension config cards (discovery → inspiration-config, celestial →
+  // near-events-config) open their dedicated inspector panel. Keep this CTA
+  // delegated because the detail panel is injected after Preferences is
+  // mounted. The button carries data-pref-config="<panelId>" and the meta
+  // (title/icon) comes from CONFIG_PANEL_META above.
+  window.__prefDiscoveryConfigInit = function () {
+    if (window.__prefDiscoveryConfigBound) return;
+    window.__prefDiscoveryConfigBound = true;
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-pref-config]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var panelId = btn.getAttribute('data-pref-config');
+      var meta = panelId ? CONFIG_PANEL_META[panelId] : null;
+      var insp = window.globalRightInspector;
+      if (!panelId || !meta || !insp || typeof insp.openSubPanel !== 'function') return;
+      var t = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
+      insp.openSubPanel(panelId, {
+        title: t(meta.titleKey, meta.title),
+        icon: meta.icon
+      });
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.__prefDiscoveryConfigInit);
+  } else {
+    window.__prefDiscoveryConfigInit();
   }
 
   /* ── Sidebar settings (configurable sidebar) ──────────────────────
@@ -2291,22 +2337,65 @@
       return '';
     }
 
-    // Resolve a human-readable label for a surface item.
+    // Resolve a human-readable label for a surface item. Catalog labels win;
+    // internal panel/slot IDs are only a fallback and are title-cased before
+    // they reach the output boundary (never expose raw IDs in the UI).
     function _resolveItemLabel(it, type) {
-      if (it.label) return it.label;
-      if (type === 'widget' && it.slot) {
+      if (it && it.label) return it.label;
+      if (type === 'widget' && it && it.slot) {
         // Try to get the widget's friendly label from the catalogue.
         var wc = (typeof window.__WIDGETS_CATALOGUE !== 'undefined') ? window.__WIDGETS_CATALOGUE : [];
         for (var wi = 0; wi < wc.length; wi++) {
           if (wc[wi].id === it.slot && wc[wi].label) return wc[wi].label;
         }
       }
-      if (it.dataPanelName) return it.dataPanelName;
-      if (it.panel) return it.panel;
-      if (it.tab) return it.tab;
-      if (it.panelId) return it.panelId;
-      if (it.id) return it.id;
-      return it.slot || '';
+      var raw = it && (it.dataPanelName || it.panel || it.tab || it.panelId || it.id || it.slot);
+      if (!raw) return 'Extension surface';
+      var known = {
+        'inspiration-config': ['preferences.surface.inspirationSettings', 'Inspiration settings'],
+        'near-events-config': ['preferences.surface.nearEventsSettings', 'Near Events settings'],
+        'discovery': ['preferences.surface.discovery', 'Discovery'],
+        'activities-config': ['preferences.surface.activitySettings', 'Activity settings'],
+        'notifications-config': ['preferences.surface.notificationSettings', 'Notification settings'],
+        'network-config': ['preferences.surface.networkSettings', 'Network settings']
+      };
+      var key = String(raw);
+      if (known[key]) return (typeof window.globalT === 'function') ? window.globalT(known[key][0], known[key][1]) : known[key][1];
+      return key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
+    }
+
+    function _surfaceHeading(type) {
+      var labels = {
+        widget: ['preferences.surface.dashboard', 'Dashboard'],
+        sidebar: ['preferences.surface.sidebar', 'Sidebar'],
+        badge: ['preferences.surface.badges', 'Status badges'],
+        active: ['preferences.surface.activeTrip', 'Active Trip'],
+        inspector: ['preferences.surface.rightPanel', 'Right panel'],
+        designer: ['preferences.surface.tripDesigner', 'Trip Designer']
+      };
+      var entry = labels[type] || ['preferences.surface.other', 'Other surfaces'];
+      return (typeof window.globalT === 'function') ? window.globalT(entry[0], entry[1]) : entry[1];
+    }
+
+    // Unified read-only status: EVERY surface reports "<Heading>: Visible /
+    // Hidden". Widgets, sidebar buttons and badges read their real
+    // visibility contract; panels and tools follow the owning extension's
+    // enabled state (no independent per-item visibility key).
+    function _surfaceStatus(type, item, plugin) {
+      var heading = _surfaceHeading(type);
+      var t = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
+      var visibleLabel = t('preferences.surface.visible', 'Visible');
+      var hiddenLabel = t('preferences.surface.hidden', 'Hidden');
+      var visible;
+      if (type === 'widget' || type === 'sidebar' || type === 'badge') {
+        visible = _surfaceIsVisible(item, type);
+      } else {
+        var enabled = true;
+        try { enabled = !plugin || localStorage.getItem('plugin_' + plugin.id) !== 'false'; } catch (_) {}
+        visible = enabled;
+      }
+      return { text: heading + ': ' + (visible ? visibleLabel : hiddenLabel), state: visible ? 'visible' : 'hidden' };
     }
 
     // Resolve the persisted visibility key for a toggleable surface item
@@ -2357,58 +2446,97 @@
       return true;
     }
 
-    // Surface row builder: type icon + label + count, each item showing its real
-    // icon + label. Sidebar / widget / badge items render as toggle buttons with a
-    // live visibility state (👁 visible / 🙈 hidden); the other surface types stay
-    // read-only chips until their consumers expose a hide contract.
+    // Human noun that describes what a surface item IS, e.g. "Skyline
+    // widget", "Skytime button", "Skytime panel" (the bare label alone was
+    // ambiguous across surfaces).
+    function _surfaceItemSuffix(type) {
+      var t = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
+      var map = {
+        widget: ['preferences.surface.suffix.widget', 'widget'],
+        sidebar: ['preferences.surface.suffix.button', 'button'],
+        badge: ['preferences.surface.suffix.badge', 'badge'],
+        active: ['preferences.surface.suffix.panel', 'panel'],
+        inspector: ['preferences.surface.suffix.panel', 'panel'],
+        designer: ['preferences.surface.suffix.tool', 'tool']
+      };
+      var entry = map[type];
+      return entry ? t(entry[0], entry[1]) : '';
+    }
+
+    // Surface card builder: every chip is a READ-ONLY status entry (the
+    // extension detail is a status readout, not a control surface). Each
+    // entry pairs an ownership chip (label + widget/button/panel noun) with
+    // a "<Surface>: Visible / Hidden" status badge — no eye toggles here.
     function _surfRow(typeIcon, label, items, type) {
       var n = _cnt(items);
       if (!n) return '';
+      var readOnlyStatus = true;
+      var suffix = _surfaceItemSuffix(type);
       var list = items.slice(0, 6).map(function (it) {
         var itemIcon = _resolveItemIcon(it, type);
         var itemLabel = _resolveItemLabel(it, type);
+        var safeLabel = String(itemLabel || 'Extension surface')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        var safeLabelWithSuffix = safeLabel + (suffix ? ' ' + suffix : '');
         var iconHtml = itemIcon ? '<span class="pref-surface-item-icon">' + itemIcon + '</span>' : '';
-        var visKey = _surfaceVisKey(it, type);
-        if (visKey) {
-          var visible = _surfaceIsVisible(it, type);
-          // Single eye glyph; the hidden state is drawn by the .is-hidden
-          // CSS slash + red tint (see .pref-surface-eye rules above).
-          var eye = '\ud83d\udc41';
-          var stateCls = visible ? '' : ' is-hidden';
-          var tip = (visible ? 'Visible — click to hide' : 'Hidden — click to show') + ' ' + (itemLabel || visKey);
-          return '<button type="button" class="pref-surface-chip is-toggle' + stateCls + '" data-surface-vis="' + type + ':' + visKey + '" data-surface-label="' + (itemLabel || visKey).replace(/"/g, '&quot;') + '" aria-pressed="' + (visible ? 'true' : 'false') + '" title="' + tip.replace(/"/g, '&quot;') + '">'
-            + '<span class="pref-surface-eye" aria-hidden="true">' + eye + '</span>'
-            + iconHtml + (itemLabel || '') + '</button>';
-        }
-        return '<span class="pref-surface-chip">'
-          + iconHtml + (itemLabel || '') + '</span>';
-      }).join(' ');
+        var status = _surfaceStatus(type, it, p);
+        var safeStatus = status.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        return '<div class="pref-surface-entry pref-surface-entry--readonly">'
+          + '<span class="pref-surface-chip">' + iconHtml + safeLabelWithSuffix + '</span>'
+          + '<span class="pref-surface-status is-' + status.state + '">' + safeStatus + '</span>'
+          + '</div>';
+      }).join('');
       var more = '';
-      if (n > 6) more = ' <span class="pref-surface-more">+' + (n - 6) + ' more</span>';
-      return '<div class="pref-surface-row">'
-        + '<span class="pref-surface-type-icon">' + typeIcon + '</span>'
-        + '<div class="pref-surface-content">'
-        + '<div class="pref-surface-title">' + label + ' <span class="pref-surface-count">' + n + '</span></div>'
-        + '<div class="pref-surface-chips">' + list + more + '</div>'
+      if (n > 6) more = '<span class="pref-surface-more">+' + (n - 6) + ' more</span>';
+      return '<section class="pref-surface-card" data-surface-group="' + type + '" aria-label="' + label + '">'
+        + '<div class="pref-surface-card-heading">'
+        + '<span class="pref-surface-type-icon" aria-hidden="true">' + typeIcon + '</span>'
+        + '<span class="pref-surface-title">' + label + '</span>'
+        + '<span class="pref-surface-count">' + n + '</span>'
         + '</div>'
-        + '</div>';
+        + '<div class="pref-surface-entries">' + list + more + '</div>'
+        + '</section>';
     }
 
+    // Extension config card — one per CONFIG_PANEL_FOR entry (discovery →
+    // Inspiration settings, celestial → Near Events settings). The CTA opens
+    // the dedicated config inspector panel via the delegated listener.
+    function _renderConfigCard() {
+      var cfgPanel = CONFIG_PANEL_FOR[p.id];
+      var meta = cfgPanel ? CONFIG_PANEL_META[cfgPanel] : null;
+      if (!meta) return '';
+      var t = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
+      var cfgId = 'pref-config-' + cfgPanel;
+      return '<section class="pref-detail-config-card" aria-labelledby="' + cfgId + '-title">'
+        + '<div class="pref-detail-config-heading">'
+        + '<span class="pref-detail-config-icon" aria-hidden="true">' + meta.icon + '</span>'
+        + '<div><h3 id="' + cfgId + '-title">' + t(meta.titleKey, meta.title) + '</h3>'
+        + '<p>' + t(meta.descKey, meta.desc) + '</p></div>'
+        + '</div>'
+        + '<button type="button" class="pref-detail-config-cta" data-pref-config="' + cfgPanel + '">'
+        + '<span aria-hidden="true">⚙️</span> ' + t(meta.ctaKey, meta.cta)
+        + '</button>'
+        + '</section>';
+    }
+
+    var safeTitle = String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    var safeDescription = String(p.desc || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    var translate = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
     var bodyHtml = ''
       + '<div class="pref-detail-tier-wrap">'
       + '<span class="pref-detail-tier pref-detail-tier--' + (tier === 'pro' ? 'pro' : 'basic') + '">' + tierLabel + '</span>'
       + '</div>'
-      + '<p class="pref-detail-description">' + (p.desc || '') + '</p>'
-      // Legend explaining the eye glyph so the surface toggles are
-      // self-evident (dashboard widgets, sidebar buttons, top badges,
-      // active-trip panels, right panel, trip-designer slots).
-      + '<p class="pref-surface-legend">👁 Click a chip to show or hide that surface — a red slash means hidden.</p>'
-      + _surfRow('🧩', 'Widgets', s.widget, 'widget')
-      + _surfRow('📌', 'Sidebar Buttons', _sidebarModeItems(s.sidebar), 'sidebar')
-      + _surfRow('🔔', 'Topbar Badges', s.badge, 'badge')
-      + _surfRow('📍', 'Active Trip Panels', s.active, 'active')
-      + _surfRow('🔍', 'Right Panel', s.inspector, 'inspector')
-      + _surfRow('✏️', 'Trip Designer Slots', s.designer, 'designer');
+      + '<p class="pref-detail-description">' + safeDescription + '</p>'
+      // Every surface chip is read-only: the legend explains the status
+      // badges and where the extension appears (widget/button/panel).
+      + '<p class="pref-surface-legend">' + translate('preferences.surface.legend', 'Status badges show where this extension appears and whether each surface is currently visible.') + '</p>'
+      + _surfRow('📊', _surfaceHeading('widget'), s.widget, 'widget')
+      + _surfRow('📌', _surfaceHeading('sidebar'), _sidebarModeItems(s.sidebar), 'sidebar')
+      + _surfRow('🔔', _surfaceHeading('badge'), s.badge, 'badge')
+      + _surfRow('📍', _surfaceHeading('active'), s.active, 'active')
+      + _surfRow('🔍', _surfaceHeading('inspector'), s.inspector, 'inspector')
+      + _surfRow('✏️', _surfaceHeading('designer'), s.designer, 'designer')
+      + _renderConfigCard();
 
     // Check if any surface rows actually rendered; show fallback if none.
     var hasSurfaces = bodyHtml.indexOf('wg-detail') === -1 && bodyHtml.replace(/<[^>]*>/g, '').trim().length > 60;
@@ -2421,7 +2549,7 @@
       + '<div class="wg-detail-header-row">'
       + '<div class="pref-detail-icon" aria-hidden="true">' + ico + '</div>'
       + '<div>'
-      + '<div class="wg-detail-title">' + title + '</div>'
+      + '<div class="wg-detail-title">' + safeTitle + '</div>'
       + '<div class="wg-detail-meta">🧩 Extension details</div>'
       + '</div>'
       + '</div>'
@@ -6411,38 +6539,70 @@
         .pref-search-count[hidden],
         .pref-autosave-chip[hidden] { display: none !important; }
 
-        /* Detail inspector presentation extracted from generated markup. */
+        /* Detail inspector presentation: grouped cards make ownership and
+           read-only visibility status distinct from real controls. */
         .pref-surface-row {
+          display: block;
+          margin: 10px 0;
+        }
+        .pref-surface-card {
+          padding: 10px;
+          border: 1px solid rgba(148,163,184,0.16);
+          border-radius: 12px;
+          background: linear-gradient(135deg, rgba(255,255,255,0.045), rgba(15,23,42,0.32));
+        }
+        .pref-surface-card-heading {
           display: flex;
-          align-items: flex-start;
-          gap: 8px;
-          padding: 6px 0;
-          border-bottom: 1px solid rgba(255,255,255,0.04);
+          align-items: center;
+          gap: 7px;
+          min-height: 24px;
+          margin-bottom: 8px;
         }
         .pref-surface-type-icon {
-          flex: 0 0 20px;
-          width: 20px;
-          font-size: 14px;
+          flex: 0 0 22px;
+          width: 22px;
+          font-size: 15px;
           text-align: center;
         }
-        .pref-surface-content { flex: 1; min-width: 0; }
         .pref-surface-title {
-          margin-bottom: 2px;
+          margin: 0;
           color: var(--text-primary, #f8fafc);
           font-size: 11px;
-          font-weight: 700;
+          font-weight: 800;
         }
         .pref-surface-count {
+          min-width: 18px;
+          margin-left: auto;
+          padding: 2px 6px;
+          border: 1px solid rgba(6,182,212,0.25);
+          border-radius: 999px;
           color: var(--accent, #06b6d4);
           font-family: 'Sora', sans-serif;
           font-size: 10px;
           font-weight: 800;
+          text-align: center;
         }
-        .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; }
-        /* One-line legend explaining the 👁 surface toggles. */
+        .pref-surface-entries {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 6px;
+        }
+        .pref-surface-entry {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          min-width: 0;
+        }
+        .pref-surface-entry .pref-surface-chip { flex: 1 1 auto; min-width: 0; }
+        .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
+        /* One-line legend explaining the ownership/status relationship.
+           Generous top/bottom breathing room so it reads as its own block
+           between the description and the surface cards. */
         .pref-surface-legend {
-          margin: 10px 2px 4px;
-          padding: 7px 10px;
+          margin: 16px 2px 14px;
+          padding: 9px 10px;
           border: 1px dashed rgba(148, 163, 184, 0.25);
           border-radius: 8px;
           color: var(--text-tertiary, #64748b);
@@ -6450,27 +6610,20 @@
           line-height: 1.45;
           background: rgba(255, 255, 255, 0.02);
         }
-        /* Surface pills — double-height tap rows with a tighter gutter so a
-           full list of widgets/buttons reads as one compact strip. */
+        /* Ownership chips are neutral labels. Only .is-toggle gets button
+           affordances and eye styling. */
         .pref-surface-chip {
           display: inline-flex;
           align-items: center;
           gap: 4px;
           min-height: 30px;
-          /* margin: 0 — neutralize the legacy unscoped _forms.css
-             button { margin-top: 25px } leak (AGENTS.md §4.5/§5.2
-             pattern) which otherwise pushes the chips down in their row. */
           margin: 0;
           padding: 5px 9px;
           border-radius: 999px;
-          background: rgba(255,255,255,0.03);
-          color: var(--text-tertiary, #64748b);
+          background: rgba(255,255,255,0.04);
+          color: var(--text-secondary, #94a3b8);
           font-size: 10.5px;
         }
-        /* Toggleable surface chips (sidebar / widgets / badges) — button
-           affordance: border, hover lift, focus ring, dimmed + line-through
-           hidden state. The eye badge (green when visible, red slashed when
-           hidden) makes state non-color-only. */
         .pref-surface-chip.is-toggle {
           border: 1px solid rgba(255,255,255,0.06);
           background: rgba(255,255,255,0.04);
@@ -6489,18 +6642,8 @@
           outline: 2px solid var(--accent, #06b6d4);
           outline-offset: 2px;
         }
-        .pref-surface-chip.is-hidden {
-          opacity: 0.45;
-          text-decoration: line-through;
-        }
-        /* Toggle moved to the RIGHT edge of each chip (consistent active/
-           inactive affordance instead of a leading eye). */
-        .pref-surface-chip.is-toggle .pref-surface-eye {
-          order: 3;
-          margin-left: auto;
-        }
-        /* Eye badge — visible: green tint; hidden: red diagonal slash drawn
-           over the same glyph (state never relies on color alone). */
+        .pref-surface-chip.is-hidden { opacity: 0.45; text-decoration: line-through; }
+        .pref-surface-chip.is-toggle .pref-surface-eye { order: 3; margin-left: auto; }
         .pref-surface-eye {
           position: relative;
           display: inline-flex;
@@ -6515,10 +6658,7 @@
           font-size: 11px;
           line-height: 1;
         }
-        .pref-surface-chip.is-hidden .pref-surface-eye {
-          background: rgba(239,68,68,0.12);
-          color: #f87171;
-        }
+        .pref-surface-chip.is-hidden .pref-surface-eye { background: rgba(239,68,68,0.12); color: #f87171; }
         .pref-surface-chip.is-hidden .pref-surface-eye::after {
           content: '';
           position: absolute;
@@ -6531,6 +6671,65 @@
         }
         .pref-surface-item-icon { margin-right: 2px; font-size: 10px; }
         .pref-surface-more { color: var(--text-tertiary, #64748b); font-size: 9px; }
+        .pref-surface-status {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex: 0 0 auto;
+          min-height: 26px;
+          padding: 4px 8px;
+          border: 1px solid rgba(148,163,184,0.22);
+          border-radius: 999px;
+          color: var(--text-secondary, #cbd5e1);
+          background: rgba(148,163,184,0.08);
+          font-size: 9.5px;
+          font-weight: 750;
+          white-space: nowrap;
+        }
+        .pref-surface-status.is-visible,
+        .pref-surface-status.is-available { border-color: rgba(16,185,129,0.35); color: var(--success, #10b981); background: rgba(16,185,129,0.10); }
+        .pref-surface-status.is-hidden { border-color: rgba(239,68,68,0.30); color: #f87171; background: rgba(239,68,68,0.08); }
+        .pref-detail-config-card {
+          margin-top: 14px;
+          padding: 13px;
+          border: 1px solid rgba(167,139,250,0.32);
+          border-radius: 14px;
+          background: linear-gradient(135deg, rgba(139,92,246,0.14), rgba(15,23,42,0.46));
+        }
+        .pref-detail-config-heading { display: flex; align-items: flex-start; gap: 9px; }
+        .pref-detail-config-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 30px;
+          height: 30px;
+          flex: 0 0 30px;
+          border-radius: 8px;
+          background: rgba(167,139,250,0.16);
+          font-size: 16px;
+        }
+        .pref-detail-config-heading h3 { margin: 0; color: var(--text-primary, #f8fafc); font-size: 12px; }
+        .pref-detail-config-heading p { margin: 3px 0 0; color: var(--text-secondary, #cbd5e1); font-size: 10.5px; line-height: 1.45; }
+        .pref-detail-config-cta {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          width: 100%;
+          min-height: 44px;
+          margin: 12px 0 0;
+          padding: 8px 12px;
+          border: 1px solid rgba(167,139,250,0.45);
+          border-radius: 9px;
+          background: rgba(167,139,250,0.16);
+          color: var(--text-primary, #f8fafc);
+          cursor: pointer;
+          font-size: 11px;
+          font-weight: 800;
+        }
+        .pref-detail-config-cta:hover,
+        .pref-detail-config-cta:focus-visible { background: rgba(167,139,250,0.25); border-color: rgba(196,181,253,0.72); }
+        .pref-detail-config-cta:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-detail-tier-wrap { margin-bottom: 12px; }
         .pref-detail-tier {
           display: inline-block;

@@ -83,6 +83,26 @@ function run() {
   t.assert(html.indexOf('disc-search-overlay-cancel') !== -1, 'search overlay includes a cancel (✕) button');
   t.assert(html.indexOf('aria-label="Cancel discovery search"') !== -1, 'cancel button carries an accessible name');
 
+  // ── Full-panel UI contract (2026-08): region label, table columns,
+  //    bulk-bar wording, sortable headers, group-by re-render ────────────
+  const src = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+  t.assert(src.indexOf("panel-card-region") === -1,
+    'grid card region line is removed (user request)');
+  t.assert(src.indexOf("<th scope=\"col\">Region</th>") === -1 && src.indexOf("p.region || '—'") === -1,
+    'table view no longer renders a Region column');
+  t.assert(src.indexOf("'Saved as favourite'") !== -1 || src.indexOf("panel.discovery.colSavedFav") !== -1,
+    'table header renames the Saved column to "Saved as favourite"');
+  t.assert(src.indexOf('disc-th-sort') !== -1 && src.indexOf('td_disc_table_sort_col') !== -1,
+    'table view exposes clickable sortable column headers with persisted state');
+  t.assert(src.indexOf("panel.discovery.bulkFavourite', 'Favourite'") !== -1,
+    'bulk bar labels the save action "Favourite"');
+  t.assert(src.indexOf("panel.discovery.bulkRemoveFav', 'Remove from favourite'") !== -1,
+    'bulk bar labels the unsave action "Remove from favourite"');
+  t.assert(src.indexOf('disc-ov-groupby') !== -1 && src.indexOf("gbToggle.addEventListener('click'") !== -1 && src.indexOf('mount(slotEl, props);') > src.indexOf('disc-ov-groupby'),
+    'group-by toggle persists and re-mounts so the list re-renders flat/grouped');
+  t.assert(src.indexOf('_applyGroupBy') === -1,
+    'the class-visibility _applyGroupBy hack is gone (group-by is render-level)');
+
   if (!t.report()) process.exit(1);
 }
 

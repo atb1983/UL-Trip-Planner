@@ -205,6 +205,22 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ['pref-tier-segmented', 'extracted tier switcher class'],
   ['pref-search-input-wrap', 'extracted search input wrapper class'],
   ['pref-surface-row', 'extracted detail surface row class'],
+  ['pref-surface-card', 'grouped extension detail surface cards'],
+  ['pref-surface-card-heading', 'surface card heading with icon and count'],
+  ['pref-surface-entries', 'left-aligned surface card rows'],
+  ['pref-surface-status', 'read-only surface status badges'],
+  ['function _surfaceStatus', 'detail surface status data model'],
+  ['var readOnlyStatus = true;', 'every extension-detail surface is a read-only status row'],
+  ['function _surfaceItemSuffix', 'surface item noun suffix resolver (widget/button/panel)'],
+  ['preferences.surface.suffix.widget', 'surface item noun suffix i18n hook'],
+  ['preferences.surface.dashboard', 'human-readable Dashboard surface label'],
+  ['preferences.surface.inspirationSettings', 'human-readable Inspiration settings label'],
+  ['preferences.surface.nearEventsSettings', 'human-readable Near Events settings label'],
+  ['preferences.surface.discovery', 'human-readable Discovery surface label'],
+  ['pref-detail-config-card', 'extension configuration CTA block'],
+  ['data-pref-config="', 'config CTA carries the target config panel id'],
+  ['near-events-config', 'celestial config card targets the Near Events config panel'],
+  ['discoveryConfigDesc', 'Discovery/Inspiration relationship explanation'],
   ['data-surface-vis="', 'surface item visibility toggle hooks'],
   ['pref-surface-chip is-toggle', 'toggleable surface chip class'],
   ['is-hidden', 'surface chip hidden state class'],
@@ -261,6 +277,12 @@ checkPresent(englishDictionary, "preferences.tier.downgrade.title", 'downgrade t
 checkPresent(englishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (en)');
 checkPresent(spanishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (es)');
 checkPresent(spanishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (es)');
+checkPresent(englishDictionary, "preferences.surface.nearEventsSettings", 'Near Events settings i18n key (en)');
+checkPresent(englishDictionary, "preferences.surface.suffix.widget", 'surface widget noun suffix i18n key (en)');
+checkPresent(englishDictionary, "preferences.surface.suffix.button", 'surface button noun suffix i18n key (en)');
+checkPresent(spanishDictionary, "preferences.surface.nearEventsSettings", 'Near Events settings i18n key (es)');
+checkPresent(spanishDictionary, "preferences.surface.suffix.widget", 'surface widget noun suffix i18n key (es)');
+checkPresent(spanishDictionary, "preferences.surface.suffix.button", 'surface button noun suffix i18n key (es)');
 checkAbsent(component, 'data-open-inspector="font-size" style="margin-top: 8px;"', 'inline Font Size action spacing');
 checkAbsent(component, 'data-open-inspector="language" style="margin-top: 8px;"', 'inline Language action spacing');
 checkAbsent(component, 'data-open-inspector="color-tint" style="margin-top: 8px;"', 'inline Color Tint action spacing');
@@ -270,6 +292,22 @@ checkAbsent(component, 'currentSettingsUnit', 'obsolete inline unit state read')
 checkAbsent(component, 'id="ext-view-toggle"', 'Extensions-only view toggle');
 checkAbsent(component, 'id="ext-view-toggle"', 'duplicate local view toggle');
 checkPresent(component, '.pref-switch::before {', 'compact switch visual track');
+checkPresent(component, 'Status badges show where this extension appears', 'ownership versus visibility legend copy');
+checkPresent(component, 'justify-content: flex-start; }', 'surface lists are left aligned');
+checkPresent(component, 'window.__prefDiscoveryConfigInit', 'delegated Discovery configuration CTA wiring');
+checkPresent(component, "insp.openSubPanel(panelId, {", 'config CTA wiring opens the target config panel id');
+// The whole _surfRow builder (+ its suffix resolver) must be read-only:
+// ownership chips + status badges only, never a toggle hook or eye glyph.
+const surfaceRowStart = component.indexOf('function _surfRow(');
+const surfaceRowEnd = component.indexOf('function _renderConfigCard', surfaceRowStart);
+if (surfaceRowStart < 0 || surfaceRowEnd < 0) throw new Error('Could not isolate surface row builder');
+const surfaceRowBranch = component.slice(surfaceRowStart, surfaceRowEnd);
+checkPresent(surfaceRowBranch, 'pref-surface-status', 'surface rows render read-only status badges');
+checkAbsent(surfaceRowBranch, 'data-surface-vis', 'surface rows have no visibility toggle hook (all read-only)');
+checkAbsent(surfaceRowBranch, 'pref-surface-eye', 'surface rows have no eye-glyph toggles');
+checkPresent(surfaceRowBranch, 'pref-surface-chip', 'surface rows retain ownership chips');
+checkPresent(component, "heading + ': '", 'status badges include the translated surface heading');
+checkPresent(component, "preferences.surface.activeTrip", 'Active Trip status badge uses the translated surface label');
 checkPresent(component, 'width: 44px; height: 44px;', '44px switch hit area');
 checkPresent(component, 'top: 10px; left: 0;', 'centered compact switch track');
 checkPresent(shell, "include('src/panels/UnitsPanel.css')", 'Units inspector stylesheet include');

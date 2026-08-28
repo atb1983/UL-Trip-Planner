@@ -520,9 +520,13 @@
   function _buildGridCard(p, idx) {
     var ico = CAT_EMOJI[p.category] || '🧭';
     var imgSrc = p.image || _catImage(p.category, idx);
+    // Region line carries the text only — the category emoji already
+    // appears in the card media/badges, so a leading emoji here is a
+    // duplicated label.
+    // Region line removed (user request): the category is already conveyed
+    // by the card media + the region duplicated it.
     var bodyHtml = '<div class="panel-card-body">' +
       '<div class="panel-card-name">' + _esc(p.name) + '</div>' +
-      '<div class="panel-card-region">' + ico + ' ' + _esc(p.region || p.category || 'Saved Location') + '</div>' +
       (p.desc ? '<div class="panel-card-desc">' + _esc(p.desc) + '</div>' : '') +
     '</div>';
 
@@ -560,10 +564,58 @@
           '<div class="disc-table-meta">' + _esc((p.desc || '').slice(0, 60)) + '</div>' +
         '</div></td>' +
       '<td><span class="disc-table-cat">' + ico + ' ' + _esc(p.category || 'Other') + '</span></td>' +
-      '<td><span class="disc-table-cat">' + _esc(p.region || '—') + '</span></td>' +
       '<td><div class="disc-table-dist">' + (p.dist != null ? p.dist + ' km' : '—') + '</div></td>' +
       '<td>' + (p.saved ? '<span class="disc-table-saved-icon" aria-label="Saved to favourites">⭐</span>' : '—') + '</td>' +
     '</tr>';
+  }
+
+  /** Persisted table column sort — '' means the overflow sort governs. */
+  function _readTableSortCol() {
+    try { return window.localStorage.getItem('td_disc_table_sort_col') || ''; } catch (_) { return ''; }
+  }
+
+  /** Persisted table column sort direction ('asc' | 'desc'). */
+  function _readTableSortDir() {
+    try { return window.localStorage.getItem('td_disc_table_sort_dir') || 'asc'; } catch (_) { return 'asc'; }
+  }
+
+  /** Comparator for a table column sort (name | category | dist | saved). */
+  function _tableSortCompare(col, dir) {
+    var mul = dir === 'desc' ? -1 : 1;
+    return function (a, b) {
+      if (col === 'dist') {
+        return ((a.dist != null ? a.dist : 99999) - (b.dist != null ? b.dist : 99999)) * mul;
+      }
+      if (col === 'saved') {
+        // Saved items first on ascending (1 vs 0); descending reverses.
+        return ((b.saved ? 1 : 0) - (a.saved ? 1 : 0)) * mul;
+      }
+      if (col === 'category') {
+        return ((a.category || 'Other') || '').localeCompare((b.category || 'Other') || '') * mul;
+      }
+      return ((a.name || '') || '').localeCompare((b.name || '') || '') * mul;
+    };
+  }
+
+  /** Sortable <thead> for the table view — every column is clickable.
+   *  The active column gets aria-sort + a direction arrow. */
+  function _buildTableHead(tableSortCol, tableSortDir) {
+    var arrow = function (col) {
+      if (col !== tableSortCol) return '';
+      return '<span class="disc-th-sort-arrow" aria-hidden="true">' + (tableSortDir === 'desc' ? '▼' : '▲') + '</span>';
+    };
+    var th = function (col, label) {
+      var active = col === tableSortCol;
+      var ariaSort = active ? (tableSortDir === 'desc' ? 'descending' : 'ascending') : 'none';
+      return '<th scope="col" aria-sort="' + ariaSort + '"><button type="button" class="disc-th-sort' + (active ? ' active' : '') + '" data-sort="' + col + '">' + label + arrow(col) + '</button></th>';
+    };
+    return '<thead><tr>' +
+      '<th class="disc-th-narrow" scope="col"><span class="sr-only">Select</span></th>' +
+      th('name', _discT('panel.discovery.colSpot', 'Spot')) +
+      th('category', _discT('panel.discovery.colCategory', 'Category')) +
+      th('dist', _discT('panel.discovery.colDistance', 'Distance')) +
+      th('saved', _discT('panel.discovery.colSavedFav', 'Saved as favourite')) +
+    '</tr></thead>';
   }
 
   function _buildFullView(places) {
@@ -650,6 +702,24 @@
       places.sort(function (a, b) { return (a.category || 'Other').localeCompare(b.category || 'Other'); });
     }
 
+    // Group-by is a RENDER-level concern (not a class toggle): when off the
+    // list renders flat in both grid and table; when on, category headers
+    // are emitted. The ⋯ toggle re-mounts so this branch actually re-groups.
+    var groupBy = true;
+    try {
+      var gbRaw = window.localStorage.getItem('td_disc_group_by');
+      if (gbRaw !== null) groupBy = gbRaw !== 'false';
+    } catch (_) {}
+
+    // Table view sorts independently via clickable column headers
+    // (td_disc_table_sort_col/dir); the grid keeps the overflow sort.
+    var tableSortCol = _readTableSortCol();
+    var tableSortDir = _readTableSortDir();
+    var tablePlaces = places;
+    if (tableSortCol) {
+      tablePlaces = places.slice().sort(_tableSortCompare(tableSortCol, tableSortDir));
+    }
+
     var html = '<div class="disc-full">' +
       searchOverlayHtml +
       headerInnerHtml +
@@ -662,24 +732,22 @@
 
       // ── Grid view ───────────────────────────────────────
       '<div id="disc-grid-container" class="disc-grid">';
-    // "Nearby" sort reads as a flat distance-ordered list (not re-bucketed
-    // under alphabetical category groups). groups/groupOrder are computed
-    // once (empty when nearby) and reused by both the grid and table views.
-    var groups = {};
-    var groupOrder = [];
-    if (sortOrder !== 'nearby') {
+    // "Nearby" sort stays a flat distance-ordered list (not re-bucketed
+    // under alphabetical category groups); group-by is honored at render
+    // time in both views: off → flat, on → category headers.
+    if (!groupBy || sortOrder === 'nearby') {
+      for (var fgi = 0; fgi < places.length; fgi++) {
+        html += _buildGridCard(places[fgi], fgi);
+      }
+    } else {
+      var groups = {};
+      var groupOrder = [];
       for (var gi = 0; gi < places.length; gi++) {
         var cat = places[gi].category || 'Other';
         if (!groups[cat]) { groups[cat] = []; groupOrder.push(cat); }
         groups[cat].push(places[gi]);
       }
       groupOrder.sort();
-    }
-    if (sortOrder === 'nearby') {
-      for (var fgi = 0; fgi < places.length; fgi++) {
-        html += _buildGridCard(places[fgi], fgi);
-      }
-    } else {
       var flatIdx = 0;
       for (var gk = 0; gk < groupOrder.length; gk++) {
         var gName = groupOrder[gk];
@@ -695,25 +763,26 @@
 
       // ── Table view ───────────────────────────────────────
       '<div id="disc-table-container" class="disc-table-wrap disc-table-hidden">' +
-        '<table class="disc-table"><thead><tr>' +
-          '<th class="disc-th-narrow" scope="col"><span class="sr-only">Select</span></th>' +
-          '<th scope="col">Spot</th>' +
-          '<th scope="col">Category</th>' +
-          '<th scope="col">Region</th>' +
-          '<th scope="col">Distance</th>' +
-          '<th scope="col">Saved</th>' +
-        '</tr></thead><tbody>';
+        '<table class="disc-table">' + _buildTableHead(tableSortCol, tableSortDir) + '<tbody>';
     var tFlatIdx = 0;
-    if (sortOrder === 'nearby') {
-      for (var tfi = 0; tfi < places.length; tfi++) {
-        html += _buildTableRowDirect(places[tfi], tFlatIdx++);
+    if (!groupBy || sortOrder === 'nearby') {
+      for (var tfi = 0; tfi < tablePlaces.length; tfi++) {
+        html += _buildTableRowDirect(tablePlaces[tfi], tFlatIdx++);
       }
     } else {
-      for (var tgk = 0; tgk < groupOrder.length; tgk++) {
-        var tgName = groupOrder[tgk];
-        var tgItems = groups[tgName];
+      var tGroups = {};
+      var tGroupOrder = [];
+      for (var tgi = 0; tgi < tablePlaces.length; tgi++) {
+        var tCat = tablePlaces[tgi].category || 'Other';
+        if (!tGroups[tCat]) { tGroups[tCat] = []; tGroupOrder.push(tCat); }
+        tGroups[tCat].push(tablePlaces[tgi]);
+      }
+      tGroupOrder.sort();
+      for (var tgk = 0; tgk < tGroupOrder.length; tgk++) {
+        var tgName = tGroupOrder[tgk];
+        var tgItems = tGroups[tgName];
         var tgEmoji = CAT_EMOJI[tgName] || '🧭';
-        html += '<tr class="disc-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="6"><button type="button" class="disc-group-toggle" aria-label="Toggle ' + _esc(tgName) + ' category" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
+        html += '<tr class="disc-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="5"><button type="button" class="disc-group-toggle" aria-label="Toggle ' + _esc(tgName) + ' category" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
         for (var tri = 0; tri < tgItems.length; tri++) {
           html += _buildTableRowDirect(tgItems[tri], tFlatIdx++);
         }
@@ -731,10 +800,10 @@
       '</div>' +
 
       // ── Bulk bar ────────────────────────────────────────
-      S.buildBulkBar('disc-bulk', '<button class="panel-btn panel-btn-sm disc-bulk-save-btn" id="disc-bulk-save" type="button">⭐ Save</button>' +
-        '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-unsave-btn" id="disc-bulk-unsave" type="button">☆ Unsave</button>' +
-        '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-delete-btn" id="disc-bulk-delete" type="button">🗑️ Delete</button>' +
-        '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-bulk-clear" type="button">✕ Clear</button>') +
+      S.buildBulkBar('disc-bulk', '<button class="panel-btn panel-btn-sm disc-bulk-save-btn" id="disc-bulk-save" type="button">⭐ ' + _discT('panel.discovery.bulkFavourite', 'Favourite') + '</button>' +
+        '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-unsave-btn" id="disc-bulk-unsave" type="button">☆ ' + _discT('panel.discovery.bulkRemoveFav', 'Remove from favourite') + '</button>' +
+        '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-delete-btn" id="disc-bulk-delete" type="button">🗑️ ' + _discT('panel.discovery.bulkDelete', 'Delete') + '</button>' +
+        '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-bulk-clear" type="button">✕ ' + _discT('panel.discovery.bulkClear', 'Clear') + '</button>') +
 
     '</div>';
     return html;
@@ -1147,6 +1216,12 @@
           var lat = parseFloat(mapBtn.getAttribute('data-lat'));
           var lon = parseFloat(mapBtn.getAttribute('data-lon'));
           var name = mapBtn.getAttribute('data-name') || '';
+          // The detail subpanel must close BEFORE the map mounts, otherwise
+          // the read-only MapPanel renders underneath the still-open
+          // disc-detail overlay (same fix as Favourites).
+          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+            try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+          }
           if (isNaN(lat) || isNaN(lon)) {
             if (typeof globalShowToast === 'function') globalShowToast('No valid coordinates for this location.', 'warning');
             return;
@@ -1494,7 +1569,6 @@
     // Apply initial group-by state
     var gbToggle = slotEl.querySelector('#disc-ov-groupby');
     if (gbToggle) gbToggle.setAttribute('aria-checked', groupBy ? 'true' : 'false');
-    _applyGroupBy(slotEl, groupBy);
 
     // Toggle popover open/close
     function _closePopover() {
@@ -1526,6 +1600,12 @@
     // ── Sort buttons ──
     function _setSort(val) {
       try { window.localStorage.setItem('td_disc_sort_order', val); } catch (_) {}
+      // An explicit overflow sort governs both views — clear the table-only
+      // column sort so the table doesn't keep the stale column order.
+      try {
+        window.localStorage.removeItem('td_disc_table_sort_col');
+        window.localStorage.removeItem('td_disc_table_sort_dir');
+      } catch (_) {}
       if (sortAz) sortAz.setAttribute('aria-checked', val === 'az' ? 'true' : 'false');      if (sortCat) sortCat.setAttribute('aria-checked', val === 'cat' ? 'true' : 'false');
       if (sortNearby) sortNearby.setAttribute('aria-checked', val === 'nearby' ? 'true' : 'false');
       _closePopover();
@@ -1550,13 +1630,17 @@
     if (tableBtn) tableBtn.addEventListener('click', function () { _setView('table'); });
 
     // ── Group by toggle ──
+    // Persist + re-mount: _buildFullView renders flat (no group headers)
+    // when group-by is off and grouped when on, in BOTH grid and table
+    // views — the toggle is render-level, not a class visibility hack.
     if (gbToggle) {
       gbToggle.addEventListener('click', function () {
         var current = gbToggle.getAttribute('aria-checked') === 'true';
         var next = !current;
         gbToggle.setAttribute('aria-checked', next ? 'true' : 'false');
         try { window.localStorage.setItem('td_disc_group_by', String(next)); } catch (_) {}
-        _applyGroupBy(slotEl, next);
+        _closePopover();
+        mount(slotEl, props);
       });
     }
 
@@ -1613,32 +1697,6 @@
           }
         }
       });
-    }
-  }
-
-  /** Show/hide group headers based on group-by setting. */
-  function _applyGroupBy(slotEl, enabled) {
-    var headers = slotEl.querySelectorAll('.disc-group-header, .disc-table-group-row');
-    for (var i = 0; i < headers.length; i++) {
-      headers[i].classList.toggle('disc-group-by-hidden', !enabled);
-    }
-    // When group-by is off, show ALL cards (remove collapsed hidden state)
-    if (!enabled) {
-      var hiddenCards = slotEl.querySelectorAll('.disc-group-hidden');
-      for (var j = 0; j < hiddenCards.length; j++) {
-        hiddenCards[j].classList.remove('disc-group-hidden');
-      }
-    } else {
-      // Re-apply collapsed state from localStorage
-      var collapsedCats = _readCollapsedCats();
-      var allHeaders = slotEl.querySelectorAll('.disc-group-header, .disc-table-group-row');
-      for (var k = 0; k < allHeaders.length; k++) {
-        var h = allHeaders[k];
-        var gName = h.getAttribute('data-group');
-        if (gName && collapsedCats[gName]) {
-          _collapseGroup(h);
-        }
-      }
     }
   }
 
@@ -1777,6 +1835,25 @@
       if (gridOvBtn) gridOvBtn.setAttribute('aria-checked', 'false');
     }
 
+    // ── Table column sort (click any header to sort by it) ──
+    var thSortBtns = slotEl.querySelectorAll('.disc-th-sort');
+    for (var si = 0; si < thSortBtns.length; si++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var col = btn.getAttribute('data-sort');
+          var curCol = _readTableSortCol();
+          var curDir = _readTableSortDir();
+          // Same column toggles direction; a new column starts ascending.
+          var nextDir = (col === curCol && curDir === 'asc') ? 'desc' : 'asc';
+          try {
+            window.localStorage.setItem('td_disc_table_sort_col', col);
+            window.localStorage.setItem('td_disc_table_sort_dir', nextDir);
+          } catch (_) {}
+          mount(slotEl, props);
+        });
+      })(thSortBtns[si]);
+    }
+
     // ── Category collapse/expand toggle ───────────────────────
     // Persisted collapsed categories: { "Peak": true, "Lake": false, ... }
     var collapsedCats = {};
@@ -1875,16 +1952,31 @@
       });
     }
 
-    // Bulk unsave
+    // Bulk unsave (confirm dialog — removing a favourite is reversible,
+    // but the user asked for explicit confirmation on remove actions)
     var bulkUnsaveBtn = slotEl.querySelector('#disc-bulk-unsave');
     if (bulkUnsaveBtn) {
       bulkUnsaveBtn.addEventListener('click', function () {
         var chks = slotEl.querySelectorAll('.panel-card-chk.checked');
         var ids = [];
         for (var ci = 0; ci < chks.length; ci++) { ids.push(chks[ci].getAttribute('data-chk-id')); }
-        if (ids.length) {
+        if (!ids.length) return;
+        function _doUnsave() {
           _bulkToggleUnsave(ids);
           mount(slotEl, props);
+        }
+        if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: _discT('panel.discovery.confirmUnsaveTitle', 'Remove from favourites?'),
+            message: _discT('panel.discovery.confirmUnsaveMsg', 'These locations will be removed from your favourites.'),
+            confirmLabel: _discT('panel.discovery.confirmUnsaveConfirm', 'Remove'),
+            cancelLabel: _discT('panel.discovery.confirmUnsaveCancel', 'Cancel'),
+            iconHtml: '☆',
+            type: 'danger',
+            onConfirm: _doUnsave
+          });
+        } else {
+          _doUnsave();
         }
       });
     }

@@ -124,7 +124,12 @@ function createMockElement(tagName) {
         for (const child of node.children) {
           let match = false;
           if (sel.startsWith('#') && child.getAttribute('id') === sel.slice(1)) match = true;
-          else if (sel.startsWith('.') && child.classList.contains(sel.slice(1))) match = true;
+          else if (sel.startsWith('.')) {
+            // Compound classes (.a.b) match when EVERY token is present,
+            // mirroring real-DOM selector semantics (used e.g. by the
+            // Discovery bulk bar's `.panel-card-chk.checked` query).
+            match = sel.slice(1).split('.').every(c => child.classList.contains(c));
+          }
           else if (sel.startsWith('[')) {
             // [attr], [attr="value"], and [attr^="prefix"] — used by the
             // SHOW-filter tests and the HistoryPanel ⋯ popover sort wiring
@@ -304,6 +309,7 @@ function buildPanelSandbox(mockWindow) {
     })(),
     getElementById: () => null,
     addEventListener: () => {},
+    removeEventListener: () => {},  // remounts (e.g. Discovery ⋯ overflow wiring) clean up the doc listener
   };
   // Default empty-service stubs so panel helpers' defensive reads don't
   // throw. Panels that need richer service mocks (e.g., PreferencesPanel
@@ -474,6 +480,29 @@ async function runTests() {
     const disc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
     t.assert((disc.match(/emit\('favourites:changed'/g) || []).length >= 2,
       'DiscoveryPanel announces favourites:changed at both save + unsave sites');
+  });
+
+  // ─── Favourites/Discovery detail actions: map behind subpanel + route seed ──
+  // User request: (1) "Open on map" mounted the read-only MapPanel UNDERNEATH
+  // the still-open fav/disc detail subpanel overlay — both detail map buttons
+  // must closeSubPanel() before opening the map; (2) "Create route" must seed
+  // the selected location as the first editable waypoint (handled in MapPanel
+  // mount, asserted in MapPanel.tests.js).
+  await tester.group('Favourites + Discovery: Open on map closes the detail subpanel first', (t) => {
+    const favSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    const discSrc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    // Both map buttons must call closeSubPanel() before mounting the map.
+    t.assert(/var mapBtn = content\.querySelector\('\.fav-map-btn'\);[\s\S]+?closeSubPanel\(\);[\s\S]+?_openCanonicalMap\(\{/.test(favSrc),
+      'Favourites Open-on-map closes the detail subpanel before opening the map');
+    t.assert(/var mapBtn = container\.querySelector\('\.disc-detail-map-btn'\);[\s\S]+?closeSubPanel\(\);[\s\S]+?openReadOnlyLocationsMap/.test(discSrc),
+      'Discovery Open-on-map closes the detail subpanel before opening the map');
+    // The Favourites edit form: Clear-fields removed, Cancel added.
+    t.assert(!favSrc.includes('fav-edit-clear') && !favSrc.includes('clearFields'),
+      'Favourites edit form no longer ships the Clear-fields button');
+    t.assert(favSrc.includes('fav-edit-cancel') && favSrc.includes("panel.common.cancel", 'Cancel'),
+      'Favourites edit form ships a Cancel button (localized)');
+    t.assert(/var cancelBtn = container\.querySelector\('#fav-edit-cancel'\);[\s\S]+?closeSubPanel/.test(favSrc),
+      'Favourites Cancel button closes the edit subpanel');
   });
 
   // ─── Panel-as-modal fallback regression (A.1) ─────────────────────
@@ -4607,6 +4636,123 @@ async function runTests() {
     const names = stored.map(p => p.name);
     t.assert(names.indexOf('West Basin') !== -1,
       'new unique landmark is appended by refresh');
+  });
+
+  // ─── DiscoveryPanel full-view UX (2026-08): region label, table
+  //     columns, sortable headers, bulk-bar wording, group-by re-render ─
+  // The Discovery full panel drops the duplicated category emoji from the
+  // region line, removes the Region column, renames Saved → "Saved as
+  // favourite", exposes clickable sortable column headers, labels the bulk
+  // bar Favourite / Remove from favourite, and makes the ⋯ group-by toggle
+  // re-render the list flat/grouped in BOTH views (previously it was a
+  // class-visibility no-op that left the cards bucketed).
+  await tester.group('DiscoveryPanel: full-view UI contracts (region label, table, bulk bar, group-by)', async (t) => {
+    const seed = {
+      td_home_location: JSON.stringify({ name: 'Trailhead', lat: 40, lon: -3 }),
+      td_discovery_places: JSON.stringify([
+        { id: 'peak-1', name: 'North Peak', category: 'Peak', region: 'Sierra', lat: 40.01, lon: -3.01, saved: true },
+        { id: 'lake-1', name: 'Blue Lake', category: 'Lake', region: 'Valley', lat: 40.02, lon: -3.02, saved: false },
+        { id: 'peak-2', name: 'Alpine Ridge', category: 'Peak', region: 'Sierra', lat: 40.03, lon: -3.03, saved: false }
+      ])
+    };
+    const confirmOpts = [];
+    const win = loadPanel('DiscoveryPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(seed, k) ? seed[k] : null),
+        setItem: (k, v) => { seed[k] = String(v); },
+        removeItem: (k) => { delete seed[k]; }
+      },
+      globalShowConfirmDialogV2: (opts) => { confirmOpts.push(opts); },
+      globalShowToast: () => {}
+    });
+    // Richer shared-builder stubs so the full view renders real markup.
+    win._sharedPanel.buildCardWrapper = (opts) =>
+      '<div class="disc-card-item ' + (opts.cardClass || '') + '" data-id="' + (opts.itemId || '') + '">' + (opts.bodyHtml || '') + '</div>';
+    win._sharedPanel.buildBulkBar = (countId, actionsHtml) =>
+      '<div class="panel-bulk-bar" id="' + countId + '-bar"><span class="panel-bulk-count"><span class="n" id="' + countId + '">0</span> selected</span><div class="panel-bulk-actions">' + (actionsHtml || '') + '</div></div>';
+
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.DiscoveryPanel.mount(slotEl, {});
+
+    // Region line removed from grid cards (user request): the category is
+    // already conveyed by the card media, so no .panel-card-region exists.
+    const regions = slotEl.querySelectorAll('.panel-card-region');
+    t.assert(regions.length === 0, 'grid cards render without a region line');
+
+    // Table columns: no Region, renamed Saved as favourite, sortable headers.
+    const sortLabels = slotEl.querySelectorAll('.disc-th-sort').map(b => (b.textContent || '').trim());
+    t.assert(sortLabels.length === 4, 'table exposes 4 sortable column headers');
+    t.assert(sortLabels.indexOf('Saved as favourite') !== -1 && sortLabels.indexOf('Region') === -1,
+      'table has no Region column and renames Saved to "Saved as favourite"');
+    t.assert(sortLabels.indexOf('Spot') !== -1 && sortLabels.indexOf('Category') !== -1 && sortLabels.indexOf('Distance') !== -1,
+      'Spot / Category / Distance headers remain sortable');
+    const tableGroupRowEl = slotEl.querySelector('.disc-table-group-row');
+    const tableGroupRow = tableGroupRowEl && tableGroupRowEl.querySelector('td');
+    t.assert(tableGroupRow && tableGroupRow.getAttribute('colspan') === '5',
+      'table group row spans the 5 remaining columns (Region removed)');
+
+    // Bulk bar wording.
+    const bulkSave = slotEl.querySelector('#disc-bulk-save');
+    const bulkUnsave = slotEl.querySelector('#disc-bulk-unsave');
+    t.assert(bulkSave && (bulkSave.textContent || '').indexOf('Favourite') !== -1,
+      'bulk bar labels the save action "Favourite"');
+    t.assert(bulkUnsave && (bulkUnsave.textContent || '').indexOf('Remove from favourite') !== -1,
+      'bulk bar labels the unsave action "Remove from favourite"');
+
+    // Bulk unsave asks for confirmation before removing favourites.
+    const chks = slotEl.querySelectorAll('.panel-card-chk');
+    for (const c of chks) {
+      const cid = c.getAttribute('data-chk-id');
+      if (cid === 'peak-1' || cid === 'lake-1') c.classList.add('checked');
+    }
+    bulkUnsave.dispatchEvent({ type: 'click' });
+    const hasConfirm = confirmOpts.length === 1 && confirmOpts[0] && typeof confirmOpts[0].onConfirm === 'function';
+    t.assert(hasConfirm, 'bulk unsave opens a confirmation dialog');
+    if (hasConfirm) {
+      const savedBefore = JSON.parse(seed.td_discovery_places).filter(p => p.saved).length;
+      confirmOpts[0].onConfirm();
+      const afterPlaces = JSON.parse(seed.td_discovery_places);
+      const savedAfter = afterPlaces.filter(p => p.saved).length;
+      t.assert(savedAfter < savedBefore, 'confirmed unsave removes favourites');
+      t.assert(afterPlaces.find(p => p.id === 'peak-1').saved === false,
+        'the previously-saved selected place is no longer a favourite');
+    }
+
+    // Group-by toggle re-renders: OFF → flat in both views, ON → headers.
+    seed.td_disc_group_by = 'false';
+    win.DiscoveryPanel.mount(slotEl, {});
+    t.assert(slotEl.querySelectorAll('.disc-group-header').length === 0 &&
+      slotEl.querySelectorAll('.disc-table-group-row').length === 0,
+      'group-by OFF renders the list flat (no group headers in grid or table)');
+    const gridCont = slotEl.querySelector('#disc-grid-container');
+    t.assert(gridCont && gridCont.querySelectorAll('.disc-card-item').length === 3,
+      'flat grid still renders all cards');
+    seed.td_disc_group_by = 'true';
+    win.DiscoveryPanel.mount(slotEl, {});
+    t.assert(slotEl.querySelectorAll('.disc-group-header').length === 2,
+      'group-by ON re-renders the category group headers');
+
+    // Table column sort: click a header → persists + toggles direction.
+    const distTh = slotEl.querySelector('[data-sort="dist"]');
+    t.assert(distTh !== null, 'distance column header renders');
+    distTh.dispatchEvent({ type: 'click' });
+    t.assert(seed.td_disc_table_sort_col === 'dist' && seed.td_disc_table_sort_dir === 'asc',
+      'clicking a column header persists the column + ascending direction');
+    const activeTh = slotEl.querySelector('[aria-sort="ascending"]');
+    t.assert(activeTh !== null, 'active column carries aria-sort="ascending" after remount');
+    const distTh2 = slotEl.querySelector('[data-sort="dist"]');
+    distTh2.dispatchEvent({ type: 'click' });
+    t.assert(seed.td_disc_table_sort_dir === 'desc',
+      'clicking the same column again toggles to descending');
+    const activeTh2 = slotEl.querySelector('[aria-sort="descending"]');
+    t.assert(activeTh2 !== null, 'active column carries aria-sort="descending" after toggle');
+
+    // Overflow sort clears the table-only column sort (table obeys the menu).
+    const sortAz = slotEl.querySelector('#disc-ov-sort-az');
+    sortAz.dispatchEvent({ type: 'click' });
+    t.assert(seed.td_disc_table_sort_col === undefined && seed.td_disc_sort_order === 'az',
+      'overflow sort clears the table column sort and applies to both views');
   });
 
   // ─── ColorTintPanel: Unsplash Adventures theme + photos removed (2026-08) ─

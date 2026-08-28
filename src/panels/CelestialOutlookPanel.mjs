@@ -1376,6 +1376,8 @@ function celestialPanelMount(slotEl, props) {
   // and the view-switch wiring all have S in scope (the view-label block
   // that used to carry a local `var S` was removed with the ⋯ duplicate).
   var S = window._sharedPanel;
+  var missionCtx = _resolveMissionContext();
+  var visiblePlanets = _celestialVisiblePlanets(missionCtx.lat, missionCtx.lon, new Date(), missionCtx.elevation);
   // Auto-fetch celestial events when no cached data exists.
   // Tries cache first, then API, then renders once (no re-render race).
   // Read from cache first — after the astro cache-key invalidation the
@@ -1592,9 +1594,23 @@ function celestialPanelMount(slotEl, props) {
     solarToggle.addEventListener('click', function (event) {
       event.stopPropagation();
       var detailHtml = '<div class="cel-solar-detail-panel">'
-        + '<div class="cel-solar-context-detail-title">' + S.t('panel.celestial.planetVisibility', 'Planet visibility') + '</div>'
+        + '<div class="cel-solar-context-detail-head">'
+        +   '<span class="cel-solar-context-detail-head-ico" aria-hidden="true">🪐</span>'
+        +   '<div class="cel-solar-context-detail-head-txt">'
+        +     '<div class="cel-solar-context-detail-title">' + S.t('panel.celestial.planetVisibility', 'Planet visibility') + '</div>'
+        +     '<div class="cel-solar-context-detail-sub">' + S.t('panel.celestial.planetsVisible', '{n} planets currently well placed').replace('{n}', visiblePlanets.length) + '</div>'
+        +   '</div>'
+        + '</div>'
         + (visiblePlanets.length ? visiblePlanets.map(function (planet) {
-          return '<div class="cel-planet-visibility-row"><span class="cel-planet-visibility-icon" aria-hidden="true">' + _escCele(planet.icon) + '</span><strong>' + _escCele(planet.name) + '</strong><span class="cel-planet-visibility-alt">' + S.t('panel.celestial.altitude', 'Altitude {n}°').replace('{n}', planet.altitude) + '</span><span class="cel-planet-visibility-eye">' + (planet.nakedEye ? S.t('panel.celestial.nakedEye', 'Naked Eye') : S.t('panel.celestial.binocularsEye', 'Binoculars / Eye')) + '</span><button type="button" class="cel-planet-inspect-btn" data-planet-name="' + _escCele(planet.name) + '">' + S.t('panel.celestial.inspect', 'Inspect') + '</button></div>';
+          return '<div class="cel-planet-visibility-row">'
+            + '<span class="cel-planet-visibility-icon" aria-hidden="true">' + _escCele(planet.icon) + '</span>'
+            + '<div class="cel-planet-visibility-main">'
+            +   '<strong>' + _escCele(planet.name) + '</strong>'
+            +   '<span class="cel-planet-visibility-eye"><span aria-hidden="true">' + (planet.nakedEye ? '👁' : '🔭') + '</span> ' + (planet.nakedEye ? S.t('panel.celestial.nakedEye', 'Naked Eye') : S.t('panel.celestial.binocularsEye', 'Binoculars / Eye')) + '</span>'
+            + '</div>'
+            + '<span class="cel-planet-visibility-alt" title="' + S.t('panel.celestial.altitude', 'Altitude {n}°').replace('{n}', planet.altitude) + '"><span aria-hidden="true">⬆</span> ' + planet.altitude + '°</span>'
+            + '<button type="button" class="cel-planet-inspect-btn" data-planet-name="' + _escCele(planet.name) + '"><span aria-hidden="true">🔍</span> ' + S.t('panel.celestial.inspect', 'Inspect') + '</button>'
+            + '</div>';
         }).join('') : '<div class="cel-planet-visibility-empty">' + S.t('panel.celestial.noPlanetsVisible', 'No planets are currently well placed.') + '</div>')
         + '</div>';
       if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {

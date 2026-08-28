@@ -337,6 +337,14 @@ async function runTests() {
     // falling back to the Preferences panel section.
     t.assert(/var CONFIG_PANEL_BY_PLUGIN = \{[\s\S]*?inspiration: 'inspiration-config'/.test(MENU_SRC),
       'pluginId → config panel map includes inspiration-config');
+    // The Inspiration dashboard widget is a Discovery-plugin surface
+    // (slot-inspiration under discovery), so the ⋯ Settings action must
+    // open the inspiration-config right panel (user request).
+    t.assert(/var CONFIG_PANEL_BY_PLUGIN = \{[\s\S]*?discovery: 'inspiration-config'/.test(MENU_SRC),
+      'pluginId → config panel map includes discovery → inspiration-config');
+    // The Near Events widget is a Celestial-plugin surface.
+    t.assert(/var CONFIG_PANEL_BY_PLUGIN = \{[\s\S]*?celestial: 'near-events-config'/.test(MENU_SRC),
+      'pluginId → config panel map includes celestial → near-events-config');
     t.assert(/window\.globalRightInspector\.mountPanel\(panelId\)[\s\S]*?globalShowPanel\('preferences'/.test(MENU_SRC),
       'settings prefers the inspector config panel, falls back to Preferences');
     t.assert(!/globalShowPanel\('preferences', \{ section: pluginId \}\);[\s\S]*?globalRightInspector/.test(MENU_SRC)
