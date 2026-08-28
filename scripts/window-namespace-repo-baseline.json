@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-28T18:49:39.512Z",
+  "updated": "2026-08-28T19:16:32.052Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -50,8 +50,14 @@
     "js/plugin-event-bus.mjs": [
       "PluginEventBus"
     ],
+    "js/point-forecast.mjs": [
+      "PointForecast"
+    ],
     "js/print-export.mjs": [
       "PrintExport"
+    ],
+    "js/rainviewer.mjs": [
+      "RainViewer"
     ],
     "js/safety-beacon.mjs": [
       "SafetyBeacon"
@@ -145,6 +151,9 @@
     ],
     "js/views/trip-designer/weather.mjs": [
       "__tdWeatherService"
+    ],
+    "js/waypoint-checkins.mjs": [
+      "WaypointCheckins"
     ],
     "js/waypoint-notes.mjs": [
       "WaypointNote"

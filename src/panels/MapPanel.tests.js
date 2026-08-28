@@ -384,6 +384,41 @@ async function runTests() {
     'GPS trail toggle is an unchecked menuitemcheckbox initially');
   trailWin.MapPanel.unmount();
 
+  // ── 3e. RainViewer radar menu (PR-TF.7) ────────────────────────────
+  console.log('\n3e. RainViewer radar menu (PR-TF.7)');
+  var radarWin = loadMapPanel();
+  var radarSlot = createSlotEl();
+  radarSlot.closest = function () { return fullWrapper; };
+  radarWin.MapPanel.mount(radarSlot, { newRoute: true });
+  t.assert(radarSlot._innerHTML.indexOf('data-action="radar-overlay"') !== -1
+    && radarSlot._innerHTML.indexOf('id="mp-more-radar"') !== -1,
+    'More menu offers the radar-overlay toggle');
+  t.assert(radarSlot._innerHTML.indexOf('role="menuitemcheckbox"') !== -1
+    && radarSlot._innerHTML.indexOf('aria-checked="false"') !== -1,
+    'radar toggle is an unchecked menuitemcheckbox initially');
+  t.assert(radarSlot._innerHTML.indexOf('data-action="sight-lines"') !== -1
+    && radarSlot._innerHTML.indexOf('id="mp-more-sight"') !== -1,
+    'More menu offers the sight-lines toggle (PR-TF.3)');
+  radarWin.MapPanel.unmount();
+
+  // ── 3f. Waypoint point forecast (PR-TF.27) ─────────────────────────
+  console.log('\n3f. Waypoint point forecast (PR-TF.27)');
+  var fcWin = loadMapPanel();
+  var fcSlot = createSlotEl();
+  fcSlot.closest = function () { return fullWrapper; };
+  fcWin.MapPanel.mount(fcSlot, {
+    newRoute: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'North Peak', type: 'origin' },
+      { lat: 40.1, lon: -3.1, name: 'Camp', type: 'waypt' }
+    ],
+    transportMode: 'walk'
+  });
+  var fcList = fcSlot.querySelector('#mp-wp-list');
+  t.assert(fcList != null && fcList._innerHTML.indexOf('data-action="check-forecast"') !== -1,
+    'waypoint menu offers Check Forecast (in-app point forecast)');
+  fcWin.MapPanel.unmount();
+
   // ── 4. View transitions ─────────────────────────────────────────────
   console.log('\n4. View transitions');
   var slotEl4 = createSlotEl();

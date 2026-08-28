@@ -97,12 +97,43 @@
     return result;
   }
 
+  /**
+   * Sight lines across a waypoint chain (PR-TF.3 on-map slice): bearings +
+   * distances from each waypoint to every later waypoint. Returns an array
+   * of { from, to, bearing, distanceKm, cardinal, name } — the geometry the
+   * map layer needs to draw bearing-assist polylines with labels. Empty when
+   * fewer than 2 valid waypoints. from/to are { lat, lon, name? }.
+   */
+  function sightLinesFor(waypoints) {
+    var out = [];
+    if (!Array.isArray(waypoints) || waypoints.length < 2) return out;
+    for (var i = 0; i < waypoints.length; i++) {
+      var from = waypoints[i];
+      if (!from || typeof from.lat !== 'number' || typeof from.lon !== 'number') continue;
+      for (var j = i + 1; j < waypoints.length; j++) {
+        var to = waypoints[j];
+        if (!to || typeof to.lat !== 'number' || typeof to.lon !== 'number') continue;
+        var b = bearingBetween(from, to);
+        out.push({
+          from: { lat: from.lat, lon: from.lon, name: from.name || ('Waypoint ' + (i + 1)) },
+          to: { lat: to.lat, lon: to.lon, name: to.name || ('Waypoint ' + (j + 1)) },
+          bearing: Math.round(b * 10) / 10,
+          distanceKm: Math.round(distanceKm(from, to) * 100) / 100,
+          cardinal: compassCardinal(b),
+          name: from.name || ('Waypoint ' + (i + 1)),
+        });
+      }
+    }
+    return out;
+  }
+
   var SightLines = {
     bearingBetween: bearingBetween,
     relativeBearing: relativeBearing,
     compassCardinal: compassCardinal,
     distanceKm: distanceKm,
-    sightLine: sightLine
+    sightLine: sightLine,
+    sightLinesFor: sightLinesFor
   };
 
   if (typeof window !== 'undefined') {

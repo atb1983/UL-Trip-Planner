@@ -501,6 +501,145 @@ function run() {
       }
     }
 
+    // ── PR-TF.7: RainViewer radar overlay (toggleRainViewerLayer) ──
+    {
+      function radarHarness() {
+        const layers = [];
+        const map = {
+          _layers: layers,
+          addLayer(l) { layers.push(l); },
+          removeLayer(l) { const i = layers.indexOf(l); if (i !== -1) layers.splice(i, 1); },
+          hasLayer(l) { return layers.indexOf(l) !== -1; },
+        };
+        const win = {
+          console: { log() {}, warn() {}, error() {} },
+          L: {
+            TileLayer: function () {},
+            tileLayer(url, opts) { return { _rvUrl: url, _opts: opts, added: 0, addTo(m) { this.added++; m.addLayer(this); } }; }
+          },
+          RainViewer: {
+            MAX_ZOOM: 7,
+            tileUrlTemplate(frame) {
+              return frame && frame.host && frame.path
+                ? frame.host + frame.path + '/256/{z}/{x}/{y}/2/1_1.png' : '';
+            },
+          },
+        };
+        const sb = { window: win, console };
+        vm.createContext(sb);
+        vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+        win.mapLeaflet.mapInstance = map;
+        return { mapLeaflet: win.mapLeaflet, map, win };
+      }
+
+      const FRAME = { host: 'https://tilecache.rainviewer.com', path: '/v2/radar/9a786e35bf4c' };
+
+      {
+        const h = radarHarness();
+        const on = await h.mapLeaflet.toggleRainViewerLayer(FRAME, true);
+        t.assert(on === true, 'toggle(true) with a frame enables the radar overlay');
+        t.assert(h.map._layers.length === 1, 'radar tile layer added to the map');
+        const l = h.map._layers[0];
+        t.assert(l._rvUrl === 'https://tilecache.rainviewer.com/v2/radar/9a786e35bf4c/256/{z}/{x}/{y}/2/1_1.png',
+          'tile template URL built from the frame: ' + l._rvUrl);
+        t.assert(l._opts.maxZoom === 7, 'max zoom capped at RainViewer limit 7');
+        t.assert((l._opts.attribution || '').indexOf('RainViewer') !== -1
+          && (l._opts.attribution || '').indexOf('rel="noopener noreferrer"') !== -1,
+          'attribution credits RainViewer with a safe link');
+        const on2 = await h.mapLeaflet.toggleRainViewerLayer(FRAME, true);
+        t.assert(on2 === true && h.map._layers.length === 1, 'toggle(true) when already on is a no-op');
+        t.assert(h.mapLeaflet.rainViewerLayerState() === true, 'state reflects on');
+        const off = await h.mapLeaflet.toggleRainViewerLayer(null, false);
+        t.assert(off === false && h.map._layers.length === 0, 'toggle(false) removes the overlay');
+        t.assert(h.mapLeaflet.rainViewerLayerState() === false, 'state reflects off after removal');
+      }
+
+      {
+        // Guards: no map → false; no frame → off; no RainViewer bridge → false.
+        const h = radarHarness();
+        h.mapLeaflet.mapInstance = null;
+        const none = await h.mapLeaflet.toggleRainViewerLayer(FRAME, true);
+        t.assert(none === false, 'no map instance → resolves false (no throw)');
+        h.mapLeaflet.mapInstance = h.map;
+        const noFrame = await h.mapLeaflet.toggleRainViewerLayer(null, true);
+        t.assert(noFrame === false && h.map._layers.length === 0, 'null frame never enables');
+        h.win.RainViewer = null;
+        const noBridge = await h.mapLeaflet.toggleRainViewerLayer(FRAME, true);
+        t.assert(noBridge === false, 'missing window.RainViewer bridge → false (no throw)');
+      }
+    }
+
+    // ── PR-TF.3: waypoint sight-line polylines (renderSightLines) ──
+    {
+      function sightHarness() {
+        const layers = [];
+        const group = {
+          _items: [],
+          addLayer(l) { this._items.push(l); },
+          clearLayers() { this._items = []; },
+          addTo(m) { m.addLayer(this); return this; },
+        };
+        const map = {
+          _layers: layers,
+          addLayer(l) { layers.push(l); },
+          removeLayer(l) { const i = layers.indexOf(l); if (i !== -1) layers.splice(i, 1); },
+          hasLayer(l) { return layers.indexOf(l) !== -1; },
+        };
+        const drawn = [];
+        const win = {
+          console: { log() {}, warn() {}, error() {} },
+          L: {
+            layerGroup: () => group,
+            polyline: (pts, opts) => { drawn.push({ type: 'line', pts, opts }); return { pts, opts }; },
+            circleMarker: (latlng, opts) => { drawn.push({ type: 'dot', latlng, opts }); return { latlng, opts }; },
+          },
+        };
+        const sb = { window: win, console };
+        vm.createContext(sb);
+        vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+        win.mapLeaflet.mapInstance = map;
+        return { mapLeaflet: win.mapLeaflet, map, drawn };
+      }
+
+      const LINES = [
+        { from: { lat: 40.0, lon: -3.0, name: 'A' }, to: { lat: 40.1, lon: -3.1, name: 'B' }, bearing: 45, distanceKm: 12.3, cardinal: 'NE' },
+        { from: { lat: 40.1, lon: -3.1, name: 'B' }, to: { lat: 40.2, lon: -3.2, name: 'C' }, bearing: 225, distanceKm: 15.6, cardinal: 'SW' },
+      ];
+
+      {
+        const h = sightHarness();
+        const ok = h.mapLeaflet.renderSightLines(LINES);
+        t.assert(ok === true, 'renderSightLines returns true');
+        t.assert(h.drawn.filter((d) => d.type === 'line').length === 2, 'two sight-line polylines drawn');
+        t.assert(h.drawn.filter((d) => d.type === 'dot').length === 2, 'endpoint dots drawn');
+        const line0 = h.drawn.find((d) => d.type === 'line');
+        t.assert(line0.pts[0].lat === 40.0 && line0.pts[1].lon === -3.1, 'polyline connects from → to');
+        t.assert((line0.opts.dashArray || '').length > 0, 'lines render dashed');
+        // Re-render replaces (no duplicate lines).
+        h.drawn.length = 0;
+        h.mapLeaflet.renderSightLines(LINES);
+        t.assert(h.drawn.filter((d) => d.type === 'line').length === 2, 're-render replaces, not appends');
+        // Clear removes the group from the map.
+        h.mapLeaflet.clearSightLines();
+        t.assert(h.map._layers.length === 0, 'clearSightLines removes the group');
+      }
+
+      {
+        // Guards: no map → false; empty lines → true but nothing drawn.
+        const h = sightHarness();
+        h.mapLeaflet.mapInstance = null;
+        t.assert(h.mapLeaflet.renderSightLines(LINES) === false, 'no map → false (no throw)');
+        h.mapLeaflet.mapInstance = h.map;
+        h.drawn.length = 0;
+        h.mapLeaflet.renderSightLines([]);
+        t.assert(h.drawn.length === 0, 'empty lines draw nothing');
+        h.mapLeaflet.renderSightLines(null);
+        t.assert(h.drawn.length === 0, 'null lines draw nothing');
+        h.mapLeaflet.clearSightLines();
+        t.assert(true, 'clear is idempotent');
+      }
+    }
+
     // ── PR-TF.2 slices 2–3: GPS breadcrumb trail rendering ──
     {
       function trailHarness() {

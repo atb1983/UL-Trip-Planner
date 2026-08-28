@@ -162,6 +162,48 @@ t('clearFixes wipes the trail', () => {
   assert.strictEqual(GT.getFixes().length, 0);
 });
 
+// ── routeDistanceM (PR-TF.4) ──────────────────────────────────────────
+t('routeDistanceM is the nearest-segment distance', () => {
+  const d = GT.routeDistanceM({ lat: 40.001, lon: 0.01 }, ROUTE);
+  assert.ok(d > 95 && d < 115, `got ${d}`);
+  assert.ok(GT.routeDistanceM({ lat: 40.02, lon: 0.005 }, ROUTE) > 1000, 'off-route point far');
+  assert.ok(GT.routeDistanceM({ lat: 1, lon: 1 }, []) === Infinity, 'no route → Infinity');
+  assert.ok(GT.routeDistanceM({ lat: 1, lon: 1 }, null) === Infinity);
+});
+
+// ── positionAlongRouteKm (PR-TF.1) ────────────────────────────────────
+t('positionAlongRouteKm projects the newest fix onto the route', () => {
+  // Fixes end on the second leg (~0.011° from trailhead ≈ 1.22 km along).
+  const fixes = [
+    { lat: 40.0, lon: 0.0 },
+    { lat: 40.0, lon: 0.02 },
+    { lat: 40.005, lon: 0.02 },
+  ];
+  const km = GT.positionAlongRouteKm(fixes, ROUTE);
+  assert.ok(km != null, 'km computed');
+  assert.ok(km > 2.2 && km < 2.8, `got ${km}`); // 1st leg ~1.70km + ~0.55km up leg 2
+  assert.strictEqual(GT.positionAlongRouteKm([], ROUTE), null);
+  assert.strictEqual(GT.positionAlongRouteKm(fixes, []), null);
+  assert.strictEqual(GT.positionAlongRouteKm([{ lat: 'x', lon: 0 }], ROUTE), null);
+});
+
+// ── nearestRouteKm (PR-TF.4) ──────────────────────────────────────────
+t('nearestRouteKm projects any point onto the route', () => {
+  // Trailhead point → 0 km.
+  const start = GT.nearestRouteKm({ lat: 40.0, lon: 0.0 }, ROUTE);
+  assert.ok(start != null && start < 0.01, `trailhead → ~0 (got ${start})`);
+  // Mid first leg (0.011/0.02 = 55% of ~1.70 km) ≈ 0.94 km along.
+  const mid = GT.nearestRouteKm({ lat: 40.0, lon: 0.011 }, ROUTE);
+  assert.ok(mid > 0.8 && mid < 1.1, `mid-leg projection (got ${mid})`);
+  // Same result path as positionAlongRouteKm for the same point.
+  const viaFixes = GT.positionAlongRouteKm([{ lat: 40.0, lon: 0.011 }], ROUTE);
+  assert.strictEqual(viaFixes, mid, 'positionAlongRouteKm delegates to nearestRouteKm');
+  // Guards.
+  assert.strictEqual(GT.nearestRouteKm(null, ROUTE), null);
+  assert.strictEqual(GT.nearestRouteKm({ lat: 1, lon: 1 }, []), null);
+  assert.strictEqual(GT.nearestRouteKm({ lat: 'x', lon: 1 }, ROUTE), null);
+});
+
 // ── window bridge ─────────────────────────────────────────────────────
 t('window.GpsTrail bridge exposes the full API', () => {
   assert.strictEqual(typeof GT.appendFix, 'function');
@@ -169,6 +211,9 @@ t('window.GpsTrail bridge exposes the full API', () => {
   assert.strictEqual(typeof GT.snapPointToRoute, 'function');
   assert.strictEqual(typeof GT.isOffTrail, 'function');
   assert.strictEqual(typeof GT.trailStats, 'function');
+  assert.strictEqual(typeof GT.routeDistanceM, 'function');
+  assert.strictEqual(typeof GT.nearestRouteKm, 'function');
+  assert.strictEqual(typeof GT.positionAlongRouteKm, 'function');
   assert.strictEqual(GT.STORAGE_KEY, 'td_gps_breadcrumbs');
 });
 

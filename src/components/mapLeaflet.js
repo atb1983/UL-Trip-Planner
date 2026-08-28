@@ -1015,6 +1015,60 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
 
     function omRainLayerState() { return _omEnabled; }
 
+    // ─── RainViewer radar overlay (PR-TF.7) ────────────────────────────
+    // Free Weather Maps API (personal/educational use): past-radar tiles,
+    // 2h of 10-minute frames, max zoom 7. The manifest fetch + frame pick
+    // live in MapPanel (window.RainViewer, js/rainviewer.mjs); this seam
+    // only draws the chosen frame as an L.TileLayer. Attribution required
+    // under the free terms — shown via Leaflet's default attribution
+    // control.
+    var _rvLayer = null;
+    var _rvMap = null;
+    var _rvEnabled = false;
+
+    /**
+     * Toggle the RainViewer radar overlay. `frame` = { host, path } from
+     * RainViewer.latestFrame(); pass null/undefined when turning off.
+     * force omitted → flip. Returns a Promise<boolean> (true = overlay on).
+     */
+    function toggleRainViewerLayer(frame, force) {
+      var map = window.mapLeaflet.mapInstance;
+      if (!map) return Promise.resolve(false);
+      var wantOn = force === undefined ? !_rvEnabled : !!force;
+      if (_rvLayer && _rvMap !== map) { _rvLayer = null; _rvMap = null; }
+      if (!wantOn || !frame) {
+        if (_rvLayer && map.hasLayer && map.hasLayer(_rvLayer)) map.removeLayer(_rvLayer);
+        _rvLayer = null; _rvMap = null; _rvEnabled = false;
+        return Promise.resolve(false);
+      }
+      if (_rvLayer && map.hasLayer && map.hasLayer(_rvLayer)) {
+        _rvEnabled = true;
+        return Promise.resolve(true);
+      }
+      if (!window.L || !window.L.TileLayer || !window.RainViewer
+          || typeof window.RainViewer.tileUrlTemplate !== 'function') {
+        return Promise.resolve(false);
+      }
+      var template = window.RainViewer.tileUrlTemplate(frame);
+      if (!template) return Promise.resolve(false);
+      try {
+        var layer = window.L.tileLayer(template, {
+          opacity: 0.7,
+          maxZoom: window.RainViewer.MAX_ZOOM || 7,
+          attribution: 'Radar &copy; <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a>'
+        });
+        layer.addTo(map);
+        _rvLayer = layer; _rvMap = map; _rvEnabled = true;
+        return Promise.resolve(true);
+      } catch (err) {
+        console.warn('[rainviewer] radar overlay unavailable: '
+          + (err && err.message ? err.message : String(err)));
+        return false;
+      }
+    }
+
+    function rainViewerLayerState() { return _rvEnabled; }
+
     // ─── GPS trail rendering (PR-TF.2 slices 2–3) ───────────────────────
     // Owns a LayerGroup on the live map. Layers are pre-computed by the
     // GpsTrail engine (MapPanel) — this seam only draws: raw breadcrumb
@@ -1071,6 +1125,50 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       _trailMap = null;
     }
 
+    // ─── Waypoint sight lines (PR-TF.3) ──────────────────────────────────
+    // Bearing-assist polylines between waypoints. MapPanel computes the
+    // geometry (window.SightLines.sightLinesFor) — this seam only draws:
+    // dashed amber lines + faint endpoint dots. Re-render replaces.
+    var _sightGroup = null;
+    var _sightMap = null;
+
+    function renderSightLines(lines, opts) {
+      var map = window.mapLeaflet.mapInstance;
+      if (!map || !window.L) return false;
+      lines = lines || [];
+      opts = opts || {};
+      if (_sightGroup && _sightMap !== map) { _sightGroup = null; _sightMap = null; }
+      if (!_sightGroup) {
+        _sightGroup = window.L.layerGroup().addTo(map);
+        _sightMap = map;
+      }
+      _sightGroup.clearLayers();
+      for (var i = 0; i < lines.length; i++) {
+        var s = lines[i];
+        if (!s || !s.from || !s.to || typeof s.from.lat !== 'number'
+            || typeof s.to.lat !== 'number') continue;
+        _sightGroup.addLayer(window.L.polyline([s.from, s.to], {
+          color: opts.color || '#fbbf24',
+          weight: 2, opacity: 0.7, dashArray: '8 6'
+        }));
+        if (window.L.circleMarker) {
+          _sightGroup.addLayer(window.L.circleMarker([s.from.lat, s.from.lon], {
+            radius: 3, color: '#fbbf24', weight: 1, fillColor: '#fbbf24', fillOpacity: 0.9
+          }));
+        }
+      }
+      return true;
+    }
+
+    function clearSightLines() {
+      var map = window.mapLeaflet.mapInstance;
+      if (_sightGroup && map && map.hasLayer && map.hasLayer(_sightGroup)) {
+        map.removeLayer(_sightGroup);
+      }
+      _sightGroup = null;
+      _sightMap = null;
+    }
+
     // ─── Public API ───────────────────────────────────────────────────────
     window.mapLeaflet = {
       ensureLeaflet: ensureLeaflet,
@@ -1112,9 +1210,15 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       toggleOmRainLayer: toggleOmRainLayer,
       omRainLayerState: omRainLayerState,
       get omRainUrl() { return OM_RAIN_URL; },
+      // PR-TF.7: RainViewer radar overlay
+      toggleRainViewerLayer: toggleRainViewerLayer,
+      rainViewerLayerState: rainViewerLayerState,
       // PR-TF.2 slices 2–3: GPS breadcrumb trail rendering
       renderGpsTrail: renderGpsTrail,
       clearGpsTrail: clearGpsTrail,
+      // PR-TF.3: waypoint sight-line polylines
+      renderSightLines: renderSightLines,
+      clearSightLines: clearSightLines,
     };
     window.ensureLeaflet = ensureLeaflet;
   })();

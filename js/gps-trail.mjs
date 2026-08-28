@@ -120,6 +120,78 @@ function isOffTrail(point, routePoints, thresholdM) {
 }
 
 /**
+ * Distance from a point to the whole route polyline (meters) — the nearest
+ * segment distance. Infinity when the route is missing. (PR-TF.4 reuses
+ * this for route-aware POI proximity.)
+ */
+function routeDistanceM(point, routePoints) {
+  if (!point || typeof point.lat !== 'number' || !Array.isArray(routePoints) || routePoints.length < 2) {
+    return Infinity;
+  }
+  var best = Infinity;
+  for (var i = 0; i < routePoints.length - 1; i++) {
+    var a = routePoints[i], b = routePoints[i + 1];
+    if (!a || !b || typeof a.lat !== 'number' || typeof b.lat !== 'number') continue;
+    var d = distanceToSegmentM(point, a, b);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/**
+ * Position of the newest fix along the route, in km from the trailhead
+ * (project onto the route polyline and accumulate). Returns null when there
+ * are no fixes or the route is missing. Used by the elevation GPS cursor
+ * (PR-TF.1).
+ */
+function positionAlongRouteKm(fixes, routePoints) {
+  if (!Array.isArray(fixes) || !fixes.length) return null;
+  var fix = fixes[fixes.length - 1];
+  if (!fix || typeof fix.lat !== 'number') return null;
+  return nearestRouteKm(fix, routePoints);
+}
+
+/**
+ * Km along the route at the nearest projection of `point` onto the route
+ * polyline (trailhead = 0). The general form behind positionAlongRouteKm;
+ * reused by the Water Radar widget for real route-proximity POI distances
+ * (PR-TF.4). Null when the route is missing or the point is invalid.
+ */
+function nearestRouteKm(point, routePoints) {
+  if (!point || typeof point.lat !== 'number' || typeof point.lon !== 'number') return null;
+  if (!Array.isArray(routePoints) || routePoints.length < 2) return null;
+  var best = Infinity, bestIdx = -1, bestT = 0;
+  for (var i = 0; i < routePoints.length - 1; i++) {
+    var a = routePoints[i], b = routePoints[i + 1];
+    if (!a || !b || typeof a.lat !== 'number' || typeof b.lat !== 'number') continue;
+    var lat0 = (a.lat + b.lat) / 2 * Math.PI / 180;
+    var mPerLat = 111320;
+    var mPerLon = 111320 * Math.cos(lat0) || 111320;
+    var Ax = a.lon * mPerLon, Ay = a.lat * mPerLat;
+    var Bx = b.lon * mPerLon, By = b.lat * mPerLat;
+    var Px = point.lon * mPerLon, Py = point.lat * mPerLat;
+    var abx = Bx - Ax, aby = By - Ay;
+    var len2 = abx * abx + aby * aby;
+    var t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((Px - Ax) * abx + (Py - Ay) * aby) / len2));
+    var cx = Ax + t * abx, cy = Ay + t * aby;
+    var d = Math.sqrt((Px - cx) * (Px - cx) + (Py - cy) * (Py - cy));
+    if (d < best) { best = d; bestIdx = i; bestT = t; }
+  }
+  if (bestIdx < 0) return null;
+  var km = 0;
+  for (var j = 0; j < bestIdx; j++) {
+    var p1 = routePoints[j], p2 = routePoints[j + 1];
+    var seg = p1 && p2 && typeof p1.lat === 'number'
+      ? haversineM(p1, p2) / 1000 : 0;
+    km += isFinite(seg) ? seg : 0;
+  }
+  var a2 = routePoints[bestIdx], b2 = routePoints[bestIdx + 1];
+  var partial = a2 && b2 ? (haversineM(a2, b2) / 1000) * bestT : 0;
+  km += isFinite(partial) ? partial : 0;
+  return Math.round(km * 100) / 100;
+}
+
+/**
  * Summaries over a fix list: distance traveled (m), max deviation from the
  * route (m, when routePoints given), off-trail fix count + on-route
  * fraction.
@@ -227,6 +299,9 @@ var GpsTrail = {
   MIN_MS: MIN_MS,
   haversineM: haversineM,
   distanceToSegmentM: distanceToSegmentM,
+  routeDistanceM: routeDistanceM,
+  nearestRouteKm: nearestRouteKm,
+  positionAlongRouteKm: positionAlongRouteKm,
   snapPointToRoute: snapPointToRoute,
   isOffTrail: isOffTrail,
   trailStats: trailStats,
@@ -243,6 +318,9 @@ export {
   GpsTrail,
   haversineM,
   distanceToSegmentM,
+  routeDistanceM,
+  nearestRouteKm,
+  positionAlongRouteKm,
   snapPointToRoute,
   isOffTrail,
   trailStats,
