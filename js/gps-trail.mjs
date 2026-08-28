@@ -1,0 +1,252 @@
+/**
+ * js/gps-trail.mjs — GPS breadcrumb trail, route snapping, off-trail alerts
+ * (PR-TF.2, slices 2–3).
+ * =========================================================================
+ * Pure, unit-tested engine for on-trail tracking:
+ *   - BreadcrumbStore: versioned `td_gps_breadcrumbs` persistence — append
+ *     fixes throttled by distance/time, capped, malformed-safe.
+ *   - haversineM / distanceToSegmentM: distance math.
+ *   - snapPointToRoute: snap a GPS fix onto the planned route polyline
+ *     (returns the nearest segment point + distance + which leg).
+ *   - isOffTrail: distance-from-route threshold check.
+ *   - trailStats: totals over a fix list (distance traveled, max deviation,
+ *     on-route fraction).
+ *
+ * The map rendering + recording control live in mapLeaflet / MapPanel; this
+ * module owns the math and the storage so both are testable in plain Node.
+ * Exposed as ESM named exports AND `window.GpsTrail` (classic bridge, same
+ * pattern as BarometricTrend / WaypointNote).
+ */
+
+'use strict';
+
+var STORAGE_KEY = 'td_gps_breadcrumbs';
+var MAX_FIXES = 400;
+// Throttle: skip a fix closer than MIN_DIST_M to the previous one, or
+// arriving within MIN_MS — GPS noise shouldn't flood the trail.
+var MIN_DIST_M = 15;
+var MIN_MS = 10 * 1000;
+var EARTH_RADIUS_M = 6371000;
+
+// ── Distance math ─────────────────────────────────────────────────────
+
+/** Great-circle distance in meters (haversine). */
+function haversineM(a, b) {
+  if (!a || !b || typeof a.lat !== 'number' || typeof b.lat !== 'number') return NaN;
+  var dLat = (b.lat - a.lat) * Math.PI / 180;
+  var dLon = (b.lon - a.lon) * Math.PI / 180;
+  var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+}
+
+/**
+ * Distance from point p to segment [a, b] in meters. Local equirectangular
+ * projection around the segment mid (accurate at trail scale).
+ */
+function distanceToSegmentM(p, a, b) {
+  if (!p || !a || !b) return Infinity;
+  var lat0 = (a.lat + b.lat) / 2 * Math.PI / 180;
+  var mPerLat = 111320;
+  var mPerLon = 111320 * Math.cos(lat0) || 111320;
+  function toXY(q) { return { x: q.lon * mPerLon, y: q.lat * mPerLat }; }
+  var A = toXY(a), B = toXY(b), P = toXY(p);
+  var abx = B.x - A.x, aby = B.y - A.y;
+  var len2 = abx * abx + aby * aby;
+  var t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((P.x - A.x) * abx + (P.y - A.y) * aby) / len2));
+  var cx = A.x + t * abx, cy = A.y + t * aby;
+  return Math.sqrt((P.x - cx) * (P.x - cx) + (P.y - cy) * (P.y - cy));
+}
+
+// ── Snapping + off-trail ──────────────────────────────────────────────
+
+/**
+ * Snap a point onto a route polyline. routePoints: [{lat, lon}, ...] (at
+ * least 2 points). Returns { lat, lon, segmentIndex, distanceM, snapped } —
+ * `snapped` false when the nearest route distance exceeds maxDistanceM
+ * (point kept as-is, flagged off-trail).
+ */
+function snapPointToRoute(point, routePoints, maxDistanceM) {
+  var out = {
+    lat: point && point.lat, lon: point && point.lon,
+    segmentIndex: -1, distanceM: Infinity, snapped: false,
+  };
+  if (!point || typeof point.lat !== 'number' || typeof point.lon !== 'number') return out;
+  if (!Array.isArray(routePoints) || routePoints.length < 2) return out;
+  var best = Infinity, bestIdx = -1, bestLat = point.lat, bestLon = point.lon;
+  for (var i = 0; i < routePoints.length - 1; i++) {
+    var a = routePoints[i], b = routePoints[i + 1];
+    if (!a || typeof a.lat !== 'number' || !b || typeof b.lat !== 'number') continue;
+    var d = distanceToSegmentM(point, a, b);
+    if (d < best) {
+      best = d;
+      bestIdx = i;
+      // Project onto the segment for the snapped coordinate.
+      var lat0 = (a.lat + b.lat) / 2 * Math.PI / 180;
+      var mPerLat = 111320;
+      var mPerLon = 111320 * Math.cos(lat0) || 111320;
+      var Ax = a.lon * mPerLon, Ay = a.lat * mPerLat;
+      var Bx = b.lon * mPerLon, By = b.lat * mPerLat;
+      var Px = point.lon * mPerLon, Py = point.lat * mPerLat;
+      var abx = Bx - Ax, aby = By - Ay;
+      var len2 = abx * abx + aby * aby;
+      var t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((Px - Ax) * abx + (Py - Ay) * aby) / len2));
+      bestLat = (Ay + t * aby) / mPerLat;
+      bestLon = (Ax + t * abx) / mPerLon;
+    }
+  }
+  if (bestIdx >= 0) {
+    out.segmentIndex = bestIdx;
+    out.distanceM = Math.round(best * 10) / 10;
+    out.snapped = best <= (maxDistanceM == null ? 100 : maxDistanceM);
+    if (out.snapped) { out.lat = bestLat; out.lon = bestLon; }
+  }
+  return out;
+}
+
+/** True when the point is farther than thresholdM from the route. */
+function isOffTrail(point, routePoints, thresholdM) {
+  if (!point || typeof point.lat !== 'number') return false;
+  if (!Array.isArray(routePoints) || routePoints.length < 2) return false;
+  var best = Infinity;
+  for (var i = 0; i < routePoints.length - 1; i++) {
+    var a = routePoints[i], b = routePoints[i + 1];
+    if (!a || !b || typeof a.lat !== 'number' || typeof b.lat !== 'number') continue;
+    var d = distanceToSegmentM(point, a, b);
+    if (d < best) best = d;
+  }
+  return best > (thresholdM == null ? 100 : thresholdM);
+}
+
+/**
+ * Summaries over a fix list: distance traveled (m), max deviation from the
+ * route (m, when routePoints given), off-trail fix count + on-route
+ * fraction.
+ */
+function trailStats(fixes, routePoints, thresholdM) {
+  var distanceM = 0;
+  for (var i = 1; i < fixes.length; i++) {
+    var d = haversineM(fixes[i - 1], fixes[i]);
+    if (isFinite(d)) distanceM += d;
+  }
+  var maxDev = 0, offCount = 0;
+  if (Array.isArray(routePoints) && routePoints.length >= 2) {
+    for (var j = 0; j < fixes.length; j++) {
+      var f = fixes[j];
+      if (!f || typeof f.lat !== 'number') continue;
+      var dev = Infinity;
+      for (var k = 0; k < routePoints.length - 1; k++) {
+        var a = routePoints[k], b = routePoints[k + 1];
+        if (!a || !b || typeof a.lat !== 'number') continue;
+        var dd = distanceToSegmentM(f, a, b);
+        if (dd < dev) dev = dd;
+      }
+      if (dev !== Infinity && dev > maxDev) maxDev = dev;
+      if (dev !== Infinity && dev > (thresholdM == null ? 100 : thresholdM)) offCount++;
+    }
+  }
+  return {
+    distanceM: Math.round(distanceM * 10) / 10,
+    maxDeviationM: routePoints ? Math.round(maxDev * 10) / 10 : null,
+    offTrailFixes: offCount,
+    onRouteFraction: fixes.length ? Math.round((1 - offCount / fixes.length) * 100) / 100 : 1,
+  };
+}
+
+// ── Breadcrumb storage ────────────────────────────────────────────────
+
+function _read() {
+  var raw = null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      raw = window.localStorage.getItem(STORAGE_KEY);
+    }
+  } catch (_) { /* ignore */ }
+  if (!raw) return [];
+  try {
+    var arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var f = arr[i];
+      if (f && typeof f.t === 'number' && typeof f.lat === 'number' && typeof f.lon === 'number' &&
+          isFinite(f.t) && isFinite(f.lat) && isFinite(f.lon)) {
+        out.push({ t: f.t, lat: f.lat, lon: f.lon, accuracy: f.accuracy || null });
+      }
+    }
+    return out;
+  } catch (_) {
+    return [];
+  }
+}
+
+function _write(arr) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+/**
+ * Append a GPS fix with throttling (skip if < MIN_DIST_M from the previous
+ * fix or within MIN_MS). Returns the new fix count (0 when rejected).
+ */
+function appendFix(fix) {
+  if (!fix || typeof fix.lat !== 'number' || typeof fix.lon !== 'number' ||
+      !isFinite(fix.lat) || !isFinite(fix.lon)) return 0;
+  var now = typeof fix.t === 'number' && isFinite(fix.t) ? fix.t : Date.now();
+  var arr = _read();
+  var last = arr.length ? arr[arr.length - 1] : null;
+  if (last) {
+    var d = haversineM(last, { lat: fix.lat, lon: fix.lon });
+    if (d < MIN_DIST_M) return arr.length;
+    if ((now - last.t) < MIN_MS && arr.length > 1) return arr.length;
+  }
+  arr.push({ t: now, lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy != null ? Math.round(fix.accuracy) : null });
+  if (arr.length > MAX_FIXES) arr = arr.slice(arr.length - MAX_FIXES);
+  _write(arr);
+  return arr.length;
+}
+
+/** Current fix list (newest last). Never throws. */
+function getFixes() {
+  return _read();
+}
+
+/** Wipe the trail (used by tests + the Clear action). */
+function clearFixes() {
+  _write([]);
+}
+
+var GpsTrail = {
+  STORAGE_KEY: STORAGE_KEY,
+  MAX_FIXES: MAX_FIXES,
+  MIN_DIST_M: MIN_DIST_M,
+  MIN_MS: MIN_MS,
+  haversineM: haversineM,
+  distanceToSegmentM: distanceToSegmentM,
+  snapPointToRoute: snapPointToRoute,
+  isOffTrail: isOffTrail,
+  trailStats: trailStats,
+  appendFix: appendFix,
+  getFixes: getFixes,
+  clearFixes: clearFixes,
+};
+
+if (typeof window !== 'undefined') {
+  window.GpsTrail = GpsTrail;
+}
+
+export {
+  GpsTrail,
+  haversineM,
+  distanceToSegmentM,
+  snapPointToRoute,
+  isOffTrail,
+  trailStats,
+  appendFix,
+  getFixes,
+  clearFixes,
+};
