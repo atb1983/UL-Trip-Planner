@@ -40,7 +40,7 @@
   }
 
   function _readHome() {
-    var out = { lat: null, lon: null, name: '' };
+    var out = { lat: null, lon: null, name: '', elevation: null };
     if (typeof window === 'undefined' || !window.localStorage) return out;
     try {
       var coordRaw = window.localStorage.getItem('user_location_coords');
@@ -48,6 +48,7 @@
         var coord = JSON.parse(coordRaw);
         if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
           out.lat = coord.lat; out.lon = coord.lon;
+          if (typeof coord.elevation === 'number' && Number.isFinite(coord.elevation)) out.elevation = coord.elevation;
         }
       }
       var nameRaw = window.localStorage.getItem('user_location_name');
@@ -73,6 +74,7 @@
     if (typeof window === 'undefined' || !window.localStorage) return;
     try {
       var coords = { lat: lat, lon: lon };
+      if (arguments.length > 3 && typeof arguments[3] === 'number' && Number.isFinite(arguments[3])) coords.elevation = arguments[3];
       window.localStorage.setItem('user_location_coords', JSON.stringify(coords));
       if (name) window.localStorage.setItem('user_location_name', name);
     } catch (_) {}
@@ -142,7 +144,7 @@
       _pickerApi = window.globalInitSetLocationPicker('setloc', {
         onApply: function (value) {
           if (!value || value.lat == null || value.lon == null) return;
-          _writeHome(value.lat, value.lon, value.name);
+          _writeHome(value.lat, value.lon, value.name, value.elevation);
           if (typeof window.globalLocationStore === 'object'
             && typeof window.globalLocationStore.setHomeLocation === 'function') {
             window.globalLocationStore.setHomeLocation({ lat: value.lat, lon: value.lon }, value.name);
@@ -161,7 +163,7 @@
           }
         }
       }, {
-        initial: { name: home.name, lat: home.lat, lon: home.lon },
+        initial: { name: home.name, lat: home.lat, lon: home.lon, elevation: home.elevation },
         exitEditOnApply: hasLocation
       });
     }

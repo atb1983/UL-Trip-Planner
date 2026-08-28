@@ -348,7 +348,7 @@
     var prefix = opts.prefix || 'setloc';
     var id = function (suffix) { return prefix + '-' + suffix; };
     var hasLocation = !!opts.hasLocation;
-    var home = opts.home || { name: '', lat: null, lon: null };
+    var home = opts.home || { name: '', lat: null, lon: null, elevation: null };
     var title = opts.title || _t('setlocation.title', 'Set Location');
     var sub = opts.sub || _t('setlocation.sub', 'Home base configuration');
     var icon = opts.icon || '📍';
@@ -619,6 +619,7 @@
       lat: initial.lat != null ? initial.lat : null,
       lon: initial.lon != null ? initial.lon : null,
       name: initial.name || '',
+      elevation: typeof initial.elevation === 'number' && Number.isFinite(initial.elevation) ? initial.elevation : null,
       validated: !!hasLocation,
       inEditMode: !!opts.startInEdit || !hasLocation
     };
@@ -868,7 +869,7 @@
       renderChips();
       if (hasCoords) updateMapPreview(name, lat, lon);
       if (extraEl && revealExtra) extraEl.classList.add('revealed');
-      if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: name, lat: state.lat, lon: state.lon });
+      if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: name, lat: state.lat, lon: state.lon, elevation: state.elevation == null ? null : state.elevation });
       if (!_isCoordLikeName(name)) _fetchLocationInfo(name);
       _updateContextVisibility();
     }
@@ -1276,7 +1277,7 @@
 
     function doApply() {
       if (!state.validated || !state.name) return;
-      var value = { name: state.name, lat: state.lat, lon: state.lon };
+      var value = { name: state.name, lat: state.lat, lon: state.lon, elevation: state.elevation == null ? null : state.elevation };
       if (typeof callbacks.onApply === 'function') {
         callbacks.onApply(value);
       }
@@ -1345,7 +1346,11 @@
           var dist = calcDist(home.lat, home.lon, item.lat, item.lon);
           if (dist) distStr = ' <span class="sl-chip-dist" style="opacity:0.6;font-size:9px;margin-left:2px;">(' + dist + ')</span>';
         }
-        html += '<button class="' + cls + '" type="button" title="' + title + '">'
+        var coordAttrs = (typeof item.lat === 'number' && Number.isFinite(item.lat)
+          && typeof item.lon === 'number' && Number.isFinite(item.lon))
+          ? ' data-lat="' + item.lat + '" data-lon="' + item.lon + '"'
+          : '';
+        html += '<button class="' + cls + '" type="button" title="' + _esc(title) + '"' + coordAttrs + '>'
           + iconHtml + '<span>' + _esc(item.name) + distStr + '</span></button>';
       });
       container.innerHTML = html;
@@ -1368,7 +1373,11 @@
           var item = visible[i];
           if (!item) return;
           if (input) input.value = item.name;
-          if (typeof item.lat === 'number' && typeof item.lon === 'number') {
+          if (typeof item.lat === 'number' && Number.isFinite(item.lat)
+              && typeof item.lon === 'number' && Number.isFinite(item.lon)) {
+            // Recent/favourite/discovery records already carry their
+            // coordinates; pass the complete location object through so
+            // saving never falls back to a name-only lookup.
             setValid(item.name, item.lat, item.lon);
           } else {
             _validateLocation(item.name).then(function (res) {

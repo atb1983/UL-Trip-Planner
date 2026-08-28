@@ -156,6 +156,8 @@ async function runTests() {
   assert(/Significance first/.test(mjsSrc), 'event ranking is significance-first');
   assert(/'widget\.nearEvents\.newMoon'/.test(mjsSrc), 'New Moon label uses i18n key');
   assert(/'widget\.nearEvents\.fullMoon'/.test(mjsSrc), 'Full Moon label uses i18n key');
+  assert(/phase = \(phase \+ 0\.5\) % 1/.test(mjsSrc), 'moon cycle normalizes the known full-moon reference to the canonical phase scale');
+  assert(/formatTime[\s\S]+?return \(h < 10 \? '0' : ''\) \+ h/.test(mjsSrc), 'Near Events uses 24-hour time formatting');
 
   // Regression (2026-08): every widget re-mount (dashboard render/arrange,
   // config toggles) used to re-fire getCurrentWeather + getAstroEventsData.

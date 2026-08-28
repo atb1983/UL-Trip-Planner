@@ -26,16 +26,89 @@ assert.ok((panelSrc.match(/_groupCelEvents\(events, S\)/g) || []).length >= 3,
   'grid, initial table, and live table rendering use the selected grouping');
 assert.match(panelSrc, /function _wireTableRows\(\)[\s\S]+?tableTbody\.querySelectorAll\('\.cel-item-clickable'\)/,
   'table rows use the dedicated wiring helper');
+assert.ok(cssSrc.includes('.cel-table .cel-td-action .cel-inspect-btn')
+  && cssSrc.includes('min-height: 44px')
+  && cssSrc.includes('margin: 0 !important'),
+  'table Inspect action stays vertically centered with an accessible target');
+assert.match(panelSrc, /function _wireTableRows\(\)[\s\S]+?tableTbody\.querySelectorAll\('\.cel-item-clickable'\)/,
+  'table rows use the dedicated wiring helper');
 assert.equal((panelSrc.match(/var clickables = slotEl\.querySelectorAll\('\.cel-item-clickable'\)/g) || []).length, 0,
   'table rows are not wired a second time by a global clickables loop');
-assert.match(panelSrc, /var nonTableItems = slotEl\.querySelectorAll\('\.sheet-condensed \.cel-item-clickable, #cel-view-grid-container \.cel-item-clickable'\)/,
+assert.match(panelSrc, /var nonTableItems = slotEl\.querySelectorAll\('\.sheet-condensed \.cel-item-clickable, #cel-view-grid-container \.cel-item-clickable[^']*'\)/,
   'condensed and grid items retain inspection wiring without touching table rows');
 assert.match(panelSrc, /role=.*button/,
   'condensed and grid event items expose keyboard button semantics');
 assert.ok(panelSrc.includes('tabindex='),
   'condensed and grid event items expose keyboard focus targets');
-assert.ok(panelSrc.includes('data-event-idx=') && panelSrc.includes('data-cat='),
+assert.ok(panelSrc.includes('data-event-idx=') && panelSrc.includes('data-cat=')
+  && panelSrc.includes("data-cat=\"constellation\""),
   'grid event cards retain event metadata for inspection');
+assert.ok(!panelSrc.includes('class="cel-viscon"') && !cssSrc.includes('.cel-viscon {'),
+  'standalone constellation visibility block is removed while the category remains');
+assert.match(panelSrc, /cachedRpc\('getAstroEventsData',[\s\S]+?\{ forceRefresh: !!forceRefresh \}\)/,
+  'Celestial refresh forwards an explicit forceRefresh option to cachedRpc');
+assert.match(panelSrc, /_fetchCelestialEvents\(true\)[\s\S]+?celestialPanelMount\(slotEl, props\)/,
+  'overflow refresh bypasses cache and remounts with the fresh response');
+assert.match(panelSrc, /id="cel-solar-context-toggle"[\s\S]+?openSubPanel\('celestial-planet-visibility'/,
+  'solar context opens planet details in the right inspector');
+assert.ok(!panelSrc.includes('id="cel-solar-context-details"'),
+  'solar context does not render an inline expanding details panel');
+assert.match(cssSrc, /\.cel-solar-context-toggle\s*\{[\s\S]+?width:auto[\s\S]+?min-width:0[\s\S]+?margin:0 !important[\s\S]+?align-self:center[\s\S]+?white-space:nowrap/,
+  'solar details button fits its content and stays vertically aligned');
+assert.match(panelSrc, /id="cel-view-table" class="cel-table"/,
+  'Celestial table has a stable translated table surface');
+assert.ok(panelSrc.includes("constellation: '✨ Constellation'")
+  && panelSrc.includes("eventObj.type === 'constellation'")
+  && panelSrc.includes("globalRightInspector.openSubPanel('celestial-detail'"),
+  'Constellation details use the right-inspector detail flow');
+assert.match(panelSrc, /eventObj\.type === 'planet'[\s\S]+?eventObj\.altitude/,
+  'Planet details include visibility altitude in the right inspector');
+assert.match(panelSrc, /cel-card-inspect-btn[\s\S]+?gridInspectButtons[\s\S]+?_openCelestialEventDetail\(events\[idx\]\)/,
+  'constellation and other grid card Inspect actions open the shared detail view');
+assert.match(panelSrc, /cel-planet-visibility-row[\s\S]+?cel-planet-inspect-btn[\s\S]+?data-planet-name/,
+  'planet visibility rows expose an Inspect action with the planet identity');
+assert.match(panelSrc, /planetInspectButtons[\s\S]+?_openCelestialEventDetail\(Object\.assign\(\{\}, planetEvent/,
+  'planet Inspect actions open the shared Celestial detail view');
+assert.match(panelSrc, /cel-planet-visibility-row[\s\S]+?planet\.altitude/,
+  'solar context details render planet altitude and visibility information');
+assert.match(panelSrc, /solarToggle\.addEventListener\('click'/,
+  'solar context details toggle is wired');
+assert.match(panelSrc, /id="cel-view-table" class="cel-table"/,
+  'Celestial table has a stable translated table surface');
+assert.match(panelSrc, /tableLabel/,
+  'Celestial table container has a localized accessible label');
+assert.match(panelSrc, /S\.t\('panel\.celestial\.type.' \+ \(et\.type \|\| 'other'\)/,
+  'live table category cells use localized type labels');
+assert.equal((panelSrc.match(/id=\\?"cel-optional-row\\?"/g) || []).length, 1,
+  'overflow menu renders exactly one optional-events section');
+assert.match(panelSrc, /data-cat=\"milky-way\"[\s\S]+?data-cat=\"conjunction\"/,
+  'optional Milky Way and conjunction filters are rendered');
+assert.match(panelSrc, /typeOrder = \['meteor','moon','eclipse','neo','planet','constellation','milky-way','conjunction'\]/,
+  'optional categories participate in shared grouping');
+assert.match(panelSrc, /optionalEvents\.forEach[\s\S]+?event\.type = 'conjunction'/,
+  'server conjunction events are normalized before counts and rendering');
+assert.match(panelSrc, /events = events\.filter\(function \(event\) \{ return _isCelCategoryEnabled\(event\.type\); \}\)/,
+  'optional category filtering runs after generated events are added');
+assert.match(panelSrc, /events\.push\(\{ name: 'Milky Way Core'[\s\S]+?type: 'milky-way'/,
+  'Milky Way receives a canonical event entry for all views');
+assert.ok(panelSrc.includes('_CEL_OPTIONAL_CATEGORIES_KEY')
+  && panelSrc.includes('data-cel-optional')
+  && panelSrc.includes('optionalEvents')
+  && panelSrc.includes('_setCelOptionalCategories'),
+  'optional celestial categories are exposed through the overflow menu and persisted');
+assert.match(panelSrc, /elevation: typeof coord\.elevation === 'number'/,
+  'Celestial location context accepts persisted home elevation');
+assert.match(panelSrc, /_celestialVisibleConstellations\(missionCtx\.lat, new Date\(\), missionCtx\.lon, missionCtx\.elevation\)/,
+  'constellation visibility receives home elevation');
+assert.match(panelSrc, /_celestialVisiblePlanets\(missionCtx\.lat, missionCtx\.lon, new Date\(\), missionCtx\.elevation\)/,
+  'planet visibility receives home elevation');
+assert.ok(panelSrc.includes("type: 'constellation'")
+  && panelSrc.includes("type: 'planet'")
+  && panelSrc.includes('_celestialVisiblePlanets')
+  && panelSrc.includes('cel-solar-context')
+  && panelSrc.includes('eventConstellation')
+  && panelSrc.includes("data-cat=\"constellation\""),
+  'visible constellations are promoted into the shared event collection for every view');
 assert.match(panelSrc, /function openNonTableItem\(ev\)[\s\S]+?ev\.key !== 'Enter'[\s\S]+?ev\.key !== ' '/,
   'condensed and grid items support Enter and Space activation');
 assert.match(panelSrc, /function _cleanupCelestialMount\(slotEl\)[\s\S]+?__celPopoverCleanup/,
@@ -77,17 +150,65 @@ assert.ok(!/cel-detail-body > p:nth-child\(2\)|cel-detail-body > p:nth-child\(3\
   'detail accents do not depend on fragile paragraph positions');
 assert.match(cssSrc, /@media \(max-width: 420px\)[\s\S]+?\.cel-detail-body > p/,
   'detail cards have a narrow-screen layout adjustment');
-// 3D Flow Card view assertions
+assert.ok(!/\b(?:AM|PM)\b|ampm|h12/.test(panelSrc),
+  'Celestial Outlook contains no AM/PM time formatting');
+assert.match(panelSrc, /function _celTimeLabel\(d\)[\s\S]+?return \(h < 10 \? '0' \+ h : h\) \+ ':'/,
+  'Celestial Outlook uses zero-padded 24-hour time labels');
+
+// Cards view assertions
+assert.match(panelSrc, /function _celIcon\(type, event\)[\s\S]+?new moon[\s\S]+?full moon[\s\S]+?type === 'neo'/,
+  'event icon resolver distinguishes moon phases and NEO variants');
+assert.ok((panelSrc.match(/_celIcon\([^)]*,\s*[^)]*\)/g) || []).length >= 6,
+  'Cards, grid, table, and detail surfaces pass event context to the icon resolver');
+assert.ok(!panelSrc.includes("filter: 'next'"),
+  'next main event hero stat is informational and not clickable');
+assert.match(cssSrc, /\.cel-full-root \.cel-hero-stat\s*\{[\s\S]+?cursor:\s*default/,
+  'hero stats use non-interactive cursor styling');
 assert.match(panelSrc, /function _getCelView\(\)[\s\S]+?val === 'cards'/,
-  'view mode accepts cards / 3D flow');
+  'view mode accepts the internal cards mode');
 assert.match(panelSrc, /function _buildCelViewButtons\(S, activeIdx\)[\s\S]+?id:\s*'cards'/,
-  'view buttons include cards / 3D flow');
+  'view buttons expose the Cards label');
 assert.match(panelSrc, /function _buildCelFlowCardHtml\(ef, idx, S, isCarousel\)[\s\S]+?flow-card-3d[\s\S]+?flow-card-stage[\s\S]+?flow-card-glow[\s\S]+?flow-card-pedestal[\s\S]+?flow-card-meta-top[\s\S]+?flow-card-specs/,
+  '3D Flow Card HTML builder implements canonical stage, glow, pedestal, specs and meta structure');
+
+assert.match(cssSrc, /\.cel-full-root \.flow-card-actions[\s\S]+?align-items:\s*center[\s\S]+?margin:\s*0/,
+  'flow-card actions reset inherited margins and center controls');
+assert.ok(cssSrc.includes('.cel-full-root .flow-card-actions .flow-card-btn')
+  && cssSrc.includes('min-height: 44px')
+  && cssSrc.includes('margin: 0 !important'),
+  'flow-card buttons preserve accessible touch targets without vertical displacement');
+assert.match(panelSrc, /flow-card-btn-primary cel-card-inspect-btn/,
+  '3D Flow Card keeps the inspect action');
+assert.ok(panelSrc.includes('flow-card-orbit-icon')
+  && panelSrc.includes('flow-card-spec-icon')
+  && panelSrc.includes("panel.celestial.skyLabel"),
+  '3D Flow Cards use icon-led compact metadata and localized sky label');
+assert.ok(cssSrc.includes('flow-card-3d::after')
+  && cssSrc.includes('flow-card-stage--') === false
+  && cssSrc.includes('flow-card-orbit-icon')
+  && cssSrc.includes('flow-card-spec-icon'),
+  '3D Flow Cards use colorful accent-driven visual styling');
+assert.match(panelSrc, /flow-card-btn-primary cel-card-inspect-btn/,
   '3D Flow Card HTML builder implements canonical stage, glow, pedestal, specs and meta structure');
 assert.match(panelSrc, /id="cel-view-cards-container"[\s\S]+?cel-flow-track-wrap[\s\S]+?cel-flow-cards-grid/,
   'cards view container renders both 3D flow track carousel and cards grid');
-assert.match(cssSrc, /\.cel-view-cards-container[\s\S]+?\.cel-flow-track-section[\s\S]+?\.cel-flow-cards-grid/,
-  '3D Flow card container and track styles are defined in CSS');
+assert.match(cssSrc, /\.cel-view-cards-container[\s\S]+?\.cel-flow-track-head[\s\S]+?\.cel-flow-cards-grid/,
+  'Cards container and track styles are defined without the confusing section wrapper');
+assert.ok(!panelSrc.includes('cel-flow-track-section') && !cssSrc.includes('cel-flow-track-section'),
+  'confusing cel-flow-track-section wrapper is removed');
+assert.match(panelSrc, /subtitle:\s*S\.t\('panel\.celestial\.subtitle'/,
+  'celestial hero passes a localized subtitle');
+assert.match(cssSrc, /\.cel-full-root \.cel-hero-spotlight\s*\{[\s\S]+?flex:\s*0 1 auto[\s\S]+?width:\s*fit-content[\s\S]+?align-self:\s*flex-start/,
+  'hero spotlight fits content instead of stretching across the hero');
+assert.match(cssSrc, /@media \(max-width: 500px\)[\s\S]+?\.cel-full-root \.cel-hero-spotlight\s*\{[\s\S]+?width:\s*100%/,
+  'hero spotlight returns to full width on narrow screens');
+assert.match(cssSrc, /\.cel-full-root \.cel-hero-subtitle\s*\{[\s\S]+?font-size:\s*11px/,
+
+  'celestial hero subtitle has dedicated styling');
+assert.match(cssSrc, /\.cel-full-root \.cel-hero-stats\s*\{[\s\S]+?border-top:\s*1px solid/,
+  'celestial hero separates heading content from stats');
+assert.match(cssSrc, /\.cel-full-root \.cel-hero-stats\s*\{[\s\S]+?width:\s*100%/,
+  'celestial hero stats occupy the row below the separator');
 assert.match(cssSrc, /\.cel-full-root \.cel-hero\s*\{[\s\S]+?backdrop-filter:\s*blur\(20px\)/,
   'celestial hero banner receives reskinned cosmic glassmorphism styling');
 
@@ -106,9 +227,30 @@ for (const key of [
   'panel.celestial.type.other',
   'panel.celestial.cardsView',
   'panel.celestial.flowView',
+  'panel.celestial.date',
+  'panel.celestial.peakRate',
+  'panel.celestial.skyClass',
+  'panel.celestial.optics',
+  'panel.celestial.peakNight',
+  'panel.celestial.fullPhase',
+  'panel.celestial.optimalSky',
+  'panel.celestial.anySky',
+  'panel.celestial.solarSafe',
+  'panel.celestial.darkSky',
+  'panel.celestial.telescope',
+  'panel.celestial.binocularsEye',
+  'panel.celestial.nakedEye',
+  'panel.celestial.details',
+  'panel.celestial.encounter',
+  'panel.celestial.encounters',
+  'panel.celestial.constellations',
+  'panel.celestial.eventConstellation',
+  'panel.celestial.planets',
+  'panel.celestial.tonightContext',
+  'panel.celestial.planetsVisible',
 ]) {
   const occurrences = dictSrc.split(key).length - 1;
   assert.ok(occurrences >= 2, `${key} exists in both en and es dictionaries`);
 }
 
-console.log('CelestialOutlookPanel 3D Flow & Group by tests passed');
+console.log('CelestialOutlookPanel Cards & Group by tests passed');

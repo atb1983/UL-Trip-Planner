@@ -197,6 +197,7 @@ const gearLogicHandler = createGearLogicHandler({
 // mirrors the presenter object onto context + globalThis).
 const astroHandler = createAstroHandler({
   getLunarPresenter: () => context.LunarPhasePresenter || globalThis.LunarPhasePresenter,
+  getAstroPresenter: () => context.AstroEventsPresenter || globalThis.AstroEventsPresenter,
 });
 // PR-A8 slice 5 — location domain handler (reverseGeocode / validateLocation /
 // fetchNearbyLocations / getIpLocation / getEnrichedRecentLocations /

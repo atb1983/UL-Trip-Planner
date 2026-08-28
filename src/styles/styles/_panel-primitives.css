@@ -134,7 +134,7 @@
   position: relative;
   overflow: visible;
   border: 1px solid color-mix(in srgb, var(--panel-hero-tint) 42%, transparent);
-  border-top: 2px solid var(--panel-hero-tint);
+  border-top: 2px solid transparent;
   background: linear-gradient(135deg,
     color-mix(in srgb, var(--panel-hero-tint) 22%, transparent),
     rgba(15,23,42,0.88) 52%,
@@ -145,18 +145,12 @@
 .panel-hero-tinted::before {
   content: '';
   position: absolute;
-  top: -2px;
-  /* Inset by the corner radius: a full-width strip's square ends painted
-     OVER the rounded-corner cutout (the card's border only starts x=radius
-     in at the top edge), which made the tint line read as square corners
-     on every tinted hero. The card's own rounded 2px top border finishes
-     the line through the corner arc (same color — seamless). */
-  left: var(--radius-lg, 16px);
-  right: var(--radius-lg, 16px);
-  height: 2px;
-  border-radius: var(--radius-lg, 16px) var(--radius-lg, 16px) 0 0;
-  background: var(--panel-hero-tint);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--panel-hero-tint) 60%, transparent);
+  inset: 0;
+  /* Overlay the full rounded card and paint only the top border, so the
+     tint line curves with the card's corner radius (a 2px-tall strip
+     can't bend a 16px radius, which made corners read as square). */
+  border-radius: inherit;
+  border-top: 2px solid var(--panel-hero-tint);
   pointer-events: none;
 }
 .panel-hero-tinted .panel-hero-stats,

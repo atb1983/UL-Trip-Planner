@@ -102,6 +102,9 @@ const ASTRONOMY_ENGINE_AVAILABLE =
 
 /** Major planet pairs scanned for geocentric ecliptic-longitude conjunctions. */
 const PLANET_CONJ_PAIRS = ASTRONOMY_ENGINE_AVAILABLE ? [
+  [Body.Moon, Body.Venus, 'Moon', 'Venus'],
+  [Body.Moon, Body.Jupiter, 'Moon', 'Jupiter'],
+  [Body.Moon, Body.Saturn, 'Moon', 'Saturn'],
   [Body.Mercury, Body.Venus, 'Mercury', 'Venus'],
   [Body.Mercury, Body.Mars, 'Mercury', 'Mars'],
   [Body.Mercury, Body.Jupiter, 'Mercury', 'Jupiter'],
@@ -191,6 +194,16 @@ function _computeRealUpcomingEvents(startDate, daysAhead) {
         prevDiff = diff;
         prevDate = d;
       }
+    }
+
+    // Milky Way core visibility — the galactic center is near RA 17h45m.
+    // This is a local, seasonal observing marker rather than an API event.
+    const galacticCenterRa = 17.75;
+    const localOffsetHours = -(new Date().getTimezoneOffset() / 60);
+    const localSiderealAtMidnight = (startDate.getHours() + localOffsetHours + 12) % 24;
+    const galacticHourAngle = Math.abs(((localSiderealAtMidnight - galacticCenterRa + 36) % 24) - 12);
+    if (galacticHourAngle < 8) {
+      pushIfInWindow('Milky Way Core', new Date(startMs + 22 * 3600000), 'milky-way', { quality: 'dark-sky' });
     }
 
     // Meteor-shower almanac — annual real peaks (current or next year)

@@ -24,10 +24,19 @@
 
 var LUNAR_FORECAST_PANEL_ID = 'lunar';
 var LU = function () { return window.LunarUtils; };
+var _lunarT = function (key, fallback) {
+  try {
+    return typeof window.globalT === 'function' ? window.globalT(key, fallback) : fallback;
+  } catch (_) { return fallback; }
+};var _lunarPhaseT = function (phase) {
+  var key = 'lunar.phase.' + String(phase || '').toLowerCase().replace(/\s+/g, '-');
+  return _lunarT(key, phase);
+};
 
 // ── Pagination state (60-day window, persisted) ────────────────────
 var _lunarPageKey = 'lunar_page_offset';
 var _lunarDaysKey = 'lunar_page_days';
+var _lunarSelectedDayKey = 'lunar_selected_day';
 var _setlocStop = null;  // stop() from the canonical location-picker opener
 function _getLunarPageOffset() {
   try { return parseInt(localStorage.getItem(_lunarPageKey), 10) || 0; } catch (_) { return 0; }
@@ -40,6 +49,15 @@ function _getLunarDays() {
 }
 function _setLunarDays(v) {
   try { localStorage.setItem(_lunarDaysKey, String(v)); } catch (_) {}
+}
+function _getLunarSelectedDay() {
+  try {
+    var v = parseInt(localStorage.getItem(_lunarSelectedDayKey), 10);
+    return isNaN(v) ? 0 : Math.max(0, Math.min(60, v));
+  } catch (_) { return 0; }
+}
+function _setLunarSelectedDay(v) {
+  try { localStorage.setItem(_lunarSelectedDayKey, String(Math.max(0, Math.min(60, v)))); } catch (_) {}
 }
 function _stopSetlocPoll() {
   if (_setlocStop) { _setlocStop(); _setlocStop = null; }
@@ -99,13 +117,22 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   var now = Date.now();
   var frac = L.lunarFrac(now);
   var illum = L.lunarIllum(frac);
-  var phase = L.lunarPhaseName(frac);
+  var phase = _lunarPhaseT(L.lunarPhaseName(frac));
   var glyph = L.lunarGlyph(frac);
   var nextFull = L.lunarNextFullMoon();
   var newMoons = L.lunarNextNewMoons(2);
   var hint = L.lunarHint(illum);
   var sq = L.stargazingLabel(illum);
-  var rs = L.lunarRiseSet(frac);
+  var selectedDay = _getLunarSelectedDay();
+  var selectedDate = new Date(now + selectedDay * 86400000);
+  var selectedFrac = L.lunarFrac(selectedDate.getTime());
+  var selectedIllum = L.lunarIllum(selectedFrac);
+  var selectedPhase = _lunarPhaseT(L.lunarPhaseName(selectedFrac));
+  var selectedGlyph = L.lunarGlyph(selectedFrac);
+  var selectedRs = typeof L.lunarRiseSetForDate === 'function'
+    ? L.lunarRiseSetForDate(selectedDate.getTime())
+    : L.lunarRiseSet(selectedFrac);
+  var selectedDateLabel = selectedDay === 0 ? _lunarT('lunar.today', 'Today') : L.lunarDateLabel(selectedDate);
 
   function heroPhaseCard(showCalendar, planMoonTs) {
     showCalendar = typeof showCalendar !== 'undefined' ? showCalendar : false;
@@ -114,26 +141,26 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       : '';
     var overflowBtn = showCalendar
       ? '<div class="lunar-hero-overflow-wrap panel-overflow-wrap" id="lunar-overflow-wrap">'
-        + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="lunar-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More options">⋯</button>'
+        + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="lunar-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _lunarT('lunar.moreOptions', 'More options') + '">⋯</button>'
         + '<div class="panel-overflow-popover" id="lunar-overflow-popover" hidden role="menu">'
-        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">View</div><div class="panel-overflow-row">'
-        + '<button class="panel-overflow-chk active" data-view="grid" type="button" role="menuitem">🧩 Grid</button>'
-        + '<button class="panel-overflow-chk" data-view="table" type="button" role="menuitem">📋 Table</button>'
+        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _lunarT('lunar.view', 'View') + '</div><div class="panel-overflow-row">'
+        + '<button class="panel-overflow-chk active" data-view="grid" type="button" role="menuitem">🧩 ' + _lunarT('lunar.grid', 'Grid') + '</button>'
+        + '<button class="panel-overflow-chk" data-view="table" type="button" role="menuitem">📋 ' + _lunarT('lunar.table', 'Table') + '</button>'
         + '</div></div>'
-        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Days</div><div class="panel-overflow-row">'
-        + '<button class="panel-overflow-chk' + (_getLunarDays() === 28 ? ' active' : '') + '" data-days="28" type="button" role="menuitem">📅 28 Days</button>'
-        + '<button class="panel-overflow-chk' + (_getLunarDays() === 60 ? ' active' : '') + '" data-days="60" type="button" role="menuitem">📅 60 Days</button>'
+        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _lunarT('lunar.days', 'Days') + '</div><div class="panel-overflow-row">'
+        + '<button class="panel-overflow-chk' + (_getLunarDays() === 28 ? ' active' : '') + '" data-days="28" type="button" role="menuitem">📅 28 ' + _lunarT('lunar.daysLabel', 'Days') + '</button>'
+        + '<button class="panel-overflow-chk' + (_getLunarDays() === 60 ? ' active' : '') + '" data-days="60" type="button" role="menuitem">📅 60 ' + _lunarT('lunar.daysLabel', 'Days') + '</button>'
         + '</div></div>'
-        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Calendar</div>'
-        + '<button type="button" class="panel-overflow-action lunar-cal-ev-btn" role="menuitem" aria-label="Export dark-sky windows as .ics calendar file">📅 Add All Events to Calendar</button>'
+        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _lunarT('lunar.calendarSection', 'Calendar') + '</div>'
+        + '<button type="button" class="panel-overflow-action lunar-cal-ev-btn" role="menuitem" aria-label="' + _lunarT('lunar.exportCalendarAria', 'Export dark-sky windows as .ics calendar file') + '">📅 ' + _lunarT('lunar.addAllCalendar', 'Add All Events to Calendar') + '</button>'
         + '</div></div></div>'
       : '';
     // Home base CTA (canonical pattern — matches FavouritesPanel + DiscoveryPanel)
     var home = _readHomeLocation();
     var hasHome = home.lat != null && home.lon != null;
     var homeCTA = showCalendar
-      ? '<div class="lunar-hero-home' + (hasHome ? '' : ' lunar-hero-home-unset') + '" id="lunar-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? 'Change home base: ' + (home.name || '') : 'Set home base') + '">'
-        + '<div class="lunar-hero-home-label">Home Base</div>'
+      ? '<div class="lunar-hero-home' + (hasHome ? '' : ' lunar-hero-home-unset') + '" id="lunar-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? _lunarT('lunar.changeHomeBase', 'Change home base') + ': ' + (home.name || '') : _lunarT('lunar.setHomeBase', 'Set home base')) + '">'
+        + '<div class="lunar-hero-home-label">' + _lunarT('lunar.homeBase', 'Home Base') + '</div>'
         + '<b class="lunar-hero-home-val">' + (hasHome
           ? _esc(home.name || ((typeof home.lat === 'number' && typeof home.lon === 'number')
               ? home.lat.toFixed(2) + ', ' + home.lon.toFixed(2) : ''))
@@ -151,25 +178,30 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     // squeezed by the right-side furniture at inspector widths.
     return '<div class="lunar-hero panel-hero-tinted panel-hero-tint--indigo">'
       + '<div class="lunar-hero-top">'
-      + '<div class="lunar-hero-glyph" aria-hidden="true">' + glyph + '</div>'
+      + '<div class="lunar-hero-glyph" aria-hidden="true">' + selectedGlyph + '</div>'
       + '<div class="pp-flex-1">'
-      + '<div class="lunar-hero-phase">' + phase + '</div>'
-      + '<div class="lunar-hero-illum">' + illum + '% Illuminated</div>'
-      + '<div class="lunar-hero-meta">Next full moon · ' + L.lunarDateLabel(nextFull) + '</div>'
-      + '<div class="lunar-hero-meta lunar-hero-rise-set">🌅 Rise ' + rs.moonrise + ' · 🌇 Set ' + rs.moonset + '</div>'
+      + '<div class="lunar-hero-phase">' + _esc(selectedPhase)
+      + ' <span class="lunar-nav-inline">'
+      + '<button class="lunar-nav-btn" id="lunar-day-prev" type="button" aria-label="Previous lunar day"' + (selectedDay <= 0 ? ' disabled' : '') + '>‹</button>'
+      + '<span class="lunar-hero-day-label"><span aria-hidden="true">📅</span> ' + selectedDateLabel + '</span>'
+      + '<button class="lunar-nav-btn" id="lunar-day-next" type="button" aria-label="Next lunar day">›</button>'
+      + '</span>'
+      + '</div>'
+      + '<div class="lunar-hero-illum">' + selectedIllum + '% ' + _lunarT('lunar.illuminated', 'Illuminated') + '</div>'
+      + '<div class="lunar-hero-meta">'
+      + '<span>' + _lunarT('lunar.nextFullMoon', 'Next full moon') + ' · ' + _esc(L.lunarDateLabel(nextFull)) + '</span>'
+      + '<span class="lunar-hero-hint">' + _esc(_lunarT('lunar.hint.' + (selectedIllum >= 60 ? 'bright' : selectedIllum <= 20 ? 'dark' : 'partial'), L.lunarHint(selectedIllum))) + '</span>'
+      + '</div>'
       + '</div>'
       + homeCTA
       + overflowBtn
       + '</div>'
+      + '<div class="lunar-hero-summary">'
       + '<div class="lunar-hero-stats">'
-      + '<span class="lunar-hero-stat">💡 <b>' + illum + '%</b></span>'
-      + '<span class="lunar-hero-stat">🌑 <b>' + darkSkyCount + '</b> dark-sky</span>'
+      + '<span class="lunar-hero-stat">💡 <b>' + selectedIllum + '%</b><span class="lunar-stat-caption">' + _lunarT('lunar.illuminatedLower', 'illuminated') + '</span></span>'
+      + (showCalendar ? '<span class="lunar-hero-stat lunar-hero-rise-set"><span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> <span><b>' + _lunarT('lunar.moonrise', 'Moonrise') + '</b> ' + _esc(selectedRs.moonrise) + '</span><span class="lunar-set-icon" aria-hidden="true">🌙↓</span> <span><b>' + _lunarT('lunar.moonset', 'Moonset') + '</b> ' + _esc(selectedRs.moonset) + '</span></span>' : '')
       + '</div>'
-      + '<div class="lunar-hero-actions">'
-      + '<div class="lunar-hero-action-group">'
-      + planTripBtn
-      + '</div>'
-      + '<div class="lunar-hero-hint">' + _esc(hint) + '</div>'
+      + (showCalendar ? '<div class="lunar-hero-plan" aria-label="Trip planning">' + planTripBtn + '</div>' : '')
       + '</div>'
       + '</div>';
   }
@@ -183,7 +215,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       var f = L.lunarFrac(d.getTime());
       var il = L.lunarIllum(f);
       var gl = L.lunarGlyph(f);
-      var pname = L.lunarPhaseName(f);
+      var pname = _lunarPhaseT(L.lunarPhaseName(f));
       var isNew = L.lunarCellClass(f) === 'new';
       var isFull = L.lunarCellClass(f) === 'full';
       var cellBg = isNew ? 'linear-gradient(135deg,rgba(15,23,42,0.9),rgba(30,41,59,0.7))' : (isFull ? 'linear-gradient(135deg,rgba(226,232,240,0.2),rgba(203,213,225,0.15))' : L.lunarCellBg(il));
@@ -214,6 +246,11 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   var lunarDays = _getLunarDays();
   var pageOffset = (props && typeof props.pageOffset === 'number') ? props.pageOffset : _getLunarPageOffset();
 
+  // Keep a deterministic page offset for the 28/60-day menu. The hero day
+  // selector is intentionally independent and always reflects the selected
+  // forecast date.
+  if (pageOffset < 0) pageOffset = 0;
+
   // ── Condensed view ──
   // Layout lives in .lunar-sheet-condensed (CSS), NOT inline — an inline
   // display:flex would beat the shell's fullscreen rule
@@ -223,19 +260,19 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   html += heroPhaseCard();
 
-  html += '<div><div class="lunar-section-title"><span>Next 10 Nights</span></div>'
+  html += '<div><div class="lunar-section-title"><span>' + _lunarT('lunar.next10Nights', 'Next 10 Nights') + '</span></div>'
     + illumStrip(10) + '</div>';
 
-  html += '<div><div class="lunar-section-title"><span>Dark-Sky Windows</span></div>'
+  html += '<div><div class="lunar-section-title"><span>' + _lunarT('lunar.darkSkyWindows', 'Dark-Sky Windows') + '</span></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+ '<div class="lunar-dark-sky-card lunar-dark-sky-card-clickable" data-newmoon="' + newMoons[0].getTime() + '" style="flex:1;min-width:140px;animation-delay:0.1s">'
-    + '<div class="lunar-dark-sky-label">🌑 New Moon</div>'
+    + '<div class="lunar-dark-sky-label">🌑 ' + _lunarT('lunar.newMoon', 'New Moon') + '</div>'
     + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[0]) + '</div>'
-    + '<div class="lunar-dark-sky-desc">±2 night dark-sky window</div>'
+    + '<div class="lunar-dark-sky-desc">' + _lunarT('lunar.twoNightWindow', '±2 night dark-sky window') + '</div>'
     + '</div>'
     + '<div class="lunar-dark-sky-card lunar-dark-sky-card-clickable" data-newmoon="' + newMoons[1].getTime() + '" style="flex:1;min-width:140px;animation-delay:0.2s">'
-    + '<div class="lunar-dark-sky-label">🌑 New Moon</div>'
+    + '<div class="lunar-dark-sky-label">🌑 ' + _lunarT('lunar.newMoon', 'New Moon') + '</div>'
     + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[1]) + '</div>'
-    + '<div class="lunar-dark-sky-desc">±2 night dark-sky window</div>'
+    + '<div class="lunar-dark-sky-desc">' + _lunarT('lunar.twoNightWindow', '±2 night dark-sky window') + '</div>'
     + '</div>'
     + '</div></div>';
 
@@ -250,51 +287,42 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   // Location warning chip (only shown when no home base is set)
   if (!_hasHomeLocation()) {
-    html += '<div class="lunar-loc-warning" id="lunar-loc-warning" role="status">📍 <span>Set your home base for accurate moonrise/moonset times</span></div>';
+    html += '<div class="lunar-loc-warning" id="lunar-loc-warning" role="status">📍 <span>' + _lunarT('lunar.setHomeAccuracy', 'Set your home base for accurate moonrise/moonset times') + '</span></div>';
   }
 
   // Toolbar: search only. The overflow menu belongs to the full hero.
   html += '<div class="lunar-full-toolbar">'
     + '<div class="lunar-search-wrap">'
     + '<span class="lunar-search-icon" aria-hidden="true">🔍</span>'
-    + '<input type="text" id="lunar-panel-search" placeholder="Filter by date or phase name…" class="search-input-canonical" />'
+    + '<input type="text" id="lunar-panel-search" placeholder="' + _lunarT('lunar.searchPlaceholder', 'Filter by date or phase name…') + '" aria-label="' + _lunarT('lunar.searchAria', 'Filter lunar forecast') + '" class="search-input-canonical" />'
     + '</div>'
 + '</div>';
-
-  // Pagination nav bar
-  var navLeftDisabled = pageOffset <= 0;
-  html += '<div class="lunar-page-nav">'
-    + '<button class="lunar-page-btn' + (navLeftDisabled ? ' lunar-page-btn--disabled' : '') + '" id="lunar-page-prev" type="button"' + (navLeftDisabled ? ' disabled' : '') + '><span aria-hidden="true">◀</span> Prev</button>'
-    + '<span class="lunar-page-label"><span aria-hidden="true">📅</span> ' + (pageOffset === 0 ? 'Current Period' : (pageOffset > 0 ? '+' + pageOffset + ' days' : pageOffset + ' days ago')) + '</span>'
-    + '<button class="lunar-page-btn lunar-page-btn--right" id="lunar-page-next" type="button">Next <span aria-hidden="true">▶</span></button>'
-    + '</div>';
 
   // Stat pills row — a focus/anchor trio. Current phase leads; the new/full
   // pills are filter shortcuts (their dates live in the hero meta line and
   // the trailing dark-sky cards, so no date is repeated here).
   html += '<div class="lunar-stat-grid">'
-    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="all" tabindex="0" role="button" aria-label="Show all phases / current period"><div class="lunar-stat-icon">✨</div><div><div class="lunar-stat-label">Current Phase</div><div class="lunar-stat-value">' + phase + '</div></div></div>'
-    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="new" tabindex="0" role="button" aria-label="Show new moon nights"><div class="lunar-stat-icon">🌑</div><div><div class="lunar-stat-label">Next New Moon</div></div></div>'
-    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="full" tabindex="0" role="button" aria-label="Show full moon nights"><div class="lunar-stat-icon">🌕</div><div><div class="lunar-stat-label">Next Full Moon</div></div></div>'
+    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="all" tabindex="0" role="button" aria-label="' + _lunarT('lunar.showCurrent', 'Show current phase') + '"><div class="lunar-stat-icon">✨</div><div><div class="lunar-stat-label">' + _lunarT('lunar.currentPhase', 'Current Phase') + '</div><div class="lunar-stat-value">' + _esc(phase) + '</div></div></div>'
+    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="new" tabindex="0" role="button" aria-label="' + _lunarT('lunar.showNew', 'Show new moon nights') + '"><div class="lunar-stat-icon">🌑</div><div><div class="lunar-stat-label">' + _lunarT('lunar.nextNewMoon', 'Next New Moon') + '</div></div></div>'
+    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="full" tabindex="0" role="button" aria-label="' + _lunarT('lunar.showFull', 'Show full moon nights') + '"><div class="lunar-stat-icon">🌕</div><div><div class="lunar-stat-label">' + _lunarT('lunar.nextFullMoonLabel', 'Next Full Moon') + '</div></div></div>'
     + '</div>';
 
   // Filter chips — all 8 phase groups
   html += '<div class="lunar-filters">'
-    + '<button class="chip lunar-filter-btn active" data-phase="all">🌑 All ' + lunarDays + ' Nights</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="new">🌑 New Moon</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="wax-cres">🌒 Waxing Crescent</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="first-q">🌓 First Quarter</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="wax-gib">🌔 Waxing Gibbous</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="full">🌕 Full Moon</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="wan-gib">🌖 Waning Gibbous</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="last-q">🌗 Last Quarter</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="wan-cres">🌘 Waning Crescent</button>'
+    + '<button class="chip lunar-filter-btn active" data-phase="all">🌑 ' + _lunarT('lunar.allNights', 'All') + ' ' + lunarDays + ' ' + _lunarT('lunar.nights', 'Nights') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="new">🌑 ' + _lunarT('lunar.phase.new-moon', 'New Moon') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="wax-cres">🌒 ' + _lunarT('lunar.phase.waxing-crescent', 'Waxing Crescent') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="first-q">🌓 ' + _lunarT('lunar.phase.first-quarter', 'First Quarter') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="wax-gib">🌔 ' + _lunarT('lunar.phase.waxing-gibbous', 'Waxing Gibbous') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="full">🌕 ' + _lunarT('lunar.phase.full-moon', 'Full Moon') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="wan-gib">🌖 ' + _lunarT('lunar.phase.waning-gibbous', 'Waning Gibbous') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="last-q">🌗 ' + _lunarT('lunar.phase.last-quarter', 'Last Quarter') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="wan-cres">🌘 ' + _lunarT('lunar.phase.waning-crescent', 'Waning Crescent') + '</button>'
     + '</div>';
 
   // Grid
   html += '<div id="lunar-view-grid-container" style="display:block;margin-bottom:16px;">'
-    + '<div class="lunar-section-title"><span>' + lunarDays + '-Day Lunar Cycle</span></div>'
-    + '<div role="grid" aria-label="' + lunarDays + '-day lunar cycle">' + illumStrip(lunarDays, pageOffset) + '</div>'
+    + '<div class="lunar-section-title"><span>' + lunarDays + ' ' + _lunarT('lunar.dayCycle', '-Day Lunar Cycle') + '</span></div>'      + '<div role="grid" aria-label="' + lunarDays + '-day lunar cycle">' + illumStrip(lunarDays, pageOffset) + '</div>'
     + '</div>';
 
   // Table
@@ -303,10 +331,10 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '<thead>'
     + '<tr><th class="lunar-th-icon"></th>'
     + '<th class="lunar-sort-th pp-pad10" data-sort="date" aria-sort="none">Date ⇅</th>'
-    + '<th class="lunar-sort-th pp-pad10" data-sort="phase" aria-sort="none">Phase Name ⇅</th>'
-    + '<th class="lunar-sort-th pp-pad10" data-sort="illum" aria-sort="none">Illumination ⇅</th>'
-    + '<th class="lunar-sort-th pp-pad10" data-sort="vis" aria-sort="none">Visibility ⇅</th>'
-    + '<th class="lunar-th-action">Action</th></tr>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="phase" aria-sort="none">' + _lunarT('lunar.phaseName', 'Phase Name') + ' ⇅</th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="illum" aria-sort="none">' + _lunarT('lunar.illumination', 'Illumination') + ' ⇅</th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="vis" aria-sort="none">' + _lunarT('lunar.visibility', 'Visibility') + ' ⇅</th>'
+    + '<th class="lunar-th-action">' + _lunarT('lunar.action', 'Action') + '</th></tr>'
     + '</thead><tbody>';
   for (var k = pageOffset; k < pageOffset + lunarDays; k++) {
     var td = new Date(now + k * 86400000);
@@ -325,7 +353,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<td class="lunar-td-phase">' + tpname + '</td>'
       + '<td class="lunar-td-illum">' + til + '%</td>'
       + '<td class="lunar-td-vis ' + (til <= 20 ? 'lunar-td-vis-ideal' : '') + '">' + trat + '</td>'
-      + '<td class="lunar-td-action"><button type="button" class="lunar-inspect-btn">Inspect</button></td>'
+      + '<td class="lunar-td-action"><button type="button" class="lunar-inspect-btn">' + _lunarT('lunar.inspect', 'Inspect') + '</button></td>'
       + '</tr>';
   }
   html += '</tbody></table></div>';
@@ -333,16 +361,16 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   // Dark-sky callout
   html += '<div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;">'
     + '<div class="lunar-dark-sky-card lunar-dark-sky-card-clickable" data-newmoon="' + newMoons[0].getTime() + '" style="flex:1;min-width:200px;animation-delay:0.1s">'
-    + '<div class="lunar-dark-sky-label">🌑 Upcoming Dark-Sky Window</div>'
+    + '<div class="lunar-dark-sky-label">🌑 ' + _lunarT('lunar.upcomingDarkSky', 'Upcoming Dark-Sky Window') + '</div>'
     + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[0]) + '</div>'
-    + '<div class="lunar-dark-sky-desc">New moon ±2 nights — best for stargazing</div>'
-    + '<div class="lunar-dark-sky-actions"><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[0].getTime() + '">🧭 Plan Trip</button></div>'
+    + '<div class="lunar-dark-sky-desc">' + _lunarT('lunar.newMoonWindow', 'New moon ±2 nights — best for stargazing') + '</div>'
+    + '<div class="lunar-dark-sky-actions"><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[0].getTime() + '">🧭 ' + _lunarT('lunar.planTrip', 'Plan Trip') + '</button></div>'
     + '</div>'
     + '<div class="lunar-dark-sky-card lunar-dark-sky-card-clickable" data-newmoon="' + newMoons[1].getTime() + '" style="flex:1;min-width:200px;animation-delay:0.2s">'
-    + '<div class="lunar-dark-sky-label">🌑 Next Dark-Sky Window</div>'
+    + '<div class="lunar-dark-sky-label">🌑 ' + _lunarT('lunar.nextDarkSky', 'Next Dark-Sky Window') + '</div>'
     + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[1]) + '</div>'
-    + '<div class="lunar-dark-sky-desc">New moon ±2 nights — plan astro trips here</div>'
-    + '<div class="lunar-dark-sky-actions"><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[1].getTime() + '">🧭 Plan Trip</button></div>'
+    + '<div class="lunar-dark-sky-desc">' + _lunarT('lunar.newMoonPlanWindow', 'New moon ±2 nights — plan astro trips here') + '</div>'
+    + '<div class="lunar-dark-sky-actions"><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[1].getTime() + '">🧭 ' + _lunarT('lunar.planTrip', 'Plan Trip') + '</button></div>'
     + '</div>'
     + '</div>';
 
@@ -358,12 +386,14 @@ function _openLunarNightDetail(nightIndex) {
   var d = new Date(now + nightIndex * 86400000);
   var f = L.lunarFrac(d.getTime());
   var illum = L.lunarIllum(f);
-  var phase = L.lunarPhaseName(f);
+  var phase = _lunarPhaseT(L.lunarPhaseName(f));
   var glyph = L.lunarGlyph(f);
   var dateStr = L.lunarDateLabel(d);
   var nextFull = L.lunarNextFullMoon();
   var hint = L.lunarHint(illum);
-  var rs = L.lunarRiseSet(f);
+  var rs = typeof L.lunarRiseSetForDate === 'function'
+    ? L.lunarRiseSetForDate(d.getTime())
+    : L.lunarRiseSet(f);
   var sq = L.stargazingLabel(illum);
 
   // Compute yyyy-mm-dd for plan trip button
@@ -374,15 +404,16 @@ function _openLunarNightDetail(nightIndex) {
 
   var circumference = 2 * Math.PI * 24;
   var dashOffset = circumference - (illum / 100) * circumference;
-  var detailHtml = '<div class="lunar-detail-wrapper" role="dialog" aria-modal="true" aria-label="' + phase + ' (' + dateStr + ')" style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
+  var detailHtml = '<div class="lunar-detail-wrapper" role="dialog" aria-modal="true" aria-label="' + _esc(phase + ' (' + dateStr + ')') + '">'
     + '<div class="lunar-detail-hero">'
-    + '<div class="lunar-detail-glyph pp-flex-1" aria-hidden="true">' + glyph + '</div>'      + '<div >'
-      + '<div class="lunar-detail-phase">' + phase + '</div>'
-      + '<div class="lunar-detail-illum">' + illum + '% Illuminated</div>'
-      + '<div class="lunar-detail-meta">📅 ' + dateStr + '<br>Next full moon · ' + L.lunarDateLabel(nextFull) + '<br>🌅 Rise ' + rs.moonrise + ' · 🌇 Set ' + rs.moonset + '<br>👁️ Peak at ' + L.lunarTransitTime(f) + ' local</div>'
-      + '<div class="lunar-detail-hint">' + _esc(hint) + '</div>'
+    + '<div class="lunar-detail-glyph" aria-hidden="true">' + glyph + '</div>'
+    + '<div class="lunar-detail-heading">'
+      + '<div class="lunar-detail-phase">' + _esc(phase) + '</div>'
+      + '<div class="lunar-detail-illum">' + illum + '% ' + _lunarT('lunar.illuminated', 'Illuminated') + '</div>'
+      + '<div class="lunar-detail-meta">📅 ' + _esc(dateStr) + '<br>' + _lunarT('lunar.nextFullMoon', 'Next full moon') + ' · ' + _esc(L.lunarDateLabel(nextFull)) + '<br><span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> ' + _lunarT('lunar.moonrise', 'Moonrise') + ' ' + _esc(rs.moonrise) + ' · <span class="lunar-set-icon" aria-hidden="true">🌙↓</span> ' + _lunarT('lunar.moonset', 'Moonset') + ' ' + _esc(rs.moonset) + '<br>👁️ ' + _lunarT('lunar.peakAt', 'Peak at') + ' ' + _esc(L.lunarTransitTime(f)) + ' ' + _lunarT('lunar.local', 'local') + '</div>'
+      + '<div class="lunar-detail-hint">' + _esc(_lunarT('lunar.hint.' + (illum >= 60 ? 'bright' : illum <= 20 ? 'dark' : 'partial'), hint)) + '</div>'
     + '</div>'
-    + '<div class="lunar-detail-ring" aria-label="' + illum + '% illuminated">'
+    + '<div class="lunar-detail-ring" role="img" aria-label="' + illum + '% ' + _lunarT('lunar.illuminated', 'illuminated') + '">'
     + '<svg viewBox="0 0 56 56">'
     + '<circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>'
     + '<circle cx="28" cy="28" r="24" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + circumference + '" stroke-dashoffset="' + dashOffset + '" style="transition:stroke-dashoffset 1s ease-out"/>'
@@ -390,17 +421,13 @@ function _openLunarNightDetail(nightIndex) {
     + '<div class="lunar-detail-ring-value">' + illum + '%</div>'
     + '</div>'
     + '</div>'
-    + '<div class="lunar-detail-body">'
-    + '<p><strong>Visibility & Trail Lighting:</strong> ' + (illum >= 60 ? 'Bright lunar illumination. Minimal headlamp required on open trails.' : 'Low illumination. Full headlamp required for safe navigation.') + '</p>'
-    + '<p><strong>Astrophotography Rating:</strong> <span style="color:' + sq.color + ';font-weight:700;">' + sq.label + '</span> ' + (illum <= 20 ? '(Bortle 1–4 dark sky suitability)' : '(Moon glare washes out faint nebulae)') + '</p>'
-    + '<p><strong>Moonrise / Moonset:</strong> ⬆️ ' + rs.moonrise + ' · ⬇️ ' + rs.moonset + '</p>'
-    + '<p><strong>Peak Viewing Time:</strong> 👁️ ' + L.lunarTransitTime(f) + ' (moon highest in sky)' + '</p>'
-    + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center;">'
-    + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm" onclick="_planTripFromDate(\'' + planDateStr + '\')">🧭 Plan Trip</button>'
+    + '<div class="lunar-detail-body">'      + '<p><strong>' + _lunarT('lunar.visibilityTrail', 'Visibility & Trail Lighting') + ':</strong> ' + (illum >= 60 ? _lunarT('lunar.brightTrail', 'Bright lunar illumination. Minimal headlamp required on open trails.') : _lunarT('lunar.lowTrail', 'Low illumination. Full headlamp required for safe navigation.')) + '</p>'      + '<p><strong>' + _lunarT('lunar.astroRating', 'Astrophotography Rating') + ':</strong> <span style="color:' + sq.color + ';font-weight:700;">' + _esc(sq.label) + '</span> ' + (illum <= 20 ? _lunarT('lunar.darkSkySuitability', '(Bortle 1–4 dark sky suitability)') : _lunarT('lunar.moonGlare', '(Moon glare washes out faint nebulae)')) + '</p>'      + '<p><strong>' + _lunarT('lunar.moonriseMoonset', 'Moonrise / Moonset') + ':</strong> <span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> ' + _esc(rs.moonrise) + ' · <span class="lunar-set-icon" aria-hidden="true">🌙↓</span> ' + _esc(rs.moonset) + '</p>'
+    + '<p><strong>' + _lunarT('lunar.peakViewingTime', 'Peak Viewing Time') + ':</strong> 👁️ ' + _esc(L.lunarTransitTime(f)) + ' (' + _lunarT('lunar.moonHighest', 'moon highest in sky') + ')</p>'
+    + '<div class="lunar-detail-actions">'      + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm" onclick="_planTripFromDate(\'' + planDateStr + '\')">🧭 ' + _lunarT('lunar.planTrip', 'Plan Trip') + '</button>'
     + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" onclick="_exportLunarICS(new Date(' + d.getTime() + '), \'' + _escJsAttr(phase + ' · ' + dateStr) + '\', \'' + _escJsAttr(hint) + '\')">📅 Calendar</button>'
     + '</div>'
     + '<div class="lunar-resources">'
-    + '<button class="lunar-resources-toggle" onclick="var n=this.nextElementSibling;n.hidden=!n.hidden;this.setAttribute(\'aria-expanded\',!n.hidden)" type="button" aria-expanded="false">📚 Learn more about moon phases</button>'
+    + '<button class="lunar-resources-toggle" type="button" aria-expanded="false">📚 ' + _lunarT('lunar.learnMore', 'Learn more about moon phases') + '</button>'
     + '<div class="lunar-resources-list" hidden>'
     + '<a href="https://en.wikipedia.org/wiki/Lunar_phase" target="_blank" rel="noopener" class="lunar-resource-link">📖 Wikipedia — Lunar Phase</a>'
     + '<a href="https://moon.nasa.gov/" target="_blank" rel="noopener" class="lunar-resource-link">🚀 NASA — Moon Facts</a>'
@@ -532,12 +559,12 @@ function _fetchLunarLocationData(slotEl) {
       if (todayEntry && (todayEntry.moonrise || todayEntry.moonset)) {
         var rise = todayEntry.moonrise || '--:--';
         var set = todayEntry.moonset || '--:--';
-        riseSetEl.innerHTML = '🌅 Rise ' + rise + ' · 🌇 Set ' + set + ' <span class="lunar-loc-badge" title="Location-based data">📍</span>';
+        riseSetEl.innerHTML = '<span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> <span><b>' + _lunarT('lunar.moonrise', 'Moonrise') + '</b> ' + _esc(rise) + '</span> <span class="lunar-set-icon" aria-hidden="true">🌙↓</span> <span><b>' + _lunarT('lunar.moonset', 'Moonset') + '</b> ' + _esc(set) + '</span> <span class="lunar-loc-badge" title="Location-based data">📍</span>';
         // Update the warning chip to show success
         var warnChip = slotEl.querySelector('#lunar-loc-warning');
         if (warnChip) {
           warnChip.className = 'lunar-loc-warning';
-          warnChip.innerHTML = '📍 <span>Moon data for your location</span>';
+          warnChip.innerHTML = '📍 <span>' + _lunarT('lunar.locationData', 'Moon data for your location') + '</span>';
         }
       } else {
         // Data came back but no rise/set — show generic with note
@@ -573,6 +600,17 @@ function lunarForecastPanelMount(slotEl, props) {
       if (wrapper) wrapper.classList.add('fullscreen');
     });
   }
+
+  // Wire selected-day navigation in the hero.
+  var lunarPrevDay = slotEl.querySelector('#lunar-day-prev');
+  var lunarNextDay = slotEl.querySelector('#lunar-day-next');
+  function _stepLunarDay(delta) {
+    var nextDay = Math.max(0, Math.min(60, _getLunarSelectedDay() + delta));
+    _setLunarSelectedDay(nextDay);
+    lunarForecastPanelMount(slotEl, props);
+  }
+  if (lunarPrevDay) lunarPrevDay.addEventListener('click', function () { _stepLunarDay(-1); });
+  if (lunarNextDay) lunarNextDay.addEventListener('click', function () { _stepLunarDay(1); });
 
   // Wire home base CTA (canonical pattern — matches FavouritesPanel + DiscoveryPanel)
   var homeCta = slotEl.querySelector('#lunar-hero-home');
@@ -783,9 +821,21 @@ function lunarForecastPanelMount(slotEl, props) {
     calEvBtns[c].addEventListener('click', function (ev) {
       ev.stopPropagation();
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('📅 Dark-sky windows exported as ICS. Open the .ics file to import into your calendar app (Google Calendar, Apple Calendar, Outlook).', 'info', 6000);
+        window.globalShowToast('📅 ' + _lunarT('lunar.calendarExported', 'Dark-sky windows exported as ICS. Open the .ics file to import into your calendar app (Google Calendar, Apple Calendar, Outlook).'), 'info', 6000);
       }
       _exportLunarICS();
+    });
+  }
+
+  // Wire detail resource disclosure after the subpanel has been inserted.
+  // The detail view uses a class-based handler instead of inline JS.
+  var resourceToggle = document.querySelector('[data-subpanel="lunar-detail"] .lunar-resources-toggle');
+  if (resourceToggle) {
+    resourceToggle.addEventListener('click', function () {
+      var resources = resourceToggle.nextElementSibling;
+      if (!resources) return;
+      resources.hidden = !resources.hidden;
+      resourceToggle.setAttribute('aria-expanded', String(!resources.hidden));
     });
   }
 
@@ -819,28 +869,6 @@ function lunarForecastPanelMount(slotEl, props) {
         }
       });
     })(dayChips[dc]);
-  }
-
-  // Wire pagination prev/next buttons
-  var prevBtn = slotEl.querySelector('#lunar-page-prev');
-  var nextBtn = slotEl.querySelector('#lunar-page-next');
-  if (prevBtn) {
-    prevBtn.addEventListener('click', function () {
-      var curr = _getLunarPageOffset();
-      _setLunarPageOffset(Math.max(0, curr - _getLunarDays()));
-      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-      if (wrapper) wrapper.classList.add('fullscreen');
-      lunarForecastPanelMount(slotEl, props);
-    });
-  }
-  if (nextBtn) {
-    nextBtn.addEventListener('click', function () {
-      var curr = _getLunarPageOffset();
-      _setLunarPageOffset(curr + _getLunarDays());
-      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-      if (wrapper) wrapper.classList.add('fullscreen');
-      lunarForecastPanelMount(slotEl, props);
-    });
   }
 
   // Wire sortable table headers — uses data-epoch-ms for correct numeric date sorting

@@ -14,11 +14,10 @@
 .disc-condensed-kicker,.disc-condensed-section-kicker{display:block;color:var(--accent,#06b6d4);font-size:9px;font-weight:800;letter-spacing:1px;line-height:1.2;text-transform:uppercase}
 .disc-condensed-title{margin-top:3px;font-family:'Sora',sans-serif;font-size:16px;font-weight:800;line-height:1.15;color:var(--text-primary,#f8fafc)}
 .disc-condensed-sub{margin-top:5px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.disc-condensed-home{padding:0;border:0;background:transparent;color:var(--text-primary,#f8fafc);font:inherit;font-weight:800;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(6,182,212,0.45);text-underline-offset:2px}
+.disc-condensed-home{padding:0;border:0;background:transparent;margin:0;color:var(--text-primary,#f8fafc);font:inherit;font-weight:800;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(6,182,212,0.45);text-underline-offset:2px}
 .disc-condensed-home:hover{color:var(--accent,#06b6d4)}
 .disc-condensed-home:focus-visible,.disc-condensed-place:focus-visible,.disc-condensed-open-full:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.disc-condensed-status{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:1px solid rgba(16,185,129,0.24);border-radius:999px;background:rgba(16,185,129,0.10);color:var(--success,#10b981);font-size:9px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}
-.disc-condensed-status span{font-size:8px}
+
 .disc-condensed-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .disc-condensed-stat{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:6px;align-items:center;padding:9px 8px;border:1px solid rgba(255,255,255,0.08);border-radius:11px;background:rgba(255,255,255,0.035);min-width:0}
 .disc-condensed-stat-icon{grid-row:1 / span 2;font-size:14px;opacity:.9}
@@ -50,7 +49,7 @@
 .disc-condensed-place .disc-plan-btn-condensed{width:34px;height:34px;min-width:34px;padding:0;border-radius:10px;font-size:16px}
 .disc-condensed-open-full{width:100%;min-height:40px;margin:2px 0 0;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:11px}
 .disc-condensed-open-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,0.14);font-size:10px}
-@media(max-width:360px){.disc-condensed{padding-left:10px;padding-right:10px}.disc-condensed-status{display:none}.disc-condensed-home-prompt{align-items:flex-start;flex-wrap:wrap}.disc-condensed-home-prompt .panel-btn{margin-left:39px}.disc-condensed-stats{gap:5px}.disc-condensed-stat{padding-left:6px;padding-right:6px}}
+@media(max-width:360px){.disc-condensed{padding-left:10px;padding-right:10px}.disc-condensed-home-prompt{align-items:flex-start;flex-wrap:wrap}.disc-condensed-home-prompt .panel-btn{margin-left:39px}.disc-condensed-stats{gap:5px}.disc-condensed-stat{padding-left:6px;padding-right:6px}}
 @media(prefers-reduced-motion:reduce){.disc-condensed-place{transition:none}.disc-condensed-place:hover{transform:none}}
 
 
@@ -73,8 +72,14 @@
 /* ── Hero banner (matches FavouritesPanel canonical .fav-v2-hero) ──── */
 .disc-hero{background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#f97316) 30%,transparent) 0%,color-mix(in srgb,#0ea5e9 18%,transparent) 50%,color-mix(in srgb,#a855f7 22%,transparent) 100%);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#f97316) 42%,transparent);border-top:2px solid var(--panel-hero-tint,#f97316);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}
 .disc-hero-ico{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}
+/* Discovery brand mark replaces the emoji glyph — doubled (48px) so it
+   reads clearly inside the 50px tinted tile while keeping its effects. */
+.disc-hero-ico img.sheet-title-icon-img{width:48px;height:48px;object-fit:contain;display:block}
 .disc-hero-body{flex:1;min-width:0}
 .disc-hero-title{font-family:'Sora',sans-serif;font-weight:800;font-size:16px;margin-bottom:6px;color:var(--text-primary,#f8fafc)}
+.disc-hero-sub{font-size:11px;line-height:1.4;color:var(--text-secondary,#94a3b8);margin:0;max-width:60ch}
+/* Horizontal separator between the hero subtext and the stats row. */
+.disc-hero-sep{height:1px;border:0;margin:10px 0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--panel-hero-tint,#f97316) 55%,transparent),transparent);opacity:.75}
 /* Stat pills (matches .cel-hero-stat / lunar hero pill styling) */
 .disc-hero-stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .disc-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);font-size:10.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);white-space:nowrap}
@@ -102,6 +107,13 @@
 .disc-hero-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .disc-hero-pill-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0;color:var(--text-secondary,#94a3b8)}
 .disc-hero-pill-val{color:var(--accent,#06b6d4);font-weight:700;font-size:12px}
+/* Split search button: primary search + attached radius config control */
+.disc-search-split{display:inline-flex;align-items:stretch;border-radius:var(--radius,10px);overflow:hidden}
+.disc-search-split .disc-hero-add-btn{border-top-right-radius:0;border-bottom-right-radius:0;margin:0}
+.disc-search-split .disc-hero-pill{border-left:0;border-radius:0;padding:0 11px}
+.disc-hero-radius-btn[aria-expanded="true"]{background:rgba(6,182,212,0.22)}
+.disc-hero-radius-val{color:var(--accent,#06b6d4);font-weight:800;font-size:12px;line-height:1}
+.disc-hero-radius-caret{font-size:9px;color:var(--text-secondary,#94a3b8);margin-left:3px;line-height:1}
 
 /* ── Header actions row (Search · Refresh · Map · view toggle) ─────── */
 .disc-header-actions{display:flex;flex-direction:row;align-items:center;gap:8px;flex-shrink:0;flex-wrap:nowrap}
@@ -158,7 +170,7 @@
    CATEGORY CHIPS
    ═══════════════════════════════════════════════════════════════════ */
 .disc-cat-chips{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;margin-bottom:16px} /* visual alias for .panel-filter-chips-canonical */
-.disc-cat-chip{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap;transition:all .15s ease;font-family:inherit;flex-shrink:0;width:fit-content}
+.disc-cat-chip{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap;transition:all .15s ease;font-family:inherit;flex-shrink:0;width:fit-content;margin-top:0}
 .disc-cat-chip.active{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4)}
 .disc-cat-chip:hover:not(.active){background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.25);color:var(--text-primary,#f8fafc)}
 
@@ -327,6 +339,7 @@
 .disc-detail-map-pin{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.6));pointer-events:none;z-index:1}
 .disc-detail-map-overlay{position:absolute;bottom:0;left:0;right:0;padding:6px 12px;background:linear-gradient(transparent,rgba(0,0,0,0.55));z-index:1;display:flex;align-items:flex-end}
 .disc-detail-map-preview-coords{font-size:10px;font-weight:700;color:#fff;font-family:'Sora',monospace;text-shadow:0 1px 3px rgba(0,0,0,0.5)}
+.disc-detail-map-label{font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.6);margin-bottom:2px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .disc-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
 .disc-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
 /* ── Star rating row ── */
@@ -350,7 +363,7 @@
 .disc-detail-menu[hidden]{display:none !important}
 @keyframes discMenuPop{from{opacity:0;transform:translateY(6px) scale(0.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 .disc-menu-group-label{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--text-tertiary,#64748b);padding:6px 8px 2px}
-.disc-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;font-size:12px;font-weight:600;color:var(--text-primary,#f8fafc);background:transparent;border:none;border-radius:6px;text-align:left;cursor:pointer;font-family:inherit;transition:background .12s ease,color .12s ease}
+.disc-menu-item{display:flex;align-items:center;gap:8px;width:100%;margin-top:0;padding:8px 10px;font-size:12px;font-weight:600;color:var(--text-primary,#f8fafc);background:transparent;border:none;border-radius:6px;text-align:left;cursor:pointer;font-family:inherit;transition:background .12s ease,color .12s ease}
 .disc-menu-item:hover{background:rgba(255,255,255,0.08);color:#fff}
 .disc-menu-item span{font-size:14px;flex-shrink:0}
 .disc-menu-divider{height:1px;background:rgba(255,255,255,0.08);margin:4px 0}

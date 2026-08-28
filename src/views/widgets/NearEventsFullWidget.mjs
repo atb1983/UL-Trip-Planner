@@ -316,6 +316,8 @@
       var d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i, 12, 0, 0);
       var elapsed = (d.getTime() - KNOWN_FULL) / 86400000;
       var phase = (((elapsed % SYNODIC) + SYNODIC) % SYNODIC) / SYNODIC;
+      // The reference epoch is Full Moon; normalize to 0 = New Moon.
+      phase = (phase + 0.5) % 1;
       if (phase < 0.025 || phase > 0.975) {
         out.push({ name: _t('widget.nearEvents.newMoon', 'New Moon'), emoji: '🌑', type: 'moon', date: d });
       } else if (Math.abs(phase - 0.5) < 0.025) {

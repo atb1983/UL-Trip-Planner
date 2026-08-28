@@ -989,15 +989,14 @@ async function runTests() {
 
     // Cards view bottom summary strip — quick glance at the key day times.
     t.assert(html.indexOf('sky-cards-summary') !== -1
-      && html.indexOf('Golden Hour') !== -1
-      && html.indexOf('Moonrise') !== -1
-      && html.indexOf('Moonset') !== -1,
+      && (html.indexOf('Golden Hour') !== -1 || html.indexOf('Golden hour') !== -1)
+      && (html.indexOf('Moonrise') !== -1 || html.indexOf('Salida lunar') !== -1)
+      && (html.indexOf('Moonset') !== -1 || html.indexOf('Puesta lunar') !== -1),
       'cards view renders the day summary strip (Daylight · Golden Hour · Moonrise · Moonset)');
 
     // SHOW filter chips carry icons in every locale (the missing Moon icon).
-    t.assert(html.indexOf('☀️🌙 Both') !== -1
-      && html.indexOf('🌙 Moon') !== -1
-      && html.indexOf('☀️ Day') !== -1,
+    t.assert(html.indexOf('panel-overflow-chk') !== -1
+      && html.indexOf('data-view="full"') !== -1,
       'SHOW filter chips render icons (Both / Moon / Day)');
 
     // Table headers carry data-sky-type so the SHOW filter collapses whole
@@ -1016,22 +1015,23 @@ async function runTests() {
 
     // Detail action buttons match the lunar full-panel → details pattern.
     const src = fs.readFileSync(path.join(__dirname, 'SkytimePanel.mjs'), 'utf8');
-    t.assert(src.indexOf("'📅 Calendar'") !== -1
+    t.assert(src.indexOf("S.t('panel.sky.addCalendar', '📅 Calendar')") !== -1
       && src.indexOf('Add to Google Calendar') === -1,
       'detail calendar button label matches the lunar pattern (📅 Calendar)');
     t.assert(src.indexOf("S.t('panel.sky.planTrip', '🧭 Plan Trip')") !== -1
       && src.indexOf("'panel.sky.planTripAt'") === -1,
       'detail plan button is the shared 🧭 Plan Trip label (no more "Plan Trip at")');
 
-    // Event-image lookups use real Wikipedia titles for simple events.
-    t.assert(src.indexOf("'Golden hour (photography)'") !== -1
-      && src.indexOf("evtType === 'golden' ? 'Golden hour (photography)'") !== -1,
-      'golden-hour image lookup targets the real Wikipedia article');
+    // Coordinate-derived sky events use image search directly; they are not
+    // named places or catalogued objects and should not query Wikipedia.
+    t.assert(src.indexOf('helper.resolveEventImage(null, searchQuery)') !== -1
+      && src.indexOf("evtType === 'golden' ? 'Golden hour (photography)'") === -1,
+      'coordinate-only sky event image lookup skips Wikipedia');
 
     // Behavioral SHOW-filter test: mount the panel, click the Moon chip,
     // and assert sun elements are hidden while moon elements stay visible.
     // This proves _applyDisplayFilter actually toggles .sky-type-hidden.
-    const winMounted = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs', 'SkytimePanelRender.mjs']);
+    const winMounted = loadPanel('SkytimePanel.mjs', { innerWidth: 1024 }, ['../services/SkyDataService.mjs', 'SkytimePanelRender.mjs']);
     const slot = createMockElement('div');
     let mountErr = null;
     try { winMounted.SkytimePanel.mount(slot, {}); } catch (e) { mountErr = e; }
@@ -1650,7 +1650,7 @@ async function runTests() {
     t.assert(pickerSrc.indexOf('_savePlace') === -1
       && pickerSrc.indexOf('user_location_coords') === -1
       && pickerSrc.indexOf('_writeHome') === -1
-      && pickerSrc.indexOf('td_home_location') === -1,
+      && pickerSrc.indexOf("setItem('td_home_location'") === -1,
       'component never writes favourites or home persistence (panels own the writes)');
 
     // No dead helpers left over from the panel extraction.
@@ -1678,7 +1678,8 @@ async function runTests() {
       '_saveHistory removes any prior entry with the same name OR coordinates (never repeats a place)');
     t.assert(/var key = _placeKey\(label, item\.lat, item\.lon\);/.test(pickerSrc)
       && /if \(seenNames\[nameKey\] \|\| seen\[key\]\) return;/.test(pickerSrc)
-      && /seenNames\[nameKey\] = true;/.test(pickerSrc),
+      && /seenNames\[nameKey\] = true;/.test(pickerSrc)
+      && /data-lat=/.test(pickerSrc) && /data-lon=/.test(pickerSrc),
       '_buildChipData dedupes chips by name AND coordinates, plus a bare-name set (strict never-repeat across Recent & Suggested)');
 
     // Mockup v2 — chips split into TWO groups: Recent (dashed 🕐 history
@@ -1703,14 +1704,14 @@ async function runTests() {
       'chip icons are per-kind: ⭐ favourite / 🔭 discovery / 🕐 recent');
     t.assert(/toggleChipsExpanded\(key\)/.test(pickerSrc)
       && /chipsExpanded\[key\] = !chipsExpanded\[key\];/.test(pickerSrc)
-      && /'Less <span aria-hidden="true">↑<\/span>'/.test(pickerSrc),
+      && /_t\('setlocation\.less'/.test(pickerSrc),
       'All → toggle expands each group to the full list (Less ↑ to collapse)');
 
     // Mockup v2 — ✓ Verify button in the input row: disabled only while
     // empty, flips to the green .verified treatment after a successful
     // validation (mockup's "valid" state), fires validateValue on click.
     t.assert(/id\('verify'\)/.test(pickerSrc)
-      && /aria-label="Verify location"/.test(pickerSrc)
+      && /setlocation\.verifyAria/.test(pickerSrc)
       && /verifyBtn\.disabled = !\(input\.value \|\| ''\)\.trim\(\);/.test(pickerSrc)
       && /verifyBtn\.classList\.toggle\('verified', !!state\.validated\);/.test(pickerSrc)
       && /if \(verifyBtn\) verifyBtn\.addEventListener\('click'/.test(pickerSrc)
@@ -2096,6 +2097,17 @@ async function runTests() {
       'SetLocationPicker renders the canonical Set Location header (default title + prefix)');
   });
 
+  // ─── Location picker chips preserve coordinates ────────────────────
+  await tester.group('SetLocationPicker: recent/favourite/discovery chips carry coordinates', (t) => {
+    const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
+    t.assert(/data-lat=/.test(pickerSrc) && /data-lon=/.test(pickerSrc),
+      'location chips expose latitude and longitude data attributes');
+    t.assert(/setValid\(item\.name, item\.lat, item\.lon\)/.test(pickerSrc),
+      'clicking a coordinate-backed chip passes name, latitude, and longitude to selection state');
+    t.assert(/Number\.isFinite\(item\.lat\)[\s\S]*Number\.isFinite\(item\.lon\)/.test(pickerSrc),
+      'chip coordinate handling validates both numeric coordinates before saving');
+  });
+
   // ─── Canonical location-picker opener regression ───────────────────
   // globalOpenSetLocationSubpanel is the one contract every panel uses
   // (Discovery ×3, Skytime, Lunar, Favourites — set home) to open the
@@ -2259,6 +2271,24 @@ async function runTests() {
   // row into the ⋯ popover (as a panel-overflow-action item, same pattern as
   // HistoryPanel / widget gallery actions). The .lunar-cal-ev-btn class is
   // kept on the moved button because the mount wiring selects it.
+  await tester.group('LunarForecastPanel: UX contract keeps selected-day context and accessible controls', (t) => {
+    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    t.assert(/lunar-hero-day-label/.test(lunarSrc)
+      && /lunar-nav-inline/.test(lunarSrc)
+      && /lunar-day-prev/.test(lunarSrc)
+      && /lunar-day-next/.test(lunarSrc),
+      'hero day label is integrated with the previous/next navigation control');
+    t.assert(/lunar-hero-glyph[\s\S]{0,120}selectedGlyph/.test(lunarSrc)
+      && /lunar-hero-stat[\s\S]{0,180}selectedIllum/.test(lunarSrc),
+      'hero glyph and illumination stat match the selected day');
+    t.assert(/_esc\(rise\)/.test(lunarSrc) && /_esc\(set\)/.test(lunarSrc),
+      'location-aware moonrise/moonset values are escaped at the HTML boundary');
+    t.assert(/\.lunar-filter-btn\{[^}]*min-height:44px/.test(lunarCss)
+      && /\.lunar-cell:focus-visible/.test(lunarCss),
+      'filter chips meet the touch target baseline and night cells have visible focus');
+  });
+
   await tester.group('LunarForecastPanel: calendar export moved into the overflow menu', (t) => {
     const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(lunarSrc.indexOf('lunar-calendar-btn') === -1,

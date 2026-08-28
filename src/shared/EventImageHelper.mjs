@@ -103,7 +103,7 @@
 
   /**
    * Resolve an image URL for an event via the shared chain:
-   * local SVG → cache → Wikipedia thumbnail (key-less) → Unsplash → null.
+   * local SVG → cache → optional Wikipedia thumbnail → Unsplash → null.
    * Results are cached in-memory + persisted so repeat lookups are instant.
    * Never rejects — resolves to `null` on any failure.
    *

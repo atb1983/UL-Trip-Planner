@@ -284,7 +284,7 @@
     } else {
       setText('lunar-emoji', emoji);
     }
-    var phaseLabel = phaseKey.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    var phaseLabel = _t('lunar.phase.' + phaseKey.replace(/\s+/g, '-'), phaseKey.replace(/\b\w/g, function (c) { return c.toUpperCase(); }));
     setText('lunar-phase', phaseLabel);
     setText('lunar-illumination', data.illumination + '%');
     setText('lunar-next', data.nextDate || data.nextPhase || '—');

@@ -144,15 +144,37 @@ function lunarHint(illum) {
  * Approximate moonrise and moonset times based on fractional age.
  * Returns { moonrise: string, moonset: string } in "HH:MM" format.
  */
-function lunarRiseSet(frac) {
+function _formatLunarTime(hours) {
+  var normalized = ((hours % 24) + 24) % 24;
+  var totalMinutes = Math.round(normalized * 60) % (24 * 60);
+  return String(Math.floor(totalMinutes / 60)).padStart(2, '0') + ':'
+    + String(totalMinutes % 60).padStart(2, '0');
+}
+
+/**
+ * Centralized approximate moonrise/moonset data for a date and phase.
+ *
+ * The phase model is location-independent and therefore intentionally marked
+ * approximate. Location-aware providers can replace this DTO without forcing
+ * consumers to know the provider response shape.
+ * @param {number} frac lunar fractional age (0..1)
+ * @param {object} [options]
+ * @returns {{moonrise:string, moonset:string, approximate:boolean}}
+ */
+function lunarRiseSet(frac, options) {
+  options = options || {};
   var riseHour = (6 + (frac * 24)) % 24;
   var setHour = (riseHour + 12) % 24;
-  var fmt = function (h) {
-    var hh = Math.floor(h);
-    var mm = Math.round((h - hh) * 60);
-    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  return {
+    moonrise: _formatLunarTime(riseHour),
+    moonset: _formatLunarTime(setHour),
+    approximate: options.approximate !== false
   };
-  return { moonrise: fmt(riseHour), moonset: fmt(setHour) };
+}
+
+/** Return the shared moonrise/moonset DTO for an epoch in milliseconds. */
+function lunarRiseSetForDate(ms, options) {
+  return lunarRiseSet(lunarFrac(ms), options);
 }
 
 /**
@@ -184,6 +206,7 @@ var LunarUtils = {
   stargazingLabel: stargazingLabel,
   lunarHint: lunarHint,
   lunarRiseSet: lunarRiseSet,
+  lunarRiseSetForDate: lunarRiseSetForDate,
   lunarTransitTime: lunarTransitTime,
   LUNAR_MONTHS: LUNAR_MONTHS,
   STARGAZING_THRESHOLDS: STARGAZING_THRESHOLDS,
@@ -197,7 +220,8 @@ export {
   lunarFrac, lunarIllum, lunarPhaseName, lunarGlyph,
   lunarCellClass, lunarCellBg, lunarDateLabel,
   lunarNextNewMoons, lunarNextFullMoon, lunarWindowLabel,
-  stargazingQuality, stargazingLabel, lunarHint, lunarRiseSet
+  stargazingQuality, stargazingLabel, lunarHint, lunarRiseSet,
+  lunarRiseSetForDate
 };
 
 // Window global for GAS consumers (e.g. LunarForecastPanel.mjs)

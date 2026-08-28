@@ -49,9 +49,16 @@
   background:radial-gradient(circle,rgba(6,182,212,0.15),transparent 70%);
   z-index:-1;animation:lunarPulse 3s ease-in-out infinite
 }
-.lunar-hero-phase{font-size:18px;font-weight:850;color:#ffffff;font-family:"Sora",sans-serif;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,0.5)}
+.lunar-hero-phase{font-size:18px;font-weight:850;color:#ffffff;font-family:"Sora",sans-serif;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,0.5);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;min-width:0}
+.lunar-hero-day-label{font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lunar-nav-inline{display:inline-flex;align-items:center;gap:6px;width:fit-content;padding:2px 4px;border:1px solid rgba(255,255,255,0.10);border-radius:999px;background:rgba(255,255,255,0.04);vertical-align:middle;line-height:1;flex-shrink:0}
+.lunar-nav-btn{width:28px;height:28px;min-height:28px;margin:0;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:var(--text-secondary,#94a3b8);font:700 15px/1 'Inter',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.lunar-nav-btn:hover{background:rgba(99,102,241,0.18);border-color:rgba(129,140,248,0.45);color:var(--accent,#06b6d4)}
+.lunar-nav-btn:disabled{opacity:.35;cursor:default}
+.lunar-nav-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.lunar-nav-label{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap}
 .lunar-hero-illum{font-size:24px;font-weight:850;color:#38bdf8;font-family:"Sora",sans-serif;margin-top:1px;text-shadow:0 0 10px rgba(56,189,248,0.3)}
-.lunar-hero-meta{font-size:11px;color:#cbd5e1;margin-top:4px;line-height:1.4}
+.lunar-hero-meta{font-size:11px;color:#cbd5e1;margin:4px 0 0;line-height:1.4;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.lunar-hero-meta .lunar-hero-hint{margin:0;vertical-align:middle}
 .lunar-hero-hint{font-size:11px;color:var(--success,#10b981);font-weight:700;padding:3px 8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:999px;display:inline-block;flex-shrink:0}
 .lunar-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
 .lunar-hero-action-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -65,8 +72,13 @@
    flex-shrink:0 }` would shrink the row to its content and push it right.
    Stronger selector keeps the full-width actions row (Plan Trip + hint). */
 .lunar-hero.panel-hero-tinted .lunar-hero-actions{width:100%;margin-left:0;flex-shrink:1}
+.lunar-hero-summary{display:flex;align-items:center;gap:10px;min-width:0;width:100%;padding-top:12px;border-top:1px solid rgba(255,255,255,0.12)}.lunar-hero-summary .lunar-hero-stats{flex:1;min-width:0;padding-top:0;border-top:0}.lunar-hero-summary .lunar-hero-rise-set{gap:5px}.lunar-hero-summary .lunar-hero-rise-set > span{display:inline-flex;align-items:center}.lunar-hero-summary .lunar-hero-plan{width:auto;flex:0 0 auto}.lunar-hero-summary .lunar-hero-plan .lunar-plan-btn{min-height:36px}
 @media (max-width:560px){
+  .lunar-filters .lunar-filter-btn{min-width:104px}
+  .lunar-grid > .lunar-cell{flex-basis:64px}
+
   .lunar-hero-top{flex-wrap:wrap}
+  .lunar-hero-summary{align-items:flex-start;flex-wrap:wrap}.lunar-hero-summary .lunar-hero-stats{flex-basis:100%}.lunar-hero-summary .lunar-hero-plan{margin-left:auto}
   .lunar-hero-top .lunar-hero-home{order:1}
   .lunar-hero-top .lunar-hero-overflow-wrap{order:2}
   .lunar-hero-top .pp-flex-1{order:3;flex-basis:100%;margin-top:2px}
@@ -74,9 +86,9 @@
 /* ── Hero stats row (compact canonical pills) ── */
 .lunar-hero-stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid rgba(255,255,255,0.12)}
 .lunar-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);font-size:10.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);white-space:nowrap}
-.lunar-hero-stat b{color:var(--accent,#38bdf8);font-family:'Sora',sans-serif;font-weight:800}
+.lunar-hero-stat b{color:var(--accent,#38bdf8);font-family:'Sora',sans-serif;font-weight:800}.lunar-stat-caption{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700}
 .lunar-hero .lunar-hero-stats .lunar-hero-stat b{font-size:11px}
-@media (max-width:500px){.lunar-hero-stats{flex-wrap:wrap}.lunar-hero-stat{white-space:normal}}
+@media (max-width:500px){.lunar-hero-stats{flex-wrap:wrap}.lunar-hero-stat{white-space:normal}.lunar-hero-summary .lunar-hero-rise-set{white-space:nowrap}}
 
 /* ── Home base CTA — canonical FavouritesPanel pattern ── */
 .lunar-hero-home{font-size:10px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.4;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 8px;margin:0;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2)}
@@ -93,7 +105,7 @@
 
 /* ── Location badge (shown after async fetch succeeds) ── */
 .lunar-loc-badge{display:inline-block;font-size:11px;vertical-align:middle;margin-left:2px}
-.lunar-plan-btn{padding:4px 8px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;transition:all 0.2s;white-space:nowrap;line-height:1.2;width:auto;flex-shrink:0}
+.lunar-plan-btn{padding:4px 8px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;transition:all 0.2s;white-space:nowrap;line-height:1.2;width:auto;flex-shrink:0;margin:0}
 .lunar-plan-btn:hover{background:rgba(6,182,212,0.2)}
 
 /* ═════════════════════════════════════════════════════════════════════
@@ -147,17 +159,17 @@
 /* ═════════════════════════════════════════════════════════════════════
    Filter chips
    ═════════════════════════════════════════════════════════════════════ */
-.lunar-filters{display:flex;gap:6px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto}
-.lunar-filter-btn{padding:6px 14px;border-radius:999px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all 0.15s}
+.lunar-filters{display:flex;align-items:center;gap:6px;margin:0 0 12px;overflow-x:auto;overflow-y:hidden;padding:2px 0 6px;scrollbar-width:thin}.lunar-filters .lunar-filter-btn{flex:0 0 auto;min-width:112px;width:auto;min-height:44px;margin:0;white-space:nowrap;text-align:center}.lunar-hero-plan{display:flex;justify-content:flex-end;margin:0;width:100%;min-height:44px;align-items:center}.lunar-hero-plan .lunar-plan-btn{min-height:44px;margin:0;align-self:center}
+.lunar-filter-btn{padding:6px 14px;border-radius:999px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all 0.15s;margin:0;min-height:44px;line-height:1.2}
 .lunar-filter-btn.active{border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);font-weight:700}
 .lunar-filter-btn:hover{border-color:rgba(255,255,255,0.18);color:var(--text-primary,#f8fafc)}
 
 /* ═════════════════════════════════════════════════════════════════════
    Grid: illumination strip cells
    ═════════════════════════════════════════════════════════════════════ */
-.lunar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px}
+.lunar-grid{display:flex;flex-wrap:nowrap;gap:8px;align-items:stretch;overflow-x:auto;overflow-y:hidden;padding:2px 0 6px;scrollbar-width:thin}.lunar-grid > .lunar-cell{flex:0 0 72px;min-height:64px;box-sizing:border-box}
 .lunar-grid-wrap{margin-bottom:16px}
-.lunar-cell{position:relative;border-radius:10px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all 0.25s cubic-bezier(0.4,0,0.2,1);overflow:hidden}
+.lunar-cell{position:relative;border-radius:10px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all 0.25s cubic-bezier(0.4,0,0.2,1);overflow:hidden}.lunar-cell:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .lunar-cell::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,transparent,rgba(255,255,255,0.03));opacity:0;transition:opacity 0.25s}
 .lunar-cell:hover{transform:translateY(-3px) scale(1.05);box-shadow:0 8px 24px rgba(0,0,0,0.3),0 0 16px rgba(6,182,212,0.2)}
 .lunar-cell.new:hover{box-shadow:0 8px 24px rgba(0,0,0,0.3),0 0 16px rgba(6,182,212,0.3)}
@@ -284,7 +296,16 @@
 .lunar-detail-body{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-top:4px}
 .lunar-detail-body p{margin:0}
 .lunar-detail-body strong{color:var(--text-primary,#f8fafc)}
-.lunar-detail-wrapper{font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc)}
+.lunar-detail-wrapper{display:flex;flex-direction:column;gap:16px;padding:16px;min-height:100%;box-sizing:border-box;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);background:linear-gradient(180deg,rgba(15,23,42,.22),transparent 42%)}
+.lunar-detail-heading{min-width:0;flex:1}
+.lunar-detail-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.lunar-detail-actions .panel-btn{min-height:44px;margin:0}
+.lunar-detail-body{padding:14px 16px;border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:12px;background:rgba(255,255,255,.025)}
+.lunar-detail-body p{padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.06)}
+.lunar-detail-body p:last-of-type{padding-bottom:0;border-bottom:0}
+.lunar-resources-toggle{min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 8px}
+.lunar-resource-link{min-height:44px;display:flex;align-items:center;box-sizing:border-box}
+@media (max-width:420px){.lunar-detail-wrapper{padding:12px}.lunar-detail-hero{align-items:flex-start;padding:12px}.lunar-detail-ring{width:44px;height:44px}.lunar-detail-meta{font-size:11px}.lunar-detail-body{padding:12px}.lunar-detail-actions .panel-btn{flex:1;justify-content:center}}
 
 /* ═════════════════════════════════════════════════════════════════════
    P0 additions: table-row hover, inspect btn, moonrise/set, cal btn
@@ -301,7 +322,7 @@
   background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.45);
   color:#fff;transform:translateY(-1px)
 }
-.lunar-hero-rise-set{margin-top:2px;font-size:11px;color:var(--accent,#06b6d4)}
+.lunar-hero-stats .lunar-hero-rise-set{margin-top:0;font-size:11px;color:var(--text-secondary,#cbd5e1);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.lunar-rise-icon,.lunar-set-icon{font-size:15px;line-height:1;filter:saturate(1.15)}.lunar-rise-icon{color:#fbbf24}.lunar-set-icon{color:#a78bfa}.lunar-hero-stats .lunar-hero-rise-set b{color:var(--text-primary,#f8fafc);font-size:10px;margin-right:3px}
 
 /* ═════════════════════════════════════════════════════════════════════
    60-day pagination nav

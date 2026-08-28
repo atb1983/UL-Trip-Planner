@@ -88,6 +88,15 @@ async function run() {
     assert.strictEqual(ctx.wikiCalls.length, 0, 'local asset coalescing never calls Wikipedia');
   }
 
+  // Coordinate-only sky events skip Wikipedia and use the image-search fallback.
+  {
+    const ctx = loadHelper({ unsplashUrl: 'https://img.example/sunrise.jpg' });
+    const image = await ctx.helper.resolveEventImage(null, 'sunrise landscape');
+    assert.strictEqual(image, 'https://img.example/sunrise.jpg', 'coordinate-only event uses image search');
+    assert.strictEqual(ctx.wikiCalls.length, 0, 'coordinate-only event never calls Wikipedia');
+    assert.strictEqual(ctx.unsplashCalls.length, 1, 'coordinate-only event calls Unsplash once');
+  }
+
   // Non-astronomy names still flow through the Wikipedia/Unsplash chain.
   {
     const ctx = loadHelper({ pendingWiki: true });

@@ -264,7 +264,11 @@ function globalAttachRailTabTooltips() {
     if (typeof globalShowFloatingTooltip !== 'function' ||
         typeof globalHideFloatingTooltip !== 'function') return;
 
-    const label = (tab.getAttribute('aria-label') || tab.getAttribute('data-tab') || '').trim();
+    const tabId = (tab.getAttribute('data-tab') || '').trim();
+    const fallbackLabel = (tab.getAttribute('aria-label') || tabId).trim();
+    const label = (typeof window._railT === 'function'
+      ? window._railT('sidebar.tab.' + tabId, fallbackLabel)
+      : fallbackLabel);
     if (!label) return;
     const subEl = tab.querySelector('.rail-tab-subtext');
     const sub = subEl && subEl.textContent ? subEl.textContent.trim() : '';

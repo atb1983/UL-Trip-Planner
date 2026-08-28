@@ -1,13 +1,26 @@
 .fav-v2-root{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}
+/* Neutralize the legacy `button{margin-top:25px}` leak (_forms.css) for every
+   button inside the panel at once, instead of chasing each button class. */
+.fav-v2-root button{margin-top:0}
 
 .fav-v2-full{padding:24px}
 .fav-v2-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:16px;flex-wrap:wrap}
 .fav-v2-header > *{margin-top:0;margin-bottom:0}
 .fav-v2-header button,.fav-v2-header input,.fav-v2-header label{margin:0}
-.fav-v2-hero{position:relative;background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#ec4899) 30%,transparent) 0%,color-mix(in srgb,#0ea5e9 18%,transparent) 50%,color-mix(in srgb,#a855f7 22%,transparent) 100%);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#ec4899) 42%,transparent);border-top:2px solid var(--panel-hero-tint,#ec4899);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}
-.fav-v2-hero-ico{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}
+.fav-v2-hero{position:relative;background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#ec4899) 30%,transparent) 0%,color-mix(in srgb,#0ea5e9 18%,transparent) 50%,color-mix(in srgb,#a855f7 22%,transparent) 100%);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#ec4899) 42%,transparent);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;flex-direction:column;align-items:stretch;gap:0;flex:1;min-width:260px}
+/* Favourites hero: keep the tint line removed (explicit user request) even
+   though the shared .panel-hero-tinted::before now paints a rounded one. */
+.fav-v2-hero.panel-hero-tinted::before{border-top-color:transparent}
+.fav-v2-hero-top{display:flex;align-items:center;gap:16px}
+.fav-v2-hero-top button{margin:0}
+.fav-v2-hero-ico{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}
+.fav-v2-hero-ico .sheet-title-icon-img{width:52px;height:52px}
 .fav-v2-hero-body{flex:1;min-width:0}
-.fav-v2-hero-title{font-family:'Sora',sans-serif;font-weight:800;font-size:16px;margin-bottom:6px;color:var(--text-primary,#f8fafc)}
+.fav-v2-hero-title{font-family:'Sora',sans-serif;font-weight:800;font-size:16px;margin-bottom:4px;color:var(--text-primary,#f8fafc)}
+/* Subtext under the title; the horizontal separator lives on the bar below. */
+.fav-v2-hero-sub{font-family:'Inter',sans-serif;font-size:11px;line-height:1.4;font-weight:600;color:var(--text-secondary,#94a3b8)}
+/* Stats + actions sit below a full-width separator, matching the Skyline hero. */
+.fav-v2-hero-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.10)}
 /* Stat pills (matches .cel-hero-stat / lunar / discovery hero pill styling) */
 .fav-v2-hero-stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .fav-v2-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);font-size:10.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);white-space:nowrap}
@@ -129,11 +142,15 @@
 .fav-v2-card .panel-card-badge--cat{left:42px}
 .fav-v2-card.has-cb .panel-card-badge--cat{left:46px}
 
-/* Show checkbox on card hover, keyboard focus, or when checked */
+/* Show checkbox on card hover, keyboard focus, or when checked.
+   Touch devices have no hover state, so always reveal the checkbox there. */
 .fav-v2-card .fav-v2-card-chk{opacity:0;pointer-events:none}
 .fav-v2-card:hover .fav-v2-card-chk,
 .fav-v2-card:focus-within .fav-v2-card-chk{opacity:1;pointer-events:auto}
 .fav-v2-card .fav-v2-card-chk.checked{opacity:1;pointer-events:auto}
+@media (hover: none){
+  .fav-v2-card .fav-v2-card-chk{opacity:1;pointer-events:auto}
+}
 
 /* Selected card border when checkbox is checked */
 .fav-v2-card:has(.fav-v2-card-chk.checked){border-color:var(--accent,#06b6d4);box-shadow:0 0 0 1px rgba(6,182,212,0.30),0 16px 40px rgba(6,182,212,0.18)}
@@ -232,7 +249,7 @@
 .fav-detail-menu[hidden]{display:none !important}
 @keyframes favMenuPop{from{opacity:0;transform:translateY(6px) scale(0.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 .fav-menu-group-label{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--text-tertiary,#64748b);padding:6px 8px 2px}
-.fav-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;font-size:12px;font-weight:600;color:var(--text-primary,#f8fafc);background:transparent;border:none;border-radius:6px;text-align:left;cursor:pointer;font-family:inherit;transition:background .12s ease,color .12s ease}
+.fav-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;margin:0 !important;line-height:1.2;font-size:12px;font-weight:600;color:var(--text-primary,#f8fafc);background:transparent;border:none;border-radius:6px;text-align:left;cursor:pointer;font-family:inherit;transition:background .12s ease,color .12s ease}
 .fav-menu-item:hover{background:rgba(255,255,255,0.08);color:#fff}
 .fav-menu-item span{font-size:14px;flex-shrink:0}
 .fav-menu-item--danger{color:#f87171}
@@ -354,7 +371,8 @@
 /* ── Header actions row (Add · Map · ⋯) ────────────────────────── */
 .fav-v2-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto;flex-wrap:nowrap}
 .fav-v2-hero > .fav-v2-header-actions{margin-left:auto;}
-.fav-v2-hero > .fav-v2-header-actions .fav-v2-overflow-popover{top:calc(100% + 6px);right:0;}
+.fav-v2-hero-top .fav-v2-overflow-wrap .fav-v2-overflow-popover{top:calc(100% + 6px);right:0;}
+.fav-v2-hero-top .fav-v2-overflow-wrap{margin-left:8px;flex-shrink:0}
 .fav-v2-header-actions > *{margin-top:0;margin-bottom:0}
 .fav-v2-header-actions button,.fav-v2-header-actions input,.fav-v2-header-actions label{margin:0}
 .fav-v2-header-actions .panel-btn{height:38px;font-size:12px;padding:0 14px;flex:0 0 auto;width:auto}
@@ -391,7 +409,7 @@
 .fav-v2-group-header:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .fav-v2-group-header.collapsed{background:rgba(255,255,255,0.02);border-color:rgba(255,255,255,0.06);color:var(--text-secondary,#94a3b8)}
 .fav-v2-group-header.collapsed:hover{background:rgba(255,255,255,0.04)}
-.fav-v2-group-toggle{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:4px;border:none;background:transparent;color:var(--text-tertiary,#64748b);font-size:9px;cursor:pointer;transition:transform .18s ease,color .15s ease;flex-shrink:0;padding:0;line-height:1;font-family:inherit}
+.fav-v2-group-toggle{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin:0;border-radius:4px;border:none;background:transparent;color:var(--text-tertiary,#64748b);font-size:9px;cursor:pointer;transition:transform .18s ease,color .15s ease;flex-shrink:0;padding:0;line-height:1;font-family:inherit;vertical-align:middle}
 .fav-v2-group-header.collapsed .fav-v2-group-toggle,
 .fav-v2-table-group-row.collapsed .fav-v2-group-toggle{transform:rotate(-90deg);color:var(--text-tertiary,#64748b)}
 /* Table group row collapsible states */
@@ -480,4 +498,17 @@
   .fav-v2-hero{animation:none}
   .fav-v2-card .panel-card-hero{transform:none}
   .fav-v2-cat-chip:hover:not(.active){transform:none}
+}
+
+/* Refresh loading indicator — a thin top progress bar shown while the panel
+   re-renders on refresh() (a11y: slot also gets aria-busy). */
+.fav-v2-refreshing{position:relative}
+.fav-v2-refreshing::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;z-index:50;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--accent,#06b6d4),transparent);
+  background-size:50% 100%;animation:fav-refresh-slide .9s linear infinite;
+}
+@keyframes fav-refresh-slide{0%{background-position:-50% 0}100%{background-position:150% 0}}
+@media (prefers-reduced-motion: reduce){
+  .fav-v2-refreshing::after{animation:none}
 }

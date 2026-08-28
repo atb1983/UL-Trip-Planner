@@ -285,7 +285,7 @@
     border-left: 3px solid transparent !important;
     background: transparent !important;
     color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
-    font-size: 20px !important;
+    font-size: 22px !important;
     line-height: 1 !important;
     cursor: pointer !important;
     transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease !important;
@@ -329,6 +329,15 @@
       height: 44px !important;
       padding: 0 4px !important;
     }
+  }
+
+  /* Icon-only mode: enlarge only the SVG artwork. The button, icon wrapper,
+     and 44px touch target remain unchanged. */
+  #shell:not(.sidebar-labels)  #shell-rail .rail-tab-ico-img {
+    width: 30px !important;
+    height: 30px !important;
+    max-width: 30px !important;
+    max-height: 30px !important;
   }
 
   /* Hover state — cursor over a tab lights it (hover-capable only). */
@@ -459,10 +468,13 @@
     box-shadow: inset 0 1px rgba(255, 255, 255, .08);
     transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
   }
-  /* Dashboard "full robot" SVG mark inside the 28px compact icon tile. */
+  /* Dashboard "full robot" SVG mark inside the 28px compact icon tile.
+     Bumped 24→26 so the glyph fills the tile more (it reads larger in
+     icon-only mode) without changing the 28px tile, the rail width, or
+     the tab's touch target. */
   #shell-rail .rail-icon-wrap img.rail-tab-ico-img {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     object-fit: contain;
     display: block;
   }
@@ -735,6 +747,9 @@
      technology through the heading's aria-label. */
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label {
     display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
     position: relative;
     width: 100%;
     height: 1px;
@@ -1153,6 +1168,7 @@
     max-height: 1px !important;
     margin: 0 12px !important;
     flex: 0 0 1px !important;
+    box-sizing: border-box !important;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-separator + li {
     margin-top: 0 !important;
@@ -1160,6 +1176,7 @@
   /* Section headings sit directly against the first destination. There is
      no list gap or following-row margin to create a phantom button-sized
      space after a category separator. */
+  /* Deterministic rail geometry — every rendered row owns its track. */
   #shell-rail .rail-tablist-scroll > .rail-section-label {
     margin-bottom: 0;
   }
