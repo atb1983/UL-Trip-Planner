@@ -36,34 +36,32 @@
     return (typeof SkyDataService !== 'undefined' && SkyDataService) || null;
   }
 
-  function _phaseToEmoji(phaseName) {
-    var svc = _skySvc();
-    return (svc && typeof svc.phaseToEmoji === 'function')
-      ? svc.phaseToEmoji(phaseName) : '\ud83c\udf19';
-  }
-
-  function _parseTimeToHours(s) {
-    var svc = _skySvc();
-    return (svc && typeof svc.parseTimeToHours === 'function')
-      ? svc.parseTimeToHours(s) : NaN;
-  }
-
-  function _formatTimeFromHours(decimalHr) {
-    var svc = _skySvc();
-    return (svc && typeof svc.formatTimeFromHours === 'function')
-      ? svc.formatTimeFromHours(decimalHr) : '—';
-  }
+  // ── Pure render/math helpers (extracted — docs/skyline-panel-ux-audit.md
+  // C1, first slice) ──
+  // SkyDataService delegates + the chart / phase-bar / week-strip renderers
+  // now live in src/panels/SkytimePanelRender.mjs (GAS-included before this
+  // file; preloaded by the test harness). They are aliased onto local names
+  // here so every call site — and the panel-content tests that pin those
+  // call strings — stays byte-identical. When the render module is absent
+  // (partial shell) the panel's other guards fall back gracefully.
+  var _render = (typeof window !== 'undefined' && window.__SkytimeRender) || {};
+  function _rfn(name) { return (typeof _render[name] === 'function') ? _render[name] : null; }
+  var _phaseToEmoji = _rfn('_phaseToEmoji');
+  var _parseTimeToHours = _rfn('_parseTimeToHours');
+  var _formatTimeFromHours = _rfn('_formatTimeFromHours');
+  var _nowPctOfDay = _rfn('_nowPctOfDay');
+  var _elevationAt = _rfn('_elevationAt');
+  var _buildDayLabel = _rfn('_buildDayLabel');
+  var _buildSunArc = _rfn('_buildSunArc');
+  var _buildMoonArc = _rfn('_buildMoonArc');
+  var _buildElevationChart = _rfn('_buildElevationChart');
+  var _buildPhaseBar = _rfn('_buildPhaseBar');
+  var _buildWeekStrip = _rfn('_buildWeekStrip');
 
   function _readHomeLocation() {
     var svc = _skySvc();
     return (svc && typeof svc.readHomeLocation === 'function')
       ? svc.readHomeLocation() : { name: '', lat: null, lon: null };
-  }
-
-  /** Current time of day as a percentage across 24h (for the NOW marker). */
-  function _nowPctOfDay() {
-    var d = new Date();
-    return ((d.getHours() + d.getMinutes() / 60) / 24) * 100;
   }
 
   function _readSkyData() {
@@ -86,12 +84,6 @@
     };
   }
 
-  function _elevationAt(hour, riseH, setH, peakElev) {
-    if (hour < riseH || hour > setH) return -6;
-    var t = (hour - riseH) / (setH - riseH);
-    return Math.round(Math.sin(t * Math.PI) * (peakElev || 64));
-  }
-
   function _computeDayData(dayOffset) {
     var base = _readSkyData();
     // Approximate moon phase/illumination for the offset day
@@ -105,8 +97,13 @@
       if (base.moonrise === '—' || dayOffset !== 0) base.moonrise = rs.moonrise;
       if (base.moonset === '—' || dayOffset !== 0) base.moonset = rs.moonset;
     }
-    // Recompute stargazing quality with the offset moon data
-    var nowH = new Date().getHours() + new Date().getMinutes() / 60;
+    // Recompute stargazing quality with the offset moon data. The "target
+    // hour" must come from the offset day itself (advance now by dayOffset
+    // days and reuse its wall-clock time), NOT today's current hour —
+    // otherwise "Tomorrow" scores night/day against the wrong clock (M4).
+    var targetNow = new Date();
+    targetNow.setDate(targetNow.getDate() + (dayOffset || 0));
+    var nowH = targetNow.getHours() + targetNow.getMinutes() / 60;
     var sunriseH = _parseTimeToHours(base.sunrise);
     var sunsetH = _parseTimeToHours(base.sunset);
     var isNight = true;
@@ -125,21 +122,6 @@
       : base.stargazingLabel === 'Good' ? 'var(--accent, #06b6d4)'
       : base.stargazingLabel === 'Fair' ? 'var(--warning, #f59e0b)' : 'var(--critical, #ef4444)';
     return base;
-  }
-
-  function _buildDayLabel(offset, short) {
-    var d = new Date();
-    d.setDate(d.getDate() + offset);
-    var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    if (short) {
-      if (offset === 0) return S.t('panel.sky.today', 'Today');
-      if (offset === 1) return S.t('panel.sky.tomorrow', 'Tomorrow');
-      return days[d.getDay()] + ' ' + d.getDate();
-    }
-    if (offset === 0) return S.t('panel.sky.today', 'Today') + ' · ' + months[d.getMonth()] + ' ' + d.getDate();
-    if (offset === 1) return S.t('panel.sky.tomorrow', 'Tomorrow') + ' · ' + months[d.getMonth()] + ' ' + d.getDate();
-    return days[d.getDay()] + ' · ' + months[d.getMonth()] + ' ' + d.getDate();
   }
 
   function _buildDayNav(activeOffset) {
@@ -161,165 +143,6 @@
   function _buildSkyStyle() {
     return '';
   }
-
-  function _buildSunArc(sky, height, dayOffset) {
-    var riseH = _parseTimeToHours(sky.sunrise) || 7.23;
-    var setH = _parseTimeToHours(sky.sunset) || 21.53;
-    var now = new Date();
-    now.setDate(now.getDate() + (dayOffset || 0));
-    var nowH = now.getHours() + now.getMinutes() / 60;
-    var frac = (nowH - riseH) / (setH - riseH);
-    if (frac < 0) frac = 0;
-    if (frac > 1) frac = 1;
-
-    var t = frac;
-    var x = (1 - t) * (1 - t) * 2 + 2 * (1 - t) * t * 50 + t * t * 98;
-    var y = (1 - t) * (1 - t) * 38 + 2 * (1 - t) * t * (-8) + t * t * 38;
-    var isDay = nowH >= riseH && nowH <= setH;
-    var sunColor = isDay ? 'var(--sky-sunrise, #fde68a)' : 'var(--text-tertiary, #64748b)';
-    var glowColor = isDay ? 'rgba(251,191,36,0.9)' : 'rgba(100,116,139,0.3)';
-
-    return '<div class="sky-track" style="position:relative;height:' + (height || 50) + 'px;margin:6px 0 2px;">'
-      + '<svg class="sky-arc" viewBox="0 0 100 40" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;">'
-      + '<defs><linearGradient id="skyArcGrad' + (dayOffset || 0) + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--sky-noon, #fbbf24)"/><stop offset="50%" stop-color="var(--sky-day, #38bdf8)"/><stop offset="100%" stop-color="var(--warning, #f59e0b)"/></linearGradient></defs>'
-      + '<path d="M2,38 Q50,-8 98,38" fill="none" stroke="url(#skyArcGrad' + (dayOffset || 0) + ')" stroke-width="1.5"/></svg>'
-      + '<div class="horizon" style="position:absolute;left:0;right:0;bottom:5%;height:1px;background:rgba(255,255,255,0.12);"></div>'
-      + '<div class="sky-sun" style="position:absolute;left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;'
-      + 'background:' + sunColor + ';box-shadow:0 0 10px ' + glowColor + ';border:2px solid #fff;animation:skyPulse 3s ease-in-out infinite;"></div>'
-      + '</div>';
-  }
-
-  function _buildMoonArc(sky, height, dayOffset) {
-    var moonriseH = _parseTimeToHours(sky.moonrise) || 20.37;
-    var moonsetH = _parseTimeToHours(sky.moonset) || 8.75;
-    var now = new Date();
-    now.setDate(now.getDate() + (dayOffset || 0));
-    var nowH = now.getHours() + now.getMinutes() / 60;
-    var lunarAge = ((dayOffset || 0) + 3) % 29.53;
-    var lunarPeak = 50 + 30 * Math.sin(2 * Math.PI * lunarAge / 29.53);
-    var lunarRise = moonriseH;
-    var lunarSet = moonsetH;
-    if (lunarSet < lunarRise) lunarSet += 24;
-    var frac = (nowH - lunarRise) / (lunarSet - lunarRise);
-    if (frac < 0) frac = 0;
-    if (frac > 1) frac = 1;
-    var t = frac;
-    var x = (1 - t) * (1 - t) * 2 + 2 * (1 - t) * t * 50 + t * t * 98;
-    var y = (1 - t) * (1 - t) * 38 + 2 * (1 - t) * t * (-8) + t * t * 38;
-    var topPct = y;
-    var isUp = nowH >= lunarRise && nowH <= lunarSet;
-    var moonColor = isUp ? 'var(--sky-moonUp, #e2e8f0)' : 'var(--text-tertiary, #64748b)';
-    var glowColor = isUp ? 'rgba(167,139,250,0.5)' : 'rgba(100,116,139,0.2)';
-    var glyph = sky.moonPhase ? _phaseToEmoji(sky.moonPhase) : '🌙';
-
-    return '<div class="sky-track" style="position:relative;height:' + (height || 50) + 'px;margin:4px 0 2px;">'
-      + '<svg class="sky-arc" viewBox="0 0 100 40" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.5;">'
-      + '<path d="M' + x.toFixed(1) + ',' + Math.max(2, topPct).toFixed(1) + ' Q50,-6 98,38" fill="none" stroke="rgba(167,139,250,0.3)" stroke-width="1" stroke-dasharray="3,3"/></svg>'
-      + '<div class="sky-moon" style="position:absolute;left:' + x.toFixed(1) + '%;top:' + Math.max(2, topPct).toFixed(1) + '%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;'
-      + 'background:' + moonColor + ';box-shadow:0 0 8px ' + glowColor + ';border:1px solid rgba(167,139,250,0.4);animation:moonPulse 4s ease-in-out infinite;font-size:7px;display:flex;align-items:center;justify-content:center;line-height:1;">' + glyph + '</div>'
-      + '</div>';
-  }
-
-  function _buildElevationChart(sky, dayOffset) {
-    var riseH = _parseTimeToHours(sky.sunrise) || 7.23;
-    var setH = _parseTimeToHours(sky.sunset) || 21.53;
-    var lunarRiseH = _parseTimeToHours(sky.moonrise) || 20.37;
-    var lunarSetH = _parseTimeToHours(sky.moonset) || 8.75;
-    if (lunarSetH < lunarRiseH) lunarSetH += 24;
-    var lunarAge = ((dayOffset || 0) + 3) % 29.53;
-    var lunarPeakElev = Math.round(50 + 30 * Math.sin(2 * Math.PI * lunarAge / 29.53));
-
-    var sunPoints = [];
-    var moonPoints = [];
-    for (var h = 0; h <= 24; h += 0.5) {
-      var sunElev = _elevationAt(h, riseH, setH, 64);
-      var sx = (h / 24) * 360;
-      var sy = 100 - (sunElev / 90) * 80;
-      sunPoints.push({ x: sx, y: sy });
-
-      var moonElev = _elevationAt(h, lunarRiseH, lunarSetH, lunarPeakElev);
-      var mx = (h / 24) * 360;
-      var my = 100 - (moonElev / 90) * 80;
-      moonPoints.push({ x: mx, y: my });
-    }
-
-    var sunPath = 'M ' + sunPoints[0].x + ',' + sunPoints[0].y;
-    for (var i = 1; i < sunPoints.length; i++) sunPath += ' L ' + sunPoints[i].x + ',' + sunPoints[i].y;
-    var sunArea = sunPath + ' L 360,155 L 0,155 Z';
-
-    var moonPath = 'M ' + moonPoints[0].x + ',' + moonPoints[0].y;
-    for (var j = 1; j < moonPoints.length; j++) moonPath += ' L ' + moonPoints[j].x + ',' + moonPoints[j].y;
-
-    var svg = '<svg viewBox="0 0 360 155" style="width:100%;height:auto;display:block;" data-day-offset="' + (dayOffset || 0) + '">'
-      + '<defs>'
-      + '<linearGradient id="skyElevGrad' + (dayOffset || 0) + '" x1="0" y1="0" x2="0" y2="1">'
-      + '<stop offset="0%" stop-color="var(--warning, #f59e0b)" stop-opacity="0.25"/>'
-      + '<stop offset="40%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.08"/>'
-      + '<stop offset="100%" stop-color="var(--sky-night, #1e293b)" stop-opacity="0.0"/>'
-      + '</linearGradient>'
-      + '</defs>'
-      + '<line x1="0" y1="80" x2="360" y2="80" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4,4" />'
-      // Sun group — hidden in Night mode via data-sky-type filter
-      + '<g data-sky-type="sun">'
-      + '<path d="' + sunArea + '" fill="url(#skyElevGrad' + (dayOffset || 0) + ')" />'
-      + '<path d="' + sunPath + '" fill="none" stroke="var(--warning, #f59e0b)" stroke-width="2.5" />'
-      + '<circle cx="' + (12 / 24 * 360) + '" cy="' + (100 - (_elevationAt(12, riseH, setH, 64) / 90) * 80) + '" r="4.5" fill="var(--sky-sunrise, #fde68a)" stroke="var(--warning, #f59e0b)" stroke-width="1.5" />'
-      + '<text x="' + (riseH / 24 * 360) + '" y="134" fill="var(--sky-noon, #fbbf24)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + _esc(sky.sunrise) + '</text>'
-      + '<text x="' + (12 / 24 * 360) + '" y="134" fill="var(--sky-day, #38bdf8)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + S.t('panel.sky.noon', 'Noon') + '</text>'
-      + '<text x="' + (setH / 24 * 360) + '" y="134" fill="var(--warning, #f59e0b)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + _esc(sky.sunset) + '</text>'
-      + '</g>'
-      // Moon group — hidden in Day mode via data-sky-type filter
-      + '<g data-sky-type="moon">'
-      + '<path d="' + moonPath + '" fill="none" stroke="var(--accent-purple, #a78bfa)" stroke-width="1.5" stroke-dasharray="4,3" />'
-      + '<circle cx="' + (lunarRiseH / 24 * 360) + '" cy="' + (100 - (_elevationAt(lunarRiseH, lunarRiseH, lunarSetH, lunarPeakElev) / 90) * 80) + '" r="3" fill="var(--sky-moonUp, #e2e8f0)" stroke="var(--accent-purple, #a78bfa)" stroke-width="1" />'
-      + '<text x="' + (lunarRiseH / 24 * 360) + '" y="148" fill="var(--accent-purple, #a78bfa)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + S.t('panel.sky.moonrise', 'Moonrise') + '</text>'
-      + '</g>'
-      + '</svg>';
-    return svg;
-  }
-
-  function _buildPhaseBar(sky, nowPct) {
-    var riseH = _parseTimeToHours(sky.sunrise) || 7.23;
-    var setH = _parseTimeToHours(sky.sunset) || 21.53;
-    var moonriseH = _parseTimeToHours(sky.moonrise) || 20.37;
-    var moonsetH = _parseTimeToHours(sky.moonset) || 8.75;
-    if (moonsetH < moonriseH) moonsetH += 24;
-    var tw = 0.75;
-    var pct = function (h) { return (h / 24) * 100; };
-    var nightBefore = pct(riseH - tw);
-    var twAM = pct(tw);
-    var goldenAM = pct(tw);
-    var day = pct((setH - tw) - (riseH + tw));
-    var goldenPM = pct(tw);
-    var twPM = pct(tw);
-    var nightAfter = 100 - (nightBefore + twAM + goldenAM + day + goldenPM + twPM);
-    if (nightAfter < 0) nightAfter = 0;
-    var moonStart = pct(moonriseH);
-    var moonEnd = pct(moonsetH);
-    if (moonStart < 0) moonStart = 0;
-    if (moonEnd > 100) moonEnd = 100;
-    var moonPct = moonEnd - moonStart;
-    if (moonPct < 0) moonPct = 0;
-    var seg = function (w, c) { return '<span style="height:100%;width:' + w.toFixed(1) + '%;background:' + c + ';"></span>'; };
-    // A glowing hairline marks "right now" on today's bar so the day's
-    // progress (daylight remaining, moon already up, etc.) is readable at
-    // a glance. Only rendered by callers showing today (dayOffset 0).
-    var nowMarker = (typeof nowPct === 'number' && !isNaN(nowPct))
-      ? '<span class="sky-now-marker" data-sky-now title="' + S.t('panel.sky.now', 'Now') + '" style="left:' + Math.max(0, Math.min(100, nowPct)).toFixed(1) + '%;"></span>'
-      : '';
-    return '<div class="sky-phase-bar" title="' + S.t('panel.sky.periodTitle', 'Night · twilight · golden · day · moonlit') + '">'
-      + seg(nightBefore, 'var(--sky-night, #1e293b)')
-      + seg(twAM, 'var(--sky-twilight, #6366f1)')
-      + seg(goldenAM, 'var(--warning, #f59e0b)')
-      + seg(day, 'var(--sky-day, #38bdf8)')
-      + seg(goldenPM, 'var(--warning, #f59e0b)')
-      + seg(twPM, 'var(--sky-twilight, #6366f1)')
-      + seg(nightAfter, 'var(--sky-night, #1e293b)')
-      + '<span data-sky-type="moon" style="position:absolute;left:' + moonStart.toFixed(1) + '%;top:0;bottom:0;width:' + moonPct.toFixed(1) + '%;background:rgba(167,139,250,0.35);"></span>'
-      + nowMarker
-      + '</div>';
-  }
-
 
     function _buildHourlyCards(dayOffset) {
     var sky = _computeDayData(dayOffset || 0);
@@ -464,6 +287,8 @@
   // ── Shared tooltip element (created once, positioned over card on hover) ──
   var _hourlyTooltipEl = null;
   var _tooltipDocHandler = null;
+  var _tooltipOwnerCard = null; // card the tooltip currently describes (for aria-describedby)
+
 
   function _showHourlyTooltip(cardEl) {
     if (!cardEl) return;
@@ -489,6 +314,15 @@
     _hideHourlyTooltip();
     var el = document.createElement('div');
     el.className = 'sky-hr-tooltip';
+    // M2: give the tooltip an ARIA role + id, and point the owning card
+    // at it via aria-describedby so screen readers announce it instead of
+    // relying on hover-only discovery.
+    el.setAttribute('role', 'tooltip');
+    el.id = 'sky-hr-tooltip-' + hour;
+    if (cardEl && cardEl.setAttribute) {
+      cardEl.setAttribute('aria-describedby', el.id);
+      _tooltipOwnerCard = cardEl;
+    }
     el.innerHTML = '<div class="sky-ht-header">'
       + '<span class="sky-ht-icon">' + periodIcon + '</span>'
       + '<span class="sky-ht-time">' + timeStr + '</span>'
@@ -524,6 +358,11 @@
       _hourlyTooltipEl.remove();
       _hourlyTooltipEl = null;
     }
+    // Clear the card's aria-describedby now that the tooltip has left.
+    if (_tooltipOwnerCard && _tooltipOwnerCard.removeAttribute) {
+      _tooltipOwnerCard.removeAttribute('aria-describedby');
+    }
+    _tooltipOwnerCard = null;
     // Clean up orphaned doc listener
     if (_tooltipDocHandler) {
       document.removeEventListener('click', _tooltipDocHandler);
@@ -589,8 +428,8 @@
       // panel → details pattern (🧭 Plan Trip + 📅 Calendar). The exact
       // hour travels on data-event-date, so the label stays consistent.
       + '<div class="sky-detail-actions">'
-      + '<button type="button" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan" onclick="_planSkyTrip(this)">' + S.t('panel.sky.planTrip', '🧭 Plan Trip') + '</button>'
-      + '<button type="button" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta" onclick="_openSkyGoogleCalendar(this)">' + S.t('panel.sky.addCalendar', '📅 Calendar') + '</button>'
+      + '<button type="button" data-action="plan-trip" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan">' + S.t('panel.sky.planTrip', '🧭 Plan Trip') + '</button>'
+      + '<button type="button" data-action="add-calendar" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta">' + S.t('panel.sky.addCalendar', '📅 Calendar') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -747,7 +586,7 @@
       + '</div>'
       // ── Resource links (collapsible) ──
       + '<div class="sky-detail-resources">'
-      + '<button class="sky-detail-resources-toggle" onclick="var n=this.nextElementSibling;n.hidden=!n.hidden;this.setAttribute(\'aria-expanded\',!n.hidden)" type="button" aria-expanded="false">' + S.t('panel.sky.learnMore', '📚 Learn more about') + ' ' + _esc(evtTitle || 'this event') + '</button>'
+      + '<button class="sky-detail-resources-toggle" data-action="toggle-resources" type="button" aria-expanded="false">' + S.t('panel.sky.learnMore', '📚 Learn more about') + ' ' + _esc(evtTitle || 'this event') + '</button>'
       + '<div class="sky-detail-resources-list" hidden>';
     for (var ri = 0; ri < resourceLinks.length; ri++) {
       detailHtml += '<a href="' + resourceLinks[ri].url + '" target="_blank" rel="noopener" class="sky-detail-resource-link">' + resourceLinks[ri].icon + ' ' + resourceLinks[ri].label + '</a>';
@@ -755,8 +594,8 @@
     detailHtml += '</div></div>'
       // ── Action buttons ──
       + '<div class="sky-detail-actions">'
-      + '<button type="button" data-event-name="' + _esc(evtTitle || 'Sky Event') + '" data-event-date="' + eventIso + '" onclick="_planSkyTrip(this)" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan">' + S.t('panel.sky.planTrip', '🧭 Plan Trip') + '</button>'
-      + '<button type="button" data-event-name="' + _esc(evtTitle || 'Sky Event') + '" data-event-date="' + eventIso + '" onclick="_openSkyGoogleCalendar(this)" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta">' + S.t('panel.sky.addCalendar', '📅 Calendar') + '</button>'
+      + '<button type="button" data-action="plan-trip" data-event-name="' + _esc(evtTitle || 'Sky Event') + '" data-event-date="' + eventIso + '" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan">' + S.t('panel.sky.planTrip', '🧭 Plan Trip') + '</button>'
+      + '<button type="button" data-action="add-calendar" data-event-name="' + _esc(evtTitle || 'Sky Event') + '" data-event-date="' + eventIso + '" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta">' + S.t('panel.sky.addCalendar', '📅 Calendar') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -903,6 +742,11 @@
       + '</div>'
       // Phase bar
       + _buildPhaseBar(sky)
+      // 7-day moon trend strip (moon-only — hidden by the SHOW-Day filter
+      // via data-sky-type, so the trend never contradicts the current view)
+      + '<div class="sky-week-title" data-sky-type="moon">'
+      + '<span aria-hidden="true">🌙</span> ' + S.t('panel.sky.weekTrendTitle', '7-Day Moon Trend') + '</div>'
+      + '<div class="sky-week-wrap" data-sky-type="moon">' + _buildWeekStrip() + '</div>'
       // Event cards - compact 2-col grid
       + '<div class="sky-event-grid">';
     var rows = [
@@ -956,6 +800,38 @@
   var _currentDayOffset = 0;
   var _currentView = 'full';
   var _setlocStop = null;  // stop() from the canonical location-picker opener
+  var _skyDetailDocHandler = null; // document-level delegated detail-action listener
+
+  // Delegated handler for the detail subpanel action buttons. The subpanels
+  // are rendered through globalRightInspector.openSubPanel into DOM outside
+  // this panel's slot, so inline onclick (C2) cannot be used — instead the
+  // buttons carry data-action and a single document-level listener resolves
+  // them. Kept alive while the panel is mounted so any open subpanel's
+  // buttons stay live, and torn down on unmount (no orphaned listener).
+  function _skyDetailAction(e) {
+    var btn = e && e.target && e.target.closest ? e.target.closest('.sky-detail-plan, .sky-detail-cta, .sky-detail-resources-toggle') : null;
+    if (!btn) return;
+    var action = btn.getAttribute('data-action');
+    if (action === 'plan-trip') {
+      if (typeof window !== 'undefined' && typeof window._planSkyTrip === 'function') {
+        e.stopPropagation();
+        window._planSkyTrip(btn);
+      }
+    } else if (action === 'add-calendar') {
+      if (typeof window !== 'undefined' && typeof window._openSkyGoogleCalendar === 'function') {
+        e.stopPropagation();
+        window._openSkyGoogleCalendar(btn);
+      }
+    } else if (action === 'toggle-resources') {
+      e.stopPropagation();
+      var list = btn.nextElementSibling;
+      if (list) {
+        var nowHidden = list.hasAttribute('hidden');
+        list.toggleAttribute('hidden');
+        btn.setAttribute('aria-expanded', String(!nowHidden));
+      }
+    }
+  }
 
   function _applyDisplayFilter(slotEl, display) {
     if (!slotEl || !display) return;
@@ -1249,11 +1125,28 @@
         if (tip) tip.style.opacity = '0';
       });
     }
+
+    // Detail subpanel action buttons (data-action) — delegated document-level
+    // listener; removed on unmount so subpanels never leave orphaned globals.
+    if (!_skyDetailDocHandler) {
+      _skyDetailDocHandler = _skyDetailAction;
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('click', _skyDetailDocHandler);
+      }
+    }
   }
 
   var SkytimePanel = {
     mount: mount,
-    unmount: function () { _locationUnsub(); if (_setlocStop) { _setlocStop(); _setlocStop = null; } _hideHourlyTooltip(); },
+    unmount: function () {
+      _locationUnsub();
+      if (_setlocStop) { _setlocStop(); _setlocStop = null; }
+      _hideHourlyTooltip();
+      if (_skyDetailDocHandler && typeof document !== 'undefined') {
+        document.removeEventListener('click', _skyDetailDocHandler);
+        _skyDetailDocHandler = null;
+      }
+    },
     refresh: mount,
     getContent: function (props) { return _buildHtml(props); }
   };

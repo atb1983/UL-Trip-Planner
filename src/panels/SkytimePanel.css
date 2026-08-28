@@ -317,7 +317,7 @@
 .sky-table tbody tr:last-child td{border-bottom:none}
 .sky-hr-day{background:linear-gradient(180deg,rgba(56,189,248,0.25),rgba(251,191,36,0.15))}
 .sky-hr-twilight{background:linear-gradient(180deg,rgba(99,102,241,0.35),rgba(129,140,248,0.2))}
-.sky-hr-night{background:linear-gradient(180deg,rgba(15,23,42,0.95),rgba(30,41,59,0.8)); /* pre-color-mix fallback */
+.sky-hr-night{background:linear-gradient(180deg,rgba(15,23,42,0.95),rgba(30,41,59,0.8)); /* pre-color-mix fallback */}
 .sky-hr-night{background:linear-gradient(180deg,color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent),color-mix(in srgb, var(--bg, #0b0f19) 80%, transparent))}
 /* ── "NOW" indicator — current hour card ── */
 .sky-hr-now{
@@ -372,7 +372,7 @@
 .sky-tbl-row{cursor:pointer;transition:all 0.15s}
 .sky-tbl-row:hover td{background:rgba(255,255,255,0.05)}
 .sky-tbl-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
-.sky-tbl-row-night td{background:rgba(15,23,42,0.3); /* pre-color-mix fallback */
+.sky-tbl-row-night td{background:rgba(15,23,42,0.3); /* pre-color-mix fallback */}
 .sky-tbl-row-night td{background:color-mix(in srgb, var(--bg, #0b0f19) 30%, transparent)}
 .sky-tbl-row-twilight td{background:rgba(99,102,241,0.06)}
 /* ── NOW indicator for table view ── */
@@ -455,3 +455,21 @@
   --sky-moonUp: #e2e8f0;
   --sky-firstLight: #818cf8;
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   7-DAY MOON TREND STRIP (audit P1)
+   ═══════════════════════════════════════════════════════════════════ */
+.sky-week-title{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin:18px 0 8px}
+.sky-week-wrap{overflow-x:auto;margin-bottom:4px}
+.sky-week-strip{display:flex;gap:6px;min-width:max-content;padding:2px}
+.sky-ws-day{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:46px;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);text-align:center;transition:transform .18s ease,border-color .18s ease}
+.sky-ws-day:hover{transform:translateY(-1px);border-color:rgba(167,139,250,0.35)}
+.sky-ws-day-today{outline:1px solid var(--accent,#06b6d4);outline-offset:-1px;background:rgba(6,182,212,0.08)}
+.sky-ws-dark{border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.06)}
+.sky-ws-day-label{font-size:8.5px;font-weight:800;color:var(--text-secondary,#94a3b8);white-space:nowrap}
+.sky-ws-glyph{font-size:20px;line-height:1}
+.sky-ws-illum{font-family:'Sora',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc)}
+.sky-ws-bar{display:flex;align-items:flex-end;height:26px;width:8px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden}
+.sky-ws-bar span{display:block;width:100%;border-radius:99px}
+.sky-ws-dark-tag{position:absolute;top:3px;right:3px;font-size:9px}
+@media (prefers-reduced-motion:reduce){.sky-ws-day{transition:none}}
