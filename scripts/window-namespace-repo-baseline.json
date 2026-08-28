@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-28T18:41:23.891Z",
+  "updated": "2026-08-28T18:49:39.512Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -34,6 +34,9 @@
     "js/focus-trap.mjs": [
       "FocusTrap",
       "__activeFocusTraps"
+    ],
+    "js/gps-trail.mjs": [
+      "GpsTrail"
     ],
     "js/kml.mjs": [
       "KmlParser"

@@ -501,6 +501,67 @@ function run() {
       }
     }
 
+    // ── PR-TF.2 slices 2–3: GPS breadcrumb trail rendering ──
+    {
+      function trailHarness() {
+        const layers = [];
+        const group = {
+          _items: [],
+          addLayer(l) { this._items.push(l); },
+          clearLayers() { this._items = []; },
+          addTo(m) { m.addLayer(this); return this; },
+        };
+        const map = {
+          _layers: [],
+          addLayer(l) { this._layers.push(l); },
+          removeLayer(l) { this._layers = this._layers.filter((x) => x !== l); },
+          hasLayer(l) { return this._layers.indexOf(l) !== -1; },
+        };
+        const polyline = (pts, opts) => ({ _kind: 'polyline', _pts: pts, _opts: opts || {} });
+        const circleMarker = (ll, opts) => ({ _kind: 'circle', _ll: ll, _opts: opts || {} });
+        const win = {
+          console: { log() {}, warn() {}, error() {} },
+          L: {
+            layerGroup: () => group,
+            polyline,
+            circleMarker,
+          },
+        };
+        const sb = { window: win, document: { body: { contains: () => true } }, console, setTimeout, clearTimeout };
+        vm.createContext(sb);
+        vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+        win.mapLeaflet.mapInstance = map;
+        return { mapLeaflet: win.mapLeaflet, map, group };
+      }
+
+      const h = trailHarness();
+      const ok = h.mapLeaflet.renderGpsTrail({
+        trail: [[40, 0], [40.001, 0.001], [40.002, 0.002]],
+        snapped: [[40, 0], [40.001, 0.001]],
+        offTrail: [{ lat: 40.05, lon: 0.01 }],
+      });
+      t.assert(ok === true, 'renderGpsTrail returns true');
+      t.assert(h.group._items.length === 3, 'trail + snapped + off-trail layers added');
+      t.assert(h.group._items[0]._kind === 'polyline' && h.group._items[0]._pts.length === 3, 'raw trail polyline drawn');
+      t.assert(h.group._items[0]._opts.dashArray === '6 6', 'trail uses the dashed breadcrumb style');
+      t.assert(h.group._items[2]._kind === 'circle' && h.group._items[2]._ll[0] === 40.05, 'off-trail fix drawn as a red marker');
+      t.assert(h.map._layers.length === 1, 'trail LayerGroup added to the map');
+
+      // Re-render replaces the previous layers (no stacking).
+      h.mapLeaflet.renderGpsTrail({ trail: [[40, 0], [40.001, 0.001]] });
+      t.assert(h.group._items.length === 1, 're-render replaces layers (no duplication)');
+
+      // Empty layers → group cleared, no crash.
+      h.mapLeaflet.renderGpsTrail({});
+      t.assert(h.group._items.length === 0, 'empty render clears the group');
+
+      // clearGpsTrail removes the group from the map.
+      h.mapLeaflet.clearGpsTrail();
+      t.assert(h.map._layers.length === 0, 'clearGpsTrail removes the LayerGroup');
+      h.mapLeaflet.clearGpsTrail(); // idempotent — no crash
+      t.assert(h.mapLeaflet.renderGpsTrail(null) !== undefined, 'renderGpsTrail tolerates null layers without throwing');
+    }
+
     if (!t.report()) process.exit(1);
   })();
 }

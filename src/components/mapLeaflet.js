@@ -1015,6 +1015,62 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
 
     function omRainLayerState() { return _omEnabled; }
 
+    // ─── GPS trail rendering (PR-TF.2 slices 2–3) ───────────────────────
+    // Owns a LayerGroup on the live map. Layers are pre-computed by the
+    // GpsTrail engine (MapPanel) — this seam only draws: raw breadcrumb
+    // trail (cyan dashed), snapped-to-route trail (green, when the route
+    // exists), and red markers for off-trail fixes.
+    var _trailGroup = null;
+    var _trailMap = null;
+
+    function renderGpsTrail(layers, opts) {
+      var map = window.mapLeaflet.mapInstance;
+      if (!map || !window.L) return false;
+      layers = layers || {};
+      opts = opts || {};
+      // Map was re-created since we drew → drop the stale group.
+      if (_trailGroup && _trailMap !== map) { _trailGroup = null; _trailMap = null; }
+      if (!_trailGroup) {
+        _trailGroup = window.L.layerGroup().addTo(map);
+        _trailMap = map;
+      }
+      _trailGroup.clearLayers();
+      var trail = layers.trail;
+      if (Array.isArray(trail) && trail.length >= 2) {
+        _trailGroup.addLayer(window.L.polyline(trail, {
+          color: opts.color || '#22d3ee',
+          weight: 3, opacity: 0.85, dashArray: '6 6'
+        }));
+      }
+      var snapped = layers.snapped;
+      if (Array.isArray(snapped) && snapped.length >= 2) {
+        _trailGroup.addLayer(window.L.polyline(snapped, {
+          color: opts.snapColor || '#34d399',
+          weight: 2, opacity: 0.6
+        }));
+      }
+      var offTrail = layers.offTrail;
+      if (Array.isArray(offTrail)) {
+        offTrail.forEach(function (f) {
+          if (!f || typeof f.lat !== 'number') return;
+          _trailGroup.addLayer(window.L.circleMarker([f.lat, f.lon], {
+            radius: 5, color: '#f87171', weight: 1,
+            fillColor: '#ef4444', fillOpacity: 0.9
+          }));
+        });
+      }
+      return true;
+    }
+
+    function clearGpsTrail() {
+      var map = window.mapLeaflet.mapInstance;
+      if (_trailGroup && map && map.hasLayer && map.hasLayer(_trailGroup)) {
+        map.removeLayer(_trailGroup);
+      }
+      _trailGroup = null;
+      _trailMap = null;
+    }
+
     // ─── Public API ───────────────────────────────────────────────────────
     window.mapLeaflet = {
       ensureLeaflet: ensureLeaflet,
@@ -1056,6 +1112,9 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       toggleOmRainLayer: toggleOmRainLayer,
       omRainLayerState: omRainLayerState,
       get omRainUrl() { return OM_RAIN_URL; },
+      // PR-TF.2 slices 2–3: GPS breadcrumb trail rendering
+      renderGpsTrail: renderGpsTrail,
+      clearGpsTrail: clearGpsTrail,
     };
     window.ensureLeaflet = ensureLeaflet;
   })();

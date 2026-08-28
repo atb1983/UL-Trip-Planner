@@ -366,6 +366,24 @@ async function runTests() {
     'note editor NOT rendered until the note action toggles it');
   noteWin.MapPanel.unmount();
 
+  // ── 3d. GPS trail menu (PR-TF.2 slices 2–3) ─────────────────────────
+  console.log('\n3d. GPS trail menu (PR-TF.2)');
+  var trailWin = loadMapPanel();
+  var trailSlot = createSlotEl();
+  trailSlot.closest = function () { return fullWrapper; };
+  trailWin.MapPanel.mount(trailSlot, { newRoute: true, waypoints: [
+    { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+    { lat: 40.1, lon: -3.1, name: 'End', type: 'dest' }
+  ] });
+  t.assert(trailSlot._innerHTML.indexOf('data-action="gps-trail"') !== -1,
+    'More menu offers the GPS trail toggle');
+  t.assert(trailSlot._innerHTML.indexOf('data-action="gps-trail-clear"') !== -1,
+    'More menu offers the Clear trail action');
+  t.assert(trailSlot._innerHTML.indexOf('role="menuitemcheckbox"') !== -1
+    && trailSlot._innerHTML.indexOf('aria-checked="false"') !== -1,
+    'GPS trail toggle is an unchecked menuitemcheckbox initially');
+  trailWin.MapPanel.unmount();
+
   // ── 4. View transitions ─────────────────────────────────────────────
   console.log('\n4. View transitions');
   var slotEl4 = createSlotEl();

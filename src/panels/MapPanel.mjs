@@ -145,6 +145,18 @@
   var _beforeUnloadHandler = null; // stored beforeunload handler (removed on unmount)
   var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
   var _noteIdx = null;          // waypoint index currently in inline note-edit mode (PR-TF.5)
+  var _gpsTrailOn = false;      // PR-TF.2: GPS breadcrumb recording active
+  var _gpsWatchId = null;       // navigator.geolocation watch id (cleared on unmount)
+  var _gpsOffTrailToastAt = 0;  // throttle off-trail toasts to once/min
+
+  // PR-TF.2: stop the breadcrumb geolocation watch. IIFE-level so both the
+  // bindEvents toggle and unmount() can reach it (no watcher leaks).
+  function _stopGpsWatch() {
+    if (_gpsWatchId != null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      try { navigator.geolocation.clearWatch(_gpsWatchId); } catch (_) { /* noop */ }
+    }
+    _gpsWatchId = null;
+  }
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
 
@@ -301,6 +313,8 @@
       + '<div class="mp-popover-item" data-action="export-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export GPX</div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-item" data-action="rain-overlay" id="mp-more-rain" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.rainOverlay">🌧️ Rain overlay</div>'
+      + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail</div>'
+      + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
       + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap">🌍 See on OpenStreetMap</div>'
       + '</div></div>'
@@ -1287,6 +1301,9 @@
     }
     _clearPendingWaypoint();
     _clearWaypointMarkers();
+    // PR-TF.2: stop GPS breadcrumb recording so no geolocation watcher leaks.
+    _stopGpsWatch();
+    _gpsTrailOn = false;
     clearTimeout(_initTimer);
     _initTimer = null;
     if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
@@ -1721,12 +1738,144 @@
           });
           break;
         }
+        // PR-TF.2 slices 2–3: GPS breadcrumb trail — record on/off + clear.
+        case 'gps-trail':
+          _toggleGpsTrail();
+          break;
+        case 'gps-trail-clear':
+          _clearGpsTrailAction();
+          break;
       }
     }
 
     // PR-TF.27: reflect the rain-overlay toggle state on the More (⋮) item.
     function _setRainToggleItem(hostEl, on) {
       var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-rain') : null;
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on); // reuse .mp-popover-item.active styling
+    }
+
+    // ── PR-TF.2 slices 2–3: GPS breadcrumb trail + route snapping ──────
+    // Recording control (More → 📍 GPS trail) drives the GpsTrail engine
+    // (storage + snap/off-trail math) and renders through mapLeaflet's
+    // trail LayerGroup. Off-trail toasts are throttled to once/minute and
+    // only fire when a planned route is available (no route → no alerts).
+    function _routePointsForSnap() {
+      // Prefer cached ORS geometry (real route), then the drawn waypoints.
+      if (Array.isArray(_routeElevCoords) && _routeElevCoords.length >= 2) {
+        var pts = [];
+        for (var i = 0; i < _routeElevCoords.length; i++) {
+          var c = _routeElevCoords[i];
+          if (c && typeof c[1] === 'number' && typeof c[0] === 'number') {
+            pts.push({ lat: c[1], lon: c[0] });
+          }
+        }
+        if (pts.length >= 2) return pts;
+      }
+      if (_routeFeature && _routeFeature.geometry &&
+          Array.isArray(_routeFeature.geometry.coordinates)) {
+        var coords = _routeFeature.geometry.coordinates;
+        var pts2 = [];
+        for (var j = 0; j < coords.length; j++) {
+          var cc = coords[j];
+          if (cc && typeof cc[1] === 'number' && typeof cc[0] === 'number') {
+            pts2.push({ lat: cc[1], lon: cc[0] });
+          }
+        }
+        if (pts2.length >= 2) return pts2;
+      }
+      var wps = _panelState.waypoints;
+      if (Array.isArray(wps) && wps.length >= 2) {
+        var pts3 = [];
+        for (var k = 0; k < wps.length; k++) {
+          if (wps[k] && typeof wps[k].lat === 'number') pts3.push({ lat: wps[k].lat, lon: wps[k].lon });
+        }
+        if (pts3.length >= 2) return pts3;
+      }
+      return null;
+    }
+
+    function _renderTrailFromFixes() {
+      var ml = window.mapLeaflet;
+      if (!ml || typeof ml.renderGpsTrail !== 'function') return;
+      var fixes = (typeof window !== 'undefined' && window.GpsTrail) ? window.GpsTrail.getFixes() : [];
+      if (!fixes.length) return;
+      var trail = [];
+      for (var t = 0; t < fixes.length; t++) {
+        trail.push([fixes[t].lat, fixes[t].lon]);
+      }
+      var routePts = _routePointsForSnap();
+      var snapped = null;
+      var offTrail = null;
+      if (routePts && typeof window !== 'undefined' && window.GpsTrail) {
+        snapped = [];
+        offTrail = [];
+        for (var s = 0; s < fixes.length; s++) {
+          var snap = window.GpsTrail.snapPointToRoute(fixes[s], routePts, 100);
+          snapped.push([snap.snapped ? snap.lat : fixes[s].lat, snap.snapped ? snap.lon : fixes[s].lon]);
+          if (window.GpsTrail.isOffTrail(fixes[s], routePts, 100)) offTrail.push(fixes[s]);
+        }
+      }
+      ml.renderGpsTrail({ trail: trail, snapped: snapped, offTrail: offTrail });
+    }
+
+    function _toggleGpsTrail(force) {
+      var wantOn = force === undefined ? !_gpsTrailOn : !!force;
+      var toast = typeof window.globalShowToast === 'function'
+        ? window.globalShowToast
+        : function () {};
+      if (!wantOn) {
+        _stopGpsWatch();
+        _gpsTrailOn = false;
+        _setTrailToggleItem(slotEl, false);
+        toast(_t('panel.map.gpsTrailOff', '📍 GPS trail recording stopped'), 'info');
+        return;
+      }
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        toast(_t('panel.map.gpsUnavailable', '⚠️ GPS unavailable — enable location access and try again.'), 'error');
+        return;
+      }
+      _gpsTrailOn = true;
+      _setTrailToggleItem(slotEl, true);
+      _renderTrailFromFixes(); // immediately draw any previously stored fixes
+      _gpsWatchId = navigator.geolocation.watchPosition(
+        function (pos) {
+          var coords = pos && pos.coords;
+          if (!coords || typeof coords.latitude !== 'number') return;
+          var fix = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy };
+          var added = (typeof window !== 'undefined' && window.GpsTrail)
+            ? window.GpsTrail.appendFix(fix) : 0;
+          _renderTrailFromFixes();
+          var routePts = _routePointsForSnap();
+          var now = Date.now();
+          if (added > 0 && routePts && typeof window !== 'undefined' && window.GpsTrail &&
+              window.GpsTrail.isOffTrail(fix, routePts, 100) &&
+              now - _gpsOffTrailToastAt > 60 * 1000) {
+            _gpsOffTrailToastAt = now;
+            toast(_t('panel.map.offTrail', '⚠️ Off the planned route — check your bearing'), 'warn');
+          }
+        },
+        function () {
+          toast(_t('panel.map.gpsError', '⚠️ GPS signal lost'), 'error');
+        },
+        { enableHighAccuracy: true, maximumAge: 10 * 1000, timeout: 30 * 1000 }
+      );
+      toast(_t('panel.map.gpsTrailOn', '📍 GPS trail recording — walk the route'), 'success');
+    }
+
+    function _clearGpsTrailAction() {
+      if (typeof window !== 'undefined' && window.GpsTrail) window.GpsTrail.clearFixes();
+      if (window.mapLeaflet && typeof window.mapLeaflet.clearGpsTrail === 'function') {
+        window.mapLeaflet.clearGpsTrail();
+      }
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('panel.map.gpsTrailCleared', '🧹 GPS trail cleared'), 'info');
+      }
+    }
+
+    function _setTrailToggleItem(hostEl, on) {
+      var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-trail') : null;
       if (!item) return;
       item.setAttribute('aria-checked', String(!!on));
       item.classList.toggle('active', !!on); // reuse .mp-popover-item.active styling
