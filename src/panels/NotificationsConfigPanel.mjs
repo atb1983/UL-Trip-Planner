@@ -31,7 +31,12 @@ var _PAUSED_SUMMARY_TEXT = 'All notifications paused — master switch is off.';
 // PR-TF.19: resolve an i18n key through the dict with a hardcoded fallback
 // (matches the panel's existing hardcoded-EN convention while new strings
 // carry EN+ES entries).
-function _t(key, fallback) {
+// Declared as `var _t = function _t(...)` (NOT a bare `function _t`) — the
+// panels are inlined into ONE module-scoped script, where a top-level
+// `function` declaration is a lexical binding and would collide with the
+// other panels' `var _t` (redeclaration error). A `var` assignment
+// redeclares safely across the inlined files (see panel-content.tests.js).
+var _t = function _t(key, fallback) {
   if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
     return window.globalT(key) || fallback || key;
   }
