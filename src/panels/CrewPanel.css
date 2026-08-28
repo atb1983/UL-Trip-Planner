@@ -197,7 +197,10 @@
 .cv2-hero-subtitle{font-size:11px;line-height:1.4;color:var(--text-secondary,#cbd5e1);margin-bottom:10px}
 .cv2-hero-divider{height:1px;width:100%;background:rgba(255,255,255,0.14);margin:0 0 10px}
 .cv2-hero-stats{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;font-size:12px;color:var(--text-primary,#f8fafc);overflow:hidden}
-.cv2-hero-stats strong{color:var(--accent,#06b6d4);font-weight:800;font-family:'Sora',sans-serif}
+/* Higher specificity than the shared .panel-hero-tinted [class*="hero-stats"] strong
+   rule (which paints stats in --panel-hero-tint, #1e3a8a navy — invisible on this
+   bg). Use the bright accent cyan so the numbers read on the navy tint. */
+.cv2-hero.panel-hero-tinted .cv2-hero-stats strong{color:#67e8f9;font-weight:800;font-family:'Sora',sans-serif}
 .cv2-hero-pill{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);box-sizing:border-box;white-space:nowrap;flex:0 0 auto}
 .cv2-hero-pill:first-child{background:rgba(16,185,129,0.10);border-color:rgba(16,185,129,0.25)}
 .cv2-hero-sep{color:var(--text-tertiary,#64748b);font-size:9px}

@@ -1034,8 +1034,9 @@ window._removeExplorerModal = function(idx) {
       confirmLabel: 'Remove',
       onConfirm: _removeExplorer
     });
-  } else {
-    _removeExplorer();
+  } else if (window.globalShowToast) {
+    // Fail closed: never delete without a confirmation dialog.
+    window.globalShowToast('Delete confirmation unavailable.', 'error');
   }
 };
 
@@ -1068,8 +1069,9 @@ window._removePartnerModal = function(idx) {
       confirmLabel: 'Remove',
       onConfirm: _removePartner
     });
-  } else {
-    _removePartner();
+  } else if (window.globalShowToast) {
+    // Fail closed: never delete without a confirmation dialog.
+    window.globalShowToast('Delete confirmation unavailable.', 'error');
   }
 };
 
