@@ -123,6 +123,34 @@
     return base;
   }
 
+  // PR-TF.6 — live civil-twilight countdown chip for the condensed (today)
+  // view. Rendered only when today's sunrise/sunset resolve and the canonical
+  // TripTimeAdvisor is present; otherwise returns '' so the panel degrades
+  // gracefully in partial shells.
+  function _buildTwilightCountdown(sky) {
+    try {
+      if (typeof window === 'undefined' || !window.TripTimeAdvisor ||
+          typeof window.TripTimeAdvisor.civilTwilightCountdown !== 'function') {
+        return '';
+      }
+      var sunriseH = _parseTimeToHours(sky.sunrise);
+      var sunsetH = _parseTimeToHours(sky.sunset);
+      if (isNaN(sunriseH) || isNaN(sunsetH)) return '';
+      var sun = {
+        sunrise: Math.round(sunriseH * 60),
+        sunset: Math.round(sunsetH * 60)
+      };
+      var tw = window.TripTimeAdvisor.civilTwilightCountdown(new Date(), sun);
+      if (!tw || !tw.label) return '';
+      var ico = tw.phase === 'day' ? '☀️' : tw.phase === 'dusk' ? '🌆' : tw.phase === 'dawn' ? '🌄' : '🌙';
+      // The label is app-generated (no user input) but goes through _esc
+      // anyway as an output-boundary habit.
+      return '<div class="sky-tw-countdown ' + (tw.cssClass ? _esc(tw.cssClass) : '') + '" role="status" aria-live="polite"><span class="sky-tw-ico" aria-hidden="true">' + ico + '</span><span>' + _esc(tw.label) + '</span></div>';
+    } catch (_) {
+      return '';
+    }
+  }
+
   function _buildDayNav(activeOffset) {
     // Compact inline day control for the hero title row.
     var d = new Date();
@@ -632,6 +660,7 @@
       + '<div class="sky-section-label">' + S.t('panel.sky.daylight', 'Daylight') + '</div>'
       + _buildPhaseBar(sky, (dayOffset === 0 ? _nowPctOfDay() : null))
       + '<div class="sky-condensed-daylight"><b>' + _esc(sky.daylightHrs) + '</b> ' + S.t('panel.sky.daylightInline', 'daylight') + ' · ✨ ' + S.t('panel.sky.goldenHour', 'Golden hour') + ' <b>' + _esc(sky.goldenHour) + '</b></div>'
+      + (dayOffset === 0 ? _buildTwilightCountdown(sky) : '')
       + '</div>'
       + '</div>'
       + '<button type="button" class="panel-open-full-btn" id="skytime-panel-open-full">' + S.t('panel.sky.openFull', '⛶ Open Full Skyline') + '</button>'

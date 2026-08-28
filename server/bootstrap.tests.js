@@ -19,22 +19,27 @@ const { validateEnvironment } = require('./env-contract');
 const rateLimits = setupRateLimits();
 assert.deepEqual(Object.keys(rateLimits).sort(), [
   'apiKeys',
+  'changePassword',
+  'deleteAccount',
+  'export',     // PR-TF.22 full data export / backup
+  'factoryReset',
   'feedback',
   'forgotPassword',
+  'locationShareUpdate', // PR-TF.18 safety beacon — owner location updates
+  'locationShareView',   // PR-TF.18 safety beacon — public viewer polling (by IP)
+  'locationSharesCreate',// PR-TF.18 safety beacon — share creation
   'login',
   'logout',
   'oauth',
-  'verifyEmail',
   'preferences',
+  'profile',
   'providers',
-  'changePassword',
-  'deleteAccount',
-  'factoryReset',
   'register',
   'resendVerification',
   'resetPassword',
   'rpc',
   'trips',
+  'verifyEmail',
 ].sort(), 'rate-limit inventory remains explicit');
 
 // Every limiter emits the shared abuse-control headers and remains callable.

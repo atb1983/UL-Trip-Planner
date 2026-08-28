@@ -83,11 +83,12 @@
     "ultralight"
   ],
   "author": "",
-  "license": "ISC",
+  "license": "GPL-2.0",
   "engines": {
     "node": ">=22.12.0"
   },
   "dependencies": {
+    "@openmeteo/weather-map-layer": "^0.1.0",
     "ajv": "^8.17.1",
     "astronomy-engine": "^2.1.19",
     "bcrypt": "^6.0.0",

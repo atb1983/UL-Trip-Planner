@@ -1197,6 +1197,27 @@ async function runTests() {
     t.assert(src.indexOf("S.t('panel.sky.daylightInline', 'daylight')") !== -1,
       'daylight inline label is an i18n key');
 
+    // Civil-twilight countdown chip (PR-TF.6): guarded on TripTimeAdvisor, renders
+    // only on the today view, and is i18n-free (app-generated label) but escaped.
+    t.assert(src.indexOf('_buildTwilightCountdown') !== -1,
+      'source defines a countdown helper');
+    t.assert(/\.sky-tw-countdown\s*\{/.test(cssSrc),
+      'CSS styles the countdown chip');
+    // Without TripTimeAdvisor the helper returns '' (graceful partial-shell).
+    t.assert(html.indexOf('sky-tw-countdown') === -1,
+      'countdown chip is absent when TripTimeAdvisor is not present');
+    // With a stubbed TripTimeAdvisor, the today condensed view renders the chip.
+    const winTw = loadPanel('SkytimePanel.mjs', {
+      TripTimeAdvisor: {
+        civilTwilightCountdown: function () {
+          return { phase: 'day', cssClass: 'sky-tw-countdown--day', label: 'Civil twilight in 45 mins' };
+        }
+      }
+    }, ['../services/SkyDataService.mjs', 'SkytimePanelRender.mjs']);
+    const htmlTw = winTw.SkytimePanel.getContent({});
+    t.assert(htmlTw.indexOf('sky-tw-countdown') !== -1 && htmlTw.indexOf('Civil twilight in 45 mins') !== -1,
+      'today condensed view renders the countdown chip when TripTimeAdvisor is present');
+
     // Home chip: removed from the condensed digest (user request). The
     // full-view #sky-hero-home pill is a separate element and stays.
     t.assert(html.indexOf('sky-hero-home-condensed') === -1

@@ -68,7 +68,17 @@ var AC_CSS = ''
   + '.ac-chip-btn:hover{background:rgba(255,255,255,0.1);color:#fff;}'
   + '.ac-chip-btn.active{background:rgba(6,182,212,0.2);border-color:var(--accent,#06b6d4);color:var(--accent,#06b6d4);box-shadow:0 0 8px rgba(6,182,212,0.3);}'
   + '.ac-slider-input{flex:1;accent-color:var(--accent,#06b6d4);cursor:pointer;}'
-  + '@media (max-width:480px){.ac-telemetry-grid{grid-template-columns:1fr;}.ac-altitude-slider-row{flex-direction:column;align-items:stretch;}}'
+  // PR-TF.7: barometric pressure trend (sparkline + trend/storm chip) —
+  // replaces the static hPa pill semantics with a time-series history.
+  + '.ac-pressure-trend{display:flex;align-items:center;gap:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.2);border-radius:var(--radius-sm,6px);padding:4px 8px;margin-top:2px;}'
+  + '.ac-trend-svg{flex:1;min-width:0;max-width:120px;height:30px;display:block;}'
+  + '.ac-trend-chip{font-size:9.5px;font-weight:800;white-space:nowrap;color:var(--text-secondary,#94a3b8);line-height:1.25;}'
+  + '.ac-trend-chip.rising{color:#a7f3d0;}'
+  + '.ac-trend-chip.rising-fast{color:#6ee7b7;}'
+  + '.ac-trend-chip.dropping{color:#fde68a;}'
+  + '.ac-trend-chip.dropping-fast{color:#fca5a5;}'
+  + '.ac-trend-chip.storm{color:#fca5a5;box-shadow:0 0 6px rgba(239,68,68,0.35);padding:0 4px;border-radius:4px;border:1px solid rgba(239,68,68,0.5);}'
+  + '@media (max-width:480px){.ac-telemetry-grid{grid-template-columns:1fr;}.ac-altitude-slider-row{flex-direction:column;align-items:stretch;}.ac-pressure-trend{flex-direction:column;align-items:stretch;}}'
   + '@media (prefers-reduced-motion:reduce){.ac-point-pin,.ac-chip-btn,.ac-view-toggle-btn{transition:none!important;}}';
 
 function _esc(s) {
@@ -271,6 +281,9 @@ function _renderBody(baseElev, baseT, targetElev, calc) {
     + '      <div class="ac-micro-pill"><span class="p-lbl">Pressure</span><span class="p-val" id="ac-summit-press">' + calc.pressureHpa + ' hPa</span></div>'
     + '      <div class="ac-micro-pill"><span class="p-lbl">Oxygen</span><span class="p-val" id="ac-summit-o2" style="color:var(--warning,#f59e0b);">' + calc.o2Pct + '% O₂</span></div>'
     + '    </div>'
+    // PR-TF.7: time-series pressure trend — populated on mount from the
+    // BarometricTrend history (sparkline + trend chip + storm signal).
+    + '    <div class="ac-pressure-trend" id="ac-pressure-trend" aria-live="polite"></div>'
     + '    <div class="ac-sub-advisory" id="ac-advisory-text" style="color:#fca5a5;">⚠️ Severe Frost Hazard & Katabatic Ridge Winds</div>'
     + '  </div>'
     + '</div>'
@@ -371,6 +384,46 @@ function _updatePhysics(slotEl, baseElev, baseT, targetElev) {
   }
 }
 
+/**
+ * PR-TF.7: pressure trend row. Records the current computed pressure as a
+ * history sample (deduped by BarometricTrend), then renders the sparkline
+ * + trend chip. Pure no-op when BarometricTrend is absent (partial shell
+ * degrade). All interpolated values are numbers / i18n lookups — never raw
+ * user text.
+ */
+function _renderPressureTrend(slotEl, hpa) {
+  var el = slotEl.querySelector && slotEl.querySelector('#ac-pressure-trend');
+  if (!el) return;
+  if (typeof window === 'undefined' || !window.BarometricTrend) {
+    el.style.display = 'none';
+    return;
+  }
+  var BT = window.BarometricTrend;
+  try {
+    BT.recordSample(hpa, { source: 'alpine-conditions' });
+    var samples = BT.getSamples();
+    var trend = BT.trendOf(samples);
+    var svg = BT.sparklineSvg(samples, { width: 120, height: 30, stroke: '#38bdf8' });
+    if (samples.length < 2) {
+      el.innerHTML = svg + '<span class="ac-trend-chip">' + _esc(_t('widget.alpine.trend.collecting', 'Collecting samples on each conditions check…')) + '</span>';
+      return;
+    }
+    var deltaTxt = '';
+    if (trend.delta3h != null) deltaTxt = ' (' + (trend.delta3h > 0 ? '+' : '') + trend.delta3h.toFixed(1) + ' hPa/3h)';
+    else if (trend.delta1h != null) deltaTxt = ' (' + (trend.delta1h > 0 ? '+' : '') + trend.delta1h.toFixed(1) + ' hPa/h)';
+    var dirKey = 'widget.alpine.trend.' + trend.direction;
+    var dirLabel = _t(dirKey, trend.label.replace(/ ·.*$/, ''));
+    var chipTxt = dirLabel + deltaTxt;
+    if (trend.stormRisk) {
+      chipTxt += ' · ' + _t('widget.alpine.trend.storm', 'storm signal');
+    }
+    var cls = 'ac-trend-chip' + (trend.stormRisk ? ' storm' : ' ' + trend.direction);
+    el.innerHTML = svg + '<span class="' + cls + '" role="status">' + _esc(chipTxt) + '</span>';
+  } catch (_) {
+    el.style.display = 'none';
+  }
+}
+
 function mountAlpineConditionsWidget(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
@@ -418,6 +471,10 @@ function mountAlpineConditionsWidget(slotEl, props) {
   }
 
   slotEl.innerHTML = fullHtml;
+
+  // PR-TF.7: record this conditions check into the pressure history and
+  // render the sparkline + trend chip.
+  _renderPressureTrend(slotEl, calc.pressureHpa);
 
   // Forecast canon: the demo badge (header .w-meta.warning) is a button that
   // opens the shared demo dialog — wire it after the header renders.

@@ -58,15 +58,21 @@ function _unitsGetCurrent() {
 
 function _unitsApply(unit) {
   var value = unit === 'oz' ? 'oz' : 'g';
+  var distSystem = unit === 'oz' ? 'imperial' : 'metric';
   try {
     localStorage.setItem('pref_unit', value);
   } catch (_) { /* storage can be unavailable in private mode */ }
+  // PR-TF.23: the single Metric/Imperial toggle also drives the distance/
+  // elevation system (km/m vs mi/ft) surfaced by window.Units.
+  try {
+    localStorage.setItem('pref_dist_unit', distSystem);
+  } catch (_) {}
   try {
     if (typeof fetch === 'function') {
       fetch('/api/auth/preferences', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferences: { pref_unit: value } })
+        body: JSON.stringify({ preferences: { pref_unit: value, pref_dist_unit: distSystem } })
       }).catch(function () {});
     }
   } catch (_) {}
@@ -78,6 +84,12 @@ function _unitsApply(unit) {
   if (typeof window.globalSetWeightUnit === 'function') {
     window.globalSetWeightUnit(value);
   }
+  // Notify mounted surfaces (map, elevation, saved routes, trip detail).
+  try {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.setSystem === 'function') {
+      window.Units.setSystem(distSystem);
+    }
+  } catch (_) { /* best-effort */ }
 }
 
 function _unitsBuildHtml() {

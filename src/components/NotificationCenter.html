@@ -503,6 +503,46 @@
     return _send('weather', id, '⛈️ Weather Alert: ' + alert.title, body);
   };
 
+  /**
+   * NotificationCenter.processMissionResult(result, locationName)
+   *
+   * Producer for severe-weather notifications. Consumes the mission plan
+   * result — the shape returned by the getGearData RPC / MissionPlanner.plan,
+   * which carries `forecastAlerts`: an array of
+   *   { title, text, severity, color, type, isForecast }
+   * where severity 1 = advisory, 2 = critical. Fires one weather
+   * notification per meaningful (severity >= 1) forecast alert through
+   * weatherAdvisory(). All gates (pro tier, plugin enable, per-type pref,
+   * dedup) live inside _send, so repeated calls are idempotent: the 12h
+   * weather dedup key (title|text) suppresses re-fires while a new day's
+   * alert (its title carries a dd/mm date suffix) still fires.
+   *
+   * Call from the mission hydration/refresh seams where the alerts are
+   * already computed and displayed in-panel (DashboardController locked-
+   * mission hydration, globalRefreshMissionData). Falls back to
+   * result.advice filtered to forecast alerts when forecastAlerts is
+   * absent. Returns the number of notifications actually sent.
+   */
+  NotificationCenter.processMissionResult = function (result, locationName) {
+    if (!result || typeof result !== 'object') return 0;
+    var alerts = Array.isArray(result.forecastAlerts)
+      ? result.forecastAlerts
+      : (Array.isArray(result.advice)
+          ? result.advice.filter(function (a) { return a && a.isForecast; })
+          : []);
+    if (!alerts || !alerts.length) return 0;
+    var sent = 0;
+    alerts.forEach(function (a) {
+      if (!a || !a.title) return;
+      // Info-level (severity 0) alerts (e.g. random tips) are not worth a notification.
+      if (typeof a.severity === 'number' && a.severity < 1) return;
+      if (NotificationCenter.weatherAdvisory({ title: a.title, text: a.text || '' }, locationName)) {
+        sent++;
+      }
+    });
+    return sent;
+  };
+
   NotificationCenter.celestialEvent = function (event, favLocation, eventDate) {
     if (!event || !event.name || !favLocation) return false;
     const isoDate = (eventDate instanceof Date) ? eventDate.toISOString()

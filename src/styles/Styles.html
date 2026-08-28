@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-28T10:59:21.303Z
+  Generated: 2026-08-28T17:36:01.039Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -9594,6 +9594,7 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .trip-detail-notes-v { font-size: 12.5px; line-height: 1.6; color: var(--text-primary, #f8fafc); white-space: pre-wrap; overflow-wrap: anywhere; }
 .trip-detail-actions { display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); padding-top: 14px; }
 .trip-detail-actions .trip-detail-share { height: 36px; }
+.trip-detail-actions .trip-detail-replan { height: 36px; }
 </style>
 
 <!-- ── shared-ui ──────────────────────────────────── -->
@@ -10527,6 +10528,50 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
    letter-spacing: 0.2px;
  }
  .trip-chip[hidden] { display: none !important; }
+</style>
+
+<!-- ── command-palette ──────────────────────────────────── -->
+<style>
+/* src/styles/styles/_command-palette.css — command palette overlay (PR-TF.25).
+   Composed into Styles.html by rebuild-styles.mjs. Uses project tokens. */
+
+.cmd-palette-overlay{
+  position:fixed;inset:0;z-index:2000;display:flex;align-items:flex-start;justify-content:center;
+  padding:12vh 16px 16px;background:rgba(2,6,23,.6);backdrop-filter:blur(4px);
+  -webkit-backdrop-filter:blur(4px);
+}
+.cmd-palette{
+  width:min(560px,100%);background:var(--surface-1,#111827);border:1px solid var(--border,#2a3450);
+  border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden;color:var(--text-primary,#f8fafc);
+}
+.cmd-palette-inputwrap{
+  display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border,#2a3450);
+}
+.cmd-palette-search-ico{flex:none;font-size:15px;opacity:.7}
+.cmd-palette-input{
+  flex:1;background:transparent;border:none;outline:none;color:var(--text-primary,#f8fafc);
+  font-size:15px;font-family:inherit;
+}
+.cmd-palette-input::placeholder{color:var(--text-tertiary,#64748b)}
+.cmd-palette-esc{
+  flex:none;font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--text-tertiary,#64748b);
+  background:rgba(255,255,255,.05);border:1px solid var(--border,#2a3450);border-radius:6px;padding:2px 6px;
+}
+.cmd-palette-list{max-height:50vh;overflow-y:auto;padding:8px}
+.cmd-palette-row{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;
+  color:var(--text-primary,#f8fafc);
+}
+.cmd-palette-row.is-active{background:var(--accent,#06b6d4);color:#fff}
+.cmd-palette-ico{flex:none;font-size:16px}
+.cmd-palette-label{font-weight:600;font-size:14px;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmd-palette-sub{margin-left:auto;flex:none;font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;opacity:.55}
+.cmd-palette-empty{padding:16px;text-align:center;color:var(--text-tertiary,#64748b);font-size:13px}
+.cmd-palette-row:focus-visible,.cmd-palette-input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
+
+@media (prefers-reduced-motion: reduce){
+  .cmd-palette-overlay{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
 </style>
 
 <!-- ── mobile-shell ──────────────────────────────────── -->

@@ -237,6 +237,59 @@ async function runTests() {
     t.assert(/aria-hidden="true"/.test(mjsSrc), 'decorative <text> labels carry aria-hidden="true"');
   });
 
+  await tester.group('PR-TF.1 scrubber: route with distance renders the interactive chart', (t) => {
+    // 4 points over 2 km → 3 segments of 0.667 km; +160 m on the first
+    // segment = 24% grade → steep → spike bands must render.
+    const scrubRoute = {
+      id: 'scrub-route',
+      name: 'Scrub Route',
+      distance: 2,
+      routeFeature: { geometry: { coordinates: [
+        [-122.5, 47.6, 100],
+        [-122.5, 47.62, 260],
+        [-122.5, 47.64, 120],
+        [-122.5, 47.66, 200]
+      ] } }
+    };
+    const sb = buildSandbox({ routes: [scrubRoute] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountElevationProfileWidget(slot);
+    t.assert(/ep-chart--scrub/.test(slot._innerHTML), 'scrubber chart surface rendered');
+    t.assert(/role="slider"/.test(slot._innerHTML), 'chart is an ARIA slider (keyboard-operable)');
+    t.assert(/ep-scrub-line/.test(slot._innerHTML) && /ep-scrub-dot/.test(slot._innerHTML),
+      'scrubber cursor group present');
+    t.assert(/ep-spike-band/.test(slot._innerHTML), 'steep-segment spike bands present (24% first segment)');
+    t.assert(/data-ep-remaining/.test(slot._innerHTML), 'remaining +m/−m readout present');
+    t.assert(/data-ep-spike/.test(slot._innerHTML), 'next-steep-pitch readout present');
+  });
+
+  await tester.group('PR-TF.1 scrubber: no route distance falls back to plain sparkline', (t) => {
+    // SAMPLE_ROUTE carries no `distance` → grade math is impossible, so the
+    // widget must keep the static sparkline (no slider/scrubber surface).
+    const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountElevationProfileWidget(slot);
+    // (the injected <style> always carries the .ep-chart--scrub CSS rule,
+    // so assert on the actual surface markup, not the class string)
+    t.assert(!/role="slider"/.test(slot._innerHTML), 'no slider role without distance');
+    t.assert(!/data-ep-remaining/.test(slot._innerHTML), 'no remaining-readout without distance');
+    t.assert(/<circle cx=/.test(slot._innerHTML), 'plain sparkline (peak/trough dots) still rendered');
+  });
+
+  await tester.group('PR-TF.1 unmount detaches the scrubber listeners', (t) => {
+    const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    let detached = false;
+    slot._epScrubDetach = function () { detached = true; };
+    sb.sandbox.window.unmountElevationProfileWidget(slot);
+    t.assert(detached, 'unmount calls the stored scrubber detach');
+    t.assert(slot._epScrubDetach === null, 'detach reference cleared after unmount');
+    t.assert(slot._innerHTML === '', 'unmount clears the slot');
+  });
+
   await tester.group('unmountElevationProfileWidget clears the slot', (t) => {
     const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

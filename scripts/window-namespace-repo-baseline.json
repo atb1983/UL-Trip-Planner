@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-26T14:29:01.577Z",
+  "updated": "2026-08-28T18:41:23.891Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -15,9 +15,18 @@
       "AppCache",
       "__cacheLog"
     ],
+    "js/barometric-trend.mjs": [
+      "BarometricTrend"
+    ],
     "js/cached-rpc.mjs": [
       "__cacheLogEnabled",
       "cachedRpc"
+    ],
+    "js/camp-checklist.mjs": [
+      "CampChecklist"
+    ],
+    "js/coords.mjs": [
+      "CoordFormatter"
     ],
     "js/elevation-profile.mjs": [
       "ElevationProfile"
@@ -26,8 +35,23 @@
       "FocusTrap",
       "__activeFocusTraps"
     ],
+    "js/kml.mjs": [
+      "KmlParser"
+    ],
+    "js/offline-cache.mjs": [
+      "OfflineCache"
+    ],
+    "js/pace-engine.mjs": [
+      "PaceEngine"
+    ],
     "js/plugin-event-bus.mjs": [
       "PluginEventBus"
+    ],
+    "js/print-export.mjs": [
+      "PrintExport"
+    ],
+    "js/safety-beacon.mjs": [
+      "SafetyBeacon"
     ],
     "js/shared-modal/core.mjs": [
       "__sharedModalEscBound"
@@ -38,8 +62,14 @@
     "js/shared-modal/utils.tests.js": [
       "__sharedModalStack"
     ],
+    "js/sight-lines.mjs": [
+      "SightLines"
+    ],
     "js/trip-dialed-storage.mjs": [
       "TripDialedStorage"
+    ],
+    "js/units.mjs": [
+      "Units"
     ],
     "js/views/trip-designer/ai-modal.mjs": [
       "__tdOpenSurpriseModal"
@@ -112,6 +142,9 @@
     ],
     "js/views/trip-designer/weather.mjs": [
       "__tdWeatherService"
+    ],
+    "js/waypoint-notes.mjs": [
+      "WaypointNote"
     ],
     "server/build-legacy-pipeline.js": [
       "ADVENTURE_IMAGES",
@@ -516,6 +549,8 @@
       "__phase141UpsellInit",
       "__prefConfirmDowngrade",
       "__prefCurrentSection",
+      "__prefDiscoveryConfigBound",
+      "__prefDiscoveryConfigInit",
       "__prefEnabledProExtensions",
       "__prefSidebarBound",
       "__prefSidebarFlashT",
@@ -689,6 +724,7 @@
       "__userIdentity",
       "ensureClpStyles",
       "ensureLocV2Styles",
+      "globalApplyAccountTheme",
       "globalApplyDevBadgeToAvatars",
       "globalApplyProBadgeToAvatars",
       "globalBuildCurrentLocationPanelHtml",
@@ -698,6 +734,7 @@
       "globalExpandInlinePanel",
       "globalFetchDeveloperEnvApiKeys",
       "globalGetLocationInputHtmlV2",
+      "globalGetThemePrefValue",
       "globalHandleDeleteAccount",
       "globalHandleProfileChangePassword",
       "globalHandleSendFeedback",
@@ -804,6 +841,7 @@
       "_globalLoaderState",
       "getWelcomeSeenKey",
       "globalHideLoader",
+      "globalIsUserDeveloper",
       "globalUpdateLoader",
       "globalUpdateUserInfo",
       "isWelcomeActive",
@@ -813,9 +851,11 @@
       "globalRenderSetupStep2MissionCard"
     ],
     "src/onboarding/Onboarding_Welcome.html": [
+      "getThemePrefKey",
       "getWelcomeSeenKey",
       "globalGenerateSampleGear",
       "globalGenerateSampleGearRows",
+      "globalGetSampleGearBreakdown",
       "globalImportSampleData",
       "globalImportSampleGear",
       "globalSeedSampleNotes",
@@ -856,6 +896,7 @@
     "src/panels/CelestialOutlookPanel.mjs": [
       "CelestialOutlookPanel",
       "__pendingRegistrations",
+      "_exportCelestialICS",
       "_openCelestialGoogleCalendar",
       "_planTripFromEvent"
     ],
@@ -871,7 +912,8 @@
       "__tdPlanTripDestination"
     ],
     "src/panels/FavouritesPanel.mjs": [
-      "FavouritesPanel"
+      "FavouritesPanel",
+      "openFavouriteDetail"
     ],
     "src/panels/FontSizePanel.mjs": [
       "FontSizePanel"
@@ -1035,6 +1077,9 @@
     ],
     "src/shell/chrome/OfflineGate.tests.js": [
       "ConnectionMonitor"
+    ],
+    "src/shell/chrome/RailMounts.mjs": [
+      "_railT"
     ],
     "src/shell/InspectorSlot.mjs": [
       "__pendingRegistrations",
@@ -1412,7 +1457,9 @@
       "_syncDashboardEmptyState",
       "_syncDashboardSectionEmptyStates",
       "determineDashboardProfile",
+      "globalArmDashboardStartHere",
       "globalArrangeDashboardWidgets",
+      "globalClearDashboardStartHere",
       "globalClearShellHeader",
       "globalGetDashboardHeroStats",
       "globalMountDashboardView",
@@ -1592,6 +1639,7 @@
       "unmountActiveTripFullWidget"
     ],
     "src/views/widgets/ActiveTripFullWidget.tests.js": [
+      "CoordFormatter",
       "HydrationScenarioCalculator",
       "PluginKeyAvailability",
       "SavedRoutesPanel",
@@ -2112,12 +2160,19 @@
       "WidgetIds",
       "WidgetPersistence"
     ],
+    "src/widgets/retired-dashboard-widgets.tests.js": [
+      "_wgGroupBy"
+    ],
     "src/widgets/widget-catalogue.mjs": [
+      "__PANEL_ICON_SVG",
       "__WIDGETS_CATALOGUE",
       "__WIDGET_CAT_ICONS",
       "__WIDGET_CAT_LABELS",
+      "__WIDGET_ICON_SVG",
       "__WIDGET_PLUGIN_ICONS",
-      "__WIDGET_PLUGIN_LABELS"
+      "__WIDGET_PLUGIN_LABELS",
+      "__WIDGET_PLUGIN_SVG",
+      "__renderPanelIcon"
     ],
     "src/widgets/widget-persistence.mjs": [
       "__WG_VIS_KEY",

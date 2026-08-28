@@ -476,6 +476,23 @@ function _injectActiveTripStyles() {
     '.atf-sos-call { color:#6ee7b7; font-weight:800; text-decoration:none; }' +
     '.atf-sos-call:hover { text-decoration:underline; }' +
     '.atf-sos-warn { display:flex; gap:8px; align-items:flex-start; font-size:12.5px; line-height:1.5; color:#fde68a; }' +
+    // Emergency SOS raw-coordinates block (PR-TF.8): DD/DMS/UTM/MGRS grid,
+    // altitude, get-location + copy controls, and the SOS protocol line.
+    '.atf-sos-coords { margin-top:2px; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:10px; background:rgba(255,255,255,0.02); }' +
+    '.atf-sos-coords-hdr { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }' +
+    '.atf-sos-coords-title { font-size:10px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); }' +
+    '.atf-sos-cta-row { display:flex; gap:6px; }' +
+    '.atf-sos-mini { font-size:10px; font-weight:700; padding:4px 8px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-secondary,#94a3b8); cursor:pointer; margin:0; width:auto; }' +
+    '.atf-sos-mini:hover { background:rgba(255,255,255,0.12); color:#fff; }' +
+    '.atf-sos-mini--primary { color:#a5f3fc; border-color:rgba(6,182,212,0.4); background:rgba(6,182,212,0.12); }' +
+    '.atf-sos-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }' +
+    '.atf-sos-box { padding:7px 8px; border-radius:9px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); min-width:0; }' +
+    '.atf-sos-box-lbl { font-size:8.5px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); }' +
+    '.atf-sos-box-val { font-family:ui-monospace, Menlo, monospace; font-size:11px; font-weight:700; color:#e2e8f0; margin-top:2px; word-break:break-all; line-height:1.3; }' +
+    '.atf-sos-alt { margin-top:7px; font-size:11px; color:var(--text-secondary,#94a3b8); }' +
+    '.atf-sos-alt b { color:#6ee7b7; font-weight:800; }' +
+    '.atf-sos-protocol { margin-top:8px; padding:8px 10px; border-radius:10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.25); color:#fde68a; font-size:10.5px; line-height:1.5; }' +
+    '.atf-sos-empty { font-size:11px; color:var(--text-secondary,#94a3b8); padding:8px 2px; }' +
 
     // Compact Focus-card variant — bordered card so it reads as a grid card
     // (the full widget is a borderless panel inside the inspector chrome).
@@ -1283,6 +1300,128 @@ function mountActiveTripFull(slotEl, props) {
     }
   }
 
+  // PR-TF.8 raw-coordinates wiring for the SOS dialog. Called from the
+  // gconfirm dialog's `onOpen(overlayEl)` hook once the card is in the DOM.
+  // Attaches the "Get my coordinates" (geolocation → DD/DMS/UTM/MGRS/altitude)
+  // and "Copy coordinates" handlers. All user-derived text is written via
+  // textContent (an output boundary), never interpolated into markup.
+  function _wireSosCoords(overlayEl) {
+    if (!overlayEl || typeof overlayEl.querySelector !== 'function') return;
+    var locateBtn = overlayEl.querySelector('#atf-sos-locate');
+    var copyBtn = overlayEl.querySelector('#atf-sos-copy');
+    var C = (typeof window !== 'undefined' && window.CoordFormatter) || null;
+    if (!C) return;
+
+    function showToast(msg, type) {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast(msg, type || 'error');
+      }
+    }
+
+    if (locateBtn) {
+      locateBtn.addEventListener('click', function () {
+        if (typeof navigator === 'undefined' || !navigator.geolocation ||
+            typeof navigator.geolocation.getCurrentPosition !== 'function') {
+          showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
+          return;
+        }
+        locateBtn.textContent = '…';
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          try {
+            locateBtn.textContent = _t('widget.activeTrip.sos.locate', '📍 Get my coordinates');
+            var coords = pos.coords || {};
+            var b = C.bundle(coords.latitude, coords.longitude, {
+              altitudeM: (typeof coords.altitude === 'number' && isFinite(coords.altitude)) ? coords.altitude : undefined
+            });
+            var dd = overlayEl.querySelector('[data-sos-dd]');
+            var dms = overlayEl.querySelector('[data-sos-dms]');
+            var utm = overlayEl.querySelector('[data-sos-utm]');
+            var mgrs = overlayEl.querySelector('[data-sos-mgrs]');
+            var alt = overlayEl.querySelector('[data-sos-alt]');
+            if (dd) dd.textContent = b.dd;
+            if (dms) dms.textContent = b.dms;
+            if (utm) utm.textContent = (b.utm && b.utm.label) || '—';
+            if (mgrs) mgrs.textContent = b.mgrs;
+            if (alt) alt.textContent = b.altitude || '—';
+          } catch (e) {
+            locateBtn.textContent = _t('widget.activeTrip.sos.locate', '📍 Get my coordinates');
+            showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
+          }
+        }, function () {
+          locateBtn.textContent = _t('widget.activeTrip.sos.locate', '📍 Get my coordinates');
+          showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+      });
+    }
+
+    if (copyBtn) {
+      var altLabel = _t('widget.activeTrip.sos.altitude', 'Altitude');
+      copyBtn.addEventListener('click', function () {
+        function read(sel, label) {
+          var el = overlayEl.querySelector(sel);
+          var v = el ? el.textContent : '';
+          return (v && v !== '—') ? (label + ': ' + v) : null;
+        }
+        var parts = [
+          read('[data-sos-dd]', 'DD'),
+          read('[data-sos-dms]', 'DMS'),
+          read('[data-sos-utm]', 'UTM'),
+          read('[data-sos-mgrs]', 'MGRS'),
+          read('[data-sos-alt]', altLabel)
+        ].filter(Boolean);
+        if (!parts.length) {
+          showToast(_t('widget.activeTrip.sos.noCoords', 'Get your location first, then copy.'), 'error');
+          return;
+        }
+        var text = parts.join('\n');
+        var onCopied = function () { showToast(_t('widget.activeTrip.sos.copied', 'Coordinates copied'), 'success'); };
+        var fallback = function () {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            onCopied();
+          } catch (_) {
+            showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
+          }
+        };
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(onCopied, fallback);
+          } else {
+            fallback();
+          }
+        } catch (_) { fallback(); }
+      });
+    }
+    // PR-TF.18: safety beacon — opens the live-location share dialog from
+    // the SOS card. i18n'd labels passed through; no-op when the module is
+    // absent (partial shell degrade).
+    var beaconBtn = overlayEl.querySelector('#atf-sos-beacon');
+    if (beaconBtn && typeof window !== 'undefined' && window.SafetyBeacon &&
+        typeof window.SafetyBeacon.openBeaconDialog === 'function') {
+      beaconBtn.addEventListener('click', function () {
+        window.SafetyBeacon.openBeaconDialog({
+          labels: {
+            title: _t('widget.activeTrip.sos.beaconTitle', 'Share live location'),
+            start: _t('widget.activeTrip.sos.beaconStart', 'Start sharing'),
+            stop: _t('widget.activeTrip.sos.beaconStop', 'Stop sharing'),
+            copied: _t('widget.activeTrip.sos.beaconCopied', 'Share link copied'),
+            stopped: _t('widget.activeTrip.sos.beaconStopped', 'Location sharing stopped'),
+            privacyNote: _t('widget.activeTrip.sos.beaconNote', 'Anyone with the link can see your live location until you stop or it expires (72h). Share it only with people you trust.'),
+            close: _t('widget.activeTrip.sos.beaconClose', 'Close')
+          },
+          onToast: function (msg, kind) { showToast(msg, kind); }
+        });
+      });
+    }
+  }
+
   // Emergency SOS action — shared with the Active Trip hero chip (user
     // request): the hero's `sos-chip` triggers the exact same dialog/flow as
     // this footer button. Exposed on window as runEmergencySosAction so the
@@ -1304,21 +1443,67 @@ function mountActiveTripFull(slotEl, props) {
       if (contact.name || contact.phone) {
         // Phone → sanitized tel: href (digits + leading + only).
         var telHref = 'tel:' + String(contact.phone).replace(/[^+\d]/g, '');
-        showDialog({
-          title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
-          messageHtml: '<div class="atf-sos-body">'
+        var hasCoords = (typeof window !== 'undefined' && typeof window.CoordFormatter === 'object' && window.CoordFormatter && typeof window.CoordFormatter.bundle === 'function');
+        if (hasCoords) {
+          // Raw coordinates section (PR-TF.8): populated once the user taps
+          // "Get my coordinates" (geolocation) — shown with DD/DMS/UTM/MGRS
+          // + altitude + copy + the SOS protocol. All labels/copy are static
+          // i18n strings; no user-controlled value is interpolated unwrapped.
+          var coordsHtml = '<div class="atf-sos-coords">'
+            + '<div class="atf-sos-coords-hdr">'
+            + '<span class="atf-sos-coords-title">' + _esc(_t('widget.activeTrip.sos.rawCoords', 'Raw coordinates')) + '</span>'
+            + '<span class="atf-sos-cta-row">'
+            + '<button type="button" class="atf-sos-mini" id="atf-sos-copy">📋 ' + _esc(_t('widget.activeTrip.sos.copy', 'Copy')) + '</button>'
+            + '<button type="button" class="atf-sos-mini atf-sos-mini--primary" id="atf-sos-locate">' + _esc(_t('widget.activeTrip.sos.locate', '📍 Get my coordinates')) + '</button>'
+            + '<button type="button" class="atf-sos-mini" id="atf-sos-beacon" style="color:#6ee7b7;border-color:rgba(110,231,183,0.4);">📡 ' + _esc(_t('widget.activeTrip.sos.shareLive', 'Share live location')) + '</button>'
+            + '</span>'
+            + '</div>'
+            + '<div class="atf-sos-grid">'
+            + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">DD</div><div class="atf-sos-box-val" data-sos-dd>—</div></div>'
+            + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">DMS</div><div class="atf-sos-box-val" data-sos-dms>—</div></div>'
+            + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">UTM</div><div class="atf-sos-box-val" data-sos-utm>—</div></div>'
+            + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">MGRS</div><div class="atf-sos-box-val" data-sos-mgrs>—</div></div>'
+            + '</div>'
+            + '<div class="atf-sos-alt"><span>' + _esc(_t('widget.activeTrip.sos.altitude', 'Altitude')) + '</span> <b data-sos-alt>—</b></div>'
+            + '<div class="atf-sos-protocol"><b>' + _esc(_t('widget.activeTrip.sos.protocol', 'SOS protocol')) + ':</b> ' + _esc(_t('widget.activeTrip.sos.protocolBody', 'Whistle: 3 blasts every 30 s. Flash: 6 flashes every 60 s. Stay put unless in immediate danger; conserve phone battery.')) + '</div>'
+            + '</div>';
+          var messageHtml2 = '<div class="atf-sos-body">'
             + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.contact', 'Contact') + '</span><span class="atf-sos-value">' + _esc(contact.name || '—') + '</span></div>'
             + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.phone', 'Phone') + '</span>'
             + (telHref
               ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
               : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
             + '</div>'
-            + '</div>',
-          confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
-          cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
-          type: 'danger',
-          onConfirm: _openEmergencySetup
-        });
+            + coordsHtml
+            + '</div>';
+          showDialog({
+            title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
+            messageHtml: messageHtml2,
+            confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
+            cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
+            type: 'danger',
+            onConfirm: _openEmergencySetup,
+            onOpen: function (overlayEl) {
+              _wireSosCoords(overlayEl);
+            }
+          });
+        } else {
+          showDialog({
+            title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
+            messageHtml: '<div class="atf-sos-body">'
+              + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.contact', 'Contact') + '</span><span class="atf-sos-value">' + _esc(contact.name || '—') + '</span></div>'
+              + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.phone', 'Phone') + '</span>'
+              + (telHref
+                ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
+                : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
+              + '</div>'
+              + '</div>',
+            confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
+            cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
+            type: 'danger',
+            onConfirm: _openEmergencySetup
+          });
+        }
       } else {
         showDialog({
           title: _t('widget.activeTrip.sos.noContactTitle', '🚨 No emergency contact set'),

@@ -45,6 +45,20 @@
     + '.ep-chart{width:100%;height:52px;background:linear-gradient(180deg,rgba(6,182,212,0.05),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden;position:relative}'
     + '.ep-chart svg{display:block;width:100%;height:100%}'
     + '.ep-chart-fallback{display:flex;align-items:center;justify-content:center;height:100%;font-size:9px;color:var(--text-tertiary,#64748b)}'
+    // PR-TF.1 — interactive scrubber surface (taller chart + spike bands +
+    // cursor + tooltip + live remaining stats). Keyboard-operable slider.
+    + '.ep-chart--scrub{height:72px;cursor:crosshair}'
+    + '.ep-chart--scrub:focus-visible{outline:2px solid rgba(6,182,212,0.6);outline-offset:1px}'
+    + '.ep-spike-band{opacity:0.22}'
+    + '.ep-scrub-line{stroke:#f8fafc;stroke-width:1.4;stroke-dasharray:4 3;opacity:0.85}'
+    + '.ep-scrub-dot{fill:#f8fafc;filter:drop-shadow(0 0 5px rgba(255,255,255,0.4))}'
+    + '.ep-chart--scrub.ep-scrubbing .ep-scrub-line{stroke:#22d3ee;opacity:1}'
+    + '.ep-scrub-tooltip{position:absolute;pointer-events:none;transform:translate(-50%,-115%);background:rgba(7,10,19,0.94);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:5px 8px;font-size:9.5px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;opacity:0;transition:opacity 0.12s ease;z-index:5}'
+    + '.ep-scrub-tooltip.show{opacity:1}'
+    + '.ep-scrub-stats{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);flex-wrap:wrap}'
+    + '.ep-scrub-stats .s-ico{opacity:0.7}'
+    + '.ep-scrub-stats .ep-spike-warn{color:var(--warning,#f59e0b)}'
+    + '.ep-scrub-stats .ep-spike-clear{color:var(--text-tertiary,#64748b)}'
     + '.ep-empty{text-align:center;padding:6px 0 2px;font-size:9.5px;color:var(--text-tertiary,#64748b)}'
     // Polish -- peak label readability + chart stroke-dash animation.
     + '.ep-spark-peak-label{font-family:Sora,sans-serif;font-size:8px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
@@ -194,6 +208,8 @@
     var ascent = Math.round((typeof route.ascent === 'number' && route.ascent > 0) ? route.ascent : computedAD.ascent);
     var descent = Math.round((typeof route.descent === 'number' && route.descent > 0) ? route.descent : computedAD.descent);
     var hasChart = elevPts.length >= 2;
+    // PR-TF.23: elevation displayed per the user's unit preference.
+    var _uElev = function (m) { return (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') ? window.Units.formatElevation(m) : Math.round(m) + ' m'; };
 
     var high = null, low = null;
     for (var ei = 0; ei < elevPts.length; ei++) {
@@ -205,12 +221,15 @@
       + '<div class="ep-mini-ico" aria-hidden="true">⛰️</div>'
       + '<div class="ep-mini-body">'
         + '<div class="ep-mini-name">' + _esc(route.name || 'Latest Route') + '</div>'
-        + '<div class="ep-mini-gain">+' + ascent + ' m gain</div>'
+        + '<div class="ep-mini-gain">' + _uElev(ascent) + ' gain</div>'
       + '</div>'
     + '</div>';
 
+    // PR-TF.1: when the route carries distance (km) we can derive per-
+    // segment grades + remaining +m/−m for the interactive scrubber.
+    var totalKm = (typeof route.distance === 'number' && route.distance > 0) ? route.distance : 0;
     var chartHtml = hasChart
-      ? '<div class="ep-chart">' + _buildSparkline(elevPts, 300, 48) + '</div>'
+      ? _buildScrubChart(elevPts, totalKm)
       : '<div class="ep-chart"><div class="ep-chart-fallback">No elevation data</div></div>';
 
     var bodyHtml = '<div class="ep-body">'
@@ -219,10 +238,10 @@
         + (hasChart ? '<span class="ep-peak-chip">▲ ' + Math.round(high) + ' m</span>' : '')
       + '</div>'
       + '<div class="ep-tiles">'
-        + '<div class="ep-tile ep-tile--gain"><span class="l">Gain</span><strong>+' + ascent + ' m</strong></div>'
-        + '<div class="ep-tile ep-tile--loss"><span class="l">Descent</span><strong>-' + descent + ' m</strong></div>'
-        + '<div class="ep-tile ep-tile--high"><span class="l">High</span><strong>' + (high != null ? Math.round(high) + ' m' : '--') + '</strong></div>'
-        + '<div class="ep-tile ep-tile--low"><span class="l">Low</span><strong>' + (low != null ? Math.round(low) + ' m' : '--') + '</strong></div>'
+        + '<div class="ep-tile ep-tile--gain"><span class="l">Gain</span><strong>+' + _uElev(ascent) + '</strong></div>'
+        + '<div class="ep-tile ep-tile--loss"><span class="l">Descent</span><strong>-' + _uElev(descent) + '</strong></div>'
+        + '<div class="ep-tile ep-tile--high"><span class="l">High</span><strong>' + (high != null ? _uElev(Math.round(high)) : '--') + '</strong></div>'
+        + '<div class="ep-tile ep-tile--low"><span class="l">Low</span><strong>' + (low != null ? _uElev(Math.round(low)) : '--') + '</strong></div>'
       + '</div>'
       + chartHtml
     + '</div>';
@@ -236,10 +255,43 @@
         'elevation-profile-widget',
         { labelledBy: 'ep-widget-title' }
       );
+
+    // PR-TF.1: attach the scrubber interaction (pointer + keyboard) to the
+    // chart. Stored on the slot so unmount can detach the window listeners.
+    if (hasChart && totalKm > 0 && typeof window !== 'undefined' &&
+        window.ElevationProfile && typeof window.ElevationProfile.attachScrubber === 'function' &&
+        typeof slotEl.querySelector === 'function') {
+      try {
+        var scrubChart = slotEl.querySelector('.ep-chart--scrub');
+        if (scrubChart && typeof scrubChart.addEventListener === 'function') {
+          slotEl._epScrubDetach = window.ElevationProfile.attachScrubber(scrubChart, elevPts, totalKm, {});
+        }
+      } catch (_) { /* scrubber is progressive enhancement */ }
+    }
+  }
+
+  // PR-TF.1 — interactive chart markup. Delegates to the shared builder
+  // (js/elevation-profile.mjs) so the dashboard + inspector widgets render
+  // identical scrubber surfaces; attachScrubber wires pointer + keyboard.
+  function _buildScrubChart(pts, totalKm) {
+    if (typeof window !== 'undefined' && window.ElevationProfile &&
+        typeof window.ElevationProfile.buildScrubChart === 'function') {
+      return window.ElevationProfile.buildScrubChart(pts, totalKm, {
+        width: 300, height: 64,
+        fallback: function () { return _buildSparkline(pts, 300, 48); }
+      });
+    }
+    return _buildSparkline(pts, 300, 48);
   }
 
   function unmountElevationProfileWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (!slotEl) return;
+    // PR-TF.1: detach the scrubber's window listeners before clearing.
+    if (slotEl._epScrubDetach) {
+      try { slotEl._epScrubDetach(); } catch (_) {}
+      slotEl._epScrubDetach = null;
+    }
+    slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {

@@ -10,6 +10,8 @@ const { createFeedbackService } = require('./feedback.service.mjs');
 const { createHealthRouter } = require('./health.routes.mjs');
 const { createTripsRouter, tripPayloadSchema } = require('./trips.routes.mjs');
 const { createTripsService } = require('./trips.service.mjs');
+const { createExportRouter, buildExportBundle, DEFAULT_MAX_BYTES } = require('./export.routes.mjs');
+const { toPublicUser } = require('../user-dto.js');
 
 function request(server, method, path, body) {
   return new Promise((resolve, reject) => {
@@ -42,6 +44,8 @@ function request(server, method, path, body) {
   assert.equal((serverSource.match(/app\.use\('\/api\/health'/g) || []).length, 1);
   assert.equal((serverSource.match(/app\.use\('\/api\/trips'/g) || []).length, 1);
   assert.equal((serverSource.match(/app\.use\('\/api\/providers'/g) || []).length, 1);
+  assert.equal((serverSource.match(/app\.use\('\/api\/export'/g) || []).length, 1);
+  assert.match(serverSource, /createExportRouter\(\{[\s\S]*rateLimit: rateLimits\.export/);
   assert.doesNotMatch(serverSource, /app\.post\('\/api\/trips'/);
   assert.match(serverSource, /createProvidersRouter\(\{[\s\S]*rateLimit: rateLimits\.providers/);
   assert.ok(serverSource.indexOf("app.use('/api/health'") < serverSource.indexOf('const { db: connectedDb'), 'health mounts before database connection');
@@ -83,6 +87,49 @@ function request(server, method, path, body) {
   app.use('/api/health', createHealthRouter({ getReadinessState: () => readiness }));
   app.use('/api/trips', createTripsRouter({ tripsService, ensureAuthenticated, rateLimit }));
 
+  // PR-TF.22 export — in-memory db returning one doc per owned collection,
+  // deliberately including a secret-bearing doc to prove redaction.
+  const exportCollections = new Map();
+  exportCollections.set('gear_items', [
+    { _id: 'g1', userId: 'user-1', name: 'Ultralight Tarp', weightG: 320 },
+  ]);
+  exportCollections.set('crew_members', [
+    { _id: 'c1', userId: 'user-1', name: 'Alex', role: 'lead' },
+  ]);
+  exportCollections.set('trips', [
+    { _id: 't1', userId: 'user-1', name: 'Sierra Loop' },
+  ]);
+  exportCollections.set('feedbacks', [
+    { userId: 'user-1', text: 'loved it' },
+  ]);
+  exportCollections.set('users', [
+    {
+      _id: { toString: () => 'user-1' },
+      username: 'hiker',
+      email: 'hiker@example.com',
+      password: 'should-never-leak',
+      apiKeys: { encrypted: 'secret-encrypted-blob' },
+    },
+  ]);
+  const exportDb = {
+    collection(name) {
+      // The bundle exports the user profile from req.user, not a DB read, but
+      // redactUserObject still runs on every collection doc — return a mock
+      // 'users' collection to prove the redaction path is exercised.
+      const docs = exportCollections.get(name) || [];
+      return { find: () => ({ toArray: async () => docs.map((d) => ({ ...d })) }) };
+    },
+  };
+  const exportEnsureAuth = (req, res, next) => {
+    req.user = { _id: { toString: () => 'user-1' }, email: 'hiker@example.com', username: 'Hiker' };
+    next();
+  };
+  app.use('/api/export', createExportRouter({
+    getDb: () => exportDb,
+    ensureAuthenticated: exportEnsureAuth,
+    rateLimit,
+  }));
+
   const server = await new Promise((resolve) => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
   });
@@ -117,6 +164,64 @@ function request(server, method, path, body) {
     assert.equal(trip.body.success, true);
     assert.equal(inserted[1].userId, 'user-1');
 
+    // ── PR-TF.22 full data export / backup ──────────────────────────
+    // The route returns the JSON bundle as an attachment download.
+    const exportRes = await request(server, 'GET', '/api/export');
+    assert.equal(exportRes.status, 200, 'export returns 200');
+    const exportBody = exportRes.body;
+    assert.equal(exportBody.format, 'ul-trip-planner-export-v1');
+    assert.ok(exportBody.exportedAt, 'export carries a timestamp');
+    assert.equal(exportBody.profile.email, 'hiker@example.com', 'profile manifest from the authenticated user');
+    assert.deepEqual(
+      (exportBody.collections.gear_items || []).map((g) => g.name),
+      ['Ultralight Tarp'],
+      'gear exported'
+    );
+    assert.deepEqual(
+      (exportBody.collections.crew_members || []).map((c) => c.name),
+      ['Alex'],
+      'crew exported'
+    );
+    assert.ok(Array.isArray(exportBody.collections.trips), 'trips key present');
+
+    // Redaction: a secret-bearing users doc must never reach the bundle via
+    // buildExportBundle, and the route-level profile never carries secrets.
+    const userSecret = JSON.stringify(exportBody);
+    assert.ok(!userSecret.includes('should-never-leak'), 'password hash never exported');
+    assert.ok(!userSecret.includes('secret-encrypted-blob'), 'encrypted api key never exported');
+    assert.ok(!userSecret.includes('apiKeys'), 'apiKeys object never exported');
+
+    // Sanitization boundary: toPublicUser is what the route runs on req.user
+    // before embedding the profile manifest — prove it strips secrets so the
+    // exported JSON can never carry password hashes, tokens, or API keys.
+    const secretUser = {
+      _id: 'user-1',
+      username: 'hiker',
+      email: 'hiker@example.com',
+      password: 'should-never-leak',
+      apiKeys: { encrypted: 'secret-encrypted-blob' },
+    };
+    const publicUser = toPublicUser(secretUser);
+    const publicText = JSON.stringify(publicUser);
+    assert.ok(!publicText.includes('should-never-leak'), 'password never in toPublicUser output');
+    assert.ok(!publicText.includes('secret-encrypted-blob'), 'apiKeys never in toPublicUser output');
+    assert.equal(publicUser.username, 'hiker', 'non-secret fields preserved');
+
+    // buildExportBundle embeds collections and honors its profile option.
+    const built = await buildExportBundle(exportDb, 'user-1', { profile: publicUser });
+    assert.ok(built.ok, 'buildExportBundle succeeds');
+    assert.equal(built.bundle.collections.gear_items[0].name, 'Ultralight Tarp', 'collections still populated');
+    assert.equal(built.bundle.profile.username, 'hiker', 'profile option embedded');
+
+    // Size bound fails closed above the ceiling.
+    const tinyBundle = await buildExportBundle(exportDb, 'user-1', { maxBytes: 1 }).then(
+      () => null,
+      (err) => err
+    );
+    assert.ok(tinyBundle && tinyBundle.status === 413, 'oversized export rejects with 413');
+
+    assert.equal(typeof DEFAULT_MAX_BYTES, 'number', 'default bundle ceiling is a number');
+
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -137,6 +242,19 @@ function request(server, method, path, body) {
     ensureAuthenticated: (_req, _res, next) => next(),
     rateLimit: rejectRateLimit,
   }));
+  // /api/export — auth guard denies → 401. A sibling path with pass-through
+  // auth isolates the rate limiter so we can assert 429 without the auth
+  // guard short-circuiting it first.
+  policyApp.use('/api/export', createExportRouter({
+    getDb: () => exportDb,
+    ensureAuthenticated: denyAuthentication,
+    rateLimit: rejectRateLimit,
+  }));
+  policyApp.use('/api/export-limited', createExportRouter({
+    getDb: () => exportDb,
+    ensureAuthenticated: (_req, _res, next) => next(),
+    rateLimit: rejectRateLimit,
+  }));
   const policyServer = await new Promise((resolve) => {
     const listener = policyApp.listen(0, '127.0.0.1', () => resolve(listener));
   });
@@ -145,6 +263,10 @@ function request(server, method, path, body) {
     assert.equal(unauthorizedFeedback.status, 401);
     const limitedTrip = await request(policyServer, 'POST', '/api/trips', { title: 'Weekend hike' });
     assert.equal(limitedTrip.status, 429);
+    const unauthorizedExport = await request(policyServer, 'GET', '/api/export');
+    assert.equal(unauthorizedExport.status, 401, 'export rejects unauthenticated');
+    const limitedExport = await request(policyServer, 'GET', '/api/export-limited');
+    assert.equal(limitedExport.status, 429, 'export rejects once rate-limited');
   } finally {
     await new Promise((resolve) => policyServer.close(resolve));
   }

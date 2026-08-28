@@ -33,6 +33,10 @@ function loadSharedPanel() {
 const win = loadSharedPanel();
 const S = win._sharedPanel;
 
+// Replan button fake — assigned inside the openTripDetail block below,
+// consumed by the replan block after it.
+let fakeReplanBtn = null;
+
 // ─── buildTripDetailHtml: single source of truth for trip details ─────
 // Renders ONLY the fields present on the trip object — no dummy data, no
 // hardcoded "Thru-hike completed..." filler, no fake 12-hour duration.
@@ -147,8 +151,9 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
 
   const captured = {};
   const fakeBtn = { addEventListener(type, fn) { this._fn = fn; } };
+  fakeReplanBtn = { addEventListener(type, fn) { this._fn = fn; } };
   const fakeOverlay = {
-    querySelector(sel) { return sel === '.trip-detail-share' ? fakeBtn : null; },
+    querySelector(sel) { return sel === '.trip-detail-share' ? fakeBtn : (sel === '.trip-detail-replan' ? fakeReplanBtn : null); },
   };
   const inspector = {
     openSubPanel(panelId, opts) { captured.panelId = panelId; captured.opts = opts; return fakeOverlay; },
@@ -160,6 +165,87 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
   assert.ok(captured.opts.props.html.includes('Lake Loop'), 'subpanel body carries the shared trip-detail HTML');
   assert.ok(captured.opts.props.html.includes('trip-detail-share'), 'subpanel body includes the Share action');
   assert.strictEqual(typeof fakeBtn._fn, 'function', 'Share button gets a click handler');
+  assert.ok(captured.opts.props.html.includes('trip-detail-replan'), 'subpanel body includes the Replan action');
+  assert.strictEqual(typeof fakeReplanBtn._fn, 'function', 'Replan button gets a click handler');
 }
 
-console.log('Shared trip-detail builder tests passed');
+// ─── Replan: seeds mission params + unlocks + opens the designer ──────
+// The handler is invoked through the fake Replan button wired in the
+// openTripDetail block above. Synchronous effects are asserted here; the
+// designer mount happens in a 50ms deferral inside _tripDetailReplan
+// (mirroring the HistoryPanel CTA), so it is asserted in a timer at the
+// end of the file to keep this test script synchronous.
+let replanMounted = null;
+const replanCanvas = { tagName: 'DIV' };
+{
+  const stored = {};
+  const cleared = [];
+  const fakePm = {
+    KEYS: { MISSION_PARAMS: 'last_mission_params' },
+    set(k, v) { stored[k] = v; },
+    clearMissionContext() { cleared.push('cleared'); },
+  };
+  const closed = { n: 0 };
+  let mode = null;
+  const toastMsg = [];
+  win.globalPreferenceManager = fakePm;
+  win.globalRightInspector = { close() { closed.n++; } };
+  win.globalShellMode = { set(m) { mode = m; } };
+  win.globalMountTripDesignerView = (c) => { replanMounted = c; };
+  win.globalShowToast = (m) => { toastMsg.push(m); };
+  // Mutate the shared sandbox document (replacing win.document would not
+  // change the VM's `document` binding).
+  win.document.getElementById = () => replanCanvas;
+  // Open a detail view for an archived trip that carries the original
+  // planner inputs (the primary Replan seed), then invoke its Replan handler.
+  const archivedTrip = {
+    title: 'Chamonix Traverse',
+    missionParams: {
+      cityInput: 'Chamonix', activity: 'Hike', durationDays: 3,
+      sleepMode: 'ultralight', dogComing: false, ulTarget: 5.0,
+    },
+  };
+  const captured2 = {};
+  const replanBtn2 = { addEventListener(type, fn) { this._fn = fn; } };
+  const overlay2 = {
+    querySelector(sel) { return sel === '.trip-detail-share' ? { addEventListener() {} } : (sel === '.trip-detail-replan' ? replanBtn2 : null); },
+  };
+  win.globalRightInspector.openSubPanel = (panelId, opts) => { captured2.panelId = panelId; return overlay2; };
+  S.openTripDetail(archivedTrip);
+  replanBtn2._fn();
+  assert.ok(stored['last_mission_params'], 'replan persists seeded mission params');
+  assert.strictEqual(stored['last_mission_params'].cityInput, 'Chamonix', 'seed keeps the archived cityInput');
+  assert.strictEqual(stored['last_mission_params'].activity, 'Hike', 'seed keeps the archived activity');
+  assert.strictEqual(stored['last_mission_params'].durationDays, 3, 'seed keeps the archived durationDays');
+  // Fallback path: archived entries WITHOUT missionParams derive params
+  // from the flat archived fields (origin/locationName, activity, startTs).
+  const legacyTrip = { title: 'Old Loop', locationName: 'Peaks', activity: 'Run', startTs: 1700000000000 };
+  const replanBtn3 = { addEventListener(type, fn) { this._fn = fn; } };
+  const overlay3 = {
+    querySelector(sel) { return sel === '.trip-detail-share' ? { addEventListener() {} } : (sel === '.trip-detail-replan' ? replanBtn3 : null); },
+  };
+  win.globalRightInspector.openSubPanel = (panelId, opts) => overlay3;
+  S.openTripDetail(legacyTrip);
+  replanBtn3._fn();
+  assert.strictEqual(stored['last_mission_params'].cityInput, 'Peaks', 'fallback seed derives cityInput from locationName');
+  assert.strictEqual(stored['last_mission_params'].activity, 'Run', 'fallback seed keeps the archived activity');
+  assert.ok(typeof stored['last_mission_params'].startDate === 'string', 'fallback seed converts startTs to an ISO startDate');
+  assert.ok(cleared.length >= 1, 'replan unlocks the current mission via clearMissionContext');
+  assert.ok(closed.n >= 1, 'replan closes the inspector');
+  assert.strictEqual(mode, 'designing', 'replan opens the Trip Designer (designing mode)');
+  assert.ok(toastMsg.length >= 1, 'replan confirms with a toast');
+  delete win.globalPreferenceManager;
+  delete win.globalRightInspector;
+  delete win.globalShellMode;
+  // globalMountTripDesignerView is intentionally NOT deleted: the replan
+  // handler's 50ms mount deferral fires after this block, and the timer
+  // reads it at fire time.
+  delete win.globalShowToast;
+  // document.getElementById intentionally left returning replanCanvas:
+  // the handler's 50ms mount deferral runs after this block and needs it.
+}
+
+setTimeout(function () {
+  assert.strictEqual(replanMounted, replanCanvas, 'replan mounts the Trip Designer on the shell canvas');
+  console.log('Shared trip-detail builder tests passed');
+}, 90);

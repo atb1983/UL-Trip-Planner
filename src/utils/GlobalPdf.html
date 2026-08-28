@@ -122,22 +122,28 @@ function globalDownloadJournalOnlyPdf(event, planData) {
   if (btn.disabled || btn.innerText.includes("⏳")) return;
 
   const originalText = btn.innerText;
-  btn.innerText = "⏳ GENERATING PDF...";
+  btn.innerText = "⏳ GENERATING REPORT...";
   btn.disabled = true;
 
-  const cleanResult = JSON.parse(JSON.stringify(sourceResult));
-  cleanResult.journal = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
+  // PR-TF.16: client-side printable report (Print → Save as PDF) — replaces
+  // the server `exportJournalOnlyPdf` RPC, which was a no-op stub that always
+  // returned `{ skipped: true }`. Prepend the active journal draft so the
+  // report includes journal reflections where available.
+  const report = JSON.parse(JSON.stringify(sourceResult));
+  if (globalPreferenceManager && globalPreferenceManager.get) {
+    report.journal = report.journal || globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
+  }
 
-  window.API.rpc('exportJournalOnlyPdf', cleanResult)
-    .then(base64 => {
-      const decoded = __decodePdfResponse(base64);
-      if (!decoded) return;
-      const dateStr = new Date(sourceResult.timestamp || Date.now()).toISOString().split('T')[0];
-      const title = cleanResult.journal.title || (sourceResult.weather?.location || "Adventure");
-      _downloadPdfFromBase64(decoded, `Journal_Report_${title.replace(/\s+/g, '_')}_${dateStr}.pdf`);
-    })
-    .catch(err => { if (typeof window.globalShowToast === 'function') window.globalShowToast(__pdfRpcErrorMessage(err), 'error'); })
-    .finally(() => { btn.innerText = originalText; btn.disabled = false; });
+  let opened = false;
+  if (typeof window.PrintExport !== 'undefined' && typeof window.PrintExport.openTripReport === 'function') {
+    opened = window.PrintExport.openTripReport(report);
+  }
+  if (!opened && typeof window.globalShowToast === 'function') {
+    window.globalShowToast('Could not open the report. Allow pop-ups for this site and retry.', 'warn');
+  }
+  // restore after a beat so the print dialog doesn't race the re-enable;
+  // only fire the toast when the underlying print window actually opened
+  setTimeout(() => { btn.innerText = originalText; btn.disabled = false; }, 200);
 }
 window.globalDownloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
 
@@ -194,22 +200,25 @@ function globalDownloadTripSummary(event, planData) {
     btn.disabled = true;
   }
 
-  // Inject latest journal draft for PDF inclusion
-  const cleanResult = JSON.parse(JSON.stringify(sourceResult));
-  const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
-  cleanResult.journal = draft;
-  cleanResult.photoUrl = draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
+  // PR-TF.16: client-side printable report (Print → Save as PDF) — replaces
+  // the server `exportMissionPdf` RPC, which was a no-op stub that always
+  // returned `{ skipped: true }`. Attach the latest journal draft + photo so
+  // the report includes journal reflections where available.
+  const report = JSON.parse(JSON.stringify(sourceResult));
+  if (globalPreferenceManager && globalPreferenceManager.get) {
+    const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
+    report.journal = report.journal || draft;
+    report.photoUrl = draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
+  }
 
-  window.API.rpc('exportMissionPdf', cleanResult)
-    .then(base64 => {
-      const decoded = __decodePdfResponse(base64);
-      if (!decoded) return;
-      const dateStr = new Date(sourceResult.timestamp || Date.now()).toISOString().split('T')[0];
-      const actName = (cleanResult.activity || "Trip").split(' ')[0].replace(/\s+/g, '_');
-      _downloadPdfFromBase64(decoded, `Trip_Report_${actName}_${dateStr}.pdf`);
-    })
-    .catch(err => { if (typeof window.globalShowToast === 'function') window.globalShowToast(__pdfRpcErrorMessage(err), 'error'); })
-    .finally(() => { if (btn) { btn.innerText = originalText; btn.disabled = false; } });
+  let opened = false;
+  if (typeof window.PrintExport !== 'undefined' && typeof window.PrintExport.openTripReport === 'function') {
+    opened = window.PrintExport.openTripReport(report);
+  }
+  if (!opened && typeof window.globalShowToast === 'function') {
+    window.globalShowToast('Could not open the report. Allow pop-ups for this site and retry.', 'warn');
+  }
+  setTimeout(() => { if (btn) { btn.innerText = originalText; btn.disabled = false; } }, 200);
 }
 window.globalDownloadTripSummary = globalDownloadTripSummary;
 
@@ -238,15 +247,17 @@ function globalDownloadHistoryLogPdf(index, event) {
     btn.disabled = true;
   }
 
-  window.API.rpc('exportJournalOnlyPdf', logEntry)
-    .then(base64 => {
-      const decoded = __decodePdfResponse(base64);
-      if (!decoded) return;
-      const fileName = `Journal_Report_${(logEntry.title || logEntry.missionParams?.locationLabel || "Adventure").replace(/\s+/g, '_')}.pdf`;
-      _downloadPdfFromBase64(decoded, fileName);
-    })
-    .catch(err => { if (typeof window.globalShowToast === 'function') window.globalShowToast(__pdfRpcErrorMessage(err), 'error'); })
-    .finally(() => { if (btn) { btn.innerHTML = originalContent; btn.disabled = false; } });
+  // PR-TF.16: client-side printable report (Print → Save as PDF) — replaces
+  // the server `exportJournalOnlyPdf` RPC, which was a no-op stub that always
+  // returned `{ skipped: true }`.
+  let opened = false;
+  if (typeof window.PrintExport !== 'undefined' && typeof window.PrintExport.openTripReport === 'function') {
+    opened = window.PrintExport.openTripReport(logEntry);
+  }
+  if (!opened && typeof window.globalShowToast === 'function') {
+    window.globalShowToast('Could not open the report. Allow pop-ups for this site and retry.', 'warn');
+  }
+  setTimeout(() => { if (btn) { btn.innerHTML = originalContent; btn.disabled = false; } }, 200);
 }
 window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;
 </script>

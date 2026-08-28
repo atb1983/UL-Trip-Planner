@@ -1,0 +1,182 @@
+/**
+ * js/print-export.tests.js — unit tests for the client-side printable report
+ * module (PR-TF.16).
+ *
+ * Covers:
+ *   1. buildReportHtml — live mission-result shape.
+ *   2. buildReportHtml — archived history-log shape (journal + missionParams).
+ *   3. Escaping — user-controlled strings are HTML-escaped at every boundary.
+ *   4. Gear normalization — array vs collection map.
+ *   5. Units integration — honours window.Units formatting when present.
+ *   6. Window exposure contract (GAS include-pipeline safe).
+ *   7. openTripReport smoke (window.open stub + print() call).
+ *
+ * Loading mirrors the other js/*.mjs tests: the module is a plain IIFE that
+ * attaches window.PrintExport, so it loads through a vm sandbox.
+ *
+ * Run: node js/print-export.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+function loadPrintExport(overrides) {
+  overrides = overrides || {};
+  const src = fs.readFileSync(path.join(__dirname, 'print-export.mjs'), 'utf8');
+  const win = { PrintExport: undefined, Units: overrides.units };
+  const sb = {
+    console: console,
+    window: win,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: { dispatchEvent() {} },
+    module: { exports: {} },
+  };
+  if (overrides.open) win.open = overrides.open;
+  if (overrides.alert) win.alert = overrides.alert;
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  return win.PrintExport;
+}
+
+// A workable window.open stub that returns a fake print window.
+function makeOpenStub() {
+  const fakeWin = {
+    document: {
+      open() {}, close() {},
+      write() {}, readyState: 'complete',
+    },
+    setInterval: (fn) => { fakeWin.cb = fn; return 1; },
+    clearInterval() {},
+    focus() {},
+    print: () => { fakeWin.printed = true; },
+    printed: false,
+    cb: null,
+  };
+  const open = () => fakeWin;
+  return { open, fakeWin };
+}
+
+let passed = 0, failed = 0;
+function group(name, fn) {
+  console.log('\n' + name);
+  fn((cond, msg) => { if (cond) passed++; else { failed++; console.log('  ✗ ' + msg); } });
+}
+function assert(t, cond, msg) { t(cond, msg); }
+
+const UnitsMetric = { formatDistance: (v, o) => (o && o.inKm ? Number(v).toFixed(1) + ' km' : (Number(v) / 1000).toFixed(1) + ' km'), formatElevation: (v) => Math.round(v) + ' m' };
+const PE = loadPrintExport({ units: UnitsMetric });
+const PE_NoUnits = loadPrintExport();
+
+const liveMission = {
+  origin: 'Yosemite Valley', destination: 'Tuolumne Meadows', activity: 'Backpacking',
+  crew: 'solo', intensity: 'high', durationDays: 3, startDate: '2026-08-10T06:00',
+  score: 86, distance: 32, ascent: 1800,
+  totalList: [
+    { name: 'Tent', category: 'sleep', weight: 1.2 },
+    { name: 'Stove', category: 'cook', weight: 0.25, isConsumable: true },
+    { name: 'Puffy Jacket', category: 'clothing', weight: 0.4, isWorn: true },
+  ],
+  weather: { location: 'Yosemite', current: { condition: 'Partly cloudy', temp: 18, lo: 6, wind: 12, rain: 15 } },
+};
+
+const archivedLog = {
+  title: 'High Sierra Loop',
+  journal: { title: 'High Sierra Loop', overallReflection: 'A perfect three-day loop.', trip: 'epic', comfort: 'good', gearRating: 9, terrainRating: 7, navigationRating: 8 },
+  missionParams: {
+    activity: 'Backpacking', origin: 'Yosemite', destination: 'Tuolumne', crew: 'duo',
+    durationDays: 3, distance: 32, ascent: 1800, weight: 8.4, locationLabel: 'Sierra',
+    weather: { location: 'Sierra', current: { condition: 'Sunny', temp: 22, wind: 5 } },
+  },
+};
+
+// ── Live mission result ───────────────────────────────────────────
+group('buildReportHtml: live mission result', (t) => {
+  const html = PE.buildReportHtml(liveMission);
+  assert(t, html.indexOf('>Yosemite Valley') > -1 && html.indexOf('Yosemite Valley') > -1, 'renders origin → destination (Yosemite Valley)');
+  assert(t, /Backpacking/i.test(html), 'renders activity');
+  assert(t, /86/.test(html), 'renders trip score');
+  assert(t, /32\.0 km/.test(html), 'renders distance via Units (km)');
+  assert(t, /\+1,800 m|1800 m|1,800 m/.test(html), 'renders elevation gain');
+  assert(t, html.indexOf('Tent') > -1 && html.indexOf('Stove') > -1 && html.indexOf('Puffy Jacket') > -1, 'renders gear checklist items');
+  assert(t, /Gear Checklist \(3\)/.test(html), 'shows gear count');
+  assert(t, /Partly cloudy/.test(html), 'renders weather condition');
+  assert(t, /18°C/.test(html), 'renders temperature');
+  assert(t, /worn/.test(html), 'marks worn item');
+  assert(t, /cons/.test(html), 'marks consumable item');
+  assert(t, html.indexOf('<html') > -1 && html.indexOf('<!DOCTYPE html>') > -1, 'returns a full HTML document');
+});
+
+// ── Archived history-log shape ────────────────────────────────────
+group('buildReportHtml: archived history-log shape', (t) => {
+  const html = PE.buildReportHtml(archivedLog);
+  assert(t, html.indexOf('High Sierra Loop') > -1, 'renders journal title');
+  assert(t, /A perfect three-day loop/.test(html), 'renders journal reflection');
+  assert(t, /Reflection/.test(html), 'has Reflection section');
+  assert(t, /epic/.test(html), 'renders vibe rating');
+});
+
+// ── Escaping (XSS guard) ──────────────────────────────────────────
+group('escaping: user-controlled strings are escaped', (t) => {
+  const evil = {
+    origin: '<script>alert(1)</script>', destination: '"><img src=x onerror=alert(2)>',
+    activity: '<b>Hike</b>', crew: 'solo',
+    totalList: [{ name: '<img src=x onerror=alert(3)>', category: 'a&b', weight: 0 }],
+  };
+  const html = PE.buildReportHtml(evil);
+  assert(t, html.indexOf('<script>alert(1)</script>') === -1, 'origin script tag escaped');
+  assert(t, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/.test(html), 'origin script injected escaped');
+  assert(t, html.indexOf('<b>Hike</b>') === -1, 'activity tag escaped');
+  assert(t, html.indexOf('a&b') === -1, 'category ampersand escaped');
+  assert(t, /&amp;b/.test(html), 'category ampersand encoded');
+  assert(t, html.indexOf('<img src=x onerror=') === -1, 'gear name event handler escaped');
+});
+
+// ── Gear normalization (collection-map shape) ─────────────────────
+group('gear normalization: collection map', (t) => {
+  const mission = { totalList: null, briefing: { totalList: { Tent: { weight: 1.5 }, Stove: {} } } };
+  const html = PE.buildReportHtml(mission);
+  assert(t, html.indexOf('Tent') > -1 && html.indexOf('Stove') > -1, 'flattens collection map into gear list');
+});
+
+// ── No Units available (fallback) ─────────────────────────────────
+group('fallback formatting without window.Units', (t) => {
+  const html = PE_NoUnits.buildReportHtml(liveMission);
+  assert(t, /32\.0 km/.test(html), 'falls back to km formatting');
+  assert(t, /1800 m/.test(html), 'falls back to metre elevation');
+});
+
+// ── openTripReport smoke ──────────────────────────────────────────
+group('openTripReport opens print window + calls print', (t) => {
+  const { open, fakeWin } = makeOpenStub();
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  const ok = PEW.openTripReport(liveMission);
+  assert(t, ok === true, 'returns true when print window opens');
+  if (fakeWin.cb) fakeWin.cb(); // run the ready-state interval synchronously
+  assert(t, fakeWin.printed === true, 'calls print() on the opened window');
+});
+
+group('openTripReport handles popup block', (t) => {
+  const open = () => null; // blocked
+  let sawAlert = false;
+  const PEW = loadPrintExport({ units: UnitsMetric, open, alert: () => { sawAlert = true; } });
+  const ok = PEW.openTripReport(liveMission);
+  assert(t, ok === false, 'returns false when popup blocked');
+  assert(t, sawAlert === true, 'alerts on popup block');
+});
+
+// ── Exposure contract ─────────────────────────────────────────────
+group('exposure contract: window attach + GAS-include safe', (t) => {
+  assert(t, typeof PE.buildReportHtml === 'function', 'buildReportHtml exported');
+  assert(t, typeof PE.openTripReport === 'function', 'openTripReport exported');
+  const src = fs.readFileSync(path.join(__dirname, 'print-export.mjs'), 'utf8');
+  assert(t, /window\.PrintExport\s*=/.test(src), 'attaches window.PrintExport');
+  assert(t, !/^\s*import\s+/m.test(src), 'no ESM import statements (GAS include-pipeline safe)');
+  assert(t, !/^\s*export\s+(default|function|const|let|var|class)/m.test(src),
+    'no ESM export statements (GAS include-pipeline safe)');
+});
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed === 0 ? 0 : 1);

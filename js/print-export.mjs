@@ -1,0 +1,350 @@
+/**
+ * js/print-export.mjs — Client-side printable trip/journal report (Print→PDF).
+ * ============================================================================
+ *
+ * Purpose: make the active-trip / journal "Export PDF" buttons produce a real,
+ * clean, print-optimized report the user can save via the browser Print dialog
+ * (Ctrl/Cmd+P → "Save as PDF"). Replaces the old server-RPC path whose
+ * `exportMissionPdf` / `exportJournalOnlyPdf` handlers were Phase-32 no-op
+ * stubs that always returned `{ url: null, skipped: true }` and landed users
+ * on a "not implemented" toast.
+ *
+ * Design decisions (aligned with `docs/trail-features-completeness-audit.md`
+ * PR-TF.16 — client-side printable report approach):
+ *   - Zero new dependencies: no jsPDF/pdfkit/puppeteer in the repo today.
+ *   - Works offline and offline-first: nothing round-trips to the server.
+ *   - Handles BOTH data shapes that already flow through the export callers:
+ *       • a live mission result  (the active-trip draft → `lastApiResult`)
+ *       • an archived history log (`{ journal, missionParams, overallReflection }`)
+ *   - Every user-controlled value (trip name, origin, destination, notes,
+ *     gear item names, narrative) is HTML-escaped before injection.
+ *
+ * API:
+ *   PrintExport.openTripReport(mission) → bool (true if a print window opened)
+ *   PrintExport.buildReportHtml(mission) → string  (exposed for tests)
+ *
+ * Output boundary: this module writes into a NEW document opened for print
+ * via window.open(); it never touches the shell DOM. `PrintExport` is
+ * attached to `window` so classic script callers (GlobalPdf.html) can invoke
+ * it — the same UMD bridge convention as js/units.mjs, js/coords.mjs, etc.
+ *
+ * Keep this file free of `import`/`export` statements — the GAS include
+ * pipeline inlines it (same contract as js/units.mjs).
+ */
+
+(function () {
+  'use strict';
+
+  function _esc(value) {
+    if (value === undefined || value === null) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function _fmt(value, fallback) {
+    if (value === undefined || value === null || value === '' || !isFinite(Number(value))) {
+      return fallback || '—';
+    }
+    return String(value);
+  }
+
+  function _units() {
+    try { return window.Units || null; } catch (_) { return null; }
+  }
+
+  function _fmtDistance(value, inKm) {
+    var u = _units();
+    if (u && typeof u.formatDistance === 'function') return u.formatDistance(value, inKm ? { inKm: true } : {});
+    // Fallback: metres → km (or pass through a km value).
+    var n = Number(value);
+    if (!isFinite(n)) return '—';
+    if (inKm) return n.toFixed(1) + ' km';
+    return (n / 1000).toFixed(1) + ' km';
+  }
+
+  function _fmtElevation(value) {
+    var u = _units();
+    if (u && typeof u.formatElevation === 'function') return u.formatElevation(value);
+    var n = Number(value);
+    if (!isFinite(n)) return '—';
+    return Math.round(n) + ' m';
+  }
+
+  /** Normalize a gear list across the several shapes (array, collection map). */
+  function _normalizeGear(mission) {
+    var list = mission && mission.totalList;
+    if (Array.isArray(list)) return list;
+    // archived missionParams may nest a collection object / packed list
+    var nested =
+      (mission && mission.missionParams && mission.missionParams.totalList) ||
+      (mission && mission.briefing && mission.briefing.totalList) ||
+      (mission && mission.missionParams && mission.missionParams.checklist);
+    if (Array.isArray(nested)) return nested;
+    if (nested && typeof nested === 'object') {
+      var out = [];
+      Object.keys(nested).forEach(function (name) {
+        var v = nested[name];
+        var item = (v && typeof v === 'object') ? v : { name: name, weight: 0 };
+        if (!item.name) item.name = name;
+        out.push(item);
+      });
+      return out;
+    }
+    return [];
+  }
+
+  /** Resolve the flat display fields regardless of live vs archived shape. */
+  function _resolve(mission) {
+    mission = mission || {};
+    var mp = mission.missionParams || mission;
+    var flat = Object.keys(mp).every(function (k) { return mp[k] !== undefined; }) ? mp : mission;
+    var j = mission.journal || mission;
+
+    var m = {};
+    m.title = j.title || mission.title || mp.locationLabel || mp.origin || mp.destination || 'Trip Report';
+    m.activity = mission.activity || mp.activity || j.trip || 'Adventure';
+    m.origin = mission.origin || mp.origin || (mp.weather && mp.weather.location) || '—';
+    m.destination = mission.destination || mp.destination || '—';
+    m.location = (mp.weather && mp.weather.location) || '—';
+    m.crew = mission.crew || mp.crew || 'solo';
+    m.intensity = mission.intensity || mp.intensity || '';
+    m.durationDays = mission.durationDays || mp.durationDays || mp.duration || '';
+    m.startDate = mission.startDate || mp.startDate || mp.timestamp;
+    m.distance = (mission.distance != null) ? mission.distance
+      : (mp.distance != null) ? mp.distance
+      : (mp.stats && mp.stats.distance) || (j.dist != null && j.dist);
+    m.ascent = (mission.ascent != null) ? mission.ascent
+      : (mp.ascent != null) ? mp.ascent
+      : (mp.stats && mp.stats.elevationGain);
+    m.score = (mission.score != null) ? mission.score
+      : (mp.briefing && mp.briefing.score && mp.briefing.score.value);
+    m.weight = mission.weight != null ? mission.weight
+      : (mp.weight != null) ? mp.weight : '';
+    m.ulTarget = mp.ulTarget || '';
+    m.photoUrl = mission.photoUrl || j.photoUrl || mp.photoUrl || '';
+    // weather
+    var w = mission.weather || mp.weather || {};
+    m.weather = w;
+    // journal narrative / reflections
+    m.overallReflection = j.overallReflection || '';
+    m.tripVibe = j.trip || '';
+    m.comfort = j.comfort || '';
+    m.gearRating = j.gearRating || '';
+    m.terrainRating = j.terrainRating || '';
+    m.navRating = j.navigationRating || '';
+    m.gear = _normalizeGear(mission);
+    return m;
+  }
+
+  function _dateLabel(v) {
+    if (!v) return '—';
+    try {
+      var d = new Date(v);
+      if (isNaN(d.getTime())) return String(v);
+      return d.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+    } catch (_) { return _esc(v); }
+  }
+
+  function _weatherRow(m) {
+    var w = m.weather || {};
+    var cur = w.current || w.now || {};
+    var rows = [];
+    function add(label, value) {
+      if (value === undefined || value === null || value === '') return;
+      rows.push('<tr><td class="lbl">' + label + '</td><td class="val">' + _esc(value) + '</td></tr>');
+    }
+    add('Condition', cur.condition || w.condition || cur.sky);
+    if (cur.temp !== undefined || cur.temp !== null) add('Temperature', cur.temp + (w.tempUnit || '°C'));
+    if (cur.hi !== undefined && cur.hi !== null) add('High / Low', cur.hi + '° / ' + (cur.lo != null ? cur.lo : '—') + '°');
+    else if (cur.lo !== undefined && cur.lo !== null) add('Low', cur.lo + '°');
+    if (cur.wind !== undefined || w.wind !== undefined) add('Wind', (cur.wind != null ? cur.wind : w.wind) + ' km/h');
+    if (cur.rain !== undefined || w.rain !== undefined) add('Rain chance', (cur.rain != null ? cur.rain : w.rain) + '%');
+    if (m.location && m.location !== '—') add('Location', m.location);
+    return rows.length ? '<table class="kv">' + rows.join('') + '</table>' : '';
+  }
+
+  function _renderGear(items) {
+    if (!items || items.length === 0) return '';
+    var grouped = {};
+    items.forEach(function (it) {
+      var cat = (it && (it.category || it.categoryType || 'other')) || 'other';
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(it);
+    });
+    var cats = Object.keys(grouped);
+    return '<table class="gear">' + cats.map(function (cat) {
+      var rows = grouped[cat].map(function (it) {
+        var worn = it.isWorn ? ' <span class="tag">worn</span>' : '';
+        var consumable = it.isConsumable ? ' <span class="tag">cons</span>' : '';
+        var wt = it.weight != null ? it.weight.toFixed(2) + ' kg' : '';
+        return '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + worn + consumable +
+          '</td><td class="gear-wt">' + _esc(wt) + '</td></tr>';
+      }).join('');
+      return '<tr class="cat" colspan="2"><td colspan="2">' + _esc(cat) + '</td></tr>' + rows;
+    }).join('') + '</table>';
+  }
+
+  function _renderNarrative(m) {
+    var blocks = [];
+    if (m.overallReflection) blocks.push('<div class="narr"><h3>Reflection</h3><p>' + _esc(m.overallReflection) + '</p></div>');
+    var ratings = [];
+    if (m.tripVibe) ratings.push(['Vibe', m.tripVibe]);
+    if (m.comfort) ratings.push(['Comfort', m.comfort]);
+    if (m.gearRating) ratings.push(['Gear', m.gearRating]);
+    if (m.terrainRating) ratings.push(['Terrain', m.terrainRating]);
+    if (m.navRating) ratings.push(['Navigation', m.navRating]);
+    if (ratings.length) {
+      blocks.push('<table class="kv">' + ratings.map(function (r) {
+        return '<tr><td class="lbl">' + _esc(r[0]) + '</td><td class="val">' + _esc(r[1]) + '</td></tr>';
+      }).join('') + '</table>');
+    }
+    return blocks.join('');
+  }
+
+  function _buildStyles() {
+    return [
+      '@page { margin: 14mm 16mm; }',
+      'body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a202c; margin: 0; line-height: 1.5; font-size: 13px; }',
+      '.report { max-width: 900px; margin: 0 auto; }',
+      '.hero { border-radius: 14px; overflow: hidden; color: #fff; background: linear-gradient(140deg,#0f172a 0%,#1e293b 60%,#164e63 100%); padding: 28px 30px; margin-bottom: 22px; }',
+      '.hero h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.3px; line-height: 1.2; }',
+      '.hero .meta { font-size: 12px; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.6px; color:#cbd5e1; }',
+      '.hero .score { margin-top: 14px; }',
+      '.hero .score b { font-size: 30px; color:#7dd3fc; }',
+      '.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }',
+      '.chip { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); padding: 6px 12px; border-radius: 999px; font-size: 12px; }',
+      '.section { margin-top: 26px; }',
+      '.section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; color: #0f766e; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; margin: 0 0 12px; }',
+      'table.kv { width: 100%; border-collapse: collapse; }',
+      'table.kv td { padding: 6px 8px; border-bottom: 1px solid #eef2f7; font-size: 13px; }',
+      'table.kv td.lbl { color: #64748b; font-weight: 600; width: 38%; vertical-align: top; }',
+      'table.kv td.val { font-weight: 700; text-align: right; }',
+      'table.gear { width: 100%; border-collapse: collapse; }',
+      'table.gear tr.cat { background: #f1f5f9; }',
+      'table.gear tr.cat td { font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 0.6px; color: #475569; padding: 7px 8px; }',
+      'table.gear td { padding: 5px 8px; border-bottom: 1px solid #eef2f7; font-size: 12.5px; }',
+      'table.gear td.gear-wt { text-align: right; font-family: ui-monospace, Menlo, monospace; color: #64748b; }',
+      '.tag { font-size: 9px; text-transform: uppercase; letter-spacing: 0.4px; background: #eef2ff; color: #4338ca; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }',
+      '.narr p { background: #f8fafc; border-left: 4px solid #0f766e; padding: 12px 14px; border-radius: 0 8px 8px 0; margin: 0; font-style: italic; color: #334155; }',
+      '@media print { .no-print { display: none !important; } }',
+      '.notice { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; border-radius: 10px; padding: 10px 14px; font-size: 12px; margin-bottom: 20px; }'
+    ].join('\n');
+  }
+
+  /**
+   * Build the standalone printable report HTML document.
+   * Escapes all user-controlled content. Returns a full <html> string.
+   */
+  function buildReportHtml(mission) {
+    var m = _resolve(mission);
+
+    var hasJournal = !!(m.overallReflection || m.tripVibe || m.gearRating);
+    var title = _esc(m.title);
+    var activityLabel = _esc(m.activity);
+
+    var chips = [];
+    if (m.durationDays) chips.push('<span class="chip">' + _esc(String(m.durationDays)) + (m.durationDays === 1 ? ' day' : ' days') + '</span>');
+    if (m.distance) chips.push('<span class="chip">' + _fmtDistance(m.distance, true) + '</span>');
+    if (m.ascent) chips.push('<span class="chip">+' + _fmtElevation(m.ascent) + ' gain</span>');
+    if (m.crew) chips.push('<span class="chip">' + _esc(String(m.crew)) + '</span>');
+    if (m.weight) chips.push('<span class="chip">Pack ' + _esc(String(m.weight)) + ' kg</span>');
+    if (m.ulTarget) chips.push('<span class="chip">UL ' + _esc(String(m.ulTarget)) + ' kg</span>');
+
+    var metaParts = [];
+    if (activityLabel) metaParts.push(activityLabel.toUpperCase());
+    if (m.origin && m.origin !== '—' || m.destination && m.destination !== '—') {
+      metaParts.push(_esc(m.origin || '—') + ' → ' + _esc(m.destination || '—'));
+    }
+    metaParts.push(_dateLabel(m.startDate));
+
+    var gearHtml = _renderGear(m.gear);
+    var weatherHtml = _weatherRow(m);
+    var narrativeHtml = hasJournal ? _renderNarrative(m) : '';
+
+    var sections = '';
+    if (weatherHtml) sections += '<div class="section"><h2>Conditions</h2>' + weatherHtml + '</div>';
+    if (narrativeHtml) sections += '<div class="section"><h2>Journal</h2>' + narrativeHtml + '</div>';
+    if (gearHtml) sections += '<div class="section"><h2>Gear Checklist (' + m.gear.length + ')</h2>' + gearHtml + '</div>';
+
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>' + title + '</title>',
+      '<style>' + _buildStyles() + '</style>',
+      // NB: the `\/` escapes keep the literal closing-tag substrings out of
+      // the source text — the SOT config inliner injects script blocks at the
+      // FIRST closing head/body tag occurrence, and this template lives inside
+      // the module block which precedes the document's real closing head tag.
+      // A literal tag here would split the module script (runtime value is
+      // unchanged: `\/` is just `/`).
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero">',
+      '<div class="meta">' + (metaParts.join(' &nbsp;•&nbsp; ')) + '</div>',
+      '<h1>' + title + '</h1>',
+      (m.score != null ? '<div class="score">Trip Score <b>' + _esc(String(m.score)) + '</b>/100</div>' : ''),
+      (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : ''),
+      '</div>',
+      sections || '<p>No trip data available to render. Resolve data before exporting.</p>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  /**
+   * Open the print dialog for a trip/journal report.
+   * Returns true if a print window opened successfully.
+   */
+  function openTripReport(mission) {
+    try {
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var html = buildReportHtml(mission);
+      var w = window.open('', '_blank', 'width=860,height=1100');
+      if (!w) {
+        // popup blocked — alert politely (this is the one sanctioned native
+        // dialog for an unavoidable blocker fallback)
+        if (typeof console !== 'undefined') console.warn('[print-export] Popup blocked; cannot open print report.');
+        try {
+          if (window.alert) window.alert('Your browser blocked the print window. Allow pop-ups for this site, then try exporting again.');
+        } catch (_) {}
+        return false;
+      }
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+      // Wait for fonts/layout to settle before printing.
+      var tries = 0;
+      var iv = w.setInterval(function () {
+        tries++;
+        if (tries > 10) { if (w) w.clearInterval(iv); return; }
+        try {
+          if (w.document.readyState === 'complete') {
+            w.clearInterval(iv);
+            w.focus();
+            w.print();
+          }
+        } catch (_) { if (w) w.clearInterval(iv); }
+      }, 120);
+      return true;
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openTripReport failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
+  var PrintExport = {
+    openTripReport: openTripReport,
+    buildReportHtml: buildReportHtml
+  };
+
+  if (typeof window !== 'undefined') {
+    window.PrintExport = PrintExport;
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = PrintExport;
+  }
+})();

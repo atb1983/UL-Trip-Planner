@@ -132,6 +132,7 @@
   var _geocodedName = '';      // persists geocoded subtitle across re-renders
   var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
   var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
+  var _paceProfileCache = null; // PR-TF.9: { pts, totalKm } from the route geometry, or false
   var _lastTransportMode = '';  // transport mode used for the last calculated route ('walk'|'cycle'|'car'|'bus')
   var _routeLoadFromProps = false; // true when a saved route was loaded via mount(props)
   var _newRouteMode = false;       // true when mounted as a fresh "New Route" drill-in from SavedRoutes
@@ -143,6 +144,7 @@
   var _inspClose = null;           // original globalRightInspector.close (restored on unmount)
   var _beforeUnloadHandler = null; // stored beforeunload handler (removed on unmount)
   var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
+  var _noteIdx = null;          // waypoint index currently in inline note-edit mode (PR-TF.5)
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
 
@@ -295,8 +297,10 @@
       + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options">⋮</button>'
       + '<div class="mp-popover right" id="mp-more-popover" role="menu" hidden>'
       + '<div class="mp-popover-item" data-action="import-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.importGpx">📥 Import GPX</div>'
+      + '<div class="mp-popover-item" data-action="import-kml" role="menuitem" tabindex="0" data-i18n="panel.map.importKml">📥 Import KML/KMZ</div>'
       + '<div class="mp-popover-item" data-action="export-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export GPX</div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
+      + '<div class="mp-popover-item" data-action="rain-overlay" id="mp-more-rain" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.rainOverlay">🌧️ Rain overlay</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
       + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap">🌍 See on OpenStreetMap</div>'
       + '</div></div>'
@@ -436,18 +440,49 @@
       var segmentDist = '';
       if (i < wps.length - 1) {
         var d = _haversineKm(wp.lat, wp.lon, wps[i + 1].lat, wps[i + 1].lon);
-        segmentDist = '<div class="mp-wp-seg">→ ' + d.toFixed(0) + ' km</div>';
+        segmentDist = '<div class="mp-wp-seg">→ ' + _fmtUnitDist(d) + '</div>';
       }
       // Arrival estimate from the origin at the selected transport mode's
       // assumed pace (walk default — user request: ETA follows the pill).
+      // PR-TF.9: for WALKING with a real elevation profile, the ETA uses
+      // the gradient-adjusted pace engine (slows on ascents, eases on
+      // descents); other modes + routes without elevation stay flat.
       var speedKph = TRANSPORT_SPEED_KPH[_currentTransport()] || WALK_SPEED_KPH;
-      var etaMin = Math.round((cumKm / speedKph) * 60);
+      var etaMin;
+      if (_currentTransport() === 'walk' && _paceProfile() && cumKm > 0) {
+        try {
+          etaMin = Math.round(window.PaceEngine.timeAtDistance(
+            _paceProfile().pts, _paceProfile().totalKm, cumKm, WALK_SPEED_KPH).hours * 60);
+        } catch (_) {
+          etaMin = Math.round((cumKm / speedKph) * 60);
+        }
+      } else {
+        etaMin = Math.round((cumKm / speedKph) * 60);
+      }
       var etaStr = etaMin < 60 ? '~' + Math.max(1, etaMin) + 'm' : '~' + Math.floor(etaMin / 60) + 'h ' + (etaMin % 60) + 'm';
       var coordTip = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
-      h += '<div class="mp-wp-item" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
+      // PR-TF.5: quick notes — display line when the waypoint carries one,
+      // inline editor row while _noteIdx matches (text only, no photos/share).
+      var noteRow = (typeof window !== 'undefined' && window.WaypointNote)
+        ? window.WaypointNote.noteRowHtml(wp.notes)
+        : '';
+      var noteBtnLabel = (wp.notes && String(wp.notes).trim())
+        ? _t('panel.map.editNote', 'Edit note')
+        : _t('panel.map.addNote', 'Add note');
+      var editorRow = '';
+      if (_noteIdx === i && typeof window !== 'undefined' && window.WaypointNote) {
+        editorRow = window.WaypointNote.editorHtml(wp.notes, {
+          placeholder: _t('panel.map.notePlaceholder', 'Water flow, campsite quality, trail hazards…'),
+          save: _t('panel.map.saveNote', 'Save note'),
+          cancel: _t('panel.map.cancelNote', 'Cancel'),
+          deleteNote: _t('panel.map.deleteNote', 'Delete note')
+        });
+      }
+      h += '<div class="mp-wp-item' + (noteRow ? ' has-note' : '') + '" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
         + '<div class="mp-wp-drag" aria-label="Drag to reorder" data-i18n-aria-label="panel.map.dragToReorder" title="Drag to reorder">⋮⋮</div>'
         + '<div class="mp-wp-num ' + numCls + '">' + (i + 1) + '</div>'
         + '<div class="mp-wp-name" data-wp-idx="' + i + '" title="Double-click to rename">' + _escM(wp.name || 'Waypoint') + '</div>'
+        + noteRow
         + segmentDist
         + '<div class="mp-wp-eta" title="' + coordTip + '">' + etaStr + '</div>'
         + '<div class="mp-wp-ctx-wrap" data-wp-idx="' + i + '">'
@@ -459,8 +494,10 @@
         + '<button type="button" class="mp-wp-ctx-item" data-action="openstreetmap" role="menuitem"><span aria-hidden="true">🌍</span> OpenStreetMap</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="check-forecast" role="menuitem"><span aria-hidden="true">🌤️</span> Check Forecast</button>'
         + '<div class="mp-popover-separator" role="separator"></div>'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="note" role="menuitem"><span aria-hidden="true">📝</span> ' + _escM(noteBtnLabel) + '</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="remove" role="menuitem" style="color:var(--critical,#ef4444);"><span aria-hidden="true">🗑️</span> Delete</button>'
         + '</div></div>'
+        + editorRow
         + '</div>';
     }
     listEl.innerHTML = h;
@@ -471,6 +508,9 @@
       wpItems[wi].addEventListener('click', function (e) {
         // Ignore clicks on the name span (handled by dblclick for rename)
         if (e.target && e.target.closest && e.target.closest('.mp-wp-name')) return;
+        // PR-TF.5: clicks inside the note display / note editor don't center
+        if (e.target && e.target.closest &&
+          (e.target.closest('.mp-wp-note-editor') || e.target.closest('.mp-wp-note'))) return;
         var lat = parseFloat(this.getAttribute('data-wp-lat'));
         var lon = parseFloat(this.getAttribute('data-wp-lon'));
         if (isNaN(lat) || isNaN(lon)) return;
@@ -639,6 +679,11 @@
               case 'check-forecast':
                 window.open('https://openweathermap.org/weathermap?basemap=map&cities=true&layer=temperature&lat=' + lat + '&lon=' + lon + '&zoom=11', '_blank');
                 break;
+              case 'note':
+                // PR-TF.5: toggle the inline quick-note editor for this waypoint.
+                _noteIdx = (_noteIdx === idx) ? null : idx;
+                _renderWaypointList();
+                break;
               case 'remove':
                 _panelState.waypoints.splice(idx, 1);
                 _renderWaypointList();
@@ -649,6 +694,60 @@
           });
         }
       })(ctxWraps[cw]);
+    }
+
+    // ── Waypoint quick-note editor (PR-TF.5) — inline save/cancel/delete ──
+    var noteEditors = listEl.querySelectorAll('.mp-wp-note-editor');
+    for (var ne = 0; ne < noteEditors.length; ne++) {
+      (function (editorEl) {
+        var itemEl = editorEl.closest ? editorEl.closest('.mp-wp-item') : null;
+        var wpIdx = itemEl ? parseInt(itemEl.getAttribute('data-wp-idx'), 10) : -1;
+        if (isNaN(wpIdx) || wpIdx < 0) return;
+        var inputEl = editorEl.querySelector('.mp-wp-note-input');
+        var saveBtn = editorEl.querySelector('[data-note-action="save"]');
+        var cancelBtn = editorEl.querySelector('[data-note-action="cancel"]');
+        var delBtn = editorEl.querySelector('[data-note-action="delete"]');
+        function _commitNote() {
+          var raw = inputEl ? inputEl.value : '';
+          var val = (typeof window !== 'undefined' && window.WaypointNote)
+            ? window.WaypointNote.normalizeNote(raw)
+            : String(raw == null ? '' : raw).trim();
+          var wp = _panelState.waypoints[wpIdx];
+          if (!wp) return;
+          if (val) wp.notes = val;
+          else delete wp.notes;
+          _noteIdx = null;
+          _renderWaypointList();
+          _toast(val ? _t('panel.map.noteSaved', 'Note saved') : _t('panel.map.noteRemoved', 'Note removed'), 'success');
+        }
+        function _closeEditor() {
+          _noteIdx = null;
+          _renderWaypointList();
+        }
+        if (saveBtn) saveBtn.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          _commitNote();
+        });
+        if (cancelBtn) cancelBtn.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          _closeEditor();
+        });
+        if (delBtn) delBtn.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          if (_panelState.waypoints[wpIdx]) delete _panelState.waypoints[wpIdx].notes;
+          _closeEditor();
+          _toast(_t('panel.map.noteRemoved', 'Note removed'), 'info');
+        });
+        if (inputEl) {
+          inputEl.addEventListener('keydown', function (ev) {
+            if (ev && ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); _commitNote(); }
+            if (ev && ev.key === 'Escape') { ev.preventDefault(); _closeEditor(); }
+          });
+          inputEl.addEventListener('click', function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+          });
+        }
+      })(noteEditors[ne]);
     }
 
     // Sync waypoint markers on the Leaflet map
@@ -743,6 +842,31 @@
   }
 
   // ── Haversine distance (km) ──
+  // PR-TF.9 — cached elevation profile for gradient-adjusted walking ETA.
+  // Extracts { elev } points from the ORS route geometry (z-values) and the
+  // route's total distance (km) from the ORS summary. Returns null when
+  // either is missing — callers fall back to flat pace.
+  function _paceProfile() {
+    if (_paceProfileCache !== null) return _paceProfileCache;
+    _paceProfileCache = false;
+    try {
+      if (!_routeFeature || !_routeFeature.geometry ||
+          !_routeFeature.geometry.coordinates || !_routeFeature.properties ||
+          !_routeFeature.properties.summary) return false;
+      var coords = _routeFeature.geometry.coordinates;
+      var pts = [];
+      for (var i = 0; i < coords.length; i++) {
+        var c = coords[i];
+        if (c && typeof c[2] === 'number') pts.push({ elev: c[2] });
+      }
+      var totalKm = (_routeFeature.properties.summary.distance || 0) / 1000;
+      if (pts.length >= 2 && totalKm > 0) {
+        _paceProfileCache = { pts: pts, totalKm: totalKm };
+      }
+    } catch (_) { /* malformed geometry — stay flat */ }
+    return _paceProfileCache;
+  }
+
   function _haversineKm(lat1, lon1, lat2, lon2) {
     var R = 6371;
     var dLat = (lat2 - lat1) * Math.PI / 180;
@@ -895,6 +1019,7 @@
       // inheriting its temporary reference markers.
       _panelState.waypoints = [];
       _routeFeature = null;
+      _paceProfileCache = null;
       _routeElevCoords = null;
       _routeLoadFromProps = false;
       // Not an edit drill-in — a later "draw + save" must create a NEW route.
@@ -906,6 +1031,7 @@
       // module singleton. Keep only the supplied Favourite locations.
       _panelState.waypoints = [];
       _routeFeature = null;
+      _paceProfileCache = null;
       _routeElevCoords = null;
       _routeLoadFromProps = false;
       _lastTransportMode = '';
@@ -923,13 +1049,15 @@
             lat: readOnlyLat,
             lon: readOnlyLon,
             name: readOnlyWp.name || ('Location ' + (_panelState.waypoints.length + 1)),
-            type: readOnlyWp.type || 'waypt'
+            type: readOnlyWp.type || 'waypt',
+            notes: (typeof readOnlyWp.notes === 'string' && readOnlyWp.notes.trim()) ? readOnlyWp.notes : undefined
           });
         }
       }
     } else if (_newRouteMode) {
       _panelState.waypoints = [];
       _routeFeature = null;
+      _paceProfileCache = null;
       _routeElevCoords = null;
       _geocodedName = '';
       _lastTransportMode = (props && props.transportMode) || 'walk';
@@ -948,7 +1076,8 @@
           _panelState.waypoints.push({
             lat: nrwp.lat, lon: nrwp.lon,
             name: nrwp.name || ('Waypoint ' + (nrwi + 1)),
-            type: nrwi === 0 ? 'origin' : (nrwi === props.waypoints.length - 1 ? 'dest' : 'waypt')
+            type: nrwi === 0 ? 'origin' : (nrwi === props.waypoints.length - 1 ? 'dest' : 'waypt'),
+            notes: (typeof nrwp.notes === 'string' && nrwp.notes.trim()) ? nrwp.notes : undefined
           });
         }
       }
@@ -967,7 +1096,8 @@
         _wps.push({
           lat: _wp.lat, lon: _wp.lon,
           name: _wp.name || ('Waypoint ' + (wi + 1)),
-          type: _type
+          type: _type,
+          notes: (typeof _wp.notes === 'string' && _wp.notes.trim()) ? _wp.notes : undefined
         });
       }
       _panelState.waypoints = _wps;
@@ -977,6 +1107,7 @@
         _routeFeature = props.routeFeature;
       } else {
         _routeFeature = null;
+      _paceProfileCache = null;
       }
       // Snapshot the original waypoints so back/close can warn on unsaved edits.
       _originalWaypoints = _snapshotWaypoints(_panelState.waypoints);
@@ -1151,6 +1282,7 @@
       // Favourite markers are transient viewer state, not an editable route.
       _panelState.waypoints = [];
       _routeFeature = null;
+      _paceProfileCache = null;
       _routeElevCoords = null;
     }
     _clearPendingWaypoint();
@@ -1417,15 +1549,20 @@
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _handleMoreAction(this.getAttribute('data-action')); }
       });
     }
-    // ── GPX Import ──
-    function _importGpx() {
+    // ── Import helpers (shared by GPX + KML) ──
+    var MAX_IMPORT_SIZE = 10 * 1024 * 1024; // 10 MB
+    var MAX_WP = 500;                       // waypoint cap
+
+    // File-picker boilerplate: creates a hidden input, cleans up on cancel,
+    // and after reading the chosen text file invokes onText(text, name, file).
+    function _pickImportFile(accept, onText) {
       var input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.gpx,.xml';
+      input.accept = accept;
       input.style.display = 'none';
       document.body.appendChild(input);
       // Cleanup fallback — if user cancels the file picker, the change
-      // event never fires.  A one-shot focus listener guarantees removal.
+      // event never fires. A one-shot focus listener guarantees removal.
       var _cleanupInput = function () {
         window.removeEventListener('focus', _cleanupInput);
         if (input.parentNode) document.body.removeChild(input);
@@ -1436,9 +1573,7 @@
         var file = input.files && input.files[0];
         document.body.removeChild(input);
         if (!file) return;
-        // ── Size limit: 10 MB ──
-        var MAX_GPX_SIZE = 10 * 1024 * 1024; // 10 MB
-        if (file.size > MAX_GPX_SIZE) {
+        if (file.size > MAX_IMPORT_SIZE) {
           _toast(_t('panel.map.gpxTooLarge', 'GPX file too large') + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' MB). ' + _t('panel.map.maxSize', 'Max is 10 MB.'), 'warn');
           return;
         }
@@ -1450,52 +1585,9 @@
         var reader = new FileReader();
         reader.onload = function () {
           try {
-            var parser = new DOMParser();
-            var doc = parser.parseFromString(reader.result, 'text/xml');
-            var errNode = doc.querySelector('parsererror');
-            if (errNode) {
-              _toast(_t('panel.map.gpxParseError', 'Invalid GPX file'), 'warn');
-              return;
-            }
-            var wps = [];
-            // Waypoints — try namespace-agnostic selectors
-            var selectors = ['wpt', '*|wpt', 'rtept', '*|rtept', 'trkpt', '*|trkpt'];
-            for (var s = 0; s < selectors.length; s++) {
-              var nodes = doc.querySelectorAll(selectors[s]);
-              for (var n = 0; n < nodes.length; n++) {
-                var el = nodes[n];
-                var lat = parseFloat(el.getAttribute('lat'));
-                var lon = parseFloat(el.getAttribute('lon'));
-                if (isNaN(lat) || isNaN(lon)) continue;
-                var nameEl = el.querySelector('name, *|name');
-                var name = nameEl ? nameEl.textContent.trim() : '';
-                if (!name) name = 'WP ' + (wps.length + 1);
-                var type = wps.length === 0 ? 'origin' : 'waypt';
-                wps.push({ lat: lat, lon: lon, name: name, type: type });
-              }
-            }
-            if (!wps.length) {
-              _toast(_t('panel.map.gpxEmpty', 'No waypoints found in file'), 'warn');
-              return;
-            }
-            // ── Point limit: 500 waypoints ──
-            var MAX_WP = 500;
-            if (wps.length > MAX_WP) {
-              _toast(_t('panel.map.gpxTruncated', 'Too many waypoints') + ' (' + wps.length + '). ' + _t('panel.map.truncatedTo', 'Truncated to') + ' ' + MAX_WP + '.', 'warn');
-              wps = wps.slice(0, MAX_WP);
-              wps[wps.length - 1].type = 'dest';
-            }
-            _panelState.waypoints = wps;
-            _clearPendingWaypoint();  // clear any pending draft
-            _renderWaypointList();
-            _updateStats();
-            _toast(wps.length + ' ' + _t('panel.map.gpxImported', 'waypoints imported'), 'success');
-            if (window.mapLeaflet && window.mapLeaflet.mapInstance
-              && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
-              window.mapLeaflet.mapInstance.flyTo([wps[0].lat, wps[0].lon], 12, { duration: 1 });
-            }
+            onText(reader.result, file.name, file);
           } catch (_) {
-            _toast(_t('panel.map.gpxParseError', 'Failed to parse GPX'), 'warn');
+            _toast(_t('panel.map.gpxParseError', 'Failed to parse file'), 'warn');
           }
         };
         reader.onerror = function () {
@@ -1504,6 +1596,80 @@
         reader.readAsText(file);
       });
       input.click();
+    }
+
+    // Commit a parsed waypoint list into the panel (truncate, render, toast,
+    // recentre). Shared by GPX + KML importers.
+    function _ingestImportedWaypoints(wps) {
+      if (!wps || !wps.length) {
+        _toast(_t('panel.map.gpxEmpty', 'No waypoints found in file'), 'warn');
+        return;
+      }
+      if (wps.length > MAX_WP) {
+        _toast(_t('panel.map.gpxTruncated', 'Too many waypoints') + ' (' + wps.length + '). ' + _t('panel.map.truncatedTo', 'Truncated to') + ' ' + MAX_WP + '.', 'warn');
+        wps = wps.slice(0, MAX_WP);
+        wps[wps.length - 1].type = 'dest';
+      }
+      // First waypoint is the route origin (match GPX + map semantics).
+      if (wps.length && wps[0].type === 'waypt') wps[0].type = 'origin';
+      if (wps.length) wps[wps.length - 1].type = 'dest';
+      _panelState.waypoints = wps;
+      _clearPendingWaypoint();  // clear any pending draft
+      _renderWaypointList();
+      _updateStats();
+      _toast(wps.length + ' ' + _t('panel.map.gpxImported', 'waypoints imported'), 'success');
+      if (window.mapLeaflet && window.mapLeaflet.mapInstance
+        && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
+        window.mapLeaflet.mapInstance.flyTo([wps[0].lat, wps[0].lon], 12, { duration: 1 });
+      }
+    }
+
+    // ── GPX Import ──
+    function _importGpx() {
+      _pickImportFile('.gpx,.xml', function (xml) {
+        var parser, doc;
+        try {
+          parser = new DOMParser();
+          doc = parser.parseFromString(xml, 'text/xml');
+          if (doc.querySelector('parsererror')) {
+            _toast(_t('panel.map.gpxParseError', 'Invalid GPX file'), 'warn');
+            return;
+          }
+        } catch (_) {
+          _toast(_t('panel.map.gpxParseError', 'Invalid GPX file'), 'warn');
+          return;
+        }
+        var wps = [];
+        // Waypoints — try namespace-agnostic selectors
+        var selectors = ['wpt', '*|wpt', 'rtept', '*|rtept', 'trkpt', '*|trkpt'];
+        for (var s = 0; s < selectors.length; s++) {
+          var nodes = doc.querySelectorAll(selectors[s]);
+          for (var n = 0; n < nodes.length; n++) {
+            var el = nodes[n];
+            var lat = parseFloat(el.getAttribute('lat'));
+            var lon = parseFloat(el.getAttribute('lon'));
+            if (isNaN(lat) || isNaN(lon)) continue;
+            var nameEl = el.querySelector('name, *|name');
+            var name = nameEl ? nameEl.textContent.trim() : '';
+            if (!name) name = 'WP ' + (wps.length + 1);
+            wps.push({ lat: lat, lon: lon, name: name, type: 'waypt' });
+          }
+        }
+        _ingestImportedWaypoints(wps);
+      });
+    }
+
+    // ── KML / KMZ Import (PR-TF.26) ──
+    function _importKml() {
+      _pickImportFile('.kml,.xml,.kmz', function (xml) {
+        if (!window.KmlParser || typeof window.KmlParser.parse !== 'function') {
+          _toast(_t('panel.map.kmlUnavailable', 'KML importer unavailable. Please update the app.'), 'warn');
+          return;
+        }
+        var result = window.KmlParser.parse(xml, { limit: MAX_WP });
+        var wps = result && result.waypoints ? result.waypoints : [];
+        _ingestImportedWaypoints(wps);
+      });
     }
 
     // ── GPX Export ──
@@ -1528,6 +1694,9 @@
         case 'import-gpx':
           _importGpx();
           break;
+        case 'import-kml':
+          _importKml();
+          break;
         case 'export-gpx':
           _exportGpx();
           break;
@@ -1537,7 +1706,30 @@
         case 'openstreetmap':
           window.open('https://www.openstreetmap.org/?mlat=' + home.lat + '&mlon=' + home.lon + '&zoom=12', '_blank');
           break;
+        // PR-TF.27: Open-Meteo precipitation overlay (toggle; lazy-loads the
+        // vendored weather-map-layer lib on first enable).
+        case 'rain-overlay': {
+          var _ml2 = window.mapLeaflet;
+          if (!_ml2 || typeof _ml2.toggleOmRainLayer !== 'function') break;
+          _ml2.toggleOmRainLayer().then(function (on) {
+            _setRainToggleItem(slotEl, on);
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast(on
+                ? _t('panel.map.rainOn', '🌧️ Rain overlay on')
+                : _t('panel.map.rainOff', 'Rain overlay off'), 'info');
+            }
+          });
+          break;
+        }
       }
+    }
+
+    // PR-TF.27: reflect the rain-overlay toggle state on the More (⋮) item.
+    function _setRainToggleItem(hostEl, on) {
+      var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-rain') : null;
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on); // reuse .mp-popover-item.active styling
     }
 
     // Elevation collapse/expand — click header or chevron to toggle
@@ -2422,6 +2614,21 @@
     return h > 0 ? (h + 'h ' + m + 'm') : (m + 'm');
   }
 
+  // PR-TF.23 — distance/elevation formatting via the canonical window.Units
+  // module (falls back to the historic metre-system strings).
+  function _fmtUnitDist(km) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
+      return window.Units.formatDistance(km, { inKm: true });
+    }
+    return km.toFixed(1) + ' km';
+  }
+  function _fmtUnitElev(metres) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
+      return window.Units.formatElevation(metres);
+    }
+    return metres.toLocaleString() + ' m';
+  }
+
   /** Sum positive elevation deltas across geometry coords [lon,lat,elev]. */
   function _computeAscentFromCoords(feature) {
     var coords = (feature && feature.geometry && feature.geometry.coordinates) || _routeElevCoords;
@@ -2445,8 +2652,9 @@
     var distEl = _slotEl.querySelector('#mp-stat-dist');
     var elevEl = _slotEl.querySelector('#mp-stat-elev');
     var durEl = _slotEl.querySelector('#mp-stat-dur');
-    if (distEl) distEl.textContent = km + ' km';
-    if (elevEl) elevEl.textContent = '+' + elevGain.toLocaleString() + ' m';
+    // PR-TF.23: display distance + elevation per the user's unit preference.
+    if (distEl) distEl.textContent = _fmtUnitDist(parseFloat(km));
+    if (elevEl) elevEl.textContent = '+' + _fmtUnitElev(elevGain);
     if (durEl) durEl.textContent = '~' + durStr;
     var calcBtn = _slotEl.querySelector('#mp-calc-route-btn');
     if (calcBtn) calcBtn.classList.add('has-route');
@@ -2534,6 +2742,7 @@
       }
       // Hide route details when stats reset
       _routeFeature = null;
+      _paceProfileCache = null;
       _routeElevCoords = null;
       _renderRouteDetails();
       _hideTransportBadge();

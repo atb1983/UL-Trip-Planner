@@ -2833,7 +2833,7 @@
           title: 'Confirm?', message: '', messageHtml: '',
           confirmLabel: 'Confirm', cancelLabel: 'Cancel',
           onConfirm: null, iconHtml: null, confirmBtnBg: null, type: null,
-          items: null, doc: null
+          items: null, doc: null, onOpen: null
         }, titleOrOpts);
       } else {
         opts = {
@@ -2841,7 +2841,7 @@
           confirmLabel: confirmText, cancelLabel: cancelText,
           onConfirm: onConfirmCallbackName,
           iconHtml: iconHtml, confirmBtnBg: confirmBtnBg,
-          type: type, items: null, doc: null
+          type: type, items: null, doc: null, onOpen: null
         };
       }
       const o = opts;
@@ -2974,6 +2974,14 @@
       overlay.addEventListener('keydown', onKey);
       doc.addEventListener('keydown', onKey);
       overlay.tabIndex = -1;
+
+      // PR-TF.8 — optional post-render hook so a rich messageHtml body can
+      // attach its own handlers (e.g. the Emergency SOS "Get my coordinates"
+      // and "Copy" buttons) after the card is in the DOM. Backward compatible
+      // no-op when absent.
+      if (typeof o.onOpen === 'function') {
+        try { o.onOpen(overlay); } catch (e) { console.error('[gconfirm] onOpen threw:', e); }
+      }
 
       requestAnimationFrame(function () {
         overlay.classList.remove('opening');

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Capacitor shell for the hosted Trip Dialed web application (iOS + Android). Online-first mobile shell — the hosted web app remains the source of truth for behavior, data, authentication, and releases.",
   "private": true,
-  "license": "MIT",
+  "license": "GPL-2.0",
   "engines": {
     "node": ">=22.12.0"
   },

@@ -167,6 +167,14 @@
 .sky-condensed-daylight{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:8px;font-weight:600;text-align:center;letter-spacing:0.2px}
 .sky-condensed-daylight b{color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;font-weight:800;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:6px;padding:1px 7px;white-space:nowrap}
 
+/* ── Civil-twilight countdown chip (PR-TF.6) ── */
+.sky-tw-countdown{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;font-size:11px;font-weight:700;letter-spacing:0.2px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.09);text-align:center;line-height:1.4}
+.sky-tw-ico{flex:none}
+.sky-tw-countdown--day{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.28);color:var(--text-primary,#f8fafc)}
+.sky-tw-countdown--dusk{background:rgba(167,139,250,.10);border-color:rgba(167,139,250,.3);color:#c4b5fd}
+.sky-tw-countdown--dawn{background:rgba(129,140,248,.10);border-color:rgba(129,140,248,.3);color:#a5b4fc}
+.sky-tw-countdown--night{background:rgba(99,102,241,.08);border-color:rgba(99,102,241,.24);color:#a5b4fc}
+
 /* ═══════════════════════════════════════════════════════════════════
    HERO CARD
    ═══════════════════════════════════════════════════════════════════ */

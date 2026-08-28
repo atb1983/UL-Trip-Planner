@@ -394,6 +394,113 @@ function run() {
       t.assert(warns.length === 0, 'no bailed warning when the retry succeeds (got ' + warns.length + ')');
     }
 
+    // ── PR-TF.27: Open-Meteo precipitation overlay (toggleOmRainLayer) ──
+    {
+      // Harness: sandbox exposes globalThis.OMWeatherMapLayer so the vendored
+      // lib resolves without script injection; document.createElement returns a
+      // script stub whose onload can be driven for the lazy-load path.
+      let adapterCalls = 0;
+      let scriptLoads = [];
+      const fakeAdapter = {
+        createTileLayer(url, opts) {
+          return { _omUrl: url, _opts: opts, added: 0, addTo(map) { map.addLayer(this); } };
+        }
+      };
+      const fakeLib = {
+        addLeafletProtocolSupport() { adapterCalls++; return fakeAdapter; }
+      };
+      function omHarness(preloadLib, consoleOverride) {
+        const map = { _layers: [], addLayer(l) { l.added = (l.added || 0) + 1; this._layers.push(l); }, removeLayer(l) { this._layers = this._layers.filter((x) => x !== l); }, hasLayer(l) { return this._layers.indexOf(l) !== -1; } };
+        const document = {
+          head: { appendChild(s) { scriptLoads.push(s); } },
+          body: { contains: () => true, appendChild() {}, removeChild() {} },
+          getElementById: () => null,
+          createElement: () => ({ appendChild() {}, setAttribute() {} })
+        };
+        const win = {
+          console: { log() {}, warn() {}, error() {} },
+          L: { GridLayer: { extend: () => function () {} } }
+        };
+        const sb = { window: win, document, console: consoleOverride || console, setTimeout, clearTimeout };
+        if (preloadLib) sb.OMWeatherMapLayer = preloadLib;
+        vm.createContext(sb);
+        vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+        win.mapLeaflet.mapInstance = map;
+        return { mapLeaflet: win.mapLeaflet, map, win, sb };
+      }
+
+      // 1. Preloaded lib: toggle ON adds the GridLayer to the map, OFF removes it.
+      {
+        adapterCalls = 0; scriptLoads = [];
+        const h = omHarness(fakeLib);
+        const on1 = await h.mapLeaflet.toggleOmRainLayer(true);
+        t.assert(on1 === true, 'toggle(true) enables the overlay');
+        t.assert(h.map._layers.length === 1 && h.map._layers[0]._omUrl.indexOf('variable=precipitation') !== -1,
+          'precipitation GridLayer added to the map');
+        t.assert(h.map._layers[0]._omUrl.indexOf('time_step=current_time_1H') !== -1 && h.map._layers[0]._omUrl.indexOf('dark=true') !== -1,
+          'overlay URL uses current-hour + dark palette params');
+        t.assert(h.map._layers[0]._opts.opacity === 0.75, 'overlay renders at 75% opacity');
+        t.assert((h.map._layers[0]._opts.attribution || '').indexOf('Open-Meteo') !== -1
+          && (h.map._layers[0]._opts.attribution || '').indexOf('CC BY 4.0') !== -1,
+          'overlay carries the required CC BY 4.0 Open-Meteo attribution');
+        t.assert(adapterCalls === 1, 'protocol adapter registered exactly once');
+        const on2 = await h.mapLeaflet.toggleOmRainLayer(true);
+        t.assert(on2 === true && h.map._layers.length === 1, 'toggle(true) when already on is a no-op (no duplicate layer)');
+        const off = await h.mapLeaflet.toggleOmRainLayer(false);
+        t.assert(off === false && h.map._layers.length === 0, 'toggle(false) removes the overlay');
+        t.assert(h.mapLeaflet.omRainLayerState() === false, 'state reflects off after removal');
+      }
+
+      // 2. Lazy-load path: lib absent at boot → script injection happens once,
+      //    onload resolves it, toggle still works; second toggle reuses the lib.
+      {
+        adapterCalls = 0; scriptLoads = [];
+        const h = omHarness(null);
+        const pending = h.mapLeaflet.toggleOmRainLayer(true);
+        t.assert(scriptLoads.length === 1, 'lazy load injects the vendored script once');
+        t.assert(scriptLoads[0].src.indexOf('om-weather-map-layer.js') !== -1, 'script src points at the vendored lib');
+        h.sb.OMWeatherMapLayer = fakeLib;
+        scriptLoads[0].onload && scriptLoads[0].onload();
+        const on = await pending;
+        t.assert(on === true && h.map._layers.length === 1, 'overlay enables after the lib loads');
+        const off = await h.mapLeaflet.toggleOmRainLayer(false);
+        t.assert(off === false, 'toggle off works after lazy load');
+      }
+
+      // 3. Guards: no map instance → false without throwing; map re-created
+      //    between toggles → layer recreated on the new map.
+      {
+        adapterCalls = 0; scriptLoads = [];
+        const h = omHarness(fakeLib);
+        h.mapLeaflet.mapInstance = null;
+        const none = await h.mapLeaflet.toggleOmRainLayer(true);
+        t.assert(none === false, 'no map instance → resolves false (no throw)');
+        h.mapLeaflet.mapInstance = h.map;
+        const on = await h.mapLeaflet.toggleOmRainLayer(true);
+        t.assert(on === true && h.map._layers.length === 1, 'enables once a map exists');
+        // Simulate a re-mount: new map instance, old layer reference stale.
+        const map2 = { _layers: [], addLayer(l) { this._layers.push(l); }, removeLayer(l) { this._layers = this._layers.filter((x) => x !== l); }, hasLayer(l) { return this._layers.indexOf(l) !== -1; } };
+        h.mapLeaflet.mapInstance = map2;
+        const on2 = await h.mapLeaflet.toggleOmRainLayer(true);
+        t.assert(on2 === true && map2._layers.length === 1, 're-mount recreates the overlay on the new map');
+      }
+
+      // 4. Failure path: lib missing addLeafletProtocolSupport → resolves
+      //    false with a warn, never throws.
+      {
+        adapterCalls = 0; scriptLoads = [];
+        const warns = [];
+        const badLib = { addLeafletProtocolSupport: undefined };
+        const h = omHarness(null, { log() {}, warn(msg) { warns.push(msg); }, error() {} });
+        const pending = h.mapLeaflet.toggleOmRainLayer(true);
+        h.sb.OMWeatherMapLayer = badLib;
+        scriptLoads[0] && scriptLoads[0].onload && scriptLoads[0].onload();
+        const on = await pending;
+        t.assert(on === false, 'missing adapter function resolves false');
+        t.assert(warns.length === 1, 'failure warns once (not spammed)');
+      }
+    }
+
     if (!t.report()) process.exit(1);
   })();
 }

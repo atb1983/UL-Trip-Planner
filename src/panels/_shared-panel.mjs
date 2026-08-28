@@ -933,6 +933,25 @@
   }
 
   // ═════════════════════════════════════════════════════════════════════
+  // PR-TF.23 unit helpers
+  // ═════════════════════════════════════════════════════════════════════
+  // Trip distance is stored in km and elevation in metres throughout
+  // (canonical display units). These delegate to window.Units when available
+  // and fall back to the historic metre-system strings otherwise.
+  function _fmtUnitDist(km) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
+      return window.Units.formatDistance(km, { inKm: true });
+    }
+    return Math.round(km).toLocaleString() + ' km';
+  }
+  function _fmtUnitElev(metres) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
+      return window.Units.formatElevation(metres);
+    }
+    return Math.round(metres).toLocaleString() + ' m';
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
   // i18n helpers
   // ═════════════════════════════════════════════════════════════════════
 
@@ -1161,8 +1180,8 @@
       + '</div>';
 
     var cards = [];
-    if (km !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">📏</span><div class="trip-detail-stat-v">' + Math.round(km).toLocaleString() + ' km</div><div class="trip-detail-stat-l">Distance</div></div>');
-    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⛰️</span><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + Math.round(elev).toLocaleString() + ' m</div><div class="trip-detail-stat-l">Elevation Gain</div></div>');
+    if (km !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">📏</span><div class="trip-detail-stat-v">' + _fmtUnitDist(km) + '</div><div class="trip-detail-stat-l">Distance</div></div>');
+    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⛰️</span><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + _fmtUnitElev(elev) + '</div><div class="trip-detail-stat-l">Elevation Gain</div></div>');
     if (hrs !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⏱️</span><div class="trip-detail-stat-v trip-detail-stat-v--warn">' + Math.round(hrs) + ' hrs</div><div class="trip-detail-stat-l">Duration</div></div>');
     if (bw !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">🎒</span><div class="trip-detail-stat-v trip-detail-stat-v--success">' + bw.toFixed(1) + ' kg</div><div class="trip-detail-stat-l">Base Weight</div></div>');
     if (cards.length) {
@@ -1317,8 +1336,8 @@
       bw = _tripDetailNum(trip.missionParams, ['baseWeight', 'packWeight']);
     }
     var parts = [];
-    if (km !== null) parts.push(Math.round(km).toLocaleString() + ' km');
-    if (elev !== null) parts.push(Math.round(elev).toLocaleString() + ' m');
+    if (km !== null) parts.push(_fmtUnitDist(km));
+    if (elev !== null) parts.push(_fmtUnitElev(elev));
     if (hrs !== null) parts.push(Math.round(hrs) + ' hrs');
     if (bw !== null) parts.push(bw.toFixed(1) + ' kg');
     return parts;
@@ -1336,8 +1355,8 @@
     var km = _tripDetailNum(trip, ['km', 'distance', 'distanceKm']);
     var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
     var stats = [];
-    if (km !== null) stats.push(Math.round(km).toLocaleString() + ' km');
-    if (elev !== null) stats.push(Math.round(elev).toLocaleString() + ' m elevation');
+    if (km !== null) stats.push(_fmtUnitDist(km));
+    if (elev !== null) stats.push(_fmtUnitElev(elev) + ' elevation');
     if (stats.length) bits.push(stats.join(' · '));
     return 'Trip: ' + bits.join(' — ');
   }
@@ -1368,12 +1387,75 @@
    * Open the shared trip-detail subpanel for a trip object.
    * No-op (returns null) when globalRightInspector is unavailable.
    */
+  // PR-TF.20 — Replan: seed the Trip Designer from an archived trip's
+  // saved mission params so the user can re-plan (or tweak) a past trip
+  // without starting from scratch. Mirrors the "Plan your first trip" CTA
+  // exit sequence (close inspector → designing mode → mount designer).
+  function _tripDetailReplan(trip) {
+    if (!trip || typeof window === 'undefined') return;
+    try {
+      // Preferred seed: the archived entry's full missionParams (the
+      // original planner inputs: cityInput/origin, activity, startDate,
+      // durationDays, sleepMode, dogComing, ulTarget, userCount, …).
+      // Fallback: derive the common params from the archived fields so
+      // legacy entries (pre-missionParams) still replan.
+      var seed = (trip.missionParams && typeof trip.missionParams === 'object')
+        ? Object.assign({}, trip.missionParams)
+        : {};
+      if (!seed.cityInput && !seed.origin) {
+        seed.origin = trip.origin || trip.locationName || trip.cityInput || seed.cityInput || '';
+        seed.cityInput = seed.cityInput || seed.origin;
+      }
+      if (!seed.activity) seed.activity = trip.activity || '';
+      if (!seed.startDate) {
+        var st = trip.startTs || trip.startDate;
+        if (typeof st === 'number') seed.startDate = new Date(st).toISOString();
+        else if (typeof st === 'string') seed.startDate = st;
+        else if (st && st.toISOString) seed.startDate = st.toISOString();
+      }
+      if (!seed.durationDays && trip.durationDays) seed.durationDays = trip.durationDays;
+      if (seed.sleepMode === undefined && trip.sleepMode !== undefined) seed.sleepMode = trip.sleepMode;
+      if (seed.dogComing === undefined && trip.dogComing !== undefined) seed.dogComing = trip.dogComing;
+      if (seed.ulTarget === undefined && trip.ulTarget !== undefined) seed.ulTarget = trip.ulTarget;
+
+      // Persist the seed as the next mission's params, then unlock the
+      // current mission so the designer treats it as a fresh plan.
+      if (typeof window.globalPreferenceManager === 'object' &&
+          window.globalPreferenceManager.set &&
+          window.globalPreferenceManager.KEYS) {
+        window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, seed);
+        window.globalPreferenceManager.clearMissionContext();
+      }
+
+      // Close the inspector overlay(s) and open the designer, mirroring
+      // the empty-state "Plan your first trip" CTA in HistoryPanel.
+      if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+        try { window.globalRightInspector.close(); } catch (_) {}
+      }
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        try { window.globalShellMode.set('designing'); } catch (_) {}
+      }
+      setTimeout(function () {
+        var canvas = document.getElementById('shell-canvas');
+        if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+          try { window.globalMountTripDesignerView(canvas); } catch (_) {}
+        }
+      }, 50);
+      if (typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast(t('panel.history.replanToast', 'Trip details loaded — review and replan.'), 'info', 3200);
+        } catch (_) {}
+      }
+    } catch (_) { /* best-effort — never break the detail view */ }
+  }
+
   function openTripDetail(trip) {
     if (!trip || typeof window === 'undefined') return null;
     var html = buildTripDetailHtml(trip);
     if (!html) return null;
     html += '<div class="trip-detail-actions">'
-      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-share" data-trip-detail-share="1">📤 Share</button>'
+      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-share" data-trip-detail-share="1">📤 ' + t('panel.history.share', 'Share') + '</button>'
+      + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">🔁 ' + t('panel.history.replan', 'Replan Trip') + '</button>'
       + '</div>';
     var inspector = window.globalRightInspector;
     if (!inspector || typeof inspector.openSubPanel !== 'function') return null;
@@ -1386,6 +1468,10 @@
       var shareBtn = overlay.querySelector('.trip-detail-share');
       if (shareBtn) {
         shareBtn.addEventListener('click', function () { _tripDetailShare(trip); });
+      }
+      var replanBtn = overlay.querySelector('.trip-detail-replan');
+      if (replanBtn) {
+        replanBtn.addEventListener('click', function () { _tripDetailReplan(trip); });
       }
     }
     return overlay;

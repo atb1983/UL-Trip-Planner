@@ -104,7 +104,25 @@ function createSlotEl() {
       this._children = [];  // simple reset
     },
     get innerHTML() { return this._innerHTML; },
-    querySelector: function (sel) { return null; },
+    querySelector: function (sel) {
+      // PR-TF.5: expose a capture element for the waypoint list so
+      // _renderWaypointList()'s HTML can be asserted in the sandbox.
+      if (sel === '#mp-wp-list') {
+        if (!this._wpList) {
+          this._wpList = {
+            _innerHTML: '',
+            set innerHTML(v) { this._innerHTML = v; },
+            get innerHTML() { return this._innerHTML; },
+            classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+            querySelector: function () { return null; },
+            querySelectorAll: function () { return []; },
+            addEventListener: function () {}
+          };
+        }
+        return this._wpList;
+      }
+      return null;
+    },
     querySelectorAll: function (sel) { return []; },
   };
   return el;
@@ -309,6 +327,44 @@ async function runTests() {
   t.assert(seeded[0].name === 'North Peak', 'seeded waypoint carries the location name');
   t.assert(seeded[0].type === 'origin', 'first seeded waypoint is typed origin');
   readOnlyWin.MapPanel.unmount();
+
+  // ── 3c. Waypoint quick notes (PR-TF.5) ──────────────────────────────
+  console.log('\n3c. Waypoint quick notes (PR-TF.5)');
+  var noteWin = loadMapPanel({
+    WaypointNote: {
+      normalizeNote: function (s) { return String(s == null ? '' : s).trim(); },
+      hasNote: function (wp) { return !!(wp && wp.notes && String(wp.notes).trim()); },
+      noteRowHtml: function (note) {
+        if (!note || !String(note).trim()) return '';
+        return '<div class="mp-wp-note"><span aria-hidden="true">📝</span><span class="mp-wp-note-text">' + String(note).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span></div>';
+      },
+      editorHtml: function () {
+        return '<div class="mp-wp-note-editor"><textarea class="mp-wp-note-input"></textarea><div class="mp-wp-note-editor-actions"><button type="button" data-note-action="save">Save</button></div></div>';
+      }
+    }
+  });
+  var noteSlot = createSlotEl();
+  noteSlot.closest = function () { return fullWrapper; };
+  noteWin.MapPanel.mount(noteSlot, {
+    newRoute: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'North Peak', type: 'origin', notes: 'Water is slow here' },
+      { lat: 40.1, lon: -3.1, name: 'Camp', type: 'waypt' }
+    ],
+    transportMode: 'walk'
+  });
+  var noteList = noteSlot.querySelector('#mp-wp-list');
+  t.assert(noteList != null && noteList._innerHTML.length > 0,
+    'waypoint list HTML captured in the mock list element');
+  t.assert(noteList._innerHTML.indexOf('mp-wp-note') !== -1,
+    'note display row rendered for the waypoint carrying notes');
+  t.assert(noteList._innerHTML.indexOf('Water is slow here') !== -1,
+    'note text present in the list row HTML');
+  t.assert(noteList._innerHTML.indexOf('data-action="note"') !== -1,
+    'waypoint context menu offers the quick-note action');
+  t.assert(noteList._innerHTML.indexOf('mp-wp-note-editor') === -1,
+    'note editor NOT rendered until the note action toggles it');
+  noteWin.MapPanel.unmount();
 
   // ── 4. View transitions ─────────────────────────────────────────────
   console.log('\n4. View transitions');
@@ -552,6 +608,19 @@ async function runTests() {
   var escContent = escWin.MapPanel.getContent({ lat: 40.0, lon: -3.0, name: '<script>alert("xss")</script>' });
   t.assert(escContent.indexOf('<script>') === -1, 'Location name is HTML-escaped (no raw <script>)');
   t.assert(escContent.indexOf('&lt;script&gt;') !== -1, 'Location name uses HTML entities');
+
+  // ── 10. PR-TF.9 gradient-adjusted walking ETA ──────────────────────
+  console.log('\n10. PR-TF.9 gradient-adjusted walking ETA');
+  var mpSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  t.assert(/function _paceProfile\(\)/.test(mpSrc), 'MapPanel exposes the _paceProfile helper');
+  t.assert(/PaceEngine\.timeAtDistance/.test(mpSrc),
+    'walking ETA delegates to PaceEngine.timeAtDistance');
+  t.assert(/_currentTransport\(\) === 'walk' && _paceProfile\(\)/.test(mpSrc),
+    'pace-engine ETA is gated to walk mode with an elevation profile');
+  t.assert(/summary\.distance/.test(mpSrc) && /c\[2\]/.test(mpSrc),
+    '_paceProfile reads total km from the ORS summary + z-values from geometry');
+  t.assert(/_paceProfileCache = null/.test(mpSrc),
+    'pace-profile cache resets alongside _routeFeature');
 
   // ── Done ──
   const ok = t.report();
