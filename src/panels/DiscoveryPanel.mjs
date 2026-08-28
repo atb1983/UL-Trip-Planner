@@ -128,6 +128,12 @@
     return S && typeof S.t === 'function' ? S.t(key, fallback) : fallback;
   }
 
+  // Localized category label via the canonical shared helper (Discovery
+  // feed + detail must read the user's language, not raw enum values).
+  function _catLabel(cat) {
+    return S && typeof S.categoryLabel === 'function' ? S.categoryLabel(cat) : (cat || '');
+  }
+
   function _readDiscoveryRadius() {
     var fallback = 50;
     try {
@@ -475,7 +481,7 @@
         '</div>' +
         (actionsHtml || '') +
       '</div>' +
-      '<div class="disc-hero-home' + (hasHome ? '' : ' disc-hero-home-unset') + '" id="disc-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? 'Change home base' : 'Set home base') + '">' +
+      '<div class="disc-hero-home' + (hasHome ? '' : ' disc-hero-home-unset') + '" id="disc-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.discovery.changeHome', 'Change home base') : S.t('panel.discovery.setHomeAria', 'Set home base')) + '">' +
         '<div class="disc-hero-home-label">' + S.t('panel.discovery.home', 'Home Base') + '</div>' +
         '<b class="disc-hero-home-val">' + _esc(hasHome ? home.name : S.t('panel.discovery.setHome', 'Set home →')) + '</b>' +
       '</div>' +
@@ -505,7 +511,7 @@
     var cats = [];
     for (var cs = 0; cs < SORTED_CATS.length; cs++) {
       var cn = SORTED_CATS[cs];
-      cats.push({ id: cn, emoji: CAT_EMOJI[cn] || '📍', label: cn, count: counts[cn] || 0 });
+      cats.push({ id: cn, emoji: CAT_EMOJI[cn] || '📍', label: _catLabel(cn), count: counts[cn] || 0 });
     }
 
     return S.buildCatChips({
@@ -557,15 +563,15 @@
     var thumbContent = hasImg ? '' : ico;
 
     return '<tr class="disc-card-item" data-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-dist="' + (p.dist || 999) + '" data-id="' + (p.id || '') + '">' +
-      '<td class="disc-row-cb"><div class="panel-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="Select ' + _esc(p.name) + '"></div></td>' +
+      '<td class="disc-row-cb"><div class="panel-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="' + _discT('panel.discovery.selectItem', 'Select') + ' ' + _esc(p.name) + '"></div></td>' +
       '<td><div class="disc-table-cell">' +
         '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
         '<div><div class="disc-table-name">' + _esc(p.name) + '</div>' +
           '<div class="disc-table-meta">' + _esc((p.desc || '').slice(0, 60)) + '</div>' +
         '</div></td>' +
-      '<td><span class="disc-table-cat">' + ico + ' ' + _esc(p.category || 'Other') + '</span></td>' +
+      '<td><span class="disc-table-cat">' + ico + ' ' + _esc(_catLabel(p.category || 'Other')) + '</span></td>' +
       '<td><div class="disc-table-dist">' + (p.dist != null ? p.dist + ' km' : '—') + '</div></td>' +
-      '<td>' + (p.saved ? '<span class="disc-table-saved-icon" aria-label="Saved to favourites">⭐</span>' : '—') + '</td>' +
+      '<td>' + (p.saved ? '<span class="disc-table-saved-icon" aria-label="' + _discT('panel.discovery.savedToFav', 'Saved to favourites') + '">⭐</span>' : '—') + '</td>' +
     '</tr>';
   }
 
@@ -610,7 +616,7 @@
       return '<th scope="col" aria-sort="' + ariaSort + '"><button type="button" class="disc-th-sort' + (active ? ' active' : '') + '" data-sort="' + col + '">' + label + arrow(col) + '</button></th>';
     };
     return '<thead><tr>' +
-      '<th class="disc-th-narrow" scope="col"><span class="sr-only">Select</span></th>' +
+      '<th class="disc-th-narrow" scope="col"><span class="sr-only">' + _discT('panel.discovery.selectItem', 'Select') + '</span></th>' +
       th('name', _discT('panel.discovery.colSpot', 'Spot')) +
       th('category', _discT('panel.discovery.colCategory', 'Category')) +
       th('dist', _discT('panel.discovery.colDistance', 'Distance')) +
@@ -624,28 +630,28 @@
     var home = _readHomeLocation();
     // Build the inner header (hero + actions) — shared by empty & non-empty.
     // Overflow menu (⋯) lives inside the actions row, right-aligned.
-    var overflowHtml = (total > 0 ? '<div class="panel-overflow-wrap" id="disc-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="disc-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
+    var overflowHtml = (total > 0 ? '<div class="panel-overflow-wrap" id="disc-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="disc-overflow-btn" type="button" title="' + _discT('panel.discovery.overflowTitle', 'View, sort & filter options') + '" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
             '<div class="panel-overflow-popover" id="disc-overflow-popover" role="menu" hidden>' +
-              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">View</div>' +
-                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-grid" role="menuitemradio" aria-checked="true">▦ Grid</button><button class="panel-overflow-chk" id="disc-ov-table" role="menuitemradio" aria-checked="false">☰ Table</button></div>' +
+              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _discT('panel.discovery.view', 'View') + '</div>' +
+                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-grid" role="menuitemradio" aria-checked="true">▦ ' + _discT('panel.discovery.grid', 'Grid') + '</button><button class="panel-overflow-chk" id="disc-ov-table" role="menuitemradio" aria-checked="false">☰ ' + _discT('panel.discovery.table', 'Table') + '</button></div>' +
               '</div>' +
-              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort by</div>' +
-                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="true">🔤 A–Z</button><button class="panel-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button><button class="panel-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="false">📍 Nearby</button></div>' +
+              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _discT('panel.discovery.sortBy', 'Sort by') + '</div>' +
+                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="true">🔤 A–Z</button><button class="panel-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 ' + _discT('panel.discovery.category', 'Category') + '</button><button class="panel-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="false">📍 ' + _discT('panel.discovery.nearby', 'Nearby') + '</button></div>' +
               '</div>' +
               '<div class="panel-overflow-section">' +
-                '<button class="panel-overflow-row panel-overflow-toggle" id="disc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> Group by category</button>' +
+                '<button class="panel-overflow-row panel-overflow-toggle" id="disc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> ' + _discT('panel.discovery.groupBy', 'Group by category') + '</button>' +
               '</div>' +
               '<div class="panel-overflow-divider"></div>' +
-              '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem">🔄 Refresh</button>' +
-              '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem">🗑️ Clear all</button>' +
+              '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem">🔄 ' + _discT('panel.discovery.refresh', 'Refresh') + '</button>' +
+              '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem">🗑️ ' + _discT('panel.discovery.bulkClear', 'Clear all') + '</button>' +
             '</div></div>' : '');
     var belowStatsActions =
       '<div class="disc-header-actions disc-header-actions--below-stats">' +
         (hasHome ? '<div class="disc-search-split" role="group" aria-label="' + _discT('panel.discovery.searchGroup', 'Search and scan radius') + '">' +
-          '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By ' + _esc(home.name || 'Home') + '</button>' +
+          '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> ' + _discT('panel.discovery.scan', 'Search Near By') + ' ' + _esc(home.name || _discT('panel.discovery.home', 'Home Base')) + '</button>' +
           '<button class="disc-hero-pill disc-hero-radius-btn" id="disc-hero-radius-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _discT('panel.discovery.radiusToggle', 'Adjust scan radius') + '"><span class="disc-hero-radius-val">' + _readDiscoveryRadius() + ' km</span><span class="disc-hero-radius-caret" aria-hidden="true">▾</span></button>' +
         '</div>' : '') +
-        (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🌍 Map</button>' : '') +
+        (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="' + _discT('panel.discovery.mapAllTitle', 'Show all locations on map') + '">🌍 ' + _discT('panel.discovery.map', 'Map') + '</button>' : '') +
       '</div>';
     var headerInnerHtml =
       '<div class="disc-header">' +
@@ -657,10 +663,10 @@
     // only node whose content changes) so the button is not announced as
     // part of a live region (AGENTS.md §5.2).
     var searchOverlayHtml = '<div class="disc-search-overlay" id="disc-search-overlay">' +
-        '<button type="button" class="disc-search-overlay-cancel" id="disc-search-overlay-cancel" aria-label="Cancel discovery search" title="Cancel discovery search"><span aria-hidden="true">✕</span></button>' +
+        '<button type="button" class="disc-search-overlay-cancel" id="disc-search-overlay-cancel" aria-label="' + _discT('panel.discovery.cancelSearch', 'Cancel discovery search') + '" title="' + _discT('panel.discovery.cancelSearch', 'Cancel discovery search') + '"><span aria-hidden="true">✕</span></button>' +
         '<div class="disc-search-overlay-spinner" aria-hidden="true"></div>' +
-        '<div class="disc-search-overlay-text" id="disc-search-overlay-text" role="status" aria-live="polite">Discovering nearby spots…</div>' +
-        '<div class="disc-search-overlay-sub" id="disc-search-overlay-sub">Scanning peaks, lakes, campsites &amp; more</div>' +
+        '<div class="disc-search-overlay-text" id="disc-search-overlay-text" role="status" aria-live="polite">' + _discT('panel.discovery.searching', 'Discovering nearby spots…') + '</div>' +
+        '<div class="disc-search-overlay-sub" id="disc-search-overlay-sub">' + _discT('panel.discovery.searchingSub', 'Scanning peaks, lakes, campsites &amp; more') + '</div>' +
       '</div>';
 
     // No home base set — show a dedicated prompt to set one.
@@ -670,8 +676,8 @@
         searchOverlayHtml +
         S.buildEmptyState({
           icon: '🏠',
-          title: 'Set your home base',
-          desc: 'Tap the Home Base pill above to set your location. This lets you discover nearby peaks, lakes, campsites and more.',
+          title: _discT('panel.discovery.emptyHomeTitle', 'Set your home base'),
+          desc: _discT('panel.discovery.emptyHomeDesc', 'Tap the Home Base pill above to set your location. This lets you discover nearby peaks, lakes, campsites and more.'),
           id: 'disc-empty-state'
         }) +
         '</div>';
@@ -684,8 +690,8 @@
         searchOverlayHtml +
         S.buildEmptyState({
           icon: '🧭',
-          title: 'No discoveries yet',
-          desc: 'Save locations from the map or trip planner to build your personal discovery feed. Discover peaks, lakes, campsites and more.',
+          title: _discT('panel.discovery.empty', 'No discoveries yet'),
+          desc: _discT('panel.discovery.emptyDesc', 'Save locations from the map or trip planner to build your personal discovery feed. Discover peaks, lakes, campsites and more.'),
           id: 'disc-empty-state'
         }) +
         '</div>';
@@ -753,7 +759,7 @@
         var gName = groupOrder[gk];
         var gItems = groups[gName];
         var gEmoji = CAT_EMOJI[gName] || '🧭';
-        html += '<button type="button" class="disc-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="Toggle ' + _esc(gName) + ' category"><span class="disc-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="disc-group-count">' + gItems.length + '</span></button>';
+        html += '<button type="button" class="disc-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="' + _discT('panel.discovery.toggleCat', 'Toggle category') + '"><span class="disc-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(_catLabel(gName)) + '<span class="disc-group-count">' + gItems.length + '</span></button>';
         for (var gii = 0; gii < gItems.length; gii++) {
           html += _buildGridCard(gItems[gii], flatIdx++);
         }
@@ -837,15 +843,15 @@
     place = place || {};
     isNew = isNew !== false;
 
-    var titleText = isNew ? 'Add Location' : 'Edit Location';
+    var titleText = isNew ? _discT('panel.discovery.addLocation', 'Add Location') : _discT('panel.discovery.editLocation', 'Edit Location');
     var subText = isNew
-      ? 'Search or enter coordinates, then validate to confirm the spot.'
-      : 'Update location details, notes, or category.';
+      ? _discT('panel.discovery.subNew', 'Search or enter coordinates, then validate to confirm the spot.')
+      : _discT('panel.discovery.subEdit', 'Update location details, notes, or category.');
 
     var catOptions = '';
     var selectedCat = place.category && SORTED_CATS.indexOf(place.category) >= 0 ? place.category : 'Other';
     for (var c = 0; c < SORTED_CATS.length; c++) {
-      catOptions += '<option value="' + SORTED_CATS[c] + '"' + (selectedCat === SORTED_CATS[c] ? ' selected' : '') + '>' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + SORTED_CATS[c] + '</option>';
+      catOptions += '<option value="' + SORTED_CATS[c] + '"' + (selectedCat === SORTED_CATS[c] ? ' selected' : '') + '>' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + _esc(_catLabel(SORTED_CATS[c])) + '</option>';
     }
 
     var alreadyValidated = !isNew && place.lat != null && place.lon != null;
@@ -859,45 +865,50 @@
 
     var step1Html =
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="disc-field-name">Location name</label>' +
-        '<input class="panel-field-input" id="disc-field-name" type="text" placeholder="e.g., Sierra Nevada" value="' + _esc(place.name || '') + '" autocomplete="off">' +
+        '<label class="panel-field-label" for="disc-field-name">' + _discT('panel.discovery.fieldName', 'Location name') + '</label>' +
+        '<input class="panel-field-input" id="disc-field-name" type="text" placeholder="' + _discT('panel.discovery.fieldNamePh', 'e.g., Sierra Nevada') + '" value="' + _esc(place.name || '') + '" autocomplete="off">' +
       '</div>' +
       '<div class="disc-coord-row">' +
         '<div class="panel-field">' +
-          '<label class="panel-field-label" for="disc-field-lat">Latitude</label>' +
+          '<label class="panel-field-label" for="disc-field-lat">' + _discT('panel.discovery.colLatitude', 'Latitude') + '</label>' +
           '<input class="panel-field-input" id="disc-field-lat" type="number" step="any" placeholder="37.1649" value="' + (place.lat != null ? place.lat : '') + '">' +
         '</div>' +
         '<div class="panel-field">' +
-          '<label class="panel-field-label" for="disc-field-lon">Longitude</label>' +
+          '<label class="panel-field-label" for="disc-field-lon">' + _discT('panel.discovery.colLongitude', 'Longitude') + '</label>' +
           '<input class="panel-field-input" id="disc-field-lon" type="number" step="any" placeholder="-3.5984" value="' + (place.lon != null ? place.lon : '') + '">' +
         '</div>' +
       '</div>' +
-      '<button class="panel-btn panel-btn-primary disc-validate-btn" id="disc-validate-btn" type="button">🔍 Validate location</button>';
+      '<button class="panel-btn panel-btn-primary disc-validate-btn" id="disc-validate-btn" type="button">🔍 ' + _discT('panel.discovery.validate', 'Validate location') + '</button>';
 
     var step2Html =
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="disc-field-cat">Category</label>' +
+        '<label class="panel-field-label" for="disc-field-cat">' + _discT('panel.discovery.colCategory', 'Category') + '</label>' +
         '<select class="panel-field-select" id="disc-field-cat">' + catOptions + '</select>' +
       '</div>' +
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="disc-field-image">Image URL</label>' +
+        '<label class="panel-field-label" for="disc-field-image">' + _discT('panel.discovery.fieldImage', 'Image URL') + '</label>' +
         '<div class="disc-image-row">' +
           '<input class="panel-field-input disc-image-input" id="disc-field-image" type="text" placeholder="https://images.unsplash.com/photo-..." value="' + _esc(place.image || '') + '" autocomplete="off">' +
           '<div class="disc-image-thumb' + (hasImage ? ' has-img' : '') + '" id="disc-image-thumb" aria-hidden="true"' + (hasImage ? ' style="background-image:url(\'' + _escUrl(place.image) + '\')"' : '') + '></div>' +
         '</div>' +
       '</div>' +
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="disc-field-description">Description</label>' +
-        '<textarea class="panel-field-input panel-field-textarea disc-desc-input" id="disc-field-description" placeholder="Description of this location…" rows="3">' + _esc(place.desc || place.description || '') + '</textarea>' +
+        '<label class="panel-field-label" for="disc-field-description">' + _discT('panel.discovery.fieldDesc', 'Description') + '</label>' +
+        '<textarea class="panel-field-input panel-field-textarea disc-desc-input" id="disc-field-description" placeholder="' + _discT('panel.discovery.fieldDescPh', 'Description of this location…') + '" rows="3">' + _esc(place.desc || place.description || '') + '</textarea>' +
       '</div>' +
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="disc-field-notes">Notes</label>' +
-        '<textarea class="panel-field-input panel-field-textarea" id="disc-field-notes" placeholder="Access notes, best season, water sources…">' + _esc(place.notes || '') + '</textarea>' +
+        '<label class="panel-field-label" for="disc-field-notes">' + _discT('panel.discovery.fieldNotes', 'Notes') + '</label>' +
+        '<textarea class="panel-field-input panel-field-textarea" id="disc-field-notes" placeholder="' + _discT('panel.discovery.fieldNotesPh', 'Access notes, best season, water sources…') + '">' + _esc(place.notes || '') + '</textarea>' +
       '</div>';
 
+    // Same edit-form contract as Favourites: Save + Cancel (localized) +
+    // Delete (existing locations only). The old misleading "✕ Clear"
+    // button was replaced by a canonical localized Cancel that closes the
+    // editor without saving (user request for the Favourites edit form,
+    // mirrored here for parity).
     var actionButtonsHtml =
       '<button class="panel-btn-save" id="disc-edit-save" type="button">💾 Save</button>' +
-      '<button class="panel-btn panel-btn-ghost" id="disc-edit-clear" type="button">✕ Clear</button>' +
+      '<button class="panel-btn panel-btn-ghost" id="disc-edit-cancel" type="button">✕ ' + S.t('panel.common.cancel', 'Cancel') + '</button>' +
       (!isNew ? '<button class="panel-btn panel-btn-danger" id="disc-edit-delete" type="button">🗑️ Delete</button>' : '');
 
     return S.buildEditFormLayout({
@@ -926,7 +937,7 @@
     // Landscape image (uses Unsplash fallback if no explicit image). The
     // category badge overlays the image (per TODO: drop the separate
     // description thumbnail and keep the category on the image itself).
-    var catBadgeHtml = '<div class="disc-detail-img-cat">' + ico + ' ' + _esc(place.category || 'Other') + '</div>';
+    var catBadgeHtml = '<div class="disc-detail-img-cat">' + ico + ' ' + _esc(_catLabel(place.category || 'Other')) + '</div>';
     var imgHtml = hasImg
       ? '<div class="disc-detail-img" style="background-image:url(\'' + _escUrl(imgSrc) + '\')">' + catBadgeHtml + '</div>'
       : '<div class="disc-detail-img disc-detail-img--gradient" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.08))">' + ico + catBadgeHtml + '</div>';
@@ -943,13 +954,13 @@
       '</div>' +
       // ── Stats: distance, category, lat, lon ──
       '<div class="disc-detail-stats">' +
-        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.dist != null ? place.dist + ' km' : '—') + '</div><div class="disc-detail-stat-l">Distance</div></div>' +
-        '<div class="disc-detail-stat"><div class="disc-detail-stat-v disc-detail-stat-v--accent">' + _esc(place.category || 'Other') + '</div><div class="disc-detail-stat-l">Category</div></div>' +
-        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lat != null ? place.lat.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">Latitude</div></div>' +
-        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">Longitude</div></div>' +
+        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.dist != null ? place.dist + ' km' : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colDistance', 'Distance') + '</div></div>' +
+        '<div class="disc-detail-stat"><div class="disc-detail-stat-v disc-detail-stat-v--accent">' + _esc(_catLabel(place.category || 'Other')) + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colCategory', 'Category') + '</div></div>' +
+        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lat != null ? place.lat.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colLatitude', 'Latitude') + '</div></div>' +
+        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colLongitude', 'Longitude') + '</div></div>' +
       '</div>' +
       // ── Small map preview (internal — mirrors set-location's sl-map-preview) ──
-      '<div class="disc-detail-map-preview" id="disc-detail-map-preview" role="button" tabindex="0" aria-label="Open on map: ' + _esc(place.name) + '" style="background-image:url(\'' + _osmTileUrl(place.lat || 0, place.lon || 0, 14) + '\')">' +
+      '<div class="disc-detail-map-preview" id="disc-detail-map-preview" role="button" tabindex="0" aria-label="' + _discT('panel.discovery.openOnMap', 'Open on map') + ': ' + _esc(place.name) + '" style="background-image:url(\'' + _osmTileUrl(place.lat || 0, place.lon || 0, 14) + '\')">' +
         '<div class="disc-detail-map-pin" aria-hidden="true">📍</div>' +
         '<div class="disc-detail-map-overlay">' +
           '<div class="disc-detail-map-label">' + _esc(place.name) + '</div>' +
@@ -966,22 +977,22 @@
         + '</div>' : '') +
       // ── Wikipedia link (when the backend enrichment found a page) ──
       (place.wikipedia && String(place.wikipedia).indexOf('http') === 0
-        ? '<a href="' + _esc(place.wikipedia) + '" target="_blank" rel="noopener noreferrer" class="disc-detail-wiki-link">📖 Wikipedia: ' + _esc(place.name || 'this location') + '</a>'
+        ? '<a href="' + _esc(place.wikipedia) + '" target="_blank" rel="noopener noreferrer" class="disc-detail-wiki-link">📖 ' + _discT('panel.discovery.wikiLink', 'Wikipedia') + ': ' + _esc(place.name || '') + '</a>'
         : '') +
       // ── Sticky actions bar (Plan Trip + Overflow Menu) ──
       '<div class="disc-detail-actions">' +
-        '<button type="button" class="panel-btn disc-plan-btn disc-plan-btn--green" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '">📍 Plan trip</button>' +
+        '<button type="button" class="panel-btn disc-plan-btn disc-plan-btn--green" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '">📍 ' + _discT('panel.discovery.plan', 'Plan trip') + '</button>' +
         '<div class="disc-detail-overflow-wrap">' +
-          '<button type="button" class="panel-btn panel-btn-ghost disc-detail-more-btn" id="disc-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="More options">⋯</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost disc-detail-more-btn" id="disc-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="' + _discT('panel.discovery.moreOptions', 'More options') + '">⋯</button>' +
           '<div class="disc-detail-menu" id="disc-detail-menu" role="menu" hidden>' +
-            '<div class="disc-menu-group-label">Routing &amp; Map</div>' +
-            '<button type="button" class="disc-menu-item disc-create-route-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🗺️</span> Create route</button>' +
-            '<button type="button" class="disc-menu-item disc-detail-map-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🌍</span> Open on map</button>' +
+            '<div class="disc-menu-group-label">' + _discT('panel.discovery.menuRouting', 'Routing & Map') + '</div>' +
+            '<button type="button" class="disc-menu-item disc-create-route-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🗺️</span> ' + _discT('panel.discovery.createRoute', 'Create route') + '</button>' +
+            '<button type="button" class="disc-menu-item disc-detail-map-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🌍</span> ' + _discT('panel.discovery.openOnMap', 'Open on map') + '</button>' +
             '<div class="disc-menu-divider"></div>' +
-            '<div class="disc-menu-group-label">Location</div>' +
-            '<button type="button" class="disc-menu-item disc-detail-fav-btn' + (place.saved ? ' disc-detail-fav-btn--saved' : '') + '" id="disc-detail-fav-btn" data-id="' + place.id + '" role="menuitem"><span>⭐</span> ' + (place.saved ? 'Saved to favourites' : 'Save as favourite') + '</button>' +
-            '<button type="button" class="disc-menu-item disc-detail-share-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" data-wiki="' + (place.wikipedia ? _esc(place.wikipedia) : '') + '" role="menuitem"><span>🔗</span> Share location</button>' +
-            '<button type="button" class="disc-menu-item disc-detail-edit-btn" data-id="' + (place.id || '') + '" role="menuitem"><span>✏️</span> Edit details</button>' +
+            '<div class="disc-menu-group-label">' + _discT('panel.discovery.menuLocation', 'Location') + '</div>' +
+            '<button type="button" class="disc-menu-item disc-detail-fav-btn' + (place.saved ? ' disc-detail-fav-btn--saved' : '') + '" id="disc-detail-fav-btn" data-id="' + place.id + '" role="menuitem"><span>⭐</span> ' + (place.saved ? _discT('panel.discovery.savedToFav', 'Saved to favourites') : _discT('panel.discovery.saveFav', 'Save as favourite')) + '</button>' +
+            '<button type="button" class="disc-menu-item disc-detail-share-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" data-wiki="' + (place.wikipedia ? _esc(place.wikipedia) : '') + '" role="menuitem"><span>🔗</span> ' + _discT('panel.discovery.share', 'Share location') + '</button>' +
+            '<button type="button" class="disc-menu-item disc-detail-edit-btn" data-id="' + (place.id || '') + '" role="menuitem"><span>✏️</span> ' + _discT('panel.discovery.editDetails', 'Edit details') + '</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1019,12 +1030,19 @@
           menu.hidden = !isHidden;
           moreBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
         });
-        document.addEventListener('click', function _onDocClick(e) {
+        // Replace any previously registered detail outside-click handler so
+        // repeated detail opens don't accumulate document listeners (leak on
+        // remount/stale closures — same discipline as the Favourites panel).
+        if (_detailDocListener && typeof document !== 'undefined') {
+          try { document.removeEventListener('click', _detailDocListener); } catch (_) {}
+        }
+        _detailDocListener = function _onDocClick(e) {
           if (!menu.hidden && !menu.contains(e.target) && e.target !== moreBtn) {
             menu.hidden = true;
             moreBtn.setAttribute('aria-expanded', 'false');
           }
-        });
+        };
+        document.addEventListener('click', _detailDocListener);
       }
 
       // Create route button — opens router with location as first waypoint
@@ -1048,7 +1066,21 @@
             window.globalRightInspector.mountPanel('map', {
               newRoute: true,
               waypoints: waypoints,
-              transportMode: 'walk'
+              transportMode: 'walk',
+              // User request: the map must be dismissed ON TOP of the item
+              // detail, so closing it (✕/ESC) returns to Discovery → item
+              // detail instead of the base list / a closed inspector. MapPanel
+              // hooks the inspector's close() one-shot and calls this to
+              // rebuild the panel + detail subpanel.
+              onMapClosed: function () {
+                var insp = window.globalRightInspector;
+                if (!insp || typeof insp.open !== 'function' || typeof insp.mountPanel !== 'function') return;
+                try {
+                  insp.open();
+                  insp.mountPanel('discovery', null);
+                  _openDetailSubpanel(place);
+                } catch (_) { /* best-effort */ }
+              }
             }, { push: true });
             if (typeof globalShowToast === 'function') {
               globalShowToast('🗺️ Starting new route from ' + name + '…', 'info');
@@ -1292,7 +1324,7 @@
 
     var isNew = !place || !place.id;
     window.globalRightInspector.openSubPanel('disc-edit', {
-      title: isNew ? 'Add Location' : 'Edit Location',
+      title: isNew ? _discT('panel.discovery.addLocation', 'Add Location') : _discT('panel.discovery.editLocation', 'Edit Location'),
       icon: '🧭',
       props: { html: _buildEditForm(isNew, place), isNew: isNew, place: place }
     });
@@ -1359,10 +1391,21 @@
     var locBadge = container.querySelector('.panel-loc-badge');
     var _validated = !isNew && placeObj && placeObj.lat != null && placeObj.lon != null;
 
+    var cancelBtn = container.querySelector('#disc-edit-cancel');
+    // Cancel — close the editor subpanel without saving (parity with the
+    // Favourites edit form; closes, does NOT remount, to keep the base
+    // panel untouched).
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+          try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+        }
+      });
+    }
+
     S.wireEditFormActions(container, {
       validateBtnId: 'disc-validate-btn',
       saveBtnId: 'disc-edit-save',
-      clearBtnId: 'disc-edit-clear',
       deleteBtnId: isNew ? '' : 'disc-edit-delete',
 
       onValidate: function (validateBtn) {
@@ -1447,11 +1490,6 @@
 
         _savePlaceEdits(saved);
         if (typeof globalShowToast === 'function') globalShowToast('💾 Location saved.', 'success');
-        try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
-        if (slotEl && slotEl.isConnected) mount(slotEl, {});
-      },
-
-      onClear: function () {
         try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
         if (slotEl && slotEl.isConnected) mount(slotEl, {});
       },
@@ -1747,6 +1785,7 @@
   var _props = null;
   var _locationUnsubscribe = null;
   var _overflowDocListener = null;
+  var _detailDocListener = null;  // document click-outside for the detail from-menu
 
   // ═════════════════════════════════════════════════════════════════════
   // mount / unmount / refresh
@@ -2339,7 +2378,7 @@
         var popHtml = '';
         for (var ri = 0; ri < RADII.length; ri++) {
           var r = RADII[ri];
-          popHtml += '<button class="disc-radius-popover-item" data-val="' + r.val + '" type="button" role="option">' + r.label + '</button>';
+          popHtml += '<button class="disc-radius-popover-item" data-val="' + r.val + '" type="button" role="option">' + _discT('panel.discovery.radiusOpt', '< {n} km').replace('{n}', r.val) + '</button>';
         }
         popover.innerHTML = popHtml;
 
@@ -2458,6 +2497,13 @@
         try { document.removeEventListener('click', _overflowDocListener); } catch (_) {}
       }
       _overflowDocListener = null;
+    }
+    // Same for the item-detail overflow-menu outside-click listener.
+    if (_detailDocListener) {
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        try { document.removeEventListener('click', _detailDocListener); } catch (_) {}
+      }
+      _detailDocListener = null;
     }
   }
   function refresh(slotEl, props) { mount(slotEl, props); }

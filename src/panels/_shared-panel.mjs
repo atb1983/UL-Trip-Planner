@@ -447,10 +447,12 @@
       imgHtml = '<div class="panel-card-hero panel-card-hero-fallback">' + (opts.fallbackEmoji || '📍') + '</div>';
     }
 
-    // Category badge (left)
+    // Category badge (left) — localized via the canonical category helper
+    // so Discovery/Favourites cards read the correct language (user request:
+    // Discovery full panel fully translated).
     if (opts.category) {
       var _catIco = opts.fallbackEmoji ? opts.fallbackEmoji + ' ' : '';
-      imgHtml += '<div class="panel-card-badge panel-card-badge--cat">' + _catIco + _esc(opts.category) + '</div>';
+      imgHtml += '<div class="panel-card-badge panel-card-badge--cat">' + _catIco + _esc(categoryLabel(opts.category)) + '</div>';
     }
 
     // Distance badge (right)
@@ -963,6 +965,22 @@
     }
   }
 
+  /** Localized label for a location category (Peak, Trail, Lake …).
+   *  Categories are fixed enum values in user data (and the single source
+   *  of truth above), so we translate them by key and fall back to the raw
+   *  category when the dict has no entry for a given locale/name. This is
+   *  the canonical place every panel (Favourites, Discovery, shared card
+   *  badges) should use to surface a category name. */
+  function categoryLabel(cat) {
+    if (!cat) return '';
+    // Known categories map to stable i18n keys; lowercase keys keep the
+    // dict tidy and let unknown categories pass through unchanged.
+    var key = 'panel.category.' + String(cat).toLowerCase();
+    var val = t(key, cat);
+    // t() returns fallback when unset — safe no-op for unknown categories.
+    return val && val !== key ? val : cat;
+  }
+
   // ═════════════════════════════════════════════════════════════════════
   // Export to window
   // ═════════════════════════════════════════════════════════════════════
@@ -1419,6 +1437,7 @@
     // ── i18n helpers ──
     t: t,
     applyI18n: applyI18n,
+    categoryLabel: categoryLabel,
 
     // ── Shared trip-detail view (HistoryPanel) ──
     buildTripDetailHtml: buildTripDetailHtml,

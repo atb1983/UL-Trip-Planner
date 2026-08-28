@@ -180,7 +180,7 @@
 
       var period = isNight ? 'night' : (isTwilight ? 'twilight' : 'day');
       var nowCls = h === nowHourMark ? ' sky-hr-now' : '';
-      html += '<div class="sky-hr-card ' + bgClass + nowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + sunElev + '" data-hr-moon-elev="' + moonElev + '" data-hr-period="' + period + '" role="button" tabindex="0" title="' + timeStr + ' · Sun ' + sunElev + '° · Moon ' + moonElev + '°">';
+      html += '<div class="sky-hr-card ' + bgClass + nowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + sunElev + '" data-hr-moon-elev="' + moonElev + '" data-hr-period="' + period + '" role="button" tabindex="0" title="' + timeStr + ' · ' + S.t('panel.sky.tipSun', 'Sun') + ' ' + sunElev + '° · ' + S.t('panel.sky.tipMoon', 'Moon') + ' ' + moonElev + '°">';
       // Time label (show on every card)
       html += '<div class="sky-hr-time">' + h12 + ':' + (h % 2 === 0 ? '00' : '30') + ' ' + ampm + '</div>';
       // Sun indicator
@@ -300,7 +300,7 @@
     var h12 = hour % 12 || 12;
     var ampm = hour < 12 ? 'AM' : 'PM';
     var timeStr = h12 + ':00 ' + ampm;
-    var periodLabel = period === 'night' ? '🌙 Night' : period === 'twilight' ? '🌆 Twilight' : '☀️ Day';
+    var periodLabel = period === 'night' ? S.t('panel.sky.periodNight', '🌙 Night') : period === 'twilight' ? S.t('panel.sky.periodTwilight', '🌆 Twilight') : S.t('panel.sky.periodDay', '☀️ Day');
     var periodIcon = period === 'night' ? '🌙' : (period === 'twilight' ? '🌆' : '☀️');
     // Determine best-for text
     var bestFor = parseInt(sunElev) > 40 ? S.t('panel.sky.hikingNav', 'Great for hiking & navigation')
@@ -386,7 +386,7 @@
     var ampm = hour < 12 ? 'AM' : 'PM';
     var timeStr = h12 + ':00 ' + ampm;
 
-    var periodLabel = period === 'night' ? '🌙 Night' : period === 'twilight' ? '🌆 Twilight' : '☀️ Day';
+    var periodLabel = period === 'night' ? S.t('panel.sky.periodNight', '🌙 Night') : period === 'twilight' ? S.t('panel.sky.periodTwilight', '🌆 Twilight') : S.t('panel.sky.periodDay', '☀️ Day');
     var periodDesc = period === 'night' ? S.t('panel.sky.descNight', 'Darkness — ideal for stargazing and night hikes.')
       : period === 'twilight' ? S.t('panel.sky.descTwilight', 'Soft transitional light — great for golden hour photography.')
       : S.t('panel.sky.descDay', 'Full daylight — bright conditions for hiking and navigation.');
@@ -440,7 +440,7 @@
         props: { html: detailHtml }
       });
     } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-      window.globalShowToast(icon + ' ' + timeStr + ' — Sun ' + sunElev + '° · Moon ' + moonElev + '°', 'info');
+      window.globalShowToast(icon + ' ' + timeStr + ' — ' + S.t('panel.sky.tipSun', 'Sun') + ' ' + sunElev + '° · ' + S.t('panel.sky.tipMoon', 'Moon') + ' ' + moonElev + '°', 'info');
     }
   }
 
@@ -590,7 +590,7 @@
 
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       window.globalRightInspector.openSubPanel('sky-event-detail', {
-        title: titleNoEmoji || 'Sky Event',
+        title: titleNoEmoji || S.t('panel.sky.skyEvent', 'Sky Event'),
         icon: icon,
         props: { html: detailHtml }
       });
@@ -648,9 +648,9 @@
       + '<div class="sky-hero panel-hero-tinted panel-hero-tint--amber">'
       + '<div class="sky-hero-glyph" aria-hidden="true"><img src="assets/svg/plugins/skyline.svg" alt="" aria-hidden="true" draggable="false"></div>'
       + '<div class="pp-flex-1">'
-      + '<div class="sky-hero-title">Skyline <span class="sky-hero-day-label">' + _buildDayNav(dayOffset) + '</span></div>'
+      + '<div class="sky-hero-title">' + S.t('panel.sky.title', 'Skyline') + ' <span class="sky-hero-day-label">' + _buildDayNav(dayOffset) + '</span></div>'
       + '<div class="sky-hero-subtitle">' + S.t('panel.sky.fullSubtitle', 'Solar and lunar conditions for your selected day.') + '</div>'
-      + (hasHome ? '' : '<div class="sky-loc-warning pp-mb8"  role="status" aria-live="polite">⚠️ Generic calculation — set home location for accurate sun/moon times</div>')
+      + (hasHome ? '' : '<div class="sky-loc-warning pp-mb8"  role="status" aria-live="polite">⚠️ ' + S.t('panel.sky.genericWarning', 'Generic calculation — set home location for accurate sun/moon times') + '</div>')
       + '<div class="sky-hero-stats">'
       + '<span>🌅 ' + S.t('panel.sky.rise', 'Rise') + ' <strong>' + _esc(sky.sunrise) + '</strong></span>'
       + '<span class="sky-hero-stat-sep">·</span>'
@@ -661,7 +661,7 @@
 
       + '</div>'
       + '<div class="panel-overflow-wrap" id="sky-overflow-wrap">'
-      + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="sky-overflow-btn" type="button" aria-label="View options" aria-haspopup="true" aria-expanded="false">⋯</button>'
+      + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="sky-overflow-btn" type="button" aria-label="' + _esc(S.t('panel.sky.viewOptions', 'View options')) + '" aria-haspopup="true" aria-expanded="false">⋯</button>'
       + '<div class="panel-overflow-popover" id="sky-overflow-popover" hidden role="menu">'
       + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + S.t('panel.sky.view', 'View') + '</div>'
       + '<div class="panel-overflow-row">'
@@ -685,11 +685,11 @@
     // Full width view
     html += '<div id="sky-view-full"' + (showView !== 'full' ? ' style="display:none;"' : '') + '>'
       + '<div class="sky-stat-row pp-mb12" >'
-      + '<span><div class="sky-stat"><div class="v">' + _esc(sky.daylightHrs) + '</div><div class="l">Daylight</div></div></span>'
-      + '<span><div class="sky-stat"><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">Sunrise</div></div></span>'
-      + '<span><div class="sky-stat"><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">Sunset</div></div></span>'
-      + '<span><div class="sky-stat"><div class="v v--moon">' + _esc(sky.moonrise) + '</div><div class="l">Moonrise</div></div></span>'
-      + '<span><div class="sky-stat"><div class="v v--moon-phase">' + _esc(sky.moonPhase) + '</div><div class="l">Moon</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v">' + _esc(sky.daylightHrs) + '</div><div class="l">' + S.t('panel.sky.daylight', 'Daylight') + '</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">' + S.t('panel.sky.sunrise', 'Sunrise') + '</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">' + S.t('panel.sky.sunset', 'Sunset') + '</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v v--moon">' + _esc(sky.moonrise) + '</div><div class="l">' + S.t('panel.sky.moonrise', 'Moonrise') + '</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v v--moon-phase">' + _esc(sky.moonPhase) + '</div><div class="l">' + S.t('panel.sky.moonPhase', 'Moon') + '</div></div></span>'
       + '</div>'
       // Interactive elevation chart
       + '<section class="sky-elevation-wrap' + (_getElevationCollapsed() ? ' collapsed' : '') + '" id="sky-elevation-wrap" aria-label="' + S.t('panel.sky.elevationChart', 'Sun and moon elevation chart') + '">'
@@ -719,14 +719,14 @@
       // Event cards - compact 2-col grid
       + '<div class="sky-event-grid">';
     var rows = [
-      [S.t('panel.sky.dawnLabel', '🌄 Dawn'), sky.dawn, 'var(--sky-firstLight, #818cf8)', S.t('panel.sky.firstLight', 'First light'), '18° below'],
-      [S.t('panel.sky.sunriseEvent', '🌅 Sunrise'), sky.sunrise, 'var(--sky-noon, #fbbf24)', 'Sun up', '0° horizon'],
-      [S.t('panel.sky.goldenHourEvent', '✨ Golden Hour'), sky.goldenHour, 'var(--warning, #f59e0b)', 'Warm light', 'Photography'],
-      [S.t('panel.sky.solarNoon', '☀️ Solar Noon'), sky.solarNoon, 'var(--sky-day, #38bdf8)', 'Peak elevation', '+' + _elevationAt(12, _parseTimeToHours(sky.sunrise), _parseTimeToHours(sky.sunset)) + '°'],
-      [S.t('panel.sky.moonriseEvent', '🌙 Moonrise'), sky.moonrise, 'var(--accent-purple, #a78bfa)', 'Moon up', sky.moonPhase],
-      [S.t('panel.sky.sunsetEvent', '🌇 Sunset'), sky.sunset, 'var(--warning, #f59e0b)', 'Sun down', '0° horizon'],
-      [S.t('panel.sky.duskLabel', '🌆 Dusk'), sky.dusk, 'var(--sky-firstLight, #818cf8)', S.t('panel.sky.dusk', 'Darkness'), S.t('panel.sky.periodNight', '🌙 Night') + ' starts'],
-      [S.t('panel.sky.moonsetEvent', '🌙 Moonset'), sky.moonset, 'var(--accent-purple, #a78bfa)', 'Moon down', 'Below horizon']
+      [S.t('panel.sky.dawnLabel', '🌄 Dawn'), sky.dawn, 'var(--sky-firstLight, #818cf8)', S.t('panel.sky.firstLight', 'First light'), S.t('panel.sky.below18', '18° below')],
+      [S.t('panel.sky.sunriseEvent', '🌅 Sunrise'), sky.sunrise, 'var(--sky-noon, #fbbf24)', S.t('panel.sky.sunUp', 'Sun up'), S.t('panel.sky.atHorizon', '0° horizon')],
+      [S.t('panel.sky.goldenHourEvent', '✨ Golden Hour'), sky.goldenHour, 'var(--warning, #f59e0b)', S.t('panel.sky.warmLight', 'Warm light'), S.t('panel.sky.photography', 'Photography')],
+      [S.t('panel.sky.solarNoon', '☀️ Solar Noon'), sky.solarNoon, 'var(--sky-day, #38bdf8)', S.t('panel.sky.peakElevation', 'Peak elevation'), '+' + _elevationAt(12, _parseTimeToHours(sky.sunrise), _parseTimeToHours(sky.sunset)) + '°'],
+      [S.t('panel.sky.moonriseEvent', '🌙 Moonrise'), sky.moonrise, 'var(--accent-purple, #a78bfa)', S.t('panel.sky.moonUp', 'Moon up'), sky.moonPhase],
+      [S.t('panel.sky.sunsetEvent', '🌇 Sunset'), sky.sunset, 'var(--warning, #f59e0b)', S.t('panel.sky.sunDown', 'Sun down'), S.t('panel.sky.atHorizon', '0° horizon')],
+      [S.t('panel.sky.duskLabel', '🌆 Dusk'), sky.dusk, 'var(--sky-firstLight, #818cf8)', S.t('panel.sky.darkness', 'Darkness'), S.t('panel.sky.nightStarts', 'Night starts')],
+      [S.t('panel.sky.moonsetEvent', '🌙 Moonset'), sky.moonset, 'var(--accent-purple, #a78bfa)', S.t('panel.sky.moonDown', 'Moon down'), S.t('panel.sky.belowHorizon', 'Below horizon')]
     ];
     var skyTypes = ['dawn','sunrise','golden','noon','moonrise','sunset','dusk','moonset'];
     for (var i = 0; i < rows.length; i++) {

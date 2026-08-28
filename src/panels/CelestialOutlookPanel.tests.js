@@ -32,6 +32,17 @@ assert.ok(cssSrc.includes('.cel-table .cel-td-action .cel-inspect-btn')
   'table Inspect action stays vertically centered with an accessible target');
 assert.match(panelSrc, /function _wireTableRows\(\)[\s\S]+?tableTbody\.querySelectorAll\('\.cel-item-clickable'\)/,
   'table rows use the dedicated wiring helper');
+// The mount must wire clicks against the SAME events array the body built
+// (returned as `{ html, events }`). A separately re-read array was shorter
+// because the builder appends synthetic Milky Way / constellations / local
+// planets — so appended rows' data-event-idx pointed past the wiring array
+// and their Inspect/details silently did nothing.
+assert.ok(panelSrc.includes('return { html: html, events: events };'),
+  'body builder returns the events array alongside the HTML');
+assert.match(panelSrc, /var body = _celestialPanelBuildBodyHtml\(props\);[\s\S]+?var events = body\.events;/,
+  'mount wires against the same events array the body was built with');
+assert.equal((panelSrc.match(/var events = _celestialPanelReadEvents\(\);\n\s*slotEl\.innerHTML = _celestialPanelBuildBodyHtml\(props\);/g) || []).length, 0,
+  'mount no longer reads events separately from the body build');
 assert.equal((panelSrc.match(/var clickables = slotEl\.querySelectorAll\('\.cel-item-clickable'\)/g) || []).length, 0,
   'table rows are not wired a second time by a global clickables loop');
 assert.match(panelSrc, /var nonTableItems = slotEl\.querySelectorAll\('\.sheet-condensed \.cel-item-clickable, #cel-view-grid-container \.cel-item-clickable[^']*'\)/,
@@ -55,8 +66,24 @@ assert.match(panelSrc, /id="cel-solar-context-toggle"[\s\S]+?openSubPanel\('cele
   'solar context opens planet details in the right inspector');
 assert.ok(!panelSrc.includes('id="cel-solar-context-details"'),
   'solar context does not render an inline expanding details panel');
-assert.match(cssSrc, /\.cel-solar-context-toggle\s*\{[\s\S]+?width:auto[\s\S]+?min-width:0[\s\S]+?margin:0 !important[\s\S]+?align-self:center[\s\S]+?white-space:nowrap/,
-  'solar details button fits its content and stays vertically aligned');
+// The next-event spotlight moved out of the hero into the .cel-solar-context
+// card, which now renders a coherent "Current & Next events" component:
+// the ☀️ Tonight summary (current, with Show details) above the next-event
+// spotlight (next, with the live countdown).
+assert.ok(!/nextEvent: nextEv \? \{/.test(panelSrc),
+  'hero no longer renders its own next-event spotlight (moved to the card)');
+assert.match(panelSrc, /class=\"cel-solar-context\"/,
+  'solar-context card still exists as the combined current+next surface');
+assert.match(panelSrc, /cel-solar-context-current[\s\S]+?cel-solar-context-toggle/,
+  'card hosts the current Tonight summary row with Show details');
+assert.match(panelSrc, /cel-hero-spotlight cel-solar-context-next[\s\S]+?cel-hero-countdown/,
+  'card hosts the next-event spotlight with its countdown');
+assert.match(panelSrc, /cel-solar-context-current[\s\S]+?cel-hero-spotlight cel-solar-context-next/,
+  'current row renders above the next-event spotlight in one card');
+assert.match(cssSrc, /\.cel-solar-context\s*\{[\s\S]+?flex-direction: column/,
+  'solar-context card stacks current+next vertically');
+assert.match(cssSrc, /\.cel-solar-context-toggle\s*\{[\s\S]+?min-height: 36px[\s\S]+?margin: 0 !important[\s\S]+?white-space: nowrap/,
+  'Show details toggle fits its content with an accessible target');
 // User request: the planet-inspect button was pushed down — two causes:
 // the legacy unscoped _forms.css `button { margin-top:25px }` leak, and a
 // 4-column grid holding 5 children (icon, name, alt, eye, button) which
@@ -100,12 +127,16 @@ assert.match(panelSrc, /S\.t\('panel\.celestial\.type.' \+ \(et\.type \|\| 'othe
   'live table category cells use localized type labels');
 assert.equal((panelSrc.match(/id=\\?"cel-optional-row\\?"/g) || []).length, 1,
   'overflow menu renders exactly one optional-events section');
-assert.match(panelSrc, /data-cat=\"milky-way\"[\s\S]+?data-cat=\"conjunction\"/,
-  'optional Milky Way and conjunction filters are rendered');
-assert.match(panelSrc, /typeOrder = \['meteor','moon','eclipse','neo','planet','constellation','milky-way','conjunction'\]/,
-  'optional categories participate in shared grouping');
-assert.match(panelSrc, /optionalEvents\.forEach[\s\S]+?event\.type = 'conjunction'/,
-  'server conjunction events are normalized before counts and rendering');
+assert.match(panelSrc, /data-cat=\"milky-way\"/,
+  'optional Milky Way filter is rendered');
+assert.ok(!panelSrc.includes("data-cat=\"conjunction\""),
+  'conjunction filter chip is removed');
+assert.match(panelSrc, /typeOrder = \['meteor','moon','eclipse','neo','planet','constellation','milky-way'\]/,
+  'shared grouping no longer lists conjunction');
+assert.ok(!panelSrc.includes("event.type = 'conjunction'"),
+  'server conjunction events are no longer retyped/promoted');
+assert.match(panelSrc, /indexOf\('conjunction'\) >= 0\)/,
+  'conjunction-named events are dropped so they never surface as planets');
 assert.match(panelSrc, /events = events\.filter\(function \(event\) \{ return _isCelCategoryEnabled\(event\.type\); \}\)/,
   'optional category filtering runs after generated events are added');
 assert.match(panelSrc, /events\.push\(\{ name: 'Milky Way Core'[\s\S]+?type: 'milky-way'/,

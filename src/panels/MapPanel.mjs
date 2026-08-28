@@ -1041,6 +1041,26 @@
         }
       });
     }
+    // Return-to-caller: when this map was opened as a "Create route" drill-in
+    // from a detail subpanel (Favourites/Discovery), hook the inspector's
+    // close() so DISMISSING the map restores the item detail the route was
+    // created from — instead of dropping the user on the base list or closing
+    // the inspector entirely (user request). One-shot: the wrapper restores
+    // the original close before invoking it; unmount() also restores it if
+    // the map is dismissed another way (rail navigation, save-flow landing).
+    // Mutually exclusive with the unsaved-changes guard above (edit drills
+    // come from SavedRoutes, never from a detail subpanel).
+    if (!_editRouteId && props && typeof props.onMapClosed === 'function' && typeof window !== 'undefined') {
+      var _inspCb = window.globalRightInspector;
+      if (_inspCb && typeof _inspCb.close === 'function') {
+        _inspClose = _inspCb.close;
+        _inspCb.close = function () {
+          if (typeof _inspClose === 'function') _inspCb.close = _inspClose;
+          _inspCb.close();
+          try { props.onMapClosed(); } catch (_) { /* best-effort */ }
+        };
+      }
+    }
   }
 
   var _sheetObserver = null;
