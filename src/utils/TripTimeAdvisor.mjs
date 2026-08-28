@@ -68,6 +68,114 @@ var TripTimeAdvisor = (function () {
     }
   }
 
+  // ── Civil twilight (PR-TF.6) ──────────────────────────────────────
+  // Civil twilight runs from when the sun sets until it sits ~6° below the
+  // horizon (and the symmetric window before sunrise). Deterministic
+  // approximation consistent with the sine-model sun times used across the
+  // app: civil dusk ≈ sunset + CIVIL_OFFSET, civil dawn ≈ sunrise − offset,
+  // where the offset scales modestly with the day's twilight span. Surface
+  // consumers (SkytimePanel) can call civilTwilightWindow(date) to get both
+  // endpoints, or civilTwilightCountdown(date) for the live "time until /
+  // since" readout.
+
+  var CIVIL_BASE_OFFSET = 36;   // minutes past sunset / before sunrise
+
+  // Offset grows slightly when the sun path is more oblique high in summer,
+  // shrinks near the equinoxes — a small fidelity improvement without
+  // needing a full solar-position solver.
+  function _civilOffset(dayOfYear) {
+    var season = Math.sin((dayOfYear - 80) / 365 * 2 * Math.PI);
+    // 32 min at equinox, ~40 min at solstice.
+    return Math.round(CIVIL_BASE_OFFSET + season * 4);
+  }
+
+  function _dayOfYear(date) {
+    var start = new Date(date.getFullYear(), 0, 0);
+    return Math.floor((date - start) / 86400000);
+  }
+
+  /**
+   * Right edge of the civil-twilight window for a date.
+   * @returns minutesFromMidnight for civil dawn (start of day) and civil dusk
+   *          (end of daylight). Falls back to the app's sine-model sun times.
+   */
+  function civilTwilightWindow(date, sunTimes) {
+    var base = (typeof date === 'object' && date.getTime) ? date : new Date();
+    var sun = sunTimes || computeSunTimes(base);
+    var offset = _civilOffset(_dayOfYear(base));
+    var sunriseMins = (typeof sun === 'object' && sun.sunrise != null) ? sun.sunrise : 380;
+    var sunsetMins = (typeof sun === 'object' && sun.sunset != null) ? sun.sunset : 1170;
+    return {
+      dawnStartMinutes: sunriseMins - offset, // civil dawn begins before sunrise
+      dawnMinutes: sunriseMins - offset,      // alias
+      duskMinutes: sunsetMins + offset,       // civil dusk ends after sunset
+      sunriseMinutes: sunriseMins,
+      sunsetMinutes: sunsetMins
+    };
+  }
+
+  /**
+   * Live civil-twilight status: is it dawn, day, dusk, or night right now,
+   * and how far from the next twilight boundary (minutes + human label).
+   *
+   * @param {Date} [now]
+   * @param {object} [sunTimes] optional { sunrise, sunset } minutes override
+   * @returns {{ phase: 'dawn'|'day'|'dusk'|'night', minsToDusk, minsToDawn,
+   *            label, cssClass }}
+   */
+  function civilTwilightCountdown(now, sunTimes) {
+    var base = (typeof now === 'object' && now.getTime) ? now : new Date();
+    var win = civilTwilightWindow(base, sunTimes);
+    var mins = base.getHours() * 60 + base.getMinutes();
+
+    var inDawn = mins >= win.dawnMinutes && mins < win.sunriseMinutes;
+    var inDay = mins >= win.sunriseMinutes && mins <= win.sunsetMinutes;
+    var inDusk = mins > win.sunsetMinutes && mins <= win.duskMinutes;
+
+    var phase, minsToDusk = null, minsToDawn = null;
+    if (inDay) {
+      phase = 'day';
+      minsToDusk = win.duskMinutes - mins;
+    } else if (inDusk) {
+      phase = 'dusk';
+      minsToDusk = win.duskMinutes - mins;
+      // next dawn is tomorrow morning
+      minsToDawn = (24 * 60 - mins) + win.dawnMinutes;
+    } else if (inDawn) {
+      phase = 'dawn';
+      minsToDusk = (win.sunsetMinutes - mins) + 0;
+      minsToDawn = win.sunriseMinutes - mins;
+    } else {
+      // night
+      phase = 'night';
+      minsToDusk = (24 * 60 - mins) + win.duskMinutes; // reference: next dusk (for the chart)
+      minsToDawn = (24 * 60 - mins) + win.dawnMinutes;
+    }
+
+    // Human label centering the most useful next boundary for trail safety.
+    var label, cssClass;
+    if (phase === 'day') {
+      label = 'Civil twilight in ' + _plural(minsToDusk) + ' — wrap up the trail before full dark';
+      cssClass = 'sky-tw-countdown--day';
+    } else if (phase === 'dusk') {
+      label = 'It\'s civil twilight — ' + _plural(minsToDusk) + ' of usable light left';
+      cssClass = 'sky-tw-countdown--dusk';
+    } else if (phase === 'dawn') {
+      label = 'Civil dawn — first light in ' + _plural(minsToDawn) + '';
+      cssClass = 'sky-tw-countdown--dawn';
+    } else {
+      label = 'Full dark now — next light in ' + _plural(minsToDawn) + '';
+      cssClass = 'sky-tw-countdown--night';
+    }
+
+    return { phase: phase, minsToDusk: minsToDusk, minsToDawn: minsToDawn, label: label, cssClass: cssClass };
+  }
+
+  function _plural(n) {
+    n = typeof n === 'number' ? Math.max(0, Math.round(n)) : 0;
+    return n + (n === 1 ? ' min' : ' mins');
+  }
+
   // ── Recommended depart (sunrise-aware, activity-aware, heat-aware) ──
 
   function recommendedDepart(state, sunTimes) {
@@ -188,7 +296,9 @@ var TripTimeAdvisor = (function () {
     recommendedReturn: recommendedReturn,
     recommendedDepartFromRaw: recommendedDepartFromRaw,
     recommendedCampFromRaw: recommendedCampFromRaw,
-    recommendedReturnFromRaw: recommendedReturnFromRaw
+    recommendedReturnFromRaw: recommendedReturnFromRaw,
+    civilTwilightWindow: civilTwilightWindow,
+    civilTwilightCountdown: civilTwilightCountdown
   };
 })();
 

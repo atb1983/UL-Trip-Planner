@@ -31,6 +31,18 @@
     + '.at-insp-elev-tile--low strong{color:#38bdf8}'
     + '.at-insp-elev-chart{width:100%;height:96px;background:linear-gradient(180deg,rgba(6,182,212,0.06),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden}'
     + '.at-insp-elev-chart svg{display:block;width:100%;height:100%}'
+    // PR-TF.1 — interactive scrubber (same classes as the dashboard widget;
+    // scoped height + focus ring for the inspector surface).
+    + '.at-insp-elev-chart .ep-chart--scrub{height:96px;cursor:crosshair}'
+    + '.at-insp-elev-chart .ep-chart--scrub:focus-visible{outline:2px solid rgba(6,182,212,0.6);outline-offset:1px}'
+    + '.at-insp-elev-chart .ep-spike-band{opacity:0.22}'
+    + '.at-insp-elev-chart .ep-scrub-line{stroke:#f8fafc;stroke-width:1.4;stroke-dasharray:4 3;opacity:0.85}'
+    + '.at-insp-elev-chart .ep-scrub-dot{fill:#f8fafc;filter:drop-shadow(0 0 5px rgba(255,255,255,0.4))}'
+    + '.at-insp-elev-chart .ep-scrub-tooltip{position:absolute;pointer-events:none;transform:translate(-50%,-115%);background:rgba(7,10,19,0.94);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:5px 8px;font-size:9.5px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;opacity:0;transition:opacity 0.12s ease;z-index:5}'
+    + '.at-insp-elev-chart .ep-scrub-tooltip.show{opacity:1}'
+    + '.at-insp-elev-chart .ep-scrub-stats{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8);flex-wrap:wrap}'
+    + '.at-insp-elev-chart .ep-scrub-stats .ep-spike-warn{color:var(--warning,#f59e0b)}'
+    + '.at-insp-elev-chart .ep-scrub-stats .ep-spike-clear{color:var(--text-tertiary,#64748b)}'
     + '.at-insp-elev-chart-fallback{display:flex;align-items:center;justify-content:center;height:100%;font-size:9px;color:var(--text-tertiary,#64748b)}'
     + '.at-insp-elev-empty{display:none;text-align:center;padding:12px 0;font-size:10px;color:var(--text-tertiary,#64748b)}'
     // Polish -- peak label readability + chart stroke-dash animation.
@@ -175,21 +187,38 @@
     var descent = Math.round((typeof route.descent === 'number' && route.descent > 0) ? route.descent : computedAD.descent);
     var hasChart = elevPts.length >= 2;
 
-    setBind(slotEl, 'at-insp-elev-route', route.name || 'Latest Route');
-    setBind(slotEl, 'at-insp-elev-gain', '+' + ascent + ' m');
-    setBind(slotEl, 'at-insp-elev-loss', '-' + descent + ' m');
+    // PR-TF.23: elevation displayed per the user's unit preference.
+    var _uElev = function (m) { return (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') ? window.Units.formatElevation(m) : Math.round(m) + ' m'; };
+    setBind(slotEl, 'at-insp-elev-gain', '+' + _uElev(ascent));
+    setBind(slotEl, 'at-insp-elev-loss', '-' + _uElev(descent));
     var _h = elevPts.length > 0 ? Math.round(elevPts[0].elev) : null;
     var _l = _h;
     for (var _i = 1; _i < elevPts.length; _i++) {
       if (elevPts[_i].elev > _h) _h = Math.round(elevPts[_i].elev);
       if (elevPts[_i].elev < _l) _l = Math.round(elevPts[_i].elev);
     }
-    setBind(slotEl, 'at-insp-elev-high', _h != null ? _h + ' m' : '--');
-    setBind(slotEl, 'at-insp-elev-low',  _l != null ? _l + ' m' : '--');
+    setBind(slotEl, 'at-insp-elev-high', _h != null ? _uElev(_h) : '--');
+    setBind(slotEl, 'at-insp-elev-low',  _l != null ? _uElev(_l) : '--');
 
     var chartEl = slotEl.querySelector('[data-bind="at-insp-elev-chart"]');
     if (chartEl) {
-      if (hasChart) {
+      var totalKm = (typeof route.distance === 'number' && route.distance > 0) ? route.distance : 0;
+      if (hasChart && totalKm > 0 && typeof window !== 'undefined' && window.ElevationProfile &&
+          typeof window.ElevationProfile.buildScrubChart === 'function') {
+        // PR-TF.1: interactive scrubber with spike bands + remaining +m/−m.
+        var scrubHtml = window.ElevationProfile.buildScrubChart(elevPts, totalKm, {
+          width: 300, height: 96,
+          fallback: function () { return _buildSparkline(elevPts, 300, 64); }
+        });
+        chartEl.innerHTML = scrubHtml || _buildSparkline(elevPts, 300, 64);
+        var scrubEl = chartEl.querySelector('.ep-chart--scrub');
+        if (scrubEl && typeof scrubEl.addEventListener === 'function' &&
+            typeof window.ElevationProfile.attachScrubber === 'function') {
+          try {
+            slotEl._epScrubDetach = window.ElevationProfile.attachScrubber(scrubEl, elevPts, totalKm, {});
+          } catch (_) { /* scrubber is progressive enhancement */ }
+        }
+      } else if (hasChart) {
         chartEl.innerHTML = _buildSparkline(elevPts, 300, 64);
       } else {
         chartEl.innerHTML = '<div class="at-insp-elev-chart-fallback">No elevation data</div>';
@@ -198,7 +227,13 @@
   }
 
   function unmountElevationProfileFull(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (!slotEl) return;
+    // PR-TF.1: detach the scrubber's window listeners before clearing.
+    if (slotEl._epScrubDetach) {
+      try { slotEl._epScrubDetach(); } catch (_) {}
+      slotEl._epScrubDetach = null;
+    }
+    slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {

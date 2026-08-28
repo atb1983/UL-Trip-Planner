@@ -54,6 +54,21 @@
   }
 
   /** Format total seconds as "Xh Ym" */
+  // PR-TF.23 — distance/elevation formatting via the canonical window.Units
+  // module (falls back to the historic metre-system strings).
+  function _fmtRouteDist(km) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
+      return window.Units.formatDistance(km, { inKm: true });
+    }
+    return km.toFixed(1) + ' km';
+  }
+  function _fmtRouteElev(metres) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
+      return window.Units.formatElevation(metres);
+    }
+    return Math.round(metres).toLocaleString() + ' m';
+  }
+
   function _fmtDuration(totalSec) {
     if (totalSec == null || totalSec <= 0) return '--';
     var hrs = Math.floor(totalSec / 3600);
@@ -459,7 +474,7 @@
   function _buildCourseItem(route, isSelected) {
     var act = route.activity || 'hiking';
     var ico = ACTIVITY_EMOJI[act] || '📍';
-    var dist = route.distance != null ? route.distance.toFixed(1) + ' km' : '-- km';
+    var dist = route.distance != null ? _fmtRouteDist(route.distance) : '-- km';
     var dur = _fmtDuration(route.duration);
     var relTime = _relativeTime(route.createdAt || 0);
     var diff = route.difficulty != null ? route.difficulty : 1;
@@ -616,9 +631,9 @@
 
     var act = route.activity || 'hiking';
     var ico = ACTIVITY_EMOJI[act] || '📍';
-    var dist = route.distance != null ? route.distance.toFixed(1) + ' km' : '--';
+    var dist = route.distance != null ? _fmtRouteDist(route.distance) : '--';
     var dur = _fmtDuration(route.duration);
-    var ascent = route.ascent != null ? '+' + Math.round(route.ascent) + ' m' : '-- m';
+    var ascent = route.ascent != null ? '+' + _fmtRouteElev(route.ascent) : '-- m';
     var wps = route.waypoints || [];
     var createdAt = _fmtDate(route.createdAt);
     var transport = route.transportMode || 'walk';
@@ -719,7 +734,7 @@
             '<div class="panel-featured-name">' + _esc(r.name || 'Untitled Route') + '</div>' +
             '<div class="panel-featured-cat">' + (ACTIVITY_LABELS[r.activity] || r.activity || 'Route') + '</div>' +
           '</div>' +
-          '<div class="panel-featured-dist">' + (r.distance != null ? r.distance.toFixed(1) + ' km' : '') + '</div>' +
+          '<div class="panel-featured-dist">' + (r.distance != null ? _fmtRouteDist(r.distance) : '') + '</div>' +
         '</div>';
       }
       html += '</div>'; // close .panel-featured

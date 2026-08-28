@@ -2630,6 +2630,22 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     } catch (_) {}
     _updateMobileBar(packedCount, totalItems, carryWt, slotEl);
 
+    // PR-TF.10: end-of-day camp setup checklist — additive card appended
+    // below the pack card. Self-contained (js/camp-checklist.mjs): owns its
+    // own persistence, toggles, progress + handlers; re-renders on mount
+    // without touching the pack render above. Absent module = no-op.
+    try {
+      if (typeof window.CampChecklist === 'object' &&
+          typeof window.CampChecklist.render === 'function') {
+        var _campTitle = 'End-of-day camp setup';
+        if (typeof window.globalT === 'function') {
+          var _campT = window.globalT('widget.gearpack.camp.title');
+          if (_campT && _campT !== 'widget.gearpack.camp.title') _campTitle = _campT;
+        }
+        window.CampChecklist.render(slotEl, { title: '🏕️ ' + _campTitle });
+      }
+    } catch (_) { /* additive; never break the pack */ }
+
     // ── Wire event handlers ────────────────────────────────────────────
     var card = slotEl.querySelector('.at-card');
     if (!card) return;

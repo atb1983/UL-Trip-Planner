@@ -97,6 +97,7 @@ function createMockElement(tag) {
       if (selector === '#ac-summit-o2') return this._summitO2 || (this._summitO2 = createMockElement('span'));
       if (selector === '#ac-slider-val') return this._sliderVal || (this._sliderVal = createMockElement('span'));
       if (selector === '#ac-gain-display') return this._gainDisp || (this._gainDisp = createMockElement('span'));
+      if (selector === '#ac-pressure-trend') return this._pressureTrend || (this._pressureTrend = createMockElement('div'));
       return null;
     },
     querySelectorAll(selector) {
@@ -286,6 +287,50 @@ const tester = new SimpleTester();
 
     sandbox.unmountAlpineConditionsWidget(slot);
     t.assert(slot.innerHTML === '', 'Slot innerHTML cleared on unmount');
+  });
+
+  await tester.group('7. Pressure Trend Row (PR-TF.7)', (t) => {
+    // Fake BarometricTrend: in-memory samples + deterministic trend result.
+    const samples = [
+      { t: Date.now() - 6 * 3600_000, hpa: 1013 },
+      { t: Date.now() - 3600_000, hpa: 1010.9 }
+    ];
+    const fakeBT = {
+      STORAGE_KEY: 'td_pressure_history',
+      recordSample: (hpa) => { samples.push({ t: Date.now(), hpa }); return samples.length; },
+      getSamples: () => samples,
+      clearSamples: () => { samples.length = 0; },
+      trendOf: () => ({ delta1h: -2.1, delta3h: -2.1, delta6h: null, direction: 'dropping', stormRisk: false, label: 'Dropping' }),
+      sparklineSvg: (s, o) => `<svg class="ac-trend-svg" width="${o && o.width || 120}"></svg>`
+    };
+    const { sandbox } = runSandbox({ BarometricTrend: fakeBT });
+    const slot = createMockElement('div');
+    sandbox.mountAlpineConditionsWidget(slot);
+
+    const trendEl = slot.querySelector('#ac-pressure-trend');
+    t.assert(trendEl != null, 'Trend row element exists in the mock DOM');
+    t.assert(trendEl.innerHTML.includes('<svg'), 'Sparkline rendered into the trend row');
+    t.assert(trendEl.innerHTML.includes('ac-trend-chip'), 'Trend chip rendered');
+    t.assert(/hPa\/3h/.test(trendEl.innerHTML), 'Trend chip carries the ΔhPa/3h readout');
+    t.assert(samples.length >= 3, 'Mount recorded the current pressure as a sample');
+
+    // Storm-signal path: force stormRisk through the same fake.
+    const fakeStorm = Object.assign({}, fakeBT, {
+      trendOf: () => ({ delta1h: -4.0, delta3h: -4.0, delta6h: null, direction: 'dropping-fast', stormRisk: true, label: 'Dropping fast' })
+    });
+    const { sandbox: sb2 } = runSandbox({ BarometricTrend: fakeStorm });
+    const slot2 = createMockElement('div');
+    sb2.mountAlpineConditionsWidget(slot2);
+    const stormEl = slot2.querySelector('#ac-pressure-trend');
+    t.assert(stormEl.innerHTML.includes('storm'), 'Storm signal surfaced in the chip');
+    t.assert(stormEl.innerHTML.includes('ac-trend-chip storm'), 'Chip carries the storm styling class');
+
+    // Degraded path: no BarometricTrend bridge → row hides, no crash.
+    const { sandbox: sb3 } = runSandbox();
+    const slot3 = createMockElement('div');
+    sb3.mountAlpineConditionsWidget(slot3);
+    t.assert(slot3.querySelector('#ac-pressure-trend').style.display === 'none',
+      'Trend row hidden (no crash) when BarometricTrend is absent');
   });
 
   const success = tester.report();

@@ -1896,3 +1896,4 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .trip-detail-notes-v { font-size: 12.5px; line-height: 1.6; color: var(--text-primary, #f8fafc); white-space: pre-wrap; overflow-wrap: anywhere; }
 .trip-detail-actions { display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); padding-top: 14px; }
 .trip-detail-actions .trip-detail-share { height: 36px; }
+.trip-detail-actions .trip-detail-replan { height: 36px; }

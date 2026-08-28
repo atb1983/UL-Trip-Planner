@@ -744,27 +744,53 @@
       setTimeout(function () { _openEmergencyPanel(); }, 0);
     }
 
-    // Export data — real JSON download
+    // Export data — server archive (trips, gear, crew …) merged with the
+    // client-only data (profile, home location, plugin states, saved routes).
     var exportBtn = slotEl.querySelector('#profile-export-btn');
     if (exportBtn) {
-      exportBtn.addEventListener('click', function () {
+      exportBtn.addEventListener('click', async function () {
+        // Collect the client-only payload the server archive can never see.
+        var plugins = {};
+        var _pl = (typeof window !== 'undefined' && window.pluginList) || [];
+        for (var ei = 0; ei < _pl.length; ei++) {
+          if (!_pl[ei]) continue;
+          // Dev-only extensions (Scenario Mocking) are not part of a
+          // non-developer export — never shown or counted for them.
+          if (_pl[ei].isDeveloper && !_profileIsDev()) continue;
+          plugins[_pl[ei].id] = localStorage.getItem('plugin_' + _pl[ei].id) !== 'false';
+        }
+        var savedRoutes = JSON.parse(window.localStorage.getItem('td_saved_routes') || 'null');
+        var clientData = {
+          clientProfile: _readProfile(),
+          homeLocation: _readHomeLocation(),
+          savedProfile: JSON.parse(window.localStorage.getItem('td_user_profile') || 'null'),
+          designerDraft: JSON.parse(window.localStorage.getItem('td_shell_designer_draft') || 'null'),
+          savedRoutes: Array.isArray(savedRoutes) ? savedRoutes : (savedRoutes || undefined),
+          plugins: plugins
+        };
+
         try {
+          // Fetch the authenticated server archive (trips, gear, crew, logs,
+          // favourites, drafts …). Secrets are redacted server-side.
+          var serverBundle = null;
+          try {
+            var res = await fetch('/api/export', {
+              headers: { Accept: 'application/json' },
+              credentials: 'same-origin'
+            });
+            if (res.ok) {
+              serverBundle = await res.json();
+            }
+          } catch (_serverErr) {
+            serverBundle = null;
+          }
+
           var exportData = {
             exportedAt: new Date().toISOString(),
-            profile: _readProfile(),
-            homeLocation: _readHomeLocation(),
-            savedProfile: JSON.parse(window.localStorage.getItem('td_user_profile') || 'null'),
-            plugins: {}
+            format: 'ul-trip-planner-export-v1',
+            archive: serverBundle || { error: 'Server archive unavailable', collections: {} },
+            clientOnly: clientData
           };
-          // Collect plugin states
-          var _pl = (typeof window !== 'undefined' && window.pluginList) || [];
-          for (var ei = 0; ei < _pl.length; ei++) {
-            if (!_pl[ei]) continue;
-            // Dev-only extensions (Scenario Mocking) are not part of a
-            // non-developer export — never shown or counted for them.
-            if (_pl[ei].isDeveloper && !_profileIsDev()) continue;
-            exportData.plugins[_pl[ei].id] = localStorage.getItem('plugin_' + _pl[ei].id) !== 'false';
-          }
           // Create downloadable blob
           var blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
           var url = URL.createObjectURL(blob);
@@ -775,8 +801,11 @@
           a.click();
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
+          var exportedMsg = serverBundle
+            ? _t('panel.profile.exported', 'Data exported successfully')
+            : _t('panel.profile.exportPartial', 'Exported local data — cloud data unavailable');
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('📤 ' + _t('panel.profile.exported', 'Data exported successfully'), 'success');
+            window.globalShowToast('📤 ' + exportedMsg, serverBundle ? 'success' : 'warning');
           }
         } catch (e) {
           if (typeof window.globalShowToast === 'function') {

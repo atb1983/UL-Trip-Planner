@@ -81,10 +81,296 @@
     return bars;
   }
 
+  // ── PR-TF.1: scrubber math (pure) ──────────────────────────────────────
+  // The interactive elevation scrubber needs three derived quantities the
+  // widget layers on top of extractPoints: per-segment grade (spikes), the
+  // remaining +m/−m from a cursor position, and the next steep segment
+  // ahead of the cursor. All are pure functions so the widget stays thin
+  // and they are unit-tested directly.
+
+  /** Per-segment grade from elevation points + a total route distance in
+   *  km. Distance is spread uniformly across segments (extractPoints only
+   *  carries coord indexes, not per-point distance). Returns
+   *  [{ fromIdx, toIdx, gradePct, distKm }]; [] when fewer than 2 points
+   *  or totalKm is missing/non-positive. */
+  function computeSegments(pts, totalKm) {
+    if (!pts || pts.length < 2) return [];
+    var km = Number(totalKm);
+    if (!isFinite(km) || km <= 0) return [];
+    var segKm = km / (pts.length - 1);
+    var out = [];
+    for (var i = 1; i < pts.length; i++) {
+      var de = pts[i].elev - pts[i - 1].elev;
+      if (!isFinite(de) || segKm <= 0) {
+        out.push({ fromIdx: i - 1, toIdx: i, gradePct: 0, distKm: segKm });
+        continue;
+      }
+      out.push({ fromIdx: i - 1, toIdx: i, gradePct: (de / (segKm * 1000)) * 100, distKm: segKm });
+    }
+    return out;
+  }
+
+  /** Remaining gain (+m) / loss (−m) from cursor index `fromIdx` to the
+   *  end of the profile. Clamps the index; returns { up: 0, down: 0 } for
+   *  degenerate inputs. */
+  function remainingGainLoss(pts, fromIdx) {
+    if (!pts || pts.length < 2) return { up: 0, down: 0 };
+    var idx = Math.max(0, Math.min(pts.length - 1, fromIdx || 0));
+    var up = 0, down = 0;
+    for (var k = idx + 1; k < pts.length; k++) {
+      var delta = pts[k].elev - pts[k - 1].elev;
+      if (!isFinite(delta)) continue;
+      if (delta > 0) up += delta;
+      else down -= delta;
+    }
+    return { up: up, down: down };
+  }
+
+  /** First segment at or after cursor index `fromIdx` whose |gradePct| is
+   *  at or above `minGrade` (default 12%) — steep descents warn too.
+   *  Returns the segment object or null. */
+  function nextSteepSegment(segments, fromIdx, minGrade) {
+    if (!segments || !segments.length) return null;
+    var min = (typeof minGrade === 'number' && minGrade > 0) ? minGrade : 12;
+    var idx = fromIdx || 0;
+    for (var i = 0; i < segments.length; i++) {
+      var s = segments[i];
+      if (s.fromIdx < idx) continue;
+      if (Math.abs(s.gradePct) >= min) return s;
+    }
+    return null;
+  }
+
+  /** Mean of |gradePct| across all segments (0 when none). */
+  function avgAbsGrade(segments) {
+    if (!segments || !segments.length) return 0;
+    var sum = 0;
+    for (var i = 0; i < segments.length; i++) sum += Math.abs(segments[i].gradePct || 0);
+    return sum / segments.length;
+  }
+
+  /** Coordinate mapping + derived segments for a scrubber chart drawn in a
+   *  width×height viewBox. Returns { xOf, yOf, segments, steepSegments }
+   *  where xOf(j)/yOf(j) map a point index to SVG coordinates and
+   *  steepSegments is the subset with |gradePct| >= 12. */
+  function scrubberGeometry(pts, totalKm, width, height) {
+    var out = { xOf: null, yOf: null, segments: [], steepSegments: [] };
+    if (!pts || pts.length < 2) return out;
+    var minE = Infinity, maxE = -Infinity;
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i].elev < minE) minE = pts[i].elev;
+      if (pts[i].elev > maxE) maxE = pts[i].elev;
+    }
+    var range = (maxE - minE) || 1;
+    var pad = 5;
+    var w = width - pad * 2, h = height - pad * 2;
+    out.xOf = function (j) { return pad + (j / (pts.length - 1)) * w; };
+    out.yOf = function (j) { return pad + h - ((pts[j].elev - minE) / range) * h; };
+    out.segments = computeSegments(pts, totalKm);
+    out.steepSegments = out.segments.filter(function (s) { return Math.abs(s.gradePct) >= 12; });
+    return out;
+  }
+
+  // ── PR-TF.1: interactive scrubber (browser-only, attached lazily) ──────
+  // The widget builds the SVG (area + line + spike bands + scrubber group +
+  // tooltip/stats elements) and calls attachScrubber to wire pointer +
+  // keyboard interaction. Returns a detach function; safe to call when the
+  // DOM pieces are missing (returns a no-op). No top-level DOM access, so
+  // the module still loads in Node test sandboxes.
+  function attachScrubber(chartEl, pts, totalKm, opts) {
+    opts = opts || {};
+    if (!chartEl || typeof chartEl.addEventListener !== 'function' ||
+        !pts || pts.length < 2) {
+      return function () {};
+    }
+    var W = opts.width || 300, H = opts.height || 64;
+    var geo = scrubberGeometry(pts, totalKm, W, H);
+    var lineEl = chartEl.querySelector ? chartEl.querySelector('.ep-scrub-line') : null;
+    var dotEl = chartEl.querySelector ? chartEl.querySelector('.ep-scrub-dot') : null;
+    var tipEl = chartEl.querySelector ? chartEl.querySelector('.ep-scrub-tooltip') : null;
+    var kmEl = opts.kmEl || (chartEl.querySelector ? chartEl.querySelector('[data-ep-km]') : null);
+    var remainingEl = opts.remainingEl || (chartEl.querySelector ? chartEl.querySelector('[data-ep-remaining]') : null);
+    var spikeEl = opts.spikeEl || (chartEl.querySelector ? chartEl.querySelector('[data-ep-spike]') : null);
+    if (!lineEl || !dotEl) return function () {};
+
+    var dragging = false;
+    var cur = 0; // 0..1 across the profile
+    var MIN_STEEP = 12; // % grade — matches scrubberGeometry's band filter
+
+    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+    function update(cursorIdx) {
+      cur = cursorIdx / (pts.length - 1);
+      var x = geo.xOf(cursorIdx), y = geo.yOf(cursorIdx);
+      lineEl.setAttribute('x1', x.toFixed(1));
+      lineEl.setAttribute('x2', x.toFixed(1));
+      dotEl.setAttribute('cx', x.toFixed(1));
+      dotEl.setAttribute('cy', y.toFixed(1));
+      var km = cur * Number(totalKm || 0);
+      if (kmEl) kmEl.textContent = (totalKm ? km.toFixed(1) + ' km' : '');
+      var elev = Math.round(pts[cursorIdx].elev);
+      if (remainingEl) {
+        var rem = remainingGainLoss(pts, cursorIdx);
+        remainingEl.textContent = '+' + Math.round(rem.up) + ' / −' + Math.round(rem.down) + ' m';
+      }
+      if (spikeEl) {
+        var steep = nextSteepSegment(geo.segments, cursorIdx, MIN_STEEP);
+        if (steep) {
+          var d = Math.max(0.1, steep.distKm).toFixed(1);
+          spikeEl.textContent = 'Next ' + d + ' km: ' + Math.round(Math.abs(steep.gradePct)) + '% grade';
+          spikeEl.classList.add('ep-spike-warn');
+          spikeEl.classList.remove('ep-spike-clear');
+        } else {
+          spikeEl.textContent = 'No steep pitch ahead';
+          spikeEl.classList.remove('ep-spike-warn');
+          spikeEl.classList.add('ep-spike-clear');
+        }
+      }
+      if (tipEl) {
+        var tipBits = ['▲ ' + elev + ' m'];
+        if (remainingEl) tipBits.push(remainingEl.textContent);
+        if (spikeEl) tipBits.push(spikeEl.textContent);
+        tipEl.innerHTML = tipBits.join(' · ');
+        tipEl.style.left = (cur * 100) + '%';
+        tipEl.style.top = Math.max(4, Math.min(88, (y / H) * 100)) + '%';
+      }
+      if (chartEl.setAttribute) {
+        chartEl.setAttribute('aria-valuenow', Math.round(cur * 100));
+        chartEl.setAttribute('aria-valuetext', tipBits ? tipBits.join(', ') : '');
+      }
+      if (typeof opts.onScrub === 'function') opts.onScrub(cursorIdx, cur);
+    }
+
+    function pointerX(evt) {
+      var rect = (typeof chartEl.getBoundingClientRect === 'function')
+        ? chartEl.getBoundingClientRect() : { left: 0, width: 1 };
+      var x = (evt && evt.clientX != null ? evt.clientX : 0) - rect.left;
+      var pct = clamp01(x / (rect.width || 1));
+      return Math.round(pct * (pts.length - 1));
+    }
+
+    function onDown(e) {
+      dragging = true;
+      update(pointerX(e));
+      if (tipEl) tipEl.classList.add('show');
+      if (chartEl.classList) chartEl.classList.add('ep-scrubbing');
+      if (e && e.preventDefault) e.preventDefault();
+    }
+    function onMove(e) { if (dragging) update(pointerX(e)); }
+    function onUp() {
+      dragging = false;
+      if (tipEl) tipEl.classList.remove('show');
+      if (chartEl.classList) chartEl.classList.remove('ep-scrubbing');
+    }
+    function onKey(e) {
+      var step = Math.round(cur * (pts.length - 1));
+      var d = 0;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') d = 1;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') d = -1;
+      else if (e.key === 'PageUp') d = 5;
+      else if (e.key === 'PageDown') d = -5;
+      else if (e.key === 'Home') { update(0); if (e.preventDefault) e.preventDefault(); return; }
+      else if (e.key === 'End') { update(pts.length - 1); if (e.preventDefault) e.preventDefault(); return; }
+      else return;
+      update(Math.max(0, Math.min(pts.length - 1, step + d)));
+      if (e.preventDefault) e.preventDefault();
+    }
+
+    chartEl.addEventListener('pointerdown', onDown);
+    chartEl.addEventListener('pointermove', onMove);
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+    chartEl.addEventListener('keydown', onKey);
+    update(0); // initial cursor at the trailhead
+
+    return function detach() {
+      chartEl.removeEventListener('pointerdown', onDown);
+      chartEl.removeEventListener('pointermove', onMove);
+      if (typeof window !== 'undefined' && window.removeEventListener) {
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      }
+      chartEl.removeEventListener('keydown', onKey);
+    };
+  }
+
+  // PR-TF.1 — shared interactive chart markup. Both ElevationProfileWidget
+  // (dashboard) and ElevationProfileFullWidget (inspector) render this
+  // container and then call attachScrubber() on it. Steep segments render
+  // as amber spike bands; the cursor group + live readout are wired by
+  // attachScrubber. Falls back to the caller's plain sparkline via
+  // `fallback()` when the route lacks distance or geometry.
+  function buildScrubChart(pts, totalKm, opts) {
+    opts = opts || {};
+    var w = opts.width || 300, h = opts.height || 64;
+    if (!pts || pts.length < 2 || !(Number(totalKm) > 0)) {
+      if (typeof opts.fallback === 'function') return opts.fallback();
+      return '';
+    }
+    var geo = scrubberGeometry(pts, totalKm, w, h);
+    if (!geo || !geo.xOf) return '';
+
+    var path = '', area = '';
+    for (var j = 0; j < pts.length; j++) {
+      var px = geo.xOf(j).toFixed(1), py = geo.yOf(j).toFixed(1);
+      path += (j === 0 ? 'M' : 'L') + px + ',' + py;
+    }
+    area = path + ' L' + (w - 5).toFixed(1) + ',' + (h - 5).toFixed(1) + ' L5,' + (h - 5).toFixed(1) + ' Z';
+    var gradId = 'epg-' + Math.random().toString(36).slice(2, 8);
+
+    var bands = '';
+    geo.steepSegments.forEach(function (s) {
+      var x1 = geo.xOf(s.fromIdx).toFixed(1);
+      var x2 = geo.xOf(s.toIdx).toFixed(1);
+      var bw = Math.max(0, parseFloat(x2) - parseFloat(x1)).toFixed(1);
+      bands += '<rect class="ep-spike-band" x="' + x1 + '" y="2" width="' + bw + '" height="' + (h - 4) + '" fill="#f59e0b" rx="2"/>';
+    });
+
+    var peakIdx = 0, peakE = -Infinity;
+    for (var pi = 0; pi < pts.length; pi++) {
+      if (pts[pi].elev > peakE) { peakE = pts[pi].elev; peakIdx = pi; }
+    }
+    var pX = geo.xOf(peakIdx).toFixed(1), pY = geo.yOf(peakIdx).toFixed(1);
+    var pLabelY = Math.max(12, parseFloat(pY) - 4).toFixed(1);
+
+    var totalDist = Number(totalKm) || 0;
+    return '<div class="ep-chart ep-chart--scrub" role="slider" tabindex="0" aria-label="Elevation profile scrubber" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">'
+      + '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">'
+        + '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">'
+          + '<stop offset="0%" stop-color="rgba(6,182,212,0.32)"/>'
+          + '<stop offset="100%" stop-color="rgba(6,182,212,0.02)"/>'
+        + '</linearGradient></defs>'
+        + bands
+        + '<path class="ep-spark-area" d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
+        + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+        + '<circle cx="' + pX + '" cy="' + pY + '" r="3" fill="rgba(103,232,249,0.95)" stroke="#0f172a" stroke-width="1.4"/>'
+        + '<text class="ep-spark-peak-label" x="' + (parseFloat(pX) + 4).toFixed(1) + '" y="' + pLabelY + '" aria-hidden="true">▲ ' + Math.round(peakE) + 'm</text>'
+        + '<line class="ep-scrub-line" x1="5" y1="4" x2="5" y2="' + (h - 4) + '"/>'
+        + '<circle class="ep-scrub-dot" cx="5" cy="' + geo.yOf(0).toFixed(1) + '" r="3.5"/>'
+      + '</svg>'
+      + '<div class="ep-scrub-tooltip" role="status"></div>'
+      + '<div class="ep-scrub-stats">'
+        + '<span class="s-ico">📍</span><span data-ep-km>0.0 km</span>'
+        + '<span class="s-ico">⛰️</span><span data-ep-remaining>+0 / −0 m</span>'
+        + '<span class="s-ico">⚠️</span><span data-ep-spike class="ep-spike-clear">No steep pitch ahead</span>'
+      + '</div>'
+    + '</div>';
+  }
+
   var ElevationProfile = {
     extractPoints: extractPoints,
     computeAscentDescent: computeAscentDescent,
-    sampleBars: sampleBars
+    sampleBars: sampleBars,
+    // PR-TF.1 scrubber surface
+    computeSegments: computeSegments,
+    remainingGainLoss: remainingGainLoss,
+    nextSteepSegment: nextSteepSegment,
+    avgAbsGrade: avgAbsGrade,
+    scrubberGeometry: scrubberGeometry,
+    buildScrubChart: buildScrubChart,
+    attachScrubber: attachScrubber
   };
 
   if (typeof window !== 'undefined') {

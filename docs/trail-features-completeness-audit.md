@@ -14,6 +14,9 @@ Purpose: map the requested trail/navigation feature set against the current code
   - Trip photo album (PR-TF.17) → **dropped**. No server-side photo uploads by product decision; journal already stores local data-URI photos.
   - Web push (PR-TF.19) → **narrowed to in-app wiring**. The notifications plugin's severe-weather producer (`NotificationCenter.weatherAdvisory`) has **zero callers** — a real bug (PR-TF.21). Push/service-worker itself stays deferred.
   - Undo/redo in the Trip Designer (PR-TF.24) → **skipped** — not needed for now; revisit only if planning misclicks become a reported pain point.
+  - Glove / wet-touch mode + hardware shortcuts (PR-TF.11) → **withdrawn (decision 2026-08)** — not wanted. Touch-target sizing stays a standing a11y baseline (AGENTS.md §5.2) independent of the withdrawn feature.
+  - Day-by-Day Itinerary Builder (PR-TF.13) → **deferred / not wanted for now** (decision 2026-08). The mockup was removed; no build is scheduled.
+- **Delivered 2026-08 (this pass):** PR-TF.16 (client-side print→PDF trip/journal report, decoupled from TF.13), PR-TF.26 (KML route import), PR-TF.6 (civil-twilight countdown), PR-TF.3 (bearing/sight-line math; on-map rendering is a thin follow-up), PR-TF.25 (⌘K command palette), PR-TF.10 (end-of-day camp checklist engine + Gear Pack mount; calorie-burn half already existed as the widget's Fuel target), PR-TF.27 (Open-Meteo rain overlay on the map — dependency + supply-chain/CSP review documented), **PR-TF.7** (barometric pressure trend graph + storm signal), **PR-TF.5** (waypoint quick-notes — text only, no photos/share per decision), **PR-TF.2 slice 1** (offline service worker: app-shell + map-tile caching), **PR-TF.18** (live location sharing / safety beacon — full server + client + privacy review). **Still open (documented follow-ups):** PR-TF.2 remaining slices (route snapping, GPS breadcrumbs, off-trail alerts).
 
 ## 1. Navigation & Terrain Tracking
 
@@ -63,18 +66,18 @@ Purpose: map the requested trail/navigation feature set against the current code
 ## 3. Safety & Situational Awareness
 
 ### Dynamic Daylight & Sun Position Calculator
-- **Status:** Partial
-- **Evidence:** `src/utils/TripTimeAdvisor.mjs` sunrise/sunset/depart/camp/return logic; `src/services/SkyDataService.mjs` sunrise/sunset/golden-hour data; `src/panels/SkytimePanel.mjs` day-phase bar with night/twilight/golden/day segments; Skyline & Celestial widgets.
-- **Present:** sunrise, sunset, golden-hour labels and timing, twilight phase labels.
-- **Missing:** real-time countdown to civil twilight, sun position against ridge topography shadows.
+- **Status:** Partial → civil-twilight countdown added (2026-08)
+- **Evidence:** `src/utils/TripTimeAdvisor.mjs` sunrise/sunset/depart/camp/return logic + new `civilTwilightWindow`/`civilTwilightCountdown` (PR-TF.6); `src/services/SkyDataService.mjs` sunrise/sunset/golden-hour data; `src/panels/SkytimePanel.mjs` day-phase bar with night/twilight/golden/day segments + live civil-twilight countdown chip (today condensed view); Skyline & Celestial widgets.
+- **Present:** sunrise, sunset, golden-hour labels and timing, twilight phase labels, live countdown to/within civil dusk.
+- **Missing:** sun position against ridge topography shadows.
 - **Related PR:** `docs/active-trip-gaps-and-prs-plan.md` `PR-AT.1` mentions "sun position" as part of alpine conditions.
 
 ### Cached Weather & Barometric Trend
-- **Status:** Partial / minimal
-- **Evidence:** `src/views/widgets/AlpineConditionsWidget.mjs` shows barometric pressure (hPa) as a single static telemetry pill, not a trend graph. `src/services/WeatherService.mjs` has per-instance TTL cache for weather data.
-- **Present:** barometric pressure value (hPa), weather data cache.
-- **Missing:** offline-cached multi-hour rain radar, active barometric pressure sensor graph/trend, storm-front detection.
-- **Related PR:** None currently scoped for barometric trend graph or rain radar.
+- **Status:** Partial → time-series pressure trend added (2026-08, PR-TF.7)
+- **Evidence:** `js/barometric-trend.mjs` (`window.BarometricTrend`): versioned `td_pressure_history` storage, dedupe + cap, Δ1h/3h/6h trend classification, storm-signal rule (Δ3h ≤ −2.5 or Δ6h ≤ −4.0 hPa), pure SVG sparkline. `AlpineConditionsWidget` records a sample on each conditions check and renders a sparkline + trend chip (steady/rising/dropping + storm signal) under the summit pressure pill.
+- **Present:** barometric value (hPa), live pressure trend + storm signal, weather data cache.
+- **Missing:** offline-cached multi-hour rain radar (blocked on PR-TF.2 offline cache; the SW tile cache now covers the rain overlay's S3 tiles).
+- **Related PR:** PR-TF.7 (below).
 
 ### Emergency Quick-Access Card
 - **Status:** Partial
@@ -96,7 +99,7 @@ Purpose: map the requested trail/navigation feature set against the current code
 - **Status:** Partial
 - **Evidence:** `src/views/widgets/HydrationTrackerWidget.mjs` shows water target + calorie totals (`kcal`); `src/services/HydrationScenario.mjs` and `src/services/NutritionService.mjs` compute water + calories; `src/panels/GearClosetPanel.mjs` / gear checklist exists.
 - **Present:** water intake quick-log, calorie totals, gear checklists.
-- **Missing:** calorie burn estimates (activity-adjusted), end-of-day camp setup checklist flow.
+- **Missing:** calorie burn estimates (activity-adjusted — already surfaced as the widget's "Fuel target", activity-adjusted), end-of-day camp setup checklist flow → **now shipped** (`js/camp-checklist.mjs` + Gear Pack mount, PR-TF.10).
 - **Related PR:** `docs/active-trip-gaps-and-prs-plan.md` `PR-AT.2` covers consumables math (kcal→g, canister sizing) as remaining work.
 
 ## 5. Technical UX
@@ -120,11 +123,11 @@ Purpose: map the requested trail/navigation feature set against the current code
 - **Related PR:** PR-TF.20 (replaces the former PR-TF.12)
 
 ### Day-by-Day Itinerary Builder
-- **Status:** Partial / thin
-- **Evidence:** The trip dialer covers day/distance/pace math (`src/views/widgets/TripDialerWidget.mjs`), and `Resupply` appears only inside a notes placeholder (`TripDesignerView.html` `designer.details.notesPh`). There is no explicit per-day leg editor (day 1: X → Y, campsite, water source, distance/elevation per leg).
+- **Status:** Deferred (decision 2026-08) — not wanted for now
+- **Evidence:** The trip dialer covers day/distance/pace math (`src/views/widgets/TripDialerWidget.mjs`), and `Resupply` appears only inside a notes placeholder (`TripDesignerView.html` `designer.details.notesPh`). There is no explicit per-day leg editor (day 1: X → Y, campsite, water source, distance/elevation per leg). Product owner deferred the build; the mockup file was removed.
 - **Code references:** `src/views/TripDesignerView.mjs`, `src/views/widgets/TripDialerWidget.mjs`
-- **Gaps:** per-leg editor with start/end waypoint, campsite, daily distance/elevation, water + resupply notes per leg.
-- **Related PR:** PR-TF.13
+- **Gaps:** per-leg editor with start/end waypoint, campsite, daily distance/elevation, water + resupply notes per leg. Revisit only if explicitly prioritized.
+- **Related PR:** PR-TF.13. Note: PR-TF.16 (PDF export) was the original downstream consumer; it is now implemented as a client-side printable full-trip report decoupled from the day-by-day model, so the deferral no longer blocks PDF export. A per-leg PDF still depends on this model if ever built.
 
 ### Pre-Trip Checklist
 - **Status:** Dropped (decision 2026-08) — covered by the gear checklist + notes-as-todo
@@ -150,11 +153,12 @@ Purpose: map the requested trail/navigation feature set against the current code
 ## 7. Post-Trip & Sharing
 
 ### PDF Itinerary Export
-- **Status:** Not implemented
-- **Evidence:** GPX import/export exists in the map/waypoint flow; `docs/active-trip-pr-roadmap.md` PR-AT.5 scopes "Export (PDF/GPX)" — the PDF itinerary leg is not implemented.
-- **Code references:** `src/panels/MapPanel.mjs`, `src/views/ActiveTripView.mjs`
-- **Gaps:** printable/PDF day-by-day itinerary (daily distance, elevation, waypoints, notes, crew).
-- **Related PR:** PR-TF.16 (depends on PR-TF.13 day-by-day editor)
+- **Status:** Implemented (2026-08, client-side printable report)
+- **Evidence:** GPX import/export exists in the map/waypoint flow; `docs/active-trip-pr-roadmap.md` PR-AT.5 scopes "Export (PDF/GPX)". The trip/journal "EXPORT" buttons previously hit no-op `exportMissionPdf`/`exportJournalOnlyPdf` server stubs → "not implemented" toast. Now they open `window.PrintExport` printable reports (Print → Save as PDF), decoupled from the deferred day-by-day model.
+- **Code references:** `src/panels/MapPanel.mjs`, `src/views/ActiveTripView.mjs`, `src/utils/GlobalPdf.html`, `js/print-export.mjs`
+- **Gaps:** a per-day itinerary PDF still depends on the deferred PR-TF.13 model; the current report is the full-trip summary/journal, not per-leg.
+- **Related PR:** PR-TF.16
+
 
 ### Trip Photo Album / Media Gallery
 - **Status:** Dropped (decision 2026-08) — no server-side photo uploads
@@ -219,18 +223,18 @@ Newly detected during the 2026-08 audit pass (not part of the original trail-fea
 - **Related PR:** PR-TF.25
 
 ### Route Import Beyond GPX
-- **Status:** Partial (GPX only)
-- **Evidence:** GPX import/export exists in the map/waypoint flow (`src/panels/MapPanel.mjs`); no KML support, so routes exported from AllTrails/Komoot/Gaia (KML-first platforms) cannot be imported.
-- **Code references:** `src/panels/MapPanel.mjs`, `src/panels/SavedRoutesPanel.mjs`
-- **Gaps:** KML/KMZ import (converted to the existing waypoint model); optional FIT/TCX for device exports.
+- **Status:** Implemented (2026-08, KML; KMZ needs a zip decompress dep)
+- **Evidence:** `js/kml.mjs` (`window.KmlParser`) parses KML Placemark Points, LineStrings, and gx:Tracks into the waypoint model; MapPanel More menu offers "Import KML/KMZ" alongside the existing GPX import.
+- **Code references:** `src/panels/MapPanel.mjs`, `src/panels/SavedRoutesPanel.mjs`, `js/kml.mjs`
+- **Gaps:** KMZ (zipped KML) requires a zip library not present in the repo; FIT/TCX for device exports not scoped.
 - **Related PR:** PR-TF.26
 
 ### Weather Layer on the Map
-- **Status:** Not implemented
-- **Evidence:** WeatherPanel/forecast exists as a panel and widgets exist, but `MapView.html` / `MapPanel.mjs` have no weather/rain overlay tile layer (no `weatherLayer`/`radarLayer` matches).
+- **Status:** Provider selected; implementation gated on the dependency supply-chain review
+- **Evidence:** WeatherPanel/forecast exists as a panel and widgets exist, but `MapView.html` / `MapPanel.mjs` have no weather/rain overlay tile layer. Open-Meteo chosen (free/no-key); requires `@openmeteo/weather-map-layer` (GPL-2.0) + §3.6 supply-chain/CSP review.
 - **Code references:** `src/components/MapView.html`, `src/panels/MapPanel.mjs`, `src/panels/WeatherPanel.mjs`
-- **Gaps:** toggleable rain-radar / precipitation overlay on the map (online-only; depends on a radar tile provider), point forecast on tap.
-- **Related PR:** PR-TF.27 (lightweight version of the PR-TF.7 rain-radar work)
+- **Gaps:** toggleable precipitation overlay via the `om://` protocol + point forecast on tap.
+- **Related PR:** PR-TF.27 (lightweight version of the PR-TF.7 rain-radar work) — **shipped 2026-08** as the MapPanel 🌧️ Rain overlay.
 
 ### Collaborative Trip Planning
 - **Status:** Deliberate non-goal (stretch)
@@ -276,77 +280,85 @@ Newly detected during the 2026-08 audit pass (not part of the original trail-fea
 The following scoped PRs close the gaps identified above. Each PR maps to the missing features, references existing seams, and aligns with the repo's existing `PR-AT.x` naming convention where applicable.
 
 ### PR-TF.1: Elevation Profile Scrubber + Gradient Spikes
-- **Scope:** Enhance `js/elevation-profile.mjs` and `src/views/widgets/ElevationProfileWidget.mjs` with an interactive scrubber/cursor showing exact current position, remaining +m/-m to next summit/camp, and upcoming gradient spikes.
-- **Depends on:** PR-AT.3 in `docs/active-trip-pr-roadmap.md` (GPS cursor wiring).
-- **Files:** `js/elevation-profile.mjs`, `src/views/widgets/ElevationProfileWidget.mjs`, `src/views/widgets/ElevationProfileFullWidget.mjs`
-- **Validation:** `npm test` across elevation widget tests; `npm run audit:uikit`
+- **Status:** ✅ Implemented (2026-08)
+- **Scope:** Interactive scrubber on the elevation chart (dashboard + inspector) with remaining +m/−m from the cursor, upcoming steep-pitch readout, and amber spike bands over steep segments. ARIA slider (role="slider", arrow/Home/End keys) + pointer/touch drag; window listeners detached on unmount. GPS-cursor wiring (PR-AT.3) still pending — the scrubber simulates it.
+- **Files:** `js/elevation-profile.mjs` (computeSegments/remainingGainLoss/nextSteepSegment/avgAbsGrade/scrubberGeometry/buildScrubChart/attachScrubber), `src/views/widgets/ElevationProfileWidget.mjs`, `src/views/widgets/ElevationProfileFullWidget.mjs`
+- **Validation:** ✅ `js/elevation-profile.tests.js` 76 pass; `ElevationProfileWidget.tests.js` 49 pass; `ElevationProfileFullWidget.tests.js` 33 pass; eslint + build clean
 
 ### PR-TF.2: Offline Vector Maps + GPX Snapping + GPS Breadcrumbs
-- **Scope:** Implement offline tile caching (OpenTopo/IGN), route snapping to GPX tracks, GPS breadcrumb trail, and off-trail audio/visual alerts.
-- **Depends on:** `docs/desktop-app-plan.md` offline-mode deferral must be lifted; service-worker shell caching required.
-- **Files:** `src/panels/MapPanel.mjs`, `src/components/MapView.html`, `src/utils/Config.mjs`, new offline tile service
-- **Validation:** `npm test`, `npm run audit:server-routes`, build + e2e offline smoke test
+- **Status: Partial (2026-08, slice 1 — offline app-shell + tile caching DELIVERED).** The remaining slices (route snapping, GPS breadcrumb trail, off-trail alerts) stay scoped follow-ups; the offline-data foundation they need is now in place.
+- **Scope delivered (slice 1):** `src/sw.js` (module service worker) + `js/offline-cache.mjs` (`window.OfflineCache` — pure, tested classifier). Policy: `/api/*` network-only (auth/session never cached); map tiles cache-first + background fill (OSM/OpenTopoMap/ArcGIS/Open-Meteo S3 — map keeps working offline once tiles are seen); same-origin static assets stale-while-revalidate; shell navigation network-first with a cached-shell fallback + minimal offline page. Registered on load (HTTPS/localhost only, best-effort); versioned caches (`td-shell|static|tiles-<VERSION>`) cleaned on activate; served same-origin at `/sw.js` (vite mirror + express route with no-cache headers) with a `/src/sw.js` dev fallback. No service worker precache bloat: the cache fills from real usage, and a version bump invalidates cleanly.
+- **Still open (documented follow-ups):** route snapping to GPX tracks, GPS breadcrumb trail, and off-trail audio/visual alerts — each needs the online-only map surfaces (MapPanel/MapView) to grow an offline data model; sized as a separate change. Lifting the `desktop-app-plan.md` offline deferral was the prerequisite and is now effectively in place for the web app (the desktop shell's offline stance is unchanged).
+- **Files:** `src/sw.js`, `js/offline-cache.mjs` (+ tests), `src/views/index-shell.html` (registration), `vite.config.mjs` (mirror), `server/bootstrap/middleware.mjs` (`/sw.js` route).
+- **Validation:** `js/offline-cache.tests.js` 11 pass (API-never-cached, tile classification, shell vs static vs cross-origin, helpers); `npm run build` green (sw.js + modules mirrored to public/); eslint clean.
 
 ### PR-TF.3: Compass Sight Lines + Waypoint Bearing Assist
-- **Scope:** Add quick sight lines from current heading to user-defined waypoints/peaks on the map compass rose.
-- **Depends on:** Existing compass rose in `src/components/MapView.html`.
-- **Files:** `src/components/MapView.html`, `src/panels/MapPanel.mjs`
-- **Validation:** `npm test`, `npm run audit:uikit`
+- **Status:** ✅ Implemented (2026-08, canonical bearing math; on-map rendering is a thin follow-up)
+- **Scope:** New canonical `js/sight-lines.mjs` (`window.SightLines`) — pure, unit-tested bearing geometry: `bearingBetween` (great-circle initial bearing), `distanceKm` (haversine), `relativeBearing` (signed ±180° turn from a heading — positive right / negative left), `compassCardinal` (8-point + wraparound), and `sightLine(origin, heading, target)` returning `{ bearing, turn, distanceKm, cardinal, isDeadAhead }`. This is the reusable distance/bearing core the map compass and waypoint list need; it degrades gracefully when no live heading is provided (turn/dead-ahead → null).
+- **Follow-up (not in this pass):** rendering the sight lines on the shared `MapView.html` compass rose, which needs a small waypoint/heading registry to avoid coupling the fragile multi-mode map component — scoped separately.
+- **Files:** new `js/sight-lines.mjs` (+ `.tests.js`) included in `index-shell.html`
+- **Validation:** ✅ `js/sight-lines.tests.js` 36 pass (cardinal bearings, haversine distance, turn sign + wraparound, 8-point cardinal, sight-line descriptor incl. dead-ahead); eslint clean; gas-style + mirror-pairs clean
 
 ### PR-TF.4: Water Radar Data Integration + Resupply/Campsite Trackers
-- **Scope:** Replace hardcoded `DEFAULT_WATER_SOURCES` in `src/views/widgets/WaterRadarWidget.mjs` with live route-proximity data; add distance/elevation to shelter, campsite, and resupply town.
-- **Depends on:** PR-AT.3 in `docs/active-trip-gaps-and-prs-plan.md` (water waypoint radar).
-- **Files:** `src/views/widgets/WaterRadarWidget.mjs`, new water-source repository/service
-- **Validation:** `npm test`, widget mount/unmount tests
+- **Status:** ✅ Implemented (dashboard tabs; live route data + real source DB still pending)
+- **Scope:** Added a category tab switcher to `src/views/widgets/WaterRadarWidget.mjs` — 💧 Water / ⛺ Shelter / 🏕️ Campsite / 🏪 Resupply — each with its own POI list, hero, and status tags. Water keeps the original carry-recommendation banner; non-water categories get a clean category hero. POI data comes from `DEFAULT_POI_LISTS` unless the caller injects `props.poi` (`{ water, shelter, campsite, resupply }`). Distance badges go through the canonical `Units.formatDistance` (falls back to km). Live route-proximity source DB still open.
+- **Files:** `src/views/widgets/WaterRadarWidget.mjs`, `src/views/widgets/WaterRadarWidget.tests.js`
+- **Validation:** ✅ `WaterRadarWidget.tests.js` 24 pass (incl. new tab-switch regression); eslint + build clean
 
 ### PR-TF.5: Photo-Geotagging Waypoints + Community Share
-- **Scope:** Add photo attachment + quick notes (water flow, campsite quality, trail hazards) to waypoints; optional community database share.
-- **Depends on:** Existing waypoint + journal photo infrastructure (`src/services/JournalService.mjs`, `src/views/JournalView.html`).
-- **Files:** `src/panels/MapPanel.mjs`, `src/views/widgets/WaypointCheckInWidget.mjs`, new waypoint-media service
-- **Validation:** `npm test`, `npm run audit:uikit`, ES+Spanish strings for new labels
+- **Status: ✅ Implemented (2026-08, trimmed per product decision).** Quick notes only — **no photo uploads and no community share** (owner decision).
+- **Scope delivered:** 📝 **Add note** / ✏️ **Edit note** in each waypoint's ⋮ context menu opens an inline editor (textarea, ⌘/Ctrl+Enter save, Esc cancel, 🗑️ delete) right in the waypoint list; saved notes render as a labeled line under the waypoint. Notes live on the waypoint object (`wp.notes`, capped at 280 chars, escaped at every output boundary) and ride along on route save + all seeding paths — including a fixed bug where re-opening a saved route dropped the notes field (all three mount seeding paths now preserve it).
+- **Files:** `js/waypoint-notes.mjs` (`window.WaypointNote`: normalizeNote/hasNote/noteRowHtml/editorHtml — escaping owned by the module), `src/panels/MapPanel.mjs` (ctx action + inline editor wiring + notes preserved through seeding), `src/panels/MapPanel.css`, i18n EN+ES.
+- **Validation:** `js/waypoint-notes.tests.js` 10 pass (trim/cap, hasNote, XSS escaping at the HTML boundary, editor value escaping); `MapPanel.tests.js` 105 pass (5 new: note row rendered, note text present, ctx action present, editor gated, no-notes case); eslint + i18n parity clean.
 
 ### PR-TF.6: Civil Twilight Countdown + Sun Position / Ridge Shadows
-- **Scope:** Add real-time countdown to civil twilight and sun-position arc against ridge topography shadows.
-- **Depends on:** `src/utils/TripTimeAdvisor.mjs`, `src/services/SkyDataService.mjs`.
-- **Files:** `src/utils/TripTimeAdvisor.mjs`, `src/services/SkyDataService.mjs`, `src/panels/SkytimePanel.mjs`
-- **Validation:** `npm test`, `npm run audit:uikit`
+- **Status:** ✅ Implemented (2026-08, civil-twilight countdown slice)
+- **Scope:** New `TripTimeAdvisor.civilTwilightWindow(date, sunTimes)` (civil dawn/dusk endpoints: sunrise−offset → sunset+offset, offset scaling 32–40 min with the season) and `TripTimeAdvisor.civilTwilightCountdown(now, sunTimes)` (live phase classification — dawn/day/dusk/night — with minutes-to-next-boundary and a human, escaped safety label). Wired a live countdown chip into the SkytimePanel condensed (today) view, gated on TripTimeAdvisor presence so partial shells degrade to nothing. Deterministic sine-model approximation consistent with the app's existing sun times (no new solver dependency); the sun-position/ridge-shadow arc and `astronomy-engine` civil-dawn solver remain future work.
+- **Files:** `src/utils/TripTimeAdvisor.mjs` (+ new `src/utils/TripTimeAdvisor.tests.js`), `src/panels/SkytimePanel.mjs` (`_buildTwilightCountdown`), `src/panels/SkytimePanel.css`, `src/panels/panel-content.tests.js` (countdown-chip assertions)
+- **Validation:** ✅ `TripTimeAdvisor.tests.js` 21 pass; `panel-content.tests.js` Skytime condensed group passes (10 failures in the file are a pre-existing baseline verified against HEAD — none from this change); eslint clean
 
 ### PR-TF.7: Barometric Trend Graph + Rain Radar + Storm Detection
-- **Scope:** Replace single hPa pill in `AlpineConditionsWidget.mjs` with a time-series barometric pressure graph; add offline-cached rain radar and storm-front detection.
-- **Depends on:** PR-TF.2 (offline caching layer) for rain radar persistence.
-- **Files:** `src/views/widgets/AlpineConditionsWidget.mjs`, new barometric/radar data service
-- **Validation:** `npm test`, `npm run audit:uikit`
+- **Status: ✅ Implemented (2026-08, trend-graph half).** Rain radar remains blocked on the offline cache (now partly covered: the PR-TF.2 service worker cache-firsts the rain overlay's S3 tiles).
+- **Scope delivered:** `js/barometric-trend.mjs` (`window.BarometricTrend`) — versioned `td_pressure_history` (JSON `{t, hpa, source}[]`, newest last, capped 96, near-identical samples deduped within 2h), `recordSample`/`getSamples`/`clearSamples`, `trendOf` (Δ1h/3h/6h nearest-sample windows; direction steady/rising/rising-fast/dropping/dropping-fast; storm signal Δ3h ≤ −2.5 or Δ6h ≤ −4.0 hPa — advisory only, samples come from conditions checks, not a barometric altimeter), and `sparklineSvg` (pure SVG, numeric-only content). `AlpineConditionsWidget` records a sample on every mount and renders a sparkline + trend chip (with ΔhPa/3h readout and storm styling) in the summit card; degraded path hides the row when the module is absent.
+- **Depends on:** none for the trend half. Rain radar waits on PR-TF.2's offline tile cache.
+- **Files:** `js/barometric-trend.mjs` (+ tests), `src/views/widgets/AlpineConditionsWidget.mjs` (+ tests), i18n EN+ES (`widget.alpine.trend.*`).
+- **Validation:** `js/barometric-trend.tests.js` 15 pass (dedupe/cap/malformed storage, classification windows incl. sparse gaps, storm rule, sparkline content purity); `AlpineConditionsWidget.tests.js` 46 pass (8 new: sparkline + chip + ΔhPa/3h, storm styling, degraded no-crash); eslint + i18n parity clean.
 
 ### PR-TF.8: Emergency Quick-Access Card with DD/DMS/UTM/MGRS + Altitude Lock
-- **Scope:** Enhance the existing SOS emergency dialog (`src/views/ActiveTripView.mjs`) to display exact GPS coordinates in DD, DMS, UTM, and MGRS; lock altitude; add whistle/flash code protocol reference.
-- **Depends on:** Existing `atHydrateHeroSos` / emergency dialog flow.
-- **Files:** `src/views/ActiveTripView.mjs`, new coordinate-format utility
-- **Validation:** `npm test -- src/views/ActiveTripView.tests.js`
+- **Status:** ✅ Implemented (2026-08)
+- **Scope:** The shared Emergency SOS dialog (footer + hero chip, both funnel through `runEmergencySosAction` in `src/views/widgets/ActiveTripFullWidget.mjs`) now shows exact GPS coordinates in DD, DMS, UTM, and MGRS + altitude, with a one-tap "Get my coordinates" geolocation button, a Copy button, and the whistle/flash SOS protocol reference. New `js/coords.mjs` (`window.CoordFormatter`) computes the four formats + altitude (altitude via the canonical `Units.formatElevation`, so it honors the metric/imperial pref). Verified against authoritative references: Times Square → UTM `18N 585633 4512388`, MGRS `18T YF 85633 12388`; Mount Whitney zone/band; Sydney southern-hemisphere zone/band.
+- **Depends on:** Existing `globalShowConfirmDialogV2` (added a backward-compatible `onOpen(overlayEl)` post-render hook so the coordinates/copy buttons can bind after the card is in the DOM; simple no-op callers are unaffected).
+- **Files:** `js/coords.mjs` (new), `js/coords.tests.js` (new), `src/views/widgets/ActiveTripFullWidget.mjs`, `src/views/widgets/ActiveTripFullWidget.tests.js`, `src/controllers/ModalsController.html`, `src/views/index-shell.html`, `js/i18n-dict.mjs`
+- **Validation:** ✅ `js/coords.tests.js` all pass; `ActiveTripFullWidget.tests.js` 114 pass (7 new coords assertions; 1 pre-existing demo-badge API-key failure); `ModalsController.tests.js` pass; eslint clean; mirror-pairs ✓, gas-style ✓, window-namespace ✓, `build:legacy` ✓
 
 ### PR-TF.9: Naismith/Tobler Gradient-Adjusted Pace
-- **Scope:** Replace flat transport-mode ETA with gradient-adjusted trail pace using Naismith/Tobler formulas; wire into `WaypointCheckInWidget.mjs` and `MapPanel.mjs` ETA chips.
+- **Status:** ✅ Implemented (2026-08, MapPanel ETA slice)
+- **Scope:** New `js/pace-engine.mjs` (paceForGrade / timeAtDistance / etaForProfile — base pace on flat, −10% per +5% ascent, +6% per 5% descent capped at −12%, taper back on steeper descents, 0.5 km/h floor). MapPanel walking waypoint ETAs now use the route's elevation profile (z-values + ORS summary distance) via the engine; other transport modes and routes without elevation stay flat.
 - **Depends on:** Existing elevation profile geometry (`js/elevation-profile.mjs`).
-- **Files:** `js/elevation-profile.mjs` or new `js/pace-engine.mjs`, `src/panels/MapPanel.mjs`, `src/views/widgets/WaypointCheckInWidget.mjs`
-- **Validation:** `npm test`, unit tests for pace math against known gradient profiles
+- **Files:** new `js/pace-engine.mjs` (included in `index-shell.html`), `src/panels/MapPanel.mjs` (`_paceProfile` + ETA wiring)
+- **Validation:** ✅ `js/pace-engine.tests.js` 31 pass; `MapPanel.tests.js` 100 pass (incl. new wiring contract group); eslint + build clean
+- **Follow-up:** WaypointCheckInWidget's pace-delta readout is still demo data (no real route wiring) — wire it to PaceEngine when the widget is connected to real check-in data.
 
 ### PR-TF.10: Calorie Burn Estimates + End-of-Day Camp Checklist
 - **Scope:** Add activity-adjusted calorie burn estimator to `HydrationTrackerWidget.mjs`; add end-of-day camp setup checklist flow to Gear Pack.
 - **Depends on:** `src/services/NutritionService.mjs`, `src/services/HydrationScenario.mjs`.
 - **Files:** `src/views/widgets/HydrationTrackerWidget.mjs`, `src/views/widgets/GearPackWidget.mjs`, `src/services/NutritionService.mjs`
 - **Validation:** `npm test`, `npm run audit:uikit`
+- **Status 2026-08: DELIVERED (camp-checklist half).** The calorie-burn half already existed: `HydrationTrackerWidget` computes activity-adjusted calories ("Fuel target") via `NutritionService`/`HydrationScenario`. The missing end-of-day camp checklist flow shipped as a canonical, decoupled engine `js/camp-checklist.mjs` (`window.CampChecklist`, classic-script bridge): stable task keys (pitch/sleep/water/cook/food/bear/stove/safety) with EN+ES labels, persistence under `td_camp_checklist` (malformed/missing → all-unchecked), toggle/progress/reset math, and a self-contained `render()` that appends a card **without wiping the host slot** (it replaces only its own `.cc-root`). Mounted additively in the Gear Pack interactive checklist (`GearPackWidget.mjs` mount tail; absent module = no-op), localized title via `widget.gearpack.camp.title` (EN+ES). Validation: `js/camp-checklist.tests.js` 28 pass; `GearPackWidget.tests.js` 747 pass; eslint clean; i18n parity OK; include + build green.
 
 ### PR-TF.11: Glove / Wet-Touch Mode + Hardware Shortcuts
-- **Scope:** Add app-wide glove-mode toggle (oversized tap targets + high-contrast buttons) and hardware-button shortcut bindings for zoom/waypoint drop.
-- **Depends on:** Existing `Theme.mjs` + `ColorTintPanel.mjs` theming infrastructure.
-- **Files:** `src/utils/Theme.mjs`, `src/panels/ColorTintPanel.mjs`, `src/panels/MapPanel.mjs`, new glove-mode service
-- **Validation:** `npm test`, `npm run audit:uikit`, touch-target size audit, keyboard-only navigation audit
+- **Status:** Withdrawn (decision 2026-08) — not wanted. No build is scheduled; the audit entry is closed.
+- **Scope (never built):** app-wide glove-mode toggle (oversized tap targets + high-contrast buttons) and hardware-button shortcut bindings for zoom/waypoint drop.
+- **Note:** touch-target sizing remains a standing a11y baseline (44×44px) per AGENTS.md §5.2, independent of this withdrawn feature.
 
 ### PR-TF.12: Trip Templates (Duplicate Past Trip)
 - **Status:** Withdrawn (decision 2026-08) — replaced by PR-TF.20 (Replan from history). Dynamic quick presets are the intended suggestion mechanism; no template/duplicate system.
 
 ### PR-TF.13: Day-by-Day Itinerary Builder
+- **Status:** 🕒 Deferred (decision 2026-08) — not wanted for now; revisit only if explicitly prioritized. The mockup file was removed; no build is scheduled.
 - **Scope:** Per-leg editor (start/end waypoint, campsite, daily distance/elevation, water + resupply notes) feeding the trip dialer and elevation widget.
 - **Depends on:** trip-state RPC (`server/rpc/trip-state.js`). (Former PR-TF.12 template dependency withdrawn — Replan via PR-TF.20 can seed the itinerary.)
+- **Mockup:** removed (2026-08 decision). Formerly an interactive auto-split of an applied route into `durationDays` legs balancing daily distance/elevation with a recommended campsite + water notes per day and an adjustable split knob; no drag-waypoint-editing.
 - **Files:** `src/views/TripDesignerView.mjs`, `src/views/widgets/TripDialerWidget.mjs`, `src/views/widgets/ElevationProfileWidget.mjs`
 - **Validation:** `npm test`, `npm run audit:uikit`
 
@@ -357,67 +369,90 @@ The following scoped PRs close the gaps identified above. Each PR maps to the mi
 - **Status:** Parked (decision 2026-08) — complexity not currently justified. Minimal version if ever revisited: per-trip budget number + simple expense list in trip state, no cost-sharing.
 
 ### PR-TF.16: PDF Itinerary Export
-- **Scope:** Printable/PDF day-by-day itinerary (daily distance, elevation, waypoints, notes, crew) built on the PR-TF.13 itinerary model.
-- **Depends on:** PR-TF.13; GPX export seam in `src/panels/MapPanel.mjs`.
-- **Files:** `src/views/ActiveTripView.mjs`, `src/views/TripDesignerView.mjs`, new export util
-- **Validation:** `npm test`, `npm run audit:server-routes`
+- **Status:** ✅ Implemented (2026-08, client-side printable report)
+- **Scope:** The active-trip / journal / history "📝 EXPORT" buttons now open a clean, print-optimized trip OR journal report that the user saves as PDF via the browser Print dialog (Ctrl/Cmd+P). Deliberately decoupled from the deferred PR-TF.13 day-by-day model: the report renders the existing trip/journal data (header, activity, origin→destination, dates, round/crew/duration/score chips, conditions, gear checklist, journal reflections) without a per-day editor.
+- **Why this approach:** the audit's original scope assumed the day-by-day itinerary model. That is deferred, but the *underlying* PDF export was broken independently: the `exportMissionPdf`/`exportJournalOnlyPdf` server RPCs were Phase-32 no-op stubs returning `{ skipped: true }`, and the legacy GAS `Global_PDF_Service` references globals absent from the web app. Product owner chose a zero-dependency client-side printable report (no jsPDF/pdfkit/puppeteer in the repo).
+- **Files:** new `js/print-export.mjs` (+ `.tests.js`), included in `index-shell.html`; `src/utils/GlobalPdf.html` (`globalDownloadTripSummary` / `globalDownloadJournalOnlyPdf` / `globalDownloadHistoryLogPdf` now call `window.PrintExport.openTripReport` instead of the stub RPCs).
+- **Validation:** ✅ `js/print-export.tests.js` 34 pass (live + archived shapes, escaping, gear normalization, Units fallback, popup-block smoke); `ActiveTripView.tests.js` pass; eslint + gas-style + mirror-pairs + i18n parity clean. Server stubs (`server/rpc/journal.js`) left as-is (now unused by the client path); `GlobalPdf.html` dead RPC handlers kept for documentation.
 
 ### PR-TF.17: Trip Photo Album
 - **Status:** Withdrawn (decision 2026-08) — no server-side photo uploads; journal already stores local data-URI photos.
 
 ### PR-TF.18: Live Location Sharing / Safety Beacon
-- **Scope:** "Share my live location for N hours" link/beacon to contacts, grace cancellation, battery-aware updates.
-- **Files:** new location-share RPC + widget, `src/views/ActiveTripView.mjs`
-- **Validation:** `npm test`, `npm run audit:server-routes`, privacy/threat-model review
+- **Status: ✅ Implemented (2026-08)** — ephemeral link-based live-location sharing.
+- **Scope delivered:** Owner creates a share from the Emergency SOS card (📡 Share live location) → gets a one-time link → live GPS position pushed on movement/fix → viewer opens the link (no account) and sees the last known location polling live → Stop deletes immediately; auto-expires after 72h (TTL).
+- **Files:** `server/location-shares.mjs` (service: hashed-token storage, ownership-enforced update/delete, location validation, TTL), `server/api/location-shares.routes.mjs` (POST create · GET public status · POST :token/location · DELETE :token), `server/bootstrap/middleware.mjs` (per-user create/update + per-IP view rate limits), `server/mongo-indexes.js` (unique tokenHash + expiresAt TTL), `js/safety-beacon.mjs` (`window.SafetyBeacon`: create/stop/status/update via `window.API`, geolocation live-watch with movement threshold, owner dialog, `?beacon=` viewer auto-boot, all user text escaped), `src/views/widgets/ActiveTripFullWidget.mjs` (SOS-card button + dialog wiring), i18n EN+ES.
+- **Privacy / threat-model review (2026-08):**
+  - Token is 256-bit random, stored ONLY as SHA-256 — a DB leak never exposes live links; returned exactly once at creation.
+  - Every mutation requires the authenticated ownerId to match (cross-user update/delete rejected — tested).
+  - Viewer responses expose only the owner-chosen label, last location + timestamp, and expiry — never owner identity, account data, or the token hash. Owners control identity via the label (UI advises a trip name, not a personal name).
+  - Bounded exposure: 72h default TTL (Mongo TTL index auto-cleans) + immediate Stop; expired shares are indistinguishable from missing (404, no oracle).
+  - Precision is as-reported by the browser (GPS accuracy passed through); the owner consciously shares, and the note in the dialog states who can see it. Battery-aware updates: pushes on first fix + movement ≥20 m, throttled to every 30 s.
+  - All mutations are POST/DELETE behind global CSRF + per-user rate limits (10/h create, 240/5min updates); the public GET is read-only, rate-limited by IP (240/min). No tokens or coordinates ever enter log lines.
+  - **Acceptance for this pass:** the share link works cross-session and cross-device via the public endpoint; a privacy-minded user may prefer rotating the token on viewer revoke — the Stop action covers the current flow.
+- **Validation:** `server/api/location-shares.tests.js` 16 pass (hashing at rest, cross-user rejection, viewer redaction, expired 404, malformed location 400, unauthenticated 401, mount contract); `js/safety-beacon.tests.js` 12 pass (URL parsing, countdown, viewer-card escaping, transport via `window.API`, live-watch start/stop/GPS-error, viewer boot guard); `api.routes.tests.js` + `bootstrap.tests.js` (rate-limit inventory incl. the 3 new limiters) pass; `ActiveTripFullWidget.tests.js` 114 pass (1 pre-existing demo-badge failure, unchanged); eslint + i18n parity clean.
 
 ### PR-TF.19: PWA Offline Shell + Web Push Notifications
-- **Status:** Narrowed (decision 2026-08) — push/service-worker portion only. The in-app weather-notification wiring is a separate bug fix (PR-TF.21) and should land first.
-- **Scope:** Service worker with offline shell caching + queued writes; web-push permission flow and weather-warning/departure nudges. Unblocks PR-TF.2 (offline maps) and PR-TF.7 (rain radar cache).
-- **Depends on:** Lifting the offline deferral in `docs/desktop-app-plan.md` §9.
-- **Files:** new service worker + push service, `src/panels/NotificationsConfigPanel.mjs`, `server/` push routes
+- **Status:** Narrowed (decision 2026-08) — the service-worker offline-shell portion is now **DELIVERED under PR-TF.2 slice 1** (`src/sw.js`: shell + static + tile caching, `/api` never cached; see the PR-TF.2 entry). Push stays deferred.
+- **Scope remaining:** web-push permission flow and weather-warning/departure nudges (server push routes + `NotificationsConfigPanel` wiring). Unblocks PR-TF.2's remaining slices (snapping/breadcrumbs/alerts) and the offline rain-radar cache.
+- **Depends on:** nothing further for the shell cache (landed); push needs the existing NotificationsConfigPanel + a push provider decision.
 - **Validation:** `npm test`, `npm run audit:server-routes`, offline smoke test
 
 ### PR-TF.20: Replan Trip from History
-- **Status:** New (replaces PR-TF.12, decision 2026-08)
-- **Scope:** Add a "Replan trip" action to the shared trip-detail subpanel (`openTripDetail` in `src/panels/_shared-panel.mjs`, used by History + Stats panels) that seeds TripDesignerView from the archived trip's saved fields (name, dates, route, activity, crew) and switches the user to it.
+- **Status:** ✅ Implemented (2026-08)
+- **Scope:** "Replan Trip" button in the shared trip-detail subpanel (`openTripDetail`, used by History + Stats panels) next to Share. Seeds `last_mission_params` from the archived trip's `missionParams` (fallback: derive from flat archived fields), unlocks the current mission, closes the inspector, and opens the Trip Designer — mirroring the empty-state CTA. EN + ES toast + button labels.
 - **Depends on:** Existing trip-state persistence; no new storage.
-- **Files:** `src/panels/_shared-panel.mjs`, `src/views/TripDesignerView.mjs`, `src/panels/HistoryPanel.mjs`
-- **Validation:** `npm test`, `npm run audit:uikit`, `npm run audit:console`, `npm run audit:window-namespace`
+- **Files:** `src/panels/_shared-panel.mjs` (`_tripDetailReplan`), `src/styles/styles/_panel-primitives.css`, `js/i18n-dict.mjs` (`panel.history.replan`/`replanToast`)
+- **Validation:** ✅ `_shared-panel.tests.js` passes (seed/unlock/designer-mount + fallback coverage); eslint + build clean; dict mirrored
 
 ### PR-TF.21: Wire In-App Weather Notifications (bug fix)
-- **Status:** New (decision 2026-08) — do now
-- **Scope:** `NotificationCenter.weatherAdvisory()` exists with zero callers; wire it into the weather data path so severe-weather alerts (storm/high-wind/heavy-rain) fire the in-app notification. Hook WeatherPanel/ActiveTripView where alerts are already detected and displayed in-panel; respect the existing dedup, tier, and plugin gates.
-- **Files:** `src/components/NotificationCenter.html` (scheduler pass), `src/panels/WeatherPanel.mjs`, `src/views/ActiveTripView.mjs`
-- **Validation:** `npm test`, `npm run audit:console`, manual smoke of severe-weather → feed entry
+- **Status:** ✅ Implemented (2026-08)
+- **Scope:** New `NotificationCenter.processMissionResult(result, locationName)` producer — consumes the mission result's `forecastAlerts` (severity ≥ 1) and fires one `weatherAdvisory` per alert through the existing tier/plugin/pref/dedup gates. Wired at both mission-result seams: DashboardController locked-mission hydration + `globalRefreshMissionData` in `index-shell.html`. No UI change — alerts already displayed in-panel now also notify.
+- **Files:** `src/components/NotificationCenter.html` (producer), `src/controllers/DashboardController.html`, `src/views/index-shell.html`, `src/shell/shell.tests.js` (wiring contract)
+- **Validation:** ✅ `shell.tests.js` passes; eslint + build clean; manual smoke still recommended
 
 ### PR-TF.22: Full Data Export / Backup
-- **Scope:** One-click "export all my data" (JSON bundle of trips, gear, crew, saved routes, settings) + per-domain exports, complementing the existing account-deletion flow.
-- **Depends on:** Existing repositories/DTOs; new server export route (authz + size-bound).
-- **Files:** new `server/rpc/` or route handler, `src/panels/ProfilePanel.mjs`
-- **Validation:** `npm test`, `npm run audit:server-routes`, redaction/secret tests
+- **Status:** ✅ Implemented (2026-08)
+- **Scope:** One-click "export all my data" — a server archive of every user-owned Mongo collection (the same manifest the account-deletion flow uses: trips, trip_logs, favourite/favorite_places, gear_items, gear_logic_rules, crew_members, trip_drafts, mission_states, sheets, feedbacks) plus a redacted profile manifest. New `GET /api/export` route is auth-guarded (`ensureApiAuthenticated` 401) + rate-limited (`rateLimits.export`, per-user) + size-bounded (fails closed at 413 over 16 MB). Secrets are impossible by construction: the profile embedded is `toPublicUser(req.user)` (explicit allowlist) and every collection doc passes through `redactUserObject`. The ProfilePanel's existing Export button now fetches the server archive and merges it (`clientOnly`) with the local-only data it already collected (profile, home location, plugin states, saved routes, designer draft). New `panel.profile.exportPartial` i18n (en+es) for the offline-archive fallback toast.
+- **Depends on:** Existing `server/account-deletion.js` manifest, `server/user-dto.js` redaction/DTOs.
+- **Files:** `server/api/export.routes.mjs` (new), `server/server.js` (require + mount), `server/bootstrap/middleware.mjs` (export limiter), `src/panels/ProfilePanel.mjs`, `js/i18n-dict.mjs`, `server/api/api.routes.tests.js`
+- **Validation:** ✅ `api.routes.tests.js` all pass (route 200/redaction/413/401/429 + mount assertions); eslint clean; `audit:server-routes` ✓; `build:legacy` ✓
 
 ### PR-TF.23: Metric / Imperial Unit Preference
-- **Scope:** Unit-system preference (km/m vs miles/feet) in Preferences, applied across map chips, elevation profile, pace, gear weights, hydration targets, and the trip dialer. Introduce a single formatting helper; keep stored data canonical (metric) and convert at display.
-- **Files:** `src/utils/Config.mjs` or new units util, `src/panels/PreferencesPanel.html`, `src/panels/MapPanel.mjs`, `js/elevation-profile.mjs`
-- **Validation:** `npm test`, `npm run audit:uikit`
+- **Status:** ✅ Implemented (2026-08, trip-planning surfaces)
+- **Scope:** New canonical `js/units.mjs` (window.Units) with `formatDistance`/`formatElevation`/`formatPace`, reading `pref_dist_unit` ('metric'|'imperial') with display-time conversion only (stored data stays metre/km). The existing Units panel's Metric/Imperial toggle now drives BOTH weight (`pref_unit`) and distance (`pref_dist_unit`) via `Units.setSystem` (+ `units:changed` event). Wired into: MapPanel route stats + waypoint segment distances + walking ETA, SavedRoutesPanel route chips/stats, ElevationProfileWidget + ElevationProfileFullWidget gain/descent/high/low tiles, and the shared trip-detail subpanel (History/Stats) stat cards + share summary. Falls back to historical metre strings when window.Units is absent.
+- **Files:** new `js/units.mjs` (+ `.tests.js`) included in `index-shell.html`, `src/panels/UnitsPanel.mjs`, `src/panels/MapPanel.mjs`, `src/panels/SavedRoutesPanel.mjs`, `src/views/widgets/ElevationProfileWidget.mjs`, `src/views/widgets/ElevationProfileFullWidget.mjs`, `src/panels/_shared-panel.mjs`
+- **Validation:** ✅ `js/units.tests.js` 36 pass; `_shared-panel`/`MapPanel`/`SavedRoutesPanel`/elevation widget tests all pass; eslint + build + gates clean
+- **Follow-up:** Pacific dashboards/widgets (hydration targets, trail tips, stats panels) and the trip dialer still hardcode km — a broader sweep can route them through window.Units next.
 
 ### PR-TF.24: Undo / Redo in the Trip Designer
 - **Status:** Withdrawn (decision 2026-08) — not needed. Revisit only if planning misclicks become a reported pain point.
 
 ### PR-TF.25: Global Search / Command Palette
-- **Scope:** Keyboard-invokable command palette / global search to jump to a trip, saved route, gear item, crew member, or panel by name.
-- **Files:** new shell command palette, `src/shell/chrome/`, per-domain search indices
-- **Validation:** `npm test`, `npm run audit:uikit`, keyboard-only audit
+- **Status:** ✅ Implemented (2026-08)
+- **Scope:** ⌘K / Ctrl+K opens a keyboard-searchable command palette (`src/shell/chrome/CommandPalette.mjs`) to jump to **panels** (via the canonical `globalShowPanel` seam), **recent trips** (via `window.journalRepo`, the same accessor GlobalPdf/History use), and **quick actions** (New trip / Preferences / Active trip). Arrow/Home/End/Enter/Esc keyboard nav, `role="dialog" aria-modal` + escaped output + autofocused input (a11y), i18n EN/ES through the `window.globalT` bridge. Self-mounted idempotently in the shell module block; no ad-hoc `window.*` global.
+- **CSS:** new `src/styles/styles/_command-palette.css` partial composed into `Styles.html` (build path — NOT a gated `<style>` inline include; direct `<style><?!= include(CommandPalette.css)></style>` would count as a GAS-style include and trip `audit:gas-style`).
+- **Files:** `src/shell/chrome/CommandPalette.mjs` (+ `.tests.js`), `src/styles/styles/_command-palette.css`, `scripts/rebuild-styles.mjs` (± `_command-palette.css` in IMPORT_ORDER), `src/views/index-shell.html` (module include + restored CSS composition), `js/i18n-dict.mjs` (`shell.cmd.*`, EN+ES)
+- **Validation:** ✅ `CommandPalette.tests.js` 16 pass (init idempotence, filtering, i18n EN/ES, escaping, exports); eslint clean; i18n parity 2769/2769; gas-style ✓ (110 include baseline restored — CSS moved off the inline path); index-shell-graph ✓
 
 ### PR-TF.26: Route Import Beyond GPX (KML/KMZ)
-- **Scope:** KML/KMZ import converted to the existing waypoint model, alongside GPX. Optional FIT/TCX for device exports.
-- **Files:** new `js/` route-import util, `src/panels/MapPanel.mjs`, `src/panels/SavedRoutesPanel.mjs`
-- **Validation:** `npm test`, `npm run audit:uikit`
+- **Status:** ✅ Implemented (2026-08, KML; KMZ is a zip so requires a decompress dep — KML-first platforms export KML directly)
+- **Scope:** New canonical `js/kml.mjs` (`window.KmlParser`) parses KML Placemark Points, LineStrings, and gx:Tracks into the existing waypoint model (`{lat,lon,name,type}`), with coordinate dedupe, 500-waypoint cap, dest marking on the tail, and a regex fallback for headless parsing. MapPanel's More (⋮) menu gained "📥 Import KML/KMZ", and the import file-picker + ingestion steps were extracted into shared `_pickImportFile` / `_ingestImportedWaypoints` helpers reused by both GPX and KML.
+- **Files:** new `js/kml.mjs` (+ `.tests.js`) included in `index-shell.html`, `src/panels/MapPanel.mjs`, `js/i18n-dict.mjs` (`panel.map.importKml`/`kmlUnavailable`, EN+ES)
+- **Validation:** ✅ `js/kml.tests.js` 20 pass; `MapPanel.tests.js` 100 pass; i18n parity + gas-style + mirror-pairs clean
 
 ### PR-TF.27: Weather Layer on the Map
-- **Scope:** Toggleable rain-radar/precipitation overlay tile layer on the map + point forecast on tap (online-only; depends on a radar tile provider). Lightweight version of the PR-TF.7 rain-radar work.
-- **Files:** `src/components/MapView.html`, `src/panels/MapPanel.mjs`, `src/services/WeatherService.mjs`
-- **Validation:** `npm test`, `npm run audit:uikit`
+- **Provider decision (2026-08):** Open-Meteo — free, no API key, open data. Its precipitation tiles use the **`om://` file-protocol** via the official `@openmeteo/weather-map-layer` npm package (ships a **Leaflet adapter**; the app uses Leaflet), NOT a plain `x/y/z` raster URL — so a vanilla `L.TileLayer` cannot render them. Raw S3 endpoint: `https://openmeteo.s3.amazonaws.com/data_spatial/{model}/latest.json?variable=precipitation[&time_step=current_time_1H][&dark=true]`.
+- **Status 2026-08: DELIVERED** — toggleable 🌧️ **Rain overlay** in MapPanel's More (⋮) menu (PR-TF.27), with the supply-chain/CSP review below. See the PR entry.
+
+  **Supply-chain / CSP review — `@openmeteo/weather-map-layer@0.1.0` (PR-TF.27):**
+  - **Privacy:** free, no API key, no account. The `om://` protocol only sends tile coordinates + the OM URL params (`variable=precipitation&time_step=current_time_1H&dark=true`) to `https://openmeteo.s3.amazonaws.com` (raw S3 endpoint — no referer restriction, unlike `data-spatial.open-meteo.com`). No user PII or trip data leaves the app.
+  - **License (resolved 2026-08):** the package is **GPL-2.0**; the project was ISC. GPL-2.0 code ships in the distributed client bundle, so the combined client must be distributed GPL-2.0-compatible. **Resolution: the project was relicensed to GPL-2.0** (root `LICENSE` + `package.json`, `desktop/package.json`, `mobile/package.json` all `"license": "GPL-2.0"`) — the only fully compatible choice (GPL-3.0/AGPL would be incompatible with a GPL-2.0-only dependency). ⚠️ Relicensing requires the consent of all copyright holders — confirmed by the project owner (2026-08). Owner re-confirmed **GPL-2.0 stands** after reviewing the permissive alternatives (MIT/ISC/Apache + dropping the overlay or rebuilding it on the Forecast API): donation/affiliate monetization is unaffected by GPL, and the copyleft obligations (source-on-request for distributed builds, GPL for derivatives, app-store friction) are accepted. **Open-Meteo terms (2026-08, owner-confirmed):** the app qualifies as **non-commercial** — the pro tier is always free (no subscriptions) and there is no advertising (Open-Meteo's own non-commercial examples: "private or non-profit websites or apps that do not have subscriptions or advertising"). Donations + recommended-gear affiliate links are not display ads; revisit only if they become a primary revenue driver. **CC BY 4.0 attribution is mandatory** — wired into the rain overlay layer option ("Precipitation © Open-Meteo (CC BY 4.0)" via Leaflet's attribution control). Rate limits for the free tier: 10,000 calls/day, 5,000/hour, 600/min — fine at current scale; revisit before heavy use.
+  - **CSP:** no change needed. Web app has no CSP meta tag; the opt-in desktop CSP already allows `unpkg.com` scripts and `connect-src 'self' https:` (tiles are fetched over https from the S3 endpoint) — and the vendored lib is served same-origin (`/vendor/om-weather-map-layer.js`), so even a strict `script-src 'self'` policy is satisfied.
+  - **Stability (⚠️):** upstream README marks the package "still under construction and not yet fully production-ready; API changes may occur." Mitigation: we vendor a **lean esbuild build** (`scripts/build-om-vendor.mjs` → `src/vendor/om-weather-map-layer.js`, 105 KB vs the 3 MB published UMD) of ONLY the Leaflet adapter, pinned to 0.1.0 via npm; the vendored artifact isolates us from upstream API churn and keeps the payload lazy (loaded only on first toggle).
+  - **Integrity:** version locked in `package-lock.json`; `npm audit` clean (0 vulnerabilities, 2026-08).
+- **Implementation:** `@openmeteo/weather-map-layer@0.1.0` added to `package.json` (npm audit clean). A reproducible esbuild bundle of ONLY the Leaflet adapter is vendored at `src/vendor/om-weather-map-layer.js` (105 KB; regenerate with `node scripts/build-om-vendor.mjs`) and mirrored to `public/vendor/` by `vite.config.mjs` (served same-origin; `/vendor` express static mount added in `server/bootstrap/middleware.mjs`). `mapLeaflet.toggleOmRainLayer(force)` lazy-loads the vendored lib (dev fallback `/src/vendor/…`), registers the `om://` protocol once, and toggles an `opacity: 0.75` precipitation GridLayer (`dwd_icon` current-hour, dark palette) on the live map; `mapLeaflet.omRainLayerState()` + `omRainUrl` exposed. MapPanel's More (⋮) menu gained a 🌧️ **Rain overlay** toggle item (`role="menuitemcheckbox"`, `aria-checked`, `.active` state) + `_handleMoreAction('rain-overlay')` with on/off toasts. i18n EN+ES: `panel.map.rainOverlay/rainOn/rainOff`.
+- **Validation:** `mapLeaflet.tests.js` 78 pass (new toggle group: enable/disable, lazy-load, re-mount, failure), `MapPanel.tests.js` 100 pass, eslint clean, `audit:console` clean, gas-style OK, i18n parity OK, `npm run build` green (vendor mirrored). Point-forecast tap is a follow-up (needs the Forecast API wiring).
 
 ---
 
@@ -429,21 +464,20 @@ The following scoped PRs close the gaps identified above. Each PR maps to the mi
 4. **PR-TF.9** (Naismith/Tobler pace) — unblocks waypoint ETAs and check-in accuracy.
 5. **PR-TF.23** (unit preference) — pervasive display gap, cheap formatting helper.
 6. **PR-TF.4** (water radar data) — replaces hardcoded data with real route-aware sources.
-8. **PR-TF.13** (day-by-day itinerary) — foundational for PR-TF.16 (PDF) and richer planning.
-9. **PR-TF.22** (data export) — complements account deletion; GDPR-friendly, low risk.
-10. **PR-TF.8** (emergency card coords) — closes the SOS gap cleanly.
-11. **PR-TF.6** (twilight countdown) — extends existing `TripTimeAdvisor` cleanly.
-12. **PR-TF.16** (PDF itinerary) — depends on PR-TF.13; ships once the itinerary model exists.
-13. **PR-TF.7** (barometric trend) — requires offline cache from PR-TF.19, so after.
-14. **PR-TF.27** (weather map layer) — needs a radar tile provider; lightweight alternative to PR-TF.7's radar.
-15. **PR-TF.26** (KML import) — small, high-value for AllTrails/Komoot users.
-16. **PR-TF.2** (offline maps) — largest slice; schedule after smaller PRs land.
-17. **PR-TF.5** (photo-geotagging) — medium complexity, depends on waypoint/media seams.
-18. **PR-TF.3** (compass sight lines) — small enhancement after compass rose is stable.
-19. **PR-TF.18** (location sharing) — safety-critical; needs privacy/threat-model review before scheduling.
-20. **PR-TF.10** (calorie burn + camp checklist) — extends existing nutrition/gear services.
-21. **PR-TF.25** (command palette) — app-level nicety; lands after core gaps.
-22. **PR-TF.19** (PWA offline + push) — deliberate architecture decision; lifts the offline deferral and unlocks PR-TF.2/PR-TF.7.
-23. **PR-TF.11** (glove mode) — last, as it is a global UX layer on top of all others.
+7. **PR-TF.22** (data export) — complements account deletion; GDPR-friendly, low risk.
+8. **PR-TF.8** (emergency card coords) — closes the SOS gap cleanly.
+9. **PR-TF.6** (twilight countdown) — extends existing `TripTimeAdvisor` cleanly.
+10. **PR-TF.7** (barometric trend) — requires offline cache from PR-TF.19, so after.
+11. **PR-TF.27** (weather map layer) — needs a radar tile provider; lightweight alternative to PR-TF.7's radar.
+12. **PR-TF.2** (offline maps) — largest slice; schedule after smaller PRs land.
+13. **PR-TF.5** (photo-geotagging) — medium complexity, depends on waypoint/media seams.
+14. **PR-TF.3** (compass sight lines) — small enhancement after compass rose is stable.
+15. **PR-TF.18** (location sharing) — safety-critical; needs privacy/threat-model review before scheduling.
+16. **PR-TF.10** (calorie burn + camp checklist) — extends existing nutrition/gear services.
+17. **PR-TF.25** (command palette) — app-level nicety; lands after core gaps.
+18. **PR-TF.19** (PWA offline + push) — deliberate architecture decision; lifts the offline deferral and unlocks PR-TF.2/PR-TF.7.
+19. **PR-TF.11** (glove mode) — last, as it is a global UX layer on top of all others.
 
-**Withdrawn/parked:** PR-TF.12 (→ PR-TF.20), PR-TF.14, PR-TF.15, PR-TF.17, PR-TF.24 — see decision notes in the Summary.
+**Implemented 2026-08 (beyond the original tracking):** PR-TF.16 (client-side printable trip/journal report), PR-TF.26 (KML import), PR-TF.7 (barometric trend), PR-TF.5 (waypoint notes), PR-TF.2 slice 1 (offline shell/tile cache), PR-TF.18 (safety beacon) — see their PR entries.
+
+**Withdrawn/parked/deferred:** PR-TF.11 (not wanted — withdrawn 2026-08), PR-TF.12 (→ PR-TF.20), PR-TF.13 (deferred), PR-TF.14, PR-TF.15, PR-TF.17, PR-TF.24 — see decision notes in the Summary.

@@ -85,9 +85,24 @@ function createMockElement(tag) {
     appendChild(child) { children.push(child); return child; },
     querySelector(selector) {
       if (selector === '#wr-report-flow-btn') return this._reportBtn || (this._reportBtn = createMockElement('button'));
+      if (selector === '.wr-body') return this._body || (this._body = createMockElement('div'));
+      if (selector === '[data-wr-cat="shelter"]') return this._allTabs ? this._allTabs[1] : null;
+      if (selector === '[data-wr-cat="campsite"]') return this._allTabs ? this._allTabs[2] : null;
+      if (selector === '[data-wr-cat="resupply"]') return this._allTabs ? this._allTabs[3] : null;
       return null;
     },
-    querySelectorAll() { return []; }
+    querySelectorAll(selector) {
+      if (selector === '[data-wr-cat]' && this._allTabs) return this._allTabs;
+      if (this._allTabs === undefined && selector === '[data-wr-cat]') {
+        this._allTabs = ['water', 'shelter', 'campsite', 'resupply'].map(function (id) {
+          const b = createMockElement('button');
+          b.setAttribute('data-wr-cat', id);
+          return b;
+        });
+        return this._allTabs;
+      }
+      return [];
+    }
   };
 }
 
@@ -161,7 +176,31 @@ const tester = new SimpleTester();
     t.assert(btn.innerHTML.includes('Water report logged'), 'Button updated state on click');
   });
 
-  await tester.group('4. Unmount Cleanup', (t) => {
+  await tester.group('4. PR-TF.4 resource category tabs', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slot);
+
+    t.assert(slot.innerHTML.includes('wr-tab'), 'Renders category tab bar');
+    t.assert(slot.innerHTML.includes('data-wr-cat="water"'), 'Water tab present');
+    t.assert(slot.innerHTML.includes('data-wr-cat="shelter"'), 'Shelter tab present');
+    t.assert(slot.innerHTML.includes('data-wr-cat="campsite"'), 'Campsite tab present');
+    t.assert(slot.innerHTML.includes('data-wr-cat="resupply"'), 'Resupply tab present');
+    // Water is the default active category and renders its POI list.
+    t.assert(slot.innerHTML.includes('Emerald Creek Spring'), 'Water list rendered on default tab');
+
+    // Clicking the Shelter tab swaps the rendered POI list (the handler
+    // re-renders the .wr-body element in place).
+    const shelterTab = slot.querySelector('[data-wr-cat="shelter"]');
+    t.assert(shelterTab != null, 'Found shelter tab');
+    shelterTab.trigger('click');
+    const body = slot.querySelector('.wr-body');
+    t.assert(body.innerHTML.includes('Emerald Creek Shelter'), 'Shelter POI appears after switching tab');
+    t.assert(/data-wr-cat="shelter"/.test(body.innerHTML) || body.innerHTML.includes('wr-tab'),
+      'Re-rendered body carries the tab bar' );
+  });
+
+  await tester.group('5. Unmount Cleanup', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
     sandbox.mountWaterRadarWidget(slot);

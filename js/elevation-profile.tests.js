@@ -38,7 +38,7 @@ function loadElevationProfile() {
 }
 
 const ElevationProfile = loadElevationProfile();
-const { extractPoints, computeAscentDescent, sampleBars } = ElevationProfile;
+const { extractPoints, computeAscentDescent, sampleBars, computeSegments, remainingGainLoss, nextSteepSegment, avgAbsGrade, scrubberGeometry, buildScrubChart } = ElevationProfile;
 
 let passed = 0, failed = 0;
 function group(name, fn) {
@@ -142,11 +142,127 @@ group('sampleBars: edge cases', (t) => {
     'flat profile → all bars 0 (range guard)');
 });
 
+// ── PR-TF.1: computeSegments ─────────────────────────────────────
+group('computeSegments: grade from elev delta over uniform distance', (t) => {
+  // 4 points → 3 segments over 3 km → 1 km each. 100→200 = +100 m over
+  // 1 km = +10%.
+  const pts = [100, 200, 100, 200].map((elev, dist) => ({ dist, elev }));
+  const segs = computeSegments(pts, 3);
+  assert(t, segs.length === 3, 'n-1 segments for n points');
+  assert(t, Math.abs(segs[0].gradePct - 10) < 1e-9, 'ascent 100m/1km → +10% (got ' + segs[0].gradePct + ')');
+  assert(t, Math.abs(segs[1].gradePct + 10) < 1e-9, 'descent 100m/1km → −10% (got ' + segs[1].gradePct + ')');
+  assert(t, Math.abs(segs[0].distKm - 1) < 1e-9, 'segment distance is totalKm/(n-1)');
+  assert(t, segs[0].fromIdx === 0 && segs[0].toIdx === 1, 'segment index bounds correct');
+});
+
+group('computeSegments: guards', (t) => {
+  const pts = [{ dist: 0, elev: 100 }, { dist: 1, elev: 200 }];
+  assert(t, computeSegments(null, 4).length === 0, 'null pts → []');
+  assert(t, computeSegments([{ dist: 0, elev: 100 }], 4).length === 0, '< 2 pts → []');
+  assert(t, computeSegments(pts, 0).length === 0, 'zero totalKm → []');
+  assert(t, computeSegments(pts, null).length === 0, 'missing totalKm → []');
+  assert(t, computeSegments(pts, -3).length === 0, 'negative totalKm → []');
+});
+
+// ── PR-TF.1: remainingGainLoss ───────────────────────────────────
+group('remainingGainLoss: sums deltas after the cursor', (t) => {
+  // 100 → 250 → 480 → 200 → 50 ; from index 1 (250): +230, −280, −150
+  const pts = [100, 250, 480, 200, 50].map((elev, dist) => ({ dist, elev }));
+  const r = remainingGainLoss(pts, 1);
+  assert(t, r.up === 230, 'remaining up from idx 1 is +230 (got ' + r.up + ')');
+  assert(t, r.down === 430, 'remaining down from idx 1 is 430 (got ' + r.down + ')');
+  const r0 = remainingGainLoss(pts, 0);
+  assert(t, r0.up === 380 && r0.down === 430, 'from start matches full ascent/descent');
+  const rEnd = remainingGainLoss(pts, pts.length - 1);
+  assert(t, rEnd.up === 0 && rEnd.down === 0, 'from the end → 0/0');
+});
+
+group('remainingGainLoss: clamps + guards', (t) => {
+  const pts = [100, 250, 480, 200, 50].map((elev, dist) => ({ dist, elev }));
+  const rNeg = remainingGainLoss(pts, -5);
+  assert(t, rNeg.up === 380 && rNeg.down === 430, 'negative index clamps to start');
+  const rOver = remainingGainLoss(pts, 99);
+  assert(t, rOver.up === 0 && rOver.down === 0, 'overflow index clamps to end');
+  const rNull = remainingGainLoss(null, 0);
+  assert(t, rNull.up === 0 && rNull.down === 0, 'null pts → 0/0');
+});
+
+// ── PR-TF.1: nextSteepSegment ────────────────────────────────────
+group('nextSteepSegment: first steep segment at/after the cursor', (t) => {
+  // grades: +10%, +18%, −14%, +5%  (minGrade default 12)
+  const segs = [
+    { fromIdx: 0, gradePct: 10, distKm: 1 },
+    { fromIdx: 1, gradePct: 18, distKm: 1 },
+    { fromIdx: 2, gradePct: -14, distKm: 1 },
+    { fromIdx: 3, gradePct: 5, distKm: 1 }
+  ];
+  const s0 = nextSteepSegment(segs, 0);
+  assert(t, s0 && s0.fromIdx === 1, 'skips the sub-threshold first segment');
+  const s1 = nextSteepSegment(segs, 2);
+  assert(t, s1 && s1.fromIdx === 2, 'negative grade also counts as steep (abs)');
+  const s2 = nextSteepSegment(segs, 3);
+  assert(t, s2 === null, 'no steep segment ahead → null');
+  const s3 = nextSteepSegment(segs, 0, 20);
+  assert(t, s3 === null, 'custom minGrade 20 → nothing qualifies');
+  assert(t, nextSteepSegment(null, 0) === null, 'null segments → null');
+});
+
+// ── PR-TF.1: avgAbsGrade + scrubberGeometry ──────────────────────
+group('avgAbsGrade: mean of |grade|', (t) => {
+  const segs = [{ gradePct: 10 }, { gradePct: -10 }, { gradePct: 20 }];
+  assert(t, Math.abs(avgAbsGrade(segs) - (40 / 3)) < 1e-9, 'mean of absolute grades (got ' + avgAbsGrade(segs) + ')');
+  assert(t, avgAbsGrade([]) === 0, 'empty → 0');
+  assert(t, avgAbsGrade(null) === 0, 'null → 0');
+});
+
+group('scrubberGeometry: coordinate mapping + steep filter', (t) => {
+  // 5 points over 4 km with a steep middle climb (120 m over 1 km = 12%+).
+  const pts = [100, 120, 240, 220, 250].map((elev, dist) => ({ dist, elev }));
+  const geo = scrubberGeometry(pts, 4, 300, 64);
+  assert(t, typeof geo.xOf === 'function' && typeof geo.yOf === 'function', 'exposes xOf/yOf');
+  assert(t, geo.xOf(0) === 5 && geo.xOf(pts.length - 1) === 295, 'x maps start→end across the padded width');
+  const yStart = geo.yOf(0), yPeak = geo.yOf(2);
+  assert(t, yPeak < yStart, 'higher elevation maps to a smaller y (svg y-down)');
+  assert(t, geo.segments.length === 4, 'segments derived for all gaps');
+  assert(t, Array.isArray(geo.steepSegments) && geo.steepSegments.length >= 1,
+    'steep segment (120 m/km) flagged in steepSegments');
+  assert(t, Math.abs(geo.steepSegments[0].gradePct - 12) < 1e-9,
+    'grade math matches the hand-computed 12%');
+  const geoNull = scrubberGeometry(null, 4, 300, 64);
+  assert(t, geoNull.xOf === null && geoNull.segments.length === 0, 'null pts → inert geometry');
+});
+
+// ── PR-TF.1: buildScrubChart markup ──────────────────────────────
+group('buildScrubChart: interactive chart markup', (t) => {
+  // +160 m over 1 km = 16% grade → steep segment → spike band rendered.
+  const pts = [100, 260, 100].map((elev, dist) => ({ dist, elev }));
+  const html = buildScrubChart(pts, 2);
+  assert(t, typeof html === 'string' && html.length > 0, 'returns markup');
+  assert(t, html.indexOf('role="slider"') !== -1, 'chart is an ARIA slider');
+  assert(t, html.indexOf('ep-scrub-line') !== -1 && html.indexOf('ep-scrub-dot') !== -1,
+    'scrubber cursor group present');
+  assert(t, html.indexOf('ep-spike-band') !== -1, 'spike band layer present');
+  assert(t, html.indexOf('data-ep-remaining') !== -1 && html.indexOf('data-ep-spike') !== -1,
+    'remaining + spike readout anchors present');
+  let calledFallback = false;
+  const flat = buildScrubChart(pts, 0, { fallback: () => { calledFallback = true; return 'FB'; } });
+  assert(t, calledFallback && flat === 'FB', 'no totalKm → calls caller fallback');
+  const empty = buildScrubChart(null, 2);
+  assert(t, empty === '', 'null pts → empty string');
+});
+
 // ── Exposure contract ────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof ElevationProfile.extractPoints === 'function', 'extractPoints exported');
   assert(t, typeof ElevationProfile.computeAscentDescent === 'function', 'computeAscentDescent exported');
   assert(t, typeof ElevationProfile.sampleBars === 'function', 'sampleBars exported');
+  assert(t, typeof ElevationProfile.computeSegments === 'function', 'computeSegments exported');
+  assert(t, typeof ElevationProfile.remainingGainLoss === 'function', 'remainingGainLoss exported');
+  assert(t, typeof ElevationProfile.nextSteepSegment === 'function', 'nextSteepSegment exported');
+  assert(t, typeof ElevationProfile.avgAbsGrade === 'function', 'avgAbsGrade exported');
+  assert(t, typeof ElevationProfile.scrubberGeometry === 'function', 'scrubberGeometry exported');
+  assert(t, typeof ElevationProfile.buildScrubChart === 'function', 'buildScrubChart exported');
+  assert(t, typeof ElevationProfile.attachScrubber === 'function', 'attachScrubber exported');
   const src = fs.readFileSync(path.join(__dirname, 'elevation-profile.mjs'), 'utf8');
   assert(t, /window\.ElevationProfile\s*=/.test(src), 'attaches window.ElevationProfile');
   assert(t, !/^\s*import\s+/m.test(src), 'no ESM import statements (GAS include-pipeline safe)');

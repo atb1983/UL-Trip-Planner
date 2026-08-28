@@ -2426,6 +2426,21 @@ async function runTests() {
     t.assert(/'notifications:changed'/.test(fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8'))
       && !/globalUpdateNotificationBadge\(_pendingCount\)/.test(fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8')),
       'NotificationCenter emits notifications:changed and no longer calls the topbar badge directly');
+
+    // PR-TF.21: severe-weather notifications are wired. The producer
+    // (processMissionResult) must exist on NotificationCenter and be
+    // invoked from both mission-result seams: DashboardController locked-
+    // mission hydration and the index-shell globalRefreshMissionData path.
+    const ncSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8');
+    t.assert(/NotificationCenter\.processMissionResult = function \(result, locationName\)/.test(ncSrc)
+      && /NotificationCenter\.weatherAdvisory\(\{ title: a\.title, text: a\.text/.test(ncSrc),
+      'NotificationCenter exposes processMissionResult producer that feeds weatherAdvisory');
+    const dashSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'DashboardController.html'), 'utf8');
+    t.assert(/NotificationCenter\.processMissionResult\(/.test(dashSrc),
+      'DashboardController hydrates weather notifications from the locked-mission result');
+    const shellSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+    t.assert(/NotificationCenter\.processMissionResult\(/.test(shellSrc),
+      'index-shell refresh path re-fires weather notifications from the refreshed result');
   });
 
   // ─── 22d. Boot anti-flicker: updateBadge skips identical writes and

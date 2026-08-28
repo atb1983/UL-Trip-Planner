@@ -102,6 +102,8 @@ const { createFeedbackRouter } = require('./api/feedback.routes.mjs');
 const { createHealthRouter } = require('./api/health.routes.mjs');
 const { createTripsRouter } = require('./api/trips.routes.mjs');
 const { createTripsService } = require('./api/trips.service.mjs');
+const { createExportRouter } = require('./api/export.routes.mjs');
+const { createLocationSharesRouter } = require('./api/location-shares.routes.mjs');
 const { createProvidersRouter } = require('./api/providers.routes.mjs');
 
 
@@ -497,6 +499,27 @@ function setupAuthentication() {
     getDevEnvKeys,
     buildEffectiveApiKeys,
     externalFetch,
+  }));
+
+  // PR-TF.22 — full data export (JSON bundle of all user-owned collections).
+  app.use('/api/export', createExportRouter({
+    getDb: () => db,
+    ensureAuthenticated: ensureApiAuthenticated,
+    rateLimit: rateLimits.export,
+  }));
+
+  // PR-TF.18 — live location sharing / safety beacon. Owner mutations are
+  // authenticated + CSRF-protected; the public viewer GET is rate-limited
+  // by IP (see server/api/location-shares.routes.mjs).
+  app.use('/api/location-shares', createLocationSharesRouter({
+    getDb: () => db,
+    ensureAuthenticated: ensureApiAuthenticated,
+    rateLimits: {
+      locationSharesCreate: rateLimits.locationSharesCreate,
+      locationShareUpdate: rateLimits.locationShareUpdate,
+      locationShareView: rateLimits.locationShareView,
+    },
+    getBaseUrl: () => process.env.APP_BASE_URL || getBaseUrl({}),
   }));
 
   bootLog('AUTH', 'Authentication routes configured');

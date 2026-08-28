@@ -3,3 +3,15 @@ When I start the app I see a white bg until everything is mounted. it is better 
 Faovurites item detail´s right panel is not translated
 
 Favourtines fll panel-> item detail -> create route- > close route   it goes back to the item detail but the favourite full panel is closed. same issue with disovery
+
+
+adventure crew: ErrorConfirmación de eliminación no disponible.
+
+Message: ⚠️ redeclaration of function _esc
+Location: http://127.0.0.1:3000/ : Line 132808, col 10
+
+Failing snippet:
+Line 132808, col 10
+
+Full stack:
+redeclaration of function _esc

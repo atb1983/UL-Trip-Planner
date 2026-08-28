@@ -1,0 +1,149 @@
+/**
+ * js/offline-cache.mjs — Offline cache classifier (PR-TF.2, slice 1).
+ * =========================================================================
+ * Pure, unit-tested decision logic for the app-shell + tile service worker
+ * (`src/sw.js`, which imports this module — module worker). Kept separate
+ * from the worker so the strategy is testable in plain Node.
+ *
+ * Policy (security-first, AGENTS §3):
+ *   - NEVER cache API responses (/api/* — auth/session/user data). API
+ *     requests pass through untouched (network-only).
+ *   - Tiles: cache-first + background fill. Tile URLs are content-hashed by
+ *     zoom/coord — safe to serve from cache immediately; a failed network
+ *     never blocks the map.
+ *   - Static assets (same-origin /js, /styles, /vendor, /fragments, /assets
+ *     + css/js/mjs/svg/png/woff2): stale-while-revalidate — fresh first,
+ *     cached copy as fallback.
+ *   - Shell navigation: network-first, fall back to the cached shell so a
+ *     reload offline still boots the app.
+ *   - Cross-origin non-tile requests and non-GET requests: never touched.
+ *
+ * Exposed as ESM named exports AND `window.OfflineCache` (classic bridge for
+ * tests/devtools; the worker uses the ESM import).
+ */
+
+'use strict';
+
+// Tile hosts (mirrors src/utils/Config.mjs base layers + the Open-Meteo rain
+// overlay's S3 endpoint). Host-only matching; path suffix is a hint, not a
+// gate — a tile host serving a non-tile path is still safe to cache-first
+// (it's a public, content-addressed image surface).
+var TILE_HOST_PATTERNS = [
+  /(^|\.)tile\.openstreetmap\.org$/i,
+  /(^|\.)tile\.opentopomap\.org$/i,
+  /^server\.arcgisonline\.com$/i,
+  /(^|\.)openmeteo\.s3\.amazonaws\.com$/i
+];
+
+var STATIC_PATH_PREFIXES = [
+  '/js/', '/styles/', '/vendor/', '/fragments/', '/assets/', '/img/'
+];
+
+var STATIC_EXT_RE = /\.(?:css|mjs|js|svg|png|woff2?|ttf|otf|json)$/i;
+
+function _originOf(urlStr) {
+  try {
+    return new URL(urlStr).origin;
+  } catch (_) {
+    return null;
+  }
+}
+
+function isTileUrl(urlStr) {
+  if (!urlStr) return false;
+  var host;
+  try {
+    host = new URL(urlStr).hostname;
+  } catch (_) {
+    return false;
+  }
+  for (var i = 0; i < TILE_HOST_PATTERNS.length; i++) {
+    if (TILE_HOST_PATTERNS[i].test(host)) return true;
+  }
+  return false;
+}
+
+function isApiUrl(urlStr) {
+  if (!urlStr) return false;
+  try {
+    return new URL(urlStr).pathname.indexOf('/api/') === 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+function isStaticAssetUrl(urlStr) {
+  if (!urlStr) return false;
+  var u;
+  try {
+    u = new URL(urlStr);
+  } catch (_) {
+    return false;
+  }
+  for (var i = 0; i < STATIC_PATH_PREFIXES.length; i++) {
+    if (u.pathname.indexOf(STATIC_PATH_PREFIXES[i]) === 0) return true;
+  }
+  return STATIC_EXT_RE.test(u.pathname);
+}
+
+function isSameOrigin(urlStr, baseOrigin) {
+  var origin = _originOf(urlStr);
+  if (!origin) return false;
+  if (!baseOrigin) {
+    // In the browser use the page origin; in tests pass an explicit base.
+    if (typeof location !== 'undefined' && location && location.origin) {
+      return origin === location.origin;
+    }
+    return false;
+  }
+  return origin === String(baseOrigin);
+}
+
+/**
+ * Classify a GET request into a cache strategy.
+ * @param {string} mode Request.mode ('navigate', 'cors', 'no-cors', …)
+ * @param {string} urlStr absolute URL
+ * @param {string} [destination] Request.destination ('document', 'image', …)
+ * @param {string} [baseOrigin] page origin (tests pass explicit; browser
+ *        falls back to location.origin)
+ * @returns {'tiles'|'static'|'shell'|'network-only'}
+ */
+function strategyFor(mode, urlStr, destination, baseOrigin) {
+  if (!urlStr) return 'network-only';
+  try {
+    new URL(urlStr);
+  } catch (_) {
+    return 'network-only';
+  }
+  // Only GET reaches this classifier from the worker; belt-and-braces here.
+  // API/auth/session traffic is NEVER cached.
+  if (isApiUrl(urlStr)) return 'network-only';
+  // Tiles are cache-first regardless of origin (public content-addressable).
+  if (isTileUrl(urlStr)) return 'tiles';
+  if (!isSameOrigin(urlStr, baseOrigin)) return 'network-only';
+  if (mode === 'navigate' || destination === 'document') return 'shell';
+  if (isStaticAssetUrl(urlStr)) return 'static';
+  return 'network-only';
+}
+
+var OfflineCache = {
+  TILE_HOST_PATTERNS: TILE_HOST_PATTERNS,
+  isTileUrl: isTileUrl,
+  isApiUrl: isApiUrl,
+  isStaticAssetUrl: isStaticAssetUrl,
+  isSameOrigin: isSameOrigin,
+  strategyFor: strategyFor
+};
+
+if (typeof window !== 'undefined') {
+  window.OfflineCache = OfflineCache;
+}
+
+export {
+  OfflineCache,
+  isTileUrl,
+  isApiUrl,
+  isStaticAssetUrl,
+  isSameOrigin,
+  strategyFor
+};

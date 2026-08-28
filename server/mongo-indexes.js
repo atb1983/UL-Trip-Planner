@@ -88,6 +88,21 @@ const INDEX_DEFINITIONS = [
     options: {},
     purpose: 'account-deletion filter + admin lookups',
   },
+  // PR-TF.18 — safety-beacon shares. tokenHash unique (raw token is 256-bit
+  // random, stored only as a SHA-256 hash — see server/location-shares.js);
+  // expiresAt TTL index auto-cleans expired shares.
+  {
+    collection: 'locationshares',
+    spec: { tokenHash: 1 },
+    options: { unique: true },
+    purpose: 'safety-beacon share lookup by hashed token',
+  },
+  {
+    collection: 'locationshares',
+    spec: { expiresAt: 1 },
+    options: { expireAfterSeconds: 0 },
+    purpose: 'safety-beacon TTL cleanup of expired shares',
+  },
 ];
 
 /**

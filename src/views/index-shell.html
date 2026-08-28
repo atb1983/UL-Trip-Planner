@@ -234,6 +234,13 @@
    <?!= include('js/plugin-event-bus.mjs'); ?>
    <?!= include('js/cached-rpc.mjs'); ?>
    <?!= include('js/elevation-profile.mjs'); ?>
+   <?!= include('js/pace-engine.mjs'); ?>
+   <?!= include('js/units.mjs'); ?>
+   <?!= include('js/coords.mjs'); ?>
+   <?!= include('js/camp-checklist.mjs'); ?>
+   <?!= include('js/print-export.mjs'); ?>
+   <?!= include('js/kml.mjs'); ?>
+   <?!= include('js/sight-lines.mjs'); ?>
    <?!= include('Utils/Cache.mjs'); ?>
    /* Services are ESM modules mirrored to /js/services/*.mjs (see
       vite.config.mjs ul-static-files). They are NOT inlined here — each
@@ -676,6 +683,19 @@
           const isOnDashboard = !!step0 && !step0.classList.contains('hidden');
           if (isOnDashboard) {
             lastApiResult = res;
+            // PR-TF.21: fire severe-weather notifications from the refreshed
+            // mission result (producer on NotificationCenter; tier/plugin/
+            // pref/dedup gates inside _send). Same pattern as the
+            // DashboardController hydration seam.
+            if (typeof window.NotificationCenter === 'object' &&
+                typeof window.NotificationCenter.processMissionResult === 'function') {
+              try {
+                window.NotificationCenter.processMissionResult(
+                  res,
+                  (res.weather && (res.weather.location || res.cityInput)) || p.cityInput || ''
+                );
+              } catch (_) { /* best-effort */ }
+            }
             if (typeof updateActiveMissionSummaryCard === 'function') updateActiveMissionSummaryCard(res);
             if (typeof window.globalRefreshDashboardExtras === 'function') window.globalRefreshDashboardExtras();
             if (typeof window.globalHideLoader === 'function') window.globalHideLoader({ skipMinDelay: true });
@@ -1357,6 +1377,7 @@
   <?!= include('src/shell/chrome/SidebarState.mjs'); ?>
   <?!= include('src/shell/chrome/RailMounts.mjs'); ?>
   <?!= include('src/shell/chrome/RailContextMenu.mjs'); ?>
+  <?!= include('src/shell/chrome/CommandPalette.mjs'); ?>
   <?!= include('src/utils/LunarUtils.mjs'); ?>
   <?!= include('src/shared/EventImageHelper.mjs'); ?>
   <?!= include('src/panels/PreferencesPanel.mjs'); ?>
@@ -1558,6 +1579,24 @@
     import '/js/widgets/NotesWidget.mjs';
     import '/js/widgets/NotesFullWidget.mjs';
     import '/js/widgets/AlpineConditionsWidget.mjs';
+    import '/js/barometric-trend.mjs';
+    import '/js/waypoint-notes.mjs';
+    import '/js/safety-beacon.mjs';
+
+    // PR-TF.2 (slice 1): offline app-shell + map-tile cache via a module
+    // service worker (imports the tested classifier /js/offline-cache.mjs).
+    // HTTPS or localhost only; best-effort — registration failure never
+    // breaks the app (offline caching is progressive enhancement). Dev
+    // serves the worker at its source path; prod at /sw.js (public root).
+    if ('serviceWorker' in navigator
+      && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1|\[::1\])/.test(location.hostname || ''))) {
+      window.addEventListener('load', function () {
+        var swPath = (location.protocol === 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1')
+          ? '/sw.js' : '/src/sw.js';
+        navigator.serviceWorker.register(swPath, { type: 'module', scope: '/' })
+          .catch(function () { /* best-effort */ });
+      });
+    }
     import '/js/widgets/WeatherTimelineWidget.mjs';
     import '/js/widgets/WeatherTimelineFullWidget.mjs';
     import '/js/widgets/WaterRadarWidget.mjs';

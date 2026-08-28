@@ -789,10 +789,47 @@ async function runTests() {
     t.assert(d.messageHtml.indexOf('href="tel:+34600123456"') !== -1,
       'phone renders as a sanitized tel: call link');
     t.assert(typeof d.onConfirm === 'function', 'dialog carries the edit/setup onConfirm');
+    // Without CoordFormatter the dialog stays simple and carries no onOpen.
+    t.assert(d.onOpen === undefined, 'no CoordFormatter → simple dialog, no onOpen hook');
     d.onConfirm();
     t.assert(mounts.length === 1 && mounts[0].id === 'profile'
       && mounts[0].props && mounts[0].props.section === 'emergency',
       'Edit contact routes to the profile panel with section:emergency');
+
+    // With CoordFormatter available (PR-TF.8) the dialog gains the raw-
+    // coordinates section: a "Get my coordinates" button, the DD/DMS/UTM/MGRS
+    // grid cells, the SOS protocol line, and an onOpen post-render hook.
+    const dialogsC = [];
+    const sbC = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_user_profile': JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34123' }),
+      },
+    });
+    sbC.sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogsC.push(opts); };
+    sbC.sandbox.window.CoordFormatter = {
+      bundle: function () {
+        return { dd: '36.5783° N, 118.2921° W', dms: 'DMS', utm: { label: '11S 341828 4051872' }, mgrs: 'MGRS', altitude: '2,841 m', valid: true };
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    const sosBtnC = mountWithSos(sbC, slotC);
+    sosBtnC.fire();
+    const dC = dialogsC[0];
+    t.assert(dC.type === 'danger' && dC.title.indexOf('Emergency SOS') !== -1, 'coords dialog keeps danger SOS title');
+    t.assert(dC.messageHtml.indexOf('atf-sos-locate') !== -1, 'coords section renders the Get my coordinates button');
+    t.assert(dC.messageHtml.indexOf('data-sos-dd') !== -1 && dC.messageHtml.indexOf('data-sos-mgrs') !== -1,
+      'coords grid renders all four format cells');
+    t.assert(dC.messageHtml.indexOf('atf-sos-protocol') !== -1, 'SOS protocol line rendered');
+    t.assert(typeof dC.onOpen === 'function', 'coords dialog exposes an onOpen post-render hook');
+    // onOpen must wire the locate/copy buttons without throwing on an overlay.
+    const overlayStub = {
+      querySelector: function () { return { addEventListener: function () {} }; },
+    };
+    let threw = false;
+    try { dC.onOpen(overlayStub); } catch (_) { threw = true; }
+    t.assert(threw === false, 'onOpen tolerates a bare overlay element');
 
     // No contact → warning dialog + Set up now shortcut to the same panel.
     const dialogs2 = [];

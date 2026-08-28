@@ -573,6 +573,21 @@ window.addEventListener('load', function() {
 
             window.lastApiResult = r;
             if (state.deployedAt) window.lastApiResult.deployedAt = state.deployedAt;
+            // PR-TF.21: fire severe-weather notifications from the locked
+            // mission's forecast alerts (producer on NotificationCenter;
+            // tier/plugin/pref/dedup gates all inside _send). Alerts are
+            // already computed + displayed in-panel here — this just pipes
+            // them through the notification pipeline. Safe no-op when the
+            // center is unavailable.
+            if (typeof window.NotificationCenter === 'object' &&
+                typeof window.NotificationCenter.processMissionResult === 'function') {
+              try {
+                window.NotificationCenter.processMissionResult(
+                  r,
+                  (r.weather && (r.weather.location || r.cityInput)) || p.cityInput || ''
+                );
+              } catch (_) { /* best-effort — never block mission hydration */ }
+            }
             // If the mission is completed, navigate to the dashboard (step 0) instead of the completed tab
             if (window.isMissionCompleted) {
               // Phase 105 PR-N — HYDRATE FIRST, reveal LAST (see the
