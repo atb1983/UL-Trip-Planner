@@ -263,10 +263,20 @@ window.addEventListener('load', function() {
   if (setupView) setupView.classList.add('hidden');
 
   let bootProgress = 10;
+  // Only force-show the loader if an earlier boot path hasn't already
+  // dismissed it. handleFirstRun (Onboarding_Handler) hides the loader
+  // as soon as its welcome-status RPC resolves, which can land BEFORE
+  // this load event fires (fast server, large page). Unconditionally
+  // re-showing here made the loader dismiss and then pop back up a
+  // moment later — the double-loader flicker. When it's already hidden
+  // we just tick the message without resurrecting the overlay; the
+  // reveal below (globalRevealAfterLoader) stays a clean no-op.
+  const loaderEl = document.getElementById('loader');
+  const loaderAlreadyHidden = !loaderEl || loaderEl.classList.contains('hidden');
   if (typeof globalUpdateLoader === 'function') {
-    globalUpdateLoader(bootProgress, 'Initializing App', 'Verifying local preferences…', true);
-  } else {
-    document.getElementById('loader').classList.remove('hidden');
+    globalUpdateLoader(bootProgress, 'Initializing App', 'Verifying local preferences…', !loaderAlreadyHidden);
+  } else if (!loaderAlreadyHidden) {
+    loaderEl.classList.remove('hidden');
   }
 
   const bootInterval = setInterval(() => {
