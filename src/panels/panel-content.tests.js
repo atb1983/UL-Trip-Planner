@@ -1301,8 +1301,9 @@ async function runTests() {
     t.assert(/var mIdx = new Date\(d\)\.getMonth\(\);/.test(statsSrc)
       && /monthlyDist = \[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0\]/.test(statsSrc),
       'monthly chart buckets are 12 (Aug-Dec no longer merge into Jan-May)');
-    t.assert(/var months = MONTH_NAMES/.test(statsSrc),
-      'chart labels come from the shared MONTH_NAMES source');
+    t.assert(/function _monthLabels\(\)/.test(statsSrc)
+      && /var months = _monthLabels\(\);/.test(statsSrc),
+      'chart labels come from the localized _monthLabels() source (single 12-bucket source)');
 
     const statsCss = fs.readFileSync(path.join(__dirname, 'StatsPanel.css'), 'utf8');
     t.assert(/radial-gradient\(900px 520px at 90% -12%/.test(statsCss),
@@ -1372,15 +1373,20 @@ async function runTests() {
       && dataHtml.indexOf('stats-longest-card') !== -1,
       'data path: charts grid, yearly totals and longest trips render');
     // The hero ring card is the level/progress anchor — the trips/km/elev
-    // numbers live in the 4-across mini tiles below it (no duplicated hero
-    // stats row). Nights out move to a 5th chip in the highlights strip so
-    // the metric is not lost.
+    // numbers live as stat pills INSIDE the hero (canonical panel grammar,
+    // replacing the old 4-across mini tiles row). Nights out move to a 5th
+    // chip in the highlights strip so the metric is not lost.
     t.assert(dataHtml.indexOf('stats-hero-stats') === -1,
-      'data path: hero no longer renders a duplicate stats row (mini tiles own the numbers)');
-    t.assert(dataHtml.indexOf('stats-mini-tiles') !== -1
+      'data path: no stale duplicate stats row class remains');
+    t.assert(dataHtml.indexOf('stats-hero-pills') !== -1
+      && dataHtml.indexOf('stats-hero-stat') !== -1
       && dataHtml.indexOf('Nights out') !== -1
       && dataHtml.indexOf('>4</b>') !== -1,
-      'data path: mini tiles render; nights out surface in the highlights strip');
+      'data path: hero stat pills render; nights out surface in the highlights strip');
+    t.assert(dataHtml.indexOf('stats-overflow-btn') !== -1
+      && dataHtml.indexOf('stats-overflow-popover') !== -1
+      && dataHtml.indexOf('panel-overflow-action') !== -1,
+      'data path: hero carries the canonical ⋯ overflow menu');
     t.assert(dataHtml.indexOf('88 km') !== -1 && dataHtml.indexOf('Alta Via') !== -1,
       'data path: longest trip surfaces in the highlights + longest list');
     t.assert(dataHtml.indexOf('stats-year-row') !== -1
