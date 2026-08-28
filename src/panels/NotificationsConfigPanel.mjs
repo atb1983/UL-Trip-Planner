@@ -28,6 +28,16 @@
 var NOTIFICATIONS_CONFIG_PANEL_ID = 'notifications-config';
 var _PAUSED_SUMMARY_TEXT = 'All notifications paused — master switch is off.';
 
+// PR-TF.19: resolve an i18n key through the dict with a hardcoded fallback
+// (matches the panel's existing hardcoded-EN convention while new strings
+// carry EN+ES entries).
+function _t(key, fallback) {
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    return window.globalT(key) || fallback || key;
+  }
+  return fallback || key;
+}
+
 // ── Fallback type map if the catalog hasn't loaded yet ────────────────
 var _FALLBACK_NOTIF_MAP = {
   'severeWeather':  { type: 'severeWeather',  label: 'Severe weather alerts',       icon: '⛈️', desc: 'High wind, heavy rain, or storm warnings during your trip.', tier: 'basic', defaultOn: true },
@@ -263,8 +273,58 @@ function _notificationsConfigBuildBodyHtml() {
     +     '</div>'
     +     '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '" aria-label="Enable notifications"></button>'
     +   '</div>'
+    +   _notificationsConfigPermissionRow()
     +   '<div class="notif-cfg-sub">' + sectionsHtml + '</div>'
     + '</div>';
+}
+
+// PR-TF.19: browser Notification permission status row (granted / denied /
+// default / unsupported) + an explicit request button when not decided yet.
+function _notificationsConfigPermissionRow() {
+  var state = 'unsupported';
+  try {
+    if (typeof window !== 'undefined' && window.NotificationCenter
+        && typeof window.NotificationCenter.permissionState === 'function') {
+      state = window.NotificationCenter.permissionState();
+    } else if (typeof window !== 'undefined' && 'Notification' in window) {
+      state = window.Notification.permission || 'default';
+    }
+  } catch (_) { state = 'unsupported'; }
+  var desc, badge = '', btn = '';
+  if (state === 'granted') {
+    desc = _t('notif.perm.grantedDesc', 'Allowed — browser notifications are on.');
+    badge = '<span class="notif-cfg-perm-badge granted">' + _t('notif.perm.allowed', 'Allowed') + '</span>';
+  } else if (state === 'denied') {
+    desc = _t('notif.perm.deniedDesc', 'Blocked in your browser — enable notifications for this site in its settings.');
+    badge = '<span class="notif-cfg-perm-badge denied">' + _t('notif.perm.blocked', 'Blocked') + '</span>';
+  } else if (state === 'default') {
+    desc = _t('notif.perm.defaultDesc', 'Not requested yet. Ask now to get alerts even when the tab is in the background.');
+    btn = '<button type="button" class="ul-cta ul-cta--sm notif-cfg-perm-btn" data-notif-perm-btn>' + _t('notif.perm.request', 'Request permission') + '</button>';
+  } else {
+    desc = _t('notif.perm.unsupportedDesc', 'Not supported in this browser — alerts still appear in the in-app feed.');
+  }
+  return '<div class="notif-cfg-row notif-cfg-perm">'
+    + '<span class="notif-cfg-row-icon" aria-hidden="true">🔕</span>'
+    + '<div class="notif-cfg-body">'
+    +   '<div class="notif-cfg-title">' + _t('notif.perm.title', 'Browser notification permission') + '</div>'
+    +   '<div class="notif-cfg-desc" data-notif-perm-desc>' + desc + '</div>'
+    + '</div>'
+    + badge + btn
+    + '</div>';
+}
+
+// PR-TF.19: refresh the permission row in place after a request.
+function _notificationsConfigRefreshPermissionRow(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+  var row = slotEl.querySelector('.notif-cfg-perm');
+  if (!row) return;
+  var fresh = _notificationsConfigPermissionRow();
+  var tmp = document.createElement('div');
+  tmp.innerHTML = fresh;
+  var freshRow = tmp.querySelector('.notif-cfg-perm');
+  if (!freshRow) return;
+  row.outerHTML = freshRow.outerHTML;
+  _notificationsConfigWirePermission(slotEl);
 }
 
 function notificationsConfigPanelMount(slotEl) {
@@ -357,8 +417,44 @@ function notificationsConfigPanelMount(slotEl) {
       if (key === 'notificationsEnabled') {
         syncSubDisabled(desired);
         if (!desired && typeof window.globalShowToast === 'function') {
-          window.globalShowToast('All notifications paused.', 'info');
+          window.globalShowToast(_t('notif.perm.pausedToast', 'All notifications paused.'), 'info');
         }
+        // PR-TF.19: opting IN with permission undecided → ask right away so
+        // the first alert doesn't piggy-back a surprise prompt later.
+        if (desired && typeof window !== 'undefined' && window.NotificationCenter
+            && typeof window.NotificationCenter.requestPermissionIfNeeded === 'function'
+            && window.NotificationCenter.permissionState() === 'default') {
+          window.NotificationCenter.requestPermissionIfNeeded().then(function (p) {
+            _notificationsConfigRefreshPermissionRow(slotEl);
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast(p === 'granted'
+                ? _t('notif.perm.grantedToast', 'Notifications allowed 🎉')
+                : _t('notif.perm.deniedToast', 'Notifications blocked — alerts will stay in the in-app feed.'),
+                p === 'granted' ? 'success' : 'warning');
+            }
+          });
+        }
+      }
+    });
+  });
+  _notificationsConfigWirePermission(slotEl);
+}
+
+// PR-TF.19: wire the explicit "Request permission" button.
+function _notificationsConfigWirePermission(slotEl) {
+  if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+  var btn = slotEl.querySelector('[data-notif-perm-btn]');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    if (typeof window === 'undefined' || !window.NotificationCenter
+        || typeof window.NotificationCenter.requestPermissionIfNeeded !== 'function') return;
+    window.NotificationCenter.requestPermissionIfNeeded().then(function (p) {
+      _notificationsConfigRefreshPermissionRow(slotEl);
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(p === 'granted'
+          ? _t('notif.perm.grantedToast', 'Notifications allowed 🎉')
+          : _t('notif.perm.deniedToast', 'Notifications blocked — alerts will stay in the in-app feed.'),
+          p === 'granted' ? 'success' : 'warning');
       }
     });
   });

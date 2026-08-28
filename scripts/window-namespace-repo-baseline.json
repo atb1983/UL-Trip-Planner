@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-28T19:16:32.052Z",
+  "updated": "2026-08-28T19:30:51.290Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -58,6 +58,9 @@
     ],
     "js/rainviewer.mjs": [
       "RainViewer"
+    ],
+    "js/ridge-shadow.mjs": [
+      "RidgeShadow"
     ],
     "js/safety-beacon.mjs": [
       "SafetyBeacon"

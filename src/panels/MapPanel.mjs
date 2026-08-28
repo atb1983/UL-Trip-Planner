@@ -513,6 +513,7 @@
         + '<button type="button" class="mp-wp-ctx-item" data-action="google-maps" role="menuitem"><span aria-hidden="true">🌍</span> Google Maps</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="openstreetmap" role="menuitem"><span aria-hidden="true">🌍</span> OpenStreetMap</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="check-forecast" role="menuitem"><span aria-hidden="true">🌤️</span> Check Forecast</button>'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="shadow-check" role="menuitem"><span aria-hidden="true">🌗</span> ' + _escM(_t('panel.map.shadowCheck', 'Shadow check')) + '</button>'
         + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="note" role="menuitem"><span aria-hidden="true">📝</span> ' + _escM(noteBtnLabel) + '</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="remove" role="menuitem" style="color:var(--critical,#ef4444);"><span aria-hidden="true">🗑️</span> Delete</button>'
@@ -700,6 +701,11 @@
                 // PR-TF.27: in-app point forecast (Open-Meteo) instead of an
                 // external weathermap tab.
                 _openPointForecast(lat, lon);
+                break;
+              case 'shadow-check':
+                // PR-TF.6: sun vs ridge-topography shadow check (Open-Meteo
+                // elevation sampling along the sun-azimuth ray).
+                _openShadowCheck(lat, lon);
                 break;
               case 'note':
                 // PR-TF.5: toggle the inline quick-note editor for this waypoint.
@@ -1938,6 +1944,36 @@
           kind_showers: L('panel.map.forecastKind.showers', 'Showers'),
           kind_thunder: L('panel.map.forecastKind.thunder', 'Thunderstorm'),
           kind_unknown: L('panel.map.forecastKind.unknown', '—'),
+        },
+      });
+    }
+
+    // ── PR-TF.6: waypoint ridge-shadow check (Open-Meteo elevation) ───
+    // Samples terrain along the sun-azimuth ray and reports whether a ridge
+    // blocks the sun at this waypoint right now. Same provider/terms
+    // relationship as the rain overlay + point forecast (see audit doc).
+    function _openShadowCheck(lat, lon) {
+      var RS = (typeof window !== 'undefined') ? window.RidgeShadow : null;
+      if (!RS || typeof RS.openShadowDialog !== 'function') {
+        _toast(_t('panel.map.shadowUnavailable', 'Shadow check unavailable'), 'warning');
+        return;
+      }
+      var L = function (key, fallback) { return _t(key, fallback); };
+      RS.openShadowDialog({
+        lat: lat, lon: lon, date: new Date(),
+        labels: {
+          title: L('panel.map.shadowTitle', 'Ridge shadow check'),
+          close: L('common.close', 'Close'),
+          loading: L('panel.map.shadowLoading', 'Checking sun vs ridge…'),
+          error: L('panel.map.shadowError', 'Shadow check unavailable — try again later.'),
+          inSun: L('panel.map.shadowInSun', 'In the sun'),
+          inShadow: L('panel.map.shadowInShadow', 'In shadow'),
+          sunAlt: L('panel.map.shadowSunAlt', 'Sun altitude'),
+          sunAz: L('panel.map.shadowSunAz', 'Sun azimuth'),
+          horizon: L('panel.map.shadowHorizon', 'Horizon'),
+          blocker: L('panel.map.shadowBlocker', 'Blocked by'),
+          ridge: L('panel.map.shadowRidge', 'ridge'),
+          credit: L('panel.map.shadowCredit', 'Terrain + sun by Open-Meteo (free, no key)'),
         },
       });
     }

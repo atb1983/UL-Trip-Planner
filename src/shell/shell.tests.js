@@ -2443,6 +2443,30 @@ async function runTests() {
       'index-shell refresh path re-fires weather notifications from the refreshed result');
   });
 
+  // ─── 22c. PR-TF.19: push plumbing + departure nudge + permission flow ──
+  await tester.group('NotificationCenter: PR-TF.19 push/departure/permission contracts', (t) => {
+    const ncSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8');
+    const swSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'src', 'sw.js'), 'utf8');
+    const panelSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationsConfigPanel.mjs'), 'utf8');
+
+    t.assert(/NotificationCenter\.scheduleDepartureNudge = function/.test(ncSrc)
+      && /NotificationCenter\.scheduleDepartureNudge\(entry\);/.test(ncSrc),
+      'departure nudge exists and registerTrip schedules it');
+    t.assert(/NotificationCenter\.permissionState = function/.test(ncSrc),
+      'permissionState exposed for the config panel');
+    t.assert(/navigator\.serviceWorker\.ready/.test(ncSrc)
+      && /reg\.showNotification\(title, opt\);/.test(ncSrc),
+      'browser notifications display through the service worker when active');
+    t.assert(/self\.addEventListener\('push'/.test(swSrc)
+      && /self\.addEventListener\('notificationclick'/.test(swSrc),
+      'service worker is push-ready (push + notificationclick handlers)');
+    t.assert(/notif-cfg-perm/.test(panelSrc)
+      && /data-notif-perm-btn/.test(panelSrc),
+      'config panel renders the browser-permission row with a request button');
+    t.assert(/requestPermissionIfNeeded\(\)\.then/.test(panelSrc),
+      'config panel requests permission explicitly (not only first-notify)');
+  });
+
   // ─── 22d. Boot anti-flicker: updateBadge skips identical writes and
   // globalRefreshSidebar skips rail DOM rebuilds when the tab set is
   // unchanged. Boot refreshes badges + the rail from several sources in the
