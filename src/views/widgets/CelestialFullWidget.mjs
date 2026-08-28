@@ -7,7 +7,7 @@
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="celestial" id="at-insp-celestial" role="region" aria-labelledby="at-insp-celestial-title">' +
       '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon" aria-hidden="true">\uD83D\uDD2D</span>' +
+        '<span class="at-insp-panel-icon" aria-hidden="true">🔭</span>' +
         '<span class="at-insp-panel-title" id="at-insp-celestial-title">Celestial &amp; Sky</span>' +
         '<span class="at-insp-panel-badge" data-bind="at-insp-celestial-badge">--</span>' +
       '</div>' +

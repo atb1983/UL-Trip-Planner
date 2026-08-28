@@ -327,9 +327,7 @@
       if (isNaN(d.getTime())) return null;
       var h = d.getHours();
       var m = d.getMinutes();
-      var ampm = h >= 12 ? 'PM' : 'AM';
-      h = h % 12 || 12;
-      return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
+      return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
     } catch (_) { return null; }
   }
 
@@ -383,6 +381,9 @@
       var d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i, 12, 0, 0);
       var elapsed = (d.getTime() - KNOWN_FULL) / 86400000;
       var phase = (((elapsed % SYNODIC) + SYNODIC) % SYNODIC) / SYNODIC; // 0 = new, 0.5 = full
+      // The reference epoch is a known full moon, so shift the cycle to the
+      // canonical LunarUtils convention (0 = new, 0.5 = full).
+      phase = (phase + 0.5) % 1;
       if (phase < 0.025 || phase > 0.975) {
         out.push({ name: _t('widget.nearEvents.newMoon', 'New Moon'), emoji: '🌑', type: 'moon', date: d });
       } else if (Math.abs(phase - 0.5) < 0.025) {

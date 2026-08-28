@@ -67,8 +67,9 @@
   function _buildDayLabel(offset, short) {
     var d = new Date();
     d.setDate(d.getDate() + offset);
-    var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var locale = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale') === 'es') ? 'es' : 'en';
+    var days = locale === 'es' ? ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var months = locale === 'es' ? ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     if (short) {
       if (offset === 0) return S.t('panel.sky.today', 'Today');
       if (offset === 1) return S.t('panel.sky.tomorrow', 'Tomorrow');
@@ -239,12 +240,7 @@
       + '</div>';
   }
 
-  /**
-   * 7-day moon trend strip (audit P1). Shows the moon phase + illumination
-   * curve across the next 7 days so trip-planners can spot dark-sky windows.
-   * Each day's data is computed from the shared synodic model.
-   * @returns {string} HTML
-   */
+  /* 7-day moon trend rendering was removed from the Skyline full panel. */
   function _buildWeekStrip() {
     var days = 7;
     var out = '<div class="sky-week-strip" data-sky-number aria-label="' + S.t('panel.sky.weekTrend', '7-day moon trend') + '">';

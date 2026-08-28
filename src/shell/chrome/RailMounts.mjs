@@ -94,6 +94,7 @@ function _railT(key, fallback) {
 function _railTabLabel(tab) {
   return _railT('sidebar.tab.' + tab.id, (tab && tab.label) || tab.id);
 }
+if (typeof window !== 'undefined') window._railT = _railT;
 
 /** Slugify a plugin category ('Planning Utilities' → 'planning-utilities'). */
 function _railCatSlug(cat) {
@@ -719,7 +720,7 @@ function globalMountRail(container) {
       groups.sort(function (a, b) { return a.firstPriority - b.firstPriority; });
       return groups.map(function (group) {
         const label = escapeRailText(_railCatLabel(group.category));
-        const heading = '<li class="rail-section-label" aria-label="' + label + '">' + label + '</li>';
+        const heading = '<li class="rail-section-label" aria-label="' + label + '" data-i18n="sidebar.cat.' + _railCatSlug(group.category) + '" data-i18n-aria-label="sidebar.cat.' + _railCatSlug(group.category) + '">' + label + '</li>';
         return heading + group.tabs.map(tabHtmlFor).join('');
       }).join('');
     };
@@ -743,12 +744,12 @@ function globalMountRail(container) {
     });
 
     const railSubtextForTab = (tab) => escapeRailText(
-      (tab && tab.subtext) || railSubtextByTab.get(tab && tab.id) || ''
+      _railSubtext(tab && tab.id, (tab && tab.subtext) || railSubtextByTab.get(tab && tab.id) || '')
     );
     const railTabCopyHtml = (tab) => {
-      const labelHtml = escapeRailText(tab.label);
+      const labelHtml = escapeRailText(_railTabLabel(tab));
       const subtextHtml = railSubtextForTab(tab);
-      return '<span class="rail-tab-copy"><span class="rail-tab-label">' + labelHtml + '</span>'
+      return '<span class="rail-tab-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.' + escapeRailText(tab.id) + '">' + labelHtml + '</span>'
         + (subtextHtml ? '<span class="rail-tab-subtext">' + subtextHtml + '</span>' : '')
         + '</span>';
     };
@@ -795,8 +796,8 @@ function globalMountRail(container) {
     };
 
     const tabHtmlFor = (tab) => {
-      const subtext = tab.subtext || railSubtextByTab.get(tab.id) || '';
-      const labelHtml = escapeRailText(tab.label);
+      const subtext = _railSubtext(tab.id, tab.subtext || railSubtextByTab.get(tab.id) || '');
+      const labelHtml = escapeRailText(_railTabLabel(tab));
       const subtextHtml = escapeRailText(subtext);
       // Visual divider rendered BEFORE tabs marked with separator:true.
       // role="separator" + aria-hidden (decorative — the tablist's own
@@ -813,15 +814,16 @@ function globalMountRail(container) {
         data-tab="${escapeRailText(tab.id)}"
         aria-selected="${tab.id === defaultTab ? 'true' : 'false'}"
         tabindex="${tab.id === defaultTab ? '0' : '-1'}"
-        aria-label="${labelHtml}"
+        aria-label="${escapeRailText(_railTabLabel(tab))}"
+        data-i18n-aria-label="sidebar.tab.${escapeRailText(tab.id)}"
       >
         <span class="rail-icon-wrap">
           ${_railIconHtml(tab)}
           <span class="${_badgeClass(tab.id)}" data-badge-for="${tab.id}" style="display:none">0</span>
         </span>
         ${tab.id === 'overview'
-          ? '<span class="rail-home-copy"><span class="rail-tab-label">' + labelHtml + '</span><span class="rail-home-meta">Your expedition overview</span></span><span class="rail-home-chevron" aria-hidden="true">›</span>'
-          : '<span class="rail-tab-copy"><span class="rail-tab-label">' + labelHtml + '</span>'
+          ? '<span class="rail-home-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.overview">' + labelHtml + '</span><span class="rail-home-meta" data-i18n="sidebar.overview.meta">' + _railT('sidebar.overview.meta', 'Your expedition overview') + '</span></span><span class="rail-home-chevron" aria-hidden="true">›</span>'
+          : '<span class="rail-tab-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.' + escapeRailText(tab.id) + '">' + labelHtml + '</span>'
             + (subtextHtml ? '<span class="rail-tab-subtext">' + subtextHtml + '</span>' : '')
             + '</span>'}
       </button>
@@ -837,7 +839,7 @@ function globalMountRail(container) {
     let pinnedTopHtml = '';
     let scrollHtml = '';
     let bottomHtml = '';
-    let dashboardNavLabel = 'Dashboard navigation';
+    let dashboardNavLabel = _railT('sidebar.list.dashboardNav', 'Dashboard navigation');
     if (isDashboard) {
       const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
       const dashboardTab = tabList.find(function (tab) { return tab.id === 'overview'; });
@@ -848,7 +850,7 @@ function globalMountRail(container) {
 
       pinnedTopHtml = (dashboardTab ? tabHtmlFor(dashboardTab) : '');
       scrollHtml = categoryGroupsHtml(middleTabs);
-      dashboardNavLabel = 'Dashboard navigation: ' + Array.from(new Set(middleTabs.map(function (tab) {
+      dashboardNavLabel = _railT('sidebar.list.dashboardNav', 'Dashboard navigation') + ': ' + Array.from(new Set(middleTabs.map(function (tab) {
         return tab.category || 'Other';
       }))).join(' · ');
       bottomHtml = sepMarker
@@ -860,7 +862,7 @@ function globalMountRail(container) {
         pinnedTopHtml = (DEPLOYED_PINNED_TOP && DEPLOYED_PINNED_TOP.length)
           ? DEPLOYED_PINNED_TOP.map(function (tab) {
               return `<li>
-            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(tab.label)}">
+            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(_railTabLabel(tab))}" data-i18n-aria-label="sidebar.tab.${escapeRailText(tab.id)}">
               <span class="rail-icon-wrap">
                 <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
               </span>
@@ -879,7 +881,7 @@ function globalMountRail(container) {
             ? '<span class="rail-pack-status" data-pack-status-for="gear-checklist" aria-live="polite"></span>'
             : '';
           return '<li>' +
-            '<button type="button" role="tab" class="rail-tab" data-tab="' + escapeRailText(tab.id) + '" aria-selected="' + (tab.id === defaultTab ? 'true' : 'false') + '" tabindex="' + (tab.id === defaultTab ? '0' : '-1') + '" aria-label="' + escapeRailText(tab.label) + '">' +
+             '<button type="button" role="tab" class="rail-tab" data-tab="' + escapeRailText(tab.id) + '" aria-selected="' + (tab.id === defaultTab ? 'true' : 'false') + '" tabindex="' + (tab.id === defaultTab ? '0' : '-1') + '" aria-label="' + escapeRailText(_railTabLabel(tab)) + '" data-i18n-aria-label="sidebar.tab.' + escapeRailText(tab.id) + '">' +
               '<span class="rail-icon-wrap">' +
                 '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>' +
                 '<span class="' + badgeCls + '" data-badge-for="' + escapeRailText(tab.id) + '" style="display:none">0</span>' +
@@ -891,15 +893,15 @@ function globalMountRail(container) {
         var visibleDeployedTabs = deployedTabsVisible();
         var primaryDeployedTabs = visibleDeployedTabs.filter(function (tab) { return DEPLOYED_PRIMARY_TAB_IDS.indexOf(tab.id) !== -1; });
         var toolDeployedTabs = visibleDeployedTabs.filter(function (tab) { return DEPLOYED_TOOL_TAB_IDS.indexOf(tab.id) !== -1; });
-        scrollHtml = '<li class="rail-section-label" aria-label="Trip journey">Trip journey</li>' +
+        scrollHtml = '<li class="rail-section-label" aria-label="' + _railT('sidebar.section.journey', 'Trip journey') + '" data-i18n="sidebar.section.journey" data-i18n-aria-label="sidebar.section.journey">' + _railT('sidebar.section.journey', 'Trip journey') + '</li>' +
           primaryDeployedTabs.map(deployedTabHtml).join('') +
           (toolDeployedTabs.length ? '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>' +
-            '<li class="rail-section-label" aria-label="Trip tools">Trip tools</li>' +
+            '<li class="rail-section-label" aria-label="' + _railT('sidebar.section.tools', 'Trip tools') + '" data-i18n="sidebar.section.tools" data-i18n-aria-label="sidebar.section.tools">' + _railT('sidebar.section.tools', 'Trip tools') + '</li>' +
             toolDeployedTabs.map(deployedTabHtml).join('') : '');
         // Build bottom pinned (Exit to Dashboard) with separator above
         bottomHtml = sepMarker + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
           return `<li>
-            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(tab.label)}">
+            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(_railTabLabel(tab))}" data-i18n-aria-label="sidebar.tab.${escapeRailText(tab.id)}">
               <span class="rail-icon-wrap">
                 <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
               </span>
@@ -912,13 +914,13 @@ function globalMountRail(container) {
     <div class="rail-inner">
       ${(isDashboard || isDeployed) ? `
       <div class="rail-options-row">
-        <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons" aria-haspopup="true" aria-expanded="false">
+        <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="${_railT('sidebar.customize', 'Customize sidebar buttons')}" title="${_railT('sidebar.customize', 'Customize sidebar buttons')}" data-i18n-aria-label="sidebar.customize" data-i18n-title="sidebar.customize" aria-haspopup="true" aria-expanded="false">
           <span class="rail-ctx-dots" aria-hidden="true"><span></span><span></span><span></span></span>
         </button>
       </div>` : ''}
       ${isDashboard ? `
       <div class="rail-pinned-top">
-        <ul class="rail-tablist" role="tablist" aria-label="Dashboard home">
+        <ul class="rail-tablist" role="tablist" aria-label="${_railT('sidebar.list.dashboardHome', 'Dashboard home')}" data-i18n-aria-label="sidebar.list.dashboardHome">
           ${pinnedTopHtml}
         </ul>
       </div>
@@ -928,19 +930,19 @@ function globalMountRail(container) {
       </ul>` : isDeployed ? `
       ${pinnedTopHtml ? `
       <div class="rail-pinned-top">
-        <ul class="rail-tablist" role="tablist" aria-label="Trip workspace">
+        <ul class="rail-tablist" role="tablist" aria-label="${_railT('sidebar.list.tripWorkspace', 'Trip workspace')}" data-i18n-aria-label="sidebar.list.tripWorkspace">
           ${pinnedTopHtml}
         </ul>
       </div>` : ''}
-      <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="Trip sections">
+      <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="${_railT('sidebar.list.tripSections', 'Trip sections')}" data-i18n-aria-label="sidebar.list.tripSections">
         ${scrollHtml}
       </ul>` : `
-      <ul class="rail-tablist" role="tablist" aria-label="${'Trip planner sections (' + tabList.map(t => t.label).join(' · ') + ')'}">
+      <ul class="rail-tablist" role="tablist" aria-label="${_railT('sidebar.list.plannerSections', 'Trip planner sections') + ' (' + tabList.map(t => t.label).join(' · ') + ')'}">
         ${tabsHtml}
       </ul>`}
       ${(isDashboard || isDeployed) && bottomHtml ? `
       <div class="rail-bottom-pinned">
-        <ul class="rail-tablist rail-tablist-bottom" role="tablist" aria-label="Sidebar footer navigation">
+        <ul class="rail-tablist rail-tablist-bottom" role="tablist" aria-label="${_railT('sidebar.list.footerNav', 'Sidebar footer navigation')}" data-i18n-aria-label="sidebar.list.footerNav">
           ${bottomHtml}
         </ul>
       </div>` : ''}

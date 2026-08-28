@@ -3195,14 +3195,17 @@ async function runTests() {
       && railHtml.includes('margin-block-start: 0 !important')
       && /rail-tab \.rail-badge[\s\S]*align-self: center !important/.test(railHtml)
       && /sidebar-labels #shell-rail \.rail-icon-wrap[\s\S]*align-self: center !important[\s\S]*margin-top: 0 !important/.test(railHtml)
-      && railMountsSrc.includes('rail-tab-subtext'),
-      'labels mode renders a vertically centered two-line plugin row (label above subtext, zero top insets)');
+      && railMountsSrc.includes('rail-tab-subtext')
+      && railMountsSrc.includes('_railSubtext(tab.id')
+      && railMountsSrc.includes('data-i18n="sidebar.tab.')
+      && railMountsSrc.includes('data-i18n-aria-label="sidebar.cat.'),
+      'labels mode renders localized labels and subtexts for every rail row');
     t.assert(railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips')
       && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-section-label\s*\{[\s\S]*display: block[\s\S]*height: 1px[\s\S]*overflow: hidden/.test(railHtml)
       && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-section-label-full,/.test(railHtml)
       && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-tab-copy,/.test(railHtml)
       && /visibility: hidden;/.test(railHtml)
-      && /aria-label="\$\{labelHtml\}"/.test(railMountsSrc)
+      && (/aria-label="\$\{labelHtml\}"/.test(railMountsSrc) || /aria-label="\$\{escapeRailText\(_railTabLabel\(tab\)\)\}"/.test(railMountsSrc))
       && !/title="\$\{labelHtml\}"/.test(railMountsSrc)
       && railMountsSrc.includes('removeRailTabTooltips')
       && /removeRailTabTooltips[\s\S]*removeAttribute\('title'\)/.test(railMountsSrc)

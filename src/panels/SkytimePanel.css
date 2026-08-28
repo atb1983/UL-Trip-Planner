@@ -30,10 +30,19 @@
   background:linear-gradient(180deg,rgba(6,182,212,0.04),rgba(30,41,59,0.6) 80%);
   border:1px solid rgba(6,182,212,0.15);
   border-radius:14px;
-  padding:14px 12px 10px;
+  padding:10px 12px;
   margin-bottom:14px;
   overflow-x:auto;
 }
+.sky-elevation-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.sky-elevation-header > *{margin-top:0;margin-bottom:0}.sky-elevation-toggle{align-self:center;flex:0 0 auto;margin:0}
+.sky-elevation-title{margin:0;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
+.sky-elevation-toggle{display:inline-flex;align-items:center;gap:5px;width:auto;min-height:30px;padding:4px 8px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+.sky-elevation-toggle:hover{background:rgba(6,182,212,.12);border-color:rgba(6,182,212,.35);color:var(--accent,#06b6d4)}
+.sky-elevation-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.sky-elevation-toggle-icon{font-size:14px;line-height:1;transition:transform .2s ease}
+.sky-elevation-wrap.collapsed .sky-elevation-toggle-icon{transform:rotate(-90deg)}
+.sky-elevation-chart{overflow:hidden;max-height:240px;opacity:1;transition:max-height .3s ease,opacity .2s ease}
+.sky-elevation-wrap.collapsed .sky-elevation-chart{max-height:0;opacity:0}
 .sky-elevation-wrap svg{display:block;width:100%;height:auto;max-height:240px}
 .sky-elevation-wrap .sky-cursor{bottom:0}
 .sky-elevation-wrap .sky-cursor-tip{top:8px}
@@ -44,19 +53,15 @@
 /* ═══════════════════════════════════════════════════════════════════
    NAV BAR — prev/current/next day navigation (matches lunar pattern)
    ═══════════════════════════════════════════════════════════════════ */
-.sky-nav-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding:6px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px}
-.sky-nav-bar > *{margin-top:0;margin-bottom:0}
-.sky-nav-bar button,.sky-nav-bar input,.sky-nav-bar label{margin:0;box-sizing:border-box}
-.sky-nav-bar-btn{
-  padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;
-  border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.04);
-  color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.2s;white-space:nowrap;display:flex;align-items:center;gap:4px;font-family:'Inter',sans-serif;
-}
-.sky-nav-bar-btn:hover{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.3);color:var(--accent,#06b6d4)}
+.sky-nav-inline{display:inline-flex;align-items:center;gap:6px;width:fit-content;vertical-align:middle;margin-left:8px;padding:2px 4px;border:1px solid rgba(255,255,255,0.10);border-radius:999px;background:rgba(255,255,255,0.04)}
+.sky-nav-inline button,.sky-nav-inline input,.sky-nav-inline label{margin:0;box-sizing:border-box}
+.sky-nav-bar-btn{width:26px;height:26px;padding:0;border-radius:50%;font-size:15px;font-weight:700;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;justify-content:center;font-family:'Inter',sans-serif}
+.sky-nav-bar-btn:hover{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.45);color:var(--accent,#06b6d4);transform:translateY(-1px)}
 .sky-nav-bar-btn--right{margin-left:0;margin-right:0}
 .sky-nav-bar-btn:disabled{opacity:0.35;cursor:default;background:rgba(255,255,255,0.02);border-color:transparent}
-.sky-nav-bar-btn:disabled:hover{background:rgba(255,255,255,0.02);color:var(--text-secondary,#94a3b8);border-color:transparent}
-.sky-nav-bar-label{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;white-space:nowrap;flex-shrink:1;text-align:center}
+.sky-nav-bar-btn:disabled:hover{background:rgba(255,255,255,0.02);color:var(--text-secondary,#94a3b8);transform:none}
+.sky-nav-bar-label{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+@media (max-width:520px){.sky-nav-inline{margin-left:4px}.sky-nav-bar-label{font-size:10px}}
 
 /* ═══════════════════════════════════════════════════════════════════
    PHASE BAR
@@ -79,10 +84,10 @@
 .sky-stat{flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:6px;text-align:center;min-width:0}
 .sky-stat .v{font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sky-stat .l{font-size:8px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;margin-top:1px}
-.sky-stat .v--sunrise{color:#fbbf24}
+.sky-stat .v--sunrise{color:var(--warning, #f59e0b)}
 .sky-stat .v--sunset{color:#f59e0b}
 .sky-stat .v--moon{color:#a78bfa}
-.sky-stat .v--moon-phase{color:#e2e8f0;font-size:11px}
+.sky-stat .v--moon-phase{color:var(--text-primary, #f8fafc);font-size:11px}
 
 /* ═══════════════════════════════════════════════════════════════════
    SUN/MOON ARC TRACKS
@@ -173,7 +178,6 @@
 }
 .sky-hero .panel-overflow-wrap{order:10;align-self:center;position:relative;flex-shrink:0}
 .sky-hero .panel-overflow-btn{align-self:center;width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-.sky-hero .sky-hero-ring{order:9}
 .sky-hero .sky-hero-home{order:8}
 .sky-hero-glyph{
   font-size:56px;line-height:1;width:72px;height:72px;border-radius:16px;
@@ -181,21 +185,19 @@
   background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);
   animation:skyPulse 3s ease-in-out infinite;position:relative;flex-shrink:0
 }
-.sky-hero-title{font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;line-height:1.2;margin-bottom:6px}
+.sky-hero-glyph img{width:100%;height:100%;object-fit:contain}
+.sky-hero-title{font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;line-height:1.2;margin-bottom:0}
+.sky-hero-subtitle{font-size:11px;line-height:1.4;font-weight:600;color:var(--text-secondary,#94a3b8);margin-top:4px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
 .sky-hero-day-label{font-size:12px;font-weight:600;color:var(--text-secondary,#94a3b8);font-family:'Inter',sans-serif;margin-left:6px}
-.sky-hero-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:4px}
+.sky-hero-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary,#94a3b8);margin-bottom:4px;padding-top:8px}
+.sky-hero-stats > span:not(.sky-hero-stat-sep){display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid rgba(255,255,255,0.10);border-radius:999px;background:rgba(255,255,255,0.05);white-space:nowrap}
 .sky-hero-stats strong{color:var(--accent,#06b6d4);font-weight:800;font-family:'Sora',sans-serif}
 .sky-hero-stat-sep{color:var(--text-tertiary,#64748b);font-size:10px}
-.sky-hero-moon{font-size:12px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:3px;flex-wrap:wrap}
 .sky-hm-emoji{font-size:14px;line-height:1}
 .sky-hm-name{font-weight:700;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;font-size:11px;white-space:nowrap}
 .sky-hm-sep{color:var(--text-tertiary,#64748b);font-size:9px}
 .sky-hm-icon{font-size:9px;line-height:1}
 .sky-hm-time{font-weight:700;color:var(--accent,#06b6d4);font-size:11px;font-family:'Sora',sans-serif}
-.sky-hero-ring{position:relative;width:48px;height:48px;flex-shrink:0}
-.sky-hero-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.sky-hero-ring-val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--accent,#06b6d4);font-family:'Sora',sans-serif}
-
 /* ═══════════════════════════════════════════════════════════════════
    DETAIL SUBPANEL
    ═══════════════════════════════════════════════════════════════════ */
@@ -284,10 +286,6 @@
 /* ═══════════════════════════════════════════════════════════════════
    RING VALUE — moon % + stargazing quality (merged)
    ═══════════════════════════════════════════════════════════════════ */
-.sky-rv-pct{font-size:10px;font-weight:800;color:var(--accent,#06b6d4);font-family:'Sora',sans-serif;line-height:1.1}
-.sky-rv-sq{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:1px}
-.sky-rv-dot{width:4px;height:4px;border-radius:50%;display:inline-block;flex-shrink:0}
-.sky-rv-label{font-size:6px;font-weight:700;font-family:'Sora',sans-serif;white-space:nowrap;line-height:1}
 
 /* ═══════════════════════════════════════════════════════════════════
    HOURLY CARDS — 24-card scrollable timeline
@@ -342,7 +340,7 @@
 .sky-hr-body{flex:1;width:100%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:160px}
 .sky-hr-sun{font-size:20px;position:absolute;left:50%;transform:translateX(-50%);transition:bottom 0.5s ease;z-index:2;filter:drop-shadow(0 0 8px rgba(251,191,36,0.7))}
 .sky-hr-moon{font-size:18px;position:absolute;left:65%;transform:translateX(-50%);transition:bottom 0.5s ease;z-index:2;filter:drop-shadow(0 0 6px rgba(167,139,250,0.5))}
-.sky-hr-stars{font-size:11px;letter-spacing:4px;color:#e2e8f0;position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:1;animation:starTwinkle 3s ease-in-out infinite}
+.sky-hr-stars{font-size:11px;letter-spacing:4px;color:var(--text-primary, #f8fafc);position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:1;animation:starTwinkle 3s ease-in-out infinite}
 .sky-hr-elev-bar{position:absolute;bottom:0;left:15%;right:15%;border-radius:4px 4px 0 0;transition:height 0.4s ease;z-index:0}
 .sky-hr-elev-label{font-size:12px;line-height:1;margin-top:4px;z-index:1}
 
@@ -386,9 +384,9 @@
 .sky-tbl-th-ev{width:40px;text-align:center}
 .sky-tbl-td-time{font-weight:700;color:var(--text-primary,#f8fafc)}
 .sky-tbl-time-text{font-size:11px;white-space:nowrap}
-.sky-tbl-td-period{display:flex;align-items:center;gap:5px}
-.sky-tbl-period-dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex-shrink:0}
-.sky-tbl-period-label{font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap}
+.sky-tbl-td-period{height:100%;display:flex;align-items:center;gap:5px;box-sizing:border-box}
+.sky-tbl-period-dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex:0 0 6px}
+.sky-tbl-period-label{font-size:10px;line-height:1.2;color:var(--text-secondary,#94a3b8);white-space:nowrap}
 .sky-tbl-td-elev{text-align:center;vertical-align:middle}
 .sky-tbl-elev-val{font-weight:700;font-size:11px;font-family:'Sora',sans-serif}
 .sky-tbl-elev-up{color:var(--warning,#f59e0b)}
@@ -447,29 +445,12 @@
 
 /* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */
 :root {
-  --sky-sunrise: #fde68a;
-  --sky-noon: #fbbf24;
-  --sky-day: #38bdf8;
-  --sky-night: #1e293b;
-  --sky-twilight: #6366f1;
-  --sky-moonUp: #e2e8f0;
-  --sky-firstLight: #818cf8;
+  --sky-sunrise: var(--warning-soft, #fde68a);
+  --sky-noon: var(--warning, #f59e0b);
+  --sky-day: var(--accent-blue, #38bdf8);
+  --sky-night: var(--bg-surface, #1e293b);
+  --sky-twilight: var(--accent-indigo, #6366f1);
+  --sky-moonUp: var(--text-primary, #f8fafc);
+  --sky-firstLight: var(--accent-indigo-soft, #818cf8);
 }
-
-/* ═══════════════════════════════════════════════════════════════════
-   7-DAY MOON TREND STRIP (audit P1)
-   ═══════════════════════════════════════════════════════════════════ */
-.sky-week-title{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin:18px 0 8px}
-.sky-week-wrap{overflow-x:auto;margin-bottom:4px}
-.sky-week-strip{display:flex;gap:6px;min-width:max-content;padding:2px}
-.sky-ws-day{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:46px;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);text-align:center;transition:transform .18s ease,border-color .18s ease}
-.sky-ws-day:hover{transform:translateY(-1px);border-color:rgba(167,139,250,0.35)}
-.sky-ws-day-today{outline:1px solid var(--accent,#06b6d4);outline-offset:-1px;background:rgba(6,182,212,0.08)}
-.sky-ws-dark{border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.06)}
-.sky-ws-day-label{font-size:8.5px;font-weight:800;color:var(--text-secondary,#94a3b8);white-space:nowrap}
-.sky-ws-glyph{font-size:20px;line-height:1}
-.sky-ws-illum{font-family:'Sora',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc)}
-.sky-ws-bar{display:flex;align-items:flex-end;height:26px;width:8px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden}
-.sky-ws-bar span{display:block;width:100%;border-radius:99px}
-.sky-ws-dark-tag{position:absolute;top:3px;right:3px;font-size:9px}
 @media (prefers-reduced-motion:reduce){.sky-ws-day{transition:none}}

@@ -223,6 +223,7 @@
   var _allPlaces = null;
   var _setlocStop = null;  // stop() from the canonical location-picker opener
   var _pendingChanges = null;  // lazy-loaded array of {type:'save'|'delete', data:obj|id}
+  var _activeCatFilter = 'All';  // persisted category chip selection across remounts
 
   // ── Pending sync persistence ────────────────────────────────────────
   function _savePendingToLocal() {
@@ -414,6 +415,7 @@
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ Some deletes not synced to cloud.', 'warning');
         } else {
           if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
+          _announce(_slotEl, ids.length + (ids.length === 1 ? ' location deleted.' : ' locations deleted.'));
         }
         if (callback) callback(true);
       });
@@ -556,7 +558,7 @@
   // Build functions
   // ═════════════════════════════════════════════════════════════════════
 
-  function _buildHero(places, actionsHtml) {
+  function _buildHero(places, actionsHtml, overflowHtml) {
     var total = places.length;
     var minDist = null;
     for (var i = 0; i < places.length; i++) {
@@ -569,20 +571,26 @@
     var distText = minDist != null ? (minDist + ' km') : '—';
 
     return '<div class="fav-v2-hero panel-hero-tinted panel-hero-tint--pink">' +
-      '<div class="fav-v2-hero-ico" aria-hidden="true">⭐</div>' +
-      '<div class="fav-v2-hero-body">' +
-        '<div class="fav-v2-hero-title">' + S.t('panel.favourites.title', 'Your Favourite Locations') + '</div>' +
+      '<div class="fav-v2-hero-top">' +
+        '<div class="fav-v2-hero-ico" aria-hidden="true"><img class="sheet-title-icon-img" src="assets/svg/plugins/favourites.svg" alt="" aria-hidden="true" draggable="false"></div>' +
+        '<div class="fav-v2-hero-body">' +
+          '<div class="fav-v2-hero-title">' + S.t('panel.favourites.title', 'Your Favourite Locations') + '</div>' +
+          '<div class="fav-v2-hero-sub">' + S.t('panel.favourites.subtitle', 'Your saved places, ready to drop into any trip') + '</div>' +
+        '</div>' +
+        '<div class="fav-v2-hero-home' + (hasHome ? '' : ' fav-v2-hero-home-unset') + '" id="fav-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.favourites.changeHome', 'Change home base') : S.t('panel.favourites.setHomeBase', 'Set home base')) + '">' +
+          '<div class="fav-v2-hero-home-label">' + S.t('panel.favourites.homeBase', 'Home Base') + '</div>' +
+          '<b class="fav-v2-hero-home-val">' + _esc(hasHome ? home.name : S.t('panel.favourites.setHome', 'Set home →')) + '</b>' +
+        '</div>' +
+        (overflowHtml || '') +
+      '</div>' +
+      '<div class="fav-v2-hero-bar">' +
         '<div class="fav-v2-hero-stats">' +
           '<span class="fav-v2-hero-stat">📍 <strong>' + total + '</strong> ' + S.t('panel.favourites.saved', 'saved') + '</span>' +
           '<span class="fav-v2-hero-stat">📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> ' + S.t('panel.favourites.nearest', 'nearest') + '</span>' +
           '<span class="fav-v2-hero-stat">🏷️ <strong class="fav-v2-hero-warning">' + _countCategories(places) + '</strong> ' + S.t('panel.favourites.categories', 'categories') + '</span>' +
         '</div>' +
+        (actionsHtml || '') +
       '</div>' +
-      '<div class="fav-v2-hero-home' + (hasHome ? '' : ' fav-v2-hero-home-unset') + '" id="fav-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.favourites.changeHome', 'Change home base') : S.t('panel.favourites.setHomeBase', 'Set home base')) + '">' +
-        '<div class="fav-v2-hero-home-label">' + S.t('panel.favourites.homeBase', 'Home Base') + '</div>' +
-        '<b class="fav-v2-hero-home-val">' + _esc(hasHome ? home.name : S.t('panel.favourites.setHome', 'Set home →')) + '</b>' +
-      '</div>' +
-      (actionsHtml || '') +
     '</div>';
   }
 
@@ -590,19 +598,9 @@
    *  map tile on the RIGHT (matches the other location-aware panels). When no
    *  home base is set the map tile is omitted and the hero's unset pill
    *  handles the prompt. Clicking the map tile opens SetLocation. */
-  function _buildHeroHeader(places, actionsHtml) {
-    var hero = _buildHero(places, actionsHtml);
-    var home = _readHomeLocation();
-    var hasHome = home.lat != null && home.lon != null;
-    var mapTile = hasHome ?
-      '<div class="fav-v2-hero-map-tile" id="fav-hero-map" role="button" tabindex="0" aria-label="' + _esc(S.t('panel.favourites.homeBase', 'Home Base')) + ': ' + _esc(home.name || '') + '">'
-        + '<div class="fav-v2-hero-map-pin" aria-hidden="true">📍</div>'
-        + '<div class="fav-v2-hero-map-overlay">'
-          + '<div class="fav-v2-hero-map-label">' + S.t('panel.favourites.homeBase', 'Home Base') + '</div>'
-          + '<b class="fav-v2-hero-map-val">' + _esc(home.name || S.t('panel.favourites.setHome', 'Set home →')) + '</b>'
-        + '</div>'
-      + '</div>' : '';
-    return '<div class="fav-v2-hero-row">' + hero + mapTile + '</div>';
+  function _buildHeroHeader(places, actionsHtml, overflowHtml) {
+    var hero = _buildHero(places, actionsHtml, overflowHtml);
+    return '<div class="fav-v2-hero-row">' + hero + '</div>';
   }
 
   /** Canonical toolbar — select-all + search only. Sort/view/group-by
@@ -642,7 +640,7 @@
       counts[cat] = (counts[cat] || 0) + 1;
     }
     var total = places.length;
-    var html = '<div class="fav-v2-cat-chips" role="group" aria-label="Category filter">' +
+    var html = '<div class="fav-v2-cat-chips" role="group" aria-label="' + _t('panel.favourites.categoryFilter', 'Category filter') + '">' +
       '<button class="fav-v2-cat-chip' + (activeCat === 'All' ? ' active' : '') + '" data-cat="all" type="button">All (' + total + ')</button>';
     for (var cs = 0; cs < SORTED_CATS.length; cs++) {
       var cn = SORTED_CATS[cs];
@@ -671,7 +669,7 @@
     '</div>';
 
     return '<div class="panel-card fav-v2-card fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '" tabindex="0" role="button" aria-label="View ' + _esc(p.name) + '">' +
-      '<div class="fav-v2-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="Select ' + _esc(p.name) + '"></div>' +
+      '<div class="fav-v2-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="' + _t('panel.favourites.selectName', 'Select {name}').replace(/\{name\}/g, _esc(p.name)) + '"></div>' +
       imgHtml +
       '<div class="panel-card-body">' +
         '<div class="panel-card-name">' + _esc(p.name) + '</div>' +
@@ -691,7 +689,7 @@
     var thumbContent = hasImg ? '' : ico;
 
     return '<tr class="fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '">' +
-      '<td class="fav-v2-row-cb"><div class="fav-v2-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="Select ' + _esc(p.name) + '"></div></td>' +
+      '<td class="fav-v2-row-cb"><div class="fav-v2-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="' + _t('panel.favourites.selectName', 'Select {name}').replace(/\{name\}/g, _esc(p.name)) + '"></div></td>' +
       '<td><div class="fav-v2-table-cell">' +
         '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
         '<div><div class="fav-v2-table-name">' + _esc(p.name) + '</div>' +
@@ -795,7 +793,7 @@
         '</div>' +
         '<div class="panel-edit-actions">' +
           '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 Save</button>' +
-          '<button class="panel-btn panel-btn-ghost" id="fav-edit-clear" type="button">✕ Clear</button>' +
+          '<button class="panel-btn panel-btn-ghost" id="fav-edit-clear" type="button">✕ ' + S.t('panel.favourites.clearFields', 'Clear fields') + '</button>' +
           (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">🗑️ Delete</button>' : '') +
         '</div>' +
       '</div>' +
@@ -850,6 +848,243 @@
     return html;
   }
 
+  // Build ONLY the grid list inner HTML (group headers + cards). Extracted so
+  // the bulk-category change can re-render just the list containers in place
+  // (avoiding a full-panel remount flash) instead of calling mount() again.
+  function _buildGridListHtml(places) {
+    var html = '';
+    var groups = {};
+    var groupOrder = [];
+    for (var gi = 0; gi < places.length; gi++) {
+      var cat = places[gi].category || 'Other';
+      if (!groups[cat]) { groups[cat] = []; groupOrder.push(cat); }
+      groups[cat].push(places[gi]);
+    }
+    groupOrder.sort();
+    var flatIdx = 0;
+    for (var gk = 0; gk < groupOrder.length; gk++) {
+      var gName = groupOrder[gk];
+      var gItems = groups[gName];
+      var gEmoji = CAT_EMOJI[gName] || '📍';
+      html += '<button type="button" class="fav-v2-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="' + _t('panel.favourites.toggleCategory', 'Toggle {cat} category').replace(/\{cat\}/g, _esc(gName)) + '"><span class="fav-v2-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="fav-v2-group-count">' + gItems.length + '</span></button>';
+      gItems.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+      for (var gii = 0; gii < gItems.length; gii++) {
+        html += _buildGridCard(gItems[gii], flatIdx++);
+      }
+    }
+    return html;
+  }
+
+  function _buildTableListHtml(places) {
+    var html = '<table class="fav-v2-table"><thead><tr>' +
+      '<th class="fav-v2-th-narrow" scope="col"><span class="sr-only">Select</span></th>' +
+      '<th scope="col">Location</th>' +
+      '<th scope="col">Category</th>' +
+      '<th class="fav-v2-th-dist" scope="col">Distance</th>' +
+      '</tr></thead><tbody>';
+    var tGroups = {};
+    var tGroupOrder = [];
+    for (var ti = 0; ti < places.length; ti++) {
+      var tCat = places[ti].category || 'Other';
+      if (!tGroups[tCat]) { tGroups[tCat] = []; tGroupOrder.push(tCat); }
+      tGroups[tCat].push(places[ti]);
+    }
+    tGroupOrder.sort();
+    var tFlatIdx = 0;
+    for (var tg = 0; tg < tGroupOrder.length; tg++) {
+      var tgName = tGroupOrder[tg];
+      var tgItems = tGroups[tgName];
+      var tgEmoji = CAT_EMOJI[tgName] || '📍';
+      html += '<tr class="fav-v2-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="4"><button type="button" class="fav-v2-group-toggle" aria-label="' + _t('panel.favourites.toggleCategory', 'Toggle {cat} category').replace(/\{cat\}/g, _esc(tgName)) + '" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="fav-v2-group-count">' + tgItems.length + '</span></td></tr>';
+      tgItems.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+      for (var tri = 0; tri < tgItems.length; tri++) {
+        html += _buildTableRow(tgItems[tri], tFlatIdx++);
+      }
+    }
+    html += '</tbody></table>';
+    return html;
+  }
+
+  // Wire every handler that lives on list-container nodes (group headers,
+  // cards, per-card buttons, checkboxes). Extracted so the bulk-category
+  // change can re-render only the list containers and re-wire them without
+  // re-running the whole panel mount (and without duplicating the outside
+  // handlers: chips, search, select-all, bulk bar, overflow, home).
+  function _wireListInteractions(slotEl, props) {
+    // Collapsible group headers (grid + table)
+    var groupHeaders = slotEl.querySelectorAll('.fav-v2-group-header, .fav-v2-table-group-row');
+    groupHeaders.forEach(function (header) {
+      header.addEventListener('click', function (ev) {
+        // Don't fire if a checkbox or other control was clicked inside
+        if (ev.target.closest('input, button:not(.fav-v2-group-toggle), select, label, .fav-v2-card-chk, .fav-v2-row-cb .fav-v2-card-chk')) return;
+        var groupName = header.getAttribute('data-group');
+        _toggleGroup(header, groupName);
+      });
+    });
+    // Apply persisted collapse state after DOM is ready
+    var collapsedCats = _readCollapsedCats();
+    groupHeaders.forEach(function (header) {
+      var groupName = header.getAttribute('data-group');
+      if (collapsedCats[groupName]) _collapseGroup(header);
+    });
+
+    // ── Card clicks → open detail (ignore clicks on checkboxes/buttons) ─
+    // Look up by data-id (NOT data-fav-idx) because idx is the SORTED position
+    // which doesn't match the unsorted _allPlaces/_loadFromLocal() array when
+    // sort or group-by is active.
+    slotEl.querySelectorAll('.fav-v2-card-item').forEach(function (card) {
+      card.addEventListener('click', function (e) {
+        if (e.target.closest('.fav-v2-card-chk') || e.target.closest('button')) return;
+        var id = card.getAttribute('data-id');
+        if (!id) return;
+        var places = _allPlaces || _loadFromLocal();
+        var p = null;
+        for (var k = 0; k < places.length; k++) {
+          if (places[k].id === id) { p = places[k]; break; }
+        }
+        if (p) _openDetailSubpanel(p);
+      });
+      // Keyboard activation for cards exposed as role="button".
+      card.addEventListener('keydown', function (e) {
+        if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+        if (e.target.closest('.fav-v2-card-chk') || e.target.closest('button')) return;
+        e.preventDefault();
+        var id = card.getAttribute('data-id');
+        if (!id) return;
+        var places = _allPlaces || _loadFromLocal();
+        var p = null;
+        for (var k = 0; k < places.length; k++) {
+          if (places[k].id === id) { p = places[k]; break; }
+        }
+        if (p) _openDetailSubpanel(p);
+      });
+    });
+
+    // ── Map buttons ────────────────────────────────────────────────
+    slotEl.querySelectorAll('.fav-map-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var lat = parseFloat(btn.getAttribute('data-lat'));
+        var lon = parseFloat(btn.getAttribute('data-lon'));
+        var name = btn.getAttribute('data-name');
+        if (!isNaN(lat) && !isNaN(lon) && _openCanonicalMap({
+          lat: lat, lon: lon, name: name,
+          waypoints: [{ lat: lat, lon: lon, name: name, type: 'origin' }]
+        })) {
+          return;
+        } else if (typeof globalShowToast === 'function') {
+          globalShowToast('🌍 Opening ' + (name || 'location') + ' on map…', 'info');
+        }
+      });
+    });
+
+    // ── Wikipedia buttons ────────────────────────────────────────────
+    slotEl.querySelectorAll('.fav-wiki-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var url = btn.getAttribute('data-url');
+        if (url) window.open(url, '_blank', 'noopener');
+      });
+    });
+
+    // ── Share buttons ──────────────────────────────────────────────────
+    slotEl.querySelectorAll('.fav-share-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        _sharePlace({
+          name: btn.getAttribute('data-name'),
+          lat: btn.getAttribute('data-lat'),
+          lon: btn.getAttribute('data-lon'),
+          wiki: btn.getAttribute('data-wiki')
+        });
+      });
+    });
+
+    // ── Edit buttons ─────────────────────────────────────────────────
+    slotEl.querySelectorAll('.fav-edit-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var id = btn.getAttribute('data-id');
+        if (!id) return;
+        var places = _allPlaces || _loadFromLocal();
+        var place = null;
+        for (var k = 0; k < places.length; k++) {
+          if (places[k].id === id) { place = places[k]; break; }
+        }
+        _openEditPanel(slotEl, props, false, place || { id: id });
+      });
+    });
+
+    // ── Delete buttons (show confirmation) ───────────────────────────
+    slotEl.querySelectorAll('.fav-del-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var id = btn.getAttribute('data-id');
+        if (!id) return;
+        var name = btn.getAttribute('data-name') || 'favourite';
+        _confirmAndDeletePlace(id, name, slotEl, props);
+      });
+    });
+
+    // ── Individual card checkboxes ──────────────────────────────────
+    slotEl.querySelectorAll('.fav-v2-card-chk').forEach(function (chk) {
+      chk.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var id = chk.getAttribute('data-chk-id');
+        if (!id) return;
+        var isOn = !_selectedIds[id];
+        if (isOn) { _selectedIds[id] = true; } else { delete _selectedIds[id]; }
+        chk.classList.toggle('checked', !!_selectedIds[id]);
+        var input = chk.querySelector('input');
+        if (input) input.checked = !!_selectedIds[id];
+        _updateBulkBar(slotEl);
+      });
+    });
+  }
+
+  // Re-render ONLY the grid/table list containers in place (instead of a full
+  // mount) so changing a bulk category doesn't flash the whole panel. The
+  // list nodes are replaced, so their handlers must be re-wired; chips are
+  // also refreshed so their counts stay accurate.
+  function _rebuildLists(slotEl, props) {
+    var places = _enrichPlaces(_allPlaces || _loadFromLocal());
+    var gridEl = slotEl.querySelector('#fav-grid-container');
+    var tableEl = slotEl.querySelector('#fav-table-container');
+    if (gridEl) gridEl.innerHTML = _buildGridListHtml(places);
+    if (tableEl) tableEl.innerHTML = _buildTableListHtml(places);
+    // Re-wire the freshly-rendered list nodes.
+    _wireListInteractions(slotEl, props);
+    // Reflect persisted selection on the new checkbox nodes.
+    slotEl.querySelectorAll('.fav-v2-card-chk').forEach(function (chk) {
+      var id = chk.getAttribute('data-chk-id');
+      var on = !!_selectedIds[id];
+      chk.classList.toggle('checked', on);
+      var input = chk.querySelector('input');
+      if (input) input.checked = on;
+    });
+    // Refresh category chips (counts + active state) and re-wire them.
+    var chipsWrap = slotEl.querySelector('.fav-v2-cat-chips');
+    if (chipsWrap) {
+      chipsWrap.outerHTML = _buildCatChips(places, _activeCatFilter);
+      var catChips = slotEl.querySelectorAll('.fav-v2-cat-chip');
+      catChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          catChips.forEach(function (c) { c.classList.remove('active'); });
+          chip.classList.add('active');
+          _activeCatFilter = chip.getAttribute('data-cat') || 'all';
+          _filterByCategory(slotEl);
+        });
+      });
+    }
+    // Re-apply the active category filter + collapsed groups.
+    if (_activeCatFilter && _activeCatFilter !== 'All') _filterByCategory(slotEl);
+    // Reset the (outside-list) Select All checkbox since bulk change clears selection.
+    var sa = slotEl.querySelector('#fav-select-all-cb');
+    if (sa) sa.checked = false;
+    _updateBulkBar(slotEl);
+    _announce(slotEl, 'List updated.');
+  }
+
   function _buildFullView(places) {
     var total = places.length;
     var hasHome = _hasHomeLocation();
@@ -876,14 +1111,13 @@
     var headerActionsHtml = '<div class="fav-v2-header-actions">' +
         (hasHome ? '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' : '') +
         (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-map-all-btn" type="button" title="Show all locations on map">🌍 Map</button>' : '') +
-        overflowHtml +
       '</div>';
 
     // No home base set — show a dedicated prompt to set one.
     if (!hasHome) {
       return '<div class="fav-v2-full fav-v2-full-empty">' +
         '<div class="fav-v2-header">' +
-          _buildHeroHeader(places, headerActionsHtml) +
+          _buildHeroHeader(places, headerActionsHtml, overflowHtml) +
         '</div>' +
         '<div class="panel-empty" id="fav-empty-state">' +
           '<div class="panel-empty-ico">🏠</div>' +
@@ -896,7 +1130,7 @@
     if (total === 0) {
       return '<div class="fav-v2-full fav-v2-full-empty">' +
         '<div class="fav-v2-header">' +
-          _buildHeroHeader(places, headerActionsHtml) +
+          _buildHeroHeader(places, headerActionsHtml, overflowHtml) +
         '</div>' +
         _buildEmptyState() +
       '</div>';
@@ -905,71 +1139,24 @@
     var html = '<div class="fav-v2-full">' +
       // ── Header: hero banner + add location + view toggle ──────────────
       '<div class="fav-v2-header">' +
-        _buildHeroHeader(places, headerActionsHtml) +
+        _buildHeroHeader(places, headerActionsHtml, overflowHtml) +
       '</div>' +
 
       // ── Toolbar (select-all + search) — sort moves to overflow ⋯ menu ─
       _buildToolbar() +
 
       // ── Category chips ─────────────────────────────────────────
-      _buildCatChips(places, 'All') +
+      _buildCatChips(places, _activeCatFilter) +
 
       // ── Grid view ──────────────────────────────────────────────
-      '<div id="fav-grid-container" class="fav-v2-grid"' + (viewMode === 'table' ? ' style="display:none"' : '') + '>';
-    // Collapsible group headers — matches DiscoveryPanel canonical pattern
-      var groups = {};
-      var groupOrder = [];
-      for (var gi = 0; gi < places.length; gi++) {
-        var cat = places[gi].category || 'Other';
-        if (!groups[cat]) { groups[cat] = []; groupOrder.push(cat); }
-        groups[cat].push(places[gi]);
-      }
-      groupOrder.sort();
-      var flatIdx = 0;
-      for (var gk = 0; gk < groupOrder.length; gk++) {
-        var gName = groupOrder[gk];
-        var gItems = groups[gName];
-        var gEmoji = CAT_EMOJI[gName] || '📍';
-        html += '<button type="button" class="fav-v2-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="Toggle ' + _esc(gName) + ' category"><span class="fav-v2-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="fav-v2-group-count">' + gItems.length + '</span></button>';
-        // Sort items within group by name
-        gItems.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
-        for (var gii = 0; gii < gItems.length; gii++) {
-          html += _buildGridCard(gItems[gii], flatIdx++);
-        }
-      }
-    html += '</div>' +
+      '<div id="fav-grid-container" class="fav-v2-grid"' + (viewMode === 'table' ? ' style="display:none"' : '') + '>' +
+        _buildGridListHtml(places) +
+      '</div>' +
 
       // ── Table view ─────────────────────────────────────────────
       '<div id="fav-table-container" class="fav-v2-table-wrap"' + (viewMode === 'grid' ? ' style="display:none"' : '') + '>' +
-        '<table class="fav-v2-table"><thead><tr>' +
-          '<th class="fav-v2-th-narrow" scope="col"><span class="sr-only">Select</span></th>' +
-          '<th scope="col">Location</th>' +
-          '<th scope="col">Category</th>' +
-          '<th class="fav-v2-th-dist" scope="col">Distance</th>' +
-
-        '</tr></thead><tbody>';
-    // Always group table rows by category
-      var tGroups = {};
-      var tGroupOrder = [];
-      for (var ti = 0; ti < places.length; ti++) {
-        var tCat = places[ti].category || 'Other';
-        if (!tGroups[tCat]) { tGroups[tCat] = []; tGroupOrder.push(tCat); }
-        tGroups[tCat].push(places[ti]);
-      }
-      tGroupOrder.sort();
-      var tFlatIdx = 0;
-      for (var tg = 0; tg < tGroupOrder.length; tg++) {
-        var tgName = tGroupOrder[tg];
-        var tgItems = tGroups[tgName];
-        var tgEmoji = CAT_EMOJI[tgName] || '📍';
-        html += '<tr class="fav-v2-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="4"><button type="button" class="fav-v2-group-toggle" aria-label="Toggle ' + _esc(tgName) + ' category" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="fav-v2-group-count">' + tgItems.length + '</span></td></tr>';
-        // Sort items within group by name
-        tgItems.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
-        for (var tri = 0; tri < tgItems.length; tri++) {
-          html += _buildTableRow(tgItems[tri], tFlatIdx++);
-        }
-      }
-    html += '</tbody></table></div>' +
+        _buildTableListHtml(places) +
+      '</div>' +
 
       // ── No results (shown when search/category filter matches nothing) ─
       '<div class="fav-v2-no-results" id="fav-no-results" style="display:none">' +
@@ -984,7 +1171,7 @@
       '<div class="panel-bulk-bar" id="fav-bulk-bar">' +
         '<span class="panel-bulk-count"><span class="n" id="fav-bulk-count">0</span> selected</span>' +
         '<div class="panel-bulk-actions">' +
-          '<select class="panel-field-select fav-bulk-cat-select" id="fav-bulk-category" aria-label="Change category">' +
+          '<select class="panel-field-select fav-bulk-cat-select" id="fav-bulk-category" aria-label="' + _t('panel.favourites.changeCategory', 'Change category') + '">' +
             '<option value="">Change category…</option>' +
             SORTED_CATS.map(function (c) { return '<option value="' + c + '">' + (CAT_EMOJI[c] || '📍') + ' ' + c + '</option>'; }).join('') +
           '</select>' +
@@ -1011,6 +1198,7 @@
     var sorted = _sortPlaces(places);
 
     return '<div class="fav-v2-root">' +
+      '<div class="sr-only" role="status" aria-live="polite" id="fav-live"></div>' +
       '<div class="sheet-condensed">' +
         _buildCondensedView(sorted, sorted.length) +
       '</div>' +
@@ -1081,6 +1269,9 @@
   // Overflow menu (⋯) wiring — canonical, matches DiscoveryPanel
   // ═════════════════════════════════════════════════════════════════════
 
+  var _overflowDocHandler = null;
+  var _detailDocHandler = null;
+
   function _wireOverflowMenu(slotEl, gridContainer, tableContainer, props) {
     var wrap = slotEl.querySelector('#fav-overflow-wrap');
     if (!wrap) return;
@@ -1117,10 +1308,29 @@
       popover.hidden = isOpen;
       btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
     });
+    // Escape closes the open popover (accessibility: keyboard users need a
+    // way to dismiss without a pointer).
+    function _onOverflowKey(e) {
+      if (e.key !== 'Escape') return;
+      if (popover.hidden) return;
+      popover.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      btn.focus();
+    }
+    btn.addEventListener('keydown', _onOverflowKey);
+    popover.addEventListener('keydown', _onOverflowKey);
     document.addEventListener('click', function closePopover(ev) {
       if (popover.hidden) return;
       if (!wrap.contains(ev.target)) { popover.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
     });
+    // Remove any previously registered outside-click handler so repeated
+    // mounts don't accumulate document listeners (leak on every remount).
+    if (_overflowDocHandler) document.removeEventListener('click', _overflowDocHandler);
+    _overflowDocHandler = function closePopover(ev) {
+      if (popover.hidden) return;
+      if (!wrap.contains(ev.target)) { popover.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    };
+    document.addEventListener('click', _overflowDocHandler);
 
     // View toggle
     if (ovGrid) ovGrid.addEventListener('click', function () {
@@ -1207,7 +1417,7 @@
   function _buildAddLocationForm() {
     var catOptions = '';
     for (var c = 0; c < SORTED_CATS.length; c++) {
-      catOptions += '<option value="' + SORTED_CATS[c] + '">' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + SORTED_CATS[c] + '</option>';
+      catOptions += '<option value="' + SORTED_CATS[c] + '"' + (SORTED_CATS[c] === 'Other' ? ' selected' : '') + '>' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + SORTED_CATS[c] + '</option>';
     }
     // Own fields (category / photo URL / description / notes) — the canonical picker
     // renders them in its extraHtml slot, revealed once the location
@@ -1325,6 +1535,7 @@
               }
             } catch (_) { /* best-effort */ }
             if (typeof globalShowToast === 'function') globalShowToast('⭐ Location saved.', 'success');
+            _announce(_slotEl, 'Location saved.');
             if (_slotEl) mount(_slotEl, _props);
           });
         }
@@ -2012,12 +2223,16 @@
           menu.hidden = !isHidden;
           moreBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
         });
-        document.addEventListener('click', function _onDocClick(e) {
+        // Remove any previously registered outside-click handler so repeated
+        // detail opens don't accumulate document listeners (leak on remount).
+        if (_detailDocHandler) document.removeEventListener('click', _detailDocHandler);
+        _detailDocHandler = function _onDocClick(e) {
           if (!menu.hidden && !menu.contains(e.target) && e.target !== moreBtn) {
             menu.hidden = true;
             moreBtn.setAttribute('aria-expanded', 'false');
           }
-        });
+        };
+        document.addEventListener('click', _detailDocHandler);
       }
 
       // Create route button — opens router with location as first waypoint
@@ -2284,9 +2499,11 @@
     var lat = parseFloat(opts.lat);
     var lon = parseFloat(opts.lon);
     var wikiUrl = opts.wiki || null;
+    // Treat (0,0) as a placeholder (no real coordinates) and skip the map link.
+    var hasCoords = !isNaN(lat) && !isNaN(lon) && !(lat === 0 && lon === 0);
 
     var shareText = '📍 ' + name;
-    if (!isNaN(lat) && !isNaN(lon)) {
+    if (hasCoords) {
       shareText += ' (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')';
       shareText += '\nhttps://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=14/' + lat + '/' + lon;
     }
@@ -2461,26 +2678,6 @@
       });
     }
 
-    // Header map tile (base-location OSM preview) → Set Location
-    var heroMap = slotEl.querySelector('#fav-hero-map');
-    if (heroMap) {
-      heroMap.addEventListener('click', function (e) {
-        e.stopPropagation();
-        if (typeof window !== 'undefined' && window.globalRightInspector &&
-            typeof window.globalRightInspector.openSubPanel === 'function') {
-          _openSetLocationSubpanel();
-        }
-      });
-      heroMap.addEventListener('keydown', function (e) {
-        if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault();
-        if (typeof window !== 'undefined' && window.globalRightInspector &&
-            typeof window.globalRightInspector.openSubPanel === 'function') {
-          _openSetLocationSubpanel();
-        }
-      });
-    }
-
     // ──────── helper: open the canonical set-location panel ────────
     // The hero home pill uses the canonical opener shared with
     // Discovery/Skytime/Lunar (globalOpenSetLocationSubpanel). The
@@ -2572,23 +2769,10 @@
     var tableContainer = slotEl.querySelector('#fav-table-container');
     _wireOverflowMenu(slotEl, gridContainer, tableContainer, props);
 
-    // ── Collapsible group headers (grid + table) ───────────────────
-    var groupHeaders = slotEl.querySelectorAll('.fav-v2-group-header, .fav-v2-table-group-row');
-    groupHeaders.forEach(function (header) {
-      header.addEventListener('click', function (ev) {
-        // Don't fire if a checkbox or other control was clicked inside
-        if (ev.target.closest('input, button:not(.fav-v2-group-toggle), select, label, .fav-v2-card-chk, .fav-v2-row-cb .fav-v2-card-chk')) return;
-        var groupName = header.getAttribute('data-group');
-        _toggleGroup(header, groupName);
-      });
-    });
-
-    // Apply persisted collapse state after DOM is ready
-    var collapsedCats = _readCollapsedCats();
-    groupHeaders.forEach(function (header) {
-      var groupName = header.getAttribute('data-group');
-      if (collapsedCats[groupName]) _collapseGroup(header);
-    });
+    // Wire all list-container handlers (group headers, cards, per-card
+    // buttons, checkboxes). Extracted so bulk-category changes can re-render
+    // only the lists and re-wire them without a full panel remount.
+    _wireListInteractions(slotEl, props);
 
     // ── Category chips ───────────────────────────────────────────────
     var catChips = slotEl.querySelectorAll('.fav-v2-cat-chip');
@@ -2596,94 +2780,15 @@
       chip.addEventListener('click', function () {
         catChips.forEach(function (c) { c.classList.remove('active'); });
         chip.classList.add('active');
+        _activeCatFilter = chip.getAttribute('data-cat') || 'all';
         _filterByCategory(slotEl);
       });
     });
-
-    // ── Card clicks → open detail (ignore clicks on checkboxes/buttons) ─
-    // Look up by data-id (NOT data-fav-idx) because idx is the SORTED position
-    // which doesn't match the unsorted _allPlaces/_loadFromLocal() array when
-    // sort or group-by is active.
-    slotEl.querySelectorAll('.fav-v2-card-item').forEach(function (card) {
-      card.addEventListener('click', function (e) {
-        if (e.target.closest('.fav-v2-card-chk') || e.target.closest('button')) return;
-        var id = card.getAttribute('data-id');
-        if (!id) return;
-        var places = _allPlaces || _loadFromLocal();
-        var p = null;
-        for (var k = 0; k < places.length; k++) {
-          if (places[k].id === id) { p = places[k]; break; }
-        }
-        if (p) _openDetailSubpanel(p);
-      });
-    });
-
-    // ── Map buttons ────────────────────────────────────────────────
-    slotEl.querySelectorAll('.fav-map-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var lat = parseFloat(btn.getAttribute('data-lat'));
-        var lon = parseFloat(btn.getAttribute('data-lon'));
-        var name = btn.getAttribute('data-name');          if (!isNaN(lat) && !isNaN(lon) && _openCanonicalMap({
-            lat: lat,
-            lon: lon,
-            name: name,
-            waypoints: [{ lat: lat, lon: lon, name: name, type: 'origin' }]
-          })) {
-            return;
-          } else if (typeof globalShowToast === 'function') {
-          globalShowToast('🌍 Opening ' + (name || 'location') + ' on map…', 'info');
-        }
-      });
-    });
-
-    // ── Wikipedia buttons ────────────────────────────────────────────
-    slotEl.querySelectorAll('.fav-wiki-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var url = btn.getAttribute('data-url');
-        if (url) window.open(url, '_blank', 'noopener');
-      });
-    });
-
-    // ── Share buttons ──────────────────────────────────────────────────
-    slotEl.querySelectorAll('.fav-share-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        _sharePlace({
-          name: btn.getAttribute('data-name'),
-          lat: btn.getAttribute('data-lat'),
-          lon: btn.getAttribute('data-lon'),
-          wiki: btn.getAttribute('data-wiki')
-        });
-      });
-    });
-
-    // ── Edit buttons ─────────────────────────────────────────────────
-    slotEl.querySelectorAll('.fav-edit-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var id = btn.getAttribute('data-id');
-        if (!id) return;
-        var places = _allPlaces || _loadFromLocal();
-        var place = null;
-        for (var k = 0; k < places.length; k++) {
-          if (places[k].id === id) { place = places[k]; break; }
-        }
-        _openEditPanel(slotEl, props, false, place || { id: id });
-      });
-    });
-
-    // ── Delete buttons (show confirmation) ───────────────────────────
-    slotEl.querySelectorAll('.fav-del-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var id = btn.getAttribute('data-id');
-        if (!id) return;
-        var name = btn.getAttribute('data-name') || 'favourite';
-        _confirmAndDeletePlace(id, name, slotEl, props);
-      });
-    });
+    // Re-apply a persisted category filter after a remount so the selection
+    // doesn't reset to "All" every time the panel reloads.
+    if (_activeCatFilter && _activeCatFilter !== 'All') {
+      _filterByCategory(slotEl);
+    }
 
     // ── Delete confirmation Yes/No ───────────────────────────────────
     // Apply i18n to all [data-i18n] elements in the panel
@@ -2713,21 +2818,6 @@
         _updateBulkBar(slotEl);
       });
     }
-
-    // ── Individual card checkboxes ──────────────────────────────────
-    slotEl.querySelectorAll('.fav-v2-card-chk').forEach(function (chk) {
-      chk.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var id = chk.getAttribute('data-chk-id');
-        if (!id) return;
-        var isOn = !_selectedIds[id];
-        if (isOn) { _selectedIds[id] = true; } else { delete _selectedIds[id]; }
-        chk.classList.toggle('checked', !!_selectedIds[id]);
-        var input = chk.querySelector('input');
-        if (input) input.checked = !!_selectedIds[id];
-        _updateBulkBar(slotEl);
-      });
-    });
 
     // ── Bulk delete ──────────────────────────────────────────────────
     var bulkDeleteBtn = slotEl.querySelector('#fav-bulk-delete');
@@ -2832,7 +2922,8 @@
             globalShowToast('📁 Category updated for ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + '.', 'success');
           }
           _deselectAll();
-          if (_slotEl) mount(_slotEl, _props);
+          // Re-render only the lists in place (no full-panel flash).
+          if (_slotEl) _rebuildLists(_slotEl, _props);
         }
         bulkCatSelect.value = '';
       });
@@ -2866,6 +2957,24 @@
   // Bulk bar update
   // ═════════════════════════════════════════════════════════════════════
 
+  // Localized string helper. S.t doesn't interpolate, so callers replace
+  // {placeholders} manually. Falls back to the English default.
+  function _t(key, fallback) {
+    var S = window._sharedPanel;
+    if (S && typeof S.t === 'function') return S.t(key, fallback);
+    return fallback;
+  }
+
+  // Announce a status message to assistive tech via the panel's aria-live
+  // region (a11y). No-op if the region isn't present.
+  function _announce(slotEl, msg) {
+    if (!slotEl || !msg) return;
+    try {
+      var live = slotEl.querySelector('#fav-live');
+      if (live) live.textContent = String(msg);
+    } catch (_) {}
+  }
+
   function _updateBulkBar(slotEl) {
     var count = _countSelected();
     var bulkBar = slotEl.querySelector('#fav-bulk-bar');
@@ -2877,6 +2986,7 @@
       if (count > 0) bulkBar.classList.add('show');
       else bulkBar.classList.remove('show');
     }
+    _announce(slotEl, count + (count === 1 ? ' location selected' : ' locations selected'));
 
     // Restrict the bulk category dropdown to the categories that actually
     // exist among the selected places (with icons), instead of the full
@@ -2963,6 +3073,8 @@
     _props = null;
     _cloudSynced = false;
     _allPlaces = null;
+    if (_overflowDocHandler) { document.removeEventListener('click', _overflowDocHandler); _overflowDocHandler = null; }
+    if (_detailDocHandler) { document.removeEventListener('click', _detailDocHandler); _detailDocHandler = null; }
     if (_locationUnsubscribe && typeof _locationUnsubscribe === 'function') {
       _locationUnsubscribe();
       _locationUnsubscribe = null;
@@ -2970,7 +3082,25 @@
   }
 
   function refresh(slotEl, props) {
-    mount(slotEl, props);
+    // Surface a brief loading state (a11y: aria-busy + a top progress bar in
+    // CSS) so a manual/auto refresh isn't silent. Paint the indicator for a
+    // frame before the (synchronous) re-render.
+    if (slotEl && slotEl.isConnected) {
+      slotEl.setAttribute('aria-busy', 'true');
+      slotEl.classList.add('fav-v2-refreshing');
+    }
+    var run = function () {
+      mount(slotEl, props);
+      if (slotEl) {
+        slotEl.removeAttribute('aria-busy');
+        slotEl.classList.remove('fav-v2-refreshing');
+      }
+    };
+    if (slotEl && slotEl.isConnected && typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(run);
+    } else {
+      run();
+    }
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -2993,5 +3123,10 @@
 
   if (typeof window !== 'undefined') {
     window.FavouritesPanel = FavouritesPanel;
+    // Thin bridge so the FavouritesFull widget (and other surfaces) can open a
+    // favourite's detail subpanel without reaching into panel internals.
+    window.openFavouriteDetail = function (place) {
+      try { _openDetailSubpanel(place); } catch (_) {}
+    };
   }
 })();

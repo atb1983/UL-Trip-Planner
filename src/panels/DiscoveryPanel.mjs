@@ -341,7 +341,7 @@
    *  Returns { places, added } — the merged feed (NOT yet persisted) and the
    *  count of genuinely new spots. */
   function _mergeLandmarks(landmarks) {
-    var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
+    var catMap = { nature: 'Trail', tourist: 'Other', historic: 'Viewpoint', landmark: 'Other' };
     var seen = {};
     var merged = _readPlaces();
     var existingMap = {};
@@ -408,8 +408,7 @@
           '<div class="disc-condensed-kicker">' + _discT('panel.discovery.nearbyExplorer', 'Nearby Explorer') + '</div>' +
           '<div class="disc-condensed-title">' + _discT('panel.discovery.condensedTitle', 'Destination Discovery') + '</div>' +
           '<div class="disc-condensed-sub">' + (hasHome ? _discT('panel.discovery.exploreAround', 'Explore around') + ' <button class="disc-condensed-home" id="disc-change-home-condensed" type="button">' + _esc(home.name || _discT('panel.discovery.homeBase', 'Home Base')) + ' <span aria-hidden="true">⌄</span></button>' : _discT('panel.discovery.condensedNoHome', 'Set a home base to unlock nearby discoveries')) + '</div>' +
-        '</div>' +
-        '<div class="disc-condensed-status" aria-label="' + _discT('panel.discovery.liveStatus', 'Discovery feed status') + '"><span aria-hidden="true">●</span> ' + _discT('panel.discovery.live', 'Live') + '</div>' +
+          '</div>' +
       '</div>' +
       '<div class="disc-condensed-stats" role="list" aria-label="' + _discT('panel.discovery.summary', 'Discovery summary') + '">' +
         '<div class="disc-condensed-stat" role="listitem"><span class="disc-condensed-stat-icon" aria-hidden="true">🧭</span><strong>' + total + '</strong><span>' + _discT('panel.discovery.discoveredLabel', 'Discovered') + '</span></div>' +
@@ -465,9 +464,11 @@
     var hasHome = home.lat != null && home.lon != null;
 
     return '<div class="disc-hero panel-hero-tinted panel-hero-tint--orange">' +
-      '<div class="disc-hero-ico" aria-hidden="true">🧭</div>' +
+      '<div class="disc-hero-ico" aria-hidden="true"><img class="sheet-title-icon-img" src="assets/svg/plugins/discovery.svg" alt="" aria-hidden="true" draggable="false"></div>' +
       '<div class="disc-hero-body">' +
         '<div class="disc-hero-title">' + S.t('panel.discovery.title', 'Discovery Feed') + '</div>' +
+        '<div class="disc-hero-sub">' + S.t('panel.discovery.subtitle', 'Find and save interesting places around your home base.') + '</div>' +
+        '<div class="disc-hero-sep" role="separator" aria-hidden="true"></div>' +
         '<div class="disc-hero-stats">' +
           '<span class="disc-hero-stat">🧭 <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
           '<span class="disc-hero-stat">⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
@@ -521,7 +522,7 @@
     var imgSrc = p.image || _catImage(p.category, idx);
     var bodyHtml = '<div class="panel-card-body">' +
       '<div class="panel-card-name">' + _esc(p.name) + '</div>' +
-      '<div class="panel-card-region">' + _esc(p.region || p.category || 'Saved Location') + '</div>' +
+      '<div class="panel-card-region">' + ico + ' ' + _esc(p.region || p.category || 'Saved Location') + '</div>' +
       (p.desc ? '<div class="panel-card-desc">' + _esc(p.desc) + '</div>' : '') +
     '</div>';
 
@@ -588,8 +589,10 @@
             '</div></div>' : '');
     var belowStatsActions =
       '<div class="disc-header-actions disc-header-actions--below-stats">' +
-        (hasHome ? '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By ' + _esc(home.name || 'Home') + '</button>' : '') +
-        (hasHome ? '<div class="disc-hero-pill" id="disc-hero-radius" role="button" tabindex="0" aria-label="' + _discT('panel.discovery.radius', 'Scan radius') + '"><span aria-hidden="true">📡</span><div class="disc-hero-pill-label">' + _discT('panel.discovery.radius', 'Scan radius') + '</div><b class="disc-hero-pill-val">' + _readDiscoveryRadius() + ' km</b></div>' : '') +
+        (hasHome ? '<div class="disc-search-split" role="group" aria-label="' + _discT('panel.discovery.searchGroup', 'Search and scan radius') + '">' +
+          '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By ' + _esc(home.name || 'Home') + '</button>' +
+          '<button class="disc-hero-pill disc-hero-radius-btn" id="disc-hero-radius-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _discT('panel.discovery.radiusToggle', 'Adjust scan radius') + '"><span class="disc-hero-radius-val">' + _readDiscoveryRadius() + ' km</span><span class="disc-hero-radius-caret" aria-hidden="true">▾</span></button>' +
+        '</div>' : '') +
         (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🌍 Map</button>' : '') +
       '</div>';
     var headerInnerHtml =
@@ -659,23 +662,33 @@
 
       // ── Grid view ───────────────────────────────────────
       '<div id="disc-grid-container" class="disc-grid">';
-    // Group by category
+    // "Nearby" sort reads as a flat distance-ordered list (not re-bucketed
+    // under alphabetical category groups). groups/groupOrder are computed
+    // once (empty when nearby) and reused by both the grid and table views.
     var groups = {};
     var groupOrder = [];
-    for (var gi = 0; gi < places.length; gi++) {
-      var cat = places[gi].category || 'Other';
-      if (!groups[cat]) { groups[cat] = []; groupOrder.push(cat); }
-      groups[cat].push(places[gi]);
+    if (sortOrder !== 'nearby') {
+      for (var gi = 0; gi < places.length; gi++) {
+        var cat = places[gi].category || 'Other';
+        if (!groups[cat]) { groups[cat] = []; groupOrder.push(cat); }
+        groups[cat].push(places[gi]);
+      }
+      groupOrder.sort();
     }
-    groupOrder.sort();
-    var flatIdx = 0;
-    for (var gk = 0; gk < groupOrder.length; gk++) {
-      var gName = groupOrder[gk];
-      var gItems = groups[gName];
-      var gEmoji = CAT_EMOJI[gName] || '🧭';
-      html += '<button type="button" class="disc-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="Toggle ' + _esc(gName) + ' category"><span class="disc-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="disc-group-count">' + gItems.length + '</span></button>';
-      for (var gii = 0; gii < gItems.length; gii++) {
-        html += _buildGridCard(gItems[gii], flatIdx++);
+    if (sortOrder === 'nearby') {
+      for (var fgi = 0; fgi < places.length; fgi++) {
+        html += _buildGridCard(places[fgi], fgi);
+      }
+    } else {
+      var flatIdx = 0;
+      for (var gk = 0; gk < groupOrder.length; gk++) {
+        var gName = groupOrder[gk];
+        var gItems = groups[gName];
+        var gEmoji = CAT_EMOJI[gName] || '🧭';
+        html += '<button type="button" class="disc-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="Toggle ' + _esc(gName) + ' category"><span class="disc-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="disc-group-count">' + gItems.length + '</span></button>';
+        for (var gii = 0; gii < gItems.length; gii++) {
+          html += _buildGridCard(gItems[gii], flatIdx++);
+        }
       }
     }
     html += '</div>' +
@@ -691,13 +704,19 @@
           '<th scope="col">Saved</th>' +
         '</tr></thead><tbody>';
     var tFlatIdx = 0;
-    for (var tgk = 0; tgk < groupOrder.length; tgk++) {
-      var tgName = groupOrder[tgk];
-      var tgItems = groups[tgName];
-      var tgEmoji = CAT_EMOJI[tgName] || '🧭';
-      html += '<tr class="disc-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="6"><button type="button" class="disc-group-toggle" aria-label="Toggle ' + _esc(tgName) + ' category" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
-      for (var tri = 0; tri < tgItems.length; tri++) {
-        html += _buildTableRowDirect(tgItems[tri], tFlatIdx++);
+    if (sortOrder === 'nearby') {
+      for (var tfi = 0; tfi < places.length; tfi++) {
+        html += _buildTableRowDirect(places[tfi], tFlatIdx++);
+      }
+    } else {
+      for (var tgk = 0; tgk < groupOrder.length; tgk++) {
+        var tgName = groupOrder[tgk];
+        var tgItems = groups[tgName];
+        var tgEmoji = CAT_EMOJI[tgName] || '🧭';
+        html += '<tr class="disc-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="6"><button type="button" class="disc-group-toggle" aria-label="Toggle ' + _esc(tgName) + ' category" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
+        for (var tri = 0; tri < tgItems.length; tri++) {
+          html += _buildTableRowDirect(tgItems[tri], tFlatIdx++);
+        }
       }
     }
     html += '</tbody></table></div>' +
@@ -860,13 +879,14 @@
         '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lat != null ? place.lat.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">Latitude</div></div>' +
         '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">Longitude</div></div>' +
       '</div>' +
-      // ── Small map preview (real OSM tile, clickable) ──
-      '<a href="https://www.openstreetmap.org/?mlat=' + (place.lat || 0) + '&mlon=' + (place.lon || 0) + '&zoom=13" target="_blank" rel="noopener" class="disc-detail-map-preview" title="Open on OpenStreetMap" style="background-image:url(\'' + _osmTileUrl(place.lat || 0, place.lon || 0, 14) + '\')">' +
+      // ── Small map preview (internal — mirrors set-location's sl-map-preview) ──
+      '<div class="disc-detail-map-preview" id="disc-detail-map-preview" role="button" tabindex="0" aria-label="Open on map: ' + _esc(place.name) + '" style="background-image:url(\'' + _osmTileUrl(place.lat || 0, place.lon || 0, 14) + '\')">' +
         '<div class="disc-detail-map-pin" aria-hidden="true">📍</div>' +
         '<div class="disc-detail-map-overlay">' +
+          '<div class="disc-detail-map-label">' + _esc(place.name) + '</div>' +
           '<span class="disc-detail-map-preview-coords">' + (place.lat != null ? place.lat.toFixed(4) : '—') + ', ' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</span>' +
         '</div>' +
-      '</a>' +      // ── Description (plain paragraph — the category lives on the image
+      '</div>' +      // ── Description (plain paragraph — the category lives on the image
       //    badge and in the stats row, so no duplicated thumbnail / meta) ──
       (place.desc || place.description ? '<div class="disc-detail-description">'
         + '<p>' + _esc(place.desc || place.description || '') + '</p>'
@@ -892,7 +912,7 @@
             '<div class="disc-menu-group-label">Location</div>' +
             '<button type="button" class="disc-menu-item disc-detail-fav-btn' + (place.saved ? ' disc-detail-fav-btn--saved' : '') + '" id="disc-detail-fav-btn" data-id="' + place.id + '" role="menuitem"><span>⭐</span> ' + (place.saved ? 'Saved to favourites' : 'Save as favourite') + '</button>' +
             '<button type="button" class="disc-menu-item disc-detail-share-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" data-wiki="' + (place.wikipedia ? _esc(place.wikipedia) : '') + '" role="menuitem"><span>🔗</span> Share location</button>' +
-            '<button type="button" class="disc-menu-item disc-detail-set-home-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🏠</span> Set as home</button>' +
+            '<button type="button" class="disc-menu-item disc-detail-edit-btn" data-id="' + (place.id || '') + '" role="menuitem"><span>✏️</span> Edit details</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1154,6 +1174,16 @@
         });
       }
 
+      // Map preview (internal) → same internal map route as the menu button
+      var mapPreview = container.querySelector('#disc-detail-map-preview');
+      if (mapPreview) {
+        var _openInternalMap = function () { if (mapBtn) mapBtn.click(); };
+        mapPreview.addEventListener('click', _openInternalMap);
+        mapPreview.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openInternalMap(); }
+        });
+      }
+
       // Share button → Web Share API or clipboard
       var shareBtn = container.querySelector('.disc-detail-share-btn');
       if (shareBtn) {
@@ -1169,55 +1199,14 @@
         });
       }
 
-      // Set as home button
-      var setHomeBtn = container.querySelector('.disc-detail-set-home-btn');
-      if (setHomeBtn) {
-        setHomeBtn.addEventListener('click', function (e) {
+      // Edit details button → opens the existing edit subpanel
+      var editBtn = container.querySelector('.disc-detail-edit-btn');
+      if (editBtn) {
+        editBtn.addEventListener('click', function (e) {
           e.stopPropagation();
           if (menu) menu.hidden = true;
-          var lat = parseFloat(setHomeBtn.getAttribute('data-lat'));
-          var lon = parseFloat(setHomeBtn.getAttribute('data-lon'));
-          var name = setHomeBtn.getAttribute('data-name') || 'Home';
-          if (isNaN(lat) || isNaN(lon)) {
-            if (typeof globalShowToast === 'function') globalShowToast('Cannot set home — invalid coordinates.', 'warning');
-            return;
-          }
-          if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
-            var currentHome = _readHomeLocation();
-            var hasCurrent = currentHome && currentHome.lat != null && currentHome.name;
-            window.globalShowConfirmDialogV2({
-              title: hasCurrent ? 'Change home location?' : 'Set home location?',
-              message: hasCurrent
-                ? 'Replace current home "' + _esc(currentHome.name) + '" with "' + _esc(name) + '"?'
-                : 'Set "' + _esc(name) + '" as your home base?',
-              confirmLabel: hasCurrent ? 'Change' : 'Set home',
-              cancelLabel: 'Cancel',
-              iconHtml: '🏠',
-              type: 'primary',
-              onConfirm: function () {
-                _setHomeLocation(name, lat, lon);
-              }
-            });
-          } else {
-            _setHomeLocation(name, lat, lon);
-          }
+          _openEditSubpanel(place, slotEl);
         });
-      }
-
-      function _setHomeLocation(name, lat, lon) {
-        try {
-          var fLat = parseFloat(lat);
-          var fLon = parseFloat(lon);
-          if (typeof window !== 'undefined' && window.globalLocationStore
-            && typeof window.globalLocationStore.setHomeLocation === 'function'
-            && !isNaN(fLat) && !isNaN(fLon)) {
-            window.globalLocationStore.setHomeLocation({ lat: fLat, lon: fLon }, name);
-          }
-          window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: lat, lon: lon }));
-          if (typeof globalShowToast === 'function') globalShowToast('🏠 Home location set to "' + name + '".', 'success');
-        } catch (_) {
-          if (typeof globalShowToast === 'function') globalShowToast('Could not save home location.', 'warning');
-        }
       }
     }, 100);
   }
@@ -1663,7 +1652,7 @@
     // Read radius from hero pill (respects user's scan radius choice)
     var radiusM = 50000;
     try {
-      var radiusPill = slotEl.querySelector('#disc-hero-radius .disc-hero-pill-val');
+      var radiusPill = slotEl.querySelector('#disc-hero-radius-btn .disc-hero-radius-val');
       var radiusText = radiusPill ? radiusPill.textContent.trim() : '50 km';
       var radiusMatch = (radiusText.match(/(\d+)/) || [])[1];
       radiusM = (parseInt(radiusMatch, 10) || 50) * 1000;
@@ -2024,7 +2013,7 @@
           return;
         }
         // Get radius from the hero pill (default 50 km)
-        var radiusPill = slotEl.querySelector('#disc-hero-radius .disc-hero-pill-val');
+        var radiusPill = slotEl.querySelector('#disc-hero-radius-btn .disc-hero-radius-val');
         var radiusText = radiusPill ? radiusPill.textContent.trim() : '50 km';
         var radiusMatch = (radiusText.match(/(\d+)/) || [])[1];
         var radiusM = (parseInt(radiusMatch, 10) || 50) * 1000;
@@ -2237,19 +2226,24 @@
     }
 
     // ── Radius pill (hero) → popover dropdown ──────────────────
-    var radiusPill = slotEl.querySelector('#disc-hero-radius');
+    var radiusPill = slotEl.querySelector('#disc-hero-radius-btn');
     if (radiusPill) {
       radiusPill.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        // Remove any existing popover
+        // Toggle: close if already open
         var existing = document.querySelector('.disc-radius-popover');
-        if (existing) { existing.remove(); return; }
+        if (existing) {
+          existing.remove();
+          radiusPill.setAttribute('aria-expanded', 'false');
+          return;
+        }
 
         // Build popover
         var popover = document.createElement('div');
         popover.className = 'disc-radius-popover';
         popover.setAttribute('role', 'listbox');
         popover.setAttribute('aria-label', 'Select scan radius');
+        radiusPill.setAttribute('aria-expanded', 'true');
         var popHtml = '';
         for (var ri = 0; ri < RADII.length; ri++) {
           var r = RADII[ri];
@@ -2271,8 +2265,8 @@
           (function (item) {
             item.addEventListener('click', function () {
               var val = item.getAttribute('data-val');
-              // Update pill text
-              var valEl = radiusPill.querySelector('.disc-hero-pill-val');
+              // Update radius control text
+              var valEl = radiusPill.querySelector('.disc-hero-radius-val');
               if (valEl) {
                 var opt = RADII.find(function (r) { return r.val === val; });
                 valEl.textContent = opt ? opt.label : val;
@@ -2290,15 +2284,20 @@
           })(items[ii]);
         }
 
-        // Close on outside click
+        // Close on outside click or Escape
         setTimeout(function () {
-          var closer = function (e) {
-            if (!popover.contains(e.target) && e.target !== radiusPill) {
-              popover.remove();
-              document.removeEventListener('click', closer);
-            }
+          var closePopover = function () {
+            popover.remove();
+            radiusPill.setAttribute('aria-expanded', 'false');
+            document.removeEventListener('click', closer);
+            document.removeEventListener('keydown', onKey);
           };
+          var closer = function (e) {
+            if (!popover.contains(e.target) && e.target !== radiusPill) closePopover();
+          };
+          var onKey = function (e) { if (e.key === 'Escape') closePopover(); };
           document.addEventListener('click', closer);
+          document.addEventListener('keydown', onKey);
         }, 0);
       });
     }

@@ -4,7 +4,26 @@
  */
 
   'use strict';
+
+  // Minimal output escaping (no DOM-parser available in this legacy module).
+  function _esc(s) {
+    if (s == null) return '';
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  function _escAttr(s) { return _esc(s); }
+
   var TEMPLATE =
+    '<style id="at-insp-favourites-style">' +
+      '.at-insp-favourites-tile{cursor:pointer;border-radius:10px;transition:background .12s ease,transform .12s ease}' +
+      '.at-insp-favourites-tile:hover{background:color-mix(in srgb,var(--accent,#ec4899) 12%,transparent)}' +
+      '.at-insp-favourites-tile:focus-visible{outline:2px solid var(--accent,#ec4899);outline-offset:2px}' +
+      '.at-insp-favourites-tile:active{transform:scale(.98)}' +
+    '</style>' +
     '<div class="at-insp-panel" data-panel-name="favourites" id="at-insp-favourites" role="region" aria-labelledby="at-insp-favourites-title">' +
       '<div class="at-insp-panel-head">' +
         '<span class="at-insp-panel-icon" aria-hidden="true">\u2B50</span>' +
@@ -34,6 +53,22 @@
     return [];
   }
 
+  function _activateTile(f) {
+    if (!f) return;
+    try {
+      if (typeof window !== 'undefined' && typeof window.openFavouriteDetail === 'function') {
+        window.openFavouriteDetail(f);
+        return;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && typeof window.openCanonicalMap === 'function' &&
+          (f.lat != null || f.lon != null)) {
+        window.openCanonicalMap({ lat: parseFloat(f.lat), lon: parseFloat(f.lon), name: f.name || f.title });
+      }
+    } catch (_) {}
+  }
+
   function mountFavouritesFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
@@ -54,12 +89,27 @@
         var f = favs[fi];
         var fn = f.name || f.title || f.locationName || 'Location ' + (fi + 1);
         var fr = f.region || f.country || '';
-        gh += '<div class="at-insp-favourites-tile"><span class="ft-icon">\u2B50</span><div class="ft-body"><span class="ft-name">' + fn + '</span>' + (fr ? '<span class="ft-region">' + fr + '</span>' : '') + '</div></div>';
+        var fid = f.id || '';
+        gh += '<div class="at-insp-favourites-tile" role="button" tabindex="0" data-idx="' + fi + '" data-id="' + _escAttr(fid) + '" aria-label="View ' + _escAttr(fn) + '">' +
+                '<span class="ft-icon">\u2B50</span>' +
+                '<div class="ft-body"><span class="ft-name">' + _esc(fn) + '</span>' + (fr ? '<span class="ft-region">' + _esc(fr) + '</span>' : '') + '</div>' +
+              '</div>';
       }
       if (favs.length > maxShow) {
-        gh += '<div class="at-insp-favourites-more">+' + (favs.length - maxShow) + ' more locations</div>';
+        gh += '<div class="at-insp-favourites-more" aria-hidden="true">+' + (favs.length - maxShow) + ' more locations</div>';
       }
       gridEl.innerHTML = gh;
+      var tiles = gridEl.querySelectorAll('.at-insp-favourites-tile');
+      tiles.forEach(function (tile) {
+        var idx = parseInt(tile.getAttribute('data-idx'), 10);
+        var place = favs[idx];
+        tile.addEventListener('click', function () { _activateTile(place); });
+        tile.addEventListener('keydown', function (e) {
+          if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+          e.preventDefault();
+          _activateTile(place);
+        });
+      });
     }
   }
 

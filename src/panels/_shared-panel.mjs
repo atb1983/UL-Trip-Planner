@@ -174,6 +174,7 @@
   // @param {object} opts
   //   opts.icon        — emoji for the hero icon
   //   opts.title       — hero title text
+  //   opts.subtitle    — optional supporting text beneath the title
   //   opts.stats       — [{ label, value, icon?, accent?, warning? }]
   //   opts.sidePill    — { label, value, id? } optional side info pill
   //   opts.sidePill2   — { label, value, id? } optional second side pill
@@ -190,6 +191,10 @@
       '<div class="' + cp + 'hero-ico" aria-hidden="true">' + (opts.icon || '📋') + '</div>' +
       '<div class="' + cp + 'hero-body">' +
         '<div class="' + cp + 'hero-title">' + (opts.title || '') + '</div>';
+
+    if (opts.subtitle) {
+      html += '<div class="' + cp + 'hero-subtitle">' + opts.subtitle + '</div>';
+    }
 
     if (opts.stats && opts.stats.length) {
       html += '<div class="' + cp + 'hero-stats">';
@@ -440,7 +445,8 @@
 
     // Category badge (left)
     if (opts.category) {
-      imgHtml += '<div class="panel-card-badge panel-card-badge--cat">' + _esc(opts.category) + '</div>';
+      var _catIco = opts.fallbackEmoji ? opts.fallbackEmoji + ' ' : '';
+      imgHtml += '<div class="panel-card-badge panel-card-badge--cat">' + _catIco + _esc(opts.category) + '</div>';
     }
 
     // Distance badge (right)

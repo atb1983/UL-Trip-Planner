@@ -569,6 +569,9 @@
   color: var(--accent, #06b6d4); font-size: 12px; font-weight: 800;
   cursor: pointer; transition: all .2s; font-family: inherit;
   height: 38px; box-sizing: border-box;
+   /* Neutralize the legacy unscoped `button { margin-top: 25px }` leak from
+      _forms.css, which otherwise pushes this CTA 25px low inside the footer. */
+   margin: 0 !important;
   display: inline-flex; align-items: center; justify-content: center;
   /* width: 100% after the legacy override so the full-width CTA still
      spans the panel. The `width: auto` below is overridden by this
