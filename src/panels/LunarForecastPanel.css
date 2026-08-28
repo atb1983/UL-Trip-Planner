@@ -207,9 +207,6 @@
    (.rail-sheet-wrapper.fullscreen .sheet-condensed { display:none }) can
    hide this pane when the panel is expanded. NEVER set display inline. */
 .lunar-sheet-condensed{padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
-.lunar-condensed-hero{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--radius-lg,16px);margin-bottom:0}
-.lunar-condensed-hero-icon{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:color-mix(in srgb,var(--panel-hero-tint,#818cf8) 25%,transparent);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#818cf8) 40%,transparent);font-size:22px}
-.lunar-condensed-hero-body{min-width:0;flex:1}
 
 /* ═════════════════════════════════════════════════════════════════════
    Full view root

@@ -318,11 +318,11 @@
       +   '<span class="stats-search-icon" aria-hidden="true">\u{1F50D}</span>'
       +   '<input class="stats-search-input" type="text" id="achievements-search" placeholder="' + _t('panel.stats.searchAch', 'Search achievements\u2026') + '" aria-label="' + _t('panel.stats.searchAch', 'Search achievements') + '">'
       + '</div>'
-      + '<button type="button" class="stats-view-chip" id="achievements-filter-unlocked-btn" style="cursor:pointer;" title="Show unlocked only">🏆 Unlocked Only</button>'
-      + '<div class="stats-view-toggle">'
-      +   '<button type="button" class="stats-view-chip' + (viewMode === 'cards' ? ' active' : '') + '" id="achievements-view-cards-btn" data-view="cards" title="Cards View">◫ Cards</button>'
-      +   '<button type="button" class="stats-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" id="achievements-view-grid-btn" data-view="grid" title="Grid View">▦ Grid</button>'
-      +   '<button type="button" class="stats-view-chip' + (viewMode === 'list' ? ' active' : '') + '" id="achievements-view-list-btn" data-view="list" title="List View">☰ List</button>'
+      + '<button type="button" class="stats-view-chip" id="achievements-filter-unlocked-btn" title="' + _t('panel.stats.unlockedOnlyTitle', 'Show unlocked badges only') + '" aria-pressed="false">🏆 ' + _t('panel.stats.unlockedOnly', 'Unlocked Only') + '</button>'
+      + '<div class="stats-view-toggle" role="group" aria-label="' + _t('panel.stats.badgeViewToggle', 'Badge view') + '">'
+      +   '<button type="button" class="stats-view-chip' + (viewMode === 'cards' ? ' active' : '') + '" id="achievements-view-cards-btn" data-view="cards" title="' + _t('panel.stats.cardsViewTitle', '3D Flow view') + '" aria-pressed="' + (viewMode === 'cards' ? 'true' : 'false') + '">' + _t('panel.stats.cardsView', '🎴 3D Flow') + '</button>'
+      +   '<button type="button" class="stats-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" id="achievements-view-grid-btn" data-view="grid" title="' + _t('panel.stats.gridViewTitle', 'Grid view') + '" aria-pressed="' + (viewMode === 'grid' ? 'true' : 'false') + '">' + _t('panel.stats.gridView', '▦ Grid') + '</button>'
+      +   '<button type="button" class="stats-view-chip' + (viewMode === 'list' ? ' active' : '') + '" id="achievements-view-list-btn" data-view="list" title="' + _t('panel.stats.listViewTitle', 'List view') + '" aria-pressed="' + (viewMode === 'list' ? 'true' : 'false') + '">' + _t('panel.stats.listView', '☰ List') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -337,14 +337,14 @@
 
     // ── 3D FLOW CARDS VIEW ──
     html += '<div id="achievements-cards-view" style="' + (viewMode === 'cards' ? '' : 'display:none;') + '">';
-    html += '<div class="ach-flow-track" style="display:flex;gap:14px;overflow-x:auto;padding:12px 4px;">';
+    html += '<div class="ach-flow-track">';
     for (var fci = 0; fci < badges.length; fci++) {
       var fbd = badges[fci];
       var fcardCls = fbd.earned ? 'ach-flow-card earned' : 'ach-flow-card locked';
-      html += '<div class="' + fcardCls + '" data-badge-idx="' + fci + '" data-cat="' + (fbd.cat || 'milestone') + '" data-badge-name="' + _esc(fbd.name || fbd.id) + '" data-badge-desc="' + _esc(fbd.desc || '') + '" role="button" tabindex="0" style="flex:0 0 160px;cursor:pointer;padding:14px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);text-align:center;">'
-        + '<div style="font-size:32px;margin-bottom:8px;">' + (fbd.earned ? fbd.emoji : '🔒') + '</div>'
-        + '<div style="font-weight:750;font-size:12px;margin-bottom:4px;">' + _esc(fbd.name || fbd.id) + '</div>'
-        + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(fbd.desc || '') + '</div>'
+      html += '<div class="' + fcardCls + '" data-badge-idx="' + fci + '" data-cat="' + (fbd.cat || 'milestone') + '" data-badge-name="' + _esc(fbd.name || fbd.id) + '" data-badge-desc="' + _esc(fbd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc((fbd.earned ? '✔ ' : '🔒 ') + (fbd.name || fbd.id)) + '">'
+        + '<div class="ach-flow-emoji" aria-hidden="true">' + (fbd.earned ? fbd.emoji : '🔒') + '</div>'
+        + '<div class="ach-flow-name">' + _esc(fbd.name || fbd.id) + '</div>'
+        + '<div class="ach-flow-desc">' + _esc(fbd.desc || '') + '</div>'
         + '</div>';
     }
     html += '</div></div>';
@@ -387,7 +387,7 @@
       var lbd = badges[li];
       var lstatusCls = lbd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
       var lstatusText = lbd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
-      html += '<tr class="stats-badge-list-row trip-item-clickable" data-badge-idx="' + li + '" data-cat="' + (lbd.cat || 'milestone') + '" data-badge-name="' + _esc(lbd.name || lbd.id) + '" data-badge-desc="' + _esc(lbd.desc || '') + '">'
+      html += '<tr class="stats-badge-list-row trip-item-clickable" data-badge-idx="' + li + '" data-cat="' + (lbd.cat || 'milestone') + '" data-badge-name="' + _esc(lbd.name || lbd.id) + '" data-badge-desc="' + _esc(lbd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(lbd.name || lbd.id) + '">'
         + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + (lbd.earned ? lbd.emoji : '\u{1F512}') + '</div><div class="stats-trip-name">' + _esc(lbd.name || lbd.id) + '</div></div></td>'
         + '<td><span class="stats-badge-cat-tag" style="position:static;">' + _esc((lbd.cat || 'milestone').toUpperCase()) + '</span></td>'
         + '<td><div class="stats-badge-desc" style="-webkit-line-clamp:1;">' + _esc(lbd.desc || '') + '</div></td>'
@@ -414,15 +414,6 @@
         el.addEventListener(type, fn);
         _listeners.push({ el: el, type: type, fn: fn });
       });
-    }
-
-    function _cleanup() {
-      _listeners.forEach(function (entry) {
-        if (entry && entry.el && typeof entry.el.removeEventListener === 'function') {
-          entry.el.removeEventListener(entry.type, entry.fn);
-        }
-      });
-      _listeners = [];
     }
 
     // Open full btn
@@ -459,9 +450,9 @@
       if (cardsWrap) cardsWrap.style.display = v === 'cards' ? '' : 'none';
       if (gridWrap) gridWrap.style.display = v === 'grid' ? '' : 'none';
       if (listWrap) listWrap.style.display = v === 'list' ? '' : 'none';
-      if (cardsBtn) cardsBtn.classList.toggle('active', v === 'cards');
-      if (gridBtn) gridBtn.classList.toggle('active', v === 'grid');
-      if (listBtn) listBtn.classList.toggle('active', v === 'list');
+      if (cardsBtn) { cardsBtn.classList.toggle('active', v === 'cards'); cardsBtn.setAttribute('aria-pressed', String(v === 'cards')); }
+      if (gridBtn) { gridBtn.classList.toggle('active', v === 'grid'); gridBtn.setAttribute('aria-pressed', String(v === 'grid')); }
+      if (listBtn) { listBtn.classList.toggle('active', v === 'list'); listBtn.setAttribute('aria-pressed', String(v === 'list')); }
       try { window.localStorage.setItem('td_achievements_view', v); } catch (_) {}
     }
 
@@ -510,6 +501,7 @@
         unlockedOnly = !unlockedOnly;
         if (unlockedOnly) unlockFilterBtn.classList.add('active');
         else unlockFilterBtn.classList.remove('active');
+        unlockFilterBtn.setAttribute('aria-pressed', String(unlockedOnly));
         filterBadges();
       });
     }
@@ -583,6 +575,13 @@
       _on(row, 'click', function () {
         var idx = parseInt(row.getAttribute('data-badge-idx'), 10);
         onBadgeClick(idx);
+      });
+      _on(row, 'keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          var idx = parseInt(row.getAttribute('data-badge-idx'), 10);
+          onBadgeClick(idx);
+        }
       });
     });
 

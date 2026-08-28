@@ -162,7 +162,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + overflowBtn
       + '</div>'
       + '<div class="lunar-hero-stats">'
-      + '<span class="lunar-hero-stat">🌕 <b>' + L.lunarDateLabel(nextFull) + '</b></span>'
       + '<span class="lunar-hero-stat">💡 <b>' + illum + '%</b></span>'
       + '<span class="lunar-hero-stat">🌑 <b>' + darkSkyCount + '</b> dark-sky</span>'
       + '</div>'
@@ -221,13 +220,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   // (.rail-sheet-wrapper.fullscreen .sheet-condensed { display:none })
   // and show BOTH panes when the panel is expanded.
   var html = '<div class="sheet-condensed lunar-sheet-condensed">';
-  html += '<div class="lunar-condensed-hero panel-hero-tinted panel-hero-tint--indigo">'
-    + '<div class="lunar-condensed-hero-icon" aria-hidden="true">🌙</div>'
-    + '<div class="lunar-condensed-hero-body">'
-    + '<div class="panel-condensed-title">Lunar Forecast</div>'
-    + '<div class="panel-condensed-sub">' + lunarDays + '-day moon phases, illumination & dark-sky windows</div>'
-    + '</div>'
-    + '</div>';
 
   html += heroPhaseCard();
 
@@ -277,11 +269,13 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '<button class="lunar-page-btn lunar-page-btn--right" id="lunar-page-next" type="button">Next <span aria-hidden="true">▶</span></button>'
     + '</div>';
 
-  // Stat pills row
+  // Stat pills row — a focus/anchor trio. Current phase leads; the new/full
+  // pills are filter shortcuts (their dates live in the hero meta line and
+  // the trailing dark-sky cards, so no date is repeated here).
   html += '<div class="lunar-stat-grid">'
-    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="new" tabindex="0" role="button" aria-label="Show new moon nights"><div class="lunar-stat-icon">🌑</div><div><div class="lunar-stat-label">Next New Moon</div><div class="lunar-stat-value">' + L.lunarDateLabel(newMoons[0]) + '</div></div></div>'
-    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="full" tabindex="0" role="button" aria-label="Show full moon nights"><div class="lunar-stat-icon">🌕</div><div><div class="lunar-stat-label">Next Full Moon</div><div class="lunar-stat-value">' + L.lunarDateLabel(nextFull) + '</div></div></div>'
-    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="all" tabindex="0" role="button" aria-label="Show all phases"><div class="lunar-stat-icon">✨</div><div><div class="lunar-stat-label">Current Phase</div><div class="lunar-stat-value" style="font-size:14px">' + phase + '</div></div></div>'
+    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="all" tabindex="0" role="button" aria-label="Show all phases / current period"><div class="lunar-stat-icon">✨</div><div><div class="lunar-stat-label">Current Phase</div><div class="lunar-stat-value">' + phase + '</div></div></div>'
+    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="new" tabindex="0" role="button" aria-label="Show new moon nights"><div class="lunar-stat-icon">🌑</div><div><div class="lunar-stat-label">Next New Moon</div></div></div>'
+    + '<div class="lunar-stat-pill lunar-stat-pill-clickable" data-phase="full" tabindex="0" role="button" aria-label="Show full moon nights"><div class="lunar-stat-icon">🌕</div><div><div class="lunar-stat-label">Next Full Moon</div></div></div>'
     + '</div>';
 
   // Filter chips — all 8 phase groups

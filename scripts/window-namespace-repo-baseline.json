@@ -961,6 +961,9 @@
       "_openSkyGoogleCalendar",
       "_planSkyTrip"
     ],
+    "src/panels/SkytimePanelRender.mjs": [
+      "__SkytimeRender"
+    ],
     "src/panels/StatsPanel.mjs": [
       "StatsPanel"
     ],

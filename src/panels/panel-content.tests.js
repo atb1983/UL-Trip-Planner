@@ -514,10 +514,11 @@ async function runTests() {
       { file: 'GearClosetPanel.mjs',       global: 'GearClosetPanel',       ctaId: null },
       { file: 'DiscoveryPanel.mjs',        global: 'DiscoveryPanel',        ctaId: null },
       // SkytimePanel reads sky data from the canonical SkyDataService
-      // (single source of truth shared with the Skyline widget) — preload it
-      // so the panel delegates instead of hitting its defensive fallback.
+      // (single source of truth shared with the Skyline widget) and delegates
+      // chart/render helpers to the extracted render module (C1). Preload
+      // both so the panel delegates instead of hitting its defensive fallback.
       { file: 'SkytimePanel.mjs',          global: 'SkytimePanel',          ctaId: null,
-        preload: ['../services/SkyDataService.mjs'] },
+        preload: ['../services/SkyDataService.mjs', 'SkytimePanelRender.mjs'] },
       { file: 'ProfilePanel.mjs',          global: 'ProfilePanel',          ctaId: 'profile-panel-open-full' },
       // SetLocationPanel is a THIN ADAPTER over the canonical
       // SetLocationPicker component — preload the component into the
@@ -980,7 +981,7 @@ async function runTests() {
   // filter chips + table columns, event-card double-icon, and detail
   // action buttons consistent with the lunar full panel → details.
   await tester.group('SkytimePanel: cards summary, SHOW filter, event cards + detail buttons', (t) => {
-    const win = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs']);
+    const win = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs', 'SkytimePanelRender.mjs']);
     const panelObj = win.SkytimePanel;
     const html = panelObj.getContent({});
     t.assert(typeof html === 'string' && html.length > 0,
@@ -1030,7 +1031,7 @@ async function runTests() {
     // Behavioral SHOW-filter test: mount the panel, click the Moon chip,
     // and assert sun elements are hidden while moon elements stay visible.
     // This proves _applyDisplayFilter actually toggles .sky-type-hidden.
-    const winMounted = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs']);
+    const winMounted = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs', 'SkytimePanelRender.mjs']);
     const slot = createMockElement('div');
     let mountErr = null;
     try { winMounted.SkytimePanel.mount(slot, {}); } catch (e) { mountErr = e; }
@@ -1093,7 +1094,7 @@ async function runTests() {
   // moon illumination, the phase-bar NOW marker (today only), the richer
   // daylight line, and the full-width home chip with tidy coordinates.
   await tester.group('SkytimePanel: condensed digest polish', (t) => {
-    const win = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs']);
+    const win = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs', 'SkytimePanelRender.mjs']);
     const html = win.SkytimePanel.getContent({});
     // Single source of truth (SkyDataService): the condensed sunrise/sunset
     // stats show real values even with no home location / no API payload.
