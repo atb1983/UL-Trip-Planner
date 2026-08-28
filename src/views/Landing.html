@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0f19">
   <title>Trip Dialed - Plan Trips, Dial In Your Pack</title>
   <meta name="description" content="Free trip planner for backpackers. Weather windows, gear optimizer, celestial + lunar tracking, crew logistics, and trail-ready mission control.">
   <!-- OpenGraph + Twitter Card meta for social-share previews (marketing-page standard, see ARCHITECTURE.md §17.1 row 19). -->
@@ -29,6 +31,7 @@
     rel="stylesheet">
   <style>
     :root {
+      color-scheme: dark;
       --bg: #0b0f19;
       --card-bg: rgba(17, 25, 40, 0.65);
       --border: rgba(255, 255, 255, 0.08);
@@ -60,6 +63,9 @@
       scroll-behavior: smooth;
     }
     body {
+      /* Literal fallback first — a solid dark canvas even before the
+         custom property resolves (the var() below is the same value). */
+      background-color: #0b0f19;
       background-color: var(--bg);
       color: var(--text);
       font-family: var(--font-body);
