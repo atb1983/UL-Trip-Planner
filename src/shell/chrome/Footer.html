@@ -498,4 +498,123 @@
   @media (prefers-reduced-motion: reduce) {
     .footer-net-config { transition: none !important; }
   }
+
+  /* ── Offline-mode banner (offline-app proposal §3.1) ────────────────
+     Injected by src/shell/chrome/OfflineGate.mjs into document.body.
+     Pinned above the footer strip, next to the footer status dot, using
+     the shared design tokens. Never blocks the app — it is a dismissible
+     notice for read-only offline mode. */
+  #offline-mode-banner {
+    position: fixed !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    bottom: 48px !important;
+    z-index: 5000 !important;
+    max-width: min(640px, calc(100vw - 24px)) !important;
+    border: 1px solid color-mix(in srgb, var(--palette-warning, #f59e0b) 45%, transparent) !important;
+    border-radius: 10px !important;
+    background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent) !important;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45) !important;
+    backdrop-filter: blur(8px) !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  }
+
+  #offline-mode-banner[hidden] {
+    display: none !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-inner {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 10px 12px !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-icon {
+    font-size: 16px !important;
+    flex-shrink: 0 !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-copy {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-title {
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.4px !important;
+    color: var(--palette-warning, #f59e0b) !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-msg {
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.7)) !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-actions button {
+    margin: 0 !important;
+    width: auto !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    border-radius: 8px !important;
+    font: inherit !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    cursor: pointer !important;
+    transition: background 0.18s ease, border-color 0.18s ease !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-retry {
+    padding: 0 12px !important;
+    border: 1px solid color-mix(in srgb, var(--palette-warning, #f59e0b) 50%, transparent) !important;
+    background: color-mix(in srgb, var(--palette-warning, #f59e0b) 14%, transparent) !important;
+    color: var(--palette-warning, #f59e0b) !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-retry:hover,
+  #offline-mode-banner .offline-mode-banner-retry:focus-visible {
+    background: color-mix(in srgb, var(--palette-warning, #f59e0b) 24%, transparent) !important;
+    outline: none !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-retry:focus-visible {
+    outline: 2px solid var(--palette-warning, #f59e0b) !important;
+    outline-offset: 2px !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-dismiss {
+    border: 1px solid transparent !important;
+    background: none !important;
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.6)) !important;
+  }
+
+  #offline-mode-banner .offline-mode-banner-dismiss:hover,
+  #offline-mode-banner .offline-mode-banner-dismiss:focus-visible {
+    background: rgba(248, 250, 252, 0.08) !important;
+    outline: 2px solid rgba(248, 250, 252, 0.4) !important;
+    outline-offset: 2px !important;
+  }
+
+  /* Mobile: clear the taller bottom tab bar. */
+  @media (max-width: 640px) {
+    #offline-mode-banner { bottom: 76px !important; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #offline-mode-banner .offline-mode-banner-actions button {
+      transition: none !important;
+    }
+  }
 </style>
