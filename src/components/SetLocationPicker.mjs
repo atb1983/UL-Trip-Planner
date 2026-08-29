@@ -29,6 +29,7 @@
  * Exposed globals (module include — sanctioned ESM include path):
  *   globalGetSetLocationPickerHtml(opts)      → html string (prefix ids)
  *       opts: prefix, title, sub, icon, hasLocation, home, mapEnabled,
+ *       statusHint — optional source/precision/offline status copy,
  *       applyLabel, hint, extraHtml, revealExtra,
  *       startInEdit + GENERIC CHROME: rootClass, headerClass, footerClass,
  *       headerHtml (full header markup override), footerHtml (full footer
@@ -350,6 +351,7 @@
     var hasLocation = !!opts.hasLocation;
     var home = opts.home || { name: '', lat: null, lon: null, elevation: null };
     var title = opts.title || _t('setlocation.title', 'Set Location');
+    var statusHint = opts.statusHint || '';
     var sub = opts.sub || _t('setlocation.sub', 'Home base configuration');
     var icon = opts.icon || '📍';
     var applyLabel = opts.applyLabel || _t(hasLocation ? 'setlocation.update' : 'setlocation.save', hasLocation ? 'Update Location' : 'Save Location');
@@ -405,6 +407,7 @@
         + '<button class="sl-status-clear" id="' + id('clear-loc') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '" title="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '">✕</button>'
         + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="' + _esc(_t('setlocation.editAria', 'Edit location')) + '" title="' + _esc(_t('setlocation.editAria', 'Edit location')) + '">✏️</button>'
         + '</div>'
+        + (statusHint ? '<div class="sl-status-hint" role="status">' + _esc(statusHint) + '</div>' : '')
         + '</div>';
     }
 

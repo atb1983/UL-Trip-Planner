@@ -1,10 +1,24 @@
 # Trip Dialed — Feature Handbook and Gap Audit
 
-**Status:** source-based product documentation  
+**Status:** source-based product documentation; implementation update current through the latest reliability, offline, mobile, consistency, and weather-status PRs
 **Scope:** shipped behavior, cross-surface contracts, offline/mobile readiness, and suggested follow-up work  
 **Source of truth:** `fixtures/plugin-surfaces.json5`, `src/`, `js/`, `docs/`, and the registered shell panels/widgets
 
 > This document describes what the repository currently implements. Items under **Gaps and suggestions** are recommendations, not promises that the behavior already exists.
+
+## Implementation update — reliability and consistency PRs
+
+The following handbook recommendations have now been implemented:
+
+- **Map lifecycle feedback:** `mapLeaflet.bootInlineMap()` reports waiting, loading, ready, and error states, retries transient missing-container conditions, and keeps caller-provided map containers authoritative.
+- **Map transition safety:** `MapPanel` and `SavedRoutesPanel` pass their mounted containers explicitly, reset boot guards across panel transitions, rescue the shared modal before rerender/unmount, and invalidate map size as containers resize.
+- **Map mobile layout:** the full MapPanel becomes a stacked map-plus-bottom-sheet layout below 560px; key map controls use 44px minimum touch height and header controls wrap safely.
+- **Shared connection status:** MapPanel consumes `ConnectionMonitor` for offline and degraded-connection messaging without blocking map use.
+- **Shared sync visibility:** the shell footer network popover displays pending offline mutations and updates live through `OfflineQueueService.onChange()`.
+- **Plugin offline capability labels:** Preferences extension cards now expose `Offline ready`, `Cached read-only`, or `Needs connection` labels based on the owned surface and current local-first support.
+- **Offline map preparation feedback:** Saved Routes map downloads now show an active progress affordance, report estimated coverage percentage, identify bounded/partial completion, and recover visibly to Retry on unavailable, empty, or failed cache warming.
+
+These changes were validated with focused map, Saved Routes, MapPanel, shell, Preferences, weather, lint, UI-kit, plugin-mapping, and production-build checks. Visual device testing remains necessary for mobile breakpoints because no browser automation environment is available in this checkout.
 
 ---
 
@@ -60,7 +74,7 @@ The dashboard also provides navigation into Trip Designer, Active Trip, Preferen
 
 - Add a first-run “recommended layout” that explains why each widget is present.
 - Give every widget a consistent loading, empty, offline, and error state.
-- Add a dashboard-wide “offline readiness” summary showing what is cached and what is stale.
+- Add a dashboard-wide “offline readiness” summary showing what is cached and what is stale. The shared footer now provides pending-sync visibility; a richer per-feature readiness view remains open.
 - Verify that widget actions preserve focus and return users to the originating widget after closing a panel.
 
 ### 2.2 Preferences
@@ -212,25 +226,25 @@ Dashboard/designing Crew sidebar entries and Crew inspector panel for people, pe
 
 Preferences/Extensions configuration for enabled activities and the custom activity definition shared with Trip Designer. The Activities panel also links to the shared custom activity pack panel.
 
-**Suggestions:** preview how an activity changes gear, hydration, energy, and route recommendations before saving; validate custom names and intensity consistently in both locales.
+**Suggestions:** preview how an activity changes gear, hydration, energy, and route recommendations before saving; validate custom names and intensity consistently in both locales. Activities now provides an impact preview explaining hydration, energy, and gear effects; route-specific preview and stricter localized validation remain open.
 
 #### Stats — pro
 
 Dashboard Stats widget, Active Trip Trends widget, and Stats inspector panel.
 
-**Suggestions:** provide an offline-first local summary and explain when totals are pending server synchronization.
+**Suggestions:** provide an offline-first local summary and explain when totals are pending server synchronization. Stats now labels its local summary and pending-sync limitation; server freshness and per-total provenance remain open.
 
 #### Achievements — pro
 
 Dashboard Achievements widget and Achievements inspector panel.
 
-**Suggestions:** make achievement progress available offline and queue completion events safely for later sync.
+**Suggestions:** make achievement progress available offline and queue completion events safely for later sync. Achievements now labels device-available progress; queued completion-event handling remains open.
 
 #### Sponsor Slideshow — basic
 
 Dashboard Sponsor widget displaying sponsored gear recommendations.
 
-**Suggestions:** disclose sponsorship consistently, respect reduced motion, and provide a data-saver/offline placeholder rather than repeatedly fetching media.
+**Suggestions:** disclose sponsorship consistently, respect reduced motion, and provide a data-saver/offline placeholder rather than repeatedly fetching media. Sponsor cards now disclose sponsored recommendations and that media may be unavailable offline; data-saver-specific media suppression remains open.
 
 ### Weather and environment
 
@@ -238,7 +252,7 @@ Dashboard Sponsor widget displaying sponsored gear recommendations.
 
 Deployed Weather Detail and Hydration sidebar tabs; Dashboard Weather Window and Hydration widgets; Active Trip Alpine Conditions, Timeline, and Water Radar widgets; Weather and Hydration panels. Includes severe-weather, temperature, precipitation, hydration, freeze, lightning, and electrolyte notifications according to tier/settings.
 
-**Suggestions:** show forecast age/source on every weather surface; cache the trip window; degrade to a clearly labeled last-known/demo state when offline; avoid blocking planning when weather is unavailable.
+**Suggestions:** show forecast age/source on every weather surface; cache the trip window; degrade to a clearly labeled last-known/demo state when offline; avoid blocking planning when weather is unavailable. Both normal WeatherFullWidget and TodayWeatherFullWidget now expose shared availability/freshness status; full source attribution and trip-window caching remain open.
 
 #### Pitch Guide — pro
 
@@ -258,7 +272,7 @@ Dashboard Celestial Outlook sidebar and Near Events widget; Active Trip Celestia
 
 Dashboard Lunar Forecast sidebar/widget and Lunar inspector panel with moon-phase and night-hike information.
 
-**Suggestions:** preserve the next relevant phase offline and label timezone/location assumptions.
+**Suggestions:** preserve the next relevant phase offline and label timezone/location assumptions. Lunar Forecast now discloses that phase data is calculated locally and times use the device timezone; location-specific accuracy remains open.
 
 #### Sky Map — pro
 
@@ -272,19 +286,19 @@ Dashboard Skytime sidebar and Skyline widget; Skytime inspector panel with night
 
 Location status/badge and Set Location inspector. Helps resolve a starting location and timezone.
 
-**Suggestions:** show the source and precision of the location; keep manual coordinate entry fully usable when the API or network is unavailable.
+**Suggestions:** show the source and precision of the location; keep manual coordinate entry fully usable when the API or network is unavailable. Set Location now shows source/precision guidance and explicitly preserves manual coordinate entry offline; provider-specific precision remains open.
 
 #### Favourite Locations — pro
 
 Dashboard/designing Favourites sidebar and Favourites inspector for saved places.
 
-**Suggestions:** make saved locations available offline with explicit local/server sync state; validate coordinates and names at import boundaries.
+**Suggestions:** make saved locations available offline with explicit local/server sync state; validate coordinates and names at import boundaries. Favourites now labels local availability and pending sync changes; import-boundary validation and conflict handling remain open.
 
 #### Discovery — pro
 
 Dashboard Discovery sidebar and Inspiration widget; Discovery inspector and Inspiration configuration panel. Supports nearby places, landmarks, curated inspiration, and destination suggestions.
 
-**Suggestions:** cache the user’s last results, show provider/source attribution, and offer a “use cached suggestions” path offline.
+**Suggestions:** cache the user’s last results, show provider/source attribution, and offer a “use cached suggestions” path offline. Discovery now labels cached suggestions versus offline unavailability; provider attribution and an explicit cached-results action remain open.
 
 #### In-App Map — pro
 
@@ -312,7 +326,7 @@ Network status/data badges and Network configuration panel. Supports unrestricte
 
 Notification settings and notification feed panels, plus notification/status badge surfaces. Owns trip-day reminders, event reminders, achievement alerts, and related notification configuration.
 
-**Suggestions:** group alerts by safety, planning, engagement, and marketing; provide a global quiet-hours setting and offline queued-delivery explanation.
+**Suggestions:** group alerts by safety, planning, engagement, and marketing; provide a global quiet-hours setting and offline queued-delivery explanation. Notifications now explains that scheduled safety/planning alerts remain available offline; category grouping and quiet hours remain open.
 
 ### History and journal
 
@@ -342,14 +356,18 @@ Active Trip Trip Journal widget for day-by-day notes, moods, and highlights.
 - GPX/PDF generation can operate locally once route data is present.
 - Active Trip and planning surfaces have multiple local persistence paths.
 
+### Completion status
+
+The documented reliability batch is substantially implemented, but the handbook is **not fully closed out**. Preferences now exposes capability labels in both extension cards and detail panels, weather and Celestial expose freshness/availability status, the shared footer exposes pending and failed sync, and the outbox has focused quota/replay recovery coverage. Remaining gaps are deliberate follow-ups: browser/device verification, a canonical machine-readable capability matrix for every panel, quota-specific map-cache handling, sync conflicts, cold-start offline boot, and complete freshness/source metadata for all remote surfaces.
+
 ### Gaps to close
 
-1. **Unified offline contract:** each panel should declare which data is cached, editable offline, queued, or unavailable.
-2. **Freshness semantics:** every remote-derived card should show last updated time/source and distinguish cached from demo data.
-3. **Queue observability:** users need a central pending-sync count, retry state, and conflict/error details.
-4. **Cache preparation:** “Download map” should report estimated size, tile count, progress, partial completion, and storage failure.
+1. **Unified offline contract:** plugin metadata now supports canonical `offlineCapability` values (`offline-ready`, `cached-readonly`, `queued-edits`, `connection-required`, or `demo`), and Preferences consumes the value when present. Existing entries still need to be classified comprehensively.
+2. **Freshness semantics:** weather shows an explicit availability/current-update status and uses provider timestamps when supplied; Celestial now shows cached update time when available and an unavailable fallback. Discovery and other remote-derived cards still need source, cache age, and demo-data distinction.
+3. **Queue observability:** the shared footer now shows the pending-sync count, live queue changes, and failed queued items awaiting retry; conflict resolution and per-item error detail remain to be implemented. The outbox already has regression coverage for quota failures and failed replay.
+4. **Cache preparation:** “Download map” now reports live tile progress, coverage percentage, bounded partial completion, and failure/retry states; estimated size and quota-specific messaging remain open.
 5. **Cold-start behavior:** the app should open a prepared trip offline without waiting for network-dependent boot work.
-6. **Recovery tests:** test browser restart, service-worker update, quota exhaustion, partially cached routes, and failed replay.
+6. **Recovery tests:** outbox quota exhaustion and failed replay have focused coverage; browser restart, service-worker update, and partially cached-route recovery still need browser/device coverage.
 7. **Sensitive local data:** review journal, location, crew, and route storage against the threat model; provide clear account/device reset behavior.
 
 ### Recommended offline capability labels
@@ -397,21 +415,20 @@ The intended targets include 320px/375px phones, 768px tablets, 1024px small lap
 ### P0 — reliability and safety
 
 - Add shared panel state components for loading, cached, offline, error, retry, and empty states.
-- Add a map lifecycle state machine and browser tests for rapid mount/unmount/navigation.
-- Add a central offline readiness/sync center.
+- Add a map lifecycle state machine and browser tests for rapid mount/unmount/navigation. The shared boot helper now exposes lifecycle states and bounded retries; full browser transition coverage remains recommended.
+- Add a central offline readiness/sync center. The shared footer is the current shipped entry point for pending-sync visibility; a dedicated per-feature center remains recommended.
 - Verify all safety-critical warnings remain available or are explicitly marked unavailable.
 
 ### P1 — cross-surface coherence
 
-- Generate a human-readable plugin/surface matrix from `plugin-surfaces.json5` during documentation/build checks.
+- Generate a human-readable plugin/surface matrix from `plugin-surfaces.json5` during documentation/build checks; Preferences now consumes the canonical offline capability field where declared.
 - Standardize titles, icons, status labels, timestamps, and CTA wording across Dashboard, Preferences, Trip Designer, and Active Trip.
 - Make each plugin’s full panel, widgets, settings, and offline capability discoverable from one place.
 - Add cross-surface contract tests for plugin disablement, tier locking, and stale data.
 
 ### P2 — polish and discovery
 
-- Add contextual suggestions based on the current planning stage.
-- Provide “why this suggestion?” explanations and dismiss/snooze controls.
+- Contextual suggestions already adapt to planning stage and support dismissal; the Trip Dialer now also explains why a suggestion is shown. Add snooze controls and richer per-rule explanations next.
 - Add first-run tours for Dashboard, Trip Designer, Active Trip, map, gear, and offline preparation.
 - Add export/import/recovery documentation inside relevant panels.
 
@@ -470,7 +487,7 @@ Gear Closet spans the Dashboard gear widgets, the condensed inspector summary, a
 
 **Implementation references:** `src/panels/GearClosetPanel.mjs`, `src/views/widgets/GearPackWidget.mjs`, `src/views/widgets/GearOptimizerWidget.mjs`, `src/services/GearKit.mjs`, `server/rpc/gear-items.js`.
 
-**Suggestions:** keep one canonical kit identifier across Closet, Optimizer, Dashboard, and Active Trip; show queued-sync/conflict state beside edits; test drag/drop and detail actions at narrow mobile widths.
+**Suggestions:** keep one canonical kit identifier across Closet, Optimizer, Dashboard, and Active Trip; show queued-sync/conflict state beside edits; test drag/drop and detail actions at narrow mobile widths. The current implementation already shares GearKit vocabulary; queue/conflict UI remains open.
 
 ### 9.2 Gear Optimizer
 
@@ -478,7 +495,7 @@ Gear Optimizer evaluates actual closet items across temperature bands, activitie
 
 **Implementation references:** `src/panels/GearOptimizerPanel.mjs`, `src/services/GearKit.mjs`, `src/components/GearSwapDialog.mjs`.
 
-**Suggestions:** explain recommendation inputs and safety assumptions; make simulator state recoverable offline; avoid presenting a recommendation as a guarantee when weather or gear data is stale.
+**Suggestions:** explain recommendation inputs and safety assumptions; make simulator state recoverable offline; avoid presenting a recommendation as a guarantee when weather or gear data is stale. The panel already shares simulator calculations with GearKit; an explicit input-summary panel and persisted simulator draft remain open.
 
 ### 9.3 Network Control
 

@@ -860,7 +860,7 @@
   // (avoiding a full-panel remount flash) instead of calling mount() again.
   function _buildGridListHtml(places) {
     var groupBy = _getGroupBy();
-    var html = '';
+    var html = '<div class="fav-data-status" role="status" aria-live="polite">' + _esc(syncStatus) + '</div>';
     var groups = {};
     var groupOrder = [];
     for (var gi = 0; gi < places.length; gi++) {
@@ -1210,7 +1210,10 @@
     }
     var sorted = _sortPlaces(places);
 
+    var pendingCount = _loadPendingFromLocal().length;
+    var syncStatus = pendingCount ? pendingCount + ' change' + (pendingCount === 1 ? '' : 's') + ' pending sync' : 'Saved locations available offline';
     return '<div class="fav-v2-root">' +
+      '<div class="fav-data-status" role="status" aria-live="polite">' + _esc(syncStatus) + '</div>' +
       '<div class="sr-only" role="status" aria-live="polite" id="fav-live"></div>' +
       '<div class="sheet-condensed">' +
         _buildCondensedView(sorted, sorted.length) +

@@ -84,6 +84,7 @@
     color: 'slate',
     icon: '🔧',
     desc: 'Core application features — always active.',
+    offlineCapability: 'offline-ready',
     isCard: false,
     location: 'system',
     surfaces: {

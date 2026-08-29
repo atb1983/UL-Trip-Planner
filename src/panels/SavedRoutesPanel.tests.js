@@ -529,6 +529,10 @@ async function runTests() {
       'download reports unavailable or empty cache warming instead of claiming success');
     t.assert(/maxTiles: 2000/.test(mjsSrc),
       'download bounds the number of tiles requested');
+    t.assert(/sr-cache-progress/.test(mjsSrc),
+      'download exposes a progress affordance while warming tiles');
+    t.assert(/result\.coverage/.test(mjsSrc) && /result\.capped/.test(mjsSrc),
+      'download reports coverage and bounded partial completion');
   });
 
   await tester.group('Route title inline rename (user request)', (t) => {

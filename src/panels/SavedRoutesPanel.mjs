@@ -313,12 +313,10 @@
     if (!window.mapLeaflet || typeof window.mapLeaflet.warmRouteTiles !== 'function') {
       _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
       return;
-    }
-    var tileId = (route && route.mapCacheTileId) || 'osm';
+    }      var tileId = (route && route.mapCacheTileId) || 'osm';
     var zoomMin = (route && route.mapCacheZoomMin) || 12;
     var zoomMax = (route && route.mapCacheZoomMax) || 16;
-    btn.disabled = true;
-    btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…');
+    btn.disabled = true;      btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…') + ' <span class="sr-cache-progress" aria-hidden="true"></span>';
     var warmPromise;
     try {
       warmPromise = window.mapLeaflet.warmRouteTiles(route, {
@@ -330,6 +328,8 @@
       onComplete: function (loaded, failed, result) {
         var attempted = result && typeof result.attempted === 'number' ? result.attempted : loaded + failed;
         var cacheUnavailable = result && result.cacheUnavailable;
+        var cacheCoverage = result && typeof result.coverage === 'number' ? result.coverage : null;
+        var cacheCapped = !!(result && result.capped);
         if (cacheUnavailable) {
           btn.disabled = false;
           btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
@@ -342,14 +342,17 @@
           _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'warn');
           return;
         }
-        _persistRouteCacheInfo(id, { tileId: tileId, zoomMin: zoomMin, zoomMax: zoomMax, at: Date.now() });
         if (failed > 0 && loaded === 0) {
+
           btn.disabled = false;
           btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
           _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
         } else {
-          btn.innerHTML = '✓ ' + _t('panel.savedRoutes.cached', 'Cached');
-          _toast(_t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), 'success');
+          _persistRouteCacheInfo(id, { tileId: tileId, zoomMin: zoomMin, zoomMax: zoomMax, at: Date.now() });
+          btn.innerHTML = '✓ ' + _t('panel.savedRoutes.cached', 'Cached') + (cacheCoverage != null ? ' ' + cacheCoverage + '%' : '');
+          _toast(cacheCapped
+            ? _t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
+            : _t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), cacheCapped ? 'warn' : 'success');
         }
         _refreshCacheBadges(slotEl);
       },
@@ -387,8 +390,7 @@
     if (!window.mapLeaflet || typeof window.mapLeaflet.clearRouteCache !== 'function') {
       _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
       return;
-    }
-    var tileId = (route && route.mapCacheTileId) || 'osm';
+    }      var tileId = (route && route.mapCacheTileId) || 'osm';
     var zoomMin = (route && route.mapCacheZoomMin) || 12;
     var zoomMax = (route && route.mapCacheZoomMax) || 16;
     var doDelete = function () {
@@ -1599,6 +1601,7 @@
       var booted = _ml.bootInlineMap({
         home: _ml.readHomeLocation(),
         container: _slotEl && _slotEl.querySelector('#map-inline-container'),
+        containerId: 'map-inline-container',
         // Caller-gone guard: stop the internal retry chain silently if this
         // panel unmounts during the boot window.
         cancelCheck: function () { return !_slotEl || !_slotEl.isConnected; },
@@ -1874,6 +1877,7 @@
       var booted = _ml.bootInlineMap({
         home: _ml.readHomeLocation(),
         container: _slotEl && _slotEl.querySelector('#map-inline-container'),
+        containerId: 'map-inline-container',
         // Caller-gone guard: stop the internal retry chain silently if this
         // panel unmounts during the boot window.
         cancelCheck: function () { return !_slotEl || !_slotEl.isConnected; },

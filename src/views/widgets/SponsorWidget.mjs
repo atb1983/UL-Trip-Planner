@@ -47,6 +47,7 @@ var SPONSOR_CSS = ''
   + '.btn-shop-cta{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:linear-gradient(135deg,var(--item-accent,#06b6d4),color-mix(in srgb,var(--item-accent,#06b6d4) 75%,#000));color:#fff;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;text-decoration:none;padding:7px 14px;min-height:32px;box-sizing:border-box;border-radius:10px;border:1px solid rgba(255,255,255,0.25);box-shadow:0 4px 14px rgba(0,0,0,0.4);transition:all 0.2s ease;cursor:pointer}'
   + '.btn-shop-cta:hover{transform:translateY(-1px);box-shadow:0 8px 20px color-mix(in srgb,var(--item-accent,#06b6d4) 35%,transparent);filter:brightness(1.1)}'
   + '.btn-shop-cta:focus-visible{outline:2px solid var(--item-accent,#06b6d4);outline-offset:2px}'
+  + '.sp-data-status{font-size:10px;color:var(--text-tertiary,#94a3b8);padding:5px 8px;margin-bottom:6px;border-radius:6px;background:rgba(148,163,184,.08)}'
   + '.sp-compact-transitioning .sp-compact-body,.sp-compact-transitioning .sp-compact-stage{opacity:0}'
   + '@media (max-width:420px){.sp-compact-card{min-height:286px}.sp-compact-name{font-size:16px}.sp-compact-why{max-width:30ch}}'
   + '@media (prefers-reduced-motion:reduce){.sp-compact-card:hover{transform:none}.sp-compact-card:hover .sp-compact-photo{transform:none}.sp-compact-body,.sp-compact-stage{transition:none!important}}';
@@ -188,6 +189,7 @@ function _buildHtml(slotIdx) {
   '</div>';
 
   var body =
+    '<div class="sp-data-status" role="status">Sponsored recommendation · media may be unavailable offline</div>' +
     '<div class="sp-compact-card" id="compact-card" data-sp-index="' + slotIdx + '" data-sp-img="' + (_safeUrl(s.image) ? 'present' : 'missing') + '" style="--item-accent:' + _esc(s.accent || '#06b6d4') + ';" role="region" aria-label="Sponsored gear recommendation">' +
       '<div>' +
         '<div class="sp-compact-top">' +

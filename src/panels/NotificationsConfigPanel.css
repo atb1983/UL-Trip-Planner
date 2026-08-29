@@ -1,3 +1,5 @@
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+
 /* ═══════════════════════════════════════════════════════════════════
    NotificationsConfigPanel — extracted from inline <style>
    Reskinned: header hero, live summary strip, grouped toggle cards,
@@ -16,6 +18,8 @@
 .notif-cfg * {
   box-sizing: border-box;
 }
+
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ── Save badge ──────────────────────────────────────────────────── */
 .cfg-save-badge {
@@ -38,6 +42,8 @@
   border-color: rgba(16, 185, 129, 0.28);
 }
 .cfg-save-badge[hidden] { display: none; }
+
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ── Header hero ─────────────────────────────────────────────────── */
 .notif-cfg-head {
@@ -82,6 +88,8 @@
 }
 
 
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+
 /* ── Live summary strip ──────────────────────────────────────────── */
 .notif-cfg-summary {
   display: flex;
@@ -120,6 +128,8 @@
 }
 .notif-cfg-summary-text { flex: 1; min-width: 0; line-height: 1.45; }
 
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+
 /* ── Intro copy ──────────────────────────────────────────────────── */
 .notif-cfg-intro {
   font-size: 10.5px;
@@ -127,6 +137,8 @@
   line-height: 1.55;
   margin: 0 2px 12px;
 }
+
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ── Master row ──────────────────────────────────────────────────── */
 .notif-cfg-master {
@@ -137,6 +149,8 @@
   background: rgba(6, 182, 212, 0.12);
   border-color: rgba(6, 182, 212, 0.24);
 }
+
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ── Toggle rows ─────────────────────────────────────────────────── */
 .notif-cfg-row {
@@ -185,6 +199,8 @@
   margin-top: 2px;
 }
 
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+
 /* Right-side switch: keeps the 44×44 touch target (pref-switch) while
    the row card provides the surface. */
 .notif-cfg-row .pref-switch {
@@ -198,6 +214,8 @@
   margin: 0;
   flex: 0 0 var(--notif-control-size);
 }
+
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ── Self-contained switch visuals ──────────────────────────────────
    The canonical .pref-switch track/knob styles live inside
@@ -217,6 +235,8 @@
   cursor: pointer;
   transition: opacity 0.2s, filter 0.2s;
 }
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+
 /* Track: 44×24 pill centred inside the 44×44 button. */
 .notif-cfg-row .notif-cfg-switch::before {
   content: '';
@@ -233,6 +253,8 @@
   pointer-events: none;
 }
 .notif-cfg-row .notif-cfg-switch:hover::before { border-color: rgba(255, 255, 255, 0.22); }
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+
 /* Knob: 18px dot that slides right on ON. */
 .notif-cfg-row .notif-cfg-switch::after {
   content: '';
@@ -273,6 +295,8 @@
   outline: 2px solid rgba(6, 182, 212, 0.55);
   outline-offset: 2px;
 }
+
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ── Plugin groups ───────────────────────────────────────────────── */
 .notif-cfg-group { margin-bottom: 14px; }
@@ -330,12 +354,16 @@
   color: #94a3b8;
 }
 
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+
 /* ── Sub-section (gated by master switch) ────────────────────────── */
 .notif-cfg-sub { opacity: 1; transition: opacity 0.2s ease; }
 .notif-cfg-sub.is-disabled {
   opacity: 0.4;
   pointer-events: none;
 }
+
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ── Locked empty state (plugin disabled) ────────────────────────── */
 .notif-cfg-locked {
@@ -363,6 +391,8 @@
   line-height: 1.55;
   max-width: 240px;
 }
+
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ── PR-TF.19: browser-permission row ────────────────────────────── */
 .notif-cfg-perm .notif-cfg-perm-btn {
@@ -401,6 +431,8 @@
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.35);
 }
+
+.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ── Motion & narrow-width guards ────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

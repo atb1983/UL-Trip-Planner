@@ -1822,7 +1822,7 @@
     }
 
     var places = _readPlaces();
-    slotEl.innerHTML = _buildHtml(places);
+    slotEl.innerHTML = '<div class="disc-data-status" role="status" aria-live="polite">' + _esc(places && places.length ? 'Cached suggestions available' : 'Suggestions unavailable offline') + '</div>' + _buildHtml(places);
 
     // ── Fullscreen toggle ──────────────────────────────────────
     S.wireOpenFullBtn(slotEl, 'discovery-panel-open-full');

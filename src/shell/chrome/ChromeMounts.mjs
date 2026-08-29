@@ -1936,6 +1936,18 @@ function globalMountFooter(container) {
   let _netDbText = '—';
   let _netDbCheckedAt = 0;
   let _netLatencyMs = null;
+  const _queueSnapshot = function () {
+    try {
+      const q = window.OfflineQueueService;
+      return { count: q && typeof q.getPendingCount === 'function' ? q.getPendingCount() : 0 };
+    } catch (_) { return { count: 0 }; }
+  };
+  const _netSyncText = function (count) {
+    return count ? count + ' pending' : 'Up to date';
+  };
+  const _netFailedSyncText = function (failed) {
+    return failed ? failed + ' failed — retry pending' : '';
+  };
   const _paintNetDb = function (pop) {
     const dbEl = pop ? pop.querySelector('[data-net-db]') : null;
     if (dbEl) dbEl.textContent = _netDbText;
@@ -2013,6 +2025,19 @@ function globalMountFooter(container) {
       }
       const speedEl = pop.querySelector('[data-net-speed]');
       if (speedEl) speedEl.textContent = _humanizeEffectiveType(snap.effectiveType) || (_netLatencyMs ? (_netLatencyMs + 'ms') : '—');
+      const syncEl = pop.querySelector('[data-net-sync]');
+      if (syncEl) {
+        const pending = _queueSnapshot().count;
+        syncEl.textContent = _netSyncText(pending);
+      }
+      const failedSyncEl = pop.querySelector('[data-net-failed-sync]');
+      if (failedSyncEl && window.OfflineOutbox && typeof window.OfflineOutbox.pending === 'function') {
+        window.OfflineOutbox.pending().then(function (items) {
+          var failed = (items || []).filter(function (item) { return item && item.attempts > 0; }).length;
+          failedSyncEl.textContent = _netFailedSyncText(failed);
+          failedSyncEl.hidden = !failed;
+        }).catch(function () {});
+      }
       const errEl = pop.querySelector('[data-net-error]');
       if (errEl) {
         errEl.textContent = snap.lastError ? snap.lastError.message : '—';
@@ -2215,6 +2240,9 @@ function globalMountFooter(container) {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetErrorLabel = String(netT('shell.network.lastError', 'Last error'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const pendingSync = _queueSnapshot().count;
+    const safeNetSyncLabel = String(netT('shell.network.sync', 'Pending sync'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetModeLabel = String(netT('shell.network.mode', 'Network mode'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetModeAllLabel = String(netT('shell.network.modeAll', 'WiFi + Data'))
@@ -2274,6 +2302,10 @@ function globalMountFooter(container) {
               <dd data-net-db="">${safeNetDbValue}</dd>
               <dt data-i18n="shell.network.lastError">${safeNetErrorLabel}</dt>
               <dd data-net-error="">${safeNetErrorValue}</dd>
+              <dt data-i18n="shell.network.sync">${safeNetSyncLabel}</dt>
+              <dd data-net-sync="">${_netSyncText(pendingSync)}</dd>
+              <dt data-net-failed-label="" hidden>Failed syncs</dt>
+              <dd data-net-failed-sync="" hidden></dd>
             </dl>
             <div class="footer-net-mode">
               <span class="footer-net-mode-label" data-i18n="shell.network.mode">${safeNetModeLabel}</span>
@@ -2421,6 +2453,9 @@ function globalMountFooter(container) {
     }
     if (typeof window !== 'undefined' && window.NetworkMonitor && typeof window.NetworkMonitor.onUpdate === 'function') {
       window.NetworkMonitor.onUpdate(_updateNet);
+    }
+    if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.onChange === 'function') {
+      window.OfflineQueueService.onChange(_updateNet);
     }
     _updateNet();
     _checkNetDb(true);

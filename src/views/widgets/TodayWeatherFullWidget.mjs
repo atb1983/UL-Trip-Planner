@@ -20,6 +20,9 @@
 
   // ─── Self-contained widget CSS ─────────────────────────────────
   var CFW_CSS = ''
+    + '.cfw-data-status{margin-bottom:8px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}'
+    + '.cfw-data-status[data-state="unavailable"]{color:var(--warning,#f59e0b);}'
+    + '.cfw-data-status[data-state="ready"]{color:var(--success,#10b981);}'
     + '.cfw-panel{display:flex;flex-direction:column;gap:12px;padding:4px 0 0;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc);}'
     + '.cfw-hero{display:flex;align-items:center;gap:14px;padding:14px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius,12px);}'
     + '.cfw-hero-ico{font-size:44px;line-height:1;flex-shrink:0;width:64px;height:64px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.04);border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.07);}'
@@ -132,6 +135,7 @@
 
     slotEl.innerHTML = '<style>' + CFW_CSS + '</style>' +
       '<div class="cfw-panel">' +
+        '<div class="cfw-data-status" data-weather-status role="status" aria-live="polite">Loading current conditions…</div>' +
         '<div class="cfw-hero" id="cfw-hero">' +
           '<div class="cfw-hero-ico" id="cfw-hero-ico">🌡️</div>' +
           '<div class="cfw-hero-body">' +
@@ -225,6 +229,21 @@
 
   function _renderCfw(slotEl, weather, forecastData) {
     if (!slotEl) return;
+    var statusEl = slotEl.querySelector('[data-weather-status]');
+    if (statusEl) {
+      var updatedAt = weather && (weather.lastUpdated || weather.updatedAt || weather.timestamp || weather.fetchedAt);
+      if (updatedAt) {
+        var parsedUpdatedAt = typeof updatedAt === 'number' ? updatedAt : Date.parse(updatedAt);
+        if (isFinite(parsedUpdatedAt)) {
+          statusEl.textContent = 'Updated ' + new Date(parsedUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } else {
+          statusEl.textContent = weather ? 'Current conditions loaded' : 'Weather unavailable — showing available cached data';
+        }
+      } else {
+        statusEl.textContent = weather ? 'Current conditions loaded' : 'Weather unavailable — showing available cached data';
+      }
+      statusEl.dataset.state = weather ? 'ready' : 'unavailable';
+    }
     if (!weather) {
       var alertsList = slotEl.querySelector('#cfw-alerts-list');
       if (alertsList) alertsList.innerHTML = '<div class="cfw-empty">Weather data unavailable.</div>';

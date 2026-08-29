@@ -74,6 +74,9 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     // intact (bootInlineMap still returns null on the miss).
     var _inlineBootKickPending = false;
     var _inlineBootKickOpts = null;
+    var _inlineBootGeneration = 0;
+    var _inlineBootState = 'idle';
+    var _inlineBootListeners = [];
 
     // ─── Suppress Firefox deprecation warnings (must run at load time,
     //     before any MouseEvent fires — not just before Leaflet loads) ──
@@ -437,8 +440,29 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       } catch (_) { /* ResizeObserver unavailable — timed retries still cover it */ }
     }
 
+    function _emitInlineBootState(state, detail) {
+      _inlineBootState = state;
+      for (var i = 0; i < _inlineBootListeners.length; i++) {
+        try { _inlineBootListeners[i]({ state: state, detail: detail || null }); } catch (_) {}
+      }
+    }
+
+    function onInlineBootState(fn) {
+      if (typeof fn !== 'function') return function () {};
+      _inlineBootListeners.push(fn);
+      return function () {
+        var idx = _inlineBootListeners.indexOf(fn);
+        if (idx >= 0) _inlineBootListeners.splice(idx, 1);
+      };
+    }
+
+    function getInlineBootState() { return _inlineBootState; }
+
     function bootInlineMap(opts) {
       var home = (opts && opts.home) || readHomeLocation();
+      var bootGeneration = ++_inlineBootGeneration;
+      _emitInlineBootState('waiting', { generation: bootGeneration });
+      if (opts && typeof opts.onState === 'function') { try { opts.onState('waiting'); } catch (_) {} }
       var onReady = (opts && opts.onReady) || function () {};
       // Explicit container wins (SetLocationPicker passes its own preview
       // container): the page can hold several #map-inline-container ids at
@@ -447,11 +471,15 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       // preview could boot into the WRONG container and strand the modal
       // there with stale inline styles.
       var preferredContainer = (opts && opts.container) || null;
+      var requestedContainer = preferredContainer;
+      var requestedContainerId = opts && opts.containerId ? String(opts.containerId) : null;
       // PR-A7: guard on the REGISTERED opener, not openMap itself (a hoisted
       // function declaration is always present). Without this, a boot before
       // MapView.html registered its opener would report success and fire
       // onReady with no map — the old window-global guard bailed cleanly.
       if (typeof window === 'undefined' || typeof _mapOpener !== 'function') {
+        _emitInlineBootState('loading', { generation: bootGeneration });
+        if (opts && typeof opts.onState === 'function') { try { opts.onState('loading'); } catch (_) {} }
         // Cold-start: the lazy map-view fragment hasn't registered its opener
         // yet (built app strips MapView.html into fragments/map-view.html).
         // Kick the fragment load once and re-boot when it lands, so the
@@ -461,8 +489,16 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         _kickInlineMapFragment(opts);
         return null;
       }
-      var inlineContainer = preferredContainer || document.getElementById('map-inline-container');
+      var inlineContainer = preferredContainer
+        || (requestedContainerId ? document.getElementById(requestedContainerId) : null)
+        || document.getElementById('map-inline-container');
+      // A caller-provided container is authoritative. Never silently fall
+      // back to another same-id container after a panel transition.
+      if (requestedContainer && !inlineContainer) return null;
+      if (requestedContainerId && !inlineContainer) return null;
       if (!inlineContainer || (typeof document !== 'undefined' && document.body && !document.body.contains(inlineContainer))) {
+        _emitInlineBootState('waiting', { generation: bootGeneration });
+        if (opts && typeof opts.onState === 'function') { try { opts.onState('waiting'); } catch (_) {} }
         // Caller-gone guard: the panel that requested this boot may have been
         // unmounted/closed while the chain was in flight (open map → close
         // panel within the retry window, or the cold-start fragment re-boot
@@ -487,6 +523,8 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         if (opts && typeof opts.cancelCheck === 'function' && opts.cancelCheck()) {
           return null;
         }
+        _emitInlineBootState('error', { generation: bootGeneration, code: 'CONTAINER_MISSING' });
+        if (opts && typeof opts.onState === 'function') { try { opts.onState('error'); } catch (_) {} }
         console.warn('[mapLeaflet] bootInlineMap bailed — #map-inline-container not in the DOM');
         return null;
       }
@@ -505,15 +543,27 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         var p = preferredContainer
           ? openMap({ mode: 'single', lat: home.lat, lon: home.lon, name: home.name, container: preferredContainer })
           : openMap(home.lat, home.lon, home.name);
+        _emitInlineBootState('loading', { generation: bootGeneration });
+        if (opts && typeof opts.onState === 'function') { try { opts.onState('loading'); } catch (_) {} }
         if (p && typeof p.then === 'function') {
-          p.then(onReady).catch(function (err) {
+          p.then(function () {
+            _emitInlineBootState('ready', { generation: bootGeneration });
+            if (opts && typeof opts.onState === 'function') { try { opts.onState('ready'); } catch (_) {} }
+            onReady();
+          }).catch(function (err) {
+            _emitInlineBootState('error', { generation: bootGeneration, code: 'OPEN_FAILED' });
+            if (opts && typeof opts.onState === 'function') { try { opts.onState('error'); } catch (_) {} }
             console.warn('[mapLeaflet] bootInlineMap open rejected:', err && err.message ? err.message : err);
           });
         } else {
+          _emitInlineBootState('ready', { generation: bootGeneration });
+          if (opts && typeof opts.onState === 'function') { try { opts.onState('ready'); } catch (_) {} }
           onReady();
         }
         return p || true;
       } catch (err) {
+        _emitInlineBootState('error', { generation: bootGeneration, code: 'OPEN_THROWN' });
+        if (opts && typeof opts.onState === 'function') { try { opts.onState('error'); } catch (_) {} }
         console.warn('[mapLeaflet] bootInlineMap threw:', err && err.message ? err.message : err);
         return null;
       }
@@ -1367,7 +1417,10 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
               img.src = url;
             }
             if (idx >= queue.length && active === 0) {
-              var result = { attempted: loaded + failedC, skipped: skipped, failed: failedC, cached: loaded, total: cov.total };
+              var attempted = loaded + failedC;
+              var result = { attempted: attempted, skipped: skipped, failed: failedC, cached: loaded, total: cov.total,
+                capped: (cov.missingUrls || []).length > maxTiles,
+                coverage: cov.total ? Math.round(((cov.cached + loaded) / cov.total) * 100) : 0 };
               onComplete(loaded, failedC, result);
               resolve(result);
             }
@@ -1608,6 +1661,8 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       readHomeLocation: readHomeLocation,
       openReadOnlyLocationsMap: openReadOnlyLocationsMap,
       bootInlineMap: bootInlineMap,
+      onInlineBootState: onInlineBootState,
+      getInlineBootState: getInlineBootState,
       // PR-A7 deep interface: module owns the map entrypoint; MapView.html
       // registers its DOM implementation; callers use openMap(...).
       openMap: openMap,

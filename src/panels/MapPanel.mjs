@@ -121,6 +121,7 @@
   var _mapInitialized = false;
   var _initTimer = null;  // track _initInlineMap setTimeout to avoid races
   var _locationUnsub = function () {};
+  var _connectionUnsub = function () {};
   /** Track document-level listeners so we can remove them in unmount(). */
   var _docListeners = [];
   var _panelState = {
@@ -333,6 +334,8 @@
 
       // Map area
       + '<div class="mp-map' + (_readOnlyMode ? ' map-readonly' : '') + '" id="map-inline-container" aria-label="Read-only map">'
+      + '<div class="mp-map-lifecycle" data-map-lifecycle role="status" aria-live="polite">Preparing map…</div>'
+      + '<div class="mp-map-connectivity" data-map-connectivity role="status" aria-live="polite" hidden></div>'
       + '</div>'
 
       // Sidebar
@@ -1100,6 +1103,7 @@
       _paceProfileCache = null;
       _routeElevCoords = null;
       _geocodedName = '';
+      _editRouteName = '';
       _lastTransportMode = (props && props.transportMode) || 'walk';
       _pendingWaypoint = null;
       _clearPendingMarker();
@@ -1126,7 +1130,7 @@
       // the route's id + name so a later save OVERRIDES the saved route
       // instead of creating a duplicate (single source of truth).
       _editRouteId = props.routeId ? String(props.routeId) : null;
-      _editRouteName = props.routeName ? String(props.routeName) : '';
+      _editRouteName = props.routeName != null ? String(props.routeName) : (_editRouteName || '');
       _routeLoadFromProps = true;
       var _wps = [];
       for (var wi = 0; wi < props.waypoints.length; wi++) {
@@ -1288,6 +1292,7 @@
     _slotEl.innerHTML = isFull ? _buildFullHtml(home) : ('<div class="sheet-condensed"><div class="mp-condensed">' + _buildCondensedHtml(home) + '</div></div>');
     _applyI18n(_slotEl);
     bindEvents(_slotEl);
+    _wireReliabilityStatus();
     if (isFull) {
       _renderWaypointList();
       _updateStats();
@@ -1345,6 +1350,9 @@
     if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
     _locationUnsub();
     _locationUnsub = function () {};
+    _connectionUnsub();
+    _connectionUnsub = function () {};
+
     // Remove all document-level listeners accumulated by _bindPopover
     for (var d = 0; d < _docListeners.length; d++) {
       try { document.removeEventListener('click', _docListeners[d]); } catch (_) {}
@@ -1377,6 +1385,41 @@
   }
 
   // ── Initialize the inline map via the deep interface ──
+  function _wireReliabilityStatus() {
+    if (typeof window === 'undefined' || !_slotEl) return;
+    var monitor = window.ConnectionMonitor;
+    if (monitor && typeof monitor.onChange === 'function') {
+      _connectionUnsub();
+      _connectionUnsub = monitor.onChange(function (snap) {
+        var status = _slotEl && _slotEl.querySelector('[data-map-connectivity]');
+        if (status) {
+          status.hidden = snap.status === 'online';
+          status.textContent = snap.status === 'offline' ? 'Offline — showing cached map data' : 'Limited connection — map may load slowly';
+        }
+      });
+      var initial = typeof monitor.getSnapshot === 'function' ? monitor.getSnapshot() : null;
+      if (initial) _setMapConnectivityState(initial);
+    }
+  }
+
+  function _setMapConnectivityState(snap) {
+    if (!_slotEl || !snap) return;
+    var status = _slotEl.querySelector('[data-map-connectivity]');
+    if (!status) return;
+    status.hidden = snap.status === 'online';
+    status.textContent = snap.status === 'offline' ? 'Offline — showing cached map data' : 'Limited connection — map may load slowly';
+  }
+
+  function _setMapLifecycleState(state) {
+    if (!_slotEl) return;
+    var status = _slotEl.querySelector('[data-map-lifecycle]');
+    if (!status) return;
+    var labels = { waiting: 'Preparing map…', loading: 'Loading map…', ready: 'Map ready', error: 'Map unavailable' };
+    status.textContent = labels[state] || 'Preparing map…';
+    status.dataset.state = state || 'waiting';
+    status.hidden = state === 'ready';
+  }
+
   function _initInlineMap(home) {
     if (typeof window === 'undefined' || !window.mapLeaflet || typeof window.mapLeaflet.openMap !== 'function') return;
     if (_mapInitialized) return;
@@ -1390,9 +1433,11 @@
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
         home: home,
+        onState: function (state) { _setMapLifecycleState(state); },
         // New/edit map drill-ins are mounted fullscreen; pass the actual
         // container so the shared opener cannot select another map preview.
         container: _slotEl && _slotEl.querySelector('#map-inline-container'),
+        containerId: 'map-inline-container',
         // Caller-gone guard: stop the internal retry chain silently if this
         // panel unmounts during the boot window (open map → close quickly =
         // a stale chain warning otherwise).

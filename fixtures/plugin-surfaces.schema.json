@@ -85,6 +85,11 @@
         },
         "description": "Plugin IDs that must be effectively enabled before this plugin's surfaces are available."
       },
+      "offlineCapability": {
+        "type": "string",
+        "enum": ["offline-ready", "cached-readonly", "queued-edits", "connection-required", "demo"],
+        "description": "Canonical offline behavior label shown in Preferences and documentation."
+      },
       "surfaces": {
         "type": "object",
         "additionalProperties": false,

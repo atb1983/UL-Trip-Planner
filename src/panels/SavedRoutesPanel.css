@@ -488,6 +488,22 @@
 /* Detail cache button in its cached state: tinted so it reads as a
    management action (click to delete the offline map) rather than a
    download CTA. */
+.sr-cache-progress {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 4px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: sr-cache-spin .7s linear infinite;
+}
+@keyframes sr-cache-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sr-cache-progress { animation: none; }
+}
+
 .sr-cache-btn--cached {
   border-color: rgba(16,185,129,0.35) !important;
   color: var(--success, #10b981) !important;

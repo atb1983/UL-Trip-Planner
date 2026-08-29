@@ -111,6 +111,7 @@
       prefix: 'setloc',
       hasLocation: hasLocation,
       home: home,
+      statusHint: hasLocation ? _t('setlocation.sourceLocal', 'Source: saved on this device · precision: coordinate') : _t('setlocation.sourceManual', 'Manual coordinates remain available offline'),
       // The inspector subpanel already owns the title chrome
       // ("Set Home Location" via openSubPanel); the component's default
       // structured header ("Set Location / Home base configuration") is
