@@ -93,7 +93,7 @@ function createMockElement(tagName) {
       toggle(c, v) { if (v === undefined) v = !this.contains(c); if (v) this.add(c); else this.remove(c); },
     },
     attributes: {},
-    style: {},  // panel handlers set el.style.display directly (e.g. Discovery search overlay)
+    style: { _props: {}, setProperty(k, v) { this._props[k] = v; } },  // supports el.style.display + setProperty (Achievements confetti)
     setAttribute(k, v) { this.attributes[k] = String(v); },
     getAttribute(k) { return this.attributes[k] !== undefined ? this.attributes[k] : null; },
     hasAttribute(k) { return this.attributes[k] !== undefined; },
@@ -8555,7 +8555,7 @@ async function runTests() {
     t.assert(!hasCssClass, 'no chip-temp-bar references the removed .bar-* CSS palette');
   });
 
-  await tester.group('AchievementsPanel: 3D Flow Card view, unlocked-only filter, formatted dates & detail subpanel without share', async (t) => {
+  await tester.group('AchievementsPanel: grid/list views (3D Flow removed), unlocked-only filter, formatted dates & detail subpanel without share', async (t) => {
     const mockBadges = [
       { id: 'first_trip', name: 'First Steps', emoji: '🥾', cat: 'milestone', desc: 'Log your first trip', earned: true, earnedAt: 'Date2026-08-15T04:19:15.064Z' },
       { id: 'century_single', name: 'Century Ride', emoji: '🏔️', cat: 'distance', desc: 'Any trip ≥ 100km', earned: false, threshold: { type: 'km', target: 100 } }
@@ -8580,12 +8580,12 @@ async function runTests() {
     // Hero banner & level
     t.assert(slot.querySelector('.ach-hero-v2') !== null, 'reskinned cosmic hero banner rendered');
 
-    // 3D Flow Card view default
+    // Grid view is the default (the 3D Flow cards view was removed).
     const cardsView = slot.querySelector('#achievements-cards-view');
     const gridView = slot.querySelector('#achievements-grid-view');
     const listView = slot.querySelector('#achievements-list-view');
-    t.assert(cardsView && cardsView.style.display !== 'none', '3D Flow cards view is visible by default');
-    t.assert(gridView && gridView.style.display === 'none', 'grid view hidden by default');
+    t.assert(cardsView === null, '3D Flow cards view no longer exists (removed)');
+    t.assert(gridView && gridView.style.display !== 'none', 'grid view is visible by default');
     t.assert(listView && listView.style.display === 'none', 'list view hidden by default');
 
     // View picker lives in the ⋯ overflow menu as .panel-overflow-chk items
@@ -8595,16 +8595,17 @@ async function runTests() {
     const cardsChip = [].find.call(ovChips, c => c.getAttribute('data-view') === 'cards');
     const gridChip = [].find.call(ovChips, c => c.getAttribute('data-view') === 'grid');
     const listChip = [].find.call(ovChips, c => c.getAttribute('data-view') === 'list');
-    t.assert(cardsChip && cardsChip.classList.contains('active'), 'cards view chip active by default');
-    t.assert(cardsChip && cardsChip.getAttribute('aria-checked') === 'true', 'cards view chip aria-checked by default');
-    t.assert(!!gridChip && !!listChip, 'grid + list view chips present in overflow menu');
+    t.assert(cardsChip === undefined, '3D Flow (cards) view chip removed from the ⋯ menu');
+    t.assert(gridChip && gridChip.classList.contains('active'), 'grid view chip active by default');
+    t.assert(gridChip && gridChip.getAttribute('aria-checked') === 'true', 'grid view chip aria-checked by default');
+    t.assert(!!listChip, 'list view chip present in overflow menu');
 
-    // Switching to Grid via the ⋯-menu chip — the handler reads
+    // Switching to List via the ⋯-menu chip — the handler reads
     // ev.currentTarget, which real browsers set during dispatch; pass it like
     // the view-chip tests below do.
-    if (gridChip) gridChip.dispatchEvent({ type: 'click', target: gridChip, currentTarget: gridChip });
-    t.assert(cardsView.style.display === 'none' && gridView.style.display !== 'none', 'switching to grid shows grid container');
-    if (gridChip) t.assert(gridChip.getAttribute('aria-checked') === 'true' && cardsChip.getAttribute('aria-checked') === 'false', 'grid chip marked checked, cards chip unchecked after toggle');
+    if (listChip) listChip.dispatchEvent({ type: 'click', target: listChip, currentTarget: listChip });
+    t.assert(gridView.style.display === 'none' && listView.style.display !== 'none', 'switching to list shows list container');
+    if (listChip) t.assert(listChip.getAttribute('aria-checked') === 'true' && gridChip.getAttribute('aria-checked') === 'false', 'list chip marked checked, grid chip unchecked after toggle');
 
     // Unlocked-only filter button
     const unlockFilterBtn = slot.querySelector('#achievements-filter-unlocked-btn');
@@ -8615,7 +8616,7 @@ async function runTests() {
     }
 
     // Detail inspection opens subpanel with clean date format and no share button
-    const cardEl = slot.querySelector('.ach-flow-card');
+    const cardEl = slot.querySelector('.stats-badge-card');
     if (cardEl) cardEl.dispatchEvent({ type: 'click' });
     t.assert(subpanelOpened !== null && subpanelOpened.id === 'badge-detail', 'badge detail subpanel opened on click');
     if (subpanelOpened) {

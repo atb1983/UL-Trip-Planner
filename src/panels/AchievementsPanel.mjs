@@ -236,11 +236,13 @@
 
     // Persisted view mode (cards / grid / list) — surfaced in the ⋯ overflow
     // menu's View section.
-    var viewMode = 'cards';
+    var viewMode = 'grid';
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var _savedView = window.localStorage.getItem('td_achievements_view');
-        if (_savedView === 'list' || _savedView === 'grid' || _savedView === 'cards') viewMode = _savedView;
+        // The 3D Flow (cards) view was removed (user request); default to
+        // Grid, and migrate any previously-saved 'cards' value to Grid.
+        if (_savedView === 'list' || _savedView === 'grid') viewMode = _savedView;
       }
     } catch (_) {}
 
@@ -347,7 +349,6 @@
       +     '<div class="panel-overflow-section">'
       +       '<div class="panel-overflow-section-label">' + _t('panel.stats.badgeViewToggle', 'Badge view') + '</div>'
       +       '<div class="panel-overflow-row">'
-      +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'cards' ? ' active' : '') + '" data-view="cards" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'cards' ? 'true' : 'false') + '">' + _t('panel.stats.cardsView', '🎴 3D Flow') + '</button>'
       +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'grid' ? 'true' : 'false') + '">' + _t('panel.stats.gridView', '▦ Grid') + '</button>'
       +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'list' ? ' active' : '') + '" data-view="list" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'list' ? 'true' : 'false') + '">' + _t('panel.stats.listView', '☰ List') + '</button>'
       +       '</div>'
@@ -380,20 +381,6 @@
 
     // Screen-reader announcement for filter results (aria-live, audit L5)
     html += '<div class="sr-only" role="status" aria-live="polite" id="achievements-live"></div>';
-
-    // ── 3D FLOW CARDS VIEW ──
-    html += '<div id="achievements-cards-view" style="' + (viewMode === 'cards' ? '' : 'display:none;') + '">';
-    html += '<div class="ach-flow-track">';
-    for (var fci = 0; fci < badges.length; fci++) {
-      var fbd = badges[fci];
-      var fcardCls = fbd.earned ? 'ach-flow-card earned' : 'ach-flow-card locked';
-      html += '<div class="' + fcardCls + '" style="animation-delay:' + ((fci * 35) % 420) + 'ms" data-badge-idx="' + fci + '" data-cat="' + (fbd.cat || 'milestone') + '" data-badge-name="' + _esc(fbd.name || fbd.id) + '" data-badge-desc="' + _esc(fbd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc((fbd.earned ? '✔ ' : '🔒 ') + (fbd.name || fbd.id)) + '">'
-        + '<div class="ach-flow-emoji" aria-hidden="true">' + (fbd.earned ? fbd.emoji : '🔒') + '</div>'
-        + '<div class="ach-flow-name">' + _esc(fbd.name || fbd.id) + '</div>'
-        + '<div class="ach-flow-desc">' + _esc(fbd.desc || '') + '</div>'
-        + '</div>';
-    }
-    html += '</div></div>';
 
     // ── BADGE GRID VIEW ──
     html += '<div id="achievements-grid-view" style="' + (viewMode === 'grid' ? '' : 'display:none;') + '">';
@@ -640,19 +627,18 @@
       });
     }
 
-    // View picker (Cards / Grid / List) — lives in the ⋯ overflow menu as
+    // View picker (Grid / List) — the 3D Flow (cards) view was removed
+    // (user request), so the ⋯ overflow menu now offers Grid and List as
     // .panel-overflow-chk[data-ach-view] items (canonical pattern, mirrors
     // CelestialOutlookPanel / SkytimePanel / HistoryPanel).
-    var cardsWrap = slotEl.querySelector('#achievements-cards-view');
     var gridWrap = slotEl.querySelector('#achievements-grid-view');
     var listWrap = slotEl.querySelector('#achievements-list-view');
 
-    // The only .panel-overflow-chk items in this panel are the three view
-    // chips (Cards / Grid / List) in the ⋯ menu.
+    // The only .panel-overflow-chk items in this panel are the two view
+    // chips (Grid / List) in the ⋯ menu.
     var achViewChips = slotEl.querySelectorAll('.panel-overflow-chk');
 
     function applyAchView(v) {
-      if (cardsWrap) cardsWrap.style.display = v === 'cards' ? '' : 'none';
       if (gridWrap) gridWrap.style.display = v === 'grid' ? '' : 'none';
       if (listWrap) listWrap.style.display = v === 'list' ? '' : 'none';
       for (var cki = 0; cki < achViewChips.length; cki++) {
@@ -665,7 +651,7 @@
 
     _on(Array.prototype.slice.call(achViewChips), 'click', function (ev) {
       var view = ev.currentTarget && ev.currentTarget.getAttribute('data-view');
-      if (view !== 'cards' && view !== 'grid' && view !== 'list') return;
+      if (view !== 'grid' && view !== 'list') return;
       applyAchView(view);
       // Close the popover after picking a view
       var popover = slotEl.querySelector('#achievements-overflow-popover');
@@ -674,11 +660,12 @@
       if (ovBtnEl) ovBtnEl.setAttribute('aria-expanded', 'false');
     });
 
-    var viewMode = 'cards';
+    var viewMode = 'grid';
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var saved = window.localStorage.getItem('td_achievements_view');
-        if (saved === 'list' || saved === 'grid' || saved === 'cards') viewMode = saved;
+        // cards view removed → treat as grid
+        if (saved === 'list' || saved === 'grid') viewMode = saved;
       }
     } catch (_) {}
 
@@ -690,7 +677,6 @@
     var unlockedOnly = false;
 
     function filterBadges() {
-      var flowCards = slotEl.querySelectorAll('.ach-flow-card');
       var cards = slotEl.querySelectorAll('.stats-badge-card');
       var rows = slotEl.querySelectorAll('.stats-badge-list-row');
       function applyFilter(el) {
@@ -703,17 +689,15 @@
         var unlockMatch = !unlockedOnly || isEarned;
         el.style.display = (catMatch && qMatch && unlockMatch) ? '' : 'none';
       }
-      flowCards.forEach(applyFilter);
       cards.forEach(applyFilter);
       rows.forEach(applyFilter);
 
       // Announce the visible count for the ACTIVE view (aria-live, audit L5)
       var activeWrap = null;
-      if (cardsWrap && cardsWrap.style.display !== 'none') activeWrap = cardsWrap;
-      else if (gridWrap && gridWrap.style.display !== 'none') activeWrap = gridWrap;
+      if (gridWrap && gridWrap.style.display !== 'none') activeWrap = gridWrap;
       else if (listWrap && listWrap.style.display !== 'none') activeWrap = listWrap;
       if (activeWrap) {
-        var visEls = activeWrap.querySelectorAll('.ach-flow-card, .stats-badge-card, .stats-badge-list-row');
+        var visEls = activeWrap.querySelectorAll('.stats-badge-card, .stats-badge-list-row');
         var shown = 0;
         for (var vi = 0; vi < visEls.length; vi++) { if (visEls[vi].style.display !== 'none') shown++; }
         var live = slotEl.querySelector('#achievements-live');
@@ -757,7 +741,7 @@
       })(catChips[cc]);
     }
 
-    // Badge item clicks (flow cards, cards & list rows)
+    // Badge item clicks (grid cards & list rows)
     function onBadgeClick(idx, cardEl) {
       if (!isNaN(idx) && badges[idx]) {
         _openBadgeDetailSubpanel(badges[idx]);
@@ -769,21 +753,6 @@
         }
       }
     }
-
-    var flowCardEls = slotEl.querySelectorAll('.ach-flow-card');
-    flowCardEls.forEach(function (card, fci) {
-      _on(card, 'click', function () {
-        var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
-        onBadgeClick(idx, card);
-      });
-      _on(card, 'keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
-          onBadgeClick(idx);
-        }
-      });
-    });
 
     var badgeCards = slotEl.querySelectorAll('.stats-badge-card');
     badgeCards.forEach(function (card, bc) {
