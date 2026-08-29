@@ -259,6 +259,28 @@
     },
 
     /**
+     * Read a cache entry WITHOUT enforcing expiry (offline-app proposal
+     * §0.2/§3.3): `get()` purges expired entries, but the offline fallback
+     * needs the last-known value even when its TTL has passed, plus the
+     * timestamp to render a "last synced X ago" stale hint. Never returns
+     * entries for methods that were never stored. Does NOT purge.
+     * @param {string} method
+     * @param {object} [params]
+     * @returns {{data:*, ts:number, ttl:number}|null} entry or null
+     */
+    peek: function (method, params) {
+      var key = _buildKey(method, params);
+      var store = _readStore();
+      var entry = store[key];
+      if (!entry) {
+        _cacheLog('MISS', method, key + ' (peek)');
+        return null;
+      }
+      _cacheLog('HIT', method, key + ' (peek stale=' + ((Date.now() - entry.ts) > (entry.ttl * 1000)) + ')');
+      return { data: entry.data, ts: entry.ts, ttl: entry.ttl };
+    },
+
+    /**
      * Delete a specific cache entry.
      */
     delete: function (method, params) {

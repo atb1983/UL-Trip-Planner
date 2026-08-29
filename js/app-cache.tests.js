@@ -433,6 +433,45 @@ async function runTests() {
       'stale entry is purged from raw localStorage after a put() (write-back triggers _purgeExpired + _writeStore)');
   });
 
+  // 15b. peek() — offline stale-read contract (offline-app proposal §0.2):
+  //     returns the raw entry { data, ts, ttl } EVEN when expired, without
+  //     purging or writing back — so cachedRpc's offline fallback can serve
+  //     last-known data and render a "last synced X ago" hint.
+  await tester.group('AppCache — peek() returns stale entries without purging', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('freshEntry', {}, 'still-good');
+    Cache.put('staleEntry', {}, 'should-expire');
+
+    // Backdate the stale entry so its TTL (10800s default) has passed.
+    const raw = JSON.parse(ls.getItem('__app_cache'));
+    raw['staleEntry::{}'].ts = Date.now() - (4 * 3600 * 1000); // 4h ago
+    ls.setItem('__app_cache', JSON.stringify(raw));
+
+    // get() refuses the expired entry (in-memory purge)…
+    t.assert(Cache.get('staleEntry', {}) === null,
+      'get() still returns null for the expired entry');
+
+    // …but peek() re-reads raw localStorage where the entry still lives.
+    const stale = Cache.peek('staleEntry', {});
+    t.assert(stale !== null, 'peek() finds the expired entry (still in raw localStorage)');
+    t.assert(stale.data === 'should-expire', 'peek() returns the last-known data');
+    t.assert(typeof stale.ts === 'number' && typeof stale.ttl === 'number',
+      'peek() returns ts + ttl for the stale hint');
+    t.assert(stale.ttl === 10800, 'peek() reports the entry ttl');
+
+    // Fresh entries peek too; missing keys return null.
+    const fresh = Cache.peek('freshEntry', {});
+    t.assert(fresh !== null && fresh.data === 'still-good', 'peek() returns fresh entries as well');
+    t.assert(Cache.peek('missingKey', {}) === null, 'peek() returns null for unknown keys');
+
+    // peek() never writes back — raw localStorage still has the expired entry.
+    const afterRaw = JSON.parse(ls.getItem('__app_cache'));
+    t.assert(afterRaw['staleEntry::{}'] !== undefined,
+      'peek() does not purge/write back (entry survives for the offline fallback)');
+  });
+
   // 16. invalidateMethod() — deterministic mutation invalidation.
   await tester.group('AppCache — invalidateMethod removes every entry for a method', (t) => {
     const ls = makeMockLocalStorage();
@@ -494,6 +533,7 @@ async function runTests() {
     t.assert(typeof ctx.window.AppCache.clear === 'function', 'window.AppCache.clear is a function');
     t.assert(typeof ctx.window.AppCache.getTimestamp === 'function', 'window.AppCache.getTimestamp is a function');
     t.assert(typeof ctx.window.AppCache.invalidateMethod === 'function', 'window.AppCache.invalidateMethod is a function');
+    t.assert(typeof ctx.window.AppCache.peek === 'function', 'window.AppCache.peek is a function');
   });
 
   // 17. File-level parse guard — catches orphan-`}` / invalid syntax

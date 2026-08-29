@@ -1,6 +1,6 @@
 # Offline App Mode & Sync — Design Proposal
 
-**Status:** Proposal — not yet implemented. Grounded in source review (2026-08).  \
+**Status:** In implementation — §0.1 and §0.2 landed (2026-08-29). Remaining: §0.3–§0.5 preconditions, then §3–§5 slices per the implementation order. Grounded in source review (2026-08).  \
 **Scope:** Read-only offline mode + offline trip creation with upload-later (outbox) for the whole app.  \
 **Depends on:** `docs/offline-map-caching-proposal.md` (tile caching §0.3 fix + §13 sibling scope — this document is the full version of that sibling).
 
@@ -10,13 +10,13 @@
 
 The following are blockers verified against source. Each must be resolved before the corresponding slice ships.
 
-### 0.1 SW opaque-tile fix (shared dependency)
+### 0.1 SW opaque-tile fix (shared dependency) — ✅ DONE
 
-`src/sw.js` `cacheFirst` only stores `res.ok` responses; cross-origin tile responses are opaque (`ok: false`), so **no cross-origin tile is cached today**. Required: the `tiles` branch must store opaque responses (`if (res && (res.ok || res.type === 'opaque')) cache.put(...)`). Without this, "map available offline" is fiction. See `docs/offline-map-caching-proposal.md` §0.3.
+`src/sw.js` `cacheFirst` now stores opaque responses (`res.ok || res.type === 'opaque'`) — cross-origin tiles are cacheable, and browsing-online populates the tile cache. Landed with the offline-map implementation (commit `090204c4`). See `docs/offline-map-caching-proposal.md` §0.3.
 
-### 0.2 cachedRpc must serve cache on network failure
+### 0.2 cachedRpc must serve cache on network failure — ✅ DONE
 
-`js/cached-rpc.mjs` returns a cached entry on a cache HIT, but when the RPC **fails** (offline), the `catch` path only rejects — it does **not** fall back to the stored entry. So even fresh weather/astro data is unusable the moment the request errors. Required: on RPC failure, if a non-expired cached entry exists for `(method, params)`, resolve with it (and mark the surface "stale" instead of failing). Small, testable change to the promise's `catch`.
+`js/cached-rpc.mjs` now falls back on RPC failure: if `AppCache.peek(method, params)` finds an entry (fresh **or** expired), the promise resolves with the last-known value instead of rejecting. New `AppCache.peek()` reads a raw `{ data, ts, ttl }` entry without purging (the real `get()` only purges in-memory, so the raw entry survives for offline reads). Surfaces are marked stale via `STALE` cache telemetry + a `PluginEventBus` `('cached-rpc', 'stale-data')` event carrying `{ method, ts, ttl }` for the "last synced X ago" hint. **Privacy fail-closed:** never applies to `neverCache`/private methods (R1.7) — a leaked private entry can never be served offline.
 
 ### 0.3 Offline identity snapshot
 

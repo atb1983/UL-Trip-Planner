@@ -221,6 +221,30 @@
         resolve(data);
       }).catch(function (err) {
         delete _pending[dedupKey];
+        // Offline fallback (offline-app proposal §0.2): when the RPC fails
+        // and a cached entry exists — even one whose TTL has passed — resolve
+        // with the last-known value so the surface renders instead of failing
+        // hard. Never applies to user-private methods (neverCache): those are
+        // never stored and must never surface stale user data from a shared
+        // cache (R1.7 fail-closed). The 'stale-data' event on PluginEventBus
+        // lets surfaces render a "last synced X ago" hint (§3.3 indicator).
+        if (!neverCache && typeof window.AppCache !== 'undefined' &&
+            typeof window.AppCache.peek === 'function') {
+          var staleEntry = window.AppCache.peek(method, params);
+          if (staleEntry !== null) {
+            _cacheLog('STALE', method, 'offline fallback ttl=' + staleEntry.ttl + 's');
+            if (typeof window.PluginEventBus !== 'undefined' &&
+                typeof window.PluginEventBus.emit === 'function') {
+              try {
+                window.PluginEventBus.emit('cached-rpc', 'stale-data', {
+                  method: method, ts: staleEntry.ts, ttl: staleEntry.ttl
+                });
+              } catch (_) { /* best-effort */ }
+            }
+            resolve(staleEntry.data);
+            return;
+          }
+        }
         _cacheLog('FAIL', method, err.message);
         reject(err);
       });
