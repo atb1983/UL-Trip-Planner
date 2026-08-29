@@ -260,7 +260,7 @@
   <script type="module" src="/js/cached-rpc.mjs"></script>
   <script type="module" src="/js/offline-outbox.mjs"></script>
   <!-- Network bandwidth monitor (WindowNetworkMonitorService.mjs) — the
-       documented window.NetworkMonitor singleton bridge (docs/network-feature-guide.md
+       documented window.NetworkMonitor singleton bridge (docs/app-feature-handbook.md
        §2). Loads as a real module script (its own module instance, like the
        /js/* data-layer modules) and attaches window.NetworkMonitor on eval + boot.
        Previously NOT loaded at all, so the fetch gate / byte accounting /
@@ -268,7 +268,7 @@
        ChromeMounts.mjs (footer popover + config panel read window.NetworkMonitor). -->
   <script type="module" src="/js/services/WindowNetworkMonitorService.mjs"></script>
   <!-- Offline mutation queue (OfflineQueueService.mjs) — the documented
-       window.OfflineQueueService bridge (docs/gear-closet-feature-guide.md §5).
+       window.OfflineQueueService bridge (docs/app-feature-handbook.md §9.1).
        Loads as its own module instance and attaches window.OfflineQueueService
        on eval + boot. Previously NOT loaded at all, so the gear panels'
        window.OfflineQueueService.enqueue / registerHandler calls (gear_item_delete,
@@ -1425,6 +1425,7 @@
   <?!= include('src/panels/InspirationConfigPanel.mjs'); ?>
   <?!= include('src/panels/NearEventsConfigPanel.mjs'); ?>
   <?!= include('src/panels/ActivitiesConfigPanel.mjs'); ?>
+  <?!= include('src/panels/CustomActivityPackPanel.mjs'); ?>
   <?!= include('src/panels/NotificationsConfigPanel.mjs'); ?>
   <?!= include('src/panels/NetworkConfigPanel.mjs'); ?>
   <?!= include('src/panels/FontSizePanel.mjs'); ?>
@@ -1462,6 +1463,7 @@
         if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
         if (window.NearEventsConfigPanel) window.globalRightInspector.registerPanel('near-events-config', window.NearEventsConfigPanel);
         if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
+        if (window.CustomActivityPackPanel) window.globalRightInspector.registerPanel('custom-activity-pack', window.CustomActivityPackPanel);
         if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
         if (window.NetworkConfigPanel) window.globalRightInspector.registerPanel('network-config', window.NetworkConfigPanel);
         if (window.FontSizePanel) window.globalRightInspector.registerPanel('font-size', window.FontSizePanel);

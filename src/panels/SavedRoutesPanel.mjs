@@ -218,7 +218,7 @@
   function _persistRouteCacheInfo(id, info) {
     var routes = _loadRoutes();
     for (var i = 0; i < routes.length; i++) {
-      if (routes[i].id === id) {
+      if (String(routes[i].id == null ? '' : routes[i].id) === String(id == null ? '' : id)) {
         routes[i].mapCachedAt = info.at || Date.now();
         routes[i].mapCacheZoomMin = info.zoomMin || 12;
         routes[i].mapCacheZoomMax = info.zoomMax || 16;
@@ -239,7 +239,7 @@
     var detailRoute = null;
     if (detailBtn) {
       var _did = detailBtn.getAttribute('data-route-id');
-      for (var dr = 0; dr < routes.length; dr++) if (routes[dr].id === _did) { detailRoute = routes[dr]; break; }
+      for (var dr = 0; dr < routes.length; dr++) if (String(routes[dr].id == null ? '' : routes[dr].id) === String(_did == null ? '' : _did)) { detailRoute = routes[dr]; break; }
     }
     var badges = slotEl.querySelectorAll('[data-cache-route]');
     // Update the detail cache button from the SELECTED route's real cache
@@ -275,7 +275,7 @@
       (function (badge) {
         var id = badge.getAttribute('data-cache-route');
         var route = null;
-        for (var r = 0; r < routes.length; r++) if (routes[r].id === id) { route = routes[r]; break; }
+        for (var r = 0; r < routes.length; r++) if (String(routes[r].id == null ? '' : routes[r].id) === String(id == null ? '' : id)) { route = routes[r]; break; }
         if (!route) { badge.hidden = true; return; }
         // Check against the SAME tile/zoom the download used (persisted on the
         // route record) — detection must match what was actually warmed. A
@@ -319,12 +319,29 @@
     var zoomMax = (route && route.mapCacheZoomMax) || 16;
     btn.disabled = true;
     btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…');
-    window.mapLeaflet.warmRouteTiles(route, {
+    var warmPromise;
+    try {
+      warmPromise = window.mapLeaflet.warmRouteTiles(route, {
       tileId: tileId, minZoom: zoomMin, maxZoom: zoomMax,
+      maxTiles: 2000,
       onProgress: function (done, total) {
         btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…') + ' ' + done + '/' + total;
       },
-      onComplete: function (loaded, failed) {
+      onComplete: function (loaded, failed, result) {
+        var attempted = result && typeof result.attempted === 'number' ? result.attempted : loaded + failed;
+        var cacheUnavailable = result && result.cacheUnavailable;
+        if (cacheUnavailable) {
+          btn.disabled = false;
+          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
+          _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
+          return;
+        }
+        if (attempted === 0 && loaded === 0 && failed === 0) {
+          btn.disabled = false;
+          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
+          _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'warn');
+          return;
+        }
         _persistRouteCacheInfo(id, { tileId: tileId, zoomMin: zoomMin, zoomMax: zoomMax, at: Date.now() });
         if (failed > 0 && loaded === 0) {
           btn.disabled = false;
@@ -341,7 +358,23 @@
         btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
         _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
       }
-    });
+      });
+    } catch (_) {
+      btn.disabled = false;
+      btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
+      _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
+      return;
+    }
+    // warmRouteTiles reports asynchronous failures through its rejected
+    // promise. Handle them explicitly; otherwise the button remains stuck on
+    // “Caching…” and browsers may log an unhandled rejection.
+    if (warmPromise && typeof warmPromise.catch === 'function') {
+      warmPromise.catch(function () {
+        btn.disabled = false;
+        btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
+        _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
+      });
+    }
   }
 
   // Delete a route's cached map area from the REAL SW tile cache (user
@@ -404,7 +437,7 @@
   function _clearRouteCacheInfo(id) {
     var routes = _loadRoutes();
     for (var i = 0; i < routes.length; i++) {
-      if (routes[i].id === id) {
+      if (String(routes[i].id == null ? '' : routes[i].id) === String(id == null ? '' : id)) {
         delete routes[i].mapCachedAt;
         delete routes[i].mapCacheZoomMin;
         delete routes[i].mapCacheZoomMax;
@@ -1565,9 +1598,10 @@
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
         home: _ml.readHomeLocation(),
+        container: _slotEl && _slotEl.querySelector('#map-inline-container'),
         // Caller-gone guard: stop the internal retry chain silently if this
         // panel unmounts during the boot window.
-        cancelCheck: function () { return !_slotEl; },
+        cancelCheck: function () { return !_slotEl || !_slotEl.isConnected; },
         onReady: function () { _drawPreviewRoute(route); }
       });
       // Only mark initialized when the boot actually fired (container was
@@ -1677,7 +1711,7 @@
         newRoute: true,
         waypoints: [],
         transportMode: 'walk'
-      }, { push: true }) !== false) {
+      }, { push: true, fullscreen: true }) !== false) {
       return;
     }
     // Fallback (no inspector, e.g. widget preview): inline draw map.
@@ -1839,9 +1873,10 @@
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
         home: _ml.readHomeLocation(),
+        container: _slotEl && _slotEl.querySelector('#map-inline-container'),
         // Caller-gone guard: stop the internal retry chain silently if this
         // panel unmounts during the boot window.
-        cancelCheck: function () { return !_slotEl; },
+        cancelCheck: function () { return !_slotEl || !_slotEl.isConnected; },
         onReady: function () { _wireDrawMapClicks(); }
       });
       if (booted) _drawMapInit = true;
@@ -2053,7 +2088,7 @@
     var id = routeData.id || ('sr-' + Date.now());
     var existingIdx = -1;
     for (var i = 0; i < routes.length; i++) {
-      if (routes[i].id === id) { existingIdx = i; break; }
+      if (String(routes[i].id == null ? '' : routes[i].id) === String(id == null ? '' : id)) { existingIdx = i; break; }
     }
 
     var route = {

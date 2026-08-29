@@ -1,6 +1,10 @@
 /* ═══════════════════════════════════════════════════════════════════
    NetworkConfigPanel — extracted from inline <style>
    ═══════════════════════════════════════════════════════════════════ */
+.rail-sheet-body:has(.net-cfg) {
+  padding: 16px;
+}
+
 .net-cfg {
   padding: 4px 2px 8px;
   color: var(--text-primary, #f8fafc);

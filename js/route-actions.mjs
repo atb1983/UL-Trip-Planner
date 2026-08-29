@@ -34,20 +34,39 @@ export function createRouteActions(host) {
 
   function _loadRoutes() {
     if (typeof window !== 'undefined' && window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
-      return window.TripDialedStorage.get(ROUTE_STORAGE_KEY, []) || [];
+      var stored = window.TripDialedStorage.get(ROUTE_STORAGE_KEY, []);
+      if (Array.isArray(stored)) return stored;
     }
-    return [];
+    // Compatibility fallback for the panel's legacy flat-key writer. This is
+    // needed during the incremental storage migration because SavedRoutesPanel
+    // still reads/writes td_saved_routes directly in classic contexts.
+    try {
+      var raw = typeof window !== 'undefined' && window.localStorage
+        ? window.localStorage.getItem(ROUTE_STORAGE_KEY) : null;
+      var parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
   }
   function _saveRoutes(routes) {
     if (typeof window !== 'undefined' && window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
-      window.TripDialedStorage.set(ROUTE_STORAGE_KEY, routes);
+      window.TripDialedStorage.set(ROUTE_STORAGE_KEY, routes, { migrate: true });
+      return;
     }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(ROUTE_STORAGE_KEY, JSON.stringify(routes));
+      }
+    } catch (_) {}
   }
 
   function _findRoute(id) {
     var routes = _loadRoutes();
+    var wanted = String(id == null ? '' : id);
     for (var i = 0; i < routes.length; i++) {
-      if (routes[i].id === id) return routes[i];
+      // DOM data attributes are strings, while older callers/storage records
+      // may contain numeric ids. Normalize both sides so actions target the
+      // selected route instead of falling through to a misleading warning.
+      if (String(routes[i].id == null ? '' : routes[i].id) === wanted) return routes[i];
     }
     return null;
   }
@@ -87,6 +106,11 @@ export function createRouteActions(host) {
       var action = btn.getAttribute('data-action');
       var rid = _actionsRouteId;
       _closeActionsMenu();
+      // Prefer the action button's own id. The floating menu is reused and
+      // can retain stale module state if a render/navigation occurs between
+      // opening it and clicking an item.
+      var buttonRouteId = btn.getAttribute('data-route-id');
+      if (buttonRouteId) rid = buttonRouteId;
       if (rid) _runRouteAction(action, rid);
     });
     document.body.appendChild(m);
@@ -133,6 +157,9 @@ export function createRouteActions(host) {
 
   // Dispatch a route action invoked from the floating menu.
   function _runRouteAction(action, routeId) {
+    // Keep this dispatcher defensive because the menu is a DOM boundary:
+    // values are strings and the menu may outlive the panel that opened it.
+    routeId = routeId == null ? '' : String(routeId);
     switch (action) {
       case 'edit': _editRoute(routeId); break;
       case 'export-gpx': _exportGpx(routeId); break;
@@ -149,18 +176,33 @@ export function createRouteActions(host) {
   // ── Individual actions ───────────────────────────────────────────────────
   function _editRoute(id) {
     var route = _findRoute(id);
-    if (!route) return;
-    if (typeof window !== 'undefined' && window.globalRightInspector
-      && typeof window.globalRightInspector.mountPanel === 'function') {
-      window.globalRightInspector.mountPanel('map', {
-        routeId: id,
-        routeName: route.name || '',
-        waypoints: route.waypoints || [],
-        transportMode: route.transportMode || 'walk',
-        routeFeature: route.routeFeature || null
-      }, { push: true, fullscreen: true });
+    if (!route) {
+      _toast(_t('panel.savedRoutes.routeUnavailable', 'This route is no longer available'), 'warn');
+      return false;
+    }
+    if (typeof window === 'undefined' || !window.globalRightInspector
+      || typeof window.globalRightInspector.mountPanel !== 'function') {
+      _toast(_t('panel.savedRoutes.mapUnavailable', 'The map editor is not available'), 'warn');
+      return false;
+    }
+    var waypoints = Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (waypoints.length < 2) {
+      _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to edit'), 'warn');
+      return false;
+    }
+    var opened = window.globalRightInspector.mountPanel('map', {
+      routeId: String(route.id),
+      routeName: route.name || '',
+      waypoints: waypoints,
+      transportMode: route.transportMode || 'walk',
+      routeFeature: route.routeFeature || null
+    }, { push: true, fullscreen: true });
+    if (opened === false) {
+      _toast(_t('panel.savedRoutes.mapUnavailable', 'The map editor is not available'), 'warn');
+      return false;
     }
     _toast(_t('panel.savedRoutes.openingMap', 'Opening route in Map Panel…'), 'info');
+    return true;
   }
 
   // Rename a saved route (inline title edit). Persists through the shared
@@ -173,8 +215,12 @@ export function createRouteActions(host) {
     if (!name) { _toast(_t('panel.savedRoutes.nameEmpty', 'Route name cannot be empty'), 'warn'); return false; }
     if (name === route.name) return false;
     var routes = _loadRoutes();
+    var wanted = String(id == null ? '' : id);
     for (var i = 0; i < routes.length; i++) {
-      if (routes[i].id === id) { routes[i].name = name; break; }
+      if (String(routes[i].id == null ? '' : routes[i].id) === wanted) {
+        routes[i].name = name;
+        break;
+      }
     }
     _saveRoutes(routes);
     if (host.rerender) host.rerender();
@@ -202,7 +248,8 @@ export function createRouteActions(host) {
   // Export a saved route's waypoints as a GPX file download.
   function _exportGpx(id) {
     var route = _findRoute(id);
-    if (!route || !route.waypoints || !route.waypoints.length) {
+    var waypoints = route && Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (!route || waypoints.length === 0) {
       _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
       return;
     }
@@ -211,7 +258,7 @@ export function createRouteActions(host) {
       && typeof window.mapLeaflet.downloadTextFile === 'function') {
       window.mapLeaflet.downloadTextFile({
         filename: (route.name || 'route').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.gpx',
-        text: window.mapLeaflet.buildGpx({ name: route.name, waypoints: route.waypoints })
+        text: window.mapLeaflet.buildGpx({ name: route.name, waypoints: waypoints })
       });
       _toast('📤 ' + _t('panel.savedRoutes.gpxExported', 'GPX exported'), 'success');
     } else {
@@ -267,12 +314,27 @@ export function createRouteActions(host) {
     // Render the raster map first (async), then write the report with the
     // embedded basemap image. If it never resolves (offline / blocked / slow),
     // the vector schematic is used instead — the window is always written.
-    _renderPdfRouteMapImage(route, opts).then(function (mapDataUrl) {
-      w.document.open();
-      w.document.write(_buildRoutePdfHtml(route, mapDataUrl));
-      w.document.close();
-      w.focus();
-      setTimeout(function () { try { w.print(); } catch (_) {} }, 350);
+    // Always resolve the print window, even if a browser-specific map
+    // renderer throws synchronously or returns a rejected/non-Promise value.
+    // The vector report is a valid PDF/print fallback and must not be blocked
+    // by optional raster map generation.
+    var renderPromise;
+    try {
+      renderPromise = Promise.resolve(_renderPdfRouteMapImage(route, opts));
+    } catch (_) {
+      renderPromise = Promise.resolve(null);
+    }
+    renderPromise.catch(function () { return null; }).then(function (mapDataUrl) {
+      try {
+        w.document.open();
+        w.document.write(_buildRoutePdfHtml(route, mapDataUrl));
+        w.document.close();
+        w.focus();
+        setTimeout(function () { try { w.print(); } catch (_) {} }, 350);
+      } catch (_) {
+        try { w.close(); } catch (__) {}
+        _toast(_t('panel.savedRoutes.exportPdfFailed', 'Could not create the PDF'), 'warn');
+      }
     });
     _toast('📄 ' + _t('panel.savedRoutes.exportPdf', 'Export PDF'), 'success');
   }
@@ -517,7 +579,10 @@ export function createRouteActions(host) {
     var name = route.name;
     var doDelete = function () {
       var routes2 = _loadRoutes();
-      routes2 = routes2.filter(function (r2) { return r2.id !== id; });
+      var wantedId = String(id == null ? '' : id);
+      routes2 = routes2.filter(function (r2) {
+        return String(r2 && r2.id == null ? '' : r2.id) !== wantedId;
+      });
       _saveRoutes(routes2);
       if (host.setSelectedRouteId) host.setSelectedRouteId(null);
       if (host.rerender) host.rerender();

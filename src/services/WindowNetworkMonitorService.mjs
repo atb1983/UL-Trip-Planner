@@ -444,7 +444,7 @@ if (typeof window !== 'undefined') {
   // module instance as window.NetworkMonitor so classic/chrome consumers
   // (ChromeMounts footer, NetworkConfigPanel, NetworkStats.html) read the
   // SAME instance the ESM import path uses. This is the documented
-  // `window.NetworkMonitor` bridge from docs/network-feature-guide.md §2
+  // `window.NetworkMonitor` bridge from docs/app-feature-handbook.md §9.3
   // and was previously dead code — the service was never materialized on
   // window, so the fetch gate / byte accounting / WiFi-only + flight-mode
   // gates never actually ran. Registered in

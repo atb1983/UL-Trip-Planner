@@ -270,6 +270,18 @@
       titleKey: 'preferences.surface.nearEventsSettings', title: 'Near Events settings',
       descKey: 'preferences.surface.nearEventsConfigDesc', desc: 'Celestial controls the Near Events widget and its sources.',
       ctaKey: 'preferences.surface.openNearEventsSettings', cta: 'Open Near Events settings'
+    },
+    'network-config': {
+      icon: '📡',
+      titleKey: 'preferences.surface.networkSettings', title: 'Network settings',
+      descKey: 'preferences.surface.networkConfigDesc', desc: 'Control network access, data saving, and bandwidth tracking.',
+      ctaKey: 'preferences.surface.openNetworkSettings', cta: 'Open Network settings'
+    },
+    'activities-config': {
+      icon: '🏃',
+      titleKey: 'preferences.surface.activitiesSettings', title: 'Activities Customisation',
+      descKey: 'preferences.surface.activitiesConfigDesc', desc: 'Choose activities and configure your custom activity pack.',
+      ctaKey: 'preferences.surface.openActivitiesSettings', cta: 'Open Activities Customisation'
     }
   };
   const PLUGIN_KEY_PROVIDER = {};
@@ -2355,7 +2367,7 @@
         'inspiration-config': ['preferences.surface.inspirationSettings', 'Inspiration settings'],
         'near-events-config': ['preferences.surface.nearEventsSettings', 'Near Events settings'],
         'discovery': ['preferences.surface.discovery', 'Discovery'],
-        'activities-config': ['preferences.surface.activitySettings', 'Activity settings'],
+        'activities-config': ['preferences.surface.activitiesSettings', 'Activities Customisation'],
         'notifications-config': ['preferences.surface.notificationSettings', 'Notification settings'],
         'network-config': ['preferences.surface.networkSettings', 'Network settings']
       };
@@ -2527,6 +2539,7 @@
       + '<span class="pref-detail-tier pref-detail-tier--' + (tier === 'pro' ? 'pro' : 'basic') + '">' + tierLabel + '</span>'
       + '</div>'
       + '<p class="pref-detail-description">' + safeDescription + '</p>'
+      + _renderConfigCard()
       // Every surface chip is read-only: the legend explains the status
       // badges and where the extension appears (widget/button/panel).
       + '<p class="pref-surface-legend">' + translate('preferences.surface.legend', 'Status badges show where this extension appears and whether each surface is currently visible.') + '</p>'
@@ -3427,7 +3440,7 @@
       'inspiration-config': '💡', 'activities-config': '🥾',
       'notifications-config': '🔔', 'network-config': '📡',
       'font-size': '🔤', 'language': '🌐', 'color-tint': '🎨', 'units': '⚖️', 'api-keys': '🔑',
-      'sidebar-config': '📌'
+      'sidebar-config': '📌', 'custom-activity-pack': '✨'
     };
     root.querySelectorAll('[data-plugin-configure]').forEach(btn => {
       btn.addEventListener('click', (ev) => {
