@@ -1251,18 +1251,11 @@
       bulkDel.addEventListener('click', function () {
         var items = _readItems();
         var toDeleteIndices = _getSelectedIndices();
-        console.warn('[GearCloset] Bulk delete clicked. Selected indices:', toDeleteIndices);
-        if (!toDeleteIndices.length) {
-          console.warn('[GearCloset] Bulk delete aborted: no items selected');
-          return;
-        }
+        if (!toDeleteIndices.length) return;
 
         var targetItems = toDeleteIndices.map(function (idx) { return items[idx]; }).filter(Boolean);
-        console.warn('[GearCloset] Target items for bulk delete count:', targetItems.length);
 
         var executeDelete = function () {
-          console.warn('[GearCloset] Starting bulk delete execution for', targetItems.length, 'items');
-
           // Progress overlay
           var progressEl = document.createElement('div');
           progressEl.className = 'gc-delete-progress-overlay';
@@ -1283,7 +1276,6 @@
             if (window.localStorage) {
               window.localStorage.setItem('td_gear_closet', JSON.stringify(remaining));
               window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(remaining));
-              console.warn('[GearCloset] LocalStorage updated with remaining count:', remaining.length);
             }
           } catch (e) {
             console.warn('[GearCloset] LocalStorage error:', e);
@@ -1314,10 +1306,8 @@
 
           // 4. Resolve API instance & extract item names
           var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
-          console.warn('[GearCloset] Resolved API object:', !!api);
 
           var itemNames = targetItems.map(_getItemName).filter(Boolean);
-          console.warn('[GearCloset] Extracted target item names count:', itemNames.length, 'Sample:', itemNames.slice(0, 3));
 
           var completed = 0;
           var total = itemNames.length || 1;
@@ -1334,24 +1324,17 @@
           var promises = [];
           if (api && itemNames.length) {
             itemNames.forEach(function (nm) {
-              console.warn('[GearCloset] Calling deleteGearItemServer RPC for name:', nm);
               var p = api.rpc('deleteGearItemServer', nm)
-                .then(function (res) {
-                  console.warn('[GearCloset] Server delete success for:', nm, res);
-                  updateProgress();
-                })
+                .then(function () { updateProgress(); })
                 .catch(function (err) {
-                  console.warn('[GearCloset] Server delete error for:', nm, err);
+                  console.warn('[GearCloset] deleteGearItemServer failed for "' + nm + '":', err && err.message || err);
                   updateProgress();
                 });
               promises.push(p);
             });
-          } else {
-            console.warn('[GearCloset] API unavailable or no item names found. Direct local deletion complete.');
           }
 
           Promise.all(promises).finally(function () {
-            console.warn('[GearCloset] All server RPC delete operations finished.');
             if (progressEl.parentNode) progressEl.parentNode.removeChild(progressEl);
             slotEl._gearFetched = true;
             mount(slotEl);
@@ -1367,16 +1350,12 @@
         };
 
         if (typeof window.globalShowDeleteConfirmModal === 'function') {
-          console.warn('[GearCloset] Showing globalShowDeleteConfirmModal for bulk delete');
           window.globalShowDeleteConfirmModal(confirmOpts);
         } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
-          console.warn('[GearCloset] Showing globalShowConfirmDialogV2 for bulk delete');
           window.globalShowConfirmDialogV2(confirmOpts);
         } else if (typeof window.globalShowConfirmDialog === 'function') {
-          console.warn('[GearCloset] Showing globalShowConfirmDialog for bulk delete');
           window.globalShowConfirmDialog(confirmOpts);
         } else {
-          console.warn('[GearCloset] Executing bulk delete directly (no modal)');
           executeDelete();
         }
       });
@@ -1939,27 +1918,23 @@
     window.globalDeleteGearItemFromDetail = function (idx) {
       var items = _readItems();
       var item = items[idx];
-      console.warn('[GearCloset] globalDeleteGearItemFromDetail triggered for index:', idx, 'item:', item);
       if (!item) return;
 
       var runDelete = function () {
-        console.warn('[GearCloset] Executing single item deletion for:', item.name || item.id);
         var remaining = items.filter(function (it, i) { return i !== idx; });
         window.cachedGearItems = remaining;
         try {
           if (window.localStorage) {
             window.localStorage.setItem('td_gear_closet', JSON.stringify(remaining));
             window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(remaining));
-            console.warn('[GearCloset] Updated local storage on single delete, remaining:', remaining.length);
           }
         } catch (e) {
-          console.warn('[GearCloset] LocalStorage error on single delete:', e);
+          console.warn('[GearCloset] LocalStorage write failed on single delete:', e);
         }
         _notifyGearChanged();
         if (window.GearRepository) {
           if (item.id && typeof window.GearRepository.deleteItem === 'function') {
             window.GearRepository.deleteItem(item.id);
-            console.warn('[GearCloset] Called GearRepository.deleteItem:', item.id);
           }
           if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
         }
@@ -1995,18 +1970,13 @@
         var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
         var nm = _getItemName(item);
         if (api && nm) {
-          console.warn('[GearCloset] Dispatching RPC deleteGearItemServer for single item:', nm);
           api.rpc('deleteGearItemServer', nm)
-            .then(function (res) {
-              console.warn('[GearCloset] RPC delete success for single item:', nm, res);
-              finishDelete();
-            })
+            .then(function () { finishDelete(); })
             .catch(function (err) {
-              console.warn('[GearCloset] RPC delete error for single item:', nm, err);
+              console.warn('[GearCloset] deleteGearItemServer failed for "' + nm + '":', err && err.message || err);
               finishDelete();
             });
         } else {
-          console.warn('[GearCloset] Single delete fallback (no API or no name):', nm);
           finishDelete();
         }
       };
@@ -2020,16 +1990,12 @@
       };
 
       if (typeof window.globalShowDeleteConfirmModal === 'function') {
-        console.warn('[GearCloset] Showing globalShowDeleteConfirmModal for single delete');
         window.globalShowDeleteConfirmModal(singleConfirmOpts);
       } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
-        console.warn('[GearCloset] Showing globalShowConfirmDialogV2 for single delete');
         window.globalShowConfirmDialogV2(singleConfirmOpts);
       } else if (typeof window.globalShowConfirmDialog === 'function') {
-        console.warn('[GearCloset] Showing globalShowConfirmDialog for single delete');
         window.globalShowConfirmDialog(singleConfirmOpts);
       } else {
-        console.warn('[GearCloset] Running single delete directly (no modal)');
         runDelete();
       }
     };

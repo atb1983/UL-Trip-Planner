@@ -1499,10 +1499,10 @@
       onDelete: function () {
         if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
-            title: 'Delete "' + (placeObj.name || 'this location') + '"?',
-            message: 'This location will be removed from your saved places.',
-            confirmLabel: 'Delete',
-            cancelLabel: 'Cancel',
+            title: _discT('panel.discovery.confirmDeleteTitle', 'Delete "{name}"?').replace('{name}', placeObj.name || _discT('panel.discovery.thisLocation', 'this location')),
+            message: _discT('panel.discovery.confirmDeleteMsg', 'This location will be removed from your saved places.'),
+            confirmLabel: _discT('panel.discovery.confirmDelete', 'Delete'),
+            cancelLabel: _discT('panel.common.cancel', 'Cancel'),
             iconHtml: '🗑️',
             type: 'danger',
             onConfirm: function () {
@@ -1700,20 +1700,20 @@
         _closePopover();
         var count = _readPlaces().length;
         if (count === 0) {
-          if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No discoveries to clear.', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast('ℹ️ ' + _discT('panel.discovery.toastNoDiscoveries', 'No discoveries to clear.'), 'info');
           return;
         }
         if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
-            title: 'Clear all discoveries?',
-            message: 'This will remove all ' + count + ' discovered locations. This cannot be undone.',
-            confirmLabel: 'Clear all',
-            cancelLabel: 'Cancel',
+            title: _discT('panel.discovery.confirmClearAllTitle', 'Clear all discoveries?'),
+            message: _discT('panel.discovery.confirmClearAllMsg', 'This will remove all {count} discovered locations. This cannot be undone.').replace('{count}', count),
+            confirmLabel: _discT('panel.discovery.confirmClearAll', 'Clear all'),
+            cancelLabel: _discT('panel.common.cancel', 'Cancel'),
             iconHtml: '🗑️',
             type: 'danger',
             onConfirm: function () {
               _savePlaces([]);
-              if (typeof globalShowToast === 'function') globalShowToast('🗑️ All discoveries cleared.', 'info');
+              if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + _discT('panel.discovery.toastClearAll', 'All discoveries cleared.'), 'info');
               if (slotEl && slotEl.isConnected) mount(slotEl, {});
             }
           });
@@ -1721,18 +1721,18 @@
           if (typeof window.globalShowDeleteConfirmModal === 'function') {
             var _slotEl = slotEl;
             window.globalShowDeleteConfirmModal({
-              title: 'Clear Discoveries',
-              message: 'Clear all ' + count + ' discovered locations? This cannot be undone.',
-              confirmLabel: 'Clear All',
+              title: _discT('panel.discovery.confirmClearAllTitle', 'Clear all discoveries?'),
+              message: _discT('panel.discovery.confirmClearAllMsg', 'This will remove all {count} discovered locations. This cannot be undone.').replace('{count}', count),
+              confirmLabel: _discT('panel.discovery.confirmClearAll', 'Clear all'),
               onConfirm: function () {
                 _savePlaces([]);
-                if (typeof globalShowToast === 'function') globalShowToast('🗑️ All discoveries cleared.', 'info');
+                if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + _discT('panel.discovery.toastClearAll', 'All discoveries cleared.'), 'info');
                 if (_slotEl && _slotEl.isConnected) mount(_slotEl, {});
               }
             });
           } else {
             _savePlaces([]);
-            if (typeof globalShowToast === 'function') globalShowToast('🗑️ All discoveries cleared.', 'info');
+            if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + _discT('panel.discovery.toastClearAll', 'All discoveries cleared.'), 'info');
             if (slotEl && slotEl.isConnected) mount(slotEl, {});
           }
         }
@@ -2051,10 +2051,10 @@
         }
         if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
-            title: 'Delete ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + '?',
-            message: 'These locations will be removed from your saved places.',
-            confirmLabel: 'Delete',
-            cancelLabel: 'Cancel',
+            title: _discT('panel.discovery.confirmBulkDeleteTitle', 'Delete {count} location(s)?').replace('{count}', ids.length),
+            message: _discT('panel.discovery.confirmBulkDeleteMsg', 'These locations will be removed from your saved places.'),
+            confirmLabel: _discT('panel.discovery.confirmDelete', 'Delete'),
+            cancelLabel: _discT('panel.common.cancel', 'Cancel'),
             iconHtml: '🗑️',
             type: 'danger',
             onConfirm: _doDelete

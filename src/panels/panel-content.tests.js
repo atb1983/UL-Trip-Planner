@@ -1524,6 +1524,12 @@ async function runTests() {
       && /function _bulkDelete\(ids\)/.test(discSrc)
       && /globalShowConfirmDialogV2/.test(discSrc),
       'Discovery supports bulk delete (bar button + helper + confirm dialog)');
+    // Delete/clear confirm dialogs are localized (no hardcoded legal copy).
+    t.assert(discSrc.indexOf("panel.discovery.confirmDeleteTitle") !== -1
+      && discSrc.indexOf("panel.discovery.confirmClearAllMsg") !== -1
+      && discSrc.indexOf("panel.discovery.confirmBulkDeleteMsg") !== -1
+      && discSrc.indexOf("title: 'Clear all discoveries?'") === -1,
+      'Discovery clear/delete confirm dialogs route through localized keys (no hardcoded literals)');
   });
 
   // ─── Canonical SetLocationPicker component contract ────────────────
@@ -3153,6 +3159,10 @@ async function runTests() {
   // intent was only to dismiss the deleted item's detail subpanel. It must
   // call closeSubPanel() instead, never close().
   await tester.group('GearClosetPanel: single-delete closes the detail subpanel but keeps the full panel open', (t) => {
+    const gcSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(gcSrc.indexOf("[GearCloset] Bulk delete clicked") === -1 &&
+      gcSrc.indexOf("[GearCloset] Resolved API object") === -1, 'no per-step debug-trace console.warn in the delete flows');
+
     const inspectorCalls = [];
     let confirmOpts = null;
     const gcWin = loadPanel('GearClosetPanel.mjs', {
