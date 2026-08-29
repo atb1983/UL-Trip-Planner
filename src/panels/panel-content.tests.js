@@ -6474,9 +6474,10 @@ async function runTests() {
         'confirming the ✕ deletes the item via deleteGearItemServer');
     }
 
-    // 8. Condensed view mirrors the full hero: live coverage insight +
-    //    heatstrip for the active category, a tappable category rail, and the
-    //    open-full CTA (was just three static item-count cards).
+    // 8. Condensed view is a Gear-Closet-style digest: hero stats + coverage
+    //    donut + per-category coverage bars (tappable category switcher), the
+    //    live coverage insight + heatstrip for the active category, and the
+    //    open-full CTA.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
       const html = win.GearOptimizerPanel.getContent({});
@@ -6485,12 +6486,17 @@ async function runTests() {
         'condensed view ships the new wrapper + open-full CTA');
       t.assert(html.indexOf('Open Gear Optimizer ⛶') !== -1,
         'condensed open-full CTA is labelled Open Gear Optimizer (not the old "Open Full Matrix")');
-      t.assert(html.indexOf('gop-cond-cat') !== -1 && (html.match(/gop-cond-cat/g) || []).length >= 7,
-        'condensed view renders all category chips');
+      t.assert(html.indexOf('gop-cond-stats') !== -1 && html.indexOf('gop-cond-donut') !== -1
+        && html.indexOf('gop-cond-ring') !== -1,
+        'condensed digest ships hero stats + the coverage donut');
+      t.assert(html.indexOf('gop-cond-bar') !== -1 && (html.match(/gop-cond-bar/g) || []).length >= 7,
+        'condensed digest renders one coverage bar per category (got ' + (html.match(/gop-cond-bar/g) || []).length + ')');
+      t.assert((html.match(/data-gop-cat=/g) || []).length >= 7,
+        'coverage bars stay tappable category switchers (data-gop-cat)');
       t.assert(html.indexOf('gop-cond-next') !== -1 && html.indexOf('gop-heat-seg') !== -1,
         'condensed view carries the live coverage insight + heatstrip');
       t.assert(html.indexOf('Clothing items') === -1 && html.indexOf('Sleep items') === -1,
-        'static clothing/sleep count cards replaced by the live summary');
+        'static clothing/sleep count cards replaced by the live digest');
     }
 
     // 9. Compact view renders one span card per activity with the coverage

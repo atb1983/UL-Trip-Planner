@@ -1478,25 +1478,97 @@
     return out;
   }
 
-  function _condensedHtml() {
-    // Glanceable version of the full panel: brand, live coverage insight +
-    // heatstrip for the active category, a tappable category rail, and the
-    // open-full CTA. Mirrors the full view's hero language so the two match.
-    var cov = _coverageParts();
-    var chips = '';
+  // ═══ Condensed digest ══════════════════════════════════════════════════
+  // Overall coverage model for the condensed view's headline stats. Matrix
+  // categories (Clothing, Sleep, Companion, …) count one cell per
+  // temperature × activity; kit categories (Shelter / Cook / Essentials /
+  // Other) are checklists with a single state, so they count once each.
+  // Scoring mirrors the simulator: covered = 1.0, partial = 0.5 — the ring,
+  // the hero strip and the full view's simulator all agree.
+  function _matrixDigest() {
+    var covered = 0, partial = 0, gap = 0, total = 0;
+    var perCat = [];
+    var weakest = null, weakestGaps = -1;
     for (var o = 0; o < TAXONOMY.ORDER.length; o++) {
-      var key = TAXONOMY.ORDER[o];
-      var cat = CATS[key];
-      var filled = _countFilled(key, 'all');
-      var total = TEMPS.length * _ACTS.length * cat.cols.length;
-      var pct = total ? Math.round((filled / total) * 100) : 0;
-      chips += '<button type="button" class="gop-cond-cat' + (key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(key) + '" style="--cat-c:' + cat.color + '" title="' + _esc(key) + ' — ' + cat.items.length + ' item' + (cat.items.length === 1 ? '' : 's') + '">' +
-        '<span class="gop-ico">' + cat.icon + '</span>' +
-        '<span class="gop-nm">' + _esc(key) + '</span>' +
-        '<span class="gop-cnt">' + cat.items.length + '</span>' +
-        '<span class="gop-fill" style="width:' + Math.max(pct, 2) + '%"></span>' +
+      var catKey = TAXONOMY.ORDER[o];
+      var cCov = 0, cPar = 0, cGap = 0;
+      if (_isKit(catKey)) {
+        var st = _coverageState(catKey, TEMPS[0].key, _ACTS[0].key);
+        if (st === 'covered') cCov = 1;
+        else if (st === 'partial') cPar = 1;
+        else cGap = 1;
+      } else {
+        for (var t = 0; t < TEMPS.length; t++) {
+          for (var a = 0; a < _ACTS.length; a++) {
+            var s = _coverageState(catKey, TEMPS[t].key, _ACTS[a].key);
+            if (s === 'covered') cCov++;
+            else if (s === 'partial') cPar++;
+            else cGap++;
+          }
+        }
+      }
+      covered += cCov; partial += cPar; gap += cGap;
+      var cTotal = cCov + cPar + cGap;
+      total += cTotal;
+      perCat.push({ key: catKey, covered: cCov, partial: cPar, gap: cGap, total: cTotal });
+      if (cGap > weakestGaps) { weakestGaps = cGap; weakest = catKey; }
+    }
+    var score = total ? Math.round(((covered + partial * 0.5) / total) * 100) : 100;
+    return { covered: covered, partial: partial, gap: gap, total: total, score: score, perCat: perCat, weakest: weakest, weakestGaps: weakestGaps };
+  }
+
+  function _condensedHtml() {
+    // Glanceable digest of the full panel — mirrors the Gear Closet's
+    // condensed digest: hero stats, a coverage donut, per-category coverage
+    // bars (tappable to switch the active category), the live insight +
+    // heatstrip for the active category, and the open-full CTA.
+    var cov = _coverageParts();
+    var digest = _matrixDigest();
+
+    // Hero stats strip — overall score, covered cells, remaining gaps.
+    var stats = '<div class="gop-cond-stats">' +
+      '<span class="gop-cond-stat">🔥 <strong>' + digest.score + '%</strong> coverage</span>' +
+      '<span class="gop-cond-stat">✓ <strong>' + digest.covered + '</strong> covered</span>' +
+      '<span class="gop-cond-stat">⚠️ <strong>' + digest.gap + '</strong> gap' + (digest.gap === 1 ? '' : 's') + '</span>' +
+    '</div>';
+
+    // Coverage donut — covered / partial / gap split with the score center.
+    var covPct = digest.total ? Math.round((digest.covered / digest.total) * 100) : 0;
+    var parEnd = covPct + (digest.total ? Math.round((digest.partial / digest.total) * 100) : 0);
+    var ring = 'conic-gradient(var(--success, #34d399) 0% ' + covPct + '%, var(--warning, #f59e0b) ' + covPct + '% ' + parEnd + '%, var(--critical, #f87171) ' + parEnd + '% 100%)';
+    var donutHint = digest.weakestGaps > 0
+      ? '🩹 Weakest: <strong>' + _esc(digest.weakest) + '</strong> — ' + digest.weakestGaps + ' gap' + (digest.weakestGaps === 1 ? '' : 's')
+      : '🎉 Every category fully covered!';
+    var donut = '<div class="gop-cond-donut">' +
+      '<div class="gop-cond-ring" style="background:' + ring + '" role="img" aria-label="' + digest.score + '% coverage: ' + digest.covered + ' covered, ' + digest.partial + ' partial, ' + digest.gap + ' gaps">' +
+        '<div class="gop-cond-ring-center"><div class="gop-cond-ring-val">' + digest.score + '%</div><div class="gop-cond-ring-label">coverage</div></div>' +
+      '</div>' +
+      '<div class="gop-cond-donut-body">' +
+        '<div class="gop-cond-donut-title">' + digest.total + ' cells checked</div>' +
+        '<div class="gop-cond-donut-sub">✓ Covered <strong>' + digest.covered + '</strong> · ◐ Partial <strong>' + digest.partial + '</strong> · ✕ Gaps <strong>' + digest.gap + '</strong></div>' +
+        '<div class="gop-cond-donut-hint">' + donutHint + '</div>' +
+      '</div>' +
+    '</div>';
+
+    // Per-category coverage bars — weakest first, tappable to switch the
+    // active category (drives the insight + heatstrip below).
+    var bars = '';
+    var sorted = digest.perCat.slice().sort(function (x, y) {
+      if (y.gap !== x.gap) return y.gap - x.gap;
+      if (x.key < y.key) return -1;
+      return x.key > y.key ? 1 : 0;
+    });
+    for (var b = 0; b < sorted.length; b++) {
+      var c = sorted[b];
+      var cat = CATS[c.key];
+      var cScore = c.total ? Math.round(((c.covered + c.partial * 0.5) / c.total) * 100) : 0;
+      bars += '<button type="button" class="gop-cond-bar' + (c.key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(c.key) + '" style="--cat-c:' + cat.color + '" title="' + _esc(c.key) + ' — ' + cScore + '% coverage' + (c.gap ? ' — ' + c.gap + ' gap' + (c.gap === 1 ? '' : 's') : '') + '">' +
+        '<span class="gop-cond-bar-label">' + cat.icon + ' ' + _esc(c.key) + '</span>' +
+        '<span class="gop-cond-bar-track"><span class="gop-cond-bar-fill" style="width:' + Math.max(cScore, 2) + '%"></span></span>' +
+        '<span class="gop-cond-bar-val">' + cScore + '%' + (c.gap ? '<span class="gop-cond-bar-gap"> ⚠' + c.gap + '</span>' : '') + '</span>' +
       '</button>';
     }
+
     var covBlock = '';
     if (_showGaps) {
       covBlock = '<div class="gop-cond-cov">' +
@@ -1512,8 +1584,10 @@
           '<div class="gop-cond-sub">Temperature × activity matrix, derived live from your Gear Closet</div>' +
         '</div>' +
       '</div>' +
+      stats +
+      donut +
       covBlock +
-      '<div class="gop-cond-cats">' + chips + '</div>' +
+      '<div class="gop-cond-bars">' + bars + '</div>' +
       '<button type="button" id="gop-open-full" class="gop-cond-open">Open Gear Optimizer ⛶</button>' +
     '</div>';
   }
