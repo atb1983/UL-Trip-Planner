@@ -156,6 +156,8 @@ function run() {
     // normalizeMapOpenArgs
     const a = loadMapLeafletV2();
     const ml = a.mapLeaflet;
+    t.assert(typeof ml.bootInlineMap === 'function',
+      'exports bootInlineMap for shared inline map lifecycle');
     t.assert(typeof ml.openMap === 'function' && typeof ml.registerMapOpener === 'function',
       'exports openMap + registerMapOpener');
     t.assert(typeof ml.normalizeMapOpenArgs === 'function' && typeof ml.validateMapOpenOpts === 'function',
@@ -390,7 +392,7 @@ function run() {
         'transient container miss schedules a retry without logging a warning');
       // Simulate the container attaching just before the next retry tick.
       attached = true;
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 180));
       t.assert(openCount === 1, 'retry boots the inline map once the container attaches (got ' + openCount + ')');
       t.assert(openedHome && openedHome.lat === 40 && openedHome.lon === -3, 'retry carries the original home opts');
       t.assert(warns.length === 0, 'no bailed warning when the retry succeeds (got ' + warns.length + ')');
@@ -416,7 +418,7 @@ function run() {
         cancelCheck: function () { return cancelled; }
       });
       cancelled = true;
-      await new Promise((r) => setTimeout(r, 700)); // past the full retry budget (8 × 60ms)
+      await new Promise((r) => setTimeout(r, 2200)); // past the full retry budget
       t.assert(openCount === 0, 'cancelled boot never opens the map (got ' + openCount + ')');
       t.assert(warns.length === 0, 'cancelled boot stops silently — no bailed warning (got ' + warns.length + ')');
     }

@@ -520,6 +520,17 @@ async function runTests() {
     });
   });
 
+  await tester.group('SavedRoutesPanel: offline map download handles unavailable/empty warming', (t) => {
+    t.assert(/warmPromise = window\.mapLeaflet\.warmRouteTiles/.test(mjsSrc),
+      'download captures the warming promise');
+    t.assert(/warmPromise\.catch\(function \(\)/.test(mjsSrc),
+      'download resets the button when warming rejects');
+    t.assert(/cacheUnavailable/.test(mjsSrc) && /attempted === 0/.test(mjsSrc),
+      'download reports unavailable or empty cache warming instead of claiming success');
+    t.assert(/maxTiles: 2000/.test(mjsSrc),
+      'download bounds the number of tiles requested');
+  });
+
   await tester.group('Route title inline rename (user request)', (t) => {
     // Detail title renders an editable name + pencil that renames via the
     // shared route-actions module (same storage adapter as other mutations).
@@ -546,6 +557,8 @@ async function runTests() {
       'route-actions factory exposes rename');
     t.assert(/name cannot be empty/.test(routeActionsSrc) && /name === route\.name/.test(routeActionsSrc),
       'rename trims + rejects empty / no-op renames');
+    t.assert(/String\(routes\[i\]\.id == null \? '' : routes\[i\]\.id\) === wanted/.test(routeActionsSrc),
+      'rename matches the stored route using the normalized id');
     t.assert(/host\.rerender/.test(routeActionsSrc) && /renamed/.test(routeActionsSrc),
       'rename re-renders host and toasts confirmation');
     // i18n parity for the three new strings.
@@ -555,6 +568,63 @@ async function runTests() {
       t.assert(re.test(i18nSrcR) && i18nSrcR.split(re).length - 1 >= 2,
         'i18n key panel.savedRoutes.' + k + ' present in EN + ES');
     });
+  });
+
+  await tester.group('SavedRoutesPanel: action menu dispatches the clicked route', (t) => {
+    t.assert(/data-action.*data-route-id/.test(routeActionsSrc),
+      'action buttons carry their route id');
+    t.assert(/var buttonRouteId = btn\.getAttribute\('data-route-id'\)/.test(routeActionsSrc),
+      'menu dispatch reads the clicked button route id');
+    t.assert(/if \(buttonRouteId\) rid = buttonRouteId/.test(routeActionsSrc),
+      'clicked route id takes precedence over stale menu state');
+  });
+
+  await tester.group('SavedRoutesPanel: route actions read both storage formats', (t) => {
+    t.assert(/TripDialedStorage\.get\(ROUTE_STORAGE_KEY, \[\]\)/.test(routeActionsSrc),
+      'route actions prefer the canonical storage adapter');
+    t.assert(/localStorage\.getItem\(ROUTE_STORAGE_KEY\)/.test(routeActionsSrc),
+      'route actions fall back to the legacy flat route key');
+    t.assert(/set\(ROUTE_STORAGE_KEY, routes, \{ migrate: true \}\)/.test(routeActionsSrc),
+      'route action writes migrate the legacy route key');
+  });
+
+  await tester.group('SavedRoutesPanel: edit route validates and passes the saved route', (t) => {
+    t.assert(/Array\.isArray\(route\.waypoints\)/.test(routeActionsSrc),
+      'edit validates the saved waypoint array');
+    t.assert(/routeId: String\(route\.id\)/.test(routeActionsSrc),
+      'edit passes a normalized route id to MapPanel');
+    t.assert(/mountPanel\('map',[\s\S]*?waypoints: waypoints/.test(routeActionsSrc),
+      'edit passes the saved waypoints to MapPanel');
+    t.assert(/opened === false/.test(routeActionsSrc),
+      'edit reports navigation failure instead of claiming success');
+  });
+
+  await tester.group('GPX export accepts route ids from DOM data attributes', (t) => {
+    t.assert(/String\(id == null \? '' : id\)/.test(routeActionsSrc),
+      'route lookup normalizes ids before comparing stored records');
+    t.assert(/Array\.isArray\(route\.waypoints\)/.test(routeActionsSrc),
+      'GPX export validates the stored waypoint array');
+    t.assert(/buildGpx\(\{ name: route\.name, waypoints: waypoints \}\)/.test(routeActionsSrc),
+      'GPX export passes the validated waypoints to the shared builder');
+  });
+
+  await tester.group('Map edit preserves the saved route title on save', (t) => {
+    const mapSrc = fs.readFileSync(path.join(PANEL_DIR, 'MapPanel.mjs'), 'utf8');
+    t.assert(/name: _editRouteId\s*\n\s*\? \(_editRouteName \|\| _geocodedName/.test(mapSrc),
+      'edited routes prefer the preserved title over geocoded waypoint names');
+    t.assert(/: \(_geocodedName \|\|/.test(mapSrc),
+      'new routes still use the generated/geocoded title fallback');
+  });
+
+  await tester.group('PDF export always completes with a printable fallback', (t) => {
+    t.assert(/Promise\.resolve\(_renderPdfRouteMapImage\(route, opts\)\)/.test(routeActionsSrc),
+      'PDF export normalizes the optional raster renderer promise');
+    t.assert(/renderPromise\.catch\(function \(\) \{ return null; \}\)\.then/.test(routeActionsSrc),
+      'PDF export falls back when raster rendering rejects');
+    t.assert(/_buildRoutePdfHtml\(route, mapDataUrl\)/.test(routeActionsSrc),
+      'PDF report is written after raster success or fallback');
+    t.assert(/exportPdfFailed/.test(routeActionsSrc),
+      'document failures surface a user-facing warning');
   });
 
   await tester.group('PDF export embeds a real raster map (user request)', (t) => {
@@ -580,8 +650,8 @@ async function runTests() {
       'tile fetch + grid + fit-zoom helpers present');
     // Export flow is async-safe: window written only after the map resolves.
     t.assert(/window\.open\('',\s*'_blank'\)/.test(routeActionsSrc)
-      && /_renderPdfRouteMapImage\(route,\s*opts\)\.then/.test(routeActionsSrc),
-      'export opens the print window and writes after the raster map resolves');
+      && /renderPromise\.catch\(function \(\) \{ return null; \}\)\.then/.test(routeActionsSrc),
+      'export opens the print window and writes after the raster map resolves or falls back');
     // i18n: routeMapAlt has both locales.
     const i18nMap = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     const reAlt = new RegExp("'panel\\.savedRoutes\\.routeMapAlt'");

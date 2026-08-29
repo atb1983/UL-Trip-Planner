@@ -104,12 +104,33 @@ function _activitiesConfigBuildBodyHtml() {
     +     customPill
     +     customForm
     +   '</div>'
-    + '</div>';
+    + '</div>'
+    + '<section class="pref-detail-config-card act-cfg-pack-card" aria-labelledby="actcfg-pack-title">'
+    +   '<div class="pref-detail-config-heading">'
+    +     '<span class="pref-detail-config-icon" aria-hidden="true">✨</span>'
+    +     '<div><h3 id="actcfg-pack-title">Activity customisation pack</h3>'
+    +       '<p>Create and edit the shared custom activity definition used by Trip Designer.</p></div>'
+    +   '</div>'
+    +   '<button type="button" class="pref-detail-config-cta" id="actcfg-open-pack">'
+    +     '<span aria-hidden="true">⚙️</span> Open activity customisation pack'
+    +   '</button>'
+    + '</section>';
 }
 
 function activitiesConfigPanelMount(slotEl) {
   if (!slotEl) return;
   slotEl.innerHTML = _activitiesConfigBuildBodyHtml();
+  var packButton = slotEl.querySelector('#actcfg-open-pack');
+  if (packButton) {
+    packButton.addEventListener('click', function () {
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.openSubPanel === 'function') {
+        window.globalRightInspector.openSubPanel('custom-activity-pack', {
+          title: 'Activity customisation pack', icon: '✨'
+        });
+      }
+    });
+  }
 
   slotEl.querySelectorAll('.act-cfg-switch').forEach(function (cb) {
     cb.addEventListener('click', function () {

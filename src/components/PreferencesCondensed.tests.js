@@ -18,6 +18,8 @@ const unitsPanel = read('src/panels/UnitsPanel.mjs');
 const unitsCss = read('src/panels/UnitsPanel.css');
 const apiKeysPanel = read('src/panels/ApiKeysPanel.mjs');
 const apiKeysCss = read('src/panels/ApiKeysPanel.css');
+const activitiesPanel = read('src/panels/ActivitiesConfigPanel.mjs');
+const indexShell = shell;
 const rightConfigCss = read('src/panels/RightConfigPanel.css');
 const dictionary = read('js/i18n-dict.mjs');
 const englishDictionary = dictionary.slice(dictionary.indexOf('\n  en: {'), dictionary.indexOf('\n  es: {'));
@@ -220,6 +222,9 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ['pref-detail-config-card', 'extension configuration CTA block'],
   ['data-pref-config="', 'config CTA carries the target config panel id'],
   ['near-events-config', 'celestial config card targets the Near Events config panel'],
+  ['networkConfigDesc', 'Network config card description i18n hook'],
+  ['openNetworkSettings', 'Network config card CTA i18n hook'],
+  ['network-config', 'Network config card targets the Network settings panel'],
   ['discoveryConfigDesc', 'Discovery/Inspiration relationship explanation'],
   ['data-surface-vis="', 'surface item visibility toggle hooks'],
   ['pref-surface-chip is-toggle', 'toggleable surface chip class'],
@@ -296,6 +301,16 @@ checkPresent(component, 'Status badges show where this extension appears', 'owne
 checkPresent(component, 'justify-content: flex-start; }', 'surface lists are left aligned');
 checkPresent(component, 'window.__prefDiscoveryConfigInit', 'delegated Discovery configuration CTA wiring');
 checkPresent(component, "insp.openSubPanel(panelId, {", 'config CTA wiring opens the target config panel id');
+checkPresent(component, "'activities-config':", 'Activities Customisation config panel metadata');
+checkPresent(component, 'preferences.surface.activitiesConfigDesc', 'Activities Customisation config description');
+checkPresent(component, 'preferences.surface.openActivitiesSettings', 'Activities Customisation config CTA');
+checkPresent(activitiesPanel, 'actcfg-open-pack', 'Activities panel custom pack CTA');
+checkPresent(indexShell, "registerPanel('custom-activity-pack'", 'shared custom activity pack panel registration');
+checkPresent(component, 'data-pref-config="\' + cfgPanel + \'"', 'config cards expose delegated right-panel navigation');
+checkPresent(englishDictionary, 'preferences.surface.activitiesSettings', 'Activities Customisation title i18n key (en)');
+checkPresent(englishDictionary, 'preferences.surface.openActivitiesSettings', 'Activities Customisation CTA i18n key (en)');
+checkPresent(spanishDictionary, 'preferences.surface.activitiesSettings', 'Activities Customisation title i18n key (es)');
+checkPresent(spanishDictionary, 'preferences.surface.openActivitiesSettings', 'Activities Customisation CTA i18n key (es)');
 // The whole _surfRow builder (+ its suffix resolver) must be read-only:
 // ownership chips + status badges only, never a toggle hook or eye glyph.
 const surfaceRowStart = component.indexOf('function _surfRow(');

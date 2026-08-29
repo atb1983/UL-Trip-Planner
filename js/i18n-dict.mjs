@@ -791,6 +791,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.surface.openInspirationSettings': 'Open Inspiration settings',
     'preferences.surface.nearEventsConfigDesc': 'Celestial controls the Near Events widget and its sources.',
     'preferences.surface.openNearEventsSettings': 'Open Near Events settings',
+    'preferences.surface.networkConfigDesc': 'Control network access, data saving, and bandwidth tracking.',
+    'preferences.surface.openNetworkSettings': 'Open Network settings',
+    'preferences.surface.activitiesSettings': 'Activities Customisation',
+    'preferences.surface.activitiesConfigDesc': 'Choose activities and configure your custom activity pack.',
+    'preferences.surface.openActivitiesSettings': 'Open Activities Customisation',
     // Surface item nouns — e.g. "Skyline widget", "Skytime button", "Skytime panel"
     'preferences.surface.suffix.widget': 'widget',
     'preferences.surface.suffix.button': 'button',
@@ -4093,6 +4098,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.surface.openInspirationSettings': 'Abrir ajustes de inspiración',
     'preferences.surface.nearEventsConfigDesc': 'Celestial controla el widget de Eventos cercanos y sus fuentes.',
     'preferences.surface.openNearEventsSettings': 'Abrir ajustes de eventos cercanos',
+    'preferences.surface.networkConfigDesc': 'Controla el acceso a la red, el ahorro de datos y el seguimiento del ancho de banda.',
+    'preferences.surface.openNetworkSettings': 'Abrir ajustes de red',
+    'preferences.surface.activitiesSettings': 'Personalización de actividades',
+    'preferences.surface.activitiesConfigDesc': 'Elige actividades y configura tu paquete de actividad personalizada.',
+    'preferences.surface.openActivitiesSettings': 'Abrir personalización de actividades',
     // Sustantivos de elementos de superficie — p. ej. "Skyline widget", "botón Skytime", "panel Skytime"
     'preferences.surface.suffix.widget': 'widget',
     'preferences.surface.suffix.button': 'botón',

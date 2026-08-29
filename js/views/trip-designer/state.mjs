@@ -667,6 +667,8 @@ globalThis.LOCATION_PICKER_TEMPLATE = `
        sections, back-button header, and Cancel/Apply footer are gone. -->
 </aside>
 `;
+import { getCustomActivityPickerHtml } from './custom-activity-picker.mjs';
+
 globalThis.CUSTOM_PACK_PANEL_TEMPLATE = `
 <aside id="td-custom-pack-panel" class="td-picker-panel td-custom-pack-panel" aria-label="Custom Activity Pack" hidden>
   <header class="td-picker-head">
@@ -675,38 +677,7 @@ globalThis.CUSTOM_PACK_PANEL_TEMPLATE = `
       <span class="title">Custom Activity Pack</span>
     </div>
   </header>
-  <div class="td-picker-body td-custom-pack-body">
-    <div class="td-custom-pack-card">
-      <div class="td-custom-field-group">
-        <label class="td-field-label" for="td-custom-name-input" data-i18n="designer.what.customName">Activity Name</label>
-        <div class="td-custom-input-wrapper">
-          <span class="td-custom-input-icon" aria-hidden="true">🎯</span>
-          <input type="text" class="td-form-input td-custom-name-input" id="td-custom-name-input" placeholder="e.g. Kayaking, Trail Running, Skiing" autocomplete="off" />
-        </div>
-      </div>
-      <div class="td-custom-field-group">
-        <label class="td-field-label" data-i18n="designer.what.customIntensity">Target Intensity</label>
-        <div class="td-intensity-panel" id="td-custom-intensity-panel" role="radiogroup" aria-label="Custom activity intensity">
-          <button type="button" class="td-int-opt" data-intensity="low" role="radio" aria-checked="false">
-            <span class="td-int-icon" aria-hidden="true">🐢</span>
-            <span class="td-int-label">Low</span>
-          </button>
-          <button type="button" class="td-int-opt td-active" data-intensity="mod" role="radio" aria-checked="true">
-            <span class="td-int-icon" aria-hidden="true">🚶</span>
-            <span class="td-int-label">Moderate</span>
-          </button>
-          <button type="button" class="td-int-opt" data-intensity="high" role="radio" aria-checked="false">
-            <span class="td-int-icon" aria-hidden="true">🏃</span>
-            <span class="td-int-label">High</span>
-          </button>
-        </div>
-      </div>
-      <div class="td-custom-hint-box">
-        <span class="hint-ico">💡</span>
-        <span>Define your custom activity parameters. This will dynamically recalculate carry weight and briefing telemetry.</span>
-      </div>
-    </div>
-  </div>
+  ${getCustomActivityPickerHtml()}
   <footer class="td-custom-pack-actions">
     <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-custom-pack-cancel">Cancel</button>
     <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-custom-pack-save">✨ Save Activity</button>

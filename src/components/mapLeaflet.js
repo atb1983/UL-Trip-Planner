@@ -479,9 +479,9 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         // come — so self-heal with a bounded retry before bailing. The noisy
         // console.warn is only emitted after the retry budget is exhausted.
         var _bootTries = (opts && typeof opts._bootTry === 'number') ? opts._bootTry : 0;
-        if (_bootTries < 8) {
+        if (_bootTries < 20) {
           var _retryOpts = Object.assign({}, opts, { _bootTry: _bootTries + 1 });
-          setTimeout(function () { bootInlineMap(_retryOpts); }, 60);
+          setTimeout(function () { bootInlineMap(_retryOpts); }, 100);
           return null;
         }
         if (opts && typeof opts.cancelCheck === 'function' && opts.cancelCheck()) {
@@ -494,6 +494,10 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       // size actually changes (sheet reveal animation, panel resize, etc.).
       _wireInlineResizeInvalidate(inlineContainer);
       try {
+        // Guard against an opener resolving after navigation replaced the
+        // caller's DOM. A stale singleton must never mount into a different
+        // panel/container.
+        if (typeof document !== 'undefined' && document.body && !document.body.contains(inlineContainer)) return null;
         // PR-A7: boot through the deep interface (mapLeaflet.openMap) — the
         // singleton map lifecycle no longer depends on the window global.
         // Object form with an explicit container when the caller knows its

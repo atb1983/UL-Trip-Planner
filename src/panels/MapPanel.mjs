@@ -1390,10 +1390,13 @@
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
         home: home,
+        // New/edit map drill-ins are mounted fullscreen; pass the actual
+        // container so the shared opener cannot select another map preview.
+        container: _slotEl && _slotEl.querySelector('#map-inline-container'),
         // Caller-gone guard: stop the internal retry chain silently if this
         // panel unmounts during the boot window (open map → close quickly =
         // a stale chain warning otherwise).
-        cancelCheck: function () { return !_mounted; },
+        cancelCheck: function () { return !_mounted || !_slotEl || !_slotEl.isConnected; },
         onReady: function () {
           // Apply persisted tile layer after map is ready
           if (_activeTile !== 'osm' && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
@@ -2350,7 +2353,12 @@
         // createdAt) instead of creating a duplicate. name falls back to
         // the preserved route name before the generated origin → dest.
         id: _editRouteId || undefined,
-        name: _geocodedName || _editRouteName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'),
+        // An edited saved route keeps its title unless the user explicitly
+        // changes it in the map editor. Do not let a newly geocoded waypoint
+        // name silently overwrite the saved title on Enter/save.
+        name: _editRouteId
+          ? (_editRouteName || _geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'))
+          : (_geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination')),
         waypoints: _panelState.waypoints,
         distance: distance,
         duration: duration,
