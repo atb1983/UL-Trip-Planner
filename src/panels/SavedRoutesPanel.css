@@ -35,12 +35,6 @@
   transform: none;
   box-shadow: none;
 }
-.rail-sheet-head .actions .sr-actions-overflow-btn {
-  min-width: 32px;
-  width: 32px;
-  padding: 0;
-  font-size: 14px;
-}
 
 /* ── Header ────────────────────────────────────────────────────────── */
 .sr-header {
@@ -128,15 +122,18 @@
 .sr-sidebar.collapsed .sr-sidebar-toggle::before { content: '›'; color: var(--accent, #06b6d4); }
 
 /* ── Search ────────────────────────────────────────────────────────── */
+.sr-search-bar {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+}
 .sr-search-wrap {
   display: flex; align-items: center; gap: 6px; height: 36px;
-  width: 100%; box-sizing: border-box;
+  flex: 1 1 0%; min-width: 0; box-sizing: border-box;
   padding: 0 8px 0 10px; border-radius: var(--radius-sm, 8px);
   background: rgba(0,0,0,0.3);
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   transition: all 0.22s ease;
-  position: relative; /* anchor for the filter popover */
 }
+.sr-filter-wrap { position: relative; flex: 0 0 auto; }
 .sr-search-wrap:focus-within {
   border-color: rgba(6,182,212,0.45);
   box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
@@ -153,8 +150,6 @@
 }
 /* Reset user-agent margins on form elements inside search for flex alignment */
 .sr-search-wrap button, .sr-search-wrap input, .sr-search-wrap label { margin: 0; }
-.sr-search-wrap .sr-filter-toggle { flex: 0 0 auto; }
-.sr-search-wrap .sr-filter-toggle-label { white-space: nowrap; }
 .sr-search-wrap input::placeholder {
   color: var(--text-tertiary, #64748b); font-weight: 500;
 }
@@ -181,7 +176,8 @@
   color: var(--accent, #06b6d4);
 }
 .sr-filter-popover {
-  position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 40;
+  position: absolute; top: calc(100% + 8px); left: auto; right: 0; z-index: 40;
+  min-width: 220px;
   display: none; flex-direction: column; gap: 6px; padding: 8px;
   background: rgba(18,24,38,0.98); border: 1px solid rgba(255,255,255,0.16);
   border-radius: var(--radius-sm, 8px); box-shadow: 0 12px 32px rgba(0,0,0,0.5);
@@ -497,11 +493,6 @@
 /* Detail actions — canonical .ul-cta (Edit primary, Plan success) +
    a ⋯ overflow menu consolidating Duplicate / Export GPX / Delete. */
 .sr-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 36px; padding-top: 2px; justify-content: flex-end; }
-.sr-actions-overflow { position: relative; display: inline-flex; }
-.sr-actions-overflow-btn {
-  width: 36px; min-width: 36px; height: 36px; padding: 0; font-size: 16px; letter-spacing: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-}
 .sr-actions-overflow-menu {
   position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 40;
   min-width: 168px; padding: 4px; display: none; flex-direction: column; gap: 2px;
@@ -522,6 +513,37 @@
   border-color: rgba(239,68,68,0.3);
   color: var(--critical, #ef4444);
 }
+.sr-overflow-divider {
+  height: 1px; margin: 3px 6px; background: rgba(255,255,255,0.10);
+}
+
+/* Per-route "⋯" trigger (course rows + detail actions) */
+.sr-overflow-trigger {
+  width: 28px; min-width: 28px; height: 28px; padding: 0; margin-left: auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 7px; border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  cursor: pointer; font-size: 15px; line-height: 1; flex-shrink: 0;
+  transition: all 0.15s;
+}
+.sr-overflow-trigger:hover {
+  background: rgba(255,255,255,0.10); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.2);
+}
+.sr-overflow-trigger:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-overflow-trigger[aria-expanded="true"] {
+  background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
+}
+/* Floating (body-appended) ⋯ menu — position:fixed so it is never clipped
+   by the panel's scroll containers, and above sheet/modal chrome. */
+.sr-actions-overflow-menu.sr-floating {
+  position: fixed; bottom: auto; right: auto; z-index: 200;
+}
+
+.sr-stat-est { color: var(--text-tertiary, #64748b); font-weight: 600; font-size: 10px; }
 
 /* ── Elevation chart — collapsed by default (header toggle) ────────── */
 .sr-elev-wrap {
@@ -630,6 +652,26 @@
 .sr-no-results-desc {
   font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.5;
   margin-bottom: 10px;
+}
+
+/* ── Create new route (bottom of course list) ──────────────────── */
+.sr-create-route-btn {
+  width: 100%; margin-top: 10px; padding: 10px 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px dashed rgba(6,182,212,0.45);
+  background: rgba(6,182,212,0.08);
+  color: var(--accent, #06b6d4); cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1;
+  transition: all 0.15s ease;
+}
+.sr-create-route-btn:hover {
+  background: rgba(6,182,212,0.16);
+  border-color: rgba(6,182,212,0.7);
+  color: var(--text-primary, #f8fafc);
+}
+.sr-create-route-btn:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
 
 /* ── Condensed view (recent saved routes list) ───────────────────── */

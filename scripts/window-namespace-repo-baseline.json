@@ -1007,7 +1007,8 @@
       "QuickMapPanel"
     ],
     "src/panels/SavedRoutesPanel.mjs": [
-      "SavedRoutesPanel"
+      "SavedRoutesPanel",
+      "RouteActions"
     ],
     "src/panels/SetLocationPanel.mjs": [
       "SetLocationPanel",

@@ -20,12 +20,14 @@
  * showNotification so they work even when the tab is backgrounded.
  */
 
-import { strategyFor } from '/js/offline-cache.mjs';
+import { strategyFor, CACHE_VERSION, TILE_CACHE } from '/js/offline-cache.mjs';
 
-const VERSION = '2026-08-2';
-const SHELL_CACHE = 'td-shell-' + VERSION;
-const STATIC_CACHE = 'td-static-' + VERSION;
-const TILE_CACHE = 'td-tiles-' + VERSION;
+// Version + tile cache name come from the shared module so page-context
+// warm/check helpers can open the REAL tile cache by name (offline-map
+// proposal §0.4). A service worker has no `window`, so this is the single
+// source of truth for the version.
+const SHELL_CACHE = 'td-shell-' + CACHE_VERSION;
+const STATIC_CACHE = 'td-static-' + CACHE_VERSION;
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -35,7 +37,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys
-      .filter((k) => k.startsWith('td-') && !k.endsWith(VERSION))
+      .filter((k) => k.startsWith('td-') && !k.endsWith(CACHE_VERSION))
       .map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
@@ -84,7 +86,12 @@ async function cacheFirst(request, cacheName) {
   if (hit) return hit;
   try {
     const res = await fetch(request);
-    if (res && res.ok) cache.put(request, res.clone());
+    // Cross-origin tile responses are OPAQUE (the intercepted <img> request
+    // is mode 'no-cors'): `ok` is false but the response IS storable and is
+    // served back by cache.match (keyed by URL). Without storing opaque
+    // responses, no cross-origin tile is ever cached — the offline-map
+    // review finding (§0.3). cacheFirst is only used for the tiles branch.
+    if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
     return res;
   } catch (err) {
     return new Response('', { status: 504, statusText: 'Offline (tile not cached)' });

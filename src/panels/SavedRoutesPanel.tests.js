@@ -104,19 +104,36 @@ async function runTests() {
     t.assert(/PluginEventBus\.emit\('saved-routes', 'data:updated'/.test(mjsSrc), 'emits data:updated after save');
   });
 
-  await tester.group('SavedRoutesPanel: sidebar "Create New Route" button removed', (t) => {
-    // The sidebar bottom button was removed (2026-08) — the header "New
-    // Route" pill + the empty-state CTA remain the entry points to draw
-    // mode. The button, its wiring, its CSS, and the now-unused i18n key
-    // must stay gone.
+  await tester.group('SavedRoutesPanel: route-create entry points', (t) => {
+    // The old sheet-head "New Route" pill (#sr-new-btn) and the head "⋯"
+    // overflow (#sr-actions-overflow) were removed (user request) — the
+    // in-body bottom "＋ New Route" (#sr-create-route) + the empty-state CTA
+    // are the remaining draw-mode entry points. The obsolete sidebar
+    // #sr-new-course-btn must stay gone.
     t.assert(!/sr-new-course-btn/.test(mjsSrc), 'no sr-new-course-btn markup or wiring remains in the panel');
+    t.assert(!/id="sr-new-btn"/.test(mjsSrc), 'sheet-head New Route pill removed');
+    t.assert(!/id="sr-actions-overflow"/.test(mjsSrc), 'sheet-head ⋯ overflow trigger removed');
     const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(!/sr-new-course-btn/.test(cssSrc), 'no sr-new-course-btn CSS rules remain');
     const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     t.assert(!/savedRoutes\.createNew/.test(i18nSrc), 'unused panel.savedRoutes.createNew i18n key removed');
     // The canonical entry points that remain must still wire draw mode.
-    t.assert(/sr-new-btn/.test(mjsSrc) && /sr-empty-create/.test(mjsSrc),
-      'header New Route pill + empty-state CTA remain as draw-mode entry points');
+    t.assert(/id="sr-create-route"/.test(mjsSrc) && /sr-empty-create/.test(mjsSrc),
+      'bottom ＋ New Route button + empty-state CTA remain as draw-mode entry points');
+  });
+
+  await tester.group('SavedRoutesPanel: bottom-of-list "New Route" button', (t) => {
+    // A "New Route" button lives at the bottom of #sr-course-list so users can
+    // create a route without scrolling back to the header. It must render only
+    // when there are results and wire into draw mode via _enterDrawMode.
+    t.assert(/id="sr-create-route"/.test(mjsSrc),
+      'sr-create-route button markup present at the bottom of the course list');
+    t.assert(/querySelector\('#sr-create-route'\)/.test(mjsSrc) &&
+      /_enterDrawMode\(\)/.test(mjsSrc),
+      'sr-create-route button is wired to enter draw mode');
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-create-route-btn\s*\{/.test(cssSrc),
+      'sr-create-route-btn has styling rules');
   });
 
   await tester.group('SavedRoutesPanel: course sparkline is real elevation (no fabricated bars)', (t) => {
@@ -217,24 +234,31 @@ async function runTests() {
   });
 
   await tester.group('SavedRoutesPanel: v2 mockup port — canonical ul-cta + filters + overflow', (t) => {
-    // Markup: header New Route uses the canonical primary CTA (id kept).
-    t.assert(/class="ul-cta ul-cta--primary" id="sr-new-btn"/.test(mjsSrc),
-      'header New Route button uses canonical ul-cta--primary (id sr-new-btn kept)');
+    // Markup: sheet-head New Route pill removed (user request); the in-body
+    // bottom ＋ New Route button keeps the canonical primary CTA.
+    t.assert(/class="ul-cta ul-cta--primary"/.test(mjsSrc),
+      'New Route entry point uses canonical ul-cta--primary');
     t.assert(/class="ul-cta ul-cta--solid sr-empty-cta"/.test(mjsSrc),
       'empty-state CTA uses canonical ul-cta--solid');
-    // Filter popover: toggle + activity/distance chips.
+    // Filter popover: toggle + dynamic activity/distance chips.
     t.assert(/id="sr-filter-toggle"/.test(mjsSrc) && /id="sr-filter-popover"/.test(mjsSrc),
       'filter toggle + popover markup present');
-    t.assert(/data-filter-activity="hiking"/.test(mjsSrc) && /data-filter-dist="10"/.test(mjsSrc),
-      'activity + distance filter chips present');
+    t.assert(/data-filter-dist="10"/.test(mjsSrc), 'distance filter chips present');
+    t.assert(/function _activityFilterOptions/.test(mjsSrc),
+      'activity filter chips are built dynamically from saved routes');
+    t.assert(/data-filter-activity=""/.test(mjsSrc),
+      'filter popover includes the "Any" activity option');
     t.assert(/id="sr-filter-clear"/.test(mjsSrc),
       'clear-filters button present in popover');
-    // Overflow menu consolidates Duplicate / Export / Delete. The ⋯
-    // trigger is injected into the sheet head next to ＋ New Route
-    // (DOM-built, id assigned programmatically) while the menu itself
-    // stays in the body beside the selected route's actions.
-    t.assert(/(ofBtn\.id = 'sr-actions-overflow')/.test(mjsSrc) && /sr-actions-overflow-menu/.test(mjsSrc),
-      '⋯ overflow menu present');
+    // Reusable floating "⋯" route-actions menu (Edit / Export GPX / Export
+    // PDF / Duplicate / Use in a Trip / Delete). A single body-appended menu
+    // is opened by any .sr-overflow-trigger (course rows + detail).
+    t.assert(/_ensureActionsMenu/.test(mjsSrc) && /sr-actions-overflow-menu sr-floating/.test(mjsSrc),
+      'reusable floating ⋯ actions menu present');
+    t.assert(/_openRouteActionsMenu/.test(mjsSrc) && /sr-overflow-trigger/.test(mjsSrc),
+      '⋯ triggers (course rows + detail) open the floating menu');
+    t.assert(/data-action="export-pdf"/.test(mjsSrc) && /data-action="use-trip"/.test(mjsSrc),
+      'menu exposes Export PDF + Use in a Trip actions');
     t.assert(/sr-overflow-danger/.test(mjsSrc),
       'delete action is danger-tinted inside the overflow menu');
     t.assert(/id="sr-edit-btn"/.test(mjsSrc) && /id="sr-plan-btn"/.test(mjsSrc),
@@ -305,17 +329,12 @@ async function runTests() {
       'in-body header skipped when a sheet head exists');
     t.assert(/sheet-title-text/.test(mjsSrc) && /sheet-title-sub/.test(mjsSrc),
       'sheet head title + count sub populated from the panel');
-    t.assert(/actions\.querySelector\('#sr-new-btn'\)/.test(mjsSrc),
-      'New Route button injected into the sheet head actions');
-    t.assert(/insertBefore\(btn, exitBtn \|\| actions\.firstChild\)/.test(mjsSrc),
-      'New Route button inserted before the ⛶ Full screen / Exit toggle');
-    t.assert(/insertBefore\(ofBtn, btn\.nextSibling \|\| exitBtn \|\| actions\.firstChild\)/.test(mjsSrc),
-      '⋯ button injected into head actions right next to ＋ New Route');
-    t.assert(/_overflowBtnWired/.test(mjsSrc),
-      'head ⋯ button wired once per mount (no stacked listeners across re-renders)');
-    // Unmount removes the injected button so it can't leak into other panels.
-    t.assert(/parentNode\.classList[\s\S]*?contains\('actions'\)[\s\S]*?removeChild\(injected\)/.test(mjsSrc),
-      'unmount removes the injected head button');
+    // The sheet head no longer injects the New Route / ⋯ buttons (moved into
+    // the panel body); _syncSheetHead only syncs the title + count.
+    t.assert(!/insertBefore\(btn, exitBtn/.test(mjsSrc),
+      'sheet head no longer injects the New Route button');
+    t.assert(!/insertBefore\(ofBtn/.test(mjsSrc),
+      'sheet head no longer injects the ⋯ overflow button');
     // Standalone mounts (no sheet head) keep the in-body header fallback.
     t.assert(/var total = routes \? routes\.length : 0;[\s\S]*?sr-header/.test(mjsSrc),
       'in-body header fallback retained for standalone mounts');
@@ -423,6 +442,35 @@ async function runTests() {
     t.assert(sb.sandbox._emitted[0].pluginId === 'saved-routes', 'pluginId = saved-routes');
     t.assert(sb.sandbox._emitted[0].eventType === 'data:updated', 'eventType = data:updated');
     t.assert(Array.isArray(sb.sandbox._emitted[0].data.routes), 'payload carries routes array');
+  });
+
+  await tester.group('SavedRoutesPanel: offline map cache contract (offline-map proposal)', (t) => {
+    // Detail view ships a Download-map CTA wired to _downloadRouteMap.
+    t.assert(/id="sr-cache-btn"/.test(mjsSrc), 'detail view has #sr-cache-btn (Download map)');
+    t.assert(/querySelector\('#sr-cache-btn'\)/.test(mjsSrc) &&
+      /_downloadRouteMap\(/.test(mjsSrc), 'sr-cache-btn wired to _downloadRouteMap');
+    // Every visible route row carries a cache-truth badge (offline-map §0.5)
+    // that is hydrated from the real SW cache, never persisted state.
+    t.assert(/data-cache-route="/.test(mjsSrc), 'course rows carry data-cache-route badge hooks');
+    t.assert(/window\.mapLeaflet\.isRouteCached/.test(mjsSrc),
+      'badges hydrate from window.mapLeaflet.isRouteCached (real SW cache truth)');
+    t.assert(/sr-cache-badge (cached|partial)/.test(mjsSrc) &&
+      /badge\.hidden = true/.test(mjsSrc), 'cached/partial states + missing hidden');
+    // Warming goes through mapLeaflet.warmRouteTiles, with progress + failure
+    // paths, and the completed hint persists route cache metadata.
+    t.assert(/warmRouteTiles\(/.test(mjsSrc), 'warming delegates to mapLeaflet.warmRouteTiles');
+    t.assert(/mapCachedAt/.test(mjsSrc) && /mapCacheTileId/.test(mjsSrc),
+      'cache hint persisted on the route record (mapCachedAt/mapCacheTileId)');
+    // Guard: offline unavailable surfaces a toast, never a crash.
+    t.assert(/cacheUnavailable/.test(mjsSrc), 'unavailable-device fallback present');
+    // i18n: every cache string has both locales.
+    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const keys = ['cacheAvailable', 'cachePartial', 'cacheUnavailable', 'caching',
+      'cacheRetry', 'cacheFailed', 'cached', 'cacheDone', 'cacheTitle', 'downloadMap'];
+    keys.forEach((k) => {
+      t.assert(new RegExp("'panel\\.savedRoutes\\." + k + "'").test(i18nSrc),
+        'i18n key panel.savedRoutes.' + k + ' present');
+    });
   });
 
   return tester.report();

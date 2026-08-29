@@ -101,5 +101,29 @@ t('window.OfflineCache bridge exposes strategyFor', () => {
   assert.strictEqual(typeof OC.isApiUrl, 'function');
 });
 
+// ── cache name export (offline-map proposal §0.4) ────────────────────
+// Page-context warm/check helpers must open the REAL tile cache by name.
+// The version lives here (imported by src/sw.js) so the SW and the page
+// can never drift.
+t('TILE_CACHE name is exported and versioned (shared with the SW)', () => {
+  assert.strictEqual(OC.CACHE_VERSION, '2026-08-2');
+  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-08-2');
+  assert.strictEqual(OC.TILE_CACHE.indexOf('td-tiles-'), 0);
+});
+
+// ── SW tile cacheFirst policy guard (offline-map proposal §0.3) ───────
+// The SW must store opaque responses for the tiles branch; the module-level
+// contract here is that the SW source imports TILE_CACHE + CACHE_VERSION
+// from this module (never a private copy), so the page and worker agree.
+t('src/sw.js imports the shared cache name (no private VERSION drift)', () => {
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'sw.js'), 'utf8');
+  assert.ok(/import \{[^}]*CACHE_VERSION[^}]*\} from '\/js\/offline-cache\.mjs'/.test(swSrc),
+    'sw.js imports CACHE_VERSION from offline-cache.mjs');
+  assert.ok(swSrc.indexOf('const VERSION =') === -1,
+    'sw.js no longer defines its own private VERSION (single source of truth)');
+  assert.ok(swSrc.indexOf("res.type === 'opaque'") !== -1 && swSrc.indexOf('cache.put(request, res.clone())') !== -1,
+    'sw.js tiles branch stores opaque responses (the offline-map §0.3 fix)');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

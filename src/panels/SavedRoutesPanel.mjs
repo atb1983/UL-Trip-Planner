@@ -125,9 +125,10 @@
   var _filterMaxDist = 0;     // 0 = any | max-distance cap in km
   var _filterToggleEl = null;   // current filter popover toggle (for doc listeners)
   var _filterPopoverEl = null;  // current filter popover element
-  var _overflowBtnEl = null;    // current ⋯ actions button
+  var _overflowBtnEl = null;    // current ⋯ trigger (for doc outside-click dismissal)
   var _overflowMenuEl = null;   // current ⋯ actions menu
-  var _overflowBtnWired = false; // once-per-mount guard (head button persists across re-renders)
+  var _actionsMenuEl = null;    // single reusable floating route-actions menu
+  var _actionsRouteId = null;   // route id for the open actions menu
   var _docPopoverHandlers = false; // document click/esc attached once
 
   /* Document-level popover dismissal (outside-click + Escape) — attached
@@ -160,6 +161,345 @@
     document.addEventListener('keydown', _onDocKey);
     _docPopoverHandlers = true;
   }
+
+  /* Reusable floating "⋯" route-actions menu. A SINGLE element is created
+     once and appended to <body> so it is never clipped by the panel's scroll
+     containers, and is reused for every trigger (each course row + the
+     detail panel) — the menu content is (re)built per open with the target
+     route's id. */
+  function _buildActionsMenuInner(routeId) {
+    var id = _esc(routeId);
+    return '' +
+      // Manage group
+      '<button type="button" class="ul-cta ul-cta--ghost" data-action="edit" data-route-id="' + id + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost" data-action="duplicate" data-route-id="' + id + '">📋 ' + _t('panel.savedRoutes.duplicate', 'Duplicate') + '</button>' +
+      '<div class="sr-overflow-divider"></div>' +
+      // Export group
+      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-gpx" data-route-id="' + id + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export GPX') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-pdf" data-route-id="' + id + '">📄 ' + _t('panel.savedRoutes.exportPdf', 'Export PDF') + '</button>' +
+      '<div class="sr-overflow-divider"></div>' +
+      // Trip group
+      '<button type="button" class="ul-cta ul-cta--ghost" data-action="use-trip" data-route-id="' + id + '">🧭 ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip') + '</button>' +
+      '<div class="sr-overflow-divider"></div>' +
+      // Danger group
+      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-danger" data-action="delete" data-route-id="' + id + '">🗑️ ' + _t('panel.savedRoutes.delete', 'Delete') + '</button>';
+  }
+  function _ensureActionsMenu() {
+    if (_actionsMenuEl || typeof document === 'undefined') return;
+    var m = document.createElement('div');
+    m.className = 'sr-actions-overflow-menu sr-floating';
+    m.id = 'sr-actions-overflow-menu';
+    m.setAttribute('role', 'menu');
+    m.style.display = 'none';
+    m.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+      if (!btn) return;
+      e.stopPropagation();
+      var action = btn.getAttribute('data-action');
+      var rid = _actionsRouteId;
+      _closeActionsMenu();
+      if (rid) _runRouteAction(action, rid);
+    });
+    document.body.appendChild(m);
+    _actionsMenuEl = m;
+    _overflowMenuEl = m;
+  }
+  function _openRouteActionsMenu(triggerEl, routeId) {
+    _ensureActionsMenu();
+    _closeFilterOnly(); // only one popover open at a time
+    _actionsRouteId = routeId;
+    _overflowBtnEl = triggerEl;
+    _actionsMenuEl.innerHTML = _buildActionsMenuInner(routeId);
+    _actionsMenuEl.style.display = 'flex';
+    var r = triggerEl.getBoundingClientRect();
+    var menuW = _actionsMenuEl.offsetWidth;
+    var menuH = _actionsMenuEl.offsetHeight;
+    var left = r.right - menuW;
+    var top = r.bottom + 6;
+    if (top + menuH > window.innerHeight - 8) top = Math.max(8, r.top - menuH - 6);
+    if (left < 8) left = 8;
+    if (left + menuW > window.innerWidth - 8) left = window.innerWidth - menuW - 8;
+    _actionsMenuEl.style.position = 'fixed';
+    _actionsMenuEl.style.top = top + 'px';
+    _actionsMenuEl.style.left = left + 'px';
+    _actionsMenuEl.classList.add('open');
+    triggerEl.setAttribute('aria-expanded', 'true');
+  }
+  function _closeActionsMenu() {
+    if (_actionsMenuEl) {
+      _actionsMenuEl.classList.remove('open');
+      _actionsMenuEl.style.display = 'none';
+    }
+    if (_overflowBtnEl) _overflowBtnEl.setAttribute('aria-expanded', 'false');
+  }
+  // Closes only the ⋯ menu (used by the doc outside-click handler). The
+  // floating menu keeps position:fixed; we just hide it + reset aria.
+  function _closeOverflowOnly() {
+    _closeActionsMenu();
+  }
+  // Dispatch a route action invoked from the floating menu.
+  function _runRouteAction(action, routeId) {
+    switch (action) {
+      case 'edit': _editRoute(routeId); break;
+      case 'export-gpx': _exportGpx(routeId); break;
+      case 'export-pdf': _exportRoutePdf(routeId); break;
+      case 'duplicate': _duplicateRoute(routeId); break;
+      case 'use-trip': _useInTrip(routeId); break;
+      case 'delete': _deleteRoute(routeId); break;
+      default: break;
+    }
+  }
+
+  function _findRoute(id) {
+    var routes = _loadRoutes();
+    for (var i = 0; i < routes.length; i++) {
+      if (routes[i].id === id) return routes[i];
+    }
+    return null;
+  }
+
+  // Open a saved route in the Map Panel in edit mode (drill-in, returns here
+  // via the navigation-stack back button).
+  function _editRoute(id) {
+    var route = _findRoute(id);
+    if (!route) return;
+    if (typeof window !== 'undefined' && window.globalRightInspector
+      && typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('map', {
+        routeId: id,
+        waypoints: route.waypoints || [],
+        transportMode: route.transportMode || 'walk',
+        routeFeature: route.routeFeature || null
+      }, { push: true, fullscreen: true });
+    }
+    _toast(_t('panel.savedRoutes.openingMap', 'Opening route in Map Panel…'), 'info');
+  }
+
+  // Duplicate a saved route with a fresh id + "(copy)" name.
+  function _duplicateRoute(id) {
+    var route = _findRoute(id);
+    if (!route) return;
+    var routes = _loadRoutes();
+    var dup = JSON.parse(JSON.stringify(route));
+    dup.id = 'sr-' + Date.now();
+    dup.name = (dup.name || 'Route') + ' (copy)';
+    dup.createdAt = Date.now();
+    routes.unshift(dup);
+    _saveRoutes(routes);
+    _selectedRouteId = dup.id;
+    _rerender();
+    _toast('📋 ' + _t('panel.savedRoutes.duplicated', 'Route duplicated'), 'success');
+  }
+
+  // Export a saved route's waypoints as a GPX file download.
+  function _exportGpx(id) {
+    var route = _findRoute(id);
+    if (!route || !route.waypoints || !route.waypoints.length) {
+      _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
+      return;
+    }
+    if (typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.buildGpx === 'function'
+      && typeof window.mapLeaflet.downloadTextFile === 'function') {
+      window.mapLeaflet.downloadTextFile({
+        filename: (route.name || 'route').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.gpx',
+        text: window.mapLeaflet.buildGpx({ name: route.name, waypoints: route.waypoints })
+      });
+      _toast('📤 ' + _t('panel.savedRoutes.gpxExported', 'GPX exported'), 'success');
+    } else {
+      _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
+    }
+  }
+
+  // Export a route as a printable PDF via the browser print dialog — builds a
+  // small print-optimised report and opens it in a new window.
+  function _exportRoutePdf(id) {
+    var route = _findRoute(id);
+    if (!route) return;
+    var w = (typeof window !== 'undefined') ? window.open('', '_blank') : null;
+    if (!w) {
+      _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
+      return;
+    }
+    w.document.open();
+    w.document.write(_buildRoutePdfHtml(route));
+    w.document.close();
+    w.focus();
+    setTimeout(function () { try { w.print(); } catch (_) {} }, 350);
+    _toast('📄 ' + _t('panel.savedRoutes.exportPdf', 'Export PDF'), 'success');
+  }
+
+  function _buildRoutePdfHtml(route) {
+    var act = route.activity || 'hiking';
+    var dist = route.distance != null ? _fmtRouteDist(route.distance) : '--';
+    var dur = _fmtDuration(route.duration);
+    var ascent = route.ascent != null ? '+' + _fmtRouteElev(route.ascent) : '-- m';
+    var wps = route.waypoints || [];
+    var rows = '';
+    for (var i = 0; i < wps.length; i++) {
+      rows += '<tr><td>' + (i + 1) + '</td><td>' + _esc(wps[i].name || ('Waypoint ' + (i + 1))) + '</td>' +
+        '<td>' + (typeof wps[i].lat === 'number' ? wps[i].lat.toFixed(5) : '--') + '</td>' +
+        '<td>' + (typeof wps[i].lon === 'number' ? wps[i].lon.toFixed(5) : '--') + '</td></tr>';
+    }
+    return '<!doctype html><html><head><meta charset="utf-8"><title>' + _esc(route.name) + '</title>' +
+      '<style>body{font-family:system-ui,sans-serif;color:#111;padding:24px;max-width:640px;margin:0 auto;}' +
+      'h1{font-size:20px;margin:0 0 4px;} .meta{color:#555;font-size:12px;margin-bottom:16px;}' +
+      '.stats{display:flex;gap:16px;margin-bottom:16px;} .stats div{font-size:13px;}' +
+      '.stats b{display:block;font-size:16px;} table{width:100%;border-collapse:collapse;font-size:12px;}' +
+      'th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;} th{background:#f5f5f5;}' +
+      '@media print{body{padding:0;}}</style></head><body>' +
+      '<h1>' + _esc(route.name) + '</h1>' +
+      '<div class="meta">' + (ACTIVITY_LABELS[act] || act) + ' · ' + _esc(_fmtDate(route.createdAt)) + '</div>' +
+      '<div class="stats">' +
+      '<div>' + _t('panel.savedRoutes.distance', 'Distance') + '<b>' + dist + '</b></div>' +
+      '<div>' + _t('panel.savedRoutes.duration', 'Duration') + '<b>' + dur + '</b></div>' +
+      '<div>' + _t('panel.savedRoutes.ascent', 'Ascent') + '<b>' + ascent + '</b></div>' +
+      '<div>' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '<b>' + wps.length + '</b></div>' +
+      '</div>' +
+      '<table><thead><tr><th>#</th><th>' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</th><th>Lat</th><th>Lon</th></tr></thead><tbody>' +
+      rows + '</tbody></table>' +
+      _buildRoutePdfMapSvg(route) +
+      _buildRoutePdfElevSvg(route) +
+      '<p style="margin-top:16px;font-size:11px;color:#888;">' + _t('panel.savedRoutes.title', 'Routes') + ' · Trip Dialed</p>' +
+      '</body></html>';
+  }
+
+  // Fit-to-bounds schematic map for the PDF: every waypoint is projected into
+  // a single viewBox (zoom-to-all-waypoints), drawn as a polyline + numbered
+  // markers with start/end accents. No tiles required — it's an honest vector
+  // preview consistent with the in-app route shape (real geometry only).
+  function _buildRoutePdfMapSvg(route) {
+    var wps = route && route.waypoints ? route.waypoints : [];
+    var pts = [];
+    for (var i = 0; i < wps.length; i++) {
+      if (typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') pts.push(wps[i]);
+    }
+    if (pts.length < 2) {
+      return '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.routeMap', 'Route Map') + '</h2>' +
+        '<p style="color:#888;font-size:12px;">' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') + '</p>';
+    }
+    var W = 600, H = 340, pad = 30;
+    var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+    for (var b = 0; b < pts.length; b++) {
+      if (pts[b].lat < minLat) minLat = pts[b].lat;
+      if (pts[b].lat > maxLat) maxLat = pts[b].lat;
+      if (pts[b].lon < minLon) minLon = pts[b].lon;
+      if (pts[b].lon > maxLon) maxLon = pts[b].lon;
+    }
+    var spanLat = Math.max(1e-9, maxLat - minLat);
+    var spanLon = Math.max(1e-9, maxLon - minLon);
+    // Uniform scale (preserve aspect) + center the drawing in the viewBox.
+    var scale = Math.min((W - pad * 2) / spanLon, (H - pad * 2) / spanLat);
+    var drawW = spanLon * scale, drawH = spanLat * scale;
+    var offX = (W - drawW) / 2, offY = (H - drawH) / 2;
+    function mx(lon) { return offX + (lon - minLon) * scale; }
+    function my(lat) { return offY + (maxLat - lat) * scale; }
+    // Subtle grid so it reads as a map chip.
+    var grid = '';
+    for (var gx = 0; gx <= 6; gx++) {
+      var gxp = (pad + (W - pad * 2) * gx / 6).toFixed(1);
+      grid += '<line x1="' + gxp + '" y1="' + pad + '" x2="' + gxp + '" y2="' + (H - pad) + '" stroke="#e2e8f0" stroke-width="0.5"/>';
+    }
+    for (var gy = 0; gy <= 4; gy++) {
+      var gyp = (pad + (H - pad * 2) * gy / 4).toFixed(1);
+      grid += '<line x1="' + pad + '" y1="' + gyp + '" x2="' + (W - pad) + '" y2="' + gyp + '" stroke="#e2e8f0" stroke-width="0.5"/>';
+    }
+    var d = '';
+    for (var p = 0; p < pts.length; p++) {
+      d += (p === 0 ? 'M' : 'L') + mx(pts[p].lon).toFixed(1) + ' ' + my(pts[p].lat).toFixed(1) + ' ';
+    }
+    var markers = '';
+    for (var mm = 0; mm < pts.length; mm++) {
+      var cx = mx(pts[mm].lon).toFixed(1), cy = my(pts[mm].lat).toFixed(1);
+      var isEnd = (mm === 0 || mm === pts.length - 1);
+      var fill = (mm === 0) ? '#10b981' : (mm === pts.length - 1 ? '#e67e22' : '#06b6d4');
+      markers += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (isEnd ? 5 : 3.5) + '" fill="' + fill + '" stroke="#0b0c10" stroke-width="1"/>';
+      markers += '<text x="' + cx + '" y="' + (cy - 8) + '" fill="#334155" font-size="9" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">' + (mm + 1) + '</text>';
+    }
+    return '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.routeMap', 'Route Map') + '</h2>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;" role="img" aria-label="' + _esc(route.name) + ' route map">' +
+      grid +
+      '<path d="' + d + '" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+      markers +
+      '</svg>';
+  }
+
+  // Elevation profile for the PDF, plotted from each waypoint's real `elev`
+  // (the same data the in-app chart uses). Omitted with a note when waypoints
+  // carry no elevation — never fabricated.
+  function _buildRoutePdfElevSvg(route) {
+    var wps = route && route.waypoints ? route.waypoints : [];
+    var hasElev = wps.length >= 2;
+    var minE = Infinity, maxE = -Infinity;
+    for (var k = 0; k < wps.length && hasElev; k++) {
+      if (typeof wps[k].elev !== 'number') { hasElev = false; break; }
+      if (wps[k].elev < minE) minE = wps[k].elev;
+      if (wps[k].elev > maxE) maxE = wps[k].elev;
+    }
+    if (!hasElev) {
+      return '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.elevation', 'Elevation Profile') + '</h2>' +
+        '<p style="color:#888;font-size:12px;">' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') + '</p>';
+    }
+    var W = 600, H = 150, padX = 20, padY = 16;
+    var chartW = W - padX * 2, chartH = H - padY * 2;
+    var eRange = (maxE - minE) || 100;
+    var d = '', area = '';
+    for (var j = 0; j < wps.length; j++) {
+      var x = padX + (j / (wps.length - 1)) * chartW;
+      var y = padY + (1 - (wps[j].elev - minE) / eRange) * chartH;
+      d += (j === 0 ? 'M ' : ' L ') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    area = d + ' L ' + (W - padX) + ' ' + (H - padY) + ' L ' + padX + ' ' + (H - padY) + ' Z';
+    var lastE = wps[wps.length - 1].elev;
+    return '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.elevation', 'Elevation Profile') +
+      ' <span style="font-weight:600;color:#64748b;font-size:12px;">(' + Math.round(minE) + '–' + Math.round(maxE) + ' m)</span></h2>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;" role="img" aria-label="Elevation profile">' +
+      '<path d="' + area + '" fill="rgba(6,182,212,0.15)"/>' +
+      '<path d="' + d + '" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<text x="' + padX + '" y="12" fill="#64748b" font-size="9" font-family="system-ui,sans-serif">' + Math.round(maxE) + ' m</text>' +
+      '<text x="' + padX + '" y="' + (H - 4) + '" fill="#64748b" font-size="9" font-family="system-ui,sans-serif">' + Math.round(minE) + ' m</text>' +
+      '<text x="' + (W - padX) + '" y="' + (H - 4) + '" fill="#64748b" font-size="9" font-family="system-ui,sans-serif" text-anchor="end">+' + Math.round(lastE) + ' m</text>' +
+      '</svg>';
+  }
+
+  // Send a saved route into trip planning (designing mode).
+  function _useInTrip(id) {
+    if (typeof window !== 'undefined' && window.globalShellMode
+      && typeof window.globalShellMode.set === 'function') {
+      window.globalShellMode.set('designing');
+      _toast('🧭 ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip'), 'info');
+    }
+  }
+
+  // Delete a saved route after confirmation (danger action).
+  function _deleteRoute(id) {
+    var route = _findRoute(id);
+    if (!route) return;
+    var name = route.name;
+    var doDelete = function () {
+      var routes2 = _loadRoutes();
+      routes2 = routes2.filter(function (r2) { return r2.id !== id; });
+      _saveRoutes(routes2);
+      if (_selectedRouteId === id) _selectedRouteId = null;
+      _rerender();
+      _refreshSidebarBadge();
+      _toast('🗑️ ' + _t('panel.savedRoutes.deleted', 'Route deleted'), 'info');
+    };
+    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      window.globalShowConfirmDialogV2({
+        title: _t('panel.savedRoutes.confirmDelete', 'Delete') + ' "' + (name || 'this route') + '"?',
+        message: _t('panel.savedRoutes.confirmDeleteMsg', 'This saved route will be permanently removed.'),
+        confirmLabel: _t('panel.savedRoutes.deleteConfirm', 'Delete'),
+        cancelLabel: _t('panel.savedRoutes.cancel', 'Cancel'),
+        iconHtml: '🗑️',
+        type: 'danger',
+        onConfirm: doDelete
+      });
+    } else {
+      doDelete();
+    }
+  }
+
   var _drawMode = false;      // true when drawing a new route on an inline map
   var _drawWaypoints = [];     // [{ lat, lon, name }] — temporary waypoints being drawn
   var _drawMapInit = false;    // track whether Leaflet was initialized for draw mode
@@ -182,6 +522,96 @@
       }
     } catch (_) {}
     return [];
+  }
+
+  // ── Offline map cache (offline-map proposal) ──────────────────────────
+  // Persist the cache metadata on the route record (a HINT — the badge and
+  // every state read derive from the real SW cache via isRouteCached, §0.5).
+  function _persistRouteCacheInfo(id, info) {
+    var routes = _loadRoutes();
+    for (var i = 0; i < routes.length; i++) {
+      if (routes[i].id === id) {
+        routes[i].mapCachedAt = info.at || Date.now();
+        routes[i].mapCacheZoomMin = info.zoomMin || 12;
+        routes[i].mapCacheZoomMax = info.zoomMax || 16;
+        routes[i].mapCacheTileId = info.tileId || 'osm';
+        break;
+      }
+    }
+    _saveRoutes(routes);
+  }
+
+  // Populate every visible [data-cache-route] badge from the real SW tile
+  // cache (💾 cached / ⚠️ partial / hidden missing). Async + idempotent.
+  function _refreshCacheBadges(slotEl) {
+    if (!slotEl || typeof window === 'undefined' || !window.mapLeaflet
+      || typeof window.mapLeaflet.isRouteCached !== 'function') return;
+    var badges = slotEl.querySelectorAll('[data-cache-route]');
+    if (!badges.length) return;
+    var routes = _loadRoutes();
+    for (var b = 0; b < badges.length; b++) {
+      (function (badge) {
+        var id = badge.getAttribute('data-cache-route');
+        var route = null;
+        for (var r = 0; r < routes.length; r++) if (routes[r].id === id) { route = routes[r]; break; }
+        if (!route) { badge.hidden = true; return; }
+        window.mapLeaflet.isRouteCached(route).then(function (state) {
+          if (state === 'cached') {
+            badge.hidden = false;
+            badge.textContent = '💾';
+            badge.className = 'sr-cache-badge cached';
+            badge.title = _t('panel.savedRoutes.cacheAvailable', 'Available offline');
+          } else if (state === 'partial') {
+            badge.hidden = false;
+            badge.textContent = '⚠️';
+            badge.className = 'sr-cache-badge partial';
+            badge.title = _t('panel.savedRoutes.cachePartial', 'Partial offline coverage');
+          } else {
+            badge.hidden = true;
+          }
+        }).catch(function () { badge.hidden = true; });
+      })(badges[b]);
+    }
+  }
+
+  // Download a route's map area for offline use — <img> preload warming
+  // through the SW (offline-map §0.3 fix). Reports progress on the button
+  // and persists the cache hint on completion.
+  function _downloadRouteMap(id, btn, slotEl) {
+    var route = _findRoute(id);
+    if (!route) return;
+    if (!window.mapLeaflet || typeof window.mapLeaflet.warmRouteTiles !== 'function') {
+      _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
+      return;
+    }
+    var tileId = (route && route.mapCacheTileId) || 'osm';
+    var zoomMin = (route && route.mapCacheZoomMin) || 12;
+    var zoomMax = (route && route.mapCacheZoomMax) || 16;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…');
+    window.mapLeaflet.warmRouteTiles(route, {
+      tileId: tileId, minZoom: zoomMin, maxZoom: zoomMax,
+      onProgress: function (done, total) {
+        btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…') + ' ' + done + '/' + total;
+      },
+      onComplete: function (loaded, failed) {
+        _persistRouteCacheInfo(id, { tileId: tileId, zoomMin: zoomMin, zoomMax: zoomMax, at: Date.now() });
+        if (failed > 0 && loaded === 0) {
+          btn.disabled = false;
+          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
+          _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
+        } else {
+          btn.innerHTML = '✓ ' + _t('panel.savedRoutes.cached', 'Cached');
+          _toast(_t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), 'success');
+        }
+        _refreshCacheBadges(slotEl);
+      },
+      onError: function () {
+        btn.disabled = false;
+        btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
+        _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
+      }
+    });
   }
 
   function _saveRoutes(routes) {
@@ -243,10 +673,7 @@
       '<h2><span aria-hidden="true">🗺️</span> ' + _t('panel.savedRoutes.title', 'Routes') +
       '<span class="subtitle">' + (total === 1 ? '1 route' : total + ' routes') + '</span>' +
       '</h2>' +
-      '<div class="sr-header-toolbar">' +
-      '<button type="button" class="ul-cta ul-cta--primary" id="sr-new-btn"><span aria-hidden="true">＋</span> ' +
-      _t('panel.savedRoutes.newRoute', 'New Route') + '</button>' +
-      '</div></div>';
+      '</div>';
   }
 
   // True when this panel is mounted inside the inspector rail sheet (has a
@@ -259,68 +686,20 @@
   }
 
   // Populate the inspector sheet head with the panel's title + route count.
-  // The New Route action is injected into the head actions for the FULL
-  // editor view only — the condensed recent-routes sheet stays a read-only
-  // summary (user request). Called after every render so the count stays
-  // fresh; guarded so re-renders don't stack duplicates, and the button is
-  // removed again when the view collapses back to condensed.
+  // (The New Route + ⋯ actions were moved out of the sheet head into the
+  // panel body — the bottom "New Route" button and the per-route "⋯" menu —
+  // so the head only carries the title + live count now.)
   function _syncSheetHead(routes) {
     if (!_hasSheetHead() || !_slotEl) return;
     var panel = _slotEl.closest('.rail-sheet-panel');
     var head = panel.querySelector('.rail-sheet-head');
+    if (!head) return;
     var textEl = head.querySelector('.sheet-title-text');
     var subEl = head.querySelector('.sheet-title-sub');
     if (textEl) textEl.textContent = _t('panel.savedRoutes.title', 'Routes');
     if (subEl) {
       var total = routes ? routes.length : 0;
       subEl.textContent = total === 1 ? '1 route' : total + ' routes';
-    }
-    // New Route button → head actions (before the close button). Only shown
-    // in the full view; removed when condensed so it never appears on the
-    // read-only recent-routes sheet.
-    var actions = head.querySelector('.actions');
-    if (!actions) return;
-    var existing = actions.querySelector('#sr-new-btn');
-    if (_view !== 'full') {
-      if (existing && existing.parentNode === actions) actions.removeChild(existing);
-      var existingOverflow = actions.querySelector('#sr-actions-overflow');
-      if (existingOverflow && existingOverflow.parentNode === actions) actions.removeChild(existingOverflow);
-      _overflowBtnWired = false;
-      return;
-    }
-    if (total === 0) {
-      if (existing && existing.parentNode === actions) actions.removeChild(existing);
-      var emptyOverflow = actions.querySelector('#sr-actions-overflow');
-      if (emptyOverflow && emptyOverflow.parentNode === actions) actions.removeChild(emptyOverflow);
-      _overflowBtnWired = false;
-      return;
-    }
-    if (!existing) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ul-cta ul-cta--primary';
-      btn.id = 'sr-new-btn';
-      btn.innerHTML = '＋ ' + _t('panel.savedRoutes.newRoute', 'New Route');
-      // Place the action left of the ⛶ Full screen / Exit toggle (the
-      // head's primary row ends with Exit + ✕; user request).
-      var exitBtn = actions.querySelector('[data-sheet-fullscreen]');
-      actions.insertBefore(btn, exitBtn || actions.firstChild);
-    }
-    // ⋯ More-actions button → head actions, right next to ＋ New Route.
-    // The overflow menu itself stays in the body (it carries the selected
-    // route's Duplicate / Export / Delete actions), so this is only the
-    // trigger — bindEvents wires it to the body menu via the panel scope.
-    var existingOverflow = actions.querySelector('#sr-actions-overflow');
-    if (!existingOverflow) {
-      var ofBtn = document.createElement('button');
-      ofBtn.type = 'button';
-      ofBtn.className = 'ul-cta sr-actions-overflow-btn';
-      ofBtn.id = 'sr-actions-overflow';
-      ofBtn.setAttribute('aria-label', _t('panel.savedRoutes.moreActions', 'More actions'));
-      ofBtn.setAttribute('aria-haspopup', 'true');
-      ofBtn.setAttribute('aria-expanded', 'false');
-      ofBtn.textContent = '⋯';
-      actions.insertBefore(ofBtn, btn.nextSibling || exitBtn || actions.firstChild);
     }
   }
 
@@ -487,12 +866,16 @@
       '<span class="sr-course-icon" aria-hidden="true">' + ico + '</span>' +
       '<div class="sr-course-name">' + _esc(route.name) + '</div>' +
       _buildIntensity(diff) +
+      '<button type="button" class="sr-overflow-trigger" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
       '<div class="sr-course-meta">' +
       '<span class="sr-badge ' + act + '">' + (ACTIVITY_LABELS[act] || act) + '</span>' +
       '<span>' + dist + '</span><span class="meta-sep">·</span>' +
       '<span>' + dur + '</span><span class="meta-sep">·</span>' +
       '<span>' + relTime + '</span>' +
+      // Offline cache badge — populated async from the REAL SW tile cache
+      // (offline-map §0.5: cache truth, never the mapCachedAt timestamp).
+      '<span class="sr-cache-badge" data-cache-route="' + _esc(route.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></span>' +
       '</div>' +
       _buildRoutePreview(route) +
       _buildSparkline(route) +
@@ -646,7 +1029,7 @@
       '</div>' +
       '<div class="sr-stats">' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> ' + _t('panel.savedRoutes.distance', 'Distance') + '</div><div class="sr-stat-val accent">' + dist + '</div></div>' +
-      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> ' + _t('panel.savedRoutes.duration', 'Duration') + '</div><div class="sr-stat-val">' + dur + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> ' + _t('panel.savedRoutes.duration', 'Duration') + ' <span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> ' + _t('panel.savedRoutes.ascent', 'Ascent') + '</div><div class="sr-stat-val green">' + ascent + '</div></div>' +
       '</div>' +
       '<div class="sr-detail-group">' +
@@ -659,13 +1042,9 @@
       '<div class="sr-detail-actions">' +
       '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn" data-route-id="' + _esc(route.id) + '" title="' + _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use') + '">⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</button>' +
+      '<button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
-      '<div class="sr-actions-overflow">' +
-      '<div class="sr-actions-overflow-menu" id="sr-actions-overflow-menu">' +
-      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-duplicate-btn" data-route-id="' + _esc(route.id) + '">📋 ' + _t('panel.savedRoutes.duplicate', 'Duplicate') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-export-btn" data-route-id="' + _esc(route.id) + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export GPX') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-danger" id="sr-delete-btn" data-route-id="' + _esc(route.id) + '">🗑️ ' + _t('panel.savedRoutes.delete', 'Delete') + '</button>' +
-      '</div></div>' +
       _buildElevationChart(route) +
       '</div>';
   }
@@ -735,6 +1114,7 @@
             '<div class="panel-featured-cat">' + (ACTIVITY_LABELS[r.activity] || r.activity || 'Route') + '</div>' +
           '</div>' +
           '<div class="panel-featured-dist">' + (r.distance != null ? _fmtRouteDist(r.distance) : '') + '</div>' +
+          '<span class="sr-cache-badge" data-cache-route="' + _esc(r.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></span>' +
         '</div>';
       }
       html += '</div>'; // close .panel-featured
@@ -744,6 +1124,64 @@
       _t('panel.savedRoutes.openFull', 'Open Routes') + ' (' + total + ')</button>' +
       '</div></div>';
     return html;
+  }
+
+  // Compute the activity filter chips dynamically from the activities that
+  // actually exist across the saved routes (so the filter never offers an
+  // activity with zero matches). Known activities render with their emoji +
+  // label; any other activity falls back to a capitalised key. "Any" is
+  // always first.
+  var ACTIVITY_ORDER = ['hiking', 'cycling', 'running', 'walking'];
+  function _activityFilterOptions(routes) {
+    var present = {};
+    for (var i = 0; i < routes.length; i++) {
+      present[routes[i].activity || 'hiking'] = true;
+    }
+    var keys = [];
+    for (var o = 0; o < ACTIVITY_ORDER.length; o++) {
+      if (present[ACTIVITY_ORDER[o]]) keys.push(ACTIVITY_ORDER[o]);
+    }
+    var extra = Object.keys(present);
+    for (var e = 0; e < extra.length; e++) {
+      if (keys.indexOf(extra[e]) === -1) keys.push(extra[e]);
+    }
+    return keys.map(function (k) {
+      return {
+        key: k,
+        emoji: ACTIVITY_EMOJI[k] || '📍',
+        label: ACTIVITY_LABELS[k] || (k.charAt(0).toUpperCase() + k.slice(1))
+      };
+    });
+  }
+
+  // Single source of truth for filter + sort, shared by _buildHtml and the
+  // live search re-render so they can never drift.
+  function _computeFilteredSorted(routes) {
+    var filtered = routes.slice();
+    if (_searchQuery) {
+      var q = _searchQuery.toLowerCase();
+      filtered = filtered.filter(function (r) {
+        return (r.name || '').toLowerCase().indexOf(q) !== -1;
+      });
+    }
+    if (_filterActivity) {
+      filtered = filtered.filter(function (r) {
+        return (r.activity || 'hiking') === _filterActivity;
+      });
+    }
+    if (_filterMaxDist > 0) {
+      filtered = filtered.filter(function (r) {
+        return (r.distance || 0) <= _filterMaxDist;
+      });
+    }
+    if (_sortOrder === 'name') {
+      filtered.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+    } else if (_sortOrder === 'distance') {
+      filtered.sort(function (a, b) { return (a.distance || 99999) - (b.distance || 99999); });
+    } else {
+      filtered.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    }
+    return filtered;
   }
 
   function _buildHtml(routes) {
@@ -765,32 +1203,7 @@
     }
 
     // Filter and sort
-    var filtered = routes.slice();
-    if (_searchQuery) {
-      var q = _searchQuery.toLowerCase();
-      filtered = filtered.filter(function (r) {
-        return (r.name || '').toLowerCase().indexOf(q) !== -1;
-      });
-    }
-    if (_filterActivity) {
-      filtered = filtered.filter(function (r) {
-        return (r.activity || 'hiking') === _filterActivity;
-      });
-    }
-    if (_filterMaxDist > 0) {
-      filtered = filtered.filter(function (r) {
-        return (r.distance || 0) <= _filterMaxDist;
-      });
-    }
-
-    if (_sortOrder === 'name') {
-      filtered.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
-    } else if (_sortOrder === 'distance') {
-      filtered.sort(function (a, b) { return (a.distance || 99999) - (b.distance || 99999); });
-    } else {
-      // recent (default)
-      filtered.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-    }
+    var filtered = _computeFilteredSorted(routes);
 
     // Auto-select first route if none selected
     if (!_selectedRouteId && filtered.length > 0) {
@@ -812,19 +1225,27 @@
     html += '<div class="sr-sidebar' + sidebarCls + '" id="sr-sidebar">' +
       '<button type="button" class="sr-sidebar-toggle" id="sr-sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="' + (sidebarExpanded ? 'true' : 'false') + '"></button>' +
       '<div class="sr-sidebar-content" id="sr-sidebar-content">' +
+      '<div class="sr-search-bar">' +
       '<div class="sr-search-wrap">' +
       '<span class="search-ico" aria-hidden="true">🔍</span>' +
       '<input type="text" id="sr-search" placeholder="' + _t('panel.savedRoutes.search', 'Search routes…') + '" value="' + _esc(_searchQuery) + '">' +
-      '<button type="button" class="sr-filter-toggle" id="sr-filter-toggle" aria-label="' + _t('panel.savedRoutes.filter', 'Filters') + '" title="' + _t('panel.savedRoutes.filter', 'Filters') + '" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⚙</span><span class="sr-filter-toggle-label">' + _t('panel.savedRoutes.filter', 'Filters') + '</span></button>' +
+      '</div>' +
+      '<div class="sr-filter-wrap">' +
+      '<button type="button" class="sr-filter-toggle" id="sr-filter-toggle" aria-label="' + _t('panel.savedRoutes.filter', 'Filters') + '" title="' + _t('panel.savedRoutes.filter', 'Filters') + '" aria-haspopup="true" aria-expanded="false"><span class="sr-filter-toggle-label">' + _t('panel.savedRoutes.filter', 'Filters') + '</span></button>' +
       '<div class="sr-filter-popover" id="sr-filter-popover">' +
       '<div class="sr-popover-section">' +
       '<div class="sr-popover-label">' + _t('panel.savedRoutes.activity', 'Activity') + '</div>' +
       '<div class="sr-popover-options">' +
       '<button type="button" class="sr-popover-option' + (_filterActivity === '' ? ' active' : '') + '" data-filter-activity="">' + _t('panel.savedRoutes.any', 'Any') + '</button>' +
-      '<button type="button" class="sr-popover-option' + (_filterActivity === 'hiking' ? ' active' : '') + '" data-filter-activity="hiking">⛰️ Hiking</button>' +
-      '<button type="button" class="sr-popover-option' + (_filterActivity === 'cycling' ? ' active' : '') + '" data-filter-activity="cycling">🚴 Cycling</button>' +
-      '<button type="button" class="sr-popover-option' + (_filterActivity === 'running' ? ' active' : '') + '" data-filter-activity="running">🏃 Running</button>' +
-      '<button type="button" class="sr-popover-option' + (_filterActivity === 'walking' ? ' active' : '') + '" data-filter-activity="walking">🚶 Walking</button>' +
+      (function () {
+        var opts = _activityFilterOptions(routes);
+        var html = '';
+        for (var ai = 0; ai < opts.length; ai++) {
+          var opt = opts[ai];
+          html += '<button type="button" class="sr-popover-option' + (_filterActivity === opt.key ? ' active' : '') + '" data-filter-activity="' + _esc(opt.key) + '">' + opt.emoji + ' ' + _esc(opt.label) + '</button>';
+        }
+        return html;
+      })() +
       '</div></div>' +
       '<div class="sr-popover-section">' +
       '<div class="sr-popover-label">' + _t('panel.savedRoutes.distance', 'Distance') + '</div>' +
@@ -837,6 +1258,7 @@
       '</div></div>' +
       '<div class="sr-popover-divider"></div>' +
       '<button type="button" class="sr-popover-clear" id="sr-filter-clear">' + _t('panel.savedRoutes.clearFilters', 'Clear filters') + '</button>' +
+      '</div>' +
       '</div>' +
       '</div>' +
       '<div class="sr-sort-row">' +
@@ -853,7 +1275,9 @@
       for (var ci = 0; ci < filtered.length; ci++) {
         html += _buildCourseItem(filtered[ci], filtered[ci].id === _selectedRouteId);
       }
-      html += '</div>';
+      html += '<button type="button" class="sr-create-route-btn" id="sr-create-route">' +
+        '＋ ' + _t('panel.savedRoutes.newRoute', 'New Route') + '</button>' +
+      '</div>';
     }
 
     html += '</div></div>'; // .sr-sidebar-content / .sr-sidebar
@@ -895,11 +1319,21 @@
     }
 
     // ── Search ──
+    // Typing must NOT blow away the whole view / lose input focus. We update
+    // the query, re-render, then restore focus + caret to the (rebuilt) input
+    // so the user can keep typing uninterrupted.
     var searchInput = slotEl.querySelector('#sr-search');
     if (searchInput) {
       searchInput.addEventListener('input', function () {
+        var caret = this.selectionStart;
         _searchQuery = this.value || '';
         _rerender();
+        var again = slotEl.querySelector('#sr-search');
+        if (again) {
+          again.focus();
+          var p = (caret == null) ? again.value.length : Math.min(caret, again.value.length);
+          try { again.setSelectionRange(p, p); } catch (_) {}
+        }
       });
     }
     // ── Filter popover (⋯) — toggle + option clicks ──
@@ -937,43 +1371,18 @@
       }
     }
 
-    // ── ⋯ overflow actions menu ──
-    // The trigger button is injected into the sheet head (next to ＋ New
-    // Route) while the menu itself stays in the body next to the selected
-    // route's actions — so the button is looked up from the whole sheet
-    // panel scope, not just the slot.
-    var overflowScope = (slotEl && typeof slotEl.closest === 'function')
-      ? (slotEl.closest('.rail-sheet-panel') || slotEl) : slotEl;
-    _overflowBtnEl = overflowScope ? overflowScope.querySelector('#sr-actions-overflow') : null;
-    _overflowMenuEl = slotEl.querySelector('#sr-actions-overflow-menu');
-    // The head-injected ⋯ button PERSISTS across re-renders (it lives in the
-    // sheet head, outside the re-rendered slot), so a per-render listener
-    // would stack and double-toggle the menu. Wire it once per mount.
-    if (_overflowBtnEl && _overflowMenuEl && !_overflowBtnWired) {
-      _overflowBtnEl.addEventListener('click', function (e) {
-        e.stopPropagation();
-        _closeFilterOnly(); // only one popover open at a time
-        var open = !_overflowMenuEl.classList.contains('open');
-        if (open) {
-          // Measure the menu while visible, then pin it with position:fixed
-          // so .sr-detail's overflow-y:auto scroll container never clips it.
-          _overflowMenuEl.classList.add('open');
-          var r = _overflowBtnEl.getBoundingClientRect();
-          var menuH = _overflowMenuEl.offsetHeight;
-          var menuW = _overflowMenuEl.offsetWidth;
-          _overflowMenuEl.classList.remove('open');
-          _overflowMenuEl.style.position = 'fixed';
-          _overflowMenuEl.style.top = (r.top - menuH - 8) + 'px';
-          _overflowMenuEl.style.left = (r.right - menuW) + 'px';
-        } else {
-          _overflowMenuEl.style.position = '';
-          _overflowMenuEl.style.top = '';
-          _overflowMenuEl.style.left = '';
-        }
-        _overflowMenuEl.classList.toggle('open', open);
-        _overflowBtnEl.setAttribute('aria-expanded', String(open));
-      });
-      _overflowBtnWired = true;
+    // ── ⋯ route-actions menu (per course row + detail) ──
+    // A single reusable floating menu is opened for whichever "⋯" trigger
+    // was clicked; the trigger carries the route id.
+    var overflowTriggers = slotEl.querySelectorAll('.sr-overflow-trigger');
+    for (var oti = 0; oti < overflowTriggers.length; oti++) {
+      (function (trigger) {
+        trigger.addEventListener('click', function (e) {
+          e.stopPropagation();
+          e.preventDefault();
+          _openRouteActionsMenu(trigger, trigger.getAttribute('data-route-id'));
+        });
+      })(overflowTriggers[oti]);
     }
 
     // ── No-results: clear search + filters ──
@@ -1037,14 +1446,10 @@
       });
     }
 
-    // ── New Route button (header / sheet-head actions) ──
-    // The button may live in the sheet head (integrated header) or in the
-    // body (standalone fallback) — search the whole sheet panel scope.
-    var newBtnScope = (slotEl && typeof slotEl.closest === 'function')
-      ? (slotEl.closest('.rail-sheet-panel') || slotEl) : slotEl;
-    var newBtn = newBtnScope ? newBtnScope.querySelector('#sr-new-btn') : null;
-    if (newBtn) {
-      newBtn.addEventListener('click', function () {
+    // ── Create new route button (bottom of course list) ──
+    var createRouteBtn = slotEl.querySelector('#sr-create-route');
+    if (createRouteBtn) {
+      createRouteBtn.addEventListener('click', function () {
         _enterDrawMode();
       });
     }
@@ -1057,86 +1462,24 @@
       });
     }
 
-    // ── Edit button ──
+    // ── Edit button (top-level primary action) ──
     var editBtn = slotEl.querySelector('#sr-edit-btn');
     if (editBtn) {
       editBtn.addEventListener('click', function () {
-        var id = this.getAttribute('data-route-id');
-        // Open in MapPanel with the route's waypoints
-        var routes = _loadRoutes();
-        var route = null;
-        for (var r = 0; r < routes.length; r++) {
-          if (routes[r].id === id) { route = routes[r]; break; }
-        }
-        if (route) {
-          // Load waypoints into MapPanel state and open it as a DRILL-IN
-          // (opts.push) so the navigation-stack back button returns here.
-          // NOTE: InspectorSlot exposes mountPanel() — there is no
-          // openPanel() method. mountPanel validates registration itself,
-          // so no window.MapPanel guard needed here.
-          if (typeof window !== 'undefined' && window.globalRightInspector
-            && typeof window.globalRightInspector.mountPanel === 'function') {
-            // fullscreen: true opens the Map FULL directly with the loaded
-            // route in edit mode (mirrors the designer route-edit ✎).
-            window.globalRightInspector.mountPanel('map', {
-              routeId: id,
-              waypoints: route.waypoints || [],
-              transportMode: route.transportMode || 'walk',
-              routeFeature: route.routeFeature || null
-            }, { push: true, fullscreen: true });
-          }
-        }
-        _toast(_t('panel.savedRoutes.openingMap', 'Opening route in Map Panel…'), 'info');
+        _editRoute(this.getAttribute('data-route-id'));
       });
     }
 
-    // ── Duplicate button ──
-    var dupBtn = slotEl.querySelector('#sr-duplicate-btn');
-    if (dupBtn) {
-      dupBtn.addEventListener('click', function () {
-        var id = this.getAttribute('data-route-id');
-        var routes = _loadRoutes();
-        var route = null;
-        for (var r = 0; r < routes.length; r++) {
-          if (routes[r].id === id) { route = routes[r]; break; }
-        }
-        if (route) {
-          var dup = JSON.parse(JSON.stringify(route));
-          dup.id = 'sr-' + Date.now();
-          dup.name = (dup.name || 'Route') + ' (copy)';
-          dup.createdAt = Date.now();
-          routes.unshift(dup);
-          _saveRoutes(routes);
-          _selectedRouteId = dup.id;
-          _rerender();
-          _toast('📋 ' + _t('panel.savedRoutes.duplicated', 'Route duplicated'), 'success');
-        }
+    // ── Download map for offline use (offline-map proposal) ──
+    var cacheBtn = slotEl.querySelector('#sr-cache-btn');
+    if (cacheBtn) {
+      cacheBtn.addEventListener('click', function () {
+        _downloadRouteMap(this.getAttribute('data-route-id'), this, slotEl);
       });
     }
-
-    // ── Export GPX button ──
-    var exportBtn = slotEl.querySelector('#sr-export-btn');
-    if (exportBtn) {
-      exportBtn.addEventListener('click', function () {
-        var id = this.getAttribute('data-route-id');
-        var routes = _loadRoutes();
-        var route = null;
-        for (var r = 0; r < routes.length; r++) {
-          if (routes[r].id === id) { route = routes[r]; break; }
-        }
-        if (!route || !route.waypoints || !route.waypoints.length) {
-          _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
-          return;
-        }
-        var wps = route.waypoints;
-        // Shared GPX builder + download helper (mapLeaflet.js) — no local XML.
-        window.mapLeaflet.downloadTextFile({
-          filename: (route.name || 'route').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.gpx',
-          text: window.mapLeaflet.buildGpx({ name: route.name, waypoints: wps })
-        });
-        _toast('📤 ' + _t('panel.savedRoutes.gpxExported', 'GPX exported'), 'success');
-      });
-    }
+    // Reflect REAL cache truth on every visible route badge (offline-map
+    // §0.5) — async, runs after render so the course items exist.
+    _refreshCacheBadges(slotEl);
 
     // ── Plan Trip button ──
     var planBtn = slotEl.querySelector('#sr-plan-btn');
@@ -1152,47 +1495,11 @@
       });
     }
 
-    // ── Delete button ──
+    // ── Delete button (also reachable from the ⋯ menu) ──
     var deleteBtn = slotEl.querySelector('#sr-delete-btn');
     if (deleteBtn) {
       deleteBtn.addEventListener('click', function () {
-        var id = this.getAttribute('data-route-id');
-        var routes = _loadRoutes();
-        var route = null;
-        for (var r = 0; r < routes.length; r++) {
-          if (routes[r].id === id) { route = routes[r]; break; }
-        }
-        if (!route) return;
-        var name = route.name;
-
-        if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
-          window.globalShowConfirmDialogV2({
-            title: _t('panel.savedRoutes.confirmDelete', 'Delete') + ' "' + (name || 'this route') + '"?',
-            message: _t('panel.savedRoutes.confirmDeleteMsg', 'This saved route will be permanently removed.'),
-            confirmLabel: _t('panel.savedRoutes.deleteConfirm', 'Delete'),
-            cancelLabel: _t('panel.savedRoutes.cancel', 'Cancel'),
-            iconHtml: '🗑️',
-            type: 'danger',
-            onConfirm: function () {
-              var routes2 = _loadRoutes();
-              routes2 = routes2.filter(function (r2) { return r2.id !== id; });
-              _saveRoutes(routes2);
-              if (_selectedRouteId === id) _selectedRouteId = null;
-              _rerender();
-              _refreshSidebarBadge();
-              _toast('🗑️ ' + _t('panel.savedRoutes.deleted', 'Route deleted'), 'info');
-            }
-          });
-        } else {
-          // Fallback
-          var routes2 = _loadRoutes();
-          routes2 = routes2.filter(function (r2) { return r2.id !== id; });
-          _saveRoutes(routes2);
-          if (_selectedRouteId === id) _selectedRouteId = null;
-          _rerender();
-          _refreshSidebarBadge();
-          _toast('🗑️ ' + _t('panel.savedRoutes.deleted', 'Route deleted'), 'info');
-        }
+        _deleteRoute(this.getAttribute('data-route-id'));
       });
     }
 
@@ -1605,31 +1912,17 @@
       _slotEl.style.display = '';
       _slotEl.style.flexDirection = '';
     }
-    // Remove the New Route + ⋯ buttons we injected into the sheet-head
-    // actions (integrated header) so they can't leak into the next panel's
-    // chrome.
-    if (_slotEl && typeof _slotEl.closest === 'function') {
-      var panel = _slotEl.closest('.rail-sheet-panel');
-      if (panel) {
-        var injected = panel.querySelector('#sr-new-btn');
-        if (injected && injected.parentNode && injected.parentNode.classList
-            && injected.parentNode.classList.contains('actions')) {
-          injected.parentNode.removeChild(injected);
-        }
-        var injectedOverflow = panel.querySelector('#sr-actions-overflow');
-        if (injectedOverflow && injectedOverflow.parentNode
-            && injectedOverflow.parentNode.classList
-            && injectedOverflow.parentNode.classList.contains('actions')) {
-          injectedOverflow.parentNode.removeChild(injectedOverflow);
-        }
-      }
-    }
     // Shared rescue (mapLeaflet.js) — move the singleton modal back to <body>
     // if a preview or draw map is mounted inside this panel's DOM.  Without
     // this, closing the panel destroys the modal and the next map open
     // call (MapPanel, draw mode, QuickMapPanel) finds null.
     if (_drawMapInit || _previewMapInit) {
       window.mapLeaflet.rescueMapModal(_slotEl);
+    }
+    // Remove the single reusable floating actions menu (appended to <body>)
+    // so it can't leak into the next panel.
+    if (_actionsMenuEl && _actionsMenuEl.parentNode) {
+      _actionsMenuEl.parentNode.removeChild(_actionsMenuEl);
     }
     _drawMode = false;
     _drawWaypoints = [];
@@ -1647,7 +1940,8 @@
     _filterPopoverEl = null;
     _overflowBtnEl = null;
     _overflowMenuEl = null;
-    _overflowBtnWired = false;
+    _actionsMenuEl = null;
+    _actionsRouteId = null;
     _slotEl = null;
   }
 
@@ -1735,6 +2029,31 @@
   function getRoutes() {
     return _loadRoutes();
   }
+
+  // Shared bridge: route context menu + action methods + PDF/map helpers,
+  // usable by MapView and any other surface without re-implementing them.
+  // Sanctioned window bridge (see scripts/window-namespace-repo-baseline.json).
+  // Single source of truth lives in this IIFE; consumers call these directly.
+  window.RouteActions = {
+    // Open the floating "⋯" menu anchored to a trigger element.
+    openMenu: _openRouteActionsMenu, // (triggerEl, routeId) -> positions + shows menu
+    // Build the menu's inner HTML (for embedding inline instead of floating).
+    buildMenuHtml: _buildActionsMenuInner, // (routeId) -> HTML string
+    // Dispatch a single menu action for a route.
+    runAction: _runRouteAction, // (action, routeId)
+    // Individual actions.
+    find: _findRoute,
+    edit: _editRoute,
+    duplicate: _duplicateRoute,
+    exportGpx: _exportGpx,
+    exportPdf: _exportRoutePdf,
+    useInTrip: _useInTrip,
+    remove: _deleteRoute,
+    // PDF composition helpers (map preview + elevation profile).
+    buildPdfHtml: _buildRoutePdfHtml,
+    buildPdfMapSvg: _buildRoutePdfMapSvg,
+    buildPdfElevSvg: _buildRoutePdfElevSvg
+  };
 
   window.SavedRoutesPanel = {
     mount: mount,

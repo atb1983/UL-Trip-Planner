@@ -293,6 +293,27 @@ const staticFilesPlugin = {
         fs.copyFileSync(src, dest);
       }
     });
+    // offline-map proposal §0.1: vendored Leaflet 1.9.4 (BSD-2-Clause,
+    // src/vendor/leaflet/) → public/vendor/leaflet/. mapLeaflet lazy-loads
+    // it from /vendor/leaflet/leaflet.js so the SW's static cache covers it
+    // offline (CDN scripts are network-only for the SW) — same pattern as
+    // the Open-Meteo vendor file above.
+    ['leaflet.js', 'leaflet.css', 'LICENSE'].forEach(file => {
+      const src = path.join(projectRoot, 'src', 'vendor', 'leaflet', file);
+      if (fs.existsSync(src)) {
+        const dest = path.join(PUBLIC_DIR, 'vendor', 'leaflet', file);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(src, dest);
+      }
+    });
+    ['layers.png', 'layers-2x.png', 'marker-icon.png', 'marker-icon-2x.png', 'marker-shadow.png'].forEach(file => {
+      const src = path.join(projectRoot, 'src', 'vendor', 'leaflet', 'images', file);
+      if (fs.existsSync(src)) {
+        const dest = path.join(PUBLIC_DIR, 'vendor', 'leaflet', 'images', file);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(src, dest);
+      }
+    });
     // PR-TF.2 (slice 1): offline service worker → public/sw.js (module
     // worker; imports /js/offline-cache.mjs from the js/ mirror).
     ['src/sw.js'].forEach(file => {
