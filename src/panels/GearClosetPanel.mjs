@@ -120,6 +120,14 @@
     if (tx) return tx.label(cat);
     return String(cat || '').trim();
   }
+  // Canonical per-category color (GearTaxonomy.color) — used to tint the
+  // category weight bars so each category has its own accent. Falls back to
+  // the taxonomy cyan when the bridge is missing (same degrade as _catIcon).
+  function _catColor(cat) {
+    var tx = _tax();
+    if (tx && typeof tx.color === 'function') return tx.color(cat);
+    return '#38bdf8';
+  }
 
   /** Normalize an item's tags to a clean array (for the search haystack).
    *  Tags are stored as an array, or as a ';'/','-separated string (CSV
@@ -546,7 +554,7 @@
           var pct = Math.round((categoryWeight[c] / maxCW) * 100);
           html += '<div class="gc-bars-row">'
             + '<span class="gc-bars-label">' + _catIcon(c) + ' ' + _esc(_catLabel(c)) + '</span>'
-            + '<div class="gc-bars-track"><div class="gc-bars-fill" style="width:' + pct + '%"></div></div>'
+            + '<div class="gc-bars-track"><div class="gc-bars-fill" style="--bar-c:' + _catColor(c) + ';width:' + pct + '%"></div></div>'
             + '<span class="gc-bars-val">' + _fmtWeight(categoryWeight[c]) + '</span></div>';
         }
         html += '</div>';
@@ -679,7 +687,7 @@
         var pct2 = Math.round((categoryWeight[c2] / maxCW2) * 100);
         html += '<div class="gc-analytics-bar-row">'
           + '<span class="gc-analytics-bar-label">' + _catIcon(c2) + ' ' + _esc(_catLabel(c2)) + '</span>'
-          + '<div class="gc-analytics-bar-track"><div class="gc-analytics-bar-fill" style="width:' + pct2 + '%"></div></div>'
+          + '<div class="gc-analytics-bar-track"><div class="gc-analytics-bar-fill" style="--bar-c:' + _catColor(c2) + ';width:' + pct2 + '%"></div></div>'
           + '<span class="gc-analytics-bar-val">' + _fmtWeight(categoryWeight[c2]) + '</span></div>';
       }
       html += '</div></div>';

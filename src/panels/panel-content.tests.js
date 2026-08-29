@@ -4422,6 +4422,46 @@ async function runTests() {
       'no spaced unit format anywhere in the condensed hero stats');
   });
 
+  // ─── GearClosetPanel per-category bar colors (2026-08) ────────────
+  // The category weight bars (condensed digest + full analytics) are tinted
+  // per category via GearTaxonomy.color — never a single shared accent.
+  await tester.group('GearClosetPanel: category weight bars carry their own per-category color', (t) => {
+    const TAX = {
+      icon: (c) => ({ Clothing: '🧥', Sleep: '🛌', Shelter: '⛺' }[String(c)] || '📦'),
+      label: (c) => String(c),
+      color: (c) => ({ Clothing: '#38bdf8', Sleep: '#a78bfa', Shelter: '#60a5fa' }[String(c)] || '#94a3b8'),
+    };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      GearTaxonomy: TAX,
+      cachedGearItems: [
+        { id: '1', name: 'Puffy', weight: 1200, category: 'Clothing' },
+        { id: '2', name: 'Quilt', weight: 800, category: 'Sleep' },
+        { id: '3', name: 'Tent', weight: 600, category: 'Shelter' },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+    const condStart = html.indexOf('class="sheet-condensed');
+    const fullStart = html.indexOf('class="sheet-full-only');
+    const condHtml = html.slice(condStart, fullStart);
+
+    const barColors = (condHtml.match(/gc-bars-fill" style="--bar-c:([^;]+);/g) || [])
+      .map((m) => m.replace(/gc-bars-fill" style="--bar-c:/, '').replace(/;/, ''));
+    t.assert(barColors.length >= 3, 'each condensed weight bar ships its own --bar-c (got ' + barColors.length + ')');
+    t.assert(new Set(barColors).size === barColors.length,
+      'the condensed bars use distinct per-category colors (got ' + barColors.join(', ') + ')');
+    t.assert(barColors.indexOf('#38bdf8') !== -1 && barColors.indexOf('#a78bfa') !== -1 && barColors.indexOf('#60a5fa') !== -1,
+      'bar colors resolve from GearTaxonomy.color per category');
+    // Same contract in the full-view analytics bars.
+    const fullHtml = html.slice(fullStart);
+    const anaColors = (fullHtml.match(/gc-analytics-bar-fill" style="--bar-c:([^;]+);/g) || [])
+      .map((m) => m.replace(/gc-analytics-bar-fill" style="--bar-c:/, '').replace(/;/, ''));
+    t.assert(anaColors.length >= 1 && new Set(anaColors).size === anaColors.length,
+      'full-view analytics bars also carry distinct per-category colors');
+  });
+
   // ─── GearClosetPanel single Import Data entry point (2026-08) ─────
   // The old pair (📥 Import CSV + ✨ Load Defaults) is now ONE 📥 Import Data
   // button that opens the import dialog (which offers CSV AND defaults). No
