@@ -1331,6 +1331,14 @@
        the inline block so its window.SavedRoutesPanel shim is present when
        the shell registers panels below. -->
   <script type="module" src="/js/panels/SavedRoutesPanel.mjs"></script>
+  <!-- src/utils modules as real ESM scripts (findings P2 slice). Each is
+       a shared-module-scope singleton attaching ONLY a documented window
+       bridge (window.globalLocationStore / window.LunarUtils), with no
+       bare cross-references from the shell block and no load-time
+       side effects. Loading via a module script also makes LocationCoordinator's
+       `import { globalLocationStore }` resolve to the SAME instance. -->
+  <script type="module" src="/js/utils/GlobalLocationStore.mjs"></script>
+  <script type="module" src="/js/utils/LunarUtils.mjs"></script>
 
   <script type="module">
   /* Services loaded as real ESM imports (single instances, no window
@@ -1342,7 +1350,6 @@
   <?!= include('src/shell/TripDialedBridge.mjs'); ?>
   <?!= include('src/shell/registry.mjs'); ?>
   <?!= include('src/shell/AppEventBus.mjs'); ?>
-  <?!= include('src/utils/GlobalLocationStore.mjs'); ?>
   <?!= include('src/shell/shellMode.mjs'); ?>
   <?!= include('src/shell/InspectorSlot.mjs'); ?>
   <?!= include('src/shell/chrome/ChromeMounts.mjs'); ?>
@@ -1351,7 +1358,6 @@
   <?!= include('src/shell/chrome/RailMounts.mjs'); ?>
   <?!= include('src/shell/chrome/RailContextMenu.mjs'); ?>
   <?!= include('src/shell/chrome/CommandPalette.mjs'); ?>
-  <?!= include('src/utils/LunarUtils.mjs'); ?>
   <?!= include('src/shared/EventImageHelper.mjs'); ?>
   <?!= include('src/panels/PreferencesPanel.mjs'); ?>
   <?!= include('src/panels/MapPanel.mjs'); ?>
