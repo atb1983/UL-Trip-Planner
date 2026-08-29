@@ -628,9 +628,7 @@
       '<span class="cv2-hero-pill"><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
       '<span class="cv2-hero-pill"><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
       '<span class="cv2-hero-pill"><strong>' + _partners().length + '</strong> ' + _t('panel.crew.partners', 'Trail Partners').toLowerCase() + '</span>' +
-      '</div>' +
-      '<div class="cv2-hero-meta">' +
-      '<span class="cv2-hero-pill cv2-hero-pill--meta">' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
+      '<span class="cv2-hero-pill cv2-hero-pill--meta cv2-hero-pill--weight">' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
       '<span class="cv2-hero-pill cv2-hero-pill--meta">' + _t('panel.crew.leader', 'Leader') + ' ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
       '</div>' +
       '<button type="button" class="cv2-plan-btn" id="crew-full-plan-trip">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
@@ -1563,11 +1561,11 @@
     var condWeightSpan = _slotEl.querySelector('.sheet-condensed .cv2-hero-stats span:last-child');
     if (condWeightSpan) condWeightSpan.innerHTML = '<strong>' + totalWeight.toFixed(1) + '</strong> kg';
 
-    // Update full hero meta weight (separate .cv2-hero-meta row)
-    var heroMetas = _slotEl.querySelectorAll('.cv2-hero-meta');
-    for (var hm = 0; hm < heroMetas.length; hm++) {
-      var firstMetaSpan = heroMetas[hm].querySelector('span:first-child');
-      if (firstMetaSpan) firstMetaSpan.innerHTML = _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong>';
+    // Update full hero total-weight pill (merged into the stats row — the
+    // meta row was combined with .cv2-hero-stats per user request).
+    var weightPills = _slotEl.querySelectorAll('.cv2-hero-pill--weight');
+    for (var wp = 0; wp < weightPills.length; wp++) {
+      weightPills[wp].innerHTML = _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong>';
     }
 
     // Update the hero ring (SVG + text)

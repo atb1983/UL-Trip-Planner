@@ -204,16 +204,16 @@
 .cv2-hero-pill{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);box-sizing:border-box;white-space:nowrap;flex:0 0 auto}
 .cv2-hero-pill:first-child{background:rgba(16,185,129,0.10);border-color:rgba(16,185,129,0.25)}
 .cv2-hero-sep{color:var(--text-tertiary,#64748b);font-size:9px}
-.cv2-hero-meta{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:6px;overflow:hidden}
-.cv2-hero-meta strong{color:var(--text-primary,#f8fafc);font-weight:700}
+/* The former .cv2-hero-meta row is merged into .cv2-hero-stats (one pill row) —
+   the weight/leader pills keep a subtler tint via --meta. */
 .cv2-hero-pill--meta{min-height:26px;padding:3px 9px;background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.08)}
-.cv2-hero-pill--meta:first-child{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.22)}
+.cv2-hero-pill--weight{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.22)}
 .cv2-hero--full .cv2-plan-btn{display:inline-flex;width:max-content;flex:0 0 auto;margin-left:auto;margin-right:0;align-self:flex-end}
 @media (max-width:640px){
   .cv2-hero--full{align-items:flex-start;flex-wrap:wrap}
   .cv2-hero--full .cv2-hero-body{flex-basis:calc(100% - 76px)}
   .cv2-hero--full .cv2-plan-btn{margin-left:0;align-self:auto}
-  .cv2-hero-stats,.cv2-hero-meta{white-space:normal;overflow:visible;flex-wrap:wrap}
+  .cv2-hero-stats{white-space:normal;overflow:visible;flex-wrap:wrap}
 }
 .cv2-hero-ring{position:relative;width:48px;height:48px;flex-shrink:0}
 .cv2-hero-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
