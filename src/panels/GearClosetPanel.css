@@ -5,6 +5,12 @@
 /* ── Root containers ──────────────────────────────────────────── */
 .gc-v2-condensed, .gc-v2-full { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
 
+.gc-drag-active {
+  outline: 2px dashed var(--palette-accent, #06b6d4) !important;
+  outline-offset: -4px;
+  background: rgba(6, 182, 212, 0.05) !important;
+}
+
 /* Condensed right-panel cards (user request): the shared .gc-hero/.gc-donut-card
    base padding is defined above, but the ≤640px media query later shrinks
    .gc-hero to 14px — and the condensed drawer is always narrow. Pin BOTH
@@ -376,6 +382,9 @@
 /* ── CATEGORY CHIPS ─────────────────────────────────────────────── */
 .gc-chips { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 20px 14px; overflow-x: auto; flex-wrap: wrap; }
 .gc-chips > * { margin-top: 0; margin-bottom: 0; }
+/* Activity filter chips sit under the category chips when the activities
+   customization plugin is enabled. */
+.gc-chips--activity { padding-top: 0; padding-bottom: 14px; }
 .gc-chip {
   display: inline-flex; align-items: center; justify-content: center;
   width: auto !important; max-width: max-content; flex: 0 0 auto; margin: 0 !important;

@@ -42,6 +42,11 @@
   // persisted. Cleared once consumed (a member added, not per keystroke).
   var _pendingEditorCallback = null;
 
+  // Canonical fine-tune body-weight picker (twt-steppers) — the same picker
+  // the profile panel uses (user request). Kept at module scope so the
+  // type-switch re-render and save path can read/destroy the active instance.
+  var _crewWeightApi = null;
+
   var PET_SIZES = ['small', 'medium', 'large'];
   var PET_WEIGHT_PRESETS = { small: 8, medium: 25, large: 50 };
   function _derivePetSize(weight) {
@@ -78,28 +83,30 @@
 
   var EMOJI_OPTIONS = ['👤','👑','🧭','⛑️','📷','🎒','🏕️','🔥','🧗','🚵','🎣','🌍','🩺','🔧','📡','🐕','🐕‍🦺','🐩','🐾','🐶','🦮'];
 
+  // Role presets, sorted A-Z by display name (user request) so the popover
+  // list is predictable. Safe to add presets — keep this order at author time.
   var ROLE_PRESETS = {
     explorer: [
-      { icon: '👑', name: 'Trip Leader' },
-      { icon: '🧭', name: 'Navigator' },
-      { icon: '⛑️', name: 'Medic' },
       { icon: '🍳', name: 'Cook' },
-      { icon: '📷', name: 'Photographer' },
-      { icon: '🔭', name: 'Scout' },
-      { icon: '🎒', name: 'Gear Master' },
-      { icon: '🧹', name: 'Sweep' },
-      { icon: '🏃', name: 'Pacer' },
       { icon: '🚐', name: 'Driver' },
+      { icon: '🎒', name: 'Gear Master' },
+      { icon: '⛑️', name: 'Medic' },
+      { icon: '🧭', name: 'Navigator' },
+      { icon: '🏃', name: 'Pacer' },
+      { icon: '📷', name: 'Photographer' },
       { icon: '🦺', name: 'Safety Officer' },
+      { icon: '🔭', name: 'Scout' },
+      { icon: '🧹', name: 'Sweep' },
+      { icon: '👑', name: 'Trip Leader' },
       { icon: '🌲', name: 'Wilderness Guide' },
     ],
     partner: [
-      { icon: '🐕', name: 'Trail Dog' },
-      { icon: '👃', name: 'Scent Hound' },
-      { icon: '📦', name: 'Pack Animal' },
       { icon: '🛡️', name: 'Guardian' },
       { icon: '🐾', name: 'Mascot' },
+      { icon: '📦', name: 'Pack Animal' },
+      { icon: '👃', name: 'Scent Hound' },
       { icon: '🦮', name: 'Service Animal' },
+      { icon: '🐕', name: 'Trail Dog' },
       { icon: '🐕‍🦺', name: 'Tracking Dog' },
     ]
   };
@@ -169,6 +176,60 @@
 
   function _uid(prefix) {
     return (prefix || 'exp-') + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  }
+
+  // Canonical body-weight field for the crew edit form: the fine-tune
+  // weight picker (twt-steppers) also used by the profile panel, with a
+  // fixed "kg" domain so crew members carry a canonical body weight. Falls
+  // back to the legacy range slider if the picker isn't loaded (defensive).
+  // Returns the full form-field HTML so callers can keep their label/wire
+  // contract (edit-weight-val mirrors the readout for a11y tests).
+  function _buildWeightControl(weightKg) {
+    var w = (parseFloat(weightKg) > 0) ? parseFloat(weightKg) : 75;
+    var label = '<label class="cv2-form-label">' + _t('panel.crew.weight', 'Body Weight') + '</label>';
+    var pickerHtml = label;
+    if (typeof window !== 'undefined' && typeof window.globalGetTripWeightPickerHtml === 'function') {
+      try {
+        pickerHtml = label + window.globalGetTripWeightPickerHtml({
+          prefix: 'crew-edit-weight',
+          unitSystem: 'kg',
+          value: w,
+          min: 1, max: 300,
+          hidePresets: true, hideFooter: true, hideLabel: true,
+          label: _t('panel.crew.weight', 'Body Weight')
+        });
+      } catch (_) { pickerHtml = label; }
+    }
+    // If the picker didn't render (not loaded), fall back to the legacy
+    // slider — it keeps the edit-weight / edit-weight-val ids the wiring
+    // and save path rely on.
+    if (!pickerHtml || pickerHtml === label) {
+      pickerHtml = label
+        + '<span id="edit-weight-val" class="cv2-edit-weight-val">' + w + ' kg</span>'
+        + '<input type="range" id="edit-weight" min="1" max="300" value="' + w + '" step="0.5" class="cv2-form-slider cv2-form-slider--body">';
+    }
+    return '<div class="cv2-form-field">' + pickerHtml + '</div>';
+  }
+
+  function _destroyCrewWeightPicker() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalDestroyTripWeightPicker === 'function') {
+        window.globalDestroyTripWeightPicker('crew-edit-weight');
+      }
+    } catch (_) {}
+    _crewWeightApi = null;
+  }
+
+  function _readCrewWeightKg() {
+    try {
+      if (_crewWeightApi && typeof _crewWeightApi.getValue === 'function') {
+        var v = Number(_crewWeightApi.getValue());
+        if (!isNaN(v) && v > 0) return v;
+      }
+    } catch (_) {}
+    var sl = document.getElementById('edit-weight');
+    var v2 = sl ? parseFloat(sl.value) : NaN;
+    return (!isNaN(v2) && v2 > 0) ? v2 : 75;
   }
 
   // Pet size is stored as an enum value ('small'|'medium'|'large'); display
@@ -435,7 +496,9 @@
     var isActive = member.isActive !== false;
     var avatarUrl = member.imgUrl || '';
     var avatarStyle = avatarUrl
-      ? 'background-image:url("' + _assetUrl(_escAttr(avatarUrl)) + '");background-size:cover;background-position:center'
+      // Single quotes in CSS url(): using double quotes would break the
+      // outer HTML style="..." attribute (the reported blank-avatar bug).
+      ? 'background-image:url(\'' + _assetUrl(_escAttr(avatarUrl)) + '\');background-size:cover;background-position:center'
       : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
     var initials = avatarUrl ? '' : _initials(member.name);
     var idx = _allMembers.indexOf(member);
@@ -478,7 +541,8 @@
   }
 
   function _buildAddCard() {
-    return '<div class="cv2-add-card">' +
+    return '<div class="cv2-add-card" data-action="add-menu" role="button" tabindex="0" aria-label="' + _t('panel.crew.addMember', 'Add Member') + '" title="' + _t('panel.crew.addMember', 'Add Member') + '">' +
+      '<div class="cv2-add-card-ico" aria-hidden="true">＋</div>' +
       '<div class="cv2-add-card-title">' + _t('panel.crew.addMember', 'Add Member') + '</div>' +
       '<div class="cv2-add-card-btns">' +
         '<button class="cv2-add-btn" data-action="add-human" type="button">' +
@@ -509,7 +573,9 @@
       var isLeader = !isPet && idx === 0;
       var avatarUrl = m.imgUrl || '';
       var bg = avatarUrl
-        ? 'background-image:url("' + _assetUrl(_escAttr(avatarUrl)) + '");background-size:cover;background-position:center'
+        // Single quotes in CSS url(): double quotes would break the outer
+        // HTML style="..." attribute (the reported blank-avatar bug).
+        ? 'background-image:url(\'' + _assetUrl(_escAttr(avatarUrl)) + '\');background-size:cover;background-position:center'
         : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
       var initials = avatarUrl ? '' : _initials(m.name);
       var roleDisplay = isLeader ? _t('panel.crew.tripLeader', 'Trip Leader') : (m.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')));
@@ -602,7 +668,9 @@
       // partners / total weight / leader (user request: single-row parity).
       '<span class="cv2-hero-pill"><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
       '<span class="cv2-hero-pill"><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
-      '<span class="cv2-hero-pill"><strong>' + _partners().length + '</strong> ' + _t('panel.crew.partners', 'Trail Partners').toLowerCase() + '</span>' +
+      // Count term = the Pet type-toggle label (user terminology consistency
+      // request: pill previously said "Trail Partners", add button said "Pet").
+      '<span class="cv2-hero-pill"><strong>' + _partners().length + '</strong> ' + _t('panel.crew.pets', 'Pets').toLowerCase() + '</span>' +
       '<span class="cv2-hero-pill cv2-hero-pill--meta cv2-hero-pill--weight">' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
       '<span class="cv2-hero-pill cv2-hero-pill--meta">' + _t('panel.crew.leader', 'Leader') + ' ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
       '</div>' +
@@ -631,7 +699,9 @@
       '<div class="cv2-hero-stats">' +
       '<span class="cv2-hero-pill"><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
       '<span class="cv2-hero-pill"><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
-      '<span class="cv2-hero-pill"><strong>' + _partners().length + '</strong> ' + _t('panel.crew.partners', 'Trail Partners').toLowerCase() + '</span>' +
+      // Count term = the Pet type-toggle label (user terminology consistency
+      // request: pill previously said "Trail Partners", add button said "Pet").
+      '<span class="cv2-hero-pill"><strong>' + _partners().length + '</strong> ' + _t('panel.crew.pets', 'Pets').toLowerCase() + '</span>' +
       '<span class="cv2-hero-pill cv2-hero-pill--meta cv2-hero-pill--weight">' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
       '<span class="cv2-hero-pill cv2-hero-pill--meta">' + _t('panel.crew.leader', 'Leader') + ' ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
       '</div>' +
@@ -661,8 +731,11 @@
     var m = member || { type: 'explorer', memberId: '', name: '', role: '', emoji: '👤', imgUrl: '', weight: 75, petSize: 'medium', notes: '', isActive: true };
     var isPet = m.type === 'partner';
     var avatarUrl = m.imgUrl || '';
+    // Use single quotes inside CSS url('...') because this string is inlined
+    // into an HTML style="..." attribute — a double-quoted URL would close
+    // the attribute early and render a blank avatar (the reported bug).
     var avatarStyle = avatarUrl
-      ? 'background-image:url("' + _assetUrl(_escAttr(avatarUrl)) + '");background-size:cover;background-position:center;'
+      ? 'background-image:url(\'' + _assetUrl(_escAttr(avatarUrl)) + '\');background-size:cover;background-position:center;'
       : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
     var initials = avatarUrl ? '' : _initials(m.name || '?');
 
@@ -738,9 +811,11 @@
         '</div>' +
       '</div>' +
 
-      // Weight — hidden for pets (size slider covers body weight), shown for humans
-      '<div id="edit-weight-section"' + (isPet ? ' class="cv2-hidden"' : '') + '><div class="cv2-form-field"><label class="cv2-form-label">' + _t('panel.crew.weight', 'Body Weight') + ': <span id="edit-weight-val" class="cv2-edit-weight-val">' + (m.weight || 75) + ' kg</span></label>' +
-        '<input type="range" id="edit-weight" min="1" max="300" value="' + (m.weight || 75) + '" step="0.5" class="cv2-form-slider"></div></div>' +
+      // Weight — hidden for pets (size slider covers body weight), shown for humans.
+      // Uses the canonical fine-tune picker (twt-steppers), same as the profile
+      // panel (user request); falls back to the legacy slider if not loaded.
+      '<div id="edit-weight-section"' + (isPet ? ' class="cv2-hidden"' : '') + _buildWeightControl(m.weight || 75) +
+      '</div>' +
 
       // Pet Size — shown directly for pets, hidden for humans
       '<div id="edit-pet-section" class="cv2-edit-pet-section' + (isPet ? '' : ' cv2-hidden') + '">' +
@@ -840,7 +915,9 @@
     var isPet = member.type === 'partner';
     var avatarUrl = member.imgUrl || '';
     var bg = avatarUrl
-      ? 'background-image:url("' + _assetUrl(_escAttr(avatarUrl)) + '");background-size:cover;background-position:center;'
+      // Single quotes (see above): a double-quoted url() inside the detail
+      // avatar's HTML style attribute renders blank — the same reported bug.
+      ? 'background-image:url(\'' + _assetUrl(_escAttr(avatarUrl)) + '\');background-size:cover;background-position:center;'
       : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
     var initials = avatarUrl ? '' : _initials(member.name);
     var isActive = member.isActive !== false;
@@ -885,7 +962,7 @@
         '</div>' +
 
         '<div class="cv2-detail-stat">' +
-          '<div class="cv2-detail-stat-val">' + (member.role || (isPet ? '🐾' : '🧭')).substring(0, 3).toUpperCase() + '</div>' +
+          '<div class="cv2-detail-stat-val substr">' + _esc(member.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer'))) + '</div>' +
           '<div class="cv2-detail-stat-lbl">' + _t('panel.crew.role', 'Role') + '</div>' +
         '</div>' +
       '</div>' +
@@ -906,10 +983,21 @@
       // Leader badge for Trip Leader
       (isLeader ? '<div class="cv2-detail-leader-badge">👑 ' + _t('panel.crew.tripLeader', 'Trip Leader') + '</div>' : '') +
 
+      '</div>' +
+
+      // ═══ Active/Away toggle — one-tap from detail view ══════════
+      '<div class="cv2-detail-toggle-row">' +
+        '<div class="cv2-detail-toggle-label">' + (isActive ? '🟢 ' : '⚪ ') + (isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away')) + '</div>' +
+        '<button type="button" class="cv2-detail-toggle-btn' + (isActive ? ' on' : '') + '" data-action="toggle-active" data-member-id="' + _escAttr(member.memberId) + '" aria-label="' + _t('panel.crew.toggleActive', 'Toggle active status') + '" aria-pressed="' + isActive + '">' +
+          '<span class="cv2-detail-toggle-knob"></span>' +
+        '</button>' +
+      '</div>' +
+
       '</div>' +  // end scrollable
 
       // ═══ Sticky footer ══════════════════════════════════════════
       '<div class="cv2-detail-footer">' +
+        '<button class="cv2-form-btn cv2-form-btn--primary cv2-plan-trip-btn" data-action="plan-trip" type="button">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
         '<button class="cv2-form-btn cv2-form-btn--primary" id="detail-edit-btn" type="button">✏️ ' + _t('panel.common.edit', 'Edit') + '</button>' +
         (!isSelf ? '<button class="cv2-form-btn cv2-form-btn--danger" id="detail-delete-btn" type="button">🗑 ' + _t('panel.crew.delete', 'Delete') + '</button>' : '') +
       '</div>' +
@@ -927,8 +1015,6 @@
       var editBtn = document.getElementById('detail-edit-btn');
       if (editBtn) {
         editBtn.addEventListener('click', function () {
-          // Open the edit subpanel in-place without closing the
-          // crew panel — the user asked to keep the full panel open.
           _openEditPanel(member);
         });
       }
@@ -944,8 +1030,12 @@
             var idx = _allMembers.indexOf(member);
             if (idx >= 0) {
               _deleteMember(idx);
-              // Close the detail panel after deleting
-              if (window.globalRightInspector && window.globalRightInspector.close) {
+                  // Close ONLY the member-detail subpanel — _deleteMember already
+              // re-renders the crew panel via _softRefresh. Closing the whole
+              // inspector here would tear down the Adventure Crew panel too.
+              if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+                window.globalRightInspector.closeSubPanel();
+              } else if (window.globalRightInspector && window.globalRightInspector.close) {
                 setTimeout(function () { try { window.globalRightInspector.close(); } catch (_) {} }, 100);
               }
             }
@@ -959,9 +1049,6 @@
               onConfirm: function () { _crewDeleteConfirm(); }
             });
           } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
-            // Modern fallback: the canonical Risk of Harm dialog (always
-            // loaded via ModalsController). Falls back to the same destructive
-            // confirmation when the legacy gears fragment isn't present.
             window.globalShowConfirmDialogV2({
               title: crewConfirmTitle,
               message: crewConfirmMsg,
@@ -970,9 +1057,40 @@
               onConfirm: function () { _crewDeleteConfirm(); }
             });
           } else if (window.globalShowToast) {
-            // Fail closed: never delete without a confirmation dialog.
             window.globalShowToast(_t('panel.crew.toast.deleteUnavailable', 'Delete confirmation unavailable.'), 'error');
           }
+        });
+      }
+
+      // Tappable avatar — open edit panel to change image
+      var detailAvatar = document.querySelector('[data-subpanel="crew-detail"] .cv2-detail-avatar');
+      if (detailAvatar && !detailAvatar.dataset.avatarWired) {
+        detailAvatar.dataset.avatarWired = '1';
+        detailAvatar.setAttribute('tabindex', '0');
+        detailAvatar.setAttribute('role', 'button');
+        detailAvatar.setAttribute('aria-label', _t('panel.crew.changeImage', 'Change image'));
+        detailAvatar.addEventListener('click', function () { _openEditPanel(member); });
+        detailAvatar.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openEditPanel(member); }
+        });
+      }
+
+      // Active toggle from detail view
+      var toggleBtn = document.querySelector('[data-subpanel="crew-detail"] [data-action="toggle-active"]');
+      if (toggleBtn && !toggleBtn.dataset.toggleWired) {
+        toggleBtn.dataset.toggleWired = '1';
+        toggleBtn.addEventListener('click', function () {
+          var memberId = this.getAttribute('data-member-id');
+          if (memberId) _toggleActive(memberId);
+        });
+      }
+
+      // Plan trip with this crew
+      var planBtn = document.querySelector('[data-subpanel="crew-detail"] [data-action="plan-trip"]');
+      if (planBtn && !planBtn.dataset.planWired) {
+        planBtn.dataset.planWired = '1';
+        planBtn.addEventListener('click', function () {
+          _planCrewTrip();
         });
       }
     }, 60);
@@ -997,8 +1115,10 @@
       var name = nameEl ? nameEl.value.trim() : '';
       var initials = imgUrl ? '' : _initials(name);
       var isPet = currentType === 'partner';
+      // Single quotes (see _buildEditForm): this is assigned via cssText but
+      // keep consistent so the URL fragment never carries an inner double quote.
       var bg = imgUrl
-        ? 'background-image:url("' + _assetUrl(imgUrl) + '");background-size:cover;background-position:center;'
+        ? 'background-image:url(\'' + _assetUrl(imgUrl) + '\');background-size:cover;background-position:center;'
         : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
       preview.style.cssText = 'width:80px;height:80px;border-radius:50%;margin:0 auto 14px;' + bg + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px';
       preview.innerHTML = imgUrl ? '' : '<span>' + _esc(initials) + '</span>';
@@ -1012,7 +1132,6 @@
         // Keep shared text fields, but reset type-specific fields. An avatar
         // chosen for a pet must not leak into the Human form (or vice versa).
         var currentName = (document.getElementById('edit-name') || {}).value || '';
-        var currentRole = (document.getElementById('edit-role') || {}).value || '';
         var targetIsPet = currentType === 'partner';
         var targetImages = targetIsPet ? RANDOM_DOGS : RANDOM_IMAGES;
         var currentImg = _toAbsoluteAssetUrl(targetImages[Math.floor(Math.random() * targetImages.length)]);
@@ -1022,7 +1141,7 @@
         // target control isn't rendered yet (first human→pet switch), carry
         // the human weight over (clamped to the pet range) instead of
         // silently resetting it.
-        var rawHumanWeight = parseFloat((document.getElementById('edit-weight') || {}).value) || 75;
+        var rawHumanWeight = _readCrewWeightKg();
         var rawPetWeight = parseFloat((document.getElementById('edit-pet-size-slider') || {}).value);
         var currentWeight = currentType === 'partner'
           ? Math.min(100, Math.max(1, isNaN(rawPetWeight) ? rawHumanWeight : rawPetWeight))
@@ -1034,11 +1153,17 @@
         var notesExpanded = !!(notesBodyEl && !notesBodyEl.classList.contains('collapsed'));
         var selEmoji = document.querySelector('.cv2-emoji-sel');
         var currentEmoji = targetIsPet ? '🐕' : '👤';
+        // Reset the role to a random TARGET-type preset on switch (user
+        // report: a pet role like "Service Animal" leaked into the Human
+        // form). The avatar + emoji already reset to type-appropriate
+        // values; the role must not carry across Human↔Pet.
+        var targetPresets = (targetIsPet ? ROLE_PRESETS.partner : ROLE_PRESETS.explorer);
+        var resetRole = targetPresets[Math.floor(Math.random() * targetPresets.length)].name;
         // Build a temp member with shared values and fresh type defaults.
         var tmpMember = {
           type: currentType,
           name: currentName || (member ? member.name : ''),
-          role: currentRole || (member ? member.role : ''),
+          role: resetRole,
           emoji: currentEmoji,
           imgUrl: currentImg || (member ? member.imgUrl : ''),
           weight: currentWeight,
@@ -1306,7 +1431,21 @@
       });
     }
 
-    // Weight slider
+    // Human body weight — canonical fine-tune picker (twt-steppers), same as
+    // the profile panel. Initialized against the inject root; the legacy
+    // slider fallback sets edit-weight-val purely for parity + tests.
+    _destroyCrewWeightPicker();
+    if (currentType !== 'partner' && typeof window !== 'undefined' && typeof window.globalInitTripWeightPicker === 'function') {
+      try {
+        _crewWeightApi = window.globalInitTripWeightPicker('crew-edit-weight', {}, {
+          unitSystem: 'kg',
+          value: _readCrewWeightKg(),
+          min: 1, max: 300,
+          hidePresets: true, hideFooter: true, hideLabel: true,
+          label: _t('panel.crew.weight', 'Body Weight')
+        });
+      } catch (_) { _crewWeightApi = null; }
+    }
     var weightSlider = document.getElementById('edit-weight');
     var weightVal = document.getElementById('edit-weight-val');
     if (weightSlider && weightVal) {
@@ -1358,6 +1497,7 @@
     var cancelBtn = document.getElementById('edit-cancel-btn');
     if (cancelBtn) {
       cancelBtn.addEventListener('click', function () {
+        _destroyCrewWeightPicker();
         if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
           window.globalRightInspector.closeSubPanel();
         } else if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
@@ -1398,7 +1538,7 @@
               // petSize is derived from weight via _derivePetSize() in the saved object
               return petW;
             }
-            return weightEl ? parseFloat(weightEl.value) || 75 : 75;
+            return _readCrewWeightKg();
           })(),
           petSize: currentType === 'partner' ? _derivePetSize(parseFloat((document.getElementById('edit-pet-size-slider') || {}).value) || 25) : '',
           notes: notesEl ? notesEl.value.trim() : '',
@@ -1453,6 +1593,8 @@
           _softRefresh();
           // Fire the caller hook (e.g. Trip Designer refresh) once the member
           // is persisted, then clear it — the callback is a one-shot.
+          // Release the human-weight picker before tearing down the edit overlay.
+          _destroyCrewWeightPicker();
           if (_pendingEditorCallback) {
             var cb = _pendingEditorCallback;
             _pendingEditorCallback = null;
@@ -1543,6 +1685,17 @@
       if (pill) {
         pill.className = 'cv2-cs-status-pill ' + (isActive ? 'active' : 'away');
         pill.textContent = isActive ? '●' : '○';
+      }
+    }
+
+    // Update the detail view toggle (if open)
+    var detailToggle = document.querySelector('[data-subpanel="crew-detail"] .cv2-detail-toggle-btn[data-member-id="' + memberId + '"]');
+    if (detailToggle) {
+      detailToggle.classList.toggle('on', isActive);
+      detailToggle.setAttribute('aria-pressed', String(isActive));
+      var toggleLabel = detailToggle.parentElement && detailToggle.parentElement.querySelector('.cv2-detail-toggle-label');
+      if (toggleLabel) {
+        toggleLabel.innerHTML = (isActive ? '🟢 ' : '⚪ ') + (isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away'));
       }
     }
 
@@ -1711,9 +1864,17 @@
     for (var ap = 0; ap < addPetBtns.length; ap++) {
       addPetBtns[ap].addEventListener('click', function (e) {
         e.stopPropagation();
-        // Pass a minimal member object with type='partner' so the form
-        // defaults to pet mode
         _openEditPanel(null, 'partner');
+      });
+    }
+    // Keyboard: Enter/Space on the add card opens the Human option
+    var addCards = slotEl.querySelectorAll('[data-action="add-menu"]');
+    for (var ac = 0; ac < addCards.length; ac++) {
+      addCards[ac].addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          _openEditPanel(null);
+        }
       });
     }
 

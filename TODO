@@ -1,13 +1,11 @@
 
-Faovurites item detail´s right panel is not translated
-
-Favoruites . group by category works but if I disabled it <button class="fav-v2-overflow-row fav-v2-overflow-toggle" id="fav-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="fav-v2-overflow-toggle-track"><span class="fav-v2-overflow-toggle-knob"></span></span> Group by category</button>  I still see the grouped by category header <button type="button" class="fav-v2-group-header" data-group="Other" aria-expanded="true" aria-label="Alternar categoría Other"><span class="fav-v2-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">📍</span> Other<span class="fav-v2-group-count">1</span></button>
-Favourites. if I edit a favourites. the favourites item detail (right panel ) is not updated until I close it and open it again
 
 
 
 
 
+Map view
+  delete route , doesn´t worksave
 
 
-dashboard when closing the right panel, there is an effect like the main canvas is width is streched and moved from left to right
+  [mapLeaflet] bootInlineMap bailed — #map-inline-container not in the DOM 127.0.0.1:3000:45751:17

@@ -1303,6 +1303,7 @@
   var _overflowDocHandler = null;
   var _detailDocHandler = null;
   var _detailPlaceId = null;  // id of the place shown in the open fav-detail subpanel
+  var _detailPlace = null;    // full place object for the open fav-detail subpanel (used to re-render on locale change)
 
   function _wireOverflowMenu(slotEl, gridContainer, tableContainer, props) {
     var wrap = slotEl.querySelector('#fav-overflow-wrap');
@@ -2137,6 +2138,7 @@
   function _openDetailSubpanel(placeObj) {
     if (!placeObj) return;
     _detailPlaceId = placeObj.id || null;
+    _detailPlace = placeObj;
     if (typeof window === 'undefined' || !window.globalRightInspector ||
         typeof window.globalRightInspector.openSubPanel !== 'function') return;
 
@@ -2164,7 +2166,7 @@
     // ── Wikipedia link (if available) ──
     var wikipediaHtml = '';
     if (placeObj.wikipedia && String(placeObj.wikipedia).indexOf('http') === 0) {
-      wikipediaHtml = '<a href="' + _esc(placeObj.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-detail-wiki-link">📖 Wikipedia: ' + _esc(placeObj.name) + '</a>';
+      wikipediaHtml = '<a href="' + _esc(placeObj.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-detail-wiki-link">📖 ' + _esc(_t('panel.favourites.detailWikipedia', 'Wikipedia')) + ': ' + _esc(placeObj.name) + '</a>';
     }
 
     var detailHtml = '<div class="fav-v2-detail">' +
@@ -3216,5 +3218,28 @@
     window.openFavouriteDetail = function (place) {
       try { _openDetailSubpanel(place); } catch (_) {}
     };
+
+    // The detail subpanel is rendered as static `_t()`-baked HTML (it does not
+    // carry [data-i18n] attributes), so the global i18n walker
+    // (globalReapplyI18n) never touches it. An already-open detail would
+    // therefore stay in the previously-active language when the user toggles
+    // the UI locale — while every [data-i18n] surface re-translates. Re-open
+    // the open detail (re-baking with the new locale) and re-mount the list
+    // so the whole panel follows the language switch. Guarded so repeated
+    // script execution can't stack document listeners.
+    if (typeof document !== 'undefined' && !window.__favLocaleBound) {
+      window.__favLocaleBound = true;
+      document.addEventListener('click', function (ev) {
+        var tgl = ev.target && ev.target.closest ? ev.target.closest('[data-locale-target="toggle"]') : null;
+        if (!tgl) return;
+        var detailStillOpen = typeof document !== 'undefined' &&
+          document.querySelector('[data-subpanel="fav-detail"]');
+        if (_detailPlace && detailStillOpen) {
+          _openDetailSubpanel(_detailPlace);
+        } else if (_slotEl && _slotEl.isConnected) {
+          mount(_slotEl, _props);
+        }
+      });
+    }
   }
 })();

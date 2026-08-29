@@ -205,11 +205,14 @@ function _toAbsoluteAssetUrlMirror(path, origin) {
   tester.assert(source.includes('var targetImages = targetIsPet ? RANDOM_DOGS : RANDOM_IMAGES;') &&
     source.includes("var currentEmoji = targetIsPet ? '🐕' : '👤';"),
     'switching member type resets the avatar source and emoji to that type');
+  tester.assert(source.includes('var resetRole = targetPresets[Math.floor(Math.random() * targetPresets.length)].name;') &&
+    source.includes('role: resetRole,'),
+    'switching Human↔Pet resets the role to a target-type preset (not carried over)');
   tester.assert(source.includes("var images = isPet ? RANDOM_DOGS : RANDOM_IMAGES;") &&
     source.includes("imgUrl: _toAbsoluteAssetUrl(images[Math.floor(Math.random() * images.length)]),"),
     'new members always pre-fill a random avatar image (human → RANDOM_IMAGES, pet → RANDOM_DOGS)');
-  tester.assert(source.includes("var avatarStyle = avatarUrl\n      ? 'background-image:url(\"' + _assetUrl(_escAttr(avatarUrl)) + '\");background-size:cover;background-position:center;'") ||
-    /background-image:url\(\"' \+ _assetUrl\(_escAttr\(avatarUrl\)\)/.test(source),
+  tester.assert(source.includes('background-image:url(\\\'') ||
+    /background-image:url\(' \+ _assetUrl\(_escAttr\(avatarUrl\)\)/.test(source),
     'the pre-filled random image renders in the avatar preview via _assetUrl');
   tester.assert(source.includes('function _toAbsoluteAssetUrl') && source.includes('new URL(value, window.location.origin).href'),
     'the random-photo picker fills the field with a fully-qualified URL');

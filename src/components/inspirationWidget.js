@@ -939,7 +939,12 @@
         });
       } else if (places.length > 0) {
         // Season-themed fallback: still a photography idea, but timed for the
-        // coming week's palette rather than the current minute.            const seasonImgs = _UAL.seasons || {};
+        // coming week's palette rather than the current minute.
+        // (BUGFIX: this const was previously swallowed by the // comment on the
+        // line above, so seasonImgs was undefined and the photography fallback
+        // threw a ReferenceError — the Inspiration widget rendered blank ''
+        // whenever a user had saved favourites/discovered landmarks.)
+        const seasonImgs = _UAL.seasons || {};
         const seasonMeta = {
           spring: { badge: '\u{1F338} SPRING BLOOMS',    icon: '\u{1F337}', verb: 'capture fresh blooms' },
           summer: { badge: '\u{2600}\u{FE0F} SUMMER LIGHT', icon: '\u{1F31E}', verb: 'catch the long-day palette' },
@@ -992,9 +997,19 @@
           // (the CTA pre-fills lat/lon — a 0,0 fallback would point nowhere).
           // Guard the PUSH (not a bare return) so the weighted-selection
           // + render below still runs with the remaining strategies.
-          if (hasCoords || userLat || userLon) {
+           if (hasCoords || userLat || userLon) {
+            const routeName = sr.name || 'Saved Route';
+            const startName = (wp0 && wp0.name) || '';
+            // Headline names the ROUTE, not just its first waypoint — the
+            // previous copy led with `wp0.name` (e.g. "Location 1"), which
+            // read as a bare "waypoint1/waypoint2" prompt. The starting
+            // waypoint is surfaced as a secondary detail so the idea stays
+            // actionable (it carries the lat/lon we pin).
+            const _startSuffix = (startName && startName !== routeName)
+              ? ` — start at <span class="insp-highlight-loc">${String(startName).split(',')[0]}</span>`
+              : '';
             const target = {
-              name: (wp0 && wp0.name) || sr.name || 'Saved Route',
+              name: (wp0 && wp0.name) || routeName,
               lat: hasCoords ? wp0.lat : userLat,
               lon: hasCoords ? wp0.lon : userLon
             };
@@ -1003,7 +1018,7 @@
               time: String(srDays),
               activity: actKey,
               img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-              text: `Hey! Wanna revisit <span class="insp-highlight-loc">${String(target.name).split(',')[0]}</span>? Your saved <span class="insp-highlight-val">${routeKm}km</span> ${act.label.toLowerCase()} route is ready to go again.`,
+              text: `Hey! Wanna revisit your <span class="insp-highlight-loc">${String(routeName).split(',')[0]}</span> route${_startSuffix}? Your saved <span class="insp-highlight-val">${routeKm}km</span> ${act.label.toLowerCase()} route is ready to go again.`,
               place: target, weight: savedRouteWeight, requiresGeo: false
             });
           }

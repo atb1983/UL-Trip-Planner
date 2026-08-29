@@ -1,17 +1,280 @@
 /* ═══════════════════════════════════════════════════════════════════
    NetworkConfigPanel — extracted from inline <style>
    ═══════════════════════════════════════════════════════════════════ */
-.net-cfg { padding: 4px 2px 8px; color: var(--text-primary, #f8fafc); }
-.net-cfg-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 12px; }
-.net-cfg-status-row { margin-bottom: 12px; }
-.net-cfg-status { font-size: 11px; font-weight: 700; }
-.net-cfg-ok { color: #10b981; }
-.net-cfg-warn { color: #f59e0b; }
-.net-cfg-err { color: #ff7675; }
-.net-cfg-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 8px; }
-.net-cfg-body { flex: 1; min-width: 0; }
-.net-cfg-title { font-family: Sora, sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
-.net-cfg-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin-top: 2px; }
-.net-cfg-actions { display: flex; gap: 8px; margin-top: 12px; }
-.net-cfg-action { flex: 1; background: rgba(6,182,212,0.12); border: 1px solid rgba(6,182,212,0.25); color: #22d3ee; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s; }
-.net-cfg-action:hover { background: rgba(6,182,212,0.22); }
+.net-cfg {
+  padding: 4px 2px 8px;
+  color: var(--text-primary, #f8fafc);
+}
+
+.net-cfg-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.net-cfg-head-icon {
+  font-size: 24px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.net-cfg-head-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.net-cfg-head-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--palette-accent, #06b6d4);
+  margin-bottom: 2px;
+}
+
+.net-cfg-head-title {
+  font-family: 'Sora', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  letter-spacing: -0.2px;
+}
+
+.net-cfg-intro {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+.net-cfg-status-row {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+}
+
+.net-cfg-status {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.net-cfg-ok { color: var(--palette-success, #10b981); }
+.net-cfg-warn { color: var(--palette-warning, #f59e0b); }
+.net-cfg-err { color: var(--palette-critical, #ef4444); }
+
+.net-cfg-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+/* ── Self-contained switch visuals ───────────────────────────────────
+   The canonical .pref-switch track/knob styles live inside
+   PreferencesPanel.html's <style> block. Defining them here (scoped to
+   .net-cfg-switch) guarantees the panel renders the canonical
+   track + knob + ✓ toggle without depending on global cascade order.
+   The resets neutralize the legacy unscoped button leak from _forms.css. */
+.net-cfg-row .pref-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  align-self: center;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px;
+  background: transparent !important;
+  cursor: pointer;
+  outline: none;
+}
+
+.net-cfg-row .net-cfg-switch::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  box-sizing: border-box;
+  transition: background-color 0.25s, border-color 0.25s;
+  pointer-events: none;
+}
+
+.net-cfg-row .net-cfg-switch:hover::before {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.net-cfg-row .net-cfg-switch::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #94a3b8;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+  pointer-events: none;
+}
+
+.net-cfg-row .net-cfg-switch[aria-checked="true"]::before {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+
+.net-cfg-row .net-cfg-switch[aria-checked="true"]::after {
+  content: '✓';
+  background: #10b981;
+  transform: translateX(20px);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+  color: #0f1225;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.net-cfg-row .net-cfg-switch:focus-visible {
+  outline: 2px solid rgba(6, 182, 212, 0.55);
+  outline-offset: 2px;
+}
+
+.net-cfg-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.net-cfg-title {
+  font-family: 'Sora', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+
+.net-cfg-desc {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
+.net-cfg-breakdown {
+  margin: 14px 0 8px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+}
+
+.net-cfg-breakdown-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+  margin-bottom: 8px;
+}
+
+.net-cfg-breakdown-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.net-cfg-breakdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.net-cfg-cat-label {
+  color: var(--text-secondary, #94a3b8);
+}
+
+.net-cfg-cat-val {
+  font-family: 'Sora', sans-serif;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+}
+
+.net-cfg-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.net-cfg-action {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  width: auto !important;
+  margin: 0 !important;
+  padding: 8px 12px !important;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  text-transform: none !important;
+}
+
+.net-cfg-action[data-net-action="tracker"] {
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+  color: #22d3ee;
+}
+
+.net-cfg-action[data-net-action="tracker"]:hover {
+  background: rgba(6, 182, 212, 0.22);
+  border-color: rgba(6, 182, 212, 0.45);
+}
+
+.net-cfg-action[data-net-action="reset"] {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary, #94a3b8);
+}
+
+.net-cfg-action[data-net-action="reset"]:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary, #f8fafc);
+}
+
+.net-cfg-action:active {
+  transform: translateY(1px);
+}

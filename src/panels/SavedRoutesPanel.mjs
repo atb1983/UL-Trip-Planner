@@ -234,16 +234,58 @@
   function _refreshCacheBadges(slotEl) {
     if (!slotEl || typeof window === 'undefined' || !window.mapLeaflet
       || typeof window.mapLeaflet.isRouteCached !== 'function') return;
-    var badges = slotEl.querySelectorAll('[data-cache-route]');
-    if (!badges.length) return;
     var routes = _loadRoutes();
+    var detailBtn = slotEl.querySelector('#sr-cache-btn');
+    var detailRoute = null;
+    if (detailBtn) {
+      var _did = detailBtn.getAttribute('data-route-id');
+      for (var dr = 0; dr < routes.length; dr++) if (routes[dr].id === _did) { detailRoute = routes[dr]; break; }
+    }
+    var badges = slotEl.querySelectorAll('[data-cache-route]');
+    // Update the detail cache button from the SELECTED route's real cache
+    // state (so a reopened panel shows "Cached — click to delete" instead of
+    // always "Download map"). Same tile/zoom opts the download used.
+    if (detailRoute) {
+      window.mapLeaflet.isRouteCached(detailRoute, {
+        tileId: detailRoute.mapCacheTileId || 'osm',
+        minZoom: detailRoute.mapCacheZoomMin || 12,
+        maxZoom: detailRoute.mapCacheZoomMax || 16
+      }).then(function (state) {
+        if (!detailBtn) return;
+        if (state === 'cached' || state === 'partial') {
+          detailBtn.innerHTML = '💾 ' + (state === 'partial'
+            ? _t('panel.savedRoutes.cachePartialShort', 'Cached (partial)')
+            : _t('panel.savedRoutes.cached', 'Cached'));
+          detailBtn.setAttribute('data-cache-state', state);
+          detailBtn.setAttribute('aria-label', _t('panel.savedRoutes.deleteCacheLabel', 'Delete cached map'));
+          detailBtn.title = _t('panel.savedRoutes.deleteCacheTitle', 'This route\'s map is stored offline — click to delete it');
+          detailBtn.classList.remove('ul-cta--ghost');
+          detailBtn.classList.add('ul-cta--ghost', 'sr-cache-btn--cached');
+        } else {
+          detailBtn.innerHTML = '⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map');
+          detailBtn.removeAttribute('data-cache-state');
+          detailBtn.setAttribute('aria-label', _t('panel.savedRoutes.downloadMap', 'Download map'));
+          detailBtn.title = _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use');
+          detailBtn.classList.remove('sr-cache-btn--cached');
+        }
+      }).catch(function () { /* keep default label */ });
+    }
+    if (!badges.length) return;
     for (var b = 0; b < badges.length; b++) {
       (function (badge) {
         var id = badge.getAttribute('data-cache-route');
         var route = null;
         for (var r = 0; r < routes.length; r++) if (routes[r].id === id) { route = routes[r]; break; }
         if (!route) { badge.hidden = true; return; }
-        window.mapLeaflet.isRouteCached(route).then(function (state) {
+        // Check against the SAME tile/zoom the download used (persisted on the
+        // route record) — detection must match what was actually warmed. A
+        // non-OSM tile or custom zoom range would otherwise always report
+        // 'missing' on reopen (user report: map not detected after download).
+        window.mapLeaflet.isRouteCached(route, {
+          tileId: (route && route.mapCacheTileId) || 'osm',
+          minZoom: (route && route.mapCacheZoomMin) || 12,
+          maxZoom: (route && route.mapCacheZoomMax) || 16
+        }).then(function (state) {
           if (state === 'cached') {
             badge.hidden = false;
             badge.textContent = '💾';
@@ -300,6 +342,77 @@
         _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
       }
     });
+  }
+
+  // Delete a route's cached map area from the REAL SW tile cache (user
+  // request: once a route is cached, allow removing that cache). Removes the
+  // persisted hint too, so the badge + button truthfully return to
+  // "Download map".
+  function _deleteRouteCache(id, btn, slotEl) {
+    var route = _findRoute(id);
+    if (!route) return;
+    if (!window.mapLeaflet || typeof window.mapLeaflet.clearRouteCache !== 'function') {
+      _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
+      return;
+    }
+    var tileId = (route && route.mapCacheTileId) || 'osm';
+    var zoomMin = (route && route.mapCacheZoomMin) || 12;
+    var zoomMax = (route && route.mapCacheZoomMax) || 16;
+    var doDelete = function () {
+      btn.disabled = true;
+      btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.deletingCache', 'Deleting…');
+      window.mapLeaflet.clearRouteCache(route, {
+        tileId: tileId, minZoom: zoomMin, maxZoom: zoomMax
+      }).then(function (res) {
+        btn.disabled = false;
+        if (res && res.deleted > 0) {
+          _clearRouteCacheInfo(id);
+          btn.removeAttribute('data-cache-state');
+          btn.innerHTML = '⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map');
+          btn.title = _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use');
+          _toast('🗑️ ' + _t('panel.savedRoutes.cacheDeleted', 'Cached map deleted'), 'success');
+        } else {
+          btn.innerHTML = '💾 ' + _t('panel.savedRoutes.cached', 'Cached');
+          _toast(_t('panel.savedRoutes.cacheDeleteFailed', 'Nothing cached to delete'), 'warn');
+        }
+        _refreshCacheBadges(slotEl);
+      }).catch(function () {
+        btn.disabled = false;
+        btn.innerHTML = '💾 ' + _t('panel.savedRoutes.cached', 'Cached');
+        _toast(_t('panel.savedRoutes.cacheDeleteFailed', 'Nothing cached to delete'), 'warn');
+        _refreshCacheBadges(slotEl);
+      });
+    };
+    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      window.globalShowConfirmDialogV2({
+        title: _t('panel.savedRoutes.deleteCacheTitle', 'Delete cached map'),
+        message: _t('panel.savedRoutes.deleteCacheMsg', 'Remove this route\'s offline map? You will need an internet connection to download it again.'),
+        confirmLabel: _t('panel.savedRoutes.deleteCache', 'Delete cache'),
+        cancelLabel: _t('panel.savedRoutes.cancel', 'Cancel'),
+        iconHtml: '🗑️',
+        type: 'danger',
+        onConfirm: doDelete
+      });
+    } else {
+      doDelete();
+    }
+  }
+
+  // Remove the persisted cache hint from the route record (the real SW cache
+  // deletion is handled by clearRouteCache; this just drops the metadata so
+  // the badge/button revert to truth).
+  function _clearRouteCacheInfo(id) {
+    var routes = _loadRoutes();
+    for (var i = 0; i < routes.length; i++) {
+      if (routes[i].id === id) {
+        delete routes[i].mapCachedAt;
+        delete routes[i].mapCacheZoomMin;
+        delete routes[i].mapCacheZoomMax;
+        delete routes[i].mapCacheTileId;
+        break;
+      }
+    }
+    _saveRoutes(routes);
   }
 
   function _saveRoutes(routes) {
@@ -414,8 +527,11 @@
       '</div>' +
       '<div class="sr-empty-title">' + _t('panel.savedRoutes.empty', 'No routes yet') + '</div>' +
       '<div class="sr-empty-desc">' + _t('panel.savedRoutes.emptyDesc', 'Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure!') + '</div>' +
+      '<div class="sr-empty-actions">' +
       '<button type="button" class="ul-cta ul-cta--solid sr-empty-cta" id="sr-empty-create">' +
       '＋ ' + _t('panel.savedRoutes.createFirst', 'Create First Route') + '</button>' +
+      _buildImportGpxBtn() +
+      '</div>' +
       '</div></div>';
   }
 
@@ -993,6 +1109,7 @@
       }
       html += '<button type="button" class="sr-create-route-btn" id="sr-create-route">' +
         '＋ ' + _t('panel.savedRoutes.newRoute', 'New Route') + '</button>' +
+        _buildImportGpxBtn() +
       '</div>';
     }
 
@@ -1021,6 +1138,73 @@
   /* ═══════════════════════════════════════════════════════════════
      EVENT BINDING
      ═══════════════════════════════════════════════════════════════ */
+
+  // Live search — re-render ONLY the course-list region (rows + no-results),
+  // never the whole panel. Typing must not blow away the view / drop input
+  // focus: the search input, map, detail and filter UI stay mounted, and only
+  // the sibling region that lists routes is swapped in place (same slot the
+  // full build gives .sr-course-list / .sr-no-results, so the sidebar flex
+  // layout is unchanged).
+  function _renderSearchList(slotEl) {
+    if (!slotEl) return;
+    var routes = _loadRoutes();
+    var filtered = _computeFilteredSorted(routes);
+    var sortRow = slotEl.querySelector('.sr-sort-row');
+    var listEl = slotEl.querySelector('#sr-course-list');
+    var noResEl = slotEl.querySelector('.sr-no-results');
+
+    if (filtered.length === 0) {
+      if (listEl) { listEl.remove(); listEl = null; }
+      if (!noResEl && sortRow) {
+        var ntmp = document.createElement('div');
+        ntmp.innerHTML = _buildNoResults();
+        noResEl = ntmp.firstElementChild;
+        if (noResEl) sortRow.insertAdjacentElement('afterend', noResEl);
+      }
+      if (noResEl) {
+        var nclear = noResEl.querySelector('#sr-no-results-clear');
+        if (nclear) {
+          nclear.addEventListener('click', function () {
+            _searchQuery = ''; _filterActivity = ''; _filterMaxDist = 0; _rerender();
+          });
+        }
+      }
+    } else {
+      if (noResEl) { noResEl.remove(); noResEl = null; }
+      if (!listEl && sortRow) {
+        var ltmp = document.createElement('div');
+        ltmp.innerHTML = '<div class="sr-course-list" id="sr-course-list"></div>';
+        listEl = ltmp.firstElementChild;
+        if (listEl) sortRow.insertAdjacentElement('afterend', listEl);
+      }
+      if (listEl) {
+        var listHtml = '';
+        for (var li = 0; li < filtered.length; li++) {
+          listHtml += _buildCourseItem(filtered[li], filtered[li].id === _selectedRouteId);
+        }
+        listHtml += '<button type="button" class="sr-create-route-btn" id="sr-create-route">＋ ' +
+          _t('panel.savedRoutes.newRoute', 'New Route') + '</button>';
+        listHtml += _buildImportGpxBtn();
+        listEl.innerHTML = listHtml;
+        var rows = listEl.querySelectorAll('.sr-course-item');
+        for (var rr = 0; rr < rows.length; rr++) {
+          (function (item) {
+            item.addEventListener('click', function () {
+              _selectedRouteId = item.getAttribute('data-route-id');
+              _rerender();
+            });
+          })(rows[rr]);
+        }
+        var cbtn = listEl.querySelector('#sr-create-route');
+        if (cbtn) cbtn.addEventListener('click', function () { _enterDrawMode(); });
+        var imbtn = listEl.querySelector('#sr-import-gpx');
+        if (imbtn) imbtn.addEventListener('click', function () { _importGpxRoute(); });
+      }
+    }
+    // Re-check any offline-cache badges that now exist in the refreshed list.
+    _refreshCacheBadges(slotEl);
+  }
+
   function bindEvents(slotEl) {
     if (!slotEl) return;
 
@@ -1060,21 +1244,16 @@
     }
 
     // ── Search ──
-    // Typing must NOT blow away the whole view / lose input focus. We update
-    // the query, re-render, then restore focus + caret to the (rebuilt) input
-    // so the user can keep typing uninterrupted.
+    // Live-filter the course list IN PLACE — never a full panel rebuild. The
+    // old per-keystroke _rerender() rescued + re-booted the Leaflet map and
+    // rebuilt the whole view on every keystroke, which read as "invalidating
+    // everything". The input stays mounted, so focus + caret are naturally
+    // preserved while only the route-list region updates.
     var searchInput = slotEl.querySelector('#sr-search');
     if (searchInput) {
       searchInput.addEventListener('input', function () {
-        var caret = this.selectionStart;
         _searchQuery = this.value || '';
-        _rerender();
-        var again = slotEl.querySelector('#sr-search');
-        if (again) {
-          again.focus();
-          var p = (caret == null) ? again.value.length : Math.min(caret, again.value.length);
-          try { again.setSelectionRange(p, p); } catch (_) {}
-        }
+        _renderSearchList(slotEl);
       });
     }
     // ── Filter popover (⋯) — toggle + option clicks ──
@@ -1195,6 +1374,14 @@
       });
     }
 
+    // ── Import GPX button (course-list footer + empty state) ──
+    var importGpxBtns = slotEl.querySelectorAll('#sr-import-gpx');
+    for (var igi = 0; igi < importGpxBtns.length; igi++) {
+      importGpxBtns[igi].addEventListener('click', function () {
+        _importGpxRoute();
+      });
+    }
+
     // ── Empty state create button ──
     var emptyCreate = slotEl.querySelector('#sr-empty-create');
     if (emptyCreate) {
@@ -1278,11 +1465,17 @@
     var cacheBtn = slotEl.querySelector('#sr-cache-btn');
     if (cacheBtn) {
       cacheBtn.addEventListener('click', function () {
-        _downloadRouteMap(this.getAttribute('data-route-id'), this, slotEl);
+        var _rid = this.getAttribute('data-route-id');
+        if (this.getAttribute('data-cache-state')) {
+          _deleteRouteCache(_rid, this, slotEl);
+        } else {
+          _downloadRouteMap(_rid, this, slotEl);
+        }
       });
     }
-    // Reflect REAL cache truth on every visible route badge (offline-map
-    // §0.5) — async, runs after render so the course items exist.
+    // Reflect REAL cache truth on every visible route badge + the detail
+    // cache button (offline-map §0.5) — async, runs after render so the
+    // course items exist.
     _refreshCacheBadges(slotEl);
 
     // ── Plan Trip button ──
@@ -1475,6 +1668,83 @@
     _drawMapInit = false;
     _rerender();
     _toast(_t('panel.savedRoutes.drawStarted', 'Click the map to place waypoints'), 'info');
+  }
+
+  // ── GPX Import (shared js/gpx.mjs GpxParser) — creates a saved route
+  // directly from a .gpx file, without needing to draw it in the map first.
+  function _importGpxRoute() {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.gpx,.xml';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    var _cleanupInput = function () {
+      window.removeEventListener('focus', _cleanupInput);
+      if (input.parentNode) document.body.removeChild(input);
+    };
+    window.addEventListener('focus', _cleanupInput, { once: true });
+    input.addEventListener('change', function () {
+      window.removeEventListener('focus', _cleanupInput);
+      var file = input.files && input.files[0];
+      document.body.removeChild(input);
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        _toast(_t('panel.savedRoutes.gpxTooLarge', 'GPX file too large') + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' MB). ' + _t('panel.savedRoutes.maxSize', 'Max is 10 MB.'), 'warn');
+        return;
+      }
+      _toast(_t('panel.savedRoutes.gpxImporting', 'Reading GPX file…'), 'info');
+      var reader = new FileReader();
+      reader.onload = function () {
+        if (!window.GpxParser || typeof window.GpxParser.parse !== 'function') {
+          _toast(_t('panel.savedRoutes.gpxUnavailable', 'GPX importer unavailable. Please update the app.'), 'warn');
+          return;
+        }
+        var result;
+        try {
+          result = window.GpxParser.parse(reader.result, { limit: 1000 });
+        } catch (_) {
+          _toast(_t('panel.savedRoutes.gpxParseError', 'Invalid GPX file'), 'warn');
+          return;
+        }
+        var wps = result && result.waypoints ? result.waypoints : [];
+        if (!wps || !wps.length) {
+          _toast(_t('panel.savedRoutes.gpxEmpty', 'No waypoints found in file'), 'warn');
+          return;
+        }
+        if (wps.length) wps[0].type = 'origin';
+        if (wps.length) wps[wps.length - 1].type = 'dest';
+        var name = String(file.name || '').replace(/\.(gpx|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
+        // Estimate distance + duration + ascent from the waypoints (honest
+        // flat-ground estimates; no elevation z-values in raw GPX by default).
+        var km = 0;
+        for (var i = 1; i < wps.length; i++) {
+          km += _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wps[i].lat, wps[i].lon);
+        }
+        var durMin = (km / (4.5)) * 60; // walking pace
+        var route = saveRoute({
+          name: name,
+          activity: 'hiking',
+          distance: km,
+          duration: durMin,
+          ascent: 0,
+          waypoints: wps,
+          transportMode: 'walk'
+        });
+        _toast('📥 ' + _esc(name) + ' — ' + wps.length + ' ' + _t('panel.savedRoutes.gpxImported', 'waypoints imported'), 'success');
+      };
+      reader.onerror = function () {
+        _toast(_t('panel.savedRoutes.gpxReadError', 'Failed to read file'), 'warn');
+      };
+      reader.readAsText(file);
+    });
+    input.click();
+  }
+
+  // Shared minimal GPX import CTA footer used under the course list (and in
+  // the empty state) so the import entry point stays consistent everywhere.
+  function _buildImportGpxBtn() {
+    return '<button type="button" class="sr-import-gpx-btn" id="sr-import-gpx" role="button">' +
+      '📥 ' + _t('panel.savedRoutes.importGpx', 'Import GPX') + '</button>';
   }
 
   function _exitDrawMode() {

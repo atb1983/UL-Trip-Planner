@@ -728,7 +728,8 @@ function run() {
       const cacheStore = {};
       const caches = {
         open: () => Promise.resolve({
-          match: (url) => Promise.resolve(cacheStore[url] ? { ok: true } : undefined)
+          match: (url) => Promise.resolve(cacheStore[url] ? { ok: true } : undefined),
+          delete: (url) => Promise.resolve(!!cacheStore[url]).then((had) => { delete cacheStore[url]; return had; })
         })
       };
       const window = {
@@ -799,45 +800,81 @@ function run() {
         && /\/tile\/12\/\d+\/\d+$/.test(esriUrls[0]),
         'esri template has no {s} and keeps {z}/{y}/{x} order');
 
-      // checkCacheCoverage: cache truth, not metadata.
-      ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 }).then((cov) => {
-        t.assert(cov.state === 'missing' && cov.total === osmUrls.length && cov.missingUrls.length === cov.total,
-          'empty cache reports missing with full missing list');
-        osmUrls.forEach((u) => { h.cacheStore[u] = true; });
-        return ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
-      }).then((cov2) => {
-        t.assert(cov2.state === 'cached' && cov2.cached === osmUrls.length,
-          'fully cached bbox reports cached');
-        h.cacheStore[osmUrls[0]] = undefined;
-        return ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
-      }).then((cov3) => {
-        t.assert(cov3.state === 'partial', 'one missing tile reports partial');
-        // warmTilesForBbox: skips already-cached, preloads the rest via <img>.
-        const missing = cov3.missingUrls.slice();
-        const p = ml.warmTilesForBbox(small, {
-          tileId: 'osm', minZoom: 12, maxZoom: 12,
-          onComplete: () => {}
-        });
-        drainImgs(h.imgs);
-        return p.then((res) => {
-          t.assert(res.attempted === missing.length && res.skipped > 0,
-            'warm skips already-cached tiles and preloads only the missing ones');
-          const srcs = h.imgs.map((i) => i.src);
-          t.assert(missing.every((u) => srcs.indexOf(u) !== -1),
-            'every missing tile got an <img> preload');
-          t.assert(h.imgs.every((i) => i.referrerPolicy === 'no-referrer'),
-            'preload imgs carry no-referrer (privacy)');
-          // isRouteCached: cache-truth state for a route.
-          return ml.isRouteCached({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] });
-        }).then((st) => {
-          t.assert(st === 'cached' || st === 'partial', 'isRouteCached resolves from real cache coverage');
-        });
+      // checkCacheCoverage: cache truth, not metadata. Awaited so these
+      // assertions actually gate the exit (the enclosing block is an async
+      // IIFE) instead of resolving after t.report() as a fire-and-forget chain.
+      let cov = await ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
+      t.assert(cov.state === 'missing' && cov.total === osmUrls.length && cov.missingUrls.length === cov.total,
+        'empty cache reports missing with full missing list');
+      osmUrls.forEach((u) => { h.cacheStore[u] = true; });
+      let cov2 = await ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
+      t.assert(cov2.state === 'cached' && cov2.cached === osmUrls.length,
+        'fully cached bbox reports cached');
+      h.cacheStore[osmUrls[0]] = undefined;
+      let cov3 = await ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
+      t.assert(cov3.state === 'partial', 'one missing tile reports partial');
+      // warmTilesForBbox: skips already-cached, preloads the rest via <img>.
+      const missing = cov3.missingUrls.slice();
+      // Start the warm (schedules the <img> preloads), fire them, then await
+      // resolution — the promise only settles once onComplete fires via onload.
+      const warmP = ml.warmTilesForBbox(small, {
+        tileId: 'osm', minZoom: 12, maxZoom: 12,
+        onComplete: () => {}
       });
+      drainImgs(h.imgs);
+      const warmRes = await warmP;
+      t.assert(warmRes.attempted === missing.length && warmRes.skipped > 0,
+        'warm skips already-cached tiles and preloads only the missing ones');
+      const srcs = h.imgs.map((i) => i.src);
+      t.assert(missing.every((u) => srcs.indexOf(u) !== -1),
+        'every missing tile got an <img> preload');
+      t.assert(h.imgs.every((i) => i.referrerPolicy === 'no-referrer'),
+        'preload imgs carry no-referrer (privacy)');
+      // isRouteCached: cache-truth state for a route.
+      const routeSt = await ml.isRouteCached({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] });
+      t.assert(routeSt === 'cached' || routeSt === 'partial', 'isRouteCached resolves from real cache coverage');
 
       // warmRouteTiles rejects (with onError) on a route without waypoints.
-      ml.warmRouteTiles({}, { onError: (err) => { t.assert(/waypoints/.test(String(err.message)), 'warmRouteTiles errors clearly without waypoints'); } })
+      let rejected = false;
+      await ml.warmRouteTiles({}, { onError: (err) => { rejected = /waypoints/.test(String(err.message)); } })
         .then(() => { t.assert(false, 'warmRouteTiles should reject without waypoints'); })
         .catch(() => {});
+      t.assert(rejected === true, 'warmRouteTiles errors clearly without waypoints');
+
+      // deleteTilesForBbox / clearRouteCache: remove the cached tiles for a
+      // bbox/route from the REAL tile cache (user request — delete a route's
+      // cached map). Cache truth: delete only what was stored; missing tiles
+      // are simply absent. Runs AFTER the coverage checks above (which share
+      // h.cacheStore) so it never disturbs the "empty cache" assertions.
+      const routeForClear = { waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] };
+      const clearOpts = { tileId: 'osm', minZoom: 12, maxZoom: 12 };
+      const clearUrls = ml.tilesForBbox(small, clearOpts);
+      clearUrls.forEach((u) => { h.cacheStore[u] = true; });
+      const beforeClear = await ml.checkCacheCoverage(small, clearOpts);
+      t.assert(beforeClear.state === 'cached', 'cache populated before delete');
+      const delRes = await ml.deleteTilesForBbox(small, clearOpts);
+      t.assert(delRes.deleted === clearUrls.length && delRes.total === clearUrls.length,
+        'deleteTilesForBbox removes every cached tile (' + delRes.deleted + '/' + delRes.total + ')');
+      const afterClear = await ml.checkCacheCoverage(small, clearOpts);
+      t.assert(afterClear.state === 'missing', 'cache reports missing after delete (cache truth)');
+      // clearRouteCache: route-level wrapper, same cache-truth result.
+      clearUrls.forEach((u) => { h.cacheStore[u] = true; });
+      const routeDel = await ml.clearRouteCache(routeForClear, clearOpts);
+      t.assert(routeDel.deleted === clearUrls.length, 'clearRouteCache deletes the route\'s tiles');
+      const afterRoute = await ml.isRouteCached(routeForClear, clearOpts);
+      t.assert(afterRoute === 'missing', 'isRouteCached reports missing after clearRouteCache');
+
+      // renderPdfMapImage (high-res PDF raster basemap): exposed on the bridge,
+      // and bails gracefully to null when a canvas isn't available (this VM
+      // sandbox's canvas stub has no 2D context) or there aren't 2 points — so
+      // callers always fall back to the vector schematic instead of hard-failing.
+      t.assert(typeof ml.renderPdfMapImage === 'function', 'renderPdfMapImage exposed on window.mapLeaflet');
+      const noRaster = await ml.renderPdfMapImage([{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }], { scale: 2 });
+      t.assert(noRaster === null, 'renderPdfMapImage resolves null without a canvas (graceful fallback)');
+      const tooFew = await ml.renderPdfMapImage([{ lat: 40, lon: -3 }], {});
+      t.assert(tooFew === null, 'renderPdfMapImage resolves null for a single point');
+      const empty = await ml.renderPdfMapImage([], {});
+      t.assert(empty === null, 'renderPdfMapImage resolves null for no points');
     }
 
     if (!t.report()) process.exit(1);

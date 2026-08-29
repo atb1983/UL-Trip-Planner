@@ -167,6 +167,20 @@ group('openTripReport handles popup block', (t) => {
   assert(t, sawAlert === true, 'alerts on popup block');
 });
 
+// ── Raster map section (PR-TF.16 follow-up) ───────────────────────
+group('buildReportHtml: embeds a raster map image when provided', (t) => {
+  const html = PE.buildReportHtml(liveMission, 'data:image/png;base64,QUFBQQ==');
+  assert(t, /Route Area Map|Route Map/.test(html), 'renders a map section heading');
+  assert(t, html.indexOf('data:image/png;base64,QUFBQQ==') > -1, 'embeds the raster data-URL image');
+  assert(t, /<img src="data:image\/png;base64,/.test(html), 'map is embedded as a data-URL <img>');
+  // No image / non-data URL → no map section, no blind embedding.
+  const noMap = PE.buildReportHtml(liveMission, null);
+  assert(t, noMap.indexOf('data:image') === -1 && noMap.indexOf('Route Area Map') === -1,
+    'omits the map section when no image is available');
+  const bad = PE.buildReportHtml(liveMission, 'https://evil.example/x.png');
+  assert(t, bad.indexOf('data:image') === -1, 'rejects non-data URLs (no unfiltered embed)');
+});
+
 // ── Exposure contract ─────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof PE.buildReportHtml === 'function', 'buildReportHtml exported');

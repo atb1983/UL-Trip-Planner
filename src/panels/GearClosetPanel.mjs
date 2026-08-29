@@ -87,13 +87,43 @@
     try { return typeof window !== 'undefined' && !!window.tripdialedDesktop; } catch (_) { return false; }
   }
 
-  // Unit sits directly against the amount (user request): '61g', '1.5kg'
+  function _getUnitPref() {
+    try {
+      if (typeof window !== 'undefined' && window.Storage && window.Storage.agm && typeof window.Storage.agm.getWeightUnit === 'function') {
+        return window.Storage.agm.getWeightUnit() === 'oz' ? 'oz' : 'g';
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem('pref_unit') === 'oz' ? 'oz' : 'g';
+      }
+    } catch (_) {}
+    return 'g';
+  }
+
+  // Unit sits directly against the amount (user request): '61g', '1.5kg' (or '2.1oz', '1.2lb')
   // — no space between the number and the unit.
   function _fmtWeight(g) {
+    var isOz = _getUnitPref() === 'oz';
+    if (isOz) {
+      var oz = (g || 0) * 0.03527396;
+      if (oz >= 16) {
+        var lbs = oz / 16;
+        return lbs.toFixed(1) + 'lb';
+      }
+      return (oz < 10 ? oz.toFixed(1) : Math.round(oz)) + 'oz';
+    }
     if (g >= 1000) return (g / 1000).toFixed(1) + 'kg';
     return Math.round(g) + 'g';
   }
   function _fmtCardWt(g) {
+    var isOz = _getUnitPref() === 'oz';
+    if (isOz) {
+      var oz = (g || 0) * 0.03527396;
+      if (oz >= 16) {
+        var lbs = oz / 16;
+        return lbs.toFixed(1) + '<span class="unit">lb</span>';
+      }
+      return (oz < 10 ? oz.toFixed(1) : Math.round(oz)) + '<span class="unit">oz</span>';
+    }
     if (g >= 1000) return (g / 1000).toFixed(1) + '<span class="unit">kg</span>';
     return Math.round(g) + '<span class="unit">g</span>';
   }
@@ -315,7 +345,7 @@
         || _catIcon(item.category);
       photo = '<span class="vis-fallback-emoji" aria-hidden="true">' + glyph + '</span>';
     }
-    return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-type="' + t.label + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-type="' + t.label + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="vis-photo' + (img ? '' : ' vis-photo--fallback') + '"' + (img ? '' : ' style="background:' + _catGradient(item.category) + '"') + '>'
       +   photo
       +   '<div class="vis-chip-row">'
@@ -347,7 +377,7 @@
     // under the brand/category (user request: it's important info).
     var brandCat = (item.brand ? item.brand + ' · ' : '') + _catLabel(item.category || 'Other');
     var sub = _subLabel(item);
-    return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="gc-card-top">'
       + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + idx + '" />'
       + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _cardVisual(item) + '</div>'
@@ -376,7 +406,7 @@
     var type = isW ? 'Worn' : (isC ? 'Cons.' : 'Base');
     var typeCls = isW ? 'gc-type-worn' : (isC ? 'gc-type-cons' : 'gc-type-base');
     var sub = _subLabel(item);
-    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + idx + '" /></td>'
       + '<td class="gc-td-name">' + _tdNameVisual(item) + ' '
       +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(item.name || item.displayName || 'Item') + '</span>'
@@ -444,6 +474,105 @@
       };
     }
   })();
+
+  // ── Group-by (Category / Subcategory / Activity) support ──────────
+  // Activity grouping/filtering is gated on the activities customization
+  // plugin (same contract as tdIsPluginEnabled('activities') in the
+  // TripDesigner). Mirrors the inspiration widget's capability check.
+  function _activitiesEnabled() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.tdIsPluginEnabled === 'function') {
+        return !!window.tdIsPluginEnabled('activities');
+      }
+      return (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('plugin_activities') !== 'false'
+        : true;
+    } catch (_) { return true; }
+  }
+
+  // Multi-value token extractors (subcategory is ';'-joined; bestForActivity
+  // may be ';'-joined too). Returned in storage order, de-duped, non-empty.
+  function _subTokens(item) {
+    if (!item || item.subcategory == null) return [];
+    var raw = Array.isArray(item.subcategory) ? item.subcategory : String(item.subcategory).split(';');
+    var out = [];
+    for (var i = 0; i < raw.length; i++) {
+      var s = String(raw[i]).trim();
+      if (s && out.indexOf(s) === -1) out.push(s);
+    }
+    return out;
+  }
+  function _actTokens(val) {
+    if (!val) return [];
+    var parts = String(val).split(';');
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var s = parts[i].trim();
+      if (s && out.indexOf(s) === -1) out.push(s);
+    }
+    return out;
+  }
+  function _actDataAttr(item) {
+    return _actTokens(item && item.bestForActivity).join(';');
+  }
+  // Human label for an activity token (emoji + label from the canonical
+  // vocabulary, falling back to the raw token for custom activities).
+  function _actLabelFor(token) {
+    if (ACT_LABELS && ACT_LABELS[token]) return ACT_LABELS[token];
+    return token;
+  }
+
+  // Derives the ordered groups for the current _groupBy mode. Each group is
+  // { key, label, iconHtml, items }. An item with multiple subcategories or
+  // activities appears in each of its groups (multi-membership grouping).
+  function _computeGroups(items, groupBy) {
+    var map = {};
+    var order = [];
+    function add(key, item) {
+      if (!map[key]) { map[key] = []; order.push(key); }
+      map[key].push(item);
+    }
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (groupBy === 'subcategory') {
+        var subs = _subTokens(it);
+        if (subs.length) { for (var s = 0; s < subs.length; s++) add(subs[s], it); }
+        else add('Uncategorized', it);
+      } else if (groupBy === 'activity') {
+        var acts = _actTokens(it.bestForActivity);
+        if (acts.length) { for (var a = 0; a < acts.length; a++) add(acts[a], it); }
+        else add('any', it);
+      } else {
+        add(_catLabel(it.category || 'Other'), it);
+      }
+    }
+    var groups = [];
+    for (var k = 0; k < order.length; k++) {
+      var key = order[k];
+      var label, iconHtml;
+      if (groupBy === 'subcategory') {
+        label = key;
+        iconHtml = (map[key][0] ? (_subCatIcon(map[key][0]) || '🏷️') : '🏷️');
+      } else if (groupBy === 'activity') {
+        label = _actLabelFor(key);
+        iconHtml = '';
+      } else {
+        label = key;
+        iconHtml = _catIcon(key);
+      }
+      groups.push({ key: key, label: label, iconHtml: iconHtml, items: map[key] });
+    }
+    // Stable, count-desc order (matches the legacy category ordering and
+    // keeps the largest groups on top). 'Uncategorized'/'any' sink to the end.
+    groups.sort(function (a, b) {
+      if (a.key === 'Uncategorized' || a.key === 'any') return 1;
+      if (b.key === 'Uncategorized' || b.key === 'any') return -1;
+      return b.items.length - a.items.length;
+    });
+    return groups;
+  }
+
+  var _groupBy = 'category';
 
   // Multi-value label resolver for best-for-temp / best-for-activity.
   // The Add Gear dialog stores MULTI-SELECT values joined with ';' (e.g.
@@ -657,6 +786,13 @@
         + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="true">📂 Category</button>'
         + '</div>'
         + '</div>'
+        + '<div class="ov-section"><div class="ov-section-label">Group by</div>'
+        + '<div class="ov-row">'
+        + '<button class="ov-chk gc-group-cat" role="menuitemradio" aria-checked="' + (_groupBy === 'category' ? 'true' : 'false') + '">📂 Category</button>'
+        + '<button class="ov-chk gc-group-subcat" role="menuitemradio" aria-checked="' + (_groupBy === 'subcategory' ? 'true' : 'false') + '">🏷️ Subcategory</button>'
+        + (_activitiesEnabled() ? '<button class="ov-chk gc-group-act" role="menuitemradio" aria-checked="' + (_groupBy === 'activity' ? 'true' : 'false') + '">🏃 Activity</button>' : '')
+        + '</div>'
+        + '</div>'
         + '<div class="ov-divider"></div>'
         + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import Data</button>'
         + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export Data</button>'
@@ -716,6 +852,33 @@
         html += '</div>';
       }
 
+      // Activity filter chips (only when activities customization is on).
+      // Each chip carries the raw activity token; cards/rows carry the
+      // joined bestForActivity tokens in data-activity for multi-match.
+      if (_activitiesEnabled()) {
+        var actBuckets = {};
+        for (var _ai = 0; _ai < items.length; _ai++) {
+          var _toks = _actTokens(items[_ai].bestForActivity);
+          if (!_toks.length) _toks = ['any'];
+          for (var _at = 0; _at < _toks.length; _at++) {
+            actBuckets[_toks[_at]] = (actBuckets[_toks[_at]] || 0) + 1;
+          }
+        }
+        var actKeys = Object.keys(actBuckets).sort(function (a, b) {
+          if (a === 'any') return 1; if (b === 'any') return -1;
+          return (actBuckets[b] || 0) - (actBuckets[a] || 0);
+        });
+        if (actKeys.length) {
+          html += '<div class="gc-chips gc-chips--activity" id="gc-act-chips">'
+            + '<button type="button" class="gc-chip active" data-activity="all">All Activities (' + totalItems + ')</button>';
+          for (var _ak = 0; _ak < actKeys.length; _ak++) {
+            var _akTok = actKeys[_ak];
+            html += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '">' + _esc(_actLabelFor(_akTok)) + ' (' + actBuckets[_akTok] + ')</button>';
+          }
+          html += '</div>';
+        }
+      }
+
       // Bulk bar (hidden until items selected) - positioned above the grid/table views
       html += '<div class="gc-bulk-bar" id="gc-bulk-bar" hidden>'
         + '<label class="gc-bulk-select-all-lbl"><input type="checkbox" id="gc-bulk-select-all" /> Select All</label>'
@@ -726,18 +889,20 @@
         + '<button type="button" class="btn-can gc-bulk-export">📤 Export Selected</button>'
         + '</div>';
 
-      // Grid + table are always grouped under one header per category (same
-      // order as the chips — count desc). Cards/rows keep their global
-      // data-idx so select/Edit/detail handlers work unchanged.
+      // Grid + table + visual carousels are grouped by the active _groupBy
+      // mode (category by default; subcategory or activity when chosen in the
+      // overflow "Group by" control). Cards/rows keep their global data-idx so
+      // select/Edit/detail handlers work unchanged.
 
-      // Grid cards (hidden by default when Card view is active)
+      // Grid cards (hidden by default when Card view is active) — grouped by
+      // the active _groupBy mode (category / subcategory / activity).
       html += '<div id="gc-view-grid" class="gc-grid" style="display:none;">';
-      for (var gz = 0; gz < catList.length; gz++) {
-        var gzCat = catList[gz];
-        html += '<div class="gc-group-hdr" data-group="' + _esc(gzCat) + '">' + _catIcon(gzCat) + ' ' + _esc(gzCat) + '<span class="gc-group-count">' + (categories[gzCat] || 0) + '</span></div>';
-        for (var g = 0; g < items.length; g++) {
-          if (_catLabel(items[g].category || 'Other') !== gzCat) continue;
-          html += _gcCardHtml(items[g], g);
+      var _gridGroups = _computeGroups(items, _groupBy);
+      for (var gz = 0; gz < _gridGroups.length; gz++) {
+        var _gg = _gridGroups[gz];
+        html += '<div class="gc-group-hdr" data-group="' + _esc(_gg.key) + '">' + _gg.iconHtml + ' ' + _esc(_gg.label) + '<span class="gc-group-count">' + _gg.items.length + '</span></div>';
+        for (var g = 0; g < _gg.items.length; g++) {
+          html += _gcCardHtml(_gg.items[g], items.indexOf(_gg.items[g]));
         }
       }
       html += '</div>';
@@ -749,12 +914,12 @@
         + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
         + '<th>Item / Model</th><th>Brand</th><th>Category</th><th>Weight</th><th>Type</th><th></th>'
         + '</tr></thead><tbody>';
-      for (var mz = 0; mz < catList.length; mz++) {
-        var mzCat = catList[mz];
-        html += '<tr class="gc-group-row" data-group="' + _esc(mzCat) + '"><td colspan="7" class="gc-group-hdr-cell">' + _catIcon(mzCat) + ' ' + _esc(mzCat) + '<span class="gc-group-count">' + (categories[mzCat] || 0) + '</span></td></tr>';
-        for (var m = 0; m < items.length; m++) {
-          if (_catLabel(items[m].category || 'Other') !== mzCat) continue;
-          html += _gcTableRowHtml(items[m], m);
+      var _tableGroups = _computeGroups(items, _groupBy);
+      for (var mz = 0; mz < _tableGroups.length; mz++) {
+        var _tg = _tableGroups[mz];
+        html += '<tr class="gc-group-row" data-group="' + _esc(_tg.key) + '"><td colspan="7" class="gc-group-hdr-cell">' + _tg.iconHtml + ' ' + _esc(_tg.label) + '<span class="gc-group-count">' + _tg.items.length + '</span></td></tr>';
+        for (var m = 0; m < _tg.items.length; m++) {
+          html += _gcTableRowHtml(_tg.items[m], items.indexOf(_tg.items[m]));
         }
       }
       html += '</tbody></table></div>';
@@ -769,24 +934,22 @@
       }
       html += '</div></div>'
         + '<div id="gc-visual-carousel-sect" hidden>';
-      // One carousel track per category (ordered by item count desc).
-      for (var cv = 0; cv < catList.length; cv++) {
-        var cvCat = catList[cv];
-        var cvItems = [];
-        for (var cvi = 0; cvi < items.length; cvi++) {
-          if (_catLabel(items[cvi].category || 'Other') === cvCat) cvItems.push(items[cvi]);
-        }
-        if (!cvItems.length) continue;
+      // One carousel track per group (ordered by item count desc), matching
+      // the grid/table group-by mode (category / subcategory / activity).
+      var _visGroups = _computeGroups(items, _groupBy);
+      for (var cv = 0; cv < _visGroups.length; cv++) {
+        var _vg = _visGroups[cv];
+        if (!_vg.items.length) continue;
         var cvHtml = '';
-        for (var cvj = 0; cvj < cvItems.length; cvj++) {
-          cvHtml += _visCardHtml(cvItems[cvj], items.indexOf(cvItems[cvj]));
+        for (var cvj = 0; cvj < _vg.items.length; cvj++) {
+          cvHtml += _visCardHtml(_vg.items[cvj], items.indexOf(_vg.items[cvj]));
         }
         html += '<div class="vis-carousel-section">'
-          + '<div class="vis-section">' + _catIcon(cvCat) + ' ' + _esc(cvCat) + '<span class="vis-section-count">' + cvItems.length + '</span></div>'
+          + '<div class="vis-section">' + _vg.iconHtml + ' ' + _esc(_vg.label) + '<span class="vis-section-count">' + _vg.items.length + '</span></div>'
           + '<div class="carousel-wrap">'
-          + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + cv + '" aria-label="Previous ' + _esc(cvCat) + ' items">‹</button>'
+          + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + cv + '" aria-label="Previous ' + _esc(_vg.label) + ' items">‹</button>'
           + '<div class="carousel-track" id="gc-car-track-' + cv + '">' + cvHtml + '</div>'
-          + '<button type="button" class="carousel-arrow carousel-arrow--next" data-car-track="' + cv + '" aria-label="Next ' + _esc(cvCat) + ' items">›</button>'
+          + '<button type="button" class="carousel-arrow carousel-arrow--next" data-car-track="' + cv + '" aria-label="Next ' + _esc(_vg.label) + ' items">›</button>'
           + '</div>'
           + '</div>';
       }
@@ -1003,6 +1166,48 @@
     // Refresh
     _onAll('.gc-ov-refresh', function () { slotEl._gearFetched = false; mount(slotEl); });
 
+    // Drag & Drop CSV onto the Gear Closet canvas
+    var dropZone = slotEl.querySelector('.gc-container') || slotEl;
+    if (dropZone && typeof dropZone.addEventListener === 'function') {
+      dropZone.addEventListener('dragover', function (ev) {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+        }
+        dropZone.classList.add('gc-drag-active');
+      });
+      dropZone.addEventListener('dragleave', function (ev) {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        dropZone.classList.remove('gc-drag-active');
+      });
+      dropZone.addEventListener('drop', function (ev) {
+        if (!ev) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        dropZone.classList.remove('gc-drag-active');
+        var files = ev.dataTransfer ? ev.dataTransfer.files : null;
+        if (files && files.length > 0) {
+          var file = files[0];
+          if (file && (file.name.endsWith('.csv') || file.type.includes('csv') || file.type.includes('text'))) {
+            var reader = new FileReader();
+            reader.onload = function (e) {
+              var text = e.target ? e.target.result : '';
+              if (text && typeof window.globalImportCsvText === 'function') {
+                try { window.globalImportCsvText(text, _refreshAfterAdd); } catch (_) {}
+              } else if (typeof window.globalOpenOnboardingImportDialog === 'function') {
+                window.globalOpenOnboardingImportDialog({ expectedType: 'gear', onComplete: _refreshAfterAdd });
+              }
+            };
+            reader.readAsText(file);
+          }
+        }
+      });
+    }
+
     // ── Switch to the Gear Optimizer full panel (user request) ───────
     // Closes the Gear Closet full panel and opens the Gear Optimizer full:
     // mountPanel unmounts the current panel, and opts.fullscreen keeps the
@@ -1140,6 +1345,43 @@
     _onAll('.gc-sort-name', function () { applySort('name'); });
     _onAll('.gc-sort-weight', function () { applySort('weight'); });
     _onAll('.gc-sort-cat', function () { applySort('cat'); });
+
+    // ── Group by (Category / Subcategory / Activity) ────────────
+    // Re-renders with the new grouping. mount() reuses the cached gear
+    // (slotEl._gearFetched is already set), so no refetch happens.
+    var groupBtns = slotEl.querySelectorAll('.gc-group-cat, .gc-group-subcat, .gc-group-act');
+    for (var gi = 0; gi < groupBtns.length; gi++) {
+      groupBtns[gi].addEventListener('click', function () {
+        var key = this.classList.contains('gc-group-cat') ? 'category'
+          : this.classList.contains('gc-group-subcat') ? 'subcategory' : 'activity';
+        if (_groupBy === key) return;
+        _groupBy = key;
+        mount(slotEl);
+      });
+    }
+
+    // ── Activity chip filter ───────────────────────────────────
+    var actChips = slotEl.querySelectorAll('.gc-chip[data-activity]');
+    for (var aci = 0; aci < actChips.length; aci++) {
+      actChips[aci].addEventListener('click', function () {
+        for (var x = 0; x < actChips.length; x++) actChips[x].classList.remove('active');
+        this.classList.add('active');
+        var selAct = this.getAttribute('data-activity');
+        var acards = slotEl.querySelectorAll('.gc-card');
+        var arows = slotEl.querySelectorAll('.gc-table-row');
+        var avcards = slotEl.querySelectorAll('.vis-card');
+        function _actMatches(el) {
+          if (selAct === 'all') return true;
+          var da = (el.getAttribute && el.getAttribute('data-activity')) || '';
+          return (';' + da + ';').indexOf(';' + selAct + ';') !== -1;
+        }
+        for (var i = 0; i < acards.length; i++) acards[i].style.display = _actMatches(acards[i]) ? '' : 'none';
+        for (var j = 0; j < arows.length; j++) arows[j].style.display = _actMatches(arows[j]) ? '' : 'none';
+        for (var v = 0; v < avcards.length; v++) avcards[v].style.display = _actMatches(avcards[v]) ? '' : 'none';
+        _syncGroupHeaders();
+        _updateShowMoreCount();
+      });
+    }
 
     // ── Add item button ─────────────────────────────────────────
     var addBtn = slotEl.querySelector('#gc-add-item-full');
@@ -1339,9 +1581,18 @@
                 .then(function () { updateProgress(); })
                 .catch(function (err) {
                   console.warn('[GearCloset] deleteGearItemServer failed for "' + nm + '":', err && err.message || err);
+                  if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+                    try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
+                  }
                   updateProgress();
                 });
               promises.push(p);
+            });
+          } else if (itemNames.length) {
+            itemNames.forEach(function (nm) {
+              if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+                try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
+              }
             });
           }
 
@@ -1769,7 +2020,7 @@
       + '<div class="sp-detail-weight-label">Weight</div>'
       + '<div class="sp-detail-weight-val">' + formattedWeight + '</div>'
       + '</div>'
-      + '<span class="sp-detail-weight-type ' + typeBadgeClass + '">' + typeEmoji + ' ' + typeLabel + '</span>'
+      + '<button type="button" class="sp-detail-weight-type ' + typeBadgeClass + '" data-gc-detail="cycle-type" data-gc-idx="' + idx + '" title="Click to cycle weight type: Base / Worn / Consumable" style="cursor:pointer;border:none;">' + typeEmoji + ' ' + typeLabel + '</button>'
       + '</div>';
 
     // Specs grid (mockup 2-col cards). Cards only render when the field has
@@ -1985,9 +2236,15 @@
             .then(function () { finishDelete(); })
             .catch(function (err) {
               console.warn('[GearCloset] deleteGearItemServer failed for "' + nm + '":', err && err.message || err);
+              if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+                try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
+              }
               finishDelete();
             });
         } else {
+          if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+            try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
+          }
           finishDelete();
         }
       };
@@ -2156,7 +2413,40 @@
           var imgName = btn.getAttribute('data-gc-img-name') || '';
           if (window.globalShowImagePreview) window.globalShowImagePreview(imgUrl, imgName, e);
         }
+        else if (action === 'cycle-type') {
+          var allItems = _readItems();
+          var itm = allItems && allItems[idx];
+          if (itm) {
+            var currType = itm.isWorn ? 1 : (itm.isConsumable ? 2 : 0);
+            var nextType = (currType + 1) % 3;
+            itm.isWorn = (nextType === 1);
+            itm.isConsumable = (nextType === 2);
+            itm.markedAsWeightType = nextType;
+            try {
+              if (window.localStorage) {
+                window.localStorage.setItem('td_gear_closet', JSON.stringify(allItems));
+                window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(allItems));
+              }
+            } catch (_) {}
+            _notifyGearChanged();
+            _refreshDetailSubpanel(itm, idx);
+            var panelSlot = window.GearClosetPanel && window.GearClosetPanel._slotEl;
+            if (panelSlot) mount(panelSlot);
+          }
+        }
       }, true);
     }
   }
+
+  try {
+    if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.registerHandler === 'function') {
+      window.OfflineQueueService.registerHandler('gear_item_delete', function (payload) {
+        var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
+        if (api && payload && payload.name) {
+          return api.rpc('deleteGearItemServer', payload.name);
+        }
+        return Promise.resolve();
+      });
+    }
+  } catch (_) {}
 })();

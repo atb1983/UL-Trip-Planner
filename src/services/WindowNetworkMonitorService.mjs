@@ -57,6 +57,16 @@ const SAMPLE_INTERVAL_MS = 1000;
 const NETWORK_GATED_CODE = 'NETWORK_GATED';
 const MAX_BODY_READ_BYTES = 1048576; // 1 MiB — above this, use Content-Length or skip body read
 
+function _classifyCategory(input) {
+  var url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+  if (!url) return 'other';
+  if (/tile|map|osm|mapbox|thunderforest|opentopomap|ign|usgs/i.test(url)) return 'map';
+  if (/weather|open-meteo|meteo|forecast|temp|radar/i.test(url)) return 'weather';
+  if (/\/api\/|graphql|\.json/i.test(url)) return 'api';
+  if (/\.(png|jpg|jpeg|webp|gif|svg|avif)/i.test(url)) return 'media';
+  return 'other';
+}
+
 // Per-session in-memory totals (zeroed on stop/resetSession).
 const _session = {
   downBytes: 0,
@@ -66,6 +76,13 @@ const _session = {
   _windowDownBytes: 0,
   _windowUpBytes: 0,
   _lastSampleAt: 0,
+  byCategory: {
+    map: 0,
+    weather: 0,
+    api: 0,
+    media: 0,
+    other: 0,
+  },
 };
 
 // Local all-time byte accounting (ADR-001: no telemetry — nothing is
@@ -90,8 +107,13 @@ function _loadModeFromStorage() {
   try {
     const S = _getStorage();
     const pulled = (S && S.network && typeof S.network.getMode === 'function') ? S.network.getMode() : null;
-    if (pulled && typeof pulled === 'object' && typeof pulled.allowMobileData === 'boolean') {
+    if (pulled && typeof pulled === 'object') {
       _mode = { ...DEFAULT_MODE, ...pulled };
+    }
+    if (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.setForcedStatus === 'function') {
+      if (_mode.offline || _mode.offlineMode || _mode.flightMode) {
+        window.ConnectionMonitor.setForcedStatus('offline');
+      }
     }
   } catch (_) { /* localStorage may be quarantined */ }
 }
@@ -169,12 +191,15 @@ function _makeGatedError(message) {
   return err;
 }
 
-function _recordSample(downBytes, upBytes) {
+function _recordSample(downBytes, upBytes, category) {
   _session.downBytes += downBytes;
   _session.upBytes += upBytes;
   _session.requestCount += 1;
   _session._windowDownBytes += downBytes;
   _session._windowUpBytes += upBytes;
+  if (!_session.byCategory) _session.byCategory = { map: 0, weather: 0, api: 0, media: 0, other: 0 };
+  const cat = (_session.byCategory[category] !== undefined) ? category : 'other';
+  _session.byCategory[cat] += (downBytes + upBytes);
   _alltimePending.downBytes += downBytes;
   _alltimePending.upBytes += upBytes;
   _alltimePending.requestCount += 1;
@@ -197,6 +222,7 @@ function _buildSnapshot() {
     sessionUpBytes: _session.upBytes,
     sessionRequestCount: _session.requestCount,
     sessionStartedAt: _session.startedAt,
+    byCategory: { ...(_session.byCategory || { map: 0, weather: 0, api: 0, media: 0, other: 0 }) },
     alltimeDownBytes: _alltimeServer.downBytes + _alltimePending.downBytes,
     alltimeUpBytes: _alltimeServer.upBytes + _alltimePending.upBytes,
     alltimeRequestCount: _alltimeServer.requestCount + _alltimePending.requestCount,
@@ -245,11 +271,29 @@ function _installFetchHook() {
   window.fetch = function (input, init) {
     let upBytes = 0;
     try { upBytes = _measureRequestBodySize(init); } catch (_) {}
+    if (_mode.offline || _mode.offlineMode || _mode.flightMode) {
+      _recordFailure();
+      return Promise.reject(_makeGatedError('Offline mode active: network requests are blocked.'));
+    }
     if (!_mode.allowMobileData && _isCellular()) {
       _recordFailure();
       return Promise.reject(_makeGatedError('WiFi-only mode active: cellular data is blocked.'));
     }
-    return _originalFetch(input, init).then(response => {
+    const cat = _classifyCategory(input);
+    let patchedInit = init;
+    if (!_mode.allowMobileData || _mode.saveData) {
+      try {
+        if (!patchedInit) patchedInit = {};
+        if (typeof Headers !== 'undefined') {
+          const h = new Headers(patchedInit.headers || {});
+          if (!h.has('Save-Data')) {
+            h.set('Save-Data', 'on');
+            patchedInit = { ...patchedInit, headers: h };
+          }
+        }
+      } catch (_) {}
+    }
+    return _originalFetch(input, patchedInit || init).then(response => {
       if (response && typeof response.clone === 'function') {
         // ASYNC clone — MUST NOT await before returning the original
         // response, else TTFB regresses and streaming breaks. The
@@ -268,13 +312,13 @@ function _installFetchHook() {
             }
           }
           if (contentLength > MAX_BODY_READ_BYTES) {
-            _recordSample(0, upBytes);
+            _recordSample(0, upBytes, cat);
           } else if (contentLength > 0) {
-            _recordSample(contentLength, upBytes);
+            _recordSample(contentLength, upBytes, cat);
           } else {
             const clone = response.clone();
-            clone.arrayBuffer().then(buf => _recordSample((buf && buf.byteLength) || 0, upBytes))
-                                .catch(() => _recordSample(0, upBytes));
+            clone.arrayBuffer().then(buf => _recordSample((buf && buf.byteLength) || 0, upBytes, cat))
+                                .catch(() => _recordSample(0, upBytes, cat));
           }
         } catch (_) {
           // clone() synchronous throw (body locked by upstream path).
@@ -282,7 +326,7 @@ function _installFetchHook() {
           // attributed to the request. _recordSample(0, upBytes) increments
           // requestCount by 1 the same way the success path does — but
           // does not claim any downBytes we could not measure.
-          _recordSample(0, upBytes);
+          _recordSample(0, upBytes, cat);
         }
       } else {
         _recordFailure();
@@ -344,6 +388,7 @@ function resetSession() {
   _session._windowDownBytes = 0;
   _session._windowUpBytes = 0;
   _session._lastSampleAt = Date.now();
+  _session.byCategory = { map: 0, weather: 0, api: 0, media: 0, other: 0 };
 }
 
 function getSnapshot() { return _buildSnapshot(); }
@@ -352,6 +397,11 @@ function setMode(patch) {
   if (!patch || typeof patch !== 'object') return getMode();
   _mode = { ..._mode, ...patch };
   _saveModeToStorage();
+  try {
+    if (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.setForcedStatus === 'function') {
+      window.ConnectionMonitor.setForcedStatus((_mode.offline || _mode.offlineMode || _mode.flightMode) ? 'offline' : null);
+    }
+  } catch (_) {}
   return getMode();
 }
 
@@ -390,6 +440,16 @@ const NetworkMonitor = {
 };
 
 if (typeof window !== 'undefined') {
+  // Canonical singleton bridge (mirrors ConnectionMonitor): expose the
+  // module instance as window.NetworkMonitor so classic/chrome consumers
+  // (ChromeMounts footer, NetworkConfigPanel, NetworkStats.html) read the
+  // SAME instance the ESM import path uses. This is the documented
+  // `window.NetworkMonitor` bridge from docs/network-feature-guide.md §2
+  // and was previously dead code — the service was never materialized on
+  // window, so the fetch gate / byte accounting / WiFi-only + flight-mode
+  // gates never actually ran. Registered in
+  // scripts/window-namespace-repo-baseline.json.
+  window.NetworkMonitor = NetworkMonitor;
   // Boot on first JS tick (DOMContentLoaded works for classic-script
   // loaders; if the document is already past DOMContentLoaded — e.g.
   // the file is loaded after user interaction — start immediately).

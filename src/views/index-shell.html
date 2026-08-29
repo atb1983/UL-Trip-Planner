@@ -259,6 +259,22 @@
   <script type="module" src="/js/plugin-event-bus.mjs"></script>
   <script type="module" src="/js/cached-rpc.mjs"></script>
   <script type="module" src="/js/offline-outbox.mjs"></script>
+  <!-- Network bandwidth monitor (WindowNetworkMonitorService.mjs) — the
+       documented window.NetworkMonitor singleton bridge (docs/network-feature-guide.md
+       §2). Loads as a real module script (its own module instance, like the
+       /js/* data-layer modules) and attaches window.NetworkMonitor on eval + boot.
+       Previously NOT loaded at all, so the fetch gate / byte accounting /
+       WiFi-only + flight-mode gates were dead code. Must boot before
+       ChromeMounts.mjs (footer popover + config panel read window.NetworkMonitor). -->
+  <script type="module" src="/js/services/WindowNetworkMonitorService.mjs"></script>
+  <!-- Offline mutation queue (OfflineQueueService.mjs) — the documented
+       window.OfflineQueueService bridge (docs/gear-closet-feature-guide.md §5).
+       Loads as its own module instance and attaches window.OfflineQueueService
+       on eval + boot. Previously NOT loaded at all, so the gear panels'
+       window.OfflineQueueService.enqueue / registerHandler calls (gear_item_delete,
+       gear_item_edit) silently no-op'd and offline gear mutations were dropped.
+       Must boot before GearClosetPanel / GearOptimizerPanel subscribe handlers. -->
+  <script type="module" src="/js/services/OfflineQueueService.mjs"></script>
   <script type="module" src="/js/elevation-profile.mjs"></script>
   <script type="module" src="/js/pace-engine.mjs"></script>
   <script type="module" src="/js/units.mjs"></script>
@@ -266,6 +282,7 @@
   <script type="module" src="/js/camp-checklist.mjs"></script>
   <script type="module" src="/js/print-export.mjs"></script>
   <script type="module" src="/js/kml.mjs"></script>
+  <script type="module" src="/js/gpx.mjs"></script>
   <script type="module" src="/js/sight-lines.mjs"></script>
   <script>
   <?!= include('src/components/gearLogicActions.mjs'); ?>
@@ -1563,6 +1580,12 @@
     import '/js/gps-trail.mjs';
     import '/js/rainviewer.mjs';
     import '/js/point-forecast.mjs';
+    // PR-TF.2 (slice 1): load the shared offline-cache classifier into the
+    // page so window.OfflineCache.TILE_CACHE is set — mapLeaflet.js reads it
+    // to open the REAL versioned tile cache for warm/check coverage. The
+    // service worker alone sets no window, so without this import the detail
+    // button could never detect a downloaded map on reopen (always 'missing').
+    import '/js/offline-cache.mjs';
     import '/js/waypoint-checkins.mjs';
     import '/js/ridge-shadow.mjs';
 

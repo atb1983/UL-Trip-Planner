@@ -881,14 +881,15 @@ async function runTests() {
     }
     t.assert(shellHtml.includes('id="shell"'), 'Shell.html must contain id="shell"');
     t.assert(shellHtml.includes('active-new-shell'), 'Shell.html must contain .active-new-shell CSS rule');
-    // User request: Dashboard right panel overlays the canvas without
-    // squeezing it. In dashboard mode the 480px inspector grid column is
-    // collapsed to 0 so the 1fr canvas keeps full width; the fixed rail-sheet
-    // still floats on top. The selector must target the mode on #shell with
-    // the open class on the inspector child (via :has), not a global rule that
-    // would also collapse workspace split views.
-    t.assert(/shell-mode-dashboard\.active-new-shell[^{}]*:has\(#shell-inspector\.inspector-open\)[^{}]*\{\s*grid-template-columns:\s*var\(--shell-rail-w\)\s+1fr\s+0;/.test(shellHtml),
-      'dashboard mode collapses the inspector column (canvas keeps full width) when the inspector is open');
+    // User request + canvas-stretch fix: the Dashboard right panel is always
+    // a fixed overlay, so the inspector grid column is collapsed to 0 for the
+    // whole dashboard mode (NOT gated on .inspector-open). Gating it on open
+    // made the width transition 480→0 reflow the 1fr canvas on close, causing
+    // a visible stretch + lateral shift. Unconditional collapse keeps the
+    // canvas full width during both open and close. Workspace split views
+    // (not dashboard mode) still use the auto column.
+    t.assert(/shell-mode-dashboard\.active-new-shell\s*\{\s*grid-template-columns:\s*var\(--shell-rail-w\)\s+1fr\s+0;/.test(shellHtml),
+      'dashboard mode always collapses the inspector column (canvas keeps full width on open + close)');
     t.assert(/shell-mode-designing\.active-new-shell\s*\{[\s\S]*?grid-template-columns:\s*0\s+1fr\s+auto;/.test(shellHtml),
       'designing mode keeps the inspector on auto (side-by-side, no overlay collapse)');
     // The canvas scroller must disable CSS scroll anchoring: without
@@ -2013,8 +2014,8 @@ async function runTests() {
     const topbarHtml = containers['shell-topbar']._innerHTML;
     t.assert(topbarHtml.includes('topbar-brand'), 'topbar has brand markup');
     // UX pass: the mode badge ("READY TO PLAN") was removed from the topbar
-    // center — it is duplicated in the footer mode-pulse, so the topbar no
-    // longer renders it (mockup parity).
+    // center (and later the footer mode-pulse entirely), so neither renders
+    // the mode label (mockup parity).
     t.assert(!topbarHtml.includes('topbar-mode-badge'), 'topbar no longer has mode-badge element');
     // Phase 105 PR-N: SHELL v2 badge decommissioned — the feature-flag system
     // (P1.1–P1.4) was retired entirely. These 3 assertions are removed:
@@ -2093,7 +2094,7 @@ async function runTests() {
     t.assert(topbarHtml.includes('topbar-user-avatar'), 'topbar user pill has avatar circle');
 
     const footerHtml = containers['shell-footer']._innerHTML;
-    t.assert(footerHtml.includes('footer-mode-pulse'), 'footer has mode-pulse element');
+    t.assert(!footerHtml.includes('footer-mode-pulse'), 'footer no longer renders the mode-pulse element');
     t.assert(footerHtml.includes('footer-build-info'), 'footer has build info');
     t.assert(footerHtml.includes('local-dev'), 'footer shows local-dev build version');
     // P2.10: footer keyboard shortcuts — desktop-only affordance (user
@@ -2109,14 +2110,11 @@ async function runTests() {
     t.assert(footerHtml.includes('data-i18n="shell.footer.report"'), 'footer Report button carries the i18n key');
     t.assert(footerHtml.includes('footer-right'), 'footer groups build info + Report button in footer-right');
 
-    // The mode label now lives ONLY in the footer mode-pulse (topbar badge
-    // removed). The footer strips the leading status emoji and shows the
-    // text via a `.footer-mode-pulse-label` span. The animated `.pulse` dot
-    // was removed in 5e0b711 (visual noise on the 28px chrome strip); the
-    // label span + role=status/aria-live=polite contract remains.
+    // The mode label/badge was removed entirely from the chrome (footer
+    // mode-pulse deleted per user request). Nothing in the topbar or footer
+    // shows the dashboard mode label anymore.
     t.assert(!topbarHtml.includes('READY TO PLAN'), 'topbar no longer shows the mode label');
-    t.assert(footerHtml.includes('READY TO PLAN'), 'footer mode-pulse shows dashboard label');
-    t.assert(footerHtml.includes('footer-mode-pulse-label'), 'footer mode-pulse has the label span (pulse dot removed in 5e0b711)');
+    t.assert(!footerHtml.includes('READY TO PLAN'), 'footer no longer shows the dashboard mode label');
 
     // Live current date + time pill (user request): the active-trip hero's
     // now-clock moved into the footer after the mode-pulse. It renders in
@@ -2146,7 +2144,7 @@ async function runTests() {
       t.assert(!browserFooterHtml.includes('footer-shortcuts'),
         'browser mode hides the kbd shortcuts row (desktop-only)');
       t.assert(!browserFooterHtml.includes('⌘N'), 'browser mode has no ⌘N shortcut hint');
-      t.assert(browserFooterHtml.includes('footer-mode-pulse'), 'browser mode still renders the footer chrome');
+      t.assert(browserFooterHtml.includes('footer-build-info'), 'browser mode still renders the footer chrome');
     }
 
     // Trip-active (deployed) mode: the footer datetime pill is VISIBLE (no
@@ -2328,9 +2326,12 @@ async function runTests() {
     t.assert(shellClasses.has('active-new-shell'), 'shell has active-new-shell class');
     t.assert(!shellClasses.has('shell-mode-dashboard'), 'shell does NOT have shell-mode-dashboard (mode was deployed)');
 
+    // The footer mode-pulse badge was removed (user request); deployed mode
+    // is still conveyed on the shell via the shell-mode-deployed class, not
+    // a footer label.
     const footerHtml = containers['shell-footer']._innerHTML;
-    t.assert(footerHtml.includes('TRIP ACTIVE') || footerHtml.includes('🔵'),
-      'footer shows deployed-mode label (TRIP ACTIVE or 🔵 emoji)');
+    t.assert(!footerHtml.includes('TRIP ACTIVE') && !footerHtml.includes('🔵'),
+      'footer no longer shows a deployed-mode label (mode-pulse removed)');
   });
 
   // ─── 20. Static source check: shellMode.mjs + ChromeMounts.mjs clean ───

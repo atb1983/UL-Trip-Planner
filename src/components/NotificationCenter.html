@@ -380,14 +380,13 @@
       return false;
     }
     // Pro tier gate (from type definition)
-    if (def.tier === 'pro' && !_isUserPro()) return false;
+    if (!opts.force && def.tier === 'pro' && !_isUserPro()) return false;
     // Plugin enable gate — if the owning plugin is disabled, drop the notification
     if (!_isPluginEnabled(type)) return false;
     // Per-type pref gate
     if (!_isPrefEnabled(type)) return false;
     // Dedup gate
     if (!opts.force && id && _wasNotified(type, id, def.dedupMs || 0)) return false;
-    if (typeof window.globalSendBrowserNotification !== 'function') return false;
 
     // ── Play chime sound (always, even for in-app fallback) ───
     _playChime();
@@ -885,6 +884,17 @@
       body: location ? (name + ' — ' + location) : name,
       icon: '⏰'
     });
+  };
+
+  /**
+   * NotificationCenter.testAlert()
+   *
+   * Fires a test notification (bypassing tier and dedup) so the user can
+   * immediately verify that chimes, toasts, in-app feed, and browser push
+   * are active and working.
+   */
+  NotificationCenter.testAlert = function () {
+    return _send('tripReady', 'test_' + Date.now(), '🔔 Test Notification', 'Notifications and sound are active and working!', { force: true });
   };
 
   /**

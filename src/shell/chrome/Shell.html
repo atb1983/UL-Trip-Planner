@@ -705,20 +705,17 @@
     grid-template-columns: 0 1fr auto;
   }
 
-  /* Dashboard right-panel overlay (user request): when the Dashboard opens
-     the right inspector, do NOT squeeze the dashboard canvas. The panel's
-     visible surface (.rail-sheet-wrapper) is already a `position: fixed`
-     overlay over the whole viewport, so the grid's `auto` inspector column
-     only acts as an invisible spacer — reserving 480px and shrinking the
-     `1fr` canvas behind it for no visual benefit (a layout shift the user
-     can't even see under the dim backdrop). Collapse that column to 0 in
-     dashboard mode so the canvas keeps full width; the fixed rail-sheet
-     still floats on top. Uses the combined class selector to win over both
-     `.active-new-shell` and `.inspector-open` (1 ID + 2 classes plus the
-     `:has()` descendant vs 1 ID + 1 class), avoiding source-order fragility.
-     Workspace panels (Map + routing, etc.) are NOT dashboard mode and keep
-     the side-by-side split. */
-  #shell.shell-mode-dashboard.active-new-shell:has(#shell-inspector.inspector-open) {
+  /* Dashboard right-panel overlay (user request + canvas-stretch fix):
+     In dashboard mode the right inspector is always a fixed overlay
+     (.rail-sheet-wrapper has position:fixed + inset:0), so the grid's
+     `auto` inspector column is never needed — it only causes a canvas
+     reflow on close (the width transition 480→0 runs against the auto
+     track, continuously reflowing 1fr and producing the reported stretch
+     + lateral shift). Collapse the column to 0 unconditionally in
+     dashboard mode (no :has gating) so the canvas keeps full width
+     during both open and close. Workspace panels (Map + routing, etc.)
+     are NOT dashboard mode and keep the side-by-side split. */
+  #shell.shell-mode-dashboard.active-new-shell {
     grid-template-columns: var(--shell-rail-w) 1fr 0;
   }
 

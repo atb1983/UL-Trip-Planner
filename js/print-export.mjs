@@ -45,6 +45,32 @@
       .replace(/'/g, '&#39;');
   }
 
+  // Optional i18n resolve with a stable fallback (the report has no hard i18n
+  // dependency, so labels degrade to English when globalT is absent).
+  function _gt(key, fallback) {
+    try { if (typeof window !== 'undefined' && typeof window.globalT === 'function') { return window.globalT(key) || fallback; } } catch (_) {}
+    return fallback;
+  }
+
+  // Derive map points for the trip report from the shape the mission/journal
+  // entry may carry (routeWaypoints / waypoints, possibly under missionParams).
+  // Accepts [{lat,lon}] or GeoJSON [[lon,lat]] pairs. Empty when unavailable.
+  function _reportMapPoints(mission) {
+    var out = [];
+    var src = (mission && (mission.waypoints || mission.routeWaypoints))
+      || (mission && mission.missionParams && mission.missionParams.waypoints)
+      || (mission && mission.route && mission.route.waypoints);
+    if (Array.isArray(src)) {
+      for (var i = 0; i < src.length; i++) {
+        var p = src[i];
+        var lat = p && typeof p.lat === 'number' ? p.lat : (Array.isArray(p) ? Number(p[1]) : NaN);
+        var lon = p && typeof p.lon === 'number' ? p.lon : (Array.isArray(p) ? Number(p[0]) : NaN);
+        if (isFinite(lat) && isFinite(lon)) out.push({ lat: lat, lon: lon });
+      }
+    }
+    return out;
+  }
+
   function _fmt(value, fallback) {
     if (value === undefined || value === null || value === '' || !isFinite(Number(value))) {
       return fallback || '—';
@@ -239,7 +265,7 @@
    * Build the standalone printable report HTML document.
    * Escapes all user-controlled content. Returns a full <html> string.
    */
-  function buildReportHtml(mission) {
+  function buildReportHtml(mission, mapDataUrl) {
     var m = _resolve(mission);
 
     var hasJournal = !!(m.overallReflection || m.tripVibe || m.gearRating);
@@ -265,7 +291,15 @@
     var weatherHtml = _weatherRow(m);
     var narrativeHtml = hasJournal ? _renderNarrative(m) : '';
 
-    var sections = '';
+    // Raster area map when the shared renderer produced an image (trip records
+    // that carry waypoints/route coords). mapDataUrl is only ever produced by
+    // mapLeaflet.renderPdfMapImage, so it's a validated data: URL — never
+    // interpolates user input.
+    var mapHtml = (mapDataUrl && /^data:image\/png;base64,/.test(mapDataUrl))
+      ? '<div class="section"><h2>' + _gt('print.map.title', 'Route Area Map') + '</h2>' +
+        '<img src="' + mapDataUrl + '" alt="' + _gt('print.map.alt', 'Route area map') + '" style="width:100%;height:auto;border:1px solid #cbd5e1;border-radius:8px;"/></div>'
+      : '';
+    var sections = mapHtml;
     if (weatherHtml) sections += '<div class="section"><h2>Conditions</h2>' + weatherHtml + '</div>';
     if (narrativeHtml) sections += '<div class="section"><h2>Journal</h2>' + narrativeHtml + '</div>';
     if (gearHtml) sections += '<div class="section"><h2>Gear Checklist (' + m.gear.length + ')</h2>' + gearHtml + '</div>';
@@ -298,10 +332,34 @@
    * Open the print dialog for a trip/journal report.
    * Returns true if a print window opened successfully.
    */
+  // Write the report into the opened print window and trigger print once the
+  // document is laid out.
+  function _writeAndPrint(w, html) {
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    // Wait for fonts/layout to settle before printing.
+    var tries = 0;
+    var iv = w.setInterval(function () {
+      tries++;
+      if (tries > 10) { if (w) w.clearInterval(iv); return; }
+      try {
+        if (w.document.readyState === 'complete') {
+          w.clearInterval(iv);
+          w.focus();
+          w.print();
+        }
+      } catch (_) { if (w) w.clearInterval(iv); }
+    }, 120);
+  }
+
+  /**
+   * Open the print dialog for a trip/journal report.
+   * Returns true if a print window opened successfully.
+   */
   function openTripReport(mission) {
     try {
       if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
-      var html = buildReportHtml(mission);
       var w = window.open('', '_blank', 'width=860,height=1100');
       if (!w) {
         // popup blocked — alert politely (this is the one sanctioned native
@@ -312,22 +370,23 @@
         } catch (_) {}
         return false;
       }
-      w.document.open();
-      w.document.write(html);
-      w.document.close();
-      // Wait for fonts/layout to settle before printing.
-      var tries = 0;
-      var iv = w.setInterval(function () {
-        tries++;
-        if (tries > 10) { if (w) w.clearInterval(iv); return; }
-        try {
-          if (w.document.readyState === 'complete') {
-            w.clearInterval(iv);
-            w.focus();
-            w.print();
-          }
-        } catch (_) { if (w) w.clearInterval(iv); }
-      }, 120);
+      // Render a real raster area map first (high-res, offline-cache-aware via
+      // the SW) whenever the trip carries usable route coordinates. Fall back
+      // to the map-free report when the renderer/coords are unavailable — the
+      // window is always written so printing never blocks.
+      var points = _reportMapPoints(mission);
+      var canRender = points.length >= 2 && typeof window !== 'undefined'
+        && window.mapLeaflet && typeof window.mapLeaflet.renderPdfMapImage === 'function';
+      if (!canRender) {
+        _writeAndPrint(w, buildReportHtml(mission, null));
+        return true;
+      }
+      window.mapLeaflet.renderPdfMapImage(points, { scale: 2 })
+        .then(function (dataUrl) {
+          if (!w) return;
+          _writeAndPrint(w, buildReportHtml(mission, dataUrl));
+        })
+        .catch(function () { if (w) _writeAndPrint(w, buildReportHtml(mission, null)); });
       return true;
     } catch (e) {
       try { if (typeof console !== 'undefined') console.error('[print-export] openTripReport failed:', e && e.message); } catch (_) {}

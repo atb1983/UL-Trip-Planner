@@ -286,6 +286,23 @@ async function runTests() {
       'no-results clear-search button present');
     t.assert(!/sr-search-go/.test(mjsSrc),
       'redundant GO button removed (search is live + filter toggle added)');
+    // Search must NOT invalidate the whole view (user report: every keystroke
+    // rebuilt the panel + rebooted the map). The #sr-search input handler now
+    // live-updates only the course-list region via _renderSearchList — no full
+    // _rerender, no caret-restore hack (the input stays mounted).
+    t.assert(mjsSrc.indexOf('function _renderSearchList(slotEl)') !== -1,
+      'targeted in-place list re-renderer present');
+    t.assert(mjsSrc.indexOf('setSelectionRange') === -1,
+      'no caret-restore hack — the input stays mounted while the view is stable');
+    (function () {
+      var si = mjsSrc.indexOf("searchInput.addEventListener('input'");
+      var ei = mjsSrc.indexOf('_renderSearchList(slotEl);', si >= 0 ? si : 0);
+      var handler = (si >= 0 && ei > si)
+        ? mjsSrc.slice(si, ei + '_renderSearchList(slotEl);'.length) : '';
+      t.assert(handler.indexOf('_renderSearchList(slotEl);') !== -1
+        && handler.indexOf('_rerender()') === -1,
+        'search input filters the list in place — no full _rerender per keystroke');
+    })();
     t.assert(!/class="sr-btn/.test(mjsSrc),
       'no legacy sr-btn classes remain in markup');
     // Nested-interactive a11y: the course row must NOT keep role="button" +
@@ -532,8 +549,8 @@ async function runTests() {
       'falls back to the offline vector schematic when no raster map');
     // The raster renderer exists and is async (returns a Promise), guarded with
     // safe fallbacks to null on missing canvas / too-large grid.
-    t.assert(/function _renderPdfRouteMapImage\(route\)/.test(routeActionsSrc),
-      'raster map renderer present');
+    t.assert(/function _renderPdfRouteMapImage\(route,\s*opts\)/.test(routeActionsSrc),
+      'raster map renderer present (routes map opts through zoom/detail presets)');
     t.assert(/crossOrigin = 'anonymous'/.test(routeActionsSrc),
       'tiles load with crossOrigin=anonymous (canvas never tainted)');
     t.assert(/toDataURL\('image\/png'\)/.test(routeActionsSrc),
@@ -542,7 +559,7 @@ async function runTests() {
       'tile fetch + grid + fit-zoom helpers present');
     // Export flow is async-safe: window written only after the map resolves.
     t.assert(/window\.open\('',\s*'_blank'\)/.test(routeActionsSrc)
-      && /_renderPdfRouteMapImage\(route\)\.then/.test(routeActionsSrc),
+      && /_renderPdfRouteMapImage\(route,\s*opts\)\.then/.test(routeActionsSrc),
       'export opens the print window and writes after the raster map resolves');
     // i18n: routeMapAlt has both locales.
     const i18nMap = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
@@ -581,6 +598,31 @@ async function runTests() {
     // what the bar does (a bare icon-only bar would be ambiguous).
     t.assert(/sr-detail-toggle-label/.test(mjsSrc) && /sr-detail-toggle-chevron/.test(mjsSrc),
       'horizontal grip retains label + chevron for clarity');
+  });
+
+  await tester.group('GPX import flow creates a saved route via the shared parser (user request)', (t) => {
+    const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    // The empty state + course-list footer both expose the Import GPX CTA.
+    t.assert(/id="sr-import-gpx"/.test(mjsSrc),
+      'Import GPX button present (sr-import-gpx)');
+    t.assert(/_buildImportGpxBtn/.test(mjsSrc)
+      && /_importGpxRoute/.test(mjsSrc),
+      'import button builder + handler functions defined');
+    // Parsing is delegated to the shared js/gpx.mjs bridge — never a local
+    // inline DOMParser/trkpt scanner (single source of truth, like KML).
+    t.assert(/window\.GpxParser\s*\.\s*parse/.test(mjsSrc),
+      'import uses the shared GpxParser bridge');
+    t.assert(!/new\s+DOMParser[\s\S]{0,120}?trkpt/.test(mjsSrc),
+      'no inline GPX trkpt DOMParser is duplicated inside the panel');
+    // The parsed route is persisted through the canonical saveRoute adapter.
+    t.assert(/var route = saveRoute\(\{[\s\S]*?waypoints: wps/.test(mjsSrc),
+      'imported waypoints are persisted via saveRoute');
+    t.assert(/maxSize/.test(mjsSrc) && /gpxTooLarge/.test(mjsSrc),
+      'import size guard + oversized toast wiring present');
+    // i18n: the import key is declared in BOTH locales.
+    t.assert(/'panel\.savedRoutes\.importGpx': 'Import GPX'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.importGpx': 'Importar GPX'/.test(i18nSrc),
+      'importGpx i18n key in EN + ES');
   });
 
   return tester.report();
