@@ -112,15 +112,34 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           ? window.ConnectionMonitor.getSnapshot().status !== 'offline'
           : (typeof navigator === 'undefined' || navigator.onLine !== false);
         var _tdOfflineSave = false;
+        var _tdQuotaSave = false;
         if (_tdOnline) {
           try { window.API && window.API.rpc('saveTripDraft', 'active', draft).catch(function(){}); } catch (_) {}
+          // Keep the per-user scoped cache's getTripDraft copy FRESH so a
+          // fresh device can render the trip offline (offline-app §4.2).
+          // AppCache.put embeds the active user-scope hash in the key
+          // automatically; when unscoped (logged out) the put is harmless
+          // (the AT offline fallback only reads under the same scope).
+          try {
+            if (window.AppCache && typeof window.AppCache.put === 'function'
+                && typeof window.AppCache.isUserScoped === 'function'
+                && window.AppCache.isUserScoped()) {
+              window.AppCache.put('getTripDraft', 'active', draft, 21600);
+            }
+          } catch (_) { /* best-effort */ }
         } else if (typeof window !== 'undefined' && window.OfflineOutbox &&
             typeof window.OfflineOutbox.enqueue === 'function') {
           _tdOfflineSave = true;
           try {
             window.OfflineOutbox.enqueue('trip.save', ['active', draft], { idempotencyKey: 'trip.save::active' })
-              .catch(function () {});
-          } catch (_) {}
+              .catch(function () {
+                // Quota / storage failure (offline-app §9.6): the local
+                // draft still saved, but the queued upload is LOST — tell
+                // the user plainly instead of the false "will upload"
+                // promise. Toast overrides the pending-upload copy below.
+                _tdQuotaSave = true;
+              });
+          } catch (_) { _tdQuotaSave = true; }
         }
       } catch (_) { /* quota exceeded — non-critical */ }
     }
@@ -135,7 +154,13 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         var durLabel = (!isFinite(durNum) || durNum <= 0)
           ? '1d'
           : (durNum < 1 ? Math.max(1, Math.round(durNum * 24)) + 'h' : durNum + 'd');
-        if (_tdOfflineSave) {
+        if (_tdQuotaSave) {
+          // Quota full: the trip is saved locally, but the upload queue
+          // could NOT store it — the trip will NOT sync later. Honest,
+          // distinct copy (offline-app §9.6).
+          window.globalShowToast(tdResolveBadgeText('designer.save.quota',
+            'Saved on this device only — not enough storage to queue the upload. Free up space and save again to sync.'), 'warning');
+        } else if (_tdOfflineSave) {
           // Offline: the trip is saved on this device only — it uploads
           // automatically on reconnect (outbox flush). Distinct copy so the
           // user is never misled into thinking it synced.
@@ -391,6 +416,16 @@ globalThis.tdWireWhere = function tdWireWhere(canvasEl) {
   tdWireAddStop(canvasEl);
   tdWireRouteBar(canvasEl);
   tdAutoDetectOrigin(canvasEl);
+  // Offline-map cache readiness (offline-map §12.5): wire the banner's
+  // Download/dismiss actions and run an initial check. Re-checks on trip
+  // changes via the state-change subscriber (mount.mjs) which calls
+  // tdRefreshCacheReadiness + resets the dismiss latch.
+  if (typeof tdWireCacheReadiness === 'function') {
+    try { tdWireCacheReadiness(canvasEl); } catch (_) { /* best-effort */ }
+  }
+  if (typeof tdRefreshCacheReadiness === 'function') {
+    try { tdRefreshCacheReadiness(canvasEl); } catch (_) { /* best-effort */ }
+  }
 };;
 
 globalThis.tdOpenCustomPackPanel = function tdOpenCustomPackPanel(canvasEl) {

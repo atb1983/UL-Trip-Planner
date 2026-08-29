@@ -6945,6 +6945,29 @@ function globalActiveTripOnModeChange(mode) {
 
   // Hydrate the trip-card header from the designer's draft.
   atHydrateHeaderFromDraft(canvas);
+  // Offline trip read (offline-app §4.2): a fresh device (no local draft)
+  // can still render the active trip from the per-user scoped cache of the
+  // SERVER copy (getTripDraft). Hydrate the local draft key + re-render so
+  // the hero/header surfaces appear; best-effort and async, never blocks
+  // the online path (online mount re-fetches via the normal save/sync path).
+  if (!atReadTripDraft()) {
+    try {
+      if (typeof window !== 'undefined' && window.ConnectionMonitor
+          && typeof window.ConnectionMonitor.getSnapshot === 'function'
+          && window.ConnectionMonitor.getSnapshot().status === 'offline'
+          && window.AppCache && typeof window.AppCache.peek === 'function') {
+        var serverDraft = window.AppCache.peek('getTripDraft', 'active');
+        if (serverDraft && serverDraft.data && typeof serverDraft.data === 'object'
+            && serverDraft.data.origin && serverDraft.data.activity && serverDraft.data.startDate) {
+          try {
+            window.localStorage.setItem(AT_DRAFT_KEY, JSON.stringify(serverDraft.data));
+          } catch (_) { /* quota — best-effort */ }
+          atHydrateHeaderFromDraft(canvas);
+          atRefreshTripMapPreview(canvas);
+        }
+      }
+    } catch (_) { /* best-effort — offline fallback must never break mount */ }
+  }
   // Wire the hero SOS chip → the Active Trip widget's shared emergency flow
   // (window.runEmergencySosAction). Guarded so mode transitions can't double-wire.
   atWireHeroSosChip(canvas);

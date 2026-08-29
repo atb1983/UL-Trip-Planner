@@ -7281,6 +7281,70 @@
     display: none;
   }
 
+  /* Offline-map cache readiness banner (offline-map §12.5) — a dismissible
+     warning under the route bar when the trip's map area isn't cached for
+     offline use. Amber warning treatment; never blocks planning. */
+  .td-cache-readiness {
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--td-warning, #f59e0b) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 32%, transparent);
+  }
+  .td-cache-readiness[hidden] {
+    display: none;
+  }
+  .td-cache-readiness-inner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--td-text-secondary, #94a3b8);
+    line-height: 1.35;
+  }
+  .td-cache-readiness-ico {
+    font-size: 13px;
+    flex: none;
+  }
+  .td-cache-readiness-text {
+    flex: 1;
+  }
+  .td-cache-readiness-action {
+    flex: none;
+    margin-left: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    color: var(--td-accent, #06b6d4);
+    font-size: 9.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .td-cache-readiness-action:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-cache-readiness-action[hidden] {
+    display: none;
+  }
+  .td-cache-readiness-close {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border: none;
+    background: transparent;
+    color: var(--td-text-tertiary, #64748b);
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  .td-cache-readiness-close:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 1px;
+  }
+
   /* ── Route picker stage — RIGHT-PANEL drawer ───────────────────── */
   /* The picker is a right-panel drawer (same shell as Set Location /
      Custom Pack), NOT a side-column card (user request). The
@@ -7478,6 +7542,20 @@
   }
   .td-route-row-sep {
     opacity: 0.5;
+  }
+  /* Offline-map cache badge (offline-map §10.1): 💾/⚠️ at the end of the
+     row meta, hydrated from the REAL SW tile cache by tdRefreshRouteCacheBadges. */
+  .td-route-row-cache-badge {
+    margin-left: auto;
+    font-size: 11px;
+    line-height: 1;
+    cursor: default;
+  }
+  .td-route-row-cache-badge[hidden] {
+    display: none !important;
+  }
+  .td-route-row-cache-badge.partial {
+    filter: saturate(0.6);
   }
   .td-route-spark {
     display: flex;
@@ -7910,6 +7988,20 @@
     'designer.where.routeSwap': { en: 'Change route', es: 'Cambiar ruta' },
     'designer.where.stopsHint': { en: 'Stops go between start and end point.', es: 'Las paradas van entre el inicio y el punto final.' },
     'designer.where.badge.route': { en: '✓ Route', es: '✓ Ruta' },
+    // Offline-map cache readiness (offline-map §12.5).
+    'designer.where.cacheChecking': { en: 'Checking map cache…', es: 'Comprobando caché del mapa…' },
+    'designer.where.cacheMissing': { en: 'Map not available offline — {est} needed. Download map to cache this area.', es: 'El mapa no está disponible sin conexión — se necesitan {est}. Descarga el mapa para guardar esta zona.' },
+    'designer.where.cachePartial': { en: 'Map data incomplete offline — {est} missing. Download map to cache this area.', es: 'Datos del mapa incompletos sin conexión — faltan {est}. Descarga el mapa para guardar esta zona.' },
+    'designer.where.cacheError': { en: 'Could not check map cache', es: 'No se pudo comprobar la caché del mapa' },
+    'designer.where.cacheTooLarge': { en: 'Area too large — zoom in or reduce distance', es: 'Zona demasiado grande — haz zoom o reduce la distancia' },
+    'designer.where.cacheDownload': { en: 'Download map', es: 'Descargar mapa' },
+    'designer.where.cacheDismiss': { en: 'Dismiss map cache notice', es: 'Ocultar aviso de caché del mapa' },
+    'designer.where.caching': { en: 'Caching…', es: 'Guardando…' },
+    'designer.where.cacheDone': { en: 'Map cached for offline use', es: 'Mapa guardado para uso sin conexión' },
+    'designer.where.cacheRetry': { en: 'Retry', es: 'Reintentar' },
+    'designer.where.cacheFailed': { en: 'Could not cache the map — check your connection', es: 'No se pudo guardar el mapa — comprueba tu conexión' },
+    'designer.routePicker.cacheAvailable': { en: 'Available offline', es: 'Disponible sin conexión' },
+    'designer.routePicker.cachePartial': { en: 'Partial offline coverage', es: 'Cobertura parcial sin conexión' },
     // Route picker stage (.td-canvas-side) + Route details card.
     'designer.routePicker.title': { en: 'Saved routes', es: 'Rutas guardadas' },
     'designer.routePicker.backAria': { en: 'Close saved routes', es: 'Cerrar rutas guardadas' },

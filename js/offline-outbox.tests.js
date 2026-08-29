@@ -212,6 +212,50 @@ async function runTests() {
       'emits (offline-outbox, flushed)');
   });
 
+  await tester.group('Background Sync: enqueue requests the SW tag; message relay flushes', async (t) => {
+    const syncRegs = [];
+    const swListeners = {};
+    const navigatorObj = {
+      serviceWorker: {
+        ready: Promise.resolve({
+          sync: { register: (tag) => { syncRegs.push(tag); return Promise.resolve(); } },
+        }),
+        addEventListener: (type, fn) => { swListeners[type] = fn; },
+      },
+    };
+    const apiRpc = function () { return Promise.resolve({ success: true }); };
+    const outbox = loadOutbox({ apiRpc, navigator: navigatorObj });
+    await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'bs1' });
+    t.assert(syncRegs.indexOf('td-outbox-flush') !== -1,
+      'enqueue registers the td-outbox-flush sync tag');
+    // SW relays the sync → posts the message → outbox flushes.
+    const msg = { data: { type: 'td-outbox-flush' } };
+    await swListeners['message'](msg);
+    await new Promise(r => setTimeout(r, 5)); // flush runs async in the listener
+    const pending = await outbox.pending();
+    t.assert(pending.length === 0, 'message relay drains the queue (flush ran)');
+    // A non-outbox message is ignored.
+    await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'bs2' });
+    await swListeners['message']({ data: { type: 'other' } });
+    const still = await outbox.pending();
+    t.assert(still.length === 1, 'unrelated messages do not trigger a flush');
+  });
+
+  await tester.group('quota failure: enqueue rejects + emits quota-error (offline-app §9.6)', async (t) => {
+    // localStorage.setItem throws (quota full) → the LS adapter reports
+    // failure → enqueue rejects and emits ('offline-outbox', 'quota-error').
+    const ls = makeLocalStorage();
+    ls.setItem = function () { throw new Error('QuotaExceededError'); };
+    const outbox = loadOutbox({ localStorage: ls });
+    const o = outbox._test;
+    let rejected = false;
+    try { await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'q1' }); }
+    catch (_) { rejected = true; }
+    t.assert(rejected === true, 'enqueue rejects when storage is full');
+    t.assert(o.events.some(e => e.pluginId === 'offline-outbox' && e.eventType === 'quota-error'),
+      'emits (offline-outbox, quota-error) so surfaces can toast');
+  });
+
   await tester.group('metered guard: isMetered() + metered-flush event on capped links', async (t) => {
     // No navigator in sandbox → not metered by default.
     const outboxPlain = loadOutbox({});

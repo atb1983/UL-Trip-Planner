@@ -492,6 +492,20 @@ async function runTests() {
     });
   });
 
+  // 15b. getTripDraft declared per-user scoped (offline-app §4.2 gap): the
+  //      active-trip server copy caches under the scope so a fresh device
+  //      renders the trip offline.
+  await tester.group('cachedRpc — getTripDraft declared per-user scoped', function (t) {
+    var policies = loadCachedRpcInSandbox({}).getCachePolicies();
+    t.assert(policies.getTripDraft && policies.getTripDraft.private === true,
+      'getTripDraft declared PRIVATE (user-owned server draft)');
+    t.assert(policies.getTripDraft && policies.getTripDraft.scope === 'user'
+      && policies.getTripDraft.ttl === 21600,
+      'getTripDraft declared per-user scoped with a 6h TTL');
+    t.assert(policies.getTripDraft && policies.getTripDraft.invalidation === 'trip-mutation',
+      'getTripDraft invalidates on trip mutations');
+  });
+
   // 16. Offline fallback (offline-app §0.2) — API failure resolves from cache.
   await tester.group('cachedRpc — offline fallback serves last-known data on API failure', function (t) {
     var cache = makeMockAppCache();

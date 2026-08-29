@@ -43,6 +43,24 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+// ── Offline outbox: Background Sync relay (offline-app §9.5) ───────────
+// The outbox registers a 'td-outbox-flush' sync tag when items are queued
+// (page side, navigator.serviceWorker.ready). When the browser decides
+// connectivity is back — even if the tab is closed — the worker wakes,
+// finds a client, and asks it to run OfflineOutbox.flush(). The page
+// listens for the 'td-outbox-flush' message (wired in index-shell next to
+// the outbox include). No data crosses the worker; the replay runs in the
+// page's authenticated context through the normal RPC allowlist.
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'td-outbox-flush') return;
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of all) {
+      try { client.postMessage({ type: 'td-outbox-flush' }); } catch (_) {}
+    }
+  })());
+});
+
 // ── PR-TF.19: push plumbing ────────────────────────────────────────────
 // Push payloads are `{ title, body, tag?, icon?, url? }` (server push
 // provider pending — see audit doc PR-TF.19). Titles/bodies come from

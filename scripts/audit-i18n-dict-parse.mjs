@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   392_000, // raised 390K → 392K (2026-08, third pass): offline-app step 4 keys (designer.save.offline / at.outbox.pending EN+ES) + SavedRoutes route-details keys. Same reasoning as prior raises — a legitimate catalog expansion, not runaway insertion.
+  charcountMax:   394_000, // raised 392K → 394K (2026-08, fourth pass): deferred offline items — designer cache-readiness keys (designer.where.cache* EN+ES) + designer.save.quota. Same reasoning as prior raises — a legitimate catalog expansion, not runaway insertion.
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence

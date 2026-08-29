@@ -1245,14 +1245,11 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
 
     // Route → padded bbox. Accepts waypoints [{lat,lon}] or a GeoJSON
     // feature geometry; returns null when there are no usable points.
-    function routeBbox(route) {
-      var pts = [];
-      if (route && Array.isArray(route.waypoints) && route.waypoints.length) pts = route.waypoints;
-      else if (route && Array.isArray(route.points) && route.points.length) pts = route.points;
-      else if (route && route.feature && route.feature.geometry && route.feature.geometry.coordinates) {
-        pts = route.feature.geometry.coordinates.map(function (c) { return { lat: c[1], lon: c[0] }; });
-      }
-      if (!pts.length) return null;
+    // Bounding box for a raw point list — [{ lat, lon }] (or [lat, lon]
+    // pairs). Padded so the area is never flush against the tile edges.
+    // Shared by routeBbox and the trip-designer area cache (§12.2).
+    function bboxForPoints(pts) {
+      if (!pts || !pts.length) return null;
       var south = 90, north = -90, west = 180, east = -180;
       for (var i = 0; i < pts.length; i++) {
         var p = pts[i];
@@ -1265,10 +1262,19 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         if (lon > east) east = lon;
       }
       if (south > north || west > east) return null;
-      // Pad so the route is never flush against the tile edges.
       var dLat = Math.max(0.01, (north - south) * 0.15);
       var dLon = Math.max(0.01, (east - west) * 0.15);
       return [south - dLat, west - dLon, north + dLat, east + dLon];
+    }
+
+    function routeBbox(route) {
+      var pts = [];
+      if (route && Array.isArray(route.waypoints) && route.waypoints.length) pts = route.waypoints;
+      else if (route && Array.isArray(route.points) && route.points.length) pts = route.points;
+      else if (route && route.feature && route.feature.geometry && route.feature.geometry.coordinates) {
+        pts = route.feature.geometry.coordinates.map(function (c) { return { lat: c[1], lon: c[0] }; });
+      }
+      return bboxForPoints(pts);
     }
 
     // Full tile URL list covering a bbox (or route) at zoomMin..zoomMax.
@@ -1428,6 +1434,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       clearSightLines: clearSightLines,
       // offline-map proposal: tile warming + coverage (cache truth)
       routeBbox: routeBbox,
+      bboxForPoints: bboxForPoints,
       tilesForBbox: tilesForBbox,
       checkCacheCoverage: checkCacheCoverage,
       warmTilesForBbox: warmTilesForBbox,

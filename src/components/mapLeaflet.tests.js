@@ -772,6 +772,19 @@ function run() {
         'routeBbox accepts GeoJSON feature geometry (lon/lat)');
       t.assert(ml.routeBbox({}) === null, 'routeBbox null on no geometry');
 
+      // bboxForPoints (offline-map §12.2): raw point list → same padded
+      // bbox math, used by the trip-designer area cache for manual routes.
+      const ptsBb = ml.bboxForPoints([{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }]);
+      t.assert(Array.isArray(ptsBb) && ptsBb.length === 4
+        && ptsBb[0] < 40 && ptsBb[2] > 40.1 && ptsBb[1] < -3.1 && ptsBb[3] > -3,
+        'bboxForPoints pads the raw waypoint bbox');
+      t.assert(ml.bboxForPoints([]) === null, 'bboxForPoints null on empty list');
+      t.assert(ml.bboxForPoints([{ lat: 1, lon: 2 }]) !== null, 'bboxForPoints accepts a single point');
+      t.assert(ml.bboxForPoints([[40, -3], [40.1, -3.1]]) !== null, 'bboxForPoints accepts [lat, lon] pairs');
+      t.assert(ml.bboxForPoints([{ lat: 'x', lon: 2 }]) === null, 'bboxForPoints null when every point is invalid');
+      t.assert(ml.routeBbox({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] })[0] === ptsBb[0],
+        'routeBbox and bboxForPoints share the same padded math');
+
       // tilesForBbox: {s} enumeration (a/b/c) + Esri {z}/{y}/{x} order.
       const small = [40, -3.1, 40.1, -3];
       const osmUrls = ml.tilesForBbox(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
