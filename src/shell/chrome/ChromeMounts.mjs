@@ -1859,8 +1859,8 @@ function _renderTopbarUserPill(userPillEl, identity) {
 }
 
 /**
- * Footer mount: mode pulse on the left, mode-aware shortcuts in the
- * center, build version on the right. Shortcuts mirror the mockups:
+ * Footer mount: mode-aware shortcuts in the center, build version on
+ * the right. Shortcuts mirror the mockups:
  *   - Dashboard: ⌘N New Trip · ⌘D Trip Designer · ⌘F Favourites · ⌘, Preferences
  *   - Designing: (left) ⌘S Save preset | (right) ⌘1 Where · ⌘2 What · ⌘3 When · ⌘4 Conditions · ⌘↩ Deploy
  *   - Deployed:  ⌘G Gear · ⌘J Journal · ⌘B Briefing · ⌘D Deploy
@@ -1935,41 +1935,58 @@ function globalMountFooter(container) {
   // the popover paints without hammering the endpoint on every update.
   let _netDbText = '—';
   let _netDbCheckedAt = 0;
+  let _netLatencyMs = null;
   const _paintNetDb = function (pop) {
     const dbEl = pop ? pop.querySelector('[data-net-db]') : null;
     if (dbEl) dbEl.textContent = _netDbText;
+  };
+  const _paintNetSpeed = function (pop, snap) {
+    if (!pop || !snap) return;
+    const speedEl = pop.querySelector('[data-net-speed]');
+    if (speedEl) {
+      speedEl.textContent = _humanizeEffectiveType(snap.effectiveType) || (_netLatencyMs ? (_netLatencyMs + 'ms') : '—');
+    }
   };
   const _checkNetDb = function (force) {
     const now = Date.now();
     if (!force && now - _netDbCheckedAt < 15000) return;
     _netDbCheckedAt = now;
     if (typeof fetch !== 'function') { _netDbText = '—'; return; }
+    const t0 = Date.now();
     try {
       fetch('/api/health', { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) {
+          _netLatencyMs = Math.max(1, Math.round(Date.now() - t0));
+          return r.ok ? r.json() : null;
+        })
         .then(function (body) {
           _netDbText = (body && body.db === true) ? 'Connected' : 'Unavailable';
           const p = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
           _paintNetDb(p);
+          if (p) _paintNetSpeed(p, _netSnapshot());
         })
         .catch(function () {
+          _netLatencyMs = Math.max(1, Math.round(Date.now() - t0));
           _netDbText = 'Unavailable';
           const p = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
           _paintNetDb(p);
+          if (p) _paintNetSpeed(p, _netSnapshot());
         });
     } catch (_) { /* best-effort */ }
   };
   const _paintNetMode = function (pop) {
     if (!pop) return;
-    let mode = { allowMobileData: true };
+    let mode = { allowMobileData: true, offline: false };
     try {
       if (window.NetworkMonitor && typeof window.NetworkMonitor.getMode === 'function') {
         mode = window.NetworkMonitor.getMode() || mode;
       }
     } catch (_) { /* best-effort */ }
     pop.querySelectorAll('[data-net-mode]').forEach(function (btn) {
-      const isAll = btn.getAttribute('data-net-mode') === 'all';
-      const active = (isAll && mode.allowMobileData) || (!isAll && !mode.allowMobileData);
+      const modeKey = btn.getAttribute('data-net-mode');
+      const active = (mode.offline || mode.offlineMode || mode.flightMode)
+        ? (modeKey === 'offline')
+        : (modeKey === 'all' ? !!mode.allowMobileData : (modeKey === 'wifi' ? !mode.allowMobileData : false));
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       btn.classList.toggle('is-active', active);
     });
@@ -1995,7 +2012,7 @@ function globalMountFooter(container) {
         stateEl.setAttribute('data-net-state', snap.status);
       }
       const speedEl = pop.querySelector('[data-net-speed]');
-      if (speedEl) speedEl.textContent = _humanizeEffectiveType(snap.effectiveType) || '—';
+      if (speedEl) speedEl.textContent = _humanizeEffectiveType(snap.effectiveType) || (_netLatencyMs ? (_netLatencyMs + 'ms') : '—');
       const errEl = pop.querySelector('[data-net-error]');
       if (errEl) {
         errEl.textContent = snap.lastError ? snap.lastError.message : '—';
@@ -2154,19 +2171,6 @@ function globalMountFooter(container) {
   };
 
   function render(mode) {
-    // Compute the mode label up-front so it is embedded directly in the
-    // rendered markup (keeps the mock-DOM innerHTML snapshot accurate and
-    // avoids a post-render textContent write). We keep the FULL label —
-    // including the leading status emoji — for backward compatibility with
-    // callers/tests that key off "🔵"/"TRIP ACTIVE", and add the animated
-    // `.pulse` dot alongside it for mockup parity.
-    let label = '';
-    try {
-      if (window.globalShellMode && typeof window.globalShellMode.label === 'function') {
-        label = window.globalShellMode.label(mode) || '';
-      }
-    } catch (_) { /* best-effort */ }
-    const safeLabel = String(label).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     // Localized "Report issue or feature" label. Resolves via the shell's
     // i18n bridge (window.globalT — index-shell.html) when available so
     // mode-change re-renders keep the translation; hardcoded English
@@ -2217,16 +2221,17 @@ function globalMountFooter(container) {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetModeWifiLabel = String(netT('shell.network.modeWifi', 'WiFi only'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetModeOfflineLabel = String(netT('shell.network.modeOffline', 'Flight mode'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetConfigureLabel = String(netT('shell.network.configure', 'Configure network'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetSpeedValue = _humanizeEffectiveType(net.effectiveType) || '—';
+    const safeNetSpeedValue = _humanizeEffectiveType(net.effectiveType) || (_netLatencyMs ? (_netLatencyMs + 'ms') : '—');
     const safeNetDbValue = _netDbText;
     const safeNetErrorValue = String(net.lastError ? net.lastError.message : '—')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     container.innerHTML = `
       <div class="footer-inner">
-        <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"><span class="footer-mode-pulse-label">${safeLabel}</span></span>
         <!-- Live current date + time pill (user request): the active-trip
              hero's now-clock moved here so the chrome strip always shows the
              clock while the workspace is in the deployed/trip-active mode.
@@ -2281,6 +2286,10 @@ function globalMountFooter(container) {
                   <span aria-hidden="true">📶</span>
                   <span data-i18n="shell.network.modeWifi">${safeNetModeWifiLabel}</span>
                 </button>
+                <button type="button" class="footer-net-mode-btn" data-net-mode="offline" aria-pressed="false">
+                  <span aria-hidden="true">✈️</span>
+                  <span data-i18n="shell.network.modeOffline">${safeNetModeOfflineLabel}</span>
+                </button>
               </div>
             </div>
             <button type="button" class="footer-net-config" data-net-config="true"
@@ -2293,8 +2302,6 @@ function globalMountFooter(container) {
         </span>
       </div>
     `;
-    const pulse = container.querySelector('#footer-mode-pulse');
-    if (pulse) pulse.dataset.mode = mode;
     // Wire the Report button click → existing FEEDBACK & BUG REPORTS modal
     // (globalOpenAccountFeedbackModal, ModalsController.html). Each render
     // replaces the button node, so a fresh listener here is safe (no
@@ -2340,10 +2347,16 @@ function globalMountFooter(container) {
       modeButtons.forEach(function (btn) {
         btn.addEventListener('click', function (ev) {
           if (ev) ev.stopPropagation();
-          const allowAll = btn.getAttribute('data-net-mode') === 'all';
+          const modeVal = btn.getAttribute('data-net-mode');
           try {
             if (window.NetworkMonitor && typeof window.NetworkMonitor.setMode === 'function') {
-              window.NetworkMonitor.setMode({ allowMobileData: allowAll });
+              if (modeVal === 'offline') {
+                window.NetworkMonitor.setMode({ offline: true, allowMobileData: false });
+              } else if (modeVal === 'wifi') {
+                window.NetworkMonitor.setMode({ offline: false, allowMobileData: false });
+              } else {
+                window.NetworkMonitor.setMode({ offline: false, allowMobileData: true });
+              }
             }
           } catch (_) { /* best-effort */ }
           _updateNet();
@@ -2410,6 +2423,7 @@ function globalMountFooter(container) {
       window.NetworkMonitor.onUpdate(_updateNet);
     }
     _updateNet();
+    _checkNetDb(true);
     // Outside-click + Escape close (single mount-level listener).
     if (typeof document !== 'undefined') {
       document.addEventListener('click', function (ev) {

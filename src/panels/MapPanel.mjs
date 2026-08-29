@@ -1677,37 +1677,21 @@
       }
     }
 
-    // ── GPX Import ──
+    // ── GPX Import (shared js/gpx.mjs GpxParser) ──
     function _importGpx() {
       _pickImportFile('.gpx,.xml', function (xml) {
-        var parser, doc;
+        if (!window.GpxParser || typeof window.GpxParser.parse !== 'function') {
+          _toast(_t('panel.map.gpxUnavailable', 'GPX importer unavailable. Please update the app.'), 'warn');
+          return;
+        }
+        var result;
         try {
-          parser = new DOMParser();
-          doc = parser.parseFromString(xml, 'text/xml');
-          if (doc.querySelector('parsererror')) {
-            _toast(_t('panel.map.gpxParseError', 'Invalid GPX file'), 'warn');
-            return;
-          }
+          result = window.GpxParser.parse(xml, { limit: MAX_WP });
         } catch (_) {
           _toast(_t('panel.map.gpxParseError', 'Invalid GPX file'), 'warn');
           return;
         }
-        var wps = [];
-        // Waypoints — try namespace-agnostic selectors
-        var selectors = ['wpt', '*|wpt', 'rtept', '*|rtept', 'trkpt', '*|trkpt'];
-        for (var s = 0; s < selectors.length; s++) {
-          var nodes = doc.querySelectorAll(selectors[s]);
-          for (var n = 0; n < nodes.length; n++) {
-            var el = nodes[n];
-            var lat = parseFloat(el.getAttribute('lat'));
-            var lon = parseFloat(el.getAttribute('lon'));
-            if (isNaN(lat) || isNaN(lon)) continue;
-            var nameEl = el.querySelector('name, *|name');
-            var name = nameEl ? nameEl.textContent.trim() : '';
-            if (!name) name = 'WP ' + (wps.length + 1);
-            wps.push({ lat: lat, lon: lon, name: name, type: 'waypt' });
-          }
-        }
+        var wps = result && result.waypoints ? result.waypoints : [];
         _ingestImportedWaypoints(wps);
       });
     }

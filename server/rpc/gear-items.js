@@ -411,18 +411,24 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         }
       }
 
-      // PR-A8 slice 3 — Phase-32 stub. The legacy bridge returned [] for any
-      // input (the sheet-driven category values are loaded client-side). Keep
-      // the same contract; no repo/db call.
+      // Slice-3 read: return the stored rows for the named category sheet.
+      // The legacy bridge returned [] always, but the ImportDialog + seed-
+      // merge client paths (src/components/ImportDialog.html,
+      // gearClosetData.mjs) read these rows and merge/iterate by item name,
+      // so returning real rows is the correct contract. Falls back to [] on
+      // any error (never throws), so duplicate-check / merge degrade safely.
       if (method === 'getCategoryValuesServer') {
-        return [];
-      }
-
-      // PR-A8 slice 5 — `importGearBatch` was a `missing` inventory entry. The
-      // orphaned rpc-methods.mjs intended a no-op success stub; preserve that
-      // exact contract. (Real batch import is a future feature.)
-      if (method === 'importGearBatch') {
-        return { success: true, persisted: true, note: 'handled by gear-items domain handler' };
+        const [sheetName] = args;
+        const name = String(sheetName || MASTER_GEAR_SHEET).trim() || MASTER_GEAR_SHEET;
+        try {
+          const db = getDb();
+          if (!db) return [];
+          const doc = await db.collection('sheets').findOne({ category: name, userId });
+          return (doc && Array.isArray(doc.rows)) ? doc.rows : [];
+        } catch (e) {
+          logger.warn('[gear_items] getCategoryValuesServer failed, returning []:', e && e.message);
+          return [];
+        }
       }
 
       const db = getDb();
@@ -470,6 +476,117 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
           count: operations.length,
           upserted: result.upsertedCount || 0,
           modified: result.modifiedCount || 0,
+        };
+      }
+
+      // CSV / drag-and-drop batch import (gearClosetDialogs.mjs uploads
+      // batches of 50 rows mapped onto `targetHeaders`; `isFirst` flags the
+      // first batch). Each row is mapped to a normalized item + mirrored into
+      // the sheets Master Gear library the Gear Closet reads, so imported
+      // gear actually appears (the old stub discarded everything).
+      if (method === 'importGearBatch') {
+        const [targetHeaders, batch, isFirst] = args;
+        const headers = Array.isArray(targetHeaders)
+          ? targetHeaders.map((h) => String(h == null ? '' : h).trim().toLowerCase())
+          : [];
+        const rows = Array.isArray(batch) ? batch : [];
+        if (!headers.length || rows.length === 0) {
+          return { success: true, persisted: true, count: 0, isFirst: !!isFirst, note: 'empty batch' };
+        }
+        await ensureGearIndex(collection);
+        const findHeader = (keys) => {
+          const lower = keys.map((k) => k.toLowerCase());
+          return headers.findIndex((h) => lower.includes(h));
+        };
+        const idxItem          = findHeader(['item', 'name']);
+        const idxBrand         = findHeader(['brand']);
+        const idxCategory      = findHeader(['category']);
+        const idxSubcategory   = findHeader(['subcategory', 'sub']);
+        const idxDescription   = findHeader(['description', 'desc']);
+        const idxImageUrl      = findHeader(['imageurl', 'image', 'img']);
+        const idxMarkedAsWt    = findHeader(['markedasweighttype', 'weighttype']);
+        const idxPrice         = findHeader(['price']);
+        const idxQuantity      = findHeader(['quantity']);
+        const idxUnit          = findHeader(['unit']);
+        const idxUrl           = findHeader(['url']);
+        const idxWeight        = findHeader(['weight']);
+        const idxBestForTemp   = findHeader(['bestfortemp', 'temperature']);
+        const idxBestForAct    = findHeader(['bestforactivity', 'activity']);
+        const idxTags          = findHeader(['tags', 'tag']);
+        const cell = (row, idx) => (idx >= 0 && Array.isArray(row) ? row[idx] : undefined);
+        const str = (v) => (v === undefined || v === null) ? '' : String(v).trim();
+        const operations = [];
+        const sheetMutations = [];
+        for (const row of rows) {
+          const itemName = str(cell(row, idxItem));
+          if (!itemName) continue;
+          const quantity = parseInt(str(cell(row, idxQuantity)), 10);
+          const weight = parseFloat(str(cell(row, idxWeight)));
+          const markedAsWeightType = (() => {
+            const raw = str(cell(row, idxMarkedAsWt));
+            if (raw === '') return 0;
+            const n = parseInt(raw, 10);
+            if (!Number.isNaN(n)) return n;
+            return /worn/i.test(raw) ? 1 : (/cons/i.test(raw) ? 2 : 0);
+          })();
+          const item = {
+            name: itemName,
+            item: itemName,
+            brand: str(cell(row, idxBrand)),
+            category: str(cell(row, idxCategory)),
+            subcategory: str(cell(row, idxSubcategory)),
+            description: str(cell(row, idxDescription)),
+            imageUrl: str(cell(row, idxImageUrl)),
+            markedAsWeightType,
+            price: str(cell(row, idxPrice)),
+            quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
+            unit: str(cell(row, idxUnit)) || 'g',
+            url: str(cell(row, idxUrl)),
+            weight: Number.isFinite(weight) ? weight : 0,
+            bestForTemp: str(cell(row, idxBestForTemp)) || 'any',
+            bestForActivity: str(cell(row, idxBestForAct)) || 'any',
+            tags: str(cell(row, idxTags)),
+          };
+          operations.push({
+            updateOne: {
+              filter: { userId, name: itemName },
+              update: {
+                $set: { name: itemName, item: itemName, ...normalizeItemFields(item), updatedAt: timestamp() },
+                $setOnInsert: { userId, createdAt: timestamp() },
+              },
+              upsert: true,
+            },
+          });
+          sheetMutations.push(item);
+        }
+        const result = operations.length > 0
+          ? await collection.bulkWrite(operations, { ordered: false })
+          : { upsertedCount: 0, modifiedCount: 0 };
+        // Mirror each imported item into the sheets Master Gear library the
+        // Gear Closet reads (same upsert helper add/edit use), so imported
+        // gear survives the next server fetch.
+        let sheetPersisted = 0;
+        let sheetChanged = false;
+        try {
+          const sheetsColl = db.collection('sheets');
+          // isFirst starts the sheet fresh (replaces rows), then subsequent
+          // batches append/upsert onto the accumulated sheet state.
+          for (const item of sheetMutations) {
+            const r = await upsertRowToMasterGearSheet(sheetsColl, userId, '', item);
+            if (r && r.changed) { sheetPersisted += 1; sheetChanged = true; }
+          }
+          if (sheetChanged) invalidateGearRepoCache(MASTER_GEAR_SHEET);
+        } catch (error) {
+          logger.warn('[gear_items] importGearBatch sheets mirror failed:', error.message);
+        }
+        return {
+          success: true,
+          persisted: true,
+          count: operations.length,
+          upserted: result.upsertedCount || 0,
+          modified: result.modifiedCount || 0,
+          sheetPersisted,
+          isFirst: !!isFirst,
         };
       }
 

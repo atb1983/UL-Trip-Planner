@@ -2439,6 +2439,9 @@
       }
     };
     if (!window.API || typeof window.API.rpc !== 'function') {
+      if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+        try { window.OfflineQueueService.enqueue('gear_item_edit', { origName: origName, payload: payload }); } catch (_) {}
+      }
       applyLocal();
       _softRefreshAll();
       return;
@@ -2451,9 +2454,14 @@
       }
       _softRefreshAll();
     }).catch(function (err) {
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Could not save item edit: ' + ((err && err.message) || err), 'error');
+      if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+        try { window.OfflineQueueService.enqueue('gear_item_edit', { origName: origName, payload: payload }); } catch (_) {}
       }
+      applyLocal();
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('✓ Saved locally (queued for reconnect): ' + ((err && err.message) || err));
+      }
+      _softRefreshAll();
     });
   }
 
@@ -4119,5 +4127,17 @@
       _softRefreshAll();
     };
   }
+
+  try {
+    if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.registerHandler === 'function') {
+      window.OfflineQueueService.registerHandler('gear_item_edit', function (payload) {
+        var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
+        if (api && payload && payload.origName && payload.payload) {
+          return api.rpc('editGearItemServer', payload.origName, payload.payload);
+        }
+        return Promise.resolve();
+      });
+    }
+  } catch (_) {}
 })();
 

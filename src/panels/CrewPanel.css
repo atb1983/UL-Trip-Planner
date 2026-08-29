@@ -6,11 +6,15 @@
 @keyframes crownBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px)}}
 .cv2-card{position:relative;background:linear-gradient(160deg,rgba(255,255,255,0.04),rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:24px 22px 18px;text-align:center;cursor:pointer;transition:transform .25s,border-color .25s,box-shadow .25s;overflow:hidden;animation:crewFadeIn .3s ease-out backwards}
 .cv2-card::before{content:"";position:absolute;inset:0;background:radial-gradient(400px 280px at 50% 0%,rgba(6,182,212,0.10),transparent 70%);opacity:0;transition:opacity .3s;pointer-events:none}
-.cv2-card:hover{transform:translateY(-4px);border-color:rgba(6,182,212,0.35);box-shadow:0 16px 40px rgba(6,182,212,0.15)}
-.cv2-card:hover::before{opacity:1}
+.cv2-card::after{content:"View details";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,15,25,0.85);backdrop-filter:blur(4px);border-radius:16px;opacity:0;transition:opacity .2s;pointer-events:none;font-family:'Sora',sans-serif;font-size:12px;font-weight:800;color:var(--accent,#06b6d4);letter-spacing:0.5px;text-transform:uppercase;z-index:3}
+.cv2-card:hover::after{opacity:1}
+.cv2-card:hover{transform:translateY(-6px) scale(1.01);border-color:rgba(6,182,212,0.45);box-shadow:0 20px 48px rgba(6,182,212,0.20)}
+.cv2-card:active{transform:translateY(-2px) scale(0.99);transition:transform .1s}
 .cv2-card.is-pet::before{background:radial-gradient(400px 280px at 50% 0%,rgba(167,139,250,0.10),transparent 70%)}
-.cv2-card.is-pet:hover{border-color:rgba(167,139,250,0.40);box-shadow:0 16px 40px rgba(167,139,250,0.12)}
+.cv2-card.is-pet:hover{border-color:rgba(167,139,250,0.50);box-shadow:0 20px 48px rgba(167,139,250,0.15)}
+.cv2-card.is-pet::after{content:"View details";color:#a78bfa}
 .cv2-card.is-inactive{opacity:0.45;filter:grayscale(0.55)}
+.cv2-card.is-inactive:hover{opacity:0.7;filter:grayscale(0.3)}
 .cv2-avatar{width:128px;height:128px;border-radius:50%;margin:0 auto 12px;background-size:cover;background-position:center;border:4px solid rgba(6,182,212,0.35);box-shadow:0 16px 36px rgba(0,0,0,0.50),0 0 30px rgba(6,182,212,0.10);position:relative;display:grid;place-items:center;font-size:42px}
 .cv2-card.is-pet .cv2-avatar{border-color:rgba(167,139,250,0.40);box-shadow:0 16px 36px rgba(0,0,0,0.50),0 0 30px rgba(167,139,250,0.12)}
 .cv2-card.is-leader .cv2-avatar{border-color:rgba(241,196,15,0.6);box-shadow:0 0 30px rgba(241,196,15,0.30),0 16px 36px rgba(0,0,0,0.50)}
@@ -114,36 +118,43 @@
   -webkit-overflow-scrolling:touch
 }
 .crew-v2-grid-all > * {
-  flex:0 0 auto;width:360px;scroll-snap-align:start
+  flex:0 0 auto;scroll-snap-align:start
 }
+.crew-v2-grid-all > .cv2-card { width:360px; }
+.crew-v2-grid-all > .cv2-add-card { width:120px; min-height:140px; }
 
-/* + Add Member card at the end of the scroll row */
+/* + Add Member FAB — compact, expands on hover/tap */
 .cv2-add-card{
-  flex:0 0 auto;width:360px;min-height:300px;
-  border:2px dashed rgba(255,255,255,0.12);
+  flex:0 0 auto;width:120px;min-height:120px;
+  border:2px dashed rgba(255,255,255,0.15);
   border-radius:16px;background:rgba(255,255,255,0.02);
   display:flex;flex-direction:column;align-items:center;
-  justify-content:center;gap:16px;
-  transition:all .2s;scroll-snap-align:end;
-  padding:20px;box-sizing:border-box
+  justify-content:center;gap:8px;
+  transition:all .25s;scroll-snap-align:end;
+  padding:16px 8px;box-sizing:border-box;
+  cursor:pointer;position:relative;overflow:visible
 }
 .cv2-add-card:hover{
-  border-color:rgba(6,182,212,0.35);
-  background:rgba(6,182,212,0.06)
+  border-color:rgba(6,182,212,0.45);
+  background:rgba(6,182,212,0.08);
+  transform:translateY(-3px);
+  box-shadow:0 8px 24px rgba(6,182,212,0.15)
 }
+.cv2-add-card:active{transform:scale(0.95);transition:transform .1s}
 .cv2-add-card-title{
-  font-size:13px;font-weight:800;
+  font-size:10px;font-weight:800;
   color:var(--text-secondary,#94a3b8);
-  text-transform:uppercase;letter-spacing:0.5px
+  text-transform:uppercase;letter-spacing:0.5px;
+  text-align:center;line-height:1.2
 }
 .cv2-add-card-btns{
-  display:flex;gap:10px;width:100%
+  display:flex;flex-direction:column;gap:8px;width:100%
 }
 .cv2-add-btn{
   flex:1;display:flex;flex-direction:column;
   align-items:center;justify-content:center;
-  gap:8px;padding:16px 12px;
-  border-radius:12px;
+  gap:4px;padding:10px 6px;
+  border-radius:10px;
   border:1px solid rgba(6,182,212,0.25);
   background:rgba(6,182,212,0.06);
   cursor:pointer;font-family:inherit;
@@ -151,9 +162,9 @@
 }
 .cv2-add-btn:hover{
   background:rgba(6,182,212,0.14);
-  border-color:rgba(6,182,212,0.45);
-  transform:translateY(-2px);
-  box-shadow:0 6px 16px rgba(6,182,212,0.12)
+  border-color:rgba(6,182,212,0.50);
+  transform:translateY(-1px);
+  box-shadow:0 4px 12px rgba(6,182,212,0.15)
 }
 .cv2-add-btn--pet{
   border-color:rgba(167,139,250,0.25);
@@ -161,21 +172,22 @@
 }
 .cv2-add-btn--pet:hover{
   background:rgba(167,139,250,0.14);
-  border-color:rgba(167,139,250,0.45);
-  box-shadow:0 6px 16px rgba(167,139,250,0.12)
+  border-color:rgba(167,139,250,0.50);
+  box-shadow:0 4px 12px rgba(167,139,250,0.15)
 }
 .cv2-add-btn-ico{
-  font-size:28px;line-height:1
+  font-size:22px;line-height:1
 }
 .cv2-add-btn-lbl{
-  font-size:12px;font-weight:700;
-  color:var(--text-primary,#f8fafc)
+  font-size:10px;font-weight:700;
+  color:var(--text-primary,#f8fafc);
+  text-align:center;line-height:1.2
 }
 .cv2-add-card-ico{
-  width:56px;height:56px;border-radius:50%;
+  width:40px;height:40px;border-radius:50%;
   background:rgba(6,182,212,0.12);
   border:1px solid rgba(6,182,212,0.25);
-  display:grid;place-items:center;font-size:26px
+  display:grid;place-items:center;font-size:20px
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -514,16 +526,20 @@
   scrollbar-width:thin
 }
 .cv2-detail-avatar-section{
-  text-align:center;padding:8px 0 12px
-}
+   text-align:center;padding:8px 0 12px;position:relative
+ }
 .cv2-detail-avatar{
   width:96px;height:96px;border-radius:50%;
   margin:0 auto 12px;position:relative;
   background-size:cover;background-position:center;
   border:4px solid rgba(6,182,212,0.35);
   box-shadow:0 14px 28px rgba(0,0,0,0.45);
-  display:grid;place-items:center;font-size:32px
+  display:grid;place-items:center;font-size:32px;
+  cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s
 }
+.cv2-detail-avatar:hover{transform:scale(1.05);border-color:rgba(6,182,212,0.55);box-shadow:0 16px 32px rgba(0,0,0,0.50),0 0 20px rgba(6,182,212,0.15)}
+.cv2-detail-avatar:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:4px}
+.cv2-detail-avatar:active{transform:scale(0.97)}
 .cv2-detail-emoji-badge{
   position:absolute;bottom:-4px;right:-4px;
   width:28px;height:28px;border-radius:50%;
@@ -580,6 +596,7 @@
 }
 .cv2-detail-stat-val.accent{color:var(--accent,#06b6d4)}
 .cv2-detail-stat-val.purple{color:#a78bfa}
+.cv2-detail-stat-val.substr{font-size:12px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;padding:0 2px}
 .cv2-detail-stat-lbl{
   font-size:9px;font-weight:700;text-transform:uppercase;
   letter-spacing:0.4px;color:var(--text-tertiary,#64748b)
@@ -629,6 +646,45 @@
   z-index:2
 }
 .cv2-detail-footer button{flex:1}
+.cv2-detail-footer .cv2-plan-trip-btn{flex:0 0 auto;min-width:100px}
+
+/* ── Active toggle row inside detail view ────────────────────── */
+.cv2-detail-toggle-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 12px;margin-bottom:8px;
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:10px
+}
+.cv2-detail-toggle-label{
+  font-size:12px;font-weight:700;
+  color:var(--text-primary,#f8fafc);
+  display:inline-flex;align-items:center;gap:6px
+}
+.cv2-detail-toggle-btn{
+  position:relative;width:44px;height:24px;
+  border-radius:12px;border:none;
+  background:rgba(100,116,139,0.35);
+  cursor:pointer;transition:background .2s;
+  padding:0;flex-shrink:0
+}
+.cv2-detail-toggle-btn.on{
+  background:#10b981;
+  box-shadow:0 0 8px rgba(16,185,129,0.35)
+}
+.cv2-detail-toggle-btn:focus-visible{
+  outline:2px solid var(--accent,#06b6d4);
+  outline-offset:2px
+}
+.cv2-detail-toggle-knob{
+  position:absolute;top:2px;left:2px;
+  width:20px;height:20px;border-radius:50%;
+  background:#fff;transition:transform .2s;
+  box-shadow:0 1px 3px rgba(0,0,0,0.2)
+}
+.cv2-detail-toggle-btn.on .cv2-detail-toggle-knob{
+  transform:translateX(20px)
+}
 
 .cv2-form-scroll{flex:1;overflow-y:auto;min-height:0;scrollbar-width:thin}
 

@@ -102,6 +102,7 @@ function makeSandbox(opts) {
     Promise,
     JSON,
     Math,
+    Error,
     navigator: {
       connection: { type: o.connectionType || 'wifi', effectiveType: o.effectiveType || '4g' },
       sendBeacon: function () { return true; },
@@ -357,6 +358,83 @@ async function waitForClone(ms) { return new Promise(r => setTimeout(r, ms || 30
     it('ADR-001: stop() performs no network I/O either', () => {
       assert(fetchCalls === 0 && beaconCalls === 0, `expected 0 network calls, got fetch=${fetchCalls} beacon=${beaconCalls}`);
     });
+  }
+
+  // 14. Flight / Offline mode blocks all requests
+  {
+    const sb = makeSandbox({ connectionType: 'wifi' });
+    sb.window.__testNetworkMonitor.start();
+    sb.window.__testNetworkMonitor.setMode({ offline: true });
+    await itAsync('Flight mode rejects all network requests regardless of connection', async () => {
+      let err = null;
+      try { await sb.window.fetch('https://example.com/api/test'); }
+      catch (e) { err = e; }
+      assert(err && (err instanceof Error || err.name === 'NetworkGatedError'), 'must be Error instance');
+      assert(err.code === 'NETWORK_GATED', 'expected .code === NETWORK_GATED');
+    });
+    sb.window.__testNetworkMonitor.stop();
+  }
+
+  // 15. byCategory telemetry classification
+  {
+    const sb = makeSandbox();
+    sb.window.__testNetworkMonitor.start();
+    await itAsync('byCategory categorizes maps and API requests', async () => {
+      await sb.window.fetch('https://tile.openstreetmap.org/1/2/3.png');
+      await waitForClone(40);
+      const snap = sb.window.__testNetworkMonitor.getSnapshot();
+      assert(snap.byCategory && typeof snap.byCategory.map === 'number', 'byCategory map is present');
+      assert(snap.byCategory.map > 0, 'map bytes recorded');
+    });
+    sb.window.__testNetworkMonitor.stop();
+  }
+
+  // 16. REGRESSION (runtime bridge): boot materializes window.NetworkMonitor
+  // on the SAME module instance the tests reach, so the fetch gate + mode+
+  // telemetry surfaces the page's chrome consumers (ChromeMounts footer,
+  // NetworkConfigPanel, NetworkStats) read actually exist at runtime. This
+  // is the fix for the dead-code bug where the service was never loaded /
+  // never attached to window. Also proves the WiFi-only + flight gates
+  // reject via that same window bridge (the documented §3 behavior).
+  async function assertRuntimeBridgeGates(sb, sbMode) {
+    assert(sb.window.NetworkMonitor, 'window.NetworkMonitor is materialized at boot');
+    assert(sb.window.NetworkMonitor === sb.window.__testNetworkMonitor,
+      'window.NetworkMonitor is the same module instance the tests reach');
+    sb.window.NetworkMonitor.start();
+    sb.window.NetworkMonitor.setMode({ ...sbMode });
+    let err = null;
+    try { await sb.window.fetch('https://example.com/data'); }
+    catch (e) { err = e; }
+    sb.window.NetworkMonitor.stop();
+    assert(err && err.name === 'NetworkGatedError' && err.code === 'NETWORK_GATED',
+      'gate rejects with NetworkGatedError / NETWORK_GATED via the window bridge');
+  }
+  {
+    const sbC = makeSandbox({ connectionType: 'cellular' });
+    await itAsync('runtime bridge: WiFi-only gate rejects cellular via window.NetworkMonitor', async () => {
+      await assertRuntimeBridgeGates(sbC, { allowMobileData: false });
+    });
+  }
+  {
+    const sbF = makeSandbox({ connectionType: 'wifi' });
+    await itAsync('runtime bridge: flight-mode gate rejects all requests via window.NetworkMonitor', async () => {
+      await assertRuntimeBridgeGates(sbF, { offline: true });
+    });
+  }
+  {
+    const sbE = makeSandbox({ connectionType: 'wifi' });
+    await itAsync('runtime bridge: all-networks mode allows requests (gate open)', async () => {
+      sbE.window.NetworkMonitor.start();
+      sbE.window.NetworkMonitor.setMode({ allowMobileData: true });
+      const r = await sbE.window.fetch('https://example.com/data');
+      sbE.window.NetworkMonitor.stop();
+      assert(r && r.status === 200, 'request passes through when no gate is active');
+    });
+
+    // Static source guard: the index-shell must load the service (it was dead
+    // code — never included, so window.NetworkMonitor never existed at runtime).
+    const idx = fs.readFileSync(path.resolve(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+    assert(/WindowNetworkMonitorService\.mjs/.test(idx), 'index-shell loads WindowNetworkMonitorService.mjs');
   }
 
   console.log('\n  result: ' + passed + ' passed, ' + failed + ' failed');

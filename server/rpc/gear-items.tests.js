@@ -422,9 +422,19 @@ async function run() {
   assert.ok(repoCalls.some((c) => c[0] === 'getSleepValues'), 'hasUserGearData reached getSleepValues');
   assert.ok(repoCalls.some((c) => c[0] === 'getMasterGearValues'), 'hasUserGearData reached getMasterGearValues');
 
-  // getCategoryValuesServer is a Phase-32 stub that returns [] (no repo/db call).
+  // getCategoryValuesServer reads the rows for the named category sheet
+  // (ImportDialog duplicate-check + seed-merge). Graceful [] on missing data.
   const categoryValues = await handler.execute('getCategoryValuesServer', ['Clothing'], 'user-a');
-  assert.deepEqual(categoryValues, [], 'getCategoryValuesServer returns [] (Phase-32 stub contract)');
+  assert.deepEqual(categoryValues, [], 'getCategoryValuesServer returns [] when the sheet has no rows');
+  sheetsDocs.set('user-a:Clothing', {
+    category: 'Clothing', userId: 'user-a', rows: [['Item'], ['Puffy', '300']],
+  });
+  const seededValues = await handler.execute('getCategoryValuesServer', ['Clothing'], 'user-a');
+  assert.deepEqual(
+    seededValues,
+    [['Item'], ['Puffy', '300']],
+    'getCategoryValuesServer returns the stored rows for the category sheet'
+  );
 
   // Graceful degradation for the slice-3 read: a missing repository must not
   // throw — the prior bridge returned false rather than 500ing.
@@ -434,9 +444,27 @@ async function run() {
     'hasUserGearData returns false when the repository is unavailable'
   );
 
-  // importGearBatch preserves the intended no-op success stub contract.
-  const imported = await handler.execute('importGearBatch', [['Item'], [['Tent', '900']], true], 'user-a');
-  assert.deepEqual(imported, { success: true, persisted: true, note: 'handled by gear-items domain handler' });
+  // importGearBatch persists targetHeaders+batch rows into gear_items AND
+  // mirrors each row into the Master Gear sheet the Gear Closet reads
+  // (previously a no-op that discarded every imported row).
+  const targetHeaders = ['item', 'brand', 'category', 'weight', 'markedAsWeightType'];
+  const imported = await handler.execute('importGearBatch', [targetHeaders, [['Tent', 'BigRock', 'Shelter', '900', '1']], true], 'user-a');
+  assert.equal(imported.success, true, 'importGearBatch reports success');
+  assert.equal(imported.persisted, true, 'importGearBatch reports persisted');
+  assert.equal(imported.count, 1, 'importGearBatch processes 1 row');
+  assert.equal(imported.sheetPersisted, 1, 'importGearBatch mirrors the row into the Master Gear sheet');
+  // gear_items doc persisted with normalized fields
+  const storedItem = docs.get('user-a:Tent');
+  assert.ok(storedItem, 'importGearBatch persisted the item to gear_items');
+  assert.equal(storedItem.weight, 900, 'importGearBatch normalized weight');
+  assert.equal(storedItem.markedAsWeightType, 1, 'importGearBatch normalized markedAsWeightType');
+  // Master Gear sheet got the mirrored row
+  const masterSheet = sheetsDocs.get('user-a:Master Gear');
+  assert.ok(masterSheet && Array.isArray(masterSheet.rows), 'Master Gear sheet doc created with rows');
+  assert.ok(
+    masterSheet.rows.some((r) => String(r[0]).toLowerCase() === 'tent' || (r[0] && String(r[0]).includes('Tent'))),
+    'Master Gear sheet contains the imported item row'
+  );
 
   console.log('gear-items.tests.js: all assertions passed');
 }

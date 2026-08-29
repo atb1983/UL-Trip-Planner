@@ -128,7 +128,67 @@ async function run() {
     assert.equal(eventHarness.calls[0][7], true, 'enabled Locations requests nearby data after the toggle event');
   }
 
-  console.log('inspirationWidget.tests.js: capability and cache assertions passed');
+  {
+    // Strategy G (saved routes) must headline the ROUTE name, not just the
+    // first waypoint ("Location 1"). Seed a named route + stub Math.random
+    // so weighted selection deterministically lands on the saved-route idea.
+    const h = createHarness({ discovery: true, locations: true, celestial: true });
+    const realRandom = Math.random;
+    Math.random = () => 0.99;
+    try {
+      h.values.td_saved_routes = JSON.stringify([
+        {
+          id: 'r1', name: 'Test Ridge Loop', activity: 'hiking',
+          distance: 12, duration: 3600,
+          waypoints: [{ name: 'Trailhead A', lat: 40.41, lon: -3.71 }]
+        }
+      ]);
+      h.win.globalGenerateInspiration(false);
+      await new Promise(r => setTimeout(r, 5)); // flush getInspirationData RPC + render
+      const _slot = h.win.document.getElementById('inspiration-slot');
+      assert.ok(_slot.innerHTML.includes('Test Ridge Loop'),
+        'saved-route inspiration headlines the route name');
+      assert.ok(_slot.innerHTML.includes('Trailhead A'),
+        'saved-route inspiration still surfaces the starting waypoint');
+    } finally {
+      Math.random = realRandom;
+    }
+  }
+
+  {
+    // Regression: the season fallback's `const seasonImgs = _UAL.seasons`
+    // was swallowed by a trailing // comment, so seasonImgs was undefined
+    // and the photography fallback threw ReferenceError — the Inspiration
+    // widget rendered blank '' for a user with only saved favourites or
+    // discovered landmarks (no golden/blue-hour motif currently matching).
+    // Assert (a) seasonImgs is on its own line, and (b) a favourites-only
+    // cached render still resolves a real card instead of crashing.
+    assert.ok(source.includes('\n        const seasonImgs = _UAL.seasons || {};'),
+      'season fallback declares seasonImgs on its own line (was swallowed by a // comment)');
+
+    const h = createHarness({ locations: true, celestial: true, discovery: true });
+    // Cache a favourites-only data set + empty discovery/astro so the render
+    // path exercises the season fallback branch (places present, no motif).
+    h.values.insp_cache_favorites = JSON.stringify([{ name: 'Madrid, ES', lat: 40.4, lon: -3.7, img: 'x' }]);
+    h.values.insp_cache_favorites_timestamp = String(Date.now());
+    h.values.insp_cache_nearby = JSON.stringify([]);
+    h.values.insp_cache_nearby_lat = '40.4';
+    h.values.insp_cache_nearby_lon = '-3.7';
+    h.values.insp_cache_astro_v3 = JSON.stringify({ events: [] });
+    h.values.insp_cache_astro_v3_timestamp = String(Date.now());
+
+    let emitted;
+    let threw = null;
+    try {
+      h.win.globalGenerateInspiration(false, false, null, (c) => { emitted = c; });
+    } catch (e) { threw = e; }
+    await new Promise(r => setTimeout(r, 8));
+    assert.ok(!threw, 'favourites-only generation does not throw (' + (threw && threw.message) + ')');
+    assert.ok(emitted, 'favourites-only generation emits a choice (not a blank / crash)');
+    assert.ok(emitted.text && String(emitted.text).trim(), 'emitted choice has real idea text (not "" )');
+  }
+
+  console.log('inspirationWidget.tests.js: capability, cache, and favourites-only season assertions passed');
 }
 
 run().catch(error => {

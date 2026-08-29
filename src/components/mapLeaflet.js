@@ -1383,6 +1383,204 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       return checkCacheCoverage(bbox, opts).then(function (cov) { return cov.state; });
     }
 
+    // Delete every cached tile covering a bbox from the REAL SW tile cache
+    // (the inverse of warmTilesForBbox — cache truth, §0.5). Resolves
+    // { deleted, total } — callers surface a toast. No-op on the network;
+    // only removes entries already stored in the versioned tile cache.
+    function deleteTilesForBbox(bbox, opts) {
+      var urls = tilesForBbox(bbox, opts);
+      var cacheName = _tileCacheName();
+      if (!cacheName || typeof caches === 'undefined' || typeof caches.open !== 'function') {
+        return Promise.resolve({ deleted: 0, total: urls.length, cacheUnavailable: true });
+      }
+      return caches.open(cacheName).then(function (cache) {
+        return Promise.all(urls.map(function (u) {
+          return cache.delete(u).then(function (did) { return !!did; }, function () { return false; });
+        })).then(function (results) {
+          var deleted = 0;
+          for (var i = 0; i < results.length; i++) if (results[i]) deleted++;
+          return { deleted: deleted, total: urls.length };
+        });
+      }).catch(function () {
+        return { deleted: 0, total: urls.length, cacheUnavailable: true };
+      });
+    }
+
+    // Delete a route's cached map area. Rejects (with onError) when the route
+    // has no usable waypoints.
+    function clearRouteCache(route, opts) {
+      opts = opts || {};
+      var bbox = routeBbox(route);
+      if (!bbox) {
+        var err = new Error('Route has no usable waypoints to clear.');
+        if (typeof opts.onError === 'function') opts.onError(err);
+        return Promise.reject(err);
+      }
+      return deleteTilesForBbox(bbox, opts);
+    }
+
+    // ─── High-res PDF raster basemap renderer (saved-route + trip reports) ───
+    // Renders base tiles + a stamped route (polyline + numbered markers) onto
+    // an offscreen <canvas> at a print-DPI scale and resolves a PNG data-URL.
+    // Offline reuse is handled by the service worker (its cacheFirst serves
+    // cached tiles for the <img> fetches), so previously-downloaded areas
+    // render even offline. Zoom can be explicit (detail presets) or auto-fit.
+    // Resolves null on ANY failure so callers can fall back to a vector
+    // schematic — the export never blocks or crashes over tiles.
+    function _fitPdfZoom(bbox) {
+      var z;
+      for (z = 15; z >= 8; z--) {
+        var n = Math.pow(2, z);
+        var wTiles = Math.max(1, Math.ceil((bbox[3] - bbox[1]) / 360 * n));
+        var hTiles = Math.max(1, Math.ceil((bbox[2] - bbox[0]) / 180 * (n / 1.4)));
+        if (wTiles <= 5 && hTiles <= 4) return z;
+      }
+      return 10;
+    }
+
+    function _pdfGridFor(bbox, zoom) {
+      var n = Math.pow(2, zoom);
+      function latlonToTile(lat, lon) {
+        var latRad = lat * Math.PI / 180;
+        var x = (lon + 180) / 360 * n;
+        var y = (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n;
+        return { x: Math.floor(x), y: Math.floor(y) };
+      }
+      var sw = latlonToTile(bbox[0], bbox[1]);
+      var ne = latlonToTile(bbox[2], bbox[3]);
+      var minX = Math.max(0, Math.min(sw.x, ne.x));
+      var maxX = Math.min(n - 1, Math.max(sw.x, ne.x));
+      var minY = Math.max(0, Math.min(sw.y, ne.y));
+      var maxY = Math.min(n - 1, Math.max(sw.y, ne.y));
+      if (maxX < minX || maxY < minY) return null;
+      var tiles = [];
+      for (var x = minX; x <= maxX; x++) {
+        for (var y = minY; y <= maxY; y++) tiles.push({ x: x, y: y });
+      }
+      return { originX: minX, originY: minY, w: maxX - minX + 1, h: maxY - minY + 1, tiles: tiles };
+    }
+
+    function _pdfTileUrl(template, zoom, t) {
+      return template.replace('{z}', String(zoom)).replace('{x}', String(t.x)).replace('{y}', String(t.y)).replace('{s}', 'a');
+    }
+
+    // Load a tile <img> (crossOrigin so a CORS-capable tile host yields an
+    // untainted canvas; the SW serves cached tiles when offline) and draw it
+    // onto the scaled canvas. Resolves regardless of load success so one bad
+    // tile never blocks the rest.
+    function _drawPdfTile(ctx, template, zoom, t, grid, scale) {
+      return new Promise(function (resolve) {
+        if (typeof document === 'undefined' || typeof document.createElement !== 'function') { resolve(); return; }
+        var img = document.createElement('img');
+        img.crossOrigin = 'anonymous';
+        img.referrerPolicy = 'no-referrer';
+        var settled = false;
+        var timer = (typeof setTimeout === 'function')
+          ? setTimeout(function () { if (!settled) { settled = true; resolve(); } }, 3500)
+          : null;
+        img.onload = function () {
+          if (settled) return; settled = true;
+          if (timer) clearTimeout(timer);
+          try {
+            ctx.drawImage(img, (t.x - grid.originX) * 256 * scale, (t.y - grid.originY) * 256 * scale, 256 * scale, 256 * scale);
+          } catch (_) {}
+          resolve();
+        };
+        img.onerror = function () { if (!settled) { settled = true; if (timer) clearTimeout(timer); } resolve(); };
+        img.src = _pdfTileUrl(template, zoom, t);
+      });
+    }
+
+    // Stamped route overlay on the scaled canvas (dark casing + accent core +
+    // numbered start/end markers) in the same mercator projection as the tiles.
+    function _drawPdfRoute(ctx, pts, grid, zoom, scale) {
+      if (!ctx || !grid || !pts || !pts.length) return;
+      var originX = grid.originX * 256 * scale;
+      var originY = grid.originY * 256 * scale;
+      function pan(lat, lon) {
+        var x = (lon + 180) / 360;
+        var y = (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2;
+        var n = Math.pow(2, zoom);
+        return [x * n * 256 * scale - originX, y * n * 256 * scale - originY];
+      }
+      ctx.save();
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(11,12,16,0.85)'; ctx.lineWidth = 8 * scale;
+      ctx.beginPath();
+      for (var i = 0; i < pts.length; i++) {
+        var a = pan(pts[i].lat, pts[i].lon);
+        if (i === 0) ctx.moveTo(a[0], a[1]); else ctx.lineTo(a[0], a[1]);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 4 * scale;
+      ctx.beginPath();
+      for (var j = 0; j < pts.length; j++) {
+        var b = pan(pts[j].lat, pts[j].lon);
+        if (j === 0) ctx.moveTo(b[0], b[1]); else ctx.lineTo(b[0], b[1]);
+      }
+      ctx.stroke();
+      ctx.restore();
+      for (var k = 0; k < pts.length; k++) {
+        var m = pan(pts[k].lat, pts[k].lon);
+        var r = 7 * scale;
+        var fill = (k === 0) ? '#10b981' : (k === pts.length - 1 ? '#e67e22' : '#06b6d4');
+        ctx.beginPath(); ctx.arc(m[0], m[1], r + 3 * scale, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(m[0], m[1], r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
+        ctx.fillStyle = '#0b0c10'; ctx.font = '800 ' + (9 * scale) + 'px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(k + 1), m[0], m[1]);
+      }
+    }
+
+    // Public: render a point list to a print-quality PNG data-URL. Accepts
+    // [{lat,lon}] or [[lon,lat]] points. Resolves null when the area is too
+    // large, tiles can't load, or a canvas isn't available.
+    function renderPdfMapImage(points, opts) {
+      opts = opts || {};
+      return new Promise(function (resolve) {
+        try {
+          if (typeof document === 'undefined' || typeof document.createElement !== 'function') { resolve(null); return; }
+          var pts = [];
+          if (Array.isArray(points)) {
+            for (var i = 0; i < points.length; i++) {
+              var p = points[i];
+              var lat = p && typeof p.lat === 'number' ? p.lat : (Array.isArray(p) ? Number(p[1]) : NaN);
+              var lon = p && typeof p.lon === 'number' ? p.lon : (Array.isArray(p) ? Number(p[0]) : NaN);
+              if (isFinite(lat) && isFinite(lon)) pts.push({ lat: lat, lon: lon });
+            }
+          }
+          if (pts.length < 2) { resolve(null); return; }
+          var bbox = bboxForPoints(pts);
+          if (!bbox) { resolve(null); return; }
+          var scale = Math.max(1, Math.min(4, Math.round(opts.scale || 2) || 2));
+          var zoom = (typeof opts.zoom === 'number' && isFinite(opts.zoom)) ? Math.floor(opts.zoom) : _fitPdfZoom(bbox);
+          var tile = _tileConfig(opts.tileId);
+          if (!tile || !tile.url) { resolve(null); return; }
+          var grid = _pdfGridFor(bbox, zoom);
+          if (!grid) { resolve(null); return; }
+          var maxTiles = (typeof opts.maxTiles === 'number' && opts.maxTiles > 0) ? opts.maxTiles : 54;
+          if (grid.tiles.length > maxTiles) { resolve(null); return; }
+          var canvas = document.createElement('canvas');
+          if (!canvas || typeof canvas.getContext !== 'function') { resolve(null); return; }
+          canvas.width = grid.w * 256 * scale;
+          canvas.height = grid.h * 256 * scale;
+          var ctx = canvas.getContext('2d');
+          if (!ctx) { resolve(null); return; }
+          ctx.fillStyle = '#e8edf2';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          var jobs = [];
+          for (var ti = 0; ti < grid.tiles.length; ti++) {
+            jobs.push(_drawPdfTile(ctx, tile.url, zoom, grid.tiles[ti], grid, scale));
+          }
+          Promise.all(jobs).then(function () {
+            _drawPdfRoute(ctx, pts, grid, zoom, scale);
+            try { resolve(canvas.toDataURL('image/png')); }
+            catch (_) { resolve(null); }
+          }).catch(function () { resolve(null); });
+        } catch (_) { resolve(null); }
+      });
+    }
+
     window.mapLeaflet = {
       ensureLeaflet: ensureLeaflet,
       createBaseLayer: createBaseLayer,
@@ -1440,6 +1638,9 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       warmTilesForBbox: warmTilesForBbox,
       warmRouteTiles: warmRouteTiles,
       isRouteCached: isRouteCached,
+      deleteTilesForBbox: deleteTilesForBbox,
+      clearRouteCache: clearRouteCache,
+      renderPdfMapImage: renderPdfMapImage,
     };
     window.ensureLeaflet = ensureLeaflet;
   })();

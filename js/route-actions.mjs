@@ -63,6 +63,8 @@ export function createRouteActions(host) {
       // Export group
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-gpx" data-route-id="' + id + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export GPX') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-pdf" data-route-id="' + id + '">📄 ' + _t('panel.savedRoutes.exportPdf', 'Export PDF') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-pdf-overview" data-route-id="' + id + '">🗺️ ' + _t('panel.savedRoutes.exportPdfOverview', 'PDF map (overview)') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-pdf-detailed" data-route-id="' + id + '">🔍 ' + _t('panel.savedRoutes.exportPdfDetailed', 'PDF map (detailed)') + '</button>' +
       '<div class="sr-overflow-divider"></div>' +
       // Trip group
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="use-trip" data-route-id="' + id + '">🧭 ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip') + '</button>' +
@@ -134,7 +136,9 @@ export function createRouteActions(host) {
     switch (action) {
       case 'edit': _editRoute(routeId); break;
       case 'export-gpx': _exportGpx(routeId); break;
-      case 'export-pdf': _exportRoutePdf(routeId); break;
+      case 'export-pdf': _exportRoutePdf(routeId, 'auto'); break;
+      case 'export-pdf-overview': _exportRoutePdf(routeId, 'overview'); break;
+      case 'export-pdf-detailed': _exportRoutePdf(routeId, 'detailed'); break;
       case 'duplicate': _duplicateRoute(routeId); break;
       case 'use-trip': _useInTrip(routeId); break;
       case 'delete': _deleteRoute(routeId); break;
@@ -220,7 +224,37 @@ export function createRouteActions(host) {
   // to a <canvas> when possible (raster tiles + stamped route); any network /
   // CORS / canvas failure falls back to the offline vector schematic — the
   // export never blocks on or crashes over tiles.
-  function _exportRoutePdf(id) {
+  // Zoom/detail → render options for the raster PDF map. 'auto' fits the route
+  // bbox; 'detailed' bumps one zoom level; 'overview' steps back two for a
+  // wider context. Fixed at 2× print DPI so the full-page raster stays sharp.
+  function _pdfRenderOpts(route, detail) {
+    detail = detail || 'auto';
+    var pts = [];
+    var wps = (route && route.waypoints) || [];
+    for (var i = 0; i < wps.length; i++) {
+      if (typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') pts.push({ lat: wps[i].lat, lon: wps[i].lon });
+    }
+    var autoZoom = null;
+    if (pts.length >= 2) {
+      try {
+        var bbox = (typeof window !== 'undefined' && window.mapLeaflet && typeof window.mapLeaflet.bboxForPoints === 'function')
+          ? window.mapLeaflet.bboxForPoints(pts) : _simpleBbox(pts);
+        if (bbox) autoZoom = _fitPdfZoom(bbox);
+      } catch (_) {}
+    }
+    var zoom = (autoZoom == null) ? undefined
+      : (detail === 'detailed' ? autoZoom + 1 : detail === 'overview' ? Math.max(8, autoZoom - 2) : autoZoom);
+    return { tileId: (route && route.mapCacheTileId) || undefined, zoom: zoom, scale: 2 };
+  }
+
+  // Export a route as a printable PDF via the browser print dialog — builds a
+  // small print-optimised report (stats + high-res raster map + elevation
+  // profile) and opens it in a new window. detail: 'auto' | 'overview' |
+  // 'detailed'. The map is a REAL raster basemap at 2× print DPI when possible
+  // (tiles + stamped route, offline-cache-aware through the SW); any failure
+  // falls back to the offline vector schematic — the export never blocks on
+  // or crashes over tiles.
+  function _exportRoutePdf(id, detail) {
     var route = _findRoute(id);
     if (!route) return;
     var w = window.open('', '_blank');
@@ -228,10 +262,11 @@ export function createRouteActions(host) {
       _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
       return;
     }
+    var opts = _pdfRenderOpts(route, detail);
     // Render the raster map first (async), then write the report with the
     // embedded basemap image. If it never resolves (offline / blocked / slow),
     // the vector schematic is used instead — the window is always written.
-    _renderPdfRouteMapImage(route).then(function (mapDataUrl) {
+    _renderPdfRouteMapImage(route, opts).then(function (mapDataUrl) {
       w.document.open();
       w.document.write(_buildRoutePdfHtml(route, mapDataUrl));
       w.document.close();
@@ -248,7 +283,40 @@ export function createRouteActions(host) {
   // canvas is never tainted (OSM / OpenTopoMap send Access-Control-Allow-
   // Origin: *). Resolves null on ANY failure — callers fall back to the
   // vector schematic.
-  function _renderPdfRouteMapImage(route) {
+  // Render a route's map area to a PNG data-URL at print DPI. Delegates to the
+  // shared high-res renderer (mapLeaflet.renderPdfMapImage) which supports an
+  // explicit zoom (detail presets), a print-DPI scale, and offline-cache reuse
+  // via the SW. Falls back to the local tile renderer below only when
+  // mapLeaflet's renderer is unavailable (lighter test sandboxes).
+  function _renderPdfRouteMapImage(route, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+      if (ml && typeof ml.renderPdfMapImage === 'function') {
+        var wps = (route && route.waypoints) || [];
+        var pts = [];
+        for (var pi = 0; pi < wps.length; pi++) {
+          if (typeof wps[pi].lat === 'number' && typeof wps[pi].lon === 'number') {
+            pts.push({ lat: wps[pi].lat, lon: wps[pi].lon });
+          }
+        }
+        if (pts.length < 2) { resolve(null); return; }
+        ml.renderPdfMapImage(pts, {
+          zoom: (typeof opts.zoom === 'number' && isFinite(opts.zoom)) ? opts.zoom : undefined,
+          scale: (typeof opts.scale === 'number' && opts.scale > 0) ? opts.scale : 2,
+          tileId: opts.tileId || undefined,
+          maxTiles: (typeof opts.maxTiles === 'number') ? opts.maxTiles : undefined
+        }).then(resolve).catch(function () { resolve(null); });
+        return;
+      }
+      _renderPdfRouteMapImageLocal(route).then(resolve);
+    });
+  }
+
+  // Local tile renderer (auto-fit zoom, 1x) — fallback for sandboxes without
+  // the shared mapLeaflet renderer. Kept so the raster path stays exercised in
+  // test isolation without a real canvas pipeline.
+  function _renderPdfRouteMapImageLocal(route) {
     return new Promise(function (resolve) {
       try {
         if (typeof document === 'undefined' || typeof window === 'undefined'

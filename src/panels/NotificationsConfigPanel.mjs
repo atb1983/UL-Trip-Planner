@@ -308,13 +308,14 @@ function _notificationsConfigPermissionRow() {
   } else {
     desc = _t('notif.perm.unsupportedDesc', 'Not supported in this browser — alerts still appear in the in-app feed.');
   }
+  var testBtn = '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-test-btn" data-notif-test-btn style="margin-left: 6px;">' + _t('notif.perm.testAlert', 'Test alert') + '</button>';
   return '<div class="notif-cfg-row notif-cfg-perm">'
     + '<span class="notif-cfg-row-icon" aria-hidden="true">🔕</span>'
     + '<div class="notif-cfg-body">'
     +   '<div class="notif-cfg-title">' + _t('notif.perm.title', 'Browser notification permission') + '</div>'
     +   '<div class="notif-cfg-desc" data-notif-perm-desc>' + desc + '</div>'
     + '</div>'
-    + badge + btn
+    + '<div style="display:flex;align-items:center;gap:6px;">' + badge + btn + testBtn + '</div>'
     + '</div>';
 }
 
@@ -445,24 +446,34 @@ function notificationsConfigPanelMount(slotEl) {
   _notificationsConfigWirePermission(slotEl);
 }
 
-// PR-TF.19: wire the explicit "Request permission" button.
+// PR-TF.19: wire the explicit "Request permission" button & test alert.
 function _notificationsConfigWirePermission(slotEl) {
   if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
   var btn = slotEl.querySelector('[data-notif-perm-btn]');
-  if (!btn) return;
-  btn.addEventListener('click', function () {
-    if (typeof window === 'undefined' || !window.NotificationCenter
-        || typeof window.NotificationCenter.requestPermissionIfNeeded !== 'function') return;
-    window.NotificationCenter.requestPermissionIfNeeded().then(function (p) {
-      _notificationsConfigRefreshPermissionRow(slotEl);
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast(p === 'granted'
-          ? _t('notif.perm.grantedToast', 'Notifications allowed 🎉')
-          : _t('notif.perm.deniedToast', 'Notifications blocked — alerts will stay in the in-app feed.'),
-          p === 'granted' ? 'success' : 'warning');
+  if (btn) {
+    btn.addEventListener('click', function () {
+      if (typeof window === 'undefined' || !window.NotificationCenter
+          || typeof window.NotificationCenter.requestPermissionIfNeeded !== 'function') return;
+      window.NotificationCenter.requestPermissionIfNeeded().then(function (p) {
+        _notificationsConfigRefreshPermissionRow(slotEl);
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(p === 'granted'
+            ? _t('notif.perm.grantedToast', 'Notifications allowed 🎉')
+            : _t('notif.perm.deniedToast', 'Notifications blocked — alerts will stay in the in-app feed.'),
+            p === 'granted' ? 'success' : 'warning');
+        }
+      });
+    });
+  }
+  var testBtn = slotEl.querySelector('[data-notif-test-btn]');
+  if (testBtn) {
+    testBtn.addEventListener('click', function () {
+      if (typeof window !== 'undefined' && window.NotificationCenter
+          && typeof window.NotificationCenter.testAlert === 'function') {
+        window.NotificationCenter.testAlert();
       }
     });
-  });
+  }
 }
 
 // Show a "Saving…" → "Saved ✓" badge inside the panel after each toggle.

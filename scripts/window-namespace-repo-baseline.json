@@ -41,6 +41,9 @@
     "js/gps-trail.mjs": [
       "GpsTrail"
     ],
+    "js/gpx.mjs": [
+      "GpxParser"
+    ],
     "js/kml.mjs": [
       "KmlParser"
     ],
@@ -1082,11 +1085,15 @@
     "src/services/JournalService.mjs": [
       "JournalService"
     ],
+    "src/services/OfflineQueueService.mjs": [
+      "OfflineQueueService"
+    ],
     "src/services/WikiService.tests.js": [
       "location"
     ],
     "src/services/WindowNetworkMonitorService.mjs": [
-      "fetch"
+      "fetch",
+      "NetworkMonitor"
     ],
     "src/services/WindowNetworkMonitorService.tests.js": [
       "__testNetworkMonitor"

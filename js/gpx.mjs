@@ -1,0 +1,166 @@
+/**
+ * js/gpx.mjs — GPX route + waypoint import (PR-GPX.1).
+ * ============================================================================
+ *
+ * Parses GPX content into the same `{ lat, lon, name, type }` waypoint array
+ * that the map panel produces from GPX/KML imports, so AllTrails / Komoot /
+ * Gaia / Strava exports (and any GPS tool writing GPX 1.0 / 1.1) can be
+ * imported into Saved Routes.
+ *
+ * Supported elements:
+ *   - <wpt lat=".." lon="..">                       → standalone waypoint
+ *   - <rtept lat=".." lon=".."> inside <rte>        → route points
+ *   - <trkpt lat=".." lon=".."> inside <trk>/<trkseg> → track points
+ *
+ * Names come from the nearest <name> within the element. Element order is
+ * preserved (wpt → rtept → trkpt), matching how a typical GPX file is laid
+ * out. The finalizer dedupes identical coordinate pairs, marks the tail
+ * waypoint as "dest", and truncates to the configured limit (mirroring the
+ * KML importer semantics).
+ *
+ * API:
+ *   GpxParser.parse(gpxText, { limit }) → { waypoints, truncatedTo? }
+ *   window.GpxParser = GpxParser  (module-script bridge)
+ *
+ * Keep this file free of `import`/`export` statements — the build pipeline
+ * serves it as a plain module script (same contract as js/kml.mjs).
+ */
+
+(function () {
+  'use strict';
+
+  var DEFAULT_LIMIT = 500;
+
+  /**
+   * Parse GPX text into a waypoint list. Pure function over a string.
+   *
+   * @param {string} text raw file text
+   * @param {object} [opts] { limit } max waypoints
+   * @returns {{ waypoints: Array<{lat,lon,name,type}>, truncatedTo?: number }}
+   */
+  function parseGpx(text, opts) {
+    opts = opts || {};
+    var limit = (typeof opts.limit === 'number' && opts.limit > 0) ? opts.limit : DEFAULT_LIMIT;
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      return { waypoints: [], truncatedTo: null };
+    }
+    // Provide DOMParser when present; in Node tests fall back to a minimal
+    // regex-based extractor (tests run headless).
+    if (typeof document !== 'undefined' && typeof DOMParser !== 'undefined') {
+      return _parseViaDom(text, limit);
+    }
+    return _parseViaRegex(text, limit);
+  }
+
+  function _coordToWp(lat, lon, name, index) {
+    if (isNaN(lat) || isNaN(lon)) return null;
+    return { lat: lat, lon: lon, name: name || ('WP ' + (index + 1)), type: 'waypt' };
+  }
+
+  function _dedupe(waypoints) {
+    var seen = {};
+    return waypoints.filter(function (w) {
+      var k = w.lat.toFixed(5) + ',' + w.lon.toFixed(5);
+      if (seen[k]) return false;
+      seen[k] = true;
+      return true;
+    });
+  }
+
+  function _finalize(waypoints, limit) {
+    var list = _dedupe(waypoints);
+    var truncatedTo = null;
+    if (list.length > limit) {
+      truncatedTo = limit;
+      list = list.slice(0, limit);
+      if (list.length) list[list.length - 1].type = 'dest';
+    } else if (list.length) {
+      // last-waypoint = destination, matching KML/GPX import semantics
+      list[list.length - 1].type = 'dest';
+    }
+    return { waypoints: list, truncatedTo: truncatedTo };
+  }
+
+  // ── DOM-based parsing (browser) ─────────────────────────────────
+  function _parseViaDom(text, limit) {
+    var doc;
+    try {
+      doc = new DOMParser().parseFromString(text, 'text/xml');
+      if (doc.querySelector('parsererror')) {
+        throw new Error('Invalid GPX');
+      }
+    } catch (_) {
+      throw new Error('Invalid GPX');
+    }
+    var out = [];
+
+    // <wpt> standalone waypoints
+    var wpts = doc.querySelectorAll('wpt, *|wpt');
+    for (var wi = 0; wi < wpts.length; wi++) {
+      _pushPoint(wpts[wi], out);
+    }
+
+    // <rtept> inside <rte>
+    var rtes = doc.querySelectorAll('*|rtept, rtept');
+    for (var ri = 0; ri < rtes.length; ri++) {
+      _pushPoint(rtes[ri], out);
+    }
+
+    // <trkpt> inside <trk>/<trkseg>
+    var trkpts = doc.querySelectorAll('*|trkpt, trkpt');
+    for (var ti = 0; ti < trkpts.length; ti++) {
+      _pushPoint(trkpts[ti], out);
+    }
+
+    return _finalize(out, limit);
+  }
+
+  function _pushPoint(el, out) {
+    var lat = parseFloat(el.getAttribute('lat'));
+    var lon = parseFloat(el.getAttribute('lon'));
+    if (isNaN(lat) || isNaN(lon)) return;
+    var nameEl = el.querySelector('name, *|name');
+    var name = nameEl ? nameEl.textContent.trim() : '';
+    var w = _coordToWp(lat, lon, name, out.length);
+    if (w) out.push(w);
+  }
+
+  // ── Regex-based parsing (Node tests; no DOMParser) ──────────────
+  function _parseViaRegex(text, limit) {
+    var out = [];
+    // gpx:lat attrib; order agnostic
+    function latLonFrom(tag) {
+      var lat = NaN, lon = NaN;
+      var lm = tag.match(/lat\s*=\s*"([^"]*)"/i);
+      var lom = tag.match(/lon\s*=\s*"([^"]*)"/i);
+      if (lm) lat = parseFloat(lm[1]);
+      if (lom) lon = parseFloat(lom[1]);
+      return { lat: lat, lon: lon };
+    }
+    function pushMatch(tag, body) {
+      var c = latLonFrom(tag);
+      var nm = /<name[^>]*>([\s\S]*?)<\/name>/i.exec(body);
+      var name = nm ? nm[1].trim() : '';
+      var w = _coordToWp(c.lat, c.lon, name, out.length);
+      if (w) out.push(w);
+    }
+    var re = /<(wpt|rtept|trkpt)([^>]*)>([\s\S]*?)<\/(?:wpt|rtept|trkpt)>/gi;
+    var m;
+    while ((m = re.exec(text)) !== null) {
+      pushMatch(m[2], m[3]);
+    }
+    return _finalize(out, limit);
+  }
+
+  var GpxParser = {
+    parse: parseGpx
+  };
+
+  if (typeof window !== 'undefined') {
+    window.GpxParser = GpxParser;
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = GpxParser;
+  }
+})();
