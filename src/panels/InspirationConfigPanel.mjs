@@ -6,9 +6,9 @@
  * the Preferences panel. Per the contextual-settings redesign, each Pro extension
  * now gets its own right-side config panel opened from the extension's tile
  * "Configure" button. This panel is the Inspiration half: it renders the same
- * source switches (celestial / moon / favorites / discovery / activities / tips)
- * and writes the SAME localStorage keys (insp_<key>) the dashboard inspiration
- * widget already reads — so no contract changes elsewhere.
+ * source switches (celestial / moon / favorites / discovery / activities /
+ * routes) and writes the SAME localStorage keys (insp_<key>) the dashboard
+ * inspiration widget already reads — so no contract changes elsewhere.
  *
  * Enforces the "at least one source must remain enabled" rule (mirrors the
  * legacy Preferences handler). Uses the shared .pref-switch control language.
@@ -25,8 +25,10 @@ var _INSPIRATION_SOURCES = [
   { key: 'favorites',  title: 'Saved Favorites',      icon: '⭐', desc: 'Trips near spots you starred.' },
   { key: 'discovery',  title: 'Discovered Landmarks', icon: '🛰️', desc: 'New places the engine found nearby.' },
   { key: 'activities', title: 'Activity Ideas',       icon: '🥾', desc: 'Distance + activity suggestions (walk, hike, cycle, run).' },
-  { key: 'savedRoutes', title: 'Routes',        icon: '🗺️', desc: 'Revisit routes you drew and saved from the Map panel.' },
-  { key: 'tips',       title: 'Mission Tips',         icon: '💡', desc: 'Ultralight wisdom cards with no specific location.' }
+  { key: 'savedRoutes', title: 'Routes',        icon: '🗺️', desc: 'Revisit routes you drew and saved from the Map panel.' }
+  // Phase-155b PR-N: 'tips' (Mission Tips) removed from the config list — the
+  // dedicated FloatingMissionTips widget manages its own toggle; it was never
+  // part of inspSettings either (it checked localStorage.insp_tips directly).
 ];
 
 function _inspirationConfigBuildBodyHtml() {
