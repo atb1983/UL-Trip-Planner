@@ -158,6 +158,8 @@
      once and appended to <body> so it is never clipped by the panel's scroll
      containers, and is reused for every trigger (each course row + the
      detail panel) — the menu content is (re)built per open with the target
+     route's id. */
+
   // ── Route actions delegated to the ESM module (js/route-actions.mjs) ──
   // Implementation now lives in a real ES module (single source of truth,
   // importable by any ESM consumer such as MapView). This classic inlined
@@ -185,7 +187,6 @@
   function _useInTrip(id) { var a = _getRouteActions(); if (a) a.useInTrip(id); }
   function _deleteRoute(id) { var a = _getRouteActions(); if (a) a.remove(id); }
 
-     route's id. */
   var _drawMode = false;      // true when drawing a new route on an inline map
   var _drawWaypoints = [];     // [{ lat, lon, name }] — temporary waypoints being drawn
   var _drawMapInit = false;    // track whether Leaflet was initialized for draw mode
