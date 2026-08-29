@@ -1321,6 +1321,10 @@ async function runTests() {
     // as the History chip buttons).
     t.assert(/#achievements-filter-unlocked-btn \{[\s\S]*?width:\s*auto;/.test(statsCss),
       'the Unlocked Only filter pill nullifies the legacy button width leak (fit to content)');
+    // User request: the category chips (🌟 Todo…) must not be pushed down by
+    // the legacy _forms.css `button { margin-top:25px; width:100% }` leak.
+    t.assert(/\.stats-cat-chip \{[\s\S]*?margin:\s*0;[\s\S]*?width:\s*auto;/.test(statsCss),
+      'category chips neutralize the legacy button margin/width leaks (stay in the row, content width)');
 
     // Stats panel getContent still builds (empty-data path keeps working).
     const winStats = loadPanel('StatsPanel.mjs');

@@ -136,6 +136,12 @@
 /* ── Category chips ─────────────────────────────────────────────── */
 .stats-cat-chips { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding: 0 8px 4px; }
 .stats-cat-chip {
+  /* Neutralize the legacy unscoped `button { margin-top:25px; width:100% }`
+     leak (_forms.css) so the category chips stay in the row at content
+     width instead of being pushed down (same contract as the other
+     stats chips). */
+  margin: 0;
+  width: auto;
   min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.10);
   background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 11px;
   cursor: pointer; white-space: nowrap; transition: all .15s ease; font-family: inherit;
