@@ -1082,6 +1082,27 @@ function _celestialPanelBuildBodyHtml(props) {
     + '</div>'
     + '</div>';  // close cel-hero-zone 
 
+  // Current & Next events card — the "Tonight" planets summary (current)
+  // sits above the moved next-event spotlight (next), so both are one
+  // coherent component. Renders ABOVE the search toolbar (user request
+  // 2026-08: the solar context was moved up from below the toolbar).
+  html += '<section class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">'
+    + '<div class="cel-solar-context-current">'
+    +   '<span class="cel-solar-context-icon" aria-hidden="true">☀️</span>'
+    +   '<span class="cel-solar-context-summary"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b> · ' + S.t('panel.celestial.planetsVisible', '{n} planets currently well placed').replace('{n}', visiblePlanets.length) + '</span>'
+    +   '<button type="button" class="cel-solar-context-toggle" id="cel-solar-context-toggle" aria-expanded="false" aria-label="' + _escCele(S.t('panel.celestial.showDetails', 'Show details')) + '">' + S.t('panel.celestial.showDetails', 'Show details') + '</button>'
+    + '</div>'
+    + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
+        + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celIcon(nextEv.type, nextEv) + '</span>'
+        + '<span class="cel-hero-spot-body">'
+        +   '<span class="cel-hero-spot-label">' + S.t('panel.celestial.nextUp', 'Next Up') + '</span>'
+        +   '<span class="cel-hero-spot-name">' + _escCele(nextEv.name) + '</span>'
+        +   (nextEv.date ? '<span class="cel-hero-spot-meta">📅 ' + _escCele(_celSpotlightDateLabel(nextEv.date)) + '</span>' : '')
+        + '</span>'
+        + '<span class="cel-hero-spot-count" id="cel-hero-countdown" data-ts="' + (nextEv.date ? nextEv.date.getTime() : '') + '">' + _escCele(nextEvCount) + '</span>'
+        + '</div>' : '')
+    + '</section>';
+
   // Toolbar: search only (⋯ overflow menu lives in the hero zone)
   html += '<div class="cel-full-toolbar">'
     +   '<div class="cel-search-wrap">'
@@ -1101,27 +1122,6 @@ function _celestialPanelBuildBodyHtml(props) {
     }
     html += '</div>';
   }
-
-  // Current & Next events card — the "Tonight" planets summary (current)
-  // sits above the moved next-event spotlight (next), so both are one
-  // coherent component below the sky bar instead of splitting across the
-  // hero and this bar.
-  html += '<section class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">'
-    + '<div class="cel-solar-context-current">'
-    +   '<span class="cel-solar-context-icon" aria-hidden="true">☀️</span>'
-    +   '<span class="cel-solar-context-summary"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b> · ' + S.t('panel.celestial.planetsVisible', '{n} planets currently well placed').replace('{n}', visiblePlanets.length) + '</span>'
-    +   '<button type="button" class="cel-solar-context-toggle" id="cel-solar-context-toggle" aria-expanded="false" aria-label="' + _escCele(S.t('panel.celestial.showDetails', 'Show details')) + '">' + S.t('panel.celestial.showDetails', 'Show details') + '</button>'
-    + '</div>'
-    + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
-        + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celIcon(nextEv.type, nextEv) + '</span>'
-        + '<span class="cel-hero-spot-body">'
-        +   '<span class="cel-hero-spot-label">' + S.t('panel.celestial.nextUp', 'Next Up') + '</span>'
-        +   '<span class="cel-hero-spot-name">' + _escCele(nextEv.name) + '</span>'
-        +   (nextEv.date ? '<span class="cel-hero-spot-meta">📅 ' + _escCele(_celSpotlightDateLabel(nextEv.date)) + '</span>' : '')
-        + '</span>'
-        + '<span class="cel-hero-spot-count" id="cel-hero-countdown" data-ts="' + (nextEv.date ? nextEv.date.getTime() : '') + '">' + _escCele(nextEvCount) + '</span>'
-        + '</div>' : '')
-    + '</section>';
 
   // Category Filter Chips
    html += '<div class="cel-filters">'

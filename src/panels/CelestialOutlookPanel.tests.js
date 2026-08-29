@@ -80,6 +80,11 @@ assert.match(panelSrc, /cel-hero-spotlight cel-solar-context-next[\s\S]+?cel-her
   'card hosts the next-event spotlight with its countdown');
 assert.match(panelSrc, /cel-solar-context-current[\s\S]+?cel-hero-spotlight cel-solar-context-next/,
   'current row renders above the next-event spotlight in one card');
+// User request (2026-08): the solar-context card moved ABOVE the search
+// toolbar (it used to render below it). Lock the new order so a future
+// reorder doesn't silently regress the layout.
+assert.match(panelSrc, /close cel-hero-zone[\s\S]+?class=\"cel-solar-context\"[\s\S]+?class=\"cel-full-toolbar\"/,
+  'solar-context renders above the full toolbar (right after the hero)');
 assert.match(cssSrc, /\.cel-solar-context\s*\{[\s\S]+?flex-direction: column/,
   'solar-context card stacks current+next vertically');
 assert.match(cssSrc, /\.cel-solar-context-toggle\s*\{[\s\S]+?min-height: 36px[\s\S]+?margin: 0 !important[\s\S]+?white-space: nowrap/,
