@@ -209,6 +209,12 @@
 }
 .mp-map {
   flex: 1; min-width: 0; background: #0b0c10; position: relative; overflow: hidden;
+  /* Contain Leaflet: the map's panes carry z-index up to ~1000, and without
+     a stacking context they escape and paint OVER the header popovers
+     (z-index 9999, but capped inside the header's own z-index:10 context).
+     z-index:0 keeps every Leaflet layer inside the map, so the tile /
+     overlay / transport / more popovers layer above it. */
+  z-index: 0;
 }
 
 /* ── Sidebar ────────────────────────────────────────────────────── */
@@ -240,15 +246,20 @@
   border-radius: var(--radius-sm, 8px);
 }
 .mp-sidebar.collapsed {
-  width: 40px; min-width: 40px; max-width: 40px;
-  padding: 10px 6px; gap: 0; overflow: hidden;
+  /* Collapse to the toggle strip only — no leftover empty column (the old
+     40px left a big transparent gap next to the 5px grip). 20px = the
+     hover width so the wider grip + glow fit without clipping. */
+  width: 20px; min-width: 20px; max-width: 20px;
+  padding: 0; gap: 0; overflow: hidden;
   background: transparent;
   border-left-color: transparent;
   backdrop-filter: none;
 }
 .mp-sidebar-toggle {
   position: absolute; top: 0; left: 0; bottom: 0; z-index: 2;
-  width: 5px; padding: 0; border: none;
+  /* Wider grip (user request): the full-height strip is the touch target,
+     and 16px reads as a handle while staying easy to hit. */
+  width: 16px; padding: 0; border: none;
   background: rgba(255,255,255,0.04);
   color: transparent; font-size: 0; cursor: pointer;
   transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease, box-shadow 0.2s ease;
@@ -265,12 +276,12 @@
   transition: background 0.2s ease, height 0.25s ease;
 }
 .mp-sidebar-toggle:hover {
-  width: 8px;
+  width: 20px;
   background: rgba(6,182,212,0.12);
   box-shadow: 0 0 12px rgba(6,182,212,0.15);
 }
 .mp-sidebar-toggle:hover::after { background: rgba(6,182,212,0.5); height: 36px; }
-.mp-sidebar-toggle:active { width: 6px; transition: width 0.08s ease; }
+.mp-sidebar-toggle:active { width: 18px; transition: width 0.08s ease; }
 .mp-sidebar-toggle:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
@@ -642,7 +653,11 @@
 .leaflet-tooltip.mp-pending-tooltip::before { border-top-color: rgba(255,255,255,0.15) !important; }
 
 /* ── Calculate Route wrapper (relative for transport popover) ── */
-.mp-calc-wrap { position: relative; display: flex; align-items: center; gap: 8px; }  /* Demo badge uses the shared .plugin-demo-badge class (GlobalCore's
+.mp-calc-wrap { position: relative; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Demo badge stays on ONE line (user request) — never wraps to "Demo /
+   data" when the sidebar is narrow; if the row can't fit both controls,
+   the badge drops as a whole unit to its own line (flex-wrap above). */
+.mp-calc-wrap .plugin-demo-badge { white-space: nowrap; flex: 0 0 auto; }  /* Demo badge uses the shared .plugin-demo-badge class (GlobalCore's
      plugin-demo-badge-styles block) since the 2026-08 unification — the
      old .mp-demo-badge chip was removed. */
 
