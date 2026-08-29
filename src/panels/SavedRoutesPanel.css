@@ -420,11 +420,30 @@
 /* ── Detail panel ──────────────────────────────────────────────────── */
 .sr-detail {
   border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-  padding: 16px 20px; display: flex; flex-direction: column; gap: 14px;
   background: rgba(15,23,42,0.6); /* pre-color-mix fallback */
   background: color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent); max-height: 380px; overflow-y: auto;
   flex-shrink: 0;
+  display: flex; flex-direction: column;
+  padding: 0;
 }
+.sr-detail-header {
+  position: sticky; top: 0; z-index: 1;
+  background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent);
+  border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+}
+.sr-detail-toggle {
+  width: 100%; display: flex; align-items: center; gap: 8px;
+  padding: 10px 20px; border: 0; background: transparent; cursor: pointer;
+  color: var(--text-primary, #f8fafc); font: inherit; font-weight: 700; font-size: 13px;
+  text-align: left;
+}
+.sr-detail-toggle:hover { background: rgba(255,255,255,0.04); }
+.sr-detail-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px; }
+.sr-detail-toggle-chevron { transition: transform 0.15s ease; font-size: 12px; line-height: 1; }
+.sr-detail.collapsed .sr-detail-toggle-chevron { transform: rotate(-90deg); }
+.sr-detail-toggle-label { flex: 1; }
+.sr-detail-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.sr-detail.collapsed .sr-detail-body { display: none; }
 .sr-detail-title {
   font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
   color: var(--text-primary, #f8fafc); display: flex; align-items: center; gap: 10px;

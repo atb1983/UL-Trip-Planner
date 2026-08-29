@@ -45,6 +45,10 @@ function stripEsm(src) {
 
 const PANEL_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
+// Route actions (context menu + action methods + PDF/map helpers) now live in a
+// real ESM module (js/route-actions.mjs). The panel only forwards to it, so the
+// menu-internal contract is asserted against the module source.
+const routeActionsSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-actions.mjs'), 'utf8');
 // Shared elevation helpers (js/elevation-profile.mjs). `.mjs` is ESM in
 // plain Node, so load it via a vm sandbox (window attach) instead of require().
 function loadElevationProfile() {
@@ -253,14 +257,19 @@ async function runTests() {
     // Reusable floating "⋯" route-actions menu (Edit / Export GPX / Export
     // PDF / Duplicate / Use in a Trip / Delete). A single body-appended menu
     // is opened by any .sr-overflow-trigger (course rows + detail).
-    t.assert(/_ensureActionsMenu/.test(mjsSrc) && /sr-actions-overflow-menu sr-floating/.test(mjsSrc),
+    t.assert(/_ensureActionsMenu/.test(routeActionsSrc) && /sr-actions-overflow-menu sr-floating/.test(routeActionsSrc),
       'reusable floating ⋯ actions menu present');
     t.assert(/_openRouteActionsMenu/.test(mjsSrc) && /sr-overflow-trigger/.test(mjsSrc),
       '⋯ triggers (course rows + detail) open the floating menu');
-    t.assert(/data-action="export-pdf"/.test(mjsSrc) && /data-action="use-trip"/.test(mjsSrc),
+    t.assert(/data-action="export-pdf"/.test(routeActionsSrc) && /data-action="use-trip"/.test(routeActionsSrc),
       'menu exposes Export PDF + Use in a Trip actions');
-    t.assert(/sr-overflow-danger/.test(mjsSrc),
+    t.assert(/sr-overflow-danger/.test(routeActionsSrc),
       'delete action is danger-tinted inside the overflow menu');
+    // Detail section collapse/expand — top bar toggles .sr-detail-body, state persisted.
+    t.assert(/id="sr-detail-toggle"/.test(mjsSrc) && /sr-detail-body/.test(mjsSrc) && /sr-detail-header/.test(mjsSrc),
+      'detail section has a collapsible top bar + body');
+    t.assert(/DETAIL_KEY = 'td_sr_detail_collapsed'/.test(mjsSrc) && /_saveDetailState/.test(mjsSrc) && /_loadDetailState/.test(mjsSrc),
+      'detail collapse state persisted to localStorage');
     t.assert(/id="sr-edit-btn"/.test(mjsSrc) && /id="sr-plan-btn"/.test(mjsSrc),
       'Edit + Plan Trip remain visible top-level actions');
     t.assert(/ul-cta ul-cta--ghost/.test(mjsSrc),
@@ -289,7 +298,7 @@ async function runTests() {
       'module-scope outside-click + Escape dismissal handlers present');
     t.assert(/classList\.toggle\('open', open\)/.test(mjsSrc),
       'popover/menu visibility toggled via .open class');
-    t.assert(/style\.position = 'fixed'/.test(mjsSrc),
+    t.assert(/style\.position = 'fixed'/.test(routeActionsSrc),
       'overflow menu pinned with position:fixed (never clipped by .sr-detail scroll)');
 
     const cssSrc2 = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
