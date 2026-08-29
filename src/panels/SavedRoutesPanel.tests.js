@@ -519,6 +519,38 @@ async function runTests() {
     });
   });
 
+  await tester.group('Sidebar collapse stays CSS-only (no blank map) + detail toggle matches the grip (user request)', (t) => {
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    // 1. Collapsing the sidebar must NOT trigger a full rerender (which would
+    //    rescue + re-boot the Leaflet map mid-transition and blank it). The
+    //    toggle toggles a class on #sr-sidebar and invalidatesSize afterward.
+    t.assert(/classList\.toggle\('collapsed', _sidebarCollapsed\)/.test(mjsSrc),
+      'sidebar collapse toggles the .collapsed class on the element (CSS-only)');
+    t.assert(/setAttribute\('aria-expanded'/.test(mjsSrc)
+      && !/\bsr-sidebar-toggle\b[\s\S]{0,400}?_rerender\(\)/.test(mjsSrc),
+      'collapsed state synced to aria-expanded without a full rerender');
+    t.assert(/invalidateSize\(\)/.test(mjsSrc) && /mapInstance/.test(mjsSrc),
+      'map invalidateSize() runs after the width transition settles');
+    // The .collapsed visual is CSS: 42px rail + hidden content + grip fills it.
+    t.assert(/\.sr-sidebar\.collapsed \{[\s\S]*?width: 42px/.test(cssSrc)
+      && /\.sr-sidebar\.collapsed \.sr-sidebar-content \{ display: none; \}/.test(cssSrc),
+      'collapsed sidebar is a 42px rail with hidden content + full grip');
+    // 2. The detail toggle is styled as a horizontal grip bar matching the
+    //    canonical .sr-sidebar-toggle (transparent, hover accent, focus ring,
+    //    accent chevron) rather than the old full-width chunk.
+    t.assert(/\.sr-detail-toggle \{[\s\S]*?(hover|focus)?/ .test(cssSrc)
+      && /\.sr-detail-toggle:hover \{[\s\S]*?color: var\(--accent/.test(cssSrc),
+      'detail toggle hover reveals the accent (grip-style)');
+    t.assert(/\.sr-detail-toggle:focus-visible \{[\s\S]*?outline: 2px solid var\(--accent/.test(cssSrc),
+      'detail toggle has a visible focus-ring (grip-style, keyboard operable)');
+    t.assert(/\.sr-detail\.collapsed \.sr-detail-toggle-chevron \{[\s\S]*?rotate\(-90deg\)/.test(cssSrc),
+      'detail chevron rotates on collapse');
+    // The horizontal grip still keeps its label + chevron so it stays clear
+    // what the bar does (a bare icon-only bar would be ambiguous).
+    t.assert(/sr-detail-toggle-label/.test(mjsSrc) && /sr-detail-toggle-chevron/.test(mjsSrc),
+      'horizontal grip retains label + chevron for clarity');
+  });
+
   return tester.report();
 }
 
