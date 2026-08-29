@@ -453,6 +453,29 @@
   background: rgba(255,255,255,0.04); padding: 2px 8px; border-radius: 4px;
   border: 1px solid rgba(255,255,255,0.06);
 }
+.sr-title-rename {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; min-height: 28px; padding: 0 6px;
+  font-size: 12px; line-height: 1;
+  color: var(--text-tertiary, #94a3b8);
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  cursor: pointer; transition: all 0.15s ease;
+  margin-left: -4px;
+}
+.sr-title-rename:hover, .sr-title-rename:focus-visible {
+  color: var(--accent, #22d3ee);
+  background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12);
+  outline: none;
+}
+.sr-title-input {
+  flex: 1 1 auto; min-width: 0;
+  font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--accent, #22d3ee); border-radius: 6px;
+  padding: 4px 8px; outline: none;
+  box-shadow: 0 0 0 3px rgba(34,211,238,0.15);
+}
 
 /* Stats grid */
 .sr-stats {
