@@ -97,6 +97,7 @@ var NOTES_CSS = ''
   + '.nt-priority-seg.active[data-priority="low"]{background:rgba(16,185,129,0.14);color:var(--success,#10b981);}'
   + '.nt-priority-seg:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px;z-index:1;}'
   // Notes list — condensed two-line rows: text over a mono meta line (date + priority).
+  // Height-capped + scrollable so the widget never grows with the note count.
   + '.nt-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:230px;overflow-y:auto;padding-right:2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.08) transparent;}'
   + '.nt-list::-webkit-scrollbar{width:4px;}'
   + '.nt-list::-webkit-scrollbar-track{background:transparent;}'
@@ -107,7 +108,12 @@ var NOTES_CSS = ''
   + '.nt-check{width:16px;height:16px;flex-shrink:0;accent-color:var(--accent,#06b6d4);cursor:pointer;border-radius:4px;margin:0;}'
   + '.nt-emoji{font-size:14px;line-height:1;flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.4));}'
   + '.nt-content{flex:1;min-width:0;overflow:hidden;}'
-  + '.nt-text{display:block;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--text-primary,#f8fafc);word-break:break-word;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:all 0.2s ease;}'
+  // Note text wraps to MULTIPLE lines (user request 2026-08): the old
+  // white-space:nowrap + ellipsis single-line clamp let long notes inflate
+  // the widget's min-content width (grid min-width:auto → the whole card
+  // grew wider). Wrapping matches the NotesFullWidget row pattern; the
+  // height cap + scroll live on .nt-list above.
+  + '.nt-text{display:block;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--text-primary,#f8fafc);word-break:break-word;overflow-wrap:anywhere;transition:all 0.2s ease;}'
   + '.nt-row.done .nt-text{text-decoration:line-through;color:var(--text-tertiary,#64748b);}'
   + '.nt-meta{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:10px;font-weight:600;color:var(--text-tertiary,#64748b);font-family:var(--font-mono,monospace);letter-spacing:0.01em;white-space:nowrap;flex-shrink:0;}'
   + '.nt-row.done .nt-meta{opacity:0.5;}'
