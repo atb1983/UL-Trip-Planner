@@ -96,6 +96,8 @@ async function runTests() {
     t.assert(/window\.mountJournalFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountJournalFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('JournalFull'/.test(mjsSrc), 'WidgetRegistry.register called');
+    t.assert(mjsSrc.indexOf("else if (typeof window.globalShowConfirmDialogV2 === 'function')") !== -1 &&
+      mjsSrc.indexOf('title: \'Complete Trip\'') !== -1, 'the Complete Trip confirm falls back to globalShowConfirmDialogV2 (no silent skip)');
   });
 
   await tester.group('journal plugin disabled → companion renders nothing', (t) => {
