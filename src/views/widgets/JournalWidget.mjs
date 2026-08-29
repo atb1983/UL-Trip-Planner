@@ -1515,6 +1515,16 @@ function mountJournalWidget(slotEl, props) {
           confirmLabel: 'Complete',
           onConfirm: _doFinish
         });
+      } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
+        // Modern fallback: the canonical dialog (ModalsController) is always
+        // available — don't skip the confirmation when the legacy modal isn't.
+        window.globalShowConfirmDialogV2({
+          title: 'Complete Trip',
+          message: 'Mark this trip as complete and view full summary debrief?',
+          confirmLabel: 'Complete',
+          cancelLabel: 'Cancel',
+          onConfirm: _doFinish
+        });
       } else {
         _doFinish();
       }
