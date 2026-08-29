@@ -3996,10 +3996,14 @@ async function runTests() {
     i.mountPanel('map', { newRoute: true }, { push: true });
     t.assert(backBtn().hidden === false, 'back visible after Routes → Builder drill-in');
     t.assert(backBtn().getAttribute('aria-label') === 'Back to Routes', 'back label is Back to Routes');
+    t.assert(backBtn().textContent === '← Routes',
+      'back button names its destination visibly (← Routes, not a bare arrow)');
 
-    // Map → SavedRoutes drill-in (after save) — back visible
+    // Map → SavedRoutes drill-in (after save) — back visible, names Builder
     i.mountPanel('saved-routes', { routeId: 'sr-1' }, { push: true });
     t.assert(backBtn().hidden === false, 'back visible after Builder → Routes drill-in');
+    t.assert(backBtn().textContent === '← Builder',
+      'back button names its destination visibly (← Builder on Routes)');
 
     // goBack pops to the map, stack empties
     t.assert(i.canGoBack() === true, 'canGoBack true on map/saved stack');

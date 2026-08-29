@@ -734,6 +734,17 @@ export class InspectorSlot {
     return 'Back to ' + name;
   }
 
+  /** Visible back-button text — "← Routes" / "← Builder" (i18n'd). The full
+   *  "Back to …" phrasing stays on title/aria-label via getBackLabel. */
+  _backDestination() {
+    const top = this._navStack[this._navStack.length - 1];
+    if (!top) return '';
+    if (top.panelId === 'saved-routes') return _sheetT('shell.sheet.backToRoutes', '← Routes');
+    if (top.panelId === 'map') return _sheetT('shell.sheet.backToBuilder', '← Builder');
+    const name = top.panelId.replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
+    return '← ' + name;
+  }
+
   /**
    * True when the active stack is the Routes ⇄ Builder drill-in flow
    * (SavedRoutes → Map via Edit/New Route, or Map → SavedRoutes after
@@ -757,6 +768,10 @@ export class InspectorSlot {
       btn.hidden = false;
       const label = this.getBackLabel();
       if (label) { btn.title = label; btn.setAttribute('aria-label', label); }
+      // Visible destination text (user request): the back button names where
+      // it goes back to (e.g. "← Routes" on the Map), not a bare arrow.
+      const dest = this._backDestination();
+      if (dest) btn.textContent = dest;
     } else {
       btn.hidden = true;
     }
