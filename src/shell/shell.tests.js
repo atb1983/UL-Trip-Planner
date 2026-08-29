@@ -1292,6 +1292,28 @@ async function runTests() {
         'weather plugin off: mock scenario selector hidden for dev accounts too');
     }
 
+    // DEV offline simulator (user request): the mock selector ships a
+    // "📵 Offline" option that simulates no internet — it must exist in the
+    // markup, branch out of the weather-scenario path in the change handler,
+    // install a fetch interceptor + ConnectionMonitor.setForcedStatus('offline'),
+    // and never persist 'offline' as a weather scenario (session-scoped).
+    {
+      t.assert(/value="offline">/.test(chromeSrc),
+        'mock selector includes the "📵 Offline" option');
+      t.assert(/val === 'offline'/.test(chromeSrc) && /_setOfflineSim\(true\)/.test(chromeSrc),
+        'change handler routes "offline" to the simulator (not the weather scenarios)');
+      t.assert(/window\.fetch = function \(\) \{\s*return Promise\.reject/.test(chromeSrc),
+        'simulator wraps fetch to reject (network calls fail)');
+      t.assert(/setForcedStatus\('offline'\)/.test(chromeSrc),
+        'simulator forces ConnectionMonitor to report offline (banner + footer dot react)');
+      t.assert(/setForcedStatus\(null\)/.test(chromeSrc),
+        'simulator clears the forced status when leaving offline');
+      t.assert(/if \(val === 'offline'\) \{[\s\S]*?return;/.test(chromeSrc) &&
+        chromeSrc.indexOf("localStorage.setItem('td_weather_mock_scenario', val)") >
+          chromeSrc.indexOf("if (val === 'offline')"),
+        'offline branch returns before the weather-scenario persist (never stored as weather)');
+    }
+
     // Runtime guard: a missing-key scenario rendered for a non-dashboard
     // view (Trip Designer uses `designing`) must not create or insert the
     // duplicate API-key banner.
