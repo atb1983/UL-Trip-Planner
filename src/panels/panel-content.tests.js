@@ -1315,6 +1315,12 @@ async function runTests() {
       'Stats highlights strip has layout + label styles');
     t.assert(/statsHeroGlow/.test(statsCss) && /prefers-reduced-motion: reduce/.test(statsCss),
       'Stats hero glow exists and is killed under reduced motion');
+    // User request: the Achievements 'Unlocked Only' pill must fit its
+    // content, not stretch full-width. It neutralizes the legacy _forms.css
+    // `button { width:100% }` leak with an explicit width:auto (same contract
+    // as the History chip buttons).
+    t.assert(/#achievements-filter-unlocked-btn \{[\s\S]*?width:\s*auto;/.test(statsCss),
+      'the Unlocked Only filter pill nullifies the legacy button width leak (fit to content)');
 
     // Stats panel getContent still builds (empty-data path keeps working).
     const winStats = loadPanel('StatsPanel.mjs');
