@@ -183,6 +183,9 @@ function _toAbsoluteAssetUrlMirror(path, origin) {
     'save flow reuses the captured ID for edits');
   tester.assert(source.includes('id="detail-delete-btn"') && source.includes('globalShowDeleteConfirmModal'),
     'crew details expose a confirmation-gated delete action');
+  tester.assert(source.includes("else if (typeof window.globalShowConfirmDialogV2 === 'function')") &&
+    source.includes("window.globalShowConfirmDialogV2({"),
+    'crew delete falls back to the canonical globalShowConfirmDialogV2 when the legacy delete modal is unavailable');
   tester.assert(source.includes('id="edit-cancel-btn"') && source.includes('Cancel — discard form changes'),
     'member editor exposes a cancel action that does not save');
   tester.assert(source.includes("cancelBtn.addEventListener('click', function () {") &&

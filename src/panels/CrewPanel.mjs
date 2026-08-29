@@ -934,22 +934,38 @@
       if (delBtn) {
         delBtn.addEventListener('click', function () {
           var memberName = member.name || _t('panel.crew.thisMember', 'this member');
+          var crewConfirmMsg = _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', memberName) + ' ' + _t('panel.crew.confirmRemoveMsgDetail', 'Their stats and gear assignments will be lost.');
+          var crewConfirmTitle = _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + memberName + '?';
+          var crewConfirmLabel = '🗑 ' + _t('panel.crew.confirmRemove', 'Remove');
+          var crewCancelLabel = _t('panel.crew.confirmCancel', 'Keep');
+          function _crewDeleteConfirm() {
+            var idx = _allMembers.indexOf(member);
+            if (idx >= 0) {
+              _deleteMember(idx);
+              // Close the detail panel after deleting
+              if (window.globalRightInspector && window.globalRightInspector.close) {
+                setTimeout(function () { try { window.globalRightInspector.close(); } catch (_) {} }, 100);
+              }
+            }
+          }
           if (typeof window.globalShowDeleteConfirmModal === 'function') {
             window.globalShowDeleteConfirmModal({
-              title: _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + memberName + '?',
-              message: _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', memberName) + ' ' + _t('panel.crew.confirmRemoveMsgDetail', 'Their stats and gear assignments will be lost.'),
-              confirmText: '🗑 ' + _t('panel.crew.confirmRemove', 'Remove'),
-              cancelText: _t('panel.crew.confirmCancel', 'Keep'),
-              onConfirm: function () {
-                var idx = _allMembers.indexOf(member);
-                if (idx >= 0) {
-                  _deleteMember(idx);
-                  // Close the detail panel after deleting
-                  if (window.globalRightInspector && window.globalRightInspector.close) {
-                    setTimeout(function () { try { window.globalRightInspector.close(); } catch (_) {} }, 100);
-                  }
-                }
-              }
+              title: crewConfirmTitle,
+              message: crewConfirmMsg,
+              confirmText: crewConfirmLabel,
+              cancelText: crewCancelLabel,
+              onConfirm: function () { _crewDeleteConfirm(); }
+            });
+          } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
+            // Modern fallback: the canonical Risk of Harm dialog (always
+            // loaded via ModalsController). Falls back to the same destructive
+            // confirmation when the legacy gears fragment isn't present.
+            window.globalShowConfirmDialogV2({
+              title: crewConfirmTitle,
+              message: crewConfirmMsg,
+              confirmLabel: crewConfirmLabel,
+              cancelLabel: crewCancelLabel,
+              onConfirm: function () { _crewDeleteConfirm(); }
             });
           } else if (window.globalShowToast) {
             // Fail closed: never delete without a confirmation dialog.
@@ -1747,12 +1763,26 @@
           if (isNaN(delIdx) || delIdx < 0 || delIdx >= _allMembers.length) break;
           var delMember = _allMembers[delIdx];
           var delName = delMember ? (delMember.name || _t('panel.crew.thisMember', 'this member')) : _t('panel.crew.thisMember', 'this member');
+          var delTitle = _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + delName + '?';
+          var delMsg = _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', delName);
+          var delLabel = '🗑 ' + _t('panel.crew.confirmRemove', 'Remove');
+          var delCancel = _t('panel.crew.confirmCancel', 'Keep');
           if (typeof window.globalShowDeleteConfirmModal === 'function') {
             window.globalShowDeleteConfirmModal({
-              title: _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + delName + '?',
-              message: _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', delName),
-              confirmText: '🗑 ' + _t('panel.crew.confirmRemove', 'Remove'),
-              cancelText: _t('panel.crew.confirmCancel', 'Keep'),
+              title: delTitle,
+              message: delMsg,
+              confirmText: delLabel,
+              cancelText: delCancel,
+              onConfirm: function () { _deleteMember(delIdx); }
+            });
+          } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
+            // Modern fallback: the canonical dialog (ModalsController) is
+            // always available; use it when the legacy gears fragment isn't.
+            window.globalShowConfirmDialogV2({
+              title: delTitle,
+              message: delMsg,
+              confirmLabel: delLabel,
+              cancelLabel: delCancel,
               onConfirm: function () { _deleteMember(delIdx); }
             });
           } else if (window.globalShowToast) {

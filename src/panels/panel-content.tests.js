@@ -516,10 +516,10 @@ async function runTests() {
     // item detail it was created from. Both panels pass onMapClosed to the
     // map mount; MapPanel hooks inspector.close() and invokes it to rebuild
     // the base panel + re-open the detail subpanel.
-    t.assert(/onMapClosed: function \(\) \{[\s\S]+?mountPanel\('favourites', null\);[\s\S]+?_openDetailSubpanel\(placeObj\)/.test(favSrc),
-      'Favourites create-route passes onMapClosed that re-opens the item detail');
-    t.assert(/onMapClosed: function \(\) \{[\s\S]+?mountPanel\('discovery', null\);[\s\S]+?_openDetailSubpanel\(place\)/.test(discSrc),
-      'Discovery create-route passes onMapClosed that re-opens the item detail');
+    t.assert(/onMapClosed: function \(\) \{[\s\S]+?mountPanel\('favourites', null, \{ fullscreen: true \}\);[\s\S]+?_openDetailSubpanel\(placeObj\)/.test(favSrc),
+      'Favourites create-route passes onMapClosed that re-opens the full item detail');
+    t.assert(/onMapClosed: function \(\) \{[\s\S]+?mountPanel\('discovery', null, \{ fullscreen: true \}\);[\s\S]+?_openDetailSubpanel\(place\)/.test(discSrc),
+      'Discovery create-route passes onMapClosed that re-opens the full item detail');
     // Listener-discipline: repeated Discovery detail opens must not
     // accumulate anonymous document click-outside listeners (the previous
     // bare `document.addEventListener('click', function _onDocClick...)`

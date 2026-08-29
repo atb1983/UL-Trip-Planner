@@ -1077,7 +1077,9 @@
                 if (!insp || typeof insp.open !== 'function' || typeof insp.mountPanel !== 'function') return;
                 try {
                   insp.open();
-                  insp.mountPanel('discovery', null);
+                  // Rebuild fullscreen (the panel close() drops the .fullscreen
+                  // class), then restore the item detail it drilled in from.
+                  insp.mountPanel('discovery', null, { fullscreen: true });
                   _openDetailSubpanel(place);
                 } catch (_) { /* best-effort */ }
               }
