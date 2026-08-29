@@ -907,8 +907,11 @@
   box-shadow: 0 0 20px rgba(167, 139, 250, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 .cel-full-root .cel-hero-ico .sheet-title-icon-img {
-  width: 52px;
-  height: 52px;
+  /* Sized to fit INSIDE the 44px icon box (was 52px, which overflowed and
+     covered the icon's rounded border). Keeping it smaller lets the
+     border read as a crisp rounded frame around the SVG. */
+  width: 32px;
+  height: 32px;
   object-fit: contain;
 }
 .cel-full-root .cel-hero-ico,
