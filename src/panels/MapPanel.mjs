@@ -1017,6 +1017,14 @@
   function mount(slotEl, props) {
     if (!slotEl) return;
     _slotEl = slotEl;
+    // Reset the map boot guard + pending init timer on every mount so a fresh
+    // drill-in (Saved Routes → Edit) re-boots the map into its NEW DOM. Without
+    // this, _mapInitialized stays true from the previous map session and
+    // _initInlineMap early-returns, leaving the freshly rendered
+    // #map-inline-container empty → blank map.
+    _mapInitialized = false;
+    clearTimeout(_initTimer);
+    _initTimer = null;
     if (!_mounted) {
       _panelState.view = 'condensed';
       _mounted = true;
