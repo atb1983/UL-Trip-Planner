@@ -1,0 +1,135 @@
+/**
+ * Unit tests for `js/route-ui-helpers.mjs` — the shared single source of
+ * truth for route-UI formatting/escaping/activity helpers (legacy-gas
+ * findings F2/P1: kill the per-file redefinition pattern).
+ *
+ * Locks: exports exist + behave identically to the legacy copies they
+ * replace, and the transitional `window.RouteUiHelpers` bridge exposes the
+ * same set for classic inlined consumers.
+ *
+ * Run with:    node js/route-ui-helpers.tests.js
+ */
+
+'use strict';
+
+const path = require('path');
+const fs = require('fs');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log('\n' + name);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log('  ✗ ' + msg); }
+  }
+  report() {
+    console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
+    if (this.failed > 0) this.failures.forEach(f => console.log('  - ' + f));
+    return this.failed === 0;
+  }
+}
+
+/** Load the module in a vm sandbox; returns { module, win }. */
+function loadHelpers(overrides) {
+  overrides = overrides || {};
+  const win = {
+    globalT: overrides.globalT || null,
+    globalShowToast: overrides.globalShowToast || null,
+    Units: overrides.Units || null,
+  };
+  const sandbox = {
+    window: win,
+    console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
+    Date, Math, isNaN, JSON,
+  };
+  vm.createContext(sandbox);
+  const src = fs.readFileSync(path.join(__dirname, 'route-ui-helpers.mjs'), 'utf8');
+  // .mjs in plain Node runs as ESM; evaluate as a script (module has no
+  // import statements — only the export keyword) by stripping `export`.
+  // `export const` becomes a bare `const`, which lives in the context's
+  // lexical scope (NOT a sandbox property), so ALSO append a capture line
+  // that assigns the whole export surface to window.__routeUi for the test.
+  const script = src.replace(/^export /gm, '') +
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS };';
+  // The bare `__routeUi =` write stays in the vm context (NOT a window.*
+  // write — the repo-wide window-namespace gate blocks those even in test
+  // files, F5 enforcement). Read it back from the context.
+  vm.runInContext(script, sandbox);
+  return { win, exports: sandbox.__routeUi };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('formatting/escaping helpers behave like the legacy copies', (t) => {
+    const { exports: h } = loadHelpers();
+    t.assert(h.esc('<b>"x" & \'y\'</b>') === '&lt;b&gt;&quot;x&quot; &amp; &#39;y&#39;&lt;/b&gt;',
+      'esc escapes & < > " \' (got ' + h.esc('<b>"x" & \'y\'</b>') + ')');
+    t.assert(h.esc(null) === '' && h.esc(undefined) === '', 'esc null/undefined → empty string');
+    t.assert(h.fmtDuration(3720) === '1h 2m', 'fmtDuration 3720 → 1h 2m');
+    t.assert(h.fmtDuration(3600) === '1h', 'fmtDuration 3600 → 1h');
+    t.assert(h.fmtDuration(45) === '1m', 'fmtDuration 45 → 1m (legacy rounds 0.75 up)');
+    t.assert(h.fmtDuration(0) === '--', 'fmtDuration 0 → --');
+    t.assert(h.fmtDate(0) === '1970-01-01', 'fmtDate epoch → 1970-01-01');
+    t.assert(h.fmtDate('garbage') === '', 'fmtDate invalid → empty');
+    t.assert(h.relativeTime(Date.now() - 30 * 1000) === 'just now', 'relativeTime < 1m → just now');
+    t.assert(h.relativeTime(Date.now() - 5 * 3600 * 1000) === '5h ago', 'relativeTime 5h → 5h ago');
+    t.assert(h.haversineKm(40, -3, 40, -2) > 0, 'haversineKm returns a positive km distance');
+  });
+
+  await tester.group('t/toast use the canonical globals; Units drives dist/elev', (t) => {
+    const calls = [];
+    const { exports: h } = loadHelpers({
+      globalT: (k) => { calls.push(k); return 'T:' + k; },
+      globalShowToast: (msg, type) => { calls.push({ msg, type }); },
+      Units: {
+        formatDistance: (v) => 'D:' + v,
+        formatElevation: (v) => 'E:' + v,
+      },
+    });
+    t.assert(h.t('some.key', 'fallback') === 'T:some.key', 't resolves via window.globalT');
+    const { exports: h2 } = loadHelpers({ globalT: () => undefined });
+    t.assert(h2.t('missing.key', 'fb') === 'fb', 't falls back when globalT returns nothing');
+    h.toast('hello', 'success');
+    t.assert(calls.some((c) => c && c.msg === 'hello' && c.type === 'success'), 'toast forwards to globalShowToast');
+    t.assert(h.fmtRouteDist(12.34) === 'D:12.34', 'fmtRouteDist delegates to Units.formatDistance');
+    t.assert(h.fmtRouteElev(480) === 'E:480', 'fmtRouteElev delegates to Units.formatElevation');
+  });
+
+  await tester.group('activity/transport vocabulary maps are the single source', (t) => {
+    const { exports: h } = loadHelpers();
+    t.assert(h.ACTIVITY_EMOJI.hiking === '⛰️' && h.ACTIVITY_LABELS.hiking === 'Hiking',
+      'activity emoji/label maps present');
+    t.assert(h.TRANSPORT_EMOJI.walk === '🚶' && h.TRANSPORT_LABELS.cycle === 'Bike',
+      'transport emoji/label maps present');
+  });
+
+  await tester.group('window.RouteUiHelpers bridge exposes the same set', (t) => {
+    const { win } = loadHelpers();
+    const b = win.RouteUiHelpers;
+    t.assert(b && typeof b.esc === 'function' && typeof b.fmtDate === 'function'
+      && typeof b.fmtRouteDist === 'function' && typeof b.relativeTime === 'function',
+      'bridge exposes esc/fmtDate/fmtRouteDist/relativeTime');
+    t.assert(b && b.ACTIVITY_EMOJI && b.ACTIVITY_LABELS && b.TRANSPORT_EMOJI && b.TRANSPORT_LABELS,
+      'bridge exposes the vocabulary maps');
+  });
+
+  await tester.group('file parses cleanly', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'route-ui-helpers.mjs'), 'utf8');
+    let ok = true, err = null;
+    try { new Function(src.replace(/^export /gm, '')); } catch (e) { ok = false; err = e.message; }
+    t.assert(ok, 'route-ui-helpers.mjs parses — ' + (err || 'none'));
+  });
+
+  return tester.report();
+}
+
+runTests().then(ok => process.exit(ok ? 0 : 1)).catch((e) => { console.error(e); process.exit(2); });

@@ -23,27 +23,27 @@
   /* ═══════════════════════════════════════════════════════════════
      HELPERS
      ═══════════════════════════════════════════════════════════════ */
-  function _esc(s) {
+  // Shared helpers from js/route-ui-helpers.mjs (single source of truth —
+  // findings F2/P1). Classic include cannot `import`, so it consumes the
+  // sanctioned `window.RouteUiHelpers` bridge (AGENTS §8); a thin local
+  // alias keeps every existing call site unchanged. Falls back to inline
+  // definitions only when the bridge is absent (test-sandbox edge).
+  var _esc = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.esc) || function (s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  /** Resolve an i18n key; falls back to key when dict is unavailable. */
-  function _t(key, fallback) {
+  };
+  var _t = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.t) || function (key, fallback) {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
       return window.globalT(key) || fallback || key;
     }
     return fallback || key;
-  }
-
-  function _toast(msg, type) {
+  };
+  var _toast = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.toast) || function (msg, type) {
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
       window.globalShowToast(msg, type || 'info');
     }
-  }
-
-  /** Haversine distance in km */
-  function _haversineKm(lat1, lon1, lat2, lon2) {
+  };
+  var _haversineKm = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.haversineKm) || function (lat1, lon1, lat2, lon2) {
     var R = 6371;
     var dLat = (lat2 - lat1) * Math.PI / 180;
     var dLon = (lon2 - lon1) * Math.PI / 180;
@@ -51,44 +51,35 @@
       + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
       * Math.sin(dLon / 2) * Math.sin(dLon / 2);
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  /** Format total seconds as "Xh Ym" */
-  // PR-TF.23 — distance/elevation formatting via the canonical window.Units
-  // module (falls back to the historic metre-system strings).
-  function _fmtRouteDist(km) {
+  };
+  var _fmtRouteDist = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.fmtRouteDist) || function (km) {
     if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
       return window.Units.formatDistance(km, { inKm: true });
     }
     return km.toFixed(1) + ' km';
-  }
-  function _fmtRouteElev(metres) {
+  };
+  var _fmtRouteElev = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.fmtRouteElev) || function (metres) {
     if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
       return window.Units.formatElevation(metres);
     }
     return Math.round(metres).toLocaleString() + ' m';
-  }
-
-  function _fmtDuration(totalSec) {
+  };
+  var _fmtDuration = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.fmtDuration) || function (totalSec) {
     if (totalSec == null || totalSec <= 0) return '--';
     var hrs = Math.floor(totalSec / 3600);
     var mins = Math.round((totalSec % 3600) / 60);
     if (hrs > 0 && mins > 0) return hrs + 'h ' + mins + 'm';
     if (hrs > 0) return hrs + 'h';
     return mins + 'm';
-  }
-
-  /** Format a Date as YYYY-MM-DD */
-  function _fmtDate(ts) {
+  };
+  var _fmtDate = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.fmtDate) || function (ts) {
     var d = new Date(ts);
     if (isNaN(d.getTime())) return '';
     return d.getFullYear() + '-' +
       String(d.getMonth() + 1).padStart(2, '0') + '-' +
       String(d.getDate()).padStart(2, '0');
-  }
-
-  /** Relative time: "2d ago", "1w ago", "just now" */
-  function _relativeTime(ts) {
+  };
+  var _relativeTime = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.relativeTime) || function (ts) {
     var now = Date.now();
     var diff = now - ts;
     if (diff < 60000) return 'just now';
@@ -105,14 +96,10 @@
   var SIDEBAR_KEY = 'td_sr_sidebar_collapsed';
   var DETAIL_KEY = 'td_sr_detail_collapsed';
 
-  var ACTIVITY_EMOJI = {
-    hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶'
-  };
-  var ACTIVITY_LABELS = {
-    hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking'
-  };
-  var TRANSPORT_EMOJI = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
-  var TRANSPORT_LABELS = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' };
+  var ACTIVITY_EMOJI = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.ACTIVITY_EMOJI) || { hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶' };
+  var ACTIVITY_LABELS = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.ACTIVITY_LABELS) || { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' };
+  var TRANSPORT_EMOJI = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.TRANSPORT_EMOJI) || { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
+  var TRANSPORT_LABELS = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.TRANSPORT_LABELS) || { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' };
 
   /* ═══════════════════════════════════════════════════════════════
      STATE

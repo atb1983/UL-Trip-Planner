@@ -15,64 +15,11 @@
 // window.globalT (i18n), window.globalShowToast, window.mapLeaflet,
 // window.globalRightInspector, window.globalShellMode,
 // window.globalShowConfirmDialogV2.
+//
+// Shared formatting/escaping/activity helpers come from js/route-ui-helpers.mjs
+// (single source of truth — findings F2/P1); no per-file redefinitions.
 
-function _t(key, fallback) {
-  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-    return window.globalT(key) || fallback || key;
-  }
-  return fallback || key;
-}
-
-function _toast(msg, type) {
-  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-    window.globalShowToast(msg, type || 'info');
-  }
-}
-
-function _esc(s) {
-  if (s == null) return '';
-  return String(s).replace(/[&<>"']/g, function (c) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-  });
-}
-
-function _fmtDate(ts) {
-  var d = new Date(ts);
-  if (isNaN(d.getTime())) return '';
-  return d.getFullYear() + '-' +
-    String(d.getMonth() + 1).padStart(2, '0') + '-' +
-    String(d.getDate()).padStart(2, '0');
-}
-
-function _fmtDuration(totalSec) {
-  if (totalSec == null || totalSec <= 0) return '--';
-  var hrs = Math.floor(totalSec / 3600);
-  var mins = Math.round((totalSec % 3600) / 60);
-  if (hrs > 0 && mins > 0) return hrs + 'h ' + mins + 'm';
-  if (hrs > 0) return hrs + 'h';
-  return mins + 'm';
-}
-
-function _fmtRouteElev(metres) {
-  if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
-    return window.Units.formatElevation(metres);
-  }
-  return Math.round(metres).toLocaleString() + ' m';
-}
-
-function _fmtRouteDist(km) {
-  if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
-    return window.Units.formatDistance(km, { inKm: true });
-  }
-  return km.toFixed(1) + ' km';
-}
-
-var ACTIVITY_EMOJI = {
-  hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶'
-};
-var ACTIVITY_LABELS = {
-  hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking'
-};
+import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration as _fmtDuration, fmtRouteElev as _fmtRouteElev, fmtRouteDist as _fmtRouteDist, ACTIVITY_EMOJI, ACTIVITY_LABELS } from '/js/route-ui-helpers.mjs';
 
 export const ROUTE_STORAGE_KEY = 'td_saved_routes';
 
