@@ -713,6 +713,18 @@ async function runTests() {
     && /\.mp-sidebar\.collapsed\s*\{[^}]*padding:\s*0/.test(mapPanelCss),
     'collapsed sidebar hugs the toggle strip (no 40px empty column)');
 
+  // ── 13. Fresh drill-in boots the map (SavedRoutes → Edit blank-map fix) ─
+  // On every mount the map boot guard (_mapInitialized) + pending init timer
+  // are reset, so a re-mounted panel (e.g. Saved Routes → Edit) re-boots the
+  // map into its NEW #map-inline-container instead of early-returning with a
+  // stale true guard → blank map.
+  console.log('\n13. Mount resets the map-boot guard (no blank map on edit drill-in)');
+  var mpBootSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  t.assert(/function mount\(slotEl, props\) \{[\s\S]*?_mapInitialized = false;[\s\S]*?clearTimeout\(_initTimer\);/.test(mpBootSrc),
+    'mount() resets _mapInitialized + the init timer before rendering');
+  t.assert(/function _initInlineMap\(home\) \{[\s\S]*?if \(_mapInitialized\) return;/.test(mpBootSrc),
+    '_initInlineMap early-returns only when the guard is set (now reset on every mount)');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);

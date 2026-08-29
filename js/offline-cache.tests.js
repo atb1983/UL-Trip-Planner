@@ -106,8 +106,8 @@ t('window.OfflineCache bridge exposes strategyFor', () => {
 // The version lives here (imported by src/sw.js) so the SW and the page
 // can never drift.
 t('TILE_CACHE name is exported and versioned (shared with the SW)', () => {
-  assert.strictEqual(OC.CACHE_VERSION, '2026-08-7');
-  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-08-7');
+  assert.strictEqual(OC.CACHE_VERSION, '2026-08-8');
+  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-08-8');
   assert.strictEqual(OC.TILE_CACHE.indexOf('td-tiles-'), 0);
 });
 
