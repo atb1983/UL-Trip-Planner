@@ -598,9 +598,13 @@
       '<div class="cv2-hero-subtitle">' + _t('panel.crew.subtitle', 'Your trusted team for every adventure') + '</div>' +
       '<div class="cv2-hero-divider" role="separator"></div>' +
       '<div class="cv2-hero-stats">' +
+      // Same merged single pill row as the full hero — active / explorers /
+      // partners / total weight / leader (user request: single-row parity).
       '<span class="cv2-hero-pill"><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
       '<span class="cv2-hero-pill"><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
-      '<span class="cv2-hero-pill"><strong>' + totalWeight.toFixed(1) + '</strong> kg</span>' +
+      '<span class="cv2-hero-pill"><strong>' + _partners().length + '</strong> ' + _t('panel.crew.partners', 'Trail Partners').toLowerCase() + '</span>' +
+      '<span class="cv2-hero-pill cv2-hero-pill--meta cv2-hero-pill--weight">' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
+      '<span class="cv2-hero-pill cv2-hero-pill--meta">' + _t('panel.crew.leader', 'Leader') + ' ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
       '</div>' +
       '<button type="button" class="cv2-plan-btn" id="crew-condensed-plan-trip">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
       '</div>' +
@@ -1556,13 +1560,8 @@
       if (firstSpan) firstSpan.innerHTML = '<strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase();
     }
 
-    // Update condensed hero weight (last stat on the same row — different from
-    // full hero where the last stat is partner count, NOT weight).
-    var condWeightSpan = _slotEl.querySelector('.sheet-condensed .cv2-hero-stats span:last-child');
-    if (condWeightSpan) condWeightSpan.innerHTML = '<strong>' + totalWeight.toFixed(1) + '</strong> kg';
-
-    // Update full hero total-weight pill (merged into the stats row — the
-    // meta row was combined with .cv2-hero-stats per user request).
+    // Update total-weight pills (both condensed + full heroes share the same
+    // merged stats row — the .cv2-hero-pill--weight hook covers both).
     var weightPills = _slotEl.querySelectorAll('.cv2-hero-pill--weight');
     for (var wp = 0; wp < weightPills.length; wp++) {
       weightPills[wp].innerHTML = _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong>';
