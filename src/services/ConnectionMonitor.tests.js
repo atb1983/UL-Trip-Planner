@@ -299,6 +299,34 @@ function fire(sb, name) {
     });
   }
 
+  // 10. DEV offline simulator — setForcedStatus overrides the computed status
+  {
+    const sb = makeSandbox({ onLine: true, effectiveType: '4g' });
+    sb.window.ConnectionMonitor.start();
+    const emitted = [];
+    const off = sb.window.ConnectionMonitor.onChange((snap) => emitted.push(snap.status));
+    it('setForcedStatus("offline") reports offline despite a live connection', () => {
+      sb.window.ConnectionMonitor.setForcedStatus('offline');
+      const snap = sb.window.ConnectionMonitor.getSnapshot();
+      assert(snap.status === 'offline', 'forced offline overrides a healthy connection');
+      assert(emitted[emitted.length - 1] === 'offline', 'forced status emitted to subscribers');
+    });
+    it('setForcedStatus(null) restores the real computed status', () => {
+      sb.window.ConnectionMonitor.setForcedStatus(null);
+      assert(sb.window.ConnectionMonitor.getSnapshot().status === 'online',
+        'clearing the override restores the real status');
+    });
+    it('setForcedStatus ignores invalid values (keeps override)', () => {
+      sb.window.ConnectionMonitor.setForcedStatus('offline');
+      sb.window.ConnectionMonitor.setForcedStatus('banana'); // invalid
+      assert(sb.window.ConnectionMonitor.getSnapshot().status === 'offline',
+        'invalid forced status ignored — override preserved');
+      sb.window.ConnectionMonitor.setForcedStatus(null); // cleanup
+    });
+    off();
+    sb.window.ConnectionMonitor.stop();
+  }
+
   console.log('\n  result: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);
 })();

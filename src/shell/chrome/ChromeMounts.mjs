@@ -1216,6 +1216,8 @@ function globalMountTopbar(container) {
            <option value="heat">Heat</option>
            <option value="extreme">Extreme</option>
            <option value="night">Night</option>
+           <option disabled>──────────</option>
+           <option value="offline">📵 Offline</option>
          </select>
          <button type="button" class="topbar-loc-badge" id="topbar-location" title="${_topbarT('shell.topbar.setHomeBase', 'Set home base')}" aria-label="${_topbarT('shell.topbar.setHomeBase', 'Set home base')}" style="display:none">
            <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
@@ -1477,10 +1479,49 @@ function globalMountTopbar(container) {
   } catch (_) { /* best-effort */ }
 
   // ── Mock scenario selector — persisted dropdown for dev/test weather data ──
+  // DEV offline simulator (user request): the "📵 Offline" scenario in the
+  // mock selector simulates NO internet connection so the offline-mode UX
+  // (banner, footer dot, cachedRpc stale fallback) can be tested without
+  // toggling the device's network. It rejects every fetch (so /api RPCs fail
+  // and cachedRpc serves last-known data) and forces ConnectionMonitor to
+  // report `offline` so the shell chrome reacts exactly like a real drop.
+  // Page-lifetime only: a reload naturally resets it (like a real reconnect).
+  var _offlineSimActive = false;
+  var _offlineSimOrigFetch = null;
+  function _setOfflineSim(active) {
+    if (active === _offlineSimActive) return;
+    _offlineSimActive = active;
+    try {
+      if (active) {
+        if (typeof window !== 'undefined' && typeof window.fetch === 'function' && !_offlineSimOrigFetch) {
+          _offlineSimOrigFetch = window.fetch;
+          window.fetch = function () {
+            return Promise.reject(new TypeError('Failed to fetch (offline sim)'));
+          };
+        }
+        if (typeof window !== 'undefined' && window.ConnectionMonitor &&
+            typeof window.ConnectionMonitor.setForcedStatus === 'function') {
+          window.ConnectionMonitor.setForcedStatus('offline');
+        }
+      } else {
+        if (_offlineSimOrigFetch) {
+          window.fetch = _offlineSimOrigFetch;
+          _offlineSimOrigFetch = null;
+        }
+        if (typeof window !== 'undefined' && window.ConnectionMonitor &&
+            typeof window.ConnectionMonitor.setForcedStatus === 'function') {
+          window.ConnectionMonitor.setForcedStatus(null);
+        }
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
   // First option is Live (default), then a separator, then the canonical
   // MockWeatherProvider scenarios. When a mock scenario is selected we store
   // it in localStorage and force-refresh all mounted Forecast widgets so
-  // the new synthetic data appears immediately.
+  // the new synthetic data appears immediately. The "📵 Offline" option is
+  // NOT a weather scenario — it toggles the offline simulator instead and is
+  // never persisted to td_weather_mock_scenario (session-scoped by design).
   try {
     var mockSelect = container.querySelector('#topbar-mock-select');
     if (mockSelect && mockSelect.getAttribute('data-td-mock-wired') !== 'true') {
@@ -1490,6 +1531,11 @@ function globalMountTopbar(container) {
       } catch (_) {}
       mockSelect.addEventListener('change', function () {
         var val = mockSelect.value;
+        if (val === 'offline') {
+          _setOfflineSim(true);
+          return;
+        }
+        _setOfflineSim(false);
         try { localStorage.setItem('td_weather_mock_scenario', val); } catch (_) {}
         var slots = document.querySelectorAll('[data-widget="Forecast"], [data-widget="ForecastFull"]');
         for (var i = 0; i < slots.length; i++) {

@@ -55,6 +55,7 @@ const _subscribers = new Set();
 let _started = false;
 let _lastSnapshot = null;
 let _lastError = null; // { code, message, at } — reported by the offline-aware fetch wrapper
+let _forcedStatus = null; // DEV-only override (offline sim) — wins over computed status
 
 function _getNavigator() {
   try { return typeof navigator !== 'undefined' ? navigator : null; } catch (_) { return null; }
@@ -89,6 +90,11 @@ function _isSaveData() {
 }
 
 function _computeStatus() {
+  // DEV-only override (offline simulator): when set, report it verbatim so
+  // the footer dot + offline-mode banner react exactly like a real network
+  // drop. Only the dev tooling (topbar mock selector "Offline" scenario)
+  // ever sets this — production paths never touch it.
+  if (_forcedStatus) return _forcedStatus;
   if (!_isOnline()) return STATUS.OFFLINE;
   const et = _getEffectiveType();
   if (et === 'slow-2g' || et === '2g' || _isSaveData()) return STATUS.DEGRADED;
@@ -201,6 +207,17 @@ function onChange(fn) {
   return () => { _subscribers.delete(fn); };
 }
 
+// DEV-only: force the reported status regardless of the real network state
+// (offline simulator). Accepts a STATUS value or null to clear the override.
+// Emits on change like any refresh. Never called from production paths.
+function setForcedStatus(status) {
+  if (status !== null && status !== STATUS.ONLINE && status !== STATUS.DEGRADED && status !== STATUS.OFFLINE) {
+    return getSnapshot(); // invalid — ignore, keep the current override
+  }
+  _forcedStatus = status;
+  return _refresh();
+}
+
 const ConnectionMonitor = {
   STATUS,
   start,
@@ -209,6 +226,7 @@ const ConnectionMonitor = {
   getStatus,
   reportError,
   onChange,
+  setForcedStatus,
   // Testing hook — recompute + emit without waiting for a real event. Mirrors
   // WindowNetworkMonitorService._broadcast: safe to expose because it runs the
   // same path as the real listeners.
