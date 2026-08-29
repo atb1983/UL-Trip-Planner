@@ -4817,10 +4817,6 @@ async function runTests() {
       'table has no Region column and renames Saved to "Saved as favourite"');
     t.assert(sortLabels.indexOf('Spot') !== -1 && sortLabels.indexOf('Category') !== -1 && sortLabels.indexOf('Distance') !== -1,
       'Spot / Category / Distance headers remain sortable');
-    const tableGroupRowEl = slotEl.querySelector('.disc-table-group-row');
-    const tableGroupRow = tableGroupRowEl && tableGroupRowEl.querySelector('td');
-    t.assert(tableGroupRow && tableGroupRow.getAttribute('colspan') === '5',
-      'table group row spans the 5 remaining columns (Region removed)');
 
     // Bulk bar wording.
     const bulkSave = slotEl.querySelector('#disc-bulk-save');
@@ -4849,19 +4845,30 @@ async function runTests() {
         'the previously-saved selected place is no longer a favourite');
     }
 
-    // Group-by toggle re-renders: OFF → flat in both views, ON → headers.
-    seed.td_disc_group_by = 'false';
+    // User request: sort drives grouping. A–Z / Nearby render flat; the
+    // "Category" sort shows category group headers. There is no separate
+    // group-by toggle anymore (it was removed as redundant).
+    const gridCont = slotEl.querySelector('#disc-grid-container');
+    t.assert(gridCont && gridCont.querySelectorAll('.disc-card-item').length === 3,
+      'flat grid renders all cards');
+    t.assert(slotEl.querySelectorAll('.disc-group-header').length === 0 &&
+      slotEl.querySelectorAll('.disc-table-group-row').length === 0,
+      'default (A–Z) sort renders flat — no group headers');
+    seed.td_disc_sort_order = 'cat';
+    win.DiscoveryPanel.mount(slotEl, {});
+    t.assert(slotEl.querySelectorAll('.disc-group-header').length === 2 &&
+      slotEl.querySelectorAll('.disc-table-group-row').length === 2,
+      'sort by Category renders the category group headers (grid + table)');
+    const tgRowEl = slotEl.querySelector('.disc-table-group-row');
+    const tgRow = tgRowEl && tgRowEl.querySelector('td');
+    t.assert(tgRow && tgRow.getAttribute('colspan') === '5',
+      'table group row spans the 5 remaining columns (Region removed)');
+    seed.td_disc_sort_order = 'nearby';
     win.DiscoveryPanel.mount(slotEl, {});
     t.assert(slotEl.querySelectorAll('.disc-group-header').length === 0 &&
       slotEl.querySelectorAll('.disc-table-group-row').length === 0,
-      'group-by OFF renders the list flat (no group headers in grid or table)');
-    const gridCont = slotEl.querySelector('#disc-grid-container');
-    t.assert(gridCont && gridCont.querySelectorAll('.disc-card-item').length === 3,
-      'flat grid still renders all cards');
-    seed.td_disc_group_by = 'true';
-    win.DiscoveryPanel.mount(slotEl, {});
-    t.assert(slotEl.querySelectorAll('.disc-group-header').length === 2,
-      'group-by ON re-renders the category group headers');
+      'sort by Nearby renders flat — no group headers');
+    seed.td_disc_sort_order = 'az';
 
     // Table column sort: click a header → persists + toggles direction.
     const distTh = slotEl.querySelector('[data-sort="dist"]');

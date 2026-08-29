@@ -638,9 +638,6 @@
               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _discT('panel.discovery.sortBy', 'Sort by') + '</div>' +
                 '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="true">🔤 A–Z</button><button class="panel-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 ' + _discT('panel.discovery.category', 'Category') + '</button><button class="panel-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="false">📍 ' + _discT('panel.discovery.nearby', 'Nearby') + '</button></div>' +
               '</div>' +
-              '<div class="panel-overflow-section">' +
-                '<button class="panel-overflow-row panel-overflow-toggle" id="disc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> ' + _discT('panel.discovery.groupBy', 'Group by category') + '</button>' +
-              '</div>' +
               '<div class="panel-overflow-divider"></div>' +
               '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem">🔄 ' + _discT('panel.discovery.refresh', 'Refresh') + '</button>' +
               '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem">🗑️ ' + _discT('panel.discovery.bulkClear', 'Clear all') + '</button>' +
@@ -708,14 +705,9 @@
       places.sort(function (a, b) { return (a.category || 'Other').localeCompare(b.category || 'Other'); });
     }
 
-    // Group-by is a RENDER-level concern (not a class toggle): when off the
-    // list renders flat in both grid and table; when on, category headers
-    // are emitted. The ⋯ toggle re-mounts so this branch actually re-groups.
-    var groupBy = true;
-    try {
-      var gbRaw = window.localStorage.getItem('td_disc_group_by');
-      if (gbRaw !== null) groupBy = gbRaw !== 'false';
-    } catch (_) {}
+    // Grouping is driven by the chosen sort: "Category" shows category
+    // group headers; A–Z and Nearby render flat. There is no separate
+    // group-by toggle (user request: sort-by-category IS the grouping).
 
     // Table view sorts independently via clickable column headers
     // (td_disc_table_sort_col/dir); the grid keeps the overflow sort.
@@ -741,7 +733,7 @@
     // "Nearby" sort stays a flat distance-ordered list (not re-bucketed
     // under alphabetical category groups); group-by is honored at render
     // time in both views: off → flat, on → category headers.
-    if (!groupBy || sortOrder === 'nearby') {
+    if (sortOrder !== 'cat') {
       for (var fgi = 0; fgi < places.length; fgi++) {
         html += _buildGridCard(places[fgi], fgi);
       }
@@ -771,7 +763,7 @@
       '<div id="disc-table-container" class="disc-table-wrap disc-table-hidden">' +
         '<table class="disc-table">' + _buildTableHead(tableSortCol, tableSortDir) + '<tbody>';
     var tFlatIdx = 0;
-    if (!groupBy || sortOrder === 'nearby') {
+    if (sortOrder !== 'cat') {
       for (var tfi = 0; tfi < tablePlaces.length; tfi++) {
         html += _buildTableRowDirect(tablePlaces[tfi], tFlatIdx++);
       }
@@ -1591,11 +1583,8 @@
 
     // Read persisted state
     var sortOrder = 'az';
-    var groupBy = true;
     try {
       sortOrder = window.localStorage.getItem('td_disc_sort_order') || 'az';
-      var gbRaw = window.localStorage.getItem('td_disc_group_by');
-      if (gbRaw !== null) groupBy = gbRaw !== 'false';
     } catch (_) {}
 
     // Apply initial sort highlight
@@ -1605,10 +1594,6 @@
     if (sortAz) sortAz.setAttribute('aria-checked', sortOrder === 'az' ? 'true' : 'false');
     if (sortCat) sortCat.setAttribute('aria-checked', sortOrder === 'cat' ? 'true' : 'false');
     if (sortNearby) sortNearby.setAttribute('aria-checked', sortOrder === 'nearby' ? 'true' : 'false');
-
-    // Apply initial group-by state
-    var gbToggle = slotEl.querySelector('#disc-ov-groupby');
-    if (gbToggle) gbToggle.setAttribute('aria-checked', groupBy ? 'true' : 'false');
 
     // Toggle popover open/close
     function _closePopover() {
@@ -1668,21 +1653,6 @@
     }
     if (gridBtn) gridBtn.addEventListener('click', function () { _setView('grid'); });
     if (tableBtn) tableBtn.addEventListener('click', function () { _setView('table'); });
-
-    // ── Group by toggle ──
-    // Persist + re-mount: _buildFullView renders flat (no group headers)
-    // when group-by is off and grouped when on, in BOTH grid and table
-    // views — the toggle is render-level, not a class visibility hack.
-    if (gbToggle) {
-      gbToggle.addEventListener('click', function () {
-        var current = gbToggle.getAttribute('aria-checked') === 'true';
-        var next = !current;
-        gbToggle.setAttribute('aria-checked', next ? 'true' : 'false');
-        try { window.localStorage.setItem('td_disc_group_by', String(next)); } catch (_) {}
-        _closePopover();
-        mount(slotEl, props);
-      });
-    }
 
     // ── Refresh button ──
     var ovRefresh = slotEl.querySelector('#disc-ov-refresh');
