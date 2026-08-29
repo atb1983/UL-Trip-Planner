@@ -259,7 +259,10 @@
     // the Stats/Discovery/Favourites condensed pattern: tinted hero with a
     // right-aligned level pill and progress track, then a row of mini
     // metric tiles, statt of the older donut + separate NEXT card). ──
-    var html = '<div class="sheet-condensed stats-container">';
+    var html = '<div class="sheet-condensed stats-container">'
+      + '<div class="achievements-data-status" role="status" aria-live="polite">'
+      + _esc(_t('panel.stats.achievementsLocal', 'Progress available offline from this device'))
+      + '</div>';
 
     html += '<div class="stats-condensed-hero panel-hero-tinted panel-hero-tint--yellow">'
       + '<div class="stats-condensed-top">'

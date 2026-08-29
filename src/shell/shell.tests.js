@@ -1740,6 +1740,8 @@ async function runTests() {
       'Footer CSS overrides the normal inline-flex rule for disabled Network');
     t.assert(/data-net-speed/.test(chromeSrc) && /data-net-db/.test(chromeSrc) && /data-net-error/.test(chromeSrc),
       'popover has connection-speed / database / last-error value slots');
+    t.assert(/data-net-failed-sync/.test(chromeSrc) && /attempts > 0/.test(chromeSrc),
+      'popover exposes failed queued-sync items for retry visibility');
     t.assert(/data-net-save/.test(chromeSrc) === false && /data-net-app-save/.test(chromeSrc) === false,
       'popover no longer shows the redundant browser/app data-saver rows');
     t.assert(/data-net-mode/.test(chromeSrc) && /NetworkMonitor\.setMode/.test(chromeSrc),

@@ -613,6 +613,16 @@ async function runTests() {
       'gear suggestion (real checklist data) still renders');
   });
 
+  await tester.group('suggestions explain why they are shown', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = { _store: { td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }), td_gear_checklist: JSON.stringify({ Tent: false }) }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    t.assert(slot._innerHTML.includes('tp-sug-why'), 'suggestion includes a why-this-suggestion explanation');
+  });
+
   await tester.group('dismissing suggestion suppresses it from rendering', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {

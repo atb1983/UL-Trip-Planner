@@ -43,6 +43,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'lunar.currentPhase': 'Current phase',
     'lunar.illuminated': 'Illuminated',
     'lunar.nextTransition': 'Next transition',
+    'lunar.offlineStatus': 'Phase data is calculated locally; times use this device timezone.',
     'lunar.next10Nights': 'Next 10 Nights',
     'lunar.darkSkyWindows': 'Dark-Sky Windows',
     'lunar.newMoon': 'New Moon',
@@ -1261,6 +1262,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.modeOffline': 'Offline mode',
     'shell.network.configure': 'Configure network',
     'shell.network.lastError': 'Last error',
+    'shell.network.sync': 'Pending sync',
     // Shell topbar — home-base badge label when the stored home has no real
     // place name (GPS-detected / raw coordinates): show 'My Location' instead
     // of the raw lat/lon pair (user request).
@@ -2554,6 +2556,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'setlocation.reverseLookup.addKey': 'Add key',
     // Set Location picker surface copy.
     'setlocation.statusActive': 'Location active',
+    'setlocation.sourceLocal': 'Source: saved on this device · precision: coordinate',
+    'setlocation.sourceManual': 'Manual coordinates remain available offline',
     'setlocation.clearLocAria': 'Clear location',
     'setlocation.editAria': 'Edit location',
     'setlocation.inputLabel': 'Location',
@@ -4574,6 +4578,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.modeOffline': 'Modo sin conexión',
     'shell.network.configure': 'Configurar red',
     'shell.network.lastError': 'Último error',
+    'shell.network.sync': 'Sincronización pendiente',
     // Shell topbar — home-base badge label when the stored home has no real
     // place name (GPS-detected / raw coordinates): 'Mi ubicación' instead of
     // the raw lat/lon pair.

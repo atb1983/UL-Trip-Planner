@@ -130,6 +130,11 @@ function buildSandbox(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
+  await tester.group('WeatherFullWidget.mjs: freshness status contract', (t) => {
+    t.assert(/cfw-data-status/.test(mjsSrc), 'normal WeatherFullWidget renders the shared status class');
+    t.assert(/lastUpdated \|\| wx\.updatedAt \|\| wx\.timestamp \|\| wx\.fetchedAt/.test(mjsSrc), 'normal WeatherFullWidget consumes provider freshness metadata');
+  });
+
   await tester.group('WeatherFullWidget.mjs: static source check', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.mountWeatherFull\s*=/.test(mjsSrc), 'mount attached');

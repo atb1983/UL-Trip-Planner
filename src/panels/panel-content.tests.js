@@ -2202,6 +2202,80 @@ async function runTests() {
       'a real place name renders unchanged with its coordinates');
   });
 
+  // ─── Weather freshness/status contract ───────────────────────────
+  await tester.group('TodayWeatherFullWidget: availability status uses provider freshness', (t) => {
+    const weatherSrc = fs.readFileSync(path.join(__dirname, '../views/widgets/TodayWeatherFullWidget.mjs'), 'utf8');
+    t.assert(/data-weather-status/.test(weatherSrc), 'weather widget renders an accessible status region');
+    t.assert(/lastUpdated \|\| weather\.updatedAt \|\| weather\.timestamp \|\| weather\.fetchedAt/.test(weatherSrc),
+      'weather status consumes an available provider timestamp');
+    t.assert(/Weather unavailable/.test(weatherSrc), 'weather status has an honest unavailable fallback');
+  });
+
+  // ─── Location source/precision contract ─────────────────────────
+  await tester.group('SetLocationPanel: source and offline manual-entry hint', (t) => {
+    const locationSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
+    t.assert(/statusHint/.test(locationSrc), 'Set Location passes source/precision status metadata');
+    t.assert(/Manual coordinates remain available offline/.test(locationSrc), 'Set Location documents offline manual entry');
+  });
+
+  // ─── Notifications category/offline status contract ─────────────
+  await tester.group('Notifications config: category/offline guidance is visible', (t) => {
+    const notificationsSrc = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
+    t.assert(/notif-category-status/.test(notificationsSrc), 'Notifications renders an accessible category status');
+    t.assert(/Safety and planning alerts/.test(notificationsSrc), 'Notifications explains offline scheduled alerts');
+  });
+
+  // ─── Activities preview contract ─────────────────────────────────
+  await tester.group('ActivitiesConfigPanel: custom activity preview explains impact', (t) => {
+    const activitiesSrc = fs.readFileSync(path.join(__dirname, 'ActivitiesConfigPanel.mjs'), 'utf8');
+    t.assert(/act-cfg-preview/.test(activitiesSrc), 'Activities renders a live preview region');
+    t.assert(/hydration, energy, and gear/.test(activitiesSrc), 'Activities preview explains calculation impact');
+  });
+
+  // ─── Favourites offline sync contract ─────────────────────────────
+  await tester.group('FavouritesPanel: local locations expose sync status', (t) => {
+    const favouritesSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    t.assert(/fav-data-status/.test(favouritesSrc), 'Favourites renders an accessible sync-status region');
+    t.assert(/pending sync/.test(favouritesSrc) && /available offline/.test(favouritesSrc), 'Favourites labels pending and offline-ready states');
+  });
+
+  // ─── Achievements offline status contract ─────────────────────────
+  await tester.group('AchievementsPanel: progress status is available offline', (t) => {
+    const achievementsSrc = fs.readFileSync(path.join(__dirname, 'AchievementsPanel.mjs'), 'utf8');
+    t.assert(/achievements-data-status/.test(achievementsSrc), 'Achievements renders an accessible data-status region');
+    t.assert(/available offline/.test(achievementsSrc), 'Achievements labels offline progress availability');
+  });
+
+  // ─── Lunar offline status contract ───────────────────────────────
+  await tester.group('LunarForecastPanel: offline phase assumptions are visible', (t) => {
+    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    t.assert(/lunar-data-status/.test(lunarSrc), 'Lunar Forecast renders an accessible status region');
+    t.assert(/device timezone/.test(lunarSrc), 'Lunar Forecast labels timezone assumptions');
+  });
+
+  // ─── Stats offline summary contract ──────────────────────────────
+  await tester.group('StatsPanel: local summary explains pending sync', (t) => {
+    const statsSrc = fs.readFileSync(path.join(__dirname, 'StatsPanel.mjs'), 'utf8');
+    t.assert(/stats-data-status/.test(statsSrc), 'Stats renders an accessible data-status region');
+    t.assert(/Local summary/.test(statsSrc) && /pending sync/.test(statsSrc), 'Stats labels local totals and pending synchronization');
+  });
+
+  // ─── Discovery offline status contract ───────────────────────────
+  await tester.group('DiscoveryPanel: cached suggestion status is visible', (t) => {
+    const discoverySrc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    t.assert(/disc-data-status/.test(discoverySrc), 'Discovery renders an accessible data-status region');
+    t.assert(/Cached suggestions available/.test(discoverySrc), 'Discovery labels cached suggestions');
+    t.assert(/Suggestions unavailable offline/.test(discoverySrc), 'Discovery labels offline unavailability');
+  });
+
+  // ─── Celestial freshness/status contract ─────────────────────────
+  await tester.group('CelestialOutlookPanel: cached freshness status is visible', (t) => {
+    const celestialSrc = fs.readFileSync(path.join(__dirname, 'CelestialOutlookPanel.mjs'), 'utf8');
+    t.assert(/td_astro_events_v3_ts/.test(celestialSrc), 'celestial panel reads its cached update timestamp');
+    t.assert(/cel-data-status/.test(celestialSrc), 'celestial panel renders an accessible freshness status');
+    t.assert(/Astronomy data unavailable/.test(celestialSrc), 'celestial panel has an honest unavailable fallback');
+  });
+
   // ─── MapPanel edit-override contract ───────────────────────────────
   // Designers picker ✎ / SavedRoutes drill-in opens the map as an EDIT
   // (props.routeId). Saving must OVERRIDE that route by id (single source
@@ -2219,8 +2293,8 @@ async function runTests() {
       'MapPanel captures the edited route id from mount props (edit drill-in)');
     t.assert(/id: _editRouteId \|\| undefined/.test(executableMapSrc),
       'MapPanel save passes the edit id so saveRoute overwrites by id');
-    t.assert(/_editRouteName = props\.routeName \? String\(props\.routeName\) : ''/.test(executableMapSrc)
-      && /_geocodedName \|\| _editRouteName/.test(executableMapSrc),
+    t.assert(/_editRouteName = props\.routeName != null \? String\(props\.routeName\) : \(_editRouteName \|\| ''\)/.test(executableMapSrc)
+      && /name: _editRouteId[\s\S]*?_editRouteName/.test(executableMapSrc),
       'MapPanel preserves the saved route name across an edit save');
     t.assert(/_editRouteId = null/.test(executableMapSrc)
       && /_editRouteName = ''/.test(executableMapSrc),

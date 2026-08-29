@@ -169,7 +169,12 @@ const pluginCardEnd = component.indexOf('\n  function renderPluginsPanel(', plug
 if (pluginCardStart < 0 || pluginCardEnd < 0) throw new Error('Could not isolate renderPluginCard()');
 const pluginCardRenderer = component.slice(pluginCardStart, pluginCardEnd);
 checkPresent(pluginCardRenderer, '<div class="pref-tile-actions">', 'plugin tile wraps status + Configure in a pinned bottom action row');
-checkPresent(pluginCardRenderer, 'pref-tile-actions', 'plugin tile actions row carries the grid-view pin class');
+checkPresent(pluginCardRenderer, 'pref-tile-actions', 'plugin tile actions row carries the grid-view pin class');  checkPresent(pluginCardRenderer, 'pref-offline-capability', 'plugin tile exposes offline capability');
+checkPresent(component, 'pref-detail-offline-status', 'plugin detail exposes offline capability');
+checkPresent(component, 'detailOfflineCapability', 'plugin detail computes offline capability locally');
+checkPresent(pluginCardRenderer, 'p.offlineCapability', 'plugin cards consume canonical offline capability metadata');
+checkPresent(pluginCardRenderer, 'Offline ready', 'offline-ready capability label');
+checkPresent(pluginCardRenderer, 'Cached read-only', 'cached read-only capability label');
 checkPresent(component, '.pref-tile--nav:hover .pref-chevron,', 'whole-tile chevron nav hover accent');
 checkPresent(component, '.pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; flex: 1 1 auto; }', 'tile top flexes to fill so the actions row pins to the bottom');
 const keyStatusStart = component.indexOf('keyBadgeHtml = `');

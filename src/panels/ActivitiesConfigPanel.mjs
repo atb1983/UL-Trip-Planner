@@ -86,6 +86,7 @@ function _activitiesConfigBuildBodyHtml() {
       + '</div>'
     : '';
   var customForm = ''
+    + '<div class="act-cfg-preview" id="actcfg-custom-preview" aria-live="polite">Preview: hydration, energy, and gear calculations use the selected intensity.</div>'
     + '<div class="act-cfg-custom-form" id="actcfg-custom-form"' + (hasCustom ? ' hidden' : '') + '>'
     +   '<div class="act-cfg-custom-row">'
     +     '<input type="text" id="actcfg-custom-name" class="act-cfg-input" placeholder="e.g. Kayaking, Paddleboard, Snowshoe" autocomplete="off" spellcheck="false" value="' + customName.replace(/"/g, '&quot;') + '" aria-label="Custom activity name" />'

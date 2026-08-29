@@ -142,6 +142,7 @@ var TP_CSS = ''
   + '.tp-btn-ghost:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   // Neutralize the legacy unscoped _forms.css `button { width:100%; margin-top:10px; padding:20px }` / `button { margin-top:25px }` leaks (AGENTS.md §5.2): the ✕ was pushed downwards into the box. Same width:auto/margin:0/box-sizing pattern as .tp-btn-action and the other in-card buttons.
   + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;line-height:1}'
+  + '.tp-sug-why{font-size:10px;color:var(--text-tertiary,#94a3b8);line-height:1.35;margin:4px 0 0}'
   + '.tp-btn-dismiss:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.08)}'
   + '.tp-all-clear{background:rgba(0,0,0,0.25);border:1px dashed var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);padding:8px 11px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-secondary,#94a3b8)}'
   // Tracker Box (readiness radar / waypoint stepper / wrap stats)
@@ -2435,8 +2436,8 @@ function mountTripDialerWidget(slotEl, props) {
           + '<strong class="tp-sug-title">' + (sg.title || '') + '</strong>'
         + '</div>'
         + counterHtml
-      + '</div>'
-      + '<div class="tp-sug-body">'
+      + '</div>'        + '<div class="tp-sug-body">'
+        + '<p class="tp-sug-why">' + _t(locale, 'dashboard.widget.tripDialer.whySuggestion', 'Why this suggestion: it is based on your current trip setup and available data.') + '</p>'
         + '<div class="tp-sug-text">' + sg.html + '</div>'
         + compareHtml
       + '</div>'

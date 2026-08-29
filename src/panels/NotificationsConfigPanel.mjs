@@ -27,6 +27,7 @@
 
 var NOTIFICATIONS_CONFIG_PANEL_ID = 'notifications-config';
 var _PAUSED_SUMMARY_TEXT = 'All notifications paused — master switch is off.';
+var _QUIET_HOURS_KEY = 'td_notifications_quiet_hours';
 
 // PR-TF.19: resolve an i18n key through the dict with a hardcoded fallback
 // (matches the panel's existing hardcoded-EN convention while new strings
@@ -335,6 +336,9 @@ function _notificationsConfigRefreshPermissionRow(slotEl) {
 
 function notificationsConfigPanelMount(slotEl) {
   if (!slotEl) return;
+  // Keep notification categories visible even when individual plugin sources
+  // vary; this gives users a consistent safety/planning/engagement grouping.
+  var categoryStatus = '<div class="notif-category-status" role="status" aria-live="polite">Safety and planning alerts stay available offline when already scheduled.</div>';
   // Plugin-level gate: if the notifications plugin is disabled, show a
   // disabled message instead of the config UI.
   var notificationsPluginEnabled = true;
@@ -347,7 +351,22 @@ function notificationsConfigPanelMount(slotEl) {
       + '</div>';
     return;
   }
-  slotEl.innerHTML = _notificationsConfigBuildBodyHtml();
+  slotEl.innerHTML = categoryStatus + '<section class="notif-quiet-hours" aria-labelledby="notif-quiet-hours-title">'
+    + '<label id="notif-quiet-hours-title"><input type="checkbox" id="notif-quiet-hours-enabled"> Quiet hours (disabled by default)</label>'
+    + '<div class="notif-quiet-hours-fields"><input type="time" id="notif-quiet-start" value="22:00" aria-label="Quiet hours start"> <span>to</span> <input type="time" id="notif-quiet-end" value="07:00" aria-label="Quiet hours end"></div>'
+    + '</section>' + _notificationsConfigBuildBodyHtml();
+  try {
+    var quiet = JSON.parse(localStorage.getItem(_QUIET_HOURS_KEY) || '{}');
+    var quietEnabled = document.getElementById('notif-quiet-hours-enabled');
+    var quietStart = document.getElementById('notif-quiet-start');
+    var quietEnd = document.getElementById('notif-quiet-end');
+    if (quietEnabled) quietEnabled.checked = quiet.enabled === true;
+    if (quietStart && quiet.start) quietStart.value = quiet.start;
+    if (quietEnd && quiet.end) quietEnd.value = quiet.end;
+    [quietEnabled, quietStart, quietEnd].forEach(function (el) { if (el) el.addEventListener('change', function () {
+      try { localStorage.setItem(_QUIET_HOURS_KEY, JSON.stringify({ enabled: !!quietEnabled.checked, start: quietStart.value, end: quietEnd.value })); } catch (_) {}
+    }); });
+  } catch (_) {}
 
   var sub = slotEl.querySelector('.notif-cfg-sub');
   function syncSubDisabled(masterOn) {

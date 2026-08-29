@@ -2,6 +2,8 @@
    StatsPanel — based on stats_panel_mockup.html + canon AGENTS.md tokens
    ═══════════════════════════════════════════════════════════════════ */
 
+.stats-data-status,.achievements-data-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+
 /* ── Full-width layout (no side panel — details use inspector subpanel) ── */
 .stats-manager { width: 100%; }
 .stats-main {

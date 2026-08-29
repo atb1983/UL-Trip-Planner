@@ -2,6 +2,7 @@
    ActivitiesConfigPanel — extracted from inline <style>
    ═══════════════════════════════════════════════════════════════════ */
 .act-cfg { padding: 4px 2px 8px; color: var(--text-primary, #f8fafc); }
+.act-cfg-preview{margin:8px 0;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.4}
 .act-cfg-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 12px; }
 .act-cfg-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .act-cfg-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; }

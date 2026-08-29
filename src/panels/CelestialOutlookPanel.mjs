@@ -897,6 +897,15 @@ function _celestialVisiblePlanets(lat, lon, date, elevation) {
 function _celestialPanelBuildBodyHtml(props) {
   var S = window._sharedPanel;
   var events = _celestialPanelReadEvents();
+  var freshness = '';
+  try {
+    var storedFreshness = window.localStorage && window.localStorage.getItem('td_astro_events_v3_ts');
+    if (storedFreshness) {
+      var freshnessMs = typeof storedFreshness === 'number' ? storedFreshness : Date.parse(storedFreshness);
+      if (isFinite(freshnessMs)) freshness = 'Updated ' + new Date(freshnessMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+  } catch (_) {}
+
   var sunRows = _celestialPanelReadSunTimes();
 
   // Base-location context (mirrors the Favourites/Discovery hero pattern) so
@@ -960,6 +969,7 @@ function _celestialPanelBuildBodyHtml(props) {
 
   // ── Condensed view ──
   var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--violet">';
+  html += '<div class="panel-data-status cel-data-status" role="status" aria-live="polite">' + _escCele(freshness || (events.length ? 'Cached astronomy data' : 'Astronomy data unavailable')) + '</div>';
 
   // Canonical header: emoji + title. The numeric summary line was removed
   // because the mini-stats row right below already shows the same three

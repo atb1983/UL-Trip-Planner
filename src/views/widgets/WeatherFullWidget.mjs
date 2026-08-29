@@ -955,7 +955,15 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null
     // data), label the synthesized conditions honestly + offer the setup CTA.
     var demoReason = _demoReason(wx);
 
+    var weatherStatusUpdated = wx && (wx.lastUpdated || wx.updatedAt || wx.timestamp || wx.fetchedAt);
+    var weatherStatusLabel = wx ? 'Current conditions loaded' : 'Weather unavailable — showing available cached data';
+    if (weatherStatusUpdated) {
+      var weatherStatusMs = typeof weatherStatusUpdated === 'number' ? weatherStatusUpdated : Date.parse(weatherStatusUpdated);
+      if (isFinite(weatherStatusMs)) weatherStatusLabel = 'Updated ' + new Date(weatherStatusMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    var weatherStatusHtml = '<div class="cfw-data-status" data-state="' + (wx ? 'ready' : 'unavailable') + '" role="status" aria-live="polite">' + _esc(weatherStatusLabel) + '</div>';
     var body = '' +
+      weatherStatusHtml +
       // Demo banner (missing key / no live data)
       _demoBannerHtml(demoReason) +
 
@@ -978,7 +986,7 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null
       // PR-AT.1 — 24h Visual Weather & Trekking Timeline
       tlHtml;
 
-    slotEl.innerHTML = '<style>' + WF_P1_CSS + '</style>' + window.BaseWidget.container(headerHtml + '<div class="widget-body" style="padding:2px 0 0;">' + body + '</div>', 'weather-full-widget');
+    slotEl.innerHTML = '<style>' + WF_P1_CSS + '</style>' + '<style>.cfw-data-status{margin-bottom:8px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700}.cfw-data-status[data-state="unavailable"]{color:var(--warning,#f59e0b)}.cfw-data-status[data-state="ready"]{color:var(--success,#10b981)}</style>' + window.BaseWidget.container(headerHtml + '<div class="widget-body" style="padding:2px 0 0;">' + body + '</div>', 'weather-full-widget');
 
     // Wire the demo "Add API key" CTA (if rendered).
     var demoBtn = slotEl.querySelector('[data-wf-demo-action]');

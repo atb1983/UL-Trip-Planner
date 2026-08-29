@@ -1,3 +1,5 @@
+.cel-data-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+
 /* ── Filter hidden state (class-based, avoids inline style display clash) ── */
 .cel-filter-hidden { display: none !important; }
 

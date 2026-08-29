@@ -82,6 +82,31 @@
     color: var(--text-secondary, #94a3b8);
   }
 
+  .pref-offline-capability {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    width: fit-content;
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .02em;
+    color: var(--text-secondary, #cbd5e1);
+    background: rgba(148, 163, 184, .10);
+    border: 1px solid rgba(148, 163, 184, .18);
+  }
+  .pref-offline-capability--offline-ready {
+    color: var(--success, #10b981);
+    border-color: rgba(16, 185, 129, .32);
+    background: rgba(16, 185, 129, .10);
+  }
+  .pref-offline-capability--cached-readonly {
+    color: var(--warning, #f59e0b);
+    border-color: rgba(245, 158, 11, .30);
+    background: rgba(245, 158, 11, .09);
+  }
+
   /* ── Sidebar settings (configurable sidebar) ──────────────────────
      Rows inside the Sidebar config sub-panel: label + desc on the left,
      the canonical .pref-switch on the right. The surface chips below
@@ -957,6 +982,17 @@
         + '</div>';
     }
 
+    var offlineSurfaceCount = (s.widget || []).length + (s.active || []).length + (s.designer || []).length;
+    var offlineCapability = p.offlineCapability || (offlineSurfaceCount > 0 && (p.id === 'map' || p.id === 'journal' || p.id === 'history' || p.id === 'gearManager')
+      ? 'offline-ready' : (offlineSurfaceCount > 0 ? 'cached-readonly' : 'connection-required'));
+    var offlineLabels = {
+      'offline-ready': 'Offline ready',
+      'cached-readonly': 'Cached read-only',
+      'connection-required': 'Needs connection'
+    };
+    var offlineCapabilityHtml = '<span class="pref-offline-capability pref-offline-capability--' + offlineCapability + '" title="Offline capability">'
+      + (offlineCapability === 'offline-ready' ? '✓ ' : '↻ ') + offlineLabels[offlineCapability] + '</span>';
+
     var dependencyHtml = isDependencyBlocked
       ? '<div class="pref-tile-footer pref-tile-footer--dependency" data-plugin-dependency="' + p.id + '" data-i18n="preferences.plugins.dependencyBlocked">Requires Map — enable the Map extension first.</div>'
       : '';
@@ -1004,7 +1040,7 @@
     // which keeps the footer at the same position across every tile in a grid
     // row regardless of how much body content each tile has. The whole-tile
     // chevron nav replaced the old Configure button.
-    const actionsHtml = footerHtml ? '<div class="pref-tile-actions">' + footerHtml + '</div>' : '';
+    const actionsHtml = '<div class="pref-tile-actions">' + offlineCapabilityHtml + (footerHtml || '') + '</div>';
     return renderPrefTile({
       icon: resolvePrefPluginIcon(p),
       // Dev-only extensions (Scenario Mocking) show the purple DEV badge
@@ -2534,11 +2570,18 @@
     var safeTitle = String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     var safeDescription = String(p.desc || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     var translate = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
+    var detailOfflineSurfaceCount = (s.widget || []).length + (s.active || []).length + (s.designer || []).length;
+    var detailOfflineCapability = p.offlineCapability || (detailOfflineSurfaceCount > 0 && (p.id === 'map' || p.id === 'journal' || p.id === 'history' || p.id === 'gearManager')
+      ? 'offline-ready' : (detailOfflineSurfaceCount > 0 ? 'cached-readonly' : 'connection-required'));
+    var detailOfflineLabel = detailOfflineCapability === 'offline-ready' ? 'Offline ready' : (detailOfflineCapability === 'cached-readonly' ? 'Cached read-only' : 'Needs connection');
+    var capabilityText = '<span class="pref-offline-capability pref-offline-capability--' + detailOfflineCapability + '" title="Offline capability">'
+      + (detailOfflineCapability === 'offline-ready' ? '✓ ' : '↻ ') + detailOfflineLabel + '</span>';
     var bodyHtml = ''
       + '<div class="pref-detail-tier-wrap">'
       + '<span class="pref-detail-tier pref-detail-tier--' + (tier === 'pro' ? 'pro' : 'basic') + '">' + tierLabel + '</span>'
       + '</div>'
       + '<p class="pref-detail-description">' + safeDescription + '</p>'
+      + '<div class="pref-detail-offline-status">' + capabilityText + '</div>'
       + _renderConfigCard()
       // Every surface chip is read-only: the legend explains the status
       // badges and where the extension appears (widget/button/panel).
@@ -6755,6 +6798,7 @@
         .pref-detail-tier--basic { background: rgba(16,185,129,0.1); color: var(--success, #10b981); border-color: rgba(16,185,129,0.2); }
         .pref-detail-tier--pro { background: rgba(245,158,11,0.1); color: var(--warning, #f59e0b); border-color: rgba(245,158,11,0.2); }
         .pref-detail-description { margin: 0 0 12px; color: var(--text-secondary, #94a3b8); font-size: 12px; line-height: 1.5; }
+        .pref-detail-offline-status { margin: 0 0 12px; }
         .pref-detail-empty { padding-top: 8px; color: var(--text-tertiary, #64748b); font-size: 12px; }
         .pref-detail-icon {
           display: flex;

@@ -115,6 +115,9 @@ function generateCatalog() {
   // Verify required fields on every entry.
   for (const entry of catalog) {
     if (!entry.id) throw new Error(`plugin-surfaces.json5: entry missing 'id': ${JSON.stringify(entry)}`);
+    if (entry.offlineCapability && !['offline-ready', 'cached-readonly', 'queued-edits', 'connection-required', 'demo'].includes(entry.offlineCapability)) {
+      throw new Error(`plugin-surfaces.json5: entry '${entry.id}' has invalid offlineCapability`);
+    }
     if (!entry.tier) throw new Error(`plugin-surfaces.json5: entry '${entry.id}' missing 'tier'`);
     if (!entry.location) throw new Error(`plugin-surfaces.json5: entry '${entry.id}' missing 'location'`);
   }
