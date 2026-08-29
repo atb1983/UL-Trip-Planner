@@ -1,3 +1,6 @@
+/* eslint-disable max-lines -- server/server.js is the remaining god-file slated
+   for Phase-8a decomposition (docs/god-file-decomposition-plan.md); the warning
+   is tracked in the plan, not suppressed silently. */
 const { runtimeConfig, productionEnvironment } = require('./bootstrap/config.mjs');
 const { connectDatabase } = require('./bootstrap/database.mjs');
 const { setupMiddleware, setupRateLimits } = require('./bootstrap/middleware.mjs');

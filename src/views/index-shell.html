@@ -239,29 +239,34 @@
   import '/js/services/GearTaxonomy.mjs';
   <?!= include('src/utils/Logger.mjs'); ?>
   <?!= include('src/legacy/ApiKeyManager.mjs'); ?>
-   <?!= include('js/app-cache.mjs'); ?>
-   <?!= include('js/trip-dialed-storage.mjs'); ?>
-   <?!= include('js/plugin-event-bus.mjs'); ?>
-   <?!= include('js/cached-rpc.mjs'); ?>
-   <?!= include('js/offline-outbox.mjs'); ?>
-   <?!= include('js/elevation-profile.mjs'); ?>
-   <?!= include('js/pace-engine.mjs'); ?>
-   <?!= include('js/units.mjs'); ?>
-   <?!= include('js/coords.mjs'); ?>
-   <?!= include('js/camp-checklist.mjs'); ?>
-   <?!= include('js/print-export.mjs'); ?>
-   <?!= include('js/kml.mjs'); ?>
-   <?!= include('js/sight-lines.mjs'); ?>
-   <?!= include('Utils/Cache.mjs'); ?>
-   /* Services are ESM modules mirrored to /js/services/*.mjs (see
-      vite.config.mjs ul-static-files). They are NOT inlined here — each
-      consumer imports them, so there is a single module instance and no
-      window attachment. ConnectionMonitor is the one sanctioned exception:
-      it stays inlined so `window.ConnectionMonitor` (documented bridge,
-      AGENTS.md §8) is available to classic/pre-boot surfaces. */
-   <?!= include('src/services/ConnectionMonitor.mjs'); ?>
-   <?!= include('src/components/gear-detection.mjs'); ?>
+  <?!= include('Utils/Cache.mjs'); ?>
+  /* Services are ESM modules mirrored to /js/services/*.mjs (see
+     vite.config.mjs ul-static-files). They are NOT inlined here — each
+     consumer imports them, so there is a single module instance and no
+     window attachment. ConnectionMonitor is the one sanctioned exception:
+     it stays inlined so `window.ConnectionMonitor` (documented bridge,
+     AGENTS.md §8) is available to classic/pre-boot surfaces. */
+  <?!= include('src/services/ConnectionMonitor.mjs'); ?>
+  <?!= include('src/components/gear-detection.mjs'); ?>
   </script>
+  <!-- js/* data-layer modules as real ESM scripts (findings P2 slice): each
+       is an IIFE that attaches ONLY a documented window bridge, with no bare
+       cross-references and no load-time side effects, so it loads safely as
+       a module script instead of being inlined into the shared module block.
+       Loaded in the same relative order the includes had. -->
+  <script type="module" src="/js/app-cache.mjs"></script>
+  <script type="module" src="/js/trip-dialed-storage.mjs"></script>
+  <script type="module" src="/js/plugin-event-bus.mjs"></script>
+  <script type="module" src="/js/cached-rpc.mjs"></script>
+  <script type="module" src="/js/offline-outbox.mjs"></script>
+  <script type="module" src="/js/elevation-profile.mjs"></script>
+  <script type="module" src="/js/pace-engine.mjs"></script>
+  <script type="module" src="/js/units.mjs"></script>
+  <script type="module" src="/js/coords.mjs"></script>
+  <script type="module" src="/js/camp-checklist.mjs"></script>
+  <script type="module" src="/js/print-export.mjs"></script>
+  <script type="module" src="/js/kml.mjs"></script>
+  <script type="module" src="/js/sight-lines.mjs"></script>
   <script>
   <?!= include('src/components/gearLogicActions.mjs'); ?>
   </script>
