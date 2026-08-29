@@ -262,15 +262,17 @@ function run() {
     vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), iconSb);
     const iconP = iconWin.mapLeaflet.ensureLeaflet();
     // Simulate Leaflet finishing load with an Icon.Default that carries a
-    // stale/broken imagePath (as if _detectIconPath ran early).
+    // stale/broken imagePath (as if _detectIconPath ran early). Leaflet is
+    // vendored locally now (offline-map §0.1), so the pinned base is the
+    // /vendor/leaflet/images/ path — never a CDN.
     iconWin.L = {
       map: function () {},
-      Icon: { Default: { imagePath: 'https://unpkg.com/leaflet@1.9.4/dist' } }
+      Icon: { Default: { imagePath: '/vendor/leaflet/dist' } }
     };
     created.script.onload();
     await iconP;
-    t.assert(iconWin.L.Icon.Default.imagePath === 'https://unpkg.com/leaflet@1.9.4/dist/images/',
-      'ensureLeaflet onload pins Icon.Default.imagePath to dist/images/ (got "' + iconWin.L.Icon.Default.imagePath + '")');
+    t.assert(iconWin.L.Icon.Default.imagePath === '/vendor/leaflet/images/',
+      'ensureLeaflet onload pins Icon.Default.imagePath to /vendor/leaflet/images/ (got "' + iconWin.L.Icon.Default.imagePath + '")');
     // Re-entrancy: a second ensureLeaflet call (already-loaded Leaflet) also
     // re-pins the canonical path over any stale value.
     const secondWin = { console: { log() {}, warn() {}, error() {} } };
@@ -285,10 +287,10 @@ function run() {
     vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), secondSb);
     secondWin.L = {
       map: function () {},
-      Icon: { Default: { imagePath: 'https://unpkg.com/leaflet@1.9.4/dist' } }
+      Icon: { Default: { imagePath: '/vendor/leaflet/dist' } }
     };
     const resolved = await secondWin.mapLeaflet.ensureLeaflet();
-    t.assert(resolved === secondWin.L && secondWin.L.Icon.Default.imagePath === 'https://unpkg.com/leaflet@1.9.4/dist/images/',
+    t.assert(resolved === secondWin.L && secondWin.L.Icon.Default.imagePath === '/vendor/leaflet/images/',
       'fast path (L already loaded) re-pins the canonical imagePath');
 
     // bootInlineMap must bail cleanly (null) before MapView registers its
@@ -699,6 +701,130 @@ function run() {
       t.assert(h.map._layers.length === 0, 'clearGpsTrail removes the LayerGroup');
       h.mapLeaflet.clearGpsTrail(); // idempotent — no crash
       t.assert(h.mapLeaflet.renderGpsTrail(null) !== undefined, 'renderGpsTrail tolerates null layers without throwing');
+    }
+
+    // ── Offline-map proposal: tile warming + coverage helpers ─────────────
+    // routeBbox / tilesForBbox / checkCacheCoverage / warmTilesForBbox /
+    // warmRouteTiles / isRouteCached — pure + cache-truth logic with the
+    // real tile templates, {s} subdomain enumeration and the versioned
+    // tile cache name from window.OfflineCache (§0.2/§0.4/§0.5).
+    console.log('\nOffline tile warming + coverage (offline-map proposal)');
+
+    function loadWarm() {
+      const imgs = [];
+      const document = {
+        head: { appendChild() {} },
+        body: { contains: () => true, appendChild() {}, removeChild() {} },
+        getElementById: () => null,
+        createElement: (tag) => {
+          if (tag === 'img') {
+            const img = { referrerPolicy: '', onload: null, onerror: null, src: '', _fired: false };
+            imgs.push(img);
+            return img;
+          }
+          return { appendChild() {}, setAttribute() {} };
+        }
+      };
+      const cacheStore = {};
+      const caches = {
+        open: () => Promise.resolve({
+          match: (url) => Promise.resolve(cacheStore[url] ? { ok: true } : undefined)
+        })
+      };
+      const window = {
+        MAP_CONFIG: {
+          tiles: [
+            { id: 'osm', name: 'OpenStreetMap', url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19 },
+            { id: 'satellite', name: 'Esri', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maxZoom: 19 }
+          ],
+          overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 }
+        },
+        OfflineCache: { TILE_CACHE: 'td-tiles-test' },
+        console: { log() {}, warn() {}, error() {} },
+        localStorage: { getItem: () => null, setItem() {} }
+      };
+      const sandbox = { window, document, caches, console, setTimeout, clearTimeout };
+      vm.createContext(sandbox);
+      vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sandbox);
+      return { mapLeaflet: window.mapLeaflet, imgs, cacheStore };
+    }
+
+    function drainImgs(imgs) {
+      let guard = 0;
+      while (imgs.some((i) => i.onload && !i._fired)) {
+        const snap = imgs.filter((i) => i.onload && !i._fired);
+        snap.forEach((i) => { i._fired = true; i.onload(); });
+        if (++guard > 2000) break;
+      }
+    }
+
+    {
+      const h = loadWarm();
+      const ml = h.mapLeaflet;
+
+      // routeBbox: waypoints → padded bbox; null on empty/invalid.
+      const bb = ml.routeBbox({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] });
+      t.assert(Array.isArray(bb) && bb.length === 4
+        && bb[0] < 40 && bb[2] > 40.1 && bb[1] < -3.1 && bb[3] > -3,
+        'routeBbox pads the waypoint bbox');
+      t.assert(ml.routeBbox({ waypoints: [] }) === null, 'routeBbox null on empty waypoints');
+      t.assert(ml.routeBbox({ feature: { geometry: { coordinates: [[-3, 40], [-3.1, 40.1]] } } }) !== null,
+        'routeBbox accepts GeoJSON feature geometry (lon/lat)');
+      t.assert(ml.routeBbox({}) === null, 'routeBbox null on no geometry');
+
+      // tilesForBbox: {s} enumeration (a/b/c) + Esri {z}/{y}/{x} order.
+      const small = [40, -3.1, 40.1, -3];
+      const osmUrls = ml.tilesForBbox(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
+      t.assert(osmUrls.length === 3 * 4, 'osm {s} expands to a/b/c × tile count (got ' + osmUrls.length + ')');
+      t.assert(osmUrls.every((u) => u.indexOf('{s}') === -1 && u.indexOf('{z}') === -1 && u.indexOf('{x}') === -1 && u.indexOf('{y}') === -1),
+        'tile URLs are fully substituted (no template placeholders left)');
+      t.assert(osmUrls.some((u) => u.indexOf('a.tile.openstreetmap.org') !== -1)
+        && osmUrls.some((u) => u.indexOf('c.tile.openstreetmap.org') !== -1),
+        'subdomains a..c all enumerated');
+      const esriUrls = ml.tilesForBbox(small, { tileId: 'satellite', minZoom: 12, maxZoom: 12 });
+      t.assert(esriUrls.length === 4 && esriUrls[0].indexOf('{s}') === -1
+        && /\/tile\/12\/\d+\/\d+$/.test(esriUrls[0]),
+        'esri template has no {s} and keeps {z}/{y}/{x} order');
+
+      // checkCacheCoverage: cache truth, not metadata.
+      ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 }).then((cov) => {
+        t.assert(cov.state === 'missing' && cov.total === osmUrls.length && cov.missingUrls.length === cov.total,
+          'empty cache reports missing with full missing list');
+        osmUrls.forEach((u) => { h.cacheStore[u] = true; });
+        return ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
+      }).then((cov2) => {
+        t.assert(cov2.state === 'cached' && cov2.cached === osmUrls.length,
+          'fully cached bbox reports cached');
+        h.cacheStore[osmUrls[0]] = undefined;
+        return ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
+      }).then((cov3) => {
+        t.assert(cov3.state === 'partial', 'one missing tile reports partial');
+        // warmTilesForBbox: skips already-cached, preloads the rest via <img>.
+        const missing = cov3.missingUrls.slice();
+        const p = ml.warmTilesForBbox(small, {
+          tileId: 'osm', minZoom: 12, maxZoom: 12,
+          onComplete: () => {}
+        });
+        drainImgs(h.imgs);
+        return p.then((res) => {
+          t.assert(res.attempted === missing.length && res.skipped > 0,
+            'warm skips already-cached tiles and preloads only the missing ones');
+          const srcs = h.imgs.map((i) => i.src);
+          t.assert(missing.every((u) => srcs.indexOf(u) !== -1),
+            'every missing tile got an <img> preload');
+          t.assert(h.imgs.every((i) => i.referrerPolicy === 'no-referrer'),
+            'preload imgs carry no-referrer (privacy)');
+          // isRouteCached: cache-truth state for a route.
+          return ml.isRouteCached({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] });
+        }).then((st) => {
+          t.assert(st === 'cached' || st === 'partial', 'isRouteCached resolves from real cache coverage');
+        });
+      });
+
+      // warmRouteTiles rejects (with onError) on a route without waypoints.
+      ml.warmRouteTiles({}, { onError: (err) => { t.assert(/waypoints/.test(String(err.message)), 'warmRouteTiles errors clearly without waypoints'); } })
+        .then(() => { t.assert(false, 'warmRouteTiles should reject without waypoints'); })
+        .catch(() => {});
     }
 
     if (!t.report()) process.exit(1);

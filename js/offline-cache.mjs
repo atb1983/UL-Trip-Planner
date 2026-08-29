@@ -24,6 +24,14 @@
 
 'use strict';
 
+// Cache versioning — single source of truth shared with the service worker
+// (src/sw.js imports this module). Bump CACHE_VERSION to invalidate old
+// caches on the SW's activate sweep. Exposed to page context through the
+// window.OfflineCache bridge so warm/check helpers can open the real tile
+// cache by name (offline-map proposal §0.4).
+var CACHE_VERSION = '2026-08-2';
+var TILE_CACHE = 'td-tiles-' + CACHE_VERSION;
+
 // Tile hosts (mirrors src/utils/Config.mjs base layers + the Open-Meteo rain
 // overlay's S3 endpoint). Host-only matching; path suffix is a hint, not a
 // gate — a tile host serving a non-tile path is still safe to cache-first
@@ -129,6 +137,8 @@ function strategyFor(mode, urlStr, destination, baseOrigin) {
 
 var OfflineCache = {
   TILE_HOST_PATTERNS: TILE_HOST_PATTERNS,
+  CACHE_VERSION: CACHE_VERSION,
+  TILE_CACHE: TILE_CACHE,
   isTileUrl: isTileUrl,
   isApiUrl: isApiUrl,
   isStaticAssetUrl: isStaticAssetUrl,
@@ -142,6 +152,8 @@ if (typeof window !== 'undefined') {
 
 export {
   OfflineCache,
+  CACHE_VERSION,
+  TILE_CACHE,
   isTileUrl,
   isApiUrl,
   isStaticAssetUrl,

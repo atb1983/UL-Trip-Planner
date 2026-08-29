@@ -112,8 +112,12 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       }
     }
 
-    // ─── Leaflet CDN lazy-loader ──────────────────────────────────────────
-    var LEAFLET_CSS_HREF = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    // ─── Leaflet lazy-loader (vendored, offline-map proposal §0.1) ───────
+    // Leaflet 1.9.4 is vendored at src/vendor/leaflet/ → public/vendor/leaflet/
+    // (BSD-2-Clause; built by the static-files plugin). Loading it same-origin
+    // (instead of unpkg) means the service worker's static cache covers it
+    // offline and there is no CDN supply-chain surface (AGENTS §3.6).
+    var LEAFLET_CSS_HREF = '/vendor/leaflet/leaflet.css';
 
     // Leaflet 1.9.4's Icon.Default._detectIconPath() first tries a
     // .leaflet-default-icon-path div's background-image (only works once
@@ -144,20 +148,16 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         var css = document.createElement('link');
         css.rel = 'stylesheet';
         css.href = LEAFLET_CSS_HREF;
-        css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
-        css.crossOrigin = '';
         document.head.appendChild(css);
 
         var script = document.createElement('script');
-        script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-        script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
-        script.crossOrigin = '';
+        script.src = '/vendor/leaflet/leaflet.js';
         script.onload = function () {
           if (!window.L || !window.L.map) { reject(new Error('Leaflet script loaded but window.L is not defined.')); return; }
           _pinDefaultIconPath(window.L);
           resolve(window.L);
         };
-        script.onerror = function () { reject(new Error('Failed to load Leaflet from unpkg.')); };
+        script.onerror = function () { reject(new Error('Failed to load Leaflet from local vendor.')); };
         document.head.appendChild(script);
       });
       return leafletPromise;
@@ -1170,6 +1170,213 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     // ─── Public API ───────────────────────────────────────────────────────
+    // ═══ Offline tile warming & coverage (offline-map proposal) ══════════
+    // Pure, unit-testable helpers: bbox → tile URL expansion (with {s}
+    // subdomain enumeration, §0.2), real-cache coverage checks (cache truth,
+    // not metadata, §0.5), and <img>-preload warming (the SW's cacheFirst
+    // stores the opaque response — §0.3 fix). Exposed via window.mapLeaflet
+    // so SavedRoutesPanel and the trip designer share one implementation.
+    function _tileSubdomains(template) {
+      if (template.indexOf('{s}') === -1) return [template];
+      // Leaflet's default subdomains for {s} templates (OSM/OpenTopoMap).
+      return ['a', 'b', 'c'].map(function (s) { return template.replace('{s}', s); });
+    }
+
+    function _fillTileUrl(template, z, x, y) {
+      return template.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    }
+
+    // Web Mercator: lat/lon → tile x/y at zoom z (the standard slippy-map
+    // formula Leaflet uses).
+    function _latLonToTile(lat, lon, z) {
+      var latRad = lat * Math.PI / 180;
+      var n = Math.pow(2, z);
+      var x = Math.floor((lon + 180) / 360 * n);
+      var y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+      return { x: x, y: y };
+    }
+
+    // Expand a bbox [south, west, north, east] into the full tile URL list
+    // for zoomMin..zoomMax using a tile template (subdomains expanded).
+    function _bboxTileUrls(bbox, template, zoomMin, zoomMax) {
+      var urls = [];
+      for (var z = zoomMin; z <= zoomMax; z++) {
+        var n = Math.pow(2, z);
+        var sw = _latLonToTile(bbox[0], bbox[1], z);
+        var ne = _latLonToTile(bbox[2], bbox[3], z);
+        var x0 = Math.max(0, Math.min(sw.x, ne.x));
+        var x1 = Math.min(n - 1, Math.max(sw.x, ne.x));
+        var y0 = Math.max(0, Math.min(sw.y, ne.y));
+        var y1 = Math.min(n - 1, Math.max(sw.y, ne.y));
+        var templates = _tileSubdomains(template);
+        for (var t = 0; t < templates.length; t++) {
+          for (var x = x0; x <= x1; x++) {
+            for (var y = y0; y <= y1; y++) {
+              urls.push(_fillTileUrl(templates[t], z, x, y));
+            }
+          }
+        }
+      }
+      return urls;
+    }
+
+    // Resolve the tile config for a tileId (defaults to osm/first).
+    function _tileConfig(tileId) {
+      var config = getConfig();
+      var tiles = (config && config.tiles) || [];
+      var tile = null;
+      for (var i = 0; i < tiles.length; i++) {
+        if (tiles[i].id === (tileId || 'osm')) { tile = tiles[i]; break; }
+      }
+      if (!tile) tile = tiles[0];
+      return tile || { id: 'osm', url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19 };
+    }
+
+    // The real, versioned tile cache name (offline-map §0.4) — bridged from
+    // the shared module so page helpers and the SW can never drift.
+    function _tileCacheName() {
+      try {
+        if (typeof window !== 'undefined' && window.OfflineCache && window.OfflineCache.TILE_CACHE) {
+          return window.OfflineCache.TILE_CACHE;
+        }
+      } catch (_) { /* best-effort */ }
+      return null;
+    }
+
+    // Route → padded bbox. Accepts waypoints [{lat,lon}] or a GeoJSON
+    // feature geometry; returns null when there are no usable points.
+    function routeBbox(route) {
+      var pts = [];
+      if (route && Array.isArray(route.waypoints) && route.waypoints.length) pts = route.waypoints;
+      else if (route && Array.isArray(route.points) && route.points.length) pts = route.points;
+      else if (route && route.feature && route.feature.geometry && route.feature.geometry.coordinates) {
+        pts = route.feature.geometry.coordinates.map(function (c) { return { lat: c[1], lon: c[0] }; });
+      }
+      if (!pts.length) return null;
+      var south = 90, north = -90, west = 180, east = -180;
+      for (var i = 0; i < pts.length; i++) {
+        var p = pts[i];
+        var lat = Number(p.lat != null ? p.lat : p[0]);
+        var lon = Number(p.lon != null ? p.lon : (p[1] != null ? p[1] : p[0]));
+        if (!isFinite(lat) || !isFinite(lon)) continue;
+        if (lat < south) south = lat;
+        if (lat > north) north = lat;
+        if (lon < west) west = lon;
+        if (lon > east) east = lon;
+      }
+      if (south > north || west > east) return null;
+      // Pad so the route is never flush against the tile edges.
+      var dLat = Math.max(0.01, (north - south) * 0.15);
+      var dLon = Math.max(0.01, (east - west) * 0.15);
+      return [south - dLat, west - dLon, north + dLat, east + dLon];
+    }
+
+    // Full tile URL list covering a bbox (or route) at zoomMin..zoomMax.
+    function tilesForBbox(bbox, opts) {
+      opts = opts || {};
+      var tile = _tileConfig(opts.tileId);
+      var zoomMin = opts.minZoom != null ? opts.minZoom : 12;
+      var zoomMax = opts.maxZoom != null ? opts.maxZoom : 16;
+      zoomMax = Math.min(zoomMax, tile.maxZoom || 19);
+      return _bboxTileUrls(bbox, tile.url, zoomMin, zoomMax);
+    }
+
+    // Coverage against the REAL SW tile cache (cache truth, §0.5). Resolves
+    // { state: 'cached'|'partial'|'missing', cached, total, missingUrls }.
+    function checkCacheCoverage(bbox, opts) {
+      opts = opts || {};
+      var urls = tilesForBbox(bbox, opts);
+      var cacheName = _tileCacheName();
+      var noCache = { state: 'missing', cached: 0, total: urls.length, missingUrls: urls, cacheUnavailable: true };
+      if (!cacheName || typeof caches === 'undefined' || typeof caches.open !== 'function') {
+        return Promise.resolve(noCache);
+      }
+      return caches.open(cacheName).then(function (cache) {
+        var cached = 0;
+        var missingUrls = [];
+        var chain = Promise.resolve();
+        for (var i = 0; i < urls.length; i++) {
+          (function (u) {
+            chain = chain.then(function () {
+              return cache.match(u).then(function (hit) {
+                if (hit) cached++; else missingUrls.push(u);
+              });
+            });
+          })(urls[i]);
+        }
+        return chain.then(function () {
+          var state = cached === urls.length ? 'cached' : cached > 0 ? 'partial' : 'missing';
+          return { state: state, cached: cached, total: urls.length, missingUrls: missingUrls };
+        });
+      }).catch(function () { return noCache; });
+    }
+
+    // Warm every missing tile for a bbox via detached <img> preloads (the
+    // browser fetches them no-cors; the SW stores the opaque response — the
+    // §0.3 fix — so they land in the tile cache). Skips already-cached
+    // tiles (dedup, §11.2). Bounded by maxTiles (default 2000, §6).
+    function warmTilesForBbox(bbox, opts) {
+      opts = opts || {};
+      var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : function () {};
+      var onComplete = typeof opts.onComplete === 'function' ? opts.onComplete : function () {};
+      var concurrency = opts.concurrency || 8;
+      var maxTiles = opts.maxTiles || 2000;
+      return new Promise(function (resolve, reject) {
+        checkCacheCoverage(bbox, opts).then(function (cov) {
+          var queue = (cov.missingUrls || []).slice(0, maxTiles);
+          var skipped = cov.total - queue.length;
+          var doc = (typeof document !== 'undefined') ? document : null;
+          if (!doc || typeof doc.createElement !== 'function') {
+            var r0 = { attempted: 0, skipped: skipped, failed: 0, cached: 0, total: cov.total, cacheUnavailable: true };
+            onComplete(0, 0, r0);
+            resolve(r0);
+            return;
+          }
+          var loaded = 0, failedC = 0, idx = 0, active = 0;
+          function pump() {
+            while (active < concurrency && idx < queue.length) {
+              var url = queue[idx++];
+              active++;
+              var img = doc.createElement('img');
+              img.referrerPolicy = 'no-referrer';
+              img.onload = function () { loaded++; active--; onProgress(loaded + failedC, queue.length); pump(); };
+              img.onerror = function () { failedC++; active--; onProgress(loaded + failedC, queue.length); pump(); };
+              img.src = url;
+            }
+            if (idx >= queue.length && active === 0) {
+              var result = { attempted: loaded + failedC, skipped: skipped, failed: failedC, cached: loaded, total: cov.total };
+              onComplete(loaded, failedC, result);
+              resolve(result);
+            }
+          }
+          pump();
+        }).catch(function (err) {
+          if (typeof opts.onError === 'function') opts.onError(err);
+          reject(err);
+        });
+      });
+    }
+
+    // Warm a saved route's bbox. Rejects (with onError) when the route has
+    // no usable waypoints.
+    function warmRouteTiles(route, opts) {
+      opts = opts || {};
+      var bbox = routeBbox(route);
+      if (!bbox) {
+        var err = new Error('Route has no usable waypoints to cache.');
+        if (typeof opts.onError === 'function') opts.onError(err);
+        return Promise.reject(err);
+      }
+      return warmTilesForBbox(bbox, opts);
+    }
+
+    // 'cached' | 'partial' | 'missing' for a route (cache truth, §0.5).
+    function isRouteCached(route, opts) {
+      var bbox = routeBbox(route);
+      if (!bbox) return Promise.resolve('missing');
+      return checkCacheCoverage(bbox, opts).then(function (cov) { return cov.state; });
+    }
+
     window.mapLeaflet = {
       ensureLeaflet: ensureLeaflet,
       createBaseLayer: createBaseLayer,
@@ -1219,6 +1426,13 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       // PR-TF.3: waypoint sight-line polylines
       renderSightLines: renderSightLines,
       clearSightLines: clearSightLines,
+      // offline-map proposal: tile warming + coverage (cache truth)
+      routeBbox: routeBbox,
+      tilesForBbox: tilesForBbox,
+      checkCacheCoverage: checkCacheCoverage,
+      warmTilesForBbox: warmTilesForBbox,
+      warmRouteTiles: warmRouteTiles,
+      isRouteCached: isRouteCached,
     };
     window.ensureLeaflet = ensureLeaflet;
   })();
