@@ -1025,12 +1025,27 @@
     if (!slotEl) return;
 
     // ── Sidebar toggle ──
+    // Collapse/expand is a CSS-only class toggle on .sr-sidebar (never a full
+    // innerHTML rebuild). A rebuild would rescue + re-boot the Leaflet map
+    // mid-width-transition, which renders the map BLANK (tiles measured at a
+    // stale/mid-size). Kept the map instance alive and just invalidateSize()
+    // after the width transition so tiles re-measure at the final layout.
     var toggleBtn = slotEl.querySelector('#sr-sidebar-toggle');
-    if (toggleBtn) {
+    var sidebarEl = slotEl.querySelector('#sr-sidebar');
+    if (toggleBtn && sidebarEl) {
       toggleBtn.addEventListener('click', function () {
         _sidebarCollapsed = !_sidebarCollapsed;
         _saveSidebarState(_sidebarCollapsed);
-        _rerender();
+        sidebarEl.classList.toggle('collapsed', _sidebarCollapsed);
+        toggleBtn.setAttribute('aria-expanded', _sidebarCollapsed ? 'false' : 'true');
+        // Leaflet re-measures once the width transition settles (0.25s).
+        if (window && window.mapLeaflet && window.mapLeaflet.mapInstance
+          && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
+          var mi2 = window.mapLeaflet.mapInstance;
+          [280, 380].forEach(function (ms) {
+            setTimeout(function () { try { mi2.invalidateSize(); } catch (_) {} }, ms);
+          });
+        }
       });
     }
 
