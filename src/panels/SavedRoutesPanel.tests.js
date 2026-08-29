@@ -519,6 +519,38 @@ async function runTests() {
     });
   });
 
+  await tester.group('PDF export embeds a real raster map (user request)', (t) => {
+    // _buildRoutePdfHtml(route, rasterMapDataUrl) embeds the basemap image
+    // when a data-URL is supplied (validated to data:image/png;base64 so it
+    // never interpolates uncontrolled input), else falls back to the vector
+    // schematic — the export never depends on tiles.
+    t.assert(/function _buildRoutePdfHtml\(route,\s*rasterMapDataUrl\)/.test(routeActionsSrc),
+      'PDF composer accepts an optional raster map data-URL');
+    t.assert(/\/\^data:image\\\/png;base64,/.test(routeActionsSrc),
+      'raster map is embedded only after a data:image/png;base64 scheme check');
+    t.assert(/\^data:image\\\/png;base64,/.test(routeActionsSrc) && /: _buildRoutePdfMapSvg\(route\)/.test(routeActionsSrc),
+      'falls back to the offline vector schematic when no raster map');
+    // The raster renderer exists and is async (returns a Promise), guarded with
+    // safe fallbacks to null on missing canvas / too-large grid.
+    t.assert(/function _renderPdfRouteMapImage\(route\)/.test(routeActionsSrc),
+      'raster map renderer present');
+    t.assert(/crossOrigin = 'anonymous'/.test(routeActionsSrc),
+      'tiles load with crossOrigin=anonymous (canvas never tainted)');
+    t.assert(/toDataURL\('image\/png'\)/.test(routeActionsSrc),
+      'rendered route map serialised to a PNG data-URL');
+    t.assert(/_loadPdfTile\(/.test(routeActionsSrc) && /_pdfTileGrid\(/.test(routeActionsSrc) && /_fitPdfZoom\(/.test(routeActionsSrc),
+      'tile fetch + grid + fit-zoom helpers present');
+    // Export flow is async-safe: window written only after the map resolves.
+    t.assert(/window\.open\('',\s*'_blank'\)/.test(routeActionsSrc)
+      && /_renderPdfRouteMapImage\(route\)\.then/.test(routeActionsSrc),
+      'export opens the print window and writes after the raster map resolves');
+    // i18n: routeMapAlt has both locales.
+    const i18nMap = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const reAlt = new RegExp("'panel\\.savedRoutes\\.routeMapAlt'");
+    t.assert(reAlt.test(i18nMap) && i18nMap.split(reAlt).length - 1 >= 2,
+      'i18n key panel.savedRoutes.routeMapAlt present in EN + ES');
+  });
+
   await tester.group('Sidebar collapse stays CSS-only (no blank map) + detail toggle matches the grip (user request)', (t) => {
     const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     // 1. Collapsing the sidebar must NOT trigger a full rerender (which would

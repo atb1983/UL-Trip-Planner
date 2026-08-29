@@ -216,7 +216,10 @@ export function createRouteActions(host) {
 
   // Export a route as a printable PDF via the browser print dialog — builds a
   // small print-optimised report (stats + map preview + elevation profile)
-  // and opens it in a new window.
+  // and opens it in a new window. The map is a REAL raster basemap rendered
+  // to a <canvas> when possible (raster tiles + stamped route); any network /
+  // CORS / canvas failure falls back to the offline vector schematic — the
+  // export never blocks on or crashes over tiles.
   function _exportRoutePdf(id) {
     var route = _findRoute(id);
     if (!route) return;
@@ -225,12 +228,209 @@ export function createRouteActions(host) {
       _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
       return;
     }
-    w.document.open();
-    w.document.write(_buildRoutePdfHtml(route));
-    w.document.close();
-    w.focus();
-    setTimeout(function () { try { w.print(); } catch (_) {} }, 350);
+    // Render the raster map first (async), then write the report with the
+    // embedded basemap image. If it never resolves (offline / blocked / slow),
+    // the vector schematic is used instead — the window is always written.
+    _renderPdfRouteMapImage(route).then(function (mapDataUrl) {
+      w.document.open();
+      w.document.write(_buildRoutePdfHtml(route, mapDataUrl));
+      w.document.close();
+      w.focus();
+      setTimeout(function () { try { w.print(); } catch (_) {} }, 350);
+    });
     _toast('📄 ' + _t('panel.savedRoutes.exportPdf', 'Export PDF'), 'success');
+  }
+
+  // ── Raster basemap for the PDF map (user request) ───────────────────────
+  // Fetch the configured base tiles covering the route bbox at a fit zoom,
+  // project + draw the route polyline and numbered start/end markers onto a
+  // <canvas>, and return a data-URL for embedding. Uses crossOrigin so the
+  // canvas is never tainted (OSM / OpenTopoMap send Access-Control-Allow-
+  // Origin: *). Resolves null on ANY failure — callers fall back to the
+  // vector schematic.
+  function _renderPdfRouteMapImage(route) {
+    return new Promise(function (resolve) {
+      try {
+        if (typeof document === 'undefined' || typeof window === 'undefined'
+          || typeof Image !== 'function' || !document.createElement
+          || !document.createElement('canvas') || !document.createElement('canvas').getContext) {
+          resolve(null); return;
+        }
+        var wps = (route && route.waypoints) || [];
+        var pts = [];
+        for (var i = 0; i < wps.length; i++) {
+          if (typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') pts.push([wps[i].lat, wps[i].lon]);
+        }
+        if (pts.length < 2) { resolve(null); return; }
+
+        // Padded bbox around the route (shared helper when available).
+        var bbox = null;
+        if (typeof window.mapLeaflet === 'object' && typeof window.mapLeaflet.bboxForPoints === 'function') {
+          bbox = window.mapLeaflet.bboxForPoints(pts.map(function (p) { return { lat: p[0], lon: p[1] }; }));
+        }
+        if (!bbox) bbox = _simpleBbox(pts);
+
+        // Fit zoom: choose the largest z where the bbox fits within a sane
+        // tile grid (<= 5x4 tiles). Derived from the standard slippy-map math.
+        var zoom = _fitPdfZoom(bbox);
+        var tile = _pdfTileTemplate();
+        var grid = _pdfTileGrid(bbox, zoom);
+        if (!grid || grid.w > 6 || grid.h > 6) { resolve(null); return; }
+
+        var canvas = document.createElement('canvas');
+        canvas.width = grid.w * 256;
+        canvas.height = grid.h * 256;
+        var ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(null); return; }
+        ctx.fillStyle = '#e8edf2';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        var jobs = [];
+        for (var txIdx = 0; txIdx < grid.tiles.length; txIdx++) {
+          jobs.push(_loadPdfTile(tile, zoom, grid.tiles[txIdx], grid, canvas, ctx));
+        }
+        Promise.all(jobs).then(function () {
+          _drawPdfRouteOverlay(ctx, pts, grid, zoom, canvas);
+          try { resolve(canvas.toDataURL('image/png')); }
+          catch (_) { resolve(null); }
+        }).catch(function () { resolve(null); });
+      } catch (_) { resolve(null); }
+    });
+  }
+
+  // Draw the route polyline + numbered start/end markers on the raster canvas
+  // in the same web-mercator projection the tiles use.
+  function _drawPdfRouteOverlay(ctx, pts, grid, zoom, canvas) {
+    if (!ctx || !grid || !pts || pts.length < 1) return;
+    function proj(lat, lon) {
+      var n = Math.pow(2, zoom);
+      var latRad = lat * Math.PI / 180;
+      var x = (lon + 180) / 360 * n * 256;
+      var y = (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n * 256;
+      return [x - grid.originX * 256, y - grid.originY * 256];
+    }
+    // Route line (dark casing + accent core for legibility over the tiles).
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(11,12,16,0.85)';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    for (var i = 0; i < pts.length; i++) {
+      var p = proj(pts[i][0], pts[i][1]);
+      if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#06b6d4';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (var j = 0; j < pts.length; j++) {
+      var q = proj(pts[j][0], pts[j][1]);
+      if (j === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+    // Numbered markers (start green, end orange, via accent — white halo +
+    // dark numeral so they read on any basemap).
+    for (var k = 0; k < pts.length; k++) {
+      var m = proj(pts[k][0], pts[k][1]);
+      var r = 7;
+      var fill = (k === 0) ? '#10b981' : (k === pts.length - 1 ? '#e67e22' : '#06b6d4');
+      ctx.beginPath();
+      ctx.arc(m[0], m[1], r + 3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(m[0], m[1], r, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.fillStyle = '#0b0c10';
+      ctx.font = '800 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(k + 1), m[0], m[1]);
+    }
+  }
+
+  function _pdfTileTemplate() {
+    try {
+      var cfg = (typeof window.mapLeaflet === 'object' && typeof window.mapLeaflet.getConfig === 'function')
+        ? window.mapLeaflet.getConfig() : null;
+      var tiles = (cfg && cfg.tiles) || [];
+      var tile = tiles[0] || null;
+      if (tile && tile.url) return tile.url;
+    } catch (_) {}
+    return 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  }
+
+  function _pdfTileGrid(bbox, zoom) {
+    var n = Math.pow(2, zoom);
+    function latlonToTile(lat, lon) {
+      var latRad = lat * Math.PI / 180;
+      var x = (lon + 180) / 360 * n;
+      var y = (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n;
+      return { x: Math.floor(x), y: Math.floor(y) };
+    }
+    var sw = latlonToTile(bbox[0], bbox[1]);
+    var ne = latlonToTile(bbox[2], bbox[3]);
+    var minX = Math.max(0, Math.min(sw.x, ne.x));
+    var maxX = Math.min(n - 1, Math.max(sw.x, ne.x));
+    var minY = Math.max(0, Math.min(sw.y, ne.y));
+    var maxY = Math.min(n - 1, Math.max(sw.y, ne.y));
+    if (maxX < minX || maxY < minY) return null;
+    var tiles = [];
+    for (var x = minX; x <= maxX; x++) {
+      for (var y = minY; y <= maxY; y++) tiles.push({ x: x, y: y });
+    }
+    return { originX: minX, originY: minY, w: maxX - minX + 1, h: maxY - minY + 1, tiles: tiles };
+  }
+
+  function _fitPdfZoom(bbox) {
+    var n;
+    for (var z = 15; z >= 8; z--) {
+      n = Math.pow(2, z);
+      var swLon = bbox[1], neLon = bbox[3];
+      var wTiles = Math.max(1, Math.ceil((neLon - swLon) / 360 * n));
+      // Approximate height via lat span mapped to mercator ratio ~2.
+      var hTiles = Math.max(1, Math.ceil((bbox[2] - bbox[0]) / 180 * (n / 1.4)));
+      if (wTiles <= 5 && hTiles <= 4) return z;
+    }
+    return 10;
+  }
+
+  // Standalone padded bbox when mapLeaflet is unavailable.
+  function _simpleBbox(pts) {
+    var s = 90, w = 180, n = -90, e = -180;
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i][0] < s) s = pts[i][0];
+      if (pts[i][0] > n) n = pts[i][0];
+      if (pts[i][1] < w) w = pts[i][1];
+      if (pts[i][1] > e) e = pts[i][1];
+    }
+    var dLat = Math.max(0.004, (n - s) * 0.15);
+    var dLon = Math.max(0.004, (e - w) * 0.15);
+    return [s - dLat, w - dLon, n + dLat, e + dLon];
+  }
+
+  function _loadPdfTile(template, zoom, tile, grid, canvas, ctx) {
+    var url = template
+      .replace('{z}', String(zoom)).replace('{x}', String(tile.x)).replace('{y}', String(tile.y))
+      .replace('{s}', 'a');
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      var settled = false;
+      var timer = setTimeout(function () { if (!settled) { settled = true; resolve(); } }, 3500);
+      img.onload = function () {
+        if (settled) return; settled = true; clearTimeout(timer);
+        try {
+          ctx.drawImage(img, (tile.x - grid.originX) * 256, (tile.y - grid.originY) * 256, 256, 256);
+          resolve();
+        } catch (_) { resolve(); }
+      };
+      img.onerror = function () { if (!settled) { settled = true; clearTimeout(timer); resolve(); } };
+      img.src = url;
+    });
   }
 
   function _useInTrip(id) {
@@ -271,7 +471,7 @@ export function createRouteActions(host) {
   }
 
   // ── PDF composition ──────────────────────────────────────────────────────
-  function _buildRoutePdfHtml(route) {
+  function _buildRoutePdfHtml(route, rasterMapDataUrl) {
     var act = route.activity || 'hiking';
     var dist = route.distance != null ? _fmtRouteDist(route.distance) : '--';
     var dur = _fmtDuration(route.duration);
@@ -283,6 +483,14 @@ export function createRouteActions(host) {
         '<td>' + (typeof wps[i].lat === 'number' ? wps[i].lat.toFixed(5) : '--') + '</td>' +
         '<td>' + (typeof wps[i].lon === 'number' ? wps[i].lon.toFixed(5) : '--') + '</td></tr>';
     }
+    // Map section: a real raster basemap <img> when rendered, else the
+    // offline vector schematic. rasterMapDataUrl is a validated data: URL
+    // (only ever produced by _renderPdfRouteMapImage), so embedding it here is
+    // safe — never interpolates user input.
+    var mapSection = rasterMapDataUrl && /^data:image\/png;base64,/.test(rasterMapDataUrl)
+      ? '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.routeMap', 'Route Map') + '</h2>' +
+        '<img src="' + rasterMapDataUrl + '" alt="' + _t('panel.savedRoutes.routeMapAlt', 'Route map') + '" style="width:100%;height:auto;border:1px solid #cbd5e1;border-radius:8px;"/>'
+      : _buildRoutePdfMapSvg(route);
     return '<!doctype html><html><head><meta charset="utf-8"><title>' + _esc(route.name) + '</title>' +
       '<style>body{font-family:system-ui,sans-serif;color:#111;padding:24px;max-width:640px;margin:0 auto;}' +
       'h1{font-size:20px;margin:0 0 4px;} .meta{color:#555;font-size:12px;margin-bottom:16px;}' +
@@ -300,7 +508,7 @@ export function createRouteActions(host) {
       '</div>' +
       '<table><thead><tr><th>#</th><th>' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</th><th>Lat</th><th>Lon</th></tr></thead><tbody>' +
       rows + '</tbody></table>' +
-      _buildRoutePdfMapSvg(route) +
+      mapSection +
       _buildRoutePdfElevSvg(route) +
       '<p style="margin-top:16px;font-size:11px;color:#888;">' + _t('panel.savedRoutes.title', 'Routes') + ' · Trip Dialed</p>' +
       '</body></html>';
