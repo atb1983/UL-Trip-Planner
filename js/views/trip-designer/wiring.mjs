@@ -102,8 +102,26 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           savedAt: new Date().toISOString(),
         };
         window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
-        // Phase 136 — persist trip to MongoDB for cross-device sync
-        try { window.API && window.API.rpc('saveTripDraft', 'active', draft).catch(function(){}); } catch (_) {}
+        // Phase 136 — persist trip to MongoDB for cross-device sync. Offline
+        // (offline-app proposal §3.2): queue the save in the durable outbox
+        // so it uploads when the connection returns instead of silently
+        // dropping it. The server upserts by { userId, draftKey: 'active' },
+        // so replaying the same idempotency key can never duplicate.
+        var _tdOnline = (typeof window !== 'undefined' && window.ConnectionMonitor &&
+          typeof window.ConnectionMonitor.getSnapshot === 'function')
+          ? window.ConnectionMonitor.getSnapshot().status !== 'offline'
+          : (typeof navigator === 'undefined' || navigator.onLine !== false);
+        var _tdOfflineSave = false;
+        if (_tdOnline) {
+          try { window.API && window.API.rpc('saveTripDraft', 'active', draft).catch(function(){}); } catch (_) {}
+        } else if (typeof window !== 'undefined' && window.OfflineOutbox &&
+            typeof window.OfflineOutbox.enqueue === 'function') {
+          _tdOfflineSave = true;
+          try {
+            window.OfflineOutbox.enqueue('trip.save', ['active', draft], { idempotencyKey: 'trip.save::active' })
+              .catch(function () {});
+          } catch (_) {}
+        }
       } catch (_) { /* quota exceeded — non-critical */ }
     }
     // Show success toast if available.
@@ -117,12 +135,20 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         var durLabel = (!isFinite(durNum) || durNum <= 0)
           ? '1d'
           : (durNum < 1 ? Math.max(1, Math.round(durNum * 24)) + 'h' : durNum + 'd');
-        var deployMsg = tdResolveBadgeText('designer.deploy.toast',
-          'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {duration}')
-          .replace('{activity}', state.activity || 'Adventure')
-          .replace('{origin}', tdOriginLabel(state) || state.origin || 'the wild')
-          .replace('{duration}', durLabel);
-        window.globalShowToast(deployMsg, 'success');
+        if (_tdOfflineSave) {
+          // Offline: the trip is saved on this device only — it uploads
+          // automatically on reconnect (outbox flush). Distinct copy so the
+          // user is never misled into thinking it synced.
+          window.globalShowToast(tdResolveBadgeText('designer.save.offline',
+            'Saved on this device — will upload when you reconnect'), 'info');
+        } else {
+          var deployMsg = tdResolveBadgeText('designer.deploy.toast',
+            'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {duration}')
+            .replace('{activity}', state.activity || 'Adventure')
+            .replace('{origin}', tdOriginLabel(state) || state.origin || 'the wild')
+            .replace('{duration}', durLabel);
+          window.globalShowToast(deployMsg, 'success');
+        }
       } catch (_) {}
       // Post-create handoff: the toast announces the trip is ready and the
       // mode flip below is the REAL navigation — deployed mode mounts

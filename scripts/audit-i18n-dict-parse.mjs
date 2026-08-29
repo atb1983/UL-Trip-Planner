@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   390_000, // raised 380K → 390K (2026-08, second pass): PR-TF.7 radar overlay + PR-TF.3 sight lines + PR-TF.27 point forecast + PR-TF.9 check-in pace keys added EN+ES. Same reasoning as prior raises — a legitimate catalog expansion, not runaway insertion.
+  charcountMax:   392_000, // raised 390K → 392K (2026-08, third pass): offline-app step 4 keys (designer.save.offline / at.outbox.pending EN+ES) + SavedRoutes route-details keys. Same reasoning as prior raises — a legitimate catalog expansion, not runaway insertion.
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence

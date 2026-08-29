@@ -1,6 +1,6 @@
 # Offline App Mode & Sync — Design Proposal
 
-**Status:** In implementation — §0.1–§0.4 landed (2026-08-29). Remaining: §0.5 (outbox), then §3.2/§4.3–§4.4 slices + §5 indicators per the implementation order. Grounded in source review (2026-08).  \
+**Status:** In implementation — §0.1–§0.5 + step 4 (outbox v1) landed (2026-08-29). Remaining: §5 indicators polish + the optional §4.2 per-user scoped cache. Grounded in source review (2026-08).  \
 **Scope:** Read-only offline mode + offline trip creation with upload-later (outbox) for the whole app.  \
 **Depends on:** `docs/offline-map-caching-proposal.md` (tile caching §0.3 fix + §13 sibling scope — this document is the full version of that sibling).
 
@@ -26,9 +26,9 @@ The following are blockers verified against source. Each must be resolved before
 
 `src/shell/chrome/OfflineGate.mjs` no longer opens the blocking modal — it injects a dismissible, non-blocking **offline-mode banner** pinned above the footer strip (next to the existing status dot; styles live in `src/shell/chrome/Footer.html` alongside the footer chrome). Retry (`/api/health/live` probe), auto-hide on reconnect, no-nag-while-staying-offline, and the stale-probe guard all carry over; the dismiss (×) latch resets on each new online period. The app now boots into read-only offline mode with the banner instead of a wall. `shell.offline.message`/`dismiss` keys retired in favor of `bannerMsg`/`dismissAria` (EN + ES).
 
-### 0.5 Outbox queue store
+### 0.5 Outbox queue store — ✅ DONE
 
-No offline write queue exists (the designer draft `td_shell_designer_draft` is local, but trip saves are a hard server RPC). Required: an IndexedDB-backed (or versioned-store) **outbox** (§4.3) with durability across tab close.
+`js/offline-outbox.mjs` (exposed as `window.OfflineOutbox`, recorded in the window-namespace baseline) is the durable write queue. Storage: IndexedDB (`tripdialed.outbox`) with automatic fallback to the versioned localStorage store when IDB is unavailable; both are wiped by `OfflineOutbox.clear()` on sign-out (wired into `_runSilentLogout` next to `resetOwned()`/`AppCache.clear()`).
 
 ---
 
@@ -188,7 +188,7 @@ window.OfflineOutbox.flush()                      // replay all pending
 1. **Shared dependency:** SW opaque-tile fix (map proposal §0.3).
 2. **cachedRpc fallback-on-error** (§0.2) + tests (offline resolves from cache, stale hint).
 3. **Offline mode:** identity snapshot (§0.3/§4.1) + gate → banner (§0.4/§3.1) — ✅ done. (Onboarding needed no code change — see §0.3.) Public surfaces render offline via the §0.2 cache fallback.
-4. **Outbox v1:** `offline-outbox.mjs`, `trip.save` enqueue + replay + idempotency; TripDesigner "Save locally" + pending pill.
+4. **Outbox v1:** `offline-outbox.mjs`, `trip.save` enqueue + replay + idempotency; TripDesigner "Save locally" + pending pill — ✅ done. The designer's create handler checks ConnectionMonitor: online → the existing fire-and-forget `saveTripDraft`; offline → `OfflineOutbox.enqueue('trip.save', ['active', draft], { idempotencyKey: 'trip.save::active' })` + a distinct "saved on this device — will upload when you reconnect" toast. Replay flushes on every online transition + once after boot; the server's upsert by `{ userId, draftKey }` makes replay naturally idempotent (no duplicate trips). ActiveTripView shows a ⏳ **Pending upload** pill beside the trip name while the queue holds a `trip.save`, hiding on the `('offline-outbox', 'flushed')` event — truth is the queue, never metadata. Also removed the leftover blocking offline modal in `index-shell.html` boot (the wall is fully gone).
 5. **Indicators:** pending/uploaded pills, stale hints, banner; i18n EN + ES.
 6. **Optional:** per-user scoped cache (§4.2) with privacy review for offline reads of trips/gear.
 7. **Tests:** queue durability (tab-close), replay idempotency, offline→online transitions, session-invalidated wipes, no cross-user leakage, cache-fallback behavior.

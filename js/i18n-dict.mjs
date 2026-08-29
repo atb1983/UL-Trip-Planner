@@ -2708,6 +2708,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialer.title': 'Trip Dialer',
     'designer.action.create': 'CREATE TRIP',
     'designer.action.createAndPrep': '🚀 CREATE TRIP & START PREP',
+    // Offline save (offline-app proposal §3.2) — trip saved on-device only
+    'designer.save.offline': 'Saved on this device — will upload when you reconnect',
+    // ActiveTripView pending-upload pill (offline-app proposal §3.2)
+    'at.outbox.pending': 'Pending upload',
     'designer.action.nextStepsHint': 'Next step: brief the weather and confirm the forecast',
     'designer.action.updateAndContinue': '📝 UPDATE AND CONTINUE TRIP',
     'designer.cond.title': 'Conditions',
@@ -5910,6 +5914,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialer.title': 'Sintonizador de Viaje',
     'designer.action.create': 'CREAR VIAJE',
     'designer.action.createAndPrep': '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN',
+    // Offline save (offline-app proposal §3.2) — trip saved on-device only
+    'designer.save.offline': 'Guardado en este dispositivo: se subirá cuando te reconectes',
+    // ActiveTripView pending-upload pill (offline-app proposal §3.2)
+    'at.outbox.pending': 'Pendiente de subir',
     'designer.action.nextStepsHint': 'Siguiente paso: revisar el tiempo y confirmar el pronóstico',
     'designer.action.updateAndContinue': '📝 ACTUALIZAR Y CONTINUAR VIAJE',
     'designer.cond.title': 'Condiciones',
