@@ -1323,6 +1323,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.offline.stillOffline': 'Still offline — check your connection and try again.',
     // Rail sheet chrome (InspectorSlot.mjs) — Back / fullscreen / Close
     'shell.sheet.back': 'Back',
+    'shell.sheet.backToRoutes': '← Routes',
+    'shell.sheet.backToBuilder': '← Builder',
     'shell.sheet.fullscreen': 'Toggle full screen',
     'shell.sheet.fullEnter': 'Full screen',
     'shell.sheet.fullExit': 'Exit',
@@ -4561,6 +4563,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.offline.stillOffline': 'Sigues sin conexión: comprueba tu conexión e inténtalo de nuevo.',
     // Chrome de la hoja lateral (InspectorSlot.mjs) — Atrás / pantalla completa / Cerrar
     'shell.sheet.back': 'Atrás',
+    'shell.sheet.backToRoutes': '← Rutas',
+    'shell.sheet.backToBuilder': '← Diseñador',
     'shell.sheet.fullscreen': 'Alternar pantalla completa',
     'shell.sheet.fullEnter': 'Pantalla completa',
     'shell.sheet.fullExit': 'Salir',
