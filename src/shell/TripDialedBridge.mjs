@@ -114,6 +114,12 @@ export const TRIP_DIALED_MANIFEST = {
     removal: 'R4.x — migrate the shell module block to real ESM imports',
   },
   // Chrome mounts (src/shell/chrome/ChromeMounts.mjs)
+  // Dev-only offline simulator: overrides global fetch while the 📵
+  // scenario is active (never in production flows; restored on Live).
+  fetch: {
+    owner: 'src/shell/chrome/ChromeMounts.mjs (offline sim, dev-only)',
+    removal: 'drop with the dev mock selector',
+  },
   globalApplyTierClasses: {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
     removal: 'R4.x — migrate to module exports',
@@ -140,6 +146,11 @@ export const TRIP_DIALED_MANIFEST = {
   },
   globalUpdateNotificationBadge: {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  // Rail locale helper (src/shell/chrome/RailMounts.mjs)
+  _railT: {
+    owner: 'src/shell/chrome/RailMounts.mjs',
     removal: 'R4.x — migrate to module exports',
   },
   globalRefreshFooterNetworkState: {
