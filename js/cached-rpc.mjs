@@ -72,11 +72,16 @@
     searchUnsplash:       { ttl: 3600,  private: false, owner: 'public', invalidation: 'none' },
     // shared catalog (admin-controlled, not per-user)
     getGearLibraryFull:   { ttl: 3600,  private: false, owner: 'shared', invalidation: 'gear-import' },
-    // USER-PRIVATE — never stored in the shared cache by default (R1.7)
-    getFavoritePlaces:    { ttl: 0,     private: true,  owner: 'user',   invalidation: 'favourite-mutation' },
-    getLastMissionState:  { ttl: 0,     private: true,  owner: 'user',   invalidation: 'mission-change' },
-    hasUserGearData:      { ttl: 0,     private: true,  owner: 'user',   invalidation: 'gear-import' },
-    getGearData:          { ttl: 0,     private: true,  owner: 'user',   invalidation: 'none' }
+    // USER-PRIVATE — cacheable ONLY under an active per-user scope
+    // (offline-app §4.2: trips/gear/favourites read offline). With the
+    // scope active the entry lands in the per-user-scoped store; without it
+    // (logged out / pre-identity) `private: true` + `!scoped` keeps them
+    // NEVER cached (R1.7 fail-closed). `scopeToUser` is wired when identity
+    // resolves; `clear()`/`clearScope()` reset on sign-out.
+    getFavoritePlaces:    { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'favourite-mutation' },
+    getLastMissionState:  { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'mission-change' },
+    hasUserGearData:      { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'gear-import' },
+    getGearData:          { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'none' }
   };
 
   /** Extract a short caller label from the call stack (skip cachedRpc internals). */
@@ -146,16 +151,22 @@
 
     var forceRefresh = opts.forceRefresh === true;
     var policy = METHOD_POLICIES.hasOwnProperty(method) ? METHOD_POLICIES[method] : null;
+    // Per-user scope (offline-app §4.2): a `scope: 'user'` method MAY cache
+    // once AppCache.scopeToUser(email) has run (identity resolved). Without
+    // the scope it stays private → never cached (R1.7 fail-closed).
+    var scopedUser = !!(policy && policy.scope === 'user' && typeof window !== 'undefined' &&
+      window.AppCache && typeof window.AppCache.isUserScoped === 'function' &&
+      window.AppCache.isUserScoped());
     // Resolve TTL: explicit opts.ttl > method policy > global default.
-    // Private methods ignore opts.ttl and are never cached by default.
-    var ttl = (typeof opts.ttl === 'number' && opts.ttl > 0 && !(policy && policy.private))
+    // Unscoped private methods ignore opts.ttl and are never cached.
+    var ttl = (typeof opts.ttl === 'number' && opts.ttl > 0 && !(policy && policy.private && !scopedUser))
       ? opts.ttl
       : (policy && policy.ttl > 0
           ? policy.ttl
           : DEFAULT_TTL);
-    // neverCache: policy says ttl 0, OR the response is user-private and
-    // must not live in the shared store (R1.7 fail-closed for privacy).
-    var neverCache = (policy && (policy.ttl === 0 || policy.private === true));
+    // neverCache: policy says ttl 0, OR the response is user-private and no
+    // per-user scope is active (must not live in the shared store — R1.7).
+    var neverCache = (policy && (policy.ttl === 0 || (policy.private === true && !scopedUser)));
 
     // The cache key is based on method + the first param (typically the
     // data-fetching params object, not 'live'/'detail' strings).

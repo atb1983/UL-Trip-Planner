@@ -472,6 +472,38 @@ async function runTests() {
       'peek() does not purge/write back (entry survives for the offline fallback)');
   });
 
+  // 15c. Per-user scoping (offline-app §4.2) — scopeToUser prefixes keys
+  //     with a hash so user switches never collide; clear()/clearScope reset
+  //     to fail-closed (unscoped).
+  await tester.group('AppCache — per-user scope isolates entries + resets on clear', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    t.assert(Cache.isUserScoped() === false, 'no scope until scopeToUser');
+    Cache.scopeToUser('alice@example.com');
+    t.assert(Cache.isUserScoped() === true, 'scope active after scopeToUser');
+
+    Cache.put('getGearData', { trip: 1 }, { user: 'alice', gear: 'tent' }, 21600);
+    Cache.put('getCurrentWeather', { lat: 40 }, { temp: 20 }, 21600);
+
+    // The raw store must NOT contain the raw email (PII-free keys).
+    const raw1 = JSON.parse(ls.getItem('__app_cache'));
+    t.assert(Object.keys(raw1).every((k) => k.indexOf('alice@example.com') === -1),
+      'no raw email in cache keys (hash prefix only)');
+    t.assert(Object.keys(raw1).some((k) => /getGearData::u[0-9a-f]+::/.test(k)),
+      'private entries live under a per-user hash prefix');
+
+    // Same method+params under a different scope → different key (isolation).
+    Cache.scopeToUser('bob@example.com');
+    t.assert(Cache.get('getGearData', { trip: 1 }) === null,
+      'user B does not see user A\'s scoped entry');
+
+    // clear() wipes everything AND resets the scope (fail-closed).
+    Cache.clear();
+    t.assert(Cache.isUserScoped() === false, 'clear() resets the scope (fail-closed)');
+    t.assert(Cache.get('getCurrentWeather', { lat: 40 }) === null, 'clear() wipes all entries');
+  });
+
   // 16. invalidateMethod() — deterministic mutation invalidation.
   await tester.group('AppCache — invalidateMethod removes every entry for a method', (t) => {
     const ls = makeMockLocalStorage();

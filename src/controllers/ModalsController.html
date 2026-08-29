@@ -3446,6 +3446,17 @@
               });
             }
           } catch (_) { /* best-effort */ }
+          // Per-user cache scope (offline-app proposal §4.2): private RPCs
+          // (trips/gear/favourites) become cacheable under a stable hash of
+          // the email so they render offline; the hash key keeps user
+          // switches leak-free. AppCache.clear() on sign-out resets the
+          // scope (fail-closed: private methods stop caching until the next
+          // identity).
+          try {
+            if (typeof window.AppCache === 'object' && typeof window.AppCache.scopeToUser === 'function') {
+              window.AppCache.scopeToUser(user.email || '');
+            }
+          } catch (_) { /* best-effort */ }
 
           // Initialise crew list with user's name if empty
           if (!localStorage.getItem('crew_explorers_list')) {

@@ -81,7 +81,9 @@ function loadOutbox(opts) {
     console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
     Date, Promise, JSON, Math,
     setTimeout, clearTimeout,
+    navigator: opts.navigator,
   };
+  if (opts.navigator !== undefined) sandbox.navigator = opts.navigator;
   require('vm').createContext(sandbox);
   require('vm').runInContext(fs.readFileSync(path.join(__dirname, 'offline-outbox.mjs'), 'utf8'), sandbox);
   if (!windowObj.OfflineOutbox) throw new Error('offline-outbox.mjs did not set window.OfflineOutbox');
@@ -177,6 +179,65 @@ async function runTests() {
     const pending = await outbox.pending();
     t.assert(pending.length === 1 && pending[0].idempotencyKey === 'f1', 'failed item stays pending for retry');
     t.assert(pending[0].attempts === 1, 'failed item records an attempt');
+  });
+
+  await tester.group('mission.save kind replays through saveMissionState (lock + unlock LWW)', async (t) => {
+    const calls = [];
+    const apiRpc = function () {
+      const args = Array.prototype.slice.call(arguments);
+      calls.push({ method: args[0], args: args.slice(1) });
+      return Promise.resolve({ success: true });
+    };
+    const outbox = loadOutbox({ apiRpc });
+    const o = outbox._test;
+    // Lock, then unlock, then lock again offline — same idempotencyKey →
+    // collapses to ONE queued item carrying the newest state (LWW).
+    await outbox.enqueue('mission.save', [{ isMissionLocked: true, missionDeployedAt: 'now' }],
+      { idempotencyKey: 'mission.save::state' });
+    await outbox.enqueue('mission.save', [{ isMissionLocked: false }],
+      { idempotencyKey: 'mission.save::state' });
+    await outbox.enqueue('mission.save', [{ isMissionLocked: true, missionDeployedAt: 'later' }],
+      { idempotencyKey: 'mission.save::state' });
+    const pending = await outbox.pending();
+    t.assert(pending.length === 1, 'repeated mission toggles collapse to one queued item');
+    t.assert(pending[0].payload[0].isMissionLocked === true && pending[0].payload[0].missionDeployedAt === 'later',
+      'newest mission state wins (last-writer-wins)');
+
+    const result = await outbox.flush();
+    t.assert(result.replayed === 1 && result.failed === 0, 'single replay for the collapsed item');
+    t.assert(calls.length === 1 && calls[0].method === 'saveMissionState', 'replays through the allowlisted saveMissionState');
+    t.assert(calls[0].args[0].isMissionLocked === true && calls[0].args[0].missionDeployedAt === 'later',
+      'final lock state forwarded');
+    t.assert(o.events.some(e => e.pluginId === 'offline-outbox' && e.eventType === 'flushed' && e.data.replayed === 1),
+      'emits (offline-outbox, flushed)');
+  });
+
+  await tester.group('metered guard: isMetered() + metered-flush event on capped links', async (t) => {
+    // No navigator in sandbox → not metered by default.
+    const outboxPlain = loadOutbox({});
+    t.assert(outboxPlain.isMetered() === false, 'isMetered() false without the Network Information API');
+
+    // saveData flag → metered.
+    const outboxSaveData = loadOutbox({ navigator: { connection: { saveData: true, effectiveType: '4g' } } });
+    t.assert(outboxSaveData.isMetered() === true, 'saveData:true counts as metered');
+
+    // slow-2g effectiveType → metered.
+    const outbox2g = loadOutbox({ navigator: { connection: { effectiveType: 'slow-2g' } } });
+    t.assert(outbox2g.isMetered() === true, 'slow-2g effectiveType counts as metered');
+
+    // 4g → not metered.
+    const outbox4g = loadOutbox({ navigator: { connection: { effectiveType: '4g' } } });
+    t.assert(outbox4g.isMetered() === false, '4g is not metered');
+
+    // A flush that replays on a metered link emits metered-flush too.
+    const apiRpc = function () { return Promise.resolve({ success: true }); };
+    const outboxMetered = loadOutbox({ apiRpc, navigator: { connection: { saveData: true, effectiveType: '4g' } } });
+    const o = outboxMetered._test;
+    await outboxMetered.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'm1' });
+    const result = await outboxMetered.flush();
+    t.assert(result.replayed === 1, 'flush still proceeds on metered (never strands user work)');
+    t.assert(o.events.some(e => e.pluginId === 'offline-outbox' && e.eventType === 'metered-flush' && e.data.replayed === 1),
+      'emits (offline-outbox, metered-flush) with replayed count');
   });
 
   await tester.group('flush no-ops without API.rpc; unknown kind rejects; clear wipes', async (t) => {

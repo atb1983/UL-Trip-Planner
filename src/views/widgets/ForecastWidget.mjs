@@ -83,6 +83,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // last refreshed (location · updated at), right under the day cards.
     + '.fc-meta-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px dashed rgba(255,255,255,0.07);font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.3;}'
     + '.fc-meta-line b{color:var(--text-secondary,#94a3b8);font-weight:700;}'
+    + '.fc-stale-note{display:inline-flex;align-items:center;gap:4px;color:var(--palette-warning,#f59e0b);font-weight:700;}'
+    + '.fc-stale-note[hidden]{display:none!important;}'
     // User request: highlight the trip's day range on the forecast cards +
     // tell the user when the trip start sits outside the forecast window.
     // In-range days get a green tint distinct from the cyan Today state.
@@ -193,6 +195,20 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     if (c.indexOf('cloud') !== -1 || c.indexOf('overcast') !== -1) return 'Cloudy';
     if (c.indexOf('clear') !== -1) return 'Sunny';
     return cond.charAt(0).toUpperCase() + cond.slice(1).toLowerCase();
+  }
+
+  // Relative "last synced" label for the stale hint (offline-app step 5).
+  // `ts` is the cached entry's store time (epoch ms) from the stale-data event.
+  function _staleAgoLabel(ts) {
+    try {
+      var diff = Math.max(0, Date.now() - Number(ts || 0));
+      var mins = Math.floor(diff / 60000);
+      if (!isFinite(mins) || mins < 1) return 'just now';
+      if (mins < 60) return mins + 'm ago';
+      var hrs = Math.floor(mins / 60);
+      if (hrs < 24) return hrs + 'h ago';
+      return Math.floor(hrs / 24) + 'd ago';
+    } catch (_) { return ''; }
   }
 
   function _tempGradeClass(t) {
@@ -390,6 +406,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     var metaLine = '<div class="fc-meta-line" data-bind="fc-meta-line">' +
       '<span>📍 <b data-bind="fc-meta-loc">--</b></span>' +
       '<span>Updated <b data-bind="fc-meta-time">--</b></span>' +
+      // Stale hint (offline-app step 5): shown when the forecast fell back
+      // to a cached copy (offline / failed refresh) — "last synced X ago".
+      '<span class="fc-stale-note" data-bind="fc-stale-note" hidden>' +
+        '<span aria-hidden="true">⚠️</span> <b data-bind="fc-stale-text"></b>' +
+      '</span>' +
     '</div>';
     // Trip-day-range note (user request): filled by _renderData when the
     // trip draft overlaps the forecast, or warns when the trip start sits
@@ -1255,6 +1276,29 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     _clearDemoInteraction(slotEl);
     slotEl.innerHTML = POPULATED_TEMPLATE;
     _wireTrendToggle(slotEl);
+
+    // Stale hint (offline-app step 5): when cachedRpc falls back to a
+    // last-known forecast (offline / failed refresh) it emits
+    // ('cached-rpc', 'stale-data') for the method — surface it as
+    // "⚠️ last synced X ago". Fresh renders rebuild the template with the
+    // note hidden, so no explicit clear is needed. Idempotent per mount.
+    try {
+      if (typeof window !== 'undefined' && window.PluginEventBus &&
+          typeof window.PluginEventBus.on === 'function' &&
+          typeof slotEl.querySelector === 'function') {
+        window.PluginEventBus.on('cached-rpc', 'stale-data', function (dto) {
+          try {
+            if (!dto || dto.method !== 'getWeatherForecast') return;
+            var note = slotEl.querySelector('[data-bind="fc-stale-note"]');
+            var text = note && slotEl.querySelector('[data-bind="fc-stale-text"]');
+            if (!note || !text) return;
+            var ago = _staleAgoLabel(dto.ts);
+            text.textContent = ago ? _t('widget.forecast.stale', 'last synced {ago}').replace('{ago}', ago) : '';
+            note.hidden = !ago;
+          } catch (_) { /* best-effort */ }
+        });
+      }
+    } catch (_) { /* best-effort */ }
 
     // A caller-provided response is authoritative: it may be a cached or
     // provider-selected result, so do not replace it by inspecting browser
