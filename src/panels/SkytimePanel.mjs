@@ -215,20 +215,20 @@
       html += '<div class="sky-hr-body">';
       if (isDay || isTwilight) {
         var sunY = 100 - sunPct;
-        html += '<div class="sky-hr-sun" data-sky-type="sun" style="bottom:' + sunY + '%;opacity:' + (isTwilight ? 0.4 : (sunElev > 0 ? 1 : 0.3)) + ';">☀️</div>';
+        html += '<div class="sky-hr-sun" style="bottom:' + sunY + '%;opacity:' + (isTwilight ? 0.4 : (sunElev > 0 ? 1 : 0.3)) + ';">☀️</div>';
       }
       // Moon indicator
       var moonY = 100 - moonPct;
-      html += '<div class="sky-hr-moon" data-sky-type="moon" style="bottom:' + moonY + '%;opacity:' + (moonElev > -6 ? 0.9 : 0.15) + ';">' + moonEmoji + '</div>';
+      html += '<div class="sky-hr-moon" style="bottom:' + moonY + '%;opacity:' + (moonElev > -6 ? 0.9 : 0.15) + ';">' + moonEmoji + '</div>';
       // Stars (night cards, not full moon)
       if (isNight && showStars) {
-        html += '<div class="sky-hr-stars" data-sky-type="moon" style="opacity:' + (sky.moonIllum < 50 ? 0.8 : 0.3) + ';">✦ ✧ ✦</div>';
+        html += '<div class="sky-hr-stars" style="opacity:' + (sky.moonIllum < 50 ? 0.8 : 0.3) + ';">✦ ✧ ✦</div>';
       }
       // Elevation bar
-      html += '<div class="sky-hr-elev-bar" data-sky-type="sun" style="height:' + Math.max(2, sunPct) + '%;background:' + (isDay ? 'rgba(251,191,36,0.5)' : 'rgba(148,163,184,0.3)') + ';"></div>';
+      html += '<div class="sky-hr-elev-bar" style="height:' + Math.max(2, sunPct) + '%;background:' + (isDay ? 'rgba(251,191,36,0.5)' : 'rgba(148,163,184,0.3)') + ';"></div>';
       html += '</div>';
       // Sun/moon elevation numbers
-      html += '<div class="sky-hr-elev-label" data-sky-type="sun">' + (h === Math.round(riseH) ? '🌅' : h === Math.round(setH) ? '🌇' : '' ) + '</div>';
+      html += '<div class="sky-hr-elev-label">' + (h === Math.round(riseH) ? '🌅' : h === Math.round(setH) ? '🌇' : '' ) + '</div>';
       html += '</div>';
     }
     html += '</div>'
@@ -256,11 +256,9 @@
       + '<thead><tr>'
       + '<th class="sky-tbl-th-time">' + S.t('panel.sky.tableTime', 'Time') + '</th>'
       + '<th class="sky-tbl-th-period">' + S.t('panel.sky.tablePeriod', 'Period') + '</th>'
-      // Headers carry data-sky-type so the SHOW filter collapses whole
-      // columns (header + cells) instead of leaving orphaned headers.
-      + '<th class="sky-tbl-th-elev" data-sky-type="sun">☀️</th>'
-      + '<th class="sky-tbl-th-elev" data-sky-type="moon">🌙</th>'
-      + '<th class="sky-tbl-th-elev-bar" data-sky-type="sun">' + S.t('panel.sky.tableSunArc', 'Sun Arc') + '</th>'
+      + '<th class="sky-tbl-th-elev">☀️</th>'
+      + '<th class="sky-tbl-th-elev">🌙</th>'
+      + '<th class="sky-tbl-th-elev-bar">' + S.t('panel.sky.tableSunArc', 'Sun Arc') + '</th>'
       + '<th class="sky-tbl-th-ev">' + S.t('panel.sky.tableEvent', 'Event') + '</th>'
       + '</tr></thead><tbody>';
 
@@ -301,10 +299,10 @@
       html += '<tr class="' + rowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + sunElev + '" data-hr-moon-elev="' + moonElev + '" data-hr-period="' + period + '" role="button" tabindex="0">'
         + '<td class="sky-tbl-td-time"><span class="sky-tbl-time-text">' + timeStr + '</span></td>'
         + '<td class="sky-tbl-td-period"><span class="sky-tbl-period-dot" style="background:' + periodColor + ';"></span><span class="sky-tbl-period-label">' + periodLabel + '</span></td>'
-        + '<td class="sky-tbl-td-elev" data-sky-type="sun"><span class="sky-tbl-elev-val ' + (sunElev > 0 ? 'sky-tbl-elev-up' : 'sky-tbl-evel-down') + '">' + sunElev + '°</span></td>'
-        + '<td class="sky-tbl-td-elev" data-sky-type="moon"><span class="sky-tbl-elev-val ' + (moonElev > 0 ? 'sky-tbl-elev-up' : 'sky-tbl-evel-down') + '">' + moonElev + '°</span></td>'
-        + '<td class="sky-tbl-td-bar" data-sky-type="sun"><div class="sky-tbl-bar-track"><span class="sky-tbl-bar-fill" style="height:' + Math.max(2, sunPct) + '%;background:' + (isDay ? 'rgba(251,191,36,0.6)' : 'rgba(148,163,184,0.3)') + ';"></span></div></td>'
-        + '<td class="sky-tbl-td-ev" data-sky-type="' + (eventIcon === '🌙' || eventIcon === '🌘' ? 'moon' : 'sun') + '">' + (eventIcon ? '<span class="sky-tbl-ev-icon">' + eventIcon + '</span>' : '') + '</td>'
+        + '<td class="sky-tbl-td-elev"><span class="sky-tbl-elev-val ' + (sunElev > 0 ? 'sky-tbl-elev-up' : 'sky-tbl-evel-down') + '">' + sunElev + '°</span></td>'
+        + '<td class="sky-tbl-td-elev"><span class="sky-tbl-elev-val ' + (moonElev > 0 ? 'sky-tbl-elev-up' : 'sky-tbl-evel-down') + '">' + moonElev + '°</span></td>'
+        + '<td class="sky-tbl-td-bar"><div class="sky-tbl-bar-track"><span class="sky-tbl-bar-fill" style="height:' + Math.max(2, sunPct) + '%;background:' + (isDay ? 'rgba(251,191,36,0.6)' : 'rgba(148,163,184,0.3)') + ';"></span></div></td>'
+        + '<td class="sky-tbl-td-ev">' + (eventIcon ? '<span class="sky-tbl-ev-icon">' + eventIcon + '</span>' : '') + '</td>'
         + '</tr>';
     }
 
@@ -695,9 +693,6 @@
       + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + S.t('panel.sky.view', 'View') + '</div>'
       + '<div class="panel-overflow-row">'
       + '<button class="panel-overflow-chk' + (showView === 'full' ? ' active' : '') + '" data-view="full" type="button" role="menuitem">' + S.t('panel.sky.fullWidth', '📐 Full Width') + '</button>'
-      + '<button class="panel-overflow-chk" data-display="all" type="button" role="menuitem">' + S.t('panel.sky.both', '☀️🌙 Both') + '</button>'
-      + '<button class="panel-overflow-chk" data-display="night" type="button" role="menuitem">' + S.t('panel.sky.moon', '🌙 Moon') + '</button>'
-      + '<button class="panel-overflow-chk" data-display="day" type="button" role="menuitem">' + S.t('panel.sky.day', '☀️ Day') + '</button>'
       + '<button class="panel-overflow-chk' + (showView === 'cards' ? ' active' : '') + '" data-view="cards" type="button" role="menuitem">' + S.t('panel.sky.cards', '🃏 Cards') + '</button>'
       + '<button class="panel-overflow-chk' + (showView === 'table' ? ' active' : '') + '" data-view="table" type="button" role="menuitem">' + S.t('panel.sky.table', '📋 Table') + '</button>'
       + '</div></div>'
@@ -762,13 +757,12 @@
       var c = rows[i][2];
       var evtType = skyTypes[i] || '';
       var evtPhase = (i >= 4 && i <= 7) ? (rows[i][4] || '') : '';
-      var evtSkyType = (i === 4 || i === 7) ? 'moon' : 'sun';
       // The icon tile already shows the event glyph, so the name must NOT
       // repeat it (the old card read "✨✨ Golden Hour"). Keep the emoji on
       // data-evt-title — the detail subpanel title is allowed to carry it
       // while its type pill stays clean.
       var evtLabel = rows[i][0].replace(/^\S+\s+/, '') || rows[i][0];
-      html += '<div class="sky-ev sky-ev-clickable" data-evt-title="' + _esc(rows[i][0]) + '" data-sky-type="' + evtSkyType + '" data-evt-time="' + _esc(rows[i][1]) + '" data-evt-desc="' + _esc(rows[i][3]) + '" data-evt-type="' + evtType + '" data-evt-phase="' + _esc(evtPhase) + '" style="animation-delay:' + (i * 40) + 'ms;">'
+      html += '<div class="sky-ev sky-ev-clickable" data-evt-title="' + _esc(rows[i][0]) + '" data-evt-time="' + _esc(rows[i][1]) + '" data-evt-desc="' + _esc(rows[i][3]) + '" data-evt-type="' + evtType + '" data-evt-phase="' + _esc(evtPhase) + '" style="animation-delay:' + (i * 40) + 'ms;">'
         + '<div class="sky-event-card">'
         + '<div class="sky-event-icon-wrap" style="background:' + c + '20;border:1px solid ' + c + '40;">' + rows[i][0].split(' ')[0] + '</div>'
         + '<div class="sky-event-body">'
@@ -846,24 +840,6 @@
         var nowHidden = list.hasAttribute('hidden');
         list.toggleAttribute('hidden');
         btn.setAttribute('aria-expanded', String(!nowHidden));
-      }
-    }
-  }
-
-  function _applyDisplayFilter(slotEl, display) {
-    if (!slotEl || !display) return;
-    // Map display values ('day'/'night'/'all') to data-sky-type values ('sun'/'moon')
-    // 'day' → show sun elements, hide moon elements
-    // 'night' → show moon elements, hide sun elements
-    // 'all' → show everything
-    var showType = (display === 'day') ? 'sun' : (display === 'night') ? 'moon' : null;
-    var skyTypeEls = slotEl.querySelectorAll('[data-sky-type]');
-    for (var sti = 0; sti < skyTypeEls.length; sti++) {
-      var st = skyTypeEls[sti].getAttribute('data-sky-type');
-      if (!showType || showType === st) {
-        skyTypeEls[sti].classList.remove('sky-type-hidden');
-      } else {
-        skyTypeEls[sti].classList.add('sky-type-hidden');
       }
     }
   }
@@ -1054,16 +1030,6 @@
       // panel-content test harness still finds them (the popover element
       // has no nested children there).
       var viewChips = slotEl.querySelectorAll('[data-view]');
-      var displayChips = slotEl.querySelectorAll('[data-display]');
-      for (var dc = 0; dc < displayChips.length; dc++) {
-        (function (chip) {
-          chip.addEventListener('click', function (ev) {
-            ev.stopPropagation();
-            _applyDisplayFilter(slotEl, chip.getAttribute('data-display'));
-            _closeOverflow();
-          });
-        })(displayChips[dc]);
-      }
       for (var vc = 0; vc < viewChips.length; vc++) {
         (function (chip) {
           chip.addEventListener('click', function (ev) {
