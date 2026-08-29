@@ -366,12 +366,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '<div class="lunar-dark-sky-desc">' + _lunarT('lunar.newMoonWindow', 'New moon ±2 nights — best for stargazing') + '</div>'
     + '<div class="lunar-dark-sky-actions"><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[0].getTime() + '">🧭 ' + _lunarT('lunar.planTrip', 'Plan Trip') + '</button></div>'
     + '</div>'
-    + '<div class="lunar-dark-sky-card lunar-dark-sky-card-clickable" data-newmoon="' + newMoons[1].getTime() + '" style="flex:1;min-width:200px;animation-delay:0.2s">'
-    + '<div class="lunar-dark-sky-label">🌑 ' + _lunarT('lunar.nextDarkSky', 'Next Dark-Sky Window') + '</div>'
-    + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[1]) + '</div>'
-    + '<div class="lunar-dark-sky-desc">' + _lunarT('lunar.newMoonPlanWindow', 'New moon ±2 nights — plan astro trips here') + '</div>'
-    + '<div class="lunar-dark-sky-actions"><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[1].getTime() + '">🧭 ' + _lunarT('lunar.planTrip', 'Plan Trip') + '</button></div>'
-    + '</div>'
     + '</div>';
 
   html += '</div>';
