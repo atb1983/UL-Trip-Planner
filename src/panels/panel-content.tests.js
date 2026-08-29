@@ -2435,6 +2435,12 @@ async function runTests() {
     t.assert(/\.lunar-filter-btn\{[^}]*min-height:44px/.test(lunarCss)
       && /\.lunar-cell:focus-visible/.test(lunarCss),
       'filter chips meet the touch target baseline and night cells have visible focus');
+    // User request: the Inspect button was pushed down inside the table cell
+    // by the legacy unscoped `_forms.css button { margin-top:25px; width:100% }`
+    // leak — same neutralizer as the Celestial .cel-planet-inspect-btn fix
+    // (AGENTS.md): width:auto + margin:0 !important.
+    t.assert(/\.lunar-inspect-btn\{[\s\S]*?width:auto;margin:0 !important/.test(lunarCss),
+      'inspect button neutralizes the _forms.css margin/width leak (stays vertically centered)');
   });
 
   await tester.group('LunarForecastPanel: calendar export moved into the overflow menu', (t) => {
