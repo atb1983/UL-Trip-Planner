@@ -209,6 +209,13 @@
   function _setViewMode(mode) {
     try { window.localStorage.setItem('td_fav_view_mode', mode); } catch (_) {}
   }
+  function _getGroupBy() {
+    try {
+      var gbRaw = window.localStorage.getItem('td_fav_group_by');
+      if (gbRaw !== null) return gbRaw !== 'false';
+    } catch (_) {}
+    return true;
+  }
   function _getSortOrder() {
     try { return window.localStorage.getItem('td_fav_sort_order') || 'az'; } catch (_) { return 'az'; }
   }
@@ -852,6 +859,7 @@
   // the bulk-category change can re-render just the list containers in place
   // (avoiding a full-panel remount flash) instead of calling mount() again.
   function _buildGridListHtml(places) {
+    var groupBy = _getGroupBy();
     var html = '';
     var groups = {};
     var groupOrder = [];
@@ -866,7 +874,9 @@
       var gName = groupOrder[gk];
       var gItems = groups[gName];
       var gEmoji = CAT_EMOJI[gName] || '📍';
-      html += '<button type="button" class="fav-v2-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="' + _t('panel.favourites.toggleCategory', 'Toggle {cat} category').replace(/\{cat\}/g, _esc(gName)) + '"><span class="fav-v2-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="fav-v2-group-count">' + gItems.length + '</span></button>';
+      if (groupBy) {
+        html += '<button type="button" class="fav-v2-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="' + _t('panel.favourites.toggleCategory', 'Toggle {cat} category').replace(/\{cat\}/g, _esc(gName)) + '"><span class="fav-v2-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="fav-v2-group-count">' + gItems.length + '</span></button>';
+      }
       gItems.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
       for (var gii = 0; gii < gItems.length; gii++) {
         html += _buildGridCard(gItems[gii], flatIdx++);
@@ -890,12 +900,15 @@
       tGroups[tCat].push(places[ti]);
     }
     tGroupOrder.sort();
+    var tGroupBy = _getGroupBy();
     var tFlatIdx = 0;
     for (var tg = 0; tg < tGroupOrder.length; tg++) {
       var tgName = tGroupOrder[tg];
       var tgItems = tGroups[tgName];
       var tgEmoji = CAT_EMOJI[tgName] || '📍';
-      html += '<tr class="fav-v2-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="4"><button type="button" class="fav-v2-group-toggle" aria-label="' + _t('panel.favourites.toggleCategory', 'Toggle {cat} category').replace(/\{cat\}/g, _esc(tgName)) + '" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="fav-v2-group-count">' + tgItems.length + '</span></td></tr>';
+      if (tGroupBy) {
+        html += '<tr class="fav-v2-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="4"><button type="button" class="fav-v2-group-toggle" aria-label="' + _t('panel.favourites.toggleCategory', 'Toggle {cat} category').replace(/\{cat\}/g, _esc(tgName)) + '" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="fav-v2-group-count">' + tgItems.length + '</span></td></tr>';
+      }
       tgItems.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
       for (var tri = 0; tri < tgItems.length; tri++) {
         html += _buildTableRow(tgItems[tri], tFlatIdx++);
@@ -1289,6 +1302,7 @@
 
   var _overflowDocHandler = null;
   var _detailDocHandler = null;
+  var _detailPlaceId = null;  // id of the place shown in the open fav-detail subpanel
 
   function _wireOverflowMenu(slotEl, gridContainer, tableContainer, props) {
     var wrap = slotEl.querySelector('#fav-overflow-wrap');
@@ -1298,11 +1312,7 @@
     if (!btn || !popover) return;
 
     var sortOrder = _getSortOrder();
-    var groupBy = true;
-    try {
-      var gbRaw = window.localStorage.getItem('td_fav_group_by');
-      if (gbRaw !== null) groupBy = gbRaw !== 'false';
-    } catch (_) {}
+    var groupBy = _getGroupBy();
 
     // Apply initial state
     var sortAz = slotEl.querySelector('#fav-ov-sort-az');
@@ -2027,6 +2037,7 @@
                       globalShowToast(isNew ? '⭐ Location saved.' : '✅ Location updated.', 'success');
                     }
                     if (_slotEl) mount(_slotEl, _props);
+                    _refreshDetailSubpanel(updated);
                   }
                 });
               }
@@ -2107,8 +2118,25 @@
     }
   }
 
+  // Rebuild the currently-open fav-detail subpanel with a fresh place object.
+  // Called after an edit-save so the item detail reflects the changes without
+  // the user having to close/reopen it (issue: the detail overlay kept stale
+  // HTML after editing). openSubPanel is idempotent per panelId, so we drop
+  // any existing fav-detail overlay and re-open it with the updated data.
+  function _refreshDetailSubpanel(updated) {
+    if (!updated || typeof window === 'undefined' || !window.globalRightInspector ||
+        typeof window.globalRightInspector.openSubPanel !== 'function') return;
+    if (_detailPlaceId == null || _detailPlaceId !== (updated.id || updated.id)) return;  // no detail was open for this place
+    var c = typeof document !== 'undefined' ? document.querySelector('#shell-inspector') : null;
+    var existing = c ? c.querySelector('[data-subpanel="fav-detail"]') : null;
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    _detailPlaceId = null;
+    _openDetailSubpanel(updated);
+  }
+
   function _openDetailSubpanel(placeObj) {
     if (!placeObj) return;
+    _detailPlaceId = placeObj.id || null;
     if (typeof window === 'undefined' || !window.globalRightInspector ||
         typeof window.globalRightInspector.openSubPanel !== 'function') return;
 
@@ -2155,14 +2183,14 @@
       //    cards and the map overlay), so two tiles keep the grid free of
       //    duplicated data. ──
       '<div class="fav-v2-detail-stats">' +
-        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div class="fav-v2-detail-stat-l">From Home</div></div>' +
-        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v fav-v2-detail-stat-v--coords">' + (placeObj.lat != null && placeObj.lon != null ? placeObj.lat.toFixed(4) + ', ' + placeObj.lon.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">Coordinates</div></div>' +
+        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div class="fav-v2-detail-stat-l">' + _t('panel.favourites.detailFromHome', 'From Home') + '</div></div>' +
+        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v fav-v2-detail-stat-v--coords">' + (placeObj.lat != null && placeObj.lon != null ? placeObj.lat.toFixed(4) + ', ' + placeObj.lon.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">' + _t('panel.favourites.detailCoords', 'Coordinates') + '</div></div>' +
       '</div>' +
       // ── Small map preview (real OSM tile, clickable) ──
-      '<a href="https://www.openstreetmap.org/?mlat=' + (placeObj.lat || 0) + '&mlon=' + (placeObj.lon || 0) + '&zoom=13" target="_blank" rel="noopener" class="fav-v2-detail-map-preview" title="Open on OpenStreetMap" style="background-image:url(\'' + _osmTileUrl(placeObj.lat || 0, placeObj.lon || 0, 14) + '\')">' +
+      '<a href="https://www.openstreetmap.org/?mlat=' + (placeObj.lat || 0) + '&mlon=' + (placeObj.lon || 0) + '&zoom=13" target="_blank" rel="noopener" class="fav-v2-detail-map-preview" title="' + _esc(_t('panel.favourites.detailOsm', 'Open on OpenStreetMap')) + '" style="background-image:url(\'' + _osmTileUrl(placeObj.lat || 0, placeObj.lon || 0, 14) + '\')">' +
         '<div class="fav-v2-detail-map-pin" aria-hidden="true">📍</div>' +
         '<div class="fav-v2-detail-map-overlay">' +
-          '<span class="fav-v2-detail-map-preview-hint">🗺️ Open on OpenStreetMap ↗</span>' +
+          '<span class="fav-v2-detail-map-preview-hint">🗺️ ' + _esc(_t('panel.favourites.detailOsm', 'Open on OpenStreetMap')) + ' ↗</span>' +
         '</div>' +
       '</a>' +
       // ── Wikipedia link ──
@@ -2171,24 +2199,24 @@
       (placeObj.description ? '<div class="fav-v2-detail-description"><p>' + _esc(placeObj.description) + '</p></div>' : '') +
       // ── Notes ──
       '<div class="fav-v2-detail-notes">' +
-        '<p><strong>Notes:</strong> ' + _esc(placeObj.notes || 'No additional notes.') + '</p>' +
+        '<p><strong>' + _esc(_t('panel.favourites.detailNotes', 'Notes')) + ':</strong> ' + _esc(placeObj.notes || _t('panel.favourites.detailNoNotes', 'No additional notes.')) + '</p>' +
       '</div>' +
       // ── Sticky actions bar (Plan Trip + Overflow Menu) ──
       '<div class="fav-v2-detail-actions">' +
-        '<button type="button" class="panel-btn fav-plan-btn fav-plan-btn--green" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 Plan trip</button>' +
+        '<button type="button" class="panel-btn fav-plan-btn fav-plan-btn--green" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 ' + _t('panel.favourites.detailPlan', 'Plan trip') + '</button>' +
         '<div class="fav-detail-overflow-wrap">' +
-          '<button type="button" class="panel-btn panel-btn-ghost fav-detail-more-btn" id="fav-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="More options">⋯</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost fav-detail-more-btn" id="fav-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="' + _esc(_t('panel.favourites.detailMore', 'More options')) + '">⋯</button>' +
           '<div class="fav-detail-menu" id="fav-detail-menu" role="menu" hidden>' +
-            '<div class="fav-menu-group-label">Routing &amp; Map</div>' +
-            '<button type="button" class="fav-menu-item fav-create-route-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🗺️</span> Create route</button>' +
-            '<button type="button" class="fav-menu-item fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🌍</span> Open on map</button>' +
+            '<div class="fav-menu-group-label">' + _esc(_t('panel.favourites.detailRouting', 'Routing & Map')) + '</div>' +
+            '<button type="button" class="fav-menu-item fav-create-route-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🗺️</span> ' + _esc(_t('panel.favourites.detailCreateRoute', 'Create route')) + '</button>' +
+            '<button type="button" class="fav-menu-item fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🌍</span> ' + _esc(_t('panel.favourites.detailOpenMap', 'Open on map')) + '</button>' +
             '<div class="fav-menu-divider"></div>' +
-            '<div class="fav-menu-group-label">Location</div>' +
-            '<button type="button" class="fav-menu-item fav-edit-btn" data-id="' + (placeObj.id || '') + '" role="menuitem"><span>✎</span> Edit details</button>' +
-            '<button type="button" class="fav-menu-item fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '" role="menuitem"><span>🔗</span> Share location</button>' +
-            '<button type="button" class="fav-menu-item fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🏠</span> Set as home</button>' +
+            '<div class="fav-menu-group-label">' + _esc(_t('panel.favourites.detailLocation', 'Location')) + '</div>' +
+            '<button type="button" class="fav-menu-item fav-edit-btn" data-id="' + (placeObj.id || '') + '" role="menuitem"><span>✎</span> ' + _esc(_t('panel.favourites.detailEdit', 'Edit details')) + '</button>' +
+            '<button type="button" class="fav-menu-item fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '" role="menuitem"><span>🔗</span> ' + _esc(_t('panel.favourites.detailShare', 'Share location')) + '</button>' +
+            '<button type="button" class="fav-menu-item fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🏠</span> ' + _esc(_t('panel.favourites.detailSetHome', 'Set as home')) + '</button>' +
             '<div class="fav-menu-divider"></div>' +
-            '<button type="button" class="fav-menu-item fav-menu-item--danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🗑️</span> Delete location</button>' +
+            '<button type="button" class="fav-menu-item fav-menu-item--danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🗑️</span> ' + _esc(_t('panel.favourites.detailDelete', 'Delete location')) + '</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -2267,7 +2295,9 @@
                 if (!insp || typeof insp.open !== 'function' || typeof insp.mountPanel !== 'function') return;
                 try {
                   insp.open();
-                  insp.mountPanel('favourites', null);
+                  // Rebuild fullscreen (the panel close() drops the .fullscreen
+                  // class), then restore the item detail it drilled in from.
+                  insp.mountPanel('favourites', null, { fullscreen: true });
                   _openDetailSubpanel(placeObj);
                 } catch (_) { /* best-effort */ }
               }
