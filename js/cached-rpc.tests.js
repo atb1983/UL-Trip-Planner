@@ -70,11 +70,22 @@ function makeMockAppCache() {
     get: function (method, params) {
       var key = method + '::' + JSON.stringify(params || {});
       var entry = store[key];
-      return entry ? entry.data : null;
+      if (!entry) return null;
+      // Expired entries are NOT served by get() (the real AppCache purges
+      // them in-memory); peek() still sees them for the offline stale
+      // fallback — mirror the real contract.
+      if (entry.ttl && (Date.now() - entry.ts) > (entry.ttl * 1000)) return null;
+      return entry.data;
     },
     put: function (method, params, data, ttlSeconds) {
       var key = method + '::' + JSON.stringify(params || {});
       store[key] = { data: data, ts: Date.now(), ttl: ttlSeconds || 10800 };
+    },
+    // Mirrors the real AppCache.peek contract: raw entry (even expired), no purge.
+    peek: function (method, params) {
+      var key = method + '::' + JSON.stringify(params || {});
+      var entry = store[key];
+      return entry ? { data: entry.data, ts: entry.ts, ttl: entry.ttl } : null;
     },
     _peek: function (method, params) {
       var key = method + '::' + JSON.stringify(params || {});
@@ -128,7 +139,8 @@ function loadCachedRpcInSandbox(opts) {
   var windowObj = {
     AppCache: opts.AppCache || makeMockAppCache(),
     API: (apiRpc === undefined) ? {} : { rpc: apiRpc },
-    __cacheLog: opts.cacheLog || function () {}
+    __cacheLog: opts.cacheLog || function () {},
+    PluginEventBus: opts.bus || { emit: function () {}, emitRpcData: function () {} }
   };
   var ctx = require('vm').createContext({
     window: windowObj,
@@ -417,7 +429,98 @@ async function runTests() {
       });
   });
 
-  // 15. File-level parse guard.
+  // 15. Offline fallback (offline-app §0.2) — API failure resolves from cache.
+  await tester.group('cachedRpc — offline fallback serves last-known data on API failure', function (t) {
+    var cache = makeMockAppCache();
+    cache.put('getCurrentWeather', { lat: 40 }, { temp: 18, condition: 'stale-cached' }, 21600);
+    var apiRpc = makeMockApiRpc(function () {
+      return Promise.reject(new Error('NetworkError: offline'));
+    });
+    var cacheLog = makeMockCacheLog();
+    var bus = { emit: function () {}, emitRpcData: function () {} };
+    var cachedRpc = loadCachedRpcInSandbox({
+      AppCache: cache, apiRpc: apiRpc, cacheLog: cacheLog, bus: bus
+    });
+
+    // forceRefresh bypasses the (warm) cache so the API call actually runs
+    // and fails; the fallback then serves the last-known entry.
+    return cachedRpc('getCurrentWeather', { lat: 40 }, { forceRefresh: true })
+      .then(function (result) {
+        t.assert(result && result.temp === 18, 'resolves with cached data instead of rejecting');
+        t.assert(result.condition === 'stale-cached', 'data is the last-known cached value');
+        var staleEvents = cacheLog._events.filter(function (e) { return e.type === 'STALE'; });
+        t.assert(staleEvents.length === 1, 'STALE telemetry logged exactly once');
+        var failEvents = cacheLog._events.filter(function (e) { return e.type === 'FAIL'; });
+        t.assert(failEvents.length === 0, 'no FAIL logged when stale fallback served');
+      });
+  });
+
+  // 16. Expired entries still fall back — the offline stale-read case.
+  await tester.group('cachedRpc — expired entry falls back with stale-data signal', function (t) {
+    var cache = makeMockAppCache();
+    cache.put('getCurrentWeather', { lat: 41 }, { temp: 20 }, 60); // ttl 60s
+    // Backdate the entry so its TTL has passed: get() must refuse it (stale),
+    // while peek() still finds it for the fallback.
+    cache._peek('getCurrentWeather', { lat: 41 }).ts = Date.now() - 120000;
+    var apiRpc = makeMockApiRpc(function () {
+      return Promise.reject(new Error('offline'));
+    });
+    var staleEvents = [];
+    var bus = {
+      emit: function (pluginId, eventType, data) {
+        if (pluginId === 'cached-rpc' && eventType === 'stale-data') staleEvents.push(data);
+      },
+      emitRpcData: function () {}
+    };
+    var cachedRpc = loadCachedRpcInSandbox({ AppCache: cache, apiRpc: apiRpc, bus: bus });
+
+    return cachedRpc('getCurrentWeather', { lat: 41 }).then(function (result) {
+      t.assert(result && result.temp === 20, 'expired (stale) entry still resolves on failure');
+      t.assert(staleEvents.length === 1, 'stale-data event emitted once');
+      t.assert(staleEvents[0].method === 'getCurrentWeather', 'event carries method');
+      t.assert(typeof staleEvents[0].ts === 'number' && typeof staleEvents[0].ttl === 'number',
+        'event carries ts + ttl for the "last synced X ago" hint');
+    });
+  });
+
+  // 17. No cached entry → still rejects with the original error.
+  await tester.group('cachedRpc — no cached entry → still rejects on failure', function (t) {
+    var cache = makeMockAppCache(); // empty
+    var apiRpc = makeMockApiRpc(function () {
+      return Promise.reject(new Error('NetworkError: offline'));
+    });
+    var cachedRpc = loadCachedRpcInSandbox({ AppCache: cache, apiRpc: apiRpc });
+
+    return cachedRpc('getCurrentWeather', { lat: 42 })
+      .then(function () { t.assert(false, 'should have rejected (nothing cached)'); })
+      .catch(function (err) {
+        t.assert(err.message === 'NetworkError: offline', 'rejects with the original error');
+      });
+  });
+
+  // 18. Private (neverCache) methods never fall back — fail-closed (R1.7).
+  await tester.group('cachedRpc — private methods never fall back (privacy fail-closed)', function (t) {
+    var cache = makeMockAppCache();
+    // Simulate a leaked entry for a private method sitting in the store.
+    cache.put('getGearData', { trip: 1 }, { user: 'A', gear: 'leaked' }, 99999);
+    var apiRpc = makeMockApiRpc(function () {
+      return Promise.reject(new Error('NetworkError: offline'));
+    });
+    var cacheLog = makeMockCacheLog();
+    var cachedRpc = loadCachedRpcInSandbox({
+      AppCache: cache, apiRpc: apiRpc, cacheLog: cacheLog
+    });
+
+    return cachedRpc('getGearData', { trip: 1 })
+      .then(function () { t.assert(false, 'private method must NOT serve stale cached data'); })
+      .catch(function (err) {
+        t.assert(err.message === 'NetworkError: offline', 'private method rejects on failure');
+        var staleEvents = cacheLog._events.filter(function (e) { return e.type === 'STALE'; });
+        t.assert(staleEvents.length === 0, 'no STALE fallback for private methods');
+      });
+  });
+
+  // 19. File-level parse guard.
   await tester.group('cachedRpc — cached-rpc.mjs parses cleanly', function (t) {
     var src = fs.readFileSync(path.join(__dirname, 'cached-rpc.mjs'), 'utf8');
     var parseOk = true;
