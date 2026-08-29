@@ -8,9 +8,9 @@
  * server. When the browser drops offline the app now stays usable in
  * READ-ONLY OFFLINE MODE — shell + cached public data (weather/astro/
  * geocode) render, local drafts stay local, and writes upload later
- * (outbox, see docs/offline-app-proposal.md). This module surfaces that
- * state with a banner pinned above the footer strip (next to the existing
- * footer status dot):
+ * (outbox — offline-app implementation, 2026-08). This module surfaces
+ * that state with a banner pinned above the footer strip (next to the
+ * existing footer status dot):
  *
  *   - Shows when ConnectionMonitor reports `offline` (transition OR boot).
  *   - Retry: hides the banner, re-checks the monitor, and — when the
