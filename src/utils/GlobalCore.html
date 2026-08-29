@@ -631,7 +631,11 @@
     };
 
     const DEMO_BADGE_CLASS = 'plugin-demo-badge';
-    const DEMO_BADGE_LABEL = 'DEMO';
+    // Unified demo badge (2026-08): one label across every surface — the
+    // widget surfaces (Gear Pack, Forecast, Timeline, Alpine, AT hero) all
+    // read "Demo data" with a ⚠️ icon; the dashboard cards / pref tiles /
+    // MapPanel now match instead of showing "DEMO" with a 🎭.
+    const DEMO_BADGE_LABEL = 'Demo data';
 
     /**
      * Compute availability for a plugin id.
@@ -699,15 +703,44 @@
       const badge = document.createElement('span');
       badge.id = badgeId;
       badge.className = DEMO_BADGE_CLASS;
-      badge.setAttribute('role', 'status');
-      // Phase 13.7 — wire the universal click handler. setAttribute keeps
-      // the routing string out of the innerHTML interpolation so a future
-      // CSP-driven addEventListener binding is still possible. The handler
-      // string comes from getBadgeClickHandler(), so every caller (card
-      // / plugin tile / future surface) shares the same routing.
-      badge.setAttribute('onclick', getBadgeClickHandler());
+      // Unified demo badge (2026-08): canonical widget-style markup —
+      // role=button + tabindex + keyboard, data-gp-action deep-link seam,
+      // ⚠️ "Demo data". No inline onclick: real listeners below open the
+      // shared DemoDataDialog explainer (widget parity), falling back to
+      // the Preferences modal when the dialog isn't loaded yet.
+      badge.setAttribute('data-gp-action', 'demo-api-keys');
+      badge.setAttribute('role', 'button');
+      badge.setAttribute('tabindex', '0');
+      badge.setAttribute('aria-label', 'Demo data — add API key');
+      badge.setAttribute('data-demo-provider', status.keyName || 'openweather');
       badge.title = opts.tooltip || ('API key required for live data — showing demo data instead. Click to manage API keys. (' + (status.keyName || 'plugin') + ')');
-      badge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">' + (opts.icon || '🎭') + '</span> ' + (opts.label || DEMO_BADGE_LABEL);
+      badge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">' + (opts.icon || '&#9888;&#65039;') + '</span> ' + (opts.label || DEMO_BADGE_LABEL);
+      function openDemoDialog(ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        const d = (typeof window !== 'undefined') ? window.DemoDataDialog : null;
+        if (d && typeof d.open === 'function') {
+          try {
+            d.open({
+              providerKey: status.keyName || 'openweather',
+              titleKey: 'widget.demoData.dialog.title',
+              titleFallback: 'Demo data',
+              bodyKey: 'widget.demoData.dialog.body',
+              bodyFallback: 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock live data.',
+              actionKey: 'widget.demoData.dialog.action.apiKey',
+              actionFallback: 'Add API key'
+            });
+            return;
+          } catch (_) { /* fall through to the Preferences modal */ }
+        }
+        if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+          try { window.globalOpenPreferencesModal('apikeys'); } catch (_) {}
+        }
+      }
+      badge.addEventListener('click', openDemoDialog);
+      badge.addEventListener('keydown', function (ev) {
+        if (ev && (ev.key === 'Enter' || ev.key === ' ')) openDemoDialog(ev);
+      });
       target.appendChild(badge);
     }
 
@@ -843,32 +876,36 @@
       // resident badge, `window.parent` is the parent window and we
       // use it. Same open-then-close reorder proven in
       // src/views/DialogSavedLocation.html `_renderInAppMapBtn`.
-      + "  var w = (window.parent && window.parent.globalOpenPreferencesModal) ? window.parent : window;"
-      // Phase 51 PR-N13: this call STAYS on `globalCloseWebAppModal()` rather
-      // than migrating to `globalCloseTopmostModal()`. The shared-modal
-      // stack-pop (`globalCloseTopmostModal` = tries stack first, falls
-      // through to legacy) would, in BOTH resident contexts:
-      //   (a) parent-resident dashboard badge — just-opened `smc-preferences`
-      //       sits at top of stack; topmost pops it, leaving the user on
-      //       a dashboard with NO preferences open (broken UX vs. opening
-      //       preferences as intended).
-      //   (b) iframe-resident Dialog_SavedLocation badge — once PR-N12 ships
-      //       and Dialog_SavedLocation mounts as `smc-saved-location-picker`,
-      //       the same topmost-pops-just-opened-preferences bug occurs on
-      //       the parent realm.
-      // The correct post-PR-N12 swap is `w.globalCloseSharedModal('smc-saved-location-picker')`
-      // (id-specific, NO stack traversal) — but it requires Dialog_SavedLocation
-      // to be on the shared-modal stack first. Until PR-N12 ships:
-      //   • Dialog_SavedLocation is rendered into the legacy
-      //     `#webapp-modal-overlay` via `globalShowWebAppModal`. The legacy
-      //     close correctly tears it down (no stack interference).
-      //   • Dashboard-resident badges have no open modal in either realm,
-      //     so the legacy close is a safe no-op (matches the v1 contract).
-      // Co-update is staged: when PR-N12 lands Dialog_SavedLocation →
-      // `smc-saved-location-picker`, the swap here is a one-line edit.
-      // Until then, this site is intentionally legacy.
-      + "  if (w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');"
-      + "  if (w.globalCloseWebAppModal) w.globalCloseWebAppModal();"
+      // 2026-08 unified demo badge: the non-Preferences branch now opens
+      // the shared DemoDataDialog explainer (widget parity) instead of
+      // jumping straight to Preferences. `w` resolves to the parent when it
+      // carries EITHER the shared demo dialog OR the Preferences modal, so
+      // this works from iframe-resident badges (DialogSavedLocation)
+      // without re-deriving the window per branch. The provider key comes
+      // from the badge's data-demo-provider attribute (set by
+      // applyDemoRender, TripCommonCard, PluginsPresenter); 'openweather'
+      // is the default. The dialog's "Add API key" button deep-links to
+      // the API-key config. If the dialog isn't loaded, fall back to the
+      // old direct Preferences modal open (legacy open-then-close reorder
+      // preserved for the iframe case — see Phase 51 notes below).
+      + "  var w = (window.parent && (window.parent.DemoDataDialog || window.parent.globalOpenPreferencesModal)) ? window.parent : window;"
+      + "  var pk=(this&&this.getAttribute)?(this.getAttribute('data-demo-provider')||'openweather'):'openweather';"
+      + "  if(w.DemoDataDialog&&typeof w.DemoDataDialog.open==='function'){"
+      + "    w.DemoDataDialog.open({providerKey:pk,titleKey:'widget.demoData.dialog.title',titleFallback:'Demo data',bodyKey:'widget.demoData.dialog.body',bodyFallback:'This is a preview, not live data, because an API key isn\\u2019t connected yet. Add your free key to unlock live data.',actionKey:'widget.demoData.dialog.action.apiKey',actionFallback:'Add API key'});"
+      + "  }else{"
+      // Phase 51 PR-N13: the fallback STAYS on `globalCloseWebAppModal()`
+      // rather than migrating to `globalCloseTopmostModal()`. The shared-modal
+      // stack-pop would, in BOTH resident contexts: (a) pop the just-opened
+      // `smc-preferences` from the stack, leaving the user on a dashboard
+      // with NO preferences open; (b) for the iframe-resident badge, once
+      // Dialog_SavedLocation mounts as `smc-saved-location-picker`, the
+      // same topmost-pops-just-opened-preferences bug occurs on the parent
+      // realm. The correct post-PR-N12 swap is
+      // `w.globalCloseSharedModal('smc-saved-location-picker')` (id-specific,
+      // NO stack traversal); until then this site is intentionally legacy.
+      + "    if(w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');"
+      + "    if(w.globalCloseWebAppModal) w.globalCloseWebAppModal();"
+      + "  }"
       + "}";
   }
   // NOTE: getBadgeClickHandler is intentionally NOT exposed on `window`

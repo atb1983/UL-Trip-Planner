@@ -4440,6 +4440,58 @@ async function runTests() {
     t.assert(focusCalls2 === 0, 'close() skips restoration when focus never left the trigger');
   });
 
+  // ── Unified demo badge (2026-08): one design + one behaviour everywhere ──
+  // Widget surfaces already used ⚠️ "Demo data" + role=button + the shared
+  // DemoDataDialog. The dashboard cards / pref tiles (PluginKeyAvailability
+  // applyDemoRender) and the MapPanel badge were the stragglers with 🎭
+  // "DEMO" + inline onclick. These contracts lock the unified shape.
+  await tester.group('unified demo badge: PluginKeyAvailability applyDemoRender matches the widget canon', (t) => {
+    const gSrc = fs.readFileSync(path.join(__dirname, '..', 'utils', 'GlobalCore.html'), 'utf8');
+    const cardSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'TripCommonCard.html'), 'utf8');
+    const presenterSrc = fs.readFileSync(path.join(__dirname, '..', 'presenters', 'PluginsPresenter.js'), 'utf8');
+
+    // Label + icon unified (was DEMO_BADGE_LABEL = 'DEMO' + 🎭).
+    t.assert(/DEMO_BADGE_LABEL = 'Demo data'/.test(gSrc),
+      'PKA default label is Demo data (not DEMO)');
+    t.assert(/opts\.icon \|\| '&#9888;&#65039;'/.test(gSrc),
+      'PKA badge icon defaults to ⚠️ (the widget canon), not 🎭');
+
+    // applyDemoRender badge: canonical markup, real listeners, NO inline onclick.
+    t.assert(/badge\.setAttribute\('data-gp-action', 'demo-api-keys'\)/.test(gSrc)
+      && /badge\.setAttribute\('role', 'button'\)/.test(gSrc)
+      && /badge\.setAttribute\('tabindex', '0'\)/.test(gSrc),
+      'applyDemoRender badge is role=button + tabindex + data-gp-action');
+    t.assert(/badge\.setAttribute\('onclick'/.test(gSrc) === false,
+      'applyDemoRender no longer uses an inline onclick string');
+    t.assert(/badge\.addEventListener\('click', openDemoDialog\)/.test(gSrc)
+      && /badge\.addEventListener\('keydown'/.test(gSrc),
+      'applyDemoRender wires real click + keydown listeners');
+    t.assert(/DemoDataDialog/.test(gSrc) && /providerKey: status\.keyName/.test(gSrc),
+      'applyDemoRender opens the shared DemoDataDialog with the plugin key');
+
+    // getBadgeClickHandler (TripCommonCard / PluginsPresenter / favourites
+    // banner) now routes to the shared dialog, with the modal as fallback.
+    t.assert(/DemoDataDialog\.open\(\{providerKey:pk/.test(gSrc),
+      'shared handler string opens the DemoDataDialog (widget parity)');
+    t.assert(/globalOpenPreferencesModal\('apikeys'\)/.test(gSrc),
+      'handler keeps the Preferences modal fallback when the dialog is absent');
+    t.assert(/data-demo-provider/.test(gSrc),
+      'handler reads the badge data-demo-provider attribute');
+
+    // TripCommonCard mission-card badge: canonical class + label + keyboard.
+    t.assert(/class="plugin-demo-badge" data-gp-action="demo-api-keys"/.test(cardSrc)
+      && /Demo data/.test(cardSrc),
+      'mission-card badge uses the canonical plugin-demo-badge with Demo data');
+    t.assert(!/\.mission-card-demo-badge\s*\{/.test(cardSrc),
+      'old solid-yellow .mission-card-demo-badge CSS chip is gone');
+    t.assert(/onkeydown="if\(event\.key==='Enter'\|\|event\.key===' '\)/.test(cardSrc),
+      'mission-card badge is keyboard-operable (Enter/Space)');
+
+    // PluginsPresenter chip carries the provider for the shared handler.
+    t.assert(/data-demo-provider=\"\$\{demoProvider\}\"/.test(presenterSrc),
+      'plugin catalog chip passes its provider key to the shared handler');
+  });
+
   return tester.report();
 }
 

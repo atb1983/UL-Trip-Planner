@@ -359,7 +359,11 @@
       + '<div class="mp-section-title" style="margin-top:4px;" data-i18n="panel.map.actions">Actions</div>'
        + '<div class="mp-calc-wrap" id="mp-calc-wrap">'
        + '<button type="button" class="ul-cta ul-cta--primary" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Route</button>'
-       + '<span class="mp-demo-badge" id="mp-demo-badge" role="status" title="' + _t('panel.map.demoBadgeTitle', 'OpenRouteService API key required for real routes — showing demo route. Click to manage API keys.') + '" style="display:none"><span class="plugin-demo-badge-icon" aria-hidden="true">🎭</span> Demo</span>'
+       // Unified demo badge (2026-08): canonical widget-style markup —
+       // .plugin-demo-badge + ⚠️ "Demo data" + role=button + keyboard +
+       // data-gp-action (replaces the old 🎭 "Demo" mp-demo-badge chip).
+       // Click opens the shared DemoDataDialog focused on the ORS key.
+       + '<span class="plugin-demo-badge" id="mp-demo-badge" data-gp-action="demo-api-keys" data-demo-provider="openrouteservice" role="button" tabindex="0" aria-label="Demo data — add API key" title="' + _t('panel.map.demoBadgeTitle', 'OpenRouteService API key required for real routes — showing demo route. Click to manage API keys.') + '" style="display:none"><span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>'
       + '</div>'
       + '</div>'
 
@@ -2224,19 +2228,35 @@
     if (demoBadge) {
       demoBadge.style.display = hasOrsKey ? 'none' : 'inline-flex';
       if (!hasOrsKey) {
-        demoBadge.addEventListener('click', function (e) {
-          e.stopPropagation();
-          if (typeof window.globalOpenPreferencesModal === 'function') {
-            window.globalOpenPreferencesModal('apikeys');
+        // Unified demo badge behavior (2026-08): open the shared
+        // DemoDataDialog focused on the OpenRouteService key (widget
+        // parity); fall back to the Preferences modal when the dialog
+        // isn't loaded. No inline onclick — real listeners.
+        function openOrsDemoDialog(ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          var d = (typeof window !== 'undefined') ? window.DemoDataDialog : null;
+          if (d && typeof d.open === 'function') {
+            try {
+              d.open({
+                providerKey: 'openrouteservice',
+                titleKey: 'widget.demoData.dialog.title',
+                titleFallback: 'Demo data',
+                bodyKey: 'widget.demoData.dialog.body',
+                bodyFallback: 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock live data.',
+                actionKey: 'widget.demoData.dialog.action.apiKey',
+                actionFallback: 'Add API key'
+              });
+              return;
+            } catch (_) { /* fall through to the Preferences modal */ }
           }
-        });
+          if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+            try { window.globalOpenPreferencesModal('apikeys'); } catch (_) {}
+          }
+        }
+        demoBadge.addEventListener('click', openOrsDemoDialog);
         demoBadge.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            if (typeof window.globalOpenPreferencesModal === 'function') {
-              window.globalOpenPreferencesModal('apikeys');
-            }
-          }
+          if (e.key === 'Enter' || e.key === ' ') openOrsDemoDialog(e);
         });
       }
     }

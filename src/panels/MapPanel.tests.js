@@ -677,6 +677,22 @@ async function runTests() {
   t.assert(/_paceProfileCache = null/.test(mpSrc),
     'pace-profile cache resets alongside _routeFeature');
 
+  // ── 11. Unified demo badge (2026-08) ───────────────────────────────
+  console.log('\n11. Unified demo badge (canonical widget-style markup)');
+  var mpDemoSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  t.assert(/class="plugin-demo-badge" id="mp-demo-badge"/.test(mpDemoSrc),
+    'demo badge uses the shared .plugin-demo-badge class (not mp-demo-badge)');
+  t.assert(/data-gp-action="demo-api-keys"/.test(mpDemoSrc)
+    && /data-demo-provider="openrouteservice"/.test(mpDemoSrc)
+    && /role="button"/.test(mpDemoSrc) && /tabindex="0"/.test(mpDemoSrc),
+    'demo badge carries the canonical deep-link + provider + button contract');
+  t.assert(/Demo data/.test(mpDemoSrc) && /9888/.test(mpDemoSrc),
+    'demo badge reads ⚠️ Demo data (unified label, not the old 🎭 Demo)');
+  t.assert(/DemoDataDialog/.test(mpDemoSrc) && /providerKey: 'openrouteservice'/.test(mpDemoSrc),
+    'demo badge opens the shared DemoDataDialog focused on the ORS key');
+  t.assert(!/mp-demo-badge\s*\{/.test(mapPanelCss),
+    'the old .mp-demo-badge CSS chip is removed (shared class styles it now)');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);

@@ -1130,9 +1130,14 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
     'hero template carries the wx-demo badge container');
   tester.assert(/function atWeatherDemoBadge/.test(mjsSrc)
     && /PluginKeyAvailability/.test(mjsSrc) && /computeStatus\('weather'\)/.test(mjsSrc)
-    && /globalOpenWeatherApiKeyConfig/.test(mjsSrc)
-    && /DemoDataDialog\.openApiKeyConfig\(\\'openweather\\'\)/.test(mjsSrc),
-    'atWeatherDemoBadge detects the missing key via the canonical PKA seam and deep-links to the API-key config');
+    // Unified demo badge (2026-08): canonical widget-style markup — the
+    // badge is role=button + data-gp-action and its click opens the shared
+    // DemoDataDialog (whose "Add API key" button deep-links to the
+    // OpenWeather key config via DemoDataDialog.openApiKeyConfig).
+    && /data-gp-action=\"demo-api-keys\"/.test(mjsSrc)
+    && /role=\"button\"/.test(mjsSrc) && /tabindex=\"0\"/.test(mjsSrc)
+    && /DemoDataDialog\.open/.test(mjsSrc),
+    'atWeatherDemoBadge detects the missing key via the canonical PKA seam + renders the canonical button badge');
   // User request: the demo badge is an OVERLAY pinned to the top-right
   // corner of the telemetry capsule (floats above the capsule chrome like a
   // corner badge) — it must be absolutely positioned within the capsule and
@@ -1185,10 +1190,10 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
   const demoHtml1 = c1.bySel['#at-hero-wx-demo'] ? c1.bySel['#at-hero-wx-demo'].innerHTML : '';
   tester.assert(demoHtml1.indexOf('plugin-demo-badge') !== -1 && demoHtml1.indexOf('Demo data') !== -1,
     'key missing → wx-main shows the canonical Demo data badge (got "' + demoHtml1 + '")');
-  tester.assert(demoHtml1.indexOf('globalOpenWeatherApiKeyConfig') !== -1,
-    'badge click deep-links to the API-key configuration');
-  tester.assert(demoHtml1.indexOf('role="status"') !== -1 && /title=/.test(demoHtml1),
-    'badge is announced as status and carries an explanatory tooltip');
+  tester.assert(demoHtml1.indexOf('data-gp-action="demo-api-keys"') !== -1 && demoHtml1.indexOf('role="button"') !== -1,
+    'badge carries the canonical deep-link action + button role');
+  tester.assert(demoHtml1.indexOf('tabindex="0"') !== -1 && /title=/.test(demoHtml1),
+    'badge is keyboard-operable and carries an explanatory tooltip');
 
   // 2) Key configured → no badge.
   const w2 = makeDefaultSandboxWindow();

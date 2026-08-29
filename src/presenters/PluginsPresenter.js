@@ -140,7 +140,14 @@ const PluginsPresenter = {
         ? window.PluginKeyAvailability.getBadgeClickHandler()
         : '';
       const onclickAttr = badgeClickHandler ? ` onclick="${badgeClickHandler}"` : '';
-      statusIndicator = `<div class="plugin-status" style="background-color: #f1c40f; color: #000; cursor: pointer;" title="API key required for live data — showing demo data instead. Click to manage API keys."${onclickAttr}>DEMO</div>`;
+      // Unified demo badge (2026-08): carry the provider key so the shared
+      // handler (getBadgeClickHandler) opens the DemoDataDialog focused on
+      // the right API-key config, not just the default openweather.
+      const demoProvider = (window.PluginKeyAvailability && window.PluginKeyAvailability.PLUGIN_KEYS
+          && window.PluginKeyAvailability.PLUGIN_KEYS[plugin.id])
+        ? (window.PluginKeyAvailability.PLUGIN_KEYS[plugin.id].keyName || 'openweather')
+        : 'openweather';
+      statusIndicator = `<div class="plugin-status" style="background-color: #f1c40f; color: #000; cursor: pointer;" data-demo-provider="${demoProvider}" title="API key required for live data — showing demo data instead. Click to manage API keys."${onclickAttr}>DEMO</div>`;
     } else {
       statusIndicator = `<div class="plugin-status" style="background-color: #e74c3c;">API KEY REQUIRED</div>`;
     }
