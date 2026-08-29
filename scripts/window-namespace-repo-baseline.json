@@ -71,6 +71,9 @@
     "js/route-actions.mjs": [
       "createRouteActions"
     ],
+    "js/route-ui-helpers.mjs": [
+      "RouteUiHelpers"
+    ],
     "js/safety-beacon.mjs": [
       "SafetyBeacon"
     ],
