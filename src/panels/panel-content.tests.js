@@ -4420,6 +4420,16 @@ async function runTests() {
       'condensed total shows 2.0kg (no space between amount and unit)');
     t.assert(condHtml.indexOf(' g</strong>') === -1 && condHtml.indexOf(' kg</strong>') === -1,
       'no spaced unit format anywhere in the condensed hero stats');
+
+    // No repeated information across the digest (user request): the item
+    // count lives ONLY in the hero, the base/worn split ONLY in the donut,
+    // and the bars header does not restate the total base.
+    t.assert(condHtml.indexOf('items in closet') === -1,
+      'donut title removed — the item count is not repeated (hero only)');
+    t.assert(condHtml.indexOf('</strong> base</span>') === -1 && condHtml.indexOf('total base') === -1,
+      'hero base stat and bars-header total removed — weight split lives only in the donut');
+    t.assert((condHtml.match(/gc-hero-accent/g) || []).length === 2,
+      'hero stats strip is exactly items + total (no duplicate stats)');
   });
 
   // ─── GearClosetPanel per-category bar colors (2026-08) ────────────

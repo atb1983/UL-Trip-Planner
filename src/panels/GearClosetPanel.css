@@ -186,7 +186,6 @@
 .gc-donut-val { font-family: 'Sora', sans-serif; font-weight: 900; font-size: 17px; line-height: 1; letter-spacing: -0.5px; color: var(--text-primary, #ffffff); }
 .gc-donut-label { font-size: 7.5px; color: var(--text-secondary, #94a3b8); font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; margin-top: 2px; }
 .gc-donut-body { flex: 1; min-width: 0; }
-.gc-donut-title { font-size: 14px; font-weight: 800; color: #ffffff; font-family: 'Sora', sans-serif; }
 .gc-donut-sub { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
 .gc-donut-badges { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 
@@ -200,7 +199,6 @@
 /* ── CATEGORY BARS ──────────────────────────────────────────────── */
 .gc-bars-sect { padding: 16px 20px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.1)); }
 .gc-bars-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 10.5px; color: var(--text-secondary, #94a3b8); font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; }
-.gc-bars-header .total { font-family: 'Sora', sans-serif; font-weight: 850; color: var(--text-accent, #22d3ee); font-size: 12px; }
 .gc-bars-row { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
 .gc-bars-row:last-child { margin-bottom: 0; }
 .gc-bars-label { width: 110px; font-size: 11px; color: var(--text-secondary, #cbd5e1); font-weight: 600; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }

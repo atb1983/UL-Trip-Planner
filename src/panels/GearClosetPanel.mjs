@@ -518,10 +518,10 @@
       + '<div class="gc-hero-body">'
       + '<div class="gc-hero-title-row"><div class="gc-hero-title">Gear Closet</div></div>'
       + '<div class="gc-hero-stats">'
+      // Headline numbers only — the base/worn/consumable split lives in the
+      // donut card below, so nothing is repeated across the digest.
       + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> items</span>'
       + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> total</span>'
-      + '<span>📦 <strong class="gc-hero-accent">' + _fmtWeight(packWeight) + '</strong> base</span>'
-      + (wornWeight > 0 ? '<span>👕 <strong class="gc-hero-purple">' + _fmtWeight(wornWeight) + '</strong> worn</span>' : '')
       + '</div>'
       + '</div>'
       + '</div>';
@@ -539,7 +539,8 @@
         + '<div class="gc-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
         + '<div class="gc-donut-center"><div class="gc-donut-val">' + baseKg + '</div><div class="gc-donut-label">kg base</div></div></div>'
         + '<div class="gc-donut-body">'
-        + '<div class="gc-donut-title">' + totalItems + ' items in closet</div>'
+        // No title line — the item count already lives in the hero stats.
+        // The sub is the ring legend: Base (center) · Worn · Consumable.
         + '<div class="gc-donut-sub">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + ' · Consum. ' + _fmtWeight(consumableWeight) + '</div>'
         + '<div class="gc-donut-badges">' + ulBadge + '<span class="gc-badge gc-badge--cat">' + catList.length + ' categories</span></div>'
         + '</div></div>';
@@ -547,7 +548,9 @@
       // Category bars
       if (catByWeight.length) {
         html += '<div class="gc-bars-sect">'
-          + '<div class="gc-bars-header"><span>📊 Category Weight Breakdown</span><span class="total">' + _fmtWeight(packWeight) + ' total base</span></div>';
+          // The right-side "X total base" was dropped — the hero total and
+          // the donut center already show it; the bars are the breakdown.
+          + '<div class="gc-bars-header"><span>📊 Category Weight Breakdown</span></div>';
         var maxCW = categoryWeight[catByWeight[0]] || 1;
         for (var j = 0; j < Math.min(catByWeight.length, 6); j++) {
           var c = catByWeight[j];
