@@ -1,8 +1,9 @@
 # Offline App Mode & Sync — Design Proposal
 
-**Status:** In implementation — §0.1–§0.5 + step 4 (outbox v1) landed (2026-08-29). Remaining: §5 indicators polish + the optional §4.2 per-user scoped cache. Grounded in source review (2026-08).  \
+**Status:** 🟢 Core implemented (2026-08-29) — all preconditions (§0.1–§0.5) + implementation steps 1–4 landed, plus the dev offline simulator and the removal of the last leftover blocking modal. **Remaining:** step 5's stale-data hints (the mechanism exists — `('cached-rpc', 'stale-data')` — but no surface renders "last synced X ago" yet), the optional step 6 per-user scoped cache, and the §9 open questions. Grounded in source review (2026-08).  \
 **Scope:** Read-only offline mode + offline trip creation with upload-later (outbox) for the whole app.  \
-**Depends on:** `docs/offline-map-caching-proposal.md` (tile caching §0.3 fix + §13 sibling scope — this document is the full version of that sibling).
+**Depends on:** `docs/offline-map-caching-proposal.md` (tile caching §0.3 fix + §13 sibling scope — this document is the full version of that sibling).  \
+**Test it:** the dev-only topbar weather mock selector gained a **📵 Offline** scenario that rejects every fetch and forces `ConnectionMonitor` offline — the whole offline UX (banner, red dot, cached-data fallback, outbox save → replay) is testable without touching the device's network.
 
 ---
 
@@ -59,31 +60,31 @@ The dashboard already has an offline-tier concept (PR-R1.10 reads ConnectionMoni
 
 ## 3. Proposed UX
 
-### 3.1 Offline mode (replaces the gate)
+### 3.1 Offline mode (replaces the gate) — ✅ DONE
 
 When `ConnectionMonitor` reports offline at boot:
 
 - App boots normally (shell + static are cached).
-- A dismissible **"Read-only offline mode"** banner sits under the topbar/footer dot: *"You're offline — showing cached data and local drafts. Changes are saved on this device and upload when you reconnect."*
-- Public surfaces render from cache (weather, astro, geocode) with a subtle "stale" hint when the TTL has passed.
-- User-private surfaces (trips, gear, favourites, journal) show the offline empty state with an explanatory line — **unless** a local draft/outbox item exists for them.
-- Reconnect (footer dot flips online) → banner dismisses, outbox replays (§4.3), identity re-verifies.
+- A dismissible **"Read-only offline mode"** banner sits above the footer strip next to the status dot — ✅ (`OfflineGate.mjs` injects it; styles in `Footer.html`).
+- Public surfaces render from cache (weather, astro, geocode) — ✅ (§0.2 fallback). The subtle **"stale" hint when the TTL has passed is NOT rendered yet** — ⏳ step 5 (the `stale-data` signal exists).
+- User-private surfaces (trips, gear, favourites, journal) show the offline empty state — unless a local draft/outbox item exists. Partial: the ActiveTripView pending pill covers the draft case; other surfaces show empty/error states.
+- Reconnect (footer dot flips online) → banner dismisses, outbox replays (§4.3), identity re-verifies — ✅ (all three).
 
-### 3.2 Offline trip creation
+### 3.2 Offline trip creation — ✅ DONE (v1)
 
-- The trip designer already works from a local draft (`td_shell_designer_draft`). Offline: the **Save** action becomes **"Save locally"**.
-- The trip card/row shows a **⏳ Pending upload** pill; after replay it flips to **✓ Uploaded** (or **⚠ Failed — retry**).
-- The route/map surfaces use the map-cache badges (`docs/offline-map-caching-proposal.md` §3.1/§10.1) so the user knows which areas are viewable offline.
+- The trip designer already works from a local draft (`td_shell_designer_draft`). Offline: the **Save** action queues the trip — ✅ (create handler enqueues `trip.save` + distinct "saved on this device — will upload when you reconnect" toast).
+- The trip card/row shows a **⏳ Pending upload** pill; after replay it flips to ✓ (pill hides on `flushed`) — ✅. The **⚠ Failed — retry** state: the item stays pending and retries on the next online transition (no visible failed pill yet — the queue truth is the retry signal).
+- The route/map surfaces use the map-cache badges (`docs/offline-map-caching-proposal.md` §3.1/§10.1) so the user knows which areas are viewable offline — ✅ (from the map implementation).
 
 ### 3.3 Indicator inventory
 
-| Indicator | State | Source of truth |
+| Indicator | State | Status |
 |---|---|---|
-| Footer dot (exists) | online / degraded / offline | `ConnectionMonitor` |
-| Offline-mode banner (new) | shown / hidden | `ConnectionMonitor` |
-| Trip pending upload (new) | ⏳ pending · ✓ uploaded · ⚠ failed | **outbox** (not metadata) |
-| Route offline availability (map proposal) | 💾 / ⚠️ / 🕐 / ⏳ | **SW cache** (`cache.match`) |
-| Stale public data (new) | "last synced X ago" | cachedRpc entry `ts` vs TTL |
+| Footer dot (exists) | online / degraded / offline | ✅ (pre-existing; dev sim drives it too) |
+| Offline-mode banner (new) | shown / hidden | ✅ `OfflineGate.mjs` |
+| Trip pending upload (new) | ⏳ pending · ✓ uploaded · ⚠ failed | ✅ pending + uploaded-hide via outbox + `flushed` event; ⚠ failed = pending retry (no visible failed pill) |
+| Route offline availability (map proposal) | 💾 / ⚠️ / 🕐 / ⏳ | ✅ map implementation |
+| Stale public data (new) | "last synced X ago" | ⏳ signal emitted (`stale-data`) — no surface renders the hint yet (step 5) |
 
 ---
 
@@ -137,38 +138,41 @@ window.OfflineOutbox.flush()                      // replay all pending
 
 ## 5. Files to change
 
-| File | Change |
-|------|--------|
-| `js/cached-rpc.mjs` | Cache-fallback on network failure (§0.2); optional `scope:'user'` policy flag (§4.2) |
-| `js/app-cache.mjs` | Optional per-user scoped store keyed by identity hash (§4.2) |
-| `js/offline-outbox.mjs` (new) | Outbox queue + replay (§4.3) |
-| `src/services/ConnectionMonitor.mjs` | Expose `online` transitions the outbox + banner subscribe to (already emits snapshots) |
-| `src/shell/chrome/OfflineGate.mjs` | Gate modal → dismissible offline-mode banner (§0.4, §3.1) |
-| `src/views/index-shell.html` | Boot: offline identity hydration (§4.1), banner mount, outbox flush on reconnect |
-| `src/onboarding/Onboarding_Handler.html` | Treat offline auth-check failure as "offline mode", not a stuck "Checking identity" loader |
-| `src/controllers/ModalsController.html` | Silent sign-out also clears the identity snapshot + scoped user cache (§4.1/§4.2) |
-| `src/views/TripDesignerView.html` | Save → Save locally (pending upload) offline; pending/uploaded pill (§3.2) |
-| `src/panels/SavedRoutesPanel.mjs` | Route offline badges (map proposal) + pending indicators |
-| `src/styles/**` | Banner + pill styles (design tokens) |
-| `js/i18n-dict.mjs` | EN + ES for all new copy |
-| `src/sw.js` | Only §0.1 (from the map proposal) |
-| `docs/` | This proposal + ADR |
+| File | Change | Status |
+|------|--------|--------|
+| `js/cached-rpc.mjs` | Cache-fallback on network failure (§0.2) + `stale-data` event | ✅ |
+| `js/app-cache.mjs` | `peek()` (raw entry incl. expired) backing the fallback | ✅ |
+| `js/offline-outbox.mjs` (new) | Outbox queue + replay (§4.3), IDB + localStorage fallback | ✅ |
+| `src/services/ConnectionMonitor.mjs` | `setForcedStatus()` dev override (offline sim); online transitions drive outbox flush + banner | ✅ |
+| `src/shell/chrome/OfflineGate.mjs` | Gate modal → dismissible offline-mode banner (§0.4, §3.1) | ✅ |
+| `src/shell/chrome/Footer.html` | Banner styles next to the footer chrome | ✅ |
+| `src/views/index-shell.html` | Include outbox + offline-cache; removed the leftover blocking boot modal | ✅ |
+| `src/onboarding/Onboarding_Handler.html` | No change needed — auth-check failure now hydrates offline identity (see §0.3) | ✅ (n/a) |
+| `src/controllers/ModalsController.html` | Identity snapshot (§4.1) + `OfflineOutbox.clear()` on sign-out | ✅ |
+| `src/views/TripDesignerView.html` / `js/views/trip-designer/wiring.mjs` | Save → enqueue offline + distinct toast (§3.2) | ✅ |
+| `src/views/ActiveTripView.mjs` | ⏳ Pending upload pill beside the trip name (§3.2) | ✅ |
+| `src/panels/SavedRoutesPanel.mjs` | Route offline badges (map proposal) | ✅ (map implementation) |
+| `src/styles/**` | Banner + pill styles (design tokens) | ✅ (`Footer.html` + `ActiveTripView.html`) |
+| `js/i18n-dict.mjs` | EN + ES for all new copy (offline banner, outbox, pills) | ✅ |
+| `src/sw.js` | Opaque tile responses (§0.1) | ✅ (map implementation) |
+| `scripts/window-namespace-repo-baseline.json` | `OfflineOutbox` bridge recorded | ✅ |
+| `docs/` | This proposal (status kept current) + ADR when contracts stabilize | ✅ (doc) |
 
 ---
 
 ## 6. Edge cases & constraints
 
-| Edge case | Handling |
-|---|---|
-| Boot offline, no identity snapshot (first ever visit) | Offline mode still boots (shell + public cache); "sign in when online" empty state; no local drafts. |
-| Session expired while offline | Offline mode renders from cache/snapshot; on reconnect the silent sign-out wipes local copies + outbox? **Decision needed:** keep or wipe pending outbox on session invalidation (data-loss trade-off). |
-| Tab closed mid-replay | Outbox is durable; replay resumes from the last un-marked item; idempotency keys prevent duplicates. |
-| Quota full (IDB/localStorage) | enqueue fails with a clear "not enough storage — clear old data" toast; draft stays local-only. |
-| Two devices edit the same trip | LWW + visible conflict prompt on upload (v1); documented limitation. |
-| Route deleted offline, then replayed | Queue ordering by createdAt; `trip.delete` supersedes queued `trip.save`s for the same idempotency key. |
-| Weather TTL expired + offline | Surface shows last-known value with a "stale — last synced X ago" hint (never a hard fail). |
-| Shared browser, two accounts | Per-user cache keys + snapshot; switching users wipes the previous scoped store; fail-closed default (off). |
-| Offline + no cached tiles | Map shows the degraded fallback (map proposal §3.3) — never blank. |
+| Edge case | Handling | Status |
+|---|---|---|
+| Boot offline, no identity snapshot (first ever visit) | Offline mode boots (shell + public cache); no drafts | ✅ |
+| Session expired while offline | **Decision made: wipe.** Reconnect-time silent sign-out runs `_runSilentLogout` which calls `OfflineOutbox.clear()` — queued data never survives session invalidation (safety over friendliness, §9.1) | ✅ |
+| Tab closed mid-replay | Outbox is durable; replay resumes from the last un-marked item; upsert idempotency prevents duplicates | ✅ |
+| Quota full (IDB/localStorage) | ⏳ `enqueue` degrades silently today (best-effort catch) — a clear "not enough storage" toast is a follow-up | ⏳ |
+| Two devices edit the same trip | LWW + visible conflict prompt on upload | ⏳ (documented v1 limitation) |
+| Route deleted offline, then replayed | Queue ordering by createdAt; supersede rules need outbox kinds beyond `trip.save` | ⏳ (v1 = save only) |
+| Weather TTL expired + offline | Surface shows last-known value (cachedRpc fallback) — the "last synced X ago" hint is step 5 | ⏳ |
+| Shared browser, two accounts | Snapshot + sign-out wipe; per-user scoped cache (§4.2) remains optional/off | ⏳ (optional) |
+| Offline + no cached tiles | Map shows the degraded fallback — never blank | ✅ (map implementation) |
 
 ---
 
@@ -185,20 +189,21 @@ window.OfflineOutbox.flush()                      // replay all pending
 
 ## 8. Implementation order
 
-1. **Shared dependency:** SW opaque-tile fix (map proposal §0.3).
-2. **cachedRpc fallback-on-error** (§0.2) + tests (offline resolves from cache, stale hint).
-3. **Offline mode:** identity snapshot (§0.3/§4.1) + gate → banner (§0.4/§3.1) — ✅ done. (Onboarding needed no code change — see §0.3.) Public surfaces render offline via the §0.2 cache fallback.
-4. **Outbox v1:** `offline-outbox.mjs`, `trip.save` enqueue + replay + idempotency; TripDesigner "Save locally" + pending pill — ✅ done. The designer's create handler checks ConnectionMonitor: online → the existing fire-and-forget `saveTripDraft`; offline → `OfflineOutbox.enqueue('trip.save', ['active', draft], { idempotencyKey: 'trip.save::active' })` + a distinct "saved on this device — will upload when you reconnect" toast. Replay flushes on every online transition + once after boot; the server's upsert by `{ userId, draftKey }` makes replay naturally idempotent (no duplicate trips). ActiveTripView shows a ⏳ **Pending upload** pill beside the trip name while the queue holds a `trip.save`, hiding on the `('offline-outbox', 'flushed')` event — truth is the queue, never metadata. Also removed the leftover blocking offline modal in `index-shell.html` boot (the wall is fully gone).
-5. **Indicators:** pending/uploaded pills, stale hints, banner; i18n EN + ES.
-6. **Optional:** per-user scoped cache (§4.2) with privacy review for offline reads of trips/gear.
-7. **Tests:** queue durability (tab-close), replay idempotency, offline→online transitions, session-invalidated wipes, no cross-user leakage, cache-fallback behavior.
+1. **Shared dependency:** SW opaque-tile fix (map proposal §0.3) — ✅ (`090204c4`).
+2. **cachedRpc fallback-on-error** (§0.2) + `peek()` + `stale-data` event + tests — ✅ (`781b5c32`).
+3. **Offline mode:** identity snapshot (§0.3/§4.1) + gate → banner (§0.4/§3.1) — ✅ (`43683c63`). Onboarding needed no change (see §0.3).
+4. **Outbox v1:** `offline-outbox.mjs`, `trip.save` enqueue + replay + idempotency; TripDesigner "Save locally" + pending pill — ✅ (`63813cb6`). Designer create handler: online → fire-and-forget `saveTripDraft`; offline → `OfflineOutbox.enqueue('trip.save', ['active', draft], { idempotencyKey: 'trip.save::active' })` + a distinct "saved on this device — will upload when you reconnect" toast. Replay flushes on every online transition + once after boot; the server's upsert by `{ userId, draftKey }` makes replay naturally idempotent. ActiveTripView shows a ⏳ **Pending upload** pill (truth = the queue), hiding on `('offline-outbox', 'flushed')`. Removed the leftover blocking boot modal — the wall is fully gone.
+5. **Indicators:** pending pill ✅ (in 4); **stale-data hints ⏳** (the `stale-data` signal is emitted — surfaces just need to render "last synced X ago").
+6. **Optional:** per-user scoped cache (§4.2) with privacy review for offline reads of trips/gear — ⏳ not started (default off).
+7. **Tests:** ✅ outbox 26 (durability, dedupe, sequential replay, failure retry, clear) · cachedRpc 53 (fallback, privacy fail-closed) · app-cache 73 (peek) · OfflineGate 10 (banner) · ConnectionMonitor 23 (forced status) · designer/ATV static + suites · ModalsController (snapshot + logout wipe) — all green; panel-content at its 11-test pre-existing baseline.
 
 ---
 
 ## 9. Open questions
 
-1. **Session expired while offline** — keep or wipe pending outbox items on reconnect-time sign-out? (Wiping is safer; keeping is friendlier. Needs a product call + explicit UI.)
-2. **Offline read scope** — is the per-user scoped cache (§4.2) worth the privacy surface for v1, or is offline = local drafts + public data enough to start?
-3. **Which writes go in the outbox** — v1 only `trip.save`, or also trip edits/deletes and route saves? (Each is one queue kind + one replay handler.)
-4. **Metered/battery** — warn before replaying a large outbox on cellular (ConnectionMonitor already exposes `effectiveType`/`saveData`)?
-5. **Background Sync** — layer the SW `Background Sync` API on top of the connection-driven replay later, or is connection-driven enough?
+1. **Session expired while offline** — **RESOLVED (2026-08-29): wipe.** `_runSilentLogout` calls `OfflineOutbox.clear()`, so a reconnect-time sign-out drops queued items with the rest of the user data. Safety over friendliness; revisit with an explicit "keep my drafts" UI if it ever feels lossy.
+2. **Offline read scope** — still open. v1 shipped without offline reads of trips/gear (offline = local drafts + public data). The per-user scoped cache (§4.2) is the optional upgrade; needs the privacy review + product call.
+3. **Which writes go in the outbox** — v1 = `trip.save` only. Trip edits/deletes + route saves are one queue kind + one replay handler each; the supersede rules in §6 depend on this.
+4. **Metered/battery** — open. `ConnectionMonitor` already exposes `effectiveType`/`saveData`; a large-outbox-on-cellular warning is a small follow-up.
+5. **Background Sync** — open. Replay is connection-driven (flush on `online` + boot); SW `Background Sync` could layer on top for tab-closed scenarios.
+6. **Quota-full enqueue UX** — open (enqueue degrades silently today; a clear "not enough storage" toast is a follow-up).
