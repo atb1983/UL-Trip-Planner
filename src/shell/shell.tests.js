@@ -881,6 +881,16 @@ async function runTests() {
     }
     t.assert(shellHtml.includes('id="shell"'), 'Shell.html must contain id="shell"');
     t.assert(shellHtml.includes('active-new-shell'), 'Shell.html must contain .active-new-shell CSS rule');
+    // User request: Dashboard right panel overlays the canvas without
+    // squeezing it. In dashboard mode the 480px inspector grid column is
+    // collapsed to 0 so the 1fr canvas keeps full width; the fixed rail-sheet
+    // still floats on top. The selector must target the mode on #shell with
+    // the open class on the inspector child (via :has), not a global rule that
+    // would also collapse workspace split views.
+    t.assert(/shell-mode-dashboard\.active-new-shell[^{}]*:has\(#shell-inspector\.inspector-open\)[^{}]*\{\s*grid-template-columns:\s*var\(--shell-rail-w\)\s+1fr\s+0;/.test(shellHtml),
+      'dashboard mode collapses the inspector column (canvas keeps full width) when the inspector is open');
+    t.assert(/shell-mode-designing\.active-new-shell\s*\{[\s\S]*?grid-template-columns:\s*0\s+1fr\s+auto;/.test(shellHtml),
+      'designing mode keeps the inspector on auto (side-by-side, no overlay collapse)');
     // The canvas scroller must disable CSS scroll anchoring: without
     // overflow-anchor: none on #shell-canvas itself, collapsing a section
     // (e.g. Trip Designer Details) makes the browser anchor to content

@@ -693,15 +693,31 @@
 
   #shell.shell-mode-designing {
     --shell-chroma: var(--palette-purple, #9b59b6);
-  }
-
-  /* Collapse left rail in designing mode — the Trip Designer's back button
+  }  /* Collapse left rail in designing mode — the Trip Designer's back button
      lives in the canvas header, so the 56px rail column is dead space.
      Uses the combined class selector to win over .active-new-shell (1 ID +
      2 classes > 1 ID + 1 class), avoiding source-order fragility. */
   #shell.shell-mode-designing.active-new-shell {
     grid-template-columns: 0 1fr auto;
   }
+
+  /* Dashboard right-panel overlay (user request): when the Dashboard opens
+     the right inspector, do NOT squeeze the dashboard canvas. The panel's
+     visible surface (.rail-sheet-wrapper) is already a `position: fixed`
+     overlay over the whole viewport, so the grid's `auto` inspector column
+     only acts as an invisible spacer — reserving 480px and shrinking the
+     `1fr` canvas behind it for no visual benefit (a layout shift the user
+     can't even see under the dim backdrop). Collapse that column to 0 in
+     dashboard mode so the canvas keeps full width; the fixed rail-sheet
+     still floats on top. Uses the combined class selector to win over both
+     `.active-new-shell` and `.inspector-open` (1 ID + 2 classes plus the
+     `:has()` descendant vs 1 ID + 1 class), avoiding source-order fragility.
+     Workspace panels (Map + routing, etc.) are NOT dashboard mode and keep
+     the side-by-side split. */
+  #shell.shell-mode-dashboard.active-new-shell:has(#shell-inspector.inspector-open) {
+    grid-template-columns: var(--shell-rail-w) 1fr 0;
+  }
+
 
   /* ── Configurable sidebar (RailMounts globalApplySidebarState) ─────
      Three independent persisted preferences map onto shell classes:
