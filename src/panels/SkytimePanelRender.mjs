@@ -179,8 +179,8 @@
       + '</linearGradient>'
       + '</defs>'
       + '<line x1="0" y1="80" x2="360" y2="80" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4,4" />'
-      // Sun group — hidden in Night mode via data-sky-type filter
-      + '<g data-sky-type="sun">'
+      // Sun group
+      + '<g>'
       + '<path d="' + sunArea + '" fill="url(#skyElevGrad' + (dayOffset || 0) + ')" />'
       + '<path d="' + sunPath + '" fill="none" stroke="var(--warning, #f59e0b)" stroke-width="2.5" />'
       + '<circle cx="' + (12 / 24 * 360) + '" cy="' + (100 - (_elevationAt(12, riseH, setH, 64) / 90) * 80) + '" r="4.5" fill="var(--sky-sunrise, #fde68a)" stroke="var(--warning, #f59e0b)" stroke-width="1.5" />'
@@ -188,8 +188,8 @@
       + '<text x="' + (12 / 24 * 360) + '" y="134" fill="var(--sky-day, #38bdf8)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + S.t('panel.sky.noon', 'Noon') + '</text>'
       + '<text x="' + (setH / 24 * 360) + '" y="134" fill="var(--warning, #f59e0b)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + _esc(sky.sunset) + '</text>'
       + '</g>'
-      // Moon group — hidden in Day mode via data-sky-type filter
-      + '<g data-sky-type="moon">'
+      // Moon group
+      + '<g>'
       + '<path d="' + moonPath + '" fill="none" stroke="var(--accent-purple, #a78bfa)" stroke-width="1.5" stroke-dasharray="4,3" />'
       + '<circle cx="' + (lunarRiseH / 24 * 360) + '" cy="' + (100 - (_elevationAt(lunarRiseH, lunarRiseH, lunarSetH, lunarPeakElev) / 90) * 80) + '" r="3" fill="var(--sky-moonUp, #e2e8f0)" stroke="var(--accent-purple, #a78bfa)" stroke-width="1" />'
       + '<text x="' + (lunarRiseH / 24 * 360) + '" y="148" fill="var(--accent-purple, #a78bfa)" font-size="7" text-anchor="middle" font-family="\'Sora\',sans-serif" font-weight="700">' + S.t('panel.sky.moonrise', 'Moonrise') + '</text>'
@@ -235,7 +235,7 @@
       + seg(goldenPM, 'var(--warning, #f59e0b)')
       + seg(twPM, 'var(--sky-twilight, #6366f1)')
       + seg(nightAfter, 'var(--sky-night, #1e293b)')
-      + '<span data-sky-type="moon" style="position:absolute;left:' + moonStart.toFixed(1) + '%;top:0;bottom:0;width:' + moonPct.toFixed(1) + '%;background:rgba(167,139,250,0.35);"></span>'
+      + '<span style="position:absolute;left:' + moonStart.toFixed(1) + '%;top:0;bottom:0;width:' + moonPct.toFixed(1) + '%;background:rgba(167,139,250,0.35);"></span>'
       + nowMarker
       + '</div>';
   }

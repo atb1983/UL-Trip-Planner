@@ -443,11 +443,6 @@
 /* ═══════════════════════════════════════════════════════════════════
    DISPLAY FILTER — SHOW Both/Moon/Day toggle
    ═══════════════════════════════════════════════════════════════════ */
-/* SHOW filter (Both/Moon/Day): hidden elements are fully removed from layout
-   so filtered-out table columns, event cards and chart groups collapse instead
-   of leaving blank cells/card slots. */
-.sky-type-hidden{display:none!important}
-
 /* ── Location warning chip ── */
 .sky-loc-warning{display:flex;align-items:center;gap:6px;padding:6px 12px;margin-bottom:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:8px;font-size:11px;color:var(--warning,#f59e0b);font-weight:600}
 

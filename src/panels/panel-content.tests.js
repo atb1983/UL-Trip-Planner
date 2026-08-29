@@ -1060,17 +1060,11 @@ async function runTests() {
       && (html.indexOf('Moonset') !== -1 || html.indexOf('Puesta lunar') !== -1),
       'cards view renders the day summary strip (Daylight · Golden Hour · Moonrise · Moonset)');
 
-    // SHOW filter chips carry icons in every locale (the missing Moon icon).
+    // The view picker chips (Full Width / Cards / Table) still render in
+    // the overflow menu after the SHOW filter was removed.
     t.assert(html.indexOf('panel-overflow-chk') !== -1
       && html.indexOf('data-view="full"') !== -1,
-      'SHOW filter chips render icons (Both / Moon / Day)');
-
-    // Table headers carry data-sky-type so the SHOW filter collapses whole
-    // columns (header + cells) instead of leaving orphaned headers.
-    t.assert(/sky-tbl-th-elev" data-sky-type="sun"/.test(html)
-      && /sky-tbl-th-elev" data-sky-type="moon"/.test(html)
-      && /sky-tbl-th-elev-bar" data-sky-type="sun"/.test(html),
-      'table elevation headers carry data-sky-type for the SHOW filter');
+      'view picker chips render in the overflow menu');
 
     // Event cards: the tile owns the emoji, the name must not repeat it
     // (the old card read "✨✨ Golden Hour").
@@ -1094,29 +1088,17 @@ async function runTests() {
       && src.indexOf("evtType === 'golden' ? 'Golden hour (photography)'") === -1,
       'coordinate-only sky event image lookup skips Wikipedia');
 
-    // Behavioral SHOW-filter test: mount the panel, click the Moon chip,
-    // and assert sun elements are hidden while moon elements stay visible.
-    // This proves _applyDisplayFilter actually toggles .sky-type-hidden.
+    // Mount the panel: no SHOW filter chips are rendered anymore (removed),
+    // and the panel must mount cleanly without them.
     const winMounted = loadPanel('SkytimePanel.mjs', { innerWidth: 1024 }, ['../services/SkyDataService.mjs', 'SkytimePanelRender.mjs']);
     const slot = createMockElement('div');
     let mountErr = null;
     try { winMounted.SkytimePanel.mount(slot, {}); } catch (e) { mountErr = e; }
     t.assert(mountErr === null,
       'SkytimePanel.mount does not throw in the sandbox (' + (mountErr && mountErr.message) + ')');
-    const chips = slot.querySelectorAll('[data-display]');
-    const nightChip = chips.find(c => c.getAttribute('data-display') === 'night');
-    t.assert(nightChip, 'mount renders the Moon (night) SHOW chip');
-    if (nightChip) {
-      nightChip.dispatchEvent({ type: 'click', stopPropagation: function () {} });
-      const sunEls = slot.querySelectorAll('[data-sky-type="sun"]');
-      const moonEls = slot.querySelectorAll('[data-sky-type="moon"]');
-      t.assert(sunEls.length > 0
-        && sunEls.every(el => el.classList.contains('sky-type-hidden')),
-        'Moon filter hides every sun element via .sky-type-hidden (found ' + sunEls.length + ' sun els, ' + sunEls.filter(function (el) { return el.classList.contains('sky-type-hidden'); }).length + ' hidden; chip listeners: ' + (nightChip._listeners ? Object.keys(nightChip._listeners).join(',') : 'none') + '; slot children: ' + slot.children.length + ')');
-      t.assert(moonEls.length > 0
-        && moonEls.every(el => !el.classList.contains('sky-type-hidden')),
-        'Moon filter keeps moon elements visible');
-    }
+    t.assert(slot.querySelectorAll('[data-display]').length === 0
+      && slot.querySelectorAll('[data-sky-type]').length === 0,
+      'no SHOW filter chips or data-sky-type markers render (filter removed)');
   });
 
   // ─── SkyDataService single source of truth ─────────────────────────
