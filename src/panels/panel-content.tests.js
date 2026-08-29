@@ -608,6 +608,22 @@ async function runTests() {
         'CrewPanel has NO getContent (intentionally mount-only — InspectorSlot shows the placeholder)');
     }
 
+    // Crew hero pill row: never clips invisibly — bounded to the container
+    // (max-width:100%) with horizontal scroll when the single row can't fit,
+    // and the narrow-width media query wraps gracefully instead of scrolling.
+    {
+      const crewCss = fs.readFileSync(path.join(__dirname, 'CrewPanel.css'), 'utf8');
+      const statsRule = crewCss.slice(crewCss.indexOf('.cv2-hero-stats{'), crewCss.indexOf('/* Higher specificity'));
+      t.assert(statsRule.indexOf('max-width:100%') !== -1 && statsRule.indexOf('overflow-x:auto') !== -1
+        && statsRule.indexOf('scrollbar-width:thin') !== -1,
+        'crew hero stats row is bounded (max-width) and scrolls horizontally (overflow-x auto, thin scrollbar) instead of hard-clipping');
+      t.assert(statsRule.indexOf('overflow:hidden') === -1,
+        'crew hero stats row no longer hard-clips with overflow:hidden');
+      const mediaRule = crewCss.slice(crewCss.indexOf('@media (max-width:640px)'), crewCss.indexOf('.cv2-hero-ring'));
+      t.assert(/cv2-hero-stats\{[^}]*flex-wrap:wrap[^}]*overflow:visible|cv2-hero-stats\{[^}]*overflow:visible[^}]*flex-wrap:wrap/.test(mediaRule),
+        'narrow widths wrap the pill row gracefully (flex-wrap + overflow visible)');
+    }
+
     // Mock window.getMarkup for PreferencesPanel so its delegation path
     // returns non-empty HTML. The real getMarkup is defined in
     // src/components/PreferencesPanel.html and is outside this test scope.
