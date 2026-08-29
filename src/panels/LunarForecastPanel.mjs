@@ -134,8 +134,13 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     : L.lunarRiseSet(selectedFrac);
   var selectedDateLabel = selectedDay === 0 ? _lunarT('lunar.today', 'Today') : L.lunarDateLabel(selectedDate);
 
-  function heroPhaseCard(showCalendar, planMoonTs) {
+  function heroPhaseCard(showCalendar, planMoonTs, idSuffix) {
     showCalendar = typeof showCalendar !== 'undefined' ? showCalendar : false;
+    // Both the condensed and full heroes render a day nav (‹ today ›). They
+    // must use DIFFERENT ids — the shared #lunar-day-next id made the mount
+    // wiring bind the click handler to the first (hidden condensed) button,
+    // leaving the visible full-view button dead (user report 2026-08).
+    idSuffix = idSuffix || '';
     var planTripBtn = showCalendar && planMoonTs
       ? '<button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + planMoonTs + '" aria-label="Plan a trip during this dark-sky window">🧭 Plan Trip</button>'
       : '';
@@ -182,9 +187,9 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<div class="pp-flex-1">'
       + '<div class="lunar-hero-phase">' + _esc(selectedPhase)
       + ' <span class="lunar-nav-inline">'
-      + '<button class="lunar-nav-btn" id="lunar-day-prev" type="button" aria-label="Previous lunar day"' + (selectedDay <= 0 ? ' disabled' : '') + '>‹</button>'
+      + '<button class="lunar-nav-btn" id="lunar-day-prev' + idSuffix + '" type="button" aria-label="Previous lunar day"' + (selectedDay <= 0 ? ' disabled' : '') + '>‹</button>'
       + '<span class="lunar-hero-day-label"><span aria-hidden="true">📅</span> ' + selectedDateLabel + '</span>'
-      + '<button class="lunar-nav-btn" id="lunar-day-next" type="button" aria-label="Next lunar day">›</button>'
+      + '<button class="lunar-nav-btn" id="lunar-day-next' + idSuffix + '" type="button" aria-label="Next lunar day">›</button>'
       + '</span>'
       + '</div>'
       + '<div class="lunar-hero-illum">' + selectedIllum + '% ' + _lunarT('lunar.illuminated', 'Illuminated') + '</div>'
@@ -283,7 +288,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   html += '<div class="sheet-full-only lunar-full-view">';
 
   // Hero phase card (above toolbar — canonical order)
-  html += heroPhaseCard(true, newMoons.length > 0 ? newMoons[0].getTime() : null);
+  html += heroPhaseCard(true, newMoons.length > 0 ? newMoons[0].getTime() : null, 'Full');
 
   // Location warning chip (only shown when no home base is set)
   if (!_hasHomeLocation()) {
@@ -593,16 +598,22 @@ function lunarForecastPanelMount(slotEl, props) {
     });
   }
 
-  // Wire selected-day navigation in the hero.
-  var lunarPrevDay = slotEl.querySelector('#lunar-day-prev');
-  var lunarNextDay = slotEl.querySelector('#lunar-day-next');
+  // Wire selected-day navigation in the hero. Both the condensed and full
+  // heroes render a nav (each with its own suffixed ids, see heroPhaseCard)
+  // — bind ALL of them so the visible button always works.
   function _stepLunarDay(delta) {
     var nextDay = Math.max(0, Math.min(60, _getLunarSelectedDay() + delta));
     _setLunarSelectedDay(nextDay);
     lunarForecastPanelMount(slotEl, props);
   }
-  if (lunarPrevDay) lunarPrevDay.addEventListener('click', function () { _stepLunarDay(-1); });
-  if (lunarNextDay) lunarNextDay.addEventListener('click', function () { _stepLunarDay(1); });
+  var lunarPrevDays = slotEl.querySelectorAll('#lunar-day-prev, #lunar-day-prevFull');
+  var lunarNextDays = slotEl.querySelectorAll('#lunar-day-next, #lunar-day-nextFull');
+  for (var pdi = 0; pdi < lunarPrevDays.length; pdi++) {
+    lunarPrevDays[pdi].addEventListener('click', function () { _stepLunarDay(-1); });
+  }
+  for (var ndi = 0; ndi < lunarNextDays.length; ndi++) {
+    lunarNextDays[ndi].addEventListener('click', function () { _stepLunarDay(1); });
+  }
 
   // Wire home base CTA (canonical pattern — matches FavouritesPanel + DiscoveryPanel)
   var homeCta = slotEl.querySelector('#lunar-hero-home');

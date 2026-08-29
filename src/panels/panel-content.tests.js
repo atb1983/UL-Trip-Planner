@@ -2441,6 +2441,19 @@ async function runTests() {
     // (AGENTS.md): width:auto + margin:0 !important.
     t.assert(/\.lunar-inspect-btn\{[\s\S]*?width:auto;margin:0 !important/.test(lunarCss),
       'inspect button neutralizes the _forms.css margin/width leak (stays vertically centered)');
+    // User request: the hero day-nav Next button did nothing — the condensed
+    // AND full heroes rendered the SAME #lunar-day-next id, so the mount
+    // wiring bound the click to the first (hidden condensed) button. Fix:
+    // the full hero uses a 'Full' id suffix and the wiring binds BOTH.
+    t.assert(/heroPhaseCard\(showCalendar, planMoonTs, idSuffix\)/.test(lunarSrc)
+      && /lunar-day-next' \+ idSuffix/.test(lunarSrc),
+      'hero day-nav ids are suffixable per hero (no duplicate ids)');
+    t.assert(/lunarForecastPanelMount\(slotEl, props, 'Full'\)/.test(lunarSrc)
+      || /heroPhaseCard\(true,[\s\S]*?'Full'\)/.test(lunarSrc),
+      'full hero renders its nav with the Full id suffix');
+    t.assert(/querySelectorAll\('#lunar-day-prev, #lunar-day-prevFull'\)/.test(lunarSrc)
+      && /querySelectorAll\('#lunar-day-next, #lunar-day-nextFull'\)/.test(lunarSrc),
+      'mount wiring binds the day-nav on BOTH heroes');
   });
 
   await tester.group('LunarForecastPanel: calendar export moved into the overflow menu', (t) => {
