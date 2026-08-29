@@ -1838,7 +1838,7 @@ async function runTests() {
       '_placeKey builds a stable identity from name + rounded coordinates');
     t.assert(/history = history\.filter\(function \(item\) \{[\s\S]*?_placeKey\(item\.name, item\.lat, item\.lon\) !== key/.test(pickerSrc),
       '_saveHistory removes any prior entry with the same name OR coordinates (never repeats a place)');
-    t.assert(/var key = _placeKey\(label, item\.lat, item\.lon\);/.test(pickerSrc)
+    t.assert(/var key = _placeKey\(label, itemLat, itemLon\);/.test(pickerSrc)
       && /if \(seenNames\[nameKey\] \|\| seen\[key\]\) return;/.test(pickerSrc)
       && /seenNames\[nameKey\] = true;/.test(pickerSrc)
       && /data-lat=/.test(pickerSrc) && /data-lon=/.test(pickerSrc),
@@ -2062,7 +2062,7 @@ async function runTests() {
       && storeSrc.indexOf('_readStorage();') < storeSrc.indexOf('if (!_coords) _readLegacy();'),
       'getHomeLocation re-reads storage unconditionally so a boot restore (direct localStorage write) is never masked by a stale module-load cache');
     t.assert(/globalSyncUserPreferences/.test(shellSrc)
-      && shellSrc.indexOf('globalSyncUserPreferences') < shellSrc.indexOf('runHandleFirstRun'),
+      && shellSrc.indexOf('globalSyncUserPreferences') < shellSrc.indexOf('handleFirstRun'),
       'index-shell boot invokes globalSyncUserPreferences so tier/location/plugin flags restore after Login wipes localStorage');
     t.assert(/emit\('location:changed', \{\}\)/.test(pluginsSrc)
       && /user_location_coords/.test(pluginsSrc),
@@ -2254,7 +2254,7 @@ async function runTests() {
     // The component renders the canonical header for every context.
     const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
     t.assert(/sl-title">' \+ _esc\(title\)/.test(pickerSrc)
-      && /opts\.title \|\| 'Set Location'/.test(pickerSrc)
+      && /opts\.title \|\| _t\('setlocation\.title', 'Set Location'\)/.test(pickerSrc)
       && /opts\.prefix \|\| 'setloc'/.test(pickerSrc),
       'SetLocationPicker renders the canonical Set Location header (default title + prefix)');
   });
@@ -2367,11 +2367,13 @@ async function runTests() {
     const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(/<div class="lunar-hero-top">/.test(lunarSrc)
       && /lunar-hero-stats">/.test(lunarSrc)
-      && /lunar-hero-actions">/.test(lunarSrc),
-      'hero markup wraps the top row in .lunar-hero-top with stats + actions as hero-level siblings');
+      && /lunar-hero-summary">/.test(lunarSrc)
+      && /lunar-hero-summary">[\s\S]*?lunar-hero-stats[\s\S]*?lunar-hero-plan/.test(lunarSrc),
+      'hero markup wraps the top row in .lunar-hero-top with the stats/plan block below it as hero-level siblings');
     // The top row is assembled with the homeCTA / overflowBtn variables, so
     // the source order is: glyph → pp-flex-1 → + homeCTA → + overflowBtn →
-    // </div> → stats row (stats no longer nested inside the text column).
+    // </div> → summary block (stats + plan row, no longer nested inside the
+    // text column).
     t.assert(/lunar-hero-top">[\s\S]*?lunar-hero-glyph[\s\S]*?pp-flex-1[\s\S]*?\bhomeCTA\b[\s\S]*?\boverflowBtn\b[\s\S]*?<\/div>[\s\S]*?lunar-hero-stats/.test(lunarSrc),
       'top row holds glyph + text column + home CTA + ⋯; stats row follows it');
     const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
@@ -2476,8 +2478,10 @@ async function runTests() {
       'hero action row no longer renders the standalone calendar button');
     t.assert(/panel-overflow-action lunar-cal-ev-btn/.test(lunarSrc)
       && /Add All Events to Calendar/.test(lunarSrc)
-      && /aria-label="Export dark-sky windows as \.ics calendar file"/.test(lunarSrc),
-      'the calendar export is a panel-overflow-action item inside the ⋯ popover (label + aria-label preserved)');
+      && /aria-label=['"]/ .test(lunarSrc)
+      && /lunar\.exportCalendarAria/.test(lunarSrc)
+      && /Export dark-sky windows as \.ics calendar file/.test(lunarSrc),
+      'the calendar export is a panel-overflow-action item inside the ⋯ popover (localized label + aria-label preserved)');
     t.assert(/\.lunar-cal-ev-btn'/.test(lunarSrc) || /querySelectorAll\('\.lunar-cal-ev-btn'/.test(lunarSrc),
       'the mount wiring still selects .lunar-cal-ev-btn (moved button stays wired)');
   });
@@ -3066,13 +3070,16 @@ async function runTests() {
     t.assert(src.indexOf('globalOpenProfileModal') === -1,
       'ProfilePanel no longer calls the removed legacy globalOpenProfileModal');
 
-    // (3) Browse plugins action removed from the Extensions section header.
+    // (3) Browse plugins action removed from the Extensions section header,
+    // and the whole Extensions grid was later moved out to Preferences
+    // (PluginsManager owns it now, not ProfilePanel). So ProfilePanel
+    // must reference neither the removed seam nor the Preferences route.
     t.assert(html.indexOf('profile-browse-plugins') === -1,
       '+ Browse plugins action no longer rendered');
     t.assert(src.indexOf('globalOpenPluginManager') === -1,
       'no reference to the never-defined globalOpenPluginManager');
-    t.assert(src.indexOf('globalOpenPreferencesModal') !== -1,
-      'extension cards route through globalOpenPreferencesModal (Preferences → Extensions)');
+    t.assert(src.indexOf('globalOpenPreferencesModal') === -1,
+      'Extensions grid retired from ProfilePanel (routes live in Preferences/PluginsManager)');
     t.assert(src.indexOf("'profile-browse-plugins'") === -1,
       'the removed Browse-plugins id is not referenced in source');
 
@@ -3085,38 +3092,42 @@ async function runTests() {
       'Feedback button routes through globalOpenAccountFeedbackModal');
   });
 
-  // ─── ProfilePanel hides dev-only extensions from non-developers ─────
-  // Scenario Mocking (isDeveloper) must never appear in the Profile
-  // Extensions grid for non-developers. The panel reads the canonical
-  // catalog (globalGetPluginCatalog already filters dev-only) and its
-  // raw-list fallback drops isDeveloper entries unless the user is a
-  // developer — fail closed, same seam as PluginsManager._isDevUser.
-  await tester.group('ProfilePanel: dev-only extensions never shown to non-developers', (t) => {
-    const devPlugin = { id: 'mock', label: 'Scenario Mocking', icon: '🧪', tier: 'pro', isDeveloper: true };
-    const regularPlugin = { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', tier: 'basic' };
-    // Non-developer sandbox: no dev identity, no globalGetPluginCatalog —
-    // exercises the raw-list fallback, which must still drop isDeveloper.
-    const winNonDev = loadPanel('ProfilePanel.mjs', { pluginList: [regularPlugin, devPlugin] });
-    const htmlNonDev = winNonDev.ProfilePanel.getContent({});
-    t.assert(typeof htmlNonDev === 'string' && htmlNonDev.indexOf('Scenario Mocking') === -1,
-      'non-developer Profile panel does not render the dev-only Scenario Mocking extension');
-    t.assert(htmlNonDev.indexOf('Detailed Forecast') !== -1,
-      'non-developer Profile panel still renders regular extensions');
-    // Developer sandbox: dev identity set → the dev-only extension shows.
-    const winDev = loadPanel('ProfilePanel.mjs', {
-      pluginList: [regularPlugin, devPlugin],
-      globalIsUserDeveloper: () => true,
-    });
-    const htmlDev = winDev.ProfilePanel.getContent({});
-    t.assert(htmlDev.indexOf('Scenario Mocking') !== -1,
-      'developer Profile panel renders the dev-only extension');
-    // Canonical-catalog path also hides it (globalGetPluginCatalog filters).
-    const winCat = loadPanel('ProfilePanel.mjs', {
-      globalGetPluginCatalog: () => [regularPlugin],
-    });
-    const htmlCat = winCat.ProfilePanel.getContent({});
-    t.assert(htmlCat.indexOf('Scenario Mocking') === -1,
-      'Profile panel follows the canonical catalog (dev-only already filtered there)');
+  // ─── ProfilePanel extension-grid retirement + dev-only filter home ─
+  // The ProfilePanel Extensions grid was retired (PR-N): extensions now
+  // live in Preferences → PluginsManager, where the canonical catalog
+  // (globalGetPluginCatalog / globalGetAllPlugins) applies the dev-only
+  // filter. The security contract (isDeveloper extensions never shown to
+  // non-developers, fail closed) lives THERE now, not in ProfilePanel.
+  // These assertions pin the contract at its real home so the retirement
+  // doesn't silently lose the fail-closed guarantee.
+  await tester.group('Plugin dev-only filter: parked in PluginsManager catalog, retired from ProfilePanel', (t) => {
+    const pmSrc = fs.readFileSync(path.join(__dirname, '../components/PluginsManager.html'), 'utf8');
+    const profSrc = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+    // 1. The fail-closed dev-only filter exists at its real home.
+    t.assert(/if \(.*\.isDeveloper && !_isDevUser\(\)\) return false;/.test(pmSrc),
+      'PluginsManager catalog drops isDeveloper extensions for non-developers (fail closed)');
+    t.assert(/if \(p\.isDeveloper && !_isDevUser\(\)\) return false;/.test(pmSrc),
+      'globalGetPluginCatalog filters dev-only (never shown to non-developers)');
+    t.assert(/return !\(p\.isDeveloper && !_isDevUser\(\)\);/.test(pmSrc),
+      'globalGetAllPlugins also hides dev-only from non-developers');
+    t.assert(/function _isDevUser\(\)/.test(pmSrc) && /__userIdentity/.test(pmSrc),
+      'PluginsManager._isDevUser fails closed on /api/auth/check identity');
+    // 2. ProfilePanel no longer renders its own Extensions grid — the old
+    //    surface that these tests asserted no longer exists (retired, not
+    //    dropped by accident). Its only pluginList use is the export data
+    //    routine, which still applies the same fail-closed dev gate.
+    t.assert(profSrc.indexOf('prof-ext') === -1,
+      'ProfilePanel Extensions grid (prof-ext) retired');
+    t.assert(/if \(_pl\[ei\]\.isDeveloper && !_profileIsDev\(\)\) continue;/.test(profSrc),
+      'ProfilePanel export still drops dev-only plugins for non-developers');
+    t.assert(/function _profileIsDev\(\)/.test(profSrc) && /__userIdentity.*isDeveloper/.test(profSrc),
+      'ProfilePanel developer check fails closed on identity');
+    // 3. Consumers route to Preferences/Extensions via the shared seam.
+    t.assert(pmSrc.indexOf('globalOpenPreferencesModal') !== -1
+      || profSrc.indexOf('globalOpenPreferencesModal') === -1 && (
+        (/globalOpenPreferencesModal/.test(fs.readFileSync(path.join(__dirname, '../panels/PreferencesPanel.mjs'), 'utf8')))
+      ),
+      'extension surface routes to Preferences (canonical globalOpenPreferencesModal seam exists there)');
   });
 
   // ─── GearClosetPanel bulk selection deduplication (PR-GC) ─────────
@@ -6195,9 +6206,12 @@ async function runTests() {
     const prim = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
     const block = prim.match(/\.panel-hero-tinted::before \{[^}]*\}/);
     t.assert(!!block, '.panel-hero-tinted::before rule exists in the shared primitives');
-    t.assert(block && /left:\s*var\(--radius-lg,\s*16px\)/.test(block[0])
-      && /right:\s*var\(--radius-lg,\s*16px\)/.test(block[0]),
-      'shared tint strip is inset by the corner radius (no square ends over the corner cutout)');
+    // PR-FIX: the strip is inset by border-radius: inherit + a border-top
+    // (curves the 2px tint line with the card corner instead of an inset
+    // left/right — the inset approach left square ends over the radius).
+    t.assert(block && /border-radius:\s*inherit/.test(block[0])
+      && /border-top:\s*2px solid var\(--panel-hero-tint\)/.test(block[0]),
+      'shared tint strip curves with the corner radius (border-radius inherit, no square ends over the corner cutout)');
 
     const gop = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
     const gopBlock = gop.match(/\.gop-hero::before \{[^}]*\}/);
@@ -6453,10 +6467,18 @@ async function runTests() {
       // content bleed through. Pin the solid background + no backdrop-filter.
       {
         const gopCss = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
-        const popCss = gopCss.slice(gopCss.indexOf('.gop-chip-pop'), gopCss.indexOf('.gop-chip-pop.gop-open'));
-        t.assert(/background:\s*#0f172a/.test(popCss) && !/rgba\(15,\s*23,\s*42,\s*0\./.test(popCss)
-          && popCss.indexOf('backdrop-filter') === -1,
-          'chip popover background is solid #0f172a (100% opaque, no backdrop blur)');
+        // Anchor on the exact `.gop-chip-pop {` rule (not `.gop-chip-pop-open`).
+        const popStart = gopCss.indexOf('.gop-chip-pop {');
+        const popCss = gopCss.slice(popStart, gopCss.indexOf('.gop-chip-pop.gop-open'));
+        // PopCss is the FIRST .gop-chip-pop rule block (slice to the .gop-open
+        // variant). It must be fully opaque with an explicit backdrop-filter:none
+        // guard (a hardening against later theme tints/blur) and never a real blur.
+        const chipPopBlock = popCss.slice(0, popCss.indexOf('}') + 1);
+        t.assert(/background:\s*#0f172a/.test(chipPopBlock)
+          && !/rgba\(15,\s*23,\s*42,\s*0\./.test(chipPopBlock)
+          && !/backdrop-filter:\s*(?:blur|brightness)/.test(chipPopBlock)
+          && /backdrop-filter:\s*none/.test(chipPopBlock),
+          'chip popover background is solid #0f172a (100% opaque, no backdrop blur — explicit none guard)');
       }
       // The popover is the SHARED Gear Pack dialog: closet items get the
       // photo strip + Full Details button (same dialog on both surfaces).
@@ -8919,7 +8941,7 @@ async function runTests() {
       'renderer routes widget labels through S.t (widget.gallery.w.<id>.label)');
     t.assert(/S\.t\('widget\.gallery\.cat\.' \+ cat/.test(renderer), 'renderer routes category labels through S.t');
     t.assert(/S\.t\('widget\.gallery\.plugin\.' \+ pluginId/.test(renderer), 'renderer routes plugin labels through S.t');
-    t.assert(/chipLabel = groupBy === 'plugin' \? _pluginLabel\(cat\.id\) : _catLabel\(cat\.id\)/.test(renderer),
+    t.assert(/groupBy === 'plugin' \? _pluginLabel\(cat\.id\) : _catLabel\(cat\.id\)/.test(renderer),
       'category chip labels are localized (were raw catalogue English)');
     // Widget catalogue ids must have both label + desc keys in EN and ES.
     const ids = [...fs.readFileSync(path.join(__dirname, '..', 'widgets', 'widget-catalogue.mjs'), 'utf8').matchAll(/id: '([^']+)'/g)].map(m => m[1]);
