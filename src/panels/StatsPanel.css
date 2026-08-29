@@ -67,6 +67,10 @@
    segmented view-toggle chip like .stats-view-chip) — it mirrors the
    .stats-cat-chip pills beneath it so it reads as a real button. */
 #achievements-filter-unlocked-btn {
+  /* Neutralize the legacy unscoped `button { width: 100% }` leak
+     (_forms.css) so this pill shrink-fits its content instead of
+     stretching full-width inside the toolbar (user request). */
+  width: auto;
   flex-shrink: 0;
   min-height: 44px;
   padding: 0 14px;
