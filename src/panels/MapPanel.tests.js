@@ -693,6 +693,26 @@ async function runTests() {
   t.assert(!/mp-demo-badge\s*\{/.test(mapPanelCss),
     'the old .mp-demo-badge CSS chip is removed (shared class styles it now)');
 
+  // ── 12. Panel CSS polish (2026-08) ────────────────────────────────
+  // 1) Header popovers (tile/overlay/transport/more) were painting BEHIND
+  //    the map: Leaflet's panes carry z-index up to ~1000 and escaped their
+  //    container (no stacking context), beating the popovers capped inside
+  //    the header's z-index:10 context. .mp-map now contains them. 2) The
+  //    demo badge never wraps to two lines. 3) The sidebar toggle grip is
+  //    wider for touch. 4) The collapsed sidebar hugs the toggle instead of
+  //    leaving a 40px empty column.
+  console.log('\n12. Panel CSS polish (popover layering, badge 1-line, toggle width, collapsed gap)');
+  t.assert(/\.mp-map\s*\{[^}]*z-index:\s*0/.test(mapPanelCss),
+    '.mp-map contains Leaflet (z-index:0) so header popovers paint above the map panes');
+  t.assert(/\.mp-calc-wrap\s*\{[^}]*flex-wrap:\s*wrap/.test(mapPanelCss)
+    && /\.mp-calc-wrap \.plugin-demo-badge\s*\{[^}]*white-space:\s*nowrap/.test(mapPanelCss),
+    'demo badge stays on one line (nowrap + whole-unit wrap fallback)');
+  t.assert(/\.mp-sidebar-toggle\s*\{[^}]*width:\s*16px/.test(mapPanelCss),
+    'sidebar toggle grip is wider for touch (16px base)');
+  t.assert(/\.mp-sidebar\.collapsed\s*\{[^}]*width:\s*20px/.test(mapPanelCss)
+    && /\.mp-sidebar\.collapsed\s*\{[^}]*padding:\s*0/.test(mapPanelCss),
+    'collapsed sidebar hugs the toggle strip (no 40px empty column)');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);
