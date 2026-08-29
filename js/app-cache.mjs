@@ -50,6 +50,26 @@
   var _pendingWriteStore = null;
   var WRITE_DEBOUNCE_MS = 50;
 
+  // ── Per-user scoping (offline-app proposal §4.2) ──────────────────────
+  // Private (user-owned) entries become cacheable under a per-user scope so
+  // trips/gear/favourites can render offline. The scope is a stable hash of
+  // the account email — NOT the raw email (no PII in keys), and not a
+  // security boundary (the data is already on-device; the per-user prefix
+  // just makes user switches leak-free). `scopeToUser()` is called when
+  // identity resolves; `clearScope()` on sign-out resets to fail-closed
+  // (private methods never cache when unscoped).
+  var _userScope = '';
+
+  function _emailHash(email) {
+    var s = String(email || '').trim().toLowerCase();
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'u' + (h >>> 0).toString(16);
+  }
+
   // ── Bounded cache size (PR-R1.7) ──────────────────────────────
   // localStorage is a shared per-origin resource; an unbounded cache
   // grows forever and crowds out other app data. When a put() would
@@ -72,7 +92,9 @@
 
   /**
    * Build a deterministic cache key from method name + params.
-   * Params are JSON-sorted for key stability.
+   * Params are JSON-sorted for key stability. When a user scope is active,
+   * the scope hash is embedded so user A's entries can never collide with
+   * user B's (per-user isolation, offline-app §4.2).
    */
   function _buildKey(method, params) {
     var paramStr = '';
@@ -82,7 +104,8 @@
       paramStr = String(params || '');
     }
     var ver = METHOD_KEY_VERSIONS.hasOwnProperty(method) ? '::v' + METHOD_KEY_VERSIONS[method] : '';
-    return method + ver + '::' + paramStr;
+    var scope = _userScope ? _userScope + '::' : '';
+    return method + ver + '::' + scope + paramStr;
   }
 
   /** Read the full cache object from localStorage. */
@@ -330,6 +353,32 @@
       try {
         window.localStorage.removeItem(STORAGE_KEY);
       } catch (_) { /* best-effort */ }
+      _userScope = ''; // fail-closed: private methods stop caching until re-scoped
+    },
+
+    /**
+     * Activate the per-user cache scope for an account (offline-app §4.2).
+     * Called when identity resolves; subsequent put()/get()/peek() keys are
+     * prefixed with a stable hash of the email. Storing the raw email is
+     * avoided; this is not a security boundary (on-device data), just a
+     * leak-free user switch.
+     * @param {string} email
+     */
+    scopeToUser: function (email) {
+      _userScope = _emailHash(email);
+    },
+
+    /**
+     * Reset the active scope (sign-out / user switch). Private methods then
+     * fall back to never-cache (fail-closed) until the next identity.
+     */
+    clearScope: function () {
+      _userScope = '';
+    },
+
+    /** @returns {boolean} whether a per-user scope is active. */
+    isUserScoped: function () {
+      return !!_userScope;
     },
 
     /**

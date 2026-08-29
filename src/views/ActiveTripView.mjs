@@ -8685,6 +8685,33 @@ function globalMountActiveTripView(canvasEl, props) {
  *
  * @param {string} mode - the shell mode being transitioned to ('deployed' or anything else)
  */
+/**
+ * Persist mission lock state through the server RPC, or queue it in the
+ * durable offline outbox when offline (offline-app proposal §4.3). The
+ * outbox replays `saveMissionState` on reconnect; the single
+ * idempotencyKey means repeated offline toggles collapse to the newest
+ * state (last-writer-wins — the server stores one mission state per user,
+ * so replaying the final state is correct).
+ * @param {Object} payload - { isMissionLocked, missionDeployedAt? }
+ */
+function _atPersistMissionState(payload) {
+  if (typeof window === 'undefined') return;
+  try {
+    var online = (typeof window.ConnectionMonitor !== 'undefined' &&
+      window.ConnectionMonitor && typeof window.ConnectionMonitor.getSnapshot === 'function')
+      ? window.ConnectionMonitor.getSnapshot().status !== 'offline'
+      : (typeof navigator === 'undefined' || navigator.onLine !== false);
+    if (online) {
+      if (window.API && typeof window.API.rpc === 'function') {
+        window.API.rpc('saveMissionState', payload).catch(function () {});
+      }
+    } else if (window.OfflineOutbox && typeof window.OfflineOutbox.enqueue === 'function') {
+      window.OfflineOutbox.enqueue('mission.save', [payload], { idempotencyKey: 'mission.save::state' })
+        .catch(function () {});
+    }
+  } catch (_) { /* defensive — never break a mode flip on persist failure */ }
+}
+
 function atSyncMissionLockState(mode) {
   if (typeof window === 'undefined') return;
   try {
@@ -8697,8 +8724,11 @@ function atSyncMissionLockState(mode) {
       var timePart = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       var timestamp = datePart + ' ' + timePart;
       try { window.localStorage.setItem('mission_deployed_at', timestamp); } catch (_) {}
-      // Phase 136 — persist mission state to MongoDB for cross-device sync
-      try { window.API && window.API.rpc('saveMissionState', { isMissionLocked: true, missionDeployedAt: timestamp }).catch(function(){}); } catch (_) {}
+      // Phase 136 — persist mission state to MongoDB for cross-device sync.
+      // Offline (offline-app §4.3): queue in the durable outbox so the
+      // deploy survives to reconnect (same LWW idempotency key — a later
+      // unlock replays as the final state).
+      _atPersistMissionState({ isMissionLocked: true, missionDeployedAt: timestamp });
       if (window.lastApiResult && typeof window.lastApiResult === 'object') {
         window.lastApiResult.deployedAt = timestamp;
       }
@@ -8713,7 +8743,7 @@ function atSyncMissionLockState(mode) {
       try { window.localStorage.removeItem('is_mission_locked'); } catch (_) {}
       try { window.localStorage.removeItem('mission_deployed_at'); } catch (_) {}
       // Phase 136 — persist mission state to MongoDB for cross-device sync
-      try { window.API && window.API.rpc('saveMissionState', { isMissionLocked: false }).catch(function(){}); } catch (_) {}
+      _atPersistMissionState({ isMissionLocked: false });
       if (window.lastApiResult && typeof window.lastApiResult === 'object') {
         try { delete window.lastApiResult.deployedAt; } catch (_) {}
       }

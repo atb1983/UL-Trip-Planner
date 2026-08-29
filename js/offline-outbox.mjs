@@ -32,11 +32,17 @@
 (function () {
   'use strict';
 
-  // ── Kind registry (v1: trip saves only) ──────────────────────────────
+  // ── Kind registry ───────────────────────────────────────────────────
   // `kind` → the allowlisted RPC method used on replay. The payload is the
   // RPC args array. Add a kind + a replay method to extend the outbox.
+  // v2: `mission.save` — the mission lock/unlock state (deploy → finish
+  // transition) queued the same way a trip save is, so deploying offline
+  // survives to reconnect. The server upserts mission state per user, so
+  // replay of the LAST-writer state is idempotent and correct (a lock
+  // followed by an unlock collapses to unlock; LWW by key).
   var KIND_METHODS = {
-    'trip.save': 'saveTripDraft'
+    'trip.save': 'saveTripDraft',
+    'mission.save': 'saveMissionState'
   };
 
   // ── Storage identifiers ──────────────────────────────────────────────
@@ -176,6 +182,21 @@
     return Promise.resolve();
   }
 
+  // ── Metered-connection guard (open question 4) ───────────────────────
+  // Cheap "is this a metered/capped link?" check via the Network
+  // Information API (effectiveType slow-2g/2g or saveData). Used to warn
+  // when a queued flush will consume user data. Not a hard block — replay
+  // still proceeds (stranding user work is worse); the warning lets
+  // surfaces say "uploading on cellular".
+  function _isMetered() {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.connection) return false;
+      if (navigator.connection.saveData === true) return true;
+      var et = navigator.connection.effectiveType || '';
+      return et === 'slow-2g' || et === '2g';
+    } catch (_) { return false; }
+  }
+
   // ── Public API ───────────────────────────────────────────────────────
   var OfflineOutbox = {
 
@@ -284,6 +305,15 @@
           if (typeof window !== 'undefined' && window.PluginEventBus &&
               typeof window.PluginEventBus.emit === 'function') {
             window.PluginEventBus.emit('offline-outbox', 'flushed', result);
+            // Metered warning (open question 4): emit a second event when a
+            // flush actually replayed on a metered/capped link so surfaces
+            // can warn about data use without blocking the replay.
+            if (result.replayed > 0 && _isMetered()) {
+              window.PluginEventBus.emit('offline-outbox', 'metered-flush', {
+                replayed: result.replayed,
+                metered: true
+              });
+            }
           }
         } catch (_) { /* best-effort */ }
         return result;
@@ -299,7 +329,10 @@
      * queued data must never survive logout (offline-app §4.1 cleanup).
      * @returns {Promise}
      */
-    clear: function () { return _clear(); }
+    clear: function () { return _clear(); },
+
+    /** @returns {boolean} whether the current link looks metered/capped. */
+    isMetered: function () { return _isMetered(); }
   };
 
   // ── Replay wiring (self-wired at module load) ────────────────────────

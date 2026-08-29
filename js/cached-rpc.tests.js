@@ -66,10 +66,24 @@ class SimpleTester {
 /** Create a mock AppCache that stores data in a plain object. */
 function makeMockAppCache() {
   const store = {};
+  let _scope = '';
+  // Mirrors the real AppCache._emailHash (FNV-1a 32-bit hex) so scoped
+  // key shapes match production.
+  function emailHash(email) {
+    const s = String(email || '').trim().toLowerCase();
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'u' + (h >>> 0).toString(16);
+  }
+  function keyFor(method, params) {
+    return method + '::' + (_scope ? _scope + '::' : '') + JSON.stringify(params || {});
+  }
   return {
     get: function (method, params) {
-      var key = method + '::' + JSON.stringify(params || {});
-      var entry = store[key];
+      var entry = store[keyFor(method, params)];
       if (!entry) return null;
       // Expired entries are NOT served by get() (the real AppCache purges
       // them in-memory); peek() still sees them for the offline stale
@@ -78,21 +92,26 @@ function makeMockAppCache() {
       return entry.data;
     },
     put: function (method, params, data, ttlSeconds) {
-      var key = method + '::' + JSON.stringify(params || {});
-      store[key] = { data: data, ts: Date.now(), ttl: ttlSeconds || 10800 };
+      store[keyFor(method, params)] = { data: data, ts: Date.now(), ttl: ttlSeconds || 10800 };
     },
     // Mirrors the real AppCache.peek contract: raw entry (even expired), no purge.
     peek: function (method, params) {
-      var key = method + '::' + JSON.stringify(params || {});
-      var entry = store[key];
+      var entry = store[keyFor(method, params)];
       return entry ? { data: entry.data, ts: entry.ts, ttl: entry.ttl } : null;
     },
+    scopeToUser: function (email) { _scope = emailHash(email); },
+    clearScope: function () { _scope = ''; },
+    isUserScoped: function () { return !!_scope; },
+    clear: function () {
+      Object.keys(store).forEach(function (k) { delete store[k]; });
+      _scope = '';
+    },
     _peek: function (method, params) {
-      var key = method + '::' + JSON.stringify(params || {});
-      return store[key] || null;
+      return store[keyFor(method, params)] || null;
     },
     _reset: function () {
       Object.keys(store).forEach(function (k) { delete store[k]; });
+      _scope = '';
     }
   };
 }
@@ -380,9 +399,10 @@ async function runTests() {
     t.assert(policies.getCurrentWeather.private === false, 'weather declared public');
     t.assert(policies.getFavoritePlaces.private === true, 'favourites declared PRIVATE');
     t.assert(policies.getFavoritePlaces.owner === 'user', 'favourites owner declared as user');
-    t.assert(policies.getFavoritePlaces.ttl === 0, 'private favourites declared never-cache');
-    t.assert(policies.getGearData.private === true && policies.getGearData.ttl === 0,
-      'user gear data declared private + never-cache');
+    t.assert(policies.getFavoritePlaces.scope === 'user' && policies.getFavoritePlaces.ttl === 21600,
+      'private favourites declared per-user scoped (offline-app §4.2)');
+    t.assert(policies.getGearData.private === true && policies.getGearData.scope === 'user',
+      'user gear data declared private + per-user scoped');
     t.assert(policies.getLastMissionState.private === true, 'mission state declared private');
     t.assert(policies.reverseGeocode.invalidation === 'location-change', 'invalidation event declared');
     t.assert(policies.getGearLibraryFull.invalidation === 'gear-import', 'gear library invalidation declared');
@@ -429,7 +449,50 @@ async function runTests() {
       });
   });
 
-  // 15. Offline fallback (offline-app §0.2) — API failure resolves from cache.
+  // 15. Per-user scoped caching (offline-app §4.2) — private methods cache
+  //     ONLY under an active scope; user switches never leak.
+  await tester.group('cachedRpc — per-user scoped cache for private methods', function (t) {
+    var apiCalls = 0;
+    var apiRpc = makeMockApiRpc(function () {
+      apiCalls++;
+      return { user: 'A', gear: 'tent' };
+    });
+    var cache = makeMockAppCache();
+    var cachedRpc = loadCachedRpcInSandbox({ AppCache: cache, apiRpc: apiRpc });
+
+    // Unscoped (logged out / pre-identity) → private method never caches.
+    return cachedRpc('getGearData', { trip: 1 }).then(function (r1) {
+      t.assert(r1 && r1.user === 'A', 'unscoped call returns fresh data');
+      t.assert(apiCalls === 1, 'unscoped private call hits the API');
+      return cachedRpc('getGearData', { trip: 1 });
+    }).then(function () {
+      t.assert(apiCalls === 2, 'unscoped private call hits the API again (never cached — fail-closed)');
+
+      // Activate the user scope → private method NOW caches.
+      cache.scopeToUser('a@example.com');
+      return cachedRpc('getGearData', { trip: 1 });
+    }).then(function () {
+      t.assert(apiCalls === 3, 'first scoped call hits the API');
+      return cachedRpc('getGearData', { trip: 1 });
+    }).then(function () {
+      t.assert(apiCalls === 3, 'scoped second call served from the per-user cache (no API)');
+      t.assert(cache._peek('getGearData', { trip: 1 }) !== null, 'scoped entry stored');
+      return cache._peek('getGearData', { trip: 1 });
+    }).then(function () {
+      // User switch: the scope changes → user B must NOT see user A's entry.
+      cache.scopeToUser('b@example.com');
+      t.assert(cache._peek('getGearData', { trip: 1 }) === null,
+        'user B reads a different scoped key — no cross-user leakage');
+      return cachedRpc('getGearData', { trip: 1 });
+    }).then(function (rB) {
+      t.assert(apiCalls === 4, 'user B hits the API (their own scope is cold)');
+      // Sign-out clears the scope → fail-closed again.
+      cache.clear();
+      t.assert(cache.isUserScoped() === false, 'clear() resets the scope (fail-closed)');
+    });
+  });
+
+  // 16. Offline fallback (offline-app §0.2) — API failure resolves from cache.
   await tester.group('cachedRpc — offline fallback serves last-known data on API failure', function (t) {
     var cache = makeMockAppCache();
     cache.put('getCurrentWeather', { lat: 40 }, { temp: 18, condition: 'stale-cached' }, 21600);

@@ -199,6 +199,7 @@ function buildSandbox(options) {
     globalOpenWidgetFullPanel(name) { calls.push({ type: 'full-panel', name }); },
     globalOpenPreferencesModal(section) { calls.push({ type: 'preferences', section }); },
     DemoDataDialog: options.demoDataDialog || null,
+    PluginEventBus: options.pluginEventBus || null,
     addEventListener() {},
     console,
   };
@@ -827,6 +828,36 @@ async function runTests() {
       'quick trip note has no en-dash range');
     t.assert(!slotQuick.querySelector('[data-bind="fc-day-1"]').classList.contains('fc-day-trip'),
       'quick trip highlights only the start day, not the next day');
+  });
+
+  await tester.group('stale-data hint (offline step 5): last-synced note appears on cached fallback', (t) => {
+    // Offline / failed refresh → cachedRpc emits ('cached-rpc', 'stale-data')
+    // for the method. The widget subscribes and shows "⚠️ last synced X ago".
+    const bus = { _handlers: {}, on(pluginId, eventType, fn) { this._handlers[pluginId + '::' + eventType] = fn; } };
+    const context = buildSandbox({
+      keyAvailable: true,
+      pluginEventBus: bus,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    const note = slot.querySelector('[data-bind="fc-stale-note"]');
+    t.assert(note !== null, 'stale-note element is part of the live template');
+    t.assert(note && note.hidden === true, 'stale-note starts hidden (fresh data)');
+    t.assert(typeof bus._handlers['cached-rpc::stale-data'] === 'function',
+      'widget subscribes to (cached-rpc, stale-data)');
+    // Emit a stale event for the forecast method, ~2h ago → "2h ago".
+    const ts = Date.now() - 2 * 3600 * 1000;
+    bus._handlers['cached-rpc::stale-data']({ method: 'getWeatherForecast', ts, ttl: 21600 });
+    const staleText = slot.querySelector('[data-bind="fc-stale-text"]');
+    t.assert(note.hidden === false, 'stale-note becomes visible on a stale event');
+    t.assert(/2h ago/.test(staleText.textContent),
+      'stale note reads "last synced 2h ago" (got "' + staleText.textContent + '")');
+    // A different method's stale event is ignored.
+    note.hidden = true;
+    bus._handlers['cached-rpc::stale-data']({ method: 'getAstroEventsData', ts, ttl: 43200 });
+    t.assert(note.hidden === true, 'other methods\' stale events do not touch the forecast note');
   });
 
   await tester.group('unmount clears demo state and listeners', (t) => {
