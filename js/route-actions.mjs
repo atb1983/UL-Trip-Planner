@@ -158,6 +158,26 @@ export function createRouteActions(host) {
     _toast(_t('panel.savedRoutes.openingMap', 'Opening route in Map Panel…'), 'info');
   }
 
+  // Rename a saved route (inline title edit). Persists through the shared
+  // storage adapter and surfaces the new name everywhere (sidebar badge counter
+  // stays the same — only the label changes).
+  function _renameRoute(id, newName) {
+    var name = String(newName == null ? '' : newName).trim();
+    var route = _findRoute(id);
+    if (!route) return false;
+    if (!name) { _toast(_t('panel.savedRoutes.nameEmpty', 'Route name cannot be empty'), 'warn'); return false; }
+    if (name === route.name) return false;
+    var routes = _loadRoutes();
+    for (var i = 0; i < routes.length; i++) {
+      if (routes[i].id === id) { routes[i].name = name; break; }
+    }
+    _saveRoutes(routes);
+    if (host.rerender) host.rerender();
+    if (host.refreshSidebarBadge) host.refreshSidebarBadge();
+    _toast('✏️ ' + _t('panel.savedRoutes.renamed', 'Route renamed'), 'success');
+    return true;
+  }
+
   // Duplicate a saved route with a fresh id + "(copy)" name.
   function _duplicateRoute(id) {
     var route = _findRoute(id);
@@ -388,6 +408,7 @@ export function createRouteActions(host) {
     runAction: _runRouteAction,
     find: _findRoute,
     edit: _editRoute,
+    rename: _renameRoute,
     duplicate: _duplicateRoute,
     exportGpx: _exportGpx,
     exportPdf: _exportRoutePdf,

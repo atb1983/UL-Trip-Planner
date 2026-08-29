@@ -180,6 +180,7 @@
   }
   function _openRouteActionsMenu(triggerEl, routeId) { var a = _getRouteActions(); if (a) a.openMenu(triggerEl, routeId); }
   function _findRoute(id) { var a = _getRouteActions(); return a ? a.find(id) : null; }
+  function _renameRoute(id, name) { var a = _getRouteActions(); return a ? a.rename(id, name) : false; }
   function _editRoute(id) { var a = _getRouteActions(); if (a) a.edit(id); }
   function _duplicateRoute(id) { var a = _getRouteActions(); if (a) a.duplicate(id); }
   function _exportGpx(id) { var a = _getRouteActions(); if (a) a.exportGpx(id); }
@@ -735,8 +736,10 @@
       '</button>' +
       '</div>' +
       '<div class="sr-detail-body" id="sr-detail-body">' +
-      '<div class="sr-detail-title">' +
-      '<span aria-hidden="true">' + ico + '</span> ' + _esc(route.name) +
+      '<div class="sr-detail-title" id="sr-detail-title" data-route-id="' + _esc(route.id) + '">' +
+      '<span aria-hidden="true">' + ico + '</span> ' +
+      '<span class="sr-title-text" id="sr-title-text">' + _esc(route.name) + '</span>' +
+      '<button type="button" class="sr-title-rename" id="sr-title-rename" aria-label="' + _t('panel.savedRoutes.rename', 'Rename route') + '" title="' + _t('panel.savedRoutes.rename', 'Rename route') + '">✏️</button>' +
       '<span class="route-id">#' + _esc((route.id || '000').substring(0, 7)) + '</span>' +
       '</div>' +
       '<div class="sr-stats">' +
@@ -1190,6 +1193,69 @@
     if (editBtn) {
       editBtn.addEventListener('click', function () {
         _editRoute(this.getAttribute('data-route-id'));
+      });
+    }
+
+    // ── Inline rename: the route title in the detail panel. Click the pencil
+    // (or the name) to swap it for a text input; Enter/blur persists, Escape
+    // cancels. Persisted via the shared route-actions `rename` (same storage
+    // adapter as every other route mutation) and re-rendered immediately.
+    var titleRenameBtn = slotEl.querySelector('#sr-title-rename');
+    var titleTextEl = slotEl.querySelector('#sr-title-text');
+    var titleSel = slotEl.querySelector('#sr-detail-title');
+    var _titleInputActive = false;
+
+    function _finishTitleEdit(input) {
+      if (!input) return;
+      var val = input.value;
+      var rid = input.getAttribute('data-route-id');
+      _titleInputActive = false;
+      input.remove();
+      var titleBtn = slotEl.querySelector('#sr-title-rename');
+      if (titleBtn) titleBtn.hidden = false;
+      var textEl = slotEl.querySelector('#sr-title-text');
+      if (textEl && textEl.parentNode) {
+        textEl.style.display = '';
+      }
+      if (rid && _renameRoute(rid, val)) {
+        // _renameRoute triggers host.rerender → fresh DOM; nothing more here.
+      }
+    }
+
+    function _beginTitleEdit() {
+      if (_titleInputActive || !titleSel) return;
+      var currentText = titleTextEl ? titleTextEl.textContent.trim() : '';
+      var rid = titleSel.getAttribute('data-route-id') || (editBtn && editBtn.getAttribute('data-route-id')) || '';
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'sr-title-input';
+      input.value = currentText;
+      input.setAttribute('data-route-id', rid);
+      input.setAttribute('maxlength', '80');
+      input.setAttribute('aria-label', _t('panel.savedRoutes.rename', 'Rename route'));
+      _titleInputActive = true;
+      if (titleTextEl) titleTextEl.style.display = 'none';
+      if (titleRenameBtn) titleRenameBtn.hidden = true;
+      titleSel.appendChild(input);
+      input.focus();
+      input.select();
+      input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); _finishTitleEdit(input); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); input.value = currentText; _finishTitleEdit(input); }
+      });
+      input.addEventListener('blur', function () { _finishTitleEdit(input); });
+      input.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    }
+
+    if (titleRenameBtn) {
+      titleRenameBtn.addEventListener('click', function (ev) { ev.stopPropagation(); _beginTitleEdit(); });
+    }
+    if (titleTextEl) {
+      titleTextEl.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var tgt = titleSel;
+        var rid = (tgt && tgt.getAttribute('data-route-id')) || (editBtn && editBtn.getAttribute('data-route-id')) || '';
+        if (rid) _beginTitleEdit();
       });
     }
 

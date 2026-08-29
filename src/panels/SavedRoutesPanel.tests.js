@@ -482,6 +482,43 @@ async function runTests() {
     });
   });
 
+  await tester.group('Route title inline rename (user request)', (t) => {
+    // Detail title renders an editable name + pencil that renames via the
+    // shared route-actions module (same storage adapter as other mutations).
+    t.assert(/id="sr-detail-title"/.test(mjsSrc),
+      'detail title container has id (sr-detail-title)');
+    t.assert(/id="sr-title-text"/.test(mjsSrc) && /id="sr-title-rename"/.test(mjsSrc),
+      'title renders a label span + rename button');
+    t.assert(/data-route-id="/.test(mjsSrc) && /sr-detail-title/.test(mjsSrc),
+      'title container carries the route id for the rename binding');
+    t.assert(/querySelector\('#sr-title-rename'\)/.test(mjsSrc)
+      && /_beginTitleEdit\(\)/.test(mjsSrc)
+      && /_finishTitleEdit\(input\)/.test(mjsSrc),
+      'rename button + input editor are wired in bindEvents');
+    t.assert(/key === 'Enter'/.test(mjsSrc) && /key === 'Escape'/.test(mjsSrc),
+      'Enter persists, Escape cancels the inline rename');
+    t.assert(/_renameRoute\(rid,\s*val\)/.test(mjsSrc),
+      'title editor persists through _renameRoute');
+    // The shared route-actions factory implements + exposes rename (persist
+    // against window.TripDialedStorage or localStorage, skip no-op rename,
+    // toast feedback, host.rerender refresh).
+    t.assert(/function _renameRoute\(id,\s*newName\)/.test(routeActionsSrc),
+      'route-actions defines _renameRoute');
+    t.assert(/rename: _renameRoute/.test(routeActionsSrc),
+      'route-actions factory exposes rename');
+    t.assert(/name cannot be empty/.test(routeActionsSrc) && /name === route\.name/.test(routeActionsSrc),
+      'rename trims + rejects empty / no-op renames');
+    t.assert(/host\.rerender/.test(routeActionsSrc) && /renamed/.test(routeActionsSrc),
+      'rename re-renders host and toasts confirmation');
+    // i18n parity for the three new strings.
+    const i18nSrcR = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    ['rename', 'renamed', 'nameEmpty'].forEach((k) => {
+      const re = new RegExp("'panel\\.savedRoutes\\." + k + "'");
+      t.assert(re.test(i18nSrcR) && i18nSrcR.split(re).length - 1 >= 2,
+        'i18n key panel.savedRoutes.' + k + ' present in EN + ES');
+    });
+  });
+
   return tester.report();
 }
 
