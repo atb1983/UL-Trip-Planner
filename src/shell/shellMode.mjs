@@ -57,7 +57,7 @@ export class ShellMode {
    */
   set(mode) {
     if (!this.VALID_MODES.has(mode)) {
-      // eslint-disable-next-line no-console
+      // console.warn is sanctioned (AGENTS §4.5 — the no-console ban covers log/debug/info only)
       console.warn(`[ShellMode] invalid mode '${mode}', keeping current '${this._currentMode}'`);
       return false;
     }
@@ -171,7 +171,7 @@ export class ShellMode {
   _notify(mode) {
     for (const cb of this._listeners) {
       try { cb(mode); } catch (err) {
-        // eslint-disable-next-line no-console
+        // console.error is sanctioned (AGENTS §4.5 — the no-console ban covers log/debug/info only)
         console.error('[ShellMode] subscriber threw:', err);
       }
     }

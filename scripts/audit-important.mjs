@@ -126,7 +126,7 @@ function main() {
   const results = scanDirectory(path.join(ROOT, 'src'));
 
   if (listMode) {
-    console.log(`\nAll ${results.length} !important locations:\n`);
+    console.log('\nAll ' + results.length + ' !important locations:\n');
     for (const r of results) {
       const rel = path.relative(ROOT, r.file);
       const flag = isAllowed(r.text) ? ' ✓' : ' ✗';
@@ -151,10 +151,10 @@ function main() {
   const unlisted = results.filter(r => !isAllowed(r.text));
 
   if (unlisted.length === 0) {
-    console.log(`✅ All ${results.length} !important occurrences are in the allowlist.`);
+    console.log('✅ All ' + results.length + ' !important occurrences are in the allowlist.');
     process.exit(0);
   } else {
-    console.log(`\n⚠️  ${unlisted.length} !important occurrences NOT in allowlist:\n`);
+    console.log('\n⚠️  ' + unlisted.length + ' !important occurrences NOT in allowlist:\n');
     for (const r of unlisted) {
       const rel = path.relative(ROOT, r.file);
       console.log(`  ${rel}:${r.line}`);

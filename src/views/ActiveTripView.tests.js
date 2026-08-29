@@ -6905,6 +6905,11 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
       })(),
       lastApiResult: { activity: 'Hiking' },
       globalSyncDeploymentUI: function () { /* stub */ },
+      // Phase 136: the deployed/unlocked branches fan out to
+      // _atPersistMissionState (Mongo/outbox persistence). The vm-extracted
+      // helper runs standalone, so stub it here — the persistence contract
+      // is covered by the AT-31/32 persistence tests, not this smoke check.
+      _atPersistMissionState: function () { /* stub */ },
       console: { warn: function () {}, error: function () {} }
     };
     vm.createContext(sandbox);

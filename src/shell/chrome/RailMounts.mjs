@@ -1155,7 +1155,7 @@ function globalMountRail(container) {
             try {
               window.globalRightInspector.mountPanel(tab.id, { designingContext: true });
             } catch (err) {
-              // eslint-disable-next-line no-console
+              // console.warn is sanctioned (AGENTS §4.5 — the no-console ban covers log/debug/info only)
               console.warn(`[RailMounts] mountPanel(${tab.id}) threw:`, err);
             }
             return;

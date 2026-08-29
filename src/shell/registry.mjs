@@ -91,7 +91,7 @@ export class ShellRegistry {
         dispatched.push(slotName);
       } catch (err) {
         errored.push(slotName);
-        // eslint-disable-next-line no-console
+        // console.error is sanctioned (AGENTS §4.5 — the no-console ban covers log/debug/info only)
         console.error(`[ShellRegistry] mount for '${slotName}' threw:`, err);
       }
     }
