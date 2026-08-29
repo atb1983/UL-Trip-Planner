@@ -557,6 +557,23 @@ const tester = new SimpleTester();
       'full add-row controls are forced to the same 36px height');
   });
 
+  await tester.group('12g. Long notes wrap to multiple lines — widget never grows with text (user request 2026-08)', (t) => {
+    const mini = runSandbox();
+    const miniSlot = createMockElement('div');
+    mini.sandbox.mountNotesWidget(miniSlot);
+    const css = miniSlot.innerHTML;
+    // The note text must wrap (multiline) — no nowrap + ellipsis single-line
+    // clamp, which let long notes inflate the widget's min-content width.
+    t.assert(!css.includes('.nt-text{display:block;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--text-primary,#f8fafc);word-break:break-word;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'),
+      'old single-line nowrap + ellipsis .nt-text clamp is gone');
+    t.assert(css.includes('.nt-text{display:block;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--text-primary,#f8fafc);word-break:break-word;overflow-wrap:anywhere;'),
+      '.nt-text wraps multiline with overflow-wrap:anywhere');
+    // The list stays height-capped + scrollable so the card never grows
+    // vertically with the note count either.
+    t.assert(css.includes('.nt-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:230px;overflow-y:auto;'),
+      'nt-list keeps its max-height + scroll (no vertical growth)');
+  });
+
   await tester.group('12d. NotesFullWidget — filter chips + search', (t) => {
     const { sandbox } = runFullSandbox();
     const slot = createMockElement('div');
