@@ -1390,6 +1390,10 @@
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
         home: home,
+        // Caller-gone guard: stop the internal retry chain silently if this
+        // panel unmounts during the boot window (open map → close quickly =
+        // a stale chain warning otherwise).
+        cancelCheck: function () { return !_mounted; },
         onReady: function () {
           // Apply persisted tile layer after map is ready
           if (_activeTile !== 'osm' && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {

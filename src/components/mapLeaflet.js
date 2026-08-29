@@ -463,6 +463,16 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       }
       var inlineContainer = preferredContainer || document.getElementById('map-inline-container');
       if (!inlineContainer || (typeof document !== 'undefined' && document.body && !document.body.contains(inlineContainer))) {
+        // Caller-gone guard: the panel that requested this boot may have been
+        // unmounted/closed while the chain was in flight (open map → close
+        // panel within the retry window, or the cold-start fragment re-boot
+        // landing after the panel is gone). The panels already clear their own
+        // timers on unmount, but THIS internal retry chain is the only thing
+        // left probing — stop silently instead of warning about a map nobody
+        // wants anymore. (Warn only when the caller still wants the boot.)
+        if (opts && typeof opts.cancelCheck === 'function' && opts.cancelCheck()) {
+          return null;
+        }
         // Transient miss: the panel mounts its inline container right around
         // this boot tick (slot attach / sheet reveal racing the caller's timer).
         // Callers treat a null boot as "retry on next render", which may never
@@ -472,6 +482,9 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         if (_bootTries < 8) {
           var _retryOpts = Object.assign({}, opts, { _bootTry: _bootTries + 1 });
           setTimeout(function () { bootInlineMap(_retryOpts); }, 60);
+          return null;
+        }
+        if (opts && typeof opts.cancelCheck === 'function' && opts.cancelCheck()) {
           return null;
         }
         console.warn('[mapLeaflet] bootInlineMap bailed — #map-inline-container not in the DOM');

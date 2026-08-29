@@ -154,6 +154,7 @@ export function createRouteActions(host) {
       && typeof window.globalRightInspector.mountPanel === 'function') {
       window.globalRightInspector.mountPanel('map', {
         routeId: id,
+        routeName: route.name || '',
         waypoints: route.waypoints || [],
         transportMode: route.transportMode || 'walk',
         routeFeature: route.routeFeature || null

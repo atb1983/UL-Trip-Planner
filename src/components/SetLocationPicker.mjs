@@ -1051,6 +1051,10 @@
             // containers) — passing ours guarantees the preview boots here
             // and the modal never strands in a hidden container.
             container: container,
+            // Caller-gone guard: stop the internal retry chain silently if
+            // this picker is destroyed during the boot window (the owner
+            // wipes the drawer's innerHTML, which detaches our container).
+            cancelCheck: function () { return !container || !container.isConnected; },
             onReady: function () {
               var inner = document.getElementById(id('map-preview-inner'));
               if (inner) inner.style.display = 'none';

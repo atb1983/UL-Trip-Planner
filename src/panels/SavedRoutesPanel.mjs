@@ -1195,6 +1195,21 @@
             });
           })(rows[rr]);
         }
+        // Rebind the per-row ⋯ route-actions triggers — the list innerHTML
+        // was just replaced, so the mount-time bindings are gone. Without
+        // this, delete / export-PDF / duplicate / edit silently no-op after
+        // the first search keystroke (regression: most route-panel buttons
+        // dead). Same handler as bindEvents (stopPropagation + open menu).
+        var overflowTriggers = listEl.querySelectorAll('.sr-overflow-trigger');
+        for (var otr = 0; otr < overflowTriggers.length; otr++) {
+          (function (trigger) {
+            trigger.addEventListener('click', function (e) {
+              e.stopPropagation();
+              e.preventDefault();
+              _openRouteActionsMenu(trigger, trigger.getAttribute('data-route-id'));
+            });
+          })(overflowTriggers[otr]);
+        }
         var cbtn = listEl.querySelector('#sr-create-route');
         if (cbtn) cbtn.addEventListener('click', function () { _enterDrawMode(); });
         var imbtn = listEl.querySelector('#sr-import-gpx');
@@ -1550,6 +1565,9 @@
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
         home: _ml.readHomeLocation(),
+        // Caller-gone guard: stop the internal retry chain silently if this
+        // panel unmounts during the boot window.
+        cancelCheck: function () { return !_slotEl; },
         onReady: function () { _drawPreviewRoute(route); }
       });
       // Only mark initialized when the boot actually fired (container was
@@ -1821,6 +1839,9 @@
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
         home: _ml.readHomeLocation(),
+        // Caller-gone guard: stop the internal retry chain silently if this
+        // panel unmounts during the boot window.
+        cancelCheck: function () { return !_slotEl; },
         onReady: function () { _wireDrawMapClicks(); }
       });
       if (booted) _drawMapInit = true;
