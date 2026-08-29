@@ -396,6 +396,31 @@ function run() {
       t.assert(warns.length === 0, 'no bailed warning when the retry succeeds (got ' + warns.length + ')');
     }
 
+    // Caller-gone guard: a panel that unmounts during the retry window (its
+    // own timer is cleared, but bootInlineMap's internal chain keeps probing)
+    // must stop SILENTLY instead of emitting the noisy bail warning. The
+    // cancelCheck is checked on every retry tick AND right before the warn.
+    {
+      let openCount = 0;
+      const warns = [];
+      let cancelled = false;
+      const cancelWin = loadMapLeafletV2({
+        getElementById: () => null // container never attaches
+      });
+      cancelWin.window.console.warn = function (msg) { warns.push(msg); };
+      cancelWin.mapLeaflet.registerMapOpener(() => { openCount++; return 'opened'; });
+      // Caller alive at boot, then "unmounts" mid-retry (simulates the panel
+      // closing within the ~530ms boot window).
+      cancelWin.mapLeaflet.bootInlineMap({
+        home: { lat: 40, lon: -3, name: 'Madrid' },
+        cancelCheck: function () { return cancelled; }
+      });
+      cancelled = true;
+      await new Promise((r) => setTimeout(r, 700)); // past the full retry budget (8 × 60ms)
+      t.assert(openCount === 0, 'cancelled boot never opens the map (got ' + openCount + ')');
+      t.assert(warns.length === 0, 'cancelled boot stops silently — no bailed warning (got ' + warns.length + ')');
+    }
+
     // ── PR-TF.27: Open-Meteo precipitation overlay (toggleOmRainLayer) ──
     {
       // Harness: sandbox exposes globalThis.OMWeatherMapLayer so the vendored

@@ -303,6 +303,27 @@ async function runTests() {
         && handler.indexOf('_rerender()') === -1,
         'search input filters the list in place — no full _rerender per keystroke');
     })();
+    // Regression (user report: most route-panel buttons dead): _renderSearchList
+    // swaps the course-list innerHTML in place, so it must REBIND the per-row
+    // ⋯ route-actions triggers — otherwise delete / export-PDF / duplicate /
+    // edit silently no-op after the first search keystroke.
+    (function () {
+      var si = mjsSrc.indexOf('function _renderSearchList(slotEl)');
+      var ei = mjsSrc.indexOf('function bindEvents(slotEl)', si >= 0 ? si : 0);
+      var body = (si >= 0 && ei > si) ? mjsSrc.slice(si, ei) : '';
+      t.assert(body.indexOf("listEl.querySelectorAll('.sr-overflow-trigger')") !== -1
+        && body.indexOf('_openRouteActionsMenu(trigger, trigger.getAttribute') !== -1,
+        'in-place search render REBINDS the ⋯ route-actions triggers');
+      var swapIdx = body.indexOf('listEl.innerHTML = listHtml');
+      t.assert(swapIdx >= 0
+        && body.indexOf("listEl.querySelectorAll('.sr-overflow-trigger')") > swapIdx,
+        '⋯ rebinding happens AFTER the list innerHTML swap');
+    })();
+    // Edit-drill-in must carry the saved route name into the Map panel, or a
+    // save overwrites it with the generated origin → dest label (regression:
+    // "edit route name doesn't work").
+    t.assert(/routeName: route\.name \|\| ''/.test(routeActionsSrc),
+      'route-actions edit drill-in passes routeName to the Map panel');
     t.assert(!/class="sr-btn/.test(mjsSrc),
       'no legacy sr-btn classes remain in markup');
     // Nested-interactive a11y: the course row must NOT keep role="button" +
