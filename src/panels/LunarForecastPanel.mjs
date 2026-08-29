@@ -292,10 +292,8 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   // Toolbar: search only. The overflow menu belongs to the full hero.
   html += '<div class="lunar-full-toolbar">'
-    + '<div class="lunar-search-wrap">'
     + '<span class="lunar-search-icon" aria-hidden="true">🔍</span>'
     + '<input type="text" id="lunar-panel-search" placeholder="' + _lunarT('lunar.searchPlaceholder', 'Filter by date or phase name…') + '" aria-label="' + _lunarT('lunar.searchAria', 'Filter lunar forecast') + '" class="search-input-canonical" />'
-    + '</div>'
 + '</div>';
 
   // Stat pills row — a focus/anchor trio. Current phase leads; the new/full
