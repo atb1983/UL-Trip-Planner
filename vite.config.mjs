@@ -395,6 +395,19 @@ const staticFilesPlugin = {
         fs.copyFileSync(path.join(rootUtilsSrc, uf), path.join(publicRootUtilsDir, uf));
       }
     }
+    // Panels: src/panels/*.mjs → public/js/panels/. Same contract as
+    // widgets/services — a panel converted to a real ESM module is imported
+    // as `/js/panels/<Name>.mjs` (root-absolute) instead of being inlined
+    // into the shared module block (legacy-gas-runtime-findings P3).
+    const panelsSrc = path.join(projectRoot, 'src', 'panels');
+    if (fs.existsSync(panelsSrc)) {
+      const publicPanelsDir = path.join(PUBLIC_DIR, 'js', 'panels');
+      fs.mkdirSync(publicPanelsDir, { recursive: true });
+      for (const pf of fs.readdirSync(panelsSrc)) {
+        if (!pf.endsWith('.mjs') || pf.endsWith('.tests.js')) continue;
+        fs.copyFileSync(path.join(panelsSrc, pf), path.join(publicPanelsDir, pf));
+      }
+    }
     // Keep the authenticated /ApiKeyManager.js compatibility URL stable,
     // while generating its classic-script payload from the canonical ESM
     // source. This mirrors the legacy pipeline's source-to-public transform.

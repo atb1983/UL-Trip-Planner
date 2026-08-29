@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-24T07:08:06.497Z",
+  "updated": "2026-08-29T10:10:43.044Z",
   "files": {
     "src/auth/ForgotPassword.html": {
       "gasIncludes": 0,
@@ -193,7 +193,7 @@
       "esmIncludes": 0
     },
     "src/onboarding/Onboarding_Shell.html": {
-      "gasIncludes": 1,
+      "gasIncludes": 0,
       "classicScripts": 1,
       "esmIncludes": 0
     },
@@ -280,7 +280,7 @@
     "src/views/index-shell.html": {
       "gasIncludes": 110,
       "classicScripts": 16,
-      "esmIncludes": 81
+      "esmIncludes": 90
     },
     "src/views/JournalView.html": {
       "gasIncludes": 0,

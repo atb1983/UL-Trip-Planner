@@ -1322,6 +1322,10 @@
 
   <script type="module" src="/js/route-ui-helpers.mjs"></script>
   <script type="module" src="/js/route-actions.mjs"></script>
+  <!-- SavedRoutesPanel as a real ESM module (findings P3). Loaded before
+       the inline block so its window.SavedRoutesPanel shim is present when
+       the shell registers panels below. -->
+  <script type="module" src="/js/panels/SavedRoutesPanel.mjs"></script>
 
   <script type="module">
   /* Services loaded as real ESM imports (single instances, no window
@@ -1347,7 +1351,6 @@
   <?!= include('src/panels/PreferencesPanel.mjs'); ?>
   <?!= include('src/panels/MapPanel.mjs'); ?>
   <?!= include('src/panels/QuickMapPanel.mjs'); ?>
-  <?!= include('src/panels/SavedRoutesPanel.mjs'); ?>
   <?!= include('src/components/PillPicker.mjs'); ?>
   <?!= include('src/components/SetLocationPicker.mjs'); ?>
   <?!= include('src/components/TripDatePicker.mjs'); ?>
