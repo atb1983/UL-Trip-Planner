@@ -146,12 +146,15 @@ function _renderEditable(value, handler, id = "", tooltip = "Tap to edit", isLoc
 /**
  * Sub-Renderer: DEMO Badge (dashboard only).
  *
- * Returns the yellow DEMO chip HTML when the OpenWeather/weather plugin is
- * currently serving demo data because the user has not validated an API
- * key. Returns '' otherwise. Mirrors the visual treatment in
- * src/presenters/PluginsPresenter.js (Phase 13.5 chip + Phase 13.7 clickable) so the
- * same affordance surfaces in the same place users already click for
- * plugin state.
+ * Returns the canonical ⚠️ "Demo data" badge when the OpenWeather/weather
+ * plugin is currently serving demo data because the user has not validated
+ * an API key. Returns '' otherwise. Unified 2026-08: uses the shared
+ * `.plugin-demo-badge` (role=button + keyboard + data-gp-action) exactly
+ * like the widget surfaces (Gear Pack / Forecast / Timeline / Alpine / AT
+ * hero) instead of the old solid-yellow 🎭 DEMO chip. The click routes
+ * through PluginKeyAvailability.getBadgeClickHandler() (same handler the
+ * PluginsPresenter chip and the favourites banner use) → shared
+ * DemoDataDialog explainer.
  *
  * Guarded against PluginKeyAvailability being undefined (e.g. early boot
  * or test environments where src/utils/GlobalCore.html hasn't loaded yet) — the
@@ -172,7 +175,12 @@ function _renderDemoBadgeIfWeatherDemo() {
     ? PKA.getBadgeClickHandler()
     : '';
   const onclickAttr = badgeClickHandler ? ` onclick="${badgeClickHandler}"` : '';
-  return `<span class="mission-card-demo-badge" title="API key required for live data — showing demo data instead. Click to manage API keys."${onclickAttr}>🎭 DEMO</span>`;
+  // role=button + tabindex + Enter/Space keydown (mirrors the widget badges'
+  // keyboard contract — the inline click handler above only fires on click).
+  const keydownAttr = badgeClickHandler
+    ? ` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${badgeClickHandler}}"`
+    : '';
+  return `<span class="plugin-demo-badge" data-gp-action="demo-api-keys" data-demo-provider="openweather" role="button" tabindex="0" aria-label="Demo data — add API key" title="API key required for live data — showing demo data instead. Click to manage API keys."${onclickAttr}${keydownAttr}><span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>`;
 }
 window._renderDemoBadgeIfWeatherDemo = _renderDemoBadgeIfWeatherDemo;
 
@@ -573,35 +581,14 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     margin-left: 5px !important;
   }
 
-  /* Phase 36 PR-N — DEMO badge (dashboard mission card).
-     Same visual treatment as the PluginsPresenter yellow chip so the
-     "API key not validated → showing demo data" affordance reads the
-     same wherever the user encounters it. cursor:pointer + the inline
-     onclick from PluginKeyAvailability.getBadgeClickHandler() route the
-     user straight to Preferences → API Keys. */
-  .mission-card-demo-badge {
-    font-size: 9px;
-    font-weight: 900;
-    letter-spacing: 0.5px;
-    padding: 3px 8px;
-    border-radius: 8px;
-    text-transform: uppercase;
-    background-color: #f1c40f;
-    color: #000;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-    white-space: nowrap;
-    transition: transform 0.2s ease, filter 0.2s ease;
-    text-decoration: none;
-  }
-  .mission-card-demo-badge:hover {
-    transform: scale(1.05);
-    filter: brightness(1.1);
-  }
-  .mission-card-compact .mission-card-demo-badge {
+  /* DEMO badge (dashboard mission card) — unified 2026-08: the badge now
+     uses the shared `.plugin-demo-badge` class (gold capsule, ⚠️ icon,
+     "Demo data") styled by the global plugin-demo-badge-styles block in
+     src/utils/GlobalCore.html — same as every widget surface. The old
+     solid-yellow `.mission-card-demo-badge` chip (🎭 DEMO) and its CSS
+     were removed. The compact-card sizing tweak below keeps the shared
+     badge legible on narrow cards. */
+  .mission-card-compact .plugin-demo-badge {
     font-size: 8px !important;
     padding: 2px 7px !important;
   }

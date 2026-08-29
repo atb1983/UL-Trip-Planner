@@ -134,7 +134,7 @@
       // `&->&amp; "->&quot;` transform without the JSON.stringify wrap
       // (pkgHandler is already a JS expression, not a value).
       var safeHandler = String(pkgHandler || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-      return '<div class="fav-demo-banner" style="margin-bottom: 12px; padding: 8px 12px; background: rgba(241, 196, 15, 0.10); border: 1px solid rgba(241, 196, 15, 0.35); border-left: 3px solid #f1c40f; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 10px; font-weight: 800; color: #f1c40f; text-transform: uppercase; letter-spacing: 0.6px;" title="API key required for live location discovery \u2014 showing demo data. Click to manage API keys." onclick="' + safeHandler + '"><span>\uD83C\uDFAD DEMO MODE</span><span style="font-size: 10px;">\uD83D\uDD11 ADD API KEY \u2192</span></div>';
+      return '<div class="fav-demo-banner" data-demo-provider="openweather" style="margin-bottom: 12px; padding: 8px 12px; background: rgba(241, 196, 15, 0.10); border: 1px solid rgba(241, 196, 15, 0.35); border-left: 3px solid #f1c40f; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 10px; font-weight: 800; color: #f1c40f; text-transform: uppercase; letter-spacing: 0.6px;" title="API key required for live location discovery \u2014 showing demo data. Click to manage API keys." onclick="' + safeHandler + '"><span>\uD83C\uDFAD DEMO MODE</span><span style="font-size: 10px;">\uD83D\uDD11 ADD API KEY \u2192</span></div>';
     };
   }
 
