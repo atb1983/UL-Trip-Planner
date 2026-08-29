@@ -5337,6 +5337,25 @@
   }
   .at-hero-start[hidden] { display: none; }
   .at-hero-start-ico { font-size: 13px; line-height: 1; }
+  /* Pending-upload pill (offline-app proposal §3.2) — amber warning family,
+     sits beside the trip name; hidden until the outbox has a queued save. */
+  .at-outbox-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.06));
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: #fbbf24;
+  }
+  .at-outbox-pill[hidden] { display: none; }
+  .at-outbox-pill-ico { font-size: 12px; line-height: 1; }
   .at-hero-start-day {
     font-family: 'Sora', sans-serif;
     font-weight: 800;

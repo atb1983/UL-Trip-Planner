@@ -684,6 +684,13 @@ var AT_HERO_TEMPLATE = `
         </div>
         <!-- Current date + time moved to the shell footer (#footer-datetime,
              user request) — the hero keeps only the planned start badge. -->
+        <!-- Pending-upload pill (offline-app proposal §3.2): visible while
+             the trip's save is queued in the offline outbox. Truth = the
+             outbox queue, hydrated by atHydrateOutboxPill. -->
+        <div class="at-outbox-pill" id="at-outbox-pill" data-bind="at-outbox-pill" hidden>
+          <span class="at-outbox-pill-ico" aria-hidden="true">⏳</span>
+          <span data-bind="at-outbox-pill-label">Pending upload</span>
+        </div>
       </div>
     </div>
     <div class="ha-spacer"></div>
@@ -7346,6 +7353,46 @@ function atHydrateHeaderFromDraft(canvas) {
       atStartBadge.hidden = true;
     }
   }
+  atHydrateOutboxPill(canvas);
+}
+
+// ── Outbox pending-upload pill (offline-app proposal §3.2) ─────────────
+// Shows ⏳ Pending upload beside the trip name while the trip's save is
+// queued in the offline outbox (saved offline, uploads on reconnect); hides
+// the moment the outbox flushes. The SOURCE OF TRUTH is the outbox queue
+// (window.OfflineOutbox.pending()), never persisted metadata — so a stale
+// pill can never survive a completed upload or a logout wipe.
+function atHydrateOutboxPill(canvas) {
+  var pill = (canvas && typeof canvas.querySelector === 'function')
+    ? canvas.querySelector('[data-bind="at-outbox-pill"]') : null;
+  if (!pill) return;
+  var labelEl = (typeof pill.querySelector === 'function')
+    ? pill.querySelector('[data-bind="at-outbox-pill-label"]') : null;
+  if (labelEl) {
+    try { labelEl.textContent = _atBriefingT('at.outbox.pending', 'Pending upload'); } catch (_) {}
+  }
+  var update = function () {
+    try {
+      if (typeof window === 'undefined' || !window.OfflineOutbox ||
+          typeof window.OfflineOutbox.pending !== 'function') {
+        pill.hidden = true;
+        return;
+      }
+      window.OfflineOutbox.pending().then(function (items) {
+        var hasTripSave = Array.isArray(items) &&
+          items.some(function (it) { return it && it.kind === 'trip.save'; });
+        pill.hidden = !hasTripSave;
+      }).catch(function () { pill.hidden = true; });
+    } catch (_) { pill.hidden = true; }
+  };
+  update();
+  // Flip to hidden the moment a flush completes (uploaded or exhausted).
+  try {
+    if (typeof window !== 'undefined' && window.PluginEventBus &&
+        typeof window.PluginEventBus.on === 'function') {
+      window.PluginEventBus.on('offline-outbox', 'flushed', update);
+    }
+  } catch (_) { /* best-effort */ }
 }
 
 // ── Canonical row-2 chips (TripSummaryChips delegation) ─────────────

@@ -429,6 +429,16 @@ function clickEvent(target) {
     assert(!/password|token|secret|apiKey|session/i.test(snapChunk),
       'snapshot is metadata only — no password/token/secret/apiKey/session fields');
   }
+  // Offline outbox (offline-app proposal §4.1 cleanup): queued user
+  // mutations must never survive logout — the sign-out path calls
+  // OfflineOutbox.clear() alongside resetOwned() + AppCache.clear().
+  const outboxClearIx = src.indexOf('window.OfflineOutbox.clear');
+  assert(outboxClearIx !== -1, 'sign-out path wipes the offline outbox (OfflineOutbox.clear)');
+  if (outboxClearIx !== -1) {
+    const clearChunk = src.slice(outboxClearIx - 700, outboxClearIx + 120);
+    assert(/AppCache\.clear/.test(clearChunk), 'outbox wipe sits with the other logout cache clearing');
+    assert(/resetOwned/.test(clearChunk), 'outbox wipe sits alongside resetOwned()');
+  }
   const failIx = src.indexOf("console.error('Failed to fetch user info:', err);");
   assert(failIx !== -1, 'auth-check failure path present (offline hydration hook)');
   if (failIx !== -1) {

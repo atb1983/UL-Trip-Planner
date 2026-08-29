@@ -243,6 +243,7 @@
    <?!= include('js/trip-dialed-storage.mjs'); ?>
    <?!= include('js/plugin-event-bus.mjs'); ?>
    <?!= include('js/cached-rpc.mjs'); ?>
+   <?!= include('js/offline-outbox.mjs'); ?>
    <?!= include('js/elevation-profile.mjs'); ?>
    <?!= include('js/pace-engine.mjs'); ?>
    <?!= include('js/units.mjs'); ?>
@@ -544,60 +545,10 @@
         if (typeof globalSyncUserPreferences === 'function') {
           try { globalSyncUserPreferences(); } catch (_) { /* best-effort */ }
         }
-        // Offline gate (user request): the app is RPC-backed, so without a
-        // connection it cannot load trips/forecast. When ConnectionMonitor
-        // reports offline we surface a modal with a Retry button instead of
-        // letting the UI fail silently; it auto-dismisses when the
-        // connection returns (the monitor re-emits on status change).
-        try {
-          if (typeof window !== 'undefined' && window.ConnectionMonitor
-              && typeof window.ConnectionMonitor.getSnapshot === 'function'
-              && typeof window.ConnectionMonitor.onChange === 'function'
-              && typeof globalShowSharedModal === 'function') {
-            var OFFLINE_MODAL_ID = 'offline-modal';
-            var showOfflineModal = function () {
-              try {
-                var overlay = globalShowSharedModal({
-                  id: OFFLINE_MODAL_ID,
-                  icon: '📡',
-                  title: 'You are offline',
-                  bodyHtml: '<p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:var(--text-secondary,#cbd5e1)">'
-                    + 'Trip Dialer needs a connection to load your trips, gear, and forecast. '
-                    + 'Reconnect and retry to pick up where you left off.</p>'
-                    + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'
-                    + '<button type="button" class="smc-btn" data-action="close-modal">Close</button>'
-                    + '<button type="button" class="smc-btn" id="offline-retry-btn" style="background:linear-gradient(135deg,var(--accent,#06b6d4),#818cf8);color:#fff;font-weight:800">↻ Retry</button>'
-                    + '</div>'
-                });
-                if (overlay && typeof overlay.querySelector === 'function') {
-                  var retry = overlay.querySelector('#offline-retry-btn');
-                  if (retry && typeof retry.addEventListener === 'function') {
-                    retry.addEventListener('click', function () {
-                      try {
-                        var snap = window.ConnectionMonitor.getSnapshot();
-                        if (snap && snap.online) {
-                          globalCloseSharedModal(OFFLINE_MODAL_ID);
-                        } else if (typeof globalShowToast === 'function') {
-                          globalShowToast('Still offline — check your connection and try again.', 'error');
-                        }
-                      } catch (_) { /* best-effort */ }
-                    });
-                  }
-                }
-              } catch (_) { /* best-effort */ }
-            };
-            var offlineSnap = window.ConnectionMonitor.getSnapshot();
-            if (offlineSnap && !offlineSnap.online) showOfflineModal();
-            window.ConnectionMonitor.onChange(function (snap) {
-              try {
-                if (snap && !snap.online) showOfflineModal();
-                else if (snap && snap.online && typeof globalCloseSharedModal === 'function') {
-                  globalCloseSharedModal(OFFLINE_MODAL_ID);
-                }
-              } catch (_) { /* best-effort */ }
-            });
-          }
-        } catch (_) { /* best-effort — offline gate is non-fatal */ }
+        // Offline UX is owned by src/shell/chrome/OfflineGate.mjs (the
+        // dismissible offline-mode banner) + js/offline-outbox.mjs (queue +
+        // replay). The old blocking offline modal was removed (offline-app
+        // proposal §0.4: the gate must be a mode, not a wall).
         if (typeof handleFirstRun === 'function') {
           // USER REQUEST (2026-08): fire handleFirstRun() immediately instead
           // of deferring to idle. The RPC chain is async — it never blocks

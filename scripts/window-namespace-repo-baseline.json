@@ -44,6 +44,9 @@
     "js/offline-cache.mjs": [
       "OfflineCache"
     ],
+    "js/offline-outbox.mjs": [
+      "OfflineOutbox"
+    ],
     "js/pace-engine.mjs": [
       "PaceEngine"
     ],
@@ -1007,8 +1010,7 @@
       "QuickMapPanel"
     ],
     "src/panels/SavedRoutesPanel.mjs": [
-      "SavedRoutesPanel",
-      "RouteActions"
+      "SavedRoutesPanel"
     ],
     "src/panels/SetLocationPanel.mjs": [
       "SetLocationPanel",
@@ -2201,6 +2203,9 @@
     ],
     "Utils/Cache.mjs": [
       "createTtlCache"
+    ],
+    "js/route-actions.mjs": [
+      "createRouteActions"
     ]
   }
 }

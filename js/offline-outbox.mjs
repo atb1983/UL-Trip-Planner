@@ -1,0 +1,333 @@
+/**
+ * js/offline-outbox.mjs — durable offline write queue (offline-app proposal §4.3).
+ * =================================================================================
+ *
+ * When the app is offline, mutations (v1: trip saves) are queued here and
+ * replayed through the normal authenticated RPC allowlist the moment the
+ * connection returns — "save locally, upload when you reconnect".
+ *
+ * Design:
+ *   - Storage: IndexedDB (`tripdialed.outbox` / store `items`) for
+ *     durability across tab close; falls back to the versioned localStorage
+ *     store (`TripDialedStorage` key `td_outbox`) when IDB is unavailable
+ *     (private mode / sandboxed contexts). Both are wiped by the existing
+ *     `TripDialedStorage.resetOwned()` sign-out path via `clear()`.
+ *   - Idempotency: every item carries a client-generated `idempotencyKey`.
+ *     For `trip.save` it is `trip.save::active` — the server upserts the
+ *     draft by `{ userId, draftKey }`, so replaying the same key can never
+ *     duplicate; the newest enqueue REPLACES a pending item with the same
+ *     key (last-writer-wins, v1).
+ *   - Replay: `flush()` replays pending items sequentially through
+ *     `window.API.rpc` (the allowlisted registry — no new endpoints). It
+ *     self-wires to ConnectionMonitor: flushes on any `online` transition
+ *     and once shortly after boot. Emits `PluginEventBus` ('offline-outbox',
+ *     'flushed', { replayed, failed }) so surfaces can flip pending pills.
+ *   - Cleanup: `clear()` drops every queued item — called from the sign-out
+ *     path (user data never survives logout).
+ *
+ * NO `import` statements — GAS include-pipeline gotcha. Exposed as
+ * `window.OfflineOutbox` (recorded in the window-namespace baseline).
+ */
+
+(function () {
+  'use strict';
+
+  // ── Kind registry (v1: trip saves only) ──────────────────────────────
+  // `kind` → the allowlisted RPC method used on replay. The payload is the
+  // RPC args array. Add a kind + a replay method to extend the outbox.
+  var KIND_METHODS = {
+    'trip.save': 'saveTripDraft'
+  };
+
+  // ── Storage identifiers ──────────────────────────────────────────────
+  var IDB_NAME = 'tripdialed.outbox';
+  var IDB_STORE = 'items';
+  var IDB_VERSION = 1;
+  var LS_KEY = 'td_outbox'; // via TripDialedStorage (namespaced + versioned)
+
+  var _idb = null;          // cached IDBDatabase
+  var _idbFailed = false;   // IDB unavailable → stick to localStorage
+  var _flushPromise = null;
+  var _wired = false;
+
+  function _genId() {
+    return 'ob-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+
+  // ── IndexedDB adapter ────────────────────────────────────────────────
+  function _openDb() {
+    if (_idb) return Promise.resolve(_idb);
+    if (_idbFailed) return Promise.reject(new Error('IDB unavailable'));
+    return new Promise(function (resolve, reject) {
+      var req;
+      try {
+        req = indexedDB.open(IDB_NAME, IDB_VERSION);
+      } catch (err) { _idbFailed = true; reject(err); return; }
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = function () {
+        _idb = req.result;
+        resolve(_idb);
+      };
+      req.onerror = function () { _idbFailed = true; reject(req.error); };
+    });
+  }
+
+  function _idbTx(mode, fn) {
+    return _openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, mode);
+        var store = tx.objectStore(IDB_STORE);
+        var out;
+        try { out = fn(store); } catch (err) { reject(err); return; }
+        tx.oncomplete = function () { resolve(out && out.result !== undefined ? out.result : out); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error || new Error('IDB tx aborted')); };
+      });
+    });
+  }
+
+  function _idbGetAll() {
+    return _idbTx('readonly', function (store) { return store.getAll(); });
+  }
+  function _idbPut(item) {
+    return _idbTx('readwrite', function (store) { store.put(item); });
+  }
+  function _idbDelete(id) {
+    return _idbTx('readwrite', function (store) { store.delete(id); });
+  }
+  function _idbClear() {
+    return _idbTx('readwrite', function (store) { store.clear(); });
+  }
+
+  // ── localStorage adapter (versioned store fallback) ──────────────────
+  function _lsGetAll() {
+    try {
+      if (typeof window !== 'undefined' && window.TripDialedStorage &&
+          typeof window.TripDialedStorage.get === 'function') {
+        var v = window.TripDialedStorage.get(LS_KEY, []);
+        return Array.isArray(v) ? v : [];
+      }
+      var raw = window.localStorage.getItem(LS_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
+  }
+  function _lsSave(items) {
+    try {
+      if (typeof window !== 'undefined' && window.TripDialedStorage &&
+          typeof window.TripDialedStorage.set === 'function') {
+        window.TripDialedStorage.set(LS_KEY, items);
+        return;
+      }
+      window.localStorage.setItem(LS_KEY, JSON.stringify(items));
+    } catch (_) { /* quota / private mode — best-effort */ }
+  }
+  function _lsPut(item) {
+    var items = _lsGetAll();
+    var i = items.findIndex(function (it) { return it.id === item.id; });
+    if (i === -1) items.push(item); else items[i] = item;
+    _lsSave(items);
+  }
+  function _lsDelete(id) {
+    _lsSave(_lsGetAll().filter(function (it) { return it.id !== id; }));
+  }
+  function _lsClear() {
+    try {
+      if (typeof window !== 'undefined' && window.TripDialedStorage &&
+          typeof window.TripDialedStorage.remove === 'function') {
+        window.TripDialedStorage.remove(LS_KEY);
+        return;
+      }
+      window.localStorage.removeItem(LS_KEY);
+    } catch (_) { /* best-effort */ }
+  }
+
+  // ── Adapter dispatch (IDB primary, localStorage fallback) ────────────
+  function _getAll() {
+    if (typeof indexedDB !== 'undefined' && !_idbFailed) {
+      return _idbGetAll().catch(function () { _idbFailed = true; return _lsGetAll(); });
+    }
+    return Promise.resolve(_lsGetAll());
+  }
+  function _put(item) {
+    if (typeof indexedDB !== 'undefined' && !_idbFailed) {
+      return _idbPut(item).catch(function () { _idbFailed = true; _lsPut(item); });
+    }
+    _lsPut(item);
+    return Promise.resolve();
+  }
+  function _delete(id) {
+    if (typeof indexedDB !== 'undefined' && !_idbFailed) {
+      return _idbDelete(id).catch(function () { _idbFailed = true; _lsDelete(id); });
+    }
+    _lsDelete(id);
+    return Promise.resolve();
+  }
+  function _clear() {
+    if (typeof indexedDB !== 'undefined' && !_idbFailed) {
+      return _idbClear().catch(function () { _idbFailed = true; _lsClear(); });
+    }
+    _lsClear();
+    return Promise.resolve();
+  }
+
+  // ── Public API ───────────────────────────────────────────────────────
+  var OfflineOutbox = {
+
+    /** @returns {string[]} supported mutation kinds. */
+    kinds: function () { return Object.keys(KIND_METHODS); },
+
+    /**
+     * Queue a mutation for later replay. Replacing a pending item with the
+     * same (kind, idempotencyKey) — last-writer-wins, so repeated saves of
+     * the same draft collapse into one queued item.
+     * @param {string} kind - e.g. 'trip.save'
+     * @param {Array} payload - RPC args array replayed on flush
+     * @param {Object} [opts] - { idempotencyKey }
+     * @returns {Promise<Object>} the queued item
+     */
+    enqueue: function (kind, payload, opts) {
+      if (!KIND_METHODS.hasOwnProperty(kind)) {
+        return Promise.reject(new Error('Unknown outbox kind: ' + kind));
+      }
+      var idem = (opts && opts.idempotencyKey) ? String(opts.idempotencyKey) : (kind + '::' + Date.now());
+      return _getAll().then(function (items) {
+        var existing = null;
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].kind === kind && items[i].idempotencyKey === idem && items[i].status === 'pending') {
+            existing = items[i];
+            break;
+          }
+        }
+        var item = {
+          id: existing ? existing.id : _genId(),
+          kind: kind,
+          payload: payload,
+          idempotencyKey: idem,
+          createdAt: existing ? existing.createdAt : Date.now(),
+          attempts: 0,
+          status: 'pending',
+          error: null
+        };
+        return _put(item).then(function () { return item; });
+      });
+    },
+
+    /** @returns {Promise<Array>} pending items (oldest first). */
+    pending: function () {
+      return _getAll().then(function (items) {
+        return items
+          .filter(function (it) { return it.status === 'pending'; })
+          .sort(function (a, b) { return a.createdAt - b.createdAt; });
+      });
+    },
+
+    /** Remove a completed item. @returns {Promise} */
+    markDone: function (id) { return _delete(id); },
+
+    /** Keep a failed item pending for a later retry. @returns {Promise} */
+    markFailed: function (id, error) {
+      return _getAll().then(function (items) {
+        var it = null;
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].id === id) { it = items[i]; break; }
+        }
+        if (!it) return;
+        it.attempts = (it.attempts || 0) + 1;
+        it.error = error && error.message ? error.message : String(error);
+        return _put(it);
+      });
+    },
+
+    /**
+     * Replay all pending items sequentially through window.API.rpc using
+     * the allowlisted method for each kind. Resolves with
+     * { replayed, failed } — failed items stay pending (retry on the next
+     * online transition). Emits ('offline-outbox', 'flushed') on completion.
+     * @returns {Promise<{replayed:number, failed:number}>}
+     */
+    flush: function () {
+      if (_flushPromise) return _flushPromise;
+      if (typeof window === 'undefined' || typeof window.API === 'undefined' ||
+          typeof window.API.rpc !== 'function') {
+        return Promise.resolve({ replayed: 0, failed: 0 });
+      }
+      _flushPromise = this.pending().then(function (items) {
+        var replayed = 0;
+        var failed = 0;
+        function next(i) {
+          if (i >= items.length) return Promise.resolve();
+          var item = items[i];
+          var method = KIND_METHODS[item.kind];
+          return window.API.rpc.apply(window.API, [method].concat(item.payload))
+            .then(function () {
+              replayed++;
+              return OfflineOutbox.markDone(item.id);
+            })
+            .catch(function (err) {
+              failed++;
+              return OfflineOutbox.markFailed(item.id, err);
+            })
+            .then(function () { return next(i + 1); });
+        }
+        return next(0).then(function () {
+          return { replayed: replayed, failed: failed };
+        });
+      }).then(function (result) {
+        _flushPromise = null;
+        try {
+          if (typeof window !== 'undefined' && window.PluginEventBus &&
+              typeof window.PluginEventBus.emit === 'function') {
+            window.PluginEventBus.emit('offline-outbox', 'flushed', result);
+          }
+        } catch (_) { /* best-effort */ }
+        return result;
+      }, function (err) {
+        _flushPromise = null;
+        throw err;
+      });
+      return _flushPromise;
+    },
+
+    /**
+     * Drop every queued item. Called from the sign-out path — user-owned
+     * queued data must never survive logout (offline-app §4.1 cleanup).
+     * @returns {Promise}
+     */
+    clear: function () { return _clear(); }
+  };
+
+  // ── Replay wiring (self-wired at module load) ────────────────────────
+  // Flush on any ConnectionMonitor `online` transition (covers reconnect +
+  // the dev offline simulator being turned off) and once shortly after boot
+  // when pending items survived a reload.
+  function _wire() {
+    if (_wired) return;
+    _wired = true;
+    try {
+      if (typeof window !== 'undefined' && window.ConnectionMonitor &&
+          typeof window.ConnectionMonitor.onChange === 'function') {
+        window.ConnectionMonitor.onChange(function (snap) {
+          if (snap && snap.status === 'online') {
+            try { OfflineOutbox.flush().catch(function () {}); } catch (_) {}
+          }
+        });
+      }
+    } catch (_) { /* best-effort */ }
+    try {
+      setTimeout(function () {
+        try { OfflineOutbox.flush().catch(function () {}); } catch (_) {}
+      }, 600);
+    } catch (_) { /* best-effort */ }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.OfflineOutbox = OfflineOutbox;
+  }
+  _wire();
+})();

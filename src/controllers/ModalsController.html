@@ -3054,6 +3054,13 @@
     if (typeof window.AppCache === 'object' && typeof window.AppCache.clear === 'function') {
       try { window.AppCache.clear(); } catch (_) {}
     }
+    // Offline outbox (offline-app proposal §4.1 cleanup): queued user
+    // mutations must never survive logout — wipe them with the rest of the
+    // user-owned data. (resetOwned already removes the localStorage
+    // fallback key; this also clears the IndexedDB copy.)
+    if (typeof window.OfflineOutbox === 'object' && typeof window.OfflineOutbox.clear === 'function') {
+      try { window.OfflineOutbox.clear(); } catch (_) {}
+    }
     try {
       indexedDB.deleteDatabase('GearDataDB');
     } catch (e) {

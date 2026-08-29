@@ -8186,6 +8186,28 @@ async function runTests() {
       'resetDraft restores the Load trigger + hides the applied chip');
   });
 
+  // Offline save (offline-app proposal §3.2): the designer's create handler
+  // queues the trip in the durable outbox when offline instead of silently
+  // dropping the server save, and shows distinct offline copy.
+  await tester.group('TripDesignerView: offline save enqueues to the outbox', (t) => {
+    const wiringSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
+    t.assert(/window\.OfflineOutbox\.enqueue\('trip\.save', \['active', draft\]/.test(wiringSrc),
+      'offline save enqueues trip.save with the active-draft args');
+    t.assert(/idempotencyKey: 'trip\.save::active'/.test(wiringSrc),
+      'enqueue carries the stable idempotency key (server upserts by userId+draftKey → no duplicates)');
+    t.assert(/getSnapshot\(\)\.status !== 'offline'/.test(wiringSrc),
+      'online check reads ConnectionMonitor (offline sim + real drops both route to the queue)');
+    t.assert(/designer\.save\.offline/.test(wiringSrc) || /will upload when you reconnect/.test(wiringSrc),
+      'offline save shows distinct copy (never a false "synced" toast)');
+    const activeSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8');
+    t.assert(/data-bind="at-outbox-pill"/.test(activeSrc),
+      'ActiveTripView hero carries the pending-upload pill slot');
+    t.assert(/window\.OfflineOutbox\.pending/.test(activeSrc),
+      'pill truth = the outbox queue (never persisted metadata)');
+    t.assert(/offline-outbox', 'flushed'/.test(activeSrc),
+      'pill hides on the flushed event (uploaded → cleared)');
+  });
+
   return tester.report();
 }
 
