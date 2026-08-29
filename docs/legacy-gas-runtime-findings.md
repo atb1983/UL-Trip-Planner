@@ -32,9 +32,9 @@ Operational constraints imposed by the pipeline (AGENTS §1.3): no nested `</scr
 
 From `scripts/gas-style-baseline.json` (61 files) and `node scripts/audit-gas-style.mjs`:
 
-- **127** GAS `include` directives across source.
+- **126** GAS `include` directives across source.
 - **79** classic `<script>` blocks.
-- **81–90** ESM module includes (the coexist path).
+- **90** ESM module includes (the coexist path).
 - Largest single surface: **`src/views/index-shell.html`** — 126 GAS includes, 16 classic script blocks. This is the bootstrap that wires everything via globals; any migration must center or start here.
 - Audit verdict today: *"OK — no new GAS-style code."* — but this only means **no growth vs. baseline**, not **no legacy code**.
 
@@ -75,6 +75,33 @@ Bare globals mean: no ownership/registry, no tree-shaking, no static import safe
 ## 5. Migration path — toward zero legacy GAS
 
 Target architecture (already partially present): **ESM modules + Vite mirror + a small shell registry/DI**, with `window.*` used only as a thin, time-boxed compat shim during transition.
+
+### 5.0 Migration status (updated 2026-08-29)
+
+| Item | Status | Notes |
+|---|---|---|
+| **P0** — tighten gates (F5) | ✅ Done | `audit:window-namespace:gate-repo` wired into `check:gates`; blocks new `window.X = {…}` writes per-file outside the baseline. `src/vendor/` excluded (third-party bundles like vendored Leaflet). Two deliberate globals (`window.fetch` dev-offline override, pre-existing `_railT`) re-baselined with reasons recorded. Both gate modes green. |
+| **P0** — gas-style baseline-reduction schedule | 🟡 Schedule below | Gate already blocks growth; reduction target documented in §5.1. |
+| **P1** — kill the redefinition pattern (F2) | ✅ Done | Extracted `_esc/_t/_toast/_haversineKm/_fmt*` + ACTIVITY/TRANSPORT maps into `js/route-ui-helpers.mjs` (single source of truth). `js/route-actions.mjs` imports it directly; `SavedRoutesPanel` consumes the sanctioned `window.RouteUiHelpers` bridge with local fallbacks. New module tested (`js/route-ui-helpers.tests.js`). |
+| **P2** — convert the bootstrap (F1) | 🔶 Slice 1 done, monolith remains | `route-actions.mjs`, `route-ui-helpers.mjs`, `SavedRoutesPanel.mjs` now load as real `<script type="module" src>` entries (ESM includes 81→90). The full single-entry `bootstrap()` replacement of the ~126 include monolith is **not** done — see §5.2. |
+| **P3** — convert panels to ESM (F3) | ✅ Done (vertical slice) | `SavedRoutesPanel` converted from inline IIFE to a real module: `export { mount, unmount, refresh, getContent, getRoutes, saveRoute }`, loaded as `/js/panels/SavedRoutesPanel.mjs` before the registration block. Thin `window.SavedRoutesPanel` shim retained for the transitional classic registration + designer `window.SavedRoutesPanel.getRoutes()` consumer (delete in P4). 2 bare `globalShowToast` refs qualified. Behavior-identical (128 tests green). |
+| **P4** — retire sanctioned bridges (F4) | ⏳ Remaining | `window.createRouteActions` + `window.RouteUiHelpers` shims still present; delete once all consumers are modules. |
+| **P5** — delete the GAS pipeline (F6) | ⏳ Remaining | Blocked on P2/P4. |
+
+### 5.1 Gas-style baseline-reduction schedule (P0)
+
+The `audit:gas-style` gate blocks *growth* (per-file counts vs `scripts/gas-style-baseline.json`). The reduction target, tracked against `index-shell.html` (the largest surface, currently 126 GAS includes / 16 classic blocks):
+
+- **Milestone A (now):** no new GAS includes / classic blocks — enforced by the existing gate. New code ships as ESM module scripts or imports.
+- **Milestone B (next 2–4 weeks):** `index-shell.html` classic `<script>` blocks < 10 and GAS includes < 100, by converting load-bearing helpers + the first panels to module scripts (pattern proven by P3).
+- **Milestone C (P4 complete):** classic blocks 0; remaining includes are only component templates; `window.*` bridges down to the sanctioned set.
+- **Milestone D (P5):** 0 GAS includes; pipeline deleted.
+
+Progress toward the schedule is recorded in the baseline file (`updated` timestamp + per-file counts); regenerate with `node scripts/audit-gas-style.mjs --update` after each deliberate reduction.
+
+### 5.2 P2 remaining work (bootstrap monolith)
+
+The remaining P2 slice — replacing `index-shell.html`'s `include()` + classic-script wiring with a single `<script type="module">` entry importing a `bootstrap()` — is a genuinely large, high-risk conversion: the ~126 includes share module-block lexical scope, and converting any one of them to a separate module requires qualifying every bare identifier it references from siblings. Deliberately deferred until the P1/P3 patterns are proven in more surfaces; each conversion follows the P3 playbook (module script placed before the registration block, thin shim, behavior-identical tests).
 
 **P0 — Tighten the gates (no code change to app behavior)**
 - Keep `audit:gas-style` in `check:gates` (AGENTS §4.6) but add a **baseline-reduction schedule** (e.g., index-shell classic blocks must drop below N within X milestones).

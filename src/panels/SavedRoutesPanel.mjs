@@ -10,15 +10,18 @@
  *
  * Architecture: Panel mounts inside the right-inspector slot · grip-bar sidebar toggle.
  * Registered as window.SavedRoutesPanel = { mount, unmount, refresh, getContent }.
- * NO `import` / `export` — GAS include-pipeline.
+ * Real ESM module (legacy-gas-runtime-findings P3): loaded as
+ * `/js/panels/SavedRoutesPanel.mjs` and imported by the shell. A thin
+ * `window.SavedRoutesPanel` shim stays for the transitional classic
+ * registration + the designer's window.SavedRoutesPanel.getRoutes()
+ * consumer (delete when both are modules, findings P4).
  *
  * Data layer: localStorage (td_saved_routes) — each route:
  *   { id, name, activity, difficulty, distance, duration, ascent,
  *     waypoints:[{lat,lon,name}], transportMode, createdAt, routeFeature? }
  */
 
-(function () {
-  'use strict';
+'use strict';
 
   /* ═══════════════════════════════════════════════════════════════
      HELPERS
@@ -1342,13 +1345,13 @@
     if (locateBtn) {
       locateBtn.addEventListener('click', function () {
         if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-          if (typeof globalShowToast === 'function') globalShowToast('Location isn\'t available in this browser.', 'error');
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast('Location isn\'t available in this browser.', 'error');
           return;
         }
         navigator.geolocation.getCurrentPosition(function (pos) {
           try { mi.setView([pos.coords.latitude, pos.coords.longitude], 13, { animate: true }); } catch (_) {}
         }, function () {
-          if (typeof globalShowToast === 'function') globalShowToast('Could not get your location.', 'error');
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast('Could not get your location.', 'error');
         }, { timeout: 8000, maximumAge: 30000 });
       });
     }
@@ -1751,6 +1754,8 @@
   }
 
 
+  // Transitional window shim for classic consumers (findings P4 — delete
+  // when the shell imports this module directly).
   window.SavedRoutesPanel = {
     mount: mount,
     unmount: unmount,
@@ -1759,4 +1764,5 @@
     getRoutes: getRoutes,
     saveRoute: saveRoute
   };
-})();
+
+  export { mount, unmount, refresh, getContent, getRoutes, saveRoute };
