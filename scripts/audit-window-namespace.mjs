@@ -153,7 +153,7 @@ function walkRepoFiles(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+      if (entry.name === 'node_modules' || entry.name === 'vendor' || entry.name.startsWith('.')) continue;
       walkRepoFiles(full, out);
     } else if (entry.isFile() && (entry.name.endsWith('.mjs') || entry.name.endsWith('.js') || entry.name.endsWith('.html'))) {
       out.push(full);

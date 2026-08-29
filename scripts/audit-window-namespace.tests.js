@@ -138,6 +138,22 @@ test('walkRepoFiles: includes .js too (unlike walkShellFiles)', () => {
   }
 });
 
+test('walkRepoFiles: skips vendored third-party bundles (src/vendor)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wns-t5b-'));
+  try {
+    const vendorDir = join(dir, 'src', 'vendor', 'leaflet');
+    mkdirSync(vendorDir, { recursive: true });
+    // A vendored library legitimately writes window.L — must NOT trip the
+    // repo gate (F5 enforcement exempts third-party bundles, mirroring
+    // node_modules).
+    writeFileSync(join(vendorDir, 'leaflet.js'), 'window.L = {};\n');
+    const files = walkRepoFiles(dir).map((f) => f.replace(dir, ''));
+    assert.ok(!files.some((f) => f.includes('src/vendor')), 'src/vendor should be skipped');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('repo gate: baseline passes, new global fails, shrink reported', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wns-t6-'));
   try {

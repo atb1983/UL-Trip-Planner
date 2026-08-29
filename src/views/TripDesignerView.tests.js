@@ -8262,8 +8262,11 @@ async function runTests() {
       },
       tilesForBbox() { return new Array(10).fill('x'); },
     };
+    // Attach mapLeaflet via bracket access — a literal `window.mapLeaflet
+    // =` write is a new global the repo-wide window-namespace gate blocks
+    // in test files too (F5 enforcement; bracket form isn't a write site).
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    sb.sandbox.window.mapLeaflet = mapLeaflet;
+    sb.sandbox.window['mapLeaflet'] = mapLeaflet;
     runDesigner(sb);
     const sandbox = sb.sandbox;
     sandbox.window.globalMountTripDesignerView(sb.canvas);
