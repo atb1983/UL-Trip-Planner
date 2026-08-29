@@ -1315,11 +1315,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.cmd.action.newTrip': 'New trip',
     'shell.cmd.action.prefs': 'Preferences',
     'shell.cmd.action.activeTrip': 'Active trip',
-    // Shell offline gate — retry modal (src/shell/chrome/OfflineGate.mjs)
+    // Shell offline gate — offline-mode banner (src/shell/chrome/OfflineGate.mjs)
     'shell.offline.title': "You're offline",
-    'shell.offline.message': 'Trip Dialed needs a connection to save and sync your trips. Your data stays safe on this device — reconnect and try again.',
+    'shell.offline.bannerMsg': 'Read-only offline mode — showing cached data and local drafts. Changes are saved on this device and upload when you reconnect.',
     'shell.offline.retry': '↻ Retry',
-    'shell.offline.dismiss': 'Continue offline',
+    'shell.offline.dismissAria': 'Dismiss offline notice',
     'shell.offline.stillOffline': 'Still offline — check your connection and try again.',
     // Rail sheet chrome (InspectorSlot.mjs) — Back / fullscreen / Close
     'shell.sheet.back': 'Back',
@@ -4571,11 +4571,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.degraded': 'Degradado',
     'shell.footer.datetimeTitle': 'Tocar para alternar 12h / 24h',
     'shell.footer.datetimeAria': 'Fecha y hora actuales — tocar para alternar 12h / 24h',
-    // Shell offline gate — retry modal (src/shell/chrome/OfflineGate.mjs)
+    // Shell offline gate — banner de modo sin conexión (src/shell/chrome/OfflineGate.mjs)
     'shell.offline.title': 'Sin conexión',
-    'shell.offline.message': 'Trip Dialed necesita conexión para guardar y sincronizar tus viajes. Tus datos están a salvo en este dispositivo: reconéctate e inténtalo de nuevo.',
+    'shell.offline.bannerMsg': 'Modo sin conexión de solo lectura: mostrando datos en caché y borradores locales. Los cambios se guardan en este dispositivo y se suben cuando te reconectes.',
     'shell.offline.retry': '↻ Reintentar',
-    'shell.offline.dismiss': 'Continuar sin conexión',
+    'shell.offline.dismissAria': 'Descartar aviso sin conexión',
     'shell.offline.stillOffline': 'Sigues sin conexión: comprueba tu conexión e inténtalo de nuevo.',
     // Chrome de la hoja lateral (InspectorSlot.mjs) — Atrás / pantalla completa / Cerrar
     'shell.sheet.back': 'Atrás',

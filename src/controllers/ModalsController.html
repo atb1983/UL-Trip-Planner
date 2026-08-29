@@ -3422,6 +3422,24 @@
             isDeveloper: !!user.isDeveloper
           };
 
+          // Offline identity snapshot (offline-app proposal §4.1) — identity
+          // METADATA only (id/email/displayName/tier — never session tokens,
+          // API keys, or full documents). Lets offline boot hydrate a scoped
+          // identity so surfaces render cached/local state instead of
+          // blanking. Stored under the versioned namespace, so the existing
+          // TripDialedStorage.resetOwned() on sign-out wipes it automatically.
+          try {
+            if (typeof window.TripDialedStorage === 'object' && typeof window.TripDialedStorage.set === 'function') {
+              window.TripDialedStorage.set('td_identity_snapshot', {
+                id: user.id || '',
+                email: user.email || '',
+                displayName: _displayName,
+                tier: (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic',
+                savedAt: Date.now()
+              });
+            }
+          } catch (_) { /* best-effort */ }
+
           // Initialise crew list with user's name if empty
           if (!localStorage.getItem('crew_explorers_list')) {
             const userName = user.displayName || user.username || 'Explorer 1';
@@ -3501,7 +3519,36 @@
           }
         }
       })
-      .catch(err => console.error('Failed to fetch user info:', err));
+      .catch(function (err) {
+        // Offline identity hydration (offline-app proposal §4.1): the auth
+        // check failed — typically no connectivity at boot. If a scoped
+        // identity snapshot exists and no live identity is set, hydrate
+        // __userIdentity marked `offline: true` so surfaces render
+        // cached/local state instead of blank/error. Never resolves identity
+        // when no snapshot exists; the snapshot is metadata only and is only
+        // ever refreshed from the success path above. Console.error is the
+        // sanctioned logging seam (AGENTS.md §4.5).
+        console.error('Failed to fetch user info:', err);
+        try {
+          if (!window.__userIdentity && typeof window.TripDialedStorage === 'object' &&
+              typeof window.TripDialedStorage.get === 'function') {
+            const snap = window.TripDialedStorage.get('td_identity_snapshot', null);
+            if (snap && (snap.email || snap.displayName)) {
+              const snapName = snap.displayName || (snap.email || 'User').split('@')[0] || 'User';
+              window.__userIdentity = {
+                displayName: snapName,
+                username: snap.email ? snap.email.split('@')[0] : snapName,
+                email: snap.email || '',
+                initial: snapName.charAt(0).toUpperCase(),
+                avatarUrl: '',
+                tier: snap.tier || 'basic',
+                isDeveloper: false,
+                offline: true
+              };
+            }
+          }
+        } catch (_) { /* best-effort */ }
+      });
   }
   window.globalUpdateUserInfo = globalUpdateUserInfo;
 

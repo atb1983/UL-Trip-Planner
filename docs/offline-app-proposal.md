@@ -1,6 +1,6 @@
 # Offline App Mode & Sync — Design Proposal
 
-**Status:** In implementation — §0.1 and §0.2 landed (2026-08-29). Remaining: §0.3–§0.5 preconditions, then §3–§5 slices per the implementation order. Grounded in source review (2026-08).  \
+**Status:** In implementation — §0.1–§0.4 landed (2026-08-29). Remaining: §0.5 (outbox), then §3.2/§4.3–§4.4 slices + §5 indicators per the implementation order. Grounded in source review (2026-08).  \
 **Scope:** Read-only offline mode + offline trip creation with upload-later (outbox) for the whole app.  \
 **Depends on:** `docs/offline-map-caching-proposal.md` (tile caching §0.3 fix + §13 sibling scope — this document is the full version of that sibling).
 
@@ -18,13 +18,13 @@ The following are blockers verified against source. Each must be resolved before
 
 `js/cached-rpc.mjs` now falls back on RPC failure: if `AppCache.peek(method, params)` finds an entry (fresh **or** expired), the promise resolves with the last-known value instead of rejecting. New `AppCache.peek()` reads a raw `{ data, ts, ttl }` entry without purging (the real `get()` only purges in-memory, so the raw entry survives for offline reads). Surfaces are marked stale via `STALE` cache telemetry + a `PluginEventBus` `('cached-rpc', 'stale-data')` event carrying `{ method, ts, ttl }` for the "last synced X ago" hint. **Privacy fail-closed:** never applies to `neverCache`/private methods (R1.7) — a leaked private entry can never be served offline.
 
-### 0.3 Offline identity snapshot
+### 0.3 Offline identity snapshot — ✅ DONE
 
-Boot needs `/api/auth/check` (network-only) — offline there is no identity, and several surfaces fail or render stale/empty. Required: persist a **scoped identity snapshot** (`id`/`email`/`displayName`/`tier` — never tokens/keys) in the versioned store (`tripdialed.storage.v1.*`) at the moment `/api/auth/check` succeeds. On offline boot, hydrate `window.__userIdentity` from the snapshot (marked `offline`). On reconnect, re-verify; if the server says the session is invalid, the existing silent sign-out path (`ModalsController.html` / `session-invalidated`) clears identity **and wipes the local user-owned copies** (§4.2) — unchanged, but now it must also clear the identity snapshot.
+`globalUpdateUserInfo` (`src/controllers/ModalsController.html`) now persists a scoped identity snapshot (`td_identity_snapshot`: `id`/`email`/`displayName`/`tier`/`savedAt` — metadata only, never tokens/keys) on every successful `/api/auth/check`, and its failure path hydrates `window.__userIdentity` from the snapshot marked `offline: true` (only when no live identity is set — never clobbers a real check). The snapshot lives under the `tripdialed.storage.v1.*` namespace, so the existing `TripDialedStorage.resetOwned()` sign-out path (session-invalidated + logout) wipes it automatically — no extra clearing code. Onboarding needs no change: the loader's `await globalUpdateUserInfo()` resolves (the catch hydrates instead of blanking), so boot proceeds into offline mode instead of a stuck/empty state.
 
-### 0.4 Offline gate must become a mode, not a wall
+### 0.4 Offline gate must become a mode, not a wall — ✅ DONE
 
-`src/shell/chrome/OfflineGate.mjs` + the `index-shell.html` boot gate block the app with a modal ("Trip Dialer needs a connection…"). Required: replace the blocking modal with a **read-only offline mode** banner (§3.1). The gate's Retry/auto-close wiring stays as the "reconnect" affordance.
+`src/shell/chrome/OfflineGate.mjs` no longer opens the blocking modal — it injects a dismissible, non-blocking **offline-mode banner** pinned above the footer strip (next to the existing status dot; styles live in `src/shell/chrome/Footer.html` alongside the footer chrome). Retry (`/api/health/live` probe), auto-hide on reconnect, no-nag-while-staying-offline, and the stale-probe guard all carry over; the dismiss (×) latch resets on each new online period. The app now boots into read-only offline mode with the banner instead of a wall. `shell.offline.message`/`dismiss` keys retired in favor of `bannerMsg`/`dismissAria` (EN + ES).
 
 ### 0.5 Outbox queue store
 
@@ -187,7 +187,7 @@ window.OfflineOutbox.flush()                      // replay all pending
 
 1. **Shared dependency:** SW opaque-tile fix (map proposal §0.3).
 2. **cachedRpc fallback-on-error** (§0.2) + tests (offline resolves from cache, stale hint).
-3. **Offline mode:** identity snapshot (§0.3/§4.1), gate → banner (§0.4/§3.1), onboarding loader fix. Public surfaces render offline.
+3. **Offline mode:** identity snapshot (§0.3/§4.1) + gate → banner (§0.4/§3.1) — ✅ done. (Onboarding needed no code change — see §0.3.) Public surfaces render offline via the §0.2 cache fallback.
 4. **Outbox v1:** `offline-outbox.mjs`, `trip.save` enqueue + replay + idempotency; TripDesigner "Save locally" + pending pill.
 5. **Indicators:** pending/uploaded pills, stale hints, banner; i18n EN + ES.
 6. **Optional:** per-user scoped cache (§4.2) with privacy review for offline reads of trips/gear.

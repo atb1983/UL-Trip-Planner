@@ -411,3 +411,35 @@ function clickEvent(target) {
     console.log('ModalsController.tests.js: confirm-dialog lifecycle + FragmentLoader.remount contracts passed');
   })().catch((e) => { console.error(e); process.exit(1); });
 }
+
+// ── Offline identity snapshot (offline-app proposal §4.1) ───────────────
+// Static contract checks on globalUpdateUserInfo: the snapshot is persisted
+// on successful /api/auth/check (identity METADATA only), never carries
+// sensitive fields, is read (not written) on failure to hydrate an
+// `offline: true` identity, and clears via the namespaced reset on sign-out.
+{
+  const src = controllerSource;
+  const successIx = src.indexOf("TripDialedStorage.set('td_identity_snapshot'");
+  assert(successIx !== -1, 'persists td_identity_snapshot on successful auth check');
+  if (successIx !== -1) {
+    const snapChunk = src.slice(successIx, successIx + 600);
+    assert(/id: user\.id/.test(snapChunk), 'snapshot carries the user id');
+    assert(/email: user\.email/.test(snapChunk), 'snapshot carries email');
+    assert(/displayName: _displayName/.test(snapChunk), 'snapshot carries displayName');
+    assert(!/password|token|secret|apiKey|session/i.test(snapChunk),
+      'snapshot is metadata only — no password/token/secret/apiKey/session fields');
+  }
+  const failIx = src.indexOf("console.error('Failed to fetch user info:', err);");
+  assert(failIx !== -1, 'auth-check failure path present (offline hydration hook)');
+  if (failIx !== -1) {
+    const failChunk = src.slice(failIx, failIx + 1500);
+    assert(/TripDialedStorage\.get\('td_identity_snapshot'/.test(failChunk),
+      'failure path READS the snapshot');
+    assert(!/TripDialedStorage\.set/.test(failChunk),
+      'failure path never writes the snapshot (only the success path refreshes it)');
+    assert(/offline: true/.test(failChunk), 'hydrated identity is marked offline: true');
+    assert(/!window\.__userIdentity/.test(failChunk),
+      'hydration only applies when no live identity is set (never clobbers a real check)');
+  }
+  console.log('ModalsController.tests.js: offline identity snapshot contract passed');
+}
