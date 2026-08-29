@@ -251,6 +251,15 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     // future write paths) re-syncs them here: each group always keeps
     // exactly one selected chip and can never drift to zero selection.
     tdSyncWhenChips(canvasEl);
+    // Offline-map cache readiness (offline-map §12.5): waypoint / route /
+    // distance changes alter the needed bbox — reset the dismiss latch and
+    // re-check so a NEW trip context can surface the banner again.
+    if (typeof tdCacheReadinessReset === 'function') {
+      try { tdCacheReadinessReset(); } catch (_) { /* best-effort */ }
+    }
+    if (typeof tdRefreshCacheReadiness === 'function') {
+      try { tdRefreshCacheReadiness(canvasEl); } catch (_) { /* best-effort */ }
+    }
   });
   canvasEl._tdStateUnsub = _unsub;
 

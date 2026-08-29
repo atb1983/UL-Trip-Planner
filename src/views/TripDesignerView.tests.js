@@ -7976,11 +7976,41 @@ async function runTests() {
       'designer.route.details.title', 'designer.route.details.distance',
       'designer.route.details.duration', 'designer.route.details.ascent',
       'designer.route.details.stops',
+      // Offline-map cache readiness (§12.5) + route-picker badge (§10.1).
+      'designer.where.cacheChecking', 'designer.where.cacheMissing',
+      'designer.where.cachePartial', 'designer.where.cacheError',
+      'designer.where.cacheTooLarge', 'designer.where.cacheDownload',
+      'designer.where.cacheDismiss', 'designer.where.caching',
+      'designer.where.cacheDone', 'designer.where.cacheRetry',
+      'designer.where.cacheFailed',
+      'designer.routePicker.cacheAvailable', 'designer.routePicker.cachePartial',
     ];
     for (const k of routeKeys) {
       const re = new RegExp('\'' + k.replace(/\./g, '\.') + '\': \{ en: \'[^\']*\', es: \'[^\']*\' \}');
       t.assert(re.test(htmlSrc), 'i18n key has en+es: ' + k);
     }
+
+    // ── Offline-map cache: static contract ─────────────────────────
+    // Route-picker badge markup in tdBuildRouteRow + readiness banner in
+    // the WHERE template + wiring calls in tdWireWhere/mount subscriber.
+    t.assert(/data-td-cache-route/.test(mjsSrc),
+      'route row carries the cache badge hook (data-td-cache-route)');
+    t.assert(/tdRefreshRouteCacheBadges\(/.test(mjsSrc),
+      'route list render hydrates the cache badges');
+    t.assert(/id="td-cache-readiness"/.test(mjsSrc),
+      'WHERE template includes the cache readiness banner');
+    t.assert(/tdWireCacheReadiness\(canvasEl\)/.test(mjsSrc),
+      'tdWireWhere wires the banner actions');
+    t.assert(/tdCacheReadinessReset\(\)/.test(mjsSrc),
+      'state-change subscriber resets the dismiss latch on trip changes');
+    t.assert(/tdTripCacheBbox\(/.test(mjsSrc),
+      'trip bbox resolution exists (route waypoints → origin/dest/stops)');
+    t.assert(/tdCacheEstimate\(/.test(mjsSrc),
+      'tile/storage estimate exists');
+    t.assert(/tdCacheTripArea\(/.test(mjsSrc),
+      'area-cache warm + manifest persist exists');
+    t.assert(/td_trip_area_cache/.test(mjsSrc),
+      'area-cache manifest key persisted (td_trip_area_cache)');
 
     // ── Runtime: read + fill + clear through the sandbox ───────────
     const i18n = minimalI18nDict();
@@ -8206,6 +8236,72 @@ async function runTests() {
       'pill truth = the outbox queue (never persisted metadata)');
     t.assert(/offline-outbox', 'flushed'/.test(activeSrc),
       'pill hides on the flushed event (uploaded → cleared)');
+    // Quota-full toast (offline-app §9.6): enqueue failure → distinct copy.
+    t.assert(/designer\.save\.quota/.test(wiringSrc)
+      || /not enough storage to queue the upload/.test(wiringSrc),
+      'quota-failed offline save shows honest "could not queue" copy');
+    t.assert(/AppCache\.put\('getTripDraft', 'active', draft/.test(wiringSrc)
+      || /isUserScoped\(\)/.test(wiringSrc),
+      'online save keeps the scoped getTripDraft copy fresh (offline-app §4.2)');
+  });
+
+  await tester.group('TripDesignerView: trip-area cache helpers (offline-map §12)', (t) => {
+    const i18n = minimalI18nDict();
+    const mapLeaflet = {
+      bboxForPoints(pts) {
+        if (!pts || !pts.length) return null;
+        let s = 90, n = -90, w = 180, e = -180;
+        pts.forEach(p => {
+          const la = Number(p.lat != null ? p.lat : p[0]);
+          const lo = Number(p.lon != null ? p.lon : (p[1] != null ? p[1] : p[0]));
+          if (!isFinite(la) || !isFinite(lo)) return;
+          if (la < s) s = la; if (la > n) n = la;
+          if (lo < w) w = lo; if (lo > e) e = lo;
+        });
+        return (s > n || w > e) ? null : [s, w, n, e];
+      },
+      tilesForBbox() { return new Array(10).fill('x'); },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.mapLeaflet = mapLeaflet;
+    runDesigner(sb);
+    const sandbox = sb.sandbox;
+    sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    // Applied route → bbox from its waypoints (manual route case: origin +
+    // destination coords from state instead).
+    sb.canvas._tdRoute = { waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] };
+    const routeBbox = sandbox.tdTripCacheBbox(sb.canvas);
+    t.assert(Array.isArray(routeBbox) && routeBbox.length === 4 && routeBbox[0] <= 40 && routeBbox[2] >= 40.1,
+      'tdTripCacheBbox: applied route → waypoint bbox');
+
+    // Manual origin+destination (no route) → bbox spans both points.
+    delete sb.canvas._tdRoute;
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.destination = 'Toledo';
+    st.destinations = [{ lat: 40.05, lon: -3.05, name: 'stop' }];
+    const manualBbox = sandbox.tdTripCacheBbox(sb.canvas);
+    t.assert(Array.isArray(manualBbox) && manualBbox.length === 4,
+      'tdTripCacheBbox: manual origin/dest/stops → a bbox');
+
+    // Estimate: tile count × 15 KB, tooLarge over 200 MB.
+    const est = sandbox.tdCacheEstimate([40, -3, 40.1, -3]);
+    t.assert(est.count === 10 && est.kb === 150 && est.tooLarge === false,
+      'tdCacheEstimate: count × 15 KB (got ' + JSON.stringify(est) + ')');
+
+    // Manifest round-trip (td_trip_area_cache) through the sandbox storage.
+    sandbox.tdAreaCacheWrite({ bbox: [40, -3, 40.1, -3], cachedAt: 1234 });
+    const rec = sandbox.tdAreaCacheRead();
+    t.assert(rec && rec.cachedAt === 1234, 'area-cache manifest persists (td_trip_area_cache)');
+
+    // Nothing to cache → null (no origin yet).
+    delete sb.canvas._tdRoute;
+    st.origin = '';
+    st.destination = '';
+    st.destinations = [];
+    t.assert(sandbox.tdTripCacheBbox(sb.canvas) === null,
+      'tdTripCacheBbox: nothing placed → null (banner stays hidden)');
   });
 
   return tester.report();

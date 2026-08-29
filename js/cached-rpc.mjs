@@ -81,7 +81,11 @@
     getFavoritePlaces:    { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'favourite-mutation' },
     getLastMissionState:  { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'mission-change' },
     hasUserGearData:      { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'gear-import' },
-    getGearData:          { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'none' }
+    getGearData:          { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'none' },
+    // Active trip draft (server cross-device copy) — scoped so the trip
+    // renders offline on a fresh device (offline-app §4.2 gap closed).
+    // Invalidated by the outbox's trip.save replay + the designer save.
+    getTripDraft:         { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'trip-mutation' }
   };
 
   /** Extract a short caller label from the call stack (skip cachedRpc internals). */

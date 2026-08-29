@@ -123,21 +123,25 @@
       return Array.isArray(parsed) ? parsed : [];
     } catch (_) { return []; }
   }
+  // Returns true on success, false when the write failed (quota / private
+  // mode). The outbox uses this to surface a quota toast instead of
+  // silently dropping the user's queued mutation (offline-app §9.6).
   function _lsSave(items) {
     try {
       if (typeof window !== 'undefined' && window.TripDialedStorage &&
           typeof window.TripDialedStorage.set === 'function') {
         window.TripDialedStorage.set(LS_KEY, items);
-        return;
+        return true;
       }
       window.localStorage.setItem(LS_KEY, JSON.stringify(items));
-    } catch (_) { /* quota / private mode — best-effort */ }
+      return true;
+    } catch (_) { return false; }
   }
   function _lsPut(item) {
     var items = _lsGetAll();
     var i = items.findIndex(function (it) { return it.id === item.id; });
     if (i === -1) items.push(item); else items[i] = item;
-    _lsSave(items);
+    return _lsSave(items);
   }
   function _lsDelete(id) {
     _lsSave(_lsGetAll().filter(function (it) { return it.id !== id; }));
@@ -162,9 +166,13 @@
   }
   function _put(item) {
     if (typeof indexedDB !== 'undefined' && !_idbFailed) {
-      return _idbPut(item).catch(function () { _idbFailed = true; _lsPut(item); });
+      return _idbPut(item).catch(function (err) {
+        _idbFailed = true;
+        if (!_lsPut(item)) return Promise.reject(err);
+        return undefined;
+      });
     }
-    _lsPut(item);
+    if (!_lsPut(item)) return Promise.reject(new Error('Outbox storage full'));
     return Promise.resolve();
   }
   function _delete(id) {
@@ -235,7 +243,24 @@
           status: 'pending',
           error: null
         };
-        return _put(item).then(function () { return item; });
+        return _put(item).then(function () {
+          _requestSync(); // ask the SW to wake us when connectivity returns
+          return item;
+        }, function (err) {
+          // Quota / storage failure — never drop the user's mutation
+          // silently: emit a quota-error event so surfaces can toast a
+          // clear "not enough storage" message (offline-app §9.6).
+          try {
+            if (typeof window !== 'undefined' && window.PluginEventBus &&
+                typeof window.PluginEventBus.emit === 'function') {
+              window.PluginEventBus.emit('offline-outbox', 'quota-error', {
+                kind: kind,
+                message: (err && err.message) ? err.message : 'Outbox storage full',
+              });
+            }
+          } catch (_) { /* best-effort */ }
+          return Promise.reject(err);
+        });
       });
     },
 
@@ -288,10 +313,18 @@
           return window.API.rpc.apply(window.API, [method].concat(item.payload))
             .then(function () {
               replayed++;
+              // Trip-save replays mutate the server draft → the scoped
+              // cached copy (getTripDraft) is stale; invalidate it so the
+              // next offline read sees fresh data (offline-app §4.2).
+              if (item.kind === 'trip.save' && typeof window !== 'undefined'
+                  && window.AppCache && typeof window.AppCache.invalidateMethod === 'function') {
+                try { window.AppCache.invalidateMethod('getTripDraft'); } catch (_) { /* best-effort */ }
+              }
               return OfflineOutbox.markDone(item.id);
             })
             .catch(function (err) {
               failed++;
+              _requestSync(); // retry via Background Sync even with the tab closed
               return OfflineOutbox.markFailed(item.id, err);
             })
             .then(function () { return next(i + 1); });
@@ -338,7 +371,11 @@
   // ── Replay wiring (self-wired at module load) ────────────────────────
   // Flush on any ConnectionMonitor `online` transition (covers reconnect +
   // the dev offline simulator being turned off) and once shortly after boot
-  // when pending items survived a reload.
+  // when pending items survived a reload. Also: SW Background Sync relay
+  // (offline-app §9.5) — the worker posts a 'td-outbox-flush' message when
+  // its sync tag fires (tab closed + connectivity back); we listen and
+  // flush. Sync is registered from enqueue() so a queued item always
+  // requests a wake-up, and again after a failed flush.
   function _wire() {
     if (_wired) return;
     _wired = true;
@@ -353,9 +390,39 @@
       }
     } catch (_) { /* best-effort */ }
     try {
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker
+          && typeof navigator.serviceWorker.addEventListener === 'function') {
+        navigator.serviceWorker.addEventListener('message', function (ev) {
+          try {
+            if (ev && ev.data && ev.data.type === 'td-outbox-flush') {
+              OfflineOutbox.flush().catch(function () {});
+            }
+          } catch (_) { /* best-effort */ }
+        });
+      }
+    } catch (_) { /* best-effort */ }
+    try {
       setTimeout(function () {
         try { OfflineOutbox.flush().catch(function () {}); } catch (_) {}
       }, 600);
+    } catch (_) { /* best-effort */ }
+  }
+
+  // Request a Background Sync wake-up for the outbox tag (best-effort;
+  // no-op where the API is unavailable). Called after enqueue + failed
+  // flush so the browser retries even with the tab closed.
+  function _requestSync() {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.serviceWorker
+          || !navigator.serviceWorker.ready || typeof navigator.serviceWorker.ready.then !== 'function') {
+        return;
+      }
+      navigator.serviceWorker.ready.then(function (reg) {
+        if (reg && reg.sync && typeof reg.sync.register === 'function') {
+          return reg.sync.register('td-outbox-flush');
+        }
+        return null;
+      }).catch(function () {});
     } catch (_) { /* best-effort */ }
   }
 

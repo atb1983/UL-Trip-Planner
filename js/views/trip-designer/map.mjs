@@ -101,6 +101,9 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
       '<span class="td-route-row-stat">' + dur + '</span>' +
       '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
       '<span class="td-route-row-stat">' + stops + ' ' + tdResolveBadgeText('designer.routePicker.stops', 'stops') + '</span>' +
+      // Cache badge (offline-map §10.1): hydrated from the REAL SW tile
+      // cache via isRouteCached (never metadata) by tdRefreshRouteCacheBadges.
+      '<span class="td-route-row-cache-badge" data-td-cache-route="' + escId + '" hidden title="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.cacheAvailable', 'Available offline')) + '"></span>' +
     '</div>' +
     tdBuildRouteSparkline(route) +
   '</div>';
@@ -128,6 +131,285 @@ globalThis.tdRenderRouteList = function tdRenderRouteList(canvasEl, query) {
   for (var j = 0; j < filtered.length; j++) html += tdBuildRouteRow(filtered[j]);
   list.innerHTML = html;
   tdMarkRouteSelected(canvasEl);
+  tdRefreshRouteCacheBadges(canvasEl);
+};
+
+// ── Trip-area offline cache (offline-map §12) ────────────────────────
+// "Cache map for offline" for a trip that has NO saved route (manual
+// waypoints / origin+destination only). Warms the trip's bbox through the
+// same warmTilesForBbox path and persists a small manifest
+// (td_trip_area_cache) so the UI can say "this trip's map is cached"
+// without re-warming identical tiles. The tiles themselves are global (SW
+// cache keyed by coordinate), so multiple trips share them for free.
+var TD_AREA_CACHE_KEY = 'td_trip_area_cache';
+
+globalThis.tdAreaCacheRead = function tdAreaCacheRead() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem(TD_AREA_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) { return null; }
+};
+
+globalThis.tdAreaCacheWrite = function tdAreaCacheWrite(rec) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(TD_AREA_CACHE_KEY, JSON.stringify(rec || {}));
+    }
+  } catch (_) { /* best-effort */ }
+};
+
+// Resolve the trip's cache bbox: applied route → its waypoints; otherwise
+// origin + destination + extra stops coords; otherwise origin alone with a
+// modest pad (the §12.5 start-point+distance expansion). Returns
+// [south, west, north, east] or null when there is nothing to cache yet.
+globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
+  if (!canvasEl) return null;
+  var pts = [];
+  var applied = canvasEl._tdRoute;
+  if (applied && Array.isArray(applied.waypoints) && applied.waypoints.length) {
+    pts = applied.waypoints;
+  } else {
+    var state = tdGetState();
+    if (state) {
+      var origin = tdResolveOriginCoords(state);
+      if (origin && isFinite(origin.lat) && isFinite(origin.lon)) {
+        pts.push({ lat: origin.lat, lon: origin.lon });
+      }
+      // Destination + extra stops carry { lat, lon, name } from the picker.
+      var dest = state.destination ? _resolveDestCoords(state) : null;
+      if (dest && isFinite(dest.lat) && isFinite(dest.lon)) pts.push({ lat: dest.lat, lon: dest.lon });
+      var extras = state.destinations || [];
+      for (var i = 0; i < extras.length; i++) {
+        var e = extras[i];
+        if (e && isFinite(Number(e.lat)) && isFinite(Number(e.lon))) pts.push({ lat: Number(e.lat), lon: Number(e.lon) });
+      }
+      // Nothing but an origin: expand by the trip distance (route-length
+      // proxy) so the cached area covers the walking radius.
+      if (pts.length === 1 && state.distance) {
+        var km = Number(state.distance) || 0;
+        var deg = Math.max(0.02, (km / 2) * 0.009); // ~1km per 0.009° lat
+        var o = pts[0];
+        pts = [
+          { lat: o.lat - deg, lon: o.lon - deg },
+          { lat: o.lat + deg, lon: o.lon + deg }
+        ];
+      }
+    }
+  }
+  if (!pts.length) return null;
+  if (typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.bboxForPoints === 'function') {
+    return window.mapLeaflet.bboxForPoints(pts);
+  }
+  return null;
+};
+
+// Estimate the tile + storage cost for a bbox (offline-map §12.5 step 2).
+// avg ~15 KB per 256px tile at zoom 12–16.
+globalThis.tdCacheEstimate = function tdCacheEstimate(bbox) {
+  if (!bbox || typeof window === 'undefined' || !window.mapLeaflet
+      || typeof window.mapLeaflet.tilesForBbox !== 'function') {
+    return { count: 0, kb: 0, tooLarge: false };
+  }
+  var urls = window.mapLeaflet.tilesForBbox(bbox, { minZoom: 12, maxZoom: 16 });
+  var count = (urls && urls.length) || 0;
+  var kb = count * 15;
+  return { count: count, kb: kb, tooLarge: kb > 200 * 1024 };
+};
+
+// Warm the trip area + persist the manifest. Reports progress on the
+// button/banner via onProgress. Resolves { replayed-like } shape for the
+// caller: { attempted, skipped, failed, cached, total } from warmTilesForBbox.
+globalThis.tdCacheTripArea = function tdCacheTripArea(canvasEl, opts) {
+  opts = opts || {};
+  var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : function () {};
+  if (!canvasEl || typeof window === 'undefined' || !window.mapLeaflet
+      || typeof window.mapLeaflet.warmTilesForBbox !== 'function') {
+    return Promise.reject(new Error('Offline maps unavailable'));
+  }
+  var bbox = tdTripCacheBbox(canvasEl);
+  if (!bbox) return Promise.reject(new Error('Nothing to cache yet'));
+  var est = tdCacheEstimate(bbox);
+  if (est.tooLarge) return Promise.reject(new Error('Area too large'));
+  return window.mapLeaflet.warmTilesForBbox(bbox, {
+    tileId: opts.tileId || 'osm',
+    minZoom: opts.minZoom != null ? opts.minZoom : 12,
+    maxZoom: opts.maxZoom != null ? opts.maxZoom : 16,
+    onProgress: onProgress,
+    onError: function (err) {
+      if (typeof opts.onError === 'function') opts.onError(err);
+    },
+  }).then(function (result) {
+    // Persist the manifest on ANY completion (partial counts as cached).
+    tdAreaCacheWrite({
+      bbox: bbox,
+      cachedAt: Date.now(),
+      zoomMin: opts.minZoom != null ? opts.minZoom : 12,
+      zoomMax: opts.maxZoom != null ? opts.maxZoom : 16,
+      tileId: opts.tileId || 'osm',
+    });
+    return result;
+  });
+};
+
+// ── Cache readiness banner (offline-map §12.5) ───────────────────────
+// Proactively checks whether the trip's needed map area is cached and
+// surfaces a dismissible warning BEFORE the user goes offline. Runs when a
+// waypoint/route/distance/base-layer change happens (call sites: the
+// location apply paths + tdWireWhere). Dismiss latch resets on the next
+// trip change; the banner never blocks trip planning.
+var _tdCacheReadinessDismissed = false;
+var _tdCacheReadinessTimer = null;
+
+globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined') return;
+  if (_tdCacheReadinessDismissed) return;
+  var banner = canvasEl.querySelector('#td-cache-readiness');
+  if (!banner) return;
+  var ico = canvasEl.querySelector('[data-bind="td-cache-readiness-ico"]');
+  var text = canvasEl.querySelector('[data-bind="td-cache-readiness-text"]');
+  var est = canvasEl.querySelector('[data-bind="td-cache-readiness-est"]');
+  var action = canvasEl.querySelector('#td-cache-readiness-action');
+  if (!ico || !text || !est) return;
+  // Nothing placed yet → nothing to cache → hide.
+  var bbox = tdTripCacheBbox(canvasEl);
+  if (!bbox) { banner.hidden = true; return; }
+  // checking state (brief).
+  banner.hidden = false;
+  ico.textContent = '⏳';
+  text.textContent = tdResolveBadgeText('designer.where.cacheChecking', 'Checking map cache…');
+  if (action) action.hidden = true;
+  if (_tdCacheReadinessTimer) clearTimeout(_tdCacheReadinessTimer);
+  _tdCacheReadinessTimer = setTimeout(function () {
+    if (!window.mapLeaflet || typeof window.mapLeaflet.checkCacheCoverage !== 'function') {
+      banner.hidden = true;
+      return;
+    }
+    var estInfo = tdCacheEstimate(bbox);
+    var estLabel = _tdCacheEstimateLabel(estInfo);
+    window.mapLeaflet.checkCacheCoverage(bbox, { minZoom: 12, maxZoom: 16 })
+      .then(function (cov) {
+        if (_tdCacheReadinessDismissed) { banner.hidden = true; return; }
+        var state = cov.state; // cached | partial | missing
+        if (state === 'cached') {
+          banner.hidden = true; // 💾 badge covers the ready state
+          return;
+        }
+        banner.hidden = false;
+        ico.textContent = '⚠️';
+        if (state === 'partial') {
+          text.textContent = tdResolveBadgeText('designer.where.cachePartial', 'Map data incomplete offline — {est} missing. Download map to cache this area.').replace('{est}', estLabel);
+        } else {
+          text.textContent = tdResolveBadgeText('designer.where.cacheMissing', 'Map not available offline — {est} needed. Download map to cache this area.').replace('{est}', estLabel);
+        }
+        est.hidden = true;
+        if (action) {
+          action.hidden = estInfo.tooLarge;
+          action.disabled = estInfo.tooLarge;
+        }
+      })
+      .catch(function () {
+        banner.hidden = false;
+        ico.textContent = '🚫';
+        text.textContent = tdResolveBadgeText('designer.where.cacheError', 'Could not check map cache');
+        if (action) action.hidden = true;
+      });
+  }, 60);
+};
+
+// Human-readable storage estimate (offline-map §12.5).
+function _tdCacheEstimateLabel(est) {
+  if (!est || est.tooLarge) return tdResolveBadgeText('designer.where.cacheTooLarge', 'Area too large — zoom in or reduce distance');
+  var kb = est.kb || 0;
+  if (kb < 5 * 1024) return '~' + Math.max(1, Math.round(kb / 1024)) + ' MB';
+  if (kb < 20 * 1024) return '~' + Math.round(kb / 1024) + ' MB';
+  if (kb < 100 * 1024) return '~' + Math.round(kb / 1024) + ' MB';
+  if (kb < 200 * 1024) return '~' + Math.round(kb / 1024) + ' MB — consider zooming in';
+  return tdResolveBadgeText('designer.where.cacheTooLarge', 'Area too large — zoom in or reduce distance');
+}
+
+// Wire the banner's Download + dismiss actions (called once from tdWireWhere).
+globalThis.tdWireCacheReadiness = function tdWireCacheReadiness(canvasEl) {
+  if (!canvasEl) return;
+  var banner = canvasEl.querySelector('#td-cache-readiness');
+  if (!banner) return;
+  var action = canvasEl.querySelector('#td-cache-readiness-action');
+  if (action && action.getAttribute('data-wired') === null) {
+    action.setAttribute('data-wired', '');
+    action.addEventListener('click', function () {
+      var btn = action;
+      btn.disabled = true;
+      btn.textContent = '⏳ ' + tdResolveBadgeText('designer.where.caching', 'Caching…');
+      tdCacheTripArea(canvasEl, {
+        onProgress: function (done, total) {
+          btn.textContent = '⏳ ' + tdResolveBadgeText('designer.where.caching', 'Caching…') + ' ' + done + '/' + total;
+        },
+      }).then(function () {
+        if (typeof window !== 'undefined' && window.globalShowToast) {
+          try { window.globalShowToast(tdResolveBadgeText('designer.where.cacheDone', 'Map cached for offline use'), 'success'); } catch (_) {}
+        }
+        _tdCacheReadinessDismissed = true;
+        banner.hidden = true;
+        tdRefreshRouteCacheBadges(canvasEl);
+      }).catch(function () {
+        btn.disabled = false;
+        btn.textContent = '↻ ' + tdResolveBadgeText('designer.where.cacheRetry', 'Retry');
+        if (typeof window !== 'undefined' && window.globalShowToast) {
+          try { window.globalShowToast(tdResolveBadgeText('designer.where.cacheFailed', 'Could not cache the map — check your connection'), 'error'); } catch (_) {}
+        }
+        tdRefreshCacheReadiness(canvasEl);
+      });
+    });
+  }
+  var close = canvasEl.querySelector('#td-cache-readiness-close');
+  if (close && close.getAttribute('data-wired') === null) {
+    close.setAttribute('data-wired', '');
+    close.addEventListener('click', function () {
+      _tdCacheReadinessDismissed = true;
+      banner.hidden = true;
+    });
+  }
+};
+
+// Reset the dismiss latch when the trip changes (new waypoint / route /
+// distance) so the banner can re-appear for a NEW planning context.
+globalThis.tdCacheReadinessReset = function tdCacheReadinessReset() {
+  _tdCacheReadinessDismissed = false;
+};
+
+// Hydrate every [data-td-cache-route] badge from the REAL SW tile cache
+// (💾 cached / ⚠️ partial / hidden missing) — never from persisted metadata
+// (offline-map §0.5). Async + idempotent; safe to call after any render.
+globalThis.tdRefreshRouteCacheBadges = function tdRefreshRouteCacheBadges(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined' || !window.mapLeaflet
+    || typeof window.mapLeaflet.isRouteCached !== 'function') return;
+  var badges = canvasEl.querySelectorAll('[data-td-cache-route]');
+  if (!badges.length) return;
+  var routes = tdReadSavedRoutes();
+  for (var b = 0; b < badges.length; b++) {
+    (function (badge) {
+      var id = badge.getAttribute('data-td-cache-route');
+      var route = null;
+      for (var r = 0; r < routes.length; r++) if (String(routes[r].id) === id) { route = routes[r]; break; }
+      if (!route) { badge.hidden = true; return; }
+      window.mapLeaflet.isRouteCached(route).then(function (state) {
+        if (state === 'cached') {
+          badge.hidden = false;
+          badge.textContent = '💾';
+          badge.className = 'td-route-row-cache-badge cached';
+          badge.title = tdResolveBadgeText('designer.routePicker.cacheAvailable', 'Available offline');
+        } else if (state === 'partial') {
+          badge.hidden = false;
+          badge.textContent = '⚠️';
+          badge.className = 'td-route-row-cache-badge partial';
+          badge.title = tdResolveBadgeText('designer.routePicker.cachePartial', 'Partial offline coverage');
+        } else {
+          badge.hidden = true;
+        }
+      }).catch(function () { badge.hidden = true; });
+    })(badges[b]);
+  }
 };
 
 globalThis.tdMarkRouteSelected = function tdMarkRouteSelected(canvasEl) {

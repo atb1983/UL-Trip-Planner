@@ -2492,6 +2492,12 @@ async function runTests() {
     t.assert(/self\.addEventListener\('push'/.test(swSrc)
       && /self\.addEventListener\('notificationclick'/.test(swSrc),
       'service worker is push-ready (push + notificationclick handlers)');
+    // Offline outbox Background Sync relay (offline-app §9.5): the worker
+    // listens for the td-outbox-flush tag and posts a message to clients.
+    t.assert(/self\.addEventListener\('sync'/.test(swSrc)
+      && /event\.tag !== 'td-outbox-flush'/.test(swSrc)
+      && /postMessage\(\{ type: 'td-outbox-flush' \}\)/.test(swSrc),
+      'service worker relays the outbox Background Sync tag to page clients');
     t.assert(/notif-cfg-perm/.test(panelSrc)
       && /data-notif-perm-btn/.test(panelSrc),
       'config panel renders the browser-permission row with a request button');

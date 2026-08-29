@@ -207,6 +207,22 @@ globalThis.WHERE_TEMPLATE = `
       </div><!-- /td-route-chain -->
       <div class="td-stops-hint" data-i18n="designer.where.stopsHint">Stops go between start and end point.</div>
 
+      <!-- Offline-map cache readiness (offline-map §12.5): a dismissible
+           banner under the route bar warning when the trip's map area is
+           NOT cached for offline use, with a direct Download map action.
+           States: checking / ready / partial / missing / error (set by
+           tdRefreshCacheReadiness). Hidden by default. -->
+      <div class="td-cache-readiness" id="td-cache-readiness" hidden>
+        <div class="td-cache-readiness-inner">
+          <span class="td-cache-readiness-ico" data-bind="td-cache-readiness-ico" aria-hidden="true">⚠️</span>
+          <span class="td-cache-readiness-text" data-bind="td-cache-readiness-text">
+            Map not available offline — <strong data-bind="td-cache-readiness-est">200 tiles (~8 MB)</strong>.
+            <button type="button" class="td-cache-readiness-action" id="td-cache-readiness-action" data-i18n="designer.where.cacheDownload">Download map</button>
+          </span>
+          <button type="button" class="td-cache-readiness-close" id="td-cache-readiness-close" data-i18n-aria-label="designer.where.cacheDismiss" aria-label="Dismiss map cache notice">✕</button>
+        </div>
+      </div>
+
       <!-- Hidden inputs for backward JS compat with tdSetField etc. -->
       <input type="hidden" id="td-origin" data-field="origin">
       <input type="hidden" id="td-dest" data-field="destination">
