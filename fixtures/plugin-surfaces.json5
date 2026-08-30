@@ -225,10 +225,14 @@
         // on the dashboard as well") — the primary surface. Leads the Focus
         // section on EVERY dashboard profile, including the welcome/new-user
         // profile (user request: first one, highest priority).
-        { slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['first-time', 'active', 'returning'] },
+        // Labels are disambiguated (user request 2026-08): both slots used
+        // to render as "Trip Dialer widget" twice in the Preferences
+        // surface card — the dashboard slot and the Active-Trip canvas
+        // alias are two real surfaces, so each chip now says which one.
+        { slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer (Dashboard)', focus: ['first-time', 'active', 'returning'] },
         // Active-Trip canvas alias (mounted via the AT profiles; the
         // gallery card's per-surface switch uses this slot for visibility).
-        { slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['active'] },
+        { slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer (Active Trip)', focus: ['active'] },
       ],
       active: [],
       designer: [],

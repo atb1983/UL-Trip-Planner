@@ -4095,10 +4095,13 @@ async function runTests() {
     // back-visible rule only ADDS hiding; it must never re-show a toggle
     // the map/Full rules hid (was: `fullToggle.hidden = !backBtn.hidden`
     // which re-showed the toggle whenever the back button was hidden).
-    t.assert(/fullToggle\.hidden = \(panelId === 'map'\) \|\| \/Full\$\/\.test\(panelId\)/.test(insSrc),
-      'fullscreen toggle hidden for Full widget variants too');
-    t.assert(/\) \|\| \/Full\$\/\.test\(panelId\);/.test(insSrc),
-      'Full-variant hide is part of the same expression as the map rule');
+    // The Trail Invaders easter-egg game opens fullscreen directly (its
+    // cannon tap mounts with { fullscreen: true }), so it hides the toggle
+    // like the map does.
+    t.assert(/fullToggle\.hidden = \(panelId === 'map'\) \|\| \(panelId === 'space-invaders'\) \|\| \/Full\$\/\.test\(panelId\)/.test(insSrc),
+      'fullscreen toggle hidden for Full widget variants + the arcade game');
+    t.assert(/\) \|\| \(panelId === 'space-invaders'\) \|\| \/Full\$\/\.test\(panelId\);/.test(insSrc),
+      'Full-variant + game hide are part of the same expression as the map rule');
     t.assert(/if \(fullToggle && backBtn && !backBtn\.hidden\) \{\s*fullToggle\.hidden = true;/.test(insSrc),
       'back-visible rule only adds hiding (never re-shows the map/Full hide)');
     // Back button click slides the sheet out before restoring (animation),

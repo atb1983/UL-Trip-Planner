@@ -518,6 +518,7 @@ export class InspectorSlot {
         profile: '👤', 'set-location': '📍',
         'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
+        'space-invaders': '👾',
         'TipsFull': '💡',
       };
 
@@ -598,7 +599,7 @@ export class InspectorSlot {
       // Every other panel keeps the toggle. The back rule below only ADDS
       // hiding — it must never re-show the toggle the map/Full rules hid.
       const fullToggle = c.querySelector('[data-sheet-fullscreen]');
-      if (fullToggle) fullToggle.hidden = (panelId === 'map') || /Full$/.test(panelId);
+      if (fullToggle) fullToggle.hidden = (panelId === 'map') || (panelId === 'space-invaders') || /Full$/.test(panelId);
       if (textEl) textEl.textContent = _sheetT('shell.sheet.title.' + panelId, TITLES[panelId]
         || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2'));
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';

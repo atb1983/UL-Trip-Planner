@@ -1285,6 +1285,7 @@
   <style id="brief-css"><?!= include('src/panels/BriefingPanel.css'); ?></style>
   <!-- ColorTintPanel.css — extracted inline styles -->
   <style id="tint-css"><?!= include('src/panels/ColorTintPanel.css'); ?></style>
+  <style id="si-game-css"><?!= include('src/panels/SpaceInvadersPanel.css'); ?></style>
   <!-- CrewPanel.css — canonical CSS -->
   <style id="crew-css"><?!= include('src/panels/CrewPanel.css'); ?></style>
   <!-- FontSizePanel.css — extracted inline styles -->
@@ -1311,6 +1312,8 @@
   <style id="notiffeed-css"><?!= include('src/panels/NotificationFeedPanel.css'); ?></style>
   <!-- NotificationsConfigPanel.css — extracted inline styles -->
   <style id="notifcfg-css"><?!= include('src/panels/NotificationsConfigPanel.css'); ?></style>
+  <!-- WeatherConfigPanel.css — extracted inline styles -->
+  <style id="weathcfg-css"><?!= include('src/panels/WeatherConfigPanel.css'); ?></style>
   <!-- PreferencesPanel.css — canonical CSS -->
   <style id="pref-css"><?!= include('src/panels/PreferencesPanel.css'); ?></style>
   <!-- UnitsPanel.css — canonical Standard Units inspector styles -->
@@ -1427,12 +1430,14 @@
   <?!= include('src/panels/ActivitiesConfigPanel.mjs'); ?>
   <?!= include('src/panels/CustomActivityPackPanel.mjs'); ?>
   <?!= include('src/panels/NotificationsConfigPanel.mjs'); ?>
+  <?!= include('src/panels/WeatherConfigPanel.mjs'); ?>
   <?!= include('src/panels/NetworkConfigPanel.mjs'); ?>
   <?!= include('src/panels/FontSizePanel.mjs'); ?>
   <?!= include('src/panels/LanguagePanel.mjs'); ?>
   <?!= include('src/panels/UnitsPanel.mjs'); ?>
   <?!= include('src/panels/ApiKeysPanel.mjs'); ?>
   <?!= include('src/panels/ColorTintPanel.mjs'); ?>
+  <?!= include('src/panels/SpaceInvadersPanel.mjs'); ?>
   <?!= include('src/panels/NotificationFeedPanel.mjs'); ?>
   <?!= include('src/panels/WeatherPanel.mjs'); ?>
   <?!= include('src/panels/BriefingPanel.mjs'); ?>
@@ -1465,12 +1470,14 @@
         if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
         if (window.CustomActivityPackPanel) window.globalRightInspector.registerPanel('custom-activity-pack', window.CustomActivityPackPanel);
         if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
+        if (window.WeatherConfigPanel) window.globalRightInspector.registerPanel('weather-config', window.WeatherConfigPanel);
         if (window.NetworkConfigPanel) window.globalRightInspector.registerPanel('network-config', window.NetworkConfigPanel);
         if (window.FontSizePanel) window.globalRightInspector.registerPanel('font-size', window.FontSizePanel);
         if (window.LanguagePanel) window.globalRightInspector.registerPanel('language', window.LanguagePanel);
         if (window.UnitsPanel) window.globalRightInspector.registerPanel('units', window.UnitsPanel);
         if (window.ApiKeysPanel) window.globalRightInspector.registerPanel('api-keys', window.ApiKeysPanel);
         if (window.ColorTintPanel) window.globalRightInspector.registerPanel('color-tint', window.ColorTintPanel);
+        if (window.SpaceInvadersPanel) window.globalRightInspector.registerPanel('space-invaders', window.SpaceInvadersPanel);
         if (window.NotificationFeedPanel) window.globalRightInspector.registerPanel('notification-feed', window.NotificationFeedPanel);
       } catch (_) { /* best-effort */ }
     }

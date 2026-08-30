@@ -39,7 +39,7 @@ function _networkConfigBuildBodyHtml() {
   var statusChart = isOffline
     ? '<span class="net-cfg-status net-cfg-err">✈️ Flight mode active — network requests blocked.</span>'
     : (!exposesConn
-      ? '<span class="net-cfg-status net-cfg-warn">Browser doesn’t expose connection info — gate is best-effort.</span>'
+      ? '<span class="net-cfg-status net-cfg-warn" title="This browser doesn’t reveal whether you’re on WiFi or mobile data (Safari, Firefox private mode, some WebViews). The WiFi-only switch is a best-effort hint here — it may not always be enforced, so data can still load on cellular.">ℹ️ Can’t detect your connection type here — WiFi-only is a best-effort hint.</span>'
       : (!allowMobile && isCellular)
         ? '<span class="net-cfg-status net-cfg-err">⚠️ On cellular — fetches blocked.</span>'
         : (!allowMobile)

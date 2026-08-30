@@ -22,6 +22,14 @@
     + '.ht-mini-sub{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:0}'
     + '.ht-mini-bar{height:4px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden}'
     + '.ht-mini-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent,#06b6d4),#38bdf8);transition:width 0.4s cubic-bezier(0.22,1,0.36,1)}'
+    // Collapsed (mini) state — left-justified and only the crucial line
+    // (pct + label): the global [data-widget-state=mini] rule forces the
+    // preview into a single nowrap row, so the secondary nutrition line +
+    // progress bar are hidden instead of being ellipsis-clipped (user
+    // request: "justify left, only crucial info when condensed").
+    + '.widget[data-widget-state="mini"] .ht-mini-preview{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}'
+    + '.widget[data-widget-state="mini"] .ht-mini-sub{display:none}'
+    + '.widget[data-widget-state="mini"] .ht-mini-bar{display:none}'
     + '.widget-mini-preview .ht-body{display:none}'
     + '[data-widget-state="mini"] .ht-body{display:none!important}'
     // ── Compact visual summary ──
@@ -395,7 +403,16 @@
     + '</div>';
 
     var metaHtml = _demoBadgeHtml();
-    var h = window.BaseWidget.header('💧', 'Hydration & Nutrition', metaHtml, { titleId: 'ht-widget-title', i18nKey: 'widget.title.hydration' });
+    // Pass the demo badge as opts.metaHtml, NOT the positional `meta` arg:
+    // BaseWidget.header wraps the positional meta in <span class="w-meta">,
+    // and the global .w-meta rule paints that wrapper cyan — so the gold
+    // .plugin-demo-badge pill showed inside a blue capsule (user report).
+    // metaHtml renders raw (same as AlpineConditions / WeatherTimeline).
+    var h = window.BaseWidget.header('💧', 'Hydration & Nutrition', null, {
+      titleId: 'ht-widget-title',
+      i18nKey: 'widget.title.hydration',
+      metaHtml: metaHtml
+    });
 
     // miniPreview must be a DIRECT child of the .widget wrapper — the
     // registry hides every other direct child in mini mode, so wrapping it

@@ -41,7 +41,6 @@ var COLOR_TINTS = [
   { id: 'coral', label: 'Coral', color: 'var(--ct-coral, #1a0c0e)', desc: 'Warm pink-red coral reef', icon: '🪸' },
   { id: 'golden', label: 'Golden', color: 'var(--ct-golden, #1a1408)', desc: 'Warm golden-yellow', icon: '🌟' },
   { id: 'ember', label: 'Ember', color: 'var(--ct-ember, #1a0e08)', desc: 'Warm firelight glow', icon: '🔥' },
-  { id: 'sunset', label: 'Sunset Orange', color: 'var(--ct-sunset, #1a0e0a)', desc: 'Warm sunset gradient', icon: '🌅' },
   { id: 'terra', label: 'Terra', color: 'var(--ct-terra, #14100c)', desc: 'Earthy brown terrain', icon: '🏔️' },
   { id: 'fog', label: 'Fog', color: 'var(--ct-fog, #141418)', desc: 'Light neutral mist', icon: '🌫️' }
 ];
@@ -396,6 +395,57 @@ function _applyAllVisualSettings(tintId, backdropMode, renderMode, customBgColor
     existingBg.style.display = 'none';
     existingBg.innerHTML = '';
   }
+
+  // Easter egg hit-target sync (invaders backdrop active → cannon tappable).
+  try { _syncInvadersLaunchHit(); } catch (_) { /* best-effort */ }
+}
+
+/* ── Easter egg: tapping the animated backdrop's player cannon opens the
+   playable Trail Invaders game (src/panels/SpaceInvadersPanel.mjs). The
+   backdrop layer itself is pointer-events:none + z-index:0 behind the shell,
+   so a small fixed hit-target is layered over the cannon's patrol lane ONLY
+   while the invaders backdrop is active. Created/removed by
+   _syncInvadersLaunchHit (called from _applyAllVisualSettings). */
+var _siLaunchHit = null;
+
+function _openSpaceInvadersGame() {
+  try {
+    if (typeof window === 'undefined') return;
+    if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('space-invaders', null, { fullscreen: true });
+    }
+  } catch (_) { /* best-effort easter egg */ }
+}
+
+function _siLaunchOpen() {
+  _openSpaceInvadersGame();
+}
+
+function _syncInvadersLaunchHit() {
+  if (typeof document === 'undefined') return;
+  var isInvaders = _backdropGetCurrent() === 'invaders';
+  if (!isInvaders) {
+    if (_siLaunchHit && _siLaunchHit.parentNode) _siLaunchHit.parentNode.removeChild(_siLaunchHit);
+    _siLaunchHit = null;
+    return;
+  }
+  if (_siLaunchHit) return;
+  var hit = document.createElement('div');
+  hit.id = 'si-cannon-hit';
+  hit.setAttribute('role', 'button');
+  hit.setAttribute('tabindex', '0');
+  hit.setAttribute('aria-label', _t('preferences.colorTint.invaders.play', 'Play Trail Invaders'));
+  hit.setAttribute('title', _t('preferences.colorTint.invaders.play', 'Play Trail Invaders'));
+  var hint = document.createElement('span');
+  hint.className = 'si-hit-play-hint';
+  hint.textContent = '▶ ' + _t('preferences.colorTint.invaders.play', 'PLAY');
+  hit.appendChild(hint);
+  hit.addEventListener('click', _siLaunchOpen);
+  hit.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _siLaunchOpen(); }
+  });
+  document.body.appendChild(hit);
+  _siLaunchHit = hit;
 }
 
 function _tintBuildHtml(activeSubTab) {

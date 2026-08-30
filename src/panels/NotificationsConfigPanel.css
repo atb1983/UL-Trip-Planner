@@ -1,4 +1,149 @@
-.notif-quiet-hours{margin:0 0 12px;padding:10px;border:1px solid var(--border-subtle,rgba(255,255,255,.08));border-radius:8px;color:var(--text-secondary,#cbd5e1);font-size:11px}.notif-quiet-hours-fields{display:flex;align-items:center;gap:6px;margin-top:8px}.notif-quiet-hours input{min-height:32px;background:rgba(255,255,255,.05);color:inherit;border:1px solid rgba(255,255,255,.12);border-radius:5px;padding:4px 6px}
+/* Quiet hours card — matches the .notif-cfg-row card language. */
+.notif-quiet-hours {
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  color: var(--text-secondary, #94a3b8);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
+  font-size: 11px;
+}
+.notif-quiet-hours-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.notif-quiet-hours-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  font-size: 16px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.2);
+}
+.notif-quiet-hours-head label {
+  /* Resets the legacy unscoped `label { display:block; margin-top:20px;
+     text-transform:uppercase }` leak from _forms.css (same pattern as the
+     .act-cfg-label reset) so the title sits centered on the moon icon's
+     line instead of being pushed down. */
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  text-transform: none;
+  font-family: 'Sora', 'Inter', sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+.notif-quiet-hours-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.notif-quiet-hours-times {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.notif-quiet-hours-times input[type="time"] {
+  min-height: 36px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary, #f8fafc);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+/* Quiet-hours toggle is a canonical pref-switch button (44×44 target).
+   The track/knob visuals are self-contained below (same contract as the
+   .notif-cfg-row switches) so it renders identically even in shells
+   that don't load PreferencesPanel.html's global .pref-switch cascade. */
+.notif-quiet-switch {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  flex: 0 0 44px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 0.2s, filter 0.2s;
+}
+.notif-quiet-switch::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  box-sizing: border-box;
+  transition: background-color 0.25s, border-color 0.25s;
+  pointer-events: none;
+}
+.notif-quiet-switch:hover::before { border-color: rgba(255, 255, 255, 0.22); }
+.notif-quiet-switch::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #94a3b8;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+  pointer-events: none;
+}
+.notif-quiet-switch[aria-checked="true"]::before {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+.notif-quiet-switch[aria-checked="true"]::after {
+  content: '✓';
+  color: var(--bg, #0f1225);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #10b981;
+  transform: translateX(20px);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+}
+.notif-quiet-switch:focus-visible {
+  outline: 2px solid rgba(6, 182, 212, 0.55);
+  outline-offset: 2px;
+}
+.notif-quiet-hours-sep {
+  color: var(--text-tertiary, #64748b);
+  font-weight: 700;
+}
+.notif-quiet-hours-hint {
+  margin: 8px 0 0;
+  color: var(--text-tertiary, #94a3b8);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .notif-quiet-hours * { transition: none; }
+}
 .notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -137,6 +282,81 @@
   color: var(--text-secondary, #94a3b8);
   line-height: 1.55;
   margin: 0 2px 12px;
+}
+
+/* ── Search / filter ────────────────────────────────────────────── */
+.notif-cfg-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--notif-control-size);
+  padding: 0 12px;
+  margin-bottom: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  transition: border-color 0.18s ease;
+}
+.notif-cfg-search:focus-within {
+  border-color: rgba(6, 182, 212, 0.45);
+}
+.notif-cfg-search-icon {
+  font-size: 13px;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+.notif-cfg-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: var(--text-primary, #f8fafc);
+  font-size: 12.5px;
+  font-family: inherit;
+}
+.notif-cfg-search-input::placeholder {
+  color: var(--text-tertiary, #64748b);
+}
+.notif-cfg-search-clear {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 15px;
+  cursor: pointer;
+}
+.notif-cfg-search-clear:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #f8fafc);
+}
+.notif-cfg-search-clear:focus-visible {
+  outline: 2px solid rgba(6, 182, 212, 0.55);
+  outline-offset: 2px;
+}
+.notif-cfg-search-empty {
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  color: var(--text-tertiary, #94a3b8);
+  font-size: 11px;
+  text-align: center;
+}
+/* The rows/groups use display:grid — the UA [hidden] rule loses, so
+   re-assert hidden wins for filtered-out rows and collapsed groups. */
+.notif-cfg-row[hidden],
+.notif-cfg-group[hidden],
+.notif-cfg-search-empty[hidden],
+.notif-cfg-search-clear[hidden] {
+  display: none !important;
 }
 
 .notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
@@ -339,20 +559,27 @@
   padding: 2px 7px;
   border-radius: 999px;
 }
-.notif-cfg-tier {
-  font-size: 9px;
-  font-weight: 900;
-  padding: 2px 6px;
-  border-radius: 4px;
-  letter-spacing: 0.08em;
+
+/* Per-group bulk toggle row (user request): Select all / Unselect all
+   below the plugin header. Small text buttons; the whole sub-section is
+   pointer-events:none when the master switch is off, so no extra disabled
+   styling is needed here. */
+.notif-cfg-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 8px;
 }
-.notif-cfg-tier-pro {
-  background: rgba(246, 211, 101, 0.12);
-  color: #f6d365;
+.notif-cfg-group-actions .notif-cfg-group-action {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
 }
-.notif-cfg-tier-basic {
-  background: rgba(148, 163, 184, 0.12);
-  color: #94a3b8;
+.notif-cfg-group-actions .notif-cfg-group-action:focus-visible {
+  outline: 2px solid rgba(6, 182, 212, 0.55);
+  outline-offset: 2px;
 }
 
 .notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
@@ -395,11 +622,24 @@
 
 .notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
-/* ── PR-TF.19: browser-permission row ────────────────────────────── */
+/* ── PR-TF.19: browser-permission row ──────────────────────────────
+   The row's default 3rd grid column is the fixed 44px control track, but
+   the permission row's trailing zone holds a badge + actions — it needs an
+   auto column so the badge/buttons never overflow or misalign. The
+   actions wrapper (icon | body | actions) replaces the old direct-child
+   grid rules, which no longer apply once badge/btn are flex children. */
+.notif-cfg-perm {
+  grid-template-columns: var(--notif-control-size) minmax(0, 1fr) auto;
+}
+.notif-cfg-perm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
 .notif-cfg-perm .notif-cfg-perm-btn {
-  grid-column: 3;
-  justify-self: end;
-  align-self: center;
   white-space: nowrap;
   min-height: 36px;
   padding: 6px 12px;
@@ -411,9 +651,6 @@
   outline-offset: 2px;
 }
 .notif-cfg-perm-badge {
-  grid-column: 3;
-  justify-self: end;
-  align-self: center;
   font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
@@ -448,6 +685,16 @@
 @media (max-width: 520px) {
   .notif-cfg-head {
     grid-template-columns: var(--notif-control-size) minmax(0, 1fr);
+  }
+  /* Narrow sheets: the badge + actions move under the copy instead of
+     fighting the auto column for width (touch targets stay 44px). */
+  .notif-cfg-perm {
+    grid-template-columns: var(--notif-control-size) minmax(0, 1fr);
+  }
+  .notif-cfg-perm-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
 }
 

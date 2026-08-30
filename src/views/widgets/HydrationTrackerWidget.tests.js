@@ -147,6 +147,17 @@ async function runTests() {
     const escDefIdx = mjsSrc.indexOf('function _esc');
     const escUseIdx = mjsSrc.indexOf('_esc(hData.label)');
     t.assert(escDefIdx !== -1 && escUseIdx !== -1 && escDefIdx < escUseIdx, '_esc is defined before its first call site');
+    // User report: the demo badge rendered inside a BLUE capsule. The badge
+    // was passed as BaseWidget.header's positional `meta` arg, which wraps it
+    // in <span class="w-meta"> — and the global .w-meta rule paints that
+    // wrapper cyan. Regression: it must go through opts.metaHtml so the gold
+    // .plugin-demo-badge renders raw, unwrapped.
+    t.assert(/BaseWidget\.header\('💧', 'Hydration & Nutrition', null, \{/.test(mjsSrc),
+      'header passes null positional meta (no w-meta wrapper)');
+    t.assert(/metaHtml: metaHtml/.test(mjsSrc),
+      'demo badge is delivered via opts.metaHtml (renders raw, no blue pill)');
+    t.assert(!/header\('💧', 'Hydration & Nutrition', metaHtml,/.test(mjsSrc),
+      'badge is no longer passed as the wrapped positional meta arg');
   });
 
   await tester.group('_esc escapes HTML at the output boundary', (t) => {

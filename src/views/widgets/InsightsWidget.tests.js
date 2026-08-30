@@ -180,11 +180,12 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('ov-insight-summary') !== -1, 'renders summary block');
   });
 
-  await tester.group('weather-independent: no demo badge when live weather is missing', (t) => {
-    // User request: insights belong to the base plugin and are independent
-    // of the weather — without live weather the card shows its real
-    // advisories (lunar/seasonal/gear) with NO "Demo data" / "Limited data"
-    // badge and NO API-key CTA wiring.
+  await tester.group('weather-independent: demo badge labels the source when live weather is missing', (t) => {
+    // User request (2026-08 rev): the Insights card carries a data-quality
+    // badge like the Pitch/Score widgets. Insights still belong to the base
+    // plugin — without live weather the card shows its real advisories
+    // (lunar/seasonal/gear) AND an honest amber "Demo data" chip (no
+    // API-key CTA wiring — the card is weather-independent).
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test"}' },
       pluginKeyAvailability: { computeStatus: function() { return { available: false }; } }
@@ -192,21 +193,17 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsWidget(slot);
-    t.assert(slot._textByFingerprint['.w-meta'] !== 'Demo data' && slot._textByFingerprint['.w-meta'] !== 'Limited data',
-      'card badge is NOT demo/limited when the weather key is missing');
-    t.assert(slot._textByFingerprint['.w-meta'] === undefined || slot._textByFingerprint['.w-meta'] === '',
-      'badge is hidden (no live source → no badge)');
+    t.assert(slot._textByFingerprint['#ov-insight-badge'] === 'Demo data',
+      'badge reads "Demo data" when no live weather source is present');
     t.assert(!/DemoDataDialog\.open/.test(mjsSrc) && !/globalOpenPreferencesModal\(\s*['"]apikeys['"]\s*\)/.test(mjsSrc),
       'no API-key CTA wiring remains in the widget (source check)');
-    t.assert(/metaEl\.parentNode\.removeChild\(metaEl\)/.test(mjsSrc),
-      'no-live badge is REMOVED from the DOM (not just display:none) so the ⋯ trigger keeps margin-left:auto → widget right edge');
     t.assert(slot._innerHTML.indexOf('ov-advice-list') !== -1, 'advisories still render without weather');
   });
 
-  await tester.group('user request: LIVE Data badge removed even with live weather', (t) => {
-    // User request: "Trip Insights & Warnings shows LIVE Data — remove
-    // that badge". The badge is dropped entirely — even with a live
-    // weather source the card must NOT show any data-quality badge.
+  await tester.group('user request: LIVE data badge when weather is live', (t) => {
+    // User request (2026-08 rev): "we need something similar to the Pitch
+    // demo badge" — with a live weather source the card shows a green
+    // "Live data" badge (supersedes the earlier remove-the-badge decision).
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' },
       weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5 } }; } }
@@ -214,9 +211,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsWidget(slot);
-    t.assert(slot._textByFingerprint['.w-meta'] === undefined || slot._textByFingerprint['.w-meta'] === '',
-      'no badge is written even with live weather (removed from the DOM)');
-    t.assert(slot._innerHTML.indexOf('Live data') === -1, 'no "Live data" text anywhere in the card');
+    t.assert(slot._textByFingerprint['#ov-insight-badge'] === 'Live data',
+      'badge reads "Live data" when live weather backed the advisories');
+    t.assert(slot._innerHTML.indexOf('Live data') !== -1, 'the card shows the live-data badge');
   });
 
   await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {

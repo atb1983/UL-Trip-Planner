@@ -58,8 +58,8 @@ const requiredGalleryWidgets = [
 // (audit:widget-plugins) fails, but lock the intent down here too so a future
 // "move it back to system" edit is caught at the catalogue level.
 present(fixture, "id: 'tripDialer',\n    tier: 'basic'", 'plugin-surfaces.json5: tripDialer is its own basic plugin');
-present(fixture, "{ slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['active', 'returning'] }", 'plugin-surfaces.json5: dashboard slot owned by tripDialer');
-present(fixture, "{ slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer', focus: ['active'] }", 'plugin-surfaces.json5: Active-Trip slot owned by tripDialer');
+present(fixture, "{ slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer (Dashboard)', focus: ['first-time', 'active', 'returning'] }", 'plugin-surfaces.json5: dashboard slot owned by tripDialer');
+present(fixture, "{ slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer (Active Trip)', focus: ['active'] }", 'plugin-surfaces.json5: Active-Trip slot owned by tripDialer');
 present(widgetCatalogue, "id: 'slot-trip-dialer', label: 'Trip Dialer', icon: '🤖', accent: '#64748b', category: 'planning', type: 'grid', pluginId: 'tripDialer'", 'gallery catalogue: Trip Dialer dashboard entry owned by tripDialer');
 present(widgetCatalogue, "id: 'slot-trip-dialer-at', label: 'Trip Dialer', icon: '🤖', accent: '#64748b', category: 'planning', type: 'grid', pluginId: 'tripDialer'", 'gallery catalogue: Trip Dialer AT entry owned by tripDialer');
 present(registryCatalogue, "pluginId: 'tripDialer'", 'WidgetRegistry meta: TripDialer gates on tripDialer plugin');

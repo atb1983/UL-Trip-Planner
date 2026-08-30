@@ -218,6 +218,42 @@ function _apiKeysMount(slotEl, props) {
   slotEl.innerHTML = _apiKeysBuildHtml(props || {});
   _apiKeysUpdateSummary(slotEl);
 
+  // Opening from a plugin key cell (e.g. ⚠️) passes focusKey. The matching
+  // card already carries .is-focused — bring it into view so the user lands
+  // on the relevant key instead of the top of the panel.
+  if (props && props.focusKey) {
+    var focusCard = slotEl.querySelector('[data-api-config-card="' + String(props.focusKey) + '"]');
+    if (focusCard && typeof focusCard.scrollIntoView === 'function') {
+      try { focusCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      catch (_e) { try { focusCard.scrollIntoView(); } catch (_e2) {} }
+    }
+  }
+
+  // Self-heal the status cache: the panel decides Configured/Missing from
+  // window.__apiKeyStatus, which can be empty when the boot-time fetch
+  // 302'd before auth resolved (saved keys would falsely read "Missing"
+  // after a reload — user report). Fire the shared status fetch and
+  // re-render once it resolves; it's promise-coalesced + idempotent, so
+  // this is cheap and never duplicates an in-flight request.
+  var statusEmpty = !window.__apiKeyStatus || Object.keys(window.__apiKeyStatus).length === 0;
+  if (statusEmpty && typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
+    try {
+      Promise.resolve(window.globalFetchDeveloperEnvApiKeys()).then(function () {
+        // Re-render only if the panel is still mounted AND the user hasn't
+        // started typing a key (a re-mount would wipe the in-progress edit).
+        var beingEdited = false;
+        var inputs = (slotEl && typeof slotEl.querySelectorAll === 'function')
+          ? slotEl.querySelectorAll('[data-api-config-input]') : [];
+        for (var i = 0; i < inputs.length; i++) {
+          if (inputs[i] && inputs[i].dataset && inputs[i].dataset.userEdited === 'true') { beingEdited = true; break; }
+        }
+        if (!beingEdited && slotEl && typeof slotEl.querySelector === 'function' && slotEl.innerHTML) {
+          _apiKeysMount(slotEl, props || {});
+        }
+      });
+    } catch (_) { /* best-effort — status fetch must never break the panel */ }
+  }
+
   var timers = {};
   slotEl.querySelectorAll('[data-api-config-input]').forEach(function (input) {
     var keyName = input.getAttribute('data-api-config-input');

@@ -737,8 +737,8 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('plugin-demo-badge') !== -1 && html.indexOf('Demo data') !== -1,
       'demo mode: solar hero shows the gold Demo data badge');
-    t.assert(html.indexOf('globalOpenWeatherApiKeyConfig') !== -1,
-      'demo mode: Demo badge deep-links to the API-key config');
+    t.assert(/data-gp-action="demo-api-keys"/.test(html),
+      'demo mode: Demo badge deep-links via the canonical data-gp-action seam');
     t.assert(html.indexOf('> Strategy</span>') === -1,
       'demo mode: Strategy badge NOT shown (demo badge wins)');
   });

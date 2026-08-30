@@ -21,7 +21,7 @@
     window.BaseWidget.container(
       window.BaseWidget.header('🛡️', 'Trip Insights & Warnings', null, {
         titleId: 'insights-title',
-        metaHtml: '<span class="w-meta accent">Live analysis</span>',
+        metaHtml: '<span class="w-meta" id="ov-insight-badge" data-bind="ov-insight-badge" style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.45);">Live data</span>',
         i18nKey: 'widget.title.tripInsights'
       }) +
       '<div class="widget-mini-preview" style="gap:10px;">' +
@@ -428,17 +428,26 @@
       }
     } catch (_) {}
 
-    // Meta badge — REMOVED (user request: "Trip Insights & Warnings
-    // shows LIVE Data — remove that badge"). The card is useful without a
-    // weather key (lunar, seasonal, gear-logic advice all render from the
-    // draft), so the badge is dropped entirely instead of toggling between
-    // "Live data" / "Demo data". The element must be REMOVED (not hidden):
-    // a hidden-but-present .w-meta still matches the widget-action-menu
-    // sibling rule (.w-meta + .wam-trigger), which pins the ⋯ trigger next
-    // to the title (margin-left: 8px) instead of the widget's right edge.
-    var metaEl = slotEl.querySelector('.w-meta');
-    if (metaEl && metaEl.parentNode && typeof metaEl.parentNode.removeChild === 'function') {
-      metaEl.parentNode.removeChild(metaEl);
+    // Data-quality badge (user request 2026-08: "something similar to the
+    // Pitch/Score badges"). Green "Live data" when live weather backed the
+    // advisories, amber "Demo data" when not. The card stays useful without
+    // a weather key (lunar/seasonal/gear advice still render from the
+    // draft) — the chip only labels the data source, mirroring the
+    // pw-demo-cta pattern. No DemoDataDialog wiring: the card is
+    // weather-independent and the tap already opens the full panel.
+    var badgeEl = slotEl.querySelector('#ov-insight-badge');
+    if (badgeEl && badgeEl.style) {
+      if (hasLive) {
+        badgeEl.textContent = 'Live data';
+        badgeEl.style.background = 'rgba(16,185,129,0.15)';
+        badgeEl.style.color = '#34d399';
+        badgeEl.style.border = '1px solid rgba(16,185,129,0.45)';
+      } else {
+        badgeEl.textContent = 'Demo data';
+        badgeEl.style.background = 'rgba(245,158,11,0.15)';
+        badgeEl.style.color = '#fbbf24';
+        badgeEl.style.border = '1px solid rgba(245,158,11,0.45)';
+      }
     }
 
     if (!advisories || !advisories.length) {

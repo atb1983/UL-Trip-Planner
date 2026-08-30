@@ -337,11 +337,21 @@ var HERO_TEMPLATE = `
                by default; the active-trip branch reveals only the chips with
                real values, and the no-trip branch hides the whole row. -->
           <div class="dashboard-trip-chips" id="dashboard-trip-chips" hidden>
+            <!-- User request: fewer hero pills — date + duration merge into
+                 one pill and activity + distance into another (same pairing
+                 as the Active Trip hero). Children keep the canonical
+                 data-chip/data-stat hooks; the dashboard hydration calls the
+                 shared AT pairing pass (atSyncChipPairs) to sync visibility. -->
             <span class="trip-chip" data-chip="location" hidden data-i18n-title="dashboard.tooltip.tripLocation"><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
-            <span class="trip-chip highlight" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
+              <span class="trip-chip highlight" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
+              <span class="trip-chip ha-stat" data-stat="distance" hidden data-i18n-title="dashboard.tooltip.statDistance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
+            </span>
             <span class="trip-chip" data-chip="crew" hidden data-i18n-title="dashboard.tooltip.tripCrew"><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
-            <span class="trip-chip" data-chip="start" hidden data-i18n-title="dashboard.tooltip.tripStart"><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
-            <span class="trip-chip td-rng-chip td-rng-type" data-chip="duration" hidden data-i18n-title="dashboard.tooltip.tripDurationChip"><span class="trip-chip-ico" aria-hidden="true">⏱️</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip-pair" data-chip-pair="when" hidden>
+              <span class="trip-chip" data-chip="start" hidden data-i18n-title="dashboard.tooltip.tripStart"><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
+              <span class="trip-chip td-rng-chip td-rng-type" data-chip="duration" hidden data-i18n-title="dashboard.tooltip.tripDurationChip"><span class="trip-chip-ico" aria-hidden="true">⏱️</span><span class="trip-chip-txt"></span></span>
+            </span>
           </div>
           <!-- PR-N: dashboard status chips share the canonical .trip-chip
                pill chrome (TripSummaryChips.mjs component / _shared-ui.css)
@@ -371,7 +381,6 @@ var HERO_TEMPLATE = `
                real values. -->
           <span class="trip-chip ha-stat" data-stat="day" hidden data-i18n-title="dashboard.tooltip.statDay"><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
           <span class="trip-chip ha-stat" data-stat="intensity" hidden data-i18n-title="dashboard.tooltip.statIntensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
-          <span class="trip-chip ha-stat" data-stat="distance" hidden data-i18n-title="dashboard.tooltip.statDistance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
           <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
           <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
           <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden data-i18n-title="dashboard.tooltip.statSos"><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
@@ -2435,6 +2444,12 @@ function globalMountDashboardView(canvasEl, props) {
       if (typeof window.atHydrateHeroSos === 'function') {
         window.atHydrateHeroSos(heroRoot);
         if (typeof window.atWireHeroSosChip === 'function') window.atWireHeroSosChip(heroRoot);
+      }
+      // Merged hero pills (user request): after the chip + stat hydration
+      // the shared AT pairing pass syncs the date+duration / activity+
+      // distance pair visibility (no-op when the AT module isn't loaded).
+      if (typeof window.atSyncChipPairs === 'function') {
+        try { window.atSyncChipPairs(heroRoot); } catch (_) { /* cosmetic */ }
       }
     } catch (_) { /* badges are cosmetic — never block the hero swap */ }
     if (distChip) distChip.hidden = true;

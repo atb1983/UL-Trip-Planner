@@ -128,7 +128,33 @@ function createMockElement(tagName) {
             // Compound classes (.a.b) match when EVERY token is present,
             // mirroring real-DOM selector semantics (used e.g. by the
             // Discovery bulk bar's `.panel-card-chk.checked` query).
-            match = sel.slice(1).split('.').every(c => child.classList.contains(c));
+            // Also support a trailing attribute part (.a[data-x]) — used
+            // by the notifications search filter wiring. Unparseable attr
+            // suffixes (e.g. `:not(...)`) stay non-matching, preserving
+            // the pre-existing strict behavior for those selectors.
+            let clsPart = sel;
+            let attrPart = '';
+            const attrIdx = sel.indexOf('[');
+            if (attrIdx !== -1) {
+              clsPart = sel.slice(0, attrIdx);
+              attrPart = sel.slice(attrIdx);
+            }
+            let clsOk = clsPart === '.' || clsPart.slice(1).split('.').every(c => child.classList.contains(c));
+            let attrOk = true;
+            if (attrPart) {
+              const attrSel = /^\[([a-z0-9-]+)(\^)?="([^"]*)"\]$/i.exec(attrPart);
+              const attrExists = /^\[([a-z0-9-]+)\]$/i.exec(attrPart);
+              if (attrSel) {
+                const attrVal = child.getAttribute ? child.getAttribute(attrSel[1]) : null;
+                if (attrSel[2]) attrOk = attrVal !== null && attrVal.indexOf(attrSel[3]) === 0;
+                else attrOk = attrVal === attrSel[3];
+              } else if (attrExists) {
+                attrOk = child.getAttribute ? child.getAttribute(attrExists[1]) !== null : false;
+              } else {
+                attrOk = false;  // unsupported suffix (:not, etc.) — no match
+              }
+            }
+            match = clsOk && attrOk;
           }
           else if (sel.startsWith('[')) {
             // [attr], [attr="value"], and [attr^="prefix"] — used by the
@@ -180,6 +206,7 @@ function createMockElement(tagName) {
       this.parentElement = null;
     },
     scrollIntoView: () => {},  // panel mount auto-scrolls the NOW card/row
+    focus: () => {},  // search clear buttons re-focus the input after reset
   };
 
   // isConnected — walks the parentElement chain up to the sandbox
@@ -266,6 +293,15 @@ function createMockElement(tagName) {
         let bareMatch;
         while ((bareMatch = bareRe.exec(childAttrs)) !== null) {
           childEl.setAttribute(bareMatch[1], '');
+        }
+        // Bare data-* attributes (e.g. data-notif-search with no value):
+        // real DOM stores them as '' and makes them queryable via
+        // [data-x] — the mock must mirror that for search/filter wiring
+        // tests that locate hooks by bare attribute.
+        const bareDataRe = /\s(data-[a-z0-9-]+)(?=[\s>]|$)/gi;
+        let bareDataMatch;
+        while ((bareDataMatch = bareDataRe.exec(childAttrs)) !== null) {
+          childEl.setAttribute(bareDataMatch[1], '');
         }
         // Form controls: mirror the value attribute onto the .value property
         // (the panel's search re-render reads .value to re-sync the clear
@@ -2217,6 +2253,23 @@ async function runTests() {
     t.assert(/td_notifications_quiet_hours/.test(notificationsSrc), 'quiet-hours state has a dedicated persisted key');
     t.assert(/quiet\.enabled === true/.test(notificationsSrc), 'quiet hours are disabled unless explicitly enabled');
     t.assert(/type="time"/.test(notificationsSrc), 'quiet hours expose editable start/end times');
+    // User request: the quiet-hours toggle is a canonical pref-switch
+    // button (role=switch), NOT a raw checkbox — matches every other
+    // switch in the panel and keeps the 44px touch target + track/knob.
+    t.assert(/<button type="button" role="switch" class="pref-switch notif-cfg-switch notif-quiet-switch"/.test(notificationsSrc),
+      'a11y: quiet-hours toggle is a role=switch button (not a checkbox)');
+    t.assert(/input type="checkbox" id="notif-quiet-hours-enabled"/.test(notificationsSrc) === false,
+      'a11y: no checkbox remains for quiet-hours enable');
+    t.assert(/setAttribute\('aria-checked', quiet\.enabled === true/.test(notificationsSrc),
+      'wiring: quiet-hours restore reads/writes aria-checked');
+    t.assert(/!cb\.hasAttribute\('data-notif-key'\)/.test(notificationsSrc),
+      'wiring: generic switch handler skips the quiet-hours toggle (no notif-pref key)');
+    const notificationsCssLocal = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
+    t.assert(notificationsCssLocal.indexOf('.notif-quiet-switch::before') !== -1
+      && notificationsCssLocal.indexOf('.notif-quiet-switch::after') !== -1,
+      'css: quiet-hours switch has self-contained track + knob visuals');
+    t.assert(notificationsCssLocal.indexOf('.notif-quiet-switch[aria-checked="true"]::after') !== -1,
+      'css: quiet-hours switch renders the ON ✓ knob');
   });
 
   // ─── Location source/precision contract ─────────────────────────
@@ -2751,6 +2804,32 @@ async function runTests() {
       'reskin: renders the header hero (notif-cfg-head)');
     t.assert(typeof html === 'string' && html.indexOf('Alerts &amp; Reminders') !== -1,
       'reskin: header kicker copy is present');
+    // Quiet hours card sits BELOW the head (user request: moved down under
+    // notif-cfg-head instead of above the header). getContent() omits the
+    // mount-only prefix, so assert against the MOUNTED markup.
+    try {
+      const mountedEl = createMockElement('div');
+      win.NotificationsConfigPanel.mount(mountedEl);
+      const mountedHtml = mountedEl.innerHTML;
+      const headIdx = mountedHtml.indexOf('notif-cfg-head');
+      const quietIdx = mountedHtml.indexOf('notif-quiet-hours');
+      t.assert(headIdx !== -1 && quietIdx !== -1 && headIdx < quietIdx,
+        'layout: mounted quiet hours card renders below the notif-cfg-head');
+      // Permission row actions: the badge + buttons live in a dedicated
+      // wrapper (no inline style) so the row grid can size the column.
+      t.assert(mountedHtml.indexOf('notif-cfg-perm-actions') !== -1,
+        'layout: permission row uses the notif-cfg-perm-actions wrapper');
+      t.assert(mountedHtml.indexOf('<div style="display:flex;align-items:center;gap:6px;">') === -1,
+        'layout: no inline-styled actions container remains in the perm row');
+      // The test-alert button must resolve its label (raw key was showing
+      // because the dict entry was missing — lookupKey returns the key).
+      t.assert(mountedHtml.indexOf('notif.perm.testAlert') === -1,
+        'i18n: test-alert button shows a resolved label, not the raw key');
+      t.assert(mountedHtml.indexOf('>Test alert<') !== -1 || mountedHtml.indexOf('>Probar alerta<') !== -1,
+        'i18n: test-alert label resolves to EN or ES copy');
+    } catch (e) {
+      t.assert(false, 'layout: mount runs without throwing (' + (e && e.message ? e.message : 'ok') + ')');
+    }
 
     // Live summary strip with state dot + role=status.
     t.assert(typeof html === 'string' && /class="notif-cfg-summary" data-state="[a-z]+" role="status"/.test(html),
@@ -2767,6 +2846,64 @@ async function runTests() {
       'reskin: toggle rows include the icon chip');
     t.assert(typeof html === 'string' && html.indexOf('notif-cfg-group-count') !== -1,
       'reskin: plugin headers include the per-group count chip');
+    // User request: per-group Select all / Unselect all bulk toggles below
+    // the plugin header, wired to the group's switches.
+    const reskinNotificationsSrc = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-group-actions') !== -1,
+      'bulk: renders the per-group actions row below the header');
+    t.assert(typeof html === 'string' && html.indexOf('data-notif-group-value="all"') !== -1
+      && html.indexOf('data-notif-group-value="none"') !== -1,
+      'bulk: Select all + Unselect all buttons carry all/none values');
+    t.assert(reskinNotificationsSrc.indexOf('data-notif-group-action="\' + pid + \'"') !== -1,
+      'bulk: buttons are scoped to their group via data-notif-group-action');
+    t.assert(reskinNotificationsSrc.indexOf('globalSetNotificationPref(key, desired)') !== -1,
+      'bulk: each flipped switch persists through globalSetNotificationPref');
+    // User request: the PRO/CORE tier badge is removed from plugin headers
+    // (the CORE chip added noise) — assert no tier span survives.
+    t.assert(reskinNotificationsSrc.indexOf('notif-cfg-tier') === -1,
+      'tier badge: PRO/CORE chip removed from plugin group headers');
+
+    // User request: search/filter box over the notification type list.
+    // Types are already grouped by plugin + sorted alphabetically by label;
+    // the filter hides non-matching rows, collapses groups with no matches,
+    // shows a no-results state, and reveals a clear button.
+    t.assert(typeof html === 'string' && html.indexOf('data-notif-search') !== -1,
+      'search: renders the search input (data-notif-search)');
+    t.assert(typeof html === 'string' && html.indexOf('data-notif-search-empty') !== -1,
+      'search: renders the no-results empty state (data-notif-search-empty)');
+    t.assert(reskinNotificationsSrc.indexOf('row.hidden = !show') !== -1
+      && reskinNotificationsSrc.indexOf('group.hidden = !visible') !== -1,
+      'search: filter hides non-matching rows and collapses empty groups');
+    t.assert(reskinNotificationsSrc.indexOf("addEventListener('input', applySearchFilter)") !== -1,
+      'search: filter is wired to the input event');
+    try {
+      const searchEl = createMockElement('div');
+      win.NotificationsConfigPanel.mount(searchEl);
+      const input = searchEl.querySelector('[data-notif-search]');
+      t.assert(input !== null, 'search: input present after mount');
+      input.value = 'severe';
+      input.dispatchEvent('input');
+      const rows = searchEl.querySelectorAll('.notif-cfg-row[data-notif-row]');
+      const weatherRow = rows.find(r => r.getAttribute('data-notif-row') === 'notif_severeWeather');
+      const tripRow = rows.find(r => r.getAttribute('data-notif-row') === 'notif_tripDay');
+      t.assert(weatherRow && weatherRow.hidden === false, 'search: matching row stays visible');
+      t.assert(tripRow && tripRow.hidden === true, 'search: non-matching row hidden');
+      const weatherGroup = searchEl.querySelector('.notif-cfg-group[data-notif-group="weather"]');
+      const notifGroup = searchEl.querySelector('.notif-cfg-group[data-notif-group="notifications"]');
+      t.assert(weatherGroup && weatherGroup.hidden === false, 'search: group with matches stays visible');
+      t.assert(notifGroup && notifGroup.hidden === true, 'search: group without matches collapses');
+      const emptyState = searchEl.querySelector('[data-notif-search-empty]');
+      t.assert(emptyState && emptyState.hidden === true, 'search: empty state hidden while matches exist');
+      input.value = 'zzzzzz';
+      input.dispatchEvent('input');
+      t.assert(emptyState && emptyState.hidden === false, 'search: empty state shows when nothing matches');
+      const clearBtn = searchEl.querySelector('[data-notif-search-clear]');
+      t.assert(clearBtn && clearBtn.hidden === false, 'search: clear button appears while filtering');
+      clearBtn.dispatchEvent('click');
+      t.assert(tripRow.hidden === false && weatherRow.hidden === false, 'search: clear restores all rows');
+    } catch (e) {
+      t.assert(false, 'search: functional filter runs without throwing (' + (e && e.message ? e.message : 'ok') + ')');
+    }
 
     // Legacy wiring hooks that the shell mount path depends on. The old
     // #notif-cfg-feed-link feed opener is removed — assert it stays gone.
@@ -2908,8 +3045,13 @@ async function runTests() {
       const pill = { hidden: false, setAttribute: (a) => { pill.hidden = true; }, removeAttribute: (a) => { pill.hidden = false; } };
       const form = { hidden: true, setAttribute: (a) => { form.hidden = true; }, removeAttribute: (a) => { form.hidden = false; } };
       const edit = { addEventListener: (ev, fn) => { edit.onClick = fn; } };
+      const del = { addEventListener: (ev, fn) => { del.onClick = fn; } };
+      const pillName = { textContent: '🛶 Kayaking' };
       const nameInput = { value: '🛶 Kayaking', focus: () => {}, addEventListener: () => {} };
-      const intensityGroup = { querySelectorAll: () => [], querySelector: () => null };
+      const intensityGroup = {
+        querySelectorAll: () => [],
+        querySelector: () => null,
+      };
       const saveBtn = { textContent: '💾 Save custom activity', classList: { add: () => {}, remove: () => {} }, addEventListener: () => {} };
       const el = {
         innerHTML: html,
@@ -2917,6 +3059,8 @@ async function runTests() {
           if (sel === '#actcfg-custom-pill') return pill;
           if (sel === '#actcfg-custom-form') return form;
           if (sel === '#actcfg-custom-edit') return edit;
+          if (sel === '#actcfg-custom-del') return del;
+          if (sel === '#actcfg-custom-pill-name') return pillName;
           if (sel === '#actcfg-custom-name') return nameInput;
           if (sel === '#actcfg-custom-intensity') return intensityGroup;
           if (sel === '#actcfg-custom-save') return saveBtn;
@@ -2925,7 +3069,7 @@ async function runTests() {
         querySelectorAll: () => [],
         addEventListener: () => {},
       };
-      return { el, pill, form, edit };
+      return { el, pill, form, edit, del, pillName, nameInput };
     }
 
     const s1 = stubEl('');
@@ -2936,6 +3080,7 @@ async function runTests() {
     t.assert(html.indexOf('act-cfg-custom-pill-int--high') !== -1 && /HIGH/.test(html),
       'pill carries the intensity badge (high)');
     t.assert(html.indexOf('actcfg-custom-edit') !== -1, 'pill includes the ✏️ edit button');
+    t.assert(html.indexOf('actcfg-custom-del') !== -1, 'pill includes the 🗑️ delete button');
     t.assert(/<div class="act-cfg-custom-form" id="actcfg-custom-form" hidden/.test(html),
       'edit form starts hidden when a pill is shown');
 
@@ -2948,6 +3093,37 @@ async function runTests() {
     s2.edit.onClick();
     t.assert(s2.pill.hidden === true && s2.form.hidden === false,
       'pencil click hides the pill and reveals the edit form');
+
+    // Delete click → routes through globalShowConfirmDialogV2 (danger), and
+    // confirming clears the persisted keys and falls back to the empty form.
+    const s3 = stubEl(html);
+    s3.pill.hidden = false;
+    s3.form.hidden = true;
+    let confirmOpts = null;
+    let removed = [];
+    const winDel = loadPanel('ActivitiesConfigPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k === 'customActivityName' ? '🛶 Kayaking' : null),
+        setItem: () => {},
+        removeItem: (k) => { removed.push(k); },
+      },
+      globalShowConfirmDialogV2: (opts) => { confirmOpts = opts; },
+      globalShowToast: () => {},
+    });
+    const elDel = s3.el;
+    winDel.ActivitiesConfigPanel.mount(elDel);
+    t.assert(typeof s3.del.onClick === 'function', 'delete click handler is wired');
+    s3.del.onClick();
+    t.assert(confirmOpts !== null, 'delete opens the shared confirmation dialog');
+    t.assert(confirmOpts.type === 'danger' && confirmOpts.confirmLabel === 'Delete',
+      'delete dialog uses the danger token + Delete label');
+    t.assert(typeof confirmOpts.onConfirm === 'function', 'delete dialog carries an onConfirm callback');
+    confirmOpts.onConfirm();
+    t.assert(removed.indexOf('customActivityName') !== -1 && removed.indexOf('customIntensity') !== -1,
+      'confirming delete clears customActivityName + customIntensity');
+    t.assert(s3.pill.hidden === true && s3.form.hidden === false,
+      'confirming delete hides the pill and shows the empty create form');
+    t.assert(s3.nameInput ? s3.nameInput.value === '' : true, 'delete resets the name input');
 
     // No saved custom activity → form shows directly, no pill.
     const winEmpty = loadPanel('ActivitiesConfigPanel.mjs', {});
@@ -5499,7 +5675,7 @@ async function runTests() {
     // The whole tint card takes the tint color (user request) so each button
     // previews the ACTUAL tinted surface — the tint is the card's background.
     const tintBtns = slotEl.querySelectorAll('.tint-btn');
-    t.assert(tintBtns.length === 17, 'all 17 tint cards render');
+    t.assert(tintBtns.length === 16, 'all 16 tint cards render');
     const forestBtn = slotEl.querySelector('[data-tint-id="forest"]');
     t.assert(forestBtn !== null && forestBtn.getAttribute('style') && forestBtn.getAttribute('style').indexOf('--ct-forest') !== -1,
       'the tint card background IS the tint color (var reference), not a neutral swatch');

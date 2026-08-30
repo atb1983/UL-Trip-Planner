@@ -188,6 +188,145 @@ async function run() {
     assert.ok(emitted.text && String(emitted.text).trim(), 'emitted choice has real idea text (not "" )');
   }
 
+  {
+    // User report: "Could not load inspiration right now" with ONLY saved
+    // favourites selected as a source. The server's getInspirationData RPC
+    // is a Phase 32 no-op stub returning {} — so on a cold/expired cache the
+    // widget's favourites list stayed empty, handleAllData hit its
+    // empty-state early-return WITHOUT calling onChoice, and the widget's
+    // 15s timeout painted the error state. Regression: with client-side
+    // favourites present (td_favourite_places) and a cold cache, generation
+    // must fall back to the canonical client store and still emit a choice.
+    assert.ok(source.includes('function _inspirationReadClientFavourites'),
+      'client favourites fallback helper defined');
+    assert.ok(source.includes("localStorage.getItem('td_favourite_places')"),
+      'client favourites fallback reads the canonical td_favourite_places key');
+
+    const h = createHarness({ locations: true, celestial: false, discovery: true });
+    // Favourites as the ONLY enabled source (everything else off).
+    h.values.insp_celestial = 'false';
+    h.values.insp_moon = 'false';
+    h.values.insp_activities = 'false';
+    h.values.insp_discovery = 'false';
+    h.values.insp_savedRoutes = 'false';
+    // Cold cache (no insp_cache_favorites) + real client-side favourites.
+    delete h.values.insp_cache_favorites;
+    delete h.values.insp_cache_favorites_timestamp;
+    h.values.td_favourite_places = JSON.stringify([
+      { id: 'f1', name: 'Sierra de Guadarrama, ES', lat: 40.78, lon: -3.9, img: 'x' },
+      { id: 'f2', name: 'Pedriza, ES', lat: 40.75, lon: -3.87, img: 'x' }
+    ]);
+
+    let emitted;
+    let threw = null;
+    try {
+      h.win.globalGenerateInspiration(false, false, null, (c) => { emitted = c; });
+    } catch (e) { threw = e; }
+    await new Promise(r => setTimeout(r, 8)); // flush getInspirationData RPC + render
+    assert.ok(!threw, 'favourites-only cold-cache generation does not throw (' + (threw && threw.message) + ')');
+    assert.ok(emitted, 'favourites-only cold-cache generation emits a choice (RPC stub fallback)');
+    assert.ok(emitted.place && /Sierra de Guadarrama|Pedriza/.test(String(emitted.place.name || '')),
+      'emitted choice draws from the client-side saved favourites');
+    assert.ok(h.values.insp_cache_favorites && h.values.insp_cache_favorites.indexOf('Sierra de Guadarrama') !== -1,
+      'client favourites are seeded into the inspiration cache for the next render');
+  }
+
+  {
+    // Sibling bug (user report): "Could not load inspiration right now" with
+    // ONLY discovery landmark ideas selected. Discovery places also come only
+    // from the stub getInspirationData RPC's discoveryPlaces — which never
+    // arrives — so on a cold cache the discovery list stayed empty and the
+    // widget timed out. Regression: with td_discovery_places populated
+    // client-side, discovery-only generation must fall back and emit a choice.
+    const h = createHarness({ locations: true, celestial: false, discovery: true });
+    h.values.insp_celestial = 'false';
+    h.values.insp_moon = 'false';
+    h.values.insp_activities = 'false';
+    h.values.insp_favorites = 'false';
+    h.values.insp_savedRoutes = 'false';
+    delete h.values.insp_cache_nearby;
+    delete h.values.insp_cache_nearby_lat;
+    delete h.values.insp_cache_nearby_lon;
+    h.values.td_discovery_places = JSON.stringify([
+      { id: 'd1', name: 'La Pedriza, ES', lat: 40.75, lon: -3.87, img: 'x' },
+      { id: 'd2', name: 'Monfragüe, ES', lat: 39.84, lon: -6.0, img: 'x' }
+    ]);
+
+    let emitted;
+    let threw = null;
+    try {
+      h.win.globalGenerateInspiration(false, false, null, (c) => { emitted = c; });
+    } catch (e) { threw = e; }
+    await new Promise(r => setTimeout(r, 8));
+    assert.ok(!threw, 'discovery-only cold-cache generation does not throw (' + (threw && threw.message) + ')');
+    assert.ok(emitted, 'discovery-only cold-cache generation emits a choice (RPC stub fallback)');
+    assert.ok(emitted.place && /La Pedriza|Monfragüe/.test(String(emitted.place.name || '')),
+      'emitted choice draws from the client-side discovery places');
+    assert.ok(h.values.insp_cache_nearby && h.values.insp_cache_nearby.indexOf('La Pedriza') !== -1,
+      'client discovery places are seeded into the nearby cache');
+  }
+
+  {
+    // Sibling bug: ONLY saved-routes selected. Saved routes are purely
+    // client-side (td_saved_routes) and don't depend on the RPC or basecamp,
+    // but the empty-state early-return fired before Strategy G ran — so the
+    // widget timed out. Regression: exempting savedRoutes lets a
+    // saved-routes-only config emit a choice.
+    const h = createHarness({ locations: false, celestial: false, discovery: false });
+    h.values.insp_celestial = 'false';
+    h.values.insp_moon = 'false';
+    h.values.insp_activities = 'false';
+    h.values.insp_favorites = 'false';
+    h.values.insp_discovery = 'false';
+    h.values.td_saved_routes = JSON.stringify([
+      { id: 'r1', name: 'Test Ridge Loop', activity: 'hiking', distance: 12, duration: 3600,
+        waypoints: [{ name: 'Trailhead A', lat: 40.41, lon: -3.71 }] }
+    ]);
+
+    let emitted;
+    let threw = null;
+    try {
+      h.win.globalGenerateInspiration(false, false, null, (c) => { emitted = c; });
+    } catch (e) { threw = e; }
+    await new Promise(r => setTimeout(r, 8));
+    assert.ok(!threw, 'saved-routes-only generation does not throw (' + (threw && threw.message) + ')');
+    assert.ok(emitted, 'saved-routes-only generation emits a choice (guard exempts savedRoutes)');
+    assert.ok(emitted.badge && /SAVED ROUTE/.test(String(emitted.badge)),
+      'saved-routes-only choice is the SAVED ROUTE idea');
+  }
+
+  {
+    // Sibling bug: ONLY celestial selected. Astro data also comes only from
+    // the stub RPC's astroEventsData, so on a cold cache the astro events
+    // list stayed empty. Regression: with td_astro_events_v3 populated
+    // client-side, astro-only generation must fall back and emit a choice
+    // that references the imminent event.
+    const h = createHarness({ locations: false, celestial: true, discovery: false });
+    h.values.insp_favorites = 'false';
+    h.values.insp_moon = 'false';
+    h.values.insp_activities = 'false';
+    h.values.insp_discovery = 'false';
+    h.values.insp_savedRoutes = 'false';
+    delete h.values.insp_cache_astro_v3;
+    delete h.values.insp_cache_astro_v3_timestamp;
+    // CelestialOutlookPanel stores a bare events array in td_astro_events_v3.
+    const future = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+    h.values.td_astro_events_v3 = JSON.stringify([
+      { name: 'Perseids Meteor Shower', type: 'meteor', date: future }
+    ]);
+
+    let emitted;
+    let threw = null;
+    try {
+      h.win.globalGenerateInspiration(false, false, null, (c) => { emitted = c; });
+    } catch (e) { threw = e; }
+    await new Promise(r => setTimeout(r, 8));
+    assert.ok(!threw, 'astro-only cold-cache generation does not throw (' + (threw && threw.message) + ')');
+    assert.ok(emitted, 'astro-only cold-cache generation emits a choice (RPC stub fallback)');
+    assert.ok(emitted.badge && /CELESTIAL/.test(String(emitted.badge)),
+      'astro-only choice is a celestial idea');
+  }
+
   console.log('inspirationWidget.tests.js: capability, cache, and favourites-only season assertions passed');
 }
 

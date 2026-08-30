@@ -176,6 +176,18 @@
   }
   .dashboard-trip-chips[hidden] { display: none; }
 
+  /* Merged hero pills (user request): date + duration and activity +
+     distance render as ONE pill each (same .trip-chip-pair contract as
+     the Active Trip hero). Compact chrome to match the dashboard pills. */
+  .dashboard-hero-meta .trip-chip-pair > .trip-chip {
+    padding: 2px 7px;
+    font-size: 9.5px;
+    gap: 3px;
+  }
+  .dashboard-hero-meta .trip-chip-pair > .trip-chip .trip-chip-ico {
+    font-size: 10px;
+  }
+
   /* Compact chips in the dashboard hero meta so the second row fits
      more pills without overflowing to a third line. Scoped to
      .dashboard-hero-meta so the canonical .trip-chip chrome elsewhere

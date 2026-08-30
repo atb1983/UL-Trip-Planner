@@ -754,12 +754,26 @@ var AT_HERO_TEMPLATE = `
        keep the ha-stat contract so atHydrateHeroStat / atHydrateHeroBpw
        still drive them. Empty stats are hidden entirely (no "--" badges). -->
   <div class="ha-row2" id="at-hero-chips">
-    ${AT_TRIP_CHIPS_MARKUP}
+    <!-- User request: the hero shows FEWER pills — date + duration merge
+         into one pill (data-chip-pair="when") and activity + distance into
+         another (data-chip-pair="activity-dist"). The child chips keep the
+         canonical data-chip/data-stat hooks so TripSummaryChips.syncChips
+         and atHydrateHeroStat still hydrate them; atSyncChipPairs toggles
+         each pair's visibility + the highlight tint. -->
+    <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
+    <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
+      <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
+      <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
+    </span>
+    <span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
+    <span class="trip-chip-pair" data-chip-pair="when" hidden>
+      <span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
+      <span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt"></span></span>
+    </span>
     <!-- Day chip: 🗓️ (NOT ⏱ — the duration chip owns the stopwatch glyph,
          user request: two badges must not share the same icon). -->
     <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
     <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
-    <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
     <!-- Gear packed chip: packed/total from the live checklist — the SAME
@@ -7377,6 +7391,52 @@ function atHydrateHeaderFromDraft(canvas) {
     }
   }
   atHydrateOutboxPill(canvas);
+  // Merged hero pills must run LAST — after the canonical chip hydration
+  // (syncChips) AND the stat hydration (distance) so each pair's
+  // visibility reflects the final hidden state of its children.
+  atSyncChipPairs(canvas);
+}
+
+// ── Merged hero pills (user request) ──────────────────────────────────
+// The hero chip row renders date+duration and activity+distance as ONE
+// pill each (.trip-chip-pair). Each pair's visibility follows its children
+// (a pair with only one populated chip still shows as a single pill); the
+// highlighted activity chip tints the whole activity-dist pair green.
+function atSyncChipPairs(canvas) {
+  // Shared by the Active Trip hero (#at-hero-chips) and the Dashboard hero
+  // (#dashboard-trip-chips) — the dashboard passes its heroRoot, which
+  // contains the trip-chip row.
+  var row = (canvas && typeof canvas.querySelector === 'function')
+    ? (canvas.querySelector('#at-hero-chips') || canvas.querySelector('#dashboard-trip-chips')) : null;
+  if (!row || typeof row.querySelectorAll !== 'function') return;
+  var pairs = row.querySelectorAll('[data-chip-pair]');
+  for (var i = 0; i < pairs.length; i++) {
+    var pair = pairs[i];
+    var kids = (typeof pair.querySelectorAll === 'function')
+      ? pair.querySelectorAll('.trip-chip') : [];
+    var anyVisible = false;
+    var hasHighlight = false;
+    for (var j = 0; j < kids.length; j++) {
+      if (!kids[j].hidden) anyVisible = true;
+      if (kids[j].classList && typeof kids[j].classList.contains === 'function'
+          && kids[j].classList.contains('highlight')) hasHighlight = true;
+    }
+    pair.hidden = !anyVisible;
+    var tinted = hasHighlight && anyVisible;
+    if (pair.classList && typeof pair.classList.toggle === 'function') {
+      pair.classList.toggle('is-highlight', tinted);
+    }
+    if (tinted) {
+      // The pair carries the green tint — drop the child's .highlight so
+      // the merged pill renders as ONE tone (the child class would
+      // otherwise paint a separate green segment inside the pill).
+      for (var k = 0; k < kids.length; k++) {
+        if (kids[k].classList && typeof kids[k].classList.remove === 'function') {
+          kids[k].classList.remove('highlight');
+        }
+      }
+    }
+  }
 }
 
 // ── Outbox pending-upload pill (offline-app proposal §3.2) ─────────────
@@ -10414,6 +10474,7 @@ if (typeof window !== 'undefined') {
   window.atHydrateBriefingCards = atHydrateBriefingCards;
   window.atHydrateBriefingNotes = atHydrateBriefingNotes;
   window.atHydrateHeroStat = atHydrateHeroStat;
+  window.atSyncChipPairs = atSyncChipPairs;
   window.atHydrateHeroGearPacked = atHydrateHeroGearPacked;
   window.atHydrateHeroJournaled = atHydrateHeroJournaled;
   window.atHydrateHeroSos = atHydrateHeroSos;

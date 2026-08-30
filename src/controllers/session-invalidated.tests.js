@@ -68,6 +68,7 @@ function makeHarness(opts) {
     appCacheClear: 0,
     idbDelete: 0,
     logoutFetches: [],
+    apiKeyStatusRefills: 0,
   };
   const fetchImpl = o.fetch || function () { return Promise.resolve({ ok: true, json: function () { return Promise.resolve({}); } }); };
   const win = {
@@ -79,6 +80,12 @@ function makeHarness(opts) {
   win.top = win; // top-most navigation target (no iframe in tests)
   const sandbox = {
     window: win,
+    // DOM stub — globalUpdateUserInfo's authenticated branch touches the
+    // user-info elements; returning null / [] keeps it a harmless no-op.
+    document: {
+      getElementById: function () { return null; },
+      querySelectorAll: function () { return []; },
+    },
     localStorage: {
       _store: {},
       getItem(k) { return Object.prototype.hasOwnProperty.call(this._store, k) ? this._store[k] : null; },
@@ -99,6 +106,19 @@ function makeHarness(opts) {
   };
   win.__userIdentity = o.initialIdentity !== undefined ? o.initialIdentity : undefined;
   if (o.initialCurrentUser !== undefined) win.currentUser = o.initialCurrentUser;
+  // API-key status cache seeds (persistence-fix regression tests). The real
+  // region only consults window.*, so seeding on win is what matters.
+  if (o.apiKeyStatus !== undefined) win.__apiKeyStatus = o.apiKeyStatus;
+  if (o.apiKeysIsDev !== undefined) win.__developerEnvApiKeysIsDev = o.apiKeysIsDev;
+  // Stub the avatar updater (called unguarded in the authenticated branch).
+  win.globalUpdateUserAvatar = function () {};
+  // Count refills of the status cache — the persistence fix makes
+  // globalUpdateUserInfo re-fire the status fetch when the cache is empty
+  // (boot-time 302 before auth resolved) even when the dev flag is unchanged.
+  win.globalFetchDeveloperEnvApiKeys = function () {
+    calls.apiKeyStatusRefills++;
+    return Promise.resolve({});
+  };
   sandbox.globalThis = sandbox;
   sandbox.__calls = calls;
   vm.createContext(sandbox);
@@ -183,6 +203,60 @@ function makeHarness(opts) {
     const sb = makeHarness({ initialIdentity: { email: 'x@example.com' } });
     assert(typeof sb.window.globalHandleSessionInvalidated === 'function',
       'handler exposed on window.globalHandleSessionInvalidated');
+  });
+
+  // 7. API-key persistence fix: a cold boot where the boot-time status fetch
+  //    302'd before auth resolved leaves __apiKeyStatus = {} for the whole
+  //    session. The authenticated check must REFILL the status cache even
+  //    when the dev flag is unchanged, so saved keys read as "Configured"
+  //    after a reload instead of "Missing".
+  await it('authenticated check refills the EMPTY api-key status cache (persistence fix)', async () => {
+    const sb = makeHarness({
+      apiKeyStatus: {},
+      apiKeysIsDev: false,
+      fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({
+        authenticated: true,
+        user: { displayName: 'Ada', username: 'ada', email: 'ada@example.com', isDeveloper: false },
+      }) }),
+    });
+    await sb.window.globalUpdateUserInfo();
+    assert(sb.__calls.apiKeyStatusRefills === 1,
+      'empty __apiKeyStatus triggers exactly one status refill (got ' + sb.__calls.apiKeyStatusRefills + ')');
+    assert(sb.window.__userIdentity && sb.window.__userIdentity.email === 'ada@example.com',
+      'identity hydrated from the authenticated check');
+  });
+
+  // 8. The refill must NOT fire when the status cache is already populated
+  //    and the dev flag is unchanged (preserves the dev→non-dev boundary
+  //    behaviour — no redundant round-trips on every /api/auth/check).
+  await it('populated status cache with unchanged dev flag does NOT refill', async () => {
+    const sb = makeHarness({
+      apiKeyStatus: { nasa: { configured: true } },
+      apiKeysIsDev: false,
+      fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({
+        authenticated: true,
+        user: { displayName: 'Ada', username: 'ada', email: 'ada@example.com', isDeveloper: false },
+      }) }),
+    });
+    await sb.window.globalUpdateUserInfo();
+    assert(sb.__calls.apiKeyStatusRefills === 0,
+      'no refill when the status cache is already populated (got ' + sb.__calls.apiKeyStatusRefills + ')');
+  });
+
+  // 9. Dev-flag boundary is preserved: non-dev → dev flips still refill even
+  //    with a populated cache (existing dev-cache freshness contract).
+  await it('dev-flag boundary still triggers a refill with a populated cache', async () => {
+    const sb = makeHarness({
+      apiKeyStatus: { nasa: { configured: true } },
+      apiKeysIsDev: false,
+      fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({
+        authenticated: true,
+        user: { displayName: 'Ada', username: 'ada', email: 'ada@example.com', isDeveloper: true },
+      }) }),
+    });
+    await sb.window.globalUpdateUserInfo();
+    assert(sb.__calls.apiKeyStatusRefills === 1,
+      'dev-flag flip refills despite a populated cache (got ' + sb.__calls.apiKeyStatusRefills + ')');
   });
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');

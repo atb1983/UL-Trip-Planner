@@ -29,6 +29,20 @@ export function createTtlCache() {
   };
 }
 
+// Weather data refresh interval (seconds) — user-configurable in the Weather
+// settings config panel (WeatherConfigPanel). The panel publishes
+// window.getWeatherCacheTtl() from `td_weather_cache_ttl`; fall back to the
+// APP_CONSTANTS default (6 hours).
+function _weatherCacheTtl() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.getWeatherCacheTtl === 'function') {
+      const ttl = window.getWeatherCacheTtl();
+      if (typeof ttl === 'number' && ttl > 0) return ttl;
+    }
+  } catch (_) {}
+  return (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.WEATHER && APP_CONSTANTS.WEATHER.CACHE_TTL) || 900;
+}
+
 // P6.0: providers now live in standalone files. Import locally so
 // WeatherInteractor can reference them in scope, AND re-export so
 // existing consumers keep working (no import-site migration yet).
@@ -228,7 +242,7 @@ export const WeatherInteractor = {
         }
         // Cache ALL results (live, demo, and mock) so identical requests
         // during a render storm collapse into a single provider fetch.
-        _weatherDataCache.put(cacheKey, JSON.stringify(data), APP_CONSTANTS.WEATHER.CACHE_TTL);
+        _weatherDataCache.put(cacheKey, JSON.stringify(data), _weatherCacheTtl());
       }
     }
 
@@ -525,7 +539,7 @@ export class WeatherService {
       data.isDemo = !!(this._provider.disabled || weatherMode === 'mock');
       data.demoScenario = mockScenario;
       if (weatherMode !== 'mock') {
-        this._cache.put(cacheKey, JSON.stringify(data), (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.WEATHER && APP_CONSTANTS.WEATHER.CACHE_TTL) || 900);
+        this._cache.put(cacheKey, JSON.stringify(data), _weatherCacheTtl());
       }
     }
 

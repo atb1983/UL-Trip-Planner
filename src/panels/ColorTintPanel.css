@@ -633,6 +633,91 @@ html[data-backdrop="cyber"] #shell-canvas {
   opacity: 0.85;
 }
 
+/* Easter egg launch hit-target (Space Invaders easter egg): the backdrop
+   layer is pointer-events:none + z-index:0 behind the shell, so the cannon
+   itself can't receive taps. A small fixed hit-target sits over the cannon's
+   patrol lane (bottom-center) at z-index 2 in the ROOT stacking context and
+   opens the playable Trail Invaders game on tap (user request). Visible
+   glow + PLAY hint on hover/focus only, so it stays an unobtrusive easter
+   egg.
+
+   STACKING-CONTEXT TRAP (why the :has() rule below exists): #shell is
+   position:fixed + z-index:1 — ONE atomic stacking context — so the
+   inspector sheet's z-index:9000 lives INSIDE the shell's z-index:1. This
+   hit-target is a document.body child in the ROOT context at z-index:2, so
+   it paints ABOVE the entire shell — including any open panel — no matter
+   how high the sheet's z-index is. The :has() rule at the bottom of this
+   block hides it while the inspector sheet is open; it reappears when the
+   sheet closes. */
+#si-cannon-hit {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 240px;
+  height: 64px;
+  z-index: 2;
+  cursor: pointer;
+  border-radius: 12px;
+  pointer-events: auto;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#si-cannon-hit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  border: 2px solid rgba(34, 197, 94, 0);
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  pointer-events: none;
+}
+
+#si-cannon-hit:hover::after,
+#si-cannon-hit:focus-visible::after {
+  border-color: rgba(34, 197, 94, 0.55);
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.35);
+}
+
+#si-cannon-hit .si-hit-play-hint {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(5, 7, 17, 0.92);
+  border: 1px solid rgba(34, 197, 94, 0.5);
+  color: #22c55e;
+  font-family: 'Pixelify Sans', 'Press Start 2P', monospace, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#si-cannon-hit:hover .si-hit-play-hint,
+#si-cannon-hit:focus-visible .si-hit-play-hint {
+  display: block;
+}
+
+/* The hit-target is a body-level fixed element in the ROOT stacking
+   context (z-index 2); #shell is position:fixed + z-index:1 (one atomic
+   stacking context), so an open inspector sheet (z-index 9000 inside the
+   shell) still paints BELOW the hit-target. Hide the hit-target whenever
+   the inspector sheet is open so it never floats over a panel (reported:
+   it showed over the Trail Invaders full panel). It reappears when the
+   sheet closes. :has() is already used elsewhere in the repo (Shell.html
+   sidebar auto-hide). */
+#shell:has(#shell-inspector.inspector-open) ~ #si-cannon-hit {
+  display: none;
+}
+
 /* Player Cannon & Ground Floor */
 .si-ground {
   position: relative;
@@ -753,7 +838,6 @@ html[data-backdrop="cyber"] #shell-canvas {
   --ct-coral: #1a0c0e;
   --ct-golden: #1a1408;
   --ct-ember: #1a0e08;
-  --ct-sunset: #1a0e0a;
   --ct-terra: #14100c;
   --ct-fog: #141418;
 }
