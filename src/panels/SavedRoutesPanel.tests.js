@@ -221,6 +221,25 @@ async function runTests() {
       'collapsed hover keeps the grip full-width');
   });
 
+  await tester.group('SavedRoutesPanel.css: sidebar + detail toggles share ONE style', (t) => {
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const mjs = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
+    // Both toggles appear in the same grouped base rule (one surface family)
+    t.assert(/\.sr-sidebar-toggle, \.sr-detail-toggle \{/.test(cssSrc),
+      'both toggles share a single grouped base rule');
+    t.assert(/border: 1px solid rgba\(255,255,255,0\.10\)/.test(cssSrc)
+      && /background: rgba\(0,0,0,0\.35\)/.test(cssSrc)
+      && /border-radius: 6px/.test(cssSrc),
+      'shared base gives both a raised bordered surface');
+    t.assert(/\.sr-sidebar-toggle:hover, \.sr-detail-toggle:hover \{/.test(cssSrc)
+      && /rgba\(6,182,212,0\.10\)/.test(cssSrc),
+      'both toggles share the same accent hover surface');
+    t.assert(/\.sr-sidebar-toggle:active, \.sr-detail-toggle:active \{/.test(cssSrc),
+      'both toggles share the same active press state');
+    t.assert(/id="sr-sidebar-toggle"/.test(mjs) && /class="sr-detail-toggle"/.test(mjs),
+      'both toggles still render (sidebar edge grip + detail bar)');
+  });
+
   await tester.group('SavedRoutesPanel.css: full-panel reskin contract', (t) => {
     const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     const reskinIdx = cssSrc.indexOf('DEEPER RESKIN');
@@ -284,8 +303,9 @@ async function runTests() {
       'reusable floating ⋯ actions menu present');
     t.assert(/_openRouteActionsMenu/.test(mjsSrc) && /sr-overflow-trigger/.test(mjsSrc),
       '⋯ triggers (course rows + detail) open the floating menu');
-    t.assert(/data-action="export-pdf"/.test(routeActionsSrc) && /data-action="use-trip"/.test(routeActionsSrc),
-      'menu exposes Export PDF + Use in a Trip actions');
+    t.assert(/data-action="export"/.test(routeActionsSrc) && /data-action="use-trip"/.test(routeActionsSrc)
+      && !/data-action="export-pdf"/.test(routeActionsSrc),
+      'menu exposes ONE unified Export action (opens the shared exporter) + Use in a Trip');
     t.assert(/sr-overflow-danger/.test(routeActionsSrc),
       'delete action is danger-tinted inside the overflow menu');
     // Detail section collapse/expand — top bar toggles .sr-detail-body, state persisted.
@@ -621,6 +641,42 @@ async function runTests() {
     });
   });
 
+  await tester.group('SavedRoutesPanel: editable activity badge opens a picker that persists the change', (t) => {
+    // The route card badge becomes an editable control: clicking opens a
+    // floating picker listing the built-in activities + the saved custom one.
+    t.assert(/sr-badge--editable/.test(mjsSrc) && /data-route-activity=\".*route\.id/.test(mjsSrc),
+      'route badge is editable and carries the route id');
+    t.assert(/sr-badge-caret/.test(mjsSrc) && /changeActivity/.test(mjsSrc),
+      'editable badge shows a caret + localized title');
+    t.assert(/function _openActivityPicker/.test(mjsSrc) && /data-route-activity-opt/.test(mjsSrc),
+      'badge opens an inline picker with selectable activity options');
+    t.assert(/ACTIVITY_ORDER\[/.test(mjsSrc) && /customActivityName/.test(mjsSrc),
+      'picker lists the canonical activities + the saved custom activity');
+    t.assert(/_changeRouteActivity\(rid,\s*val/.test(mjsSrc),
+      'picking an activity persists through _changeRouteActivity (setActivity)');
+    t.assert(/document\.addEventListener\('click', _closeActivityPickerIfOutside/.test(mjsSrc),
+      'picker closes on outside click');
+    // The shared route-actions factory implements + exposes setActivity and
+    // saves through the canonical store (no ad-hoc localStorage bypass).
+    t.assert(/function _setActivity\(id,\s*value/.test(routeActionsSrc),
+      'route-actions defines _setActivity');
+    t.assert(/setActivity: _setActivity/.test(routeActionsSrc),
+      'route-actions factory exposes setActivity');
+    t.assert(/routes\[i\]\.activity = val/.test(routeActionsSrc) && /_saveRoutes\(routes\)/.test(routeActionsSrc),
+      'setActivity mutates the stored route and saves through the canonical store');
+    t.assert(/host\.rerender/.test(routeActionsSrc) && /activityChanged/.test(routeActionsSrc),
+      'setActivity re-renders host and toasts confirmation');
+    t.assert(/custom === 'custom'/.test(routeActionsSrc) || /val === 'custom'/.test(routeActionsSrc),
+      'custom activity is preserved with its stored name');
+    // i18n parity for the activity strings.
+    const i18nSrcAct = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    ['activityChanged', 'changeActivity'].forEach((k) => {
+      const re = new RegExp("'panel\\.savedRoutes\\." + k + "'");
+      t.assert(re.test(i18nSrcAct) && i18nSrcAct.split(re).length - 1 >= 2,
+        'i18n key panel.savedRoutes.' + k + ' present in EN + ES');
+    });
+  });
+
   await tester.group('SavedRoutesPanel: action menu dispatches the clicked route', (t) => {
     t.assert(/data-action.*data-route-id/.test(routeActionsSrc),
       'action buttons carry their route id');
@@ -712,9 +768,12 @@ async function runTests() {
 
   await tester.group('Map edit preserves the saved route title on save', (t) => {
     const mapSrc = fs.readFileSync(path.join(PANEL_DIR, 'MapPanel.mjs'), 'utf8');
-    t.assert(/name: _editRouteId\s*\n\s*\? \(_editRouteName \|\| _geocodedName/.test(mapSrc),
+    // The editable sidebar title (_routeTitle) wins when set; otherwise the
+    // preserved saved-route name (_editRouteName) is preferred over the
+    // geocoded waypoint-derived title for edit drills.
+    t.assert(/_routeTitle && _routeTitle\.trim\(\)[\s\S]{0,160}?_editRouteName \|\| _geocodedName/.test(mapSrc),
       'edited routes prefer the preserved title over geocoded waypoint names');
-    t.assert(/: \(_geocodedName \|\|/.test(mapSrc),
+    t.assert(/\(_geocodedName \|\|/.test(mapSrc),
       'new routes still use the generated/geocoded title fallback');
   });
 
@@ -817,16 +876,18 @@ async function runTests() {
     // Consolidated (user request): both collapse toggles share ONE base rule
     // for the shared visual language (surface + hover-accent + focus ring),
     // so the sidebar grip and the detail bar can't drift apart again.
-    t.assert(/\.sr-sidebar-toggle, \.sr-detail-toggle \{[\s\S]*?background: transparent[\s\S]*?color: var\(--text-tertiary/.test(cssSrc),
+    t.assert(/\.sr-sidebar-toggle, \.sr-detail-toggle \{/.test(cssSrc),
       'sidebar + detail toggles share a consolidated base rule');
     t.assert(/\.sr-sidebar-toggle:hover, \.sr-detail-toggle:hover \{[\s\S]*?color: var\(--accent/.test(cssSrc),
       'both toggles share the hover-accent rule');
     t.assert(/\.sr-detail\.collapsed \.sr-detail-toggle-chevron \{[\s\S]*?rotate\(-90deg\)/.test(cssSrc),
       'detail chevron rotates on collapse');
-    // The horizontal grip still keeps its label + chevron so it stays clear
-    // what the bar does (a bare icon-only bar would be ambiguous).
-    t.assert(/sr-detail-toggle-label/.test(mjsSrc) && /sr-detail-toggle-chevron/.test(mjsSrc),
-      'horizontal grip retains label + chevron for clarity');
+    // The horizontal grip is a chevron-only bar (label removed per request):
+    // an icon-only arrow, centered, pointing down when expanded and rotating
+    // right when collapsed. The shared base centers the chevron.
+    t.assert(!/sr-detail-toggle-label/.test(mjsSrc) && /sr-detail-toggle-chevron/.test(mjsSrc)
+      && /detail-collapse|justify-content: center/.test(cssSrc),
+      'horizontal grip is chevron-only (no label) with the chevron centered');
     // 3. The detail toggle must ALSO stay CSS-only (mirror of the sidebar):
     //    toggling it must NOT trigger a full panel rerender, because the old
     //    _rerender() wiped #map-inline-container and re-booted the Leaflet
@@ -887,6 +948,18 @@ async function runTests() {
       'picker + drag-drop both share the _startGpxImport entry point');
     t.assert(/data-sr-drop-zone/.test(mjsSrc) && /\_startGpxImport\(file\)/.test(mjsSrc),
       'empty state is a GPX drop target wired to the import flow');
+    // User request: the empty state must also expose a visible "Import from
+    // file" button (not only the drop hint), wired to the guided importer so
+    // someone with no saved routes can still load a .gpx/.kml/.kmz.
+    t.assert(/id="sr-empty-import"/.test(mjsSrc) && /importFile/.test(mjsSrc),
+      'empty state has an Import from file button with a localized label');
+    t.assert(/sr-empty-import[\s\S]{0,200}?_importGpxRoute\(\)/.test(mjsSrc),
+      'empty-state Import button opens the guided file importer');
+    // i18n parity for the import-file string (EN + ES).
+    const i18nSrcIF = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const reIF = /'panel\.savedRoutes\.importFile'/;
+    t.assert(reIF.test(i18nSrcIF) && i18nSrcIF.split(reIF).length - 1 >= 2,
+      'i18n key panel.savedRoutes.importFile present in EN + ES');
     t.assert(/stage === 'preview'/.test(importerSrc) && /stage === 'progress'/.test(importerSrc)
       && /stage === 'done'/.test(importerSrc),
       'shared importer overlay has preview (review), progress bar, and done summary stages');

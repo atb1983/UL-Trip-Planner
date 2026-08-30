@@ -173,5 +173,16 @@ t('exposure: window.RidgeShadow bridge, GAS-include safe', () => {
   assert.strictEqual(typeof RS.ridgeShadow, 'function');
 });
 
+t('regression: overlay CSS is injected (dialog must not render unstyled)', () => {
+  // Without this the dialog opens with no fixed positioning and appears to
+  // "do nothing" from the waypoint menu (user report).
+  assert.ok(/function _ensureCss/.test(SRC) && /rs-css/.test(SRC),
+    'a one-time _ensureCss injects the rs overlay stylesheet');
+  assert.ok(/openShadowDialog[\s\S]{0,120}?_ensureCss\(\)/.test(SRC),
+    'openShadowDialog calls _ensureCss before rendering');
+  assert.ok(/style\.textContent = RS_CSS/.test(SRC),
+    'the injected <style> carries RS_CSS');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

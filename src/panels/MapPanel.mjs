@@ -117,6 +117,8 @@
      PANEL STATE
      ═══════════════════════════════════════════════════════════════ */
   var _slotEl = null;
+  var _headerHostEl = null; // element now holding the map header (sheet-head when relocated, else _slotEl)
+  var _sheetHeadTitleHidden = false; // true while the map owns the sheet head (title block hidden)
   var _mounted = false;
   var _mapInitialized = false;
   var _initTimer = null;  // track _initInlineMap setTimeout to avoid races
@@ -140,6 +142,8 @@
   var _readOnlyMode = false;       // true for simple viewer mounts (e.g. Favourite locations)
   var _editRouteId = null;         // saved-route id being edited (designer/SavedRoutes drill-in) — save overrides it
   var _editRouteName = '';         // saved route name preserved across an edit save (single source of truth)
+  var _routeTitle = '';            // editable route title (sidebar header) — overrides the derived name on save
+  var _routeActivity = '';         // activity the user picked in the sidebar header ('' = derive from transport)
   var _originalWaypoints = null;   // snapshot of waypoints when entering edit mode (for unsaved-changes guard)
   var _inspGoBack = null;          // original globalRightInspector.goBack (restored on unmount)
   var _inspClose = null;           // original globalRightInspector.close (restored on unmount)
@@ -156,6 +160,18 @@
 
   // PR-TF.2: stop the breadcrumb geolocation watch. IIFE-level so both the
   // bindEvents toggle and unmount() can reach it (no watcher leaks).
+  // ── Header root ───────────────────────────────────────────────
+  // The map's toolbar (tile / overlays / transport / ⋮) lives in the
+  // .mp-header. When the full map renders inside an inspector rail sheet
+  // that has a .rail-sheet-head, the header is RELOCATED into that shared
+  // head chrome (one header row instead of a duplicate in-body one). Every
+  // toolbar binding must therefore resolve its elements against the CURRENT
+  // header host (headerRoot) — never hard-code _slotEl — or a relocated
+  // header's pills/popovers go dark after the move. _headerHostEl is set
+  // when the header is moved and cleared on unmount/render resets.
+  function _headerRoot() {
+    return _headerHostEl || _slotEl;
+  }
   function _stopGpsWatch() {
     if (_gpsWatchId != null && typeof navigator !== 'undefined' && navigator.geolocation) {
       try { navigator.geolocation.clearWatch(_gpsWatchId); } catch (_) { /* noop */ }
@@ -169,6 +185,69 @@
   var TILE_LABELS = { osm: 'Street', topo: 'Topo', satellite: 'Satellite', terrain: 'Terrain' };
   var TRANSPORT_ICONS = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
   var TRANSPORT_LABELS = { walk: 'Walk', cycle: 'Cycle', car: 'Drive', bus: 'Bus' };
+  // Route activity (sidebar header): the editable title's companion picker.
+  // Matches the SavedRoutes/importer vocabulary (hiking/walking/running/
+  // cycling + the saved custom activity) so a saved route reads back correctly.
+  var ROUTE_ACTIVITIES = [
+    { value: 'hiking',  label: 'Hiking',  icon: '⛰️' },
+    { value: 'walking', label: 'Walking', icon: '🚶' },
+    { value: 'running', label: 'Running', icon: '🏃' },
+    { value: 'cycling', label: 'Cycling', icon: '🚴' }
+  ];
+  // Map the transport mode to a sensible default activity (walk→hiking,
+  // cycle→cycling, car/bus→walking) until the user picks one explicitly.
+  function _transportActivity(transport) {
+    return transport === 'cycle' ? 'cycling' : (transport === 'car' || transport === 'bus' ? 'walking' : 'hiking');
+  }
+  function _activityMeta(act) {
+    for (var i = 0; i < ROUTE_ACTIVITIES.length; i++) {
+      if (ROUTE_ACTIVITIES[i].value === act) return ROUTE_ACTIVITIES[i];
+    }
+    return null;
+  }
+
+  // Effective route activity: the user's explicit pick wins, otherwise derive
+  // from the current transport mode (walk→hiking, cycle→cycling, …).
+  function _effectiveActivity() {
+    var act = _routeActivity || _transportActivity(_lastTransportMode || 'walk');
+    return _activityMeta(act) ? act : 'hiking';
+  }
+
+  // Default editable-title value when nothing else names the route yet:
+  // "Origin → Destination" from the first/last waypoints.
+  function _routeDefaultTitle() {
+    var wps = _panelState.waypoints;
+    if (!wps || !wps.length) return '';
+    return (wps[0].name || 'Waypoint 1') + ' → ' + (wps[wps.length - 1].name || 'Destination');
+  }
+
+  // The activity pill shows the current activity (icon + label).
+  function _activityPillLabel() {
+    var meta = _activityMeta(_effectiveActivity()) || ROUTE_ACTIVITIES[0];
+    return (meta.icon || '⛰️') + ' ' + (meta.label || 'Hiking');
+  }
+
+  // Radiogroup items for the activity popover — the four canonical activities
+  // plus the saved custom activity (kept in sync with the importer's list).
+  function _activityOptionsHtml() {
+    var html = '';
+    var current = _effectiveActivity();
+    var i;
+    for (i = 0; i < ROUTE_ACTIVITIES.length; i++) {
+      var a = ROUTE_ACTIVITIES[i];
+      var active = a.value === current;
+      html += '<div class="mp-transport-item' + (active ? ' active' : '') + '" data-map-activity="' + a.value + '" role="menuitemradio" tabindex="0" aria-checked="' + (active ? 'true' : 'false') + '"><span aria-hidden="true">' + a.icon + '</span> ' + _escM(a.label) + '</div>';
+    }
+    var customName = '';
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) customName = String(window.localStorage.getItem('customActivityName') || '').trim();
+    } catch (_) {}
+    if (customName) {
+      var cactive = current === 'custom';
+      html += '<div class="mp-transport-item' + (cactive ? ' active' : '') + '" data-map-activity="custom" role="menuitemradio" tabindex="0" aria-checked="' + (cactive ? 'true' : 'false') + '" data-custom-name="' + _escM(customName) + '"><span aria-hidden="true">✏️</span> ' + _escM(customName) + '</div>';
+    }
+    return html;
+  }
   // Persisted transport-mode selection ('walk' default). Written by the
   // header transport pill and used by the Calculate button + waypoint ETAs.
   var TRANSPORT_STORAGE_KEY = 'mp_transport_mode';
@@ -279,12 +358,11 @@
     var ownerBtn = popover._mpOwnerBtn;
     if (ownerBtn) ownerBtn.setAttribute('aria-expanded', 'false');
   }
-  // If a popover was hidden while showing a sublevel (type picker / note
-  // editor), restore the main menu before the next open so stale picker
-  // state never lingers.
+  // If a popover was hidden while showing a sublevel (type picker), restore
+  // the main menu before the next open so stale picker state never lingers.
   function _wpRestoreMenuIfNeeded(popover) {
     if (!popover._mpMenuKids) return;
-    var sub = popover.querySelector('.mp-wp-type-submenu') || popover.querySelector('.mp-wp-note-submenu');
+    var sub = popover.querySelector('.mp-wp-type-submenu');
     if (sub) sub.remove();
     var saved = popover._mpMenuKids;
     for (var k = 0; k < saved.length; k++) popover.appendChild(saved[k]);
@@ -384,95 +462,6 @@
     });
     // Typing in the custom input must not bubble to row/menu handlers.
     if (customInput) customInput.addEventListener('click', function (ev) { if (ev) ev.stopPropagation(); });
-  }
-  // "Quick note" sublevel (user request): the waypoint context popover swaps
-  // its content to the note editor (back button + textarea + save/cancel/
-  // delete) instead of collapsing into an inline row under the waypoint.
-  // Same pattern as the type picker: the menu's DOM nodes are detached —
-  // their listeners survive — so "back" re-appends them without re-wiring.
-  function _wpShowNoteSubmenu(popover, wp, idx) {
-    var menuKids = [];
-    while (popover.firstChild) menuKids.push(popover.removeChild(popover.firstChild));
-    var sub = document.createElement('div');
-    sub.className = 'mp-wp-note-submenu';
-    var editorHtml = (typeof window !== 'undefined' && window.WaypointNote)
-      ? window.WaypointNote.editorHtml(wp.notes, {
-          placeholder: _t('panel.map.notePlaceholder', 'Water flow, campsite quality, trail hazards…'),
-          save: _t('panel.map.saveNote', 'Save note'),
-          cancel: _t('panel.map.cancelNote', 'Cancel'),
-          deleteNote: _t('panel.map.deleteNote', 'Delete note')
-        })
-      : '';
-    sub.innerHTML = '<button type="button" class="mp-wp-ctx-item mp-wp-type-back" data-action="note-back" role="menuitem">'
-      + '<span aria-hidden="true">←</span> ' + _escM(_t('panel.map.backToMenu', 'Back to menu')) + '</button>'
-      + '<div class="mp-popover-separator" role="separator"></div>'
-      + editorHtml;
-    popover.appendChild(sub);
-    popover._mpMenuKids = menuKids;
-    _wpRepositionPopover(popover);
-    var backBtn = sub.querySelector('[data-action="note-back"]');
-    if (backBtn) backBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      sub.remove();
-      var saved = popover._mpMenuKids || [];
-      for (var k = 0; k < saved.length; k++) popover.appendChild(saved[k]);
-      popover._mpMenuKids = null;
-      _wpRepositionPopover(popover);
-    });
-    _wireNoteSubmenuControls(sub, idx, function () {
-      _wpHidePopover(popover);
-    });
-  }
-  // Wire the note editor submenu's textarea + save/cancel/delete.
-  // onDone hides the popover after the edit is committed or dismissed.
-  function _wireNoteSubmenuControls(rootEl, wpIdx, onDone) {
-    var inputEl = rootEl.querySelector('.mp-wp-note-input');
-    var saveBtn = rootEl.querySelector('[data-note-action="save"]');
-    var cancelBtn = rootEl.querySelector('[data-note-action="cancel"]');
-    var delBtn = rootEl.querySelector('[data-note-action="delete"]');
-    function _commitNote() {
-      var raw = inputEl ? inputEl.value : '';
-      var val = (typeof window !== 'undefined' && window.WaypointNote)
-        ? window.WaypointNote.normalizeNote(raw)
-        : String(raw == null ? '' : raw).trim();
-      var wp = _panelState.waypoints[wpIdx];
-      if (!wp) return;
-      if (val) wp.notes = val;
-      else delete wp.notes;
-      if (onDone) onDone();
-      _renderWaypointList();
-      _toast(val ? _t('panel.map.noteSaved', 'Note saved') : _t('panel.map.noteRemoved', 'Note removed'), 'success');
-    }
-    function _dismiss() {
-      if (onDone) onDone();
-    }
-    if (saveBtn) saveBtn.addEventListener('click', function (e) {
-      if (e && e.stopPropagation) e.stopPropagation();
-      _commitNote();
-    });
-    if (cancelBtn) cancelBtn.addEventListener('click', function (e) {
-      if (e && e.stopPropagation) e.stopPropagation();
-      _dismiss();
-    });
-    if (delBtn) delBtn.addEventListener('click', function (e) {
-      if (e && e.stopPropagation) e.stopPropagation();
-      if (_panelState.waypoints[wpIdx]) delete _panelState.waypoints[wpIdx].notes;
-      _dismiss();
-      _renderWaypointList();
-      _toast(_t('panel.map.noteRemoved', 'Note removed'), 'info');
-    });
-    if (inputEl) {
-      inputEl.addEventListener('keydown', function (ev) {
-        if (ev && ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); _commitNote(); }
-        if (ev && ev.key === 'Escape') { ev.preventDefault(); _dismiss(); }
-      });
-      inputEl.addEventListener('click', function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-      });
-      // Focus the textarea so the picker is ready to type (the popover was
-      // just opened for editing).
-      try { inputEl.focus(); } catch (_) {}
-    }
   }
   // DEV-user gate for the GPS trail (PR-TF.2): the breadcrumb recorder is a
   // developer/testing feature, not end-user UI (user request). Same seam as
@@ -657,6 +646,20 @@
       + '<div class="mp-sidebar" id="mp-sidebar">'
       + '<div class="mp-sidebar-content" id="mp-sidebar-content">'
 
+      // Route head: editable title + activity picker (user request)
+      + '<div class="mp-route-head" id="mp-route-head">'
+      + '<input type="text" class="mp-route-title-input" id="mp-route-title-input" maxlength="80" placeholder="' + _escM(_t('panel.map.routeTitlePlaceholder', 'Route title…')) + '" aria-label="' + _escM(_t('panel.map.routeTitlePlaceholder', 'Route title…')) + '" value="' + _escM(_routeTitle || _editRouteName || _geocodedName || _routeDefaultTitle()) + '">'
+      + '<div class="pp-relative" id="mp-activity-wrap">'
+      + '<button type="button" class="mp-activity-pill" id="mp-activity-pill" aria-haspopup="true" aria-expanded="false" title="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '" aria-label="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '">'
+      + '<span id="mp-activity-pill-label">' + _activityPillLabel() + '</span> ▾'
+      + '</button>'
+      + '<div class="mp-transport-popover" id="mp-activity-popover" role="menu" hidden>'
+      + '<div class="mp-transport-popover-label" data-i18n="panel.map.activityLabel">Activity</div>'
+      + _activityOptionsHtml()
+      + '</div>'
+      + '</div>'
+      + '</div>'
+
       // Search
       + '<div class="mp-search-wrap">'
       + '<span class="search-ico" aria-hidden="true">🔍</span>'
@@ -727,9 +730,12 @@
 
       + '</div>'; // .mp-body
 
-    // Elevation profile — always rendered in DOM, hidden until real elevation data arrives.
-    // _evaluateElevationVisibility() (called from _updateStats) toggles display at runtime.
-    h += '<div class="mp-elevation collapsed" id="mp-elevation" style="display:none;">'
+    // Elevation profile — ALWAYS visible in full view (user request): a
+    // collapsed header bar hugs the bottom of the map, and expands to the
+    // real elevation plot when waypoints/geometry carry per-point elevation.
+    // While no real elevation is available the expanded chart shows an honest
+    // empty-state (never a fabricated placeholder line).
+    h += '<div class="mp-elevation collapsed" id="mp-elevation">'
       + '<div class="mp-elevation-header" id="mp-elevation-header">'
       + '<div class="mp-elevation-header-label">'
       + '<button type="button" class="mp-elevation-collapse-btn" id="mp-elevation-collapse-btn" aria-label="Toggle elevation profile" aria-expanded="false" aria-controls="mp-elevation-chart">▼</button>'
@@ -737,13 +743,9 @@
       + '</div>'
       + '</div>'
       + '<div class="mp-elevation-chart" id="mp-elevation-chart">'
-      + '<svg viewBox="0 0 400 60" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart">'
-      + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>'
-      + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.3"/><stop offset="100%" stop-color="var(--accent, #06b6d4)" stop-opacity="0"/></linearGradient></defs>'
-      + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12 L 400 60 L 0 60 Z" fill="url(#mpElevArea)"/>'
-      + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12" fill="none" stroke="url(#mpElevLine)" stroke-width="2" stroke-linecap="round"/>'
-      + '<text x="4" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">0km</text><text x="95" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">10km</text><text x="190" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">20km</text><text x="285" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">30km</text><text x="380" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">40km</text>'
-      + '</svg></div></div>';
+      + '<div class="mp-elevation-empty" id="mp-elevation-empty"><span class="mp-elevation-empty-ico" aria-hidden="true">⛰️</span><span data-i18n="panel.map.elevationEmpty">Add waypoints with elevation to see the profile</span></div>'
+      + '</div>'
+      + '</div>';
 
     h += '</div>'; // .mp-body-root flex wrapper
     return h;
@@ -802,23 +804,12 @@
       }
       var etaStr = etaMin < 60 ? '~' + Math.max(1, etaMin) + 'm' : '~' + Math.floor(etaMin / 60) + 'h ' + (etaMin % 60) + 'm';
       var coordTip = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
-      // PR-TF.5: quick notes — display line when the waypoint carries one
-      // (text only, no photos/share). The note EDITOR lives in the waypoint
-      // context popover as a picker submenu (_wpShowNoteSubmenu), never as
-      // an inline row here.
-      var noteRow = (typeof window !== 'undefined' && window.WaypointNote)
-        ? window.WaypointNote.noteRowHtml(wp.notes)
-        : '';
-      var noteBtnLabel = (wp.notes && String(wp.notes).trim())
-        ? _t('panel.map.editNote', 'Edit note')
-        : _t('panel.map.addNote', 'Add note');
       var ptInfo = _pointTypeInfo(wp);
-      h += '<div class="mp-wp-item' + (noteRow ? ' has-note' : '') + '" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
+      h += '<div class="mp-wp-item" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
         + '<div class="mp-wp-drag" aria-label="Drag to reorder" data-i18n-aria-label="panel.map.dragToReorder" title="Drag to reorder">⋮⋮</div>'
         + '<div class="mp-wp-num ' + numCls + '">' + (i + 1) + '</div>'
         + '<div class="mp-wp-name" data-wp-idx="' + i + '" title="Double-click to rename">' + _escM(wp.name || 'Waypoint') + '</div>'
         + (ptInfo ? '<span class="mp-wp-type-badge" title="' + _escM(ptInfo.label) + '">' + ptInfo.icon + '</span>' : '')
-        + noteRow
         + segmentDist
         + '<div class="mp-wp-eta" title="' + coordTip + '">' + etaStr + '</div>'
         + '<div class="mp-wp-ctx-wrap" data-wp-idx="' + i + '">'
@@ -826,7 +817,6 @@
         + '<div class="mp-wp-ctx-popover hidden" role="menu">'
         + '<button type="button" class="mp-wp-ctx-item" data-action="copy-coords" role="menuitem"><span aria-hidden="true">📋</span> Copy Coordinates</button>'
         + '<div class="mp-popover-separator" role="separator"></div>'
-        + '<button type="button" class="mp-wp-ctx-item" data-action="wikipedia" role="menuitem"><span aria-hidden="true">📖</span> Wikipedia</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="google-maps" role="menuitem"><span aria-hidden="true">🌍</span> Google Maps</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="openstreetmap" role="menuitem"><span aria-hidden="true">🌍</span> OpenStreetMap</button>'
         + '<div class="mp-popover-separator" role="separator"></div>'
@@ -834,7 +824,6 @@
         + '<button type="button" class="mp-wp-ctx-item" data-action="shadow-check" role="menuitem"><span aria-hidden="true">🌗</span> ' + _escM(_t('panel.map.shadowCheck', 'Shadow check')) + '</button>'
         + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="set-type" role="menuitem"><span aria-hidden="true">🏷️</span> ' + _escM(_t('panel.map.setType', 'Set type')) + '</button>'
-        + '<button type="button" class="mp-wp-ctx-item" data-action="note" role="menuitem"><span aria-hidden="true">📝</span> ' + _escM(noteBtnLabel) + '</button>'
         + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="remove" role="menuitem" style="color:var(--critical,#ef4444);"><span aria-hidden="true">🗑️</span> Delete</button>'
         + '</div></div>'
@@ -848,8 +837,6 @@
       wpItems[wi].addEventListener('click', function (e) {
         // Ignore clicks on the name span (handled by dblclick for rename)
         if (e.target && e.target.closest && e.target.closest('.mp-wp-name')) return;
-        // PR-TF.5: clicks inside the note display don't center
-        if (e.target && e.target.closest && e.target.closest('.mp-wp-note')) return;
         var lat = parseFloat(this.getAttribute('data-wp-lat'));
         var lon = parseFloat(this.getAttribute('data-wp-lon'));
         if (isNaN(lat) || isNaN(lon)) return;
@@ -966,14 +953,6 @@
               if (wpT) _wpShowTypeSubmenu(popover, wpT, idx);
               return;
             }
-            if (action === 'note') {
-              // Quick-note editor opens as a sublevel of this popover
-              // (user request: the editor lives in a picker, not an inline
-              // row under the waypoint).
-              var wpN = _panelState.waypoints[idx];
-              if (wpN) _wpShowNoteSubmenu(popover, wpN, idx);
-              return;
-            }
             _wpHidePopover(popover);
             var wp = _panelState.waypoints[idx];
             if (!wp) return;
@@ -992,9 +971,6 @@
                   document.execCommand('copy'); document.body.removeChild(ta);
                   _toast('📋 ' + text, 'success');
                 }
-                break;
-              case 'wikipedia':
-                window.open('https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(wp.name || ''), '_blank');
                 break;
               case 'google-maps':
                 window.open('https://www.google.com/maps?q=' + lat + ',' + lon, '_blank');
@@ -1382,6 +1358,8 @@
       // Not an edit drill-in — a later "draw + save" must create a NEW route.
       _editRouteId = null;
       _editRouteName = '';
+      _routeTitle = '';
+      _routeActivity = '';
     }
     if (_readOnlyMode) {
       // A viewer mount must never inherit a previous editable route from the
@@ -1396,6 +1374,8 @@
       _clearPendingMarker();
       _editRouteId = null;
       _editRouteName = '';
+      _routeTitle = '';
+      _routeActivity = '';
       if (props && Array.isArray(props.waypoints)) {
         for (var ri = 0; ri < props.waypoints.length; ri++) {
           var readOnlyWp = props.waypoints[ri];
@@ -1423,6 +1403,8 @@
       _clearPendingMarker();
       _editRouteId = null;
       _editRouteName = '';
+      _routeTitle = props.routeName != null ? String(props.routeName) : '';
+      _routeActivity = props.activity || '';
       // Favourites/Discovery "Create route" seed the map with the selected
       // location as the first waypoint ({lat, lon, name, type:'origin'}).
       // The blank-start case (SavedRoutes "New Route") passes an EMPTY
@@ -1445,6 +1427,8 @@
       // instead of creating a duplicate (single source of truth).
       _editRouteId = props.routeId ? String(props.routeId) : null;
       _editRouteName = props.routeName != null ? String(props.routeName) : (_editRouteName || '');
+      _routeTitle = _editRouteName || _routeTitle || '';
+      _routeActivity = props.activity || _routeActivity || '';
       _routeLoadFromProps = true;
       var _wps = [];
       for (var wi = 0; wi < props.waypoints.length; wi++) {
@@ -1644,6 +1628,16 @@
     var isFull = _panelState.view === 'full';
     _slotEl.innerHTML = isFull ? _buildFullHtml(home) : ('<div class="sheet-condensed"><div class="mp-condensed">' + _buildCondensedHtml(home) + '</div></div>');
     _applyI18n(_slotEl);
+    // User request: when the full map renders inside an inspector rail sheet
+    // that has a .rail-sheet-head, move the map's toolbar header INTO that
+    // shared head chrome (one header row, no duplicate in-body one). This
+    // must run AFTER innerHTML so the transferred element exists, but BEFORE
+    // bindEvents so the toolbar listeners attach to the live elements (the
+    // popover/tile/transport bindings already resolve via _headerRoot()).
+    // When NOT full, restore the sheet-head's default title block if this
+    // panel had hidden it earlier (e.g. it owns a prior mount).
+    if (isFull) _relocateHeaderToSheetHead();
+    else _restoreSheetHeadTitleBlock();
     bindEvents(_slotEl);
     // Preserve any in-flight route-file import overlay across a view-switch
     // re-render (innerHTML wipe above destroys the old .mp-full). The shared
@@ -1669,6 +1663,42 @@
       _renderWaypointMarkers();
     }
     _initInlineMap(home);
+  }
+
+  // Restore the sheet-head's default title block if this panel hid it on a
+  // previous mount, so a later panel's title text is visible again.
+  function _restoreSheetHeadTitleBlock() {
+    if (!_sheetHeadTitleHidden || !_slotEl || typeof _slotEl.closest !== 'function') return;
+    var _panel = _slotEl.closest('.rail-sheet-panel');
+    var _head = _panel && _panel.querySelector('.rail-sheet-head');
+    var tb = _head && _head.querySelector('.h');
+    if (tb) tb.style.display = '';
+    _sheetHeadTitleHidden = false;
+  }
+
+  // User request: when the full map renders inside an inspector rail sheet
+  // (it is the .rail-sheet-body's mount target, so it can look UP to the
+  // sheet chrome), move the map's own .mp-header into the shared
+  // .rail-sheet-head. The header carries the title + the toolbar (tile /
+  // overlays / transport / ⋮), so this yields ONE header row — the sheet's
+  // default title block is hidden only while the map owns the head, then
+  // restored. The in-body .mp-header is physically transferred (it is the
+  // same element), so its live event listeners follow it. _headerHostEl
+  // points bindings at the head afterwards.
+  function _relocateHeaderToSheetHead() {
+    _headerHostEl = null;
+    if (!_slotEl || typeof _slotEl.closest !== 'function' || typeof document === 'undefined') return;
+    var panel = _slotEl.closest('.rail-sheet-panel');
+    var head = (panel && typeof panel.querySelector === 'function') ? panel.querySelector('.rail-sheet-head') : null;
+    var headerEl = (typeof _slotEl.querySelector === 'function') ? _slotEl.querySelector('.mp-header') : null;
+    if (!head || !headerEl) return;
+    var actions = (typeof head.querySelector === 'function') ? head.querySelector('.actions') : null;
+    var titleBlock = (typeof head.querySelector === 'function') ? head.querySelector('.h') : null;
+    if (actions && typeof actions.parentNode === 'object' && actions.parentNode) head.insertBefore(headerEl, actions);
+    else head.appendChild(headerEl);
+    if (titleBlock && titleBlock.style) titleBlock.style.display = 'none';
+    _sheetHeadTitleHidden = true;
+    _headerHostEl = head;
   }
 
   function _rerender() {
@@ -1720,6 +1750,10 @@
     _locationUnsub = function () {};
     _connectionUnsub();
     _connectionUnsub = function () {};
+    // The sheet-head title block was hidden while the map owned the head —
+    // restore it so a later panel's title text is visible again.
+    _restoreSheetHeadTitleBlock();
+    _headerHostEl = null;
 
     // Remove all document-level listeners accumulated by _bindPopover
     for (var d = 0; d < _docListeners.length; d++) {
@@ -1868,7 +1902,7 @@
   // would wipe the label).
   function _setHeaderSub(name) {
     if (!_slotEl) return;
-    var subEl = _slotEl.querySelector('.mp-header-sub');
+    var subEl = (_headerRoot() || _slotEl).querySelector('.mp-header-sub');
     if (!subEl) return;
     subEl.textContent = '';
     var label = document.createElement('span');
@@ -1907,9 +1941,13 @@
   // The document-level click listener is stored in _docListeners and
   // removed in unmount() to prevent accumulation across re-renders.
   function _bindPopover(slotEl, wrapId, pillId, popoverId, itemSelector) {
-    var wrap = slotEl.querySelector('#' + wrapId);
-    var pill = slotEl.querySelector('#' + pillId);
-    var popover = slotEl.querySelector('#' + popoverId);
+    // Header popovers may have been relocated into the sheet head — query
+    // against the CURRENT header host so pills/popovers still bind after the
+    // move (never a hard _slotEl lookup).
+    var root = _headerRoot() || slotEl;
+    var wrap = root.querySelector('#' + wrapId);
+    var pill = root.querySelector('#' + pillId);
+    var popover = root.querySelector('#' + popoverId);
     if (!wrap || !pill || !popover) return;
 
     pill.addEventListener('click', function (e) {
@@ -1966,7 +2004,7 @@
 
     // Tile popover
     _bindPopover(slotEl, 'mp-tile-wrap', 'mp-tile-pill', 'mp-tile-popover', '.mp-popover-item');
-    var tileItems = slotEl.querySelectorAll('#mp-tile-popover .mp-popover-item');
+    var tileItems = (_headerRoot() || slotEl).querySelectorAll('#mp-tile-popover .mp-popover-item');
     for (var ti = 0; ti < tileItems.length; ti++) {
       tileItems[ti].addEventListener('click', function () {
         _selectTile(slotEl, this.getAttribute('data-tile-id'));
@@ -1980,12 +2018,13 @@
       _panelState.activeTileId = tid;
       // Persist tile preference
       try { if (window.localStorage) window.localStorage.setItem('mp_activeTile', tid); } catch (_) {}
-      var label = slotEl.querySelector('#mp-tile-label');
+      var headRoot = _headerRoot() || slotEl;
+      var label = headRoot.querySelector('#mp-tile-label');
       if (label) label.textContent = TILE_LABELS[tid] || tid;
       // Also update the icon inside the pill button
-      var pillIcon = slotEl.querySelector('#mp-tile-pill span[aria-hidden]');
+      var pillIcon = headRoot.querySelector('#mp-tile-pill span[aria-hidden]');
       if (pillIcon) pillIcon.textContent = TILE_ICONS[tid] || '🌍';
-      var allItems = slotEl.querySelectorAll('#mp-tile-popover .mp-popover-item');
+      var allItems = headRoot.querySelectorAll('#mp-tile-popover .mp-popover-item');
       for (var a = 0; a < allItems.length; a++) {
         var isActive = allItems[a].getAttribute('data-tile-id') === tid;
         allItems[a].classList.toggle('active', isActive);
@@ -1999,7 +2038,7 @@
 
     // Overlay popover
     _bindPopover(slotEl, 'mp-overlay-wrap', 'mp-overlay-pill', 'mp-overlay-popover', '.mp-popover-item');
-    var overlayItems = slotEl.querySelectorAll('#mp-overlay-popover .mp-popover-item');
+    var overlayItems = (_headerRoot() || slotEl).querySelectorAll('#mp-overlay-popover .mp-popover-item');
     for (var oi = 0; oi < overlayItems.length; oi++) {
       overlayItems[oi].addEventListener('click', function () {
         // Rain / radar / sight-lines / trail-clear now live in this popover
@@ -2037,7 +2076,7 @@
 
     // More (⋮) popover
     _bindPopover(slotEl, 'mp-more-wrap', 'mp-more-btn', 'mp-more-popover', '.mp-popover-item');
-    var moreItems = slotEl.querySelectorAll('#mp-more-popover .mp-popover-item');
+    var moreItems = (_headerRoot() || slotEl).querySelectorAll('#mp-more-popover .mp-popover-item');
     for (var mi = 0; mi < moreItems.length; mi++) {
       moreItems[mi].addEventListener('click', function () {
         _handleMoreAction(this.getAttribute('data-action'));
@@ -2217,6 +2256,7 @@
     // PR-TF.7: reflect the radar-overlay toggle state on the More (⋮) item.
     function _setRadarToggleItem(hostEl, on) {
       var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-radar') : null;
+      if (!item) item = (_headerRoot() || hostEl) && (_headerRoot() || hostEl).querySelector('#mp-more-radar');
       if (!item) return;
       item.setAttribute('aria-checked', String(!!on));
       item.classList.toggle('active', !!on);
@@ -2291,6 +2331,7 @@
     // PR-TF.27: reflect the rain-overlay toggle state on the More (⋮) item.
     function _setRainToggleItem(hostEl, on) {
       var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-rain') : null;
+      if (!item) item = (_headerRoot() || hostEl) && (_headerRoot() || hostEl).querySelector('#mp-more-rain');
       if (!item) return;
       item.setAttribute('aria-checked', String(!!on));
       item.classList.toggle('active', !!on); // reuse .mp-popover-item.active styling
@@ -2299,6 +2340,7 @@
     // ── PR-TF.3: waypoint sight lines (bearing-assist polylines) ──────
     function _setSightToggleItem(hostEl, on) {
       var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-sight') : null;
+      if (!item) item = (_headerRoot() || hostEl) && (_headerRoot() || hostEl).querySelector('#mp-more-sight');
       if (!item) return;
       item.setAttribute('aria-checked', String(!!on));
       item.classList.toggle('active', !!on);
@@ -2466,6 +2508,7 @@
 
     function _setTrailToggleItem(hostEl, on) {
       var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-trail') : null;
+      if (!item) item = (_headerRoot() || hostEl) && (_headerRoot() || hostEl).querySelector('#mp-more-trail');
       if (!item) return;
       item.setAttribute('aria-checked', String(!!on));
       item.classList.toggle('active', !!on); // reuse .mp-popover-item.active styling
@@ -2629,7 +2672,7 @@
 
     // Transport pill (header toolbar) — select + persist the transport mode.
     _bindPopover(slotEl, 'mp-transport-wrap', 'mp-transport-pill', 'mp-transport-popover', null);
-    var tpItems = slotEl.querySelectorAll('#mp-transport-popover .mp-transport-item');
+    var tpItems = (_headerRoot() || slotEl).querySelectorAll('#mp-transport-popover .mp-transport-item');
     for (var tpi = 0; tpi < tpItems.length; tpi++) {
       (function (el) {
         el.addEventListener('click', function () {
@@ -2643,6 +2686,41 @@
     }
     _updateTransportPill(slotEl);
 
+    // Editable route title (sidebar head) — commit on Enter/blur, re-render
+    // refresh not needed since the value lives in the input/state.
+    var titleInput = slotEl.querySelector('#mp-route-title-input');
+    if (titleInput) {
+      titleInput.addEventListener('input', function () {
+        _routeTitle = titleInput.value;
+      });
+      titleInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); titleInput.blur(); }
+        if (e.key === 'Escape') { e.preventDefault(); titleInput.blur(); }
+      });
+    }
+
+    // Route activity picker (sidebar head) — popover radiogroup.
+    _bindPopover(slotEl, 'mp-activity-wrap', 'mp-activity-pill', 'mp-activity-popover', null);
+    var actItems = (_headerRoot() || slotEl).querySelectorAll('#mp-activity-popover .mp-transport-item[data-map-activity]');
+    for (var ai = 0; ai < actItems.length; ai++) {
+      (function (el) {
+        el.addEventListener('click', function () {
+          var val = el.getAttribute('data-map-activity') || 'hiking';
+          var popover = (_headerRoot() || slotEl).querySelector('#mp-activity-popover');
+          if (popover) popover.hidden = true;
+          var pill = (_headerRoot() || slotEl).querySelector('#mp-activity-pill');
+          if (pill) pill.setAttribute('aria-expanded', 'false');
+          _routeActivity = val;
+          var lbl = (_headerRoot() || slotEl).querySelector('#mp-activity-pill-label');
+          if (lbl) lbl.textContent = _activityPillLabel();
+          var label = (_headerRoot() || slotEl).querySelector('#mp-activity-pill');
+          if (label) label.title = 'Activity';
+        });
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+        });
+      })(actItems[ai]);
+    }
     // Export route — downloads waypoints + route as GPX
     var exportBtn = slotEl.querySelector('#mp-export-route-btn');
     if (exportBtn) {
@@ -2687,7 +2765,9 @@
       var durParts = durText.match(/(\d+)\s*h\s*(\d*)\s*m?/);
       var duration = durParts ? (parseInt(durParts[1], 10) * 3600 + parseInt(durParts[2] || '0', 10) * 60) : 0;
       var transport = _lastTransportMode || 'walk';
-      var activity = transport === 'cycle' ? 'cycling' : (transport === 'car' || transport === 'bus' ? 'walking' : 'hiking');
+      // Activity: the sidebar picker's explicit choice wins; otherwise fall
+      // back to the transport-derived default (walk→hiking, cycle→cycling, …).
+      var activity = _effectiveActivity();
       // Real elevation at save time (user request): when the ORS geometry
       // with elevation is cached, re-attach it to the waypoints being
       // saved. _pushElevationData usually does this when the route lands,
@@ -2706,10 +2786,13 @@
         id: _editRouteId || undefined,
         // An edited saved route keeps its title unless the user explicitly
         // changes it in the map editor. Do not let a newly geocoded waypoint
-        // name silently overwrite the saved title on Enter/save.
-        name: _editRouteId
-          ? (_editRouteName || _geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'))
-          : (_geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination')),
+        // name silently overwrite the saved title on Enter/save. The editable
+        // sidebar title input (when used) wins over all derived names.
+        name: (_routeTitle && _routeTitle.trim())
+          ? _routeTitle.trim()
+          : (_editRouteId
+            ? (_editRouteName || _geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'))
+            : (_geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'))),
         waypoints: _panelState.waypoints,
         distance: distance,
         duration: duration,
@@ -3443,9 +3526,10 @@
     _lastTransportMode = mode;
     _persistTransport(mode);
     _updateTransportPill(slotEl);
-    var popover = slotEl.querySelector('#mp-transport-popover');
+    var headRoot = _headerRoot() || slotEl;
+    var popover = headRoot.querySelector('#mp-transport-popover');
     if (popover) popover.hidden = true;
-    var pill = slotEl.querySelector('#mp-transport-pill');
+    var pill = headRoot.querySelector('#mp-transport-pill');
     if (pill) pill.setAttribute('aria-expanded', 'false');
   }
 
@@ -3453,16 +3537,17 @@
   function _updateTransportPill(slotEl) {
     if (!slotEl) return;
     var mode = _currentTransport();
-    var label = slotEl.querySelector('#mp-transport-pill-label');
+    var headRoot = _headerRoot() || slotEl;
+    var label = headRoot.querySelector('#mp-transport-pill-label');
     if (label) label.textContent = TRANSPORT_LABELS[mode] || TRANSPORT_LABELS.walk;
-    var pill = slotEl.querySelector('#mp-transport-pill');
+    var pill = headRoot.querySelector('#mp-transport-pill');
     if (pill) {
       var ico = pill.querySelector('span[aria-hidden="true"]');
       if (ico) ico.textContent = TRANSPORT_ICONS[mode] || '🚶';
       var tag = pill.querySelector('#mp-transport-default-tag');
       if (tag) tag.style.display = mode === 'walk' ? '' : 'none';
     }
-    var items = slotEl.querySelectorAll('#mp-transport-popover .mp-transport-item');
+    var items = headRoot.querySelectorAll('#mp-transport-popover .mp-transport-item');
     for (var i = 0; i < items.length; i++) {
       var isSel = items[i].getAttribute('data-transport') === mode;
       items[i].setAttribute('aria-checked', String(isSel));
@@ -3514,25 +3599,23 @@
     _evaluateElevationVisibility();
   }
 
-  // ── Show/hide the elevation strip based on current waypoint data ──
+  // ── Elevation strip visibility (user request): ALWAYS visible (collapsed)
+  // at the bottom of the full map view — never display:none. The strip is
+  // only relevant to the full (non-readonly) view; readonly/condensed hide it
+  // via CSS (.mp-readonly-mode .mp-elevation / condensed has no strip). When
+  // real per-point elevation data is present the collapsed bar expands to the
+  // real plot; without data it keeps the honest empty-state.
   function _evaluateElevationVisibility() {
     if (!_slotEl || _panelState.view !== 'full') return;
     var elevSec = _slotEl.querySelector('#mp-elevation');
     if (!elevSec) return;
-    var wasHidden = elevSec.style.display === 'none';
+    // Always visible in full view — never hide the strip.
+    elevSec.style.display = '';
     var hasData = _hasElevationData();
-    if (!hasData) {
-      elevSec.style.display = 'none';
-    } else {
-      elevSec.style.display = '';
-      // Only re-apply collapsed-by-default when we're transitioning from hidden → shown.
-      // If the user already expanded it, don't force-collapse on every stats update.
-      if (wasHidden) {
-        elevSec.classList.add('collapsed');
-        var elevToggle = _slotEl.querySelector('#mp-elevation-collapse-btn');
-        if (elevToggle) elevToggle.setAttribute('aria-expanded', 'false');
-      }
-    }
+    if (!hasData) return; // keep the collapsed header bar + empty-state chart
+    // Keep the strip collapsed-by-default on first data arrival (markup has
+    // the .collapsed class), but if the user already expanded it, leave their
+    // state alone on subsequent stats updates.
   }
 
   /* ═══════════════════════════════════════════════════════════════

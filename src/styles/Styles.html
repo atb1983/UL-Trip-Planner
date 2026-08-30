@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-30T16:24:46.420Z
+  Generated: 2026-08-30T16:31:00.877Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4407,6 +4407,17 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     border: 1px solid color-mix(in srgb, var(--shell-chroma, #06b6d4) 35%, transparent);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
     transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    /* WCAG 2.5.5 / AGENTS.md §5.2: 44×44px minimum touch target. The
+       visual circle stays 30px (mini-state card height is fixed at 84px),
+       but the ::before layer expands the hit area to 44×44 without
+       changing the layout. */
+    position: relative;
+}
+.widget .widget-action-btn::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
 }
 
 .widget .widget-action-btn:hover {

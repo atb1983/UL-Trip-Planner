@@ -111,5 +111,16 @@ t('exposure: window.PointForecast bridge, GAS-include safe', () => {
   assert.ok(!/^\s*export\s+/m.test(SRC), 'no ESM exports');
 });
 
+t('regression: overlay CSS is injected (dialog must not render unstyled)', () => {
+  // Without this the dialog opens with no fixed positioning and appears to
+  // "do nothing" from the waypoint menu (user report).
+  assert.ok(/function _ensureCss/.test(SRC) && /pf-css/.test(SRC),
+    'a one-time _ensureCss injects the pf overlay stylesheet');
+  assert.ok(/openForecastDialog[\s\S]{0,120}?_ensureCss\(\)/.test(SRC),
+    'openForecastDialog calls _ensureCss before rendering');
+  assert.ok(/style\.textContent = PF_CSS/.test(SRC),
+    'the injected <style> carries PF_CSS');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

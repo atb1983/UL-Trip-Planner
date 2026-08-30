@@ -302,12 +302,29 @@
       + '<p class="rs-foot">' + _esc(_label(opts, 'credit', 'Terrain + sun by Open-Meteo (free, no key)')) + '</p>';
   }
 
+  var _cssInjected = false;
+  // Inject the overlay stylesheet once (safety-beacon pattern). Without this
+  // the dialog renders unstyled — no fixed positioning — so it appears to
+  // "not work" when opened from the waypoint menu.
+  function _ensureCss() {
+    if (_cssInjected || typeof document === 'undefined') return;
+    try {
+      if (document.getElementById('rs-css')) { _cssInjected = true; return; }
+      var style = document.createElement('style');
+      style.id = 'rs-css';
+      style.textContent = RS_CSS;
+      (document.head || document.documentElement).appendChild(style);
+      _cssInjected = true;
+    } catch (_) { /* best-effort */ }
+  }
+
   /**
    * Open the shadow-check dialog. opts: { lat, lon, elevM?, date?, labels,
    * fetchImpl }. Returns a close() function; replaces any open dialog.
    */
   function openShadowDialog(opts) {
     opts = opts || {};
+    _ensureCss();
     var prev = document.getElementById('rs-overlay');
     if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
     var overlay = document.createElement('div');
