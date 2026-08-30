@@ -581,6 +581,16 @@ async function runTests() {
       'menu dispatch reads the clicked button route id');
     t.assert(/if \(buttonRouteId\) rid = buttonRouteId/.test(routeActionsSrc),
       'clicked route id takes precedence over stale menu state');
+    // Regression (user report: Export PDF + Delete in the ⋯ menu did
+    // nothing): the menu's click handler must preventDefault + stopPropagation,
+    // then dispatch through _runRouteAction for the clicked button — a plain
+    // inner <button> inside the menu would otherwise be swallowed by the
+    // document-level outside-click closer or default button behaviour.
+    t.assert(/e\.preventDefault\(\);/.test(routeActionsSrc)
+      && /e\.stopPropagation\(\);/.test(routeActionsSrc),
+      'menu click handler preventDefaults + stops propagation');
+    t.assert(/if \(rid\) _runRouteAction\(action, rid\);/.test(routeActionsSrc),
+      'menu click dispatches the action through _runRouteAction');
   });
 
   await tester.group('SavedRoutesPanel: route actions read both storage formats', (t) => {

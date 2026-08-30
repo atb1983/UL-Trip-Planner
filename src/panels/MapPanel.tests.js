@@ -328,8 +328,49 @@ async function runTests() {
   t.assert(seeded[0].type === 'origin', 'first seeded waypoint is typed origin');
   readOnlyWin.MapPanel.unmount();
 
-  // ── 3c. Waypoint quick notes (PR-TF.5) ──────────────────────────────
-  console.log('\n3c. Waypoint quick notes (PR-TF.5)');
+  // ── 3c. insertWaypoint (Active Trip MAP panel — name-only stop placement) ──
+  // The deployed MAP panel places name-only stops (forward-geocoded in the
+  // background) just BEFORE the trip's destination via insertWaypoint: the
+  // waypoint must land before the existing last/dest element so the
+  // destination marker + numbering stay correct, and must not steal the dest
+  // type. Insert at index = length appends a regular waypoint.
+  console.log('\n3c. insertWaypoint inserts before an index (start → stop → dest)');
+  var iwWin = loadMapPanel({});
+  var iwSlot = createSlotEl();
+  iwSlot.closest = function () { return fullWrapper; };
+  iwWin.MapPanel.mount(iwSlot, {
+    newRoute: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.2, lon: -3.2, name: 'Destination', type: 'dest' }
+    ],
+    transportMode: 'walk'
+  });
+  var beforeIw = iwWin.MapPanel.getWaypoints().slice();
+  iwWin.MapPanel.insertWaypoint(beforeIw.length - 1, 40.1, -3.1, 'Lake Camp');
+  var afterIw = iwWin.MapPanel.getWaypoints();
+  t.assert(afterIw.length === 3, 'insertWaypoint adds the resolved stop');
+  t.assert(afterIw[0].name === 'Start' && afterIw[1].name === 'Lake Camp' && afterIw[2].name === 'Destination',
+    'insertWaypoint(index=last) places the stop before the destination (route order preserved)');
+  t.assert(afterIw[2].type === 'dest' && afterIw[1].type === 'waypt',
+    'destination keeps its type; the inserted stop is a waypt (dest marker not stolen)');
+  // Insert at index = length appends a regular waypoint (mirrors addWaypoint).
+  iwWin.MapPanel.insertWaypoint(afterIw.length, 40.3, -3.3, 'Outcrop');
+  var appendedIw = iwWin.MapPanel.getWaypoints();
+  t.assert(appendedIw.length === 4 && appendedIw[3].name === 'Outcrop',
+    'insertWaypoint(index=length) appends a regular waypoint');
+  // readOnly + condensed mounts reject edits (viewer contract preserved).
+  iwWin.MapPanel.unmount();
+  var roSlot = createSlotEl();
+  roSlot.closest = function () { return fullWrapper; };
+  iwWin.MapPanel.mount(roSlot, { readOnly: true });
+  iwWin.MapPanel.insertWaypoint(0, 41.0, 2.0, 'Ignored');
+  t.assert(iwWin.MapPanel.getWaypoints().length === 0,
+    'insertWaypoint is a no-op in read-only mode (viewer contract)');
+  iwWin.MapPanel.unmount();
+
+  // ── 3d. Waypoint quick notes (PR-TF.5) ──────────────────────────────
+  console.log('\n3d. Waypoint quick notes (PR-TF.5)');
   var noteWin = loadMapPanel({
     WaypointNote: {
       normalizeNote: function (s) { return String(s == null ? '' : s).trim(); },

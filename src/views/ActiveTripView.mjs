@@ -10132,6 +10132,146 @@ function atRoutePanelToSideInspector(panelName, options) {
   return true;
 }
 
+// Resolve a name-only trip stop to coordinates via the shared
+// LocationCoordinator (geocode RPC, Nominatim backend) and mark it on the
+// already-open full MapPanel. Inserted just BEFORE the trip's destination so
+// route order + the destination marker stay correct. Best-effort: a failed or
+// absent geocode is silently skipped (offline / service unavailable) instead
+// of blocking the map.
+function _insertResolvedTripStop(name) {
+  if (typeof window === 'undefined' || typeof name !== 'string' || !name.trim()) return;
+  var resolveFn = null;
+  if (window.LocationCoordinator && typeof window.LocationCoordinator.resolve === 'function') {
+    resolveFn = window.LocationCoordinator.resolve.bind(window.LocationCoordinator);
+  } else if (window.API && typeof window.API.rpc === 'function') {
+    resolveFn = function (n) {
+      return window.API.rpc('geocode', n).then(function (res) {
+        return (res && typeof res.lat === 'number' && typeof res.lon === 'number')
+          ? { lat: res.lat, lon: res.lon, name: res.name || n } : null;
+      });
+    };
+  }
+  if (!resolveFn) return;
+  Promise.resolve(resolveFn(name.trim())).then(function (res) {
+    if (!res || typeof res.lat !== 'number' || typeof res.lon !== 'number'
+      || !isFinite(res.lat) || !isFinite(res.lon)) return;
+    if (!window.MapPanel || typeof window.MapPanel.insertWaypoint !== 'function') return;
+    var wps = window.MapPanel.getWaypoints();
+    var at = (Array.isArray(wps) && wps.length > 0) ? wps.length - 1 : 0; // before the destination
+    window.MapPanel.insertWaypoint(at, res.lat, res.lon, res.name || name.trim());
+  }).catch(function () { /* best-effort — unresolved stops just aren't placed */ });
+}
+
+// Global opener for the Active Trip's Route Map — backs the MAP sidebar
+// button (user request). Opens the full MapPanel seeded with the trip's
+// route, with waypoints left editable:
+//   • Trip created from a saved route (draft.routeId): the route's full
+//     waypoint polyline + geometry load (routeFeature included).
+//   • No associated route: the map is seeded with the trip's own start →
+//     waypoints → destination chosen at creation. Origin + destination mark
+//     immediately; name-only intermediate stops (the draft stores them
+//     without coordinates) are forward-geocoded in the background and
+//     inserted before the destination as their coordinates resolve.
+function globalOpenActiveTripMap() {
+  if (typeof window === 'undefined') return;
+  var draft = {};
+  try { draft = atReadRawTripDraft() || {}; } catch (_) { /* best-effort */ }
+
+  var wps = [];
+  var pendingNames = [];
+  var routeId = null, routeName = '', routeFeature = null, transportMode = 'walk';
+
+  // 1) Associated saved route wins — it carries full waypoint coordinates.
+  if (draft.routeId && window.SavedRoutesPanel
+      && typeof window.SavedRoutesPanel.getRoutes === 'function') {
+    try {
+      var routes = window.SavedRoutesPanel.getRoutes() || [];
+      for (var ri = 0; ri < routes.length; ri++) {
+        var r = routes[ri];
+        if (!r || r.id !== draft.routeId) continue;
+        routeId = r.id;
+        routeName = r.name || '';
+        transportMode = r.transportMode || 'walk';
+        routeFeature = r.routeFeature || null;
+        wps = (Array.isArray(r.waypoints) ? r.waypoints : []).filter(function (wp) {
+          return wp && typeof wp.lat === 'number' && typeof wp.lon === 'number';
+        });
+        break;
+      }
+    } catch (_) { /* best-effort — fall back to the trip itinerary below */ }
+  }
+
+  // 2) No associated route → mark the trip's own start / waypoints / dest.
+  if (!wps.length) {
+    function _coordNum(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
+    var originLat = _coordNum(draft.originLat);
+    var originLon = _coordNum(draft.originLon);
+    var originObj = draft.originObj && typeof draft.originObj.lat === 'number'
+      ? draft.originObj : null;
+    if ((originLat == null || originLon == null) && originObj) {
+      originLat = _coordNum(originObj.lat); originLon = _coordNum(originObj.lon);
+    }
+    // Stored home-coords fallback (mirrors ConditionsPreview._deriveState).
+    if (originLat == null || originLon == null) {
+      try {
+        var raw = window.localStorage && window.localStorage.getItem('user_location_coords');
+        var c = raw ? JSON.parse(raw) : null;
+        if (c) {
+          var clat = _coordNum(c.lat), clon = _coordNum(c.lon);
+          if (clat != null && clon != null) { originLat = clat; originLon = clon; }
+        }
+      } catch (_) {}
+    }
+    if (originLat != null && originLon != null) {
+      wps.push({ lat: originLat, lon: originLon, name: draft.originName || draft.origin || 'Start' });
+    }
+    // Intermediate stops, in the order the user added them. Entries that
+    // carry coordinates are placed immediately; name-only entries are queued
+    // for background geocoding (resolved before the destination below).
+    if (Array.isArray(draft.destinations)) {
+      for (var di = 0; di < draft.destinations.length; di++) {
+        var stop = draft.destinations[di];
+        var sName = (stop && typeof stop === 'object')
+          ? (stop.name ? String(stop.name).trim() : '')
+          : String(stop == null ? '' : stop).trim();
+        var sLat = _coordNum(stop && stop.lat);
+        var sLon = _coordNum(stop && stop.lon);
+        if (sLat != null && sLon != null) {
+          wps.push({ lat: sLat, lon: sLon, name: sName || ('Stop ' + (di + 1)) });
+        } else if (sName) {
+          pendingNames.push(sName);
+        }
+      }
+    }
+    var destLat = _coordNum(draft.destinationLat);
+    var destLon = _coordNum(draft.destinationLon);
+    if (destLat != null && destLon != null) {
+      wps.push({ lat: destLat, lon: destLon, name: draft.destinationName || draft.destination || 'Destination' });
+    }
+  }
+
+  if (!window.globalRightInspector
+      || typeof window.globalRightInspector.mountPanel !== 'function') {
+    // No inspector — degrade to the generic panel routing.
+    if (typeof window.globalShowPanel === 'function') { try { window.globalShowPanel('map'); } catch (_) {} }
+    return;
+  }
+
+  var props = { waypoints: wps, transportMode: transportMode, routeFeature: routeFeature };
+  if (routeId) { props.routeId = routeId; props.routeName = routeName; }
+  var mounted = false;
+  try {
+    mounted = window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true }) !== false;
+  } catch (_) { /* best-effort */ }
+  // Mark name-only stops as their coordinates resolve (inserted before the
+  // trip's destination so route order + the destination marker stay correct).
+  if (mounted) {
+    for (var pn = 0; pn < pendingNames.length; pn++) {
+      _insertResolvedTripStop(pendingNames[pn]);
+    }
+  }
+}
+
 function globalShowPanel(panelName, options) {
   if (panelName === 'preferences') {
     if (typeof window !== 'undefined' && window.globalRightInspector &&
@@ -10245,6 +10385,7 @@ if (typeof window !== 'undefined') {
   }
   // Functions exposed for vm.runInContext tests.
   window.globalShowPanel = globalShowPanel;
+  window.globalOpenActiveTripMap = globalOpenActiveTripMap;
   window.atWeatherStepSatisfied = atWeatherStepSatisfied;
   window.globalConfirmWeather = globalConfirmWeather;
   window.globalFinishPacking = globalFinishPacking;

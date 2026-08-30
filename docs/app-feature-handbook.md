@@ -326,7 +326,7 @@ Network status/data badges and Network configuration panel. Supports unrestricte
 
 Notification settings and notification feed panels, plus notification/status badge surfaces. Owns trip-day reminders, event reminders, achievement alerts, and related notification configuration.
 
-**Suggestions:** group alerts by safety, planning, engagement, and marketing; provide a global quiet-hours setting and offline queued-delivery explanation. Notifications now explains that scheduled safety/planning alerts remain available offline; category grouping and quiet hours remain open.
+**Suggestions:** group alerts by safety, planning, engagement, and marketing; provide a global quiet-hours setting and offline queued-delivery explanation. Notifications now explains that scheduled safety/planning alerts remain available offline and provides opt-in quiet-hours start/end controls; category grouping and actual delivery suppression remain open.
 
 ### History and journal
 

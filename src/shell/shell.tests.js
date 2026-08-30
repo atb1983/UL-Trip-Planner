@@ -2550,17 +2550,18 @@ async function runTests() {
       'rail renders a role=tablist wrapper');
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
     // Rail cleanup (user requests): pinned nav (td-back / exit-dashboard)
-    // moved to the Active Trip canvas-head breadcrumbs, and the Route Map
-    // tab was removed (map stays reachable as a panel). Deployed rail =
-    // 6 middle tabs (incl. the Pitch Guide tool, gated on the pitch plugin)
-    // + Preferences bottom = 7 rail tabs.
-    t.assert(tabRoleMatches.length === 7,
-      `rail renders exactly 7 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['briefing', 'gear-checklist', 'active', 'journal', 'pitch', 'summary', 'preferences']) {
+    // moved to the Active Trip canvas-head breadcrumbs. The Route Map tab
+    // was removed earlier, then re-introduced as a dedicated MAP tool tab
+    // (user request: active-trip route on the map). Deployed rail =
+    // 7 middle tabs (incl. the Pitch Guide + MAP tools) + Preferences
+    // bottom = 8 rail tabs.
+    t.assert(tabRoleMatches.length === 8,
+      `rail renders exactly 8 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['briefing', 'gear-checklist', 'active', 'journal', 'pitch', 'map', 'summary', 'preferences']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `rail renders a button with data-tab="${tabId}"`);
     }
-    for (const goneId of ['td-back', 'exit-dashboard', 'map']) {
+    for (const goneId of ['td-back', 'exit-dashboard']) {
       t.assert(html.indexOf('data-tab="' + goneId + '"') === -1,
         `removed rail tab data-tab="${goneId}" is gone`);
     }
@@ -2623,8 +2624,11 @@ async function runTests() {
       'RailMounts preserves the window.globalShowPanel contract so deployed tabs route through the inspector panel system');
     t.assert(showLog.length === 0,
       'after mounting, no clicks have happened yet (showLog should be empty)');
-    t.assert(container._innerHTML.indexOf('data-tab="map"') === -1,
-      'deployed rail no longer includes the Route Map tab (removed — map stays a panel)');
+    // User request: the Active Trip sidebar now carries a MAP button that opens
+    // the trip's route in the full MapPanel (the Route Map rail tab was removed
+    // previously, then re-introduced as a dedicated MAP tool tab).
+    t.assert(container._innerHTML.indexOf('data-tab="map"') !== -1,
+      'deployed rail includes the MAP tab (Active Trip route map button)');
     // User request: the deployed (Active Trip) rail also carries the ⋯
     // options row + a Preferences entry, matching the dashboard sidebar.
     t.assert(container._innerHTML.includes('rail-options-row')
@@ -2843,13 +2847,22 @@ async function runTests() {
     t.assert(container2._innerHTML.indexOf('data-tab="gear-checklist"') === -1,
       'gearManager plugin disabled → NO Gear Pack button on the deployed rail');
 
-    // Both plugins ON (default) → all 5 middle tabs render (regression).
+    // In-App Map plugin OFF → MAP button must not render (the deployed
+    // Route Map sidebar is owned by the map plugin — handbook §3).
+    sb.window.globalIsPluginEnabled = function (id) { return id !== 'map'; };
+    const mapHidden = buildMockContainer('shell-rail');
+    sb.globalMountRail(mapHidden);
+    t.assert(mapHidden._innerHTML.indexOf('data-tab="map"') === -1,
+      'map plugin disabled → NO MAP button on the deployed rail');
+
+    // Both/enabled plugins ON → all the middle tabs render (regression).
     sb.window.globalIsPluginEnabled = function () { return true; };
     const container3 = buildMockContainer('shell-rail');
     sb.globalMountRail(container3);
     t.assert(container3._innerHTML.indexOf('data-tab="journal"') !== -1
-      && container3._innerHTML.indexOf('data-tab="gear-checklist"') !== -1,
-      'plugins enabled → Journal + Gear Pack buttons render (no regression)');
+      && container3._innerHTML.indexOf('data-tab="gear-checklist"') !== -1
+      && container3._innerHTML.indexOf('data-tab="map"') !== -1,
+      'plugins enabled → Journal + Gear Pack + MAP buttons render (no regression)');
 
     // buildDeployedTabs (context-menu surface) applies the same gate.
     sb.window.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
@@ -3058,10 +3071,10 @@ async function runTests() {
       sbDeployed
     );
     const deployedTabs = sbDeployed.buildDeployedTabs();
-    t.assert(Array.isArray(deployedTabs) && deployedTabs.length === 7,
-      'buildDeployedTabs returns the 7 Active Trip sidebar tabs (got ' + (deployedTabs && deployedTabs.length) + ')');
+    t.assert(Array.isArray(deployedTabs) && deployedTabs.length === 8,
+      'buildDeployedTabs returns the 8 Active Trip sidebar tabs (incl. the MAP route-map tool) (got ' + (deployedTabs && deployedTabs.length) + ')');
     const deployedIds = deployedTabs.map(function (tab) { return tab.id; });
-    t.assert(deployedIds.join(',') === 'briefing,gear-checklist,active,journal,pitch,summary,preferences',
+    t.assert(deployedIds.join(',') === 'briefing,gear-checklist,active,journal,pitch,map,summary,preferences',
       'buildDeployedTabs lists the Active Trip buttons in rail order (got ' + deployedIds.join(',') + ')');
     t.assert(deployedTabs.every(function (tab) { return tab.pinned === true; }),
       'buildDeployedTabs marks every Active Trip tab pinned (fixed trip list — read-only in the menu)');

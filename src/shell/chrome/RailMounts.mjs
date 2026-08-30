@@ -312,12 +312,15 @@ const DESIGNING_TABS = [];
 const DEPLOYED_PINNED_TOP = [];
 
 // Deployed (active trip) sidebar — 2 sections:
-//   Middle:       5 content tabs (Briefing, Gearlist, Active, Journal, Summary)
+//   Middle:       6 content tabs (Briefing, Gearlist, Active, Journal,
+//                 Pitch, Map) + Summary
 //   Bottom pinned: Preferences
 // User requests: the pinned navigation tabs (Trip Designer / Exit to
 // Dashboard) were REMOVED — the Active Trip canvas head now carries the
-// breadcrumb badges (← Dashboard / ← Trip Designer) instead, and the
-// Route Map rail tab was removed (the map stays reachable as a panel).
+// breadcrumb badges (← Dashboard / ← Trip Designer) instead. The Route Map
+// rail tab was removed earlier, then re-introduced as a dedicated MAP tool
+// tab (user request: active-trip route on the full map; owned by the
+// In-App Map plugin, hidden when that plugin is disabled).
 // The middle tab ICONS mirror the Active Trip mission stepper steps
 // (#at-rm-stepper) 1:1 so both surfaces show the same glyphs (user
 // request: the sidebar should match the stepper).
@@ -334,6 +337,13 @@ const DEPLOYED_TABS = [
   // (AT_RAIL_MOUNT_FNS -> mountPitchFull drawer) from the Active Trip
   // sidebar, like the other optional tools.
   { id: 'pitch',           icon: '⛺', label: 'Pitch Guide'           },
+  // Route Map tool tab — user request: a MAP button on the Active Trip
+  // sidebar. Opens the full MapPanel seeded with the trip's route (or the
+  // start → waypoints → destination chosen when the trip was created),
+  // where waypoints stay editable. Routed through the dedicated
+  // globalOpenActiveTripMap seam (see _deployedOpenTool below) so it opens
+  // as a full panel overlay instead of the AT side inspector.
+  { id: 'map',             icon: '🗺️', label: 'Map'                  },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
@@ -370,7 +380,37 @@ const DEPLOYED_TAB_TO_STEP = {
   'summary': 'summary',
 };
 const DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary'];
-const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch'];
+const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map'];
+
+// Open a deployed (Active Trip) tool from the rail — shared by the mouse
+// click path and the roving keyboard nav so both behave identically.
+// Generic tools route through globalShowPanel (which ActiveTripView wires
+// to the AT side inspector / registered InspectorSlot panels). The MAP tool
+// opens the full MapPanel seeded with the trip's route via the dedicated
+// globalOpenActiveTripMap seam (owned by ActiveTripView); a fallback call
+// keeps the button working if that seam isn't loaded yet (early boot).
+function _deployedOpenTool(tabId) {
+  if (tabId === 'map') {
+    if (typeof window !== 'undefined' && typeof window.globalOpenActiveTripMap === 'function') {
+      try { window.globalOpenActiveTripMap(); } catch (err) {
+        console.warn('[RailMounts] globalOpenActiveTripMap threw:', err);
+      }
+      return;
+    }
+    // Fallback — no trip-specific seam available yet: open a plain full
+    // MapPanel (empty waypoints). The seam owns route seeding, not this.
+    if (typeof window !== 'undefined' && window.globalRightInspector
+        && typeof window.globalRightInspector.mountPanel === 'function') {
+      try { window.globalRightInspector.mountPanel('map', null, { push: true, fullscreen: true }); } catch (_) {}
+      return;
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+    try { window.globalShowPanel(tabId); } catch (err) {
+      console.warn('[RailMounts] globalShowPanel(' + tabId + ') threw:', err);
+    }
+  }
+}
 
 // User request: the Active Trip sidebar must match the mission stepper — if
 // a step is unavailable (its plugin disabled) the matching sidebar button is
@@ -381,6 +421,10 @@ function _deployedTabPluginId(tabId) {
   if (tabId === 'journal') return 'journal';
   if (tabId === 'gear-checklist') return 'gearManager';
   if (tabId === 'pitch') return 'pitch';
+  // MAP tool → the In-App Map plugin owns the deployed Route Map sidebar
+  // surface (handbook §3 "In-App Map"; mirrors atMapPluginEnabled in
+  // ActiveTripView — the map card hides when its plugin is disabled).
+  if (tabId === 'map') return 'map';
   return null;
 }
 function _deployedPluginEnabled(pluginId) {
@@ -1090,11 +1134,7 @@ function globalMountRail(container) {
               persistActiveTab(t.id);
               setActiveTab(container, t.id);
             }
-            if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-              try { window.globalShowPanel(t.id); } catch (err) {
-                console.warn('[RailMounts] globalShowPanel(' + t.id + ') threw:', err);
-              }
-            }
+            _deployedOpenTool(t.id);
           };
         }(tab, btn));
       }
@@ -1335,11 +1375,7 @@ function wireDeployedKeyboardNav(container, tabList) {
       persistActiveTab(nextTabId);
       setActiveTab(container, nextTabId);
     }
-    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-      try { window.globalShowPanel(nextTabId); } catch (err) {
-        console.warn('[RailMounts] globalShowPanel(' + nextTabId + ') threw:', err);
-      }
-    }
+    _deployedOpenTool(nextTabId);
   });
 }
 

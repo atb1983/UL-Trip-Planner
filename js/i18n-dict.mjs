@@ -848,6 +848,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.active': 'Active',
     'sidebar.tab.journal': 'Journal',
     'sidebar.tab.pitch': 'Pitch Guide',
+    'sidebar.tab.map': 'Map',
     'sidebar.tab.summary': 'Summary',
     'sidebar.tab.widgets.sub': 'Weather, ideas and quick tools',
     // Sidebar chrome strings (rail ⋯ tooltip, section headings, list labels,
@@ -4157,6 +4158,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.active': 'Activo',
     'sidebar.tab.journal': 'Diario',
     'sidebar.tab.pitch': 'Guía de Campamento',
+    'sidebar.tab.map': 'Mapa',
     'sidebar.tab.summary': 'Resumen',
     'sidebar.tab.widgets.sub': 'Tiempo, ideas y herramientas rápidas',
     // Cadenas de la interfaz de la barra lateral (tooltip del ⋯, encabezados

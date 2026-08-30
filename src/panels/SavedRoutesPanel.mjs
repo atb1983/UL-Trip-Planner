@@ -1542,14 +1542,6 @@
       });
     }
 
-    // ── Delete button (also reachable from the ⋯ menu) ──
-    var deleteBtn = slotEl.querySelector('#sr-delete-btn');
-    if (deleteBtn) {
-      deleteBtn.addEventListener('click', function () {
-        _deleteRoute(this.getAttribute('data-route-id'));
-      });
-    }
-
     // ── Draw mode: cancel button ──
     var drawCancel = slotEl.querySelector('#sr-draw-cancel');
     if (drawCancel) {

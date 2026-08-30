@@ -1,0 +1,1 @@
+Active trip, add to the sidebar button a new button MAP . it opens the map full panel with the current route of the active trip. if no route is associated wit hteh trip. we mark the start point , waypoints and destination selected by the user when the user created teh trip. we allow to modify the waypoints

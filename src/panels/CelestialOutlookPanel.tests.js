@@ -130,10 +130,12 @@ assert.match(panelSrc, /tableLabel/,
   'Celestial table container has a localized accessible label');
 assert.match(panelSrc, /S\.t\('panel\.celestial\.type.' \+ \(et\.type \|\| 'other'\)/,
   'live table category cells use localized type labels');
-assert.equal((panelSrc.match(/id=\\?"cel-optional-row\\?"/g) || []).length, 1,
-  'overflow menu renders exactly one optional-events section');
+assert.equal((panelSrc.match(/id=\\?"cel-optional-row\\?"/g) || []).length, 0,
+  'optional-events overflow section removed (Milky Way always shown, user request)');
 assert.match(panelSrc, /data-cat=\"milky-way\"/,
-  'optional Milky Way filter is rendered');
+  'Milky Way category chip is rendered');
+assert.ok(!panelSrc.includes('data-cel-optional'),
+  'Milky Way no longer has an optional-category toggle in the overflow (always shown, user request)');
 assert.ok(!panelSrc.includes("data-cat=\"conjunction\""),
   'conjunction filter chip is removed');
 assert.match(panelSrc, /typeOrder = \['meteor','moon','eclipse','neo','planet','constellation','milky-way'\]/,
@@ -142,15 +144,15 @@ assert.ok(!panelSrc.includes("event.type = 'conjunction'"),
   'server conjunction events are no longer retyped/promoted');
 assert.match(panelSrc, /indexOf\('conjunction'\) >= 0\)/,
   'conjunction-named events are dropped so they never surface as planets');
-assert.match(panelSrc, /events = events\.filter\(function \(event\) \{ return _isCelCategoryEnabled\(event\.type\); \}\)/,
-  'optional category filtering runs after generated events are added');
+assert.ok(!panelSrc.includes('_isCelCategoryEnabled'),
+  'per-category visibility filtering removed (every category always shown, user request)');
 assert.match(panelSrc, /events\.push\(\{ name: 'Milky Way Core'[\s\S]+?type: 'milky-way'/,
   'Milky Way receives a canonical event entry for all views');
-assert.ok(panelSrc.includes('_CEL_OPTIONAL_CATEGORIES_KEY')
-  && panelSrc.includes('data-cel-optional')
-  && panelSrc.includes('optionalEvents')
-  && panelSrc.includes('_setCelOptionalCategories'),
-  'optional celestial categories are exposed through the overflow menu and persisted');
+assert.ok(!panelSrc.includes('data-cel-optional')
+  && !panelSrc.includes('_CEL_OPTIONAL_CATEGORIES_KEY'),
+  'optional celestial categories are removed (Milky Way always shown, user request)');
+assert.ok(!panelSrc.includes("_celOptionalCategoryButtons(S)"),
+  'overflow no longer invokes the empty optional-category builder');
 assert.match(panelSrc, /elevation: typeof coord\.elevation === 'number'/,
   'Celestial location context accepts persisted home elevation');
 assert.match(panelSrc, /_celestialVisibleConstellations\(missionCtx\.lat, new Date\(\), missionCtx\.lon, missionCtx\.elevation\)/,

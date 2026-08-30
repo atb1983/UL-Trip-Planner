@@ -3303,6 +3303,26 @@
       }
       _toast('🗑️ ' + _escM(name) + ' removed', 'info');
     },
+    /** Insert a waypoint at a specific list index (before the element at that
+     *  position), re-rendering the list + markers + stats. Used by the Active
+     *  Trip MAP panel to place name-only stops (forward-geocoded in the
+     *  background) just before the trip's destination so route order and the
+     *  destination marker stay correct. Purely additive to addWaypoint/remove. */
+    insertWaypoint: function (index, lat, lon, name) {
+      if (typeof lat !== 'number' || typeof lon !== 'number') return;
+      if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview — no edits
+      var n = _panelState.waypoints.length;
+      var at = (typeof index === 'number' && !isNaN(index)) ? Math.max(0, Math.min(index, n)) : n;
+      var type = n === 0 ? 'origin' : 'waypt';  // never steals origin/dest from existing elements
+      var autoName = /^Waypoint \d+$/i.test(String(name || ''));
+      var wpName = autoName ? ('Waypoint ' + (n + 1)) : (name || _geocodedName || ('Waypoint ' + (n + 1)));
+      _panelState.waypoints.splice(at, 0, { lat: lat, lon: lon, name: wpName, type: type });
+      if (_slotEl) {
+        _renderWaypointList();
+        _updateStats();
+      }
+      _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
+    },
     /** Called by MapView on map click in inline mode — sets a draft waypoint
      *  that the user can commit via the "+ Add Waypoint" button. */
     setPendingWaypoint: function (lat, lon) {

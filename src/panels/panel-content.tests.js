@@ -2211,6 +2211,14 @@ async function runTests() {
     t.assert(/Weather unavailable/.test(weatherSrc), 'weather status has an honest unavailable fallback');
   });
 
+  // ─── Notification quiet-hours contract ───────────────────────────
+  await tester.group('Notifications config: quiet hours are opt-in', (t) => {
+    const notificationsSrc = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
+    t.assert(/td_notifications_quiet_hours/.test(notificationsSrc), 'quiet-hours state has a dedicated persisted key');
+    t.assert(/quiet\.enabled === true/.test(notificationsSrc), 'quiet hours are disabled unless explicitly enabled');
+    t.assert(/type="time"/.test(notificationsSrc), 'quiet hours expose editable start/end times');
+  });
+
   // ─── Location source/precision contract ─────────────────────────
   await tester.group('SetLocationPanel: source and offline manual-entry hint', (t) => {
     const locationSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
