@@ -27,8 +27,9 @@
     var h = window.BaseWidget.header('🛡️', 'Trip Score', null, {
       titleId: 'score-title',
       actionsHtml: bdToggle,
-      metaHtml: '<span class="w-meta" id="ov-scorecard-badge" data-bind="ov-scorecard-badge" style="background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>' +
-        '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range" hidden></span>',
+      // User request: the demo/score badge lives in the WIDGET BODY (not
+      // the header) — the header keeps only the trip-window range chip.
+      metaHtml: '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range" hidden></span>',
       i18nKey: 'widget.title.tripScore'
     });
     return window.BaseWidget.container(
@@ -48,6 +49,10 @@
           '<div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">Loading score…</div>' +
           '<div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>' +
         '</div>' +
+        // Data-quality / score badge — in the body (right edge), NOT the
+        // header (user request). Populated by mount: score color when live
+        // weather backed it, amber "Demo data" when not.
+        '<span class="w-meta ov-scorecard-badge" id="ov-scorecard-badge" data-bind="ov-scorecard-badge" style="margin-left:auto;align-self:center;background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>' +
       '</div>' +
       '<div class="ov-score-breakdown" id="ov-score-breakdown">' +
         '<!-- Populated by mount -->' +

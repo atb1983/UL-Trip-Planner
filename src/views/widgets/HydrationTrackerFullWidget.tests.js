@@ -236,7 +236,10 @@ function assert(condition, message) {
   // on click instead of a 4-across grid of radio pills.
   assert((dashSlot.innerHTML.match(/data-htfp-picker="/g) || []).length === 3,
     'dashboard: exactly three picker pills render (activity/intensity/temperature)');
-  assert((dashSlot.innerHTML.match(/class="htfp-opt/g) || []).length ===
+  // Count only real option BUTTONS (role="option"). A naive /class="htfp-opt/g
+  // over-counts because each option also carries .htfp-opt-ico and
+  // .htfp-opt-label child spans (would yield 11 * 3 = 33).
+  assert((dashSlot.innerHTML.match(/role="option"/g) || []).length ===
     (4 + 3 + 4),
     'dashboard: all options live inside the picker menus (4 activities + 3 intensities + 4 temps)');
   assert(dashSlot.innerHTML.indexOf('class="htfp-picker-pill" data-htfp-picker="activity"') !== -1 &&

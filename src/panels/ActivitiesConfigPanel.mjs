@@ -83,6 +83,7 @@ function _activitiesConfigBuildBodyHtml() {
       +   '<span class="act-cfg-custom-pill-name" id="actcfg-custom-pill-name">' + customName.replace(/"/g, '&quot;') + '</span>'
       +   '<span class="act-cfg-custom-pill-int act-cfg-custom-pill-int--' + intMeta.cls + '">' + intMeta.label + '</span>'
       +   '<button type="button" class="act-cfg-custom-pill-edit" id="actcfg-custom-edit" aria-label="Edit custom activity" title="Edit custom activity">✏️</button>'
+      +   '<button type="button" class="act-cfg-custom-pill-del" id="actcfg-custom-del" aria-label="Delete custom activity" title="Delete custom activity">🗑️</button>'
       + '</div>'
     : '';
   var customForm = ''
@@ -105,33 +106,12 @@ function _activitiesConfigBuildBodyHtml() {
     +     customPill
     +     customForm
     +   '</div>'
-    + '</div>'
-    + '<section class="pref-detail-config-card act-cfg-pack-card" aria-labelledby="actcfg-pack-title">'
-    +   '<div class="pref-detail-config-heading">'
-    +     '<span class="pref-detail-config-icon" aria-hidden="true">✨</span>'
-    +     '<div><h3 id="actcfg-pack-title">Activity customisation pack</h3>'
-    +       '<p>Create and edit the shared custom activity definition used by Trip Designer.</p></div>'
-    +   '</div>'
-    +   '<button type="button" class="pref-detail-config-cta" id="actcfg-open-pack">'
-    +     '<span aria-hidden="true">⚙️</span> Open activity customisation pack'
-    +   '</button>'
-    + '</section>';
+    + '</div>';
 }
 
 function activitiesConfigPanelMount(slotEl) {
   if (!slotEl) return;
   slotEl.innerHTML = _activitiesConfigBuildBodyHtml();
-  var packButton = slotEl.querySelector('#actcfg-open-pack');
-  if (packButton) {
-    packButton.addEventListener('click', function () {
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.openSubPanel === 'function') {
-        window.globalRightInspector.openSubPanel('custom-activity-pack', {
-          title: 'Activity customisation pack', icon: '✨'
-        });
-      }
-    });
-  }
 
   slotEl.querySelectorAll('.act-cfg-switch').forEach(function (cb) {
     cb.addEventListener('click', function () {
@@ -168,6 +148,54 @@ function activitiesConfigPanelMount(slotEl) {
       customPill.setAttribute('hidden', '');
       customForm.removeAttribute('hidden');
       if (nameInput) nameInput.focus();
+    });
+  }
+  // 🗑️ Delete on the saved pill → confirm via the canonical
+  // globalShowConfirmDialogV2 (danger), then clear the persisted custom
+  // activity and fall back to the empty create form. No native confirm() —
+  // AGENTS §5.3 mandates the shared confirmation dialog.
+  var customDelBtn = slotEl.querySelector('#actcfg-custom-del');
+  var customPillName = slotEl.querySelector('#actcfg-custom-pill-name');
+  if (customDelBtn && customForm && customPill) {
+    customDelBtn.addEventListener('click', function () {
+      var doDelete = function () {
+        try {
+          localStorage.removeItem('customActivityName');
+          localStorage.removeItem('customIntensity');
+        } catch (_) {}
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('Custom activity deleted.', 'success');
+        }
+        customPill.setAttribute('hidden', '');
+        customForm.removeAttribute('hidden');
+        if (nameInput) {
+          nameInput.value = '';
+          nameInput.focus();
+        }
+        // Reset the intensity selection to the default (mod) so the fresh
+        // create form starts clean instead of keeping the deleted choice.
+        if (intensityGroup) {
+          var modBtn = intensityGroup.querySelector('.act-cfg-int-opt[data-intensity="mod"]');
+          intensityGroup.querySelectorAll('.act-cfg-int-opt').forEach(function (b) {
+            var on = b === modBtn;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-checked', on ? 'true' : 'false');
+          });
+        }
+      };
+      var savedName = (customPillName && customPillName.textContent) ? customPillName.textContent : 'this custom activity';
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+        window.globalShowConfirmDialogV2({
+          title: 'Delete custom activity?',
+          message: 'Remove \u201C' + savedName + '\u201D? Hydration, energy, and gear calculations will fall back to the standard activity profiles.',
+          confirmLabel: 'Delete',
+          cancelLabel: 'Cancel',
+          type: 'danger',
+          onConfirm: doDelete
+        });
+      } else {
+        doDelete();
+      }
     });
   }
   // Stable original label + flash timer captured once at mount so rapid

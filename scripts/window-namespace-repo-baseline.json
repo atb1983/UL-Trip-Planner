@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-28T19:30:51.290Z",
+  "updated": "2026-08-30T05:05:45.000Z",
   "files": {
     "Utils/Cache.mjs": [
       "createTtlCache"
@@ -2218,6 +2218,9 @@
     "src/widgets/widget-renderer.mjs": [
       "__wgRender",
       "_wgGroupBy"
+    ],
+    "src/panels/SpaceInvadersPanel.mjs": [
+      "SpaceInvadersPanel"
     ]
   }
 }

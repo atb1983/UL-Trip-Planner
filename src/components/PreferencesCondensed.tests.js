@@ -309,7 +309,7 @@ checkPresent(component, "insp.openSubPanel(panelId, {", 'config CTA wiring opens
 checkPresent(component, "'activities-config':", 'Activities Customisation config panel metadata');
 checkPresent(component, 'preferences.surface.activitiesConfigDesc', 'Activities Customisation config description');
 checkPresent(component, 'preferences.surface.openActivitiesSettings', 'Activities Customisation config CTA');
-checkPresent(activitiesPanel, 'actcfg-open-pack', 'Activities panel custom pack CTA');
+checkAbsent(activitiesPanel, 'actcfg-open-pack', 'Activities panel custom pack CTA removed');
 checkPresent(indexShell, "registerPanel('custom-activity-pack'", 'shared custom activity pack panel registration');
 checkPresent(component, 'data-pref-config="\' + cfgPanel + \'"', 'config cards expose delegated right-panel navigation');
 checkPresent(englishDictionary, 'preferences.surface.activitiesSettings', 'Activities Customisation title i18n key (en)');

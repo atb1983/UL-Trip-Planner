@@ -52,6 +52,12 @@ import { WikiService } from '/js/services/WikiService.mjs';
     + '.widget-mini-preview .dash-map-preview{display:none}'
     + '[data-widget-state="mini"] .dash-map-preview{display:none!important}'
     + '.dash-map-mini{display:flex;align-items:center;gap:10px;padding:6px 2px 4px}'
+    // Collapsed (mini) state — the global [data-widget-state=mini] rule
+    // overrides padding to `8px 0 4px` (0 horizontal), so the mini row's
+    // text touched the card edge. Restore a right gutter and keep the icon
+    // vertically centred in the row (user request: icon offset + padding).
+    + '.widget[data-widget-state="mini"] .dash-map-mini{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:6px 2px 6px 6px}'
+    + '.widget[data-widget-state="mini"] .dash-map-mini-ico{align-self:center;flex-shrink:0}'
     + '.dash-map-mini-ico{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.1));border:1px solid rgba(6,182,212,0.3);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;box-shadow:0 4px 14px rgba(6,182,212,0.12)}'
     + '.dash-map-mini-body{flex:1;min-width:0}'
     + '.dash-map-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'

@@ -1,0 +1,159 @@
+/* ═══════════════════════════════════════════════════════════════════
+   SpaceInvadersPanel — Trail Invaders arcade game (easter egg)
+   ═══════════════════════════════════════════════════════════════════ */
+
+.si-game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px 14px 12px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.08), transparent 55%),
+    #050711;
+  color: #f8fafc;
+  font-family: 'Pixelify Sans', 'Press Start 2P', monospace, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.si-game-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 2px solid rgba(34, 197, 94, 0.35);
+  box-shadow: 0 0 22px rgba(34, 197, 94, 0.15), inset 0 0 34px rgba(0, 0, 0, 0.55);
+  background: #050711;
+}
+
+.si-game-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #050711;
+}
+
+/* Retro CRT scanline overlay (pointer-events none so it never blocks the
+   game's touch targets). */
+.si-game-canvas-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    rgba(0, 0, 0, 0) 0 2px,
+    rgba(0, 0, 0, 0.22) 2px 4px
+  );
+  opacity: 0.5;
+  z-index: 1;
+}
+
+.si-game-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  flex: 0 0 auto;
+}
+
+/* Touch targets — 44px minimum (AGENTS.md §5.2). */
+.si-btn {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid rgba(34, 197, 94, 0.45);
+  border-radius: 10px;
+  background: rgba(34, 197, 94, 0.10);
+  color: #22c55e;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.15s ease, transform 0.08s ease;
+}
+
+.si-btn:hover {
+  background: rgba(34, 197, 94, 0.22);
+}
+
+.si-btn:active {
+  transform: scale(0.95);
+}
+
+.si-btn:focus-visible {
+  outline: 2px solid #22c55e;
+  outline-offset: 2px;
+}
+
+.si-btn--move {
+  flex: 1 1 60px;
+  max-width: 90px;
+}
+
+.si-btn--fire {
+  flex: 1 1 90px;
+  max-width: 130px;
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+}
+
+.si-btn--fire:hover {
+  background: rgba(239, 68, 68, 0.24);
+}
+
+.si-btn--fire:focus-visible {
+  outline-color: #ef4444;
+}
+
+.si-btn--mute {
+  flex: 0 0 52px;
+  font-size: 18px;
+}
+
+.si-game-hint {
+  flex: 0 0 auto;
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  color: #64748b;
+  text-align: center;
+  padding: 0 8px;
+}
+
+/* Compact sheets / narrow mobile: keep the canvas dominant, stack controls. */
+@media (max-height: 620px) {
+  .si-game {
+    padding: 8px 8px 8px;
+    gap: 6px;
+  }
+  .si-game-hint {
+    display: none;
+  }
+  .si-btn {
+    min-height: 40px;
+    font-size: 13px;
+  }
+}
+
+/* Respect reduced motion: the game itself still runs (it is the point), but
+   the scanline shimmer is static. */
+@media (prefers-reduced-motion: reduce) {
+  .si-game-canvas-wrap::after {
+    opacity: 0.35;
+  }
+}

@@ -1,0 +1,129 @@
+/* ═══════════════════════════════════════════════════════════════════
+   WeatherConfigPanel — extracted from inline <style>
+   Self-contained inspector-slot config panel (same pattern as
+   InspirationConfigPanel / NotificationsConfigPanel).
+   ═══════════════════════════════════════════════════════════════════ */
+.weathcfg {
+  --weathcfg-size: 44px;
+  box-sizing: border-box;
+  padding: 8px 4px 16px;
+  color: var(--text-primary, #f8fafc);
+}
+.weathcfg, .weathcfg * { box-sizing: border-box; }
+
+/* Heading hero (matches .notif-cfg-head). */
+.weathcfg-head {
+  display: grid;
+  grid-template-columns: var(--weathcfg-size) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  margin-bottom: 10px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+}
+.weathcfg-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--weathcfg-size);
+  height: var(--weathcfg-size);
+  font-size: 21px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+.weathcfg-head-kicker {
+  font-family: 'Sora', 'Inter', sans-serif;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-accent, #38bdf8);
+}
+.weathcfg-head-title {
+  font-family: 'Sora', 'Inter', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  margin-top: 1px;
+}
+
+.weathcfg-intro {
+  font-size: 10.5px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.55;
+  margin: 0 2px 12px;
+}
+
+.weathcfg-card {
+  padding: 14px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+.weathcfg-card-title {
+  font-family: 'Sora', 'Inter', sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+.weathcfg-card-desc {
+  font-size: 10.5px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.45;
+  margin-top: 3px;
+}
+.weathcfg-card-desc strong { color: var(--text-primary, #f8fafc); font-weight: 800; }
+
+.weathcfg-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.weathcfg-option {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.weathcfg-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+.weathcfg-option-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--weathcfg-size);
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+.weathcfg-option:hover .weathcfg-option-pill {
+  border-color: rgba(56, 189, 248, 0.4);
+}
+.weathcfg-option input:checked + .weathcfg-option-pill {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: var(--text-primary, #f8fafc);
+}
+.weathcfg-option input:focus-visible + .weathcfg-option-pill {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weathcfg *, .weathcfg *::before, .weathcfg *::after { transition: none; }
+}

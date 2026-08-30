@@ -641,6 +641,25 @@ async function runTests() {
       'document failures surface a user-facing warning');
   });
 
+  await tester.group('Export PDF reports a blocked popup instead of a misleading no-waypoints toast', (t) => {
+    // Regression: window.open returning null (popup blocker) previously
+    // showed "No waypoints to export" and did nothing. It must surface a
+    // distinct, actionable allow-pop-ups message and NOT claim the route
+    // is empty.
+    t.assert(routeActionsSrc.indexOf("exportPdfBlocked") !== -1,
+      'export uses a dedicated exportPdfBlocked i18n key for a suppressed print window');
+    t.assert(/if \(!w\) \{[\s\S]*?exportPdfBlocked/.test(routeActionsSrc),
+      'a null print window routes to the blocked-popup message');
+    t.assert(routeActionsSrc.indexOf('noWaypoints') === -1 ||
+      routeActionsSrc.indexOf('exportPdfBlocked') !== -1,
+      'the export no longer claims no-waypoints on a suppressed popup');
+    const i18nMap = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const reEn = new RegExp("'panel\\.savedRoutes\\.exportPdfBlocked':");
+    const reEs = new RegExp("'panel\\.savedRoutes\\.exportPdfBlocked': 'La ventana para imprimir fue bloqueada");
+    t.assert(reEn.test(i18nMap) && reEs.test(i18nMap),
+      'exportPdfBlocked i18n key present in EN + ES');
+  });
+
   await tester.group('PDF export embeds a real raster map (user request)', (t) => {
     // _buildRoutePdfHtml(route, rasterMapDataUrl) embeds the basemap image
     // when a data-URL is supplied (validated to data:image/png;base64 so it

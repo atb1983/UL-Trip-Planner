@@ -3521,9 +3521,18 @@
           // pings). Only the dev→non-dev boundary forces a refresh —
           // important because a stale dev cache otherwise leaks across
           // logout/login.
+          //
+          // ALSO refill when the status cache is still EMPTY: the boot-time
+          // globalFetchDeveloperEnvApiKeys() fires before auth resolves and
+          // 302s to /login, leaving __apiKeyStatus = {} for the whole
+          // session — which makes every saved provider key read as
+          // "Missing" after a reload (user report: "it asks for the API key
+          // again"). The status GET is cheap and promise-coalesced, so
+          // refilling once per authenticated boot is safe.
           const devFlagNow = !!user.isDeveloper;
           const devFlagCached = !!window.__developerEnvApiKeysIsDev;
-          if (devFlagNow !== devFlagCached && typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
+          const statusEmpty = !window.__apiKeyStatus || Object.keys(window.__apiKeyStatus).length === 0;
+          if ((devFlagNow !== devFlagCached || statusEmpty) && typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
             window.globalFetchDeveloperEnvApiKeys();
           }
         } else if (hadIdentity) {

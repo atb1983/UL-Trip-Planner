@@ -99,10 +99,11 @@
   background: rgba(239, 68, 68, 0.16);
   border: 1px solid rgba(239, 68, 68, 0.4);
 }
-/* Pencil edit button — canonical 44×44 touch target, legacy unscoped
-   `button { width:100%; padding:20px; margin-top:25px }` leak from
-   _forms.css neutralized (same reset as the row switches above). */
-.act-cfg-custom-pill-edit {
+/* Pencil edit + trash delete buttons — canonical 44×44 touch targets,
+   legacy unscoped `button { width:100%; padding:20px; margin-top:25px }`
+   leak from _forms.css neutralized (same reset as the row switches). */
+.act-cfg-custom-pill-edit,
+.act-cfg-custom-pill-del {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -128,6 +129,16 @@
 }
 .act-cfg-custom-pill-edit:focus-visible {
   outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+/* Delete: danger-tinted hover/focus so the destructive action reads
+   distinctly from the edit pencil. */
+.act-cfg-custom-pill-del:hover,
+.act-cfg-custom-pill-del:focus-visible {
+  background: rgba(239, 68, 68, 0.14);
+}
+.act-cfg-custom-pill-del:focus-visible {
+  outline: 2px solid var(--critical, #ef4444);
   outline-offset: 2px;
 }
 /* The custom name input stacks full-width above the intensity segmented

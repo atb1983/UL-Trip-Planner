@@ -451,6 +451,64 @@
     return localStorage.getItem('plugin_' + pluginId) !== 'false';
   }
 
+  // Canonical client-side favourites read: the server's getInspirationData
+  // RPC is a Phase 32 no-op stub ({}) so favourite places must be sourced
+  // from the app's own store when the RPC can't provide them. Reads
+  // window.appDataStore.getFavourites() first (the canonical repository,
+  // MongoDB-backed with a td_favourite_places localStorage fallback), then
+  // the raw td_favourite_places key. Returns [] defensively.
+  function _inspirationReadClientFavourites() {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getFavourites === 'function') {
+        const fromStore = window.appDataStore.getFavourites();
+        if (Array.isArray(fromStore) && fromStore.length > 0) return fromStore;
+      }
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('td_favourite_places');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      }
+    } catch (_e) { /* defensive */ }
+    return [];
+  }
+
+  // Client-side discovery/landmark places (DiscoveryPanel stores browsed
+  // destinations in td_discovery_places). Same stub-fallback rationale as
+  // _inspirationReadClientFavourites: the getInspirationData RPC returns {}.
+  function _inspirationReadClientDiscovery() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('td_discovery_places');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      }
+    } catch (_e) { /* defensive */ }
+    return [];
+  }
+
+  // Client-side celestial/astro data (CelestialOutlookPanel stores the
+  // fetched events array in td_astro_events_v3). The inspiration widget
+  // expects { events: [...], moonPhase? }, so wrap the array when the key
+  // holds a bare array (the panel's write shape). Returns {} defensively.
+  function _inspirationReadClientAstro() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('td_astro_events_v3');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return { events: parsed };
+          if (parsed && typeof parsed === 'object') return parsed;
+        }
+      }
+    } catch (_e) { /* defensive */ }
+    return {};
+  }
+
   function _inspirationDataCapabilities(userCoords) {
     // Both favourites and nearby discovery are owned by Location Services.
     // The dependency-aware global check also handles tier and catalog rules.
@@ -695,9 +753,14 @@
       const userLocNameRaw = localStorage.getItem('user_location_name');
       const hasRealBasecamp = !!userLocNameRaw && userLocNameRaw !== 'null' && userLocNameRaw !== 'Current Base';
 
-      // Don't early-return if moon phase or activities are enabled — they can work with just the user's base location
+      // Don't early-return if moon phase / activities / saved routes are
+      // enabled — they can work with just the user's base location (or the
+      // saved route's own waypoint coords) and don't depend on places.
+      // Exempting savedRoutes fixes a saved-routes-only config that
+      // otherwise hit this guard, returned without emitting a choice, and
+      // made the widget time out to "Could not load inspiration right now."
       const moonCanGenerate = inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92 || (moonPhase >= 0.45 && moonPhase <= 0.55) || (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78));
-      if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && !inspSettings.activities) {
+      if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && !inspSettings.activities && !inspSettings.savedRoutes) {
         if (!hasLastAdventure && !hasRealBasecamp) {
           if (inspSlot) inspSlot.innerHTML = `
             <div class="insp-cta-card" onclick="window.globalSendToBasecampSetup && window.globalSendToBasecampSetup()">
@@ -1177,19 +1240,51 @@
       window.API.rpc('getInspirationData', userLocName, userCoords?.lat, userCoords?.lon, 'live', force, fetchAstro, fetchNearby)
         .then(data => {
           clearTimeout(loadTimeout);
-          // Store fresh data in client-side cache
+          // Store fresh data in client-side cache. The server-side
+          // getInspirationData handler is a Phase 32 no-op stub returning
+          // {} — data.favoritePlaces never arrives — so fall back to the
+          // canonical client-side favourites store (appDataStore →
+          // td_favourite_places). Without this, a favourites-only source
+          // config with a cold/expired cache left handleAllData with an
+          // empty list, hit its empty-state early-return, and the widget
+          // timed out to "Could not load inspiration right now."
           if (fetchFavs && data.favoritePlaces) {
             localStorage.setItem('insp_cache_favorites', JSON.stringify(data.favoritePlaces));
             localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
+          } else if (fetchFavs) {
+            const clientFavs = _inspirationReadClientFavourites();
+            if (clientFavs.length > 0) {
+              localStorage.setItem('insp_cache_favorites', JSON.stringify(clientFavs));
+              localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
+            }
           }
           if (fetchAstro && data.astroEventsData) {
             localStorage.setItem('insp_cache_astro_v3', JSON.stringify(data.astroEventsData));
             localStorage.setItem('insp_cache_astro_v3_timestamp', Date.now().toString());
+          } else if (fetchAstro) {
+            // Same stub fallback for the astro source: seed from the
+            // client-side celestial cache so an astro-only config still
+            // surfaces meteor/eclipse/planet ideas on a cold/expired cache.
+            const clientAstro = _inspirationReadClientAstro();
+            if (Object.keys(clientAstro).length > 0) {
+              localStorage.setItem('insp_cache_astro_v3', JSON.stringify(clientAstro));
+              localStorage.setItem('insp_cache_astro_v3_timestamp', Date.now().toString());
+            }
           }
           if (fetchNearby && data.discoveryPlaces) {
             localStorage.setItem('insp_cache_nearby', JSON.stringify(data.discoveryPlaces));
             localStorage.setItem('insp_cache_nearby_lat', userCoords?.lat || '');
             localStorage.setItem('insp_cache_nearby_lon', userCoords?.lon || '');
+          } else if (fetchNearby) {
+            // Same stub fallback for the discovery source: seed from the
+            // client-side discovery store so a discovery-only config still
+            // renders landmark ideas on a cold/expired cache.
+            const clientDisc = _inspirationReadClientDiscovery();
+            if (clientDisc.length > 0) {
+              localStorage.setItem('insp_cache_nearby', JSON.stringify(clientDisc));
+              localStorage.setItem('insp_cache_nearby_lat', userCoords?.lat || '');
+              localStorage.setItem('insp_cache_nearby_lon', userCoords?.lon || '');
+            }
           }
 
           const favs = JSON.parse(localStorage.getItem('insp_cache_favorites') || '[]');
@@ -1200,7 +1295,36 @@
         })
         .catch(() => {
           clearTimeout(loadTimeout);
-          if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
+          // Same client-side fallbacks on a failed RPC: a favourites-only,
+          // discovery-only, or astro-only user still gets ideas from their
+          // client-side stores instead of a blank "server error" / widget
+          // timeout.
+          const clientFavs = fetchFavs ? _inspirationReadClientFavourites() : [];
+          const clientAstro = fetchAstro ? _inspirationReadClientAstro() : {};
+          const clientNearby = fetchNearby ? _inspirationReadClientDiscovery() : [];
+          if (clientFavs.length > 0) {
+            localStorage.setItem('insp_cache_favorites', JSON.stringify(clientFavs));
+            localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
+          }
+          if (Object.keys(clientAstro).length > 0 && !localStorage.getItem('insp_cache_astro_v3')) {
+            localStorage.setItem('insp_cache_astro_v3', JSON.stringify(clientAstro));
+            localStorage.setItem('insp_cache_astro_v3_timestamp', Date.now().toString());
+          }
+          if (clientNearby.length > 0) {
+            localStorage.setItem('insp_cache_nearby', JSON.stringify(clientNearby));
+            localStorage.setItem('insp_cache_nearby_lat', userCoords?.lat || '');
+            localStorage.setItem('insp_cache_nearby_lon', userCoords?.lon || '');
+          }
+          if (clientFavs.length > 0 || clientNearby.length > 0 || Object.keys(clientAstro).length > 0) {
+            handleAllData(
+              JSON.parse(localStorage.getItem('insp_cache_favorites') || '[]'),
+              JSON.parse(localStorage.getItem('insp_cache_nearby') || '[]'),
+              JSON.parse(localStorage.getItem('insp_cache_astro_v3') || '{}'),
+              true
+            );
+          } else if (inspSlot) {
+            inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
+          }
         });
     }
   };

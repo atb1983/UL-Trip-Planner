@@ -1718,6 +1718,65 @@ tester.group('Group 13-C — atHydrateHeroStat shows/hides the AT-only extra bad
   tester.assert(elements['intensity']._hidden === true, 'empty intensity badge hidden');
 });
 
+// ─── Group 13-C3: merged hero pills (user request) ─────────────────────
+// atSyncChipPairs turns the date+duration and activity+distance chip pairs
+// into ONE pill each: a pair shows when ANY child is populated, the
+// highlighted activity chip tints the WHOLE pair (is-highlight on the
+// wrapper, child class dropped so the pill stays single-tone), and empty
+// pairs stay hidden.
+tester.group('Group 13-C3 — atSyncChipPairs merges hero chip pairs into one pill each', function () {
+  const sandbox = runOrchestratorInSandbox();
+  const w = sandbox.window;
+  function mkChip(visible, cls) {
+    return {
+      _hidden: !visible,
+      get hidden() { return this._hidden; },
+      set hidden(v) { this._hidden = !!v; },
+      classList: {
+        _set: cls ? [cls] : [],
+        contains(c) { return this._set.indexOf(c) !== -1; },
+        remove(c) { this._set = this._set.filter(function (x) { return x !== c; }); },
+      },
+    };
+  }
+  function mkPair(kids) {
+    return {
+      _hidden: true,
+      get hidden() { return this._hidden; },
+      set hidden(v) { this._hidden = !!v; },
+      classList: {
+        _set: [],
+        contains() { return false; },
+        toggle(c, on) {
+          const i = this._set.indexOf(c);
+          if (on && i === -1) this._set.push(c);
+          if (!on && i !== -1) this._set.splice(i, 1);
+        },
+      },
+      querySelectorAll() { return kids; },
+    };
+  }
+  const actPair = mkPair([mkChip(true, 'highlight'), mkChip(true)]);
+  const whenPair = mkPair([mkChip(true), mkChip(true)]);
+  const whenPairHalf = mkPair([mkChip(true), mkChip(false)]);
+  const emptyPair = mkPair([mkChip(false), mkChip(false)]);
+  const row = {
+    querySelectorAll(sel) {
+      return sel === '[data-chip-pair]' ? [actPair, whenPair, whenPairHalf, emptyPair] : [];
+    },
+  };
+  const canvas = { querySelector(sel) { return sel === '#at-hero-chips' ? row : null; } };
+  w.atSyncChipPairs(canvas);
+  tester.assert(actPair._hidden === false, 'activity+dist pair shows when children are populated');
+  tester.assert(actPair.classList._set.indexOf('is-highlight') !== -1,
+    'highlight tints the WHOLE activity+dist pair (not just the activity chip)');
+  tester.assert(actPair.querySelectorAll()[0].classList._set.indexOf('highlight') === -1,
+    'child highlight moved to the pair so the merged pill renders single-tone');
+  tester.assert(whenPair._hidden === false, 'date+duration pair shows when both children are populated');
+  tester.assert(whenPairHalf._hidden === false, 'pair with only one populated chip still shows as a single pill');
+  tester.assert(emptyPair._hidden === true, 'fully empty pair stays hidden');
+});
+
 // ─── Group 13-C2: hero BPW chip (mockup v2 🎒 highlight) ───────────────
 // atHydrateHeroBpw computes base pack weight from the REAL pack
 // (lastApiResult.totalList + td_gear_checklist + td_gear_worn_state) and

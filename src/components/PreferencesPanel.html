@@ -281,7 +281,7 @@
   // Discovery absorbed the retired Inspiration Card plugin (2026-08), so
   // its Configure action opens the inspiration-config panel. Celestial's
   // Configure action opens the Near Events widget configuration.
-  const CONFIG_PANEL_FOR = { discovery: 'inspiration-config', celestial: 'near-events-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config' };
+  const CONFIG_PANEL_FOR = { discovery: 'inspiration-config', celestial: 'near-events-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config', weather: 'weather-config' };
   // Per-config-panel display metadata for the wg-detail-body config card.
   const CONFIG_PANEL_META = {
     'inspiration-config': {
@@ -307,6 +307,18 @@
       titleKey: 'preferences.surface.activitiesSettings', title: 'Activities Customisation',
       descKey: 'preferences.surface.activitiesConfigDesc', desc: 'Choose activities and configure your custom activity pack.',
       ctaKey: 'preferences.surface.openActivitiesSettings', cta: 'Open Activities Customisation'
+    },
+    'notifications-config': {
+      icon: '🔔',
+      titleKey: 'preferences.surface.notificationSettings', title: 'Notification settings',
+      descKey: 'preferences.surface.notificationsConfigDesc', desc: 'Choose alert types, set quiet hours, and control notification delivery.',
+      ctaKey: 'preferences.surface.openNotificationsSettings', cta: 'Open Notification settings'
+    },
+    'weather-config': {
+      icon: '🌤️',
+      titleKey: 'preferences.surface.weatherSettings', title: 'Weather settings',
+      descKey: 'preferences.surface.weatherConfigDesc', desc: 'Control how often weather data is refreshed from the provider.',
+      ctaKey: 'preferences.surface.openWeatherSettings', cta: 'Open Weather settings'
     }
   };
   const PLUGIN_KEY_PROVIDER = {};
@@ -2591,8 +2603,7 @@
       + _surfRow('🔔', _surfaceHeading('badge'), s.badge, 'badge')
       + _surfRow('📍', _surfaceHeading('active'), s.active, 'active')
       + _surfRow('🔍', _surfaceHeading('inspector'), s.inspector, 'inspector')
-      + _surfRow('✏️', _surfaceHeading('designer'), s.designer, 'designer')
-      + _renderConfigCard();
+      + _surfRow('✏️', _surfaceHeading('designer'), s.designer, 'designer');
 
     // Check if any surface rows actually rendered; show fallback if none.
     var hasSurfaces = bodyHtml.indexOf('wg-detail') === -1 && bodyHtml.replace(/<[^>]*>/g, '').trim().length > 60;
@@ -3481,7 +3492,7 @@
     // reveals Preferences beneath — both stay mounted at once.
     const SUBPANEL_ICONS = {
       'inspiration-config': '💡', 'activities-config': '🥾',
-      'notifications-config': '🔔', 'network-config': '📡',
+      'notifications-config': '🔔', 'network-config': '📡', 'weather-config': '🌤️',
       'font-size': '🔤', 'language': '🌐', 'color-tint': '🎨', 'units': '⚖️', 'api-keys': '🔑',
       'sidebar-config': '📌', 'custom-activity-pack': '✨'
     };

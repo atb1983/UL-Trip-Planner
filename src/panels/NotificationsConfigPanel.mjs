@@ -176,7 +176,7 @@ function _buildGroupedSections() {
   return { groups: groups, ordered: ordered, pluginMap: pluginMap };
 }
 
-function _notificationsConfigBuildBodyHtml() {
+function _notificationsConfigBuildBodyHtml(prefix, quietHours) {
   var prefs = {};
   try {
     if (typeof window.globalGetNotificationPrefs === 'function') {
@@ -214,12 +214,6 @@ function _notificationsConfigBuildBodyHtml() {
     if (!types || types.length === 0) return;
 
     var plugin = grouped.pluginMap[pid] || { label: pid, icon: '🔔' };
-    var tierBadge = '';
-    // Show tier badge for non-system plugins
-    var firstDef = types[0];
-    if (firstDef && firstDef.tier && firstDef.tier !== 'system') {
-      tierBadge = '<span class="notif-cfg-tier notif-cfg-tier-' + (firstDef.tier === 'pro' ? 'pro' : 'basic') + '">' + (firstDef.tier === 'pro' ? 'PRO' : 'CORE') + '</span>';
-    }
 
     // Per-group enabled count
     var groupOn = 0;
@@ -235,14 +229,22 @@ function _notificationsConfigBuildBodyHtml() {
       +     '<span class="notif-cfg-plugin-icon" aria-hidden="true">' + (plugin.icon || '🔔') + '</span>'
       +     '<span class="notif-cfg-plugin-name">' + (plugin.label || pid) + '</span>'
       +     '<span class="notif-cfg-group-count">' + groupOn + '/' + types.length + ' on</span>'
-      +     tierBadge
+      +   '</div>'
+      // User request: per-group bulk toggle — Select all / Unselect all
+      // below the plugin header so a whole group can be flipped in one tap.
+      +   '<div class="notif-cfg-group-actions">'
+      +     '<button type="button" class="ul-cta ul-cta--sm notif-cfg-group-action" data-notif-group-action="' + pid + '" data-notif-group-value="all">' + _t('notif.group.selectAll', 'Select all') + '</button>'
+      +     '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-group-action" data-notif-group-action="' + pid + '" data-notif-group-value="none">' + _t('notif.group.unselectAll', 'Unselect all') + '</button>'
       +   '</div>';
 
     types.forEach(function (def) {
       var prefKey = 'notif_' + def.type;
       var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
+      // data-search = lowercased label + desc haystack (same convention as
+      // GearCloset's cards) so the filter matches name OR description.
+      var searchHay = String(def.label + ' ' + (def.desc || '')).toLowerCase().replace(/"/g, '&quot;');
       sectionHtml += ''
-        + '<div class="notif-cfg-row" data-notif-row="' + prefKey + '">'
+        + '<div class="notif-cfg-row" data-notif-row="' + prefKey + '" data-search="' + searchHay + '">'
         +   '<span class="notif-cfg-row-icon" aria-hidden="true">' + (def.icon || '🔔') + '</span>'
         +   '<div class="notif-cfg-body">'
         +     '<div class="notif-cfg-title">' + def.label + '</div>'
@@ -258,6 +260,7 @@ function _notificationsConfigBuildBodyHtml() {
 
   return ''
     + '<div class="notif-cfg">'
+    +   (prefix || '')
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
     +   '<div class="notif-cfg-head">'
     +     '<span class="notif-cfg-head-icon" aria-hidden="true">🔔</span>'
@@ -266,11 +269,13 @@ function _notificationsConfigBuildBodyHtml() {
     +       '<div class="notif-cfg-head-title">Notifications</div>'
     +     '</div>'
     +   '</div>'
+    +   (quietHours || '')
     +   '<div class="notif-cfg-summary" data-state="' + (!masterOn ? 'paused' : (enabledTypes === 0 ? 'none' : 'ready')) + '" role="status">'
     +     '<span class="notif-cfg-summary-dot" aria-hidden="true"></span>'
     +     '<span class="notif-cfg-summary-text">' + summaryText + '</span>'
     +   '</div>'
     +   '<div class="notif-cfg-intro">Choose which alerts reach you. The master switch turns every notification off at once. Notifications are grouped by the plugin that owns them — disabling a plugin also disables its notifications.</div>'
+    +   _notificationsConfigSearchBox()
     +   '<div class="notif-cfg-row notif-cfg-master">'
     +     '<span class="notif-cfg-row-icon" aria-hidden="true">🛎️</span>'
     +     '<div class="notif-cfg-body">'
@@ -281,6 +286,18 @@ function _notificationsConfigBuildBodyHtml() {
     +   '</div>'
     +   _notificationsConfigPermissionRow()
     +   '<div class="notif-cfg-sub">' + sectionsHtml + '</div>'
+    +   '<div class="notif-cfg-search-empty" data-notif-search-empty hidden role="status">' + _t('notif.search.noResults', 'No notifications match your search.') + '</div>'
+    + '</div>';
+}
+
+// User request: search/filter box above the notification type list.
+// Filters the per-type rows live; the empty state sits below the list so
+// it only appears when the filter excludes everything.
+function _notificationsConfigSearchBox() {
+  return '<div class="notif-cfg-search">'
+    + '<span class="notif-cfg-search-icon" aria-hidden="true">🔍</span>'
+    + '<input type="search" class="notif-cfg-search-input" data-notif-search placeholder="' + _t('notif.search.placeholder', 'Search notifications…') + '" aria-label="' + _t('notif.search.label', 'Search notifications') + '" autocomplete="off">'
+    + '<button type="button" class="notif-cfg-search-clear" data-notif-search-clear hidden aria-label="' + _t('notif.search.clear', 'Clear search') + '">×</button>'
     + '</div>';
 }
 
@@ -316,7 +333,7 @@ function _notificationsConfigPermissionRow() {
     +   '<div class="notif-cfg-title">' + _t('notif.perm.title', 'Browser notification permission') + '</div>'
     +   '<div class="notif-cfg-desc" data-notif-perm-desc>' + desc + '</div>'
     + '</div>'
-    + '<div style="display:flex;align-items:center;gap:6px;">' + badge + btn + testBtn + '</div>'
+    + '<div class="notif-cfg-perm-actions">' + badge + btn + testBtn + '</div>'
     + '</div>';
 }
 
@@ -351,21 +368,47 @@ function notificationsConfigPanelMount(slotEl) {
       + '</div>';
     return;
   }
-  slotEl.innerHTML = categoryStatus + '<section class="notif-quiet-hours" aria-labelledby="notif-quiet-hours-title">'
-    + '<label id="notif-quiet-hours-title"><input type="checkbox" id="notif-quiet-hours-enabled"> Quiet hours (disabled by default)</label>'
-    + '<div class="notif-quiet-hours-fields"><input type="time" id="notif-quiet-start" value="22:00" aria-label="Quiet hours start"> <span>to</span> <input type="time" id="notif-quiet-end" value="07:00" aria-label="Quiet hours end"></div>'
-    + '</section>' + _notificationsConfigBuildBodyHtml();
+  // Both blocks render INSIDE the .notif-cfg padded wrapper so the whole
+  // panel shares the same gutter: the category status sits at the top,
+  // quiet hours directly below the panel head (user request).
+  var quietHoursHtml = '<div class="notif-quiet-hours" aria-labelledby="notif-quiet-hours-title">'
+    + '<div class="notif-quiet-hours-head">'
+    +   '<span class="notif-quiet-hours-icon" aria-hidden="true">🌙</span>'
+    +   '<label id="notif-quiet-hours-title">Quiet hours</label>'
+    + '</div>'
+    + '<div class="notif-quiet-hours-controls">'
+    +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch notif-quiet-switch" id="notif-quiet-hours-enabled" aria-checked="false" aria-label="Enable quiet hours"></button>'
+    +   '<span class="notif-quiet-hours-times"><input type="time" id="notif-quiet-start" value="22:00" aria-label="Quiet hours start"> <span class="notif-quiet-hours-sep">to</span> <input type="time" id="notif-quiet-end" value="07:00" aria-label="Quiet hours end"></span>'
+    + '</div>'
+    + '<p class="notif-quiet-hours-hint">No alerts are delivered between these hours.</p>'
+    + '</div>';
+  slotEl.innerHTML = _notificationsConfigBuildBodyHtml(categoryStatus, quietHoursHtml);
   try {
     var quiet = JSON.parse(localStorage.getItem(_QUIET_HOURS_KEY) || '{}');
     var quietEnabled = document.getElementById('notif-quiet-hours-enabled');
     var quietStart = document.getElementById('notif-quiet-start');
     var quietEnd = document.getElementById('notif-quiet-end');
-    if (quietEnabled) quietEnabled.checked = quiet.enabled === true;
+    // The quiet-hours toggle is a canonical pref-switch button (aria-checked
+    // drives the visual), not a checkbox — restore via aria-checked.
+    if (quietEnabled) quietEnabled.setAttribute('aria-checked', quiet.enabled === true ? 'true' : 'false');
     if (quietStart && quiet.start) quietStart.value = quiet.start;
     if (quietEnd && quiet.end) quietEnd.value = quiet.end;
-    [quietEnabled, quietStart, quietEnd].forEach(function (el) { if (el) el.addEventListener('change', function () {
-      try { localStorage.setItem(_QUIET_HOURS_KEY, JSON.stringify({ enabled: !!quietEnabled.checked, start: quietStart.value, end: quietEnd.value })); } catch (_) {}
-    }); });
+    var quietPersist = function () {
+      try {
+        localStorage.setItem(_QUIET_HOURS_KEY, JSON.stringify({
+          enabled: quietEnabled.getAttribute('aria-checked') === 'true',
+          start: quietStart.value,
+          end: quietEnd.value
+        }));
+      } catch (_) {}
+    };
+    if (quietEnabled) quietEnabled.addEventListener('click', function () {
+      var nowOn = quietEnabled.getAttribute('aria-checked') === 'true';
+      quietEnabled.setAttribute('aria-checked', nowOn ? 'false' : 'true');
+      quietPersist();
+      _notificationsConfigFlashSave(slotEl);
+    });
+    [quietStart, quietEnd].forEach(function (el) { if (el) el.addEventListener('change', quietPersist); });
   } catch (_) {}
 
   var sub = slotEl.querySelector('.notif-cfg-sub');
@@ -429,6 +472,11 @@ function notificationsConfigPanelMount(slotEl) {
   syncSummaryStrip();
 
   slotEl.querySelectorAll('.notif-cfg-switch').forEach(function (cb) {
+    // The quiet-hours toggle is a pref-switch but NOT a notification-pref
+    // switch: it has no data-notif-key and is wired (with its own storage
+    // + save-flash) by the quiet-hours block above. Skip it here so the
+    // generic handler never calls globalSetNotificationPref(null, …).
+    if (!cb.hasAttribute('data-notif-key')) return;
     cb.addEventListener('click', function () {
       var key = cb.getAttribute('data-notif-key');
       var wasOn = cb.getAttribute('aria-checked') === 'true';
@@ -462,6 +510,73 @@ function notificationsConfigPanelMount(slotEl) {
       }
     });
   });
+
+  // User request: per-group Select all / Unselect all bulk toggles. Both
+  // buttons live inside .notif-cfg-sub, so the master-switch is-disabled
+  // gate (pointer-events:none) disables them automatically with the rest.
+  slotEl.querySelectorAll('.notif-cfg-group-action').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var pid = btn.getAttribute('data-notif-group-action');
+      var value = btn.getAttribute('data-notif-group-value');
+      if (!pid || (value !== 'all' && value !== 'none')) return;
+      var group = slotEl.querySelector('.notif-cfg-group[data-notif-group="' + pid + '"]');
+      if (!group) return;
+      var desired = value === 'all';
+      var changed = false;
+      group.querySelectorAll('.notif-cfg-switch[data-notif-key]').forEach(function (cb) {
+        var key = cb.getAttribute('data-notif-key');
+        var wasOn = cb.getAttribute('aria-checked') === 'true';
+        if (wasOn === desired) return;
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        if (typeof window.globalSetNotificationPref === 'function') {
+          window.globalSetNotificationPref(key, desired);
+        }
+        changed = true;
+      });
+      if (changed) {
+        _notificationsConfigFlashSave(slotEl);
+        syncSummaryStrip();
+      }
+    });
+  });
+  // User request: search/filter over the notification type list. Filters
+  // the per-type rows live; groups with no matches collapse; the empty
+  // state shows only when the filter excludes everything.
+  var searchInput = slotEl.querySelector('[data-notif-search]');
+  var searchClear = slotEl.querySelector('[data-notif-search-clear]');
+  var searchEmpty = slotEl.querySelector('[data-notif-search-empty]');
+  function applySearchFilter() {
+    if (!searchInput) return;
+    var q = (searchInput.value || '').trim().toLowerCase();
+    var anyVisible = false;
+    slotEl.querySelectorAll('.notif-cfg-row[data-notif-row]').forEach(function (row) {
+      // Haystack = the stamped data-search (label + desc) — same contract as
+      // GearCloset cards; textContent/aria-label are fallbacks.
+      var hay = String(row.getAttribute('data-search') || row.textContent || '').toLowerCase();
+      var show = q === '' || hay.indexOf(q) !== -1;
+      row.hidden = !show;
+      if (show) anyVisible = true;
+    });
+    slotEl.querySelectorAll('.notif-cfg-group').forEach(function (group) {
+      var visible = false;
+      group.querySelectorAll('.notif-cfg-row[data-notif-row]').forEach(function (row) {
+        if (!row.hidden) visible = true;
+      });
+      group.hidden = !visible;
+    });
+    if (searchEmpty) searchEmpty.hidden = q === '' || anyVisible;
+    if (searchClear) searchClear.hidden = q === '';
+  }
+  if (searchInput) {
+    searchInput.addEventListener('input', applySearchFilter);
+    if (searchClear) {
+      searchClear.addEventListener('click', function () {
+        searchInput.value = '';
+        applySearchFilter();
+        searchInput.focus();
+      });
+    }
+  }
   _notificationsConfigWirePermission(slotEl);
 }
 

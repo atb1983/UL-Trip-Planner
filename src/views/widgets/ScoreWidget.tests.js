@@ -177,9 +177,12 @@ async function runTests() {
     t.assert(/window\.mountScoreWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountScoreWidget\s*=/.test(mjsSrc), 'unmount attached');
     // User request: the mini version showed the demo badge TWICE (header +
-    // cyan mini-preview duplicate) — only ONE data-bind remains.
+    // cyan mini-preview duplicate) — only ONE data-bind remains. It now
+    // lives in the WIDGET BODY (user request: move it out of the header).
     t.assert((mjsSrc.match(/data-bind="ov-scorecard-badge"/g) || []).length === 1,
-      'only ONE ov-scorecard-badge binding remains (the header badge; the cyan mini duplicate is removed)');
+      'only ONE ov-scorecard-badge binding remains (the body badge; header + cyan mini duplicate are gone)');
+    t.assert(/ov-scorecard-top[\s\S]*?ov-scorecard-badge/.test(mjsSrc),
+      'the badge lives inside the widget body (.ov-scorecard-top), not the header metaHtml');
   });
 
   await tester.group('mount renders score card markup', (t) => {

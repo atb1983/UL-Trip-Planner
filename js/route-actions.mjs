@@ -306,9 +306,12 @@ export function createRouteActions(host) {
   function _exportRoutePdf(id, detail) {
     var route = _findRoute(id);
     if (!route) return;
+    // Detect a blocked popup BEFORE claiming 'no waypoints' — a browser
+    // that returns null from window.open has suppressed the print window,
+    // not an empty route. Surface an actionable allow-pop-ups message.
     var w = window.open('', '_blank');
     if (!w) {
-      _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
+      _toast(_t('panel.savedRoutes.exportPdfBlocked', 'The print window was blocked. Allow pop-ups for this site, then try exporting again.'), 'warn');
       return;
     }
     var opts = _pdfRenderOpts(route, detail);
