@@ -156,7 +156,20 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('aria-labelledby="waypoint-checkin-title"'), 'Complies with BaseWidget ARIA labelledBy');
     t.assert(slot.innerHTML.includes('Waypoint Fast Check-In'), 'Rendered title in header');
     t.assert(slot.innerHTML.includes('wci-mini-preview'), 'Included collapsed mini-preview state');
-    t.assert(slot.innerHTML.includes('High Sierra Pass'), 'Rendered waypoint item in list');
+    t.assert(slot.innerHTML.includes('No route waypoints yet'), 'Honest empty state without a route — no fabricated list');
+
+    // Real waypoints render their real names in the timeline.
+    const { sandbox: sb2 } = runSandbox();
+    const slot2 = createMockElement('div');
+    sb2.mountWaypointCheckInWidget(slot2, {
+      routeKey: 'r-mount',
+      waypoints: [
+        { id: 'a', name: 'Trailhead', lat: 40.0, lon: -3.0 },
+        { id: 'b', name: 'Camp', lat: 40.1, lon: -3.1 }
+      ]
+    });
+    t.assert(slot2.innerHTML.includes('Trailhead'), 'Rendered real waypoint name');
+    t.assert(slot2.innerHTML.includes('Camp'), 'Rendered real waypoint name');
   });
 
   await tester.group('3. Interactive Check-In Action', (t) => {
@@ -233,11 +246,17 @@ const tester = new SimpleTester();
     t.assert(!slot.innerHTML.includes('12 Min Ahead'),
       'hardcoded demo pace is gone');
 
-    // 5b. No check-ins → neutral copy, never fabricated.
+    // 5b. Real waypoints but no check-ins → neutral copy, never fabricated.
     const g2 = checkinGlobals([]);
     const { sandbox: sb2 } = runSandbox(g2);
     const slot2 = createMockElement('div');
-    sb2.mountWaypointCheckInWidget(slot2, { routeKey: 'r2', waypoints: [] });
+    sb2.mountWaypointCheckInWidget(slot2, {
+      routeKey: 'r2',
+      waypoints: [
+        { id: 'wp1', name: 'Start', lat: 40.0, lon: -3.0 },
+        { id: 'wp2', name: 'Camp', lat: 40.1, lon: -3.1 }
+      ]
+    });
     t.assert(slot2.innerHTML.includes('check in twice'),
       'no check-ins → neutral pace copy');
     t.assert(slot2.innerHTML.includes('— MIN PACE'),
@@ -261,6 +280,55 @@ const tester = new SimpleTester();
     t.assert(saved.length === 1 && saved[0].wpId === 'wp3',
       'check-in click persists a route-scoped record (got ' + saved.length + ')');
     t.assert(true, 're-render + hero refresh ran without error');
+  });
+
+  // ── PR: no fabricated demo waypoints — data comes from the route ──
+  await tester.group('6. Real route waypoints, no dummy data', (t) => {
+    const src = mjsSrc;
+    t.assert(!src.includes('DEFAULT_WAYPOINTS'), 'DEFAULT_WAYPOINTS constant removed');
+    t.assert(!src.includes('Trailhead Gate'), 'dummy waypoint name gone');
+    t.assert(!src.includes('Emerald Creek'), 'dummy waypoint name gone');
+    t.assert(!src.includes('High Sierra Pass'), 'dummy waypoint name gone');
+    t.assert(!src.includes('Glacier Basin'), 'dummy waypoint name gone');
+
+    // Draft fallback: no props.waypoints → reads the ACTIVE TRIP draft.
+    const store = new Map();
+    store.set('td_shell_designer_draft', JSON.stringify({
+      route: { waypoints: [
+        { name: 'Draft Start', lat: 40.0, lon: -3.0, elev: 500 },
+        { name: 'Draft End', lat: 40.2, lon: -3.2, elev: 900 }
+      ] }
+    }));
+    const draftGlobals = {
+      localStorage: {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: (k) => store.delete(k),
+      }
+    };
+    const { sandbox } = runSandbox(draftGlobals);
+    const slot = createMockElement('div');
+    sandbox.mountWaypointCheckInWidget(slot);
+    t.assert(slot.innerHTML.includes('Draft Start'), 'reads waypoints from the active trip draft');
+    t.assert(slot.innerHTML.includes('Draft End'), 'reads waypoints from the active trip draft');
+    t.assert(slot.innerHTML.includes('500m'), 'formats real numeric elevation');
+    t.assert(!slot.innerHTML.includes('ETA'), 'no fabricated ETA values');
+
+    // Real coords → cumulative km + a Check-In button on the current point.
+    const g = checkinGlobals([]);
+    const { sandbox: sb2 } = runSandbox(g);
+    const slot2 = createMockElement('div');
+    sb2.mountWaypointCheckInWidget(slot2, {
+      routeKey: 'r9',
+      waypoints: [
+        { name: 'Start', lat: 40.0, lon: -3.0, elev: 1420 },
+        { name: 'Camp', lat: 40.1, lon: -3.1, elev: 1890 }
+      ]
+    });
+    t.assert(slot2.innerHTML.includes('0.0 km'), 'first waypoint at route start');
+    t.assert(slot2.innerHTML.includes('1420m'), 'real elevation rendered');
+    t.assert(slot2.innerHTML.includes('Check-In'), 'current waypoint gets a check-in button');
+    t.assert(slot2.innerHTML.includes(' km'), 'cumulative distance from coordinates shown');
   });
 
   const success = tester.report();

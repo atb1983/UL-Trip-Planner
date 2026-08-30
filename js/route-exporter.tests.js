@@ -2,7 +2,7 @@
  * js/route-exporter.tests.js — unit tests for the shared route exporter
  * (window.RouteExporter).
  *
- * Covers: overlay markup (summary + format chips + share), format wiring, the
+ * Covers: overlay markup (summary + format chips), format wiring, the
  * success/error toasts, and the KML/KMZ builders producing real documents from
  * real waypoints (nothing fabricated).
  *
@@ -135,6 +135,10 @@ async function runTests() {
     t.assert(/var RouteExporter = \{ start: start \}/.test(src), 'exposes RouteExporter.start');
     t.assert(/function start\(route, opts\)/.test(src), 'start(route, opts) entry exists');
     t.assert(/RouteExporter = \{ start: start \}/.test(src), 'module export object contains start');
+    // Share section removed (user request): no share markup, native-share
+    // binding, share-body builder, or navigator.share flow may remain.
+    t.assert(!/sr-export-share|data-share-action|wa\.me|mailto|_shareBody|_doNativeShare|navigator\.share/.test(src),
+      'no share markup / native-share flow remains in the exporter');
   });
 
   await tester.group('RouteExporter: overlay summary reflects the real route', (t) => {
@@ -162,6 +166,11 @@ async function runTests() {
     t.assert(/_crc32/.test(src) && /_buildKmz/.test(src),
       'KMZ is a real ZIP (CRC-32 + builder) — no named-empty placeholder');
     t.assert(/data-export-format=/.test(src), 'format chips carry data-export-format');
+    // Export summary rows each carry an icon (emoji family matches the panel
+    // detail rows) — aria-hidden, rendered inside the label for alignment.
+    t.assert(/sr-export-stat-ico\" aria-hidden=\"true\"/.test(src)
+      && (src.match(/ico: '/g) || []).length >= 6,
+      'every export summary stat carries an aria-hidden icon');
   });
 
   await tester.group('RouteExporter: guarded entry (no route → nothing crashes)', (t) => {
@@ -174,7 +183,7 @@ async function runTests() {
 
   await tester.group('RouteExporter i18n keys exist (EN + ES)', (t) => {
     const i18nSrc = fs.readFileSync(path.join(__dirname, 'i18n-dict.mjs'), 'utf8');
-    ['exportRoute', 'exportSummary', 'exportFormat', 'exportShare', 'export', 'exported', 'shareEmail', 'shareWhatsApp']
+    ['exportRoute', 'exportSummary', 'exportFormat', 'export', 'exported']
       .forEach((k) => {
         t.assert(i18nSrc.indexOf("'panel.savedRoutes." + k + "':") !== -1,
           'EN has panel.savedRoutes.' + k);

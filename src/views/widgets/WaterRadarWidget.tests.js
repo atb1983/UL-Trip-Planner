@@ -48,6 +48,13 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'WaterRadarWidget.mjs'), 'utf8');
 
+function _mockInput(initialValue) {
+  const el = createMockElement('input');
+  el.value = initialValue !== undefined ? initialValue : '';
+  el.focus = function () {};
+  return el;
+}
+
 function createMockElement(tag) {
   const listeners = {};
   const attrs = {};
@@ -89,6 +96,12 @@ function createMockElement(tag) {
       if (selector === '[data-wr-cat="shelter"]') return this._allTabs ? this._allTabs[1] : null;
       if (selector === '[data-wr-cat="campsite"]') return this._allTabs ? this._allTabs[2] : null;
       if (selector === '[data-wr-cat="resupply"]') return this._allTabs ? this._allTabs[3] : null;
+      if (selector === '#wr-add-name') return this._addName || (this._addName = _mockInput(''));
+      if (selector === '#wr-add-note') return this._addNote || (this._addNote = _mockInput(''));
+      if (selector === '#wr-add-source-toggle') return this._addToggle || (this._addToggle = createMockElement('button'));
+      if (selector === '#wr-add-source-form') return this._addForm || (this._addForm = createMockElement('div'));
+      if (selector === '#wr-add-source-save') return this._addSave || (this._addSave = createMockElement('button'));
+      if (selector === '#wr-add-source-cancel') return this._addCancel || (this._addCancel = createMockElement('button'));
       return null;
     },
     querySelectorAll(selector) {
@@ -108,6 +121,12 @@ function createMockElement(tag) {
 
 function runSandbox(customGlobals = {}) {
   const registered = {};
+  const store = {};
+  const mockLocalStorage = {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+    setItem(k, v) { store[k] = String(v); },
+    removeItem(k) { delete store[k]; }
+  };
   const mockBaseWidget = {
     header: (emoji, title, meta, opts) => {
       opts = opts || {};
@@ -126,6 +145,7 @@ function runSandbox(customGlobals = {}) {
       WidgetRegistry: {
         register: (name, desc) => { registered[name] = desc; }
       },
+      localStorage: mockLocalStorage,
       ...customGlobals
     },
     document: {
@@ -161,19 +181,50 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('aria-labelledby="water-radar-title"'), 'Complies with BaseWidget ARIA labelledBy');
     t.assert(slot.innerHTML.includes('On-Trail Water Radar'), 'Rendered title in header');
     t.assert(slot.innerHTML.includes('wr-mini-preview'), 'Included collapsed mini-preview state');
-    t.assert(slot.innerHTML.includes('Target Carry to Next Reliable Source'), 'Rendered carry recommendation banner');
-    t.assert(slot.innerHTML.includes('Emerald Creek Spring'), 'Rendered water waypoint cards');
+    // No dummy data (user request): without route waypoints the widget
+    // renders an honest empty state — never the old sample sources.
+    t.assert(!slot.innerHTML.includes('Emerald Creek Spring'), 'No fabricated water sources without route data');
+    t.assert(slot.innerHTML.includes('No water-supply waypoints on this route yet'),
+      'Honest empty state when no water waypoints exist');
   });
 
-  await tester.group('3. Interactive Flow Report Logging', (t) => {
+  await tester.group('3. Manual water-source entry (user request)', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
     sandbox.mountWaterRadarWidget(slot);
 
-    const btn = slot.querySelector('#wr-report-flow-btn');
-    t.assert(btn != null, 'Found log report button');
-    btn.trigger('click');
-    t.assert(btn.innerHTML.includes('Water report logged'), 'Button updated state on click');
+    const nameInput = slot.querySelector('#wr-add-name');
+    const saveBtn = slot.querySelector('#wr-add-source-save');
+    t.assert(nameInput != null && saveBtn != null, 'Manual add-source form controls render on the water tab');
+    nameInput.value = 'Cedar Spring';
+    slot.querySelector('#wr-add-note').value = 'Fast flow after rain';
+    saveBtn.trigger('click');
+    const body = slot.querySelector('.wr-body');
+    // Match the rendered card (>Cedar Spring<) — the input placeholder also
+    // mentions "Cedar Spring", so a bare includes() would false-positive.
+    t.assert(/\>Cedar Spring</.test(body.innerHTML), 'Saved manual source appears in the water list');
+    t.assert(body.innerHTML.includes('MANUAL'), 'Manual entry carries the MANUAL badge');
+
+    // Persistence: a fresh mount reads the saved source back from localStorage.
+    const slot2 = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slot2);
+    t.assert(/\>Cedar Spring</.test(slot2.innerHTML), 'Manual source persists across mounts (localStorage)');
+
+    // Blank names are rejected — no duplicate/blank entry added (same
+    // sandbox, so the persisted 'Cedar Spring' is still the only one).
+    const slot3 = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slot3);
+    slot3.querySelector('#wr-add-name').value = '   ';
+    slot3.querySelector('#wr-add-source-save').trigger('click');
+    // The blank name is rejected, so the (freshly mounted) markup still
+    // contains the persisted source exactly once as a LIST CARD (the hero
+    // banner also names the next source, so match the card element only).
+    // Count the LIST CARD only (icon span + name) — the hero banner and the
+    // input placeholder also mention the name, so a bare includes() would
+    // false-positive.
+    const _cardCnt3 = (slot3.innerHTML.match(/💧<\/span> Cedar Spring<\/div>/g) || []).length;
+    t.assert(_cardCnt3 === 1,
+      'Blank name is rejected (no duplicate entry)');
   });
 
   await tester.group('4. PR-TF.4 resource category tabs', (t) => {
@@ -182,20 +233,29 @@ const tester = new SimpleTester();
     sandbox.mountWaterRadarWidget(slot);
 
     t.assert(slot.innerHTML.includes('wr-tab'), 'Renders category tab bar');
+    // Legacy-leak neutralization (AGENTS.md §5.2): the unscoped global
+    // `input, select, button { margin-top:25px; width:100% }` rule in
+    // Styles.html pushes tabs down / stretches them — the tab CSS must
+    // self-neutralize with margin/width/height resets.
+    t.assert(/\.wr-tab\{margin:0;width:auto;height:auto;padding:5px 9px/.test(mjsSrc),
+      '.wr-tab neutralizes the legacy button margin/width leak (no downward push, no full-width stretch)');
     t.assert(slot.innerHTML.includes('data-wr-cat="water"'), 'Water tab present');
     t.assert(slot.innerHTML.includes('data-wr-cat="shelter"'), 'Shelter tab present');
     t.assert(slot.innerHTML.includes('data-wr-cat="campsite"'), 'Campsite tab present');
     t.assert(slot.innerHTML.includes('data-wr-cat="resupply"'), 'Resupply tab present');
-    // Water is the default active category and renders its POI list.
-    t.assert(slot.innerHTML.includes('Emerald Creek Spring'), 'Water list rendered on default tab');
+    // Water is the default active category; with no typed waypoints it
+    // shows the honest empty state.
+    t.assert(slot.innerHTML.includes('No water-supply waypoints on this route yet'),
+      'Water tab shows the honest empty state on default');
 
-    // Clicking the Shelter tab swaps the rendered POI list (the handler
-    // re-renders the .wr-body element in place).
+    // Clicking the Shelter tab swaps the rendered list (the handler
+    // re-renders the .wr-body element in place) to its own empty state.
     const shelterTab = slot.querySelector('[data-wr-cat="shelter"]');
     t.assert(shelterTab != null, 'Found shelter tab');
     shelterTab.trigger('click');
     const body = slot.querySelector('.wr-body');
-    t.assert(body.innerHTML.includes('Emerald Creek Shelter'), 'Shelter POI appears after switching tab');
+    t.assert(body.innerHTML.includes('No shelter waypoints on this route yet'),
+      'Shelter tab shows its own empty state after switching');
     t.assert(/data-wr-cat="shelter"/.test(body.innerHTML) || body.innerHTML.includes('wr-tab'),
       'Re-rendered body carries the tab bar' );
   });
@@ -210,37 +270,57 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML === '', 'Slot innerHTML cleared on unmount');
   });
 
-  // ── PR-TF.4: real route-proximity distances ────────────────────────
-  await tester.group('6. Real route proximity (PR-TF.4)', (t) => {
-    const fakeGpsTrail = {
-      nearestRouteKm: (point) => {
-        if (!point || typeof point.lon !== 'number') return null;
-        return Math.round(point.lon * 100 * 10) / 10; // lon 0.011 → 1.1 km
-      }
-    };
-    const route = { routeFeature: { geometry: { coordinates: [[0, 40, 0], [0.02, 40, 100], [0.02, 40.01, 200]] } } };
+  // ── Route-derived entries (user request) ───────────────────────────
+  await tester.group('6. Entries come from the route waypoints by point type', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slot, {
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+        { lat: 40.02, lon: -3.02, name: 'Cedar Spring', type: 'waypt', pointType: 'water' },
+        { lat: 40.03, lon: -3.03, name: 'Ridge Hut', type: 'waypt', pointType: 'shelter' },
+        { lat: 40.04, lon: -3.04, name: 'Camp', type: 'dest', pointType: 'camp' }
+      ]
+    });
+    t.assert(slot.innerHTML.includes('Cedar Spring'), 'Water-tagged waypoint renders as a water source');
+    t.assert(/\+[\d.]+ km/.test(slot.innerHTML), 'Water entry shows km-along-route distance');
+    t.assert(!slot.innerHTML.includes('>Camp<'), 'Non-water waypoints are NOT listed on the water tab');
+    t.assert(!slot.innerHTML.includes('>Ridge Hut<'), 'Shelter waypoint is NOT listed on the water tab');
+
+    // The Shelter tab lists the shelter-tagged waypoint instead.
+    const shelterTab = slot.querySelector('[data-wr-cat="shelter"]');
+    shelterTab.trigger('click');
+    const body = slot.querySelector('.wr-body');
+    t.assert(body.innerHTML.includes('Ridge Hut'), 'Shelter-tagged waypoint appears on the shelter tab');
+    t.assert(!body.innerHTML.includes('Cedar Spring'), 'Water waypoint is NOT listed on the shelter tab');
+
+    // The Campsite tab lists the camp-tagged waypoint.
+    const campTab = slot.querySelector('[data-wr-cat="campsite"]');
+    campTab.trigger('click');
+    const bodyCamp = slot.querySelector('.wr-body');
+    t.assert(bodyCamp.innerHTML.includes('Camp'), 'Camp-tagged waypoint appears on the campsite tab');
+  });
+
+  // ── Legacy poi injection + honest no-data fallback ─────────────────
+  await tester.group('7. Legacy poi injection + honest fallback', (t) => {
     const pois = {
       water: [
-        { id: 'x1', name: 'Route Spring', type: 'Spring', status: 'verified', flow: 'High', lat: 40.0005, lon: 0.011, km: 99 }
-      ],
-      shelter: [
-        { id: 'x2', name: 'Route Shelter', type: 'Hut', status: 'verified', flow: 'Dry', lat: 40.0005, lon: 0.018, km: 99 }
+        { id: 'x1', name: 'Route Spring', type: 'Spring', status: 'verified', flow: 'High', km: 99 }
       ]
     };
-
-    // 6a. With route geometry + POI coords → computed km replaces the stub.
-    const { sandbox } = runSandbox({ GpsTrail: fakeGpsTrail });
+    const { sandbox } = runSandbox();
     const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot, { poi: pois, route });
-    t.assert(slot.innerHTML.includes('+1.1 km'),
-      'water POI distance computed from the route (got ' + (slot.innerHTML.match(/\+[\d.]+ km/) || ['none'])[0] + ')');
-    t.assert(!slot.innerHTML.includes('+99 km'), 'stub km replaced by the computed distance');
+    sandbox.mountWaterRadarWidget(slot, { poi: pois });
+    t.assert(slot.innerHTML.includes('Route Spring'), 'Injected water POI renders');
+    t.assert(slot.innerHTML.includes('+99 km'), 'Supplied km kept (never fabricated)');
 
-    // 6b. No route geometry → supplied km kept (never fabricated).
-    const { sandbox: sb2 } = runSandbox({ GpsTrail: fakeGpsTrail });
+    // No route waypoints anywhere → honest empty state, no dummy sources.
+    const { sandbox: sb2 } = runSandbox();
     const slot2 = createMockElement('div');
-    sb2.mountWaterRadarWidget(slot2, { poi: pois });
-    t.assert(slot2.innerHTML.includes('+99 km'), 'no route → keeps the caller-supplied km');
+    sb2.mountWaterRadarWidget(slot2);
+    t.assert(!slot2.innerHTML.includes('Emerald Creek Spring')
+      && slot2.innerHTML.includes('No water-supply waypoints'),
+      'No route/poi → honest empty state, no dummy sources');
   });
 
   const success = tester.report();

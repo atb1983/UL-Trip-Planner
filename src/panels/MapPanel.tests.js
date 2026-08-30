@@ -507,6 +507,21 @@ async function runTests() {
     'waypoint menu offers Check Forecast (in-app point forecast)');
   t.assert(fcList != null && fcList._innerHTML.indexOf('data-action="shadow-check"') !== -1,
     'waypoint menu offers the ridge Shadow check (PR-TF.6)');
+  // First / last waypoints are tagged Start / Destination by POSITION with
+  // distinct icons (user request): green ⛳ start bubble + tag, amber 🏁
+  // destination bubble + tag — matching the map marker colors. Drawn routes
+  // don't set wp.type, so the tag must not depend on it.
+  t.assert(fcList != null && /mp-wp-num origin[^>]*>⛳</.test(fcList._innerHTML)
+    && /mp-wp-role-tag start/.test(fcList._innerHTML)
+    && /data-i18n="panel.map.startWaypoint"/.test(fcList._innerHTML),
+    'first waypoint shows the green ⛳ Start bubble + Start tag (position-based)');
+  t.assert(fcList != null && /mp-wp-num dest[^>]*>🏁</.test(fcList._innerHTML)
+    && /mp-wp-role-tag dest/.test(fcList._innerHTML)
+    && /data-i18n="panel.map.destinationWaypoint"/.test(fcList._innerHTML),
+    'last waypoint shows the amber 🏁 Destination bubble + Destination tag (position-based)');
+  t.assert(fcList != null && fcList._innerHTML.indexOf('mp-wp-role-tag') !== -1
+    && (fcList._innerHTML.match(/mp-wp-role-tag/g) || []).length === 2,
+    'only the first + last waypoints carry a role tag (middle points keep their number)');
   fcWin.MapPanel.unmount();
 
   // ── 4. View transitions ─────────────────────────────────────────────
@@ -601,6 +616,46 @@ async function runTests() {
   wpWin.MapPanel.addWaypoint(40.3, -3.3, 'Casa Rural');
   t.equal(wpWin.MapPanel.getWaypoints()[3].name, 'Casa Rural', 'explicit waypoint name is preserved');
   wpWin.MapPanel.unmount();
+
+  // ── 5b2. Edit drill-in preserves real elevation (user request) ──────
+  console.log('\n5b2. Edit drill-in preserves waypoint elevation');
+  // Regression: opening a saved route in the map editor rebuilt each
+  // waypoint as {lat, lon, name, type} and DROPPED .elev — so imported
+  // routes (which carry real per-waypoint elevation) showed the "Add
+  // waypoints with elevation" empty state despite having the data.
+  var elevWin = loadMapPanel();
+  var elevSlot = createSlotEl();
+  var elevFull = { classList: { contains: function (n) { return n === 'fullscreen'; } } };
+  elevSlot.closest = function () { return elevFull; };
+  elevWin.MapPanel.mount(elevSlot, {
+    // No routeId on purpose: the sandbox window lacks addEventListener for
+    // the beforeunload guard that the id-carrying edit path registers. The
+    // waypoint rebuild branch is the same either way.
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin', elev: 300 },
+      { lat: 40.1, lon: -3.1, name: 'Mid', type: 'waypt', elev: 410 },
+      { lat: 40.2, lon: -3.2, name: 'End', type: 'dest', elev: 380 }
+    ]
+  });
+  var elevWps = elevWin.MapPanel.getWaypoints();
+  t.equal(elevWps.length, 3, 'edit drill-in loads all waypoints');
+  t.equal(elevWps[0].elev, 300, 'first waypoint keeps its elevation');
+  t.equal(elevWps[1].elev, 410, 'middle waypoint keeps its elevation');
+  t.equal(elevWps[2].elev, 380, 'last waypoint keeps its elevation');
+  // Legacy .z records are tolerated too (same rule as the importer's ascent).
+  elevWin.MapPanel.unmount();
+  var elevZWin = loadMapPanel();
+  var elevZSlot = createSlotEl();
+  elevZSlot.closest = function () { return elevFull; };
+  elevZWin.MapPanel.mount(elevZSlot, {
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'A', z: 250 },
+      { lat: 40.1, lon: -3.1, name: 'B', z: 320 }
+    ]
+  });
+  t.equal(elevZWin.MapPanel.getWaypoints()[0].elev, 250,
+    'legacy .z elevation is normalized to .elev on the edit drill-in');
+  elevZWin.MapPanel.unmount();
 
   // ── 5c. Waypoint ETAs follow the selected transport mode (user request) ─
   console.log('\n5c. Waypoint ETA follows transport mode');
@@ -790,8 +845,19 @@ async function runTests() {
   //    wider for touch. 4) The collapsed sidebar hugs the toggle instead of
   //    leaving a 40px empty column.
   console.log('\n12. Panel CSS polish (popover layering, badge 1-line, toggle width, collapsed gap)');
-  t.assert(/\.mp-map\s*\{[^}]*z-index:\s*0/.test(mapPanelCss),
+  // The containment must live INSIDE the main .mp-map rule — a dangling
+  // `z-index: 0; }` block after the lifecycle rules is dropped by the CSS
+  // parser, Leaflet's z-1000 panes escape and paint OVER the header
+  // popovers (the earlier weak assertion matched the media-query .mp-map,
+  // hiding the regression).
+  t.assert(/\.mp-map \{\s*flex: 1; min-width: 0; background: #0b0c10;[^}]*?Contain Leaflet[\s\S]{0,400}?z-index: 0;/.test(mapPanelCss),
     '.mp-map contains Leaflet (z-index:0) so header popovers paint above the map panes');
+  // The containment lives inside the main rule (index of the FIRST .mp-map
+  // block) — a dangling `z-index: 0; }` after the lifecycle rules would be
+  // a parse-error and never apply.
+  const _firstMpMap = mapPanelCss.indexOf('.mp-map {');
+  t.assert(_firstMpMap !== -1 && /z-index: 0/.test(mapPanelCss.slice(_firstMpMap, mapPanelCss.indexOf('}', _firstMpMap))),
+    'the FIRST .mp-map rule carries z-index: 0 (no orphaned containment block)');
   t.assert(/\.mp-calc-wrap\s*\{[^}]*flex-wrap:\s*wrap/.test(mapPanelCss)
     && /\.mp-calc-wrap \.plugin-demo-badge\s*\{[^}]*white-space:\s*nowrap/.test(mapPanelCss),
     'demo badge stays on one line (nowrap)');
@@ -881,6 +947,16 @@ async function runTests() {
     'CSS blends the relocated header into the sheet head (no duplicate border/background)');
   t.assert(/\.rail-sheet-head \.mp-header-toolbar\s*\{[^}]*justify-content: flex-end/.test(mapPanelCss),
     'CSS pushes the relocated toolbar to the right of the sheet head');
+  // Closing the map must UNDO the relocation: the .mp-header is moved back
+  // out of the shared sheet head (which survives panel switches) so the map
+  // toolbar doesn't leak into the next panel opened in the same sheet.
+  t.assert(/function _restoreSheetHeadHeader/.test(mpSrc)
+    && /querySelector\('\.rail-sheet-head'\)/.test(mpSrc),
+    'a _restoreSheetHeadHeader helper exists and can find the header in the sheet head');
+  t.assert(/_restoreSheetHeadTitleBlock\(\);\s*_restoreSheetHeadHeader\(\);/.test(mpSrc),
+    'unmount restores BOTH the title block and the relocated header (no toolbar leak)');
+  t.assert(/insertBefore\(headerEl, _slotEl\.firstChild\)/.test(mpSrc),
+    'the relocated header is moved back into the panel slot on unmount');
 
   // ── 12c. Sidebar route head: editable title + activity picker ────────
   // User request: above the search bar in the map sidebar, show the route's
@@ -907,6 +983,15 @@ async function runTests() {
     'the title input commits its value to route state');
   t.assert(/activity = _effectiveActivity\(\)/.test(mpSrc),
     'persist uses the sidebar activity picker (explicit wins)');
+  // Dead-pill regression: the route head lives in the SIDEBAR, but the
+  // toolbar popovers relocate into the sheet head when the map owns it.
+  // Binding the activity picker via _headerRoot() (which points at the head
+  // after relocation) misses the sidebar wrap/pill/popover → clicking the
+  // pill does nothing. The picker must bind against _slotEl directly.
+  t.assert(/Route activity picker \(sidebar head\)[\s\S]{0,500}?_bindPopover\(slotEl, 'mp-activity-wrap'/.test(mpSrc)
+    && /var actItems = slotEl\.querySelectorAll\('#mp-activity-popover/.test(mpSrc)
+    && !/_headerRoot\(\) \|\| slotEl\)\.querySelectorAll\('#mp-activity-popover/.test(mpSrc),
+    'the activity picker binds against the SIDEBAR (slotEl), never the relocated sheet head');
   t.assert(/_routeTitle && _routeTitle\.trim\(\)[\s\S]{0,120}?\.trim\(\)/.test(mpSrc),
     'persist lets the editable sidebar title win over the derived name');
   // CSS for the title input + activity pill.
@@ -1000,6 +1085,15 @@ async function runTests() {
   const elevCssSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
   t.assert(/\.mp-elevation-empty\s*\{[^}]*justify-content: center/.test(elevCssSrc),
     'CSS defines the elevation empty-state style');
+  // Elevation header bar: centered (user request) with a VISIBLE down
+  // chevron that flips up when expanded — not the old transparent grip
+  // strip (color:transparent / font-size:0 must be gone).
+  t.assert(/\.mp-elevation-header \{[^}]*justify-content: center/.test(elevCssSrc),
+    'elevation header is justified center');
+  t.assert(/\.mp-elevation-collapse-btn \{[^}]*color: var\(--text-secondary/.test(elevCssSrc)
+    && !/color: transparent; font-size: 0/.test(elevCssSrc)
+    && /\.mp-elevation:not\(\.collapsed\) \.mp-elevation-collapse-btn \{[^}]*rotate\(180deg\)/.test(elevCssSrc),
+    'collapse chevron is visible (no transparent grip) and rotates to up when expanded');
   t.assert(/wp\.pointType = key/.test(mpTypeSrc) && /wp\.customPointType = val/.test(mpTypeSrc),
     'picker writes pointType / customPointType onto the waypoint (rides through saveRoute)');
   t.assert(/'panel\.map\.pointTypeLandmark': 'Landmark'/.test(i18nDict)

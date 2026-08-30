@@ -18,10 +18,12 @@
    `input, select, button { width: 100%; margin-top: 25px; }` in Styles.html
    that forces every button full-width + top-margin (breaks horizontal
    flex rows like .sr-sort-row). Scoped reset per AGENTS.md guidance.
-   Excluded via :not(): .sr-sidebar-toggle (needs width:6px grip bar) and
+   Excluded via :not(): .sr-sidebar-toggle (needs width:6px grip bar),
    .sr-filter-toggle (needs its explicit 44×44px size — a higher-specificity
-   width:auto here would collapse the ⋯ button back to the glyph's width). */
-.sr-root button:not(.sr-sidebar-toggle):not(.sr-filter-toggle):not(.sr-import-pick-drop) {
+   width:auto here would collapse the ⋯ button back to the glyph's width),
+   and .sr-detail-toggle (needs its full-width collapsible bar — width:auto
+   would shrink it back to the chevron's glyph width). */
+.sr-root button:not(.sr-sidebar-toggle):not(.sr-filter-toggle):not(.sr-import-pick-drop):not(.sr-detail-toggle) {
   width: auto; margin-top: 0;
 }
 
@@ -764,6 +766,17 @@
 .sr-empty-cta {
   height: 34px; padding: 0 18px; font-size: 10px;
 }
+/* The Import from file button keeps its ghost border but gains a subtle
+   filled background so it reads as a real secondary action next to the
+   solid Create button, not a bare text link. */
+.sr-empty-import {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.18);
+}
+.sr-empty-import:hover {
+  background: rgba(255,255,255,0.14);
+  border-color: rgba(255,255,255,0.28);
+}
 .sr-empty-actions {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   flex-wrap: wrap;
@@ -1047,9 +1060,11 @@
   background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
 }
 .sr-export-stat-lbl {
+  display: inline-flex; align-items: center; gap: 5px;
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
   color: var(--text-tertiary, #64748b);
 }
+.sr-export-stat-ico { flex-shrink: 0; font-size: 12px; }
 .sr-export-stat-val {
   font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
   color: var(--text-primary, #f8fafc); min-width: 0; overflow: hidden;
@@ -1061,6 +1076,13 @@
 }
 .sr-export-format {
   display: inline-flex; align-items: center; gap: 5px;
+  /* Neutralize the unscoped legacy `input, select, button { padding: 20px;
+     margin-top: 25px; width: 100% }` rule in Styles.html — the exporter
+     overlay mounts into document.body (outside .sr-root's scoped button
+     reset), so without this the chips are pushed down 25px and stretch
+     full-width, breaking the format row. Same self-neutralization pattern
+     as .sr-search-wrap button / .sr-export-actions .ul-cta. */
+  margin: 0; width: auto; height: auto;
   padding: 8px 12px; border-radius: 999px; cursor: pointer;
   font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1.2;
   color: var(--text-secondary, #94a3b8);
@@ -1080,32 +1102,11 @@
   opacity: 0.4; cursor: not-allowed;
 }
 .sr-export-format-ico { flex-shrink: 0; }
-.sr-export-share { margin-top: 14px; text-align: left; }
-.sr-export-share-lbl {
-  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
-  color: var(--text-tertiary, #64748b); margin-bottom: 8px;
-}
-.sr-export-share-actions {
-  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-}
-.sr-export-share-btn {
-  padding: 8px 12px; border-radius: 8px; cursor: pointer;
-  font-family: inherit; font-size: 11px; font-weight: 700;
-  color: var(--text-secondary, #94a3b8);
-  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
-}
-.sr-export-share-btn:hover {
-  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
-}
-.sr-export-share-btn:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
-}
 .sr-export-actions {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   flex-wrap: wrap; margin-top: 16px;
 }
 .sr-export-actions .ul-cta { margin: 0; }
-.sr-export-share-link { margin: 0; text-decoration: none; }
 
 /* ── Condensed view (recent saved routes list) ───────────────────── */
 /* The .sheet-condensed / .panel-condensed / .panel-mini-stats /
