@@ -180,12 +180,12 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('ov-insight-summary') !== -1, 'renders summary block');
   });
 
-  await tester.group('weather-independent: demo badge labels the source when live weather is missing', (t) => {
-    // User request (2026-08 rev): the Insights card carries a data-quality
-    // badge like the Pitch/Score widgets. Insights still belong to the base
-    // plugin — without live weather the card shows its real advisories
-    // (lunar/seasonal/gear) AND an honest amber "Demo data" chip (no
-    // API-key CTA wiring — the card is weather-independent).
+  await tester.group('weather-independent: valuation badge derives from advisories without live weather', (t) => {
+    // User request (2026-08 rev): the Insights badge carries the trip-insight
+    // VALUATION (excellent/good/ok/careful/avoid) instead of a data-source
+    // label. Without live weather the card shows its real advisories
+    // (lunar/seasonal/gear) and the badge reflects their severity profile —
+    // no API-key CTA wiring (the card is weather-independent).
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test"}' },
       pluginKeyAvailability: { computeStatus: function() { return { available: false }; } }
@@ -193,17 +193,20 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsWidget(slot);
-    t.assert(slot._textByFingerprint['#ov-insight-badge'] === 'Demo data',
-      'badge reads "Demo data" when no live weather source is present');
+    const badgeText = slot._textByFingerprint['#ov-insight-badge'] || '';
+    t.assert(['Excellent', 'Good', 'OK', 'Careful', 'Avoid'].indexOf(badgeText) !== -1,
+      'badge reads a valuation word, not a data-source label (got "' + badgeText + '")');
+    t.assert(/^[^\s]+\s[^\s]+$/.test(badgeText) === false || badgeText.length > 0,
+      'badge text populated');
     t.assert(!/DemoDataDialog\.open/.test(mjsSrc) && !/globalOpenPreferencesModal\(\s*['"]apikeys['"]\s*\)/.test(mjsSrc),
       'no API-key CTA wiring remains in the widget (source check)');
     t.assert(slot._innerHTML.indexOf('ov-advice-list') !== -1, 'advisories still render without weather');
   });
 
-  await tester.group('user request: LIVE data badge when weather is live', (t) => {
-    // User request (2026-08 rev): "we need something similar to the Pitch
-    // demo badge" — with a live weather source the card shows a green
-    // "Live data" badge (supersedes the earlier remove-the-badge decision).
+  await tester.group('user request: valuation badge grades severity from live advisories', (t) => {
+    // User request (2026-08 rev): with live weather the badge shows the
+    // trip-insight valuation derived from the advisory severity profile
+    // (green → red as the window gets riskier).
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' },
       weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5 } }; } }
@@ -211,9 +214,18 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsWidget(slot);
-    t.assert(slot._textByFingerprint['#ov-insight-badge'] === 'Live data',
-      'badge reads "Live data" when live weather backed the advisories');
-    t.assert(slot._innerHTML.indexOf('Live data') !== -1, 'the card shows the live-data badge');
+    const badgeText = slot._textByFingerprint['#ov-insight-badge'] || '';
+    t.assert(['Excellent', 'Good', 'OK', 'Careful', 'Avoid'].indexOf(badgeText) !== -1,
+      'badge reads a valuation word (got "' + badgeText + '")');
+    t.assert(badgeText !== 'Live data' && badgeText !== 'Demo data',
+      'the data-source label is gone from the badge (got "' + badgeText + '")');
+    // Direct seam check: severity profile → valuation mapping.
+    const val = sb.sandbox.window.InsightsWidgetAdvisories.valuation;
+    t.assert(val([{ severity: 'high' }, { severity: 'high' }]) === 'avoid', '2 high advisories → avoid');
+    t.assert(val([{ severity: 'high' }]) === 'careful', '1 high advisory → careful');
+    t.assert(val([{ severity: 'med' }, { severity: 'med' }]) === 'ok', '2 med advisories → ok');
+    t.assert(val([{ severity: 'med' }]) === 'good', '1 med advisory → good');
+    t.assert(val([{ severity: 'low' }, { severity: 'low' }]) === 'excellent', 'only low advisories → excellent');
   });
 
   await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {

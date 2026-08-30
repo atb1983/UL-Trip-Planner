@@ -176,13 +176,16 @@ async function runTests() {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.mountScoreWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountScoreWidget\s*=/.test(mjsSrc), 'unmount attached');
-    // User request: the mini version showed the demo badge TWICE (header +
-    // cyan mini-preview duplicate) — only ONE data-bind remains. It now
-    // lives in the WIDGET BODY (user request: move it out of the header).
-    t.assert((mjsSrc.match(/data-bind="ov-scorecard-badge"/g) || []).length === 1,
-      'only ONE ov-scorecard-badge binding remains (the body badge; header + cyan mini duplicate are gone)');
-    t.assert(/ov-scorecard-top[\s\S]*?ov-scorecard-badge/.test(mjsSrc),
-      'the badge lives inside the widget body (.ov-scorecard-top), not the header metaHtml');
+    // User request: the numeric 88/100 chip (ov-scorecard-badge) is REMOVED
+    // — the dial owns the score, the verdict/sub lines own the grade words.
+    // The demo signal relocates to the canonical header .plugin-demo-badge
+    // slot (#ov-score-demo, same as Alpine), hidden until mount reveals it.
+    t.assert(!/ov-scorecard-badge/.test(mjsSrc),
+      'the ov-scorecard-badge chip is gone from the widget (dial owns the score)');
+    t.assert(/ov-score-demo/.test(mjsSrc) && /plugin-demo-badge/.test(mjsSrc),
+      'the canonical header .plugin-demo-badge slot (#ov-score-demo) carries the demo signal');
+    t.assert(/metaHtml:[\s\S]*?ov-score-demo/.test(mjsSrc),
+      'the demo badge slot lives in the header metaHtml (not the body)');
   });
 
   await tester.group('mount renders score card markup', (t) => {
@@ -310,17 +313,17 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === 'Demo data',
-      'badge reads Demo data when the weather key is missing');
-    const badgeNode = slot._nodesByFp['#ov-scorecard-badge'];
-    t.assert(badgeNode && badgeNode.style && badgeNode.style.display !== 'none',
-      'Demo data badge stays visible (no auto-hide)');
-    t.assert(badgeNode && typeof badgeNode._listeners.click === 'function',
-      'badge is clickable');
-    t.assert(badgeNode && typeof badgeNode._listeners.keydown === 'function',
-      'badge is keyboard-operable (Enter/Space)');
+    const demoNode = slot._nodesByFp['#ov-score-demo'];
+    t.assert(demoNode && demoNode.hidden === false,
+      'header demo badge is revealed when the weather key is missing');
+    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf('Demo data') !== -1,
+      'demo badge reads Demo data (canonical .plugin-demo-badge label)');
+    t.assert(demoNode && typeof demoNode._listeners.click === 'function',
+      'demo badge is clickable');
+    t.assert(demoNode && typeof demoNode._listeners.keydown === 'function',
+      'demo badge is keyboard-operable (Enter/Space)');
     t.assert(modalCalls.length === 0, 'dialog does NOT auto-open on mount');
-    badgeNode._listeners.click({ stopPropagation: function () {} });
+    demoNode._listeners.click({ stopPropagation: function () {} });
     t.assert(modalCalls.length === 1, 'tapping the badge opens the friendly dialog');
     t.assert(modalCalls.length && modalCalls[0].providerKey === 'openweather',
       'dialog deep-links to the OpenWeather key config');
@@ -350,8 +353,11 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === 'Demo data',
-      'badge reads Demo data when no live weather is available');
+    const demoNode = slot._nodesByFp['#ov-score-demo'];
+    t.assert(demoNode && demoNode.hidden === false,
+      'header demo badge revealed when no live weather is available');
+    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf('Demo data') !== -1,
+      'demo badge reads Demo data');
     t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('preview') === -1,
       'advice no longer calls the score a preview (grade copy only)');
   });
@@ -458,8 +464,11 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] !== 'Demo data',
-      'live weather keeps the grade badge (not Demo data)');
+    const demoNode = slot._nodesByFp['#ov-score-demo'];
+    t.assert(demoNode && demoNode.hidden === true,
+      'live weather keeps the header demo badge hidden (no demo signal)');
+    t.assert(!/ov-scorecard-badge/.test(slot._innerHTML),
+      'the numeric score chip is absent from the rendered card');
   });
 
   await tester.group('card tap opens the full version in the right inspector', (t) => {
@@ -524,8 +533,10 @@ async function runTests() {
       'score drops the hidden gear penalty (75 + 13)');
     t.assert(slot._textByFingerprint['data-bind="ov-score-ded-total"'] === '-12',
       'footer total excludes the hidden gear penalty (got ' + slot._textByFingerprint['data-bind="ov-score-ded-total"'] + ')');
-    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === '88/100',
-      'badge is the numeric score chip mirroring the full panel (88/100, no repeated grade word)');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '88',
+      'the dial owns the numeric score (88) — no separate 88/100 chip exists');
+    t.assert(!/ov-scorecard-badge/.test(slot._innerHTML),
+      'the numeric score chip is absent from the rendered card');
   });
 
   await tester.group('gear gate: Pack weight row kept when the Gear Pack is enabled', (t) => {

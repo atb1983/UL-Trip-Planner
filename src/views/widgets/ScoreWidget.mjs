@@ -27,9 +27,13 @@
     var h = window.BaseWidget.header('🛡️', 'Trip Score', null, {
       titleId: 'score-title',
       actionsHtml: bdToggle,
-      // User request: the demo/score badge lives in the WIDGET BODY (not
-      // the header) — the header keeps only the trip-window range chip.
-      metaHtml: '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range" hidden></span>',
+      // User request: the numeric 88/100 chip is REMOVED (the dial already
+      // shows the score; the verdict/sub lines own the grade words). The
+      // header keeps the trip-window range chip plus a hidden canonical
+      // .plugin-demo-badge slot (same as Alpine) that mount reveals only
+      // when the score is demo/unavailable.
+      metaHtml: '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range" hidden></span>' +
+        '<span class="plugin-demo-badge" id="ov-score-demo" data-bind="ov-score-demo" hidden></span>',
       i18nKey: 'widget.title.tripScore'
     });
     return window.BaseWidget.container(
@@ -37,9 +41,8 @@
       '<div class="widget-mini-preview" style="gap:10px;">' +
         '<span style="font-size:22px;" aria-hidden="true">🛡️</span>' +
         '<span data-bind="ov-scorecard-num" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:var(--text-primary,#f8fafc);">--</span>' +
-        // User request: the mini version showed the demo badge TWICE — the
-        // canonical badge lives in the header (#ov-scorecard-badge); the
-        // cyan duplicate in the mini preview is removed.
+        // User request: the numeric 88/100 chip was removed — the mini
+        // preview shows only the score number (the dial owns the grade).
       '</div>' +
       '<div class="ov-scorecard-top">' +
         '<div class="ov-score-dial" id="ov-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">' +
@@ -49,10 +52,6 @@
           '<div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">Loading score…</div>' +
           '<div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>' +
         '</div>' +
-        // Data-quality / score badge — in the body (right edge), NOT the
-        // header (user request). Populated by mount: score color when live
-        // weather backed it, amber "Demo data" when not.
-        '<span class="w-meta ov-scorecard-badge" id="ov-scorecard-badge" data-bind="ov-scorecard-badge" style="margin-left:auto;align-self:center;background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>' +
       '</div>' +
       '<div class="ov-score-breakdown" id="ov-score-breakdown">' +
         '<!-- Populated by mount -->' +
@@ -437,7 +436,6 @@
       // Empty state: no data at all
       if (score == null) {
         setBind(slotEl, 'ov-scorecard-num', '--');
-        setBind(slotEl, 'ov-scorecard-badge', 'No data');
         setBind(slotEl, 'ov-scorecard-advice', draft.origin ? 'No weather data available. Set your home location.' : 'No active trip. Plan a trip to see a score.');
         setBind(slotEl, 'ov-scorecard-sub', draft.origin ? '--' : '--');
         setBind(slotEl, 'ov-score-ded-total', '--');
@@ -456,14 +454,6 @@
       var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
       dial.style.setProperty('--sc-color', dialColor);
     }
-
-    // Badge — the numeric score chip, mirroring the FULL panel's header
-    // chip (user request: the normal widget repeated the grade — a
-    // "Good/Caution/Danger" chip said exactly what the verdict line below
-    // says. The chip now shows 77/100 and the verdict + sub lines own the
-    // grade words, so no surface repeats information). Demo states still
-    // override the chip to "Demo data" further down.
-    setBind(slotEl, 'ov-scorecard-badge', score + '/100');
 
     // Advice + sub — mirrors the FULL panel verdict/sub copy exactly
     // (user request: the full version wins — both surfaces must show the
@@ -485,20 +475,10 @@
     var subEl = slotEl.querySelector('.ov-scorecard-sub');
     if (adviceEl && adviceEl.style) adviceEl.style.color = leadColor;
     if (subEl && subEl.style) subEl.style.color = leadColor;
-    // Color-grade the numeric score inside the dial and the header badge
-    // to match the full panel (at-ov-score) — number + badge share the
-    // same green/amber/red threshold.
+    // Color-grade the numeric score inside the dial to match the full
+    // panel (at-ov-score) — same green/amber/red threshold.
     var numEl = slotEl.querySelector('#ov-scorecard-num');
     if (numEl && numEl.style) numEl.style.color = leadColor;
-    var badgeEl = slotEl.querySelector('#ov-scorecard-badge');
-    if (badgeEl && badgeEl.style) {
-      var badgeBg = score >= 80 ? 'rgba(16,185,129,0.12)' : (score >= 60 ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)');
-      var badgeFg = score >= 80 ? '#34d399' : (score >= 60 ? '#fbbf24' : '#f87171');
-      var badgeBorder = score >= 80 ? 'rgba(16,185,129,0.45)' : (score >= 60 ? 'rgba(245,158,11,0.45)' : 'rgba(239,68,68,0.5)');
-      badgeEl.style.background = badgeBg;
-      badgeEl.style.color = badgeFg;
-      badgeEl.style.border = '1px solid ' + badgeBorder;
-    }
 
     // Trip-window badge (user request): the score covers ONLY the trip's
     // own range (start → start + duration) and the chip states it — same
@@ -548,56 +528,40 @@
     // duplicated "Challenging conditions" verbatim. The full panel, the
     // canonical surface, has no such row.)
 
-    // Demo / API-key strategy (mirrors InsightsWidget): when the score
-    // cannot be computed from live weather, the badge reads "Demo data"
-    // and doubles as the entry point — tapping it opens a friendly
-    // explainer dialog deep-linked to the API-key configuration;
-    // otherwise → "Demo data" too (user request: 'Limited data' reads as
-    // demo data).
+    // Demo / API-key strategy (user request: the numeric 88/100 chip is
+    // removed — the dial owns the number). The demo signal relocates to
+    // the canonical header .plugin-demo-badge (same as Alpine): revealed
+    // only when the score cannot be computed from live weather, and wired
+    // to the friendly explainer dialog deep-linked to API-key config.
     var demoReason = !hasRealWeather ? _demoReason(wData) : null;
-    var badgeEl = slotEl.querySelector('#ov-scorecard-badge');
-    if (badgeEl && badgeEl.style) {
+    var demoBadge = slotEl.querySelector('#ov-score-demo');
+    if (demoBadge) {
       if (demoReason) {
-        badgeEl.style.background = 'rgba(245,158,11,0.15)';
-        badgeEl.style.color = '#fbbf24';
-        badgeEl.style.border = '1px solid rgba(245,158,11,0.45)';
-      } else {
-        var badgeColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
-        badgeEl.style.background = 'rgba(' + (score >= 80 ? '16,185,129' : (score >= 60 ? '245,158,11' : '239,68,68')) + ',0.15)';
-        badgeEl.style.color = badgeColor;
-        badgeEl.style.border = '1px solid ' + badgeColor;
-      }
-    }
-    if (demoReason === 'api-key') {
-      // Keyboard-accessible badge: role=button + tabindex + Enter/Space
-      // (repo a11y baseline — a clickable element must be operable by keyboard).
-      // User request: the Demo badge + shared demo dialog are the demo
-      // signal — the advice/sub keep showing the REAL score data.
-      setBind(slotEl, 'ov-scorecard-badge', 'Demo data');
-      if (badgeEl) {
-        if (badgeEl.style) badgeEl.style.cursor = 'pointer';
-        if (badgeEl.setAttribute) {
-          badgeEl.setAttribute('role', 'button');
-          badgeEl.setAttribute('tabindex', '0');
-          badgeEl.setAttribute('aria-label', 'Demo data — add API key');
+        demoBadge.hidden = false;
+        demoBadge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _t('widget.score.demo.badge', 'Demo data');
+        if (demoBadge.style) demoBadge.style.cursor = 'pointer';
+        if (demoBadge.setAttribute) {
+          demoBadge.setAttribute('role', 'button');
+          demoBadge.setAttribute('tabindex', '0');
+          demoBadge.setAttribute('aria-label', 'Demo data — add API key');
         }
-        if (typeof badgeEl.addEventListener === 'function') {
+        if (typeof demoBadge.addEventListener === 'function') {
           function openDemo(ev) {
             if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
             _openDemoDialog();
           }
-          badgeEl.addEventListener('click', openDemo);
-          badgeEl.addEventListener('keydown', function (ev) {
+          demoBadge.addEventListener('click', openDemo);
+          demoBadge.addEventListener('keydown', function (ev) {
             if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
               if (ev.preventDefault) ev.preventDefault();
               openDemo(ev);
             }
           });
         }
+      } else {
+        demoBadge.hidden = true;
+        demoBadge.innerHTML = '';
       }
-    } else if (demoReason === 'unavailable') {
-      // Same contract as 'api-key': badge + dialog explain, score data stays.
-      setBind(slotEl, 'ov-scorecard-badge', 'Demo data');
     }
 
     // ── Breakdown collapse toggle (user request) ─────────────────────

@@ -144,8 +144,8 @@
   var _inspGoBack = null;          // original globalRightInspector.goBack (restored on unmount)
   var _inspClose = null;           // original globalRightInspector.close (restored on unmount)
   var _beforeUnloadHandler = null; // stored beforeunload handler (removed on unmount)
+  var _importFlow = null;          // shared RouteImporter flow ({ stage, render(), close() })
   var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
-  var _noteIdx = null;          // waypoint index currently in inline note-edit mode (PR-TF.5)
   var _gpsTrailOn = false;      // PR-TF.2: GPS breadcrumb recording active
   var _gpsWatchId = null;       // navigator.geolocation watch id (cleared on unmount)
   var _gpsOffTrailToastAt = 0;  // throttle off-trail toasts to once/min
@@ -279,11 +279,12 @@
     var ownerBtn = popover._mpOwnerBtn;
     if (ownerBtn) ownerBtn.setAttribute('aria-expanded', 'false');
   }
-  // If a popover was hidden while showing the type-picker sublevel, restore
-  // the main menu before the next open so stale picker state never lingers.
+  // If a popover was hidden while showing a sublevel (type picker / note
+  // editor), restore the main menu before the next open so stale picker
+  // state never lingers.
   function _wpRestoreMenuIfNeeded(popover) {
     if (!popover._mpMenuKids) return;
-    var sub = popover.querySelector('.mp-wp-type-submenu');
+    var sub = popover.querySelector('.mp-wp-type-submenu') || popover.querySelector('.mp-wp-note-submenu');
     if (sub) sub.remove();
     var saved = popover._mpMenuKids;
     for (var k = 0; k < saved.length; k++) popover.appendChild(saved[k]);
@@ -296,13 +297,6 @@
   function _wpShowTypeSubmenu(popover, wp, idx) {
     var menuKids = [];
     while (popover.firstChild) menuKids.push(popover.removeChild(popover.firstChild));
-    // Close any open inline note editor without re-rendering the list (a
-    // re-render would orphan-clean this popover out of document.body).
-    if (_noteIdx !== null) {
-      _noteIdx = null;
-      var oldEditor = _slotEl && _slotEl.querySelector('.mp-wp-note-editor');
-      if (oldEditor) oldEditor.remove();
-    }
     var sub = document.createElement('div');
     sub.className = 'mp-wp-type-submenu';
     sub.innerHTML = '<button type="button" class="mp-wp-ctx-item mp-wp-type-back" data-action="type-back" role="menuitem">'
@@ -391,6 +385,107 @@
     // Typing in the custom input must not bubble to row/menu handlers.
     if (customInput) customInput.addEventListener('click', function (ev) { if (ev) ev.stopPropagation(); });
   }
+  // "Quick note" sublevel (user request): the waypoint context popover swaps
+  // its content to the note editor (back button + textarea + save/cancel/
+  // delete) instead of collapsing into an inline row under the waypoint.
+  // Same pattern as the type picker: the menu's DOM nodes are detached —
+  // their listeners survive — so "back" re-appends them without re-wiring.
+  function _wpShowNoteSubmenu(popover, wp, idx) {
+    var menuKids = [];
+    while (popover.firstChild) menuKids.push(popover.removeChild(popover.firstChild));
+    var sub = document.createElement('div');
+    sub.className = 'mp-wp-note-submenu';
+    var editorHtml = (typeof window !== 'undefined' && window.WaypointNote)
+      ? window.WaypointNote.editorHtml(wp.notes, {
+          placeholder: _t('panel.map.notePlaceholder', 'Water flow, campsite quality, trail hazards…'),
+          save: _t('panel.map.saveNote', 'Save note'),
+          cancel: _t('panel.map.cancelNote', 'Cancel'),
+          deleteNote: _t('panel.map.deleteNote', 'Delete note')
+        })
+      : '';
+    sub.innerHTML = '<button type="button" class="mp-wp-ctx-item mp-wp-type-back" data-action="note-back" role="menuitem">'
+      + '<span aria-hidden="true">←</span> ' + _escM(_t('panel.map.backToMenu', 'Back to menu')) + '</button>'
+      + '<div class="mp-popover-separator" role="separator"></div>'
+      + editorHtml;
+    popover.appendChild(sub);
+    popover._mpMenuKids = menuKids;
+    _wpRepositionPopover(popover);
+    var backBtn = sub.querySelector('[data-action="note-back"]');
+    if (backBtn) backBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      sub.remove();
+      var saved = popover._mpMenuKids || [];
+      for (var k = 0; k < saved.length; k++) popover.appendChild(saved[k]);
+      popover._mpMenuKids = null;
+      _wpRepositionPopover(popover);
+    });
+    _wireNoteSubmenuControls(sub, idx, function () {
+      _wpHidePopover(popover);
+    });
+  }
+  // Wire the note editor submenu's textarea + save/cancel/delete.
+  // onDone hides the popover after the edit is committed or dismissed.
+  function _wireNoteSubmenuControls(rootEl, wpIdx, onDone) {
+    var inputEl = rootEl.querySelector('.mp-wp-note-input');
+    var saveBtn = rootEl.querySelector('[data-note-action="save"]');
+    var cancelBtn = rootEl.querySelector('[data-note-action="cancel"]');
+    var delBtn = rootEl.querySelector('[data-note-action="delete"]');
+    function _commitNote() {
+      var raw = inputEl ? inputEl.value : '';
+      var val = (typeof window !== 'undefined' && window.WaypointNote)
+        ? window.WaypointNote.normalizeNote(raw)
+        : String(raw == null ? '' : raw).trim();
+      var wp = _panelState.waypoints[wpIdx];
+      if (!wp) return;
+      if (val) wp.notes = val;
+      else delete wp.notes;
+      if (onDone) onDone();
+      _renderWaypointList();
+      _toast(val ? _t('panel.map.noteSaved', 'Note saved') : _t('panel.map.noteRemoved', 'Note removed'), 'success');
+    }
+    function _dismiss() {
+      if (onDone) onDone();
+    }
+    if (saveBtn) saveBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      _commitNote();
+    });
+    if (cancelBtn) cancelBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      _dismiss();
+    });
+    if (delBtn) delBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (_panelState.waypoints[wpIdx]) delete _panelState.waypoints[wpIdx].notes;
+      _dismiss();
+      _renderWaypointList();
+      _toast(_t('panel.map.noteRemoved', 'Note removed'), 'info');
+    });
+    if (inputEl) {
+      inputEl.addEventListener('keydown', function (ev) {
+        if (ev && ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); _commitNote(); }
+        if (ev && ev.key === 'Escape') { ev.preventDefault(); _dismiss(); }
+      });
+      inputEl.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+      });
+      // Focus the textarea so the picker is ready to type (the popover was
+      // just opened for editing).
+      try { inputEl.focus(); } catch (_) {}
+    }
+  }
+  // DEV-user gate for the GPS trail (PR-TF.2): the breadcrumb recorder is a
+  // developer/testing feature, not end-user UI (user request). Same seam as
+  // ProfilePanel._profileIsDev / PluginsManager._isDevUser: globalIsUserDeveloper
+  // preferred, __userIdentity.isDeveloper fallback, FAILS CLOSED (missing
+  // identity ⇒ non-dev ⇒ feature hidden).
+  function _isDevUser() {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.globalIsUserDeveloper === 'function') {
+      try { return !!window.globalIsUserDeveloper(); } catch (_) {}
+    }
+    return !!(window.__userIdentity && window.__userIdentity.isDeveloper);
+  }
   function _persistedTransport() {
     try {
       var raw = window.localStorage && window.localStorage.getItem(TRANSPORT_STORAGE_KEY);
@@ -470,6 +565,9 @@
 
   // ── Full view (expanded workspace) ──
   function _buildFullHtml(home) {
+    // GPS trail is DEV-only (user request): the breadcrumb recorder toggle + its
+    // clear action render ONLY for developer users, flagged with a DEV badge.
+    var isDevUser = _isDevUser();
     var h = '<div class="mp-full' + (_readOnlyMode ? ' mp-readonly-mode' : '') + '" style="display:flex;flex-direction:column;height:100%;overflow:hidden;">';
 
     // Header
@@ -510,7 +608,7 @@
       + '<div class="mp-popover-item" data-action="rain-overlay" id="mp-more-rain" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.rainOverlay">🌧️ Rain overlay</div>'
       + '<div class="mp-popover-item" data-action="radar-overlay" id="mp-more-radar" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.radarOverlay">🌦️ Radar</div>'
       + '<div class="mp-popover-item" data-action="sight-lines" id="mp-more-sight" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.sightLines">🧭 Sight lines</div>'
-      + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>'
+      + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-item" id="mp-overlay-refresh" role="menuitem" tabindex="0" title="Refresh overlays for current view">🔄 Refresh overlays</div>'
       + '</div>'
@@ -538,7 +636,7 @@
       + '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute">📥 Import route (GPX · KML/KMZ)</div>'
       + '<div class="mp-popover-item" data-action="export-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export GPX</div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
-      + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail</div>'
+      + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
       + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap">🌍 See on OpenStreetMap</div>'
       + '</div></div>'
@@ -704,23 +802,16 @@
       }
       var etaStr = etaMin < 60 ? '~' + Math.max(1, etaMin) + 'm' : '~' + Math.floor(etaMin / 60) + 'h ' + (etaMin % 60) + 'm';
       var coordTip = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
-      // PR-TF.5: quick notes — display line when the waypoint carries one,
-      // inline editor row while _noteIdx matches (text only, no photos/share).
+      // PR-TF.5: quick notes — display line when the waypoint carries one
+      // (text only, no photos/share). The note EDITOR lives in the waypoint
+      // context popover as a picker submenu (_wpShowNoteSubmenu), never as
+      // an inline row here.
       var noteRow = (typeof window !== 'undefined' && window.WaypointNote)
         ? window.WaypointNote.noteRowHtml(wp.notes)
         : '';
       var noteBtnLabel = (wp.notes && String(wp.notes).trim())
         ? _t('panel.map.editNote', 'Edit note')
         : _t('panel.map.addNote', 'Add note');
-      var editorRow = '';
-      if (_noteIdx === i && typeof window !== 'undefined' && window.WaypointNote) {
-        editorRow = window.WaypointNote.editorHtml(wp.notes, {
-          placeholder: _t('panel.map.notePlaceholder', 'Water flow, campsite quality, trail hazards…'),
-          save: _t('panel.map.saveNote', 'Save note'),
-          cancel: _t('panel.map.cancelNote', 'Cancel'),
-          deleteNote: _t('panel.map.deleteNote', 'Delete note')
-        });
-      }
       var ptInfo = _pointTypeInfo(wp);
       h += '<div class="mp-wp-item' + (noteRow ? ' has-note' : '') + '" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
         + '<div class="mp-wp-drag" aria-label="Drag to reorder" data-i18n-aria-label="panel.map.dragToReorder" title="Drag to reorder">⋮⋮</div>'
@@ -747,7 +838,6 @@
         + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="remove" role="menuitem" style="color:var(--critical,#ef4444);"><span aria-hidden="true">🗑️</span> Delete</button>'
         + '</div></div>'
-        + editorRow
         + '</div>';
     }
     listEl.innerHTML = h;
@@ -758,9 +848,8 @@
       wpItems[wi].addEventListener('click', function (e) {
         // Ignore clicks on the name span (handled by dblclick for rename)
         if (e.target && e.target.closest && e.target.closest('.mp-wp-name')) return;
-        // PR-TF.5: clicks inside the note display / note editor don't center
-        if (e.target && e.target.closest &&
-          (e.target.closest('.mp-wp-note-editor') || e.target.closest('.mp-wp-note'))) return;
+        // PR-TF.5: clicks inside the note display don't center
+        if (e.target && e.target.closest && e.target.closest('.mp-wp-note')) return;
         var lat = parseFloat(this.getAttribute('data-wp-lat'));
         var lon = parseFloat(this.getAttribute('data-wp-lon'));
         if (isNaN(lat) || isNaN(lon)) return;
@@ -877,6 +966,14 @@
               if (wpT) _wpShowTypeSubmenu(popover, wpT, idx);
               return;
             }
+            if (action === 'note') {
+              // Quick-note editor opens as a sublevel of this popover
+              // (user request: the editor lives in a picker, not an inline
+              // row under the waypoint).
+              var wpN = _panelState.waypoints[idx];
+              if (wpN) _wpShowNoteSubmenu(popover, wpN, idx);
+              return;
+            }
             _wpHidePopover(popover);
             var wp = _panelState.waypoints[idx];
             if (!wp) return;
@@ -915,11 +1012,6 @@
                 // elevation sampling along the sun-azimuth ray).
                 _openShadowCheck(lat, lon);
                 break;
-              case 'note':
-                // PR-TF.5: toggle the inline quick-note editor for this waypoint.
-                _noteIdx = (_noteIdx === idx) ? null : idx;
-                _renderWaypointList();
-                break;
               case 'remove':
                 _panelState.waypoints.splice(idx, 1);
                 _renderWaypointList();
@@ -930,60 +1022,6 @@
           });
         }
       })(ctxWraps[cw]);
-    }
-
-    // ── Waypoint quick-note editor (PR-TF.5) — inline save/cancel/delete ──
-    var noteEditors = listEl.querySelectorAll('.mp-wp-note-editor');
-    for (var ne = 0; ne < noteEditors.length; ne++) {
-      (function (editorEl) {
-        var itemEl = editorEl.closest ? editorEl.closest('.mp-wp-item') : null;
-        var wpIdx = itemEl ? parseInt(itemEl.getAttribute('data-wp-idx'), 10) : -1;
-        if (isNaN(wpIdx) || wpIdx < 0) return;
-        var inputEl = editorEl.querySelector('.mp-wp-note-input');
-        var saveBtn = editorEl.querySelector('[data-note-action="save"]');
-        var cancelBtn = editorEl.querySelector('[data-note-action="cancel"]');
-        var delBtn = editorEl.querySelector('[data-note-action="delete"]');
-        function _commitNote() {
-          var raw = inputEl ? inputEl.value : '';
-          var val = (typeof window !== 'undefined' && window.WaypointNote)
-            ? window.WaypointNote.normalizeNote(raw)
-            : String(raw == null ? '' : raw).trim();
-          var wp = _panelState.waypoints[wpIdx];
-          if (!wp) return;
-          if (val) wp.notes = val;
-          else delete wp.notes;
-          _noteIdx = null;
-          _renderWaypointList();
-          _toast(val ? _t('panel.map.noteSaved', 'Note saved') : _t('panel.map.noteRemoved', 'Note removed'), 'success');
-        }
-        function _closeEditor() {
-          _noteIdx = null;
-          _renderWaypointList();
-        }
-        if (saveBtn) saveBtn.addEventListener('click', function (e) {
-          if (e && e.stopPropagation) e.stopPropagation();
-          _commitNote();
-        });
-        if (cancelBtn) cancelBtn.addEventListener('click', function (e) {
-          if (e && e.stopPropagation) e.stopPropagation();
-          _closeEditor();
-        });
-        if (delBtn) delBtn.addEventListener('click', function (e) {
-          if (e && e.stopPropagation) e.stopPropagation();
-          if (_panelState.waypoints[wpIdx]) delete _panelState.waypoints[wpIdx].notes;
-          _closeEditor();
-          _toast(_t('panel.map.noteRemoved', 'Note removed'), 'info');
-        });
-        if (inputEl) {
-          inputEl.addEventListener('keydown', function (ev) {
-            if (ev && ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); _commitNote(); }
-            if (ev && ev.key === 'Escape') { ev.preventDefault(); _closeEditor(); }
-          });
-          inputEl.addEventListener('click', function (ev) {
-            if (ev && ev.stopPropagation) ev.stopPropagation();
-          });
-        }
-      })(noteEditors[ne]);
     }
 
     // Sync waypoint markers on the Leaflet map
@@ -1607,6 +1645,12 @@
     _slotEl.innerHTML = isFull ? _buildFullHtml(home) : ('<div class="sheet-condensed"><div class="mp-condensed">' + _buildCondensedHtml(home) + '</div></div>');
     _applyI18n(_slotEl);
     bindEvents(_slotEl);
+    // Preserve any in-flight route-file import overlay across a view-switch
+    // re-render (innerHTML wipe above destroys the old .mp-full). The shared
+    // RouteImporter flow re-appends itself into the fresh container.
+    if (_importFlow && typeof _importFlow.render === 'function') {
+      _importFlow.render(_slotEl.querySelector('.mp-full') || _slotEl);
+    }
     _wireReliabilityStatus();
     if (isFull) {
       _renderWaypointList();
@@ -1637,6 +1681,10 @@
     _mounted = false;
     _mapInitialized = false;
     _geocodedName = '';
+    // Tear down any in-flight import overlay so it can't leak into the next
+    // mounted panel.
+    if (_importFlow && typeof _importFlow.close === 'function') { _importFlow.close(); }
+    _importFlow = null;
     var wasReadOnlyMode = _readOnlyMode;
     _newRouteMode = false;
     _readOnlyMode = false;
@@ -1679,7 +1727,6 @@
     }
     _docListeners = [];
     _wpCtxCloser = null;
-    _noteIdx = null;
     // Shared rescue (mapLeaflet.js) — move the singleton modal back to body
     // before InspectorSlot clears the slot's innerHTML (blank-map prevention).
     if (window.mapLeaflet && typeof window.mapLeaflet.rescueMapModal === 'function') {
@@ -1999,57 +2046,11 @@
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _handleMoreAction(this.getAttribute('data-action')); }
       });
     }
-    // ── Import helpers (shared by GPX + KML) ──
-    var MAX_IMPORT_SIZE = 10 * 1024 * 1024; // 10 MB
+    // ── Import helpers (shared with the guided route importer) ──
     var MAX_WP = 500;                       // waypoint cap
 
-    // File-picker boilerplate: creates a hidden input, cleans up on cancel,
-    // and after reading the chosen text file invokes onText(text, name, file).
-    function _pickImportFile(accept, onText) {
-      var input = document.createElement('input');
-      input.type = 'file';
-      input.accept = accept;
-      input.style.display = 'none';
-      document.body.appendChild(input);
-      // Cleanup fallback — if user cancels the file picker, the change
-      // event never fires. A one-shot focus listener guarantees removal.
-      var _cleanupInput = function () {
-        window.removeEventListener('focus', _cleanupInput);
-        if (input.parentNode) document.body.removeChild(input);
-      };
-      window.addEventListener('focus', _cleanupInput, { once: true });
-      input.addEventListener('change', function () {
-        window.removeEventListener('focus', _cleanupInput);
-        var file = input.files && input.files[0];
-        document.body.removeChild(input);
-        if (!file) return;
-        if (file.size > MAX_IMPORT_SIZE) {
-          _toast(_t('panel.map.gpxTooLarge', 'Route file too large') + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' MB). ' + _t('panel.map.maxSize', 'Max is 10 MB.'), 'warn');
-          return;
-        }
-        // Warn if replacing existing waypoints
-        if (_panelState.waypoints.length) {
-          _toast(_t('panel.map.gpxReplacing', 'Replacing existing waypoints'), 'info');
-        }
-        _toast(_t('panel.map.gpxImporting', 'Reading route file…'), 'info');
-        var reader = new FileReader();
-        reader.onload = function () {
-          try {
-            onText(reader.result, file.name, file);
-          } catch (_) {
-            _toast(_t('panel.map.gpxParseError', 'Failed to parse file'), 'warn');
-          }
-        };
-        reader.onerror = function () {
-          _toast(_t('panel.map.gpxReadError', 'Failed to read file'), 'warn');
-        };
-        reader.readAsText(file);
-      });
-      input.click();
-    }
-
     // Commit a parsed waypoint list into the panel (truncate, render, toast,
-    // recentre). Shared by GPX + KML importers.
+    // recentre). Called by the shared RouteImporter's onConfirm.
     function _ingestImportedWaypoints(wps) {
       if (!wps || !wps.length) {
         _toast(_t('panel.map.gpxEmpty', 'No waypoints found in file'), 'warn');
@@ -2077,14 +2078,13 @@
       }
     }
 
-    // ── Unified Import (GPX · KML/KMZ) ──
-    // One entry point accepts all supported route formats so the user has a
-    // single "Import route" action. The shared file picker reads the text and
-    // we route to the right parser by the selected filename's extension — a
-    // .kml/.kmz file goes to KmlParser, everything else to GpxParser.
-    // (KMZ is zip-wrapped; parsing it still requires prior unzipping, same as
-    // the previous dedicated KML import — a single zlib dependency was out of
-    // scope for this consolidation.)
+    // ── Unified Import (GPX · KML/KMZ) via the SHARED RouteImporter ──
+    // One entry point accepts all supported route formats. The guided flow
+    // (pick file → read → parse via GpxParser/KmlParser → PRE-IMPORT review
+    // summary → confirm → progress → POST-IMPORT summary) is the SAME
+    // source of truth as SavedRoutesPanel (js/route-importer.mjs) — this
+    // panel only supplies the confirm action (ingest the waypoints into the
+    // editor) and a couple of resolved strings.
     //
     // Import REPLACES the whole current route, so when waypoints already
     // exist we first confirm (user request): Save current & import,
@@ -2093,7 +2093,7 @@
     function _importRoute() {
       var hasCurrent = !!(_panelState.waypoints && _panelState.waypoints.length);
       if (!hasCurrent) {
-        _pickImportFile('.gpx,.xml,.kml,.kmz', _handleImportedFile);
+        _startMapImport();
         return;
       }
       if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
@@ -2110,42 +2110,44 @@
             // waypoints) abort so the current route is never lost silently.
             var savedId = _persistRoute();
             if (savedId === null) return;
-            _pickImportFile('.gpx,.xml,.kml,.kmz', _handleImportedFile);
+            _startMapImport();
           },
           onExtra: function () {
             // Discard current route — don't persist; the ingested waypoints
             // fully replace _panelState.waypoints when the file lands.
-            _pickImportFile('.gpx,.xml,.kml,.kmz', _handleImportedFile);
+            _startMapImport();
           }
         });
       } else {
-        _pickImportFile('.gpx,.xml,.kml,.kmz', _handleImportedFile);
+        _startMapImport();
       }
     }
 
-    // Parses the picked file and ingests its waypoints (shared by every
-    // _importRoute path: direct open, save-then-import, discard-then-import).
-    function _handleImportedFile(xml, name) {
-      var isKml = /(\.km[lz])$/i.test(String(name || ''));
-      if (isKml && (!window.KmlParser || typeof window.KmlParser.parse !== 'function')) {
-        _toast(_t('panel.map.kmlUnavailable', 'KML importer unavailable. Please update the app.'), 'warn');
+    // Open the shared guided importer (same flow as SavedRoutesPanel).
+    function _startMapImport() {
+      if (typeof window === 'undefined' || !window.RouteImporter || typeof window.RouteImporter.start !== 'function') {
+        _toast(_t('panel.map.gpxUnavailable', 'Route importer unavailable. Please update the app.'), 'warn');
         return;
       }
-      if (!isKml && (!window.GpxParser || typeof window.GpxParser.parse !== 'function')) {
-        _toast(_t('panel.map.gpxUnavailable', 'GPX importer unavailable. Please update the app.'), 'warn');
-        return;
-      }
-      var result;
-      try {
-        result = isKml
-          ? window.KmlParser.parse(xml, { limit: MAX_WP })
-          : window.GpxParser.parse(xml, { limit: MAX_WP });
-      } catch (_) {
-        _toast(_t('panel.map.gpxParseError', 'Invalid route file'), 'warn');
-        return;
-      }
-      var wps = result && result.waypoints ? result.waypoints : [];
-      _ingestImportedWaypoints(wps);
+      if (_importFlow && typeof _importFlow.close === 'function') _importFlow.close();
+      _importFlow = window.RouteImporter.start({
+        container: _slotEl && (_slotEl.querySelector('.mp-full') || _slotEl),
+        maxWaypoints: MAX_WP,
+        showActivity: false,
+        doneSub: _t('panel.map.importDoneSub', 'Your route is ready on the map:'),
+        viewLabel: _t('panel.map.importDone', 'Done'),
+        onConfirm: function (f) {
+          _ingestImportedWaypoints(f.wps);
+        },
+        onView: function (f) {
+          _importFlow = null;
+          f.close();
+        },
+        onClose: function (f) {
+          _importFlow = null;
+          f.close();
+        }
+      });
     }
 
     // ── GPX Export ──

@@ -547,35 +547,27 @@
     overflow-x: auto;
     scrollbar-width: none;
     margin-top: 8px;
+    /* Override the canonical .wt-mn-tabs wrap/center so the strip keeps
+       its single-row horizontal scroll for long trips. */
+    flex-wrap: nowrap;
+    justify-content: flex-start;
   }
   .td-env-day-strip::-webkit-scrollbar { display: none; }
   .td-env-day-strip[hidden] { display: none; }
+  /* Day chips reuse the CANONICAL .wt-mn-tab pill chrome (src/styles/
+     styles/_widgets.css) — this block only keeps the two-line name/num
+     content layout + the legacy `_forms.css` button-margin reset. The
+     pill background/border/hover/active come from .wt-mn-tab. */
   .td-env-day-chip {
-    flex: 1 0 42px;
-    display: flex;
+    flex: 0 0 auto;
+    display: inline-flex;
     flex-direction: column;
     align-items: center;
     gap: 1px;
-    padding: 4px 2px;
+    padding: 4px 10px;
     /* margin: 0 — neutralize the legacy unscoped `_forms.css`
        `button { margin-top: 25px }` leak so chips sit flush in the strip. */
     margin: 0;
-    border-radius: 6px;
-    border: 1px solid rgba(255,255,255,0.08);
-    background: rgba(255,255,255,0.03);
-    color: var(--td-text-secondary, #94a3b8);
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .td-env-day-chip:hover {
-    background: rgba(255,255,255,0.07);
-    border-color: rgba(255,255,255,0.18);
-    color: var(--td-text-primary, #f8fafc);
-  }
-  .td-env-day-chip.active {
-    background: rgba(6,182,212,0.15);
-    border-color: rgba(6,182,212,0.45);
-    color: var(--td-text-primary, #f8fafc);
   }
   .td-env-day-name {
     font-size: 7px;

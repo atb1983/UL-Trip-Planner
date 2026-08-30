@@ -74,6 +74,46 @@
     for (var i = 0; i < els.length; i++) els[i].textContent = value;
   }
 
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      try { return window.globalT(key) || fallback || key; } catch (_) {}
+    }
+    return fallback || key;
+  }
+
+  // ── Trip-insight valuation (user request) ───────────────────────────
+  // The header badge carries the 5-level valuation of the trip window
+  // (excellent / good / ok / careful / avoid) instead of a data-source
+  // label — derived from the severity profile of the derived advisories
+  // (the same high/med/low counts the summary row shows).
+  function tripInsightValuation(advisories) {
+    var high = 0, med = 0;
+    advisories = advisories || [];
+    for (var i = 0; i < advisories.length; i++) {
+      var sev = advisories[i].severity || advisorySeverity(advisories[i].icon);
+      if (sev === 'high') high++;
+      else if (sev === 'med') med++;
+    }
+    if (high >= 2) return 'avoid';
+    if (high === 1 || med >= 3) return 'careful';
+    if (med === 2) return 'ok';
+    if (med === 1) return 'good';
+    return 'excellent';
+  }
+
+  var VALUATION_STYLE = {
+    excellent: { bg: 'rgba(16,185,129,0.15)',  fg: '#34d399', border: 'rgba(16,185,129,0.45)' },
+    good:      { bg: 'rgba(52,211,153,0.15)',  fg: '#10b981', border: 'rgba(52,211,153,0.45)' },
+    ok:        { bg: 'rgba(245,158,11,0.15)',  fg: '#f59e0b', border: 'rgba(245,158,11,0.45)' },
+    careful:   { bg: 'rgba(249,115,22,0.15)',  fg: '#f97316', border: 'rgba(249,115,22,0.45)' },
+    avoid:     { bg: 'rgba(239,68,68,0.15)',   fg: '#ef4444', border: 'rgba(239,68,68,0.45)' }
+  };
+
+  function valuationLabel(key) {
+    var cap = key.charAt(0).toUpperCase() + key.slice(1);
+    return _t('widget.insights.valuation.' + key, cap);
+  }
+
   function detectLocale() {
     if (typeof window === 'undefined') return 'en';
     try {
@@ -406,9 +446,9 @@
 
     var draft = props.draft || readTripDraft() || {};
 
-    // Compute hasLive BEFORE deriveAdvisories so the meta badge can use it
+    // Compute advisories from the trip window data (severity profile
+    // drives the valuation badge + summary counts).
     var wData = fetchWeatherData(draft);
-    var hasLive = !!(wData && wData.current);
     var advisories = deriveAdvisories(draft, wData);
 
     // Trip-window badge (user request): “Aug 23 – Aug 25” from the draft's
@@ -428,26 +468,18 @@
       }
     } catch (_) {}
 
-    // Data-quality badge (user request 2026-08: "something similar to the
-    // Pitch/Score badges"). Green "Live data" when live weather backed the
-    // advisories, amber "Demo data" when not. The card stays useful without
-    // a weather key (lunar/seasonal/gear advice still render from the
-    // draft) — the chip only labels the data source, mirroring the
-    // pw-demo-cta pattern. No DemoDataDialog wiring: the card is
-    // weather-independent and the tap already opens the full panel.
+    // Trip-insight valuation badge (user request): the header chip shows
+    // the 5-level valuation of the trip window (excellent / good / ok /
+    // careful / avoid) derived from the severity profile of the derived
+    // advisories — green→red color grading matches the severity counts.
     var badgeEl = slotEl.querySelector('#ov-insight-badge');
     if (badgeEl && badgeEl.style) {
-      if (hasLive) {
-        badgeEl.textContent = 'Live data';
-        badgeEl.style.background = 'rgba(16,185,129,0.15)';
-        badgeEl.style.color = '#34d399';
-        badgeEl.style.border = '1px solid rgba(16,185,129,0.45)';
-      } else {
-        badgeEl.textContent = 'Demo data';
-        badgeEl.style.background = 'rgba(245,158,11,0.15)';
-        badgeEl.style.color = '#fbbf24';
-        badgeEl.style.border = '1px solid rgba(245,158,11,0.45)';
-      }
+      var valKey = tripInsightValuation(advisories);
+      var valStyle = VALUATION_STYLE[valKey] || VALUATION_STYLE.excellent;
+      badgeEl.textContent = valuationLabel(valKey);
+      badgeEl.style.background = valStyle.bg;
+      badgeEl.style.color = valStyle.fg;
+      badgeEl.style.border = '1px solid ' + valStyle.border;
     }
 
     if (!advisories || !advisories.length) {
@@ -554,7 +586,8 @@
     // exact same source instead of duplicating heuristics.
     window.InsightsWidgetAdvisories = {
       derive: deriveAdvisories,
-      fetch: fetchWeatherData
+      fetch: fetchWeatherData,
+      valuation: tripInsightValuation
     };
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a

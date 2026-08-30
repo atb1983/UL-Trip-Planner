@@ -122,9 +122,7 @@
   var _actionsMenuEl = null;    // single reusable floating route-actions menu
   var _actionsRouteId = null;   // route id for the open actions menu
   var _docPopoverHandlers = false; // document click/esc attached once
-  var _importFlow = null;       // { stage, ... } in-panel GPX import overlay state
-  var _importTimer = null;      // progress-bar animation timer
-  var _importStepers = null;    // rAF/timeout handle for staged progress
+  var _importFlow = null;       // shared RouteImporter flow ({ stage, render(), close() })
   var _dragDepth = 0;           // dragenter/leave depth counter on the drop zone
 
   /* Document-level popover dismissal (outside-click + Escape) — attached
@@ -1823,6 +1821,30 @@
       }, 500);
     }
 
+    // Guaranteed final fit (user request: selecting a route must fit all
+    // waypoints by default). The sheet reveal animation and the detail
+    // section's render can still resize .sr-map AFTER the 500ms refit above,
+    // leaving a fit computed against a mid-layout size (zoomed out / off
+    // center). Re-fit once the wrapper's transition actually ENDS, plus a
+    // late fallback for reduced-motion / no-transition environments — same
+    // pattern as MapPanel's _refitAfterSheetAnimation. Reads the CURRENT
+    // preview group so a route redraw never leaves a stale bounds closure.
+    function _refitPreviewBounds() {
+      var _mi2 = window.mapLeaflet && window.mapLeaflet.mapInstance;
+      var _g2 = _mi2 && _mi2._srPreviewGroup;
+      if (!_mi2 || !_g2 || typeof _g2.getBounds !== 'function') return;
+      try { _mi2.invalidateSize(); } catch (_) {}
+      try { _mi2.fitBounds(_g2.getBounds(), { padding: [24, 24] }); } catch (_) {}
+    }
+    var _sheetWrap = _slotEl && _slotEl.closest ? _slotEl.closest('.rail-sheet-wrapper') : null;
+    if (_sheetWrap && typeof _sheetWrap.addEventListener === 'function') {
+      _sheetWrap.addEventListener('transitionend', function _srSheetRefit() {
+        _sheetWrap.removeEventListener('transitionend', _srSheetRefit);
+        setTimeout(_refitPreviewBounds, 0);
+      });
+    }
+    setTimeout(_refitPreviewBounds, 900);
+
     _wirePreviewMapTools(mi, group);
   }
 
@@ -1889,431 +1911,20 @@
     _toast(_t('panel.savedRoutes.drawStarted', 'Click the map to place waypoints'), 'info');
   }
 
-  // Safe removal of the transient hidden file <input>: the { once: true }
-  // focus listener can fire and detach it BEFORE the change handler runs
-  // (the picker auto-focuses the hidden input), so both cleanup sites guard
-  // on parentNode — never call removeChild on an already-detached node
-  // (avoids "node is not a child of this node" console warnings).
-  function _removeHiddenInput(input) {
-    try {
-      if (input && input.parentNode) input.parentNode.removeChild(input);
-    } catch (_) {}
-  }
-
-  // ── GPX Import (shared js/gpx.mjs GpxParser) — creates a saved route
-  // directly from a .gpx file, without needing to draw it in the map first.
-  //
-  // User request (2026-08): the flow is now a guided in-panel overlay —
-  //   1. read the file → 2. show a PRE-IMPORT summary (what will be imported:
-  //      name, waypoint count, distance, duration, ascent) → 3. on Confirm,
-  //      run a short progress stage → 4. save → 5. show a POST-IMPORT summary.
-  // Drag-and-drop over the empty state feeds a File directly into the same
-  // _startGpxImport path (no separate picker-round-trip).
-  function _importGpxRoute() {
-    var input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.gpx,.xml,.kml,.kmz';
-    input.style.display = 'none';
-    document.body.appendChild(input);
-    var _cleanupInput = function () {
-      window.removeEventListener('focus', _cleanupInput);
-      _removeHiddenInput(input);
-    };
-    window.addEventListener('focus', _cleanupInput, { once: true });
-    input.addEventListener('change', function () {
-      window.removeEventListener('focus', _cleanupInput);
-      var file = input.files && input.files[0];
-      _removeHiddenInput(input);
-      if (!file) return;
-      _startGpxImport(file);
-    });
-    input.click();
-  }
-
-  // Build the import-overlay DOM from the current _importFlow state.
-  function _buildImportOverlayHtml() {
-    var f = _importFlow;
-    if (!f) return '';
-    if (f.stage === 'error') {
-      return '<div class="sr-import-overlay" data-sr-import-stage="error" role="alertdialog" aria-label="' + _esc(_t('panel.savedRoutes.importError', 'Import failed')) + '">' +
-        '<div class="sr-import-card">' +
-        '<div class="sr-import-card-ico" aria-hidden="true">⚠️</div>' +
-        '<div class="sr-import-card-title">' + _esc(_t('panel.savedRoutes.importError', 'Import failed')) + '</div>' +
-        '<div class="sr-import-card-msg">' + _esc(f.error || '') + '</div>' +
-        '<div class="sr-import-actions">' +
-        '<button type="button" class="ul-cta ul-cta--ghost" id="sr-import-close">' + _esc(_t('panel.savedRoutes.close', 'Close')) + '</button>' +
-        '</div>' +
-        '</div></div>';
-    }
-    if (f.stage === 'preview') {
-      var kmTxt = _fmtRouteDist(f.km);
-      var durTxt = _importFmtDuration(f.durMin);
-      var wpTxt = f.wps.length + (f.truncatedTo && f.totalWps ? ' / ' + f.totalWps : '');
-      return '<div class="sr-import-overlay" data-sr-import-stage="preview" role="dialog" aria-modal="true" aria-label="' + _esc(_t('panel.savedRoutes.importPreviewTitle', 'Review import')) + '">' +
-        '<div class="sr-import-card">' +
-        '<div class="sr-import-card-ico" aria-hidden="true">🗺️</div>' +
-        '<div class="sr-import-card-title">' + _esc(_t('panel.savedRoutes.importPreviewTitle', 'Review import')) + '</div>' +
-        '<div class="sr-import-card-sub">' + _esc(_t('panel.savedRoutes.importPreviewSub', 'This is what will be imported:')) + '</div>' +
-        '<div class="sr-import-stats">' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.name">' + _esc(_t('panel.savedRoutes.name', 'Name')) + '</span><span class="sr-import-stat-val">' + _esc(f.name) + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.waypoints">' + _esc(_t('panel.savedRoutes.waypoints', 'Waypoints')) + '</span><span class="sr-import-stat-val">' + wpTxt + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.distance">' + _esc(_t('panel.savedRoutes.distance', 'Distance')) + '</span><span class="sr-import-stat-val">' + kmTxt + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.duration">' + _esc(_t('panel.savedRoutes.duration', 'Duration')) + '</span><span class="sr-import-stat-val">' + durTxt + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.ascent">' + _esc(_t('panel.savedRoutes.ascent', 'Ascent')) + '</span><span class="sr-import-stat-val">' + _fmtRouteElev(f.ascent) + '</span></div>' +
-        '</div>' +
-        _importCapNoteHtml(f) +
-        _importActivityPickerHtml(f) +
-        '<div class="sr-import-actions">' +
-        '<button type="button" class="ul-cta ul-cta--ghost" id="sr-import-cancel">' + _esc(_t('panel.savedRoutes.cancel', 'Cancel')) + '</button>' +
-        '<button type="button" class="ul-cta ul-cta--primary" id="sr-import-confirm">📥 ' + _esc(_t('panel.savedRoutes.importConfirm', 'Import')) + '</button>' +
-        '</div>' +
-        '</div></div>';
-    }
-    if (f.stage === 'progress') {
-      var pct = f.pct || 0;
-      return '<div class="sr-import-overlay" data-sr-import-stage="progress" role="status" aria-label="' + _esc(_t('panel.savedRoutes.gpxImporting', 'Importing…')) + '">' +
-        '<div class="sr-import-card">' +
-        '<div class="sr-import-card-ico" aria-hidden="true">⏳</div>' +
-        '<div class="sr-import-card-title">' + _esc(_t('panel.savedRoutes.gpxImporting', 'Importing…')) + '</div>' +
-        '<div class="sr-import-card-msg">' + _esc(f.progressMsg || '') + '</div>' +
-        '<div class="sr-import-progress">' +
-        '<div class="sr-import-progress-bar"><div class="sr-import-progress-fill" data-bind="sr-import-progress-fill" style="width:' + pct + '%"></div></div>' +
-        '<div class="sr-import-progress-pct" data-bind="sr-import-progress-pct">' + pct + '%</div>' +
-        '</div>' +
-        '</div></div>';
-    }
-    if (f.stage === 'done') {
-      var wpTxtD = f.wps.length + (f.truncatedTo && f.totalWps ? ' / ' + f.totalWps : '');
-      return '<div class="sr-import-overlay" data-sr-import-stage="done" role="dialog" aria-modal="true" aria-label="' + _esc(_t('panel.savedRoutes.importedDone', 'Import complete')) + '">' +
-        '<div class="sr-import-card">' +
-        '<div class="sr-import-card-ico" aria-hidden="true">✅</div>' +
-        '<div class="sr-import-card-title">' + _esc(_t('panel.savedRoutes.importedDone', 'Import complete')) + '</div>' +
-        '<div class="sr-import-card-sub">' + _esc(_t('panel.savedRoutes.importedDoneSub', 'Your new route has been saved:')) + '</div>' +
-        '<div class="sr-import-stats">' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.name">' + _esc(_t('panel.savedRoutes.name', 'Name')) + '</span><span class="sr-import-stat-val">' + _esc(f.name) + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.waypoints">' + _esc(_t('panel.savedRoutes.waypoints', 'Waypoints')) + '</span><span class="sr-import-stat-val">' + wpTxtD + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.distance">' + _esc(_t('panel.savedRoutes.distance', 'Distance')) + '</span><span class="sr-import-stat-val">' + _fmtRouteDist(f.km) + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.duration">' + _esc(_t('panel.savedRoutes.duration', 'Duration')) + '</span><span class="sr-import-stat-val">' + _importFmtDuration(f.durMin) + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.ascent">' + _esc(_t('panel.savedRoutes.ascent', 'Ascent')) + '</span><span class="sr-import-stat-val">' + _fmtRouteElev(f.ascent) + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.activity">' + _esc(_t('panel.savedRoutes.activity', 'Activity')) + '</span><span class="sr-import-stat-val">' + _esc(_importActivityLabel(f)) + '</span></div>' +
-        '</div>' +
-        _importCapNoteHtml(f) +
-        '<div class="sr-import-actions">' +
-        '<button type="button" class="ul-cta ul-cta--primary" id="sr-import-view">👁️ ' + _esc(_t('panel.savedRoutes.importViewRoute', 'View Route')) + '</button>' +
-        '<button type="button" class="ul-cta ul-cta--ghost" id="sr-import-close">' + _esc(_t('panel.savedRoutes.close', 'Close')) + '</button>' +
-        '</div>' +
-        '</div></div>';
-    }
-    return '';
-  }
-
-  // True when a drag event is a file drag (not text/link) — used by the
-  // empty-state drop zone so regular text selects never highlight it.
-  function _dragAllowedFile(ev) {
-    if (!ev || !ev.dataTransfer) return false;
-    var types = ev.dataTransfer.types;
-    if (types && typeof types.indexOf === 'function' && types.indexOf('Files') === -1) return false;
-    // No .files available (hover-time) but a Files type IS present → treat as
-    // a file drag; the drop handler validates the extension + parses.
-    return true;
-  }
-
-  // Live-nudge the progress bar without re-rendering the overlay card —
-  // used by FileReader.onprogress while a large GPX file is being read.
-  function _updateImportProgressUi(pct) {
-    if (!_slotEl) return;
-    var fill = _slotEl.querySelector('[data-bind="sr-import-progress-fill"]');
-    var pctEl = _slotEl.querySelector('[data-bind="sr-import-progress-pct"]');
-    pct = Math.max(0, Math.min(100, Math.round(pct)));
-    if (fill) fill.style.width = pct + '%';
-    if (pctEl) pctEl.textContent = pct + '%';
-  }
-
-  // Cap notice in the review/done summaries when the file's point count
-  // exceeded the import limit — the summary must tell the honest story
-  // behind a truncation instead of silently hiding the dropped points.
-  function _importCapNoteHtml(f) {
-    if (!f || !f.truncatedTo || !f.totalWps || f.totalWps <= f.wps.length) return '';
-    return '<div class="sr-import-cap-note" role="note">' +
-      '⚠️ ' + _esc(_t('panel.savedRoutes.importCapped', 'Large file: {total} points found — limited to the first {limit}.')
-        .replace('{total}', String(f.totalWps)).replace('{limit}', String(f.truncatedTo))) +
-      '</div>';
-  }
-
-  // ── Import activity picker (user request) ────────────────────────────
-  // Shown on the review card only when the Activities Customisation extension
-  // is enabled (plugin_activities !== 'false'). Options mirror the app's
-  // canonical catalog: the UNIFIED_ACTIVITIES labels map to the route record
-  // vocabulary (hiking/cycling/running/walking), each honoring its
-  // activity_<Label> toggle, plus the saved custom activity when one exists.
-  var IMPORT_ACTIVITY_MAP = [
-    { toggle: 'Walk',  value: 'walking',  label: 'Walking',  icon: '🚶' },
-    { toggle: 'Hike',  value: 'hiking',   label: 'Hiking',   icon: '⛰️' },
-    { toggle: 'Run',   value: 'running',  label: 'Running',  icon: '🏃' },
-    { toggle: 'Cycle', value: 'cycling',  label: 'Cycling',  icon: '🚴' }
-  ];
-  function _importActivityOptions() {
-    if (typeof localStorage === 'undefined') return null;
-    if (localStorage.getItem('plugin_activities') === 'false') return null;
-    var opts = [];
-    for (var i = 0; i < IMPORT_ACTIVITY_MAP.length; i++) {
-      var m = IMPORT_ACTIVITY_MAP[i];
-      if (localStorage.getItem('activity_' + m.toggle) === 'false') continue;
-      opts.push({ value: m.value, label: m.label, icon: m.icon });
-    }
-    var customName = String(localStorage.getItem('customActivityName') || '').trim();
-    if (customName) {
-      var em = customName.match(/^([\u{1F000}-\u{1FFFF}\u{2300}-\u{27BF}]+)/u);
-      opts.push({ value: 'custom', label: customName, icon: (em && em[1]) || '✏️', custom: true });
-    }
-    if (!opts.length) {
-      // Broken config (every toggle off): fall back to the full built-in set
-      // so the picker never renders empty.
-      for (var j = 0; j < IMPORT_ACTIVITY_MAP.length; j++) {
-        opts.push({ value: IMPORT_ACTIVITY_MAP[j].value, label: IMPORT_ACTIVITY_MAP[j].label, icon: IMPORT_ACTIVITY_MAP[j].icon });
-      }
-    }
-    return opts;
-  }
-  function _importDefaultActivity() {
-    var opts = _importActivityOptions();
-    if (!opts || !opts.length) return 'hiking';
-    for (var i = 0; i < opts.length; i++) if (opts[i].value === 'hiking') return 'hiking';
-    return opts[0].value;
-  }
-  function _importActivityPickerHtml(f) {
-    var opts = _importActivityOptions();
-    if (!opts || !opts.length) return '';
-    var pills = '';
-    for (var i = 0; i < opts.length; i++) {
-      var on = opts[i].value === (f.activity || 'hiking');
-      pills += '<button type="button" class="sr-import-act-opt' + (on ? ' active' : '') + '" data-import-activity="' + opts[i].value + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" title="' + _esc(opts[i].label) + '">' +
-        '<span class="sr-import-act-ico" aria-hidden="true">' + opts[i].icon + '</span>' +
-        '<span class="sr-import-act-name">' + _esc(opts[i].label) + '</span>' +
-        '</button>';
-    }
-    return '<div class="sr-import-act">' +
-      '<div class="sr-import-act-lbl" data-i18n="panel.savedRoutes.activity">' + _esc(_t('panel.savedRoutes.activity', 'Activity')) + '</div>' +
-      '<div class="sr-import-act-opts" role="radiogroup" aria-label="' + _esc(_t('panel.savedRoutes.activity', 'Activity')) + '">' + pills + '</div>' +
-      '</div>';
-  }
-  function _importActivityLabel(f) {
-    if (!f) return 'Hiking';
-    if (f.activity === 'custom') {
-      return (f.customName && String(f.customName).trim()) ? String(f.customName).trim() : 'Custom';
-    }
-    var opts = _importActivityOptions();
-    if (opts) {
-      for (var i = 0; i < opts.length; i++) if (opts[i].value === f.activity) return opts[i].label;
-    }
-    var map = { hiking: 'Hiking', walking: 'Walking', running: 'Running', cycling: 'Cycling' };
-    return map[f.activity] || 'Hiking';
-  }
-
-  // Human-readable duration from minutes (same walking-pace estimate the
-  // import persists).
-  function _importFmtDuration(min) {
-    min = Number(min) || 0;
-    if (min < 60) return Math.round(min) + ' min';
-    var h = Math.floor(min / 60);
-    var m = Math.round(min % 60);
-    return h + ' h ' + (m ? m + ' min' : '');
-  }
-
-  // Render (or update) the in-panel import overlay. Calling with a stage
-  // change re-renders the card; calling with the same stage only nudges the
-  // progress bar percentages (no DOM teardown). Appended inside .sr-root (the
-  // positioned context) so the absolute overlay spans the panel body.
-  function _renderImportOverlay() {
-    if (!_slotEl) return;
-    var existing = _slotEl.querySelector('.sr-import-overlay');
-    var html = _buildImportOverlayHtml();
-    if (existing) {
-      existing.outerHTML = html;
-    } else {
-      var tmp = document.createElement('div');
-      tmp.innerHTML = html;
-      var node = tmp.firstElementChild;
-      if (node) {
-        var root = _slotEl.querySelector('.sr-root');
-        (root || _slotEl).appendChild(node);
-      }
-    }
-    _bindImportOverlay();
-  }
-
-  function _closeImportOverlay() {
-    if (_importTimer) { try { clearTimeout(_importTimer); } catch (_) {} _importTimer = null; }
-    _importFlow = null;
-    var el = _slotEl && _slotEl.querySelector('.sr-import-overlay');
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-  }
-
-  // Wire the overlay buttons (preview confirm/cancel, progress, done, error).
-  function _bindImportOverlay() {
-    if (!_slotEl) return;
-    var cancel = _slotEl.querySelector('#sr-import-cancel');
-    if (cancel) cancel.addEventListener('click', function () { _closeImportOverlay(); });
-    var close = _slotEl.querySelector('#sr-import-close');
-    if (close) close.addEventListener('click', function () {
-      var wasDone = _importFlow && _importFlow.stage === 'done';
-      _closeImportOverlay();
-      if (wasDone) _rerender();
-    });
-    var confirmBtn = _slotEl.querySelector('#sr-import-confirm');
-    if (confirmBtn) confirmBtn.addEventListener('click', function () { _runImportProgress(); });
-    // Activity picker pills (review card): selecting one updates the flow's
-    // activity and the radiogroup state (active pill + aria-checked).
-    var actOpts = _slotEl.querySelectorAll('[data-import-activity]');
-    for (var a = 0; a < actOpts.length; a++) {
-      (function (btn) {
-        btn.addEventListener('click', function () {
-          if (!_importFlow) return;
-          var val = btn.getAttribute('data-import-activity');
-          _importFlow.activity = val;
-          var all = _slotEl.querySelectorAll('[data-import-activity]');
-          for (var x = 0; x < all.length; x++) {
-            var on = all[x].getAttribute('data-import-activity') === val;
-            all[x].classList.toggle('active', on);
-            all[x].setAttribute('aria-checked', on ? 'true' : 'false');
-          }
-        });
-      })(actOpts[a]);
-    }
-    var viewBtn = _slotEl.querySelector('#sr-import-view');
-    if (viewBtn) viewBtn.addEventListener('click', function () {
-      var id = _importFlow && _importFlow.routeId;
-      var wasDone = _importFlow && _importFlow.stage === 'done';
-      _closeImportOverlay();
-      _rerender();
-      if (id) { _selectedRouteId = id; _rerender(); }
-    });
-  }
-
-  // Entry point for BOTH the file picker and drag-and-drop. Reads + parses
-  // the file, then shows the pre-import review.
-  function _startGpxImport(file) {
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      _toast(_t('panel.savedRoutes.gpxTooLarge', 'GPX file too large') + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' MB). ' + _t('panel.savedRoutes.maxSize', 'Max is 10 MB.'), 'warn');
-      return;
-    }
-    // Reading phase: drive the bar from the FileReader's REAL byte progress
-    // (6% → 48%) so genuinely large GPX files show live movement instead of a
-    // frozen bar. Small files read near-instantly and onprogress may never
-    // fire — the baseline below still paints a determinate bar.
-    _importFlow = { stage: 'progress', pct: 6, progressMsg: _t('panel.savedRoutes.reading', 'Reading file…') };
-    _renderImportOverlay();
-    _toast(_t('panel.savedRoutes.gpxImporting', 'Reading GPX file…'), 'info');
-    var reader = new FileReader();
-    reader.onprogress = function (e) {
-      if (!_importFlow || _importFlow.stage !== 'progress') return;
-      if (e && e.lengthComputable && e.total > 0) {
-        var p = 6 + Math.round(42 * (e.loaded / e.total));
-        if (p > (_importFlow.pct || 0)) {
-          _importFlow.pct = p;
-          _updateImportProgressUi(p);
-        }
-      }
-    };
-    reader.onload = function () {
-      _importFlow = _importFlow || {};
-      _importFlow.stage = 'progress';
-      _importFlow.pct = 52;
-      _importFlow.progressMsg = _t('panel.savedRoutes.parsing', 'Parsing waypoints…');
-      _renderImportOverlay();
-      // Route by the selected filename: .kml/.kmz → KmlParser, else GpxParser.
-      // Keeps a single import entry accepting every supported route format.
-      var isKml = /(\.km[lz])$/i.test(String(file && file.name || ''));
-      if (isKml && (!window.KmlParser || typeof window.KmlParser.parse !== 'function')) {
-        _importFlow = { stage: 'error', error: _t('panel.savedRoutes.gpxUnavailable', 'KML importer unavailable. Please update the app.') };
-        _renderImportOverlay();
-        return;
-      }
-      if (!isKml && (!window.GpxParser || typeof window.GpxParser.parse !== 'function')) {
-        _importFlow = { stage: 'error', error: _t('panel.savedRoutes.gpxUnavailable', 'GPX importer unavailable. Please update the app.') };
-        _renderImportOverlay();
-        return;
-      }
-      var result;
-      try {
-        result = isKml
-          ? window.KmlParser.parse(reader.result, { limit: 1000 })
-          : window.GpxParser.parse(reader.result, { limit: 1000 });
-      } catch (_) {
-        _importFlow = { stage: 'error', error: _t('panel.savedRoutes.gpxParseError', 'Invalid route file') };
-        _renderImportOverlay();
-        return;
-      }
-      var wps = result && result.waypoints ? result.waypoints : [];
-      // True point count BEFORE the 1000-waypoint cap + whether it truncated,
-      // so the review/done summaries tell the honest story ("1,000 of 2,431").
-      var totalWps = (result && typeof result.total === 'number') ? result.total : wps.length;
-      var truncatedTo = (result && result.truncatedTo != null) ? result.truncatedTo : null;
-      if (!wps || !wps.length) {
-        _importFlow = { stage: 'error', error: _t('panel.savedRoutes.gpxEmpty', 'No waypoints found in file') };
-        _renderImportOverlay();
-        return;
-      }
-      if (wps.length) wps[0].type = 'origin';
-      if (wps.length) wps[wps.length - 1].type = 'dest';
-      var name = String(file.name || '').replace(/\.(gpx|kml|kmz|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
-      var km = 0;
-      for (var i = 1; i < wps.length; i++) {
-        km += _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wps[i].lat, wps[i].lon);
-      }
-      var durMin = (km / 4.5) * 60; // walking pace
-      // Best-effort ascent from GPX <ele> z-values (position unknown in the
-      // parser output — GPX rarely carries elevation; flat estimate otherwise).
-      var ascent = 0;
-      for (var j = 1; j < wps.length; j++) {
-        var z0 = wps[j - 1] && wps[j - 1].z;
-        var z1 = wps[j] && wps[j].z;
-        if (z0 != null && z1 != null && z1 > z0) ascent += (z1 - z0);
-      }
-      _importFlow = {
-        stage: 'preview',
-        file: file,
-        name: name,
-        wps: wps,
-        totalWps: totalWps,
-        truncatedTo: truncatedTo,
-        km: km,
-        durMin: durMin,
-        ascent: ascent,
-        activity: _importDefaultActivity(),
-        customName: String((typeof localStorage !== 'undefined' && localStorage.getItem('customActivityName')) || '').trim() || null
-      };
-      _renderImportOverlay();
-    };
-    reader.onerror = function () {
-      _importFlow = { stage: 'error', error: _t('panel.savedRoutes.gpxReadError', 'Failed to read file') };
-      _renderImportOverlay();
-    };
-    reader.readAsText(file);
-  }
-
-  // Animate the progress bar to 90% over ~600ms, then persist + show the
-  // post-import summary at 100%.
-  function _runImportProgress() {
-    if (!_importFlow || _importFlow.stage !== 'preview') return;
-    _importFlow.stage = 'progress';
-    _importFlow.pct = 58;
-    // Paint the progress card — without this the bar never became visible
-    // during import (the old code only nudged fill/percent elements that
-    // live on the progress card, while the preview card stayed on screen).
-    _renderImportOverlay();
-    var next = function () {
-      var pct = _importFlow ? _importFlow.pct || 0 : 0;
-      if (pct < 90) {
-        _importFlow.pct = Math.min(90, pct + 12);
-        var fillEl = _slotEl && _slotEl.querySelector('[data-bind="sr-import-progress-fill"]');
-        var pctEl = _slotEl && _slotEl.querySelector('[data-bind="sr-import-progress-pct"]');
-        if (fillEl) fillEl.style.width = _importFlow.pct + '%';
-        if (pctEl) pctEl.textContent = _importFlow.pct + '%';
-        _importTimer = setTimeout(next, 60);
-      } else {
-        var f = _importFlow;
+  // ── Route-file import (shared js/route-importer.mjs RouteImporter) ──
+  // Single source of truth with MapPanel: the guided flow (pick file → read →
+  // parse via GpxParser/KmlParser → PRE-IMPORT review summary → confirm →
+  // progress → POST-IMPORT summary) lives in the shared module. This panel
+  // only supplies the confirm action (save a route), the view action (select
+  // the new route) and a couple of resolved strings. Drag-and-drop over the
+  // empty state feeds a File straight into the same _startGpxImport path (no
+  // separate picker round-trip).
+  function _importFlowOpts() {
+    return {
+      container: _slotEl && (_slotEl.querySelector('.sr-root') || _slotEl),
+      maxWaypoints: 1000,
+      showActivity: true,
+      onConfirm: function (f) {
         var route = saveRoute({
           name: f.name,
           activity: f.activity || 'hiking',
@@ -2328,22 +1939,53 @@
           transportMode: 'walk'
         });
         f.routeId = route ? route.id : null;
-        f.pct = 100;
-        f.stage = 'done';
-        _renderImportOverlay();
-        if (_slotEl) {
-          var fill = _slotEl.querySelector('[data-bind="sr-import-progress-fill"]');
-          var pctText = _slotEl.querySelector('[data-bind="sr-import-progress-pct"]');
-          if (fill) fill.style.width = '100%';
-          if (pctText) pctText.textContent = '100%';
-        }
         _toast('📥 ' + _esc(f.name) + ' — ' + f.wps.length +
           (f.truncatedTo && f.totalWps ? ' / ' + f.totalWps : '') + ' ' +
           _t('panel.savedRoutes.gpxImported', 'waypoints imported'), 'success');
+      },
+      onView: function (f) {
+        var id = f.routeId;
+        _importFlow = null;
+        f.close();
+        _rerender();
+        if (id) { _selectedRouteId = id; _rerender(); }
+      },
+      onClose: function (f, wasDone) {
+        _importFlow = null;
+        f.close();
+        if (wasDone) _rerender();
       }
     };
-    next();
   }
+
+  function _importGpxRoute() {
+    if (typeof window === 'undefined' || !window.RouteImporter || typeof window.RouteImporter.start !== 'function') {
+      _toast(_t('panel.savedRoutes.gpxUnavailable', 'Route importer unavailable. Please update the app.'), 'warn');
+      return;
+    }
+    _importFlow = window.RouteImporter.start(_importFlowOpts());
+  }
+
+  function _startGpxImport(file) {
+    if (typeof window === 'undefined' || !window.RouteImporter || typeof window.RouteImporter.startWithFile !== 'function') {
+      _toast(_t('panel.savedRoutes.gpxUnavailable', 'Route importer unavailable. Please update the app.'), 'warn');
+      return;
+    }
+    _importFlow = window.RouteImporter.startWithFile(file, _importFlowOpts());
+  }
+
+
+  // True when a drag event is a file drag (not text/link) — used by the
+  // empty-state drop zone so regular text selects never highlight it.
+  function _dragAllowedFile(ev) {
+    if (!ev || !ev.dataTransfer) return false;
+    var types = ev.dataTransfer.types;
+    if (types && typeof types.indexOf === 'function' && types.indexOf('Files') === -1) return false;
+    // No .files available (hover-time) but a Files type IS present → treat as
+    // a file drag; the drop handler validates the extension + parses.
+    return true;
+  }
+
 
   function _exitDrawMode() {
     _drawMode = false;
@@ -2580,12 +2222,12 @@
     // mounted inside the inspector rail sheet.
     _syncSheetHead(routes);
     bindEvents(_slotEl);
-    // Preserve any in-flight GPX import overlay (innerHTML wipe above would
-    // otherwise drop the progress/preview/summary mid-flow). Re-appended so
-    // a done-state rerender keeps the summary on screen until the user closes
-    // it.
-    if (_importFlow && _importFlow.stage !== 'done') {
-      _renderImportOverlay();
+    // Preserve any in-flight route-file import overlay (innerHTML wipe above
+    // would otherwise drop the progress/preview/summary mid-flow). The shared
+    // RouteImporter flow re-appends itself into the (fresh) .sr-root so a
+    // done-state rerender keeps the summary on screen until the user closes it.
+    if (_importFlow && _importFlow.stage !== 'done' && typeof _importFlow.render === 'function') {
+      _importFlow.render(_slotEl.querySelector('.sr-root') || _slotEl);
     }
     // Apply i18n
     if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
@@ -2635,9 +2277,9 @@
     _overflowMenuEl = null;
     _actionsMenuEl = null;
     _actionsRouteId = null;
-    // Tear down any in-flight import overlay + timer so it can't leak into
-    // the next mounted panel.
-    if (_importTimer) { try { clearTimeout(_importTimer); } catch (_) {} _importTimer = null; }
+    // Tear down any in-flight import overlay so it can't leak into the next
+    // mounted panel.
+    if (_importFlow && typeof _importFlow.close === 'function') { _importFlow.close(); }
     _importFlow = null;
     _dragDepth = 0;
     _slotEl = null;
