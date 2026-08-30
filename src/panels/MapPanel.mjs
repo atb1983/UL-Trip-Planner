@@ -177,6 +177,220 @@
   // selected in the header pill, not always walking.
   var WALK_SPEED_KPH = 4.5;  // assumed hiking pace for waypoint arrival ETAs
   var TRANSPORT_SPEED_KPH = { walk: 4.5, cycle: 15, car: 45, bus: 25 };
+
+  // Waypoint point-type catalog (user request): the ⋮ context menu can tag a
+  // waypoint as a landmark / water source / … with an icon, or with a custom
+  // name. Stored on the waypoint as wp.pointType (built-in key) + optional
+  // wp.customPointType. Rides through _panelState.waypoints → saveRoute, so a
+  // tagged type survives the route save/export.
+  var POINT_TYPES = [
+    { key: 'landmark',  icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
+    { key: 'water',     icon: '💧', labelKey: 'panel.map.pointTypeWater' },
+    { key: 'camp',      icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },
+    { key: 'shelter',   icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
+    { key: 'viewpoint', icon: '🏔️', labelKey: 'panel.map.pointTypeViewpoint' },
+    { key: 'summit',    icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
+    { key: 'food',      icon: '🍽️', labelKey: 'panel.map.pointTypeFood' },
+    { key: 'trailhead', icon: '🥾', labelKey: 'panel.map.pointTypeTrailhead' },
+    { key: 'hazard',    icon: '⚠️', labelKey: 'panel.map.pointTypeHazard' }
+  ];
+  // Resolve a waypoint's point-type badge (icon + label). Returns null when
+  // the waypoint has no type assigned.
+  function _pointTypeInfo(wp) {
+    if (!wp) return null;
+    if (wp.pointType) {
+      for (var p = 0; p < POINT_TYPES.length; p++) {
+        if (POINT_TYPES[p].key === wp.pointType) {
+          return { icon: POINT_TYPES[p].icon, label: _t(POINT_TYPES[p].labelKey, wp.pointType) };
+        }
+      }
+      return { icon: '📍', label: String(wp.pointType) };
+    }
+    if (wp.customPointType && String(wp.customPointType).trim()) {
+      return { icon: '✏️', label: String(wp.customPointType).trim() };
+    }
+    return null;
+  }
+  // Type picker shown as a sublevel of the waypoint ⋮ context popover when
+  // the user chooses "Set type": an icon grid of the built-in point types, a
+  // custom-name input (Enter applies), and a clear action when one is set.
+  function _buildPointTypePicker(wp) {
+    var cur = (wp && wp.pointType) || null;
+    var customVal = (wp && wp.customPointType) ? String(wp.customPointType) : '';
+    var hasType = !!_pointTypeInfo(wp);
+    var h = '<div class="mp-wp-type-picker">'
+      + '<div class="mp-wp-type-picker-label">' + _escM(_t('panel.map.chooseType', 'Waypoint type')) + '</div>'
+      + '<div class="mp-wp-type-grid" role="radiogroup" aria-label="' + _escM(_t('panel.map.chooseType', 'Waypoint type')) + '">';
+    // Default "None" option — the waypoint starts untyped; selecting it
+    // clears any assigned built-in/custom type.
+    h += '<button type="button" class="mp-wp-type-opt' + (hasType ? '' : ' active') + '" data-point-type-key="" role="radio" aria-checked="' + (hasType ? 'false' : 'true') + '" title="' + _escM(_t('panel.map.pointTypeNone', 'None')) + '">'
+      + '<span class="mp-wp-type-opt-ico" aria-hidden="true">—</span>'
+      + '<span class="mp-wp-type-opt-label">' + _escM(_t('panel.map.pointTypeNone', 'None')) + '</span>'
+      + '</button>';
+    for (var p = 0; p < POINT_TYPES.length; p++) {
+      var pt = POINT_TYPES[p];
+      var active = pt.key === cur;
+      h += '<button type="button" class="mp-wp-type-opt' + (active ? ' active' : '') + '" data-point-type-key="' + pt.key + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '" title="' + _escM(_t(pt.labelKey, pt.key)) + '">'
+        + '<span class="mp-wp-type-opt-ico" aria-hidden="true">' + pt.icon + '</span>'
+        + '<span class="mp-wp-type-opt-label">' + _escM(_t(pt.labelKey, pt.key)) + '</span>'
+        + '</button>';
+    }
+    h += '</div>'
+      + '<div class="mp-wp-type-custom-row">'
+      + '<input type="text" class="mp-wp-type-custom-input" data-point-type-custom-input placeholder="' + _escM(_t('panel.map.customTypePlaceholder', 'Custom type…')) + '" value="' + _escM(customVal) + '" maxlength="40" aria-label="' + _escM(_t('panel.map.customTypePlaceholder', 'Custom type…')) + '">'
+      + (customVal ? '<button type="button" class="mp-wp-type-clear" data-point-type-clear title="' + _escM(_t('panel.map.clearType', 'Clear type')) + '" aria-label="' + _escM(_t('panel.map.clearType', 'Clear type')) + '">✕</button>' : '')
+      + '</div>'
+      + '</div>';
+    return h;
+  }
+  // Position an open waypoint context popover (moved to document.body) with
+  // fixed coords anchored to its ⋮ button, flipping above when it would
+  // overflow the viewport bottom.
+  function _wpRepositionPopover(popover) {
+    var ownerBtn = popover._mpOwnerBtn;
+    if (!ownerBtn) return;
+    var btnRect = ownerBtn.getBoundingClientRect();
+    var popoverH = popover.offsetHeight || 180;
+    var popoverW = popover.offsetWidth || 170;
+    var gap = 4;
+    // Default: right-aligned, below button
+    var top = btnRect.bottom + gap;
+    if (top + popoverH > window.innerHeight - 8) {
+      // Flip above
+      top = btnRect.top - popoverH - gap;
+      if (top < 8) top = 8;
+    }
+    var left = btnRect.right - popoverW;
+    if (left < 8) left = 8;
+    if (left + popoverW > window.innerWidth - 8) left = window.innerWidth - popoverW - 8;
+    popover.style.top = top + 'px';
+    popover.style.left = left + 'px';
+    popover.style.right = 'auto';
+    popover.style.bottom = 'auto';
+  }
+  // Close a waypoint context popover: hide it and move it back to its owner
+  // wrap so it never lingers orphaned in document.body.
+  function _wpHidePopover(popover) {
+    popover.classList.add('hidden');
+    var ownerWrap = popover._mpOwnerWrap;
+    if (ownerWrap && popover.parentNode !== ownerWrap) {
+      try { ownerWrap.appendChild(popover); } catch (_) {}
+    }
+    var ownerBtn = popover._mpOwnerBtn;
+    if (ownerBtn) ownerBtn.setAttribute('aria-expanded', 'false');
+  }
+  // If a popover was hidden while showing the type-picker sublevel, restore
+  // the main menu before the next open so stale picker state never lingers.
+  function _wpRestoreMenuIfNeeded(popover) {
+    if (!popover._mpMenuKids) return;
+    var sub = popover.querySelector('.mp-wp-type-submenu');
+    if (sub) sub.remove();
+    var saved = popover._mpMenuKids;
+    for (var k = 0; k < saved.length; k++) popover.appendChild(saved[k]);
+    popover._mpMenuKids = null;
+  }
+  // "Set type" sublevel: the context popover swaps its content to the
+  // point-type picker (icon grid + custom input + back item) instead of
+  // collapsing into an inline row. The menu's DOM nodes are detached — their
+  // listeners survive — so "back" re-appends them without re-wiring.
+  function _wpShowTypeSubmenu(popover, wp, idx) {
+    var menuKids = [];
+    while (popover.firstChild) menuKids.push(popover.removeChild(popover.firstChild));
+    // Close any open inline note editor without re-rendering the list (a
+    // re-render would orphan-clean this popover out of document.body).
+    if (_noteIdx !== null) {
+      _noteIdx = null;
+      var oldEditor = _slotEl && _slotEl.querySelector('.mp-wp-note-editor');
+      if (oldEditor) oldEditor.remove();
+    }
+    var sub = document.createElement('div');
+    sub.className = 'mp-wp-type-submenu';
+    sub.innerHTML = '<button type="button" class="mp-wp-ctx-item mp-wp-type-back" data-action="type-back" role="menuitem">'
+      + '<span aria-hidden="true">←</span> ' + _escM(_t('panel.map.backToMenu', 'Back to menu')) + '</button>'
+      + '<div class="mp-popover-separator" role="separator"></div>'
+      + _buildPointTypePicker(wp);
+    popover.appendChild(sub);
+    popover._mpMenuKids = menuKids;
+    // The picker is wider than the menu — re-anchor to the button.
+    _wpRepositionPopover(popover);
+    var backBtn = sub.querySelector('[data-action="type-back"]');
+    if (backBtn) backBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      sub.remove();
+      var saved = popover._mpMenuKids || [];
+      for (var k = 0; k < saved.length; k++) popover.appendChild(saved[k]);
+      popover._mpMenuKids = null;
+      _wpRepositionPopover(popover);
+    });
+    _wireTypePickerControls(sub, idx, function () {
+      _wpHidePopover(popover);
+    });
+  }
+  // Wire a point-type picker's icon grid + custom input + clear action.
+  // onDone closes the picker surface after a choice is made or cancelled.
+  function _wireTypePickerControls(rootEl, wpIdx, onDone) {
+    var opts = rootEl.querySelectorAll('.mp-wp-type-opt');
+    for (var oi = 0; oi < opts.length; oi++) {
+      (function (optEl) {
+        optEl.addEventListener('click', function () {
+          var wp = _panelState.waypoints[wpIdx];
+          if (!wp) return;
+          var key = optEl.getAttribute('data-point-type-key');
+          if (key === null) return;
+          if (!key) {
+            // Default "None" option — clear any assigned built-in/custom type.
+            delete wp.pointType;
+            delete wp.customPointType;
+            if (onDone) onDone();
+            _renderWaypointList();
+            _toast('🏷️ ' + _t('panel.map.typeCleared', 'Waypoint type cleared'), 'info');
+            return;
+          }
+          wp.pointType = key;
+          delete wp.customPointType;
+          if (onDone) onDone();
+          _renderWaypointList();
+          _toast('🏷️ ' + _t('panel.map.typeSet', 'Waypoint type set'), 'success');
+        });
+      })(opts[oi]);
+    }
+    var clearBtn = rootEl.querySelector('[data-point-type-clear]');
+    if (clearBtn) clearBtn.addEventListener('click', function () {
+      var wp = _panelState.waypoints[wpIdx];
+      if (!wp) return;
+      delete wp.pointType;
+      delete wp.customPointType;
+      if (onDone) onDone();
+      _renderWaypointList();
+      _toast('🏷️ ' + _t('panel.map.typeCleared', 'Waypoint type cleared'), 'info');
+    });
+    var customInput = rootEl.querySelector('[data-point-type-custom-input]');
+    if (customInput) customInput.addEventListener('keydown', function (ev) {
+      if (ev && ev.key === 'Enter') {
+        ev.preventDefault();
+        var wp = _panelState.waypoints[wpIdx];
+        if (!wp) return;
+        var val = customInput.value.trim();
+        if (val) {
+          wp.customPointType = val;
+          delete wp.pointType;
+          _toast('🏷️ ' + _t('panel.map.typeSet', 'Waypoint type set'), 'success');
+        } else {
+          delete wp.customPointType;
+          delete wp.pointType;
+          _toast('🏷️ ' + _t('panel.map.typeCleared', 'Waypoint type cleared'), 'info');
+        }
+        if (onDone) onDone();
+        _renderWaypointList();
+      }
+      if (ev && ev.key === 'Escape') {
+        ev.preventDefault();
+        if (onDone) onDone();
+      }
+    });
+    // Typing in the custom input must not bubble to row/menu handlers.
+    if (customInput) customInput.addEventListener('click', function (ev) { if (ev) ev.stopPropagation(); });
+  }
   function _persistedTransport() {
     try {
       var raw = window.localStorage && window.localStorage.getItem(TRANSPORT_STORAGE_KEY);
@@ -262,7 +476,7 @@
     h += '<div class="mp-header">'
       + '<div class="mp-header-title">'
       + '<span aria-hidden="true">🌍</span> <span data-i18n="panel.map.title">MAP</span>'
-      + '<span class="mp-header-sub">' + _escM(_friendlyName(_geocodedName || home.name)) + '</span>'
+      + '<span class="mp-header-sub"><span class="mp-header-sub-label" data-i18n="panel.map.homeBase">Home base</span> ' + _escM(_friendlyName(_geocodedName || home.name)) + '</span>'
       + '</div>'
       + '<div class="mp-header-toolbar">'
 
@@ -289,6 +503,14 @@
       + '</button>'
       + '<div class="mp-popover right" id="mp-overlay-popover" role="menu" hidden>'
       + _buildOverlayPopoverItemsHtml()
+      // PR-TF.27/PR-TF.7/PR-TF.3: rain, radar, sight-line + trail-clear live
+      // in the Overlays popover (user request) — ids kept so the toggle-state
+      // sync helpers (_setRainToggleItem/_setRadarToggleItem/_setSightToggleItem)
+      // keep finding them; dispatched via _handleMoreAction like the More items.
+      + '<div class="mp-popover-item" data-action="rain-overlay" id="mp-more-rain" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.rainOverlay">🌧️ Rain overlay</div>'
+      + '<div class="mp-popover-item" data-action="radar-overlay" id="mp-more-radar" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.radarOverlay">🌦️ Radar</div>'
+      + '<div class="mp-popover-item" data-action="sight-lines" id="mp-more-sight" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.sightLines">🧭 Sight lines</div>'
+      + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-item" id="mp-overlay-refresh" role="menuitem" tabindex="0" title="Refresh overlays for current view">🔄 Refresh overlays</div>'
       + '</div>'
@@ -313,15 +535,10 @@
       + '<div class="pp-relative" id="mp-more-wrap">'
       + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options">⋮</button>'
       + '<div class="mp-popover right" id="mp-more-popover" role="menu" hidden>'
-      + '<div class="mp-popover-item" data-action="import-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.importGpx">📥 Import GPX</div>'
-      + '<div class="mp-popover-item" data-action="import-kml" role="menuitem" tabindex="0" data-i18n="panel.map.importKml">📥 Import KML/KMZ</div>'
+      + '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute">📥 Import route (GPX · KML/KMZ)</div>'
       + '<div class="mp-popover-item" data-action="export-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export GPX</div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
-      + '<div class="mp-popover-item" data-action="rain-overlay" id="mp-more-rain" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.rainOverlay">🌧️ Rain overlay</div>'
-      + '<div class="mp-popover-item" data-action="radar-overlay" id="mp-more-radar" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.radarOverlay">🌦️ Radar</div>'
-      + '<div class="mp-popover-item" data-action="sight-lines" id="mp-more-sight" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.sightLines">🧭 Sight lines</div>'
       + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail</div>'
-      + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
       + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap">🌍 See on OpenStreetMap</div>'
       + '</div></div>'
@@ -340,7 +557,6 @@
 
       // Sidebar
       + '<div class="mp-sidebar" id="mp-sidebar">'
-      + '<button type="button" class="mp-sidebar-toggle" id="mp-sidebar-toggle" aria-label="Toggle sidebar" data-i18n-aria-label="panel.map.sidebarToggle" aria-expanded="true">▶</button>'
       + '<div class="mp-sidebar-content" id="mp-sidebar-content">'
 
       // Search
@@ -406,7 +622,7 @@
       // action of the panel, it deserves a doubled-height CTA.
       + '<div class="mp-actions-pin">'
       + '<button type="button" class="mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
-      + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--ghost" id="mp-save-plan-btn" data-i18n="panel.map.savePlanTrip">💾 Save & plan trip</button>' : '')
+      + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn" data-i18n="panel.map.savePlanTrip">💾 Save & plan trip</button>' : '')
       + '</div>'
 
       + '</div>' // .mp-sidebar
@@ -505,10 +721,12 @@
           deleteNote: _t('panel.map.deleteNote', 'Delete note')
         });
       }
+      var ptInfo = _pointTypeInfo(wp);
       h += '<div class="mp-wp-item' + (noteRow ? ' has-note' : '') + '" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
         + '<div class="mp-wp-drag" aria-label="Drag to reorder" data-i18n-aria-label="panel.map.dragToReorder" title="Drag to reorder">⋮⋮</div>'
         + '<div class="mp-wp-num ' + numCls + '">' + (i + 1) + '</div>'
         + '<div class="mp-wp-name" data-wp-idx="' + i + '" title="Double-click to rename">' + _escM(wp.name || 'Waypoint') + '</div>'
+        + (ptInfo ? '<span class="mp-wp-type-badge" title="' + _escM(ptInfo.label) + '">' + ptInfo.icon + '</span>' : '')
         + noteRow
         + segmentDist
         + '<div class="mp-wp-eta" title="' + coordTip + '">' + etaStr + '</div>'
@@ -516,13 +734,17 @@
         + '<button type="button" class="mp-wp-ctx-btn" aria-label="Waypoint actions" aria-expanded="false" title="Actions">⋮</button>'
         + '<div class="mp-wp-ctx-popover hidden" role="menu">'
         + '<button type="button" class="mp-wp-ctx-item" data-action="copy-coords" role="menuitem"><span aria-hidden="true">📋</span> Copy Coordinates</button>'
+        + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="wikipedia" role="menuitem"><span aria-hidden="true">📖</span> Wikipedia</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="google-maps" role="menuitem"><span aria-hidden="true">🌍</span> Google Maps</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="openstreetmap" role="menuitem"><span aria-hidden="true">🌍</span> OpenStreetMap</button>'
+        + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="check-forecast" role="menuitem"><span aria-hidden="true">🌤️</span> Check Forecast</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="shadow-check" role="menuitem"><span aria-hidden="true">🌗</span> ' + _escM(_t('panel.map.shadowCheck', 'Shadow check')) + '</button>'
         + '<div class="mp-popover-separator" role="separator"></div>'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="set-type" role="menuitem"><span aria-hidden="true">🏷️</span> ' + _escM(_t('panel.map.setType', 'Set type')) + '</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="note" role="menuitem"><span aria-hidden="true">📝</span> ' + _escM(noteBtnLabel) + '</button>'
+        + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="remove" role="menuitem" style="color:var(--critical,#ef4444);"><span aria-hidden="true">🗑️</span> Delete</button>'
         + '</div></div>'
         + editorRow
@@ -599,15 +821,7 @@
         for (var ap = 0; ap < allPops.length; ap++) {
           var pop = allPops[ap];
           if (pop.contains(e.target)) continue;  // click inside popover — don't close
-          pop.classList.add('hidden');
-          // Move back to original parent to avoid orphaned body elements
-          var ownerWrap = pop._mpOwnerWrap;
-          if (ownerWrap && pop.parentNode !== ownerWrap) {
-            try { ownerWrap.appendChild(pop); } catch (_) {}
-          }
-          // Reset button aria state via direct ref
-          var ownerBtn = pop._mpOwnerBtn;
-          if (ownerBtn) ownerBtn.setAttribute('aria-expanded', 'false');
+          _wpHidePopover(pop);
         }
       };
       document.addEventListener('click', _wpCtxCloser);
@@ -645,24 +859,9 @@
               popover._mpOwnerBtn = btn;
               document.body.appendChild(popover);
             }
-            var btnRect = btn.getBoundingClientRect();
-            var popoverH = popover.offsetHeight || 180;
-            var popoverW = popover.offsetWidth || 170;
-            var gap = 4;
-            // Default: right-aligned, below button
-            var top = btnRect.bottom + gap;
-            if (top + popoverH > window.innerHeight - 8) {
-              // Flip above
-              top = btnRect.top - popoverH - gap;
-              if (top < 8) top = 8;
-            }
-            var left = btnRect.right - popoverW;
-            if (left < 8) left = 8;
-            if (left + popoverW > window.innerWidth - 8) left = window.innerWidth - popoverW - 8;
-            popover.style.top = top + 'px';
-            popover.style.left = left + 'px';
-            popover.style.right = 'auto';
-            popover.style.bottom = 'auto';
+            // A previous close may have left the picker sublevel in place.
+            _wpRestoreMenuIfNeeded(popover);
+            _wpRepositionPopover(popover);
           }
         });
         // Action items
@@ -670,13 +869,15 @@
         for (var ci = 0; ci < items.length; ci++) {
           items[ci].addEventListener('click', function (e) {
             e.stopPropagation();
-            popover.classList.add('hidden');
-            // Move popover back to original parent so it doesn't stay orphaned in body
-            if (popover._mpOwnerWrap && popover.parentNode !== popover._mpOwnerWrap) {
-              try { popover._mpOwnerWrap.appendChild(popover); } catch (_) {}
-            }
-            btn.setAttribute('aria-expanded', 'false');
             var action = this.getAttribute('data-action');
+            if (action === 'set-type') {
+              // Point-type picker opens as a sublevel of this popover: keep
+              // the popover open and swap its content to the icon grid.
+              var wpT = _panelState.waypoints[idx];
+              if (wpT) _wpShowTypeSubmenu(popover, wpT, idx);
+              return;
+            }
+            _wpHidePopover(popover);
             var wp = _panelState.waypoints[idx];
             if (!wp) return;
             var lat = wp.lat, lon = wp.lon;
@@ -789,6 +990,74 @@
     _renderWaypointMarkers();
   }
 
+  // ── PR-TF.27: in-app waypoint point forecast (Open-Meteo) ─────────
+  // Replaces the old external weathermap tab. The overlay module owns the
+  // DOM; MapPanel supplies the translated labels through the flat-key dict.
+  // Module scope — the waypoint ⋮ menu lives in _renderWaypointList, so the
+  // helpers must NOT be nested inside bindEvents (ReferenceError otherwise).
+  function _openPointForecast(lat, lon) {
+    var PF = (typeof window !== 'undefined') ? window.PointForecast : null;
+    if (!PF || typeof PF.openForecastDialog !== 'function') {
+      _toast(_t('panel.map.forecastUnavailable', 'Forecast unavailable'), 'warning');
+      return;
+    }
+    var L = function (key, fallback) { return _t(key, fallback); };
+    PF.openForecastDialog({
+      lat: lat, lon: lon,
+      labels: {
+        title: L('panel.map.forecastTitle', 'Point forecast'),
+        close: L('common.close', 'Close'),
+        loading: L('panel.map.forecastLoading', 'Loading forecast…'),
+        error: L('panel.map.forecastError', 'Forecast unavailable — try again later.'),
+        feels: L('panel.map.forecastFeels', 'Feels'),
+        wind: L('panel.map.forecastWind', 'Wind'),
+        precip: L('panel.map.forecastPrecip', 'Precip'),
+        nextHours: L('panel.map.forecastNextHours', 'Next 3 hours'),
+        noHourly: L('panel.map.forecastNoHourly', 'No hourly data'),
+        credit: L('panel.map.forecastCredit', 'Forecast by Open-Meteo (free, no key)'),
+        kind_clear: L('panel.map.forecastKind.clear', 'Clear'),
+        kind_clouds: L('panel.map.forecastKind.clouds', 'Cloudy'),
+        kind_fog: L('panel.map.forecastKind.fog', 'Fog'),
+        kind_drizzle: L('panel.map.forecastKind.drizzle', 'Drizzle'),
+        kind_rain: L('panel.map.forecastKind.rain', 'Rain'),
+        kind_snow: L('panel.map.forecastKind.snow', 'Snow'),
+        kind_showers: L('panel.map.forecastKind.showers', 'Showers'),
+        kind_thunder: L('panel.map.forecastKind.thunder', 'Thunderstorm'),
+        kind_unknown: L('panel.map.forecastKind.unknown', '—'),
+      },
+    });
+  }
+
+  // ── PR-TF.6: waypoint ridge-shadow check (Open-Meteo elevation) ───
+  // Samples terrain along the sun-azimuth ray and reports whether a ridge
+  // blocks the sun at this waypoint right now. Same provider/terms
+  // relationship as the rain overlay + point forecast (see audit doc).
+  function _openShadowCheck(lat, lon) {
+    var RS = (typeof window !== 'undefined') ? window.RidgeShadow : null;
+    if (!RS || typeof RS.openShadowDialog !== 'function') {
+      _toast(_t('panel.map.shadowUnavailable', 'Shadow check unavailable'), 'warning');
+      return;
+    }
+    var L = function (key, fallback) { return _t(key, fallback); };
+    RS.openShadowDialog({
+      lat: lat, lon: lon, date: new Date(),
+      labels: {
+        title: L('panel.map.shadowTitle', 'Ridge shadow check'),
+        close: L('common.close', 'Close'),
+        loading: L('panel.map.shadowLoading', 'Checking sun vs ridge…'),
+        error: L('panel.map.shadowError', 'Shadow check unavailable — try again later.'),
+        inSun: L('panel.map.shadowInSun', 'In the sun'),
+        inShadow: L('panel.map.shadowInShadow', 'In shadow'),
+        sunAlt: L('panel.map.shadowSunAlt', 'Sun altitude'),
+        sunAz: L('panel.map.shadowSunAz', 'Sun azimuth'),
+        horizon: L('panel.map.shadowHorizon', 'Horizon'),
+        blocker: L('panel.map.shadowBlocker', 'Blocked by'),
+        ridge: L('panel.map.shadowRidge', 'ridge'),
+        credit: L('panel.map.shadowCredit', 'Terrain + sun by Open-Meteo (free, no key)'),
+      },
+    });
+  }
+
   // ── Render numbered waypoint markers on the Leaflet map ──
   function _renderWaypointMarkers() {
     if (typeof window === 'undefined' || !window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
@@ -803,12 +1072,17 @@
     for (var w = 0; w < wps.length; w++) {
       var wp = wps[w];
       var color = COLORS[wp.type] || COLORS.waypt;
-      var num = w + 1;
+      var markerNum = w + 1;
       // Last waypoint is the destination if there are ≥2
       if (w === wps.length - 1 && wps.length >= 2 && wp.type !== 'origin' && wp.type !== 'dest') {
         color = COLORS.dest;
       }
-      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, num, color);
+      // Point-type icon marker (landmark, water, camp…) when the waypoint has
+      // a type set; otherwise fall back to the numbered badge. Tooltip shows
+      // the order number + the type label when set.
+      var ptInfo = _pointTypeInfo(wp);
+      var markerTip = ptInfo ? (markerNum + ' · ' + ptInfo.label) : null;
+      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, color, ptInfo ? ptInfo.icon : null, markerTip);
       marker._mpWpIdx = w;  // store index for right-click delete
       // Right-click on waypoint marker → show context popover with delete option
       marker.on('contextmenu', function (e) {
@@ -823,6 +1097,10 @@
         // Show delete button
         var delBtn = popover.querySelector('[data-ctx-action="delete-waypoint"]');
         if (delBtn) delBtn.style.display = '';
+        // Show "Clear waypoint type" only when the waypoint actually has one;
+        // otherwise keep it hidden (it shares the _mpCtxWpIdx delete bridge).
+        var clearTypeBtn = popover.querySelector('[data-ctx-action="clear-waypoint-type"]');
+        if (clearTypeBtn) clearTypeBtn.style.display = (wp.pointType || wp.customPointType) ? '' : 'none';
         // Set bridge so the click handler knows which waypoint to delete
         window._mpCtxWpIdx = w;
         // Update coords display with waypoint name
@@ -930,8 +1208,7 @@
           && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
           window.mapLeaflet.mapInstance.flyTo([cLat, cLon], 13, { duration: 1.5 });
         }
-        var cSubEl = _slotEl ? _slotEl.querySelector('.mp-header-sub') : null;
-        if (cSubEl) cSubEl.textContent = cName;
+        _setHeaderSub(cName);
         if (inputEl) { inputEl.value = ''; inputEl.blur(); }
         _stopSpinner();
         _toast(cName, 'success');
@@ -982,8 +1259,7 @@
             window.mapLeaflet.mapInstance.flyTo([lat, lon], 13, { duration: 1.5 });
           }
           // Update the header subtitle
-          var subEl = _slotEl ? _slotEl.querySelector('.mp-header-sub') : null;
-          if (subEl) subEl.textContent = name;
+          _setHeaderSub(name);
           // Clear the input
           if (inputEl) { inputEl.value = ''; inputEl.blur(); }
           _toast(name, 'success');
@@ -1177,7 +1453,15 @@
     // the map full — the observer only fires on class CHANGES, so an
     // already-full wrapper would otherwise leave us stuck in condensed.
     var _wrInit = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-    if (_wrInit && _wrInit.classList && _wrInit.classList.contains('fullscreen')) {
+    // An editable drill-in (Saved Routes → Edit/New Route: real waypoints or
+    // newRoute, and not a read-only Favourites viewer) must ALWAYS open the
+    // FULL canvas so the collapsible/expandable sidebar (search, waypoints,
+    // actions) is present. Relying only on the wrapper-fullscreen check can
+    // race a sheet that mounts just after this sync, leaving the panel stuck
+    // in the condensed card — which shows the map but NO #mp-sidebar.
+    var _isEditDrillIn = !!props && !_readOnlyMode
+      && (_newRouteMode || (Array.isArray(props.waypoints) && props.waypoints.length >= 2));
+    if (_isEditDrillIn || (_wrInit && _wrInit.classList && _wrInit.classList.contains('fullscreen'))) {
       _panelState.view = 'full';
     }
     _render(_mapPanelReadHome(props));
@@ -1239,6 +1523,7 @@
   }
 
   var _sheetObserver = null;
+  var _sheetRefitTimer = null;  // late fallback for the sheet transition refit
   function _observeSheetFullscreen() {
     // Disconnect previous observer if any
     if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} }
@@ -1248,6 +1533,34 @@
     if (!wrapper) return;
     var MO = window.MutationObserver;
     if (!MO) return;
+    // Blank-map prevention (user request: edit/create sometimes opens the map
+    // empty): the fullscreen flip animates the sheet's size, and bootInlineMap's
+    // timed invalidateSize retries (50/200/450ms) can ALL fire while the
+    // container is still mid-animation — so the base tiles render at a stale
+    // (0 or partial) size and stay blank. Re-measure + refit once the sheet's
+    // transition ACTUALLY ends, with a late fallback for environments where
+    // transitionend never fires.
+    function _refitAfterSheetAnimation() {
+      var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+      if (mi && typeof mi.invalidateSize === 'function') {
+        try { mi.invalidateSize(); } catch (_) {}
+      }
+      // Re-frame the route so tiles re-render at the real, final container size.
+      if (window.mapLeaflet && window.mapLeaflet.mapInstance && window.mapLeaflet.mapInstance._mpWpGroup
+        && typeof mi.fitBounds === 'function') {
+        try { window.mapLeaflet.mapInstance.fitBounds(window.mapLeaflet.mapInstance._mpWpGroup.getBounds(), { padding: [30, 30] }); } catch (_) {}
+      }
+    }
+    function _armSheetTransitionRefit() {
+      // One-shot transitionend → refit; guard so repeated open/close flips
+      // don't stack handlers on the wrapper.
+      wrapper.removeEventListener('transitionend', _refitAfterSheetAnimation);
+      wrapper.addEventListener('transitionend', _refitAfterSheetAnimation, { once: true });
+      clearTimeout(_sheetRefitTimer);
+      // Fallback: if the animation is very long / no transitionend (e.g.
+      // reduced-motion), refit on a delayed timer once the container is static.
+      _sheetRefitTimer = setTimeout(_refitAfterSheetAnimation, 900);
+    }
     _sheetObserver = new MO(function (mutations) {
       for (var m = 0; m < mutations.length; m++) {
         if (mutations[m].attributeName === 'class') {
@@ -1260,6 +1573,7 @@
             }
             _panelState.view = 'full';
             _rerender();
+            _armSheetTransitionRefit();
           } else if (!isNowFullscreen && _panelState.view !== 'condensed') {
             // Sheet collapsed → back to condensed
             _mapInitialized = false;
@@ -1268,6 +1582,7 @@
             }
             _panelState.view = 'condensed';
             _rerender();
+            clearTimeout(_sheetRefitTimer);
           }
         }
       }
@@ -1297,6 +1612,9 @@
       _renderWaypointList();
       _updateStats();
       _evaluateElevationVisibility();
+      // Draw the profile from real per-waypoint elevation (imported routes /
+      // saved-route edits) when no ORS geometry is cached yet.
+      _renderElevationChart();
       // Re-place pending marker on the map after re-render (view switch)
       if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
         _placePendingMarker(_pendingWaypoint.lat, _pendingWaypoint.lon);
@@ -1348,6 +1666,8 @@
     clearTimeout(_initTimer);
     _initTimer = null;
     if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
+    clearTimeout(_sheetRefitTimer);
+    _sheetRefitTimer = null;
     _locationUnsub();
     _locationUnsub = function () {};
     _connectionUnsub();
@@ -1359,6 +1679,7 @@
     }
     _docListeners = [];
     _wpCtxCloser = null;
+    _noteIdx = null;
     // Shared rescue (mapLeaflet.js) — move the singleton modal back to body
     // before InspectorSlot clears the slot's innerHTML (blank-map prevention).
     if (window.mapLeaflet && typeof window.mapLeaflet.rescueMapModal === 'function') {
@@ -1434,6 +1755,9 @@
       var booted = _ml.bootInlineMap({
         home: home,
         onState: function (state) { _setMapLifecycleState(state); },
+        // This panel draws its own waypoints in onReady — don't leave MapView's
+        // single-mode home pin on the map next to the route.
+        skipSingleMarker: true,
         // New/edit map drill-ins are mounted fullscreen; pass the actual
         // container so the shared opener cannot select another map preview.
         container: _slotEl && _slotEl.querySelector('#map-inline-container'),
@@ -1492,12 +1816,26 @@
     }, 50);
   }
 
+  // Update the header subtitle to "Home base · <name>" — keeps the label
+  // chip and only replaces the name text node (a plain textContent write
+  // would wipe the label).
+  function _setHeaderSub(name) {
+    if (!_slotEl) return;
+    var subEl = _slotEl.querySelector('.mp-header-sub');
+    if (!subEl) return;
+    subEl.textContent = '';
+    var label = document.createElement('span');
+    label.className = 'mp-header-sub-label';
+    label.textContent = _t('panel.map.homeBase', 'Home base');
+    subEl.appendChild(label);
+    subEl.appendChild(document.createTextNode(' ' + _friendlyName(name)));
+  }
+
   // ── Rebuild only non-map parts (for location changes, avoids destroying Leaflet) ──
   function _rebuildNonMap(home) {
     if (!_slotEl) return;
     if (_panelState.view === 'full') {
-      var subEl = _slotEl.querySelector('.mp-header-sub');
-      if (subEl) subEl.textContent = _friendlyName(home.name);
+      _setHeaderSub(home.name);
       _renderWaypointList();
       _updateStats();
     } else {
@@ -1617,6 +1955,13 @@
     var overlayItems = slotEl.querySelectorAll('#mp-overlay-popover .mp-popover-item');
     for (var oi = 0; oi < overlayItems.length; oi++) {
       overlayItems[oi].addEventListener('click', function () {
+        // Rain / radar / sight-lines / trail-clear now live in this popover
+        // (user request) — dispatch their actions through the shared handler.
+        var action = this.getAttribute('data-action');
+        if (action) {
+          _handleMoreAction(action);
+          return;
+        }
         if (this.id === 'mp-overlay-refresh') {
           if (window.MapService && typeof window.MapService.refreshEnabledOverlays === 'function') {
             window.MapService.refreshEnabledOverlays(null);
@@ -1679,14 +2024,14 @@
         document.body.removeChild(input);
         if (!file) return;
         if (file.size > MAX_IMPORT_SIZE) {
-          _toast(_t('panel.map.gpxTooLarge', 'GPX file too large') + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' MB). ' + _t('panel.map.maxSize', 'Max is 10 MB.'), 'warn');
+          _toast(_t('panel.map.gpxTooLarge', 'Route file too large') + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' MB). ' + _t('panel.map.maxSize', 'Max is 10 MB.'), 'warn');
           return;
         }
         // Warn if replacing existing waypoints
         if (_panelState.waypoints.length) {
           _toast(_t('panel.map.gpxReplacing', 'Replacing existing waypoints'), 'info');
         }
-        _toast(_t('panel.map.gpxImporting', 'Reading GPX file…'), 'info');
+        _toast(_t('panel.map.gpxImporting', 'Reading route file…'), 'info');
         var reader = new FileReader();
         reader.onload = function () {
           try {
@@ -1722,6 +2067,9 @@
       _clearPendingWaypoint();  // clear any pending draft
       _renderWaypointList();
       _updateStats();
+      // GPX/KML imports often carry real per-waypoint elevation — draw the
+      // profile from it (no ORS route call happens for imported routes).
+      _renderElevationChart();
       _toast(wps.length + ' ' + _t('panel.map.gpxImported', 'waypoints imported'), 'success');
       if (window.mapLeaflet && window.mapLeaflet.mapInstance
         && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
@@ -1729,36 +2077,75 @@
       }
     }
 
-    // ── GPX Import (shared js/gpx.mjs GpxParser) ──
-    function _importGpx() {
-      _pickImportFile('.gpx,.xml', function (xml) {
-        if (!window.GpxParser || typeof window.GpxParser.parse !== 'function') {
-          _toast(_t('panel.map.gpxUnavailable', 'GPX importer unavailable. Please update the app.'), 'warn');
-          return;
-        }
-        var result;
-        try {
-          result = window.GpxParser.parse(xml, { limit: MAX_WP });
-        } catch (_) {
-          _toast(_t('panel.map.gpxParseError', 'Invalid GPX file'), 'warn');
-          return;
-        }
-        var wps = result && result.waypoints ? result.waypoints : [];
-        _ingestImportedWaypoints(wps);
-      });
+    // ── Unified Import (GPX · KML/KMZ) ──
+    // One entry point accepts all supported route formats so the user has a
+    // single "Import route" action. The shared file picker reads the text and
+    // we route to the right parser by the selected filename's extension — a
+    // .kml/.kmz file goes to KmlParser, everything else to GpxParser.
+    // (KMZ is zip-wrapped; parsing it still requires prior unzipping, same as
+    // the previous dedicated KML import — a single zlib dependency was out of
+    // scope for this consolidation.)
+    //
+    // Import REPLACES the whole current route, so when waypoints already
+    // exist we first confirm (user request): Save current & import,
+    // Discard current & import, or Cancel. With nothing to lose (no
+    // waypoints) the file picker opens straight away.
+    function _importRoute() {
+      var hasCurrent = !!(_panelState.waypoints && _panelState.waypoints.length);
+      if (!hasCurrent) {
+        _pickImportFile('.gpx,.xml,.kml,.kmz', _handleImportedFile);
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+        window.globalShowConfirmDialogV2({
+          title: _t('panel.map.importConfirmTitle', 'Import route?'),
+          message: _t('panel.map.importConfirmMsg', 'Importing a file replaces your current route and its waypoints.'),
+          confirmLabel: _t('panel.map.importSaveAndOpen', '💾 Save current & import'),
+          extraLabel: _t('panel.map.importDiscardAndOpen', '🗑️ Discard current & import'),
+          cancelLabel: _t('panel.map.cancel', 'Cancel'),
+          iconHtml: '📥',
+          type: 'warning',
+          onConfirm: function () {
+            // Save first, then import. If persisting fails (e.g. <2
+            // waypoints) abort so the current route is never lost silently.
+            var savedId = _persistRoute();
+            if (savedId === null) return;
+            _pickImportFile('.gpx,.xml,.kml,.kmz', _handleImportedFile);
+          },
+          onExtra: function () {
+            // Discard current route — don't persist; the ingested waypoints
+            // fully replace _panelState.waypoints when the file lands.
+            _pickImportFile('.gpx,.xml,.kml,.kmz', _handleImportedFile);
+          }
+        });
+      } else {
+        _pickImportFile('.gpx,.xml,.kml,.kmz', _handleImportedFile);
+      }
     }
 
-    // ── KML / KMZ Import (PR-TF.26) ──
-    function _importKml() {
-      _pickImportFile('.kml,.xml,.kmz', function (xml) {
-        if (!window.KmlParser || typeof window.KmlParser.parse !== 'function') {
-          _toast(_t('panel.map.kmlUnavailable', 'KML importer unavailable. Please update the app.'), 'warn');
-          return;
-        }
-        var result = window.KmlParser.parse(xml, { limit: MAX_WP });
-        var wps = result && result.waypoints ? result.waypoints : [];
-        _ingestImportedWaypoints(wps);
-      });
+    // Parses the picked file and ingests its waypoints (shared by every
+    // _importRoute path: direct open, save-then-import, discard-then-import).
+    function _handleImportedFile(xml, name) {
+      var isKml = /(\.km[lz])$/i.test(String(name || ''));
+      if (isKml && (!window.KmlParser || typeof window.KmlParser.parse !== 'function')) {
+        _toast(_t('panel.map.kmlUnavailable', 'KML importer unavailable. Please update the app.'), 'warn');
+        return;
+      }
+      if (!isKml && (!window.GpxParser || typeof window.GpxParser.parse !== 'function')) {
+        _toast(_t('panel.map.gpxUnavailable', 'GPX importer unavailable. Please update the app.'), 'warn');
+        return;
+      }
+      var result;
+      try {
+        result = isKml
+          ? window.KmlParser.parse(xml, { limit: MAX_WP })
+          : window.GpxParser.parse(xml, { limit: MAX_WP });
+      } catch (_) {
+        _toast(_t('panel.map.gpxParseError', 'Invalid route file'), 'warn');
+        return;
+      }
+      var wps = result && result.waypoints ? result.waypoints : [];
+      _ingestImportedWaypoints(wps);
     }
 
     // ── GPX Export ──
@@ -1780,11 +2167,8 @@
       if (!action) return;
       var home = _mapPanelReadHome(null);
       switch (action) {
-        case 'import-gpx':
-          _importGpx();
-          break;
-        case 'import-kml':
-          _importKml();
+        case 'import-route':
+          _importRoute();
           break;
         case 'export-gpx':
           _exportGpx();
@@ -1960,72 +2344,6 @@
       }
     }
 
-    // ── PR-TF.27: in-app waypoint point forecast (Open-Meteo) ─────────
-    // Replaces the old external weathermap tab. The overlay module owns the
-    // DOM; MapPanel supplies the translated labels through the flat-key dict.
-    function _openPointForecast(lat, lon) {
-      var PF = (typeof window !== 'undefined') ? window.PointForecast : null;
-      if (!PF || typeof PF.openForecastDialog !== 'function') {
-        _toast(_t('panel.map.forecastUnavailable', 'Forecast unavailable'), 'warning');
-        return;
-      }
-      var L = function (key, fallback) { return _t(key, fallback); };
-      PF.openForecastDialog({
-        lat: lat, lon: lon,
-        labels: {
-          title: L('panel.map.forecastTitle', 'Point forecast'),
-          close: L('common.close', 'Close'),
-          loading: L('panel.map.forecastLoading', 'Loading forecast…'),
-          error: L('panel.map.forecastError', 'Forecast unavailable — try again later.'),
-          feels: L('panel.map.forecastFeels', 'Feels'),
-          wind: L('panel.map.forecastWind', 'Wind'),
-          precip: L('panel.map.forecastPrecip', 'Precip'),
-          nextHours: L('panel.map.forecastNextHours', 'Next 3 hours'),
-          noHourly: L('panel.map.forecastNoHourly', 'No hourly data'),
-          credit: L('panel.map.forecastCredit', 'Forecast by Open-Meteo (free, no key)'),
-          kind_clear: L('panel.map.forecastKind.clear', 'Clear'),
-          kind_clouds: L('panel.map.forecastKind.clouds', 'Cloudy'),
-          kind_fog: L('panel.map.forecastKind.fog', 'Fog'),
-          kind_drizzle: L('panel.map.forecastKind.drizzle', 'Drizzle'),
-          kind_rain: L('panel.map.forecastKind.rain', 'Rain'),
-          kind_snow: L('panel.map.forecastKind.snow', 'Snow'),
-          kind_showers: L('panel.map.forecastKind.showers', 'Showers'),
-          kind_thunder: L('panel.map.forecastKind.thunder', 'Thunderstorm'),
-          kind_unknown: L('panel.map.forecastKind.unknown', '—'),
-        },
-      });
-    }
-
-    // ── PR-TF.6: waypoint ridge-shadow check (Open-Meteo elevation) ───
-    // Samples terrain along the sun-azimuth ray and reports whether a ridge
-    // blocks the sun at this waypoint right now. Same provider/terms
-    // relationship as the rain overlay + point forecast (see audit doc).
-    function _openShadowCheck(lat, lon) {
-      var RS = (typeof window !== 'undefined') ? window.RidgeShadow : null;
-      if (!RS || typeof RS.openShadowDialog !== 'function') {
-        _toast(_t('panel.map.shadowUnavailable', 'Shadow check unavailable'), 'warning');
-        return;
-      }
-      var L = function (key, fallback) { return _t(key, fallback); };
-      RS.openShadowDialog({
-        lat: lat, lon: lon, date: new Date(),
-        labels: {
-          title: L('panel.map.shadowTitle', 'Ridge shadow check'),
-          close: L('common.close', 'Close'),
-          loading: L('panel.map.shadowLoading', 'Checking sun vs ridge…'),
-          error: L('panel.map.shadowError', 'Shadow check unavailable — try again later.'),
-          inSun: L('panel.map.shadowInSun', 'In the sun'),
-          inShadow: L('panel.map.shadowInShadow', 'In shadow'),
-          sunAlt: L('panel.map.shadowSunAlt', 'Sun altitude'),
-          sunAz: L('panel.map.shadowSunAz', 'Sun azimuth'),
-          horizon: L('panel.map.shadowHorizon', 'Horizon'),
-          blocker: L('panel.map.shadowBlocker', 'Blocked by'),
-          ridge: L('panel.map.shadowRidge', 'ridge'),
-          credit: L('panel.map.shadowCredit', 'Terrain + sun by Open-Meteo (free, no key)'),
-        },
-      });
-    }
-
     // ── PR-TF.2 slices 2–3: GPS breadcrumb trail + route snapping ──────
     // Recording control (More → 📍 GPS trail) drives the GpsTrail engine
     // (storage + snap/off-trail math) and renders through mapLeaflet's
@@ -2179,20 +2497,6 @@
       });
     }
 
-    // Sidebar toggle
-    var sidebarToggle = slotEl.querySelector('#mp-sidebar-toggle');
-    var sidebar = slotEl.querySelector('#mp-sidebar');
-    if (sidebarToggle && sidebar) {
-      sidebarToggle.addEventListener('click', function () {
-        var isCollapsed = sidebar.classList.toggle('collapsed');
-        sidebarToggle.setAttribute('aria-expanded', String(!isCollapsed));
-        sidebarToggle.textContent = isCollapsed ? '◀' : '▶';
-        // Tell Leaflet to reflow the map tiles now that sidebar width changed
-        if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
-          setTimeout(function () { window.mapLeaflet.mapInstance.invalidateSize(); }, 250);
-        }
-      });
-    }
 
 
 
@@ -3302,6 +3606,22 @@
         _updateStats();
       }
       _toast('🗑️ ' + _escM(name) + ' removed', 'info');
+    },
+    /** Called by MapView's right-click context menu — clears the point type
+     *  (and custom type) from the waypoint at the given index, dropping the
+     *  icon marker back to the numbered badge. */
+    clearWaypointType: function (idx) {
+      if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return false;
+      if (_readOnlyMode || _panelState.view === 'condensed') return false;  // read-only preview
+      var wp = _panelState.waypoints[idx];
+      delete wp.pointType;
+      delete wp.customPointType;
+      if (_slotEl) {
+        _renderWaypointList();
+        _renderWaypointMarkers();
+      }
+      _toast('🏷️ ' + _t('panel.map.typeCleared', 'Waypoint type cleared'), 'info');
+      return true;
     },
     /** Insert a waypoint at a specific list index (before the element at that
      *  position), re-rendering the list + markers + stats. Used by the Active

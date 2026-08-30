@@ -1157,6 +1157,14 @@
         }
       });
     }
+    // Tracks the last locale applied by globalReapplyI18n so a real locale
+    // flip (as opposed to a routine re-walk after a widget re-render) can
+    // trigger a re-render of surfaces whose text is baked in at JS render
+    // time and is NOT [data-i18n] walkable — the dashboard + Active-Trip
+    // widget grids. Without this, switching the language re-translates the
+    // static chrome but leaves every widget body in the previous language
+    // until a full reload.
+    var _i18nLastLocale = null;
     window.globalReapplyI18n = function () {
       // Merge window.i18nDict (populated by DashboardView.html's inline
       // script + other views) into the bridge dict so dashboard-specific
@@ -1176,7 +1184,22 @@
           if (entry.es) merged.es[key] = entry.es;
         });
       }
-      applyI18nBridge(document, merged, tdGetLocale());
+      var locale = tdGetLocale();
+      applyI18nBridge(document, merged, locale);
+      // Real locale flip → re-mount the widget grids so JS-rendered widget
+      // text (titles, labels, aria-labels baked in by each widget's _t())
+      // follows the new language. Both arrange seams are guarded: they
+      // no-op when their grids are absent (pre-mount / other views) and
+      // re-render idempotently — the same path visibility toggles use.
+      if (_i18nLastLocale !== null && _i18nLastLocale !== locale) {
+        if (typeof window.globalArrangeDashboardWidgets === 'function') {
+          try { window.globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
+        }
+        if (typeof window.globalArrangeActiveTripWidgets === 'function') {
+          try { window.globalArrangeActiveTripWidgets(); } catch (_) { /* best-effort */ }
+        }
+      }
+      _i18nLastLocale = locale;
     };
     document.addEventListener('DOMContentLoaded', () => {
       window.globalReapplyI18n();

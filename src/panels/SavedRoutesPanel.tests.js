@@ -138,6 +138,10 @@ async function runTests() {
     const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-create-route-btn\s*\{/.test(cssSrc),
       'sr-create-route-btn has styling rules');
+    // The button must be pinned to the sidebar bottom (sticky footer inside
+    // the scrollable course list), not scroll away with the routes.
+    t.assert(/\.sr-create-route-btn\s*\{[\s\S]*?position: sticky; bottom: 0;/.test(cssSrc),
+      'sr-create-route-btn is sticky-pinned to the sidebar bottom');
   });
 
   await tester.group('SavedRoutesPanel: course sparkline is real elevation (no fabricated bars)', (t) => {
@@ -247,6 +251,19 @@ async function runTests() {
     // Filter popover: toggle + dynamic activity/distance chips.
     t.assert(/id="sr-filter-toggle"/.test(mjsSrc) && /id="sr-filter-popover"/.test(mjsSrc),
       'filter toggle + popover markup present');
+    t.assert(/⋯/.test(mjsSrc) && !/sr-filter-toggle-label/.test(mjsSrc),
+      'filter toggle is a compact ⋯ button (no text label)');
+    const toggleCss = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-filter-toggle\s*\{[^}]*height: 44px; width: 44px/.test(toggleCss),
+      'filter toggle meets the 44×44 touch target (was too squeezed to click)');
+    t.assert(/\.sr-root button:not\(\.sr-sidebar-toggle\):not\(\.sr-filter-toggle\)/.test(toggleCss),
+      'the width:auto button reset EXCLUDES .sr-filter-toggle (else it collapses the 44px width back to the glyph width)');
+    t.assert(/\.sr-filter-toggle\s*\{[^}]*margin: 0/.test(toggleCss),
+      'toggle resets margin itself (excluded from the reset → defeats the legacy button margin-top:25px leak)');
+    t.assert(/data-action="import-route"/.test(mjsSrc) && /_importGpxRoute\(\)/.test(mjsSrc),
+      '⋯ menu includes the unified Import route (GPX · KML/KMZ) action');
+    t.assert(mjsSrc.indexOf('data-action="import-route"') > mjsSrc.indexOf('id="sr-filter-clear"'),
+      'Import route sits BELOW the Clear filters button in the popover (user request)');
     t.assert(/data-filter-dist="10"/.test(mjsSrc), 'distance filter chips present');
     t.assert(/function _activityFilterOptions/.test(mjsSrc),
       'activity filter chips are built dynamically from saved routes');
@@ -540,6 +557,23 @@ async function runTests() {
       'download exposes a progress affordance while warming tiles');
     t.assert(/result\.coverage/.test(mjsSrc) && /result\.capped/.test(mjsSrc),
       'download reports coverage and bounded partial completion');
+    // Persistence gate: the success branch must NOT claim “Cached” unless the
+    // warm step VERIFIED the tiles truly landed in the SW cache (verified /
+    // verifiedAll). Tiles fetched over the network but not persisted (SW not
+    // controlling) surface a retry + “service worker not ready” instead of a
+    // lying “Cached” that vanishes after restart.
+    t.assert(/result && typeof result\.verified/.test(mjsSrc)
+      && /verified === 0/.test(mjsSrc)
+      && /cacheRetryWaiting/.test(mjsSrc),
+      'cache success gates on verified real storage (no lying “Cached” when unpersisted)');
+    // User request: after a successful download the button must reflect the
+    // cached state and stay clickable (→ delete). Regression for the stuck
+    // `disabled ⬇️ Descargar mapa` state — the success branch re-enables just
+    // like every error path does, and the cached label replaces the download.
+    t.assert(/btn\.disabled = false;[\s\S]{0,200}?_persistRouteCacheInfo\(id,/.test(mjsSrc),
+      'cache SUCCESS path re-enables the button (was stuck disabled)');
+    t.assert(/'💾 ' \+ _t\('panel\.savedRoutes\.cached'/.test(mjsSrc),
+      'detected cache renders a 💾 Cached label (not ⬇️ Download map)');
   });
 
   await tester.group('Route title inline rename (user request)', (t) => {
@@ -774,6 +808,13 @@ async function runTests() {
       'detail toggle hover reveals the accent (grip-style)');
     t.assert(/\.sr-detail-toggle:focus-visible \{[\s\S]*?outline: 2px solid var\(--accent/.test(cssSrc),
       'detail toggle has a visible focus-ring (grip-style, keyboard operable)');
+    // Consolidated (user request): both collapse toggles share ONE base rule
+    // for the shared visual language (surface + hover-accent + focus ring),
+    // so the sidebar grip and the detail bar can't drift apart again.
+    t.assert(/\.sr-sidebar-toggle, \.sr-detail-toggle \{[\s\S]*?background: transparent[\s\S]*?color: var\(--text-tertiary/.test(cssSrc),
+      'sidebar + detail toggles share a consolidated base rule');
+    t.assert(/\.sr-sidebar-toggle:hover, \.sr-detail-toggle:hover \{[\s\S]*?color: var\(--accent/.test(cssSrc),
+      'both toggles share the hover-accent rule');
     t.assert(/\.sr-detail\.collapsed \.sr-detail-toggle-chevron \{[\s\S]*?rotate\(-90deg\)/.test(cssSrc),
       'detail chevron rotates on collapse');
     // The horizontal grip still keeps its label + chevron so it stays clear
@@ -796,12 +837,12 @@ async function runTests() {
 
   await tester.group('GPX import flow creates a saved route via the shared parser (user request)', (t) => {
     const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    // The empty state + course-list footer both expose the Import GPX CTA.
-    t.assert(/id="sr-import-gpx"/.test(mjsSrc),
-      'Import GPX button present (sr-import-gpx)');
-    t.assert(/_buildImportGpxBtn/.test(mjsSrc)
-      && /_importGpxRoute/.test(mjsSrc),
-      'import button builder + handler functions defined');
+    // The standalone footer Import GPX CTA was removed (user request) — the
+    // ⋯ popover's Import route action + drag-and-drop are the entry points.
+    t.assert(!/id="sr-import-gpx"/.test(mjsSrc) && !/_buildImportGpxBtn/.test(mjsSrc),
+      'standalone sr-import-gpx button + builder removed');
+    t.assert(/_importGpxRoute/.test(mjsSrc),
+      'the shared import handler remains (wired from the ⋯ popover + drop zone)');
     // Parsing is delegated to the shared js/gpx.mjs bridge — never a local
     // inline DOMParser/trkpt scanner (single source of truth, like KML).
     t.assert(/window\.GpxParser\s*\.\s*parse/.test(mjsSrc),
@@ -858,6 +899,21 @@ async function runTests() {
     t.assert(/'panel\.savedRoutes\.importGpx': 'Import GPX'/.test(i18nSrc)
       && /'panel\.savedRoutes\.importGpx': 'Importar GPX'/.test(i18nSrc),
       'importGpx i18n key in EN + ES');
+    // Unified import (user request): the single import entry now accepts
+    // KML/KMZ too and routes to the right parser by filename — no second
+    // "Import KML" button to confuse the UI.
+    t.assert(/input\.accept = '\.gpx,\.xml,\.kml,\.kmz'/.test(mjsSrc),
+      'single file picker accepts GPX + KML/KMZ together');
+    t.assert(/\(\\.km\[lz\]\)\$\/i\.test\(String\(file && file\.name/.test(mjsSrc)
+      && /window\.KmlParser\.parse/.test(mjsSrc)
+      && /window\.GpxParser\.parse/.test(mjsSrc),
+      'import dispatches to KmlParser for .kml/.kmz and GpxParser otherwise');
+    t.assert(/'panel\.savedRoutes\.importRoute': 'Import route'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.importRoute': 'Importar ruta'/.test(i18nSrc),
+      'unified import-route i18n label in EN + ES');
+    t.assert(/'panel\.savedRoutes\.importRouteFormats': 'Import route \(GPX · KML\/KMZ\)'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.importRouteFormats': 'Importar ruta \(GPX · KML\/KMZ\)'/.test(i18nSrc),
+      'importRouteFormats i18n key in EN + ES');
     t.assert(/'panel\.savedRoutes\.importCapped': 'Large file/.test(i18nSrc)
       && /'panel\.savedRoutes\.importCapped': 'Archivo grande/.test(i18nSrc),
       'importCapped (cap notice) i18n key in EN + ES');
@@ -947,6 +1003,10 @@ async function runTests() {
     t.assert(/\[50, 200, 450\]/.test(mjsSrc)
       && mjsSrc.indexOf('[50, 200, 450]') < mjsSrc.indexOf('var _fitGroup = _miRemount._srPreviewGroup'),
       'the settled re-fit is scheduled AFTER the staggered invalidateSize block');
+    // Home-pin leak: the panels draw their own waypoints, so the inline boot
+    // must skip MapView's single-mode home pin (preview + draw mode both opt out).
+    t.assert((mjsSrc.match(/skipSingleMarker: true/g) || []).length >= 2,
+      'SavedRoutes panel opts out of the single-mode home pin in preview + draw boots');
   });
 
   return tester.report();

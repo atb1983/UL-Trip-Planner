@@ -54,9 +54,13 @@
     return _parseViaRegex(text, limit);
   }
 
-  function _coordToWp(lat, lon, name, index) {
+  function _coordToWp(lat, lon, name, index, elev) {
     if (isNaN(lat) || isNaN(lon)) return null;
-    return { lat: lat, lon: lon, name: name || ('WP ' + (index + 1)), type: 'waypt' };
+    var w = { lat: lat, lon: lon, name: name || ('WP ' + (index + 1)), type: 'waypt' };
+    // Real elevation (m) from the file's <ele> — powers the map + saved
+    // route elevation profiles on imported routes. Rounded to whole metres.
+    if (typeof elev === 'number' && isFinite(elev)) w.elev = Math.round(elev);
+    return w;
   }
 
   function _dedupe(waypoints) {
@@ -127,7 +131,10 @@
     if (isNaN(lat) || isNaN(lon)) return;
     var nameEl = el.querySelector('name, *|name');
     var name = nameEl ? nameEl.textContent.trim() : '';
-    var w = _coordToWp(lat, lon, name, out.length);
+    // <ele> (GPX 1.0/1.1) carries the point's elevation in metres.
+    var eleEl = el.querySelector('ele, *|ele');
+    var ele = eleEl ? parseFloat(eleEl.textContent.trim()) : NaN;
+    var w = _coordToWp(lat, lon, name, out.length, isFinite(ele) ? ele : undefined);
     if (w) out.push(w);
   }
 
@@ -147,7 +154,10 @@
       var c = latLonFrom(tag);
       var nm = /<name[^>]*>([\s\S]*?)<\/name>/i.exec(body);
       var name = nm ? nm[1].trim() : '';
-      var w = _coordToWp(c.lat, c.lon, name, out.length);
+      // <ele> elevation (metres) — same shape as the DOM path.
+      var em = /<ele[^>]*>([\s\S]*?)<\/ele>/i.exec(body);
+      var elev = em ? parseFloat(em[1].trim()) : NaN;
+      var w = _coordToWp(c.lat, c.lon, name, out.length, isFinite(elev) ? elev : undefined);
       if (w) out.push(w);
     }
     var re = /<(wpt|rtept|trkpt)([^>]*)>([\s\S]*?)<\/(?:wpt|rtept|trkpt)>/gi;

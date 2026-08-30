@@ -29,7 +29,8 @@
 // caches on the SW's activate sweep. Exposed to page context through the
 // window.OfflineCache bridge so warm/check helpers can open the real tile
 // cache by name (offline-map proposal §0.4).
-var CACHE_VERSION = '2026-08-8';
+var CACHE_VERSION = '2026-08-8-2';   // bump: I18n newer keys (panel.map.setType/chooseType/…)
+                                      // were served stale by the SW—purge old statics
 var TILE_CACHE = 'td-tiles-' + CACHE_VERSION;
 
 // Tile hosts (mirrors src/utils/Config.mjs base layers + the Open-Meteo rain

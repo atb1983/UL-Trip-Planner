@@ -53,6 +53,13 @@ function buildMockSlot() {
     _innerHTML: '',
     _textByFingerprint: {},
     _leafletMap: null,
+    // Root-level DOM hooks the widget uses when it marks the populated card
+    // clickable (setAttribute/classList/addEventListener on the slot itself).
+    setAttribute() {},
+    getAttribute() { return null; },
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    addEventListener() {},
+    removeEventListener() {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
     querySelector(selector) {
@@ -187,14 +194,21 @@ async function runTests() {
       'empty state ships a collapsed preview as a direct child of .widget (blank-mini regression)');
   });
 
-  await tester.group('populated card is a read-only location summary', (t) => {
+  await tester.group('populated card opens the set-home panel when tapped', (t) => {
     t.assert(mjsSrc.indexOf('id="dash-map-explore-btn"') === -1, 'does not render duplicate Open Map button');
     t.assert(mjsSrc.indexOf('id="dash-map-change-btn"') === -1, 'does not render duplicate edit button');
     t.assert(mjsSrc.indexOf('dash-map-open-hint') === -1, 'does not render a redundant tap-to-open hint');
     t.assert(mjsSrc.indexOf('dash-map-wiki-link') === -1, 'does not render a redundant Learn more link');
-    t.assert(mjsSrc.indexOf('widget.map.learnMore') === -1, 'does not retain the Learn more translation hook');
-    t.assert(/role="img" tabindex="0"/.test(mjsSrc) === false, 'map preview is not keyboard-actionable');
-    t.assert(mjsSrc.indexOf('function _openMapPanel') === -1, 'does not keep a redundant map-opening helper');
+    // User request: tapping the map widget opens the set-home / set-location
+    // right panel — the same surface as the topbar location chip.
+    t.assert(mjsSrc.indexOf('_openSetHome') !== -1
+      && mjsSrc.indexOf("mountPanel('set-location')") !== -1,
+      'populated widget opens the set-location panel via the right inspector');
+    t.assert(mjsSrc.indexOf('dash-map-widget--clickable') !== -1
+      && mjsSrc.indexOf("setAttribute('role', 'button')") !== -1,
+      'widget root is marked clickable (cursor + focus ring)');
+    t.assert(mjsSrc.indexOf('keydown') !== -1 && mjsSrc.indexOf("e.key === 'Enter'") !== -1,
+      'tap affordance is keyboard-operable (Enter/Space)');
   });
 
   await tester.group('mount renders populated card with mini-map container', (t) => {

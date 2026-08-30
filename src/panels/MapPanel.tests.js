@@ -170,6 +170,17 @@ async function runTests() {
   t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom') === -1
     && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom') === -1,
     'read-only full map keeps zoom in/out controls (no zoom hiding rule)');
+  // Fit-all-waypoints is now PART of the zoom control (user request): it is
+  // appended into the zoom button's .leaflet-bar below zoom-out, with a clean
+  // frame+arrows SVG instead of the measuring-rule emoji. It must not be a
+  // standalone .map-action-btn anymore.
+  t.assert(/map-fit-zoom-btn/.test(mapViewCss)
+    && /leaflet-control-zoom-out map-fit-zoom-btn/.test(mapViewCss)
+    && /_fitAllWaypoints\(\)/.test(mapViewCss),
+    'fit button is appended into the zoom control bar (map-fit-zoom-btn)');
+  t.assert(/\.leaflet-bar\.leaflet-control-zoom/.test(mapViewCss)
+    && !/Fit all waypoints[\s\S]{0,200}map-action-btn/.test(mapViewCss),
+    'fit button is no longer a separate .map-action-btn (moved into zoom bar)');
   t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-compass-rose') === -1
     && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-compass-rose') === -1,
     'read-only full map keeps the north compass (no compass hiding rule)');
@@ -328,6 +339,32 @@ async function runTests() {
   t.assert(seeded[0].type === 'origin', 'first seeded waypoint is typed origin');
   readOnlyWin.MapPanel.unmount();
 
+  // User report: editing a saved route could open in the condensed card — the
+  // map preview with NO #mp-sidebar — when the wrapper-fullscreen sync raced
+  // the sheet mount. An editable drill-in (real waypoints, not read-only)
+  // must open the FULL canvas so the collapsible/expandable sidebar (search,
+  // waypoints, actions) is present even when the wrapper is NOT detected as
+  // fullscreen.
+  var editSlot = createSlotEl();
+  editSlot.closest = function () { return { classList: { contains: function () { return false; } } }; };
+  // The edit mount arms the unsaved-changes beforeunload guard, so the mock
+  // window needs listener stubs (keeps the default readHomeLocation too).
+  var editWin = loadMapPanel({ addEventListener: function () {}, removeEventListener: function () {} });
+  editWin.MapPanel.mount(editSlot, {
+    routeId: 'r1', routeName: 'Imported', transportMode: 'walk',
+    waypoints: [
+      { lat: 42.4388, lon: -71.1192, name: '5066', type: 'origin' },
+      { lat: 42.4392, lon: -71.1187, name: 'end', type: 'dest' }
+    ]
+  });
+  t.assert(editSlot._innerHTML.indexOf('mp-full') !== -1,
+    'edit drill-in opens the FULL map canvas even without a fullscreen wrapper');
+  t.assert(/id="mp-sidebar"/.test(editSlot._innerHTML),
+    'edit drill-in renders the collapsible #mp-sidebar (not condensed)');
+  t.assert(editSlot._innerHTML.indexOf('mp-condensed') === -1,
+    'edit drill-in does NOT fall back to the condensed card');
+  editWin.MapPanel.unmount();
+
   // ── 3c. insertWaypoint (Active Trip MAP panel — name-only stop placement) ──
   // The deployed MAP panel places name-only stops (forward-geocoded in the
   // background) just BEFORE the trip's destination via insertWaypoint: the
@@ -416,10 +453,18 @@ async function runTests() {
     { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
     { lat: 40.1, lon: -3.1, name: 'End', type: 'dest' }
   ] });
-  t.assert(trailSlot._innerHTML.indexOf('data-action="gps-trail"') !== -1,
+  var trailMore = trailSlot._innerHTML.slice(
+    trailSlot._innerHTML.indexOf('id="mp-more-popover"'),
+    trailSlot._innerHTML.indexOf('id="mp-more-popover"') + 900);
+  t.assert(trailMore.indexOf('data-action="gps-trail"') !== -1,
     'More menu offers the GPS trail toggle');
-  t.assert(trailSlot._innerHTML.indexOf('data-action="gps-trail-clear"') !== -1,
-    'More menu offers the Clear trail action');
+  t.assert(trailMore.indexOf('data-action="gps-trail-clear"') === -1,
+    'Clear trail action moved out of the More menu into the Overlays popover');
+  var trailOverlay = trailSlot._innerHTML.slice(
+    trailSlot._innerHTML.indexOf('id="mp-overlay-popover"'),
+    trailSlot._innerHTML.indexOf('id="mp-overlay-popover"') + 1200);
+  t.assert(trailOverlay.indexOf('data-action="gps-trail-clear"') !== -1,
+    'Overlays popover offers the Clear trail action');
   t.assert(trailSlot._innerHTML.indexOf('role="menuitemcheckbox"') !== -1
     && trailSlot._innerHTML.indexOf('aria-checked="false"') !== -1,
     'GPS trail toggle is an unchecked menuitemcheckbox initially');
@@ -431,15 +476,25 @@ async function runTests() {
   var radarSlot = createSlotEl();
   radarSlot.closest = function () { return fullWrapper; };
   radarWin.MapPanel.mount(radarSlot, { newRoute: true });
-  t.assert(radarSlot._innerHTML.indexOf('data-action="radar-overlay"') !== -1
-    && radarSlot._innerHTML.indexOf('id="mp-more-radar"') !== -1,
-    'More menu offers the radar-overlay toggle');
-  t.assert(radarSlot._innerHTML.indexOf('role="menuitemcheckbox"') !== -1
-    && radarSlot._innerHTML.indexOf('aria-checked="false"') !== -1,
+  var radarOverlay = radarSlot._innerHTML.slice(
+    radarSlot._innerHTML.indexOf('id="mp-overlay-popover"'),
+    radarSlot._innerHTML.indexOf('id="mp-overlay-popover"') + 1400);
+  t.assert(radarOverlay.indexOf('data-action="radar-overlay"') !== -1
+    && radarOverlay.indexOf('id="mp-more-radar"') !== -1,
+    'Overlays popover offers the radar-overlay toggle');
+  t.assert(radarOverlay.indexOf('role="menuitemcheckbox"') !== -1
+    && radarOverlay.indexOf('aria-checked="false"') !== -1,
     'radar toggle is an unchecked menuitemcheckbox initially');
-  t.assert(radarSlot._innerHTML.indexOf('data-action="sight-lines"') !== -1
-    && radarSlot._innerHTML.indexOf('id="mp-more-sight"') !== -1,
-    'More menu offers the sight-lines toggle (PR-TF.3)');
+  t.assert(radarOverlay.indexOf('data-action="sight-lines"') !== -1
+    && radarOverlay.indexOf('id="mp-more-sight"') !== -1,
+    'Overlays popover offers the sight-lines toggle (PR-TF.3)');
+  var radarMore = radarSlot._innerHTML.slice(
+    radarSlot._innerHTML.indexOf('id="mp-more-popover"'),
+    radarSlot._innerHTML.indexOf('id="mp-more-popover"') + 900);
+  t.assert(radarMore.indexOf('data-action="rain-overlay"') === -1
+    && radarMore.indexOf('data-action="radar-overlay"') === -1
+    && radarMore.indexOf('data-action="sight-lines"') === -1,
+    'rain/radar/sight items removed from the More menu');
   radarWin.MapPanel.unmount();
 
   // ── 3f. Waypoint point forecast (PR-TF.27) ─────────────────────────
@@ -645,8 +700,8 @@ async function runTests() {
   // template emits it inside the _editRouteId ternary, nowhere else).
   t.assert(/id="mp-save-plan-btn"/.test(mpSrc) && /panel\.map\.savePlanTrip/.test(mpSrc),
     'edit mode adds the secondary Save & plan trip button');
-  t.assert(/\(_editRouteId \? '<button type="button" class="ul-cta ul-cta--ghost" id="mp-save-plan-btn"/.test(mpSrc),
-    'secondary button gated by the edit-mode ternary (canonical ul-cta --ghost)');
+  t.assert(/\(_editRouteId \? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn"/.test(mpSrc),
+    'secondary button gated by the edit-mode ternary (canonical ul-cta --success)');
   // The id appears once in the template markup + once in the querySelector
   // binding — exactly two occurrences, no stray duplicates.
   t.assert((mpSrc.match(/mp-save-plan-btn/g) || []).length === 2,
@@ -683,11 +738,11 @@ async function runTests() {
   // (the .ul-cta base already resets the legacy button margin leak).
   t.assert(/#mp-save-plan-btn \{[\s\S]*?width: 100%[\s\S]*?min-height: 40px[\s\S]*?margin-top: 8px/.test(mpCss),
     'secondary CTA stretches full-width with a 40px height + 8px gap');
-  // Ghost base colors at --text-tertiary; the scoped rule keeps the old
-  // --text-secondary weight so the meaningful secondary action doesn't
-  // read as disabled (reviewer nit, applied).
-  t.assert(/#mp-save-plan-btn \{[^}]*?color: var\(--text-secondary, #94a3b8\)/.test(mpCss),
-    'secondary CTA keeps a legible --text-secondary color');
+  // The green intent comes from the canonical .ul-cta--success modifier;
+  // the scoped id rule must NOT override color (an ID rule would beat the
+  // modifier's green text with the old ghost grey).
+  t.assert(!/#mp-save-plan-btn \{[^}]*?color: var\(--text-secondary/.test(mpCss),
+    'secondary CTA does not override the success tint (green text survives)');
   t.assert(!/\.mp-btn-secondary/.test(mpCss),
     'bespoke .mp-btn-secondary rules removed (canonical ul-cta --ghost)');
   // The primary CTA also resets the same legacy `button { margin-top: 25px }`
@@ -747,24 +802,191 @@ async function runTests() {
     '.mp-map contains Leaflet (z-index:0) so header popovers paint above the map panes');
   t.assert(/\.mp-calc-wrap\s*\{[^}]*flex-wrap:\s*wrap/.test(mapPanelCss)
     && /\.mp-calc-wrap \.plugin-demo-badge\s*\{[^}]*white-space:\s*nowrap/.test(mapPanelCss),
-    'demo badge stays on one line (nowrap + whole-unit wrap fallback)');
-  t.assert(/\.mp-sidebar-toggle\s*\{[^}]*width:\s*16px/.test(mapPanelCss),
-    'sidebar toggle grip is wider for touch (16px base)');
-  t.assert(/\.mp-sidebar\.collapsed\s*\{[^}]*width:\s*20px/.test(mapPanelCss)
-    && /\.mp-sidebar\.collapsed\s*\{[^}]*padding:\s*0/.test(mapPanelCss),
-    'collapsed sidebar hugs the toggle strip (no 40px empty column)');
+    'demo badge stays on one line (nowrap)');
+  t.assert(/\.mp-calc-wrap \.plugin-demo-badge\s*\{[^}]*position:\s*absolute[^}]*top:\s*0;[^}]*right:\s*0/.test(mapPanelCss),
+    'demo badge overlays the top-right of the calculate-route wrapper');
+  // Header subtitle leads with a translated "Home base" chip (user request),
+  // and the shared helper keeps it when the name updates dynamically.
+  t.assert(/mp-header-sub-label/.test(mpSrc) && /panel\.map\.homeBase/.test(mpSrc)
+    && /function _setHeaderSub/.test(mpSrc),
+    'header sub leads with a translated "Home base" label (preserved on updates)');
+  // The sidebar toggle grip + collapse machinery are REMOVED (user request):
+  // the sidebar is always expanded, so no grip CSS, no collapsed state, and
+  // no binding may remain.
+  t.assert(!/\.mp-sidebar-toggle/.test(mapPanelCss) && !/\.mp-sidebar\.collapsed/.test(mapPanelCss),
+    'no sidebar-toggle or .collapsed CSS remains (grip removed, sidebar always expanded)');
+  // Inner components get breathing room (user request): the outer sidebar
+  // gap and the .mp-sidebar-content gap both carry the increased values.
+  t.assert(/\.mp-sidebar\s*\{[^}]*gap:\s*20px/.test(mapPanelCss),
+    'sidebar container uses a 20px gap');
+  t.assert(/\.mp-sidebar-content\s*\{[^}]*gap:\s*22px/.test(mapPanelCss),
+    'sidebar inner components spaced with a 22px gap');
+  // The Create-trip actions are pinned to the sidebar bottom via margin-top:auto
+  // (user request) — the auto top margin absorbs leftover column space so the
+  // pin hugs the bottom even when the scrollable content above is short.
+  t.assert(/\.mp-actions-pin\s*\{[^}]*margin-top: auto/.test(mapPanelCss),
+    'actions pin uses margin-top:auto to stick to the sidebar bottom');
+  t.assert(!/mp-sidebar-toggle/.test(mpSrc),
+    'no mp-sidebar-toggle button or binding in MapPanel source');
+  // Context-menu items neutralise the legacy unscoped `button { margin-top:
+  // 25px }` leak. The popover is moved to <body> on open, where the
+  // `.mp-sidebar button { margin: 0 }` descendant reset no longer matches — so
+  // without this every .mp-wp-ctx-item would be pushed 25px apart.
+  t.assert(/\.mp-wp-ctx-item\s*\{[^}]*margin:\s*0/.test(mapPanelCss),
+    'waypoint context-menu items reset margin (defeat the button margin-top leak)' );
+  // The type-picker sublevel renders the same body-appended popover, so its
+  // icon-grid options + clear button must reset the leak too — otherwise
+  // every .mp-wp-type-opt is shoved down 25px.
+  t.assert(/\.mp-wp-type-opt\s*\{[^}]*margin:\s*0/.test(mapPanelCss)
+    && /\.mp-wp-type-clear\s*\{[^}]*margin:\s*0/.test(mapPanelCss),
+    'type-picker options + clear button reset margin (no 25px push in the popover)');
+  // Column-layout (≤960px) regression: the sidebar goes full-width below the
+  // map (no toggle grip anymore — sidebar is always expanded).
+  t.assert(/@media \(max-width: 960px\) \{[\s\S]*?\.mp-body \{ flex-direction: column; \}/.test(mapPanelCss)
+    && !/mp-sidebar-toggle/.test(mapPanelCss),
+    '≤960px keeps the column layout with no leftover toggle rules');
 
   // ── 13. Fresh drill-in boots the map (SavedRoutes → Edit blank-map fix) ─
   // On every mount the map boot guard (_mapInitialized) + pending init timer
   // are reset, so a re-mounted panel (e.g. Saved Routes → Edit) re-boots the
+  // ── Waypoint point-type feature (user request) ──
+  // The ⋮ waypoint menu offers "Set type": an icon picker (landmark, water
+  // source, …) plus a custom type. Stored on the waypoint and persisted via
+  // saveRoute.
+  console.log('\n12b. Waypoint point-type picker (icon grid + custom)');
+  var mpTypeSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var i18nDict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  t.assert(/var POINT_TYPES = \[[\s\S]*?key: 'landmark'[\s\S]*?key: 'water'[\s\S]*?key: 'trailhead'[\s\S]*?key: 'hazard'/.test(mpTypeSrc),
+    'POINT_TYPES catalog has icon-backed built-in waypoint types (landmark, water, trailhead, hazard)');
+  t.assert(/data-action="set-type"/.test(mpTypeSrc) && /panel\.map\.setType/.test(mpTypeSrc),
+    'context menu includes a "Set type" action');
+  // Context-menu options are grouped with separators (user request):
+  // Copy / Explore / Conditions / Waypoint (set-type + note) / Danger (delete).
+  var ctxStart = mpTypeSrc.indexOf('<div class="mp-wp-ctx-popover');
+  var ctxEnd = mpTypeSrc.indexOf('editorRow\n', ctxStart);
+  var ctxMenuHtml = mpTypeSrc.slice(ctxStart, (ctxEnd > ctxStart ? ctxEnd : ctxStart + 1200));
+  t.assert((ctxMenuHtml.match(/class="mp-popover-separator"/g) || []).length >= 4,
+    'waypoint context-menu groups every option cluster with a separator');
+  t.assert(ctxMenuHtml.indexOf('openstreetmap') > ctxMenuHtml.indexOf('wikipedia')
+    && ctxMenuHtml.indexOf('wikipedia') > ctxMenuHtml.indexOf('copy-coords')
+    && ctxMenuHtml.indexOf('data-action="remove"') > ctxMenuHtml.indexOf('data-action="note"')
+    && ctxMenuHtml.indexOf('data-action="set-type"') > ctxMenuHtml.indexOf('data-action="shadow-check"'),
+    'context-menu groups keep related options together (coords → explore → conditions → set-type → delete)');
+  t.assert(/function _buildPointTypePicker/.test(mpTypeSrc)
+    && /data-point-type-key/.test(mpTypeSrc)
+    && /data-point-type-custom-input/.test(mpTypeSrc)
+    && /data-point-type-clear/.test(mpTypeSrc),
+    'picker exposes the built-in icon grid + custom-name input + clear action');
+  // The ⋮ menu's Check Forecast / Shadow check actions must reach their
+  // helpers: both live at MODULE scope, not nested inside bindEvents
+  // (a nested definition threw "_openPointForecast is not defined").
+  t.assert(/^  function _openPointForecast\(lat, lon\) \{/m.test(mpTypeSrc)
+    && /^  function _openShadowCheck\(lat, lon\) \{/m.test(mpTypeSrc),
+    'forecast + shadow helpers are module-scope (reachable from the waypoint ⋮ menu)');
+  t.assert(/mp-wp-type-badge/.test(mpTypeSrc) && /_pointTypeInfo\(wp\)/.test(mpTypeSrc),
+    'a waypoint with a type renders a badge on its row');
+  t.assert(/mp-wp-type-picker/.test(mpTypeSrc) && /_wpShowTypeSubmenu/.test(mpTypeSrc)
+    && /data-action="type-back"/.test(mpTypeSrc),
+    'the picker opens as a sublevel of the waypoint context popover (with a back item), not an inline row');
+  t.assert(/if \(action === 'set-type'\)[\s\S]*?_wpShowTypeSubmenu\(popover, wpT, idx\)/.test(mpTypeSrc),
+    '"Set type" keeps the popover open and swaps its content to the picker');
+  t.assert(!/_pointTypeIdx/.test(mpTypeSrc),
+    'no leftover inline-picker index state (the picker lives in the popover now)');
+  t.assert(/data-point-type-key="" /.test(mpTypeSrc) && /panel\.map\.pointTypeNone/.test(mpTypeSrc),
+    'picker leads with a default "None" option (clears the type)');
+  t.assert(/if \(key === null\) return;[\s\S]*?if \(!key\) \{[\s\S]*?delete wp\.pointType;[\s\S]*?delete wp\.customPointType;/.test(mpTypeSrc),
+    'selecting None clears pointType + customPointType (then closes)');
+  // Imported routes carry real per-waypoint elevation (GPX <ele> / KML
+  // altitude) — the panel must draw the profile from it, since no ORS route
+  // call happens at import time.
+  t.assert(/function _ingestImportedWaypoints\(wps\) \{[\s\S]*?_updateStats\(\);\s*\/\/ GPX\/KML imports often carry real per-waypoint elevation[\s\S]*?_renderElevationChart\(\);/.test(mpTypeSrc),
+    'imported waypoints trigger the elevation-chart render (real <ele>/altitude data)');
+  t.assert(/if \(isFull\) \{[\s\S]*?_evaluateElevationVisibility\(\);\s*\/\/ Draw the profile from real per-waypoint elevation[\s\S]*?_renderElevationChart\(\);/.test(mpTypeSrc),
+    'render draws the elevation profile from waypoint elevation without an ORS call');
+  t.assert(/wp\.pointType = key/.test(mpTypeSrc) && /wp\.customPointType = val/.test(mpTypeSrc),
+    'picker writes pointType / customPointType onto the waypoint (rides through saveRoute)');
+  t.assert(/'panel\.map\.pointTypeLandmark': 'Landmark'/.test(i18nDict)
+    && /'panel\.map\.pointTypeLandmark': 'Monumento'/.test(i18nDict)
+    && /'panel\.map\.setType': 'Set type'/.test(i18nDict)
+    && /'panel\.map\.setType': 'Definir tipo'/.test(i18nDict),
+    'point-type + set-type i18n keys in EN + ES');
+  t.assert(/'panel\.map\.pointTypeNone': 'None'/.test(i18nDict)
+    && /'panel\.map\.pointTypeNone': 'Ninguno'/.test(i18nDict),
+    'pointTypeNone (default) i18n key in EN + ES');
+  t.assert(/'panel\.map\.homeBase': 'Home base'/.test(i18nDict)
+    && /'panel\.map\.homeBase': 'Base de inicio'/.test(i18nDict),
+    'homeBase i18n key in EN + ES');
+  // The point type is ALSO shown on the map canvas, not just the sidebar row:
+  // the marker is built with the type's icon (from _pointTypeInfo) and a
+  // tooltip carrying the order number + type label. A right-click on the
+  // marker reveals a "Clear waypoint type" menu item (shared _mpCtxWpIdx
+  // bridge via clearWaypointType) so the icon drops back to the numbered chip.
+  t.assert(/var ptInfo = _pointTypeInfo\(wp\);\s*var markerTip/.test(mpTypeSrc)
+    && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, ptInfo \? ptInfo\.icon : null, markerTip\)/.test(mpTypeSrc),
+    'marker icon + tooltip come from the waypoint point type (number · label)');
+  t.assert(/clearTypeBtn\.style\.display = \(wp\.pointType \|\| wp\.customPointType\) \? '' : 'none'/.test(mpTypeSrc),
+    'the clear-type menu item shows only when the waypoint has a type');
+  t.assert(/clearWaypointType: function \(idx\)/.test(mpTypeSrc)
+    && /delete wp\.pointType;[\s\S]*?delete wp\.customPointType;/.test(mpTypeSrc)
+    && /_renderWaypointMarkers\(\);\s*\}/.test(mpTypeSrc),
+    'MapPanel.clearWaypointType bridge clears the type and re-renders markers');
+  var mapViewSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+  t.assert(/data-ctx-action="clear-waypoint-type"/.test(mapViewSrc)
+    && /window\.MapPanel\.clearWaypointType\(ctIdx\)/.test(mapViewSrc),
+    'MapView renders the clear-type item and dispatches to the panel bridge');
+
+  // Unified route import (user request): one "Import route" entry replaces the
+  // two separate GPX + KML/KMZ items. The picker accepts all three formats and
+  // _importRoute dispatches to KmlParser (_.kml/kmz) or GpxParser otherwise.
+  t.assert(/data-action="import-route"/.test(mpTypeSrc)
+    && mpTypeSrc.indexOf('.gpx,.xml,.kml,.kmz') !== -1
+    && /_importRoute\(\)/.test(mpTypeSrc)
+    && !/_importGpx\(\)/.test(mpTypeSrc) && !/_importKml\(\)/.test(mpTypeSrc),
+    'MapPanel shows ONE "Import route" entry accepting GPX + KML/KMZ (no separate GPX/KML items)');
+  t.assert(/\(\\.km\[lz\]\)\$\/i\.test\(String\(name/.test(mpTypeSrc)
+    && /window\.KmlParser\.parse/.test(mpTypeSrc),
+    'MapPanel dispatches .kml/.kmz to KmlParser in the unified importer');
+  t.assert(/'panel\.map\.importRoute': '📥 Import route/.test(i18nDict)
+    && /'panel\.map\.importRoute': '📥 Importar ruta/.test(i18nDict),
+    'unified import-route i18n label in EN + ES');
+  // Import REPLACES the whole route, so when waypoints exist the panel first
+  // shows a 3-way confirm (user request): Save current & import, Discard
+  // current & import, or Cancel — via the shared dialog's extra button.
+  t.assert(/function _importRoute\(\) \{[\s\S]*?globalShowConfirmDialogV2\(\{[\s\S]*?importConfirmTitle[\s\S]*?importConfirmMsg[\s\S]*?importSaveAndOpen[\s\S]*?importDiscardAndOpen[\s\S]*?onConfirm: function \(\) \{[\s\S]*?_persistRoute\(\)[\s\S]*?onExtra: function \(\) \{/.test(mpTypeSrc),
+    '_importRoute confirms before overwriting: Save (persists) / Discard / Cancel via the shared dialog');
+  t.assert(/function _importRoute\(\) \{[\s\S]*?if \(!hasCurrent\) \{[\s\S]*?_pickImportFile\(/.test(mpTypeSrc),
+    'no waypoints → picker opens directly (nothing to lose)');
+  t.assert(/function _handleImportedFile\(xml, name\) \{[\s\S]*?KmlParser\.parse/.test(mpTypeSrc),
+    'parse logic extracted into _handleImportedFile (shared by all import paths)');
+  t.assert(/'panel\.map\.importConfirmTitle': 'Import route\?'/.test(i18nDict)
+    && /'panel\.map\.importConfirmMsg'/.test(i18nDict)
+    && /'panel\.map\.importSaveAndOpen'/.test(i18nDict)
+    && /'panel\.map\.importDiscardAndOpen'/.test(i18nDict)
+    && /'panel\.map\.importConfirmTitle': '¿Importar ruta\?'/.test(i18nDict)
+    && /'panel\.map\.importSaveAndOpen': '💾 Guardar actual e importar'/.test(i18nDict)
+    && /'panel\.map\.importDiscardAndOpen': '🗑️ Descartar actual e importar'/.test(i18nDict),
+    'import-confirm i18n keys present in EN + ES');
+
   // map into its NEW #map-inline-container instead of early-returning with a
   // stale true guard → blank map.
   console.log('\n13. Mount resets the map-boot guard (no blank map on edit drill-in)');
   var mpBootSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   t.assert(/function mount\(slotEl, props\) \{[\s\S]*?_mapInitialized = false;[\s\S]*?clearTimeout\(_initTimer\);/.test(mpBootSrc),
     'mount() resets _mapInitialized + the init timer before rendering');
+  // Blank-map prevention on the edit/create drill-in (user request: sometimes
+  // the map opened empty): the fullscreen sheet animation can outrun the
+  // timed invalidateSize retries, so a one-shot transitionend + delayed
+  // fallback refit the map once the container reaches its final size.
+  t.assert(/function _refitAfterSheetAnimation\(\) \{[\s\S]*?invalidateSize\(\)[\s\S]*?fitBounds/.test(mpBootSrc),
+    'sheet-flip arms a refit (invalidateSize + fitBounds) after the transition');
+  t.assert(/_armSheetTransitionRefit\(\)[\s\S]*?transitionend[\s\S]*?_sheetRefitTimer = setTimeout/.test(mpBootSrc),
+    'refit is armed on the sheet flip (transitionend + delayed fallback)');
   t.assert(/function _initInlineMap\(home\) \{[\s\S]*?if \(_mapInitialized\) return;/.test(mpBootSrc),
     '_initInlineMap early-returns only when the guard is set (now reset on every mount)');
+  // Home-pin leak: this panel draws its own waypoints in onReady, so the
+  // inline boot must skip MapView's single-mode home pin next to the route.
+  t.assert(/skipSingleMarker: true/.test(mpBootSrc),
+    'MapPanel inline boot opts out of the single-mode home pin (skipSingleMarker)');
 
   // ── Done ──
   const ok = t.report();

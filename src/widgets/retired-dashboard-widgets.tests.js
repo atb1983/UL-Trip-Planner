@@ -20,6 +20,7 @@ const shell = read('src/views/index-shell.html');
 const widgetCatalogue = read('src/widgets/widget-catalogue.mjs');
 const registryCatalogue = read('src/views/widgets/WidgetCatalogue.mjs');
 const widgetsPanelSource = read('src/components/WidgetsPanel.html');
+const activeTrip = read('src/views/ActiveTripView.mjs');
 
 for (const source of [fixture, generatedCatalog, dashboard, shell, widgetCatalogue, registryCatalogue]) {
   absent(source, 'slot-favourites-rotor', 'dashboard source');
@@ -27,6 +28,24 @@ for (const source of [fixture, generatedCatalog, dashboard, shell, widgetCatalog
   absent(source, 'FavouritesRotor', 'dashboard source');
   absent(source, 'DiscoveryRotor', 'dashboard source');
 }
+
+// User request: Waypoint Check-In is an Active-Trip-ONLY widget — it must
+// never be a dashboard surface. The dashboard slot (slot-waypoint) is not
+// declared in the plugin fixture or the dashboard's slot maps; only the AT
+// slot id (slot-waypoint-at) and the AT-only gallery entry may reference it.
+for (const source of [fixture, generatedCatalog, dashboard]) {
+  absent(source, 'slot-waypoint\'', 'dashboard surface (Waypoint Check-In)');
+}
+// The gallery catalogue may keep the widget (AT surface), but it must be
+// AT-only (dashboardSlot: null), never a dashboard slot. The gallery card
+// uses the AT slot id (slot-waypoint-at) so the fixture surface map and the
+// per-surface switch both key on the same id (same pattern as
+// slot-elevation-at / slot-pitch-at).
+present(widgetCatalogue, 'dashboardSlot: null', 'AT-only gallery entries declare dashboardSlot: null');
+present(widgetCatalogue, "id: 'slot-waypoint-at'", 'AT-only gallery entry uses the Active Trip slot id');
+present(widgetCatalogue, "tripSlot: 'slot-waypoint-at'", 'AT-only gallery entry maps to the Active Trip slot');
+// The AT template still owns the widget's mount surface.
+present(activeTrip, "id=\"slot-waypoint-at\"", 'Active Trip template still mounts slot-waypoint-at');
 
 if (fs.existsSync(path.join(__dirname, 'FavouritesRotorWidget.mjs'))) {
   throw new Error('FavouritesRotorWidget.mjs still exists');
@@ -60,8 +79,13 @@ const requiredGalleryWidgets = [
 present(fixture, "id: 'tripDialer',\n    tier: 'basic'", 'plugin-surfaces.json5: tripDialer is its own basic plugin');
 present(fixture, "{ slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer (Dashboard)', focus: ['first-time', 'active', 'returning'] }", 'plugin-surfaces.json5: dashboard slot owned by tripDialer');
 present(fixture, "{ slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer (Active Trip)', focus: ['active'] }", 'plugin-surfaces.json5: Active-Trip slot owned by tripDialer');
-present(widgetCatalogue, "id: 'slot-trip-dialer', label: 'Trip Dialer', icon: '🤖', accent: '#64748b', category: 'planning', type: 'grid', pluginId: 'tripDialer'", 'gallery catalogue: Trip Dialer dashboard entry owned by tripDialer');
-present(widgetCatalogue, "id: 'slot-trip-dialer-at', label: 'Trip Dialer', icon: '🤖', accent: '#64748b', category: 'planning', type: 'grid', pluginId: 'tripDialer'", 'gallery catalogue: Trip Dialer AT entry owned by tripDialer');
+// User request: Trip Dialer registered ONCE in the gallery — ONE card for
+// both real surfaces (same single-entry pattern as Forecast→slot-weather-at
+// and Map→slot-map-at). The card id is the dashboard slot; tripSlot maps the
+// Active Trip surface, so the per-surface switches persist BOTH
+// td_widget_visibility keys (slot-trip-dialer dash + slot-trip-dialer-at trip).
+present(widgetCatalogue, "id: 'slot-trip-dialer', label: 'Trip Dialer', icon: '🤖', accent: '#94a3b8', category: 'planning', type: 'grid', pluginId: 'tripDialer', tripSlot: 'slot-trip-dialer-at'", 'gallery catalogue: Trip Dialer is ONE entry (dashboard slot id + tripSlot for the AT surface) owned by tripDialer');
+absent(widgetCatalogue, "id: 'slot-trip-dialer-at', label: 'Trip Dialer'", 'gallery catalogue: no duplicate Trip Dialer AT entry');
 present(registryCatalogue, "pluginId: 'tripDialer'", 'WidgetRegistry meta: TripDialer gates on tripDialer plugin');
 present(dashboard, "'slot-trip-dialer': 'tripDialer'", 'DashboardView static plugin map: slot-trip-dialer → tripDialer');
 present(generatedCatalog, 'id: "tripDialer"', 'generated catalog carries the tripDialer plugin entry');

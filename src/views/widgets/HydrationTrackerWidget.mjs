@@ -43,11 +43,19 @@
     // ── Compact visual summary ──
     + '.ht-body{padding-top:2px}'
     + '.ht-visual{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:14px;min-height:122px}'
-    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:108px;height:108px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.28),transparent 17%),linear-gradient(145deg,rgba(96,165,250,0.22),rgba(14,116,144,0.18));border:1px solid rgba(96,165,250,0.42);box-shadow:inset 0 0 22px rgba(14,165,233,0.16),0 8px 24px rgba(14,116,144,0.18);isolation:isolate}'
-    + '.ht-water-orb::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none}'
-    + '.ht-water-fill{position:absolute;left:-12%;right:-12%;bottom:-22%;height:var(--ht-water-pct);border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.82),rgba(14,116,144,0.94));box-shadow:0 -5px 18px rgba(56,189,248,0.25);z-index:1;animation:ht-water-rise 1.1s cubic-bezier(0.22,1,0.36,1) both;transition:height .5s cubic-bezier(.22,1,.36,1),transform .5s cubic-bezier(.22,1,.36,1)}.ht-water-orb:hover .ht-water-fill{height:calc(var(--ht-water-pct) + 8%);transform:translateY(-4px)}.ht-water-orb:hover{box-shadow:inset 0 0 22px rgba(14,165,233,0.28),0 8px 30px rgba(56,189,248,0.3)}'
-    + '.ht-water-fill::before{content:"";position:absolute;top:-7px;left:0;width:100%;height:14px;border-radius:50%;background:rgba(186,230,253,0.4);animation:ht-wave 2.8s ease-in-out infinite}'
-    + '.ht-water-content{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;color:#f0f9ff;text-shadow:0 2px 8px rgba(7,10,19,0.45)}'
+    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:108px;height:108px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.28),transparent 17%),linear-gradient(145deg,rgba(96,165,250,0.22),rgba(14,116,144,0.18));border:1px solid rgba(96,165,250,0.42);box-shadow:inset 0 0 22px rgba(14,165,233,0.16),0 8px 24px rgba(14,116,144,0.18);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
+    + '.ht-water-orb::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none;transition:border-color .35s ease}'
+    + '.ht-water-fill{position:absolute;left:-12%;right:-12%;bottom:-22%;height:var(--ht-water-pct);border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.82),rgba(14,116,144,0.94));box-shadow:0 -5px 18px rgba(56,189,248,0.25);z-index:1;animation:ht-water-rise 1.1s cubic-bezier(0.22,1,0.36,1) both;transition:height .5s cubic-bezier(.22,1,.36,1),transform .5s cubic-bezier(.22,1,.36,1)}'
+    // User request: make the water orb feel alive on hover — gentle scale-up,
+    // the water visibly rises + waves faster, the fill edge gains a brighter
+    // crest, and the number/label pop. Reduced-motion disables the wave (below).
+    + '.ht-water-orb:hover{transform:scale(1.06);box-shadow:inset 0 0 26px rgba(56,189,248,0.32),0 10px 34px rgba(56,189,248,0.34);border-color:rgba(125,211,252,0.7)}'
+    + '.ht-water-orb:hover::before{border-color:rgba(186,230,253,0.4)}'
+    + '.ht-water-orb:hover .ht-water-fill{height:calc(var(--ht-water-pct) + 10%);transform:translateY(-5px)}'
+    + '.ht-water-orb:hover .ht-water-fill::before{animation-duration:1.6s;height:18px;background:rgba(186,230,253,0.55)}'
+    + '.ht-water-orb:hover .ht-water-content{transform:translateY(-2px);text-shadow:0 2px 10px rgba(7,10,19,0.6)}'
+    + '.ht-water-fill::before{content:"";position:absolute;top:-7px;left:0;width:100%;height:14px;border-radius:50%;background:rgba(186,230,253,0.4);animation:ht-wave 2.8s ease-in-out infinite;transition:height .35s ease,background .35s ease}'
+    + '.ht-water-content{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;color:#f0f9ff;text-shadow:0 2px 8px rgba(7,10,19,0.45);transition:transform .35s cubic-bezier(.22,1,.36,1),text-shadow .35s ease}'
     + '.ht-amt{font-family:Sora,sans-serif;font-weight:850;font-size:26px;line-height:0.95;letter-spacing:-0.7px}'
     + '.ht-unit{font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;opacity:0.82}'
     + '.ht-orb-label{font-size:8px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;opacity:0.72;margin-top:5px}'
@@ -184,9 +192,9 @@
   function _demoBadgeHtml() {
     if (!_isDemoMode()) return '';
     return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
-      ' aria-label="Demo data — add API key"' +
-      ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
-      '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
+      ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"' +
+      ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">' +
+      '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
   }
 
   function _openDemoDialog() {
@@ -388,10 +396,12 @@
     + '</div>';
 
     var bodyHtml = '<div class="ht-body">'
-      + '<div class="ht-visual" role="img" aria-label="' + (scen
-          ? 'Trip water ' + hData.water + ' liters total (' + hData.rate.toFixed(2) + ' L/h) and fuel ' + nData.cals + ' calories'
-          : 'Water target ' + hData.water + ' liters and fuel target ' + nData.cals + ' calories') + '">'
-        + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%">'
+      + '<div class="ht-visual" role="img" aria-label="' + _esc(scen
+          ? _t('widget.hydration.tripWaterAria', 'Trip water {water} liters total ({rate} L/h) and fuel {cals} calories')
+            .replace('{water}', hData.water).replace('{rate}', hData.rate.toFixed(2)).replace('{cals}', nData.cals)
+          : _t('widget.hydration.waterTargetAria', 'Water target {water} liters and fuel target {cals} calories')
+            .replace('{water}', hData.water).replace('{cals}', nData.cals)) + '">'
+        + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.water + 'L ' + (scen ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
           + '<div class="ht-water-fill" aria-hidden="true"></div>'
           + '<div class="ht-water-content">'
             + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + hData.water + '</span>'
@@ -402,9 +412,9 @@
           + '</div>'
         + '</div>'
         + '<div class="ht-fuel">'
-          + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">🍎</span><span>Fuel target</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '</strong></div>'
+          + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">🍎</span><span>' + _esc(_t('widget.hydration.fuelTarget', 'Fuel target')) + '</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '</strong></div>'
           + '<div class="ht-fuel-track" aria-hidden="true"><div class="ht-fuel-fill" style="--ht-fuel-pct:' + fuelPct + '%"></div></div>'
-          + '<div class="ht-fuel-caption"><span>' + (scen ? _t('widget.hydration.kcalTotal', 'kcal · total') : 'kcal / day') + '</span><span>' + fuelPct + '% energy load</span></div>'
+          + '<div class="ht-fuel-caption"><span>' + (scen ? _t('widget.hydration.kcalTotal', 'kcal · total') : _t('widget.hydration.kcalPerDay', 'kcal / day')) + '</span><span>' + fuelPct + '% ' + _esc(_t('widget.hydration.energyLoad', 'energy load')) + '</span></div>'
         + '</div>'
       + '</div>'
       + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'

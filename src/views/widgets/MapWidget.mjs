@@ -58,6 +58,12 @@ import { WikiService } from '/js/services/WikiService.mjs';
     // vertically centred in the row (user request: icon offset + padding).
     + '.widget[data-widget-state="mini"] .dash-map-mini{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:6px 2px 6px 6px}'
     + '.widget[data-widget-state="mini"] .dash-map-mini-ico{align-self:center;flex-shrink:0}'
+    // User request: the populated map widget is tappable to open the
+    // set-home panel — surface the affordance (pointer + gentle hover
+    // lift on the preview card) and a visible focus ring for keyboard.
+    + '.dashboard-map-widget.dash-map-widget--clickable{cursor:pointer}'
+    + '.dashboard-map-widget.dash-map-widget--clickable:hover .dash-map-preview{border-color:rgba(6,182,212,0.35);box-shadow:0 8px 28px rgba(6,182,212,0.22),inset 0 0 0 1px rgba(6,182,212,0.3)}'
+    + '.dashboard-map-widget.dash-map-widget--clickable:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px}'
     + '.dash-map-mini-ico{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.1));border:1px solid rgba(6,182,212,0.3);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;box-shadow:0 4px 14px rgba(6,182,212,0.12)}'
     + '.dash-map-mini-body{flex:1;min-width:0}'
     + '.dash-map-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
@@ -285,6 +291,42 @@ import { WikiService } from '/js/services/WikiService.mjs';
 
     var previewEl = slotEl.querySelector('#dash-map-preview');
     if (previewEl && !loading) _bootMiniMap(previewEl, lat, lon, name);
+
+    // User request: tapping the map widget (populated state) opens the
+    // set-home / set-location right panel — same surface as the topbar
+    // location chip and the empty-state Set Location CTA. A delegated
+    // listener on the widget root keeps it working across re-renders
+    // (re-mount rewrites innerHTML).
+    slotEl.setAttribute('role', 'button');
+    slotEl.setAttribute('tabindex', '0');
+    slotEl.setAttribute('aria-label', 'Set home base location');
+    slotEl.classList.add('dash-map-widget--clickable');
+    if (!slotEl._dashMapOpenHomeWired) {
+      slotEl._dashMapOpenHomeWired = true;
+      slotEl.addEventListener('click', function (e) {
+        // Ignore clicks on interactive children (mini-map leaflet, links).
+        var t = e.target;
+        if (t && t.closest && t.closest('a, button, .leaflet-container')) return;
+        _openSetHome();
+      });
+      slotEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          _openSetHome();
+        }
+      });
+    }
+  }
+
+  function _openSetHome() {
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('set-location');
+      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('set-location');
+      }
+    } catch (_) { /* best-effort */ }
   }
 
   // ── Mount ────────────────────────────────────────────────────

@@ -332,6 +332,17 @@
     return 'plugin-detail';
   }
 
+  // Translated extension description: the fixture catalogue's `desc` is
+  // English-only (single source of truth for the surface layout), so the
+  // Preferences hub looks up `preferences.plugins.desc.<id>` from the i18n
+  // dict and falls back to the catalogue string. Used by the tile, table,
+  // and detail sub-panel so extension descriptions read in the selected
+  // language (user request: Preferences → extensions not translated).
+  function _pluginDesc(p) {
+    var _td = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+    return _td('preferences.plugins.desc.' + (p && p.id), (p && p.desc) || '');
+  }
+
   // Notify data consumers after a plugin preference changes. The event bus is
   // the canonical cross-component seam; keep this best-effort so Preferences
   // still works in partial/test surfaces where the bus is not loaded.
@@ -1059,7 +1070,7 @@
       // next to their name — only developers ever see them in the list.
       title: p.label + (p.isDeveloper ? ' <span class="pref-plugin-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span>' : ''),
       badgeHtml: badgeHtml,
-      desc: p.desc,
+      desc: _pluginDesc(p),
       control: controlHtml,
       footer: actionsHtml,
       extra: combinedExtra,
@@ -1100,7 +1111,7 @@
         .replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
     var safeName = _esc(p.label || p.id || 'Extension');
-    var safeDesc = _esc(p.desc || '');
+    var safeDesc = _esc(_pluginDesc(p));
     var safeCat = _esc(p.category || 'Other');
     var lockTitle = st.isProLocked ? _t('preferences.plugins.proOnlyLock', 'Pro only — upgrade to enable')
       : (isDependencyBlocked ? _t('preferences.plugins.requiresMap', 'Requires Map — enable the Map extension first') : '');
@@ -2580,7 +2591,7 @@
     }
 
     var safeTitle = String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    var safeDescription = String(p.desc || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    var safeDescription = String(_pluginDesc(p)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     var translate = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
     var detailOfflineSurfaceCount = (s.widget || []).length + (s.active || []).length + (s.designer || []).length;
     var detailOfflineCapability = p.offlineCapability || (detailOfflineSurfaceCount > 0 && (p.id === 'map' || p.id === 'journal' || p.id === 'history' || p.id === 'gearManager')

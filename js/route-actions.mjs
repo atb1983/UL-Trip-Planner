@@ -98,8 +98,6 @@ export function createRouteActions(host) {
       // Export group
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-gpx" data-route-id="' + id + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export GPX') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-pdf" data-route-id="' + id + '">📄 ' + _t('panel.savedRoutes.exportPdf', 'Export PDF') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-pdf-overview" data-route-id="' + id + '">🗺️ ' + _t('panel.savedRoutes.exportPdfOverview', 'PDF map (overview)') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-pdf-detailed" data-route-id="' + id + '">🔍 ' + _t('panel.savedRoutes.exportPdfDetailed', 'PDF map (detailed)') + '</button>' +
       '<div class="sr-overflow-divider"></div>' +
       // Trip group
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="use-trip" data-route-id="' + id + '">🧭 ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip') + '</button>' +
@@ -181,8 +179,6 @@ export function createRouteActions(host) {
       case 'edit': _editRoute(routeId); break;
       case 'export-gpx': _exportGpx(routeId); break;
       case 'export-pdf': _exportRoutePdf(routeId, 'auto'); break;
-      case 'export-pdf-overview': _exportRoutePdf(routeId, 'overview'); break;
-      case 'export-pdf-detailed': _exportRoutePdf(routeId, 'detailed'); break;
       case 'duplicate': _duplicateRoute(routeId); break;
       case 'use-trip': _useInTrip(routeId); break;
       case 'delete': _deleteRoute(routeId); break;

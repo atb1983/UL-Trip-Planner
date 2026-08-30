@@ -45,6 +45,17 @@
           if (c && typeof c[2] === 'number') pts.push({ dist: i, elev: c[2] });
         }
       }
+      // Imported routes carry real elevation on their waypoints (GPX <ele> /
+      // KML altitude) but no ORS geometry z-values — fall back to those so
+      // saved-route sparklines/profile still render from real data.
+      if (!pts.length) {
+        var wps = route.waypoints || [];
+        for (var w = 0; w < wps.length; w++) {
+          if (wps[w] && typeof wps[w].elev === 'number' && isFinite(wps[w].elev)) {
+            pts.push({ dist: w, elev: wps[w].elev });
+          }
+        }
+      }
     } catch (_) { /* malformed geometry — return what we have */ }
     return pts;
   }

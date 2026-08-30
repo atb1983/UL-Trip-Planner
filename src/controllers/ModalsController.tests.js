@@ -312,6 +312,76 @@ function clickEvent(target) {
   assert(stringFired === 1, 'string onConfirm resolves window[name] and fires');
 }
 
+// ── 5b. Optional third button (extraLabel/onExtra) ─────────────────
+// Three-way dialogs (e.g. import: Save current / Discard current / Cancel)
+// render an extra button between Cancel and Confirm that fires onExtra.
+{
+  const { doc, win, flushRaf } = makeHarness();
+  let confirmed = 0, extraFired = 0;
+  win.globalShowConfirmDialogV2({
+    title: 'Import?', message: 'Replaces current',
+    confirmLabel: 'Save & import',
+    extraLabel: 'Discard & import',
+    cancelLabel: 'Cancel',
+    onConfirm: () => { confirmed++; },
+    onExtra: () => { extraFired++; },
+  });
+  flushRaf();
+  const overlay = doc.getElementById('gconfirm-overlay');
+  const extraBtn = overlay.querySelector('#gconfirm-extra-btn');
+  assert(extraBtn !== null, 'extra button materializes when extraLabel is set');
+  // The mock stores raw innerHTML (no entity decoding) — the real DOM shows
+  // "Discard & import" once &amp; renders.
+  assert(extraBtn._label === 'Discard &amp; import', 'extra button renders its label');
+  assert(confirmed === 0 && extraFired === 0, 'open fires neither callback');
+
+  // Clicking the extra button fires onExtra (NOT onConfirm) and closes.
+  extraBtn.dispatch('click', clickEvent(extraBtn));
+  assert(extraFired === 1, 'extra click fires onExtra once');
+  assert(confirmed === 0, 'extra click does not fire onConfirm');
+  assert(doc.getElementById('gconfirm-overlay') === null, 'extra click closes the dialog');
+
+  // Double-fire guard on extra.
+  extraBtn.dispatch('click', clickEvent(extraBtn));
+  assert(extraFired === 1, 'repeated extra clicks do not re-fire onExtra');
+
+  // Programmatic extra() handle.
+  const handle = win.globalShowConfirmDialogV2({
+    title: 'T2', message: 'M2',
+    extraLabel: 'Discard', onExtra: () => { extraFired++; },
+  });
+  assert(typeof handle.extra === 'function', 'handle exposes extra()');
+  handle.extra();
+  assert(extraFired === 2, 'extra() handle fires onExtra');
+
+  // Enter on the extra button fires onExtra (keyboard parity).
+  win.globalShowConfirmDialogV2({
+    title: 'T3', message: 'M3',
+    extraLabel: 'Discard', onExtra: () => { extraFired++; },
+  });
+  flushRaf();
+  const extra3 = doc.getElementById('gconfirm-overlay').querySelector('#gconfirm-extra-btn');
+  doc.activeElement = extra3;
+  doc.dispatch('keydown', keyEvent('Enter', { target: extra3 }));
+  assert(extraFired === 3, 'Enter on the extra button fires onExtra');
+}
+
+// ── 5c. No extra button when extraLabel is omitted (backward compat) ─
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({ title: 'T', message: 'M', confirmLabel: 'Ok', cancelLabel: 'Cancel' });
+  flushRaf();
+  const overlay = doc.getElementById('gconfirm-overlay');
+  assert(overlay.querySelector('#gconfirm-extra-btn') === null,
+    'no extra button rendered when extraLabel is omitted');
+  // The card's direct children are: icon, title, message, then the actions
+  // row whose buttons are cancel + confirm only (no extra).
+  const card = overlay.children[0];
+  const buttons = card.children.filter((c) => /^BUTTON$/.test(c.tagName));
+  assert(buttons.length === 2,
+    'legacy two-button layout preserved (cancel + confirm only)');
+}
+
 // ── 6. Focus restore + listener cleanup ───────────────────────────
 {
   const { doc, win, flushRaf } = makeHarness();

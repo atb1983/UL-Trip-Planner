@@ -2750,6 +2750,20 @@
     '.gconfirm-cancel { background: rgba(255, 255, 255, 0.06); color: #ccc; border: 1px solid rgba(255, 255, 255, 0.1); }',
     '.gconfirm-cancel:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }',
     '.gconfirm-cancel:active { transform: scale(0.97); }',
+    // Optional third button (extraLabel/onExtra) — sits between Cancel and
+    // Confirm, styled as a destructive secondary so callers can offer a
+    // three-way choice (e.g. import: Save / Discard / Cancel) with the
+    // primary action still the visually dominant right-most button.
+    '.gconfirm-extra {',
+    '  flex: 1; padding: 12px 14px; border-radius: 10px;',
+    '  font-size: 13px; font-weight: 800; cursor: pointer;',
+    '  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);',
+    '  border: 1px solid rgba(239, 68, 68, 0.45); outline: none; font-family: inherit;',
+    '  text-transform: uppercase; letter-spacing: 0.5px;',
+    '  background: rgba(239, 68, 68, 0.12); color: #fca5a5;',
+    '}',
+    '.gconfirm-extra:hover { background: rgba(239, 68, 68, 0.24); color: #fff; }',
+    '.gconfirm-extra:active { transform: scale(0.97); }',
     '.gconfirm-confirm {',
     '  background: var(--gconfirm-grad, linear-gradient(135deg, #e74c3c 0%, #c0392b 100%));',
     '  color: #fff;',
@@ -2757,7 +2771,7 @@
     '}',
     '.gconfirm-confirm:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 6px 18px var(--gconfirm-shadow, rgba(231, 76, 60, 0.55)); }',
     '.gconfirm-confirm:active { transform: scale(0.97); }',
-    '.gconfirm-confirm:focus-visible, .gconfirm-cancel:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }'
+    '.gconfirm-confirm:focus-visible, .gconfirm-cancel:focus-visible, .gconfirm-extra:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }'
   ].join("\n");
   /**
    * Phase 130 PR-N2: ensureGconfirmStyles (lazy CSS injector).
@@ -2833,7 +2847,10 @@
           title: 'Confirm?', message: '', messageHtml: '',
           confirmLabel: 'Confirm', cancelLabel: 'Cancel',
           onConfirm: null, iconHtml: null, confirmBtnBg: null, type: null,
-          items: null, doc: null, onOpen: null
+          items: null, doc: null, onOpen: null,
+          // Optional third action (three-way dialogs, e.g. Save/Discard/Cancel):
+          // rendered between Cancel and Confirm when extraLabel is set.
+          extraLabel: null, onExtra: null
         }, titleOrOpts);
       } else {
         opts = {
@@ -2932,6 +2949,7 @@
         itemsHtml +
         '<div class="gconfirm-actions">' +
           '<button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">' + escStr(o.cancelLabel) + '</button>' +
+          (o.extraLabel ? '<button type="button" class="gconfirm-extra" id="gconfirm-extra-btn">' + escStr(o.extraLabel) + '</button>' : '') +
           '<button type="button" class="gconfirm-confirm" id="gconfirm-confirm-btn">' + escStr(o.confirmLabel) + '</button>' +
         '</div>';
       overlay.appendChild(card);
@@ -2939,8 +2957,10 @@
 
       const cancelBtn = overlay.querySelector('#gconfirm-cancel-btn');
       const confirmBtn = overlay.querySelector('#gconfirm-confirm-btn');
+      const extraBtn = o.extraLabel ? overlay.querySelector('#gconfirm-extra-btn') : null;
 
       let confirmedFired = false;
+      let extraFired = false;
       const close = function () {
         try { doc.removeEventListener('keydown', onKey); } catch (_) {}
         try { overlay.remove(); } catch (_) { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }
@@ -2963,12 +2983,24 @@
           try { if (typeof window[o.onConfirm] === 'function') window[o.onConfirm](); else console.warn('[gconfirm] onConfirm string did not resolve:', o.onConfirm); } catch (e) { console.error('[gconfirm] onConfirm string threw:', e); }
         }
       };
+      const fireExtra = function () {
+        if (extraFired) return;
+        extraFired = true;
+        close();
+        if (typeof o.onExtra === 'function') {
+          try { o.onExtra(); } catch (e) { console.error('[gconfirm] onExtra threw:', e); }
+        }
+      };
       const onKey = function (e) {
         if (e.key === 'Escape' || e.keyCode === 27) { e.preventDefault(); close(); return; }
-        if ((e.key === 'Enter' || e.keyCode === 13) && doc.activeElement === confirmBtn) { e.preventDefault(); fireConfirm(); }
+        if (e.key === 'Enter' || e.keyCode === 13) {
+          if (doc.activeElement === confirmBtn) { e.preventDefault(); fireConfirm(); }
+          else if (extraBtn && doc.activeElement === extraBtn) { e.preventDefault(); fireExtra(); }
+        }
       };
 
       cancelBtn.addEventListener('click', close);
+      if (extraBtn) extraBtn.addEventListener('click', fireExtra);
       confirmBtn.addEventListener('click', fireConfirm);
       overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
       overlay.addEventListener('keydown', onKey);
@@ -2989,7 +3021,7 @@
         try { cancelBtn.focus({ preventScroll: true }); } catch (_) {}
       });
 
-      return { close: close, confirm: fireConfirm };
+      return { close: close, confirm: fireConfirm, extra: fireExtra };
     }
     window.globalShowConfirmDialogV2 = globalShowConfirmDialogV2;
 

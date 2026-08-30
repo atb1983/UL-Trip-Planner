@@ -64,6 +64,11 @@
       { id: 'slot-map', label: 'Map', icon: '🌍', accent: '#059669', category: 'discovery', type: 'grid', pluginId: 'map', tripSlot: 'slot-map-at', desc: 'Topographic map with planned route, waypoints, and GPX overlay.' },
       { id: 'slot-achievements', label: 'Achievements', icon: '🏆', accent: '#facc15', category: 'gear', type: 'grid', pluginId: 'achievements', tripSlot: 'slot-achievements-at', desc: 'Milestones, badges, and adventure goals tracker.' },
       { id: 'slot-forecast', label: 'Weather Window', icon: '🌤️', accent: '#38bdf8', category: 'weather', type: 'grid', pluginId: 'weather', tripSlot: 'slot-weather-at', desc: 'Multi-day forecast with temperature trends and precipitation outlook.' },
+      // Trip Dialer: ONE gallery card for both real surfaces (user request —
+      // it used to render twice). The dashboard slot is the card id; tripSlot
+      // maps the Active Trip canvas surface (slot-trip-dialer-at), so the
+      // per-surface switches persist slot-trip-dialer (dash) + slot-trip-dialer-at
+      // (trip) — same single-entry pattern as Forecast→slot-weather-at / Map→slot-map-at.
       { id: 'slot-trip-dialer', label: 'Trip Dialer', icon: '🤖', accent: '#94a3b8', category: 'planning', type: 'grid', pluginId: 'tripDialer', tripSlot: 'slot-trip-dialer-at', desc: 'Pre-trip checklist and departure readiness — the dashboard focus slot (user request 2026-08).' },
       { id: 'slot-saved-routes', label: 'Routes', icon: '🗺️', accent: '#34d399', category: 'planning', type: 'grid', pluginId: 'map', tier: 'pro', galleryFeatured: true, desc: 'Quick overview of your routes with route count and recent activity.' },
       // Pitch Guide is an Active-Trip widget owned by its own Pro plugin
@@ -80,14 +85,19 @@
       // gates (atSlotPluginHidden) where one exists.
       { id: 'slot-journal-at', label: 'Trip Journal', icon: '📓', accent: '#b48250', category: 'trips', type: 'grid', pluginId: 'journal', dashboardSlot: null, tripSlot: 'slot-journal-at', desc: 'Trip notes, quick reminders, and a trail log.' },
       { id: 'slot-gearpack-at', label: 'Gear Pack', icon: '🎒', accent: '#ef4444', category: 'gear', type: 'grid', pluginId: 'gearManager', dashboardSlot: null, tripSlot: 'slot-gearpack-at', desc: 'Live pack weight, worn vs carried, and missing essentials.' },
-      { id: 'slot-trip-dialer-at', label: 'Trip Dialer', icon: '🤖', accent: '#94a3b8', category: 'planning', type: 'grid', pluginId: 'tripDialer', dashboardSlot: 'slot-trip-dialer', tripSlot: 'slot-trip-dialer-at', desc: 'Pre-trip checklist and departure readiness.' },
       { id: 'slot-elevation-at', label: 'Elevation Profile', icon: '⛰️', accent: '#047857', category: 'trips', type: 'grid', pluginId: 'map', dashboardSlot: null, tripSlot: 'slot-elevation-at', desc: 'Route elevation profile with ascent and descent grading.' },
       { id: 'slot-debrief-at', label: 'Trip Debrief', icon: '🗒️', accent: '#475569', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-debrief-at', desc: 'Post-trip recap and wrap-up summary.' },
       { id: 'slot-timer-at', label: 'Timer', icon: '⏱️', accent: '#64748b', category: 'activity', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-timer-at', desc: 'Trip timer and pace tracking.' },
       { id: 'slot-today-at', label: 'Today', icon: '📅', accent: '#94a3b8', category: 'activity', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-today-at', desc: 'Today\'s plan, conditions, and key trip info.' },
       { id: 'slot-advice-at', label: 'Advice', icon: '💡', accent: '#facc15', category: 'planning', type: 'grid', pluginId: 'tips', dashboardSlot: null, tripSlot: 'slot-advice-at', desc: 'Contextual trip advice and tactical tips.' },
       { id: 'slot-trends-at', label: 'Trends', icon: '📈', accent: '#c084fc', category: 'trips', type: 'grid', pluginId: 'lifetime', dashboardSlot: null, tripSlot: 'slot-trends-at', desc: 'Trip trend summaries and lifetime stats.' },
-      { id: 'slot-waypoint', label: 'Waypoint Check-In', icon: '📍', accent: '#059669', category: 'trips', type: 'grid', pluginId: 'map', tripSlot: 'slot-waypoint-at', desc: 'Fast waypoint check-in with live pace delta and ETA tracking.' },
+      // User request: Waypoint Check-In is an Active-Trip-ONLY widget — it
+      // must never be shown on the dashboard (dashboardSlot: null + AT slot
+      // id, same pattern as Pitch Guide / Trip Score / Trip Journal). The AT
+      // canvas mounts it via its static slot-waypoint-at template slot; the
+      // gallery card uses the AT slot id so the surface map and the
+      // per-surface switch both key on slot-waypoint-at.
+      { id: 'slot-waypoint-at', label: 'Waypoint Check-In', icon: '📍', accent: '#059669', category: 'trips', type: 'grid', pluginId: 'map', dashboardSlot: null, tripSlot: 'slot-waypoint-at', desc: 'Fast waypoint check-in with live pace delta and ETA tracking.' },
       // My Notes is a base widget owned by the always-on system plugin.
       // It mounts on the dashboard grid (slot-notes) AND the Active Trip
       // (slot-notes-at / slot-briefing-notes-at). The gallery entry uses

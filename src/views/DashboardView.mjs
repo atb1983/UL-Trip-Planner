@@ -678,7 +678,6 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-achievements': 'Achievements',
   'slot-map': 'DashboardMap',
   'slot-near-events': 'NearEvents',
-  'slot-waypoint': 'WaypointCheckIn',
   'slot-water-radar': 'WaterRadar',
   'slot-weather-timeline': 'WeatherTimeline',
   'slot-alpine-conditions': 'AlpineConditions'
@@ -689,7 +688,7 @@ var DASHBOARD_SLOT_CATEGORIES = {
   'slot-gear-closet': 'gear', 'slot-gear-optimizer': 'gear', 'slot-hydration': 'activity',
   'slot-support': 'discovery', 'slot-sponsor': 'discovery',
   'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-near-events': 'celestial',
-  'slot-waypoint': 'trips', 'slot-water-radar': 'activity', 'slot-weather-timeline': 'weather',
+  'slot-water-radar': 'activity', 'slot-weather-timeline': 'weather',
   'slot-alpine-conditions': 'weather'
 };
 
