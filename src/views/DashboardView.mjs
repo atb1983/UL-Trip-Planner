@@ -1373,8 +1373,6 @@ function globalArrangeDashboardWidgets() {
         var rs = allSlots[ri];
         var rn = rs.getAttribute('data-widget');
         if (!rn || !rs.isConnected || rs.style.display === 'none') continue;
-        if (typeof window.WidgetRegistry !== 'object' ||
-            typeof window.WidgetRegistry.setWidgetState !== 'function') continue;
 
         // ── Mini-state re-apply ──────────────────────────
         // Persisted per-widget entries (td_widget_state) always win. In the
@@ -1384,28 +1382,38 @@ function globalArrangeDashboardWidgets() {
         // The profile is re-read fresh (not the arrange-time closure) so a
         // deferred pass can never collapse widgets on a dashboard that has
         // since gained an active trip.
-        var needsMini;
-        if (Object.prototype.hasOwnProperty.call(state, rn)) {
-          needsMini = state[rn] === 'mini';
-        } else {
-          // Product default (user spec): Focus widgets render EXPANDED,
-          // "Everything else" widgets render COLLAPSED (mini) — all of
-          // them. Section membership comes from the LIVE grid placement
-          // (arrange already moved each slot into its final grid before
-          // this re-applies state), so the default adapts to every
-          // profile.
-          needsMini = _defaultWidgetState(rn, rs.parentNode === focusGridEl) === 'mini';
-        }
-        if (needsMini) {
-          var wrapper = rs.querySelector(':scope > .widget');
-          var needsApply = wrapper && !wrapper.hasAttribute('data-widget-state');
-          if (needsApply) {
-            rs.removeAttribute('data-widget-state');
-            window.WidgetRegistry.setWidgetState(rs, 'mini');
+        // The WidgetRegistry gate guards ONLY the mini-state block — the
+        // WAM re-attach below must stay independent (AT parity) so async
+        // renders can never permanently wipe the ⋯ menu when WidgetRegistry
+        // happens to be unavailable at re-apply time.
+        if (typeof window.WidgetRegistry === 'object' &&
+            typeof window.WidgetRegistry.setWidgetState === 'function') {
+          var needsMini;
+          if (Object.prototype.hasOwnProperty.call(state, rn)) {
+            needsMini = state[rn] === 'mini';
+          } else {
+            // Product default (user spec): Focus widgets render EXPANDED,
+            // "Everything else" widgets render COLLAPSED (mini) — all of
+            // them. Section membership comes from the LIVE grid placement
+            // (arrange already moved each slot into its final grid before
+            // this re-applies state), so the default adapts to every
+            // profile.
+            needsMini = _defaultWidgetState(rn, rs.parentNode === focusGridEl) === 'mini';
+          }
+          if (needsMini) {
+            var wrapper = rs.querySelector(':scope > .widget');
+            var needsApply = wrapper && !wrapper.hasAttribute('data-widget-state');
+            if (needsApply) {
+              rs.removeAttribute('data-widget-state');
+              window.WidgetRegistry.setWidgetState(rs, 'mini');
+            }
           }
         }
 
         // ── WAM re-attach (async renders wipe the ⋯ menu) ─
+        // Independent of the WidgetRegistry gate above (AT parity): whether
+        // or not the registry was available, async renders still wiped the
+        // trigger, so re-attach whenever the ⋯ is missing.
         if (!rs.querySelector('.wam-trigger') &&
             typeof window.widgetActionMenu === 'object' &&
             typeof window.widgetActionMenu.attach === 'function') {

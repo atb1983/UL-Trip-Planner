@@ -57,6 +57,11 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   // the unscoped rule in Styles.html beats the global margin reset, so every
   // button chip must carry its own margin: 0 or the content gets pushed down.
   ['.pref-chip { margin: 0;', 'quick-jump chip neutralizes the legacy button margin-top leak'],
+  // Same legacy `button { margin-top: 25px }` leak neutralization: the BMC
+  // CTA and Developer Tools buttons were being pushed 25px down within
+  // their tiles. They must each carry margin-top: 0.
+  ['.pref-cta--bmc {\n          flex: 0 0 auto;\n          margin-top: 0;', 'BMC CTA button neutralizes the legacy button margin-top leak'],
+  ['.pref-dev-btn {\n          width: 100%; display: flex; align-items: center; gap: 10px;\n          margin-top: 0;', 'Developer Tools buttons neutralize the legacy button margin-top leak'],
   ['data-i18n="preferences.condensed.apiKeysReady"', 'API-key stat i18n hook'],
   ['data-i18n="preferences.condensed.extensions"', 'extensions stat i18n hook'],
   ['pref-chip--warn', 'amber attention chip when API keys are missing'],

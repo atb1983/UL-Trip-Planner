@@ -407,8 +407,9 @@
         + '<button class="sl-status-clear" id="' + id('clear-loc') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '" title="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '">✕</button>'
         + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="' + _esc(_t('setlocation.editAria', 'Edit location')) + '" title="' + _esc(_t('setlocation.editAria', 'Edit location')) + '">✏️</button>'
         + '</div>'
+        + '</div>'
         + (statusHint ? '<div class="sl-status-hint" role="status">' + _esc(statusHint) + '</div>' : '')
-        + '</div>';
+        ;
     }
 
     // Reverse-lookup availability badge — sits ABOVE the input card (user
@@ -727,12 +728,42 @@
       }
     }
 
+    // Fallback when the inline read-only preview map isn't available (the
+    // In-App Map plugin toggle is off, or the async Leaflet boot hasn't
+    // finished). Opens the shared full-screen map as a read-only overlay at
+    // the saved location — the same canonical opener the per-card 🌍 buttons
+    // and Trip Designer use (MapService.open → mapLeaflet.openMap). This
+    // makes the 📍 preview pin tappable in every state instead of silently
+    // doing nothing.
+    function _openFullReadOnlyMap() {
+      if (state.lat == null || state.lon == null) return false;
+      var opener = (typeof window !== 'undefined' && window) ? (window.MapService && window.MapService.open) : null;
+      if (typeof opener !== 'function') {
+        // Very last resort: the raw mapLeaflet opener, if the service guard
+        // hasn't installed yet.
+        opener = (window && window.mapLeaflet && window.mapLeaflet.openMap) || null;
+      }
+      if (typeof opener !== 'function') return false;
+      try {
+        opener({ mode: 'single', lat: state.lat, lon: state.lon, name: state.name || _t('setlocation.home', 'Home') });
+        return true;
+      } catch (_) { return false; }
+    }
+
     function expandPreviewMap() {
       if (expanded) return;
-      if (state.lat == null || state.lon == null) return;
+      if (state.lat == null || state.lon == null) {
+        _openFullReadOnlyMap();
+        return;
+      }
       // The live map must exist before we can expand it (Leaflet boots
-      // async after a validated location).
-      if (!window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
+      // async after a validated location). When it's absent (plugin off or
+      // still booting), fall back to the full-screen read-only map so the
+      // click is never a dead end.
+      if (!window.mapLeaflet || !window.mapLeaflet.mapInstance) {
+        if (!_openFullReadOnlyMap()) return;
+        return;
+      }
       var mEl = _expandInlineMapStyles();
       if (!mEl) return;
       expanded = true;
@@ -1118,6 +1149,14 @@
      *  tab for the plugin case, API keys for the key case). */
     function renderReverseLookupBadge() {
       if (!revgeoBadge) return;
+      // The badge is an editing affordance ("add your API keys / enable the
+      // extensions") — it must not appear in the read-only/status view, only
+      // while the user is actively editing the location (user request: don't
+      // show it when the set-location surface is not in editing mode).
+      if (!state.inEditMode) {
+        revgeoBadge.hidden = true;
+        return;
+      }
       var status = _reverseLookupStatus();
       if (!status) {
         revgeoBadge.hidden = true;
@@ -1177,6 +1216,8 @@
       if (cancelBtn) cancelBtn.hidden = true;
       if (chipsSection) chipsSection.style.display = 'none';
       if (actionsRow) actionsRow.style.display = 'none';
+      // Hide the reverse-lookup badge too (it's edit-mode only).
+      renderReverseLookupBadge();
     }
 
     function validateValue(val) {

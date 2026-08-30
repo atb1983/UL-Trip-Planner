@@ -855,8 +855,12 @@ function run() {
       const srcs = h.imgs.map((i) => i.src);
       t.assert(missing.every((u) => srcs.indexOf(u) !== -1),
         'every missing tile got an <img> preload');
-      t.assert(h.imgs.every((i) => i.referrerPolicy === 'no-referrer'),
-        'preload imgs carry no-referrer (privacy)');
+      // OSM tile policy REQUIRES a valid HTTP Referer (no-referrer requests
+      // get blocked: "Access blocked — referer is required…"). The preloads
+      // send 'origin' — still privacy-preserving (no full URL/query) but
+      // policy-compliant.
+      t.assert(h.imgs.every((i) => i.referrerPolicy === 'origin'),
+        'preload imgs carry origin referer (privacy + OSM policy)');
       // isRouteCached: cache-truth state for a route.
       const routeSt = await ml.isRouteCached({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] });
       t.assert(routeSt === 'cached' || routeSt === 'partial', 'isRouteCached resolves from real cache coverage');

@@ -185,13 +185,22 @@ async function runTests() {
     ls.setItem('td_dw_section_collapse', JSON.stringify({ focus: false, secondary: false }));
     ls.setItem('td_at_ov_section_collapse', JSON.stringify({ focus: false, secondary: false }));
     ls.setItem('td_at_side_gear_collapse', JSON.stringify({ category: false }));
+    // Widget gallery view/sort/collapse + custom activity pack + dashboard
+    // widget visibility/order: user-oriented prefs that must NOT cross
+    // accounts (a fresh signup sees none of the prior session).
+    ls.setItem('td_widget_view', 'grid');
+    ls.setItem('td_widget_collapsed', JSON.stringify({ weather: true }));
+    ls.setItem('td_widget_visibility', JSON.stringify({ weather: true }));
+    ls.setItem('td_widget_order', JSON.stringify(['slot-weather']));
+    ls.setItem('customActivityName', 'Trail Run');
+    ls.setItem('customIntensity', 'mod');
+    ls.setItem('activity_Hiking', 'false');
     S.set('td_hist_sort', 'newest');
 
     // application preferences that MUST survive
     ls.setItem('td_locale', 'es');
     ls.setItem('pref_unit', 'oz');
     ls.setItem('pref_color_tint', 'midnight');
-    ls.setItem('td_widget_visibility', JSON.stringify({ weather: true }));
     ls.setItem('plugin_weather', 'true');
     ls.setItem('sidebar_hide_gear', 'false');
     ls.setItem('some_user_pref', 'value'); // unknown flat key = preference by default
@@ -212,12 +221,18 @@ async function runTests() {
     t.assert(ls._has('td_dw_section_collapse') === false, 'dashboard section collapse wiped (cross-user leak)');
     t.assert(ls._has('td_at_ov_section_collapse') === false, 'AT section collapse wiped (cross-user leak)');
     t.assert(ls._has('td_at_side_gear_collapse') === false, 'AT side-card collapse wiped (cross-user leak)');
+    t.assert(ls._has('td_widget_view') === false, 'widget gallery view wiped (cross-user leak)');
+    t.assert(ls._has('td_widget_collapsed') === false, 'widget gallery collapse wiped (cross-user leak)');
+    t.assert(ls._has('td_widget_visibility') === false, 'dashboard widget visibility wiped (cross-user leak)');
+    t.assert(ls._has('td_widget_order') === false, 'dashboard widget order wiped (cross-user leak)');
+    t.assert(ls._has('customActivityName') === false, 'custom activity name wiped (cross-user leak)');
+    t.assert(ls._has('customIntensity') === false, 'custom activity intensity wiped (cross-user leak)');
+    t.assert(ls._has('activity_Hiking') === false, 'per-activity toggle wiped (cross-user leak)');
     t.assert(ls._has(PREFIX + 'td_hist_sort') === false, 'namespaced keys wiped');
 
     t.assert(ls._has('td_locale') === true, 'locale preserved');
     t.assert(ls._has('pref_unit') === true, 'units preference preserved');
     t.assert(ls._has('pref_color_tint') === true, 'theme preference preserved');
-    t.assert(ls._has('td_widget_visibility') === true, 'widget layout preserved');
     t.assert(ls._has('plugin_weather') === true, 'plugin toggle preserved');
     t.assert(ls._has('sidebar_hide_gear') === true, 'sidebar preference preserved');
     t.assert(ls._has('some_user_pref') === true, 'unknown flat key preserved (no wipe-all)');
@@ -230,8 +245,10 @@ async function runTests() {
     const S = loadStorageInSandbox(makeMockLocalStorage());
     const owned = ['td_gear_closet', '__app_cache', 'mission_deployed_at', 'journal_draft',
       'insp_cache_favorites', 'notif_trip_42', 'td_home_location',
-      'mission_history_logs', 'trip_dialed_pastLogs_cache', 'td_trips', 'td_trip_logs', 'td_past_trips'];
-    const prefs = ['td_locale', 'pref_unit', 'td_widget_visibility', 'plugin_map', 'cel_view_mode',
+      'mission_history_logs', 'trip_dialed_pastLogs_cache', 'td_trips', 'td_trip_logs', 'td_past_trips',
+      'customActivityName', 'customIntensity', 'activity_Hiking',
+      'td_widget_visibility', 'td_widget_order', 'td_widget_view', 'td_widget_collapsed'];
+    const prefs = ['td_locale', 'pref_unit', 'plugin_map', 'cel_view_mode',
       'dismissed_api_warning_weather', 'agm_search'];
     owned.forEach(k => t.assert(S.isUserOwnedKey(k) === true, `classifies ${k} as user-owned`));
     prefs.forEach(k => t.assert(S.isUserOwnedKey(k) === false, `classifies ${k} as preference`));

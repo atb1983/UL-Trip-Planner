@@ -1411,7 +1411,13 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
               var url = queue[idx++];
               active++;
               var img = doc.createElement('img');
-              img.referrerPolicy = 'no-referrer';
+              // 'origin' (NOT 'no-referrer'): OSM's tile usage policy requires a
+              // valid HTTP Referer, and blocks requests with none ("Access blocked
+              // — referer is required…"). Sending only the site origin keeps the
+              // privacy intent (no full path/query) while satisfying the policy —
+              // same signal the default strict-origin-when-cross-origin policy
+              // sends for the interactive map's own tiles.
+              img.referrerPolicy = 'origin';
               img.onload = function () { loaded++; active--; onProgress(loaded + failedC, queue.length); pump(); };
               img.onerror = function () { failedC++; active--; onProgress(loaded + failedC, queue.length); pump(); };
               img.src = url;
@@ -1543,7 +1549,12 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         if (typeof document === 'undefined' || typeof document.createElement !== 'function') { resolve(); return; }
         var img = document.createElement('img');
         img.crossOrigin = 'anonymous';
-        img.referrerPolicy = 'no-referrer';
+        // 'origin' (NOT 'no-referrer'): OSM's tile usage policy requires a
+        // valid HTTP Referer and blocks requests without one — the PDF raster
+        // map came out blank/grey with "Access blocked — referer is required
+        // by tile usage policy of openstreetmap" in the console. Sending the
+        // site origin satisfies the policy without leaking the full URL.
+        img.referrerPolicy = 'origin';
         var settled = false;
         var timer = (typeof setTimeout === 'function')
           ? setTimeout(function () { if (!settled) { settled = true; resolve(); } }, 3500)

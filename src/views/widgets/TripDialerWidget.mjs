@@ -988,6 +988,69 @@ function writeDismissalsTripKey(key) {
   } catch (_) {}
 }
 
+// Missing-API-key (api_key_missing rule): a key-requiring plugin (weather,
+// celestial, geolocation, map) is enabled but its provider key is NOT
+// configured — the canonical seams are window.__apiKeyStatus (status-only
+// DTO) + window.PluginKeyAvailability.computeStatus(). Falls closed: if
+// neither seam exists (early boot / tests without the fixture) returns false
+// so the rule stays silent rather than nagging someone who can't act on it.
+function readMissingApiKeyPlugin() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var PKA = window.PluginKeyAvailability;
+    if (PKA && typeof PKA.computeStatus === 'function') {
+      var mappedVisible = ['weather', 'celestial', 'geolocation', 'map'];
+      for (var i = 0; i < mappedVisible.length; i++) {
+        var id = mappedVisible[i];
+        if (!isPluginEnabled(id)) continue;
+        try {
+          var st = PKA.computeStatus(id);
+          if (st && st.available === false) {
+            return { id: id, keyName: st.keyName || id };
+          }
+        } catch (_) {}
+      }
+      return null;
+    }
+    // Fallback: raw status DTO only (no PKA module loaded yet).
+    var statusMap = window.__apiKeyStatus || {};
+    if (Object.keys(statusMap).length === 0) return null;
+    var list = ['openweather', 'nasa', 'ipgeolocation', 'openrouteservice'];
+    for (var k = 0; k < list.length; k++) {
+      var key = list[k];
+      var entry = statusMap[key];
+      if (entry && entry.configured === false) {
+        return { id: key === 'openweather' ? 'weather' : key, keyName: key };
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+// Appearance untouched (appearance_personalize rule): the user has never
+// customized the theme/tint/backdrop. Reads the SAME keys the ColorTint
+// panel persists (through the getThemePrefKey seam when available). A
+// non-default tint or any backdrop mode/custom color means it has been
+// touched → the onboarding nudge stays silent.
+function readAppearanceUntouched() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    var pick = function (k) {
+      return window.localStorage.getItem(k);
+    };
+    var key = function (k) {
+      return (typeof window.getThemePrefKey === 'function') ? window.getThemePrefKey(k) : k;
+    };
+    var tint = (function () { try { return pick(key('pref_color_tint')) || 'default'; } catch (_) { return 'default'; } })();
+    var backdrop = (function () { try { return pick(key('pref_backdrop_mode')) || ''; } catch (_) { return ''; } })();
+    var custom = (function () { try { return pick(key('pref_backdrop_custom_color')) || ''; } catch (_) { return ''; } })();
+    if (tint !== 'default' && tint !== 'todos') return false;
+    if (backdrop && backdrop !== 'none' && backdrop !== 'default') return false;
+    if (custom) return false;
+    return true;
+  } catch (_) { return false; }
+}
+
 function dismissedCount() {
   return readDismissed().length;
 }
@@ -1621,8 +1684,8 @@ function buildDashboardSuggestions(locale, draft) {
 
   // active_trip_inprogress (user report): an ACTIVE trip is under way, so the
   // dashboard must NEVER fall through to "plan your next adventure". It
-  // surfaces the live trip instead and outranks all_set_ready. Fires only
-  // when no data-gap / discovery rule already claimed the feed.
+  // surfaces the live trip instead and outranks all_set_ready + the onboarding
+  // fillers. Fires only when no data-gap / discovery rule claimed the feed.
   if (sugs.length === 0 && !isDashboardSuggestionDismissed('active_trip_inprogress')
       && hasActiveTripInProgress()) {
     push({
@@ -1634,6 +1697,50 @@ function buildDashboardSuggestions(locale, draft) {
       dismissId: 'tp-dash-dsm-active-trip', rule: 'active_trip_inprogress',
       weight: 12, dashRule: true, pluginId: 'system', action: 'View Active Trip'
     });
+  }
+
+  // Onboarding fillers (verge-tier, Sparrow: API key + personalization):
+  // these only render when nothing more important claimed the feed — no
+  // data gap, no discovery, no active trip — so a brand-new dashboard never
+  // falls straight through to the passive "All set" hint before the user
+  // has connected a key or made the dashboard their own. Each has its own
+  // dismissal; both outrank all_set_ready's Plan New Trip card.
+
+  // api_key_missing (fill): a key-requiring plugin is on but its provider
+  // key isn't configured, so that surface runs on demo data. Common right
+  // after signup — connecting the key flips live data on. Opens the
+  // API-keys section of Preferences.
+  if (sugs.length === 0 && !isDashboardSuggestionDismissed('api_key_missing')) {
+    var missingKey = readMissingApiKeyPlugin();
+    if (missingKey) {
+      push({
+        cls: 'tp-tint-sky', icon: '🔑', id: 'tp-dash-sug-apikey',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.apiKeyMissing',
+          'Connect your API keys to unlock live weather and sky data.'),
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', '🔑 Connect API Key'), actionId: 'tp-dash-act-apikey',
+        dismissId: 'tp-dash-dsm-apikey', rule: 'api_key_missing',
+        weight: 80, dashRule: true, pluginId: missingKey.id, action: 'Connect API Key'
+      });
+    }
+  }
+
+  // appearance_personalize (fill, system): the theme/tint has never been
+  // touched. Personalization nudge for a brand-new dashboard so it doesn't
+  // feel "finished" before anything is configured (user request) — the user
+  // can set a color tint, backdrop, or leave it as-is and dismiss.
+  if (sugs.length === 0 && !isDashboardSuggestionDismissed('appearance_personalize')) {
+    if (readAppearanceUntouched()) {
+      push({
+        cls: 'tp-tint-slate', icon: '🎨', id: 'tp-dash-sug-appearance',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.appearancePersonalize',
+          'Make it yours — pick a color tint or backdrop to personalize the dashboard.'),
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAppearance', '🎨 Customize Look'), actionId: 'tp-dash-act-appearance',
+        dismissId: 'tp-dash-dsm-appearance', rule: 'appearance_personalize',
+        weight: 70, dashRule: true, pluginId: 'system', action: 'Customize Look'
+      });
+    }
   }
 
   // all_set_ready (Tier 0, forward action): when the dashboard is fully
@@ -3561,6 +3668,35 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dash-dsm-plugins', function () { dismissDashboardSuggestionId('plugins_discover'); mountTripDialerWidget(slotEl, props); });
+
+  // api_key_missing Connect API Key → the Preferences API-keys section.
+  wireById('tp-dash-act-apikey', function () {
+    dismissDashboardSuggestionId('api_key_missing');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('preferences');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-apikey', function () { dismissDashboardSuggestionId('api_key_missing'); mountTripDialerWidget(slotEl, props); });
+
+  // appearance_personalize Customize Look → the Preferences appearance panel
+  // (ColorTint), mirroring the Manage Plugins seam.
+  wireById('tp-dash-act-appearance', function () {
+    dismissDashboardSuggestionId('appearance_personalize');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('preferences');
+      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('preferences');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-appearance', function () { dismissDashboardSuggestionId('appearance_personalize'); mountTripDialerWidget(slotEl, props); });
 
   // Set up live timer so readiness and startPassed update live as time passes
   if (slotEl) {

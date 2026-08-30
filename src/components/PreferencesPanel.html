@@ -5742,6 +5742,7 @@
         /* Developer panel button tokens */
         .pref-dev-btn {
           width: 100%; display: flex; align-items: center; gap: 10px;
+          margin-top: 0; /* neutralize legacy _forms.css button { margin-top: 25px } leak */
           padding: 10px 14px; border-radius: var(--radius-sm, 8px);
           font-weight: 700; cursor: pointer; font-size: 12px;
           text-align: left; transition: background 0.2s, border-color 0.2s, color 0.2s;
@@ -6433,6 +6434,7 @@
         }
         .pref-cta--bmc {
           flex: 0 0 auto;
+          margin-top: 0; /* neutralize legacy _forms.css button { margin-top: 25px } leak */
           padding: 10px 22px;
           border: 0;
           border-radius: var(--radius-sm, 8px);
