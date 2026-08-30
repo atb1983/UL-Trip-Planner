@@ -170,6 +170,11 @@ function buildSandbox(opts) {
     // build-plugin-catalog.mjs). Empty by default → plugins_discover stays
     // silent unless a test seeds disabled toggleable entries.
     pluginList: (opts.overrides && opts.overrides.pluginList) || [],
+    // Optional status-only API-key DTO (mirrors the server's /api/rpc
+    // api-keys status response). Empty by default; fixtures that represent a
+    // fully-configured "all set" user seed it so the api_key_missing rule
+    // stays silent.
+    __apiKeyStatus: (opts.overrides && opts.overrides.apiKeyStatus) || {},
     // Recording event bus: _wireLiveSync registers the same-tab sync events
     // here (storage + trip:/at:/weather: events). dispatchEvent simulates the
     // AT view firing e.g. 'at:confirm-state-changed' after the user confirms
@@ -2754,6 +2759,10 @@ async function runTests() {
       // these cases assert the fully-configured feed (all_set_ready / active
       // trip), not the profile nudge.
       td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      // Touched appearance (non-default tint) → appearance_personalize stays
+      // silent; the fully-configured feed is all_set_ready, not the
+      // personalization nudge.
+      pref_color_tint: 'cyan',
     }) } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const dashD = mountDash(sbD);
@@ -2799,6 +2808,9 @@ async function runTests() {
       // Completed profile → the plugins card is the top suggestion (not the
       // profile nudge) in this discovery scenario.
       td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      // Touched appearance → personalization filler stays silent (plugins
+      // discovery is the assertion under test).
+      pref_color_tint: 'cyan',
     }), pluginList: pluginList } });
     vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
     const dashE = mountDash(sbE);
@@ -2826,6 +2838,8 @@ async function runTests() {
       td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
       plugin_gearManager: 'false',
       td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      // Touched appearance → personalization filler stays silent.
+      pref_color_tint: 'cyan',
     }), pluginList: pluginList } });
     vm.runInContext(stripEsm(mjsSrc), sbE2.sandbox);
     const dashE2 = mountDash(sbE2);
@@ -2840,6 +2854,9 @@ async function runTests() {
     const sbF = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
       td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
       td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      // Touched appearance + all plugins on → all_set_ready wins over the
+      // personalization filler.
+      pref_color_tint: 'cyan',
     }), pluginList: pluginList } });
     vm.runInContext(stripEsm(mjsSrc), sbF.sandbox);
     const dashF = mountDash(sbF);
@@ -2854,12 +2871,89 @@ async function runTests() {
     const sbF2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
       td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps.concat('all_set_ready')),
       td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      // Touched appearance + api_key_missing dismissed → hint returns.
+      pref_color_tint: 'cyan',
     }), pluginList: pluginList } });
     vm.runInContext(stripEsm(mjsSrc), sbF2.sandbox);
     const dashF2 = mountDash(sbF2);
     t.assert(dashF2._innerHTML.indexOf('id="tp-dash-sug-ready"') === -1
       && dashF2._innerHTML.indexOf('All set on the dashboard') !== -1,
       'dashboard: all_set_ready dismissed → passive all-clear hint renders again');
+
+    // (f3) api_key_missing (onboarding filler): weather on (not dismissed), a
+    //     key-requiring plugin maps to an UNCONFIGURED key in the status DTO.
+    //     With the data gaps + discovery dismissed and an untouched theme, the
+    //     feed must surface the "Connect API Key" card instead of dropping
+    //     straight to the passive all-clear (user request: new dashboard ran
+    //     out of ideas too soon). Opens the Preferences API-keys section.
+    const sbF3 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      // Untouched theme so the appearance filler below does NOT mask the
+      // api-key card — api_key_missing (80) outranks appearance (70).
+    }), pluginList: pluginList, apiKeyStatus: {
+      openweather: { configured: false, masked: '****' },
+    } } });
+    vm.runInContext(stripEsm(mjsSrc), sbF3.sandbox);
+    const dashF3 = mountDash(sbF3);
+    t.assert(dashF3._innerHTML.indexOf('id="tp-dash-sug-apikey"') !== -1
+      && dashF3._innerHTML.indexOf('Connect API Key') !== -1,
+      'dashboard: unconfigured API key renders the api_key_missing card');
+    t.assert(dashF3._innerHTML.indexOf('id="tp-dash-sug-appearance"') === -1
+      && dashF3._innerHTML.indexOf('id="tp-dash-sug-ready"') === -1,
+      'dashboard: api-key card outranks appearance + all_set_ready in the feed');
+    const apiAct = dashF3.querySelector('#tp-dash-act-apikey');
+    t.assert(!!apiAct && Array.isArray(apiAct._handlers.click) && apiAct._handlers.click.length > 0,
+      'dashboard: Connect API Key action is wired');
+    const openedPrefs = [];
+    sbF3.sandbox.window.globalOpenPreferencesModal = function (section) { openedPrefs.push(section); };
+    apiAct._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(openedPrefs.length === 1 && openedPrefs[0] === 'apikeys',
+      'Connect API Key opens the Preferences API-keys section');
+    t.assert(JSON.parse(sbF3.sandbox.window.localStorage.getItem('td_guide_dashboard_dismissed') || '[]').indexOf('api_key_missing') !== -1,
+      'Connect API Key dismisses the api_key_missing suggestion');
+    // All plugins on + a configured key → api_key rule stays silent.
+    const sbF3c = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
+      pref_color_tint: 'cyan',
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+    }), pluginList: pluginList, apiKeyStatus: {
+      openweather: { configured: true, masked: '****' },
+    } } });
+    vm.runInContext(stripEsm(mjsSrc), sbF3c.sandbox);
+    const dashF3c = mountDash(sbF3c);
+    t.assert(dashF3c._innerHTML.indexOf('id="tp-dash-sug-apikey"') === -1,
+      'dashboard: configured API keys → api_key_missing stays silent');
+    t.assert(dashF3c._innerHTML.indexOf('id="tp-dash-sug-ready"') !== -1,
+      'dashboard: with keys + theme configured, all_set_ready Plan New Trip card returns');
+
+    // (f4) appearance_personalize (onboarding filler): fully-dismissed data
+    //     gaps + all plugins on + untouched theme → the personalization card
+    //     renders (not the passive hint). Overrides the api-key card because
+    //     the api-key status DTO is empty here (no key-requiring surface
+    //     reports missing). Customize Look opens Preferences appearance.
+    const sbF4 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
+      td_guide_dashboard_dismissed: JSON.stringify(dismissedGaps),
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      // Untouched theme (no pref_color_tint) → appearance_personalize fires.
+    }), pluginList: pluginList } });
+    vm.runInContext(stripEsm(mjsSrc), sbF4.sandbox);
+    const dashF4 = mountDash(sbF4);
+    t.assert(dashF4._innerHTML.indexOf('id="tp-dash-sug-appearance"') !== -1
+      && dashF4._innerHTML.indexOf('Customize Look') !== -1,
+      'dashboard: untouched theme + configured dashboard renders the appearance_personalize card');
+    t.assert(dashF4._innerHTML.indexOf('id="tp-dash-sug-ready"') === -1,
+      'dashboard: appearance card outranks all_set_ready in the feed');
+    const appAct = dashF4.querySelector('#tp-dash-act-appearance');
+    t.assert(!!appAct && Array.isArray(appAct._handlers.click) && appAct._handlers.click.length > 0,
+      'dashboard: Customize Look action is wired');
+    const openedPrefs2 = [];
+    sbF4.sandbox.window.globalOpenPreferencesModal = function (section) { openedPrefs2.push(section); };
+    appAct._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(openedPrefs2.length === 1 && openedPrefs2[0] === 'preferences',
+      'Customize Look opens the Preferences appearance panel');
+    t.assert(JSON.parse(sbF4.sandbox.window.localStorage.getItem('td_guide_dashboard_dismissed') || '[]').indexOf('appearance_personalize') !== -1,
+      'Customize Look dismisses the appearance_personalize suggestion');
 
     // (g) ACTIVE (started/in-progress) trip on a fully-configured dashboard
     //     (regression, user report): the dialer must NOT say "plan your next
@@ -2875,6 +2969,8 @@ async function runTests() {
       // these cases assert the fully-configured feed (all_set_ready / active
       // trip), not the profile nudge.
       td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      // Touched appearance → personalization filler stays silent.
+      pref_color_tint: 'cyan',
     }) } });
     sbG.sandbox.window.atDeriveTripState = function () { return 'active'; };
     vm.runInContext(stripEsm(mjsSrc), sbG.sandbox);
@@ -2900,6 +2996,8 @@ async function runTests() {
       // these cases assert the fully-configured feed (all_set_ready / active
       // trip), not the profile nudge.
       td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      // Touched appearance → personalization filler stays silent.
+      pref_color_tint: 'cyan',
     }) } });
     sbG2.sandbox.window.atDeriveTripState = function () { return 'complete'; };
     vm.runInContext(stripEsm(mjsSrc), sbG2.sandbox);

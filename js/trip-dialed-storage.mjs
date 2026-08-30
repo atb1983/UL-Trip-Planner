@@ -126,6 +126,23 @@
     'td_dw_section_collapse',
     'td_at_ov_section_collapse',
     'td_at_side_gear_collapse',
+    // widget catalogue view / sort / group / collapse (LOCAL-ONLY gallery
+    // prefs) + dashboard widget visibility/order (server-synced per user,
+    // but the local copy must be wiped at account boundaries so a fresh
+    // Mongo user with empty server prefs is not overridden by the browser
+    // copy of a previous account) — a new signup must see NONE of the prior session
+    'td_widget_visibility',
+    'td_widget_order',
+    'td_widget_view',
+    'td_widget_category',
+    'td_widget_sort',
+    'td_widget_collapsed',
+    'td_widget_groupby',
+    // Custom activity pack (ActivitiesConfigPanel / CustomActivityPackPanel
+    // / Trip Designer): name + intensity + per-activity enable toggles
+    // (activity_<label>) — user-defined data that must not cross accounts
+    'customActivityName',
+    'customIntensity',
     // transient auth/login flags
     'show_dashboard_on_load',
     'td_signed_in_once',
@@ -140,7 +157,8 @@
     'journal-section-',
     'insp_cache_',
     'notif_trip_',
-    'notif_day_'
+    'notif_day_',
+    'activity_' // per-activity enable toggles (activity_<label>)
   ];
 
   /** Wrap a key in the versioned namespace. */

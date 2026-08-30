@@ -106,13 +106,18 @@
     } catch (_) {}
   }
 
-  function _activityBadge(act) {
+  function _activityBadge(act, customName) {
+    if (act === 'custom') {
+      var customLabel = (customName && String(customName).trim()) ? String(customName).trim() : 'Custom';
+      return '<span class="sr-route-badge walking">' + _esc(customLabel) + '</span>';
+    }
     var cls = (act === 'hiking' || act === 'cycling' || act === 'running' || act === 'walking') ? act : 'walking';
     var label = act.charAt(0).toUpperCase() + act.slice(1);
     return '<span class="sr-route-badge ' + _esc(cls) + '">' + _esc(label) + '</span>';
   }
 
   function _activityIco(act) {
+    if (act === 'custom') return '✏️';
     return (act === 'hiking' ? '⛰️' : act === 'cycling' ? '🚴' : act === 'running' ? '🏃' : act === 'walking' ? '🚶' : '📍');
   }
 
@@ -216,7 +221,7 @@
             '<span class="sr-route-ico" aria-hidden="true">' + _activityIco(r.activity) + '</span>' +
             '<span class="sr-route-name">' + _esc(r.name || 'Untitled') + '</span>' +
             '<span class="sr-route-meta">' + (r.distance != null ? r.distance.toFixed(1) + ' km' : '--') + '</span>' +
-            _activityBadge(r.activity) +
+            _activityBadge(r.activity, r.customActivityName) +
           '</div>';
         }
       }

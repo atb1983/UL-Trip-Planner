@@ -33,28 +33,44 @@ export function createRouteActions(host) {
   var _docHandlers = false;
 
   function _loadRoutes() {
-    if (typeof window !== 'undefined' && window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
-      var stored = window.TripDialedStorage.get(ROUTE_STORAGE_KEY, []);
-      if (Array.isArray(stored)) return stored;
-    }
-    // Compatibility fallback for the panel's legacy flat-key writer. This is
-    // needed during the incremental storage migration because SavedRoutesPanel
-    // still reads/writes td_saved_routes directly in classic contexts.
+    // The PANEL + every widget read/write td_saved_routes FLAT directly, so
+    // the flat key is the canonical store the user actually edits from. Read
+    // it FIRST and prefer it when it holds data — a stale EMPTY array in the
+    // namespaced adapter key (left over from an earlier migrate write) must
+    // never shadow the real routes, which made _findRoute() miss every route
+    // and fire the misleading "route unavailable" warning on edit.
     try {
       var raw = typeof window !== 'undefined' && window.localStorage
         ? window.localStorage.getItem(ROUTE_STORAGE_KEY) : null;
       var parsed = raw ? JSON.parse(raw) : null;
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_) { return []; }
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+      // Compatibility fallback for the incremental-storage era: if the flat
+      // key holds no routes, read the namespaced adapter value (which itself
+      // falls back to flat). Ignore an empty namespaced array so it can't
+      // mask real data.
+      var stored = (typeof window !== 'undefined' && window.TripDialedStorage
+        && typeof window.TripDialedStorage.get === 'function')
+        ? window.TripDialedStorage.get(ROUTE_STORAGE_KEY, []) : [];
+      if (Array.isArray(stored) && stored.length) return stored;
+      if (Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+    return [];
   }
   function _saveRoutes(routes) {
-    if (typeof window !== 'undefined' && window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
-      window.TripDialedStorage.set(ROUTE_STORAGE_KEY, routes, { migrate: true });
-      return;
-    }
+    // Write the FLAT key (the canonical store every surface reads) and mirror
+    // into the namespaced adapter WITHOUT retiring the flat key. The old
+    // adapter 'migrate' write REMOVED td_saved_routes while the panel and
+    // widgets still read it, so routes "vanished" from the list after any
+    // action save and edits reported "route unavailable".
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(ROUTE_STORAGE_KEY, JSON.stringify(routes));
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.TripDialedStorage
+          && typeof window.TripDialedStorage.set === 'function') {
+        window.TripDialedStorage.set(ROUTE_STORAGE_KEY, routes);
       }
     } catch (_) {}
   }
@@ -611,6 +627,8 @@ export function createRouteActions(host) {
   // ── PDF composition ──────────────────────────────────────────────────────
   function _buildRoutePdfHtml(route, rasterMapDataUrl) {
     var act = route.activity || 'hiking';
+    var actLabel = (act === 'custom' && route.customActivityName && String(route.customActivityName).trim())
+      ? String(route.customActivityName).trim() : (ACTIVITY_LABELS[act] || act);
     var dist = route.distance != null ? _fmtRouteDist(route.distance) : '--';
     var dur = _fmtDuration(route.duration);
     var ascent = route.ascent != null ? '+' + _fmtRouteElev(route.ascent) : '-- m';
@@ -637,7 +655,7 @@ export function createRouteActions(host) {
       'th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;} th{background:#f5f5f5;}' +
       '@media print{body{padding:0;}}</style></head><body>' +
       '<h1>' + _esc(route.name) + '</h1>' +
-      '<div class="meta">' + (ACTIVITY_LABELS[act] || act) + ' · ' + _esc(_fmtDate(route.createdAt)) + '</div>' +
+      '<div class="meta">' + _esc(actLabel) + ' · ' + _esc(_fmtDate(route.createdAt)) + '</div>' +
       '<div class="stats">' +
       '<div>' + _t('panel.savedRoutes.distance', 'Distance') + '<b>' + dist + '</b></div>' +
       '<div>' + _t('panel.savedRoutes.duration', 'Duration') + '<b>' + dur + '</b></div>' +

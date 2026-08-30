@@ -19,7 +19,8 @@
  * KML importer semantics).
  *
  * API:
- *   GpxParser.parse(gpxText, { limit }) → { waypoints, truncatedTo? }
+ *   GpxParser.parse(gpxText, { limit }) → { waypoints, truncatedTo?, total? }
+ *   total = deduped point count before the limit slice (0 when empty).
  *   window.GpxParser = GpxParser  (module-script bridge)
  *
  * Keep this file free of `import`/`export` statements — the build pipeline
@@ -36,13 +37,14 @@
    *
    * @param {string} text raw file text
    * @param {object} [opts] { limit } max waypoints
-   * @returns {{ waypoints: Array<{lat,lon,name,type}>, truncatedTo?: number }}
+   * @returns {{ waypoints: Array<{lat,lon,name,type}>, truncatedTo?: number, total?: number }}
+   *   total = deduped point count before the limit slice (0 when empty).
    */
   function parseGpx(text, opts) {
     opts = opts || {};
     var limit = (typeof opts.limit === 'number' && opts.limit > 0) ? opts.limit : DEFAULT_LIMIT;
     if (!text || typeof text !== 'string' || !text.trim()) {
-      return { waypoints: [], truncatedTo: null };
+      return { waypoints: [], truncatedTo: null, total: 0 };
     }
     // Provide DOMParser when present; in Node tests fall back to a minimal
     // regex-based extractor (tests run headless).
@@ -69,6 +71,10 @@
 
   function _finalize(waypoints, limit) {
     var list = _dedupe(waypoints);
+    // total = deduped point count BEFORE the limit slice, so consumers can
+    // tell the user the true size behind a truncation ("1,000 of 4,213
+    // waypoints") instead of silently hiding the rest.
+    var total = list.length;
     var truncatedTo = null;
     if (list.length > limit) {
       truncatedTo = limit;
@@ -78,7 +84,7 @@
       // last-waypoint = destination, matching KML/GPX import semantics
       list[list.length - 1].type = 'dest';
     }
-    return { waypoints: list, truncatedTo: truncatedTo };
+    return { waypoints: list, truncatedTo: truncatedTo, total: total };
   }
 
   // ── DOM-based parsing (browser) ─────────────────────────────────

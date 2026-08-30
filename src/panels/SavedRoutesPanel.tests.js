@@ -375,9 +375,16 @@ async function runTests() {
     t.assert(/if \(_hasSheetHead\(\)\) return '';/.test(mjsSrc),
       'in-body header skipped when a sheet head exists');
     t.assert(/sheet-title-text/.test(mjsSrc) && /sheet-title-sub/.test(mjsSrc),
-      'sheet head title + count sub populated from the panel');
+      'sheet head title + sub span referenced from the panel');
+    // The count sub is intentionally cleared + hidden: the live route count
+    // already shows in the condensed widget preview / panel summary, so a
+    // "N routes" sub here duplicated it (user request). No assignment like
+    // `subEl.textContent = total ... routes` may set a count.
+    t.assert(!/subEl\.textContent \s*=\s*(total|total === 1)/.test(mjsSrc)
+      && !/textContent \s*=\s*total[\s\S]{0,20}routes/.test(mjsSrc),
+      'sheet head sub is cleared + hidden, never sets a route count');
     // The sheet head no longer injects the New Route / ⋯ buttons (moved into
-    // the panel body); _syncSheetHead only syncs the title + count.
+    // the panel body); _syncSheetHead only syncs the title.
     t.assert(!/insertBefore\(btn, exitBtn/.test(mjsSrc),
       'sheet head no longer injects the New Route button');
     t.assert(!/insertBefore\(ofBtn/.test(mjsSrc),
@@ -593,13 +600,27 @@ async function runTests() {
       'menu click dispatches the action through _runRouteAction');
   });
 
-  await tester.group('SavedRoutesPanel: route actions read both storage formats', (t) => {
-    t.assert(/TripDialedStorage\.get\(ROUTE_STORAGE_KEY, \[\]\)/.test(routeActionsSrc),
-      'route actions prefer the canonical storage adapter');
+  await tester.group('SavedRoutesPanel: route actions read both storage formats (no vanish / no stale shadow)', (t) => {
+    // The FLAT key is canonical (panel + widgets read/write it directly), so
+    // route actions must read it FIRST and prefer it when it holds data.
+    // A stale EMPTY namespaced array must never shadow real routes — that
+    // made _findRoute() miss every route and fire the misleading
+    // "route unavailable" warning on edit.
     t.assert(/localStorage\.getItem\(ROUTE_STORAGE_KEY\)/.test(routeActionsSrc),
-      'route actions fall back to the legacy flat route key');
-    t.assert(/set\(ROUTE_STORAGE_KEY, routes, \{ migrate: true \}\)/.test(routeActionsSrc),
-      'route action writes migrate the legacy route key');
+      'route actions read the canonical flat route key');
+    t.assert(/if \(Array\.isArray\(parsed\) && parsed\.length\) return parsed/.test(routeActionsSrc)
+      || /Array\.isArray\(parsed\) && parsed\.length/.test(routeActionsSrc),
+      'flat key with data wins over a stale empty namespaced array');
+    t.assert(/TripDialedStorage\.get\(ROUTE_STORAGE_KEY, \[\]\)/.test(routeActionsSrc),
+      'route actions still consult the namespaced adapter as a fallback');
+    // Writes must NOT retire the flat key: the old { migrate: true } deleted
+    // td_saved_routes while the panel/widgets still read it, so routes
+    // vanished after any action save and edits broke. It now writes flat and
+    // mirrors to the adapter without remove.
+    t.assert(!/migrate:\s*true/.test(routeActionsSrc),
+      'route action saves no longer retire the flat key (no route vanish)');
+    t.assert(/localStorage\.setItem\(ROUTE_STORAGE_KEY, JSON\.stringify\(routes\)\)/.test(routeActionsSrc),
+      'action saves write the canonical flat key');
   });
 
   await tester.group('SavedRoutesPanel: edit route validates and passes the saved route', (t) => {
@@ -611,6 +632,33 @@ async function runTests() {
       'edit passes the saved waypoints to MapPanel');
     t.assert(/opened === false/.test(routeActionsSrc),
       'edit reports navigation failure instead of claiming success');
+  });
+
+  await tester.group('SavedRoutesPanel: delete route cannot silently no-op (storage split-brain fix)', (t) => {
+    // User report: "delete route doesn't work". Locked by the storage fix —
+    // delete reads a FRESH route list through the canonical flat-first
+    // _loadRoutes (never a stale cell) and filters by the requested id, so a
+    // split-brain namespaced key can no longer make _findRoute miss and make
+    // _deleteRoute return silently (no dialog, no removal).
+    t.assert(/function _deleteRoute\(id\)[\s\S]*?_findRoute\(id\)/.test(routeActionsSrc)
+      || /_deleteRoute\(id\)[\s\S]*?_findRoute\(id\)/.test(routeActionsSrc),
+      'delete resolves the route via _findRoute before acting');
+    t.assert(/if \(!route\) return;/.test(routeActionsSrc),
+      'delete exits early when the route is genuinely absent — but only after the flat-first lookup');
+    t.assert(/var routes2 = _loadRoutes\(\);/.test(routeActionsSrc),
+      'delete re-reads a FRESH route list inside doDelete (no stale closure)');
+    t.assert(/routes2 = routes2\.filter/.test(routeActionsSrc)
+      && /id as wantedId|wantedId = String/.test(routeActionsSrc),
+      'delete filters by the normalized requested route id');
+    t.assert(/String\(r2 && r2\.id == null \? '' : r2\.id\) !== wantedId/.test(routeActionsSrc),
+      'delete removes only the exact matching route');
+    t.assert(/_saveRoutes\(routes2\)/.test(routeActionsSrc)
+      && /host\.rerender/.test(routeActionsSrc),
+      'confirmed delete persists through the canonical store and re-renders the list');
+    // The confirm latch sits between the action and the removal — never a
+    // bare filter-and-save that ignores the shared confirmation dialog.
+    t.assert(/globalShowConfirmDialogV2\s*\(|onConfirm:\s*doDelete/.test(routeActionsSrc),
+      'delete goes through the shared confirmation dialog');
   });
 
   await tester.group('GPX export accepts route ids from DOM data attributes', (t) => {
@@ -690,6 +738,16 @@ async function runTests() {
     const reAlt = new RegExp("'panel\\.savedRoutes\\.routeMapAlt'");
     t.assert(reAlt.test(i18nMap) && i18nMap.split(reAlt).length - 1 >= 2,
       'i18n key panel.savedRoutes.routeMapAlt present in EN + ES');
+    // Regression: OSM's tile usage policy REQUIRES a valid HTTP Referer and
+    // blocks requests with none ("Access blocked — referer is required by
+    // tile usage policy of openstreetmap") — the PDF raster map came out
+    // blank/grey. Every tile loader (shared mapLeaflet renderer the panel
+    // delegates to) must send an 'origin' referer, never 'no-referrer'.
+    const mapLeafletSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'mapLeaflet.js'), 'utf8');
+    t.assert(!/referrerPolicy = 'no-referrer'/.test(mapLeafletSrc),
+      'no tile loader strips the Referer (OSM tile policy blocks no-referrer)');
+    t.assert(/referrerPolicy = 'origin'/.test(mapLeafletSrc),
+      'tile loaders send an origin referer (OSM-compliant + privacy-preserving)');
   });
 
   await tester.group('Sidebar collapse stays CSS-only (no blank map) + detail toggle matches the grip (user request)', (t) => {
@@ -722,6 +780,18 @@ async function runTests() {
     // what the bar does (a bare icon-only bar would be ambiguous).
     t.assert(/sr-detail-toggle-label/.test(mjsSrc) && /sr-detail-toggle-chevron/.test(mjsSrc),
       'horizontal grip retains label + chevron for clarity');
+    // 3. The detail toggle must ALSO stay CSS-only (mirror of the sidebar):
+    //    toggling it must NOT trigger a full panel rerender, because the old
+    //    _rerender() wiped #map-inline-container and re-booted the Leaflet
+    //    map on every collapse/expand, which repeatedly landed as a BLANK
+    //    map (map disappears the moment the detail bar is collapsed).
+    t.assert(/classList\.toggle\('collapsed', _detailCollapsed\)/.test(mjsSrc),
+      'detail collapse toggles the .collapsed class on the element (CSS-only)');
+    t.assert(/sr-detail-toggle[\s\S]{0,500}?classList\.toggle\('collapsed'/.test(mjsSrc)
+      && !/sr-detail-toggle[\s\S]{0,500}?_rerender\(\)/.test(mjsSrc),
+      'detail toggle collapses in place (no full rerender → no map wipe)');
+    t.assert(/invalidateSize\(\)/.test(mjsSrc) && /mapInstance/.test(mjsSrc),
+      'detail collapse/expand invalidates the map size after the height change');
   });
 
   await tester.group('GPX import flow creates a saved route via the shared parser (user request)', (t) => {
@@ -738,15 +808,145 @@ async function runTests() {
       'import uses the shared GpxParser bridge');
     t.assert(!/new\s+DOMParser[\s\S]{0,120}?trkpt/.test(mjsSrc),
       'no inline GPX trkpt DOMParser is duplicated inside the panel');
-    // The parsed route is persisted through the canonical saveRoute adapter.
-    t.assert(/var route = saveRoute\(\{[\s\S]*?waypoints: wps/.test(mjsSrc),
+    // The parsed route is persisted through the canonical saveRoute adapter,
+    // after the pre-import review step (user request: drop→review summary→
+    // confirm→progress→import→done).
+    t.assert(/var route = saveRoute\(\{[\s\S]*?waypoints: f\.wps/.test(mjsSrc),
       'imported waypoints are persisted via saveRoute');
+    // Duration unit regression: the import computes durMin (minutes) for the
+    // overlay cards but must persist SECONDS — the panel/PDF read
+    // route.duration through _fmtDuration(totalSec), and draw-mode/MapPanel
+    // save seconds too. Persisting minutes made an 82.9 km walk show as
+    // "18m" (1105 min read as 1105 s).
+    t.assert(/duration: Math\.round\(f\.durMin \* 60\)/.test(mjsSrc),
+      'import persists duration in SECONDS (durMin minutes × 60), matching the _fmtDuration contract');
+    t.assert(/\/\/ SECONDS, not minutes/.test(mjsSrc),
+      'unit note documents the seconds contract at the persistence site');
     t.assert(/maxSize/.test(mjsSrc) && /gpxTooLarge/.test(mjsSrc),
       'import size guard + oversized toast wiring present');
+    // Guided overlay flow: preview (pre-import summary), progress bar, done
+    // summary, and the empty-state drop zone all exist.
+    t.assert(/function _startGpxImport/.test(mjsSrc),
+      'picker + drag-drop both share the _startGpxImport entry point');
+    t.assert(/data-sr-drop-zone/.test(mjsSrc) && /\_startGpxImport\(file\)/.test(mjsSrc),
+      'empty state is a GPX drop target wired to the import flow');
+    t.assert(/\_buildImportOverlayHtml/.test(mjsSrc)
+      && /stage === 'preview'/.test(mjsSrc) && /stage === 'progress'/.test(mjsSrc) && /stage === 'done'/.test(mjsSrc),
+      'import overlay has preview (review), progress bar, and done summary stages');
+    t.assert(/sr-import-progress-fill/.test(mjsSrc) && /_runImportProgress/.test(mjsSrc),
+      'import shows a progress bar while saving');
+    // Real read progress for genuinely large files: the FileReader's
+    // onprogress drives the bar from actual bytes (e.loaded / e.total)
+    // during the reading phase instead of a frozen placeholder.
+    t.assert(/reader\.onprogress/.test(mjsSrc) && /e\.loaded \/ e\.total/.test(mjsSrc),
+      'large-file read progress is driven by FileReader.onprogress byte ratio');
+    // The progress card is painted on confirm (stage → 'progress' re-render)
+    // — previously the bar stayed invisible during import because the
+    // preview card was never replaced by the progress card.
+    t.assert(/stage = 'progress';[\s\S]{0,300}?_renderImportOverlay\(\)/.test(mjsSrc),
+      'confirm paints the progress card (was invisible before)');
+    // The 1000-waypoint cap is honored in the summaries: the parser's true
+    // pre-cap count + truncation flag are captured on the flow, shown as
+    // "N / M" in the waypoints stat, and explained by the cap note.
+    t.assert(/totalWps/.test(mjsSrc) && /truncatedTo/.test(mjsSrc)
+      && /f\.totalWps \? ' \/ ' \+ f\.totalWps/.test(mjsSrc),
+      'preview/done waypoints show true count behind the 1000-point cap');
+    t.assert(/function _importCapNoteHtml/.test(mjsSrc)
+      && /importCapped/.test(mjsSrc),
+      'cap notice rendered in the review/done summaries');
     // i18n: the import key is declared in BOTH locales.
     t.assert(/'panel\.savedRoutes\.importGpx': 'Import GPX'/.test(i18nSrc)
       && /'panel\.savedRoutes\.importGpx': 'Importar GPX'/.test(i18nSrc),
       'importGpx i18n key in EN + ES');
+    t.assert(/'panel\.savedRoutes\.importCapped': 'Large file/.test(i18nSrc)
+      && /'panel\.savedRoutes\.importCapped': 'Archivo grande/.test(i18nSrc),
+      'importCapped (cap notice) i18n key in EN + ES');
+    // Activity picker on import (user request): shown only when the
+    // Activities Customisation extension is enabled (plugin_activities),
+    // offering the enabled UNIFIED_ACTIVITIES (activity_<Label> toggles)
+    // + the saved custom activity.
+    t.assert(/function _importActivityOptions/.test(mjsSrc)
+      && /getItem\('plugin_activities'\) === 'false'/.test(mjsSrc),
+      'activity picker is gated on the Activities Customisation extension');
+    t.assert(/activity_' \+ m\.toggle/.test(mjsSrc)
+      && /customActivityName/.test(mjsSrc),
+      'picker options honor activity_<Label> toggles + the saved custom activity');
+    t.assert(/function _importActivityPickerHtml/.test(mjsSrc)
+      && /data-import-activity/.test(mjsSrc) && /role=\"radiogroup\"/.test(mjsSrc),
+      'review card renders an activity pill radiogroup');
+    t.assert(/\_importActivityPickerHtml\(f\)/.test(mjsSrc),
+      'activity picker is wired into the pre-import review card');
+    t.assert(/activity: f\.activity/.test(mjsSrc)
+      && /customActivityName: \(f\.activity === 'custom'/.test(mjsSrc),
+      'chosen activity (incl. custom name) is persisted on import');
+    t.assert(/customActivityName: routeData\.customActivityName/.test(mjsSrc),
+      'saveRoute persists the custom activity name on the route record');
+    t.assert(/\_importActivityLabel\(f\)/.test(mjsSrc),
+      'done summary shows the imported activity label');
+    // Custom-activity display: panel resolves activity:'custom' via the saved
+    // name (course item, detail, PDF) and the widget row shows it too.
+    t.assert(/function _activityDisplay/.test(mjsSrc) && /act === 'custom'/.test(mjsSrc),
+      'panel resolves custom activity to its saved name everywhere');
+    const widgetSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'src', 'views', 'widgets', 'SavedRoutesWidget.mjs'), 'utf8');
+    t.assert(/_activityBadge\(r\.activity, r\.customActivityName\)/.test(widgetSrc)
+      && /if \(act === 'custom'\) return '✏️'/.test(widgetSrc),
+      'dashboard widget shows the custom activity name + pencil icon');
+    const routeActionsSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'route-actions.mjs'), 'utf8');
+    t.assert(/act === 'custom' && route\.customActivityName/.test(routeActionsSrc),
+      'route PDF meta shows the custom activity name');
+  });
+
+  await tester.group('SavedRoutesPanel: import overlay stays above the inline Leaflet map (z-index)', (t) => {
+    // Regression: after a GPX import the route is selected and the inline
+    // Leaflet map mounts — its panes use z-index up to 700 (popup) / 1000
+    // (controls) and, with position:relative + z-index:auto ancestors, they
+    // escaped into the panel's stacking context and painted ABOVE the import
+    // overlay (z 30), covering the done card so it couldn't be closed.
+    // Fix: .sr-map contains the map's stacking context (z-index: 0) and the
+    // overlay sits at 1200, above Leaflet's max, trapped inside .sr-root.
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-map \{[\s\S]{0,600}?z-index: 0;/.test(cssSrc),
+      '.sr-map creates a stacking context (z-index: 0) so Leaflet panes cannot escape over the overlay');
+    t.assert(/\.sr-import-overlay \{[\s\S]{0,300}?z-index: 1200;/.test(cssSrc),
+      'import overlay z-index (1200) is above Leaflet\'s max (1000 controls)');
+    t.assert(/\.sr-root \{[\s\S]{0,300}?z-index: 0;/.test(cssSrc),
+      '.sr-root traps the overlay so it never covers the inspector sheet head chrome');
+  });
+
+  await tester.group('SavedRoutesPanel: map preview survives closing the import dialog (blank-map fix)', (t) => {
+    // Regression: closing the GPX import dialog re-renders the panel, which
+    // rescues + re-boots the singleton Leaflet map. Two failure modes made
+    // the preview blank: (1) the rescue was gated on _previewMapInit, so a
+    // cold-start boot via bootInlineMap's internal retry chain (flag still
+    // false) got its modal DESTROYED by the innerHTML wipe; (2) no staggered
+    // invalidateSize after the re-boot, so the map drew at a stale (hidden)
+    // size and tiles stayed blank.
+    t.assert(/rescueMapModal\(_slotEl\)/.test(mjsSrc)
+      && !/if \(_drawMode \|\| _previewMapInit\) \{[\s\S]{0,80}?rescueMapModal/.test(mjsSrc),
+      'map modal rescue on render is unconditional (never gated on _previewMapInit)');
+    t.assert(/\[50, 200, 450\]\.forEach/.test(mjsSrc)
+      && /invalidateSize\(\)/.test(mjsSrc),
+      'staggered invalidateSize (50/200/450ms) re-measures the re-booted map');
+  });
+
+  await tester.group('SavedRoutesPanel: route selection always fits the map on the waypoints', (t) => {
+    // Regression: the singleton map re-opens with the view reset to home, and
+    // the panel's fitBounds can run against a STALE internal size (the modal
+    // was rescued/re-mounted across renders), landing at the wrong zoom with
+    // nothing re-fitting afterward — "select a route and the map doesn't zoom
+    // in centered the waypoints". Fix: invalidate BEFORE the fit so fitBounds
+    // measures the current container, plus a settled re-fit after the last
+    // staggered re-measure (reads the CURRENT preview group like the ⛶ fit
+    // button, so a route redraw never leaves a stale bounds closure).
+    t.assert(/try \{ mi\.invalidateSize\(\); \} catch \(_\) \{\}\s*try \{ mi\.fitBounds\(group\.getBounds\(\)/.test(mjsSrc),
+      '_drawPreviewRoute invalidates the map size BEFORE fitBounds so the fit measures the current container');
+    t.assert(/var _fitGroup = _miRemount\._srPreviewGroup/.test(mjsSrc)
+      && /_miRemount\.fitBounds\(_fitGroup\.getBounds\(\), \{ padding: \[24, 24\] \}\)/.test(mjsSrc)
+      && /\}, 500\);/.test(mjsSrc),
+      'a settled re-fit (500ms, current preview group) re-fits the route bounds after the staggered re-measures');
+    t.assert(/\[50, 200, 450\]/.test(mjsSrc)
+      && mjsSrc.indexOf('[50, 200, 450]') < mjsSrc.indexOf('var _fitGroup = _miRemount._srPreviewGroup'),
+      'the settled re-fit is scheduled AFTER the staggered invalidateSize block');
   });
 
   return tester.report();

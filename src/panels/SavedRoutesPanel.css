@@ -6,6 +6,11 @@
  */
 
 .sr-root {
+  position: relative; /* positioning context for the absolute GPX import overlay */
+  /* z-index: 0 makes .sr-root a stacking context: the import overlay's high
+     z-index (1200) stays inside the panel and can never cover the inspector
+     sheet head / rail chrome that sit outside it. */
+  z-index: 0;
   display: flex; flex-direction: column;
   flex: 1; min-height: 0; overflow: hidden;
 }
@@ -377,6 +382,13 @@
 .sr-map {
   flex: 1; min-height: 220px; background: #0b0c10;
   position: relative; overflow: hidden;
+  /* Containment: trap the inline Leaflet map's own stacking context here.
+     Leaflet panes use z-index up to 700 (popup) and controls 1000 — with
+     position:relative + z-index:auto (no stacking context) they escaped into
+     the panel and painted ABOVE the GPX import overlay (z-index), covering
+     the done card so it couldn't be closed. z-index:0 makes this container a
+     stacking context, so the map can never cover the panel's overlay layer. */
+  z-index: 0;
 }
 .sr-map-overlay-info {
   position: absolute; bottom: 12px; left: 12px; z-index: 2;
@@ -779,6 +791,136 @@
 }
 .sr-empty-actions .sr-import-gpx-btn {
   width: auto; margin-top: 0; padding: 8px 16px;
+}
+
+/* ── Empty-state drag-and-drop target ─────────────────────────── */
+.sr-empty {
+  position: relative;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  border: 1px solid transparent;
+  border-radius: var(--radius, 12px);
+}
+.sr-empty.sr-drop-active {
+  border-color: rgba(6, 182, 212, 0.6);
+  background: rgba(6, 182, 212, 0.06);
+}
+.sr-empty-drop-hint {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 0 auto 14px; padding: 6px 12px;
+  font-size: 10px; font-weight: 700; color: var(--text-tertiary, #64748b);
+  border: 1px dashed rgba(148, 163, 184, 0.4);
+  border-radius: 999px; background: rgba(255,255,255,0.02);
+}
+.sr-empty-drop-hint-ico { font-size: 12px; }
+.sr-drop-active .sr-empty-drop-hint {
+  color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.08);
+}
+
+/* ── GPX import overlay (preview / progress / done / error) ───── */
+.sr-import-overlay {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  /* 1200 = above every panel element AND above Leaflet's max z-index (1000
+     controls) as defense in depth — the map containment on .sr-map already
+     traps the panes, but a re-parented modal must never sit over the card. */
+  z-index: 1200; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(8, 12, 20, 0.72);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.sr-import-card {
+  width: 100%; max-width: 340px; padding: 20px;
+  background: var(--surface-2, #0f1624);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
+  border-radius: var(--radius, 14px);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  text-align: center;
+}
+.sr-import-card-ico { font-size: 34px; margin-bottom: 8px; }
+.sr-import-card-title {
+  font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 4px;
+}
+.sr-import-card-sub {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); margin-bottom: 14px;
+}
+.sr-import-card-msg {
+  font-size: 12px; color: var(--text-secondary, #94a3b8);
+  line-height: 1.5; margin-bottom: 14px;
+}
+.sr-import-stats {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-bottom: 16px; text-align: left;
+}
+.sr-import-stat {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 10px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-import-stat-lbl {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+}
+.sr-import-stat-val {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.sr-import-cap-note {
+  margin: -4px 0 14px; padding: 8px 10px; border-radius: 8px;
+  font-size: 11px; line-height: 1.45; text-align: left;
+  color: var(--warning, #f59e0b);
+  background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+/* Import activity picker (review card) — pill radiogroup */
+.sr-import-act { margin-bottom: 14px; text-align: left; }
+.sr-import-act-lbl {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b); margin-bottom: 8px;
+}
+.sr-import-act-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sr-import-act-opt {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  padding: 6px 10px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.2;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-import-act-opt .sr-import-act-ico { flex-shrink: 0; }
+.sr-import-act-opt .sr-import-act-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-import-act-opt:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+}
+.sr-import-act-opt.active {
+  color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.12);
+}
+.sr-import-act-opt:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-import-actions {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap;
+}
+.sr-import-actions .ul-cta { margin: 0; }
+.sr-import-progress {
+  display: flex; align-items: center; gap: 10px; margin-top: 12px;
+}
+.sr-import-progress-bar {
+  flex: 1; height: 8px; border-radius: 999px;
+  background: rgba(255,255,255,0.08); overflow: hidden;
+}
+.sr-import-progress-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #06b6d4), #22d3ee);
+  transition: width 0.12s linear;
+}
+.sr-import-progress-pct {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-accent, #22d3ee); min-width: 34px; text-align: right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-import-progress-fill { transition: none; }
 }
 
 /* ── Condensed view (recent saved routes list) ───────────────────── */

@@ -13,6 +13,14 @@
   'use strict';
 
   var CSS = ''
+    // Demo badge in the header: push it to the right edge, flush before the
+    // WAM ⋯ trigger. The shared `.widget .w-h .wam-trigger` pushes the ⋯
+    // right with margin-left:auto; to keep the badge directly to its left
+    // instead of splitting the free space, the badge takes the auto margin
+    // and the trigger that follows it gets a fixed gap (same pattern as the
+    // `.widget .w-h .w-meta + .widget-actions` chrome).
+    + '.hydration-tracker-widget .w-h .plugin-demo-badge{margin-left:auto}'
+    + '.hydration-tracker-widget .w-h .plugin-demo-badge + .wam-trigger{margin-left:6px}'
     + '.ht-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
     + '.ht-mini-preview{display:flex;flex-direction:column;gap:6px;padding:6px 0 2px}'
     + '.ht-mini-row{display:flex;align-items:center;gap:8px}'

@@ -1941,6 +1941,15 @@ async function runTests() {
       && /_expandInlineMapStyles/.test(pickerSrc)
       && /_collapseInlineMapStyles/.test(pickerSrc),
       'component expands the shared inline map into a fullscreen read-only overlay (expand/collapse + Escape)');
+    // When the inline map isn't available (plugin off / async boot pending),
+    // tapping the preview falls back to the canonical full-screen read-only
+    // opener (MapService.open) so the 📍 pin is never a dead-end click.
+    t.assert(/function _openFullReadOnlyMap/.test(pickerSrc)
+      && /MapService && window.MapService.open/.test(pickerSrc)
+      && /mode: 'single'/.test(pickerSrc)
+      && /_openFullReadOnlyMap\(\)/.test(pickerSrc)
+      && /mapLeaflet.mapInstance/.test(pickerSrc),
+      'clicking the preview falls back to the full read-only map when the inline map is unavailable');
     // Expand affordance is gated by the map plugin: it renders only when
     // mapEnabled. Verified functionally through the sandboxed generator
     // (not a whitespace-sensitive source regex).
@@ -2038,6 +2047,15 @@ async function runTests() {
       'badge button is wired to the deep-link handler');
     t.assert(/renderReverseLookupBadge\(\);/.test(pickerSrc),
       'badge renders at picker init + on entering edit mode (input card visible)');
+    // Edit-mode-only (user request): the badge is an editing affordance and
+    // must NOT appear in the read-only/status (non-editing) view. The
+    // renderer hides it early when !state.inEditMode, and exitEditMode hides
+    // it too. It only shows once editing begins.
+    t.assert(/if \(!state.inEditMode\) \{\n\s*revgeoBadge\.hidden = true;\n\s*return;\n\s*\}/.test(pickerSrc),
+      'badge is suppressed outside editing mode (read-only status view)');
+    t.assert(/renderReverseLookupBadge\(\);\n\s*\}/.test(pickerSrc)
+      && /function exitEditMode\(\)/.test(pickerSrc),
+      'exitEditMode re-renders the badge so it hides when leaving edit mode');
 
     // Localization: both locales carry the badge strings (flat-key dict —
     // 4 keys × en + es = 8 occurrences; the dict parity test enforces the
@@ -3133,6 +3151,52 @@ async function runTests() {
       'no saved activity: no pill rendered');
     t.assert(/<div class="act-cfg-custom-form" id="actcfg-custom-form">/.test(elEmpty.innerHTML),
       'no saved activity: edit form renders directly');
+  });
+
+  // ─── CustomActivityPackPanel wiring (user request) ──────────────────
+  // The inspector panel must be fully functional, not just render the shared
+  // picker: prefill from storage, a clear (✕) button on the name input shown
+  // only while the field has text, a Save action that persists
+  // customActivityName/customIntensity, and a Remove action that confirms via
+  // the shared danger dialog then clears both keys.
+  await tester.group('CustomActivityPackPanel: clear button + remove, save wiring', (t) => {
+    const pack = fs.readFileSync(path.join(__dirname, 'CustomActivityPackPanel.mjs'), 'utf8');
+    const packCss = fs.readFileSync(path.join(__dirname, 'CustomActivityPackPanel.css'), 'utf8');
+    const shell = fs.readFileSync(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+
+    // Clear button (shown only when typing): the button must exist and its
+    // visibility must be toggled from the input value on every input event.
+    t.assert(pack.indexOf('id="actpack-clear-btn"') !== -1, 'name input carries a clear button');
+    t.assert(pack.indexOf('syncClearVisibility') !== -1, 'clear visibility is driven by a helper');
+    t.assert(pack.indexOf("nameInput.addEventListener('input', syncClearVisibility)") !== -1,
+      'clear button shows/hides on every keystroke (only when typing)');
+    t.assert(pack.indexOf("hasText) clearBtn.removeAttribute('hidden')") !== -1
+      && pack.indexOf("else clearBtn.setAttribute('hidden', '')") !== -1,
+      'clear button is hidden when the field is empty');
+    t.assert(pack.indexOf("nameInput.value = ''") !== -1 && pack.indexOf('nameInput.focus()') !== -1,
+      'clearing empties the field and returns focus for a fresh name');
+    t.assert(packCss.indexOf('.td-custom-input-clear') !== -1, 'clear button has panel-scoped CSS');
+
+    // Save persists both keys (through the shared _packSet helper).
+    t.assert(pack.indexOf("_packSet(CUSTOM_PACK_NAME_KEY, name)") !== -1
+      && pack.indexOf("_packSet(CUSTOM_PACK_INTENSITY_KEY, intensityVal)") !== -1,
+      'save persists name + intensity to the canonical keys');
+
+    // Remove: confirmation via the shared danger dialog, then clears keys.
+    t.assert(pack.indexOf("window.globalShowConfirmDialogV2") !== -1, 'remove uses the canonical confirm dialog');
+    t.assert(pack.indexOf("type: 'danger'") !== -1, 'remove confirm uses the danger token');
+    t.assert(pack.indexOf("_packRemove(CUSTOM_PACK_NAME_KEY)") !== -1
+      && pack.indexOf("_packRemove(CUSTOM_PACK_INTENSITY_KEY)") !== -1,
+      'confirming remove clears customActivityName + customIntensity');
+
+    // The panel is registered with the right inspector.
+    t.assert(shell.indexOf("registerPanel('custom-activity-pack', window.CustomActivityPackPanel)") !== -1,
+      'custom activity pack panel stays registered on the right inspector');
+    t.assert(shell.indexOf("include('src/panels/CustomActivityPackPanel.css')") !== -1,
+      'custom activity pack panel CSS is wired into the shell');
+
+    // The remove-in-form fallback button is present too (create-mode remove).
+    t.assert(pack.indexOf('id="actpack-remove-btn2"') !== -1, 'create form also offers a remove action');
   });
 
   // ─── ProfilePanel condensed simplification (PR-N) ───────────────────
