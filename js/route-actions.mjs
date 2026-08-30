@@ -103,6 +103,7 @@ export function createRouteActions(host) {
       var btn = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
       if (!btn) return;
       e.stopPropagation();
+      e.preventDefault();
       var action = btn.getAttribute('data-action');
       var rid = _actionsRouteId;
       _closeActionsMenu();

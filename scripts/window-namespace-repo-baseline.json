@@ -1404,6 +1404,7 @@
       "globalFinishMission",
       "globalFinishPacking",
       "globalMountActiveTripView",
+      "globalOpenActiveTripMap",
       "globalOpenBriefing",
       "globalOpenBriefingDetail",
       "globalPrimaryAction",

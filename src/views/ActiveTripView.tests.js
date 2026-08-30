@@ -8587,10 +8587,94 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
   let refreshed3 = null;
   sb3.window.TripMapPreviewCard.refresh = function (root, state, route) { refreshed3 = { state, route }; };
   const canvas3 = { querySelector: function () { return null; } };
-  sb3.atRefreshTripMapPreview(canvas3);
-  tester.assert(refreshed3 && refreshed3.route === null && refreshed3.state.origin === 'Barcelona',
+  sb3.atRefreshTripMapPreview(canvas3);  tester.assert(refreshed3 && refreshed3.route === null && refreshed3.state.origin === 'Barcelona',
     'no routeId → origin-only preview (route null)');
 });
+
+// ─── Active Trip MAP sidebar button → full MapPanel with the trip route ────
+// Backs the deployed-rail MAP tool tab (user request). globalOpenActiveTripMap
+// opens the full MapPanel seeded with the trip's route when the trip was
+// created from a saved route; otherwise it marks the trip's own
+// start → waypoints → destination chosen at creation. Waypoints stay editable.
+tester.group('globalOpenActiveTripMap opens the full MapPanel with the trip route / itinerary', () => {
+  // (a) Trip created from a saved route → the route's waypoints load
+  //     fullscreen, editable (routeId passed back for save-override).
+  const win = makeDefaultSandboxWindow();
+  win.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Yosemite', originName: 'Yosemite', activity: 'hike', startDate: '2026-08-09',
+    routeId: 'r1', routeName: 'Sierra Loop',
+  });
+  win.SavedRoutesPanel = {
+    getRoutes: function () {
+      return [{ id: 'r1', name: 'Sierra Loop', transportMode: 'walk',
+        waypoints: [{ name: 'Start', lat: 40.1, lon: -3.1 }, { name: 'Mid', lat: 40.15, lon: -3.05 }, { name: 'End', lat: 40.2, lon: -3.0 }] }];
+    },
+  };
+  const sb = runOrchestratorInSandbox(win);
+  tester.assert(typeof sb.window.globalOpenActiveTripMap === 'function',
+    'globalOpenActiveTripMap is exposed on window (MAP sidebar button seam)');
+  let mountCalls = null;
+  sb.window.globalRightInspector = {
+    mountPanel: function (name, opts, flags) { mountCalls = { name, opts, flags }; },
+  };
+  sb.window.globalOpenActiveTripMap();
+  tester.assert(mountCalls && mountCalls.name === 'map'
+    && mountCalls.opts.routeId === 'r1' && mountCalls.opts.waypoints.length === 3
+    && mountCalls.opts.waypoints[0].lat === 40.1 && mountCalls.opts.waypoints[2].name === 'End'
+    && mountCalls.opts.transportMode === 'walk'
+    && mountCalls.flags && mountCalls.flags.fullscreen === true && mountCalls.flags.push === true,
+    'route-backed trip opens the full MapPanel with the route waypoints (editable)');
+
+  // (b) No associated route → itinerary seeded from the trip's own
+  //     start → waypoints → destination (coordinates from the draft).
+  const win2 = makeDefaultSandboxWindow();
+  win2.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Start Point', originName: 'Start', originLat: 41.0, originLon: 2.0,
+    destination: 'End Point', destinationName: 'End', destinationLat: 41.5, destinationLon: 2.5,
+    destinations: [{ name: 'Stop', lat: 41.2, lon: 2.2 }],
+    activity: 'hike', startDate: '2026-08-09',
+  });
+  const sb2 = runOrchestratorInSandbox(win2);
+  let mountCalls2 = null;
+  sb2.window.globalRightInspector = {
+    mountPanel: function (name, opts, flags) { mountCalls2 = { name, opts, flags }; },
+  };
+  sb2.window.globalOpenActiveTripMap();
+  tester.assert(mountCalls2 && mountCalls2.name === 'map'
+    && mountCalls2.opts.waypoints.length === 3
+    && mountCalls2.opts.waypoints[0].name === 'Start' && mountCalls2.opts.waypoints[1].name === 'Stop'
+    && mountCalls2.opts.waypoints[2].name === 'End'
+    && mountCalls2.opts.routeId == null
+    && mountCalls2.flags && mountCalls2.flags.fullscreen === true,
+    'no-route trip seeds start → waypoint → destination from the draft coords');
+
+  // (c) Name-only extra stops carry no coordinates in the draft — they are
+  //     forwarded to the shared geocoder (LocationCoordinator) in the
+  //     background while origin + destination mark the map immediately.
+  const win3 = makeDefaultSandboxWindow();
+  win3.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Start Point', originName: 'Start', originLat: 41.0, originLon: 2.0,
+    destinationName: 'End', destinationLat: 41.5, destinationLon: 2.5,
+    destinations: ['Lake Camp'],
+    activity: 'hike', startDate: '2026-08-09',
+  });
+  const sb3 = runOrchestratorInSandbox(win3);
+  let mountCalls3 = null;
+  let geocodeNames = [];
+  sb3.window.globalRightInspector = {
+    mountPanel: function (name, opts, flags) { mountCalls3 = opts; return true; },
+  };
+  sb3.window.LocationCoordinator = {
+    resolve: function (name) { geocodeNames.push(name); return Promise.resolve({ lat: 41.3, lon: 2.3, name: name }); },
+  };
+  sb3.window.globalOpenActiveTripMap();
+  tester.assert(mountCalls3 && mountCalls3.waypoints.length === 2
+    && mountCalls3.waypoints[0].name === 'Start' && mountCalls3.waypoints[1].name === 'End',
+    'name-only stop: origin + destination mark the map immediately (2 waypoints)');
+  tester.assert(geocodeNames.indexOf('Lake Camp') !== -1,
+    'name-only stop is forwarded to the geocoder (LocationCoordinator.resolve) for later placement');
+});
+
 
 // ─── Group 11: deploy CTA vertical centering (CSS contract) ────────────────
 

@@ -73,28 +73,6 @@ function _escCele(s) {
 var _setlocStop = null;
 
 /** Range options for the celestial events timeline. */
-var _CEL_OPTIONAL_CATEGORIES_KEY = 'cel_optional_categories';
-var _CEL_DEFAULT_OPTIONAL_CATEGORIES = { 'milky-way': true, aurora: false, satellite: false, comet: false };
-function _getCelOptionalCategories() {
-  var value = _tdsGet(_CEL_OPTIONAL_CATEGORIES_KEY, _CEL_DEFAULT_OPTIONAL_CATEGORIES);
-  return value && typeof value === 'object' ? value : _CEL_DEFAULT_OPTIONAL_CATEGORIES;
-}
-function _setCelOptionalCategories(value) { _tdsSet(_CEL_OPTIONAL_CATEGORIES_KEY, value); }
-function _isCelCategoryEnabled(type) {
-  if (type === 'milky-way') return _getCelOptionalCategories()['milky-way'] !== false;
-  return true;
-}
-function _celOptionalCategoryButtons(S) {
-  var prefs = _getCelOptionalCategories();
-  var options = [
-    ['milky-way', '🌌 ' + S.t('panel.celestial.milkyWay', 'Milky Way')]
-  ];
-  return options.map(function (item) {
-    var enabled = prefs[item[0]] !== false;
-    return '<button class="panel-overflow-chk' + (enabled ? ' active' : '') + '" data-cel-optional="' + item[0] + '" type="button" role="menuitemcheckbox" aria-checked="' + enabled + '">' + item[1] + '</button>';
-  }).join('');
-}
-
 var _DAYS_AHEAD_OPTIONS = [
   { label: '1 Month', days: 30 },
   { label: '3 Months', days: 90 },
@@ -344,7 +322,6 @@ function _celestialPanelReadEvents() {
       return ta - tb;
     });
 
-    events = events.filter(function (ev) { return _isCelCategoryEnabled(ev.type); });
 
     // Drop planet-planet conjunction entries (the server computes these as
     // type=planet with a "Conjunction: A & B" name); there are typically
@@ -931,11 +908,11 @@ function _celestialPanelBuildBodyHtml(props) {
   // category filter controls only its own generated/server data.
   var hasEvents = events.length > 0;
 
-  // Promote optional astronomy events into the same collection used by all views.
-  if (_getCelOptionalCategories()['milky-way'] !== false && !events.some(function (event) { return event.type === 'milky-way'; })) {
+  // Promote the Milky Way Core entry into the shared collection (always
+  // shown — the optional-category toggle was removed).
+  if (!events.some(function (event) { return event.type === 'milky-way'; })) {
     events.push({ name: 'Milky Way Core', type: 'milky-way', quality: 'dark-sky', date: null });
   }
-  events = events.filter(function (event) { return _isCelCategoryEnabled(event.type); });
 
   // Summary metrics
   visiblePlanets.forEach(function (planet) {
@@ -1070,11 +1047,6 @@ function _celestialPanelBuildBodyHtml(props) {
     +       '<div class="panel-overflow-row" id="cel-group-row">'
     +         _buildCelGroupButtons(S)
     +       '</div>'
-    +     '</div>'
-    +     '<div class="panel-overflow-divider"></div>'
-    +     '<div class="panel-overflow-section">'
-    +       '<div class="panel-overflow-section-label">' + S.t('panel.celestial.optionalEvents', 'Optional events') + '</div>'
-    +       '<div class="panel-overflow-row panel-overflow-row--wrap" id="cel-optional-row">' + _celOptionalCategoryButtons(S) + '</div>'
     +     '</div>'
     +     '<div class="panel-overflow-divider"></div>'
     +     '<div class="panel-overflow-section">'
@@ -1538,21 +1510,6 @@ function celestialPanelMount(slotEl, props) {
           if (mode !== 'month' && mode !== 'type' && mode !== 'none') return;
           _setCelGroupMode(mode);
           ovPopover.hidden = true;
-          celestialPanelMount(slotEl, props);
-        });
-      }
-
-      // Wire optional category toggles
-      var optionalRow = slotEl.querySelector('#cel-optional-row');
-      if (optionalRow) {
-        optionalRow.addEventListener('click', function (e) {
-          var btn = e.target && e.target.closest && e.target.closest('[data-cel-optional]');
-          if (!btn) return;
-          e.stopPropagation();
-          var key = btn.getAttribute('data-cel-optional');
-          var prefs = _getCelOptionalCategories();
-          prefs[key] = prefs[key] === false;
-          _setCelOptionalCategories(prefs);
           celestialPanelMount(slotEl, props);
         });
       }
