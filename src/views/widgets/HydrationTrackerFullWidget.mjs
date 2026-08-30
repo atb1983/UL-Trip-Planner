@@ -81,7 +81,7 @@
     }).map(function (member) {
       return {
         id: String(member.memberId || member.name || Math.random()),
-        name: String(member.name || (member.type === 'partner' ? 'Trail partner' : 'Crew member')),
+        name: String(member.name || _t('widget.hydration.' + (member.type === 'partner' ? 'trailPartner' : 'crewMember'), member.type === 'partner' ? 'Trail partner' : 'Crew member')),
         type: member.type === 'partner' ? 'pet' : 'person',
         weight: clamp(toNumber(member.weight, member.type === 'partner' ? 25 : 68), 1, 300),
         icon: member.type === 'partner' ? (member.emoji || '🐾') : (member.emoji || '🧍')
@@ -112,9 +112,9 @@
   function _demoBadgeHtml() {
     if (!_isDemoMode()) return '';
     return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
-      ' aria-label="Demo data — add API key"' +
-      ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
-      '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
+      ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"' +
+      ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">' +
+      '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
   }
 
   function _openDemoDialog() {
@@ -246,10 +246,10 @@
     return '<div class="htfp-scenario"><div class="htfp-section-label"><span>👥 ' + _esc(_t('widget.hydration.adventureCrew', 'Adventure Crew')) + '</span><strong>' + _esc(_t('widget.hydration.includeCrew', 'Include in estimate')) + '</strong></div><div class="htfp-members">' + members.map(function (member) {
       var on = selected[member.id];
       return '<label class="htfp-member' + (on ? '' : ' is-off') + '">' +
-        '<input type="checkbox" data-crew-id="' + _esc(member.id) + '"' + (on ? ' checked' : '') + ' aria-label="Include ' + _esc(member.name) + '">' +
+        '<input type="checkbox" data-crew-id="' + _esc(member.id) + '"' + (on ? ' checked' : '') + ' aria-label="' + _esc(_t('widget.hydration.includeMember', 'Include')) + ' ' + _esc(member.name) + '">' +
         '<span class="htfp-member-avatar" aria-hidden="true">' + _esc(member.icon) + '</span>' +
         '<span class="htfp-member-name">' + _esc(member.name) + '<span class="htfp-member-type">' + (member.type === 'pet' ? _t('widget.hydration.pet', 'Pet') : _t('widget.hydration.person', 'Person')) + '</span></span>' +
-        '<input class="htfp-member-weight" type="number" min="1" max="300" step="0.5" value="' + member.weight + '" data-crew-weight="' + _esc(member.id) + '" aria-label="' + _esc(member.name) + ' weight in kilograms">' +
+        '<input class="htfp-member-weight" type="number" min="1" max="300" step="0.5" value="' + member.weight + '" data-crew-weight="' + _esc(member.id) + '" aria-label="' + _esc(member.name) + ' ' + _esc(_t('widget.hydration.weightKg', 'weight in kilograms')) + '">' +
         '<span class="htfp-member-unit">kg</span>' +
       '</label>';
     }).join('') + '</div><div class="htfp-crew-note">💡 ' + _esc(_t('widget.hydration.crewNote', 'People use human rates; pets use a separate companion rate. The solo path stays unchanged.')) + '</div></div>';
@@ -269,14 +269,14 @@
       : _t('widget.hydration.yourScenario', 'Your scenario');
     return '<div class="htfp-results" style="--htfp-water-pct:' + waterPct + '%;--htfp-fuel-pct:' + fuelPct + '%" data-results="true">' +
       '<div class="htfp-result-head"><div><div class="htfp-result-kicker">' + _esc(kicker) + '</div><div class="htfp-result-context">' + result.activity.icon + ' ' + _esc(activityLabel) + ' · ' + _esc(intensityLabel) + ' · ' + result.scenario.duration + 'h · ' + _esc(temperatureLabel) + ' · ' + groupLabel + '</div></div><div class="htfp-total"><div class="htfp-total-value">' + result.totalWater.toFixed(1) + 'L</div><div class="htfp-total-unit">' + _esc(_t('widget.hydration.totalFluids', 'Total fluids')) + '</div></div></div>' +
-      '<div class="htfp-meter" role="progressbar" aria-valuenow="' + waterPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="Estimated fluid demand ' + result.totalWater.toFixed(1) + ' litres"><div class="htfp-meter-fill"></div></div>' +
+      '<div class="htfp-meter" role="progressbar" aria-valuenow="' + waterPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedDemand', 'Estimated fluid demand {litres} litres').replace('{litres}', result.totalWater.toFixed(1))) + '"><div class="htfp-meter-fill"></div></div>' +
       '<div class="htfp-stat-grid">' +
         '<div class="htfp-stat htfp-stat--blue"><div class="htfp-stat-value">' + result.perPersonWaterRate.toFixed(2) + ' L/h</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.perPersonPace', 'Per-person pace')) + '</div></div>' +
         '<div class="htfp-stat htfp-stat--green"><div class="htfp-stat-value">' + result.totalCalories.toLocaleString() + '</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.totalKcal', 'Total kcal')) + '</div></div>' +
         '<div class="htfp-stat htfp-stat--orange"><div class="htfp-stat-value">' + result.electrolytes + '</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.electrolyteTabs', 'Electrolyte tabs')) + '</div></div>' +
         '<div class="htfp-stat"><div class="htfp-stat-value">' + result.foodKg.toFixed(2) + ' kg</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.foodToPack', 'Food to pack')) + '</div></div>' +
       '</div>' +
-      '<div class="htfp-fuel"><div class="htfp-fuel-icon" aria-hidden="true">🍎</div><div><div class="htfp-fuel-label">' + _esc(_t('widget.hydration.nutritionLoad', 'Nutrition load')) + ' · ' + result.protein + 'g protein for people</div><div class="htfp-fuel-bar" role="progressbar" aria-valuenow="' + fuelPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="Estimated nutrition load"><div class="htfp-fuel-fill"></div></div></div><div class="htfp-fuel-value">' + result.totalCalories.toLocaleString() + '</div></div>' +
+      '<div class="htfp-fuel"><div class="htfp-fuel-icon" aria-hidden="true">🍎</div><div><div class="htfp-fuel-label">' + _esc(_t('widget.hydration.nutritionLoad', 'Nutrition load')) + ' · ' + result.protein + _esc(_t('widget.hydration.proteinPeople', 'g protein for people')) + '</div><div class="htfp-fuel-bar" role="progressbar" aria-valuenow="' + fuelPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedNutrition', 'Estimated nutrition load')) + '"><div class="htfp-fuel-fill"></div></div></div><div class="htfp-fuel-value">' + result.totalCalories.toLocaleString() + '</div></div>' +
       '<div class="htfp-warning"' + (result.warning ? '' : ' hidden') + '>⚠️ <span>' + _esc(result.warning ? _t('widget.hydration.demandWarning', result.warning) : '') + '</span></div>' +
       '<div class="htfp-footnote">' + _esc(_t('widget.hydration.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.')) + '</div>' +
     '</div>';
@@ -336,7 +336,7 @@
     // Gear Pack checklist can sync its derived Water/Food/Electrolytes rows.
     _dispatchHydrationChanged(result);
     slotEl.innerHTML = '<style>' + CSS + '</style><div class="htfp" id="htfp-root" role="region" aria-labelledby="htfp-title">' +
-      '<div class="htfp-head"><div class="htfp-head-icon" aria-hidden="true">💧</div><div class="htfp-head-copy"><div class="htfp-title" id="htfp-title">Hydration & Nutrition Planner</div><div class="htfp-subtitle">Build a realistic outing plan and see how each choice changes your load.</div>' + _demoBadgeHtml() + '</div></div>' +
+      '<div class="htfp-head"><div class="htfp-head-icon" aria-hidden="true">💧</div><div class="htfp-head-copy"><div class="htfp-title" id="htfp-title">' + _esc(_t('widget.hydration.plannerTitle', 'Hydration & Nutrition Planner')) + '</div><div class="htfp-subtitle">' + _esc(_t('widget.hydration.plannerSubtitle', 'Build a realistic outing plan and see how each choice changes your load.')) + '</div>' + _demoBadgeHtml() + '</div></div>' +
       // Results first (user request): the estimate answers the question
       // before the simulator controls, so the numbers sit above the
       // scenario card instead of buried under it.
@@ -567,7 +567,7 @@
     // so the template is a plain panel card the widget mounts into — same
     // boot contract as the other `window.*FullTemplate` inspector panels
     // (ActiveTripView mounts each into its `at-insp-*` div at AT boot).
-    window.HydrationTrackerFullTemplate = '<div class="at-insp-panel" id="at-insp-hydration-tracker" role="region" aria-label="Hydration & Nutrition Planner"></div>';
+    window.HydrationTrackerFullTemplate = '<div class="at-insp-panel" id="at-insp-hydration-tracker" role="region" aria-label="' + _esc(_t('widget.hydration.plannerTitle', 'Hydration & Nutrition Planner')) + '"></div>';
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('HydrationTrackerFull', { mount: mountHydrationTrackerFull, unmount: unmountHydrationTrackerFull });
     }

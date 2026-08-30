@@ -112,6 +112,13 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   max-width: 220px; flex-shrink: 1;
 }
+/* "Home base" chip prefixing the location name (user request) */
+.mp-header-sub-label {
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--text-tertiary, #64748b);
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+  padding: 1px 6px; border-radius: 4px; margin-right: 6px;
+}
 .mp-header-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; min-height: 36px; }
 /* Reset margins on ALL direct children */
 .mp-header-toolbar > * { margin-top: 0; margin-bottom: 0; }
@@ -235,7 +242,7 @@
   width: 320px; min-width: 280px; max-width: 340px; flex-shrink: 0;
   background: rgba(9,10,15,0.75);
   border-left: 1px solid rgba(255,255,255,0.08);
-  padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 20px;
   backdrop-filter: blur(16px);
   position: relative;
   transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -249,62 +256,27 @@
 .mp-sidebar > * { margin-top: 0; margin-bottom: 0; }
 /* Reset margins on form elements — user-agent defaults */
 .mp-sidebar button { margin: 0; }
-/* Sub-content wrapper pushed down past the absolutely-positioned toggle */
+/* Sub-content wrapper — the sidebar is always expanded now (no toggle grip). */
 .mp-sidebar-content {
-  padding-top: 18px; transition: opacity 0.15s ease;
-  border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   background: rgba(255,255,255,0.03);
-  display: flex; flex-direction: column; gap: 14px;
+  /* 22px gap between inner components (user request): search, waypoints,
+     actions, route-dependent sections get clear breathing room. */
+  display: flex; flex-direction: column; gap: 22px;
   flex: 1; min-height: 0; overflow-y: auto;
   border-radius: var(--radius-sm, 8px);
 }
-.mp-sidebar.collapsed {
-  /* Collapse to the toggle strip only — no leftover empty column (the old
-     40px left a big transparent gap next to the 5px grip). 20px = the
-     hover width so the wider grip + glow fit without clipping. */
-  width: 20px; min-width: 20px; max-width: 20px;
-  padding: 0; gap: 0; overflow: hidden;
-  background: transparent;
-  border-left-color: transparent;
-  backdrop-filter: none;
+/* Create-trip actions pinned to the sidebar BOTTOM (user request): the auto
+   top margin absorbs any leftover vertical space in this column flex, so the
+   pin hugs the bottom edge even when the scrollable content above is short.
+   A hairline top border separates it from the scrollable content like a
+   fixed footer. */
+.mp-actions-pin {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; gap: 10px;
+  flex-shrink: 0;
 }
-.mp-sidebar-toggle {
-  position: absolute; top: 0; left: 0; bottom: 0; z-index: 2;
-  /* Wider grip (user request): the full-height strip is the touch target,
-     and 16px reads as a handle while staying easy to hit. */
-  width: 16px; padding: 0; border: none;
-  background: rgba(255,255,255,0.04);
-  color: transparent; font-size: 0; cursor: pointer;
-  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease, box-shadow 0.2s ease;
-  display: flex; align-items: center; justify-content: center;
-  overflow: hidden;
-}
-/* Grip dots (visible on hover) */
-.mp-sidebar-toggle::after {
-  content: ''; position: absolute;
-  top: 50%; transform: translateY(-50%);
-  width: 2px; height: 24px;
-  background: rgba(255,255,255,0.15);
-  border-radius: 1px;
-  transition: background 0.2s ease, height 0.25s ease;
-}
-.mp-sidebar-toggle:hover {
-  width: 20px;
-  background: rgba(6,182,212,0.12);
-  box-shadow: 0 0 12px rgba(6,182,212,0.15);
-}
-.mp-sidebar-toggle:hover::after { background: rgba(6,182,212,0.5); height: 36px; }
-.mp-sidebar-toggle:active { width: 18px; transition: width 0.08s ease; }
-.mp-sidebar-toggle:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
-}
-.mp-sidebar.collapsed .mp-sidebar-toggle {
-  right: 0; left: auto;
-  background: rgba(6,182,212,0.08);
-}
-.mp-sidebar.collapsed .mp-sidebar-toggle::after { height: 30px; }
-.mp-sidebar.collapsed .mp-sidebar-content { display: none; }
-.mp-sidebar.collapsed .mp-actions-pin { display: none; }
 
 /* ── Search bar in sidebar ──────────────────────────────────────── */
 .mp-search-wrap {
@@ -431,6 +403,7 @@
   box-shadow: 0 2px 8px rgba(0,0,0,0.35);
   transition: transform 0.15s;
 }
+.mp-wp-map-marker-icon { border: 2px solid rgba(255,255,255,0.28); }
 .mp-wp-map-marker:hover { transform: scale(1.15); z-index: 999 !important; }
 /* Waypoint name label (permanent tooltip next to marker) */
 .mp-wp-map-label {
@@ -564,6 +537,76 @@
   .mp-wp-note, .mp-wp-note-editor { transition: none !important; }
 }
 
+/* ── Waypoint point-type badge + picker (user request) ────────── */
+.mp-wp-type-badge {
+  flex-shrink: 0; width: 22px; height: 22px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; line-height: 1;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+  cursor: help;
+}
+.mp-wp-type-picker {
+  flex-basis: 100%; width: 100%;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 6px 0 4px;
+}
+.mp-wp-type-picker-label {
+  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #94a3b8);
+}
+.mp-wp-type-grid {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.mp-wp-type-opt {
+  display: inline-flex; align-items: center; gap: 5px;
+  font: inherit; cursor: pointer;
+  padding: 5px 9px; border-radius: 8px; min-height: 34px;
+  margin: 0; /* neutralize the legacy unscoped `button { margin-top: 25px }`
+                leak — the picker lives in the body-appended popover, where
+                `.mp-sidebar button { margin: 0 }` no longer matches
+                (AGENTS.md §5.2, same fix as .mp-wp-ctx-item). */
+  border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #cbd5e1); font-size: 11px; font-weight: 700;
+  transition: all 0.15s ease;
+}
+.mp-wp-type-opt:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); }
+.mp-wp-type-opt:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
+.mp-wp-type-opt.active {
+  background: rgba(6,182,212,0.18); border-color: var(--accent, #06b6d4); color: #fff;
+}
+.mp-wp-type-opt-ico { font-size: 14px; line-height: 1; }
+.mp-wp-type-custom-row {
+  display: flex; align-items: center; gap: 6px;
+}
+.mp-wp-type-custom-input {
+  flex: 1; min-width: 0; box-sizing: border-box;
+  background: rgba(0,0,0,0.4); color: var(--text-primary, #f8fafc);
+  border: 1px solid rgba(56,189,248,0.35); border-radius: var(--radius-sm, 6px);
+  font: inherit; font-size: 11px; padding: 5px 8px; min-height: 34px;
+}
+.mp-wp-type-custom-input:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
+.mp-wp-type-clear {
+  flex-shrink: 0; width: 32px; height: 34px; border-radius: 6px;
+  margin: 0; /* neutralize the legacy unscoped `button { margin-top: 25px }`
+                leak (AGENTS.md §5.2, same fix as .mp-wp-type-opt). */
+  border: 1px solid rgba(239,68,68,0.35); background: transparent;
+  color: var(--critical, #ef4444); cursor: pointer; font-size: 13px;
+}
+.mp-wp-type-clear:hover { background: rgba(239,68,68,0.12); }
+
+/* Type-picker sublevel inside the waypoint context popover ("Set type").
+   The popover swaps its content to the picker + a back item instead of
+   collapsing into an inline row under the waypoint. */
+.mp-wp-type-submenu {
+  display: flex; flex-direction: column;
+}
+.mp-wp-type-submenu .mp-wp-type-picker {
+  flex-basis: auto; width: 238px; max-width: calc(100vw - 32px);
+  box-sizing: border-box; padding: 8px 10px 10px;
+}
+.mp-wp-type-submenu .mp-wp-type-picker-label { padding: 0 2px 2px; }
+.mp-wp-type-back { color: var(--text-secondary, #cbd5e1); }
+
 /* ── Waypoint context menu (⋮ button + popover) ───────────────── */
 .mp-wp-ctx-wrap { position: relative; flex-shrink: 0; }
 .mp-wp-ctx-btn {
@@ -592,6 +635,10 @@
 .mp-wp-ctx-popover.hidden { display: none; }
 .mp-wp-ctx-item {
   display: flex; align-items: center; gap: 8px;
+  margin: 0; /* neutralize the legacy unscoped `button { margin-top: 25px }`
+                leak — the popover is moved to <body> on open, where the
+                `.mp-sidebar button { margin: 0 }` reset no longer matches
+                (AGENTS.md §5.2, same fix as .panel-btn). */
   padding: 8px 12px; font-size: 10px; font-weight: 700;
   color: #e2e8f0; cursor: pointer; background: transparent;
   border: none; width: 100%; font-family: inherit;
@@ -667,12 +714,17 @@
 
 /* ── Calculate Route wrapper (relative for transport popover) ── */
 .mp-calc-wrap { position: relative; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-/* Demo badge stays on ONE line (user request) — never wraps to "Demo /
-   data" when the sidebar is narrow; if the row can't fit both controls,
-   the badge drops as a whole unit to its own line (flex-wrap above). */
-.mp-calc-wrap .plugin-demo-badge { white-space: nowrap; flex: 0 0 auto; }  /* Demo badge uses the shared .plugin-demo-badge class (GlobalCore's
-     plugin-demo-badge-styles block) since the 2026-08 unification — the
-     old .mp-demo-badge chip was removed. */
+/* Demo badge (user request): floats as an OVERLAY at the top-right of the
+   calculate-route wrapper instead of sitting inline after the button.
+   Removed from flow, so it no longer wraps to its own line; the shared
+   .plugin-demo-badge gold capsule (GlobalCore's plugin-demo-badge-styles
+   block) still owns the look — only its inline margin-left is neutralized
+   for the corner position. */
+.mp-calc-wrap .plugin-demo-badge {
+  position: absolute; top: 0; right: 0;
+  margin-left: 0; /* neutralize the shared inline margin-left: 8px */
+  white-space: nowrap;
+}
 
 /* ── Transport mode popover (header pill, drops below the pill) ── */
 .mp-transport-popover {
@@ -963,19 +1015,17 @@
 }
 
 /* Secondary "Save & plan trip" action (edit mode only) — sits below the
-   Update Route CTA and defers to it visually. Canonical .ul-cta --ghost
-   base already resets the legacy unscoped `button { margin-top: 25px }`
-   leak from _forms.css; this scoped rule stretches it full-width, keeps
-   the 40px height so it balances under the tall primary CTA, and adds
-   the 8px breathing gap below it. */
+   Update Route CTA with a green success intent (persists the route AND
+   plans the trip). Canonical .ul-cta --success provides the green tint /
+   border / text; the .ul-cta base already resets the legacy unscoped
+   `button { margin-top: 25px }` leak from _forms.css. This scoped rule
+   only stretches it full-width, keeps the 40px height so it balances
+   under the tall primary CTA, and adds the 8px breathing gap below it.
+   No color override here — an ID rule would beat the modifier's green. */
 #mp-save-plan-btn {
   width: 100%;
   min-height: 40px;
   margin-top: 8px;
-  /* Ghost base uses --text-tertiary; this is a meaningful secondary
-     action (persists the route AND plans the trip) so keep the old
-     --text-secondary weight — hover still brightens to --text-primary. */
-  color: var(--text-secondary, #94a3b8);
 }
 .mp-btn-primary::after {
   content: ''; position: absolute; inset: 0;
@@ -1210,10 +1260,6 @@
   .mp-body { flex-direction: column; }
   .mp-map { min-height: 48vh; flex: 0 0 48vh; z-index: 0; }
   .mp-sidebar { width: 100%; min-width: 0; max-width: none; max-height: 46vh; border-left: 0; border-top: 1px solid rgba(255,255,255,0.08); }
-  .mp-sidebar.collapsed { width: 100%; min-width: 0; max-width: none; height: 20px; max-height: 20px; }
-  .mp-sidebar-toggle { top: 0; left: 0; right: 0; bottom: auto; width: 100%; height: 20px; }
-  .mp-sidebar.collapsed .mp-sidebar-toggle { left: 0; right: 0; }
-  .mp-sidebar-content { padding-top: 24px; }
   .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-wp-btn, .mp-export-route-btn { min-height: 44px; }
 
   .mp-body { flex-direction: column; }
@@ -1224,12 +1270,11 @@
     position: absolute; bottom: 0; left: 0; right: 0; z-index: 10;
     box-shadow: 0 -8px 32px rgba(0,0,0,0.4);
   }
-  .mp-sidebar.collapsed { bottom: auto; top: 0; height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mp-sidebar, .mp-elevation, .mp-pill, .mp-locate-btn,
-  .mp-open-full-btn, .mp-popover-item, .mp-sidebar-toggle,
+  .mp-open-full-btn, .mp-popover-item,
   .mp-add-wp-btn, .mp-calc-route-btn,
   .mp-btn-primary, .mp-wp-item,
   .map-actions-ctrl .map-action-btn { transition: none !important; }
@@ -1264,9 +1309,12 @@
   border-bottom: none !important;
 }
 .map-actions-ctrl .map-action-btn:hover {
-  background-color: rgba(6, 182, 212, 0.15) !important;
-  color: #06b6d4 !important;
-  box-shadow: inset 0 0 0 1px rgba(6,182,212,0.3) !important;
+  /* Opaque hover (user request): the old 15%-alpha cyan wash read as a
+     see-through tint over the map — fill the button solid instead, with
+     the established dark-on-accent pairing (same as .mp-wp-note-save). */
+  background-color: var(--accent, #06b6d4) !important;
+  color: #031018 !important;
+  box-shadow: 0 4px 12px rgba(6, 182, 212, 0.35) !important;
 }
 .map-actions-ctrl .map-action-btn:active {
   transform: scale(0.92) !important;

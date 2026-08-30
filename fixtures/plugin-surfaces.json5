@@ -563,9 +563,14 @@
         // Canonical short name (user request): the panel + rail already say
         // "Routes"; the widget label must match.
         { slot: 'slot-saved-routes', span: 1, tint: 'emerald-light', label: 'Routes', focus: [] },
-        // Active-Trip widget (catalogue gallery entry — mounted on the Active
-        // Trip via its slot-waypoint-at slot in ActiveTripView.mjs).
-        { slot: 'slot-waypoint', span: 2, tint: 'emerald', label: 'Waypoint Check-In', focus: ['active'] },
+        // Waypoint Check-In is an Active-Trip-ONLY widget (user request): it
+        // must never appear on the dashboard grid — the AT mounts it via its
+        // own slot-waypoint-at slot in ActiveTripView.mjs, and the gallery
+        // card is declared AT-only (id slot-waypoint-at, dashboardSlot: null)
+        // in src/widgets/widget-catalogue.mjs. The surface below is the
+        // Active-Trip surface (same pattern as slot-elevation-at) — no
+        // dashboard surface entry here.
+        { slot: 'slot-waypoint-at', span: 1, tint: 'emerald', label: 'Waypoint Check-In', focus: ['active'] },
         // Elevation Profile is an Active-Trip-only widget (2026-08): its
         // gallery card uses the AT slot so the per-surface switch persists.
         { slot: 'slot-elevation-at', span: 1, tint: 'emerald-dark', label: 'Elevation Profile', focus: ['active'] },

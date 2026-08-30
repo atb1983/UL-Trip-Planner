@@ -140,14 +140,27 @@
     box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important;
   }
   .leaflet-bar a {
-    background-color: rgba(20, 20, 25, 0.9) !important;
-    color: #fff !important;
+    /* Fully opaque base so the button NEVER turns transparent on hover —
+       the old near-invisible tint (rgba(6,182,212,0.15)) replaced the base
+       and made the control look like it disappeared. */
+    background-color: rgb(20, 22, 30) !important;
+    color: #e2e8f0 !important;
     border-bottom: 1px solid rgba(255,255,255,0.08) !important;
-    transition: all 0.2s;
+    transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
   }
-  .leaflet-bar a:hover {
-    background-color: rgba(6, 182, 212, 0.15) !important;
-    color: #00f2fe !important;
+  .leaflet-bar a:hover,
+  .leaflet-bar a:focus-visible {
+    /* Solid accent highlight with a dark glyph — clear, high-contrast hover
+       (and keyboard focus) instead of a fading background. */
+    background-color: rgba(6, 182, 212, 0.92) !important;
+    color: #031019 !important;
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.45) !important;
+  }
+  .leaflet-bar a:active {
+    background-color: rgba(6, 182, 212, 0.75) !important;
+    color: #031019 !important;
+    box-shadow: 0 0 0 rgba(6, 182, 212, 0) !important;
+    transform: translateY(1px);
   }
   .leaflet-popup-content-wrapper {
     background: rgba(20, 22, 33, 0.95) !important;
@@ -309,6 +322,9 @@
             </button>
             <button type="button" class="map-ctx-item" data-ctx-action="delete-waypoint" role="menuitem" style="display:none;">
               <span aria-hidden="true">🗑️</span> Delete Waypoint
+            </button>
+            <button type="button" class="map-ctx-item" data-ctx-action="clear-waypoint-type" role="menuitem" style="display:none;">
+              <span aria-hidden="true">🏷️</span> Clear waypoint type
             </button>
           </div>
         </div>
@@ -787,6 +803,13 @@
       mapInstance._baseLayer = createBaseLayer(L, initialTileId);
       mapInstance._baseLayer.addTo(mapInstance);
 
+      // ── Fit-all-waypoints is part of the ZOOM control (user request) ──
+      // The fit button is appended into the same .leaflet-bar that holds ZOOM+
+      // and ZOOM−, so it reads as part of that control (below zoom-out) rather
+      // than a separate float. A clean frame+arrows icon conveys "fit to
+      // view" better than a measuring-rule emoji.
+      addFitToZoomControl(L);
+
       // ── Custom map controls (stacked below the Leaflet zoom control) ──
       var MapActionsControl = L.Control.extend({
         options: { position: 'topleft' },
@@ -800,22 +823,6 @@
             L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e);
             locateUser();
           });
-          // Fit all waypoints
-          var fitBtn = L.DomUtil.create('a', 'map-action-btn', div);
-          fitBtn.href = '#'; fitBtn.title = 'Fit all waypoints'; fitBtn.setAttribute('aria-label', 'Fit all waypoints');
-          fitBtn.innerHTML = '<span aria-hidden="true">📐</span>';
-          L.DomEvent.on(fitBtn, 'click', function (e) {
-            L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e);
-            _fitAllWaypoints();
-          });
-          // Measure distance
-          measBtn = L.DomUtil.create('a', 'map-action-btn', div);
-          measBtn.href = '#'; measBtn.title = 'Measure distance (click two points)'; measBtn.setAttribute('aria-label', 'Measure distance');
-          measBtn.innerHTML = '<span aria-hidden="true">📏</span>';
-          L.DomEvent.on(measBtn, 'click', function (e) {
-            L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e);
-            _toggleMeasureMode();
-          });
           // Reset view to initial center / North
           var compassBtn = L.DomUtil.create('a', 'map-action-btn', div);
           compassBtn.href = '#'; compassBtn.title = 'Reset view to home'; compassBtn.setAttribute('aria-label', 'Reset view to home');
@@ -826,12 +833,42 @@
               mapInstance.setView(initialCenter, (config.defaults && config.defaults.zoom) || 12, { animate: true });
             }
           });
+          // Measure distance
+          measBtn = L.DomUtil.create('a', 'map-action-btn', div);
+          measBtn.href = '#'; measBtn.title = 'Measure distance (click two points)'; measBtn.setAttribute('aria-label', 'Measure distance');
+          measBtn.innerHTML = '<span aria-hidden="true">📏</span>';
+          L.DomEvent.on(measBtn, 'click', function (e) {
+            L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e);
+            _toggleMeasureMode();
+          });
           return div;
         }
       });
       mapInstance.addControl(new MapActionsControl());
       // Scale bar (bottom-left) — updates with zoom level
       L.control.scale({ position: 'bottomleft', metric: true, imperial: false, maxWidth: 120 }).addTo(mapInstance);
+
+      // Append the Fit-all-waypoints button into the ZOOM control's bar (below
+      // the zoom-out button) — part of the same .leaflet-bar so it shares the
+      // zoom buttons' look/nesting. Uses a frame+arrows SVG ("fit to view")
+      // instead of the measuring-rule emoji.
+      function addFitToZoomControl(L2) {
+        var zoomBar = container.querySelector('.leaflet-bar.leaflet-control-zoom');
+        if (!zoomBar) {
+          var c = document.getElementById('map-view-container');
+          zoomBar = c && c.querySelector('.leaflet-bar.leaflet-control-zoom');
+        }
+        if (!zoomBar) return;
+        // Guard against double-append across repeated ensureMap calls.
+        if (zoomBar.querySelector('.map-fit-zoom-btn')) return;
+        var fitBtn = L2.DomUtil.create('a', 'leaflet-control-zoom-out map-fit-zoom-btn', zoomBar);
+        fitBtn.href = '#'; fitBtn.title = 'Fit all waypoints'; fitBtn.setAttribute('aria-label', 'Fit all waypoints');
+        fitBtn.innerHTML = '<span aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M21 3l-6 6M8 21H3v-5M3 21l6-6"/></svg></span>';
+        L2.DomEvent.on(fitBtn, 'click', function (e) {
+          L2.DomEvent.preventDefault(e); L2.DomEvent.stopPropagation(e);
+          _fitAllWaypoints();
+        });
+      }
 
       // ── Rotate compass rose to match map bearing ──
       var compassRose = document.getElementById('map-compass-rose');
@@ -1146,6 +1183,12 @@
               if (typeof wpIdx === 'number' && window.MapPanel && typeof window.MapPanel.removeWaypoint === 'function') {
                 window.MapPanel.removeWaypoint(wpIdx);
               }
+            } else if (action === 'clear-waypoint-type') {
+              if (!_mapIsInline && _standaloneReadOnly) return;  // preview maps are read-only
+              var ctIdx = window._mpCtxWpIdx;
+              if (typeof ctIdx === 'number' && window.MapPanel && typeof window.MapPanel.clearWaypointType === 'function') {
+                window.MapPanel.clearWaypointType(ctIdx);
+              }
             } else if (action === 'add-waypoint') {
               if (!_mapIsInline && _standaloneReadOnly) return;  // preview maps are read-only
               var name = 'Waypoint ' + (landmarksCount + 1);
@@ -1196,7 +1239,10 @@
         _tryPickGeolocation();
       }
     } else {
-      renderSingleMarker(L, opts.lat, opts.lon, opts.name);
+      // Inline boots that draw their own waypoints/route in onReady
+      // (MapPanel / SavedRoutesPanel pass skipSingleMarker via bootInlineMap)
+      // must not leave a stray home pin next to their drawn route.
+      if (!opts.skipSingleMarker) renderSingleMarker(L, opts.lat, opts.lon, opts.name);
     }
 
     // Pick mode: (re)bind the dedicated tap handler on EVERY open — the

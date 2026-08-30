@@ -367,6 +367,51 @@ function run() {
     t.assert(mapInvalidates === 1,
       'resize callback invalidates the map (deterministic blank-map fix)');
 
+    // Route-fit regression: an imported/edited route's inline map sometimes
+    // opened NOT fitted to the waypoints (user report). Root cause: the
+    // singleton modal is rescued/re-mounted across renders, so Leaflet's
+    // internal size is stale when a consumer's onReady runs fitBounds — the
+    // fit lands at the wrong zoom and never re-corrects. bootInlineMap must
+    // invalidateSize the map IMMEDIATELY BEFORE firing onReady so every
+    // consumer (SavedRoutesPanel preview, MapPanel edit, SetLocation
+    // preview) fits the CURRENT container size.
+    {
+      const order = [];
+      const mWin = loadMapLeafletV2({ getElementById: (id) => (id === 'map-inline-container' ? { isConnected: true } : null) });
+      mWin.window.mapLeaflet.mapInstance = {
+        invalidateSize: function () { order.push('invalidate'); }
+      };
+      mWin.mapLeaflet.registerMapOpener((bundle) => 'opened');
+      mWin.mapLeaflet.bootInlineMap({
+        home: { lat: 40, lon: -3, name: 'Madrid' },
+        onReady: function () { order.push('onReady'); }
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      t.assert(order.length === 2 && order[0] === 'invalidate' && order[1] === 'onReady',
+        'bootInlineMap invalidates the map BEFORE onReady (got ' + order.join('→') + ')');
+    }
+
+    // Home-pin leak regression: panels that draw their own waypoints in
+    // onReady (MapPanel / SavedRoutesPanel) must not leave MapView's single-
+    // mode home pin on the map next to the drawn route. bootInlineMap threads
+    // skipSingleMarker through to the opener's opts so ensureMap skips it.
+    {
+      let openedOpts = null;
+      const mWin = loadMapLeafletV2({ getElementById: (id) => (id === 'map-inline-container' ? { isConnected: true } : null) });
+      mWin.window.mapLeaflet.mapInstance = { invalidateSize: function () {} };
+      mWin.mapLeaflet.registerMapOpener((bundle) => { openedOpts = bundle.opts; return 'opened'; });
+      mWin.mapLeaflet.bootInlineMap({
+        home: { lat: 40, lon: -3, name: 'Madrid' },
+        skipSingleMarker: true
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      t.assert(openedOpts && openedOpts.skipSingleMarker === true,
+        'bootInlineMap threads skipSingleMarker through to the opener opts');
+    }
+    const mapViewFile = fs.readFileSync(path.join(__dirname, 'MapView.html'), 'utf8');
+    t.assert(/if \(!opts\.skipSingleMarker\) renderSingleMarker/.test(mapViewFile),
+      'MapView skips the single-mode home pin when skipSingleMarker is set');
+
     // Container not attached at boot tick (slot attach / sheet reveal racing
     // the caller's timer): bootInlineMap must self-heal with a bounded retry
     // instead of permanently missing the map. The console.warn only fires
@@ -861,6 +906,21 @@ function run() {
       // policy-compliant.
       t.assert(h.imgs.every((i) => i.referrerPolicy === 'origin'),
         'preload imgs carry origin referer (privacy + OSM policy)');
+      // Persistence gate (§ review): warm must report the REAL stored count
+      // from the SW cache — `loaded` only proves a network fetch, and without
+      // SW interception nothing is persisted (the "Cached but gone on restart"
+      // bug). The warm promise must surface `verified`/`verifiedAll` reflecting
+      // actual cache writes, and resolve only after the preloads settle.
+      const warmP2 = ml.warmTilesForBbox(small, {
+        tileId: 'osm', minZoom: 12, maxZoom: 12, onComplete: () => {}
+      });
+      drainImgs(h.imgs);
+      const warmRes2 = await warmP2;
+      t.assert(typeof warmRes2.verified === 'number' && warmRes2.verified >= 0
+        && warmRes2.verified <= warmRes2.total,
+        'warm result reports verified count from the real cache (got ' + warmRes2.verified + '/' + warmRes2.total + ')');
+      t.assert(typeof warmRes2.verifiedAll === 'boolean',
+        'warm result exposes verifiedAll (full-coverage truth from the real cache)');
       // isRouteCached: cache-truth state for a route.
       const routeSt = await ml.isRouteCached({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] });
       t.assert(routeSt === 'cached' || routeSt === 'partial', 'isRouteCached resolves from real cache coverage');
@@ -907,6 +967,39 @@ function run() {
       const empty = await ml.renderPdfMapImage([], {});
       t.assert(empty === null, 'renderPdfMapImage resolves null for no points');
     }
+
+    // ── Waypoint point-type icon marker (MapPanel map canvas) ────────────
+    // Regression: makeWaypointMarker should render the point-type emoji icon
+    // (landmark, water, camp…) inside the colored chip when one is supplied,
+    // and fall back to the numbered badge otherwise — so the map markers show
+    // the same type the sidebar row badges do.
+    (function iconMarkerTest() {
+      const iconCalls = [];
+      const tips = [];
+      const L = {
+        marker: (ll, opts) => {
+          iconCalls.push(opts.icon);
+          return { bindTooltip(t) { tips.push(t); return this; }, on() {}, addTo() {} };
+        },
+        divIcon: (o) => (o ? o.html + ' %%' + (o.className || '') : '')
+      };
+      const { mapLeaflet: ml2 } = loadMapLeafletV2({ L });
+      ml2.makeWaypointMarker(L, 40, -3, 1, '#10b981', '💧');
+      ml2.makeWaypointMarker(L, 40, -3, 2, '#3b82f6', null);
+      ml2.makeWaypointMarker(L, 40, -3, 3, '#e67e22', '⛺', '3 · Camp');
+      t.assert(iconCalls.length === 3, 'makeWaypointMarker called for every variant');
+      t.assert(tips[0] === '1', 'no-tip icon marker keeps the numeric tooltip');
+      t.assert(tips[1] === '2', 'no-tip numbered marker keeps the numeric tooltip');
+      t.assert(tips[2] === '3 · Camp', 'tip arg overrides the tooltip with number + type label');
+      t.assert(typeof iconCalls[0] === 'string' && iconCalls[0].indexOf('💧') !== -1
+          && iconCalls[0].indexOf('mp-wp-map-marker-icon') !== -1,
+        'icon variant renders the type emoji with the icon marker class');
+      t.assert(iconCalls[0].indexOf('font-weight:900') === -1
+          && iconCalls[0].indexOf('💧') !== -1, 'icon variant drops the numbered-badge style');
+      t.assert(typeof iconCalls[1] === 'string' && iconCalls[1].indexOf('>2</span>') !== -1
+          && iconCalls[1].indexOf('mp-wp-map-marker-icon') === -1,
+        'no-icon variant keeps the numbered badge class');
+    })();
 
     if (!t.report()) process.exit(1);
   })();

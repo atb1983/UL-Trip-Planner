@@ -59,7 +59,12 @@
     var lon = parseFloat(parts[0]);
     var lat = parseFloat(parts[1]);
     if (isNaN(lat) || isNaN(lon)) return null;
-    return { lat: lat, lon: lon, name: name || ('WP ' + (index + 1)), type: 'waypt' };
+    var w = { lat: lat, lon: lon, name: name || ('WP ' + (index + 1)), type: 'waypt' };
+    // Real altitude (m) from the third coordinate — powers the map + saved
+    // route elevation profiles on imported routes. Rounded to whole metres.
+    var alt = parseFloat(parts[2]);
+    if (isFinite(alt)) w.elev = Math.round(alt);
+    return w;
   }
 
   function _dedupe(waypoints) {
@@ -136,7 +141,10 @@
           var lon = parseFloat(cparts[0]);
           var lat = parseFloat(cparts[1]);
           if (!isNaN(lat) && !isNaN(lon)) {
-            out.push({ lat: lat, lon: lon, name: name || ('WP ' + (out.length + 1)), type: 'waypt' });
+            var tw = { lat: lat, lon: lon, name: name || ('WP ' + (out.length + 1)), type: 'waypt' };
+            var tAlt = parseFloat(cparts[2]);
+            if (isFinite(tAlt)) tw.elev = Math.round(tAlt);
+            out.push(tw);
           }
         }
       }
@@ -188,7 +196,12 @@
         var cparts = pm2[1].trim().split(/\s+/);
         var lon = parseFloat(cparts[0]);
         var lat = parseFloat(cparts[1]);
-        if (!isNaN(lat) && !isNaN(lon)) out.push({ lat: lat, lon: lon, name: name || ('WP ' + (out.length + 1)), type: 'waypt' });
+        if (!isNaN(lat) && !isNaN(lon)) {
+          var tw = { lat: lat, lon: lon, name: name || ('WP ' + (out.length + 1)), type: 'waypt' };
+          var tAlt = parseFloat(cparts[2]);
+          if (isFinite(tAlt)) tw.elev = Math.round(tAlt);
+          out.push(tw);
+        }
       }
     }
     return _finalize(out, limit);

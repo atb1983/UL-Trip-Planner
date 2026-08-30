@@ -88,6 +88,24 @@ group('parse: trkpt', (t) => {
   assert(t, Math.abs(trk[0].lon - (-122.4000)) < 1e-6, 'first trkpt lon');
 });
 
+// ── Real <ele> elevation ────────────────────────────────────────
+group('parse: real <ele> elevation preserved', (t) => {
+  const elev = GP.parse(`<gpx>
+    <wpt lat="1" lon="2"><name>High</name><ele>310.5</ele></wpt>
+    <trk><trkseg>
+      <trkpt lat="3" lon="4"><ele>420</ele></trkpt>
+      <trkpt lat="5" lon="6"><ele>315</ele></trkpt>
+    </trkseg></trk>
+  </gpx>`);
+  assert(t, elev.waypoints.length === 3, 'all points parsed');
+  assert(t, elev.waypoints[0].elev === 311, 'wpt <ele> rounded to whole metres');
+  assert(t, elev.waypoints[1].elev === 420, 'trkpt <ele> parsed');
+  assert(t, elev.waypoints[2].elev === 315, 'second trkpt <ele> parsed');
+  // Points without <ele> carry no elev key at all (no fabricated values).
+  const none = GP.parse('<gpx><wpt lat="1" lon="2"></wpt></gpx>');
+  assert(t, none.waypoints[0].elev == null, 'missing <ele> leaves no elev key');
+});
+
 // ── Ordering / dedupe / naming defaults ──────────────────────────
 group('parse: ordering, dedupe, defaults', (t) => {
   const r = GP.parse(GPX);

@@ -103,6 +103,22 @@ group('parse: gx:Track', (t) => {
   assert(t, Math.abs(trk[0].lat - 37.81) < 1e-4 && Math.abs(trk[0].lon - (-122.38)) < 1e-4, 'track coord parsed');
 });
 
+// ── Real altitude elevation ───────────────────────────────────────
+group('parse: real altitude preserved (lon,lat,alt + gx:coord)', (t) => {
+  const r = KP.parse(`<kml><Document>
+    <Placemark><name>P</name><Point><coordinates>-122.42,37.77,250</coordinates></Point></Placemark>
+    <Placemark><name>LS</name><LineString><coordinates>-122.40,37.79,100 -122.39,37.80,200</coordinates></LineString></Placemark>
+    <Placemark><name>T</name><gx:Track><gx:coord>-122.38 37.81 400</gx:coord></gx:Track></Placemark>
+  </Document></kml>`);
+  assert(t, r.waypoints.length === 4, 'all points parsed');
+  assert(t, r.waypoints[0].elev === 250, 'Point altitude parsed');
+  assert(t, r.waypoints[1].elev === 100 && r.waypoints[2].elev === 200, 'LineString altitudes parsed');
+  assert(t, r.waypoints[3].elev === 400, 'gx:coord altitude parsed');
+  // Two-coordinate form carries no elev key at all (no fabricated values).
+  const two = KP.parse('<Placemark><Point><coordinates>1,2</coordinates></Point></Placemark>');
+  assert(t, two.waypoints[0].elev == null, '2-coordinate points leave no elev key');
+});
+
 // ── Ordering / dedupe / naming defaults ───────────────────────────
 group('parse: ordering, dedupe, defaults', (t) => {
   const r = KP.parse(KML);

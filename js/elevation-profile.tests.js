@@ -83,6 +83,30 @@ group('extractPoints: skips coords without numeric z', (t) => {
   assert(t, pts[0].elev === 100 && pts[1].elev === 200, 'correct points kept');
 });
 
+group('extractPoints: falls back to waypoint elev for imported routes', (t) => {
+  // Imported GPX/KML routes carry real elevation on waypoints ({ lat, lon,
+  // elev }) but no ORS geometry z-values — the profile must still render.
+  const route = {
+    waypoints: [
+      { lat: 1, lon: 2, elev: 100 },
+      { lat: 3, lon: 4, elev: 250 },
+      { lat: 5, lon: 6 },
+      { lat: 7, lon: 8, elev: 480 }
+    ]
+  };
+  const pts = extractPoints(route);
+  assert(t, pts.length === 3, 'extracts the waypoints that carry elev');
+  assert(t, pts[0].dist === 0 && pts[0].elev === 100, 'first waypoint elev');
+  assert(t, pts[2].dist === 3 && pts[2].elev === 480, 'last waypoint elev (dist = index)');
+  // Geometry z-values still win when present (denser ORS profile).
+  const geom = {
+    routeFeature: { geometry: { coordinates: [[-122.5, 47.6, 100], [-122.5, 47.61, 250]] } },
+    waypoints: [{ lat: 1, lon: 2, elev: 999 }]
+  };
+  const gpts = extractPoints(geom);
+  assert(t, gpts.length === 2 && gpts[0].elev === 100, 'geometry z-values take precedence');
+});
+
 group('extractPoints: never fabricates (empty/missing/malformed)', (t) => {
   assert(t, Array.isArray(extractPoints(null)) && extractPoints(null).length === 0,
     'null route → []');

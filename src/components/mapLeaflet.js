@@ -540,16 +540,38 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         // singleton map lifecycle no longer depends on the window global.
         // Object form with an explicit container when the caller knows its
         // own; legacy 3-arg form otherwise (MapPanel / SavedRoutesPanel).
-        var p = preferredContainer
-          ? openMap({ mode: 'single', lat: home.lat, lon: home.lon, name: home.name, container: preferredContainer })
-          : openMap(home.lat, home.lon, home.name);
+        // Skip the mode-renderer's home pin when the caller draws its own
+        // waypoints/route in onReady (MapPanel, SavedRoutesPanel): the single
+        // marker would otherwise stay on the map next to the drawn route — a
+        // stray orange pin at home. SetLocationPicker (which HAS no own pin)
+        // does not set the flag and keeps the marker as its target pin.
+        var _bootOpen = { mode: 'single', lat: home.lat, lon: home.lon, name: home.name, container: preferredContainer };
+        if (opts && opts.skipSingleMarker) _bootOpen.skipSingleMarker = true;
+        // Always use the object form so skipSingleMarker (and any future boot
+        // opts) thread through to the opener on every path — the legacy 3-arg
+        // call dropped the flag and re-introduced the stray home pin.
+        var p = openMap(_bootOpen);
         _emitInlineBootState('loading', { generation: bootGeneration });
         if (opts && typeof opts.onState === 'function') { try { opts.onState('loading'); } catch (_) {} }
+        // Re-measure the map immediately before each consumer's draw/fit so a
+        // fitBounds always sees the container's CURRENT size — the singleton
+        // modal is rescued and re-mounted across renders/sheet toggles, which
+        // leaves Leaflet's internal size stale. A fit computed against a stale
+        // size lands at the wrong zoom (world view / not centered on the
+        // waypoints) and never re-corrects, because invalidateSize re-renders
+        // tiles but does not re-fit. Central fix: every bootInlineMap consumer
+        // (SavedRoutesPanel preview, MapPanel edit, SetLocation preview…)
+        // now fits the real sized container.
+        function _mapReadyForConsumer() {
+          var _mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+          if (_mi && typeof _mi.invalidateSize === 'function') { try { _mi.invalidateSize(); } catch (_) {} }
+          onReady();
+        }
         if (p && typeof p.then === 'function') {
           p.then(function () {
             _emitInlineBootState('ready', { generation: bootGeneration });
             if (opts && typeof opts.onState === 'function') { try { opts.onState('ready'); } catch (_) {} }
-            onReady();
+            _mapReadyForConsumer();
           }).catch(function (err) {
             _emitInlineBootState('error', { generation: bootGeneration, code: 'OPEN_FAILED' });
             if (opts && typeof opts.onState === 'function') { try { opts.onState('error'); } catch (_) {} }
@@ -558,7 +580,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         } else {
           _emitInlineBootState('ready', { generation: bootGeneration });
           if (opts && typeof opts.onState === 'function') { try { opts.onState('ready'); } catch (_) {} }
-          onReady();
+          _mapReadyForConsumer();
         }
         return p || true;
       } catch (err) {
@@ -656,16 +678,22 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
      * Numbered waypoint marker (shared by MapPanel + SavedRoutesPanel).
      * Stores the color on marker._wpColor for applyMarkerColors().
      */
-    function makeWaypointMarker(L, lat, lon, num, color) {
+    function makeWaypointMarker(L, lat, lon, num, color, icon, tip) {
+      // When an icon (emoji point-type) is provided, render it in place of the
+      // numbered badge while keeping the colored chip look. The tooltip shows
+      // the order number (plus an optional type label) for traceability.
+      var html = icon
+        ? '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:12px;line-height:1;">' + icon + '</span>'
+        : '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Sora,sans-serif;color:#0b0f19;">' + num + '</span>';
       var marker = L.marker([lat, lon], {
         icon: L.divIcon({
-          html: '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Sora,sans-serif;color:#0b0f19;">' + num + '</span>',
-          className: 'mp-wp-map-marker',
+          html: html,
+          className: 'mp-wp-map-marker mp-wp-map-marker-icon',
           iconSize: [24, 24], iconAnchor: [12, 12]
         })
       });
       marker._wpColor = color || '#3b82f6';
-      marker.bindTooltip(String(num), { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' });
+      marker.bindTooltip(tip || String(num), { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' });
       return marker;
     }
 
@@ -1388,54 +1416,108 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     // browser fetches them no-cors; the SW stores the opaque response — the
     // §0.3 fix — so they land in the tile cache). Skips already-cached
     // tiles (dedup, §11.2). Bounded by maxTiles (default 2000, §6).
+    //
+    // Persistence gate: an <img> preload only lands in td-tiles-* when the
+    // service worker actually CONTROLS the page (its cacheFirst intercepts
+    // the fetch). The SW registers on window.load and isn't controlling until
+    // it activates + claims. If we preload before that, every tile loads over
+    // the network but none are stored — the button would claim "Cached" and
+    // the real cache would read empty on next load (§ review). So we wait for
+    // a controlling SW (when one exists) before firing preloads, and then
+    // re-verify REAL coverage before declaring success.
     function warmTilesForBbox(bbox, opts) {
       opts = opts || {};
       var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : function () {};
       var onComplete = typeof opts.onComplete === 'function' ? opts.onComplete : function () {};
       var concurrency = opts.concurrency || 8;
       var maxTiles = opts.maxTiles || 2000;
-      return new Promise(function (resolve, reject) {
-        checkCacheCoverage(bbox, opts).then(function (cov) {
-          var queue = (cov.missingUrls || []).slice(0, maxTiles);
-          var skipped = cov.total - queue.length;
-          var doc = (typeof document !== 'undefined') ? document : null;
-          if (!doc || typeof doc.createElement !== 'function') {
-            var r0 = { attempted: 0, skipped: skipped, failed: 0, cached: 0, total: cov.total, cacheUnavailable: true };
-            onComplete(0, 0, r0);
-            resolve(r0);
-            return;
-          }
-          var loaded = 0, failedC = 0, idx = 0, active = 0;
-          function pump() {
-            while (active < concurrency && idx < queue.length) {
-              var url = queue[idx++];
-              active++;
-              var img = doc.createElement('img');
-              // 'origin' (NOT 'no-referrer'): OSM's tile usage policy requires a
-              // valid HTTP Referer, and blocks requests with none ("Access blocked
-              // — referer is required…"). Sending only the site origin keeps the
-              // privacy intent (no full path/query) while satisfying the policy —
-              // same signal the default strict-origin-when-cross-origin policy
-              // sends for the interactive map's own tiles.
-              img.referrerPolicy = 'origin';
-              img.onload = function () { loaded++; active--; onProgress(loaded + failedC, queue.length); pump(); };
-              img.onerror = function () { failedC++; active--; onProgress(loaded + failedC, queue.length); pump(); };
-              img.src = url;
+      // Wait until a service worker controls this page (or resolve true when
+      // there's no SW API / control is already established — unit tests and
+      // browsers without offline support must not hang here).
+      function ensureSwControl() {
+        if (typeof navigator === 'undefined' || !navigator.serviceWorker
+          || typeof navigator.serviceWorker.ready !== 'object') {
+          return Promise.resolve(true);
+        }
+        if (navigator.serviceWorker.controller) return Promise.resolve(true);
+        return navigator.serviceWorker.ready.then(function () {
+          return new Promise(function (resolveWait) {
+            var attempts = 0;
+            var poll = function () {
+              if (navigator.serviceWorker.controller) return resolveWait(true);
+              if (attempts++ >= 20) return resolveWait(false);
+              setTimeout(poll, 100);
+            };
+            poll();
+          });
+        }).catch(function () { return false; });
+      }
+      return ensureSwControl().then(function (controlled) {
+        if (!controlled) {
+          var rNc = { attempted: 0, skipped: 0, failed: 0, cached: 0, total: 0, cacheUnavailable: true, coverage: 0 };
+          onComplete(0, 0, rNc);
+          return rNc;
+        }
+        return new Promise(function (resolve, reject) {
+          checkCacheCoverage(bbox, opts).then(function (cov) {
+            var queue = (cov.missingUrls || []).slice(0, maxTiles);
+            var skipped = cov.total - queue.length;
+            var doc = (typeof document !== 'undefined') ? document : null;
+            if (!doc || typeof doc.createElement !== 'function') {
+              var r0 = { attempted: 0, skipped: skipped, failed: 0, cached: 0, total: cov.total, cacheUnavailable: true, coverage: cov.cached ? Math.round((cov.cached / cov.total) * 100) : 0 };
+              onComplete(0, 0, r0);
+              resolve(r0);
+              return;
             }
-            if (idx >= queue.length && active === 0) {
-              var attempted = loaded + failedC;
-              var result = { attempted: attempted, skipped: skipped, failed: failedC, cached: loaded, total: cov.total,
-                capped: (cov.missingUrls || []).length > maxTiles,
-                coverage: cov.total ? Math.round(((cov.cached + loaded) / cov.total) * 100) : 0 };
-              onComplete(loaded, failedC, result);
-              resolve(result);
+            var loaded = 0, failedC = 0, idx = 0, active = 0;
+            function pump() {
+              while (active < concurrency && idx < queue.length) {
+                var url = queue[idx++];
+                active++;
+                var img = doc.createElement('img');
+                // 'origin' (NOT 'no-referrer'): OSM's tile usage policy requires a
+                // valid HTTP Referer, and blocks requests with none ("Access blocked
+                // — referer is required…"). Sending only the site origin keeps the
+                // privacy intent (no full path/query) while satisfying the policy —
+                // same signal the default strict-origin-when-cross-origin policy
+                // sends for the interactive map's own tiles.
+                img.referrerPolicy = 'origin';
+                img.onload = function () { loaded++; active--; onProgress(loaded + failedC, queue.length); pump(); };
+                img.onerror = function () { failedC++; active--; onProgress(loaded + failedC, queue.length); pump(); };
+                img.src = url;
+              }
+              if (idx >= queue.length && active === 0) {
+                var attempted = loaded + failedC;
+                var result = { attempted: attempted, skipped: skipped, failed: failedC, cached: loaded, total: cov.total,
+                  capped: (cov.missingUrls || []).length > maxTiles,
+                  coverage: cov.total ? Math.round(((cov.cached + loaded) / cov.total) * 100) : 0 };
+                // Verify the tiles actually landed in the REAL tile cache.
+                // onload counts a network fetch — without SW interception the
+                // response is never stored. Re-check coverage and report the
+                // real stored count as `cached` / `verified` so callers never
+                // claim success for tiles that aren't cached (§ review).
+                checkCacheCoverage(bbox, opts).then(function (after) {
+                  result.cached = after.cached;
+                  result.verified = after.cached;
+                  result.verifiedAll = after.state === 'cached';
+                  result.coverage = cov.total ? Math.round((after.cached / cov.total) * 100) : 0;
+                  onComplete(loaded, failedC, result);
+                  resolve(result);
+                }).catch(function () {
+                  onComplete(loaded, failedC, result);
+                  resolve(result);
+                });
+              }
             }
-          }
-          pump();
-        }).catch(function (err) {
-          if (typeof opts.onError === 'function') opts.onError(err);
-          reject(err);
+            pump();
+          }).catch(function (err) {
+            if (typeof opts.onError === 'function') opts.onError(err);
+            reject(err);
+          });
         });
+      }).catch(function (err) {
+        if (typeof opts.onError === 'function') opts.onError(err);
+        throw err;
       });
     }
 

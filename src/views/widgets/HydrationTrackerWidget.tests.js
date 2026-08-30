@@ -142,6 +142,14 @@ async function runTests() {
     t.assert(/Hydration & Nutrition/.test(mjsSrc), 'title remains Hydration & Nutrition');
     t.assert(/function getNutritionData/.test(mjsSrc), 'getNutritionData heuristic present');
     t.assert(/ht-water-orb/.test(mjsSrc), 'compact view has a visual water orb');
+    // User request: the orb is interactive on hover — it scales, the water
+    // rises + waves faster, the content pops, and a tooltip shows the amount.
+    t.assert(/\.ht-water-orb:hover\{[^}]*transform:scale\(1\.06\)/.test(mjsSrc),
+      'orb scales up on hover');
+    t.assert(mjsSrc.indexOf('.ht-water-orb:hover .ht-water-fill{height:calc(var(--ht-water-pct) + 10%)') !== -1,
+      'water rises visibly on hover');
+    t.assert(/title=\"\' \+ _esc\(hData\.water \+ 'L '/.test(mjsSrc),
+      'orb carries a tooltip with the water amount');
     t.assert(/ht-fuel-fill/.test(mjsSrc), 'compact view has a visual fuel bar');
     t.assert(/function _esc/.test(mjsSrc), 'defines its own module-scope _esc escape helper');
     const escDefIdx = mjsSrc.indexOf('function _esc');

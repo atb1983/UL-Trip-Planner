@@ -214,13 +214,27 @@ export function auditWidgetPluginMappings({
     }
   }
 
-  // 3: surface-side coverage — every declared surface slot needs a gallery entry.
+  // 3: surface-side coverage — every declared surface slot needs a gallery
+  // entry. A slot is covered either by a catalogue entry with that exact id
+  // or by a catalogue entry whose tripSlot alias maps to it: dual-surface
+  // widgets (Forecast→slot-weather-at, Map→slot-map-at, Trip Dialer→
+  // slot-trip-dialer-at) declare their Active-Trip alias in the fixture so
+  // the Preferences surface card shows both chips, while the gallery shows
+  // ONE card whose tripSlot toggles the alias. Both spellings mean the
+  // gallery can show/toggle the widget, so a tripSlot-mapped alias is not
+  // an orphan surface.
   const catalogueIds = new Set(widgets.map((w) => w.id));
+  const aliasSlots = new Set();
+  for (const widget of widgets) {
+    if (!widget.tripSlot) continue;
+    const slots = Array.isArray(widget.tripSlot) ? widget.tripSlot : [widget.tripSlot];
+    for (const s of slots) aliasSlots.add(s);
+  }
   for (const [slot, owner] of surfaceOwner.entries()) {
-    if (!catalogueIds.has(slot)) {
+    if (!catalogueIds.has(slot) && !aliasSlots.has(slot)) {
       errors.push(
         `plugin '${owner}' declares widget surface slot '${slot}' but the gallery catalogue `
-        + `(widget-catalogue.mjs) has no entry for it — the widget cannot be shown or toggled.`
+        + `(widget-catalogue.mjs) has no entry for it (and no catalogue tripSlot aliases it) — the widget cannot be shown or toggled.`
       );
     }
   }

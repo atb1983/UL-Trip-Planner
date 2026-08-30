@@ -346,6 +346,14 @@
         var cacheUnavailable = result && result.cacheUnavailable;
         var cacheCoverage = result && typeof result.coverage === 'number' ? result.coverage : null;
         var cacheCapped = !!(result && result.capped);
+        // After warming, never claim success unless the tiles REALLY landed in
+        // the SW tile cache. `loaded` counts network <img> fetches — if the
+        // service worker wasn't controlling the page, nothing was stored, and
+        // the button must say "Download" after a restart (it would be lying
+        // otherwise). warmTilesForBbox re-verifies the real cache and reports
+        // `verified`/`verifiedAll`; here we surface that truth (§ review).
+        var verified = result && typeof result.verified === 'number' ? result.verified : null;
+        var verifiedAll = !!(result && result.verifiedAll);
         if (cacheUnavailable) {
           btn.disabled = false;
           btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
@@ -363,7 +371,21 @@
           btn.disabled = false;
           btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
           _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
+        } else if (verified === 0 || (verified != null && !verifiedAll && cacheCoverage === 0)) {
+          // Tiles fetched over the network but NOT persisted to the real SW
+          // cache (e.g. the service worker wasn't ready/controlling yet).
+          // Don't lie with “Cached” — surface a retry instead, so the user
+          // knows the download didn't take.
+          btn.disabled = false;
+          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
+          _toast(_t('panel.savedRoutes.cacheRetryWaiting', 'Service worker not ready — try again in a moment'), 'warn');
         } else {
+          // Re-enable on SUCCESS too — every error path resets it, so without
+          // this the button stays disabled after a successful download (the
+          // user request: it must flip to a clickable "Cached" / delete state,
+          // never a dead disabled "Download map"). Only claim success when
+          // warmTilesForBbox verified the tiles are REALLY in the cache.
+          btn.disabled = false;
           _persistRouteCacheInfo(id, { tileId: tileId, zoomMin: zoomMin, zoomMax: zoomMax, at: Date.now() });
           btn.innerHTML = '✓ ' + _t('panel.savedRoutes.cached', 'Cached') + (cacheCoverage != null ? ' ' + cacheCoverage + '%' : '');
           _toast(cacheCapped
@@ -599,12 +621,11 @@
       '<div class="sr-empty-desc">' + _t('panel.savedRoutes.emptyDesc', 'Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure!') + '</div>' +
       '<div class="sr-empty-drop-hint">' +
       '<span class="sr-empty-drop-hint-ico" aria-hidden="true">📥</span>' +
-      '<span class="sr-empty-drop-hint-txt" data-i18n="panel.savedRoutes.dropHint">Or drop a .gpx file here to import it</span>' +
+      '<span class="sr-empty-drop-hint-txt" data-i18n="panel.savedRoutes.dropHint">Or drop a .gpx / .kml / .kmz file here to import it</span>' +
       '</div>' +
       '<div class="sr-empty-actions">' +
       '<button type="button" class="ul-cta ul-cta--solid sr-empty-cta" id="sr-empty-create">' +
       '＋ ' + _t('panel.savedRoutes.createFirst', 'Create First Route') + '</button>' +
-      _buildImportGpxBtn() +
       '</div>' +
       '</div></div>';
   }
@@ -1152,7 +1173,7 @@
       '<input type="text" id="sr-search" placeholder="' + _t('panel.savedRoutes.search', 'Search routes…') + '" value="' + _esc(_searchQuery) + '">' +
       '</div>' +
       '<div class="sr-filter-wrap">' +
-      '<button type="button" class="sr-filter-toggle" id="sr-filter-toggle" aria-label="' + _t('panel.savedRoutes.filter', 'Filters') + '" title="' + _t('panel.savedRoutes.filter', 'Filters') + '" aria-haspopup="true" aria-expanded="false"><span class="sr-filter-toggle-label">' + _t('panel.savedRoutes.filter', 'Filters') + '</span></button>' +
+      '<button type="button" class="sr-filter-toggle" id="sr-filter-toggle" aria-label="' + _t('panel.savedRoutes.moreOptions', 'More options') + '" title="' + _t('panel.savedRoutes.moreOptions', 'More options') + '" aria-haspopup="true" aria-expanded="false"><span class="sr-filter-toggle-ico" aria-hidden="true">⋯</span></button>' +
       '<div class="sr-filter-popover" id="sr-filter-popover">' +
       '<div class="sr-popover-section">' +
       '<div class="sr-popover-label">' + _t('panel.savedRoutes.activity', 'Activity') + '</div>' +
@@ -1179,6 +1200,8 @@
       '</div></div>' +
       '<div class="sr-popover-divider"></div>' +
       '<button type="button" class="sr-popover-clear" id="sr-filter-clear">' + _t('panel.savedRoutes.clearFilters', 'Clear filters') + '</button>' +
+      '<div class="sr-popover-divider"></div>' +
+      '<button type="button" class="sr-popover-action" data-action="import-route">📥 ' + _t('panel.savedRoutes.importRouteFormats', 'Import route (GPX · KML/KMZ)') + '</button>' +
       '</div>' +
       '</div>' +
       '</div>' +
@@ -1198,7 +1221,6 @@
       }
       html += '<button type="button" class="sr-create-route-btn" id="sr-create-route">' +
         '＋ ' + _t('panel.savedRoutes.newRoute', 'New Route') + '</button>' +
-        _buildImportGpxBtn() +
       '</div>';
     }
 
@@ -1273,7 +1295,6 @@
         }
         listHtml += '<button type="button" class="sr-create-route-btn" id="sr-create-route">＋ ' +
           _t('panel.savedRoutes.newRoute', 'New Route') + '</button>';
-        listHtml += _buildImportGpxBtn();
         listEl.innerHTML = listHtml;
         var rows = listEl.querySelectorAll('.sr-course-item');
         for (var rr = 0; rr < rows.length; rr++) {
@@ -1301,8 +1322,6 @@
         }
         var cbtn = listEl.querySelector('#sr-create-route');
         if (cbtn) cbtn.addEventListener('click', function () { _enterDrawMode(); });
-        var imbtn = listEl.querySelector('#sr-import-gpx');
-        if (imbtn) imbtn.addEventListener('click', function () { _importGpxRoute(); });
       }
     }
     // Re-check any offline-cache badges that now exist in the refreshed list.
@@ -1415,6 +1434,14 @@
           _rerender();
         });
       }
+      // The ⋯ menu also hosts the unified route import (GPX · KML/KMZ).
+      var importItem = _filterPopoverEl.querySelector('[data-action="import-route"]');
+      if (importItem) {
+        importItem.addEventListener('click', function () {
+          _closeFilterOnly();
+          _importGpxRoute();
+        });
+      }
     }
 
     // ── ⋯ route-actions menu (per course row + detail) ──
@@ -1497,14 +1524,6 @@
     if (createRouteBtn) {
       createRouteBtn.addEventListener('click', function () {
         _enterDrawMode();
-      });
-    }
-
-    // ── Import GPX button (course-list footer + empty state) ──
-    var importGpxBtns = slotEl.querySelectorAll('#sr-import-gpx');
-    for (var igi = 0; igi < importGpxBtns.length; igi++) {
-      importGpxBtns[igi].addEventListener('click', function () {
-        _importGpxRoute();
       });
     }
 
@@ -1708,6 +1727,9 @@
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
         home: _ml.readHomeLocation(),
+        // This panel draws its own waypoints in _drawPreviewRoute — don't
+        // leave MapView's single-mode home pin on the map next to the route.
+        skipSingleMarker: true,
         container: _slotEl && _slotEl.querySelector('#map-inline-container'),
         containerId: 'map-inline-container',
         // Caller-gone guard: stop the internal retry chain silently if this
@@ -1890,7 +1912,7 @@
   function _importGpxRoute() {
     var input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.gpx,.xml';
+    input.accept = '.gpx,.xml,.kml,.kmz';
     input.style.display = 'none';
     document.body.appendChild(input);
     var _cleanupInput = function () {
@@ -2200,16 +2222,26 @@
       _importFlow.pct = 52;
       _importFlow.progressMsg = _t('panel.savedRoutes.parsing', 'Parsing waypoints…');
       _renderImportOverlay();
-      if (!window.GpxParser || typeof window.GpxParser.parse !== 'function') {
+      // Route by the selected filename: .kml/.kmz → KmlParser, else GpxParser.
+      // Keeps a single import entry accepting every supported route format.
+      var isKml = /(\.km[lz])$/i.test(String(file && file.name || ''));
+      if (isKml && (!window.KmlParser || typeof window.KmlParser.parse !== 'function')) {
+        _importFlow = { stage: 'error', error: _t('panel.savedRoutes.gpxUnavailable', 'KML importer unavailable. Please update the app.') };
+        _renderImportOverlay();
+        return;
+      }
+      if (!isKml && (!window.GpxParser || typeof window.GpxParser.parse !== 'function')) {
         _importFlow = { stage: 'error', error: _t('panel.savedRoutes.gpxUnavailable', 'GPX importer unavailable. Please update the app.') };
         _renderImportOverlay();
         return;
       }
       var result;
       try {
-        result = window.GpxParser.parse(reader.result, { limit: 1000 });
+        result = isKml
+          ? window.KmlParser.parse(reader.result, { limit: 1000 })
+          : window.GpxParser.parse(reader.result, { limit: 1000 });
       } catch (_) {
-        _importFlow = { stage: 'error', error: _t('panel.savedRoutes.gpxParseError', 'Invalid GPX file') };
+        _importFlow = { stage: 'error', error: _t('panel.savedRoutes.gpxParseError', 'Invalid route file') };
         _renderImportOverlay();
         return;
       }
@@ -2225,7 +2257,7 @@
       }
       if (wps.length) wps[0].type = 'origin';
       if (wps.length) wps[wps.length - 1].type = 'dest';
-      var name = String(file.name || '').replace(/\.(gpx|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
+      var name = String(file.name || '').replace(/\.(gpx|kml|kmz|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
       var km = 0;
       for (var i = 1; i < wps.length; i++) {
         km += _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wps[i].lat, wps[i].lon);
@@ -2313,13 +2345,6 @@
     next();
   }
 
-  // Shared minimal GPX import CTA footer used under the course list (and in
-  // the empty state) so the import entry point stays consistent everywhere.
-  function _buildImportGpxBtn() {
-    return '<button type="button" class="sr-import-gpx-btn" id="sr-import-gpx" role="button">' +
-      '📥 ' + _t('panel.savedRoutes.importGpx', 'Import GPX') + '</button>';
-  }
-
   function _exitDrawMode() {
     _drawMode = false;
     _drawWaypoints = [];
@@ -2394,6 +2419,8 @@
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
         home: _ml.readHomeLocation(),
+        // Draw mode places/owns its own waypoint markers — skip the home pin.
+        skipSingleMarker: true,
         container: _slotEl && _slotEl.querySelector('#map-inline-container'),
         containerId: 'map-inline-container',
         // Caller-gone guard: stop the internal retry chain silently if this
