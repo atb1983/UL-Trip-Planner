@@ -3,6 +3,12 @@
    Matches proposal/map_full_panel_mockup.html design.
    ═══════════════════════════════════════════════════════════════════ */
 
+/* Positioning context for the shared RouteImporter overlay (sr-import-*),
+   which is absolutely positioned and must span the full panel body. */
+.mp-full {
+  position: relative;
+}
+
 /* ── CONDENSED view (inspector slot) ───────────────────────────── */
 .mp-condensed {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -594,6 +600,17 @@
 }
 .mp-wp-type-clear:hover { background: rgba(239,68,68,0.12); }
 
+/* Note-editor sublevel inside the waypoint context popover (user request):
+   the quick-note editor lives in a picker submenu (back item + textarea +
+   save/cancel/delete), not as an inline row under the waypoint. */
+.mp-wp-note-submenu {
+  display: flex; flex-direction: column;
+}
+.mp-wp-note-submenu .mp-wp-note-editor {
+  flex-basis: auto; width: 238px; max-width: calc(100vw - 32px);
+  box-sizing: border-box; padding: 8px 10px 10px;
+}
+
 /* Type-picker sublevel inside the waypoint context popover ("Set type").
    The popover swaps its content to the picker + a back item instead of
    collapsing into an inline row under the waypoint. */
@@ -606,6 +623,15 @@
 }
 .mp-wp-type-submenu .mp-wp-type-picker-label { padding: 0 2px 2px; }
 .mp-wp-type-back { color: var(--text-secondary, #cbd5e1); }
+
+/* DEV badge on dev-only menu items (e.g. 📍 GPS trail — user request):
+   matches the .pref-plugin-dev-badge treatment used across the app. */
+.mp-dev-badge {
+  display: inline-block; margin-left: 6px; padding: 1px 6px;
+  border-radius: 5px; background: linear-gradient(135deg, #9b59b6, #6c5ce7);
+  color: #fff; font-size: 8px; font-weight: 900; letter-spacing: 0.5px;
+  line-height: 1.5; vertical-align: 2px; white-space: nowrap;
+}
 
 /* ── Waypoint context menu (⋮ button + popover) ───────────────── */
 .mp-wp-ctx-wrap { position: relative; flex-shrink: 0; }
@@ -1249,7 +1275,11 @@
 @media (max-width: 960px) {
   .mp-body { flex-direction: column; }
   .mp-sidebar {
-    width: 100%; max-width: none; max-height: 45%;
+    /* Definite height (not just max-height): the flex column needs room to
+       distribute for .mp-actions-pin's margin-top:auto, otherwise short
+       content shrinks the sidebar and the pin floats under it instead of
+       hugging the bottom edge. */
+    width: 100%; max-width: none; height: 45%;
     border-left: none; border-top: 1px solid rgba(255,255,255,0.08);
   }
 }
@@ -1259,12 +1289,15 @@
   .mp-header-toolbar { width: 100%; justify-content: flex-end; }
   .mp-body { flex-direction: column; }
   .mp-map { min-height: 48vh; flex: 0 0 48vh; z-index: 0; }
-  .mp-sidebar { width: 100%; min-width: 0; max-width: none; max-height: 46vh; border-left: 0; border-top: 1px solid rgba(255,255,255,0.08); }
+  .mp-sidebar { width: 100%; min-width: 0; max-width: none; border-left: 0; border-top: 1px solid rgba(255,255,255,0.08); }
   .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-wp-btn, .mp-export-route-btn { min-height: 44px; }
 
   .mp-body { flex-direction: column; }
   .mp-sidebar {
-    width: 100%; max-width: none; max-height: 55%;
+    /* Definite height (not just max-height): see the 960px rule — the
+       bottom sheet must fill its allotted space so .mp-actions-pin's
+       margin-top:auto pins it to the bottom edge. */
+    width: 100%; max-width: none; height: 55%;
     border-left: none; border-top: 1px solid rgba(255,255,255,0.08);
     border-radius: var(--radius-lg, 16px) var(--radius-lg, 16px) 0 0;
     position: absolute; bottom: 0; left: 0; right: 0; z-index: 10;

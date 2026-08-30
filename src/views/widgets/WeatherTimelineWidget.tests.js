@@ -351,8 +351,12 @@ const tester = new SimpleTester();
       'One tab per trip day (Day 1 + Day 2)');
     t.assert(slot.innerHTML.includes('D1 · Fri') && slot.innerHTML.includes('D2 · Sat'),
       'Tabs use the condensed D1 · Fri format');
-    t.assert(slot.innerHTML.includes('.wt-mn-tabs{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;'),
-      'Day tabs are centered');
+    // The pill-tab chrome is CANONICAL (shared _widgets.css), not inline in
+    // the widget — assert the canonical definition exists so the widget's
+    // markup stays consistent with the shared day-tab source of truth.
+    const canonicalCss = fs.readFileSync(path.join(__dirname, '..', '..', 'styles', 'styles', '_widgets.css'), 'utf8');
+    t.assert(/^\.wt-mn-tabs\s*\{/m.test(canonicalCss) && /^\.wt-mn-tab\s*\{/m.test(canonicalCss),
+      'canonical .wt-mn-tabs / .wt-mn-tab rules live in shared _widgets.css');
     // Tabs sit BELOW the stats row (multi-day only): the .mn-stats element
     // must precede the first tab in the DOM.
     const statsIdx = slot.innerHTML.indexOf('class="mn-stats"');

@@ -142,6 +142,12 @@ async function runTests() {
     // the scrollable course list), not scroll away with the routes.
     t.assert(/\.sr-create-route-btn\s*\{[\s\S]*?position: sticky; bottom: 0;/.test(cssSrc),
       'sr-create-route-btn is sticky-pinned to the sidebar bottom');
+    // Solid blue background (user request): the New Route CTA reads as the
+    // sidebar's primary action — token-based accent-blue bg + white text,
+    // with a brightness hover instead of the old dark ghost style.
+    t.assert(/\.sr-create-route-btn\s*\{[\s\S]*?background: var\(--accent-blue, #3b82f6\);\s*color: #fff;/.test(cssSrc)
+      && /\.sr-create-route-btn:hover \{[\s\S]*?filter: brightness\(1\.12\);/.test(cssSrc),
+      'sr-create-route-btn has a solid blue background (accent-blue token) with white text');
   });
 
   await tester.group('SavedRoutesPanel: course sparkline is real elevation (no fabricated bars)', (t) => {
@@ -837,18 +843,28 @@ async function runTests() {
 
   await tester.group('GPX import flow creates a saved route via the shared parser (user request)', (t) => {
     const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    // The guided flow itself now lives in the SHARED js/route-importer.mjs
+    // (single source of truth with MapPanel) — these groups check the panel's
+    // delegation + the module's contract.
+    const importerSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'route-importer.mjs'), 'utf8');
     // The standalone footer Import GPX CTA was removed (user request) — the
     // ⋯ popover's Import route action + drag-and-drop are the entry points.
     t.assert(!/id="sr-import-gpx"/.test(mjsSrc) && !/_buildImportGpxBtn/.test(mjsSrc),
       'standalone sr-import-gpx button + builder removed');
     t.assert(/_importGpxRoute/.test(mjsSrc),
       'the shared import handler remains (wired from the ⋯ popover + drop zone)');
-    // Parsing is delegated to the shared js/gpx.mjs bridge — never a local
-    // inline DOMParser/trkpt scanner (single source of truth, like KML).
-    t.assert(/window\.GpxParser\s*\.\s*parse/.test(mjsSrc),
-      'import uses the shared GpxParser bridge');
-    t.assert(!/new\s+DOMParser[\s\S]{0,120}?trkpt/.test(mjsSrc),
-      'no inline GPX trkpt DOMParser is duplicated inside the panel');
+    // The whole guided flow is delegated to the SHARED importer module
+    // (same source of truth as MapPanel) — the panel never parses or builds
+    // overlay markup itself.
+    t.assert(/window\.RouteImporter\.startWithFile\(file, _importFlowOpts\(\)\)/.test(mjsSrc)
+      && /window\.RouteImporter\.start\(_importFlowOpts\(\)\)/.test(mjsSrc),
+      'panel delegates the import flow to the shared RouteImporter (same importer as MapPanel)');
+    t.assert(/function _importFlowOpts/.test(mjsSrc)
+      && /maxWaypoints: 1000/.test(mjsSrc) && /showActivity: true/.test(mjsSrc),
+      'panel configures the shared importer (1000-waypoint cap, activity picker on)');
+    t.assert(!/new\s+DOMParser[\s\S]{0,120}?trkpt/.test(mjsSrc)
+      && /window\.GpxParser\s*\.\s*parse/.test(importerSrc),
+      'parsing stays in the shared importer via the GpxParser bridge (no inline DOMParser in the panel)');
     // The parsed route is persisted through the canonical saveRoute adapter,
     // after the pre-import review step (user request: drop→review summary→
     // confirm→progress→import→done).
@@ -863,38 +879,38 @@ async function runTests() {
       'import persists duration in SECONDS (durMin minutes × 60), matching the _fmtDuration contract');
     t.assert(/\/\/ SECONDS, not minutes/.test(mjsSrc),
       'unit note documents the seconds contract at the persistence site');
-    t.assert(/maxSize/.test(mjsSrc) && /gpxTooLarge/.test(mjsSrc),
-      'import size guard + oversized toast wiring present');
+    t.assert(/maxSize/.test(importerSrc) && /gpxTooLarge/.test(importerSrc),
+      'import size guard + oversized toast wiring live in the shared importer');
     // Guided overlay flow: preview (pre-import summary), progress bar, done
     // summary, and the empty-state drop zone all exist.
     t.assert(/function _startGpxImport/.test(mjsSrc),
       'picker + drag-drop both share the _startGpxImport entry point');
     t.assert(/data-sr-drop-zone/.test(mjsSrc) && /\_startGpxImport\(file\)/.test(mjsSrc),
       'empty state is a GPX drop target wired to the import flow');
-    t.assert(/\_buildImportOverlayHtml/.test(mjsSrc)
-      && /stage === 'preview'/.test(mjsSrc) && /stage === 'progress'/.test(mjsSrc) && /stage === 'done'/.test(mjsSrc),
-      'import overlay has preview (review), progress bar, and done summary stages');
-    t.assert(/sr-import-progress-fill/.test(mjsSrc) && /_runImportProgress/.test(mjsSrc),
-      'import shows a progress bar while saving');
+    t.assert(/stage === 'preview'/.test(importerSrc) && /stage === 'progress'/.test(importerSrc)
+      && /stage === 'done'/.test(importerSrc),
+      'shared importer overlay has preview (review), progress bar, and done summary stages');
+    t.assert(/sr-import-progress-fill/.test(importerSrc) && /function _runProgress/.test(importerSrc),
+      'shared importer shows a progress bar while saving');
     // Real read progress for genuinely large files: the FileReader's
     // onprogress drives the bar from actual bytes (e.loaded / e.total)
     // during the reading phase instead of a frozen placeholder.
-    t.assert(/reader\.onprogress/.test(mjsSrc) && /e\.loaded \/ e\.total/.test(mjsSrc),
-      'large-file read progress is driven by FileReader.onprogress byte ratio');
+    t.assert(/reader\.onprogress/.test(importerSrc) && /e\.loaded \/ e\.total/.test(importerSrc),
+      'shared importer drives large-file read progress from FileReader.onprogress bytes');
     // The progress card is painted on confirm (stage → 'progress' re-render)
     // — previously the bar stayed invisible during import because the
     // preview card was never replaced by the progress card.
-    t.assert(/stage = 'progress';[\s\S]{0,300}?_renderImportOverlay\(\)/.test(mjsSrc),
-      'confirm paints the progress card (was invisible before)');
+    t.assert(/f\.stage = 'progress';[\s\S]{0,300}?_renderOverlay\(f, f\._container\)/.test(importerSrc),
+      'shared importer paints the progress card on confirm (was invisible before)');
     // The 1000-waypoint cap is honored in the summaries: the parser's true
     // pre-cap count + truncation flag are captured on the flow, shown as
     // "N / M" in the waypoints stat, and explained by the cap note.
-    t.assert(/totalWps/.test(mjsSrc) && /truncatedTo/.test(mjsSrc)
-      && /f\.totalWps \? ' \/ ' \+ f\.totalWps/.test(mjsSrc),
-      'preview/done waypoints show true count behind the 1000-point cap');
-    t.assert(/function _importCapNoteHtml/.test(mjsSrc)
-      && /importCapped/.test(mjsSrc),
-      'cap notice rendered in the review/done summaries');
+    t.assert(/totalWps/.test(importerSrc) && /truncatedTo/.test(importerSrc)
+      && /f\.totalWps \? ' \/ ' \+ f\.totalWps/.test(importerSrc),
+      'shared importer preview/done waypoints show the true count behind the waypoint cap');
+    t.assert(/function _capNoteHtml/.test(importerSrc)
+      && /importCapped/.test(importerSrc),
+      'cap notice rendered in the shared importer review/done summaries');
     // i18n: the import key is declared in BOTH locales.
     t.assert(/'panel\.savedRoutes\.importGpx': 'Import GPX'/.test(i18nSrc)
       && /'panel\.savedRoutes\.importGpx': 'Importar GPX'/.test(i18nSrc),
@@ -902,12 +918,12 @@ async function runTests() {
     // Unified import (user request): the single import entry now accepts
     // KML/KMZ too and routes to the right parser by filename — no second
     // "Import KML" button to confuse the UI.
-    t.assert(/input\.accept = '\.gpx,\.xml,\.kml,\.kmz'/.test(mjsSrc),
-      'single file picker accepts GPX + KML/KMZ together');
-    t.assert(/\(\\.km\[lz\]\)\$\/i\.test\(String\(file && file\.name/.test(mjsSrc)
-      && /window\.KmlParser\.parse/.test(mjsSrc)
-      && /window\.GpxParser\.parse/.test(mjsSrc),
-      'import dispatches to KmlParser for .kml/.kmz and GpxParser otherwise');
+    t.assert(/input\.accept = opts\.accept \|\| '\.gpx,\.xml,\.kml,\.kmz'/.test(importerSrc),
+      'shared importer file picker accepts GPX + KML/KMZ together');
+    t.assert(/\(\\.km\[lz\]\)\$\/i\.test/.test(importerSrc)
+      && /window\.KmlParser\.parse/.test(importerSrc)
+      && /window\.GpxParser\.parse/.test(importerSrc),
+      'shared importer dispatches to KmlParser for .kml/.kmz and GpxParser otherwise');
     t.assert(/'panel\.savedRoutes\.importRoute': 'Import route'/.test(i18nSrc)
       && /'panel\.savedRoutes\.importRoute': 'Importar ruta'/.test(i18nSrc),
       'unified import-route i18n label in EN + ES');
@@ -921,24 +937,24 @@ async function runTests() {
     // Activities Customisation extension is enabled (plugin_activities),
     // offering the enabled UNIFIED_ACTIVITIES (activity_<Label> toggles)
     // + the saved custom activity.
-    t.assert(/function _importActivityOptions/.test(mjsSrc)
-      && /getItem\('plugin_activities'\) === 'false'/.test(mjsSrc),
-      'activity picker is gated on the Activities Customisation extension');
-    t.assert(/activity_' \+ m\.toggle/.test(mjsSrc)
-      && /customActivityName/.test(mjsSrc),
-      'picker options honor activity_<Label> toggles + the saved custom activity');
-    t.assert(/function _importActivityPickerHtml/.test(mjsSrc)
-      && /data-import-activity/.test(mjsSrc) && /role=\"radiogroup\"/.test(mjsSrc),
-      'review card renders an activity pill radiogroup');
-    t.assert(/\_importActivityPickerHtml\(f\)/.test(mjsSrc),
-      'activity picker is wired into the pre-import review card');
+    t.assert(/function _activityOptions/.test(importerSrc)
+      && /getItem\('plugin_activities'\) === 'false'/.test(importerSrc),
+      'shared importer activity picker is gated on the Activities Customisation extension');
+    t.assert(/activity_' \+ m\.toggle/.test(importerSrc)
+      && /customActivityName/.test(importerSrc),
+      'shared importer picker options honor activity_<Label> toggles + the saved custom activity');
+    t.assert(/function _activityPickerHtml/.test(importerSrc)
+      && /data-import-activity/.test(importerSrc) && /role="radiogroup"/.test(importerSrc),
+      'shared importer review card renders an activity pill radiogroup');
+    t.assert(/\_activityPickerHtml\(f\)/.test(importerSrc),
+      'activity picker is wired into the shared importer pre-import review card');
     t.assert(/activity: f\.activity/.test(mjsSrc)
       && /customActivityName: \(f\.activity === 'custom'/.test(mjsSrc),
       'chosen activity (incl. custom name) is persisted on import');
     t.assert(/customActivityName: routeData\.customActivityName/.test(mjsSrc),
       'saveRoute persists the custom activity name on the route record');
-    t.assert(/\_importActivityLabel\(f\)/.test(mjsSrc),
-      'done summary shows the imported activity label');
+    t.assert(/\_activityLabel\(f\)/.test(importerSrc),
+      'shared importer done summary shows the imported activity label');
     // Custom-activity display: panel resolves activity:'custom' via the saved
     // name (course item, detail, PDF) and the widget row shows it too.
     t.assert(/function _activityDisplay/.test(mjsSrc) && /act === 'custom'/.test(mjsSrc),
@@ -1007,6 +1023,14 @@ async function runTests() {
     // must skip MapView's single-mode home pin (preview + draw mode both opt out).
     t.assert((mjsSrc.match(/skipSingleMarker: true/g) || []).length >= 2,
       'SavedRoutes panel opts out of the single-mode home pin in preview + draw boots');
+    // Guaranteed final fit (user request): the sheet reveal + detail render
+    // can resize .sr-map AFTER the 500ms refit, so _drawPreviewRoute also
+    // re-fits on the wrapper's transitionend plus a 900ms late fallback —
+    // reading the CURRENT _srPreviewGroup (same as the ⛶ fit button).
+    t.assert(/function _refitPreviewBounds\(\) \{[\s\S]*?_mi2\._srPreviewGroup[\s\S]*?_mi2\.fitBounds\(_g2\.getBounds\(\)/.test(mjsSrc)
+      && /_sheetWrap\.addEventListener\('transitionend', function _srSheetRefit/.test(mjsSrc)
+      && /setTimeout\(_refitPreviewBounds, 900\);/.test(mjsSrc),
+      'a guaranteed final fit re-fits the current preview group on sheet transitionend + a 900ms fallback');
   });
 
   return tester.report();

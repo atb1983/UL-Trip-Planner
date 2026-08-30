@@ -241,8 +241,10 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
     var chip = document.createElement('button');
     chip.type = 'button';
     // Compare on the date part only (dateStr is a full YYYY-MM-DDTHH:mm
-    // datetime, previewDay is the trip's day).
-    chip.className = 'td-env-day-chip' + (dateStr.slice(0, 10) === previewDay ? ' active' : '');
+    // datetime, previewDay is the trip's day). The chip uses the CANONICAL
+    // day-tab pill (.wt-mn-tab, shared with WeatherTimeline); the td-env-day
+    // class only carries the two-line name/num content layout.
+    chip.className = 'td-env-day-chip wt-mn-tab' + (dateStr.slice(0, 10) === previewDay ? ' active' : '');
     chip.setAttribute('data-date', dateStr);
     chip.setAttribute('aria-label', TD_ENV_DAY_NAMES[d.getDay()] + ' ' + d.getDate());
     var nameSpan = document.createElement('span');

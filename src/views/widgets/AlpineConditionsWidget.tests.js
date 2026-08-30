@@ -193,6 +193,14 @@ const tester = new SimpleTester();
     t.assert(actionsIdx !== -1 && toggleIdx !== -1 && toggleIdx > actionsIdx
       && toggleIdx < slot.innerHTML.indexOf('<div class="ac-body">'),
       'Toggle button sits in the header actions slot, ABOVE the body ac-top-bar row');
+    // AGENTS.md §5.2 / WCAG 2.5.5: the canonical header action button must
+    // meet the 44×44px minimum touch target. The shared .widget-action-btn
+    // rule (in _widgets.css) expands the hit area via an inset ::before
+    // while keeping the 30px visual circle (mini-card height stays 84px).
+    const widgetCss = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'styles', 'styles', '_widgets.css'), 'utf8');
+    t.assert(/^\.widget \.widget-action-btn\s*\{[\s\S]*?position:\s*relative;/m.test(widgetCss)
+      && /^\.widget \.widget-action-btn::before\s*\{[\s\S]*?inset:\s*-7px;/m.test(widgetCss),
+      'shared .widget-action-btn expands to a 44×44 touch target (inset ::before)');
   });
 
   await tester.group('3. Dual-View Toggle Interaction', (t) => {

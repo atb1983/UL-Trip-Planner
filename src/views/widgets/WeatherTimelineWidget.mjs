@@ -32,14 +32,11 @@ var WT_CSS = ''
   + '.wt-mini-body{display:flex;flex-direction:column;gap:8px;margin-top:2px;}'
   + '[data-widget-state="mini"] .wt-mini-body{display:none!important;}'
   // ── Mini day tabs (multi-day trips): condensed D1 · Fri switcher ──
-  // Same condensed format + button reset (legacy _forms.css leak) as the
-  // full widget's .wtf-day-tabs.
-  + '.wt-mn-tabs{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding:0 2px;}'
-  + '.wt-mn-tab{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:9px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;background:rgba(255,255,255,0.03);border:1px solid var(--border-strong,rgba(255,255,255,0.13));color:var(--text-secondary,#94a3b8);width:auto;margin:0;flex:0 0 auto;box-sizing:border-box;transition:all 0.15s ease;}'
-  + '.wt-mn-tab:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc);}'
-  + '.wt-mn-tab.active{background:rgba(6,182,212,0.18);border-color:var(--accent,#06b6d4);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,0.18);}'
-  + '.wt-mn-tab .day-dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:0.7;}'
-  + '.wt-mn-tab:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+  // The .wt-mn-tabs / .wt-mn-tab pill chrome is CANONICAL — defined once
+  // in src/styles/styles/_widgets.css (shared widget chrome) and reused by
+  // the TripDesigner conditions-preview day row. Only the mini-stage
+  // layout rules stay local. Same button reset (legacy _forms.css leak)
+  // applies via the canonical .wt-mn-tab rule.
   + '.mn-stage{position:relative;height:64px;background:linear-gradient(180deg,rgba(255,255,255,0.045) 0%,rgba(255,255,255,0.012) 100%),var(--bg-elevated,#162033);border:1px solid var(--border-strong,rgba(255,255,255,0.13));border-radius:var(--radius-sm,8px);overflow:hidden;display:none;}'
   + '.mn-svg{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;}'
   + '.mn-band{position:absolute;top:0;bottom:0;z-index:2;background:linear-gradient(180deg,rgba(16,185,129,0.13) 0%,rgba(6,182,212,0.04) 100%);border-left:2px dashed var(--success-border,rgba(16,185,129,0.35));border-right:2px dashed var(--purple-border,rgba(168,85,247,0.35));pointer-events:none;transition:left 0.3s ease,width 0.3s ease;}'

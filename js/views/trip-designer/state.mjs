@@ -511,8 +511,11 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          chips. Multi-day trips only (the whole row hides for a 1-day trip). -->
     <div class="td-env-day-row" id="td-env-day-row" hidden>
       <button type="button" class="ic ic-muted td-env-date-btn" id="td-env-date-label" data-bind="env-date-label" aria-label="Select preview day" title="Select preview day">—</button>
-      <div class="td-env-day-strip" id="td-env-day-strip" hidden>
-        <button type="button" class="td-env-day-chip" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-num">—</span></button>
+      <!-- Day chips use the CANONICAL day-tab pills (.wt-mn-tabs / .wt-mn-tab,
+           shared with WeatherTimeline) — the td-env-day-strip class only adds
+           the horizontal-scroll behavior. -->
+      <div class="td-env-day-strip wt-mn-tabs" id="td-env-day-strip" hidden>
+        <button type="button" class="td-env-day-chip wt-mn-tab" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-num">—</span></button>
       </div>
     </div>
 

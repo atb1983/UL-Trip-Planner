@@ -178,6 +178,19 @@ async function runTests() {
     && /leaflet-control-zoom-out map-fit-zoom-btn/.test(mapViewCss)
     && /_fitAllWaypoints\(\)/.test(mapViewCss),
     'fit button is appended into the zoom control bar (map-fit-zoom-btn)');
+  // Regression (saved-route preview): the Fit-all-waypoints button lives on
+  // the shared zoom control, so _fitAllWaypoints must also read the marker
+  // groups consumers draw on the singleton map — SavedRoutesPanel's read-only
+  // preview (_srPreviewGroup), its draw mode (_srDrawGroup), and MapPanel's
+  // own group (_mpWpGroup). Before this, clicking it on a saved-route preview
+  // reported "Need at least 2 waypoints to fit." even when the route had
+  // dozens of waypoints on the map, because only MapPanel's JS waypoint state
+  // (empty/stale there — MapPanel isn't mounted) was consulted.
+  t.assert(/_collectMarkerGroup\(mapInstance\._srPreviewGroup\)/.test(mapViewCss)
+    && /_collectMarkerGroup\(mapInstance\._srDrawGroup\)/.test(mapViewCss)
+    && /_collectMarkerGroup\(mapInstance\._mpWpGroup\)/.test(mapViewCss)
+    && /if \(mapInstance\._mpWpGroup\) \{[\s\S]*?_pushMapPanelWaypoints\(\)/.test(mapViewCss),
+    'fit-all-waypoints reads consumer marker groups (sr preview/draw + mp), not just MapPanel JS state');
   t.assert(/\.leaflet-bar\.leaflet-control-zoom/.test(mapViewCss)
     && !/Fit all waypoints[\s\S]{0,200}map-action-btn/.test(mapViewCss),
     'fit button is no longer a separate .map-action-btn (moved into zoom bar)');
@@ -441,12 +454,42 @@ async function runTests() {
   t.assert(noteList._innerHTML.indexOf('data-action="note"') !== -1,
     'waypoint context menu offers the quick-note action');
   t.assert(noteList._innerHTML.indexOf('mp-wp-note-editor') === -1,
-    'note editor NOT rendered until the note action toggles it');
+    'note editor NOT rendered inline in the list (it lives in the picker)');
   noteWin.MapPanel.unmount();
+  // The note editor is a PICKER (user request): the waypoint ⋮ menu's "Add/
+  // Edit note" opens it as a sublevel of the context popover (back item +
+  // textarea + save/cancel/delete), mirroring the point-type picker — never
+  // an inline row under the waypoint.
+  var noteSubSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  t.assert(/function _wpShowNoteSubmenu\(popover, wp, idx\) \{[\s\S]*?mp-wp-note-submenu[\s\S]*?data-action="note-back"[\s\S]*?_wireNoteSubmenuControls\(sub, idx/.test(noteSubSrc),
+    'note editor opens as a picker sublevel of the waypoint context popover (with a back item)');
+  t.assert(/if \(action === 'note'\) \{[\s\S]*?_wpShowNoteSubmenu\(popover, wpN, idx\);/.test(noteSubSrc)
+    && !/case 'note':[\s\S]*?_noteIdx/.test(noteSubSrc),
+    '"Add/Edit note" routes to the picker submenu (no inline _noteIdx editor path remains)');
+  t.assert(/function _wireNoteSubmenuControls\(rootEl, wpIdx, onDone\) \{[\s\S]*?data-note-action="save"[\s\S]*?data-note-action="cancel"[\s\S]*?data-note-action="delete"/.test(noteSubSrc),
+    'picker wires save/cancel/delete inside the note submenu');
+  t.assert(/function _wpRestoreMenuIfNeeded\(popover\) \{[\s\S]*?\.mp-wp-note-submenu/.test(noteSubSrc),
+    'restore helper also clears a stale note submenu on reopen');
 
   // ── 3d. GPS trail menu (PR-TF.2 slices 2–3) ─────────────────────────
   console.log('\n3d. GPS trail menu (PR-TF.2)');
-  var trailWin = loadMapPanel();
+  // GPS trail is DEV-ONLY (user request): the toggle + its clear action
+  // render only for developer users (fail-closed on missing identity) and
+  // carry a DEV badge. First: a NON-dev mount must hide both.
+  var plainWin = loadMapPanel();
+  var plainSlot = createSlotEl();
+  plainSlot.closest = function () { return fullWrapper; };
+  plainWin.MapPanel.mount(plainSlot, { newRoute: true, waypoints: [
+    { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+    { lat: 40.1, lon: -3.1, name: 'End', type: 'dest' }
+  ] });
+  t.assert(plainSlot._innerHTML.indexOf('data-action="gps-trail"') === -1
+    && plainSlot._innerHTML.indexOf('data-action="gps-trail-clear"') === -1
+    && plainSlot._innerHTML.indexOf('mp-dev-badge') === -1,
+    'non-dev users never see the GPS trail toggle, clear action, or DEV badge');
+  plainWin.MapPanel.unmount();
+  // Now a DEV mount: both items render, the toggle carries the badge.
+  var trailWin = loadMapPanel({ globalIsUserDeveloper: function () { return true; } });
   var trailSlot = createSlotEl();
   trailSlot.closest = function () { return fullWrapper; };
   trailWin.MapPanel.mount(trailSlot, { newRoute: true, waypoints: [
@@ -456,15 +499,16 @@ async function runTests() {
   var trailMore = trailSlot._innerHTML.slice(
     trailSlot._innerHTML.indexOf('id="mp-more-popover"'),
     trailSlot._innerHTML.indexOf('id="mp-more-popover"') + 900);
-  t.assert(trailMore.indexOf('data-action="gps-trail"') !== -1,
-    'More menu offers the GPS trail toggle');
+  t.assert(trailMore.indexOf('data-action="gps-trail"') !== -1
+    && trailMore.indexOf('mp-dev-badge') !== -1,
+    'More menu offers the GPS trail toggle with a DEV badge (dev users)');
   t.assert(trailMore.indexOf('data-action="gps-trail-clear"') === -1,
     'Clear trail action moved out of the More menu into the Overlays popover');
   var trailOverlay = trailSlot._innerHTML.slice(
     trailSlot._innerHTML.indexOf('id="mp-overlay-popover"'),
     trailSlot._innerHTML.indexOf('id="mp-overlay-popover"') + 1200);
   t.assert(trailOverlay.indexOf('data-action="gps-trail-clear"') !== -1,
-    'Overlays popover offers the Clear trail action');
+    'Overlays popover offers the Clear trail action (dev users)');
   t.assert(trailSlot._innerHTML.indexOf('role="menuitemcheckbox"') !== -1
     && trailSlot._innerHTML.indexOf('aria-checked="false"') !== -1,
     'GPS trail toggle is an unchecked menuitemcheckbox initially');
@@ -826,6 +870,13 @@ async function runTests() {
   // pin hugs the bottom even when the scrollable content above is short.
   t.assert(/\.mp-actions-pin\s*\{[^}]*margin-top: auto/.test(mapPanelCss),
     'actions pin uses margin-top:auto to stick to the sidebar bottom');
+  // The responsive sidebar must use a DEFINITE height (not just max-height):
+  // with only a cap, short content shrinks the sidebar and margin-top:auto on
+  // the pin has no free space to distribute — the pin floats under the
+  // content instead of hugging the bottom edge.
+  t.assert(/@media \(max-width: 960px\) \{[\s\S]*?\.mp-sidebar \{[^}]*height: 45%;/.test(mapPanelCss)
+    && /@media \(max-width: 560px\) \{[\s\S]*?\.mp-sidebar \{[^}]*height: 55%;/.test(mapPanelCss),
+    'responsive sidebar uses definite heights (45%/55%) so the actions pin stays bottom-pinned');
   t.assert(!/mp-sidebar-toggle/.test(mpSrc),
     'no mp-sidebar-toggle button or binding in MapPanel source');
   // Context-menu items neutralise the legacy unscoped `button { margin-top:
@@ -856,6 +907,7 @@ async function runTests() {
   console.log('\n12b. Waypoint point-type picker (icon grid + custom)');
   var mpTypeSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   var i18nDict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  var routeImporterSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-importer.mjs'), 'utf8');
   t.assert(/var POINT_TYPES = \[[\s\S]*?key: 'landmark'[\s\S]*?key: 'water'[\s\S]*?key: 'trailhead'[\s\S]*?key: 'hazard'/.test(mpTypeSrc),
     'POINT_TYPES catalog has icon-backed built-in waypoint types (landmark, water, trailhead, hazard)');
   t.assert(/data-action="set-type"/.test(mpTypeSrc) && /panel\.map\.setType/.test(mpTypeSrc),
@@ -863,7 +915,7 @@ async function runTests() {
   // Context-menu options are grouped with separators (user request):
   // Copy / Explore / Conditions / Waypoint (set-type + note) / Danger (delete).
   var ctxStart = mpTypeSrc.indexOf('<div class="mp-wp-ctx-popover');
-  var ctxEnd = mpTypeSrc.indexOf('editorRow\n', ctxStart);
+  var ctxEnd = mpTypeSrc.indexOf("</div></div>'\n", ctxStart);
   var ctxMenuHtml = mpTypeSrc.slice(ctxStart, (ctxEnd > ctxStart ? ctxEnd : ctxStart + 1200));
   t.assert((ctxMenuHtml.match(/class="mp-popover-separator"/g) || []).length >= 4,
     'waypoint context-menu groups every option cluster with a separator');
@@ -937,15 +989,19 @@ async function runTests() {
 
   // Unified route import (user request): one "Import route" entry replaces the
   // two separate GPX + KML/KMZ items. The picker accepts all three formats and
-  // _importRoute dispatches to KmlParser (_.kml/kmz) or GpxParser otherwise.
+  // the SHARED RouteImporter (js/route-importer.mjs — same source of truth as
+  // SavedRoutesPanel) dispatches .kml/kmz to KmlParser, everything else to
+  // GpxParser. MapPanel only supplies the ingest action via onConfirm.
   t.assert(/data-action="import-route"/.test(mpTypeSrc)
-    && mpTypeSrc.indexOf('.gpx,.xml,.kml,.kmz') !== -1
     && /_importRoute\(\)/.test(mpTypeSrc)
+    && /window\.RouteImporter\.start\(\{[\s\S]*?onConfirm: function \(f\) \{[\s\S]*?_ingestImportedWaypoints\(f\.wps\)/.test(mpTypeSrc)
     && !/_importGpx\(\)/.test(mpTypeSrc) && !/_importKml\(\)/.test(mpTypeSrc),
-    'MapPanel shows ONE "Import route" entry accepting GPX + KML/KMZ (no separate GPX/KML items)');
-  t.assert(/\(\\.km\[lz\]\)\$\/i\.test\(String\(name/.test(mpTypeSrc)
-    && /window\.KmlParser\.parse/.test(mpTypeSrc),
-    'MapPanel dispatches .kml/.kmz to KmlParser in the unified importer');
+    'MapPanel shows ONE "Import route" entry delegating to the shared RouteImporter (no separate GPX/KML items)');
+  t.assert(routeImporterSrc.indexOf('.gpx,.xml,.kml,.kmz') !== -1
+    && /\(\\.km\[lz\]\)\$\/i\.test\(String\(file && file\.name/.test(routeImporterSrc)
+    && /window\.KmlParser\.parse/.test(routeImporterSrc)
+    && /window\.GpxParser\.parse/.test(routeImporterSrc),
+    'shared RouteImporter dispatches .kml/.kmz to KmlParser, other formats to GpxParser');
   t.assert(/'panel\.map\.importRoute': '📥 Import route/.test(i18nDict)
     && /'panel\.map\.importRoute': '📥 Importar ruta/.test(i18nDict),
     'unified import-route i18n label in EN + ES');
@@ -954,10 +1010,19 @@ async function runTests() {
   // current & import, or Cancel — via the shared dialog's extra button.
   t.assert(/function _importRoute\(\) \{[\s\S]*?globalShowConfirmDialogV2\(\{[\s\S]*?importConfirmTitle[\s\S]*?importConfirmMsg[\s\S]*?importSaveAndOpen[\s\S]*?importDiscardAndOpen[\s\S]*?onConfirm: function \(\) \{[\s\S]*?_persistRoute\(\)[\s\S]*?onExtra: function \(\) \{/.test(mpTypeSrc),
     '_importRoute confirms before overwriting: Save (persists) / Discard / Cancel via the shared dialog');
-  t.assert(/function _importRoute\(\) \{[\s\S]*?if \(!hasCurrent\) \{[\s\S]*?_pickImportFile\(/.test(mpTypeSrc),
-    'no waypoints → picker opens directly (nothing to lose)');
-  t.assert(/function _handleImportedFile\(xml, name\) \{[\s\S]*?KmlParser\.parse/.test(mpTypeSrc),
-    'parse logic extracted into _handleImportedFile (shared by all import paths)');
+  t.assert(/function _importRoute\(\) \{[\s\S]*?if \(!hasCurrent\) \{[\s\S]*?_startMapImport\(/.test(mpTypeSrc),
+    'no waypoints → shared importer opens directly (nothing to lose)');
+  // The hidden file <input> cleanup must guard on parentNode at BOTH sites:
+  // the { once: true } focus listener can fire and detach the input BEFORE
+  // the change handler runs (the picker auto-focuses the hidden input), so an
+  // unguarded removeChild in the change handler logs "node is not a child of
+  // this node". Lives once in the shared module (route-importer.mjs).
+  t.assert(/function _removeHiddenInput\(input\) \{[\s\S]*?if \(input && input\.parentNode\) input\.parentNode\.removeChild\(input\);/.test(routeImporterSrc)
+    && /var _cleanupInput = function \(\) \{[\s\S]*?_removeHiddenInput\(input\);\s*\};/.test(routeImporterSrc)
+    && /input\.addEventListener\('change', function \(\) \{[\s\S]*?_removeHiddenInput\(input\);/.test(routeImporterSrc),
+    'hidden input removal is parentNode-guarded in BOTH the focus fallback and the change handler (shared module)');
+  t.assert(/var result;\s*try \{[\s\S]*?result = isKml[\s\S]*?window\.KmlParser\.parse[\s\S]*?window\.GpxParser\.parse[\s\S]*?catch/.test(routeImporterSrc),
+    'parse dispatch (GpxParser/KmlParser) lives once in the shared RouteImporter');
   t.assert(/'panel\.map\.importConfirmTitle': 'Import route\?'/.test(i18nDict)
     && /'panel\.map\.importConfirmMsg'/.test(i18nDict)
     && /'panel\.map\.importSaveAndOpen'/.test(i18nDict)

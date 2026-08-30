@@ -1001,30 +1001,56 @@
       function _fitAllWaypoints() {
         if (!mapInstance) return;
         var pts = [];
-        // 1) MapPanel waypoints (inline mode)
-        if (window.MapPanel && typeof window.MapPanel.getWaypoints === 'function') {
-          var mpWps = window.MapPanel.getWaypoints();
-          if (mpWps && mpWps.length) {
-            for (var w = 0; w < mpWps.length; w++) {
-              var wp = mpWps[w];
-              if (wp && typeof wp.lat === 'number') pts.push([wp.lat, wp.lon]);
-            }
-          }
-        }
-        // 2) Fallback: standalone-mode landmarks (markers on the map)
-        if (pts.length === 0 && leafletMarkerGroup) {
-          leafletMarkerGroup.eachLayer(function (layer) {
+        // Collect every marker's lat/lng from a Leaflet LayerGroup. Markers /
+        // circle markers expose getLatLng; polylines and step markers inside
+        // the same group are skipped automatically.
+        function _collectMarkerGroup(grp) {
+          if (!grp || typeof grp.eachLayer !== 'function') return;
+          grp.eachLayer(function (layer) {
             var ll = layer.getLatLng ? layer.getLatLng() : null;
             if (ll) pts.push([ll.lat, ll.lng]);
           });
         }
-        if (pts.length === 0 && leafletMarker && leafletMarker.getLatLng) {
-          var ll = leafletMarker.getLatLng();
-          pts.push([ll.lat, ll.lng]);
+        function _pushMapPanelWaypoints() {
+          if (!window.MapPanel || typeof window.MapPanel.getWaypoints !== 'function') return;
+          var mpWps = window.MapPanel.getWaypoints();
+          if (!mpWps || !mpWps.length) return;
+          for (var w = 0; w < mpWps.length; w++) {
+            var wp = mpWps[w];
+            if (wp && typeof wp.lat === 'number') pts.push([wp.lat, wp.lon]);
+          }
         }
-        if (pts.length === 0 && leafletOriginMarker && leafletOriginMarker.getLatLng) {
-          var oll = leafletOriginMarker.getLatLng();
-          pts.push([oll.lat, oll.lng]);
+        // 1) MapPanel waypoints (inline mode). Only trusted when MapPanel owns
+        //    this map — its _mpWpGroup is present on the instance (nulled on
+        //    unmount). The SavedRoutesPanel read-only preview / draw maps draw
+        //    into their own groups, and MapPanel's stale JS waypoint state
+        //    must not hijack their fit (or report "Need at least 2 waypoints
+        //    to fit." while 90 waypoints sit on the map).
+        if (mapInstance._mpWpGroup) {
+          _pushMapPanelWaypoints();
+        }
+        // 2) Waypoint markers actually drawn on THIS map by any consumer:
+        //    SavedRoutesPanel preview (_srPreviewGroup), its draw mode
+        //    (_srDrawGroup), MapPanel (_mpWpGroup), or MapView standalone mode
+        //    (leafletMarkerGroup / leafletMarker / leafletOriginMarker).
+        if (pts.length === 0) {
+          _collectMarkerGroup(mapInstance._srPreviewGroup);
+          _collectMarkerGroup(mapInstance._srDrawGroup);
+          _collectMarkerGroup(mapInstance._mpWpGroup);
+          _collectMarkerGroup(leafletMarkerGroup);
+          if (pts.length === 0 && leafletMarker && leafletMarker.getLatLng) {
+            var ll = leafletMarker.getLatLng();
+            pts.push([ll.lat, ll.lng]);
+          }
+          if (pts.length === 0 && leafletOriginMarker && leafletOriginMarker.getLatLng) {
+            var oll = leafletOriginMarker.getLatLng();
+            pts.push([oll.lat, oll.lng]);
+          }
+        }
+        // 3) Last resort: MapPanel JS waypoint state when its markers aren't
+        //    drawn yet (mid-boot race) and nothing else on this map has points.
+        if (pts.length === 0) {
+          _pushMapPanelWaypoints();
         }
         if (pts.length >= 2) {
           mapInstance.fitBounds(pts, { padding: [40, 40], maxZoom: 14 });

@@ -182,6 +182,17 @@
     border: 1px solid color-mix(in srgb, var(--shell-chroma, #06b6d4) 35%, transparent);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
     transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    /* WCAG 2.5.5 / AGENTS.md §5.2: 44×44px minimum touch target. The
+       visual circle stays 30px (mini-state card height is fixed at 84px),
+       but the ::before layer expands the hit area to 44×44 without
+       changing the layout. */
+    position: relative;
+}
+.widget .widget-action-btn::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
 }
 
 .widget .widget-action-btn:hover {
@@ -211,6 +222,59 @@
     margin: 0 0 8px;
     padding: 0;
     align-self: stretch;
+}
+
+/* ── Canonical day-tab pills (wt-mn-tabs / wt-mn-tab) ───────────
+   Shared day-selector tab row used by WeatherTimeline's mini day tabs
+   and the TripDesigner conditions-preview day row (id=td-env-day-row).
+   One definition — surfaces must reuse these classes instead of
+   hand-rolling pill tab chrome. */
+.wt-mn-tabs {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0 2px;
+}
+.wt-mn-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 700;
+    font-family: var(--font-mono, monospace);
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.13));
+    color: var(--text-secondary, #94a3b8);
+    width: auto;
+    margin: 0;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+}
+.wt-mn-tab:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+}
+.wt-mn-tab.active {
+    background: rgba(6, 182, 212, 0.18);
+    border-color: var(--accent, #06b6d4);
+    color: var(--accent, #06b6d4);
+    box-shadow: 0 0 10px rgba(6, 182, 212, 0.18);
+}
+.wt-mn-tab .day-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.7;
+}
+.wt-mn-tab:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
 }
 
 /* ── Collapse preview — survives mini state ──────────────────── */

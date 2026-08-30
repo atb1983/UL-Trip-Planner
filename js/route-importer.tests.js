@@ -1,0 +1,203 @@
+/**
+ * js/route-importer.tests.js — unit tests for the shared guided route-file
+ * importer (window.RouteImporter).
+ *
+ * Single source of truth for SavedRoutesPanel + MapPanel route imports:
+ * pick file → read → parse (GpxParser/KmlParser) → PRE-IMPORT review summary
+ * → confirm → progress → POST-IMPORT summary. The panels only supply
+ * onConfirm/onView/onClose + a couple of resolved strings.
+ *
+ * Run: node js/route-importer.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+function loadImporter(opts) {
+  const src = fs.readFileSync(path.join(__dirname, 'route-importer.mjs'), 'utf8');
+  opts = opts || {};
+  const win = {
+    RouteUiHelpers: opts.routeUiHelpers || null,
+    GpxParser: opts.gpxParser || null,
+    KmlParser: opts.kmlParser || null
+  };
+  const sb = {
+    console: console,
+    window: win,
+    module: { exports: {} },
+    document: opts.document || { createElement: function () { return {}; } },
+    localStorage: opts.localStorage || undefined,
+    FileReader: opts.FileReader,
+    setTimeout: function (fn) { return 0; },
+    clearTimeout: function () {}
+  };
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  return { importer: win.RouteImporter, win: win };
+}
+
+let passed = 0, failed = 0;
+function group(name, fn) {
+  console.log('\n' + name);
+  const t = (cond, msg) => { if (cond) passed++; else { failed++; console.log('  ✗ ' + msg); } };
+  t.equal = (actual, expected, msg) => {
+    if (actual === expected) passed++;
+    else { failed++; console.log('  ✗ ' + msg + ' — expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual)); }
+  };
+  fn(t);
+}
+function assert(t, cond, msg) { t(cond, msg); }
+
+const SRC = fs.readFileSync(path.join(__dirname, 'route-importer.mjs'), 'utf8');
+
+const GPX_TEXT = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="test">
+  <trk><trkseg>
+    <trkpt lat="37.7749" lon="-122.4194"><ele>10</ele></trkpt>
+    <trkpt lat="37.7800" lon="-122.4100"><ele>40</ele></trkpt>
+    <trkpt lat="37.7900" lon="-122.4000"><ele>20</ele></trkpt>
+  </trkseg></trk>
+</gpx>`;
+
+function gpxParserStub() {
+  return {
+    parse: function (text, opts) {
+      const limit = (opts && opts.limit) || 500;
+      return {
+        waypoints: [
+          { lat: 37.7749, lon: -122.4194, name: 'WP 1', type: 'waypt', elev: 10 },
+          { lat: 37.78, lon: -122.41, name: 'WP 2', type: 'waypt', elev: 40 },
+          { lat: 37.79, lon: -122.4, name: 'WP 3', type: 'waypt', elev: 20 }
+        ],
+        total: 3,
+        truncatedTo: null
+      };
+    }
+  };
+}
+
+function syncFileReader(loadFn) {
+  return function () {
+    this.result = '';
+    this.readAsText = function (text) {
+      this.result = text;
+      if (loadFn) loadFn.call(this);
+    };
+    this.onprogress = null;
+    this.onload = null;
+    this.onerror = null;
+  };
+}
+
+(async function () {
+  await group('route-importer.mjs: module + window contract', (t) => {
+    assert(t, /window\.RouteImporter\s*=/.test(SRC), 'attaches window.RouteImporter');
+    assert(t, /function startWithFile\(file, opts, flow\)/.test(SRC) && /function start\(opts\)/.test(SRC)
+      && /function pickFile\(opts\)/.test(SRC),
+      'exposes start / startWithFile / pickFile');
+    assert(t, /No import\/export statements|free of `import`\/`export`/.test(SRC) || !/^\s*import\s/m.test(SRC),
+      'plain module script (no ESM import/export)');
+    assert(t, /window\.RouteUiHelpers/.test(SRC), 'uses the RouteUiHelpers bridge (esc/t/toast/fmt)');
+    assert(t, /window\.GpxParser\s*\.\s*parse/.test(SRC) && /window\.KmlParser\s*\.\s*parse/.test(SRC),
+      'parses via the shared GpxParser/KmlParser bridges (never a local parser)');
+    assert(t, !/new\s+DOMParser[\s\S]{0,120}?trkpt/.test(SRC),
+      'no inline GPX trkpt DOMParser is duplicated inside the importer');
+    assert(t, /input\.accept = opts\.accept \|\| '\.gpx,\.xml,\.kml,\.kmz'/.test(SRC),
+      'single file picker accepts GPX + KML/KMZ together');
+  });
+
+  await group('route-importer.mjs: guided overlay stages (shared with both panels)', (t) => {
+    assert(t, /stage === 'preview'/.test(SRC) && /stage === 'progress'/.test(SRC)
+      && /stage === 'done'/.test(SRC) && /stage === 'error'/.test(SRC),
+      'overlay has preview (review), progress bar, done summary + error stages');
+    assert(t, /sr-import-progress-fill/.test(SRC) && /function _runProgress/.test(SRC),
+      'import shows a progress bar while confirming');
+    assert(t, /reader\.onprogress/.test(SRC) && /e\.loaded \/ e\.total/.test(SRC),
+      'large-file read progress is driven by FileReader.onprogress byte ratio');
+    assert(t, /f\.stage = 'progress';[\s\S]{0,300}?_renderOverlay\(f, f\._container\)/.test(SRC),
+      'confirm paints the progress card (was invisible before)');
+    assert(t, /function _capNoteHtml/.test(SRC) && /importCapped/.test(SRC),
+      'cap notice rendered in the review/done summaries');
+    assert(t, /totalWps/.test(SRC) && /truncatedTo/.test(SRC)
+      && /f\.totalWps \? ' \/ ' \+ f\.totalWps/.test(SRC),
+      'preview/done waypoints show true count behind the waypoint cap');
+    assert(t, /\(\\\.km\[lz\]\)\$\/i\.test/.test(SRC),
+      'dispatches .kml/.kmz to KmlParser by filename and everything else to GpxParser');
+  });
+
+  await group('route-importer.mjs: hidden-input cleanup is parentNode-guarded (both sites)', (t) => {
+    assert(t, /function _removeHiddenInput\(input\) \{[\s\S]*?if \(input && input\.parentNode\)/.test(SRC),
+      'shared _removeHiddenInput guards on parentNode');
+    assert(t, /input\.addEventListener\('change', function \(\) \{[\s\S]*?_removeHiddenInput\(input\);/.test(SRC),
+      'the change handler removes via the guarded helper (no duplicate-remove warning)');
+    assert(t, (SRC.match(/_removeHiddenInput\(input\)/g) || []).length >= 2,
+      'both cleanup sites (focus fallback + change) go through the guard');
+  });
+
+  await group('route-importer.mjs: activity picker (persisted routes only)', (t) => {
+    assert(t, /function _activityOptions/.test(SRC)
+      && /getItem\('plugin_activities'\) === 'false'/.test(SRC),
+      'activity picker is gated on the Activities Customisation extension');
+    assert(t, /activity_' \+ m\.toggle/.test(SRC) && /customActivityName/.test(SRC),
+      'picker options honor activity_<Label> toggles + the saved custom activity');
+    assert(t, /function _activityPickerHtml/.test(SRC)
+      && /data-import-activity/.test(SRC) && /role="radiogroup"/.test(SRC),
+      'review card renders an activity pill radiogroup');
+    assert(t, /_activityPickerHtml\(f\)/.test(SRC),
+      'activity picker is wired into the pre-import review card');
+    assert(t, /opts\.showActivity === false/.test(SRC),
+      'panels that cannot persist an activity (MapPanel) can hide the picker');
+  });
+
+  await group('route-importer.mjs: done card respects per-panel options', (t) => {
+    assert(t, /opts && opts\.doneSub/.test(SRC)
+      && /opts && opts\.viewLabel/.test(SRC),
+      'done sub + view label are resolved by the calling panel');
+    assert(t, /id=\"sr-import-view\"/.test(SRC) && /id=\"sr-import-close\"/.test(SRC),
+      'done card ships View + Close actions (wired to onView/onClose)');
+  });
+
+  await group('route-importer.mjs: startWithFile parses + summarizes a GPX file', (t) => {
+    const gpx = gpxParserStub();
+    const FileReader = syncFileReader(function () { if (this.onload) this.onload(); });
+    const { importer } = loadImporter({
+      routeUiHelpers: { haversineKm: (a, b, c, d) => 0.5, fmtRouteDist: (k) => k.toFixed(1) + ' km', fmtRouteElev: (m) => '+' + m + ' m', esc: (s) => String(s), t: (k, fb) => fb || k, toast: function () {} },
+      gpxParser: gpx,
+      FileReader: FileReader,
+      localStorage: { getItem: function () { return null; } }
+    });
+    const flow = importer.startWithFile({ name: 'trail.gpx', size: 100 }, { maxWaypoints: 500, showActivity: false });
+    t.equal(flow.stage, 'preview', 'ends on the PRE-IMPORT review stage after parsing');
+    t.equal(flow.wps.length, 3, 'waypoints extracted from the GPX');
+    t.equal(flow.name, 'trail', 'route name derived from the filename (extension stripped)');
+    assert(t, typeof flow.km === 'number' && flow.km > 0, 'distance computed (haversine chain)');
+    assert(t, typeof flow.durMin === 'number' && flow.durMin > 0, 'duration computed (walking pace)');
+    t.equal(flow.ascent, 30, 'ascent summed from <ele> gains (40-10), ignoring descents (40→20)');
+    t.equal(flow.activity, 'hiking', 'default activity is hiking');
+    t.equal(flow.wps[0].type, 'origin', 'first waypoint marked origin');
+    t.equal(flow.wps[flow.wps.length - 1].type, 'dest', 'last waypoint marked dest');
+    assert(t, typeof flow.render === 'function' && typeof flow.close === 'function',
+      'flow exposes render(container) + close() for panel re-mount/cleanup');
+  });
+
+  await group('route-importer.mjs: empty parse lands on the error stage', (t) => {
+    const emptyParser = { parse: function () { return { waypoints: [], total: 0 }; } };
+    const FileReader = syncFileReader(function () { if (this.onload) this.onload(); });
+    const { importer } = loadImporter({
+      routeUiHelpers: { t: (k, fb) => fb || k, esc: (s) => String(s), toast: function () {}, haversineKm: () => 0, fmtRouteDist: (k) => String(k), fmtRouteElev: (m) => String(m) },
+      gpxParser: emptyParser,
+      FileReader: FileReader,
+      localStorage: undefined
+    });
+    const flow = importer.startWithFile({ name: 'empty.gpx', size: 10 }, { maxWaypoints: 500, showActivity: false });
+    t.equal(flow.stage, 'error', 'no-waypoints file reports an error stage (not a silent success)');
+    assert(t, typeof flow.error === 'string' && flow.error.length > 0, 'error message present');
+  });
+
+  const ok = failed === 0;
+  console.log('\n' + passed + ' passed, ' + failed + ' failed');
+  process.exit(ok ? 0 : 1);
+})().catch((err) => { console.error('Test runner crashed:', err); process.exit(2); });
