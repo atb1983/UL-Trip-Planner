@@ -353,6 +353,12 @@
       })(chips[ci]);
     }
     if (drop) {
+      // Clicking the drop zone opens the native file picker (same accept
+      // list as the Browse button) — the zone is a button, so a tap/keypress
+      // must not be dead. Drag-and-drop still works below.
+      drop.addEventListener('click', function () {
+        pickFile({ accept: (f._opts && f._opts.accept) || '.gpx,.xml,.kml,.kmz', onFile: function (file) { startWithFile(file, f._opts, f); } });
+      });
       drop.addEventListener('dragenter', function (ev) {
         if (!_fileDrag(ev)) return;
         depth++; ev.preventDefault();

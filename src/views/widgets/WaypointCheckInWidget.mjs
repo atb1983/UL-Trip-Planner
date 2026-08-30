@@ -6,10 +6,20 @@
  * Displays:
  *   - BaseWidget header with emoji, auto-translated title, and live pace badge
  *   - Collapsible mini-preview for collapsed/overview state ([data-widget-state="mini"])
- *   - Route waypoint timeline checklist with elevation, distance, and ETA
+ *   - Route waypoint timeline checklist with elevation and distance
  *   - Single-tap "CHECK IN NOW" button recording timestamp and pace delta vs. plan
  *   - Dynamic pace delta (+/- min ahead or behind schedule)
  *   - Battery-saving offline storage & emergency ETA recalculation
+ *
+ * Data source (no fabricated demo data):
+ *   - Waypoint list = the route's REAL waypoints: an explicit props.waypoints
+ *     list wins, otherwise the ACTIVE TRIP draft (localStorage
+ *     'td_shell_designer_draft' → route.waypoints). No route → honest empty
+ *     state, never a hardcoded demo list.
+ *   - Elevation/distance are derived from the waypoints themselves
+ *     (numeric elev, cumulative km along the route).
+ *   - Check-in records + the pace hero come from persisted real check-ins
+ *     (js/waypoint-checkins.mjs, window.WaypointCheckins).
  *
  * Mount contract:
  *   window.mountWaypointCheckInWidget(slotEl, props)
@@ -31,6 +41,8 @@ var WCI_CSS = ''
   + '.wci-pace-hero{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,rgba(16,185,129,0.12) 0%,rgba(15,23,42,0.6) 100%);border:1px solid rgba(16,185,129,0.3);border-radius:var(--radius-md,8px);padding:10px 12px;gap:10px;}'
   + '.wci-pace-val{font-family:var(--font-display,Sora,sans-serif);font-size:16px;font-weight:900;color:var(--success,#10b981);}'
   + '.wci-timeline-list{display:flex;flex-direction:column;gap:6px;position:relative;}'
+  + '.wci-empty{display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;padding:18px 12px;background:rgba(15,23,42,0.5);border:1px dashed var(--border-subtle,rgba(255,255,255,0.12));border-radius:var(--radius-md,8px);color:var(--text-secondary,#94a3b8);font-size:11px;}'
+  + '.wci-empty strong{font-size:12px;color:var(--text-primary,#f8fafc);}'
   + '.wci-item{background:rgba(15,23,42,0.5);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,6px);padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;transition:all 0.15s ease;}'
   + '.wci-item.passed{border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.04);}'
   + '.wci-item.current{border:1.5px solid var(--accent,#06b6d4);background:rgba(6,182,212,0.08);box-shadow:0 0 12px rgba(6,182,212,0.15);}'
@@ -46,17 +58,38 @@ var WCI_CSS = ''
   + '.wci-check-btn{flex-shrink:0;}'
   + '.wci-time-tag{font-size:10px;font-family:var(--font-mono,monospace);font-weight:800;color:var(--success,#10b981);background:rgba(16,185,129,0.12);padding:2px 6px;border-radius:4px;}';
 
-var DEFAULT_WAYPOINTS = [
-  { id: 'wp1', name: 'Trailhead Gate', elev: '1,420m', dist: '0.0 km', eta: '06:30 AM', checkedIn: true, checkTime: '06:28 AM', delta: '-2m' },
-  { id: 'wp2', name: 'Emerald Creek Crossing', elev: '1,890m', dist: '4.8 km', eta: '08:45 AM', checkedIn: true, checkTime: '08:35 AM', delta: '-10m' },
-  { id: 'wp3', name: 'High Sierra Pass', elev: '3,240m', dist: '11.5 km', eta: '12:30 PM', checkedIn: false, isCurrent: true, delta: 'On Track' },
-  { id: 'wp4', name: 'Glacier Basin Camp', elev: '2,850m', dist: '18.2 km', eta: '16:45 PM', checkedIn: false }
-];
+var TRIP_DRAFT_KEY = 'td_shell_designer_draft';
 
 function _esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
+}
+
+function _haversineKm(lat1, lon1, lat2, lon2) {
+  var R = 6371;
+  var dLat = (lat2 - lat1) * Math.PI / 180;
+  var dLon = (lon2 - lon1) * Math.PI / 180;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+    * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// ── Real data resolution (no fabricated demo) ─────────────────────────────
+// The active route's waypoints: an explicit props.waypoints list wins;
+// otherwise read the ACTIVE TRIP draft (td_shell_designer_draft →
+// route.waypoints). Never fabricates — no route → empty list.
+function _readTripWaypoints(props) {
+  if (props && Array.isArray(props.waypoints)) return props.waypoints;
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    var raw = window.localStorage.getItem(TRIP_DRAFT_KEY);
+    var draft = raw ? JSON.parse(raw) : null;
+    if (draft && draft.route && Array.isArray(draft.route.waypoints)) return draft.route.waypoints;
+    if (draft && Array.isArray(draft.waypoints)) return draft.waypoints;
+  } catch (_) { /* malformed draft — treat as no route */ }
+  return [];
 }
 
 // ── PR-TF.9: real pace from waypoint check-ins (no fabricated demo data) ──
@@ -107,6 +140,61 @@ function _miniPace(pace) {
   return '—';
 }
 
+function _fmtElev(e) {
+  if (typeof e === 'number' && isFinite(e)) return Math.round(e) + 'm';
+  if (typeof e === 'string' && String(e).trim()) return String(e).trim();
+  return '—';
+}
+
+function _fmtKm(km) {
+  return (Math.round(km * 10) / 10).toFixed(1) + ' km';
+}
+
+// Build the display list from the route's real waypoints: stable ids,
+// numeric elevation formatted, cumulative km-along-route, and check-in marks
+// seeded from the persisted real check-ins (same routeKey). isCurrent honors
+// an explicit flag, otherwise the first unchecked waypoint is current.
+function _normalizeWaypoints(list, routeKey) {
+  if (!Array.isArray(list)) list = [];
+  var checked = {};
+  var checkins = _loadCheckins(routeKey);
+  for (var c = 0; c < checkins.length; c++) {
+    if (checkins[c] && checkins[c].wpId) checked[checkins[c].wpId] = true;
+  }
+
+  var out = [];
+  var cumKm = 0;
+  for (var i = 0; i < list.length; i++) {
+    var wp = list[i] || {};
+    if (i > 0) {
+      var prev = list[i - 1] || {};
+      if (typeof wp.lat === 'number' && typeof wp.lon === 'number'
+          && typeof prev.lat === 'number' && typeof prev.lon === 'number') {
+        cumKm += _haversineKm(prev.lat, prev.lon, wp.lat, wp.lon);
+      }
+    }
+    var id = wp.id || 'wp-' + i;
+    out.push({
+      id: id,
+      name: wp.name ? String(wp.name) : 'Waypoint ' + (i + 1),
+      elev: _fmtElev(wp.elev != null ? wp.elev : wp.z),
+      dist: _fmtKm(cumKm),
+      lat: typeof wp.lat === 'number' ? wp.lat : undefined,
+      lon: typeof wp.lon === 'number' ? wp.lon : undefined,
+      checkedIn: !!(checked[id] || wp.checkedIn),
+      isCurrent: !!wp.isCurrent
+    });
+  }
+
+  var hasCurrent = out.some(function (w) { return w.isCurrent; });
+  if (!hasCurrent) {
+    for (var j = 0; j < out.length; j++) {
+      if (!out[j].checkedIn) { out[j].isCurrent = true; break; }
+    }
+  }
+  return out;
+}
+
 function _renderHeader(pace) {
   var meta = '<span class="w-meta accent">' + _esc(_paceMeta(pace)) + '</span>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
@@ -120,19 +208,32 @@ function _renderHeader(pace) {
 }
 
 function _renderMiniPreview(currentWp, pace) {
-  var wp = currentWp || DEFAULT_WAYPOINTS[2];
+  var nextHtml = currentWp
+    ? '<strong>' + _esc(currentWp.name) + '</strong> (' + _esc(currentWp.dist) + ')'
+    : '<strong>—</strong>';
   return '<div class="wci-mini-preview" aria-hidden="true">'
-    + '<div class="wci-mini-capsule"><span style="color:#06b6d4;">📍 Next:</span> <strong>' + _esc(wp.name) + '</strong> (' + _esc(wp.dist) + ')</div>'
+    + '<div class="wci-mini-capsule"><span style="color:#06b6d4;">📍 Next:</span> ' + nextHtml + '</div>'
     + '<div class="wci-mini-capsule"><span style="color:#10b981;">Pace:</span> <strong>' + _esc(_miniPace(pace)) + '</strong></div>'
     + '</div>';
 }
 
 function _renderBody(waypoints, pace) {
-  var list = waypoints || DEFAULT_WAYPOINTS;
-  var currentWp = list.find(function (w) { return w.isCurrent; }) || list[2];
+  var list = waypoints || [];
 
-  var html = '<div class="wci-body">'
-    + '<!-- Real-Time Pace Performance Hero -->'
+  var html = '<div class="wci-body">';
+
+  if (!list.length) {
+    html += '<div class="wci-empty">'
+      + '<span style="font-size:16px;" aria-hidden="true">📍</span>'
+      + '<strong>No route waypoints yet</strong>'
+      + '<span>Add waypoints to your route to use fast check-in.</span>'
+      + '</div></div>';
+    return html;
+  }
+
+  var currentWp = list.find(function (w) { return w.isCurrent; }) || null;
+
+  html += '<!-- Real-Time Pace Performance Hero -->'
     + '<div class="wci-pace-hero">'
     + '  <div>'
     + '    <div style="font-size:9px;font-weight:800;color:var(--success,#10b981);text-transform:uppercase;letter-spacing:0.5px;">Live Trail Pace vs Plan</div>'
@@ -147,22 +248,23 @@ function _renderBody(waypoints, pace) {
     var stateCls = w.checkedIn ? 'passed' : (w.isCurrent ? 'current' : 'upcoming');
     var dotContent = w.checkedIn ? '✓' : String(idx + 1);
 
-    html += '<div class="wci-item ' + stateCls + '" data-id="' + w.id + '">'
+    html += '<div class="wci-item ' + stateCls + '" data-id="' + _esc(w.id) + '">'
       + '  <div class="wci-left">'
       + '    <div class="wci-step-dot">' + dotContent + '</div>'
       + '    <div class="wci-info">'
       + '      <div class="wci-name">' + _esc(w.name) + '</div>'
-      + '      <div class="wci-meta"><span>⛰️ ' + _esc(w.elev) + '</span> · <span>📍 ' + _esc(w.dist) + '</span> · <span>ETA ' + _esc(w.eta) + '</span></div>'
+      + '      <div class="wci-meta"><span>⛰️ ' + _esc(w.elev) + '</span> · <span>📍 ' + _esc(w.dist) + '</span></div>'
       + '    </div>'
       + '  </div>'
       + '  <div class="wci-right">';
 
     if (w.checkedIn) {
-      html += '<span class="wci-time-tag">✓ ' + _esc(w.checkTime) + ' (' + _esc(w.delta) + ')</span>';
+      var tag = w.checkTime
+        ? ('✓ ' + w.checkTime + (w.delta ? ' (' + w.delta + ')' : ''))
+        : '✓ Checked in';
+      html += '<span class="wci-time-tag">' + _esc(tag) + '</span>';
     } else if (w.isCurrent) {
-      html += '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm wci-check-btn" data-wp-id="' + w.id + '"><span aria-hidden="true">⚡</span> Check-In</button>';
-    } else {
-      html += '<span style="font-size:10px;color:var(--text-tertiary,#64748b);font-family:var(--font-mono,monospace);">' + _esc(w.eta) + '</span>';
+      html += '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm wci-check-btn" data-wp-id="' + _esc(w.id) + '"><span aria-hidden="true">⚡</span> Check-In</button>';
     }
 
     html += '  </div></div>';
@@ -175,8 +277,9 @@ function _renderBody(waypoints, pace) {
 function mountWaypointCheckInWidget(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
-  var waypoints = props.waypoints ? JSON.parse(JSON.stringify(props.waypoints)) : JSON.parse(JSON.stringify(DEFAULT_WAYPOINTS));
   var routeKey = props.routeKey || 'default';
+  var rawWps = _readTripWaypoints(props);
+  var waypoints = _normalizeWaypoints(rawWps, routeKey);
   var pace = _paceFor(routeKey, {
     totalKm: props.totalKm,
     elevPts: props.elevPts,
@@ -184,7 +287,8 @@ function mountWaypointCheckInWidget(slotEl, props) {
   });
 
   var headerHtml = _renderHeader(pace);
-  var miniHtml = _renderMiniPreview(waypoints.find(function (w) { return w.isCurrent; }), pace);
+  var currentWp = waypoints.find(function (w) { return w.isCurrent; }) || null;
+  var miniHtml = _renderMiniPreview(currentWp, pace);
   var bodyHtml = _renderBody(waypoints, pace);
 
   var fullHtml = '<style>' + WCI_CSS + '</style>';

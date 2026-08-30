@@ -776,9 +776,19 @@
     }
     var h = '';
     var cumKm = 0;
-    for (var i = 0; i < wps.length; i++) {
+    var _wpCount = wps.length;
+    for (var i = 0; i < _wpCount; i++) {
       var wp = wps[i];
-      var numCls = wp.type === 'origin' ? 'origin' : (wp.type === 'dest' ? 'dest' : 'waypt');
+      // First / last waypoints are always tagged Start / Destination by
+      // POSITION (not the persisted type, which drawn routes don't set) —
+      // distinct icon bubble + label chip matching the map marker colors
+      // (green start, amber dest). Middle points keep their number/type.
+      var isFirst = i === 0;
+      var isLast = i === _wpCount - 1;
+      var numCls = isFirst ? 'origin' : (isLast ? 'dest' : (wp.type === 'origin' || wp.type === 'dest' ? 'waypt' : 'waypt'));
+      var numLabel = isFirst ? '⛳' : (isLast ? '🏁' : (i + 1));
+      var roleTag = isFirst ? '<span class="mp-wp-role-tag start" data-i18n="panel.map.startWaypoint">Start</span>'
+        : (isLast ? '<span class="mp-wp-role-tag dest" data-i18n="panel.map.destinationWaypoint">Destination</span>' : '');
       if (i > 0) cumKm += _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wp.lat, wp.lon);
       var segmentDist = '';
       if (i < wps.length - 1) {
@@ -807,8 +817,9 @@
       var ptInfo = _pointTypeInfo(wp);
       h += '<div class="mp-wp-item" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
         + '<div class="mp-wp-drag" aria-label="Drag to reorder" data-i18n-aria-label="panel.map.dragToReorder" title="Drag to reorder">⋮⋮</div>'
-        + '<div class="mp-wp-num ' + numCls + '">' + (i + 1) + '</div>'
+        + '<div class="mp-wp-num ' + numCls + '" title="' + (isFirst ? _escM(_t('panel.map.startWaypoint', 'Start')) : (isLast ? _escM(_t('panel.map.destinationWaypoint', 'Destination')) : 'Waypoint ' + (i + 1))) + '">' + numLabel + '</div>'
         + '<div class="mp-wp-name" data-wp-idx="' + i + '" title="Double-click to rename">' + _escM(wp.name || 'Waypoint') + '</div>'
+        + roleTag
         + (ptInfo ? '<span class="mp-wp-type-badge" title="' + _escM(ptInfo.label) + '">' + ptInfo.icon + '</span>' : '')
         + segmentDist
         + '<div class="mp-wp-eta" title="' + coordTip + '">' + etaStr + '</div>'
@@ -1387,7 +1398,9 @@
             lon: readOnlyLon,
             name: readOnlyWp.name || ('Location ' + (_panelState.waypoints.length + 1)),
             type: readOnlyWp.type || 'waypt',
-            notes: (typeof readOnlyWp.notes === 'string' && readOnlyWp.notes.trim()) ? readOnlyWp.notes : undefined
+            notes: (typeof readOnlyWp.notes === 'string' && readOnlyWp.notes.trim()) ? readOnlyWp.notes : undefined,
+            // Preserve real elevation so the profile survives viewer mounts.
+            elev: (typeof readOnlyWp.elev === 'number' ? readOnlyWp.elev : (typeof readOnlyWp.z === 'number' ? readOnlyWp.z : undefined))
           });
         }
       }
@@ -1417,7 +1430,9 @@
             lat: nrwp.lat, lon: nrwp.lon,
             name: nrwp.name || ('Waypoint ' + (nrwi + 1)),
             type: nrwi === 0 ? 'origin' : (nrwi === props.waypoints.length - 1 ? 'dest' : 'waypt'),
-            notes: (typeof nrwp.notes === 'string' && nrwp.notes.trim()) ? nrwp.notes : undefined
+            notes: (typeof nrwp.notes === 'string' && nrwp.notes.trim()) ? nrwp.notes : undefined,
+            // Preserve real elevation for the profile on seeded routes.
+            elev: (typeof nrwp.elev === 'number' ? nrwp.elev : (typeof nrwp.z === 'number' ? nrwp.z : undefined))
           });
         }
       }
@@ -1439,7 +1454,11 @@
           lat: _wp.lat, lon: _wp.lon,
           name: _wp.name || ('Waypoint ' + (wi + 1)),
           type: _type,
-          notes: (typeof _wp.notes === 'string' && _wp.notes.trim()) ? _wp.notes : undefined
+          notes: (typeof _wp.notes === 'string' && _wp.notes.trim()) ? _wp.notes : undefined,
+          // Preserve real per-waypoint elevation (imported GPX/KML routes
+          // carry it) — without this the edit drill-in drops .elev and the
+          // elevation profile shows the empty state despite real data.
+          elev: (typeof _wp.elev === 'number' ? _wp.elev : (typeof _wp.z === 'number' ? _wp.z : undefined))
         });
       }
       _panelState.waypoints = _wps;
@@ -1676,6 +1695,30 @@
     _sheetHeadTitleHidden = false;
   }
 
+  // The .mp-header (title + toolbar: tile / overlays / transport / ⋮) was
+  // physically TRANSFERRED into the shared .rail-sheet-head while the map
+  // owned the sheet. The sheet head is shell chrome that survives panel
+  // switches (only .rail-sheet-body is cleared), so on unmount the header
+  // must be moved back into _slotEl — otherwise the map toolbar stays in the
+  // head and leaks into whichever panel opens next.
+  function _restoreSheetHeadHeader() {
+    if (!_slotEl || typeof _slotEl.querySelector !== 'function' || typeof document === 'undefined') return;
+    var headerEl = _slotEl.querySelector('.mp-header');
+    if (!headerEl) {
+      // Relocated: the header currently lives inside the sheet head.
+      if (typeof _slotEl.closest !== 'function') return;
+      var _panel = _slotEl.closest('.rail-sheet-panel');
+      var _head = (_panel && typeof _panel.querySelector === 'function') ? _panel.querySelector('.rail-sheet-head') : null;
+      headerEl = (_head && typeof _head.querySelector === 'function') ? _head.querySelector('.mp-header') : null;
+    }
+    if (!headerEl) return;
+    try {
+      if (headerEl.parentNode && headerEl.parentNode !== _slotEl) {
+        _slotEl.insertBefore(headerEl, _slotEl.firstChild);
+      }
+    } catch (_) { /* best-effort — the slot's innerHTML is cleared right after anyway */ }
+  }
+
   // User request: when the full map renders inside an inspector rail sheet
   // (it is the .rail-sheet-body's mount target, so it can look UP to the
   // sheet chrome), move the map's own .mp-header into the shared
@@ -1751,8 +1794,9 @@
     _connectionUnsub();
     _connectionUnsub = function () {};
     // The sheet-head title block was hidden while the map owned the head —
-    // restore it so a later panel's title text is visible again.
+    // restore it and move the relocated .mp-header back out of the sheet head.
     _restoreSheetHeadTitleBlock();
+    _restoreSheetHeadHeader();
     _headerHostEl = null;
 
     // Remove all document-level listeners accumulated by _bindPopover
@@ -2699,22 +2743,23 @@
       });
     }
 
-    // Route activity picker (sidebar head) — popover radiogroup.
+    // Route activity picker (sidebar head) — popover radiogroup. The route
+    // head lives in the SIDEBAR, NOT the relocated sheet-head toolbar, so
+    // bind against _slotEl — _headerRoot() points at the sheet head when the
+    // map owns it and would miss the wrap/pill/popover entirely (dead pill).
     _bindPopover(slotEl, 'mp-activity-wrap', 'mp-activity-pill', 'mp-activity-popover', null);
-    var actItems = (_headerRoot() || slotEl).querySelectorAll('#mp-activity-popover .mp-transport-item[data-map-activity]');
+    var actItems = slotEl.querySelectorAll('#mp-activity-popover .mp-transport-item[data-map-activity]');
     for (var ai = 0; ai < actItems.length; ai++) {
       (function (el) {
         el.addEventListener('click', function () {
           var val = el.getAttribute('data-map-activity') || 'hiking';
-          var popover = (_headerRoot() || slotEl).querySelector('#mp-activity-popover');
+          var popover = slotEl.querySelector('#mp-activity-popover');
           if (popover) popover.hidden = true;
-          var pill = (_headerRoot() || slotEl).querySelector('#mp-activity-pill');
+          var pill = slotEl.querySelector('#mp-activity-pill');
           if (pill) pill.setAttribute('aria-expanded', 'false');
           _routeActivity = val;
-          var lbl = (_headerRoot() || slotEl).querySelector('#mp-activity-pill-label');
+          var lbl = slotEl.querySelector('#mp-activity-pill-label');
           if (lbl) lbl.textContent = _activityPillLabel();
-          var label = (_headerRoot() || slotEl).querySelector('#mp-activity-pill');
-          if (label) label.title = 'Activity';
         });
         el.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }

@@ -4,8 +4,7 @@
  * Single source of truth for exporting a saved route in the formats users
  * actually want (user request): one dialog shows a SUMMARY of what will be
  * exported (name, activity, waypoints, distance, duration, ascent) plus a
- * FORMAT picker (GPX · KML · KMZ · PDF · JPG) and SHARE actions (email /
- * WhatsApp / native share when the device supports it — e.g. mobile).
+ * FORMAT picker (GPX · KML · KMZ · PDF · JPG).
  *
  * Keeps the same posture as js/route-importer.mjs: no `import`/`export`
  * statements (the build pipeline serves it as a plain module script), and it
@@ -88,17 +87,21 @@
   // ── Formatters ──────────────────────────────────────────────────────
   function _buildStatsHtml(route) {
     var wps = (route && route.waypoints) || [];
+    // Icons mirror the panel's detail-row emoji family (📏 ⏱️ ⛰️ 📍 🎯) so
+    // the export summary reads consistently with the rest of the app.
     var stats = [
-      { label: _t('panel.savedRoutes.name', 'Name'), val: (route && route.name) || _t('panel.savedRoutes.importedRoute', 'Route') },
-      { label: _t('panel.savedRoutes.activity', 'Activity'), val: _activityLabel(route) },
-      { label: _t('panel.savedRoutes.waypoints', 'Waypoints'), val: String(wps.length) },
-      { label: _t('panel.savedRoutes.distance', 'Distance'), val: _fmtDist(route && route.distance) },
-      { label: _t('panel.savedRoutes.duration', 'Duration'), val: _fmtDur(route && route.duration) },
-      { label: _t('panel.savedRoutes.ascent', 'Ascent'), val: (route && route.ascent != null ? _fmtElev(route.ascent) : '-- m') }
+      { ico: '🏷️', label: _t('panel.savedRoutes.name', 'Name'), val: (route && route.name) || _t('panel.savedRoutes.importedRoute', 'Route') },
+      { ico: '🎯', label: _t('panel.savedRoutes.activity', 'Activity'), val: _activityLabel(route) },
+      { ico: '📍', label: _t('panel.savedRoutes.waypoints', 'Waypoints'), val: String(wps.length) },
+      { ico: '📏', label: _t('panel.savedRoutes.distance', 'Distance'), val: _fmtDist(route && route.distance) },
+      { ico: '⏱️', label: _t('panel.savedRoutes.duration', 'Duration'), val: _fmtDur(route && route.duration) },
+      { ico: '⛰️', label: _t('panel.savedRoutes.ascent', 'Ascent'), val: (route && route.ascent != null ? _fmtElev(route.ascent) : '-- m') }
     ];
     var rows = '';
     for (var i = 0; i < stats.length; i++) {
-      rows += '<div class="sr-export-stat"><span class="sr-export-stat-lbl">' + _esc(stats[i].label) + '</span><span class="sr-export-stat-val">' + _esc(stats[i].val) + '</span></div>';
+      rows += '<div class="sr-export-stat">' +
+        '<span class="sr-export-stat-lbl"><span class="sr-export-stat-ico" aria-hidden="true">' + stats[i].ico + '</span>' + _esc(stats[i].label) + '</span>' +
+        '<span class="sr-export-stat-val">' + _esc(stats[i].val) + '</span></div>';
     }
     return '<div class="sr-export-stats">' + rows + '</div>';
   }
@@ -125,24 +128,6 @@
     return '<div class="sr-export-formats" role="radiogroup" aria-label="' + _esc(_t('panel.savedRoutes.exportFormat', 'Export format')) + '">' + chips + '</div>';
   }
 
-  function _buildShareHtml(f) {
-    if (!f._digitalShare) return '';
-    var hasNative = f._nativeShare;
-    return '<div class="sr-export-share">' +
-      '<div class="sr-export-share-lbl">' + _esc(_t('panel.savedRoutes.exportShare', 'Share')) + '</div>' +
-      '<div class="sr-export-share-actions">' +
-      (hasNative ? '<button type="button" class="sr-export-share-btn" data-share-action="native">📲 ' + _esc(_t('panel.savedRoutes.shareDevice', 'Share…')) + '</button>' : '') +
-      '<a class="ul-cta ul-cta--ghost sr-export-share-link" href="mailto:?subject=' + encodeURIComponent((f.route && f.route.name) || 'Trip route') + '&body=' + encodeURIComponent(_shareBody(f)) + '">✉️ ' + _esc(_t('panel.savedRoutes.shareEmail', 'Email')) + '</a>' +
-      '<a class="ul-cta ul-cta--ghost sr-export-share-link" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' + encodeURIComponent(_shareBody(f)) + '">💬 ' + _esc(_t('panel.savedRoutes.shareWhatsApp', 'WhatsApp')) + '</a>' +
-      '</div></div>';
-  }
-  function _shareBody(f) {
-    var r = f.route || {};
-    var wps = (r.waypoints || []).length;
-    return (r.name || 'My route') + ' — ' + _activityLabel(r) + ' · ' + wps + ' ' + _t('panel.savedRoutes.waypoints', 'waypoints') +
-      ' · ' + _fmtDist(r.distance) + ', ' + _fmtDur(r.duration) + ', ' + (r.ascent != null ? _fmtElev(r.ascent) : '-- m');
-  }
-
   // ── Overlay ─────────────────────────────────────────────────────────
   function _buildOverlayHtml(f) {
     if (!f || !f.route) return '';
@@ -153,7 +138,6 @@
       '<div class="sr-export-card-sub">' + _esc(_t('panel.savedRoutes.exportSummary', 'This is what will be exported:')) + '</div>' +
       _buildStatsHtml(f.route) +
       _buildFormatsHtml(f) +
-      _buildShareHtml(f) +
       '<div class="sr-export-actions">' +
       '<button type="button" class="ul-cta ul-cta--ghost" id="sr-export-cancel">' + _esc(_t('panel.savedRoutes.cancel', 'Cancel')) + '</button>' +
       '<button type="button" class="ul-cta ul-cta--primary" id="sr-export-go">' + _esc(_t('panel.savedRoutes.export', 'Export')) + '</button>' +
@@ -188,12 +172,6 @@
           _renderOverlay(f, container);
         });
       })(chips[c]);
-    }
-    var shareBtns = container.querySelectorAll('[data-share-action]');
-    for (var s = 0; s < shareBtns.length; s++) {
-      (function (btn) {
-        btn.addEventListener('click', function () { _doNativeShare(f); });
-      })(shareBtns[s]);
     }
     var goBtn = container.querySelector('#sr-export-go');
     if (goBtn) goBtn.addEventListener('click', function () { _runExport(f); });
@@ -388,15 +366,6 @@
     else _toast(_t('panel.savedRoutes.noWaypoints', 'Nothing to export'), 'warn');
   }
 
-  function _doNativeShare(f) {
-    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
-      _toast(_t('panel.savedRoutes.shareUnavailable', 'Sharing not supported on this device'), 'warn');
-      return;
-    }
-    var data = { title: (f.route && f.route.name) || 'Trip route', text: _shareBody(f) };
-    Promise.resolve(navigator.share(data)).catch(function () {});
-  }
-
   // ── Public entry ────────────────────────────────────────────────────
   function start(route, opts) {
     opts = opts || {};
@@ -410,8 +379,6 @@
       format: 'gpx',
       _opts: opts,
       _container: container,
-      _digitalShare: true,
-      _nativeShare: (typeof navigator !== 'undefined' && typeof navigator.share === 'function'),
       render: function (c) { if (c) this._container = c; _renderOverlay(this, this._container); },
       close: function () { _closeOverlay(this); }
     };

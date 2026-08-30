@@ -225,6 +225,8 @@ function syncFileReader(loadFn) {
     // format chips (GPX · KML/KMZ · Any).
     assert(t, /data-sr-import-stage="pick"/.test(SRC), 'pick stage markup present');
     assert(t, /data-pick-drop/.test(SRC) && /data-pick-accept/.test(SRC), 'drop zone + format chips present');
+    assert(t, /drop\.addEventListener\('click'[\s\S]{0,80}?pickFile\(\{ accept/.test(SRC),
+      'clicking the drop zone opens the native file picker (not just drag-and-drop)');
     assert(t, /\.gpx,\.xml/.test(SRC) && /\.kml,\.kmz/.test(SRC), 'suggested formats include GPX + KML/KMZ');
     assert(t, /id="sr-import-browse"/.test(SRC), 'pick stage has a Browse files button');
     assert(t, /startWithFile\(file, f\._opts, f\)/.test(SRC), 'pick path feeds a File into startWithFile');

@@ -897,10 +897,25 @@
       '</div>';
   }
 
+  // A route is drawable on the preview map when it carries >= 2 waypoints OR
+  // a saved polyline geometry with >= 2 coordinates — imported tracks persist
+  // routeFeature geometry without always populating route.waypoints, and the
+  // mini route-preview thumbnail (_routePreviewPoints) already accepts both.
+  // The map + the fit-all-waypoints zoom must accept the same shapes, or
+  // selecting such a route shows no map at all ("need at least 2 waypoints").
+  function _routeHasMapData(route) {
+    var wps = route && Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (wps.length >= 2) return true;
+    var feat = route && route.routeFeature;
+    var coords = (feat && feat.geometry && Array.isArray(feat.geometry.coordinates))
+      ? feat.geometry.coordinates : [];
+    return coords.length >= 2;
+  }
+
   // ── Route map preview — real Leaflet map (initialized by _wirePreviewMap) ──
   function _buildRouteMap(route) {
     var wps = route && route.waypoints ? route.waypoints : [];
-    if (wps.length < 2) {
+    if (!_routeHasMapData(route)) {
       return '<div class="sr-map">' +
         '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-tertiary,#64748b);font-size:11px;font-weight:600;">' +
         '🌍 ' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') +
@@ -1820,7 +1835,7 @@
           break;
         }
       }
-      if (_srSel && _srSel.waypoints && _srSel.waypoints.length >= 2) {
+      if (_srSel && _routeHasMapData(_srSel)) {
         _wirePreviewMap(_srSel);
       }
     }
@@ -1866,8 +1881,7 @@
     var L = window.L;
     var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
     if (!L || !mi) return;
-    var wps = (route && route.waypoints) || [];
-    if (wps.length < 2) return;
+    if (!_routeHasMapData(route)) return;
 
     // Remove any previous preview group (route switch)
     if (mi._srPreviewGroup) { try { mi.removeLayer(mi._srPreviewGroup); } catch (_) {} }
@@ -2064,11 +2078,17 @@
           _t('panel.savedRoutes.gpxImported', 'waypoints imported'), 'success');
       },
       onView: function (f) {
+        // "View Route" opens the freshly imported route in the map editor
+        // (edit mode), not just a passive list selection (user request).
         var id = f.routeId;
         _importFlow = null;
         f.close();
         _rerender();
-        if (id) { _selectedRouteId = id; _rerender(); }
+        if (id) {
+          _selectedRouteId = id;
+          _rerender();
+          _editRoute(id);
+        }
       },
       onClose: function (f, wasDone) {
         _importFlow = null;

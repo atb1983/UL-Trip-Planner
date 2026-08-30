@@ -226,7 +226,10 @@
   background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
   font-size: 18px; font-weight: 800; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
-  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; line-height: 1; padding: 0;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; line-height: 1;
+  /* Right padding (user request): extra breathing room on the ⋮ button
+     itself, on top of the wrapper's sheet-edge spacing. */
+  padding: 0 10px 0 0;
   margin: 0; transform: rotate(0deg);
 }
 .mp-more-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); transform: rotate(90deg); }
@@ -255,6 +258,12 @@
 }
 .mp-map {
   flex: 1; min-width: 0; background: #0b0c10; position: relative; overflow: hidden;
+  /* Contain Leaflet: the map's panes carry z-index up to ~1000, and without
+     a stacking context they escape and paint OVER the header popovers
+     (z-index 9999, but capped inside the header's own z-index:10 context).
+     z-index:0 keeps every Leaflet layer inside the map, so the tile /
+     overlay / transport / more popovers layer above it. */
+  z-index: 0;
 }
 .mp-map-lifecycle,
 .mp-map-connectivity {
@@ -268,20 +277,13 @@
 .mp-map-lifecycle[data-state="error"] { color: var(--critical, #ef4444); }
 .mp-map-connectivity { top: auto; bottom: 12px; color: var(--warning, #f59e0b); }
 .mp-map-lifecycle[hidden], .mp-map-connectivity[hidden] { display: none; }
-  /* Contain Leaflet: the map's panes carry z-index up to ~1000, and without
-     a stacking context they escape and paint OVER the header popovers
-     (z-index 9999, but capped inside the header's own z-index:10 context).
-     z-index:0 keeps every Leaflet layer inside the map, so the tile /
-     overlay / transport / more popovers layer above it. */
-  z-index: 0;
-}
 
 /* ── Sidebar ────────────────────────────────────────────────────── */
 .mp-sidebar {
   width: 320px; min-width: 280px; max-width: 340px; flex-shrink: 0;
   background: rgba(9,10,15,0.75);
   border-left: 1px solid rgba(255,255,255,0.08);
-  padding: 20px 22px; display: flex; flex-direction: column; gap: 20px;
+  padding: 10px; display: flex; flex-direction: column; gap: 20px;
   backdrop-filter: blur(16px);
   position: relative;
   transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -313,6 +315,10 @@
   margin-top: auto;
   padding-top: 14px;
   border-top: 1px solid rgba(255,255,255,0.08);
+  /* Vertical divider (user request): a left hairline marks the pinned
+     actions strip off from the sidebar content edge, matching the top
+     hairline so it reads as one outline. */
+  border-left: 2px solid rgba(255,255,255,0.10);
   display: flex; flex-direction: column; gap: 10px;
   flex-shrink: 0;
 }
@@ -531,6 +537,17 @@
 .mp-wp-num.origin { background: #10b981; }
 .mp-wp-num.dest   { background: #e67e22; }
 .mp-wp-num.waypt  { background: #3b82f6; }
+/* Start / Destination role tag — tiny pill next to the waypoint name,
+   color-matched to the number bubble + map markers (green start, amber
+   dest). Distinct icon + label make the route endpoints unmistakable. */
+.mp-wp-role-tag {
+  flex-shrink: 0; align-self: center;
+  padding: 1px 6px; border-radius: 999px;
+  font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+  line-height: 1.5; white-space: nowrap;
+}
+.mp-wp-role-tag.start { color: #10b981; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.35); }
+.mp-wp-role-tag.dest  { color: #e67e22; background: rgba(230,126,34,0.14); border: 1px solid rgba(230,126,34,0.35); }
 .mp-wp-name { flex: 1; min-width: 0; color: var(--text-primary, #f8fafc); font-weight: 600; cursor: text; }
 .mp-wp-name:hover { color: var(--accent, #06b6d4); }
 /* Inline rename input */
@@ -1092,9 +1109,9 @@
 }
 .mp-elevation:hover { background: rgba(0,0,0,0.55); }
 .mp-elevation-header {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; justify-content: center;
   gap: 10px; cursor: pointer; user-select: none;
-  padding: 6px 18px 4px; border-radius: 0;
+  padding: 10px 18px; border-radius: 0;
   transition: background 0.15s ease;
 }
 .mp-elevation-header:hover { background: rgba(255,255,255,0.03); }
@@ -1105,37 +1122,22 @@
   margin: 0; color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 800;
   text-transform: uppercase; letter-spacing: 0.5px;
 }
+/* Visible chevron (user request): centered bar with a down-chevron that
+   flips to up when the profile is expanded. The whole header bar toggles. */
 .mp-elevation-collapse-btn {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  height: 5px; padding: 0; border: none;
-  background: rgba(255,255,255,0.04);
-  cursor: pointer;
-  color: transparent; font-size: 0;
-  display: flex; align-items: center; justify-content: center;
-  overflow: hidden;
-  transition: height 0.25s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease, box-shadow 0.2s ease;
+  padding: 0; border: none; background: transparent;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 10px; line-height: 1; font-family: inherit;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; margin: 0;
+  transition: color 0.2s ease, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
-/* Grip dot (visible on hover) */
-.mp-elevation-collapse-btn::after {
-  content: ''; position: absolute;
-  left: 50%; transform: translateX(-50%);
-  width: 28px; height: 2px;
-  background: rgba(255,255,255,0.12);
-  border-radius: 1px;
-  transition: background 0.2s ease, width 0.25s ease;
-}
-.mp-elevation-collapse-btn:hover {
-  height: 8px;
-  background: rgba(6,182,212,0.10);
-  box-shadow: 0 0 12px rgba(6,182,212,0.12);
-}
-.mp-elevation-collapse-btn:hover::after { background: rgba(6,182,212,0.5); width: 42px; }
+.mp-elevation-collapse-btn:hover { color: var(--accent, #06b6d4); }
 .mp-elevation-collapse-btn:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; border-radius: 4px;
 }
-.mp-elevation.collapsed .mp-elevation-collapse-btn { background: rgba(255,255,255,0.02); height: 4px; }
-.mp-elevation.collapsed .mp-elevation-collapse-btn:hover { background: rgba(6,182,212,0.08); height: 6px; }
-.mp-elevation:not(.collapsed) .mp-elevation-collapse-btn { transform: rotate(0deg); }
+/* Collapsed → chevron down; expanded → chevron up (rotate 180deg) */
+.mp-elevation:not(.collapsed) .mp-elevation-collapse-btn { transform: rotate(180deg); }
 /* Empty-state (user request: the elevation strip is ALWAYS visible in full
    view, so without real per-point elevation the expanded chart shows an honest
    placeholder instead of a fabricated line). */

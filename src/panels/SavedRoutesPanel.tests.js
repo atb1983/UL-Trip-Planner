@@ -283,6 +283,20 @@ async function runTests() {
       'filter toggle meets the 44×44 touch target (was too squeezed to click)');
     t.assert(/\.sr-root button:not\(\.sr-sidebar-toggle\):not\(\.sr-filter-toggle\)/.test(toggleCss),
       'the width:auto button reset EXCLUDES .sr-filter-toggle (else it collapses the 44px width back to the glyph width)');
+    t.assert(/\.sr-root button:not\(\.sr-sidebar-toggle\):not\(\.sr-filter-toggle\):not\(\.sr-import-pick-drop\):not\(\.sr-detail-toggle\)/.test(toggleCss),
+      'the width:auto button reset EXCLUDES .sr-detail-toggle (else width:auto collapses its full-width bar back to the chevron width)');
+    // Export overlay buttons: the RouteExporter mounts into document.body
+    // (route-actions.mjs), OUTSIDE .sr-root — so the scoped button reset
+    // never reaches them and the legacy global `button { margin-top:25px;
+    // width:100% }` leak pushes the format chips down / stretches them.
+    // They must self-neutralize (same pattern as .sr-search-wrap button).
+    const exportCss = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-export-format \{[\s\S]{0,700}?margin: 0; width: auto; height: auto;/.test(exportCss),
+      'export format chips neutralize the legacy button margin/width leak (body-mounted overlay)');
+    // The share section (Email / WhatsApp / native) was removed from the
+    // export dialog (user request) — no share markup, CSS, or bindings remain.
+    t.assert(!/sr-export-share/.test(exportCss),
+      'no sr-export-share CSS remains after the share-section removal');
     t.assert(/\.sr-filter-toggle\s*\{[^}]*margin: 0/.test(toggleCss),
       'toggle resets margin itself (excluded from the reset → defeats the legacy button margin-top:25px leak)');
     t.assert(/data-action="import-route"/.test(mjsSrc) && /_importGpxRoute\(\)/.test(mjsSrc),
@@ -955,6 +969,10 @@ async function runTests() {
       'empty state has an Import from file button with a localized label');
     t.assert(/sr-empty-import[\s\S]{0,200}?_importGpxRoute\(\)/.test(mjsSrc),
       'empty-state Import button opens the guided file importer');
+    // User request: the done card's "View Route" opens the freshly imported
+    // route in the map EDITOR (edit mode), not just a passive selection.
+    t.assert(/onView: function \(f\) [\s\S]{0,400}?_editRoute\(id\)/.test(mjsSrc),
+      '"View Route" opens the imported route in edit mode via the map editor');
     // i18n parity for the import-file string (EN + ES).
     const i18nSrcIF = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     const reIF = /'panel\.savedRoutes\.importFile'/;
@@ -1104,6 +1122,19 @@ async function runTests() {
       && /_sheetWrap\.addEventListener\('transitionend', function _srSheetRefit/.test(mjsSrc)
       && /setTimeout\(_refitPreviewBounds, 900\);/.test(mjsSrc),
       'a guaranteed final fit re-fits the current preview group on sheet transitionend + a 900ms fallback');
+    // Geometry-only routes (imported tracks persisted as routeFeature GeoJSON
+    // without a populated route.waypoints array) must still get the map + the
+    // fit-all-waypoints zoom — the mini route-preview thumbnail already
+    // accepts them, so the map must too ("select a route → map doesn't fit").
+    // All three gates share the same _routeHasMapData rule.
+    t.assert(/function _routeHasMapData\(route\) \{[\s\S]{0,500}?coords\.length >= 2/.test(mjsSrc),
+      '_routeHasMapData accepts a route with >= 2 waypoints OR >= 2 geometry coordinates');
+    t.assert(/if \(!_routeHasMapData\(route\)\) \{\s*return '<div class="sr-map">'/.test(mjsSrc),
+      '_buildRouteMap renders the real map for geometry-only routes (no bare waypoints gate)');
+    t.assert(/if \(!_routeHasMapData\(route\)\) return;/.test(mjsSrc),
+      '_drawPreviewRoute draws + fits geometry-only routes (no bare waypoints gate)');
+    t.assert(/if \(_srSel && _routeHasMapData\(_srSel\)\) \{\s*_wirePreviewMap\(_srSel\)/.test(mjsSrc),
+      'the preview boot guard accepts geometry-only routes');
   });
 
   return tester.report();
