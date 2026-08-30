@@ -181,6 +181,95 @@
     return _routeActionsRef;
   }
   function _openRouteActionsMenu(triggerEl, routeId) { var a = _getRouteActions(); if (a) a.openMenu(triggerEl, routeId); }
+
+  // ── Activity picker (editable route badge) ──
+  // A small floating menu, positioned next to the badge trigger, listing the
+  // enabled built-in activities plus the saved custom activity. Picking one
+  // persists through the shared route-actions store and re-renders.
+  var _activityPickerEl = null;
+  var _activityPickerTrigger = null;
+  function _ensureActivityPicker() {
+    if (_activityPickerEl || typeof document === 'undefined') return;
+    var m = document.createElement('div');
+    m.className = 'sr-actions-overflow-menu sr-floating sr-activity-picker';
+    m.id = 'sr-activity-picker';
+    m.setAttribute('role', 'radiogroup');
+    m.style.display = 'none';
+    m.addEventListener('keydown', function (e) { if (e.key === 'Escape') _closeActivityPicker(); });
+    m.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-route-activity-opt]') : null;
+      if (!btn) return;
+      e.stopPropagation();
+      e.preventDefault();
+      var val = btn.getAttribute('data-route-activity-opt');
+      var rid = _activityPickerTrigger ? _activityPickerTrigger.getAttribute('data-route-activity') : null;
+      var aria = btn.getAttribute('aria-label');
+      _closeActivityPicker();
+      if (val && rid) {
+        _changeRouteActivity(rid, val, { customName: aria && val === 'custom' ? aria : undefined });
+        _refreshSidebarBadge();
+      }
+    });
+    document.body.appendChild(m);
+    _activityPickerEl = m;
+    document.addEventListener('click', _closeActivityPickerIfOutside);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') _closeActivityPicker(); });
+  }
+  function _closeActivityPickerIfOutside(e) {
+    if (_activityPickerEl && !_activityPickerEl.contains(e.target)) _closeActivityPicker();
+  }
+  function _closeActivityPicker() {
+    if (_activityPickerEl) {
+      _activityPickerEl.classList.remove('open');
+      _activityPickerEl.style.display = 'none';
+    }
+    if (_activityPickerTrigger) _activityPickerTrigger.setAttribute('aria-expanded', 'false');
+    _activityPickerTrigger = null;
+  }
+  function _openActivityPicker(triggerEl, routeId) {
+    var a = _getRouteActions();
+    var route = a ? a.find(routeId) : null;
+    _ensureActivityPicker();
+    if (!_activityPickerEl) return;
+    _activityPickerTrigger = triggerEl;
+    var current = (route && route.activity) || 'hiking';
+    var items = '';
+    for (var ai = 0; ai < ACTIVITY_ORDER.length; ai++) {
+      var k = ACTIVITY_ORDER[ai];
+      var on = current === k;
+      items += '<button type="button" class="sr-import-act-opt' + (on ? ' active' : '') + '" data-route-activity-opt="' + k + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" title="' + _esc(ACTIVITY_LABELS[k] || k) + '">' +
+        '<span class="sr-import-act-ico" aria-hidden="true">' + (ACTIVITY_EMOJI[k] || '📍') + '</span>' +
+        '<span class="sr-import-act-name">' + _esc(ACTIVITY_LABELS[k] || k) + '</span>' +
+        '</button>';
+    }
+    var customName = '';
+    if (typeof localStorage !== 'undefined') customName = String(localStorage.getItem('customActivityName') || '').trim();
+    if (customName) {
+      var cactive = current === 'custom';
+      items += '<button type="button" class="sr-import-act-opt"' + (cactive ? ' active' : '') + ' data-route-activity-opt="custom" role="radio" aria-checked="' + (cactive ? 'true' : 'false') + '" title="' + _esc(customName) + '" aria-label="' + _esc(customName) + '">' +
+        '<span class="sr-import-act-ico" aria-hidden="true">✏️</span>' +
+        '<span class="sr-import-act-name">' + _esc(customName) + '</span>' +
+        '</button>';
+    }
+    _activityPickerEl.innerHTML =
+      '<div class="sr-import-act-lbl" data-i18n="panel.savedRoutes.changeActivity">' + _esc(_t('panel.savedRoutes.changeActivity', 'Change activity')) + '</div>' +
+      '<div class="sr-import-act-opts" role="radiogroup" aria-label="' + _esc(_t('panel.savedRoutes.changeActivity', 'Change activity')) + '">' + items + '</div>';
+    _activityPickerEl.style.display = 'flex';
+    _activityPickerEl.style.flexDirection = 'column';
+    var r = triggerEl.getBoundingClientRect();
+    var pw = _activityPickerEl.offsetWidth;
+    var ph = _activityPickerEl.offsetHeight;
+    var left = r.left;
+    var top = r.bottom + 6;
+    if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 6);
+    if (left + pw > window.innerWidth - 8) left = window.innerWidth - pw - 8;
+    if (left < 8) left = 8;
+    _activityPickerEl.style.position = 'fixed';
+    _activityPickerEl.style.top = top + 'px';
+    _activityPickerEl.style.left = left + 'px';
+    _activityPickerEl.classList.add('open');
+    triggerEl.setAttribute('aria-expanded', 'true');
+  }
   function _findRoute(id) { var a = _getRouteActions(); return a ? a.find(id) : null; }
   function _renameRoute(id, name) { var a = _getRouteActions(); return a ? a.rename(id, name) : false; }
   function _editRoute(id) { var a = _getRouteActions(); if (a) a.edit(id); }
@@ -189,6 +278,7 @@
   function _exportRoutePdf(id) { var a = _getRouteActions(); if (a) a.exportPdf(id); }
   function _useInTrip(id) { var a = _getRouteActions(); if (a) a.useInTrip(id); }
   function _deleteRoute(id) { var a = _getRouteActions(); if (a) a.remove(id); }
+  function _changeRouteActivity(id, value, opts) { var a = _getRouteActions(); return a ? a.setActivity(id, value, opts) : false; }
 
   var _drawMode = false;      // true when drawing a new route on an inline map
   var _drawWaypoints = [];     // [{ lat, lon, name }] — temporary waypoints being drawn
@@ -624,6 +714,8 @@
       '<div class="sr-empty-actions">' +
       '<button type="button" class="ul-cta ul-cta--solid sr-empty-cta" id="sr-empty-create">' +
       '＋ ' + _t('panel.savedRoutes.createFirst', 'Create First Route') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost sr-empty-cta sr-empty-import" id="sr-empty-import">📥 ' +
+      _t('panel.savedRoutes.importFile', 'Import from file') + '</button>' +
       '</div>' +
       '</div></div>';
   }
@@ -792,7 +884,7 @@
       '<button type="button" class="sr-overflow-trigger" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
       '<div class="sr-course-meta">' +
-      '<span class="sr-badge ' + act + '">' + _esc(actDisp.label) + '</span>' +
+      '<button type="button" class="sr-badge ' + act + ' sr-badge--editable" data-route-activity="' + _esc(route.id) + '" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.savedRoutes.changeActivity', 'Change activity') + '"><span class="sr-badge-label">' + _esc(actDisp.label) + '</span><span class="sr-badge-caret" aria-hidden="true">▾</span></button>' +
       '<span>' + dist + '</span><span class="meta-sep">·</span>' +
       '<span>' + dur + '</span><span class="meta-sep">·</span>' +
       '<span>' + relTime + '</span>' +
@@ -956,7 +1048,6 @@
       'aria-label="' + _t('panel.savedRoutes.toggleDetails', 'Toggle route details') + '" ' +
       'aria-expanded="' + (detailExpanded ? 'true' : 'false') + '" aria-controls="sr-detail-body">' +
       '<span class="sr-detail-toggle-chevron" aria-hidden="true">▾</span>' +
-      '<span class="sr-detail-toggle-label">' + _t('panel.savedRoutes.routeDetails', 'Route details') + '</span>' +
       '</button>' +
       '</div>' +
       '<div class="sr-detail-body" id="sr-detail-body">' +
@@ -1318,6 +1409,17 @@
             });
           })(overflowTriggers[otr]);
         }
+        // Rebind the editable activity badges after the list innerHTML swap.
+        var actBadges = listEl.querySelectorAll('.sr-badge--editable');
+        for (var abr = 0; abr < actBadges.length; abr++) {
+          (function (badge) {
+            badge.addEventListener('click', function (e) {
+              e.stopPropagation();
+              e.preventDefault();
+              _openActivityPicker(badge, badge.getAttribute('data-route-activity'));
+            });
+          })(actBadges[abr]);
+        }
         var cbtn = listEl.querySelector('#sr-create-route');
         if (cbtn) cbtn.addEventListener('click', function () { _enterDrawMode(); });
       }
@@ -1456,6 +1558,18 @@
       })(overflowTriggers[oti]);
     }
 
+    // ── editable activity badge → inline activity picker ──
+    var actBadges = slotEl.querySelectorAll('.sr-badge--editable');
+    for (var abi = 0; abi < actBadges.length; abi++) {
+      (function (badge) {
+        badge.addEventListener('click', function (e) {
+          e.stopPropagation();
+          e.preventDefault();
+          _openActivityPicker(badge, badge.getAttribute('data-route-activity'));
+        });
+      })(actBadges[abi]);
+    }
+
     // ── No-results: clear search + filters ──
     var noResultsClear = slotEl.querySelector('#sr-no-results-clear');
     if (noResultsClear) {
@@ -1565,11 +1679,17 @@
       dropZone._srDropWired = true;
     }
 
-    // ── Empty state create button ──
+    // ── Empty state buttons: Create (draw mode) + Import from file ──
     var emptyCreate = slotEl.querySelector('#sr-empty-create');
     if (emptyCreate) {
       emptyCreate.addEventListener('click', function () {
         _enterDrawMode();
+      });
+    }
+    var emptyImport = slotEl.querySelector('#sr-empty-import');
+    if (emptyImport) {
+      emptyImport.addEventListener('click', function () {
+        _importGpxRoute();
       });
     }
 

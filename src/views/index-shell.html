@@ -286,6 +286,9 @@
   <!-- Shared guided route importer (window.RouteImporter) — the single
        source of truth for SavedRoutesPanel + MapPanel route-file imports. -->
   <script type="module" src="/js/route-importer.mjs"></script>
+  <!-- Shared guided route exporter (window.RouteExporter) — summary + format
+       picker (GPX/KML/KMZ/PDF/JPG) + share, used by SavedRoutesPanel. -->
+  <script type="module" src="/js/route-exporter.mjs"></script>
   <script type="module" src="/js/sight-lines.mjs"></script>
   <script>
   <?!= include('src/components/gearLogicActions.mjs'); ?>
@@ -1612,7 +1615,6 @@
     import '/js/widgets/NotesFullWidget.mjs';
     import '/js/widgets/AlpineConditionsWidget.mjs';
     import '/js/barometric-trend.mjs';
-    import '/js/waypoint-notes.mjs';
     import '/js/safety-beacon.mjs';
     import '/js/gps-trail.mjs';
     import '/js/rainviewer.mjs';

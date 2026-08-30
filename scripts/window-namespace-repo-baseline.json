@@ -74,6 +74,9 @@
     "js/route-actions.mjs": [
       "createRouteActions"
     ],
+    "js/route-exporter.mjs": [
+      "RouteExporter"
+    ],
     "js/route-importer.mjs": [
       "RouteImporter"
     ],
@@ -175,9 +178,6 @@
     ],
     "js/waypoint-checkins.mjs": [
       "WaypointCheckins"
-    ],
-    "js/waypoint-notes.mjs": [
-      "WaypointNote"
     ],
     "server/build-legacy-pipeline.js": [
       "ADVENTURE_IMAGES",

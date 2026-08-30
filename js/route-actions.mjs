@@ -95,9 +95,10 @@ export function createRouteActions(host) {
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="edit" data-route-id="' + id + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="duplicate" data-route-id="' + id + '">📋 ' + _t('panel.savedRoutes.duplicate', 'Duplicate') + '</button>' +
       '<div class="sr-overflow-divider"></div>' +
-      // Export group
-      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-gpx" data-route-id="' + id + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export GPX') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export-pdf" data-route-id="' + id + '">📄 ' + _t('panel.savedRoutes.exportPdf', 'Export PDF') + '</button>' +
+      // Export group — one "Export" opens the shared exporter dialog
+      // (js/route-exporter.mjs) with a summary + format picker (GPX · KML ·
+      // KMZ · PDF · JPG) + share, instead of separate GPX/PDF buttons.
+      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export" data-route-id="' + id + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export') + '</button>' +
       '<div class="sr-overflow-divider"></div>' +
       // Trip group
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="use-trip" data-route-id="' + id + '">🧭 ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip') + '</button>' +
@@ -177,8 +178,7 @@ export function createRouteActions(host) {
     routeId = routeId == null ? '' : String(routeId);
     switch (action) {
       case 'edit': _editRoute(routeId); break;
-      case 'export-gpx': _exportGpx(routeId); break;
-      case 'export-pdf': _exportRoutePdf(routeId, 'auto'); break;
+      case 'export': _exportRoute(routeId); break;
       case 'duplicate': _duplicateRoute(routeId); break;
       case 'use-trip': _useInTrip(routeId); break;
       case 'delete': _deleteRoute(routeId); break;
@@ -242,6 +242,48 @@ export function createRouteActions(host) {
     return true;
   }
 
+  // Change a saved route's activity (badge picker). Persists through the
+  // shared storage adapter and re-renders so the new activity surfaces in the
+  // list, details, featured strip and sidebar. `custom` sets the stored
+  // custom-activity name so an exported/imported custom route keeps its label.
+  function _setActivity(id, value, opts) {
+    var val = String(value == null ? '' : value);
+    var route = _findRoute(id);
+    if (!route) {
+      _toast(_t('panel.savedRoutes.routeUnavailable', 'This route is no longer available'), 'warn');
+      return false;
+    }
+    if (!val) return false;
+    var routes = _loadRoutes();
+    var wanted = String(id == null ? '' : id);
+    for (var i = 0; i < routes.length; i++) {
+      if (String(routes[i].id == null ? '' : routes[i].id) === wanted) {
+        routes[i].activity = val;
+        if (val === 'custom') {
+          var customName = opts && typeof opts.customName === 'string' && String(opts.customName).trim()
+            ? String(opts.customName).trim() : null;
+          if (customName) {
+            routes[i].customActivityName = customName;
+          } else {
+            // Keep any previously saved custom name so switching to custom
+            // without a fresh label doesn't blank the display.
+            var prevName = typeof routes[i].customActivityName === 'string'
+              ? String(routes[i].customActivityName).trim() : '';
+            if (!prevName) routes[i].customActivityName = 'Custom';
+          }
+        } else {
+          delete routes[i].customActivityName;
+        }
+        break;
+      }
+    }
+    _saveRoutes(routes);
+    if (host.rerender) host.rerender();
+    if (host.refreshSidebarBadge) host.refreshSidebarBadge();
+    _toast('🏷️ ' + _t('panel.savedRoutes.activityChanged', 'Activity updated'), 'success');
+    return true;
+  }
+
   // Duplicate a saved route with a fresh id + "(copy)" name.
   function _duplicateRoute(id) {
     var route = _findRoute(id);
@@ -256,6 +298,28 @@ export function createRouteActions(host) {
     if (host.setSelectedRouteId) host.setSelectedRouteId(dup.id);
     if (host.rerender) host.rerender();
     _toast('📋 ' + _t('panel.savedRoutes.duplicated', 'Route duplicated'), 'success');
+  }
+
+  // Open the shared route exporter dialog for a saved route — a summary of
+  // what will be exported plus a format picker (GPX · KML · KMZ · PDF · JPG)
+  // and share actions. Delegates the PDF format to the existing print-window
+  // export so the exporter stays a single source of truth for exporting.
+  function _exportRoute(id) {
+    var route = _findRoute(id);
+    if (!route) {
+      _toast(_t('panel.savedRoutes.routeUnavailable', 'This route is no longer available'), 'warn');
+      return;
+    }
+    if (typeof window === 'undefined' || !window.RouteExporter || typeof window.RouteExporter.start !== 'function') {
+      _toast(_t('panel.savedRoutes.exportRouteUnavailable', 'Route exporter unavailable. Please update the app.'), 'warn');
+      return;
+    }
+    window.RouteExporter.start(route, {
+      container: (typeof document !== 'undefined' ? document.body : null),
+      onPdf: function (r) {
+        _exportRoutePdf(r && r.id != null ? r.id : id, 'auto');
+      }
+    });
   }
 
   // Export a saved route's waypoints as a GPX file download.
@@ -769,7 +833,9 @@ export function createRouteActions(host) {
     find: _findRoute,
     edit: _editRoute,
     rename: _renameRoute,
+    setActivity: _setActivity,
     duplicate: _duplicateRoute,
+    export: _exportRoute,
     exportGpx: _exportGpx,
     exportPdf: _exportRoutePdf,
     useInTrip: _useInTrip,

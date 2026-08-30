@@ -419,58 +419,6 @@ async function runTests() {
     'insertWaypoint is a no-op in read-only mode (viewer contract)');
   iwWin.MapPanel.unmount();
 
-  // ── 3d. Waypoint quick notes (PR-TF.5) ──────────────────────────────
-  console.log('\n3d. Waypoint quick notes (PR-TF.5)');
-  var noteWin = loadMapPanel({
-    WaypointNote: {
-      normalizeNote: function (s) { return String(s == null ? '' : s).trim(); },
-      hasNote: function (wp) { return !!(wp && wp.notes && String(wp.notes).trim()); },
-      noteRowHtml: function (note) {
-        if (!note || !String(note).trim()) return '';
-        return '<div class="mp-wp-note"><span aria-hidden="true">📝</span><span class="mp-wp-note-text">' + String(note).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span></div>';
-      },
-      editorHtml: function () {
-        return '<div class="mp-wp-note-editor"><textarea class="mp-wp-note-input"></textarea><div class="mp-wp-note-editor-actions"><button type="button" data-note-action="save">Save</button></div></div>';
-      }
-    }
-  });
-  var noteSlot = createSlotEl();
-  noteSlot.closest = function () { return fullWrapper; };
-  noteWin.MapPanel.mount(noteSlot, {
-    newRoute: true,
-    waypoints: [
-      { lat: 40.0, lon: -3.0, name: 'North Peak', type: 'origin', notes: 'Water is slow here' },
-      { lat: 40.1, lon: -3.1, name: 'Camp', type: 'waypt' }
-    ],
-    transportMode: 'walk'
-  });
-  var noteList = noteSlot.querySelector('#mp-wp-list');
-  t.assert(noteList != null && noteList._innerHTML.length > 0,
-    'waypoint list HTML captured in the mock list element');
-  t.assert(noteList._innerHTML.indexOf('mp-wp-note') !== -1,
-    'note display row rendered for the waypoint carrying notes');
-  t.assert(noteList._innerHTML.indexOf('Water is slow here') !== -1,
-    'note text present in the list row HTML');
-  t.assert(noteList._innerHTML.indexOf('data-action="note"') !== -1,
-    'waypoint context menu offers the quick-note action');
-  t.assert(noteList._innerHTML.indexOf('mp-wp-note-editor') === -1,
-    'note editor NOT rendered inline in the list (it lives in the picker)');
-  noteWin.MapPanel.unmount();
-  // The note editor is a PICKER (user request): the waypoint ⋮ menu's "Add/
-  // Edit note" opens it as a sublevel of the context popover (back item +
-  // textarea + save/cancel/delete), mirroring the point-type picker — never
-  // an inline row under the waypoint.
-  var noteSubSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
-  t.assert(/function _wpShowNoteSubmenu\(popover, wp, idx\) \{[\s\S]*?mp-wp-note-submenu[\s\S]*?data-action="note-back"[\s\S]*?_wireNoteSubmenuControls\(sub, idx/.test(noteSubSrc),
-    'note editor opens as a picker sublevel of the waypoint context popover (with a back item)');
-  t.assert(/if \(action === 'note'\) \{[\s\S]*?_wpShowNoteSubmenu\(popover, wpN, idx\);/.test(noteSubSrc)
-    && !/case 'note':[\s\S]*?_noteIdx/.test(noteSubSrc),
-    '"Add/Edit note" routes to the picker submenu (no inline _noteIdx editor path remains)');
-  t.assert(/function _wireNoteSubmenuControls\(rootEl, wpIdx, onDone\) \{[\s\S]*?data-note-action="save"[\s\S]*?data-note-action="cancel"[\s\S]*?data-note-action="delete"/.test(noteSubSrc),
-    'picker wires save/cancel/delete inside the note submenu');
-  t.assert(/function _wpRestoreMenuIfNeeded\(popover\) \{[\s\S]*?\.mp-wp-note-submenu/.test(noteSubSrc),
-    'restore helper also clears a stale note submenu on reopen');
-
   // ── 3d. GPS trail menu (PR-TF.2 slices 2–3) ─────────────────────────
   console.log('\n3d. GPS trail menu (PR-TF.2)');
   // GPS trail is DEV-ONLY (user request): the toggle + its clear action
@@ -897,6 +845,83 @@ async function runTests() {
     && !/mp-sidebar-toggle/.test(mapPanelCss),
     '≤960px keeps the column layout with no leftover toggle rules');
 
+  // ── 12b. Full-view header relocation into the rail-sheet-head ─────────
+  // User request: when the full map renders inside an inspector rail sheet,
+  // the map's toolbar header is MOVED into the shared .rail-sheet-head
+  // (one header row, no duplicate in-body one). All toolbar bindings resolve
+  // against the CURRENT header host (_headerRoot) so the transferred
+  // header's pills/popovers keep working after the move.
+  console.log('\n12b. Full-view header relocation into the rail-sheet-head');
+  t.assert(/function _relocateHeaderToSheetHead/.test(mpSrc),
+    'a _relocateHeaderToSheetHead helper exists');
+  t.assert(/closest\('\.rail-sheet-panel'\)/.test(mpSrc)
+    && /querySelector\('\.rail-sheet-head'\)/.test(mpSrc),
+    'relocation finds the rail-sheet-panel + its .rail-sheet-head');
+  t.assert(/querySelector\('\.mp-header'\)/.test(mpSrc)
+    && /insertBefore\(headerEl, actions\)/.test(mpSrc),
+    'relocation transfers the in-body .mp-header into the sheet head before .actions');
+  t.assert(/_sheetHeadTitleHidden = true/.test(mpSrc)
+    && /style\.display = 'none'/.test(mpSrc),
+    'the sheet default title block is hidden while the map owns the head');
+  t.assert(/function _restoreSheetHeadTitleBlock/.test(mpSrc)
+    && /_connectionUnsub = function \(\) \{\};[\s\S]{0,220}?_restoreSheetHeadTitleBlock/.test(mpSrc),
+    'unmount restores the sheet-head title block for a later panel');
+  t.assert(/function _headerRoot/.test(mpSrc)
+    && /_headerHostEl \|\| _slotEl/.test(mpSrc),
+    'a _headerRoot() resolves the current header host (sheet-head or slot)');
+  // Toolbar bindings must NOT hard-code _slotEl — they go through _headerRoot
+  // so the relocated header's pills/popovers/transport stay live.
+  t.assert(/function _bindPopover[\s\S]{0,200}?var root = _headerRoot\(\) || slotEl/.test(mpSrc),
+    '_bindPopover resolves wrap/pill/popover against the current header root');
+  t.assert(/function _selectTile[\s\S]{0,300}?var headRoot = _headerRoot\(\)/.test(mpSrc)
+    && /function _updateTransportPill[\s\S]{0,160}?var headRoot = _headerRoot\(\)/.test(mpSrc),
+    'tile + transport handlers re-query against the header root after relocation');
+  // CSS: the transferred header blends into the sheet-head chrome.
+  t.assert(/\.rail-sheet-head \.mp-header\s*\{[^}]*background: transparent/.test(mapPanelCss),
+    'CSS blends the relocated header into the sheet head (no duplicate border/background)');
+  t.assert(/\.rail-sheet-head \.mp-header-toolbar\s*\{[^}]*justify-content: flex-end/.test(mapPanelCss),
+    'CSS pushes the relocated toolbar to the right of the sheet head');
+
+  // ── 12c. Sidebar route head: editable title + activity picker ────────
+  // User request: above the search bar in the map sidebar, show the route's
+  // editable title and an activity picker (popover radiogroup) so the route
+  // owns its name + activity before saving.
+  console.log('\n12c. Sidebar route head (editable title + activity picker)');
+  // The route-head block renders above .mp-search-wrap with a title input +
+  // activity pill + popover.
+  t.assert(/class="mp-route-head"/.test(mpSrc) && /mp-route-title-input/.test(mpSrc)
+    && /mp-sidebar-content/.test(mpSrc),
+    'a route-head block (title input + activity) renders inside the sidebar, before search');
+  t.assert(/id="mp-activity-pill"/.test(mpSrc) && /id="mp-activity-popover"/.test(mpSrc)
+    && /data-i18n="panel\.map\.activityLabel"/.test(mpSrc),
+    'an activity picker pill + popover radiogroup is wired in the route head');
+  t.assert(/ROUTE_ACTIVITIES = \[[\s\S]*?value: 'hiking'[\s\S]*?value: 'cycling'/.test(mpSrc),
+    'the activity catalog spans the canonical activities (hiking…cycling)');
+  t.assert(/customActivityName/.test(mpSrc) && /data-custom-name/.test(mpSrc),
+    'the picker honours a saved custom activity');
+  t.assert(/function _effectiveActivity/.test(mpSrc) && /_routeActivity \|\|/.test(mpSrc),
+    '_effectiveActivity resolves the explicit pick or the transport-derived default');
+  t.assert(/function _routeDefaultTitle/.test(mpSrc) && /' → '/.test(mpSrc),
+    'the editable title defaults to an Origin → Destination label');
+  t.assert(/titleInput.addEventListener\('input'/.test(mpSrc) && /_routeTitle = titleInput\.value/.test(mpSrc),
+    'the title input commits its value to route state');
+  t.assert(/activity = _effectiveActivity\(\)/.test(mpSrc),
+    'persist uses the sidebar activity picker (explicit wins)');
+  t.assert(/_routeTitle && _routeTitle\.trim\(\)[\s\S]{0,120}?\.trim\(\)/.test(mpSrc),
+    'persist lets the editable sidebar title win over the derived name');
+  // CSS for the title input + activity pill.
+  t.assert(/\.mp-route-title-input\s*\{[^}]*height:\s*44px/.test(mapPanelCss),
+    'title input matches the search bar height (44px touch target)');
+  t.assert(/\.mp-activity-pill\s*\{[^}]*height:\s*44px/.test(mapPanelCss),
+    'activity pill is a 44px touch target');
+  // i18n parity (EN + ES) for the two new keys.
+  const i18nSrcRH = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  ['activityLabel', 'routeTitlePlaceholder'].forEach((k) => {
+    const reRH = new RegExp("'panel\\.map\\." + k + "'");
+    t.assert(reRH.test(i18nSrcRH) && i18nSrcRH.split(reRH).length - 1 >= 2,
+      'i18n key panel.map.' + k + ' present in EN + ES');
+  });
+
   // ── 13. Fresh drill-in boots the map (SavedRoutes → Edit blank-map fix) ─
   // On every mount the map boot guard (_mapInitialized) + pending init timer
   // are reset, so a re-mounted panel (e.g. Saved Routes → Edit) re-boots the
@@ -913,15 +938,15 @@ async function runTests() {
   t.assert(/data-action="set-type"/.test(mpTypeSrc) && /panel\.map\.setType/.test(mpTypeSrc),
     'context menu includes a "Set type" action');
   // Context-menu options are grouped with separators (user request):
-  // Copy / Explore / Conditions / Waypoint (set-type + note) / Danger (delete).
+  // Copy / Explore / Conditions / Waypoint (set-type) / Danger (delete).
   var ctxStart = mpTypeSrc.indexOf('<div class="mp-wp-ctx-popover');
   var ctxEnd = mpTypeSrc.indexOf("</div></div>'\n", ctxStart);
   var ctxMenuHtml = mpTypeSrc.slice(ctxStart, (ctxEnd > ctxStart ? ctxEnd : ctxStart + 1200));
   t.assert((ctxMenuHtml.match(/class="mp-popover-separator"/g) || []).length >= 4,
     'waypoint context-menu groups every option cluster with a separator');
-  t.assert(ctxMenuHtml.indexOf('openstreetmap') > ctxMenuHtml.indexOf('wikipedia')
-    && ctxMenuHtml.indexOf('wikipedia') > ctxMenuHtml.indexOf('copy-coords')
-    && ctxMenuHtml.indexOf('data-action="remove"') > ctxMenuHtml.indexOf('data-action="note"')
+  t.assert(ctxMenuHtml.indexOf('openstreetmap') > ctxMenuHtml.indexOf('google-maps')
+    && ctxMenuHtml.indexOf('google-maps') > ctxMenuHtml.indexOf('copy-coords')
+    && ctxMenuHtml.indexOf('data-action="remove"') > ctxMenuHtml.indexOf('data-action="set-type"')
     && ctxMenuHtml.indexOf('data-action="set-type"') > ctxMenuHtml.indexOf('data-action="shadow-check"'),
     'context-menu groups keep related options together (coords → explore → conditions → set-type → delete)');
   t.assert(/function _buildPointTypePicker/.test(mpTypeSrc)
@@ -955,6 +980,26 @@ async function runTests() {
     'imported waypoints trigger the elevation-chart render (real <ele>/altitude data)');
   t.assert(/if \(isFull\) \{[\s\S]*?_evaluateElevationVisibility\(\);\s*\/\/ Draw the profile from real per-waypoint elevation[\s\S]*?_renderElevationChart\(\);/.test(mpTypeSrc),
     'render draws the elevation profile from waypoint elevation without an ORS call');
+  // Elevation strip is ALWAYS visible in the full view (user request): a
+  // collapsed header bar hugs the bottom of the map, no display:none gating,
+  // and without real per-point elevation the expanded chart shows an honest
+  // empty-state — never a fabricated placeholder profile.
+  t.assert(/id="mp-elevation"/.test(mpTypeSrc)
+    && !/mp-elevation[\s\S]{0,70}?display:none/.test(mpTypeSrc),
+      'elevation strip is rendered WITHOUT display:none (always visible in full view)');
+  t.assert(/mp-elevation collapsed"/.test(mpTypeSrc),
+    'elevation strip is collapsed by default (collapsible/expandable)');
+  t.assert(/id="mp-elevation-empty"/.test(mpTypeSrc)
+    && /mp-elevation-empty"/.test(mpTypeSrc),
+    'empty-state exists in the elevation strip markup');
+  t.assert(/panel\.map\.elevationEmpty/.test(mpTypeSrc)
+    && /panel\.map\.elevationEmpty/.test(i18nDict),
+    'empty-state copy uses a dedicated i18n key');
+  t.assert(!/Q 40 30/.test(mpTypeSrc) && !/0km/.test(mpTypeSrc),
+    'no fabricated placeholder profile line remains in the markup (real plot only)');
+  const elevCssSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  t.assert(/\.mp-elevation-empty\s*\{[^}]*justify-content: center/.test(elevCssSrc),
+    'CSS defines the elevation empty-state style');
   t.assert(/wp\.pointType = key/.test(mpTypeSrc) && /wp\.customPointType = val/.test(mpTypeSrc),
     'picker writes pointType / customPointType onto the waypoint (rides through saveRoute)');
   t.assert(/'panel\.map\.pointTypeLandmark': 'Landmark'/.test(i18nDict)

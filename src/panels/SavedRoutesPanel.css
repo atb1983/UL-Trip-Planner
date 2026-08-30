@@ -21,7 +21,7 @@
    Excluded via :not(): .sr-sidebar-toggle (needs width:6px grip bar) and
    .sr-filter-toggle (needs its explicit 44×44px size — a higher-specificity
    width:auto here would collapse the ⋯ button back to the glyph's width). */
-.sr-root button:not(.sr-sidebar-toggle):not(.sr-filter-toggle) {
+.sr-root button:not(.sr-sidebar-toggle):not(.sr-filter-toggle):not(.sr-import-pick-drop) {
   width: auto; margin-top: 0;
 }
 
@@ -101,18 +101,26 @@
 /* ── Collapse toggles — shared visual language (consolidated) ────────
    Both the sidebar edge grip and the route-detail bar are collapse
    controls and share the same look: a transparent surface that reveals
-   the accent + glow on hover and a visible accent focus ring. Only the
-   orientation/sizing stays per-toggle (see their own rules below). */
+   the shared accent hover + focus glow, plus a common raised surface so the
+   two toggles look like ONE control family (sidebar grip + detail bar).
+   Only orientation/sizing stays per-toggle (see their own rules below). */
 .sr-sidebar-toggle, .sr-detail-toggle {
-  margin-top: 0; padding: 0; border: none; overflow: visible;
-  background: transparent; color: var(--text-tertiary, #64748b);
+  margin-top: 0; padding: 0; border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.35); overflow: visible;
+  color: var(--text-tertiary, #64748b);
   cursor: pointer; font-family: inherit; line-height: 1;
   display: flex; align-items: center; justify-content: center;
-  border-radius: 3px;
+  border-radius: 6px;
   transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 .sr-sidebar-toggle:hover, .sr-detail-toggle:hover {
-  color: var(--accent, #06b6d4); text-shadow: 0 0 10px rgba(6,182,212,0.4);
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6,182,212,0.35);
+  background: rgba(6,182,212,0.10);
+  text-shadow: 0 0 10px rgba(6,182,212,0.4);
+}
+.sr-sidebar-toggle:active, .sr-detail-toggle:active {
+  background: rgba(6,182,212,0.16);
 }
 .sr-sidebar-toggle:focus-visible, .sr-detail-toggle:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
@@ -121,20 +129,18 @@
 /* Sidebar edge grip — vertically centered on the rail's inner edge. */
 .sr-sidebar-toggle {
   position: absolute; top: 0; bottom: 0; right: 0;  /* flush — no top/bottom gap */
-  width: 20px; font-size: 14px; font-weight: 800; z-index: 2;
+  width: 14px; min-width: 14px; font-size: 14px; font-weight: 800; z-index: 2;
   transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 .sr-sidebar-toggle::before { content: '‹'; }
-.sr-sidebar-toggle:hover { width: 26px; }
+.sr-sidebar-toggle:hover { width: 18px; }
 /* Collapsed: the grip fills the whole 42px rail — no left gap either.
    width must be auto: with left+right+width all set, CSS drops `right`
    (over-constrained), which would anchor the grip left and leave the
    gap on the map side instead. */
 .sr-sidebar.collapsed .sr-sidebar-toggle {
   left: 0; right: 0; width: auto;
-  background: rgba(15,20,35,0.85);
-  border: 1px solid rgba(255,255,255,0.10);
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 6px 6px 0;
   box-shadow: 2px 0 12px rgba(0,0,0,0.3);
 }
 .sr-sidebar.collapsed .sr-sidebar-toggle:hover { width: auto; }
@@ -144,8 +150,10 @@
 .sr-search-bar {
   display: flex; align-items: center; gap: 6px; width: 100%;
 }
+/* Height 44px matches .sr-filter-toggle (44×44 touch target, AGENTS.md §5.2)
+   so the search field and the filter button form one even row. */
 .sr-search-wrap {
-  display: flex; align-items: center; gap: 6px; height: 36px;
+  display: flex; align-items: center; gap: 6px; height: 44px;
   flex: 1 1 0%; min-width: 0; box-sizing: border-box;
   padding: 0 8px 0 10px; border-radius: var(--radius-sm, 8px);
   background: rgba(0,0,0,0.3);
@@ -478,18 +486,16 @@
   background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent);
   border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
 }
-/* Horizontal grip-bar toggle — visual twin of .sr-sidebar-toggle (canonical
-   grip) but oriented as a full-width horizontal bar across the top of the
-   detail area. The shared surface/hover/focus live in the consolidated rule
-   above; only the horizontal orientation, sizing, label + chevron differ. */
+/* Full-width grip-bar toggle across the top of the detail area. Only the
+   chevron (centered, pointing down when expanded, right when collapsed);
+   text removed per request. Shared surface/hover/focus live in the
+   consolidated .sr-sidebar-toggle, .sr-detail-toggle rule above. */
 .sr-detail-toggle {
-  width: 100%; gap: 8px; height: 22px; padding: 0 12px;
-  font-size: 11px; font-weight: 700; text-align: center;
-  transition: background 0.15s ease, color 0.15s ease;
+  width: 100%; height: 28px; padding: 0;
+  font-size: 12px; text-align: center;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
-.sr-detail-toggle:active { background: rgba(255,255,255,0.04); }
 .sr-detail-toggle-chevron { transition: transform 0.15s ease; font-size: 12px; line-height: 1; }
-.sr-detail-toggle-label { flex: 0 0 auto; }
 .sr-detail.collapsed .sr-detail-toggle-chevron { transform: rotate(-90deg); }
 .sr-detail-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
 .sr-detail.collapsed .sr-detail-body { display: none; }
@@ -661,6 +667,38 @@
    by the panel's scroll containers, and above sheet/modal chrome. */
 .sr-actions-overflow-menu.sr-floating {
   position: fixed; bottom: auto; right: auto; z-index: 200;
+}
+
+/* Editable activity badge — click to change the route's activity. */
+.sr-badge--editable {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 7px; cursor: pointer; user-select: none;
+  font: inherit; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.sr-badge--editable:hover { filter: brightness(1.12); }
+.sr-badge--editable:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-badge--editable .sr-badge-caret {
+  font-size: 8px; opacity: 0.75; line-height: 1;
+}
+
+/* Activity picker (floating, above sheet chrome) — pill radiogroup like the
+   importer's review card, so the two pickers share one visual language. */
+.sr-actions-overflow-menu.sr-activity-picker {
+  padding: 8px; gap: 8px; align-items: stretch;
+}
+.sr-activity-picker .sr-import-act-lbl {
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--text-tertiary, #64748b);
+  padding: 2px 4px;
+}
+.sr-activity-picker .sr-import-act-opts {
+  display: flex; flex-direction: column; gap: 3px;
+  align-items: stretch;
+}
+.sr-activity-picker .sr-import-act-opt {
+  justify-content: flex-start;
 }
 
 .sr-stat-est { color: var(--text-tertiary, #64748b); font-weight: 600; font-size: 10px; }
@@ -933,6 +971,141 @@
 @media (prefers-reduced-motion: reduce) {
   .sr-import-progress-fill { transition: none; }
 }
+
+/* ── Import pick stage (shared route-importer pick) ─────────────── */
+.sr-import-pick-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; width: 100%; padding: 28px 16px; margin-bottom: 8px;
+  border: 1.5px dashed rgba(255,255,255,0.18); border-radius: 10px;
+  background: rgba(255,255,255,0.02); cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8); transition: all 0.15s ease;
+}
+.sr-import-pick-drop:hover {
+  border-color: rgba(6,182,212,0.5); color: var(--accent, #06b6d4);
+  background: rgba(6,182,212,0.05);
+}
+.sr-import-pick-drop.drag-active {
+  border-color: rgba(6,182,212,0.7); color: var(--accent, #06b6d4);
+  background: rgba(6,182,212,0.10);
+}
+.sr-import-pick-drop:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-import-pick-drop-ico { font-size: 26px; }
+.sr-import-pick-or {
+  font-size: 10px; color: var(--text-tertiary, #64748b); margin: 8px 0;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.sr-import-pick-chips {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 12px;
+}
+.sr-import-pick-chip {
+  padding: 7px 12px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 800;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-import-pick-chip:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+  color: var(--accent, #06b6d4);
+}
+.sr-import-pick-chip:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* ── Export overlay (shared js/route-exporter.mjs) ──────────────── */
+.sr-export-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 3000; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(8, 12, 20, 0.72);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.sr-export-card {
+  width: 100%; max-width: 360px; max-height: calc(100vh - 48px); overflow-y: auto;
+  padding: 20px; background: var(--surface-2, #0f1624);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
+  border-radius: var(--radius, 14px);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  text-align: center;
+}
+.sr-export-card-ico { font-size: 34px; margin-bottom: 8px; }
+.sr-export-card-title {
+  font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 4px;
+}
+.sr-export-card-sub {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); margin-bottom: 14px;
+}
+.sr-export-stats {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-bottom: 16px; text-align: left;
+}
+.sr-export-stat {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 10px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-export-stat-lbl {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+}
+.sr-export-stat-val {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.sr-export-formats {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+  margin-bottom: 6px;
+}
+.sr-export-format {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 8px 12px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1.2;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-export-format:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+}
+.sr-export-format.active {
+  color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.12);
+}
+.sr-export-format:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-export-format[disabled] {
+  opacity: 0.4; cursor: not-allowed;
+}
+.sr-export-format-ico { flex-shrink: 0; }
+.sr-export-share { margin-top: 14px; text-align: left; }
+.sr-export-share-lbl {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b); margin-bottom: 8px;
+}
+.sr-export-share-actions {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.sr-export-share-btn {
+  padding: 8px 12px; border-radius: 8px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-export-share-btn:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+}
+.sr-export-share-btn:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-export-actions {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap; margin-top: 16px;
+}
+.sr-export-actions .ul-cta { margin: 0; }
+.sr-export-share-link { margin: 0; text-decoration: none; }
 
 /* ── Condensed view (recent saved routes list) ───────────────────── */
 /* The .sheet-condensed / .panel-condensed / .panel-mini-stats /

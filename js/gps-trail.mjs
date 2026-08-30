@@ -15,7 +15,7 @@
  * The map rendering + recording control live in mapLeaflet / MapPanel; this
  * module owns the math and the storage so both are testable in plain Node.
  * Exposed as ESM named exports AND `window.GpsTrail` (classic bridge, same
- * pattern as BarometricTrend / WaypointNote).
+ * pattern as BarometricTrend).
  */
 
 'use strict';

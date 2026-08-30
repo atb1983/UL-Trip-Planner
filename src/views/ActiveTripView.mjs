@@ -5828,18 +5828,6 @@ function atHydrateScoreCard(canvas, draft) {
     var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
     dial.style.setProperty('--sc-color', dialColor);
   }
-  // ── Badge ────────────────────────────────────────────────────
-  var badgeLabel, badgeClass;
-  if (score >= 80) { badgeLabel = 'Good'; badgeClass = 'success'; }
-  else if (score >= 60) { badgeLabel = 'Caution'; badgeClass = 'warning'; }
-  else { badgeLabel = 'Danger'; badgeClass = ''; }
-  atSetBind(canvas, 'ov-scorecard-badge', badgeLabel);
-  var badge = canvas.querySelector('#ov-scorecard-badge');
-  if (badge && badge.classList) {
-    badge.classList.remove('success', 'warning', 'accent');
-    if (badgeClass) badge.classList.add(badgeClass);
-    else badge.classList.add('accent'); /* danger → accent as fallback */
-  }
   // ── Advice ───────────────────────────────────────────────────
   var advice = score >= 80 ? 'Good conditions, no major concerns'
     : (score >= 60 ? 'Good conditions, with caution'

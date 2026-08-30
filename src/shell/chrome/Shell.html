@@ -335,6 +335,12 @@
     justify-content: space-between;
     padding: 10px 16px;
     border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    /* Positioned + a z-index so popovers that open from head-injected
+       controls (e.g. the map's tile / overlay / transport / ⋮ pills)
+       stack ABOVE the sheet body — otherwise the body's map canvas, a
+       later stacking sibling, would paint over the dropdowns. */
+    position: relative;
+    z-index: 10;
   }
 
   .rail-sheet-head .h {

@@ -197,6 +197,51 @@ function syncFileReader(loadFn) {
     assert(t, typeof flow.error === 'string' && flow.error.length > 0, 'error message present');
   });
 
+  await group('route-importer.mjs: start() opens a drag-and-drop pick stage with suggested formats', (t) => {
+    // A container with enough stub DOM for _renderOverlay to append + read
+    // elements (the pick stage needs querySelectorAll for chips + buttons).
+    const stubEl = (html) => ({
+      _html: html || '',
+      set innerHTML(v) { this._html = v; },
+      get innerHTML() { return this._html; },
+      firstElementChild: { innerHTML: '' },
+      addEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      classList: { add() {}, remove() {}, contains() { return false; } }
+    });
+    const container = {
+      _children: [],
+      appendChild(c) { this._children.push(c); return c; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    };
+    const { importer } = loadImporter({
+      routeUiHelpers: { t: (k, fb) => fb || k, esc: (s) => String(s), toast: function () {}, haversineKm: () => 0, fmtRouteDist: (k) => String(k), fmtRouteElev: (m) => String(m) }
+    });
+    const flow = importer.start({ container: container, maxWaypoints: 500 });
+    t.equal(flow.stage, 'pick', 'start() lands on the pick stage (not the native picker)');
+    // The shared source carries the pick markup + wiring and the suggested
+    // format chips (GPX · KML/KMZ · Any).
+    assert(t, /data-sr-import-stage="pick"/.test(SRC), 'pick stage markup present');
+    assert(t, /data-pick-drop/.test(SRC) && /data-pick-accept/.test(SRC), 'drop zone + format chips present');
+    assert(t, /\.gpx,\.xml/.test(SRC) && /\.kml,\.kmz/.test(SRC), 'suggested formats include GPX + KML/KMZ');
+    assert(t, /id="sr-import-browse"/.test(SRC), 'pick stage has a Browse files button');
+    assert(t, /startWithFile\(file, f\._opts, f\)/.test(SRC), 'pick path feeds a File into startWithFile');
+    // SavedRoutes + MapPanel keep feeding files straight into startWithFile
+    // (empty-state drop) AND start() now shows the pick overlay.
+    assert(t, /function startWithFile\(file, opts, flow\)/.test(SRC), 'startWithFile unchanged for direct drops');
+    // Regression (user report "selected a format but nothing happens"): a panel
+    // re-render can re-mount the pick overlay into a FRESH node via
+    // flow.render(newContainer), updating f._container. When the file then
+    // lands, startWithFile must keep the LIVE container instead of clobbering
+    // it with the stale opts.container (which rendered progress/preview into a
+    // detached node → invisible).
+    assert(t, /var container = f\._container \|\| null/.test(SRC)
+      && /if \(!f\._container\) f\._container = opts\.container \|\| null/.test(SRC),
+      'startWithFile keeps the LIVE f._container (scoped to file landing, not the stale capture-time node)');
+  });
+
   const ok = failed === 0;
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(ok ? 0 : 1);

@@ -187,6 +187,38 @@
   // Build the overlay DOM from the current flow state.
   function _buildOverlayHtml(f, opts) {
     if (!f) return '';
+    if (f.stage === 'pick') {
+      // Welcome/pick stage (user request): a dedicated importer shows an area
+      // to drag-and-drop a route file plus suggested format chips (GPX ·
+      // KML/KMZ) instead of jumping straight to the native file browser. The
+      // drop zone feeds a File into startWithFile; each chip opens the native
+      // picker filtered to that format.
+      var chips = '';
+      var pickFormats = [
+        { accept: '.gpx,.xml', label: 'GPX' },
+        { accept: '.kml,.kmz', label: 'KML / KMZ' },
+        { accept: '.gpx,.xml,.kml,.kmz', label: _esc(_t('panel.savedRoutes.pickAny', 'Any route file')) }
+      ];
+      for (var pi = 0; pi < pickFormats.length; pi++) {
+        chips += '<button type="button" class="sr-import-pick-chip" data-pick-accept="' + pickFormats[pi].accept + '">' + pickFormats[pi].label + '</button>';
+      }
+      return '<div class="sr-import-overlay" data-sr-import-stage="pick" role="dialog" aria-modal="true" aria-label="' + _esc(_t('panel.savedRoutes.importRouteFormats', 'Import route')) + '">' +
+        '<div class="sr-import-card">' +
+        '<div class="sr-import-card-ico" aria-hidden="true">📥</div>' +
+        '<div class="sr-import-card-title">' + _esc(_t('panel.savedRoutes.importRouteFormats', 'Import route')) + '</div>' +
+        '<div class="sr-import-card-sub">' + _esc(_t('panel.savedRoutes.pickSub', 'Drag & drop a route file, or pick a format below.')) + '</div>' +
+        '<button type="button" class="sr-import-pick-drop" data-pick-drop="1" title="' + _esc(_t('panel.savedRoutes.pickDrop', 'Drop a route file here')) + '">' +
+        '<span class="sr-import-pick-drop-ico" aria-hidden="true">📁</span>' +
+        '<span class="sr-import-pick-drop-txt">' + _esc(_t('panel.savedRoutes.pickDrop', 'Drop route file here')) + '</span>' +
+        '</button>' +
+        '<div class="sr-import-pick-or">' + _esc(_t('panel.savedRoutes.pickOr', 'or choose a format')) + '</div>' +
+        '<div class="sr-import-pick-chips">' + chips + '</div>' +
+        '<div class="sr-import-actions">' +
+        '<button type="button" class="ul-cta ul-cta--ghost" id="sr-import-cancel">' + _esc(_t('panel.savedRoutes.cancel', 'Cancel')) + '</button>' +
+        '<button type="button" class="ul-cta ul-cta--primary" id="sr-import-browse">📂 ' + _esc(_t('panel.savedRoutes.pickBrowse', 'Browse files')) + '</button>' +
+        '</div>' +
+        '</div></div>';
+    }
     if (f.stage === 'error') {
       return '<div class="sr-import-overlay" data-sr-import-stage="error" role="alertdialog" aria-label="' + _esc(_t('panel.savedRoutes.importError', 'Import failed')) + '">' +
         '<div class="sr-import-card">' +
@@ -294,6 +326,54 @@
     _bindOverlay(f, container);
   }
 
+  // Welcome/pick-stage wiring: drag-and-drop zone (a File → startWithFile)
+  // + suggested format chips + Browse button, each opening the native picker
+  // filtered to its format. Mirrors the empty-state drop in the panels but
+  // lives here in the shared importer so both SavedRoutes + MapPanel get it.
+  function _bindPickStage(f, container) {
+    if (!container) return;
+    var drop = container.querySelector('[data-pick-drop]');
+    var depth = 0;
+    var _fileDrag = function (ev) {
+      if (!ev || !ev.dataTransfer || !ev.dataTransfer.types) return false;
+      var types = ev.dataTransfer.types;
+      return types && (typeof types.indexOf === 'function' ? types.indexOf('Files') !== -1
+        : Array.prototype.indexOf && Array.prototype.indexOf.call(types, 'Files') !== -1);
+    };
+    var browse = container.querySelector('#sr-import-browse');
+    if (browse) browse.addEventListener('click', function () {
+      pickFile({ accept: (f._opts && f._opts.accept) || '.gpx,.xml,.kml,.kmz', onFile: function (file) { startWithFile(file, f._opts, f); } });
+    });
+    var chips = container.querySelectorAll('[data-pick-accept]');
+    for (var ci = 0; ci < chips.length; ci++) {
+      (function (chip) {
+        chip.addEventListener('click', function () {
+          pickFile({ accept: chip.getAttribute('data-pick-accept'), onFile: function (file) { startWithFile(file, f._opts, f); } });
+        });
+      })(chips[ci]);
+    }
+    if (drop) {
+      drop.addEventListener('dragenter', function (ev) {
+        if (!_fileDrag(ev)) return;
+        depth++; ev.preventDefault();
+        drop.classList.add('drag-active');
+      });
+      drop.addEventListener('dragover', function (ev) { if (_fileDrag(ev)) { try { ev.preventDefault(); } catch (_) {} } });
+      drop.addEventListener('dragleave', function () {
+        depth--;
+        if (depth <= 0) { depth = 0; drop.classList.remove('drag-active'); }
+      });
+      drop.addEventListener('drop', function (ev) {
+        ev.preventDefault();
+        depth = 0;
+        drop.classList.remove('drag-active');
+        var file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (!file) return;
+        startWithFile(file, f._opts, f);
+      });
+    }
+  }
+
   function _closeOverlay(f) {
     if (f._timer) { try { clearTimeout(f._timer); } catch (_) {} f._timer = null; }
     var container = f._container;
@@ -303,11 +383,16 @@
     }
   }
 
-  // Wire the overlay buttons (preview confirm/cancel, progress, done, error).
+  // Wire the overlay controls. The pick stage binds the drop zone (drag &
+  // drop a File → startWithFile), the suggested-format chips and the Browse
+  // button (native picker filtered per format).
   function _bindOverlay(f, container) {
     if (!container) return;
     var cancel = container.querySelector('#sr-import-cancel');
     if (cancel) cancel.addEventListener('click', function () { _closeOverlay(f); });
+    if (f.stage === 'pick') {
+      _bindPickStage(f, container);
+    }
     var close = container.querySelector('#sr-import-close');
     if (close) close.addEventListener('click', function () {
       var wasDone = f.stage === 'done';
@@ -394,10 +479,15 @@
     opts = opts || {};
     var f = flow || _newFlow(opts);
     f._opts = opts;
-    f._container = opts.container || null;
+    // Keep the LIVE container if the flow already has one (a panel re-render
+    // re-mounted the overlay into a fresh node via flow.render(newContainer)
+    // and updated f._container). Blindly resetting to opts.container here
+    // would render the preview/progress into the stale — possibly detached —
+    // original node, so picking a file would appear to do "nothing".
+    if (!f._container) f._container = opts.container || null;
     var flow = f;
     flow.file = file;
-    var container = opts.container || null;
+    var container = f._container || null;
     if (!file || typeof file.size !== 'number') {
       flow.stage = 'error';
       flow.error = _t('panel.savedRoutes.gpxReadError', 'Failed to read file');
@@ -523,16 +613,16 @@
     input.click();
   }
 
-  // Full guided flow: pick a file, then startWithFile. Returns the flow
-  // handle immediately (populated once the file arrives) so panels can track
-  // it for overlay re-mounting across re-renders.
+  // Full guided flow: show the pick overlay (drag-and-drop zone + suggested
+  // formats), then startWithFile once a file arrives. Returns the flow handle
+  // immediately so panels track it for overlay re-mounting across re-renders.
   function start(opts) {
     opts = opts || {};
     var flow = _newFlow(opts);
-    pickFile({
-      accept: opts.accept,
-      onFile: function (file) { startWithFile(file, opts, flow); }
-    });
+    flow.stage = 'pick';
+    flow.activity = 'hiking';
+    var container = opts.container || null;
+    if (container) _renderOverlay(flow, container);
     return flow;
   }
 

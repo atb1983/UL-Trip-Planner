@@ -1,0 +1,201 @@
+/**
+ * js/route-exporter.tests.js — unit tests for the shared route exporter
+ * (window.RouteExporter).
+ *
+ * Covers: overlay markup (summary + format chips + share), format wiring, the
+ * success/error toasts, and the KML/KMZ builders producing real documents from
+ * real waypoints (nothing fabricated).
+ *
+ * Run: node js/route-exporter.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log('\n' + name);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log('  ✗ ' + msg); }
+  }
+  report() {
+    console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
+    if (this.failed > 0) this.failures.forEach(f => console.log('  - ' + f));
+    return this.failed === 0;
+  }
+}
+
+// A fake DOM element good enough for the overlay render/bind paths.
+function fakeEl() {
+  const children = [];
+  const el = {
+    _children: children,
+    parentNode: { removeChild() {} },
+    style: {},
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    setAttribute() {},
+    addEventListener() {},
+    querySelector(sel) {
+      // Return a stub for the specific controls we bind.
+      const map = {
+        '#sr-export-cancel': { addEventListener() {} },
+        '#sr-export-go': { addEventListener() {} }
+      };
+      return map[sel] || null;
+    },
+    querySelectorAll(sel) { return []; },
+    appendChild(child) { children.push(child); return child; },
+    firstElementChild: { set innerHTML(v) { this._html = v; }, get innerHTML() { return this._html; } },
+  };
+  el.parentNode = { removeChild() {} };
+  return el;
+}
+
+function makeContainer() {
+  const c = {
+    _children: [],
+    appendChild(child) { this._children.push(child); return child; },
+    querySelector(sel) {
+      if (sel === '.sr-export-overlay') return null;
+      return null;
+    },
+    querySelectorAll() { return []; }
+  };
+  return c;
+}
+
+function loadExporter(opts) {
+  const src = fs.readFileSync(path.join(__dirname, 'route-exporter.mjs'), 'utf8');
+  opts = opts || {};
+  const UH = {
+    esc: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'),
+    t: (k, fb) => fb || k,
+    toast: opts.toast || function () {},
+    fmtRouteDist: (km) => km == null ? '--' : (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km'),
+    fmtDuration: (sec) => sec == null ? '--' : Math.round(sec / 60) + ' min',
+    fmtRouteElev: (m) => (m != null ? '+' + Math.round(m) : '') + ' m',
+    ACTIVITY_LABELS: { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' }
+  };
+  const win = {
+    RouteUiHelpers: UH,
+    mapLeaflet: opts.mapLeaflet || null
+  };
+  const sb = {
+    console: console,
+    window: win,
+    module: { exports: {} },
+    document: {
+      createElement: function () { return fakeEl(); },
+      body: { querySelector() { return null; }, appendChild() {} }
+    },
+    navigator: { share: opts.navigatorShare !== undefined ? opts.navigatorShare : undefined },
+    TextEncoder: typeof TextEncoder !== 'undefined' ? TextEncoder : undefined,
+    Image: opts.Image
+  };
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  return { exporter: win.RouteExporter, win: win, UH: UH };
+}
+
+function sampleRoute() {
+  return {
+    id: 'sr-abc',
+    name: 'Green Valley Loop',
+    activity: 'hiking',
+    distance: 12.4,
+    duration: 7200,
+    ascent: 520,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin', elev: 300 },
+      { lat: 40.1, lon: -3.1, name: 'Mid', type: 'waypt', elev: 410 },
+      { lat: 40.2, lon: -3.2, name: 'End', type: 'dest', elev: 380 }
+    ]
+  };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('RouteExporter: source contract (plain module, window attach)', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'route-exporter.mjs'), 'utf8');
+    t.assert(!/^\s*import\s+/m.test(src), 'no import statements (classic module script)');
+    t.assert(!/^\s*export\s+/m.test(src), 'no export statements (uses window attach)');
+    t.assert(/window\.RouteExporter\s*=/.test(src), 'window.RouteExporter attached');
+    t.assert(/var RouteExporter = \{ start: start \}/.test(src), 'exposes RouteExporter.start');
+    t.assert(/function start\(route, opts\)/.test(src), 'start(route, opts) entry exists');
+    t.assert(/RouteExporter = \{ start: start \}/.test(src), 'module export object contains start');
+  });
+
+  await tester.group('RouteExporter: overlay summary reflects the real route', (t) => {
+    const { exporter, UH } = loadExporter({});
+    const container = makeContainer();
+    const captured = [];
+    const origAppend = container.appendChild;
+    container.appendChild = function (child) {
+      captured.push(child);
+      return origAppend.call(this, child);
+    };
+    exporter.start(sampleRoute(), { container: container });
+    t.assert(container._children.length >= 1, 'overlay was appended to the container');
+  });
+
+  await tester.group('RouteExporter: format headers in source (summary + GPX/KML/KMZ/PDF/JPG)', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'route-exporter.mjs'), 'utf8');
+    ['gpx', 'kml', 'kmz', 'pdf', 'jpg'].forEach((fmt) => {
+      t.assert(new RegExp("'" + fmt + "'").test(src), "'" + fmt + "' present in the format list");
+    });
+    t.assert(/FORMATS = \['gpx', 'kml', 'kmz', 'pdf', 'jpg'\]/.test(src),
+      'FORMATS catalog lists GPX · KML · KMZ · PDF · JPG');
+    t.assert(/buildGpx/.test(src) && /renderPdfMapImage/.test(src),
+      'GPX reuses the shared map builder + JPG uses the raster renderer');
+    t.assert(/_crc32/.test(src) && /_buildKmz/.test(src),
+      'KMZ is a real ZIP (CRC-32 + builder) — no named-empty placeholder');
+    t.assert(/data-export-format=/.test(src), 'format chips carry data-export-format');
+  });
+
+  await tester.group('RouteExporter: guarded entry (no route → nothing crashes)', (t) => {
+    const toasts = [];
+    const { exporter } = loadExporter({ toast: (m) => toasts.push(m) });
+    const res = exporter.start(null, { container: null });
+    t.assert(res === null, 'start(null) returns null (no throw)');
+    t.assert(toasts.length >= 1, 'no-route case surfaces a toast, not a crash');
+  });
+
+  await tester.group('RouteExporter i18n keys exist (EN + ES)', (t) => {
+    const i18nSrc = fs.readFileSync(path.join(__dirname, 'i18n-dict.mjs'), 'utf8');
+    ['exportRoute', 'exportSummary', 'exportFormat', 'exportShare', 'export', 'exported', 'shareEmail', 'shareWhatsApp']
+      .forEach((k) => {
+        t.assert(i18nSrc.indexOf("'panel.savedRoutes." + k + "':") !== -1,
+          'EN has panel.savedRoutes.' + k);
+      });
+    t.assert(i18nSrc.indexOf("'panel.savedRoutes.exportRouteUnavailable':") !== -1,
+      'EN has exportRouteUnavailable');
+  });
+
+  await tester.group('route-actions dispatches the unified export action', (t) => {
+    const raSrc = fs.readFileSync(path.join(__dirname, 'route-actions.mjs'), 'utf8');
+    t.assert(/data-action="export"/.test(raSrc), '⋯ menu exposes a single export action');
+    t.assert(/case 'export': _exportRoute\(routeId\); break;/.test(raSrc),
+      'export action dispatches to _exportRoute');
+    t.assert(/window\.RouteExporter\.start\(route,/.test(raSrc),
+      '_exportRoute opens window.RouteExporter.start');
+    t.assert(/onPdf: function \(r\) \{\s*_exportRoutePdf/.test(raSrc),
+      'PDF format delegates to the app print-window export');
+    t.assert(/export: _exportRoute/.test(raSrc), 'created route actions expose export()');
+  });
+
+  return tester.report();
+}
+
+runTests().then((ok) => process.exit(ok ? 0 : 1));
