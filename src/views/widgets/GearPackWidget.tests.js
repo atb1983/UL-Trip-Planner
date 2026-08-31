@@ -503,6 +503,35 @@ async function runTests() {
       'product URL protocol guard helper exists in GearPackCore (_safeUrl)');
     t.assert(/function _tagChips/.test(coreSrc),
       'real tag chip renderer exists in GearPackCore (_tagChips)');
+    // Backpack-as-gear (docs/backpack-gear-feature.md §4.1): the widget
+    // imports + renders the capacity/comfort advisory, the render module
+    // exposes it, and the SUGGEST/LAYERS carry vocabulary is wired end-to-end.
+    t.assert(/import \{[^}]*_buildBackpackAdvisory[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+      'widget imports _buildBackpackAdvisory from GearPackRender');
+    t.assert(/body \+= _buildBackpackAdvisory\(filtered, packed\)/.test(mjsSrc),
+      'widget renders the backpack advisory into the body');
+    t.assert(/function _buildBackpackAdvisory/.test(renderSrc),
+      'GearPackRender ships the backpack advisory builder');
+    t.assert(/totalG > comfortG/.test(renderSrc)
+      && /utilizationPct > 90/.test(renderSrc)
+      && /carriedG < capG \* 0\.2/.test(renderSrc),
+      'advisory rules: over comfort load / nearly full / consider a smaller pack');
+    t.assert(/itType !== 'consumable'/.test(renderSrc)
+      && /wornState\[nm\] === true/.test(renderSrc),
+      'advisory is weight-type-aware (worn + consumable excluded from capacity)');
+    t.assert(/export \{[^}]*_buildBackpackAdvisory/.test(renderSrc),
+      'GearPackRender exports _buildBackpackAdvisory');
+    // Polish (2026-08-31): the advisory shares the carry identity with the
+    // missing scan via _isCarryItem, includes the pack's OWN weight in the
+    // carried total, and shows a neutral "pack your gear" chip instead of a
+    // misleading comfy/over-load verdict when nothing else is packed.
+    t.assert(/import \{[^}]*_isCarryItem[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(renderSrc),
+      'advisory imports the shared _isCarryItem (one carry identity with the missing scan)');
+    t.assert(/var totalG = carriedG \+ bpWt/.test(renderSrc),
+      'advisory includes the pack\'s own weight in the carried total');
+    t.assert(/otherPacked === 0/.test(renderSrc)
+      && /pack your gear and this will flag/.test(renderSrc),
+      'empty pack shows a neutral how-it-works chip (no premature comfy/over-load verdict)');
   });
 
   await tester.group('mount renders the weather-driven card markup', (t) => {

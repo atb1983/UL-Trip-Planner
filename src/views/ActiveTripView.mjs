@@ -1106,7 +1106,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <!-- User request: Trip Prep is the highest-priority Focus widget — it
            is the FIRST slot so it shows at the top of the Focus grid. -->
       <div id="slot-trip-dialer-at" data-widget="TripDialer" data-widget-cat="planning"></div>
-      <div id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-2"></div>
+      <div id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-1"></div>
       <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
       <div id="slot-today-at" data-widget="Today" data-widget-cat="activity"></div>

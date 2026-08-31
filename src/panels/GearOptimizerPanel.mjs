@@ -2261,6 +2261,16 @@
             '<button type="button" class="gop-ov-chk' + (_showGaps ? ' active' : '') + '" id="gop-gaps-toggle">👁️ Show Gaps (' + (_showGaps ? 'ON' : 'OFF') + ')</button>' +
           '</div>' +
         '</div>' +
+        // Closet Insights — opens the SHARED Trip Dialer Recommendations modal
+        // (the same share view the Gear Closet's ⋯ menu opens; the digest is
+        // computed by the GearClosetPanel module and reused here — one
+        // implementation, no duplicated coverage/gaps/duplicates engine).
+        '<div class="gop-ov-section">' +
+          '<div class="gop-ov-section-label">Closet Insights</div>' +
+          '<div class="gop-ov-row">' +
+            '<button type="button" class="gop-ov-chk" id="gop-reco-action" title="Open the shared Trip Dialer Recommendations digest — coverage, gaps, duplicates &amp; things to sell">📊 Closet Recommendations</button>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
     '</div>';
 
@@ -3561,6 +3571,23 @@
           ovPop.setAttribute('hidden', '');
           ovBtn.setAttribute('aria-expanded', 'false');
           _softRefreshAll();
+        });
+      }
+      // Closet Recommendations — opens the SAME Trip Dialer Recommendations
+      // modal the Gear Closet's ⋯ menu opens (shared share view). Pass no
+      // slot/updater: the modal reads the same closet cache and its
+      // select-in-closet action simply has no checkboxes to target here.
+      var recoActionBtn = ovPop.querySelector('#gop-reco-action');
+      if (recoActionBtn) {
+        recoActionBtn.addEventListener('click', function () {
+          ovPop.setAttribute('hidden', '');
+          ovBtn.setAttribute('aria-expanded', 'false');
+          if (typeof window !== 'undefined' && window.GearClosetPanel
+            && typeof window.GearClosetPanel.openRecommendations === 'function') {
+            try { window.GearClosetPanel.openRecommendations(null, null); } catch (_) {}
+          } else if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('📊 Open the Gear Closet and use ⋯ → Trip Dialer Recommendations.');
+          }
         });
       }
     }

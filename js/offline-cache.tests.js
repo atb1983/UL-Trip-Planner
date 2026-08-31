@@ -99,6 +99,7 @@ t('window.OfflineCache bridge exposes strategyFor', () => {
   assert.strictEqual(typeof OC.strategyFor, 'function');
   assert.strictEqual(typeof OC.isTileUrl, 'function');
   assert.strictEqual(typeof OC.isApiUrl, 'function');
+  assert.strictEqual(typeof OC.isImageContentType, 'function');
 });
 
 // ── cache name export (offline-map proposal §0.4) ────────────────────
@@ -106,23 +107,49 @@ t('window.OfflineCache bridge exposes strategyFor', () => {
 // The version lives here (imported by src/sw.js) so the SW and the page
 // can never drift.
 t('TILE_CACHE name is exported and versioned (shared with the SW)', () => {
-  assert.strictEqual(OC.CACHE_VERSION, '2026-08-8-2');
-  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-08-8-2');
+  assert.strictEqual(OC.CACHE_VERSION, '2026-08-18');
+  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-08-18');
   assert.strictEqual(OC.TILE_CACHE.indexOf('td-tiles-'), 0);
 });
 
-// ── SW tile cacheFirst policy guard (offline-map proposal §0.3) ───────
-// The SW must store opaque responses for the tiles branch; the module-level
-// contract here is that the SW source imports TILE_CACHE + CACHE_VERSION
-// from this module (never a private copy), so the page and worker agree.
-t('src/sw.js imports the shared cache name (no private VERSION drift)', () => {
+// ── isImageContentType: tile-response verification (ORB poison fix) ────
+// A tile server can answer an over-zoom / rate-limit request with an HTML
+// page; caching that and serving it to an <img> triggers Chrome's
+// OpaqueResponseBlocking on every load. The SW must verify image/* before
+// storing a tile — this pure predicate is the tested decision.
+t('isImageContentType accepts image/* only', () => {
+  assert.strictEqual(OC.isImageContentType('image/png'), true);
+  assert.strictEqual(OC.isImageContentType('image/jpeg'), true);
+  assert.strictEqual(OC.isImageContentType('image/webp; charset=binary'), true);
+  assert.strictEqual(OC.isImageContentType('Image/PNG'), true); // case-insensitive
+  assert.strictEqual(OC.isImageContentType('text/html'), false);
+  assert.strictEqual(OC.isImageContentType('application/json'), false);
+  assert.strictEqual(OC.isImageContentType(''), false);
+  assert.strictEqual(OC.isImageContentType(null), false);
+  assert.strictEqual(OC.isImageContentType(undefined), false);
+});
+
+// ── SW tile cacheFirst policy guard (ORB poison fix) ──────────────────
+// Previously the tiles branch cached EVERY opaque response, including HTML
+// error/rate-limit pages from the tile server — served back to an <img>
+// those triggered Chrome's OpaqueResponseBlocking on every load. The SW
+// must now re-fetch tiles in CORS mode (our tile hosts send
+// `Access-Control-Allow-Origin: *`), verify image/* via the tested
+// isImageContentType helper, and never store opaque/unverifiable responses.
+t('src/sw.js tile cacheFirst verifies real images (no opaque caching)', () => {
   const swSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'sw.js'), 'utf8');
   assert.ok(/import \{[^}]*CACHE_VERSION[^}]*\} from '\/js\/offline-cache\.mjs'/.test(swSrc),
     'sw.js imports CACHE_VERSION from offline-cache.mjs');
   assert.ok(swSrc.indexOf('const VERSION =') === -1,
     'sw.js no longer defines its own private VERSION (single source of truth)');
-  assert.ok(swSrc.indexOf("res.type === 'opaque'") !== -1 && swSrc.indexOf('cache.put(request, res.clone())') !== -1,
-    'sw.js tiles branch stores opaque responses (the offline-map §0.3 fix)');
+  assert.ok(/new Request\(request\.url, \{ mode: 'cors' \}\)/.test(swSrc),
+    'sw.js re-fetches tiles in CORS mode to verify they are real images');
+  assert.ok(/isImageContentType\(res\.headers\.get\('content-type'\)\)/.test(swSrc),
+    'sw.js validates the tile content-type via the tested isImageContentType helper');
+  assert.ok(swSrc.indexOf("res.type === 'opaque'") === -1,
+    'sw.js no longer caches opaque/unverifiable tile responses (ORB poisoning fix)');
+  assert.ok(swSrc.indexOf('cache.put(request, res.clone())') !== -1,
+    'sw.js still stores verified tiles for the offline map');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

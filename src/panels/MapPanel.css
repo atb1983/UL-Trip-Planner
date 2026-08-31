@@ -125,7 +125,7 @@
   background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
   padding: 1px 6px; border-radius: 4px; margin-right: 6px;
 }
-.mp-header-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; min-height: 36px; }
+.mp-header-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; min-height: 36px; padding-right: 12px; }
 
 /* When the full map renders inside an inspector rail sheet, the header is
    transferred into the shared .rail-sheet-head (one header row — the sheet's
@@ -210,27 +210,24 @@
 .mp-popover-item.active {
   background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4);
 }
-.mp-popover-item .mp-overlay-count {
-  margin-left: auto; font-size: 9px; font-weight: 800;
-  color: var(--text-tertiary, #64748b);
-}
-.mp-popover-item.active .mp-overlay-count { color: var(--accent, #06b6d4); }
 
 /* ── More (⋮) button ────────────────────────────────────────────── */
 /* Right padding so the header's last pill isn't flush against the sheet
    edge when the map runs in the inspector rail. */
-.mp-more-wrap { padding-right: 8px; }
+.mp-more-wrap { padding-right: 12px; }
 .mp-more-btn {
-  width: 36px; height: 36px; border-radius: 8px;
+  width: 34px; height: 34px; border-radius: 6px;
   border: 1px solid rgba(255,255,255,0.10);
   background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
   font-size: 18px; font-weight: 800; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
   transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; line-height: 1;
-  /* Right padding (user request): extra breathing room on the ⋮ button
-     itself, on top of the wrapper's sheet-edge spacing. */
-  padding: 0 10px 0 0;
+  padding: 0;
   margin: 0; transform: rotate(0deg);
+  /* Match the .mp-pill header buttons (34px height/radius) so the ⋮ sits
+     level with the tile/overlays pills. The wrapper still carries the 12px
+     right padding for sheet-edge breathing room. */
+  flex-shrink: 0;
 }
 .mp-more-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); transform: rotate(90deg); }
 .mp-more-btn:active { transform: rotate(90deg) scale(0.9); transition: all 0.06s ease; }
@@ -238,20 +235,6 @@
   height: 1px; margin: 4px 6px;
   background: rgba(255,255,255,0.08);
 }
-.mp-popover-empty {
-  padding: 12px 8px; text-align: center;
-  font-size: 10px; font-weight: 600; color: var(--text-tertiary, #64748b);
-  opacity: 0.7; cursor: default;
-}
-#mp-overlay-refresh {
-  color: var(--accent, #06b6d4);
-  font-weight: 800;
-}
-#mp-overlay-refresh:hover {
-  background: rgba(6,182,212,0.12);
-  color: var(--accent, #06b6d4);
-}
-
 /* ── Body (map + sidebar) ───────────────────────────────────────── */
 .mp-body {
   flex: 1; display: flex; min-height: 0; position: relative;
@@ -327,6 +310,16 @@
 .mp-route-head {
   display: flex; align-items: center; gap: 8px;
 }
+.mp-route-head .mp-field-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b); flex-shrink: 0; white-space: nowrap;
+  user-select: none;
+  /* Neutralize the legacy unscoped `label { margin-top: 20px; display: block }`
+     from _forms.css which otherwise pushes the label down off-center in its
+     flex row (same class of bug as the activity pill's button margin). */
+  margin: 0; display: inline-block; line-height: 1; vertical-align: middle;
+  align-self: center;
+}
 .mp-route-title-input {
   flex: 1; min-width: 0; height: 44px; padding: 0 12px;
   border-radius: var(--radius-sm, 8px);
@@ -347,6 +340,11 @@
   color: var(--text-secondary, #94a3b8); cursor: pointer;
   font-size: 11px; font-weight: 700; font-family: inherit;
   flex-shrink: 0; transition: all 0.15s;
+  /* margin: 0 — neutralize the legacy unscoped `button { margin-top: 25px }`
+     from _forms.css which otherwise pushes the activity pill low in its flex
+     row (the old `.mp-sidebar .mp-activity-pill` reset no longer applies now
+     the picker lives in the bottom Details body). */
+  margin: 0;
 }
 .mp-activity-pill:hover { background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18); }
 .mp-activity-pill:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
@@ -412,6 +410,18 @@
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
   margin-bottom: 2px;
 }
+
+/* Preview stats inside the bottom Details section — live estimate from the
+   drafted waypoints (distance / est. duration / ascent). The Details body
+   flex owns the vertical spacing. */
+.mp-preview-stats {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  margin: 0;
+}
+.mp-stat-est {
+  font-size: 7px; font-weight: 600; color: var(--text-tertiary, #64748b);
+  letter-spacing: 0;
+}
 .mp-stat {
   background: rgba(255,255,255,0.03);
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
@@ -430,7 +440,9 @@
 .mp-stat-label {
   font-size: 8px; color: var(--text-tertiary, #64748b); font-weight: 800;
   text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
 }
+.mp-stat-ico { font-size: 11px; opacity: 0.75; }
 .mp-stat-val {
   font-size: 15px; font-weight: 800; color: var(--text-primary, #f8fafc);
   font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums;
@@ -469,6 +481,10 @@
   display: flex; align-items: center; justify-content: space-between;
 }
 .mp-section-title .hint { font-size: 8px; color: var(--text-tertiary, #64748b); opacity: 0.6; font-weight: 600; }
+/* Spacing variant for the Actions title (moved out of inline styles) */
+.mp-section-title--actions { margin-top: 4px; }
+/* Route-details header title — clickable collapse toggle (moved out of inline styles) */
+.mp-section-title--details-header { margin-top: 6px; cursor: pointer; }
 
 /* ── Waypoint map markers (numbered divIcon pins on Leaflet) ───── */
 .mp-wp-map-marker {
@@ -522,12 +538,11 @@
   box-shadow: 0 4px 12px rgba(0,0,0,0.25);
 }
 .mp-wp-item:active { transform: translateY(0) scale(0.98); transition: all 0.06s ease; }
-.mp-wp-drag {
-  width: 18px; height: 28px; display: flex; align-items: center; justify-content: center;
-  color: var(--text-tertiary, #64748b); cursor: grab; font-size: 12px; letter-spacing: 1px;
-  flex-shrink: 0; user-select: none; transition: color 0.15s; opacity: 0.5;
+.mp-wp-item.selected {
+  background: rgba(6,182,212,0.12);
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 12px rgba(6,182,212,0.15);
 }
-.mp-wp-drag:hover { color: var(--text-secondary, #94a3b8); opacity: 1; }
 .mp-wp-num {
   width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
@@ -753,6 +768,9 @@
 
 /* ── Calculate Route wrapper (relative for transport popover) ── */
 .mp-calc-wrap { position: relative; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Route-profile pill next to Calculate (user request): matches the primary
+   CTA's 44px touch target (the base .mp-pill is a 34px header pill). */
+.mp-calc-profile-pill { height: 44px; margin: 0; }
 /* Demo badge (user request): floats as an OVERLAY at the top-right of the
    calculate-route wrapper instead of sitting inline after the button.
    Removed from flow, so it no longer wraps to its own line; the shared
@@ -1098,8 +1116,8 @@
   transition: all 0.06s ease;
 }
 
-/* ── Elevation profile ──────────────────────────────────────────── */
-.mp-elevation {
+/* ── Details (route metadata + elevation profile) ──────────────── */
+.mp-details {
   background: rgba(0,0,0,0.45);
   border-top: 1px solid rgba(255,255,255,0.08);
   padding: 0; display: flex; flex-direction: column; gap: 0;
@@ -1107,24 +1125,25 @@
   position: relative;
   transition: background 0.2s ease;
 }
-.mp-elevation:hover { background: rgba(0,0,0,0.55); }
-.mp-elevation-header {
+.mp-details:hover { background: rgba(0,0,0,0.55); }
+.mp-details-header {
   display: flex; align-items: center; justify-content: center;
   gap: 10px; cursor: pointer; user-select: none;
   padding: 10px 18px; border-radius: 0;
   transition: background 0.15s ease;
 }
-.mp-elevation-header:hover { background: rgba(255,255,255,0.03); }
-.mp-elevation-header-label {
+.mp-details-header:hover { background: rgba(255,255,255,0.03); }
+.mp-details-header-label {
   display: flex; align-items: center; gap: 6px;
 }
-.mp-elevation-header h4 {
+.mp-details-header h4 {
   margin: 0; color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 800;
   text-transform: uppercase; letter-spacing: 0.5px;
+  white-space: nowrap; /* keep "Details" on one line */
 }
 /* Visible chevron (user request): centered bar with a down-chevron that
-   flips to up when the profile is expanded. The whole header bar toggles. */
-.mp-elevation-collapse-btn {
+   flips to up when the section is expanded. The whole header bar toggles. */
+.mp-details-collapse-btn {
   padding: 0; border: none; background: transparent;
   color: var(--text-secondary, #94a3b8);
   font-size: 10px; line-height: 1; font-family: inherit;
@@ -1132,15 +1151,22 @@
   cursor: pointer; margin: 0;
   transition: color 0.2s ease, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.mp-elevation-collapse-btn:hover { color: var(--accent, #06b6d4); }
-.mp-elevation-collapse-btn:focus-visible {
+.mp-details-collapse-btn:hover { color: var(--accent, #06b6d4); }
+.mp-details-collapse-btn:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; border-radius: 4px;
 }
 /* Collapsed → chevron down; expanded → chevron up (rotate 180deg) */
-.mp-elevation:not(.collapsed) .mp-elevation-collapse-btn { transform: rotate(180deg); }
-/* Empty-state (user request: the elevation strip is ALWAYS visible in full
-   view, so without real per-point elevation the expanded chart shows an honest
-   placeholder instead of a fabricated line). */
+.mp-details:not(.collapsed) .mp-details-collapse-btn { transform: rotate(180deg); }
+/* Body: route head + preview stats + elevation chart. Hidden while collapsed. */
+.mp-details-body {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 16px 14px;
+}
+.mp-details.collapsed .mp-details-body { display: none; }
+/* Route head (editable title + activity) inside the Details section. */
+.mp-details-body .mp-route-head { margin: 0; }
+/* Empty-state: without real per-point elevation the expanded chart shows an
+   honest placeholder instead of a fabricated line. */
 .mp-elevation-empty {
   height: 100%; min-height: 70px; height: 130px; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -1152,8 +1178,10 @@
   height: 130px; overflow: hidden; cursor: pointer;
   transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
   padding: 0 8px; position: relative;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.06));
 }
-.mp-elevation.collapsed .mp-elevation-chart { height: 0; opacity: 0; padding: 0; }
 /* Interactive cursor line */
 .mp-elev-cursor {
   pointer-events: none;
@@ -1214,7 +1242,7 @@
 .mp-readonly-mode .mp-open-full-btn,
 .mp-readonly-mode .mp-header-toolbar,
 .mp-readonly-mode .mp-sidebar,
-.mp-readonly-mode .mp-elevation {
+.mp-readonly-mode .mp-details {
   display: none !important;
 }
 .mp-readonly-mode .mp-header {
@@ -1299,6 +1327,9 @@
   .mp-map { min-height: 48vh; flex: 0 0 48vh; z-index: 0; }
   .mp-sidebar { width: 100%; min-width: 0; max-width: none; border-left: 0; border-top: 1px solid rgba(255,255,255,0.08); }
   .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-wp-btn, .mp-export-route-btn { min-height: 44px; }
+  /* The compact icon buttons are 18-22px wide — min-height alone leaves a
+     narrow tap target, so give them a full 44×44 box on mobile (AGENTS §5.2). */
+  .mp-wp-ctx-btn, .mp-clear-route-btn { min-width: 44px; min-height: 44px; }
 
   .mp-body { flex-direction: column; }
   .mp-sidebar {
@@ -1314,7 +1345,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mp-sidebar, .mp-elevation, .mp-pill, .mp-locate-btn,
+  .mp-sidebar, .mp-details, .mp-pill, .mp-locate-btn,
   .mp-open-full-btn, .mp-popover-item,
   .mp-add-wp-btn, .mp-calc-route-btn,
   .mp-btn-primary, .mp-wp-item,

@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
+import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
 
   // Layer class → icon for the item-details subcategory badge (the LAYERS
   // entries in GearPackCore carry cls/label/color but no icon; this map
@@ -224,6 +224,81 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       tabsHtml += '<button type="button" class="cat-tab' + (isActive ? ' active' : '') + '" data-gp-filter-cat="' + _esc(cn) + '">' + icon + ' ' + _esc(label) + ' <span class="tab-count">' + count + '</span></button>';
     }
     return '<div class="gp-filter-bar"><div class="gp-category-tabs" data-gp-cat-tabs="1">' + tabsHtml + '</div></div>';
+  }
+
+  // Backpack-as-gear (docs/backpack-gear-feature.md §4.1): capacity + comfort
+  // advisories for the packed backpack. Weight-type-aware — only carried
+  // (base) items plus the pack's OWN weight count toward capacity/utilization;
+  // worn + consumable items are excluded (they don't live in the pack).
+  // Returns '' when the trip has no packed backpack (or the backpack carries
+  // no capacity spec) so the pack renders exactly as before.
+  function _buildBackpackAdvisory(filtered, packed) {
+    var wornState = _getWornState();
+    var bp = null;
+    var bpWt = 0;
+    var carriedG = 0;
+    var otherPacked = 0;
+    for (var i = 0; i < (filtered || []).length; i++) {
+      var it = filtered[i];
+      if (!it) continue;
+      var nm = it._name || it.name || it.item || '';
+      if (!packed || packed[nm] !== true) continue;
+      var itType = _wtType(it);
+      if ((wornState[nm] === true) || itType === 'worn') continue; // worn — not in the pack
+      var wt = Number(it.weight || 0);
+      if (wt <= 0) continue;
+      // Identify the backpack via the shared _isCarryItem (explicit flag or
+      // carry-layer classification — ONE source with the missing scan).
+      if (_isCarryItem(it)) {
+        bp = it;
+        bpWt = wt;
+        continue; // its weight counts below with the rest of the carried set
+      }
+      if (itType !== 'consumable') {
+        carriedG += wt;
+        otherPacked++;
+      }
+    }
+    var capacityL = (bp && bp.capacityL != null && !isNaN(Number(bp.capacityL))) ? Number(bp.capacityL) : null;
+    var comfortG = (bp && bp.comfortWeightG != null && !isNaN(Number(bp.comfortWeightG))) ? Number(bp.comfortWeightG) : null;
+    if (!bp || capacityL == null) return '';
+
+    var totalG = carriedG + bpWt; // the pack itself is carried too
+    var chips = [];
+    var capG = capacityL * 1000;
+    var utilizationPct = capG > 0 ? (totalG / capG) * 100 : 0;
+    var bpName = _esc(bp._name || bp.name || bp.item || 'Backpack');
+    var capLabel = bpName + ' · ' + capacityL + ' L';
+    // Nothing else packed yet — the fit advice is premature; show a neutral
+    // "how it works" chip instead of a misleading 'comfy' or 'over-load' call.
+    if (otherPacked === 0) {
+      chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128230;</span>' +
+        '<span><b>' + _esc(capLabel) + '</b> — pack your gear and this will flag when your kit is nearly full or over your comfort load.</span></div>');
+    } else {
+      if (comfortG != null && totalG > comfortG) {
+        var overG = totalG - comfortG;
+        chips.push('<div class="gp-bp-chip gp-bp-chip--red"><span class="ic">&#127947;&#65039;</span>' +
+          '<span><b>Over comfort load</b> — ' + _fmtWt(totalG) + ' carried exceeds your pack\'s ~' + _fmtWt(comfortG) + ' recommended load.</span>' +
+          '<span class="right">+' + _fmtWt(overG) + '</span></div>');
+      }
+      if (utilizationPct > 90) {
+        chips.push('<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#127777;&#65039;</span>' +
+          '<span><b>Nearly full</b> — ~' + Math.round(utilizationPct) + '% of capacity used. Dense gear may need strapping outside.</span>' +
+          '<span class="right">' + Math.round(utilizationPct) + '%</span></div>');
+      } else if (utilizationPct > 0 && carriedG < capG * 0.2) {
+        chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
+          '<span><b>Consider a smaller pack</b> — only ' + _fmtWt(totalG) + ' for a ' + capacityL + ' L pack. A 20–30 L daypack may suit this trip.</span></div>');
+      }
+      if (!chips.length) {
+        chips.push('<div class="gp-bp-chip gp-bp-chip--ok"><span class="ic">&#128230;</span>' +
+          '<span><b>All in, comfy</b> — ' + _fmtWt(totalG) + ' carried is inside ' + _esc(capLabel) + '.</span></div>');
+      }
+    }
+    return '<div class="gp-bp-advisory" data-gp-bp-advisory="1">' +
+      '<div class="gp-bp-cap"><span>' + _esc(capLabel) + '</span>' +
+      '<span><b>' + Math.round(utilizationPct) + '%</b> used · ' + _fmtWt(totalG) + ' carried</span></div>' +
+      chips.join('') +
+      '</div>';
   }
 
   function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual, activeFilter) {
@@ -676,4 +751,4 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
   // The drawer is a SWAP surface (row 🔄 → replace an item). The group-header
   // ✚ focuses the quick-add search prefilled with the category instead.
 
-export { _buildPackSummaryHtml, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildFilterBar, _getGearShortcutsHtml };
+export { _buildPackSummaryHtml, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };

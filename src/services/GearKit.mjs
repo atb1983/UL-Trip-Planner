@@ -624,6 +624,7 @@ var SUGGEST = {
     { name: 'Titanium Stakes',  icon: '📌', layer: 'stakes', wt: '60 g', temp: ['any'], act: ['any'] }
   ],
   'Essentials': [
+    { name: 'Backpack',        icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'] },
     { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], must: true },
     { name: 'First Aid Kit',    icon: '⛑️', layer: 'first', wt: '120 g', temp: ['any'], act: ['any'], must: true },
     { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'] },

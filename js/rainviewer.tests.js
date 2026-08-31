@@ -83,6 +83,23 @@ t('tileUrlTemplate builds the {z}/{x}/{y} URL', () => {
   assert.strictEqual(RV.tileUrlTemplate({ host: 'h' }), '');
 });
 
+t('tileUrlTemplate falls back to the manifest host (latestFrame has no host)', () => {
+  // Regression (user report: "Radar unavailable — check connection"): the
+  // live RainViewer manifest keeps `host` at the TOP level while
+  // latestFrame() returns { time, path } only. A bare frame passed to the
+  // tile seam must still resolve via the explicit host argument — otherwise
+  // the template returns '' and the radar overlay reports unavailable.
+  const f = RV.latestFrame(MANIFEST);
+  assert.strictEqual(f.host, undefined, 'latestFrame frame carries no host (by design)');
+  const url = RV.tileUrlTemplate(f, undefined, MANIFEST.host);
+  assert.strictEqual(
+    url,
+    'https://tilecache.rainviewer.com/v2/radar/9a786e35bf4c/256/{z}/{x}/{y}/2/1_1.png'
+  );
+  assert.strictEqual(RV.tileUrlTemplate({ path: '/v2/x' }, undefined, 'https://h'),
+    'https://h/v2/x/256/{z}/{x}/{y}/2/1_1.png');
+});
+
 t('exposure: window.RainViewer bridge, GAS-include safe, max zoom 7', () => {
   assert.strictEqual(RV.MAX_ZOOM, 7);
   assert.ok(RV.MANIFEST_URL.indexOf('api.rainviewer.com') !== -1);

@@ -104,6 +104,54 @@
 .ob-pw-btn:hover { background: rgba(52,152,219,0.1); border-color: rgba(52,152,219,0.7); color: #fff; }
 .ob-pw-btn:focus-visible { outline: 2px solid var(--accent, #3498db); outline-offset: 2px; }
 
+/* ── Load Defaults results: per-category breakdown chips ──────────────
+   Mirrors the welcome dialog's starter-gear chips (each chip carries its
+   category accent via --chip-accent from GearTaxonomy.color). Scoped to the
+   results view so the classes cannot leak. */
+#onboarding-import-results-view .ob-gear-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 2px;
+  justify-content: center;
+}
+#onboarding-import-results-view .ob-gear-chip {
+  --chip-accent: #60a5fa;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid color-mix(in srgb, var(--chip-accent, #60a5fa) 38%, rgba(148, 163, 184, 0.22));
+  color: #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+#onboarding-import-results-view .ob-gear-chip-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--chip-accent, #60a5fa) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--chip-accent, #60a5fa) 34%, transparent);
+  color: var(--chip-accent, #60a5fa);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+#onboarding-import-results-view .ob-gear-chip-label { color: #e2e8f0; }
+#onboarding-import-results-view .ob-gear-chip-count {
+  background: color-mix(in srgb, var(--chip-accent, #60a5fa) 18%, transparent);
+  color: color-mix(in srgb, var(--chip-accent, #60a5fa) 78%, #fff);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
 /* ── Pre-summary confirm step (Apply recommendations vs Delete) ───── */
 #onboarding-confirm-view { display: none; }
 .ob-confirm-head { text-align: center; margin-bottom: 18px; }
@@ -974,85 +1022,136 @@
     });
   }
 
-  window.globalHandleOnboardingDefault = async function() {
+  // Load Default recommended Data — runs IN the dialog with a progress bar
+  // and a results summary (same experience as the CSV import path here and
+  // the welcome dialog's first-run flow), instead of the old
+  // dismiss-and-toast background import. The Done button routes through
+  // globalFinishImportFlow, which closes the dialog and fires
+  // activeOptions.onComplete so the hosting panel refreshes.
+  window.globalHandleOnboardingDefault = async function () {
     const expectedType = activeOptions.expectedType || 'any';
-    // Capture the replace-mode choice BEFORE dismissing the dialog — the
-    // checkbox element is removed together with the overlay.
+    // Capture the replace-mode choice BEFORE hiding the views — the checkbox
+    // element lives in the upload view.
     const clearFirst = isClearFirst();
-    // Dismiss the dialog immediately as soon as we click the button
-    window.globalCloseOnboardingImportDialog();
-    if (typeof globalShowToast === 'function') globalShowToast("Loading default recommended data in the background...", "info");
 
-    // Run the rest asynchronously in the background
-    (async () => {
-      try {
-        if (expectedType === 'gear') {
-          // clearFirst (checked = replace, unchecked = merge) is handled
-          // inside globalImportDefaultGear — it clears the stale local caches
-          // in replace mode and merges into the existing Master Gear rows in
-          // merge mode, so the user's current gear survives an unchecked load.
-          if (typeof window.globalImportDefaultGear === 'function') {
-            await window.globalImportDefaultGear({ clearFirst: clearFirst });
-            // The hosting panel (Gear Closet) waits on onComplete to re-fetch
-            // — the CSV path already calls it, the defaults path must too so
-            // Load Data refreshes the panel for BOTH import modes.
-            if (typeof activeOptions.onComplete === 'function') {
-              activeOptions.onComplete({ category: 'Master Gear', count: 0, source: 'default' });
-            }
-          } else {
-            // Fallback: generate the sample Gear Closet from the canonical
-            // GearKit catalog (defined in src/onboarding/Onboarding_Welcome.html
-            // in the main page). In an iframe host the parent window owns the
-            // generator — resolve through the parent chain like the other
-            // cross-frame helpers. The old /fixtures/atb1983's Pack.csv fetch
-            // is gone (user request 2026-08).
-            const genImport = window.globalImportSampleGear
-              || (window.parent && window.parent.globalImportSampleGear)
-              || (window.top && window.top.globalImportSampleGear);
-            if (typeof genImport !== 'function') {
-              throw new Error('Sample gear generator is unavailable. Reload and try again.');
-            }
-            await genImport();
-            if (typeof activeOptions.onComplete === 'function') {
-              activeOptions.onComplete({ category: 'Master Gear', count: 0, source: 'default' });
-            }
-            if (typeof window.globalSoftRefreshAllGearManager === 'function') {
-              window.globalSoftRefreshAllGearManager();
-            }
-          }
+    const progressContainer = document.getElementById('onboarding-progress-container');
+    const progressStatus = document.getElementById('onboarding-progress-status');
+    const progressPercent = document.getElementById('onboarding-progress-percent');
+    const progressBar = document.getElementById('onboarding-progress-bar');
+    const initialView = document.getElementById('onboarding-import-initial-view');
+    const confirmView = document.getElementById('onboarding-confirm-view');
+    const previewView = document.getElementById('onboarding-import-preview-view');
+
+    if (initialView) initialView.style.display = 'none';
+    if (confirmView) confirmView.style.display = 'none';
+    if (previewView) previewView.style.display = 'none';
+    if (progressContainer) progressContainer.style.display = 'block';
+
+    const updateProgress = (percent, status) => {
+      if (progressBar) progressBar.style.width = percent + '%';
+      if (progressPercent) progressPercent.innerText = percent + '%';
+      if (progressStatus) progressStatus.innerText = status;
+    };
+
+    updateProgress(5, "Preparing default data...");
+
+    try {
+      let count = 0;
+      let summaryHtml = '';
+      if (expectedType === 'gear') {
+        // clearFirst (checked = replace, unchecked = merge) is handled
+        // inside globalImportDefaultGear — it clears the stale local caches
+        // in replace mode and merges into the existing Master Gear rows in
+        // merge mode, so the user's current gear survives an unchecked load.
+        if (typeof window.globalImportDefaultGear === 'function') {
+          // || 0: the legacy gearImporter.js fallback (used only if this
+          // module never loaded) returns nothing — never show 'undefined'.
+          count = (await window.globalImportDefaultGear({
+            clearFirst: clearFirst,
+            onProgress: (percent, msg) => updateProgress(Math.max(10, percent), msg)
+          })) || 0;
         } else {
-          // Import all defaults via globalImportSampleData
-          if (typeof window.globalImportSampleData === 'function') {
-            await window.globalImportSampleData();
-            if (typeof activeOptions.onComplete === 'function') {
-              activeOptions.onComplete({ category: currentCategory, count: 0, source: 'default' });
-            }
-            if (typeof window.globalRefreshMissionData === 'function') {
-              window.globalRefreshMissionData(true);
-            }
-            if (typeof window.globalRefreshLogicManager === 'function') {
-              window.globalRefreshLogicManager();
-            }
-            if (typeof window.globalSoftRefreshAllGearManager === 'function') {
-              window.globalSoftRefreshAllGearManager();
-            }
-            if (typeof window.loadAllGearManager === 'function') {
-              window.loadAllGearManager();
-            }
-            if (typeof window.loadGearLogicManager === 'function') {
-              if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
-              window.loadGearLogicManager();
-            }
-          } else {
-            if (typeof globalShowToast === 'function') globalShowToast("Import feature not loaded yet. Try uploading a CSV file.", "error");
+          // Fallback: generate the sample Gear Closet from the canonical
+          // GearKit catalog (defined in src/onboarding/Onboarding_Welcome.html
+          // in the main page). In an iframe host the parent window owns the
+          // generator — resolve through the parent chain like the other
+          // cross-frame helpers. The old /fixtures/atb1983's Pack.csv fetch
+          // is gone (user request 2026-08).
+          const genImport = window.globalImportSampleGear
+            || (window.parent && window.parent.globalImportSampleGear)
+            || (window.top && window.top.globalImportSampleGear);
+          if (typeof genImport !== 'function') {
+            throw new Error('Sample gear generator is unavailable. Reload and try again.');
+          }
+          count = await genImport((percent, msg) => updateProgress(Math.round(10 + percent * 0.85), msg));
+          if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+            window.globalSoftRefreshAllGearManager();
           }
         }
-        if (typeof globalShowToast === 'function') globalShowToast("Default recommended data loaded successfully!", "success");
-      } catch (e) {
-        console.error(e);
-        if (typeof globalShowToast === 'function') globalShowToast("Failed to load default data: " + e.message, "error");
+        // Per-category breakdown chips — same generator the welcome dialog
+        // uses, so users see what they actually got (base layer, sleep, cook
+        // kit) instead of only a total count.
+        if (typeof window.globalGetSampleGearBreakdown === 'function') {
+          const bd = window.globalGetSampleGearBreakdown();
+          const chips = ((bd && bd.groups) || []).map(function (g) {
+            return '<span class="ob-gear-chip" style="--chip-accent:' + (g.color || '') + '">'
+              + '<span class="ob-gear-chip-ico" aria-hidden="true">' + (g.icon || '') + '</span>'
+              + '<span class="ob-gear-chip-label">' + g.label + '</span>'
+              + '<span class="ob-gear-chip-count">' + g.count + '</span>'
+              + '</span>';
+          }).join('');
+          if (chips) summaryHtml = '<div class="ob-gear-breakdown" role="list" aria-label="Starter gear summary">' + chips + '</div>';
+        }
+      } else {
+        // Import all defaults via globalImportSampleData
+        if (typeof window.globalImportSampleData === 'function') {
+          updateProgress(10, "Importing core rules...");
+          const res = await window.globalImportSampleData((percent, msg) => updateProgress(Math.round(10 + percent * 0.85), msg));
+          count = ((res && res.clothingCount) || 0) + ((res && res.sleepCount) || 0);
+          if (typeof window.globalRefreshMissionData === 'function') {
+            window.globalRefreshMissionData(true);
+          }
+          if (typeof window.globalRefreshLogicManager === 'function') {
+            window.globalRefreshLogicManager();
+          }
+          if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+            window.globalSoftRefreshAllGearManager();
+          }
+          if (typeof window.loadAllGearManager === 'function') {
+            window.loadAllGearManager();
+          }
+          if (typeof window.loadGearLogicManager === 'function') {
+            if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
+            window.loadGearLogicManager();
+          }
+        } else {
+          throw new Error("Import feature not loaded yet. Try uploading a CSV file.");
+        }
       }
-    })();
+
+      updateProgress(100, "Default data loaded!");
+      // Done → globalFinishImportFlow → onComplete carries the real count
+      // so the hosting panel (Gear Closet) knows what was imported.
+      window._successCount = count;
+      setTimeout(() => {
+        if (progressContainer) progressContainer.style.display = 'none';
+        const resultsView = document.getElementById('onboarding-import-results-view');
+        if (resultsView) resultsView.style.display = 'block';
+        const resultsText = document.getElementById('onboarding-results-text');
+        if (resultsText) {
+          resultsText.innerHTML = (expectedType === 'gear')
+            ? 'Your Gear Closet is ready with <b>' + count + '</b> starter gear items covering all activities and temperatures.' + summaryHtml
+            : 'Workspace ready — <b>' + count + '</b> core rule items imported.';
+        }
+      }, 600);
+    } catch (e) {
+      console.error(e);
+      updateProgress(0, "Import failed!");
+      if (typeof globalShowToast === 'function') globalShowToast("Failed to load default data: " + e.message, "error");
+      // Restore the upload view so the user can retry (mirrors the CSV path).
+      if (progressContainer) progressContainer.style.display = 'none';
+      if (initialView) initialView.style.display = 'block';
+    }
   };
 
   window.globalProcessOnboardingFile = async function(file, expectedType = 'any') {

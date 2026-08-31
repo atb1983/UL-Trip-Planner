@@ -493,7 +493,9 @@ Gear Closet spans the Dashboard gear widgets, the condensed inspector summary, a
 
 Gear Optimizer evaluates actual closet items across temperature bands, activities, clothing layers, sleep reuse, weather conditions, trip style, and weight targets. It offers Manual, Recommended, and Ultralight modes, coverage-gap indicators, recommendations, swap choices, and weight impact.
 
-**Implementation references:** `src/panels/GearOptimizerPanel.mjs`, `src/services/GearKit.mjs`, `src/components/GearSwapDialog.mjs`.
+Its ⋯ overflow menu also opens the **shared Trip Dialed Recommendations digest** (the same modal as the Gear Closet's ⋯ menu) — a read-only summary of the closet: weight snapshot + backpack verdict, Clothing band × activity coverage, top gaps, and **duplicates / "things to sell"** candidates with a **Select in closet** action. See `docs/gear-duplicates-to-sell.md` for the flagging rules.
+
+**Implementation references:** `src/panels/GearOptimizerPanel.mjs`, `src/services/GearKit.mjs`, `src/components/GearSwapDialog.mjs`, `src/panels/GearClosetPanel.mjs` (shared recommendations digest).
 
 **Suggestions:** explain recommendation inputs and safety assumptions; make simulator state recoverable offline; avoid presenting a recommendation as a guarantee when weather or gear data is stale. The panel already shares simulator calculations with GearKit; an explicit input-summary panel and persisted simulator draft remain open.
 

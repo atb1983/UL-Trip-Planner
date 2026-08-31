@@ -5,6 +5,14 @@
 /* ── Root containers ──────────────────────────────────────────── */
 .gc-v2-condensed, .gc-v2-full { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
 
+/* Left/right inset for the condensed drawer (user request): keep the digest
+   off the panel bounds. Inner cards keep their own padding — this is the
+   wrapper-level gap. border-box (global reset) keeps the wrapper width stable. */
+.gc-v2-condensed {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
 .gc-drag-active {
   outline: 2px dashed var(--palette-accent, #06b6d4) !important;
   outline-offset: -4px;
@@ -22,15 +30,19 @@
   padding-right: 22px;
 }
 
-/* ── Hero header (matches other panels: Favourites, Discovery, Crew) ──── */
+/* ── Hero header (canonical tint contract) ────────────────────────────
+   The hero renders with panel-hero-tinted panel-hero-tint--red (see
+   _panel-primitives.css), which supplies the tint-driven gradient, border,
+   the rounded ::before top strip, and the stat accent colors. This block
+   only adds Gear Closet layout/motion on top — the hard-coded cyan
+   gradient + blue border-top from the pre-tint era were removed because
+   they stacked a second (blue) top line under the canonical red strip
+   (user report: "two tinted color top lines, one blue and one red"). */
 .gc-hero {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 16px 20px;
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(15, 23, 42, 0.92) 50%, rgba(167, 139, 250, 0.12) 100%);
-  border: 1px solid rgba(6, 182, 212, 0.35);
-  border-top: 2px solid rgba(56, 189, 248, 0.8);
   border-radius: 18px;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 24px rgba(6, 182, 212, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.2);
   margin-bottom: 16px;
@@ -52,6 +64,14 @@
   justify-content: center;
   font-size: 24px;
   box-shadow: 0 0 20px rgba(6, 182, 212, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.gc-hero-ico-img {
+  /* The gear-closet SVG fills the 48×48 hero tile — the container stays a
+     flex tile (border/radius/shadow), the image fills it (user request). */
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 10px;
 }
 
 .gc-hero-body {
@@ -76,12 +96,6 @@
   letter-spacing: -0.3px;
   color: var(--text-primary, #ffffff);
   text-shadow: 0 2px 12px rgba(6, 182, 212, 0.35);
-}
-
-.gc-hero-sub {
-  font-size: 11.5px;
-  color: var(--text-secondary, #94a3b8);
-  font-weight: 600;
 }
 
 .gc-hero-stats {
@@ -112,6 +126,37 @@
   border-color: rgba(255, 255, 255, 0.16);
 }
 
+/* Full-hero shortcut to Trip Dialer Recommendations — same pill shape as the
+   findings pills but interactive (accent border + hover lift). Neutralizes
+   the legacy unscoped `button { width: 100% }` leak. */
+.gc-hero-reco-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content; /* fit to content — the legacy `button { width: 100% }` leak stretches it full-width */
+  margin: 0; /* …and its `margin-top: 10px` pushes it down */
+  padding: 3px 12px;
+  background: rgba(6, 182, 212, 0.1);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  border-radius: 999px;
+  color: var(--text-accent, #22d3ee);
+  font-family: 'Sora', 'Inter', sans-serif;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: normal;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.gc-hero-reco-btn:hover {
+  background: rgba(6, 182, 212, 0.18);
+  border-color: rgba(6, 182, 212, 0.6);
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
+}
+.gc-hero-reco-btn:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
 .gc-hero-stats strong,
 .gc-hero-stat .num,
 .gc-hero-accent {
@@ -127,6 +172,33 @@
   font-family: 'Sora', sans-serif;
   font-weight: 850;
   color: var(--accent-purple, #a78bfa);
+}
+
+/* Load-grade colors for the hero's base-weight stat (user request): the
+   number is colored by how the base weight relates to the closet pack's
+   comfort load — red = overweight (> comfort), amber = near (80–100%),
+   green = fits (≤ comfort, above half), cyan = ultralight (≤ half).
+   Soft-glow pastels (lightened from the strong --critical/--warning/…) so
+   a heavy base reads as "warmly at limit" rather than an alarm-red headline. */
+.gc-hero-stat--over {
+  font-family: 'Sora', sans-serif;
+  font-weight: 850;
+  color: #f87171; /* soft rose for overweight */
+}
+.gc-hero-stat--near {
+  font-family: 'Sora', sans-serif;
+  font-weight: 850;
+  color: var(--text-warning, #fbbf24); /* soft amber, near 80–100% */
+}
+.gc-hero-stat--fit {
+  font-family: 'Sora', sans-serif;
+  font-weight: 850;
+  color: var(--text-success, #34d399); /* soft green, fits */
+}
+.gc-hero-stat--ul {
+  font-family: 'Sora', sans-serif;
+  font-weight: 850;
+  color: var(--text-accent, #22d3ee); /* soft cyan, ultralight */
 }
 
 .gc-hero-actions {
@@ -191,9 +263,23 @@
 }
 .gc-donut-val { font-family: 'Sora', sans-serif; font-weight: 900; font-size: 17px; line-height: 1; letter-spacing: -0.5px; color: var(--text-primary, #ffffff); }
 .gc-donut-label { font-size: 7.5px; color: var(--text-secondary, #94a3b8); font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; margin-top: 2px; }
-.gc-donut-body { flex: 1; min-width: 0; }
+.gc-donut-body {
+  flex: 1; min-width: 0;
+  /* Ring | body divider — tinted with the verdict color via --gc-donut-tint
+     (user request: "add some border and dividers depending on the category"). */
+  border-left: 1px solid color-mix(in srgb, var(--gc-donut-tint, rgba(255,255,255,0.12)) 45%, transparent);
+  padding-left: 16px;
+}
 .gc-donut-sub { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
 .gc-donut-badges { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+
+/* Verdict-tinted donut-card borders (same palette as the load badges):
+   red = overweight, amber = near the limit, green/cyan = fits/ultralight.
+   The tint drives both the card border and the ring|body divider above. */
+.gc-donut-card.gc-donut--over { --gc-donut-tint: #f87171; border-color: color-mix(in srgb, #f87171 45%, transparent); box-shadow: 0 0 24px color-mix(in srgb, #f87171 10%, transparent); }
+.gc-donut-card.gc-donut--near { --gc-donut-tint: var(--text-warning, #fbbf24); border-color: color-mix(in srgb, var(--text-warning, #fbbf24) 45%, transparent); }
+.gc-donut-card.gc-donut--ul    { --gc-donut-tint: var(--text-success, #34d399); border-color: color-mix(in srgb, var(--text-success, #34d399) 40%, transparent); }
+.gc-donut-card.gc-donut--fit   { --gc-donut-tint: var(--text-accent, #22d3ee); border-color: color-mix(in srgb, var(--text-accent, #22d3ee) 35%, transparent); }
 
 /* ── Badge pills ────────────────────────────────────────────────── */
 .gc-badge { font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
@@ -332,6 +418,45 @@
   border-color: var(--text-accent, #22d3ee);
   box-shadow: 0 0 18px rgba(6, 182, 212, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
+/* Toolbar row: a persistent Select-all control sits left of the search bar
+   (user request). The row owns the flow margin; the wrap flexes beside it. */
+.gc-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 12px 20px;
+}
+.gc-toolbar-row .gc-search-wrap {
+  flex: 1;
+  margin: 0;
+}
+.gc-master-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  margin: 0 !important; /* neutralize the legacy unscoped label margin leak */
+  flex: 0 0 auto;
+  transition: color 0.12s ease;
+}
+.gc-master-select-all:hover {
+  color: var(--text-primary, #f8fafc);
+}
+.gc-master-select-all input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0 !important;
+  accent-color: var(--accent, #06b6d4);
+  cursor: pointer;
+}
+.gc-master-select-all:focus-within {
+  color: var(--text-accent, #22d3ee);
+}
 .gc-search-ico {
   position: absolute;
   left: 12px;
@@ -404,10 +529,18 @@
 /* ── ANALYTICS GRID ────────────────────────────────────────────── */
 .gc-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 20px 16px; }
 .gc-analytics-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; transition: all 0.2s ease; }
-.gc-analytics-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }
-.gc-analytics-donut-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 18px; transition: all 0.2s ease; }
-.gc-analytics-donut-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }
-.gc-analytics-donut-ring { width: 72px; height: 72px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; position: relative; background: conic-gradient(from -90deg, var(--accent, #06b6d4) 0% 62%, var(--accent-purple, #a78bfa) 62% 84%, var(--warning, #f59e0b) 84% 100%); box-shadow: 0 0 16px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent); }
+.gc-analytics-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }.gc-analytics-donut-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 18px; transition: all 0.2s ease; }
+  .gc-analytics-donut-card:hover { border-color: color-mix(in srgb, var(--gc-donut-tint, var(--accent, #06b6d4)) 35%, transparent); }
+  /* Same verdict-tinted border + ring|body divider as the condensed donut. */
+  .gc-analytics-donut-card.gc-donut--over { --gc-donut-tint: #f87171; border-color: color-mix(in srgb, #f87171 45%, transparent); }
+  .gc-analytics-donut-card.gc-donut--near { --gc-donut-tint: var(--text-warning, #fbbf24); border-color: color-mix(in srgb, var(--text-warning, #fbbf24) 45%, transparent); }
+  .gc-analytics-donut-card.gc-donut--ul    { --gc-donut-tint: var(--text-success, #34d399); border-color: color-mix(in srgb, var(--text-success, #34d399) 40%, transparent); }
+  .gc-analytics-donut-card.gc-donut--fit   { --gc-donut-tint: var(--text-accent, #22d3ee); border-color: color-mix(in srgb, var(--text-accent, #22d3ee) 35%, transparent); }
+  .gc-analytics-donut-card .gc-analytics-donut-body {
+    border-left: 1px solid color-mix(in srgb, var(--gc-donut-tint, rgba(255,255,255,0.12)) 45%, transparent);
+    padding-left: 16px;
+  }
+.gc-analytics-donut-ring { width: 72px; height: 72px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; position: relative; background: conic-gradient(from -90deg, var(--accent, #06b6d4) 0% 62%, var(--accent-purple, #a78bfa) 62% 84%, var(--warning, #f59e0b) 84% 100%); box-shadow: 0 0 16px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent); border: 1.5px solid color-mix(in srgb, var(--gc-donut-tint, rgba(255,255,255,0.18)) 60%, transparent); }
 .gc-analytics-donut-center { width: 50px; height: 50px; border-radius: 50%; background: rgba(15,23,42,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
 .gc-analytics-donut-val { font-family: 'Sora', sans-serif; font-weight: 900; font-size: 14px; line-height: 1; letter-spacing: -0.3px; color: var(--text-primary, #ffffff); }
 .gc-analytics-donut-label { font-size: 7.5px; color: var(--text-secondary, #94a3b8); font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-top: 1px; }
@@ -504,6 +637,16 @@
 }
 .gc-card-sub::before { content: '▸ '; color: var(--accent, #06b6d4); opacity: 0.7; }
 
+/* Backpack-as-gear: compact capacity chip on backpack cards (matches the
+   dialog's Backpack Specs + detail spec card). */
+.gc-card-cap {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: 5px; padding: 2px 7px; border-radius: 99px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.2px;
+  color: #6ee7b7; background: rgba(16, 185, 129, 0.10);
+  border: 1px solid rgba(16, 185, 129, 0.3); width: fit-content;
+}
+
 .gc-card-footer {
   display: flex; align-items: center; justify-content: space-between;
   margin-top: 10px; padding-top: 8px;
@@ -562,6 +705,31 @@
 }
 .gc-table th:hover { color: var(--text-secondary, #94a3b8); }
 .gc-table th.sorted { color: var(--accent, #06b6d4); }
+/* Sortable column-header indicator (user request: sort by any field). The
+   active column shows a caret — ▲ ascending, ▼ descending — via aria-sort. */
+.gc-table th[data-sort] {
+  position: relative;
+}
+.gc-table th[data-sort]::after {
+  content: '';
+  display: inline-block;
+  width: 0; height: 0;
+  margin-left: 5px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  opacity: 0;
+  vertical-align: middle;
+  transition: opacity 0.12s ease;
+}
+.gc-table th[data-sort]:hover::after { opacity: 0.5; }
+.gc-table th.sorted[aria-sort="ascending"]::after {
+  opacity: 1;
+  border-bottom: 4px solid var(--accent, #06b6d4);
+}
+.gc-table th.sorted[aria-sort="descending"]::after {
+  opacity: 1;
+  border-top: 4px solid var(--accent, #06b6d4);
+}
 .gc-table td {
   padding: 9px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
@@ -605,6 +773,26 @@
   width: 100%; height: 100%; object-fit: cover; display: block;
   margin: 0 !important; padding: 0 !important;
 }
+/* Photo thumbnails are a clickable button that opens the image preview
+   overlay (user request). Neutralize the legacy button leaks so the tile
+   stays a tight 32x32 chip and reads as interactive on hover/focus. */
+.gc-td-name-visual {
+  cursor: pointer;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  transition: filter 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+}
+.gc-td-name-visual:hover {
+  filter: brightness(1.12);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent);
+  transform: translateY(-1px);
+}
+.gc-td-name-visual:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 1px;
+}
 /* Name cell: the item name with the subcategory on a second muted line
    beneath it (user request: subcategory must show in the table too). */
 .gc-td-name-inner { display: inline-flex; flex-direction: column; line-height: 1.25; }
@@ -622,26 +810,120 @@
 .gc-td-brand { color: var(--text-secondary, #94a3b8); }
 .gc-td-cat { color: var(--text-secondary, #94a3b8); }
 .gc-td-wt { font-family: 'Sora', sans-serif; font-weight: 750; white-space: nowrap; text-align: right; }
-.gc-table-type-badge { font-size: 9px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; display: inline-block; vertical-align: middle; }
-.gc-type-base { color: var(--accent, #06b6d4); background: color-mix(in srgb, var(--accent, #06b6d4) 8%, transparent); }
-.gc-type-worn { color: var(--accent-purple, #a78bfa); background: color-mix(in srgb, var(--accent-purple, #a78bfa) 8%, transparent); }
-.gc-type-cons { color: var(--warning, #f59e0b); background: color-mix(in srgb, var(--warning, #f59e0b) 8%, transparent); }
+.gc-td-temp { color: var(--text-secondary, #94a3b8); white-space: nowrap; font-size: 10.5px; }
+.gc-td-link { text-align: center; }
+.gc-td-link-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-decoration: none;
+  transition: all 0.12s ease;
+}
+.gc-td-link-ico:hover {
+  color: var(--accent, #06b6d4);
+  background: color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent);
+  border-color: var(--accent, #06b6d4);
+}
+.gc-td-link-ico:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 1px;
+}
+/* The Type column was removed from the table (user request); the inline
+   weight-type-cycle badge and its .gc-type-* classes are gone with it. */
 
-/* ── GROUP-BY headers (grid + table) ─────────────────────────────── */
+/* Inline cell editing (user request): a small pencil appears on a table
+   row hover / keyboard focus and opens an in-cell editor on click. */
+.gc-td-inline-edit {
+  margin: 0 !important;
+  padding: 2px !important;
+  width: auto !important;
+  flex: 0 0 auto;
+  font-size: 11px;
+  line-height: 1;
+  border: none;
+  background: none;
+  color: var(--text-tertiary, #64748b);
+  opacity: 0;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+.gc-table-row:hover .gc-td-inline-edit,
+.gc-td-inline-edit:focus,
+.gc-td-inline-edit:focus-visible {
+  opacity: 1;
+}
+.gc-td-inline-edit:hover {
+  color: var(--accent, #06b6d4);
+}
+.gc-td-inline-edit:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 1px;
+}
+
+.gc-inline-editor {
+  font-size: 11.5px;
+  padding: 4px 6px;
+  width: 120px;
+  max-width: 100%;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid var(--accent, #06b6d4);
+  background: rgba(15, 23, 42, 0.92);
+  color: var(--text-primary, #fff);
+}
+.gc-inline-editor:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+}
+.gc-inline-editor-act {
+  margin: 0 !important;
+  width: auto !important;
+  padding: 4px 6px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.gc-inline-editor-act--ok:hover { color: var(--success, #10b981); border-color: var(--success, #10b981); }
+.gc-inline-editor-act--x:hover { color: var(--critical, #ef4444); border-color: var(--critical, #ef4444); }
+
+/* ── GROUP-BY headers (grid + table) ───────────────────────────────
+   Each header carries its group's canonical tint via --gc-group-tint
+   (GearTaxonomy.color for the category; see _computeGroups) — label, count
+   pill and a soft left-leaning gradient band all use it. Fallbacks keep the
+   neutral look when the group has no category (activity mode) or the bridge
+   is missing. */
 .gc-group-hdr {
   grid-column: 1 / -1;
   display: flex; align-items: center; gap: 6px;
   font-size: 11px; font-weight: 850; letter-spacing: 0.4px;
   text-transform: uppercase;
-  color: var(--text-secondary, #94a3b8);
-  padding: 10px 2px 2px;
+  color: color-mix(in srgb, var(--gc-group-tint, #94a3b8) 82%, #fff);
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 13%, transparent),
+    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 3%, transparent) 55%,
+    transparent 80%);
+  border-radius: 8px;
+  padding: 10px 6px 6px;
 }
 .gc-group-hdr:first-child { padding-top: 2px; }
 .gc-group-hdr .gc-group-count {
   font-size: 9.5px; font-weight: 800;
-  color: var(--accent, #06b6d4);
-  background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 24%, transparent);
+  color: var(--gc-group-tint, var(--accent, #06b6d4));
+  background: color-mix(in srgb, var(--gc-group-tint, var(--accent, #06b6d4)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gc-group-tint, var(--accent, #06b6d4)) 32%, transparent);
   border-radius: 999px;
   padding: 1px 7px;
   margin-left: 2px;
@@ -652,16 +934,19 @@
 .gc-group-hdr-cell {
   font-size: 10.5px; font-weight: 850; letter-spacing: 0.4px;
   text-transform: uppercase;
-  color: var(--text-secondary, #94a3b8);
+  color: color-mix(in srgb, var(--gc-group-tint, #94a3b8) 82%, #fff);
   padding: 8px 2px 4px !important;
   border-bottom: none !important;
-  background: transparent !important;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 12%, transparent),
+    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 2%, transparent) 60%,
+    transparent 85%) !important;
 }
 .gc-group-hdr-cell .gc-group-count {
   font-size: 9.5px; font-weight: 800;
-  color: var(--accent, #06b6d4);
-  background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 24%, transparent);
+  color: var(--gc-group-tint, var(--accent, #06b6d4));
+  background: color-mix(in srgb, var(--gc-group-tint, var(--accent, #06b6d4)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gc-group-tint, var(--accent, #06b6d4)) 32%, transparent);
   border-radius: 999px;
   padding: 1px 7px;
   margin-left: 6px;
@@ -701,8 +986,6 @@
 .gc-bulk-bar .gc-bulk-export:hover { background: color-mix(in srgb, var(--accent, #06b6d4) 32%, transparent); color: var(--text-primary, #ffffff); }
 
 /* ── PAGINATION ─────────────────────────────────────────────────── */
-.gc-show-more { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 0; font-size: 12px; color: var(--text-accent, #22d3ee); font-weight: 800; cursor: pointer; transition: all 0.15s; border: none; background: none; font-family: 'Sora', sans-serif; letter-spacing: 0.3px; border-top: 1px solid rgba(255,255,255,0.12); margin: 0 20px; width: calc(100% - 40px); }
-.gc-show-more:hover { background: color-mix(in srgb, var(--accent, #06b6d4) 8%, transparent); color: var(--text-accent, #67e8f9); }
 
 /* ── OVERFLOW POPOVER ──────────────────────────────────────────── */
 .ov-pos {
@@ -759,9 +1042,13 @@
 .sp-btn:hover { transform: translateY(-1px); }
 .sp-btn:active { transform: translateY(0); }
 .sp-btn--primary { background: linear-gradient(135deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #0284c7) 100%); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #ffffff); flex: 2; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }
-.sp-btn--primary:hover { box-shadow: 0 8px 24px color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent); filter: brightness(1.1); }
-.sp-btn--ghost { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.14); color: var(--text-secondary, #cbd5e1); flex: 1; }
-.sp-btn--ghost:hover { background: rgba(255,255,255,0.1); color: var(--text-primary, #ffffff); }
+.sp-btn--primary:hover { box-shadow: 0 8px 24px color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent); filter: brightness(1.1); }  .sp-btn--ghost { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.14); color: var(--text-secondary, #cbd5e1); flex: 1; }
+  .sp-btn--ghost:hover { background: rgba(255,255,255,0.1); color: var(--text-primary, #ffffff); }
+  /* Cancel — no background, quiet text button (user request: "cancel button
+     without bg next to Edit"). Hover adds only a whisper of fill so the
+     affordance isn't invisible. */
+  .sp-btn--cancel { background: transparent; border-color: transparent; color: var(--text-tertiary, #94a3b8); flex: 1; }
+  .sp-btn--cancel:hover { background: rgba(255,255,255,0.05); color: var(--text-secondary, #cbd5e1); }
 
 /* ── IMPORT FLOW ────────────────────────────────────────────────── */
 .import-step { background: linear-gradient(145deg, rgba(255,255,255,0.03) 0%, rgba(15,23,42,0.8) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 18px; margin-bottom: 12px; transition: border-color 0.2s ease; }
@@ -1270,11 +1557,23 @@
   letter-spacing: -0.5px;
 }
 .sp-detail-weight-type {
+  /* margin:0 + line-height + vertical-align neutralize the legacy unscoped
+     `_forms.css` `button { margin-top: 25px }` / `width: 100%` leak
+     (AGENTS.md §5.2): without them the Base/Worn/Consumable chip is shoved
+     downward inside the weight hero and stretches full-width. Mirrors the
+     .panel-view-chip / .panel-overflow-chk fixes. */
+  margin: 0;
+  /* width:auto + flex:0 0 auto shrink-wrap the chip to its text instead of
+     letting the `width: 100%` leak stretch it across the weight hero. */
+  width: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
   font-size: 10.5px;
   font-weight: 750;
   padding: 4px 10px;
   border-radius: 8px;
-  flex-shrink: 0;
+  line-height: normal;
+  vertical-align: middle;
 }
 
 /* Specs grid (mockup 2-col cards). */
@@ -1472,12 +1771,6 @@
 /* ── KEYBOARD SHORTCUTS ─────────────────────────────────────────── */
 .kbd-item { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-secondary, #cbd5e1); }
 .kbd-key { font-family: 'Inter', monospace; font-size: 10.5px; font-weight: 800; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); padding: 3px 8px; border-radius: 6px; color: var(--text-primary, #ffffff); min-width: 24px; text-align: center; }
-
-/* Hide the selection count when nothing is selected */
-.gc-hero-sub .sel-count:empty,
-.gc-hero-sub .sel-count[data-count="0"] {
-  display: none;
-}
 
 /* Fullscreen layout: the full sheet fills the panel height as a flex
    column (same technique as PreferencesPanel's pref-root--fullscreen), so
@@ -1686,4 +1979,236 @@
   @keyframes gcFadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   .gc-bars-fill { animation: gcBarFill 0.6s ease-out both; }
   @keyframes gcBarFill { from { width: 0 !important; } }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Trip Dialed Recommendations modal (.gcr-*) — the ⋯ menu's read-only
+   closet summary: snapshot, layer-coverage matrix, gaps, duplicates.
+   Teleported to <body>. Neutralizes the legacy `button{width:100%}`
+   leak so chips/actions fit their content.
+   ═══════════════════════════════════════════════════════════════════ */
+.gcr-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 9, 15, 0.72);
+  backdrop-filter: blur(6px);
+}
+.gcr-modal {
+  width: min(860px, 100%);
+  max-height: min(88vh, 860px);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(170deg, #121a29 0%, #0a0f1a 100%);
+  border: 1px solid var(--border-strong, rgba(255,255,255,0.14));
+  border-radius: 16px;
+  box-shadow: 0 30px 70px rgba(0,0,0,0.7), 0 0 1px rgba(255,255,255,0.12);
+  overflow: hidden;
+  color: var(--text-primary, #f8fafc);
+}
+.gcr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
+  background: rgba(0,0,0,0.25);
+  flex-shrink: 0;
+}
+.gcr-head-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gcr-ico {
+  width: 34px; height: 34px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 17px;
+  border-radius: 9px;
+  background: rgba(6,182,212,0.14); border: 1px solid rgba(6,182,212,0.32);
+}
+.gcr-title { font-family: 'Sora', 'Inter', sans-serif; font-size: 16px; font-weight: 700; color: #fff; }
+.gcr-sub { font-size: 11.5px; color: var(--text-tertiary, #64748b); margin-top: 2px; }
+.gcr-close {
+  width: 34px; height: 34px; flex-shrink: 0;
+  background: transparent; border: 1px solid transparent; border-radius: 9px;
+  color: var(--text-secondary, #94a3b8); font-size: 15px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.gcr-close:hover { background: rgba(255,255,255,0.08); color: #fff; border-color: var(--border, rgba(255,255,255,0.1)); }
+.gcr-close:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+.gcr-body { padding: 18px 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+.gcr-sec { display: flex; flex-direction: column; gap: 10px; }
+.gcr-sec-title {
+  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--text-secondary, #94a3b8); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+}
+.gcr-sec-sub { font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b); }
+
+/* Snapshot */
+.gcr-snap {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  background: rgba(0,0,0,0.22); border: 1px solid var(--border, rgba(255,255,255,0.07));
+  border-radius: 12px; padding: 12px 14px;
+}
+.gcr-snap span {
+  font-size: 12.5px; color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid var(--border, rgba(255,255,255,0.07));
+  border-radius: 999px; padding: 6px 12px;
+}
+.gcr-snap strong { color: var(--text-primary, #f8fafc); font-weight: 700; }
+
+/* Findings row — one pill per concern (coverage / gaps / duplicates /
+   redundant). Shared renderer: the SAME .gcr-findings row appears in the
+   full hero and the recommendations modal. Pills are <button>s (click to
+   filter the closet to the items that drive that pill). */
+.gcr-findings { display: flex; flex-wrap: wrap; gap: 8px; }
+.gcr-finding {
+  display: inline-flex; align-items: center; gap: 5px;
+  width: auto !important; /* fit content — neutralize the legacy _forms.css `button { width: 100%; … }` leak */
+  margin: 0; /* …and its `margin-top: 10px` */
+  font-size: 12px; font-weight: 600;
+  background: rgba(255,255,255,0.04); border: 1px solid var(--border, rgba(255,255,255,0.07));
+  border-radius: 999px; padding: 6px 12px;
+  color: var(--text-secondary, #94a3b8);
+}
+.gcr-finding strong { font-family: 'Sora', sans-serif; font-weight: 850; color: var(--text-primary, #f8fafc); }
+.gcr-finding--ok strong { color: var(--text-success, #34d399); }
+.gcr-finding--mid strong { color: var(--text-accent, #22d3ee); }
+.gcr-finding--warn strong { color: var(--text-warning, #fbbf24); }
+.gcr-find-pill {
+  width: fit-content; /* belt-and-braces vs the legacy global button{width:100%} */
+  margin: 0;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.gcr-find-pill:hover { border-color: rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); }
+.gcr-find-pill:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* Deep-link section focus in the recommendations dialog (gaps pill → opens
+   the dialog with the 🩹 Top gaps section scrolled into view + pulse). */
+.gcr-sec-focus { border-radius: 12px; animation: gcr-sec-pulse 2.4s ease-out; }
+@keyframes gcr-sec-pulse {
+  0%   { box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.10); }
+  60%  { box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.30); background: rgba(248, 113, 113, 0.05); }
+  100% { box-shadow: 0 0 0 3px transparent; background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gcr-sec-focus { animation: none; box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.4); }
+}
+
+/* Active pill-driven findings filter chip above the closet list (hero/modal
+   pill click → filter). Neutralizes the legacy `button { width: 100% }` leak
+   so the chip stays inline. */
+.gc-find-filter-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 10px;
+  background: rgba(6, 182, 212, 0.08);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+  border-radius: 999px;
+  padding: 5px 8px 5px 14px;
+  font-size: 12px;
+  color: var(--text-secondary, #94a3b8);
+}
+.gc-find-filter-bar[hidden] { display: none; }
+.gc-find-filter-lbl { color: var(--text-accent, #22d3ee); font-weight: 600; }
+.gc-find-filter-clear {
+  display: inline-flex; align-items: center;
+  width: auto !important; /* fit content — neutralize the legacy `button { width: 100% }` leak */
+  margin: 0; /* …and its `margin-top: 10px` pushes it down */
+  padding: 3px 12px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border, rgba(255,255,255,0.12));
+  border-radius: 999px;
+  color: var(--text-secondary, #94a3b8);
+  font-family: inherit; font-size: 11.5px; font-weight: 600;
+  cursor: pointer;
+}
+.gc-find-filter-clear:hover { background: rgba(255,255,255,0.12); color: var(--text-primary, #f8fafc); }
+.gcr-bp { font-size: 12.5px; color: var(--text-secondary, #94a3b8); }
+.gcr-bp strong { color: var(--text-primary, #f8fafc); }
+.gcr-verdict { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Coverage matrix */
+.gcr-matrix-wrap { overflow-x: auto; border: 1px solid var(--border, rgba(255,255,255,0.07)); border-radius: 12px; }
+.gcr-matrix { border-collapse: collapse; width: 100%; font-size: 12px; }
+.gcr-matrix th, .gcr-matrix td { padding: 8px 10px; text-align: center; }
+.gcr-matrix thead th {
+  font-size: 15px; background: rgba(0,0,0,0.25); border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
+  color: var(--text-primary, #f8fafc);
+}
+.gcr-matrix .gcr-band-hd { }
+.gcr-matrix .gcr-band { text-align: left; font-weight: 600; color: var(--text-secondary, #94a3b8); white-space: nowrap; }
+.gcr-matrix tbody tr:nth-child(odd) td, .gcr-matrix tbody tr:nth-child(odd) th { background: rgba(255,255,255,0.015); }
+.gcr-cell-mark { font-weight: 700; }
+.gcr-m-covered { color: #34d399; background: rgba(52,211,153,0.10); }
+.gcr-m-partial { color: #f59e0b; background: rgba(245,158,11,0.10); }
+.gcr-m-gap { color: #f87171; background: rgba(248,113,113,0.12); }
+.gcr-m-none { color: var(--text-tertiary, #64748b); }
+.gcr-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary, #94a3b8); }
+.gcr-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.gcr-dot { width: 9px; height: 9px; border-radius: 999px; }
+.gcr-dot--covered { background: #34d399; }
+.gcr-dot--partial { background: #f59e0b; }
+.gcr-dot--gap { background: #f87171; }
+.gcr-tally { margin-left: auto; font-weight: 600; }
+
+/* Gaps */
+.gcr-gaps { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.gcr-gap {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  background: rgba(248,113,113,0.05); border: 1px solid rgba(248,113,113,0.18);
+  border-radius: 10px; padding: 9px 12px; font-size: 12px;
+}
+.gcr-gap-band { font-weight: 700; color: var(--text-primary, #f8fafc); white-space: nowrap; }
+.gcr-gap-act { color: var(--text-secondary, #94a3b8); white-space: nowrap; }
+.gcr-gap-missing { color: #fbbf24; }
+
+/* Duplicates */
+.gcr-dups { display: flex; flex-direction: column; gap: 10px; }
+.gcr-dup {
+  border: 1px solid var(--border, rgba(255,255,255,0.09));
+  border-left: 3px solid rgba(245,158,11,0.8);
+  border-radius: 11px; background: rgba(0,0,0,0.18); padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.gcr-dup-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gcr-dup-reason { font-size: 12.5px; font-weight: 600; color: var(--text-primary, #f8fafc); }
+.gcr-dup-drop { font-size: 11px; font-weight: 700; color: #34d399; margin-right: auto; }
+.gcr-dup-item { font-size: 12.5px; color: var(--text-secondary, #94a3b8); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gcr-dup-item strong { color: var(--text-primary, #f8fafc); font-weight: 600; }
+.gcr-dup-keep { color: #34d399; }
+.gcr-dup-sell { padding-left: 14px; }
+
+/* Empty / ok empty */
+.gcr-empty { font-size: 12.5px; color: var(--text-tertiary, #64748b); padding: 10px 2px; }
+.gcr-empty--ok { color: #34d399; }
+
+/* Footer + buttons */
+.gcr-foot {
+  display: flex; justify-content: flex-end; gap: 10px;
+  padding: 14px 20px; border-top: 1px solid var(--border, rgba(255,255,255,0.08));
+  background: rgba(0,0,0,0.22); flex-shrink: 0;
+}
+.gcr-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 9px; font-family: inherit; font-weight: 600; font-size: 12.5px;
+  padding: 0 16px; height: 38px; cursor: pointer;
+  transition: all 0.15s ease;
+}
+/* Neutralize the legacy global `button { width:100% }` leak. */
+.gcr-modal button.gcr-btn, .gcr-modal button.gcr-close { width: auto; }
+.gcr-btn--ghost { background: rgba(255,255,255,0.05); border: 1px solid var(--border-strong, rgba(255,255,255,0.14)); color: var(--text-secondary, #94a3b8); }
+.gcr-btn--ghost:hover { background: rgba(255,255,255,0.1); color: #fff; }
+.gcr-btn--primary { background: linear-gradient(135deg,#06b6d4 0%,#0891b2 100%); border: none; color: #fff; box-shadow: 0 4px 14px rgba(6,182,212,0.3); }
+.gcr-btn--primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(6,182,212,0.45); }
+.gcr-btn--sm { height: 30px; font-size: 11.5px; padding: 0 12px; }
+.gcr-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+@media (max-width: 560px) {
+  .gcr-backdrop { padding: 0; align-items: flex-end; }
+  .gcr-modal { width: 100%; max-height: 92vh; border-radius: 16px 16px 0 0; }
 }

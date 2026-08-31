@@ -1760,6 +1760,15 @@ async function runTests() {
     t.assert(/var preferredContainer = \(opts && opts\.container\) \|\| null;/.test(leafletSrc)
       && /container: preferredContainer \}/.test(leafletSrc),
       'bootInlineMap honors an explicit container and forwards it to mapLeaflet.openMap');
+    // Blank map on first edit/open: the singleton #map-view-modal can be
+    // destroyed or replaced while MapView's mapInstance survives (slot wipe
+    // without the rescueMapModal handshake). ensureMap must drop the stale
+    // instance (container no longer in the document) so a fresh map is
+    // created instead of reusing a detached one and rendering blank.
+    t.assert(/if \(mapInstance && typeof mapInstance\.getContainer === 'function'/.test(mapViewSrc)
+      && /!document\.body\.contains\(mapInstance\.getContainer\(\)\)/.test(mapViewSrc)
+      && /mapInstance = null;/.test(mapViewSrc),
+      'ensureMap drops a stale mapInstance whose container is no longer in the document (blank-map prevention)');
     // The modal ✕ close button is a <button> — it must neutralize the
     // legacy unscoped `button { margin-top: 25px }` leak from _forms.css
     // (same fix as every other button in the app) or it drops 25px low
@@ -3690,6 +3699,14 @@ async function runTests() {
       'photo-less items use the gradient fallback + glyph (grid + carousel copies)');
     t.assert(html.indexOf('data-search="neoair pad sleep') !== -1 || /data-search="[^"]*neoair[^"]*"/i.test(html),
       'visual cards carry the data-search haystack');
+    // The vis-card OPENING TAG must terminate with '>' before the photo
+    // div — a regression dropped the '>' and the browser absorbed the photo
+    // div's attributes into the card tag (rendered as <div="...">), which
+    // broke the whole card (user report).
+    t.assert(/data-search="[^"]+"><div class="vis-photo/.test(html),
+      'vis-card opening tag closes with > before the photo div (no swallowed attributes)');
+    const visOpenCount = (html.match(/<div class="vis-card"/g) || []).length;
+    t.assert(visOpenCount === 6, 'every vis-card has a proper opening tag (got ' + visOpenCount + ')');
     t.assert(html.indexOf('vis-sub') !== -1 && html.indexOf('Tent') !== -1, 'card renders the subcategory');
     t.assert(html.indexOf('vis-brand') !== -1 && html.indexOf('Zpacks') !== -1, 'card renders the brand');
     t.assert(html.indexOf('vis-wt-chip') !== -1 && html.indexOf('540g') !== -1, 'card renders the tight weight chip');
@@ -3755,6 +3772,9 @@ async function runTests() {
         { id: '3', name: 'Sleeping Bag', category: 'Sleep' },
         // No photo/subcategory/detection → category emoji fallback.
         { id: '4', name: 'Mystery Item', category: 'Other' },
+        // Backpack-as-gear: a flagged backpack with a capacity renders the
+        // compact 🎒 capacity chip on its grid card.
+        { id: '5', name: 'Osprey Aether 60', category: 'Essentials', subcategory: ['Essentials 🧭>Pack'], isBackpack: true, capacityL: 60 },
       ],
       CONFIG: { UNIFIED_GEAR_TAXONOMY: TAXONOMY },
       globalGetGearIcon: function (name) {
@@ -3777,6 +3797,13 @@ async function runTests() {
       'table rows show the subcategory under the item name');
     t.assert(/data-search="tent shelter tent"/.test(html),
       'search haystack includes the subcategory label');
+    // Backpack-as-gear: backpack cards carry a compact capacity chip, and
+    // non-backpack cards never render it.
+    t.assert(html.indexOf('gc-card-cap">🎒 60 L</div>') !== -1
+      && html.indexOf('data-name="Osprey Aether 60"') !== -1,
+      'backpack card shows the 🎒 capacity chip (60 L)');
+    t.assert(!/gc-card-cap">🎒 0 L/.test(html) && html.split('gc-card-cap').length === 2,
+      'only the backpack card renders the capacity chip');
 
     // 1. Real photo → <img class="gc-card-ico-img" src=...> inside the wrap.
     //    src is single-quoted so _escUrl escapes the URL (quote-injection safe).
@@ -3827,12 +3854,13 @@ async function runTests() {
       'desktop detection reads window.tripdialedDesktop');
   });
 
-  // ─── GearClosetPanel Group by always groups ────────────────────────────────
-  // The grid + table are always grouped by category (one header per
-  // category). The earlier ⋯ toggle was removed — group-by is the only
-  // supported browse shape now. Header order is count-desc and each
-  // header carries the per-category item count.
-  await tester.group('GearClosetPanel: grid + table always group under per-category headers', (t) => {
+  // ─── GearClosetPanel Group by default ──────────────────────────────────────
+  // Group by defaults to SUBCATEGORY (user request) — the grid + table
+  // render one header per subcategory token (multi-value tokens appear in
+  // each of their groups). Header order is count-desc and each header
+  // carries the per-group item count. Items without a subcategory sink
+  // into 'Uncategorized'.
+  await tester.group('GearClosetPanel: grid + table group by subcategory by default', (t) => {
     const lsStore = {};
     const lsSpy = {
       getItem: (k) => (k in lsStore ? lsStore[k] : null),
@@ -3842,10 +3870,14 @@ async function runTests() {
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       localStorage: lsSpy,
       cachedGearItems: [
-        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter' },
-        { id: '2', name: 'Sleeping Bag', weight: 800, category: 'Sleep' },
-        { id: '3', name: 'Quilt', weight: 500, category: 'Sleep' },
-        { id: '4', name: 'Stove', weight: 200, category: 'Cook & Hydration' },
+        // Two items in the SAME category but DIFFERENT subcategories — under
+        // category grouping that is 1 header, under subcategory grouping 2.
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter', subcategory: ['Shelter ⛺>Tent'] },
+        { id: '2', name: 'Tarp', weight: 700, category: 'Shelter', subcategory: ['Shelter ⛺>Tarp'] },
+        // Two items sharing one subcategory — one 2-item subcategory group.
+        { id: '3', name: 'Sleeping Bag', weight: 800, category: 'Sleep', subcategory: ['Sleep 🛌>Sleeping Bag'] },
+        { id: '4', name: 'Quilt', weight: 500, category: 'Sleep', subcategory: ['Sleep 🛌>Sleeping Bag'] },
+        { id: '5', name: 'Stove', weight: 200, category: 'Cook & Hydration', subcategory: ['Cook & Hydration 🍳>Stove'] },
       ],
     });
     const gcObj = gcWin.GearClosetPanel;
@@ -3853,20 +3885,679 @@ async function runTests() {
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
 
-    const gridHdrs = slotEl.querySelectorAll('.gc-group-hdr');
-    const tableHdrs = slotEl.querySelectorAll('.gc-group-row');
-    t.assert(gridHdrs.length === 3, 'grid renders 3 category headers (got ' + gridHdrs.length + ')');
-    t.assert(tableHdrs.length === 3, 'table renders 3 category headers (got ' + tableHdrs.length + ')');
-    // Sleep (2 items) is the first header in count-desc order; the mock
-    // DOM only matches simple selectors, so grab the first count pill.
+    const html = slotEl.innerHTML;
+    // Scope by HTML source region (the mock DOM's tree nesting is quirky for
+    // this deeply nested markup): count .gc-group-hdr inside the grid region
+    // vs inside the Card view's scan grid region (#gc-view-visual).
+    const region = (marker, endMarker) => {
+      const s = html.indexOf(marker);
+      const e = endMarker ? html.indexOf(endMarker, s + 1) : html.length;
+      return (s === -1 || e === -1) ? '' : html.slice(s, e);
+    };
+    const gridHtml = region('id="gc-view-grid"', 'id="gc-view-table"');
+    // The full view renders grid → table → visual; #gc-view-visual is the
+    // last container, and its scan-grid headers come before the (hidden)
+    // per-group carousels — so the carousel marker ends the card region.
+    const cardHtml = region('id="gc-view-visual"', 'gc-visual-carousel-sect');
+    const count = (h, re) => (h.match(re) || []).length;
+    const hdrRe = /class="gc-group-hdr"/g;
+    const rowRe = /class="gc-group-row"/g;
+    // 4 subcategory groups (Tent · Tarp · Sleeping Bag · Stove) — category
+    // grouping would give 3 (Shelter · Sleep · Cook), so this count is the
+    // proof that subcategory is the active default.
+    t.assert(count(gridHtml, hdrRe) === 4, 'grid renders 4 subcategory headers (got ' + count(gridHtml, hdrRe) + ', category mode would give 3)');
+    t.assert(count(cardHtml, hdrRe) === 4, 'card view scan grid renders the same 4 headers (got ' + count(cardHtml, hdrRe) + ')');
+    t.assert(count(html, rowRe) === 4, 'table renders 4 subcategory headers (got ' + count(html, rowRe) + ')');
+    // The shared Sleep 🛌>Sleeping Bag group (2 items) is first in
+    // count-desc order; the mock DOM only matches simple selectors, so
+    // grab the first count pill.
     const groupCount = slotEl.querySelector('.gc-group-count');
     t.assert(groupCount && groupCount.textContent.indexOf('2') !== -1,
-      'group headers carry the item count (Sleep has 2 items)');
+      'group headers carry the item count (Sleep subcategory has 2 items)');
 
     // Stale td_gc_groupby=0 from a previous install must not change the
-    // new always-on behavior — the key is no longer read.
-    t.assert(slotEl.querySelectorAll('.gc-group-hdr').length === 3,
-      'stale td_gc_groupby=0 storage is ignored, headers still rendered');
+    // default grouping — the key is no longer read.
+    t.assert((html.match(/class="gc-group-hdr"/g) || []).length === 8,
+      'stale td_gc_groupby=0 storage is ignored, headers still rendered (grid + card view)');
+
+    // Canonical tint on the group headers (user request): each header carries
+    // its group's GearTaxonomy color via the --gc-group-tint custom property,
+    // and the header CSS consumes it (label, count pill, gradient band).
+    const firstHdr = slotEl.querySelector('.gc-group-hdr');
+    const hdrStyle = firstHdr && firstHdr.getAttribute('style') || '';
+    t.assert(hdrStyle.indexOf('--gc-group-tint:') !== -1,
+      'group headers carry the --gc-group-tint custom property');
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(cssSrc.indexOf('.gc-group-hdr {') !== -1 && cssSrc.indexOf('var(--gc-group-tint') !== -1
+      && cssSrc.indexOf('.gc-group-hdr-cell') !== -1 && cssSrc.indexOf('var(--gc-group-tint') !== -1,
+      'grid + table group-header CSS tints via --gc-group-tint');
+  });
+
+  // ─── GearClosetPanel category chips follow canonical taxonomy order ──────
+  // User request: "gc-cat-chips are not in canonical order". The chips must
+  // render in GearTaxonomy.ORDER (Clothing, Companion, Sleep, Shelter, Cook &
+  // Hydration, Essentials, Other) regardless of item counts; custom/unknown
+  // categories sink after the canonical set. The real GearTaxonomy bridge is
+  // injected by loadPanel (window.GearTaxonomy), so this exercises the actual
+  // ORDER array.
+  await tester.group('GearClosetPanel: category chips are in canonical taxonomy order', (t) => {
+    // Mirrors the real bridge surface the panel reads (ORDER + icon/label/
+    // color), with a deliberate 3-category subset to keep the assertion tight.
+    const TAX = {
+      ORDER: ['Clothing', 'Sleep', 'Shelter', 'Cook & Hydration'],
+      icon: (c) => ({ Clothing: '🧥', Sleep: '🛌', Shelter: '⛺', 'Cook & Hydration': '🍳' }[String(c)] || '📦'),
+      label: (c) => String(c),
+      color: (c) => ({ Clothing: '#38bdf8', Sleep: '#a78bfa', Shelter: '#60a5fa' }[String(c)] || '#94a3b8'),
+    };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      GearTaxonomy: TAX,
+      cachedGearItems: [
+        // Counts deliberately INVERT the canonical order: Cook & Hydration
+        // has the most items, Clothing the fewest — count-sorting would put
+        // Cook first, the canonical ORDER must win.
+        { id: '1', name: 'Stove', weight: 200, category: 'Cook & Hydration' },
+        { id: '2', name: 'Pot', weight: 300, category: 'Cook & Hydration' },
+        { id: '3', name: 'Food Bag', weight: 100, category: 'Cook & Hydration' },
+        { id: '4', name: 'Tent', weight: 1200, category: 'Shelter' },
+        { id: '5', name: 'Pad', weight: 400, category: 'Sleep' },
+        { id: '6', name: 'Puffy', weight: 300, category: 'Clothing' },
+        { id: '7', name: 'Custom Widget', weight: 50, category: 'Gadgets' },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const wrap = slotEl.querySelector('#gc-cat-chips');
+    const chips = wrap ? Array.prototype.slice.call(wrap.children) : [];
+    const cats = chips.map((c) => c.getAttribute && c.getAttribute('data-cat'));
+    t.assert(cats[0] === 'all', 'All Items chip leads');
+    // Canonical ORDER: Clothing (1 item) before Sleep (1) before Shelter (1)
+    // before Cook & Hydration (3) — count order would put Cook first.
+    t.assert(cats[1] === 'Clothing' && cats[2] === 'Sleep' && cats[3] === 'Shelter' && cats[4] === 'Cook &amp; Hydration',
+      'chips follow canonical order, not count order (got ' + cats.slice(1).join(', ') + ')');
+    // Custom category sinks after the canonical set.
+    t.assert(cats[5] === 'Gadgets', 'custom category chip trails the canonical set');
+  });
+
+  // ─── GearClosetPanel activity-chip filter (user report: "shows nothing") ──
+  // Clicking an activity chip must hide non-matching cards and KEEP the
+  // matching ones visible (data-activity carries the joined bestForActivity
+  // tokens; the filter does exact ';'-token matching).
+  await tester.group('GearClosetPanel: activity chip filter keeps matching cards', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter ⛺', bestForActivity: 'hiking' },
+        { id: '2', name: 'Tarp', weight: 700, category: 'Shelter ⛺', bestForActivity: 'hiking' },
+        { id: '3', name: 'Sleeping Bag', weight: 800, category: 'Sleep 🛌', bestForActivity: 'any' },
+        { id: '4', name: 'Stove', weight: 200, category: 'Cook & Hydration 🍳', bestForActivity: 'walk' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    // The default view is the photo-first Card view (#gc-view-visual, .vis-card);
+    // the grid (#gc-view-grid, .gc-card) is hidden by default, so the filter
+    // must be exercised on the VISIBLE surface. Each item renders TWICE in the
+    // visual view (scan grid + its category carousel), so 4 items = 8 vis-cards.
+    const visibleCards = (sel) => Array.prototype.slice.call(slotEl.querySelectorAll(sel))
+      .filter((c) => (c.style && c.style.display || '') !== 'none').length;
+
+    t.assert(visibleCards('.vis-card') === 8, 'default view starts with all vis-cards visible (got ' + visibleCards('.vis-card') + ')');
+
+    // Regression (user report "shows nothing"): the category-chip filter used
+    // to bind to EVERY .gc-chip — including activity chips — and with
+    // data-cat === null it hid all cards after any activity click.
+    const hikingChip = slotEl.querySelector('.gc-chip[data-activity="hiking"]');
+    t.assert(!!hikingChip, 'hiking chip is rendered');
+    if (hikingChip) hikingChip.dispatchEvent('click');
+    t.assert(visibleCards('.vis-card') === 4, 'hiking filter keeps the 2 hiking items x2 renderings (got ' + visibleCards('.vis-card') + ')');
+
+    const walkChip = slotEl.querySelector('.gc-chip[data-activity="walk"]');
+    if (walkChip) walkChip.dispatchEvent('click');
+    t.assert(visibleCards('.vis-card') === 2, 'walk filter keeps the 1 walk item x2 renderings (got ' + visibleCards('.vis-card') + ')');
+
+    const allChip = slotEl.querySelector('.gc-chip[data-activity="all"]');
+    if (allChip) allChip.dispatchEvent('click');
+    t.assert(visibleCards('.vis-card') === 8, 'all filter restores every vis-card (got ' + visibleCards('.vis-card') + ')');
+
+    // The category filter still works alongside it (chips with data-cat).
+    const shelterCat = slotEl.querySelector('.gc-chip[data-cat="Shelter ⛺"]');
+    if (shelterCat) shelterCat.dispatchEvent('click');
+    t.assert(visibleCards('.vis-card') === 4, 'category filter still filters (got ' + visibleCards('.vis-card') + ')');
+  });
+
+  // ─── GearClosetPanel filters survive a re-mount ────────────────────────
+  // Editing (and add/delete/refresh) calls mount(slotEl) again, and the
+  // closet's filters are DOM-only (chip .active + inline display + the search
+  // input) with no backing state. Without a snapshot/restore the re-mount
+  // resets every chip to "All" and clears the search, dropping the user out
+  // of the filtered view they were working in (user report: "after I edit an
+  // item the selected filters reset").
+  await tester.group('GearClosetPanel: filters survive a re-mount after edit/save', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter ⛺', bestForActivity: 'hiking' },
+        { id: '2', name: 'Tarp', weight: 700, category: 'Shelter ⛺', bestForActivity: 'hiking' },
+        { id: '3', name: 'Sleeping Bag', weight: 800, category: 'Sleep 🛌', bestForActivity: 'any' },
+        { id: '4', name: 'Stove', weight: 200, category: 'Cook & Hydration 🍳', bestForActivity: 'walk' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    const visibleCards = (sel) => Array.prototype.slice.call(slotEl.querySelectorAll(sel))
+      .filter((c) => (c.style && c.style.display || '') !== 'none').length;
+
+    // Select a category chip, an activity chip, and a search term.
+    const shelterCat = slotEl.querySelector('.gc-chip[data-cat="Shelter ⛺"]');
+    if (shelterCat) shelterCat.dispatchEvent('click');
+    const hikingAct = slotEl.querySelector('.gc-chip[data-activity="hiking"]');
+    if (hikingAct) hikingAct.dispatchEvent('click');
+    const searchInput = slotEl.querySelector('#gc-panel-search');
+    if (searchInput) { searchInput.value = 'tar'; searchInput.dispatchEvent({ type: 'input' }); }
+
+    // 'tar' matches only Tarp (shelter · hiking), x2 visual renderings.
+    t.assert(visibleCards('.vis-card') === 2,
+      'combined category+activity+search filter narrows to Tarp (got ' + visibleCards('.vis-card') + ')');
+    t.assert(shelterCat && shelterCat.classList.contains('active'), 'Shelter category chip is active before re-mount');
+    t.assert(hikingAct && hikingAct.classList.contains('active'), 'hiking activity chip is active before re-mount');
+
+    // Re-mount — exactly what the edit-save callback does.
+    gcObj.mount(slotEl);
+
+    const shelterAfter = slotEl.querySelector('.gc-chip[data-cat="Shelter ⛺"]');
+    const hikingAfter = slotEl.querySelector('.gc-chip[data-activity="hiking"]');
+    const searchAfter = slotEl.querySelector('#gc-panel-search');
+    t.assert(shelterAfter && shelterAfter.classList.contains('active'),
+      'Shelter category chip stays active after re-mount');
+    t.assert(hikingAfter && hikingAfter.classList.contains('active'),
+      'hiking activity chip stays active after re-mount');
+    t.assert(searchAfter && searchAfter.value === 'tar',
+      'search term survives the re-mount');
+    t.assert(visibleCards('.vis-card') === 2,
+      'filtered view (category + activity + search) is re-applied after re-mount (got ' + visibleCards('.vis-card') + ')');
+  });
+
+  // ─── GearClosetPanel table inline editing ────────────────────────
+  // The table's Name / Brand / Weight cells get a pencil (user request: edit
+  // in place, no full dialog), and the Type badge cycles Base → Worn → Cons.
+  // Commits persist through _persistInlineEdit → editGearItemServer (skipped
+  // here without window.API) + update cachedGearItems + re-render.
+  await tester.group('GearClosetPanel: table inline edit of name/brand/weight/type', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', brand: '', weight: 1200, category: 'Shelter ⛺', subcategory: 'Tent', markedAsWeightType: 0 },
+        { id: '2', name: 'Arc Haul', brand: 'Zpacks', weight: 800, category: 'Backpack 🎒', isBackpack: true, markedAsWeightType: 0 },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+    const rows = () => slotEl.querySelectorAll('.gc-table-row');
+
+    // Pencils exist for every editable quick field (the Type column itself
+    // was removed from the table — user request).
+    t.assert(rows().length === 2, 'two table rows render');
+    const pencil = (k) => slotEl.querySelector('.gc-td-inline-edit[data-gc-inline="' + k + '"]');
+    t.assert(!!pencil('name'), 'name cell has an inline pencil');
+    t.assert(!!pencil('brand'), 'brand cell has an inline pencil');
+    t.assert(!!pencil('weight'), 'weight cell has an inline pencil');
+    const click = (el) => el.dispatchEvent({ type: 'click', stopPropagation() {}, preventDefault() {} });
+
+    // ── Inline rename ────────────────────────────────────────────
+    const namePencil = pencil('name');
+    const nameCell = namePencil.parentElement;
+    click(namePencil);
+    const nameInput = nameCell.querySelector('input');
+    t.assert(nameInput, 'reading cell is replaced by an inline editor input');
+    nameInput.value = 'Tent v2';
+    const okBtn = Array.prototype.slice.call(nameCell.querySelectorAll('button'))
+      .find(b => (b._textContent || '').indexOf('✓') !== -1);
+    click(okBtn);
+
+    // The edit persisted + re-rendered (row re-keyed by the new name).
+    t.assert(gcWin.cachedGearItems[0].name === 'Tent v2', 'name patched into the cache');
+    t.assert(!!slotEl.querySelector('.gc-table-row[data-name="Tent v2"]'),
+      'table re-renders with the new name');
+
+    // ── Inline brand ─────────────────────────────────────────────
+    const brandPencil = pencil('brand');
+    const brandCell = brandPencil.parentElement;
+    click(brandPencil);
+    const brandInput = brandCell.querySelector('input');
+    brandInput.value = 'Big Agnes';
+    click(Array.prototype.slice.call(brandCell.querySelectorAll('button'))
+      .find(b => (b._textContent || '').indexOf('✓') !== -1));
+    t.assert(gcWin.cachedGearItems[0].brand === 'Big Agnes', 'brand patched into the cache');
+
+    // ── Inline weight ────────────────────────────────────────────
+    const wtPencil = pencil('weight');
+    const wtCell = wtPencil.parentElement;
+    click(wtPencil);
+    const wtInput = wtCell.querySelector('input');
+    wtInput.value = '1500';
+    click(Array.prototype.slice.call(wtCell.querySelectorAll('button'))
+      .find(b => (b._textContent || '').indexOf('✓') !== -1));
+    t.assert(gcWin.cachedGearItems[0].weight === 1500, 'weight patched into the cache (grams)');
+    t.assert(!!slotEl.querySelector('.gc-table-row[data-weight="1500"]'),
+      'table re-renders with the new weight');
+
+    // ── Cancel restores (no write) ──────────────────────────────
+    const cancelPencil = pencil('name');
+    const cancelCell = cancelPencil.parentElement;
+    click(cancelPencil);
+    const cancelInput = cancelCell.querySelector('input');
+    cancelInput.value = 'Should Not Stick';
+    click(Array.prototype.slice.call(cancelCell.querySelectorAll('button'))
+      .find(b => (b._textContent || '').indexOf('✕') !== -1));
+    t.assert(gcWin.cachedGearItems[0].name === 'Tent v2',
+      'cancelling an inline edit leaves the cache untouched');
+  });
+
+  // ─── GearClosetPanel table sort by any column header ─────────────
+  // Every sortable <th data-sort> (Item/Brand/Category/Weight/Type) toggles
+  // asc/desc on click and the chosen sort persists across re-renders (user
+  // request: sort the table by any field). Pinned against the PANEL SOURCE
+  // because the shared mock DOM can't represent reordering (appendChild
+  // appends duplicates instead of moving nodes) or match tag+attr selectors
+  // (th[data-sort]) — the same reason the filter tests pin other wiring.
+  await tester.group('GearClosetPanel: table sortable by any column header', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [{ id: '1', name: 'Tent', brand: 'Big Agnes', weight: 1200, category: 'Shelter ⛺' }],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+
+    // Each sortable column header carries data-sort={<field>}.
+    const fields = ['name', 'brand', 'cat', 'weight', 'temp'];
+    t.assert(fields.every((f) => src.indexOf('data-sort="' + f + '"') !== -1),
+      'every column header carries a data-sort attr');
+    // Table rows expose every sortable column's value as a data-* attr, so
+    // sorting reads data-brand / data-temp too (not just name/weight/cat).
+    t.assert(src.indexOf('data-brand="') !== -1 && src.indexOf('_esc(item.brand') !== -1
+      && src.indexOf('data-weight="') !== -1 && src.indexOf('data-temp="') !== -1
+      && src.indexOf('data-sort="temp"') !== -1,
+      'rows carry data-brand/weight/temp attrs to sort by any field');
+    // The removed Type column no longer renders a header or badge cell.
+    t.assert(src.indexOf('data-sort="type"') === -1 && src.indexOf('gc-table-type-badge') === -1,
+      'the Type column header and badge are removed from the table');
+
+    // Headers bind a click that runs doSort(<field>), and re-clicking the
+    // same field flips the direction (asc → desc).
+    t.assert(src.indexOf('sortThs[thi].addEventListener(\'click\', function ()') !== -1
+      && src.indexOf('doSort(this.getAttribute(\'data-sort\'))') !== -1,
+      'column headers are clickable and call doSort');
+    t.assert(src.indexOf('_activeTableSort.field === field') !== -1 && src.indexOf('? \'desc\' : \'asc\'') !== -1,
+      're-clicking the same column toggles the sort direction');
+
+    // The active sort is re-applied on every mount so it survives re-renders.
+    t.assert(src.indexOf('if (_activeTableSort) {') !== -1
+      && src.indexOf('applySort(_activeTableSort.field, _activeTableSort.dir)') !== -1,
+      'mount re-applies the previously chosen sort (survives refresh/edit)');
+    // Header state (aria-sort + .sorted) is driven from applySort.
+    t.assert(src.indexOf('setAttribute(\'aria-sort\'') !== -1 && src.indexOf('toggle(\'sorted\', isActive)') !== -1,
+      'applySort marks the active header with aria-sort + .sorted');
+  });
+
+  // ─── GearClosetPanel table Best-for-Temperature column ─────────
+  // A read-only "Temp" column renders the item's best-for-temperature badges
+  // (from the canonical TEMP_LABELS vocabulary) and is sortable coldest →
+  // warmest via _tempRank (user request: add a best-at-temperature column).
+  await tester.group('GearClosetPanel: table has a sortable Best-for-Temperature column', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter ⛺', bestForTemp: 'range8_12' },
+        { id: '2', name: 'Stove', weight: 200, category: 'Cook & Hydration 🍳', bestForTemp: '' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    // The Temp cell renders a label from the canonical vocabulary (not the raw
+    // range_* token), defaulting to 'Any Temp' when unset.
+    const tempCells = () => Array.prototype.slice.call(slotEl.querySelectorAll('.gc-td-temp'));
+    t.assert(tempCells().length === 2, 'each table row renders a Temp cell');
+    t.assert(tempCells().some(c => (c._textContent || '').indexOf('8–12°C') !== -1),
+      'Temp cell shows the human label for a range_8_12 token');
+    t.assert(tempCells().some(c => (c._textContent || '').indexOf('Any Temp') !== -1),
+      'Temp cell defaults to Any Temp when unset');
+
+    // The header is wired to sort, and the comparator ranks by temperature
+    // (coldest → warmest) via _tempRank rather than string order.
+    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(src.indexOf('data-sort="temp"') !== -1 && src.indexOf('gc-td-temp') !== -1
+      && src.indexOf('TEMP_LABELS[tk]') !== -1,
+      'Temp header is sortable and the cell renders canonical labels');
+    t.assert(src.indexOf('function _tempRank') !== -1 && src.indexOf('_tempRank(va) - _tempRank(vb)') !== -1,
+      'Temp sorts numerically by temperature rank, not alphabetically');
+  });
+
+  // ─── GearClosetPanel table photo thumbnail opens image preview ─
+  // Tapping the item's photo chip in the table name cell opens the shared
+  // image-preview overlay (the same globalShowImagePreview the detail's
+  // "View Image" uses). Items without a photo render no visual button.
+  await tester.group('GearClosetPanel: table photo thumbnail opens the image preview', (t) => {
+    const seen = [];
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', category: 'Shelter ⛺', imgUrl: 'https://img.example.com/tent.jpg' },
+        { id: '2', name: 'Stove', category: 'Cook & Hydration 🍳' },
+      ],
+      globalShowImagePreview: function (url, name) { seen.push([url, name]); },
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    const visuals = () => Array.prototype.slice.call(slotEl.querySelectorAll('.gc-td-name-visual'));
+    t.assert(visuals().length === 1,
+      'a photo item renders a clickable visual; a no-photo item renders none');
+    const click = { type: 'click', stopPropagation() {} };
+    visuals()[0].dispatchEvent(Object.assign({}, click));
+    t.assert(seen.length === 1 && seen[0][0] === 'https://img.example.com/tent.jpg' && seen[0][1] === 'Tent',
+      'clicking the thumbnail opens the image preview with the item image + name');
+  });
+
+  // ─── GearClosetPanel table product-link column ───────────────
+  // Items with a product URL get a 🔗 icon in the table that opens the page
+  // in a new, safe tab (http(s) only; rel=noopener noreferrer, mirroring the
+  // item detail's product link). Invalid schemes are ignored (user request).
+  await tester.group('GearClosetPanel: table shows a product-link icon', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', category: 'Shelter ⛺', url: 'https://example.com/tent' },
+        { id: '2', name: 'Stove', category: 'Cook & Hydration 🍳' },
+        { id: '3', name: 'Bad', category: 'Sleep 🛌', url: 'javascript:alert(1)' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    const links = () => Array.prototype.slice.call(slotEl.querySelectorAll('.gc-td-link-ico'));
+    t.assert(links().length === 1,
+      'only items with a valid http(s) product link get a link icon');
+    t.assert(links()[0].getAttribute('href') === 'https://example.com/tent'
+      && links()[0].getAttribute('target') === '_blank'
+      && links()[0].getAttribute('rel') === 'noopener noreferrer',
+      'link icon points at the product URL and opens safely in a new tab');
+  });
+
+  // ─── GearClosetPanel Trip Dialer Recommendations ───────────────
+  // The ⋯ menu's "Trip Dialer Recommendations" composes the closet snapshot,
+  // Clothing band × activity coverage, top gaps, and duplicate / "things to
+  // sell" candidates. Coverage + layers reuse the shared GearKit engine so
+  // it agrees with the Gear Optimizer; duplicates are the new detection. The
+  // "Select in closet" action checks the sell candidates' row boxes and
+  // refreshes the bulk bar (user decision: duplicates → select in closet).
+  await tester.group('GearClosetPanel: Trip Dialer Recommendations — coverage, gaps, duplicates + select-in-closet', (t) => {
+    const items = [
+      { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' }, // keep (lightest)
+      { id: '2', name: 'Rain Shell', weight: 340, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' }, // exact duplicate → sell
+      { id: '3', name: 'Trail Pants', weight: 220, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' }, // keep
+      { id: '4', name: 'Hiking Pants', weight: 280, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' }, // redundant same role → sell
+      { id: '5', name: 'Osprey 60L', weight: 1500, category: 'Backpack 🎒', isBackpack: true, capacityL: 60, comfortWeightG: 18000 },
+    ];
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: items });
+    const gcObj = gcWin.GearClosetPanel;
+    const GK = gcWin.GearKit;
+    t.assert(GK && typeof GK.requiredLayersForBand === 'function' && typeof GK.layerFor === 'function',
+      'sandbox injects the shared GearKit engine (coverage + layer vocab)');
+
+    // Coverage matrix: 8 bands × 4 canonical activities.
+    const cov = gcObj._recoCoverage(items, GK);
+    t.assert(Array.isArray(cov.rows) && cov.rows.length === 8 && cov.total === 32,
+      'coverage model builds an 8-band × 4-activity Clothing matrix (32 cells)');
+    t.assert(typeof cov.covered === 'number' && typeof cov.gap === 'number' && cov.covered + cov.partial + cov.gap === cov.total,
+      'coverage tallies sum to the cell total');
+
+    // Gaps: at least one uncovered band line (no full Clothing kit).
+    const compute = gcObj._recoCompute(items, GK);
+    t.assert(Array.isArray(compute.gaps) && compute.gaps.length >= 1 && compute.gaps[0].missing && compute.gaps[0].missing.length,
+      'top gaps report the specific missing layer(s) for the first cold band');
+
+    // Snapshot: counts + base weight + backpack verdict.
+    t.assert(compute.snapshot.totalItems === 5 && compute.snapshot.baseWeight === 2600
+      && compute.snapshot.wornWeight === 0 && compute.snapshot.consumableWeight === 0,
+      'snapshot sums item count + base/worn/consumable weights');
+    t.assert(compute.snapshot.bp && compute.snapshot.bp.name.indexOf('Osprey') !== -1
+      && compute.snapshot.bp.capacity === 60 && compute.snapshot.bp.comfortG === 18000,
+      'snapshot captures the capacity-aware backpack');
+    t.assert(compute.verdict.indexOf('Osprey') !== -1, 'verdict is backpack-aware when a pack is present');
+
+    // Findings row: coverage pct, gap count, and the exact vs redundant split.
+    t.assert(compute.findings && typeof compute.findings.coveragePct === 'number'
+      && compute.findings.coveragePct >= 0 && compute.findings.coveragePct <= 100,
+      'findings scores Clothing coverage as a 0-100 percentage');
+    t.assert(compute.findings.gaps === compute.gaps.length && compute.findings.gaps >= 1,
+      'findings gap pill matches the top-gaps list');
+    t.assert(compute.findings.duplicates === 1 && compute.findings.redundant === 1
+      && compute.findings.shed === 620,
+      'findings splits duplicate groups into 1 exact dup + 1 redundant (shed 620g)');
+
+    // Duplicates: one exact pair + one same-role redundant pair.
+    const dupes = gcObj._recoDuplicates(items, GK);
+    t.assert(dupes.count === 2 && dupes.drop === 620,
+      'duplicates cluster 2 groups and sum the kept-once weight shed (340 + 280 = 620)');
+    t.assert(dupes.groups[0].reason.indexOf('Exact') !== -1 && dupes.groups[0].keepName === 'Rain Shell'
+      && dupes.groups[0].sell[0].weight === 340,
+      'exact-name pair keeps the lightest (260) and flags the heavier 340g as the sell candidate');
+    t.assert(dupes.groups[1].reason.indexOf('temperature') !== -1 && dupes.groups[1].sell[0].name === 'Hiking Pants',
+      'same-role redundant pair flags the heavier same-temp alternative to sell');
+
+    // Modal markup: sections, escaped names, success CTA.
+    const html = gcObj.buildRecommendations(items, GK);
+    t.assert(html.indexOf('gcr-modal') !== -1 && html.indexOf('Trip Dialer Recommendations') !== -1
+      && html.indexOf('data-gcr-sec="coverage"') !== -1 && html.indexOf('data-gcr-sec="dupes"') !== -1,
+      'buildRecommendations renders the snapshot/coverage/gaps/dupes modal sections');
+    t.assert(html.indexOf('data-gcr-select="1"') !== -1 && html.indexOf('data-gcr-select="3"') !== -1,
+      'each duplicate group carries a select-in-closet action targeting its sell indices');
+    t.assert(html.indexOf('shed ') !== -1 && html.indexOf('gcr-btn--primary') !== -1,
+      'modal summarizes the potential weight shed + a primary action');
+    t.assert(html.indexOf('gcr-findings') !== -1
+      && html.indexOf('gcr-finding') !== -1
+      && html.indexOf('%</strong> coverage') !== -1
+      && html.indexOf('</strong> gap') !== -1
+      && html.indexOf('</strong> dup') !== -1
+      && html.indexOf('</strong> redundant') !== -1,
+      'Closet at a glance carries a findings pills row (coverage / gaps / duplicates / redundant)');
+
+    // ⋯ overflow menu exposes the action that opens it.
+    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(/gc-ov-reco/.test(src) && /_openRecommendations\(slotEl, updateCount\)/.test(src),
+      'the ⋯ menu has the Trip Dialer action wired to openRecommendations with the bulk updater');
+
+    // Behavioral: "Select in closet" checks the sell boxes + refreshes bulk bar.
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+    const updaterCalls = [];
+    gcObj.openRecommendations(slotEl, () => updaterCalls.push(1));
+    const selects = gcWin.document.body.querySelectorAll('[data-gcr-select]');
+    t.assert(selects.length === 2, 'modal attached to <body> with one select per duplicate group');
+    const firstSel = gcWin.document.body.querySelector('[data-gcr-select]');
+    t.assert(firstSel && firstSel.getAttribute('data-gcr-select') === '1',
+      'largest-drop group targets the heavier Rain Shell (idx 1)');
+    const box0 = () => slotEl.querySelector('.gc-item-checkbox[data-idx="0"]');
+    const box1 = () => slotEl.querySelector('.gc-item-checkbox[data-idx="1"]');
+    firstSel.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(box1() && box1().checked === true && box0() && (box0().checked || false) === false,
+      'select-in-closet checks the sell item box without touching the keep item');
+    t.assert(updaterCalls.length === 1, 'select-in-closet refreshes the bulk bar via the updater');
+    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal closes after select-in-closet');
+  });
+
+  // ─── GearClosetPanel same-role detection needs category + subcategory ──
+  // User report: a Dog Bowl, Dog Booties, Dog Fleece Jacket and Dog Pack were
+  // all flagged "Same role" because GearKit.layerFor collapses EVERY Companion
+  // item to 'dog'. Same role now requires the SAME category AND the SAME
+  // recognizable subcategory; items without a subcategory are never grouped.
+  await tester.group('GearClosetPanel: duplicate detection requires same category + subcategory', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: [] });
+    const gcObj = gcWin.GearClosetPanel;
+    const GK = gcWin.GearKit;
+
+    // Different subcategories → genuinely different items → NOT duplicates.
+    const diff = gcObj._recoDuplicates([
+      { id: '1', name: 'Dog Collapsible Bowl', weight: 35, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Bowl', bestForTemp: 'any', bestForActivity: 'hiking' },
+      { id: '2', name: 'Dog Booties', weight: 48, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Booties', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+      { id: '3', name: 'Dog Fleece Jacket', weight: 220, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Jacket', bestForTemp: 'lt0', bestForActivity: 'hiking' },
+      { id: '4', name: 'Dog Pack / Carry', weight: 280, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Pack', bestForTemp: 'any', bestForActivity: 'hiking' },
+    ], GK);
+    t.assert(diff.count === 0 && diff.drop === 0,
+      'companion items with different subcategories are NOT same-role duplicates');
+
+    // Same subcategory AND same detectable type → redundant pair (keep the
+    // lightest): two Dog Rain Jackets are genuinely the same thing to own.
+    const same = gcObj._recoDuplicates([
+      { id: '1', name: 'Dog Rain Jacket', weight: 120, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Jacket', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+      { id: '2', name: 'Dog Rain Jacket Pro', weight: 180, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Jacket', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+    ], GK);
+    t.assert(same.count === 1 && same.drop === 180 && same.groups[0].sell[0].weight === 180,
+      'two same-subcategory same-type companion items ARE flagged redundant (keep the lightest)');
+
+    // User report: Softshell vs Rain Shell — SAME subcategory, SAME
+    // temp/activity, but DIFFERENT clothing types → NOT a duplicate to sell.
+    const softVsRain = gcObj._recoDuplicates([
+      { id: '1', name: 'Softshell', weight: 210, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+      { id: '2', name: 'Rain Shell', weight: 320, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+    ], GK);
+    t.assert(softVsRain.count === 0 && softVsRain.drop === 0,
+      'Softshell vs Rain Shell are different types — NOT flagged as same-role');
+
+    // Two Rain Shells covering the same temps/activities ARE the sell case.
+    const twoRain = gcObj._recoDuplicates([
+      { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+      { id: '2', name: 'Rain Shell V2', weight: 340, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+    ], GK);
+    t.assert(twoRain.count === 1 && twoRain.drop === 340,
+      'two Rain Shells covering the same temps/activities ARE flagged to sell');
+
+    // Unrecognized items (no subcategory) are never same-role grouped.
+    const unrec = gcObj._recoDuplicates([
+      { id: '1', name: 'Item A', weight: 100, category: 'Other' },
+      { id: '2', name: 'Item B', weight: 120, category: 'Other' },
+    ], GK);
+    t.assert(unrec.count === 0, 'unrecognized items without a subcategory are never grouped as same-role');
+  });
+
+  // ─── GearClosetPanel group counters track the filtered view ─────
+  // Per-group headers (.gc-group-count) are rendered with the group TOTAL,
+  // but a filter/search hides rows via display — so the counter must be
+  // recomputed to the SHOWN count. Partial groups render "visible/total";
+  // fully-filtered groups hide their header (user report: activity filter
+  // left the count at the full subcategory total).
+  await tester.group('GearClosetPanel: group counters reflect the filtered view', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Puffy Jacket', weight: 300, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'hiking;running' },
+        { id: '2', name: 'Softshell', weight: 420, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'hiking' },
+        { id: '3', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'cycling' },
+        // A second group whose only item is 'any' — so an activity filter
+        // collapses THIS group entirely while the Active Layer group is only
+        // partially filtered.
+        { id: '4', name: 'Quilt', weight: 500, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Neutral', bestForActivity: 'any' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    // The grid container (#gc-view-grid) is grouped and always rendered, so
+    // it's the testable surface for header counters in the mock DOM.
+    const grid = slotEl.querySelector('#gc-view-grid');
+    const headers = () => Array.prototype.slice.call(grid.children)
+      .filter(c => c.classList.contains('gc-group-hdr'));
+    const countOf = (part) => {
+      const h = headers().find(hr => (hr.getAttribute('data-group') || '').indexOf(part) !== -1);
+      return h ? h : null;
+    };
+    const hdr = countOf('Active Layer');
+    t.assert(!!hdr && hdr.querySelector('.gc-group-count').textContent === '3',
+      'group counter starts at the full item count');
+    const sleepHdr = countOf('Neutral');
+    t.assert(!!sleepHdr && sleepHdr.querySelector('.gc-group-count').textContent === '1',
+      'second group counter starts at its own total');
+
+    // Filter to Hiking only → Puffy Jacket + Softshell show, Rain Shell hides
+    // → the Active Layer counter becomes "2/3"; the Sleep group (only 'any')
+    // has zero visible items, so its header collapses.
+    const hikingChip = slotEl.querySelector('.gc-chip[data-activity="hiking"]');
+    t.assert(!!hikingChip, 'activity chip is rendered');
+    hikingChip.dispatchEvent('click');
+    t.assert(countOf('Active Layer').querySelector('.gc-group-count').textContent === '2/3',
+      'after filtering, the group counter shows the SHOWN count (2/3)');
+    t.assert(countOf('Neutral').style.display === 'none',
+      'a group with zero visible items collapses its header');
+
+    // Clearing to All Activities restores the full count + both headers.
+    const allChip = slotEl.querySelector('.gc-chip[data-activity="all"]');
+    allChip.dispatchEvent('click');
+    t.assert(countOf('Active Layer').querySelector('.gc-group-count').textContent === '3'
+      && countOf('Neutral').style.display !== 'none'
+      && countOf('Neutral').querySelector('.gc-group-count').textContent === '1',
+      'clearing the filter restores full counts and both group headers');
+  });
+
+  // ─── GearClosetPanel Select-all beside the search bar ─────────
+  // A persistent "Select all" checkbox sits left of the search field (user
+  // request) and drives the same selection/bulk flow as the table-header and
+  // bulk-bar checkboxes: toggling every item, refreshing the counter, and
+  // reflecting all/some/none state.
+  await tester.group('GearClosetPanel: select-all beside the search bar', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter ⛺' },
+        { id: '2', name: 'Stove', weight: 200, category: 'Cook & Hydration 🍳' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    // The select-all sits to the LEFT of the search wrap, before #gc-panel-search.
+    const master = slotEl.querySelector('#gc-select-all-search');
+    const searchWrap = slotEl.querySelector('.gc-search-wrap');
+    const masterLabel = slotEl.querySelector('#gc-master-select-all');
+    t.assert(!!master && !!searchWrap && !!masterLabel, 'a Select-all checkbox and the search bar both render');
+    // Select-all is the first (leftmost) element in the toolbar row.
+    const row = masterLabel.parentElement;
+    t.assert(!!row && Array.prototype.slice.call(row.children)[0] === masterLabel,
+      'Select-all sits to the left of the search bar');
+
+    const itemCbs = () => Array.prototype.slice.call(slotEl.querySelectorAll('.gc-item-checkbox'))
+      .filter(cb => cb.getAttribute('data-idx') !== null);
+
+    // Selecting all via the search-bar checkbox checks every item + shows the bulk bar.
+    master.checked = true;
+    master.dispatchEvent({ type: 'change' });
+    t.assert(itemCbs().length > 0 && itemCbs().every(cb => cb.checked),
+      'select-all checks every item checkbox');
+    const bulk = slotEl.querySelector('#gc-bulk-bar');
+    t.assert(bulk && !bulk.hidden, 'bulk actions bar appears once items are selected');
+    t.assert(master.checked === true && master.indeterminate === false,
+      'select-all reflects the all-selected state');
+
+    // Deselecting one item flips the master to indeterminate (partial).
+    itemCbs()[0].checked = false;
+    itemCbs()[0].dispatchEvent({ type: 'change' });
+    t.assert(master.checked === false && master.indeterminate === true,
+      'deselecting one item makes the master checkbox indeterminate');
   });
 
   // ─── GearClosetPanel table name-cell visual chip ────────────────────────
@@ -3894,7 +4585,7 @@ async function runTests() {
       },
     });
     const html = gcWin.GearClosetPanel.getContent({});
-    t.assert(/gc-td-name-ico gc-td-name-ico--img" aria-hidden="true"><img class="gc-td-name-img" src='https:\/\/img\.example\.com\/tent\.jpg'/.test(html),
+    t.assert(/gc-td-name-ico gc-td-name-ico--img gc-td-name-visual" data-gc-img="https:\/\/img\.example\.com\/tent\.jpg"[^>]*><img class="gc-td-name-img" src='https:\/\/img\.example\.com\/tent\.jpg'/.test(html),
       'photo item renders the real image inside the table name-cell chip');
     t.assert(/gc-td-name-ico" aria-hidden="true">🛌</.test(html),
       'subcategory icon renders inside the tinted name-cell chip');
@@ -4101,12 +4792,20 @@ async function runTests() {
       'detail keeps the Edit action wired to the shared dialog');
 
     // Mockup parity (gear_item_detail_mockup.html): type badge appears ONCE
-    // (the weight-hero chip), the ⋯ overflow hosts all secondary actions,
-    // the sticky bar is exactly Edit + Duplicate, and there is no redundant
+    // (the weight-hero chip), the ⋯ overflow hosts all secondary actions
+    // (including Duplicate), the footer bar is Edit only (Duplicate was
+    // removed from the footer per user request), and there is no redundant
     // "Photo: Attached" card (the photo IS the hero banner).
     const typeBadgeCount = (html.match(/🎒 Base Pack|👕 Worn|⚡ Consumable/g) || []).length;
     t.assert(typeBadgeCount === 1,
       `type badge renders exactly once (weight hero) — got ${typeBadgeCount}, expected 1`);
+    // The weight-type chip is a BUTTON — the legacy unscoped `_forms.css`
+    // `button { margin-top: 25px }` leak shoves it downward inside the hero
+    // (user report: "this is pushed downwards"). The rule must neutralize it
+    // like the other panel chips (AGENTS.md §5.2).
+    const gcCss = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(/\.sp-detail-weight-type \{[^}]*margin:\s*0/.test(gcCss),
+      'weight-type chip neutralizes the legacy button margin-top leak (margin: 0)');
     // ⋯ overflow trigger + menu live in the subpanel HEAD-ACTIONS slot
     // (user request: sp-detail-more belongs in the insp-subpanel-head, left
     // of the ✕ close button), so they're no longer in the body html.
@@ -4136,14 +4835,19 @@ async function runTests() {
     optWin.globalViewGearInOptimizerFromDetail(0);
     t.assert(shownPanelId === 'gear-optimizer',
       'View in Optimizer opens the registered gear-optimizer panel (got ' + shownPanelId + ')');
-    // Pinned footer bar: exactly two buttons (Edit ghost + Duplicate
-    // primary) via the footerActions slot, no standalone Delete button and
-    // no links row.
+    // Pinned footer bar: Cancel (no-bg, left) + Edit via the footerActions
+    // slot (Duplicate was removed from the footer per user request — it still
+    // lives in the ⋯ overflow menu), no standalone Delete button and no links
+    // row.
     const footerActions = captured.opts.footerActions || '';
     t.assert(footerActions.indexOf('sp-detail-actions') !== -1
       && footerActions.indexOf('data-gc-detail="edit"') !== -1
-      && footerActions.indexOf('data-gc-detail="duplicate"') !== -1,
-      'Edit/Duplicate bar renders through the pinned footer slot');
+      && footerActions.indexOf('data-gc-detail="duplicate"') === -1,
+      'footer bar renders Edit through the pinned footer slot (Duplicate removed)');
+    t.assert(footerActions.indexOf('data-gc-detail="close"') !== -1
+      && footerActions.indexOf('sp-btn--cancel') !== -1
+      && footerActions.indexOf('data-gc-detail="close"') < footerActions.indexOf('data-gc-detail="edit"'),
+      'Cancel (no-bg) sits to the LEFT of Edit in the footer');
     t.assert(html.indexOf('sp-detail-actions') === -1, 'actions bar no longer renders inside the scrollable body');
     t.assert(footerActions.indexOf('sp-btn--danger') === -1, 'no standalone Delete button in the footer bar (lives in ⋯ menu)');
     t.assert(html.indexOf('sp-detail-links') === -1, 'no second links row (moved into ⋯ menu)');
@@ -4557,8 +5261,11 @@ async function runTests() {
       'delegated listener handles the ⋯ trigger');
     t.assert(src.indexOf("querySelectorAll('.sp-detail-more-menu')") !== -1,
       'delegated listener closes sibling overflow menus');
-    t.assert(src.indexOf('action === \'export\'') !== -1 && src.indexOf('globalExportGearLibraryToCsv([it])') !== -1,
-      'delegated listener exports the single item via globalExportGearLibraryToCsv');
+    t.assert(src.indexOf('action === \'export\'') !== -1 && src.indexOf("if (it) _openGearExport([it])") !== -1,
+      'delegated listener exports the single item via the shared gear exporter dialog');
+    t.assert(src.indexOf('function _openGearExport(items)') !== -1 && src.indexOf('window.GearExporter.start(items)') !== -1
+      && src.indexOf("window.globalExportGearLibraryToCsv(items)") !== -1,
+      'the exporter helper opens the dialog and falls back to direct CSV');
     t.assert(src.indexOf('openMenu.hidden = true') !== -1,
       'delegated listener closes the overflow on outside click');
     t.assert(src.indexOf('btn.closest(\'.sp-detail-more-menu\')') !== -1 && src.indexOf("itemMenu.hidden = true") !== -1,
@@ -4594,7 +5301,7 @@ async function runTests() {
     // the rule (the rule's long comment can push them past a fixed slice).
     const footerRule = cssSrc.slice(cssSrc.indexOf('[data-subpanel="gear-detail"] .insp-subpanel-footer'), cssSrc.indexOf('.sp-detail-actions {'));
     t.assert(footerRule.indexOf('flex: 0 0 auto') !== -1 && footerRule.indexOf('border-top: 1px') !== -1,
-      'Edit/Duplicate bar is a pinned footer below the scrollable body');
+      'Edit footer bar is pinned below the scrollable body');
     t.assert(cssSrc.slice(cssSrc.indexOf('.sp-detail-actions {'), cssSrc.indexOf('.sp-detail-actions .sp-btn')).indexOf('position: sticky') === -1,
       'no sticky positioning inside the body (the panel transform breaks it — footer slot is the pin)');
     // ⋯ overflow lives in the INSPECTOR SUBPANEL HEAD (user request), not
@@ -4615,9 +5322,12 @@ async function runTests() {
       'edit-refresh re-renders the head actions alongside the body');
     t.assert(src.indexOf('footerActions: footerActions') !== -1
       && src.indexOf("footerActions: built.footerActions") !== -1,
-      'gear detail returns the Edit/Duplicate bar through the footer slot');
+      'gear detail returns the Edit bar through the footer slot');
     t.assert(src.indexOf('footerEl.innerHTML = built.footerActions') !== -1,
       'edit-refresh re-renders the pinned footer');
+    t.assert(/action === 'close'[\s\S]{0,400}closeSubPanel\(\)/.test(src),
+      'Cancel routes to closeSubPanel() — dismisses the subpanel, never the whole inspector');
+
     // True bottom pinning: the footer slot lives BELOW the scrollable body
     // in the panel's flex column (flex:0 0 auto), so the bar can never
     // scroll away — no sticky/margin-top tricks needed.
@@ -4662,6 +5372,26 @@ async function runTests() {
       && cssSrc.indexOf('.carousel-arrow--prev') !== -1
       && cssSrc.indexOf('.carousel-arrow--next') !== -1,
       'carousel sub-mode: snap-scroll track + ‹ › arrows');
+  });
+
+  // ─── GearClosetPanel export hoisting (runtime ReferenceError fix) ──
+  // The delegated document-level detail handler routes single-item Export
+  // through _openGearExport — a bind-scoped copy threw "_openGearExport is not
+  // defined" at runtime. The harness mock document's addEventListener is a
+  // no-op, so the delegated path can't run in tests — pin the contract in
+  // source instead: the exporter is declared at MODULE scope (before
+  // _bindEvents) and the delegated branch references it.
+  await tester.group('GearClosetPanel: _openGearExport lives at module scope so the detail Export action resolves', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const defIdx = src.indexOf('function _openGearExport(items)');
+    const bindIdx = src.indexOf('function _bindEvents');
+    t.assert(defIdx !== -1 && bindIdx !== -1 && defIdx < bindIdx,
+      '_openGearExport is declared at module scope (before _bindEvents), not nested in it');
+    t.assert(/if \(it\) _openGearExport\(\[it\]\)/.test(src),
+      'the delegated detail Export action routes through the module-scope _openGearExport');
+    t.assert(src.indexOf('window.GearExporter.start(items)') !== -1
+      && src.indexOf('globalExportGearLibraryToCsv(items)') !== -1,
+      'the hoisted exporter keeps both the guided GearExporter and the CSV fallback');
   });
 
   // ─── GearClosetPanel add-item refresh callback (2026-08) ─────────
@@ -4716,6 +5446,7 @@ async function runTests() {
     const detailFallbackIndex = panelSource.lastIndexOf('globalShowAddGearModal(_refreshAfterAdd)');
     t.assert(detailFallbackIndex > fallbackAddIndex,
       'the detail-panel fallback add branch also passes the refresh callback');
+
   });
 
   // ─── GearClosetPanel condensed read-only digest (2026-08) ─────────
@@ -4751,6 +5482,17 @@ async function runTests() {
 
     t.assert(condHtml.indexOf('Open Full Gear Closet') !== -1,
       'CTA label opens the full gear closet');
+    // The hero icon is the gear-closet SVG (user request: use <img class…>
+    // inside the hero tile) — both the condensed + full hero render it.
+    t.assert(condHtml.indexOf('gc-hero-ico-img') !== -1
+      && condHtml.indexOf('assets/svg/plugins/gear closet.svg') !== -1,
+      'condensed hero renders the gear-closet SVG image');
+    t.assert(fullHtml.indexOf('gc-hero-ico-img') !== -1
+      && fullHtml.indexOf('assets/svg/plugins/gear closet.svg') !== -1,
+      'full hero renders the gear-closet SVG image');
+    t.assert(condHtml.indexOf('gc-hero-ico" aria-hidden="true">🎒<') === -1
+      && fullHtml.indexOf('gc-hero-ico" aria-hidden="true">🎒<') === -1,
+      'hero no longer renders the bare 🎒 emoji');
     // No ⋯ overflow menu / import / export / defaults / refresh / add in condensed
     t.assert(condHtml.indexOf('ov-pos') === -1, 'no ⋯ overflow trigger in condensed view');
     t.assert(condHtml.indexOf('gc-ov-popover') === -1, 'no ⋯ popover in condensed view');
@@ -4819,6 +5561,286 @@ async function runTests() {
       .map((m) => m.replace(/gc-analytics-bar-fill" style="--bar-c:/, '').replace(/;/, ''));
     t.assert(anaColors.length >= 1 && new Set(anaColors).size === anaColors.length,
       'full-view analytics bars also carry distinct per-category colors');
+  });
+
+  // ─── GearClosetPanel backpack-aware donut verdict (2026-08) ────────
+  // When the closet owns a backpack with a comfort load, the donut badge
+  // classifies the base weight relative to THAT pack (UL = half comfort,
+  // overweight = above comfort; docs/backpack-gear-feature.md §5) instead of
+  // the generic 4.5/9.0 kg thresholds. No pack → generic fallback preserved.
+  await tester.group('GearClosetPanel: donut verdict is relative to the closet backpack', (t) => {
+    const mountWith = (items) => {
+      const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: items });
+      const slotEl = gcWin.document.createElement('div');
+      gcWin.document.body.appendChild(slotEl);
+      gcWin.GearClosetPanel.mount(slotEl);
+      const html = slotEl.innerHTML;
+      const condStart = html.indexOf('class="sheet-condensed');
+      const fullStart = html.indexOf('class="sheet-full-only');
+      return { condHtml: html.slice(condStart, fullStart), fullHtml: html.slice(fullStart) };
+    };
+    // 13.3 kg base vs a 12 kg comfort pack → Over the pack's comfort.
+    const over = mountWith([
+      { id: '1', name: 'Osprey Atmos 65', category: 'Backpack 🎒', weight: 1800, isBackpack: true, capacityL: 65, comfortWeightG: 12000, markedAsWeightType: 0 },
+      { id: '2', name: 'Tent', category: 'Shelter', weight: 11500, markedAsWeightType: 0 },
+    ]);
+    t.assert(over.condHtml.indexOf('⚠️ Over Osprey Atmos 65 (&gt;12.0kg)') !== -1,
+      'condensed verdict: over the pack comfort');
+    t.assert(over.fullHtml.indexOf('⚠️ Over Osprey Atmos 65 (&gt;12.0kg)') !== -1,
+      'full analytics verdict: over the pack comfort');
+    t.assert(over.condHtml.indexOf('Traditional') === -1 && over.fullHtml.indexOf('Traditional') === -1,
+      'generic threshold is replaced when a comfort pack exists');
+    // The full hero no longer repeats the analytics base/worn split — it
+    // shows the SHARED findings pills row + the Recommendations shortcut
+    // (user request). Load grade lives in the analytics verdict badge + donut
+    // tint (asserted below). No Clothing items here → no findings pills.
+    t.assert(over.fullHtml.indexOf('gcr-findings') === -1
+      && over.fullHtml.indexOf('gc-hero-reco-btn') !== -1
+      && over.fullHtml.indexOf('gc-hero-stat--over') === -1,
+      'full hero shows Recommendations shortcut, no findings row without Clothing, no base-grade span');
+    // Donut card border + divider are verdict-tinted (user request: "add
+    // some border and dividers depending on the category").
+    t.assert(over.condHtml.indexOf('gc-donut-card gc-donut--over') !== -1,
+      'condensed donut card carries the OVER verdict modifier');
+    t.assert(over.fullHtml.indexOf('gc-analytics-donut-card gc-donut--over') !== -1,
+      'full analytics donut card carries the OVER verdict modifier');
+    const donutCss = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(donutCss.indexOf('.gc-donut-card.gc-donut--over') !== -1
+      && donutCss.indexOf('.gc-donut-body') !== -1 && donutCss.indexOf('--gc-donut-tint') !== -1,
+      'donut CSS tints the card border + ring|body divider via --gc-donut-tint');
+    // 5 kg base vs 15 kg comfort → under half → UL for the pack.
+    const ul = mountWith([
+      { id: '1', name: 'Zpacks Arc Haul', category: 'Backpack 🎒', weight: 800, isBackpack: true, comfortWeightG: 15000, markedAsWeightType: 0 },
+      { id: '2', name: 'Quilt', category: 'Sleep', weight: 4200, markedAsWeightType: 0 },
+    ]);
+    t.assert(ul.condHtml.indexOf('⚡ UL for Zpacks Arc Haul (&lt;7.5kg)') !== -1,
+      'condensed verdict: UL for the pack (half comfort)');
+    t.assert(ul.fullHtml.indexOf('gcr-findings') === -1
+      && ul.fullHtml.indexOf('gc-hero-reco-btn') !== -1 && ul.fullHtml.indexOf('gc-hero-stat--ul') === -1,
+      'full hero keeps the Recommendations shortcut (no findings row without Clothing, no base-grade span)');
+    t.assert(ul.condHtml.indexOf('gc-donut-card gc-donut--ul') !== -1,
+      'condensed donut card carries the UL verdict modifier');
+    // 11 kg base vs 15 kg comfort → fits.
+    const fit = mountWith([
+      { id: '1', name: 'Zpacks Arc Haul', category: 'Backpack 🎒', weight: 800, isBackpack: true, comfortWeightG: 15000, markedAsWeightType: 0 },
+      { id: '2', name: 'Tent', category: 'Shelter', weight: 10200, markedAsWeightType: 0 },
+    ]);
+    t.assert(fit.condHtml.indexOf('✅ Fits Zpacks Arc Haul (≤15.0kg)') !== -1,
+      'condensed verdict: fits the pack comfort');
+    // 11 kg / 15 kg comfort = 73% → the amber "near the limit" modifier
+    // (the same 80%-threshold band as the hero grade), driven by the badge.
+    t.assert(fit.condHtml.indexOf('gc-donut-card gc-donut--near') !== -1,
+      'condensed donut card carries the near-the-limit modifier for a fitting-but-heavy base');
+    t.assert(fit.fullHtml.indexOf('gc-hero-reco-btn') !== -1 && fit.fullHtml.indexOf('gc-hero-stat--fit') === -1,
+      'full hero keeps the Recommendations shortcut (no base-grade span)');
+    // No backpack → generic fallback preserved.
+    const generic = mountWith([
+      { id: '1', name: 'Tent', category: 'Shelter', weight: 10000, markedAsWeightType: 0 },
+    ]);
+    t.assert(generic.condHtml.indexOf('Traditional (&gt;9.0kg)') !== -1,
+      'no pack → generic Traditional threshold');
+    t.assert(generic.fullHtml.indexOf('gcr-findings') === -1
+      && generic.fullHtml.indexOf('gc-hero-reco-btn') !== -1
+      && generic.fullHtml.indexOf('gc-hero-stat--over') === -1,
+      'no pack → full hero keeps the Recommendations shortcut, no findings row without Clothing');
+  });
+
+  // ─── GearClosetPanel full-hero gear insights + Recommendations shortcut ─
+  // The full hero no longer repeats the analytics donut's base/worn split:
+  // it shows optimizer-style insight chips (coverage %, gap bands, duplicate
+  // count + shed weight) and a 📊 Recommendations shortcut that opens the SAME
+  // Trip Dialer Recommendations modal as the ⋯ menu action (user request).
+  await tester.group('GearClosetPanel: full hero shows gear insights + a Recommendations shortcut that opens the modal', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+        { id: '2', name: 'Rain Shell', weight: 340, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' }, // exact dup → sell
+        { id: '3', name: 'Trail Pants', weight: 220, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+        { id: '4', name: 'Hiking Pants', weight: 280, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' }, // redundant same role
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+    const html = slotEl.innerHTML;
+    const fullStart = html.indexOf('class="sheet-full-only');
+    const fullHtml = html.slice(fullStart);
+
+    t.assert(fullHtml.indexOf('gcr-findings') !== -1 && fullHtml.indexOf('data-gcr-find') !== -1,
+      'full hero renders the SHARED findings pills row (same renderer as the modal)');
+    t.assert(/🧥 <strong>\d+%<\/strong> coverage/.test(fullHtml),
+      'coverage pill shows the optimizer-style score (Clothing cells)');
+    t.assert(fullHtml.indexOf('🩹 <strong>8</strong> gaps') !== -1, 'gap pill flags the uncovered temperature bands');
+    t.assert(fullHtml.indexOf('♻️ <strong>1</strong> dup') !== -1 && fullHtml.indexOf('shed <strong>620g</strong>') !== -1
+      && fullHtml.indexOf('🔁 <strong>1</strong> redundant') !== -1,
+      'duplicate + redundant pills split the groups (1 exact dup + 1 same-role, shed 620g)');
+    t.assert(fullHtml.indexOf('gc-hero-stat-insight') === -1,
+      'the old bespoke insight chips are gone — the hero uses the shared findings row');
+    t.assert(fullHtml.indexOf('</strong> base</span>') === -1 && fullHtml.indexOf('</strong> worn</span>') === -1,
+      'base/worn are no longer repeated in the full hero (they live in the analytics donut)');
+
+    // The shortcut opens the same modal the ⋯ menu action opens.
+    const recoBtn = slotEl.querySelector('.gc-hero-reco-btn');
+    t.assert(recoBtn !== null, 'Recommendations shortcut renders in the full hero');
+    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal is closed before the click');
+    recoBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 1,
+      'clicking the hero shortcut opens the Trip Dialer Recommendations modal');
+  });
+
+  // ─── GearClosetPanel findings pills filter the closet (hero + modal) ──
+  // The shared findings pills are clickable (user request: "we click and we
+  // filter those elements"): tapping a pill filters the closet list to the
+  // items that drive it (dup → the duplicate items, coverage → the Clothing
+  // items, …) and shows a ✕ Clear chip. The modal's pills do the same.
+  await tester.group('GearClosetPanel: findings pills filter the closet to the items that drive them', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+        { id: '2', name: 'Rain Shell', weight: 340, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' }, // exact dup → sell
+        { id: '3', name: 'Trail Pants', weight: 220, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+        { id: '4', name: 'Hiking Pants', weight: 280, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' }, // redundant same role
+        { id: '5', name: 'Tent', weight: 1200, category: 'Shelter' }, // never in a findings set
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const GK = gcWin.GearKit;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    // ID-set model (user request: persist by id): dup = both Rain Shells
+    // (keep + sell), redundant = both pants, coverage = all four Clothing
+    // items, gaps = Clothing in gappy bands. Keys are the item IDs so the
+    // filter survives re-renders even when indices shift.
+    const data = gcObj._recoCompute([
+      { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+      { id: '2', name: 'Rain Shell', weight: 340, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+      { id: '3', name: 'Trail Pants', weight: 220, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+      { id: '4', name: 'Hiking Pants', weight: 280, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+      { id: '5', name: 'Tent', weight: 1200, category: 'Shelter' },
+    ], GK);
+    const dupSet = gcObj._recoFindIdxSet('dup', data, GK);
+    t.assert(dupSet['1'] && dupSet['2'] && !dupSet['4'], 'dup pill maps to both Rain Shells by id (keep + sell)');
+    const redSet = gcObj._recoFindIdxSet('redundant', data, GK);
+    t.assert(redSet['3'] && redSet['4'] && !redSet['1'], 'redundant pill maps to the same-role pants by id');
+    const covSet = gcObj._recoFindIdxSet('coverage', data, GK);
+    t.assert(covSet['1'] && covSet['2'] && covSet['3'] && covSet['4'] && !covSet['5'],
+      'coverage pill maps to every Clothing item by id (never the tent)');
+
+    // Clicking the hero dup pill filters the rendered list + shows the clear chip.
+    const dupPill = slotEl.querySelector('.gcr-find-pill[data-gcr-find="dup"]');
+    t.assert(dupPill !== null, 'hero renders a clickable dup pill');
+    dupPill.dispatchEvent({ type: 'click', stopPropagation() {} });
+    const cards = slotEl.querySelectorAll('.gc-card');
+    const vis = (idx) => { for (let i = 0; i < cards.length; i++) { if (cards[i].getAttribute('data-idx') === String(idx)) return (cards[i].style.display || '') !== 'none'; } return false; };
+    t.assert(vis(0) && vis(1) && !vis(2) && !vis(4),
+      'dup pill hides the redundant pants + tent, keeps only the duplicate Rain Shells');
+    const bar = slotEl.querySelector('#gc-find-filter-bar');
+    t.assert(bar && !bar.hidden && bar.innerHTML.indexOf('♻️ Duplicates') !== -1
+      && bar.innerHTML.indexOf('✕ Clear') !== -1,
+      'active pill filter renders a labeled bar with a ✕ Clear chip');
+
+    // The clear chip restores the full list.
+    const clearBtn = slotEl.querySelector('#gc-find-filter-clear');
+    clearBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(vis(2) && vis(4) && bar.hidden, '✕ Clear restores the full list and hides the bar');
+
+    // The modal's pills filter the same way (and close the modal).
+    gcObj.openRecommendations(slotEl, () => {});
+    const overlayEl = gcWin.document.body.querySelector('#gcr-overlay');
+    t.assert(overlayEl !== null, 'modal opens for the pill-filter check');
+    const modalDup = overlayEl.querySelector('[data-gcr-find="dup"]');
+    t.assert(modalDup !== null, 'modal shares the same clickable findings pills');
+    modalDup.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal closes after a pill click');
+    t.assert(vis(0) && vis(1) && !vis(2), 'modal dup pill applies the same closet filter');
+  });
+
+  // ─── GearClosetPanel gaps pill opens the dialog focused on Top gaps ──
+  // Gaps are MISSING layers — there are no items to filter to, so the gaps
+  // pill opens the Trip Dialer Recommendations dialog with the 🩹 Top gaps
+  // section scrolled into view + highlight-pulsed (user request). In the
+  // modal, the gaps pill scrolls to the section in place.
+  await tester.group('GearClosetPanel: gaps pill deep-links to the Top gaps section of the dialog', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+        { id: '2', name: 'Trail Pants', weight: 220, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'no modal before the gaps pill click');
+
+    // Hero gaps pill → opens the dialog + focuses the gaps section.
+    const gapPill = slotEl.querySelector('.gcr-find-pill[data-gcr-find="gaps"]');
+    t.assert(gapPill !== null, 'hero renders a clickable gaps pill');
+    gapPill.dispatchEvent({ type: 'click', stopPropagation() {} });
+    const overlayEl = gcWin.document.body.querySelector('#gcr-overlay');
+    t.assert(overlayEl !== null, 'gaps pill opens the recommendations dialog (not a closet filter)');
+    const gapsSec = overlayEl.querySelector('[data-gcr-sec="gaps"]');
+    t.assert(gapsSec !== null && gapsSec.classList.contains('gcr-sec-focus'),
+      'the 🩹 Top gaps section is highlighted on open');
+
+    // Inside the dialog, the gaps pill scrolls in place (does not close).
+    const modalGapPill = overlayEl.querySelector('[data-gcr-find="gaps"]');
+    modalGapPill.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 1,
+      'modal gaps pill keeps the dialog open (scrolls to the gaps section)');
+    t.assert(overlayEl.querySelector('[data-gcr-sec="gaps"]').classList.contains('gcr-sec-focus'),
+      'modal gaps pill re-focuses the gaps section');
+  });
+
+  // ─── GearClosetPanel findings filter persists by id across re-renders ──
+  // User request: "persist filter by id". The pill filter is keyed by item ID,
+  // so an edit re-render keeps it, a delete that shifts indices still re-matches
+  // the surviving items, and deleting ALL matched items clears the lens.
+  await tester.group('GearClosetPanel: findings filter persists by id across re-render + index shifts', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+        { id: '2', name: 'Rain Shell', weight: 340, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' }, // exact dup → sell
+        { id: '3', name: 'Trail Pants', weight: 220, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+        { id: '4', name: 'Tent', weight: 1200, category: 'Shelter' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+    const vis = (idx) => {
+      const cards = slotEl.querySelectorAll('.gc-card');
+      for (let i = 0; i < cards.length; i++) { if (cards[i].getAttribute('data-idx') === String(idx)) return (cards[i].style.display || '') !== 'none'; }
+      return false;
+    };
+
+    // Apply the dup filter (ids 1+2 visible).
+    slotEl.querySelector('.gcr-find-pill[data-gcr-find="dup"]').dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(vis(0) && vis(1) && !vis(2) && !vis(3), 'dup filter applied (ids 1+2 visible)');
+
+    // Re-render (simulates an edit save re-mount) — the lens must survive.
+    gcObj.mount(slotEl);
+    t.assert(vis(0) && vis(1) && !vis(2) && !vis(3),
+      'filter persists across a re-mount (same items, same ids)');
+    const bar = slotEl.querySelector('#gc-find-filter-bar');
+    t.assert(bar && !bar.hidden && bar.innerHTML.indexOf('2 items') !== -1, 'persisted filter re-renders its clear chip with the match count');
+
+    // Delete the first matched item (id 1) — indices shift, but id 2 re-matches.
+    gcWin.cachedGearItems = gcWin.cachedGearItems.filter(it => it.id !== '1');
+    gcObj.mount(slotEl);
+    t.assert(vis(0) && !vis(1) && !vis(2),
+      'after deleting a matched item, the filter re-matches by id at the new index');
+
+    // Delete the last matched item (id 2) — the lens has nothing left → clears.
+    gcWin.cachedGearItems = gcWin.cachedGearItems.filter(it => it.id !== '2');
+    gcObj.mount(slotEl);
+    const barAfter = slotEl.querySelector('#gc-find-filter-bar');
+    t.assert(vis(0) && vis(1) && barAfter && barAfter.hidden,
+      'deleting every matched item clears the lens and restores the list');
   });
 
   // ─── GearClosetPanel single Import Data entry point (2026-08) ─────
@@ -7474,6 +8496,44 @@ async function runTests() {
       t.assert(![...seen].every((s) => s.indexOf('range_lt0') !== -1),
         'not every cell is the sub-freezing band (mixed bands exercised)');
     }
+  });
+
+  // ─── GearOptimizerPanel ⋯ → shared Trip Dialer Recommendations ──
+  // User request: the Trip Dialer Recommendations digest is a SHARED share
+  // view — the Gear Closet's ⋯ menu and the Gear Optimizer's ⋯ menu open
+  // the SAME modal (one implementation via GearClosetPanel.openRecommendations).
+  await tester.group('GearOptimizerPanel: ⋯ opens the shared Trip Dialer Recommendations modal', (t) => {
+    let opened = 0;
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+        { id: '2', name: 'Trail Pants', weight: 220, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+      ],
+      GearClosetPanel: { openRecommendations: function () { opened++; } },
+    });
+    const slot = win.document.createElement('div');
+    win.document.body.appendChild(slot);
+    win.GearOptimizerPanel.mount(slot, {});
+
+    const ovBtn = slot.querySelector('#gop-overflow-btn');
+    const ovPop = slot.querySelector('#gop-overflow-popover');
+    const recoBtn = slot.querySelector('#gop-reco-action');
+    t.assert(ovBtn && ovPop, 'optimizer ⋯ overflow renders');
+    t.assert(recoBtn !== null && (recoBtn.textContent || '').indexOf('Closet Recommendations') !== -1,
+      '⋯ menu ships the Closet Recommendations action');
+    ovBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(ovPop && !ovPop.hasAttribute('hidden'), '⋯ opens the overflow popover');
+    recoBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(opened === 1,
+      'Closet Recommendations opens the SHARED modal via GearClosetPanel.openRecommendations');
+    t.assert(ovPop && ovPop.hasAttribute('hidden'), '⋯ popover closes after launching the recommendations');
+
+    // Source contract: the optimizer reuses the shared share view — no
+    // duplicated coverage/gaps/duplicates engine, no new modal markup.
+    const src = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+    t.assert(src.indexOf('gop-reco-action') !== -1
+      && src.indexOf('window.GearClosetPanel.openRecommendations(null, null)') !== -1,
+      'the optimizer routes Closet Recommendations to the shared GearClosetPanel modal');
   });
 
   await tester.group('GearOptimizerPanel: Recommended suggestions cover every required layer per band', async (t) => {

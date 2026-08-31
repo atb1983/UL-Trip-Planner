@@ -1066,11 +1066,19 @@
       '</button>' +
       '</div>' +
       '<div class="sr-detail-body" id="sr-detail-body">' +
+      '<div class="sr-detail-header">' +
       '<div class="sr-detail-title" id="sr-detail-title" data-route-id="' + _esc(route.id) + '">' +
       '<span aria-hidden="true">' + ico + '</span> ' +
       '<span class="sr-title-text" id="sr-title-text">' + _esc(route.name) + '</span>' +
       '<button type="button" class="sr-title-rename" id="sr-title-rename" aria-label="' + _t('panel.savedRoutes.rename', 'Rename route') + '" title="' + _t('panel.savedRoutes.rename', 'Rename route') + '">✏️</button>' +
       '<span class="route-id">#' + _esc((route.id || '000').substring(0, 7)) + '</span>' +
+      '</div>' +
+      '<div class="sr-detail-actions">' +
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn" data-route-id="' + _esc(route.id) + '" title="' + _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use') + '">⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</button>' +
+      '<button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
+      '</div>' +
       '</div>' +
       '<div class="sr-stats">' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> ' + _t('panel.savedRoutes.distance', 'Distance') + '</div><div class="sr-stat-val accent">' + dist + '</div></div>' +
@@ -1083,12 +1091,6 @@
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> ' + _t('panel.savedRoutes.created', 'Created') + '</span><span>' + createdAt + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> ' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</span><span>' + wps.length + ' ' + _t('panel.savedRoutes.stops', 'stops') + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.difficulty', 'Difficulty') + '</span>' + _buildIntensity(diff) + '</div>' +
-      '</div>' +
-      '<div class="sr-detail-actions">' +
-      '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn" data-route-id="' + _esc(route.id) + '" title="' + _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use') + '">⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</button>' +
-      '<button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
       _buildElevationChart(route) +
       '</div>' +
@@ -1889,6 +1891,7 @@
     mi._srPreviewGroup = group;
     group.addTo(mi);
 
+    var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
     var latlngs = [];
     for (var w = 0; w < wps.length; w++) {
       var wp = wps[w];
@@ -2391,7 +2394,14 @@
     // if a preview or draw map is mounted inside this panel's DOM.  Without
     // this, closing the panel destroys the modal and the next map open
     // call (MapPanel, draw mode, QuickMapPanel) finds null.
-    if (_drawMapInit || _previewMapInit) {
+    // UNCONDITIONAL (MapPanel parity, same rationale as _render): gating on
+    // _drawMapInit/_previewMapInit misses the cold-start case where
+    // bootInlineMap's INTERNAL retry chain mounted the modal while the
+    // panel's own flag was still false — unmounting then wiped the modal
+    // and the next map open (Saved Routes → Edit) found no #map-view-modal
+    // (blank map on first open). rescueMapModal is a no-op when the modal
+    // isn't inside this slot.
+    if (window.mapLeaflet && typeof window.mapLeaflet.rescueMapModal === 'function') {
       window.mapLeaflet.rescueMapModal(_slotEl);
     }
     // Remove the single reusable floating actions menu (appended to <body>)

@@ -241,6 +241,46 @@ async function runTests() {
       'overnight trip includes Sleep recommendations');
   });
 
+  await tester.group('backpack-as-gear: carry row is overnight-gated + SUGGEST carry mapping', (t) => {
+    const { api: win } = buildCore();
+    const items = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    // Day trip → no carry recommendation (a daypack isn't required).
+    const day = win._detectMissingMandatory(items, { tempHigh: 24, tempLow: 15, rain: 0, precip: '0%' }, { dogComing: true });
+    t.assert(!day.some((m) => m._layer.cls === 'carry'),
+      'day trip does NOT recommend a backpack (carry row gated)');
+    // Overnight trip → the SUGGEST Backpack entry surfaces as a carry row.
+    const over = win._detectMissingMandatory(items, { tempHigh: 20, tempLow: 12, rain: 0, precip: '0%' }, { dogComing: true, isOvernight: true });
+    const overCarry = over.find((m) => m._layer.cls === 'carry');
+    t.assert(!!overCarry, 'overnight trip recommends a backpack (carry row)');
+    t.assert(overCarry && (overCarry.name === 'Backpack' || overCarry._name === 'Backpack'),
+      'carry row uses the shared SUGGEST Backpack entry name');
+    t.assert(overCarry && overCarry._thumb === '🎒', 'carry row uses the SUGGEST backpack icon');
+    // Polish: the capacity hint is trip-style aware — a 1-night overnighter
+    // suggests 20–40 L, a week-long trip 40–70 L (the reason carries it).
+    const short = win._detectMissingMandatory(items, { tempHigh: 20, tempLow: 12, rain: 0, precip: '0%' }, { dogComing: true, isOvernight: true, nights: 1 });
+    const shortCarry = short.find((m) => m._layer.cls === 'carry');
+    t.assert(shortCarry && /20–40 L/.test(String(shortCarry._reason || '')),
+      '1-night trip carry reason suggests 20–40 L');
+    const long = win._detectMissingMandatory(items, { tempHigh: 20, tempLow: 12, rain: 0, precip: '0%' }, { dogComing: true, isOvernight: true, nights: 7 });
+    const longCarry = long.find((m) => m._layer.cls === 'carry');
+    t.assert(longCarry && /40–70 L/.test(String(longCarry._reason || '')),
+      '7-night trip carry reason suggests 40–70 L');
+    // Owning a backpack satisfies the carry row (no false NOT-IN-CLOSET).
+    const withBp = win._detectMissingMandatory(
+      items.concat([{ name: 'Osprey Aether 60', category: 'Essentials', isBackpack: true }]),
+      { tempHigh: 20, tempLow: 12, rain: 0, precip: '0%' }, { dogComing: true, isOvernight: true });
+    t.assert(!withBp.some((m) => m._layer.cls === 'carry'),
+      'owning a backpack satisfies the carry layer (no missing row)');
+    // SUG_LAYER_MAP resolves the SUGGEST 'carry' layer to LAYERS.carry.
+    t.assert(win.SUG_LAYER_MAP && win.SUG_LAYER_MAP.carry === win.LAYERS.carry,
+      'SUG_LAYER_MAP maps carry → LAYERS.carry');
+  });
+
   await tester.group('closet-drift check: weight edit + lighter fit + ghost now in closet', (t) => {
     // Owned closet drives both the snapshot and the check.
     const storage = {

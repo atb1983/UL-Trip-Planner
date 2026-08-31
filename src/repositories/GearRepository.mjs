@@ -283,6 +283,9 @@ export default class GearRepository {
     const idxBestForTemp     = findIdx(['bestfortemp', 'bestForTemp', 'bestfortemperature', 'temperature']);
     const idxBestForActivity = findIdx(['bestforactivity', 'bestForActivity', 'activity']);
     const idxTags            = findIdx(['tags', 'tag']);
+    const idxIsBackpack      = findIdx(['isbackpack']);
+    const idxCapacityL       = findIdx(['capacityl']);
+    const idxComfortWeightG  = findIdx(['comfortweightg']);
 
     return masterGear.slice(1).map(row => {
       const weightVal = idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0;
@@ -325,7 +328,13 @@ export default class GearRepository {
         desc: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : '',
         imgUrl: idxImageUrl !== -1 && row[idxImageUrl] ? row[idxImageUrl].toString().trim() : '',
         isWorn: weightTypeVal === 1,
-        isConsumable: weightTypeVal === 2
+        isConsumable: weightTypeVal === 2,
+        // Backpack-as-gear specs come back from their own sheet columns;
+        // the legacy 'gear_items' store keeps them too, but the closet
+        // reads the sheets library — so this read is what survives a save.
+        isBackpack: idxIsBackpack !== -1 && row[idxIsBackpack] ? String(row[idxIsBackpack]).trim() === '1' : undefined,
+        capacityL: idxCapacityL !== -1 && String(row[idxCapacityL] == null ? '' : row[idxCapacityL]).trim() !== '' ? Number(row[idxCapacityL]) : undefined,
+        comfortWeightG: idxComfortWeightG !== -1 && String(row[idxComfortWeightG] == null ? '' : row[idxComfortWeightG]).trim() !== '' ? Number(row[idxComfortWeightG]) : undefined
       };
     }).filter(i => !!i.item);
   }
@@ -483,6 +492,11 @@ export default class GearRepository {
     const idxBestForActivity = findIdxOrCreate(['bestforactivity', 'bestForActivity', 'activity'], 'bestForActivity');
     const idxWeight          = findIdxOrCreate(['weight'], 'weight');
     const idxTags            = findIdxOrCreate(['tags', 'tag'], 'tags');
+    // Backpack-as-gear spec columns — persist through the sheets Master Gear
+    // library so an edit round-trip keeps the capacity + comfort load.
+    const idxIsBackpack      = findIdxOrCreate(['isbackpack'], 'isBackpack');
+    const idxCapacityL       = findIdxOrCreate(['capacityl'], 'capacityL');
+    const idxComfortWeightG  = findIdxOrCreate(['comfortweightg'], 'comfortWeightG');
     let found = false;
     for (let i = 1; i < rows.length; i++) {
       const row = rows[i];
@@ -506,6 +520,9 @@ export default class GearRepository {
         row[idxBestForActivity] = updatedItem.bestForActivity || 'any';
         row[idxWeight]          = updatedItem.weight;
         row[idxTags]            = Array.isArray(updatedItem.tags) ? updatedItem.tags.join(', ') : (updatedItem.tags || '');
+        row[idxIsBackpack]      = updatedItem.isBackpack === true ? '1' : '';
+        row[idxCapacityL]       = updatedItem.capacityL != null ? String(updatedItem.capacityL) : '';
+        row[idxComfortWeightG]  = updatedItem.comfortWeightG != null ? String(updatedItem.comfortWeightG) : '';
         found = true;
         break;
       }
@@ -552,6 +569,10 @@ export default class GearRepository {
     const idxBestForActivity = findIdxOrCreate(['bestforactivity', 'bestForActivity', 'activity'], 'bestForActivity');
     const idxWeight = findIdxOrCreate(['weight'], 'weight');
     const idxTags = findIdxOrCreate(['tags', 'tag'], 'tags');
+    // Backpack-as-gear spec columns — same contract as editGearItem.
+    const idxIsBackpack = findIdxOrCreate(['isbackpack'], 'isBackpack');
+    const idxCapacityL = findIdxOrCreate(['capacityl'], 'capacityL');
+    const idxComfortWeightG = findIdxOrCreate(['comfortweightg'], 'comfortWeightG');
     const newName = (newItem.item || newItem.name || '').toString().trim();
     for (let i = 1; i < rows.length; i++) {
       const rowName = (rows[i][idxItem] || '').toString().trim();
@@ -577,6 +598,9 @@ export default class GearRepository {
     newRow[idxBestForActivity] = newItem.bestForActivity || 'any';
     newRow[idxWeight]          = newItem.weight || 0;
     newRow[idxTags]            = Array.isArray(newItem.tags) ? newItem.tags.join(', ') : (newItem.tags || '');
+    newRow[idxIsBackpack]      = newItem.isBackpack === true ? '1' : '';
+    newRow[idxCapacityL]       = newItem.capacityL != null ? String(newItem.capacityL) : '';
+    newRow[idxComfortWeightG]  = newItem.comfortWeightG != null ? String(newItem.comfortWeightG) : '';
     rows.push(newRow);
     await this.seedCategory(SHEETS.MASTER_GEAR, rows);
     return { success: true };

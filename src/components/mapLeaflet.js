@@ -3,8 +3,8 @@
  * =========================================================================
  *
  * God-file decomposition (P7 phase): extracts the Leaflet-specific
- * functions (CDN lazy-loading, tile layer management, Overpass rendering)
- * from the 1591-line MapView.html IIFE into a standalone module.
+ * functions (CDN lazy-loading, tile layer management, shared panel
+ * helpers) from the 1591-line MapView.html IIFE into a standalone module.
  *
  * Conventions (per AGENTS.md + P7.1 gearValidator.js pattern):
  *   - Self-contained IIFE that attaches to `window.mapLeaflet`
@@ -17,7 +17,6 @@
  *   window.mapLeaflet.ensureLeaflet()        → Promise<L>
  *   window.mapLeaflet.createBaseLayer(L, id) → L.TileLayer
  *   window.mapLeaflet.switchBaseLayer(id)    → void
- *   window.mapLeaflet.renderOverpassIntoLayer(overlayId, def, data, layer) → void
  *   window.mapLeaflet.setActiveTileButton(tileId) → void
  *   window.mapLeaflet.readHomeLocation(props) → {lat,lon,name} (shared home resolver)
  *   window.mapLeaflet.bootInlineMap(opts)    → Promise|null (shared inline-map boot)
@@ -32,7 +31,6 @@
  *   window.mapLeaflet.downloadTextFile(opts) → void (shared blob download)
  *   window.mapLeaflet.leafletPromise         → Promise|null (shared state)
  *   window.mapLeaflet.mapInstance            → L.Map|null (get/set)
- *   window.mapLeaflet.overlayLayerCache      → Map (shared state)
  *   window.mapLeaflet.getConfig()            → object (config accessor)
  *
  * Tests: extracted from src/components/MapView.html (1591-line god-file).
@@ -44,8 +42,8 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     'use strict';
 
     // PR-A11: Leaflet tooltips/popups render string content as HTML, so
-    // external data (Overpass OSM element names) and user-supplied names
-    // must be escaped before bindTooltip/bindPopup (AGENTS.md §3.6).
+    // external data and user-supplied names must be escaped before
+    // bindTooltip/bindPopup (AGENTS.md §3.6).
     function _escHtml(str) {
       return String(str == null ? '' : str)
         .replace(/&/g, '&amp;')
@@ -58,8 +56,6 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     // ─── Internal state ───────────────────────────────────────────────────
     var leafletPromise = null;
     var mapInstance = null;
-    var overlayLayerCache = new Map();
-    var overlayState = new Map();
     // PR-A7: MapView.html registers its DOM implementation here; callers go
     // through mapLeaflet.openMap so the module (not a window.* global) owns
     // the map lifecycle entrypoint.
@@ -184,64 +180,10 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (mi._baseLayer) mi.removeLayer(mi._baseLayer);
       mi._baseLayer = createBaseLayer(window.L, tileId);
       mi._baseLayer.addTo(mi);
-      var cache = window.mapLeaflet.overlayLayerCache;
-      if (cache && typeof cache.forEach === 'function') {
-        cache.forEach(function (layer) {
-          if (layer && typeof layer.bringToFront === 'function' && mi.hasLayer(layer)) layer.bringToFront();
-        });
-      }
       // Bring route-related layers to front so they aren't hidden by the new base tile
       if (mi._mpRoute && mi.hasLayer(mi._mpRoute)) mi._mpRoute.bringToFront();
       if (mi._mpStepMarkers && mi.hasLayer(mi._mpStepMarkers)) mi._mpStepMarkers.bringToFront();
       if (mi._mpDistMarkers && mi.hasLayer(mi._mpDistMarkers)) mi._mpDistMarkers.bringToFront();
-    }
-
-    // ─── Overpass → Leaflet renderer ──────────────────────────────────────
-    function renderOverpassIntoLayer(overlayId, def, data, layer) {
-      layer.clearLayers();
-      var L = window.L;
-      var style = def.style || { color: '#3498db', fillColor: '#3498db' };
-      (data.elements || []).forEach(function (el) {
-        if (el.type === 'node' && el.lat != null && el.lon != null) {
-          var icon = L.divIcon({
-            className: 'mapview-overlay-pin',
-            html: '<div style=\"background:' + style.fillColor + ';width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;cursor:pointer;\">' + (def.icon || '') + '</div>',
-            iconSize: [18, 18], iconAnchor: [9, 9]
-          });
-          var name = (el.tags && (el.tags.name || el.tags.operator || el.tags.ref)) || def.label;
-          var tags = el.tags || {};
-          var details = '';
-          if (tags.amenity) details += '<b>Type:</b> ' + _escHtml(tags.amenity) + '<br>';
-          if (tags.natural) details += '<b>Natural:</b> ' + _escHtml(tags.natural) + '<br>';
-          if (tags.tourism) details += '<b>Tourism:</b> ' + _escHtml(tags.tourism) + '<br>';
-          if (tags.leisure) details += '<b>Leisure:</b> ' + _escHtml(tags.leisure) + '<br>';
-          if (tags.opening_hours) details += '<b>Hours:</b> ' + _escHtml(tags.opening_hours) + '<br>';
-          if (tags.phone) details += '<b>Phone:</b> ' + _escHtml(tags.phone) + '<br>';
-          if (tags.website) details += '<b>Web:</b> <a href=\"' + _escHtml(tags.website) + '\" target=\"_blank\" rel=\"noopener noreferrer\">' + _escHtml(tags.website) + '</a><br>';
-          var popupHtml = '<div style=\"min-width:140px;font-size:12px;font-family:Inter,sans-serif;\">'
-            + '<div style=\"font-weight:800;font-size:13px;margin-bottom:4px;color:var(--text-primary, #f8fafc);\">' + _escHtml(name) + '</div>'
-            + (details ? '<div style=\"color:var(--text-secondary, #94a3b8);line-height:1.5;\">' + details + '</div>' : '<div style=\"color:var(--text-tertiary, #64748b);\">' + _escHtml(def.label) + '</div>')
-            + '</div>';
-          L.marker([el.lat, el.lon], { icon: icon })
-            .bindTooltip(_escHtml(name), { direction: 'top', offset: [0, -10] })
-            .bindPopup(popupHtml, { closeButton: true, closeOnClick: false })
-            .addTo(layer);
-        } else if (el.type === 'way' && el.geometry && el.geometry.length > 1) {
-          var latlngs = el.geometry.filter(function (p) { return p.lat != null; }).map(function (p) { return [p.lat, p.lon]; });
-          if (latlngs.length > 1) {
-            L.polyline(latlngs, { color: style.color, weight: 3, opacity: 0.85 }).addTo(layer);
-          }
-        } else if (el.type === 'relation' && el.members) {
-          var centers = el.members.filter(function (m) { return m.type === 'node' && m.lat != null; });
-          if (centers.length) {
-            var lat = centers.reduce(function (a, c) { return a + c.lat; }, 0) / centers.length;
-            var lon = centers.reduce(function (a, c) { return a + c.lon; }, 0) / centers.length;
-            var relName = (el.tags && (el.tags.name || el.tags.operator)) || def.label;
-            L.circleMarker([lat, lon], { radius: 8, color: style.color, fillColor: style.fillColor, fillOpacity: 0.5, weight: 2 })
-              .bindTooltip(_escHtml(relName), { direction: 'top' }).addTo(layer);
-          }
-        }
-      });
     }
 
     // ─── Shared panel helpers (MapPanel · SavedRoutesPanel) ───────────────
@@ -693,7 +635,14 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         })
       });
       marker._wpColor = color || '#3b82f6';
-      marker.bindTooltip(tip || String(num), { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' });
+      // Permanent tooltip only when it ADDS info beyond the badge: the badge
+      // already shows the number (or the point-type icon). When an icon
+      // replaces the number, the tooltip preserves traceability with the
+      // order number; when an explicit tip label is passed it shows that.
+      // A plain numbered badge gets NO duplicate numeric tooltip (user
+      // report: "marker 2 shows twice — orange badge + black tooltip").
+      var tipText = icon ? (tip || String(num)) : (tip || null);
+      if (tipText) marker.bindTooltip(tipText, { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' });
       return marker;
     }
 
@@ -1064,9 +1013,39 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         if (!lib || typeof lib.addLeafletProtocolSupport !== 'function') {
           throw new Error('om-weather lib missing addLeafletProtocolSupport');
         }
-        _omAdapter = lib.addLeafletProtocolSupport(L); // registers the om:// protocol once
+        _omAdapter = lib.addLeafletProtocolSupport(L);
+        // The adapter's addLeafletProtocolSupport only CREATES the protocol
+        // registry — the consumer must register the om:// handler or the
+        // first om:// tile layer throws "No handler registered for protocol:
+        // om". Register once with the engine's default settings.
+        if (typeof _omAdapter.addProtocol === 'function' && typeof lib.omProtocol === 'function') {
+          _omAdapter.addProtocol('om', lib.omProtocol,
+            lib.defaultOmProtocolSettings || undefined);
+        }
         return _omAdapter;
       });
+    }
+    // Keep the OM engine's viewport bounds current while the rain overlay is
+    // on, so its data fetches stay scoped to the visible area (same wiring as
+    // the upstream leaflet example: map moveend → updateCurrentBounds).
+    function _wireOmBounds(map, on) {
+      var lib = (typeof globalThis !== 'undefined' && globalThis.OMWeatherMapLayer) || null;
+      if (!lib || typeof lib.updateCurrentBounds !== 'function') return;
+      var update = function () {
+        try {
+          var b = map.getBounds();
+          lib.updateCurrentBounds([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+        } catch (_) {}
+      };
+      if (on) {
+        map.on('moveend', update);
+        update();  // initial bounds (map may already be settled)
+        if (map._omBoundsHandler) map.off('moveend', map._omBoundsHandler);
+        map._omBoundsHandler = update;
+      } else if (map._omBoundsHandler) {
+        map.off('moveend', map._omBoundsHandler);
+        map._omBoundsHandler = null;
+      }
     }
 
     /**
@@ -1082,10 +1061,12 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (!wantOn) {
         if (_omLayer && map.hasLayer && map.hasLayer(_omLayer)) map.removeLayer(_omLayer);
         _omLayer = null; _omLayerMap = null; _omEnabled = false;
+        _wireOmBounds(map, false);
         return Promise.resolve(false);
       }
       if (_omLayer && map.hasLayer && map.hasLayer(_omLayer)) {
         _omEnabled = true;
+        _wireOmBounds(map, true);
         return Promise.resolve(true);
       }
       if (!window.L || !window.L.GridLayer) return Promise.resolve(false);
@@ -1100,6 +1081,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         });
         layer.addTo(map);
         _omLayer = layer; _omLayerMap = map; _omEnabled = true;
+        _wireOmBounds(map, true);
         return true;
       }).catch(function (err) {
         console.warn('[om-rain] Open-Meteo precipitation layer unavailable: '
@@ -1748,7 +1730,6 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       ensureLeaflet: ensureLeaflet,
       createBaseLayer: createBaseLayer,
       switchBaseLayer: switchBaseLayer,
-      renderOverpassIntoLayer: renderOverpassIntoLayer,
       setActiveTileButton: setActiveTileButton,
       getConfig: getConfig,
       readHomeLocation: readHomeLocation,
@@ -1780,8 +1761,6 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       set leafletPromise(v) { leafletPromise = v; },
       get mapInstance() { return mapInstance; },
       set mapInstance(v) { mapInstance = v; },
-      get overlayLayerCache() { return overlayLayerCache; },
-      get overlayState() { return overlayState; },
       // PR-TF.27: Open-Meteo precipitation overlay
       toggleOmRainLayer: toggleOmRainLayer,
       omRainLayerState: omRainLayerState,

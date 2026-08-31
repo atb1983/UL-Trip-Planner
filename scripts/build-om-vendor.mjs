@@ -12,10 +12,14 @@
  *
  * WHY a vendored build instead of shipping the package's own UMD: the
  * published `dist/index.js` is ~3 MB (it bundles the Mapbox / OpenLayers /
- * vector-tile machinery we never use). This script esbuild-bundles ONLY
- * `addLeafletProtocolSupport` (+ its @openmeteo/file-reader runtime) into a
+ * vector-tile machinery we never use). This script esbuild-bundles the
+ * Leaflet adapter + the `om` protocol engine (omProtocol, its default
+ * settings, and updateCurrentBounds for viewport-scoped data fetches) into a
  * lean IIFE that attaches `globalThis.OMWeatherMapLayer`, so the rain
- * overlay lazy-loads a small same-origin script instead of a 3 MB UMD.
+ * overlay lazy-loads a same-origin script instead of a 3 MB UMD. The map
+ * registers the `om` handler via adapter.addProtocol('om', omProtocol,
+ * defaultOmProtocolSettings) — without that registration the adapter throws
+ * "No handler registered for protocol: om" on the first om:// tile layer.
  *
  * Output: src/vendor/om-weather-map-layer.js  (committed; served at
  * /vendor/om-weather-map-layer.js via vite.config.mjs ul-static-files).
@@ -42,8 +46,18 @@ const HEADER = [
 ].join('\n');
 
 const ENTRY = `
-import { addLeafletProtocolSupport } from '@openmeteo/weather-map-layer';
-globalThis.OMWeatherMapLayer = { addLeafletProtocolSupport };
+import {
+  addLeafletProtocolSupport,
+  omProtocol,
+  defaultOmProtocolSettings,
+  updateCurrentBounds,
+} from '@openmeteo/weather-map-layer';
+globalThis.OMWeatherMapLayer = {
+  addLeafletProtocolSupport,
+  omProtocol,
+  defaultOmProtocolSettings,
+  updateCurrentBounds,
+};
 `;
 
 const result = await build({

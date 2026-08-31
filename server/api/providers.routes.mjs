@@ -15,6 +15,14 @@ const routeSchema = z.object({
   elevation: z.boolean().optional().default(true),
 });
 
+// Per-waypoint elevation lookup (Open-Meteo, keyless). The MapPanel draws a
+// real elevation profile as soon as the user drops ≥2 waypoints — without
+// waiting for a full ORS route calculation. Coordinates are [lon, lat] like
+// every other map provider call.
+const elevationSchema = z.object({
+  coordinates: coordinatesSchema,
+});
+
 const verifySchema = z.object({
   key: z.string().trim().min(1, 'An API key is required.').max(500),
 });
@@ -288,7 +296,40 @@ export function createProvidersRouter({
     }
   });
 
+  router.post('/elevation', ensureAuthenticated, rateLimit, async (req, res) => {
+    const parsed = elevationSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid elevation request.',
+        code: 'PROVIDER_VALIDATION_ERROR',
+      });
+    }
+
+    try {
+      // Open-Meteo elevation API: comma-separated lat/lon query params.
+      const lats = parsed.data.coordinates.map((c) => c[1].toFixed(6));
+      const lons = parsed.data.coordinates.map((c) => c[0].toFixed(6));
+      const endpoint = 'https://api.open-meteo.com/v1/elevation'
+        + '?latitude=' + encodeURIComponent(lats.join(','))
+        + '&longitude=' + encodeURIComponent(lons.join(','));
+      const upstream = await externalFetch(endpoint, {
+        method: 'GET',
+        timeoutMs: 15000,
+        maxBytes: 512 * 1024,
+      });
+      const data = upstream.json() || {};
+      const elevations = Array.isArray(data.elevation)
+        ? data.elevation.map((e) => (typeof e === 'number' && Number.isFinite(e) ? Math.round(e) : null))
+        : [];
+      return res.json({ elevations });
+    } catch (error) {
+      const mapped = providerError(error);
+      console.error('[PROVIDER] Elevation request failed:', error && error.code ? error.code : 'unknown');
+      return res.status(mapped.status).json(mapped.body);
+    }
+  });
+
   return router;
 }
 
-export { coordinatesSchema, imageSearchSchema, routeSchema, verifySchema };
+export { coordinatesSchema, elevationSchema, imageSearchSchema, routeSchema, verifySchema };

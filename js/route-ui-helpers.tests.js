@@ -58,7 +58,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -83,6 +83,14 @@ async function runTests() {
     t.assert(h.relativeTime(Date.now() - 30 * 1000) === 'just now', 'relativeTime < 1m → just now');
     t.assert(h.relativeTime(Date.now() - 5 * 3600 * 1000) === '5h ago', 'relativeTime 5h → 5h ago');
     t.assert(h.haversineKm(40, -3, 40, -2) > 0, 'haversineKm returns a positive km distance');
+    // [lon, lat, elev] tuples
+    const sample = [[0, 0, 100], [0, 1, 140], [0, 2, 120], [0, 3, 200]];
+    t.assert(h.ascentFromCoords(sample) === 120, 'ascentFromCoords sums positive deltas (40+80=120)');
+    t.assert(h.ascentFromCoords([]) === 0, 'ascentFromCoords on empty array → 0');
+    t.assert(h.ascentFromCoords(null) === 0, 'ascentFromCoords on null → 0');
+    t.assert(h.ascentFromCoords([[0, 0, 100]]) === 0, 'ascentFromCoords needs ≥2 points → 0');
+    t.assert(h.ascentFromCoords([[0, 0, 100], [0, 1, 80]]) === 0, 'ascentFromCoords ignores descents');
+    t.assert(h.ascentFromCoords([[0, 0], [0, 1]]) === 0, 'ascentFromCoords skips points without elevation');
   });
 
   await tester.group('t/toast use the canonical globals; Units drives dist/elev', (t) => {
@@ -120,6 +128,8 @@ async function runTests() {
       'bridge exposes esc/fmtDate/fmtRouteDist/relativeTime');
     t.assert(b && b.ACTIVITY_EMOJI && b.ACTIVITY_LABELS && b.TRANSPORT_EMOJI && b.TRANSPORT_LABELS,
       'bridge exposes the vocabulary maps');
+    t.assert(typeof b.ascentFromCoords === 'function' && b.ascentFromCoords([[0, 0, 0], [0, 0, 50]]) === 50,
+      'bridge exposes ascentFromCoords');
   });
 
   await tester.group('file parses cleanly', (t) => {

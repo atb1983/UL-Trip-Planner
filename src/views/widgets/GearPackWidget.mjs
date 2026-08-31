@@ -28,7 +28,7 @@
  */
 
 import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _getGearShortcutsHtml } from '/js/widgets/GearPackRender.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _getGearShortcutsHtml } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -2517,6 +2517,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // Weight Optimizer Callout (Top Positioned, Visible in RECOMMENDED & ULTRALIGHT modes)
     body += _buildWeightOptimizerStrip(allItems, packed, currentStrategy);
 
+    // Backpack-as-gear: capacity / comfort-load advisories for the packed
+    // backpack (only when a capacity-bearing backpack is packed).
+    body += _buildBackpackAdvisory(filtered, packed);
+
     // Filter Tabs
     body += _buildFilterBar(categorized, allItems, _activeCategoryFilter);
 
@@ -4145,6 +4149,16 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.opt-content { display:flex; align-items:center; gap:10px; min-width:0; } ' +
       '.opt-icon { font-size:20px; flex-shrink:0; } ' +
       '.opt-title { font-size:12px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px; } ' +
+      '.gp-bp-advisory { margin-bottom:12px; border:1px solid rgba(6,182,212,0.25); border-radius:12px; padding:10px 14px; background:rgba(6,182,212,0.05); display:flex; flex-direction:column; gap:7px; } ' +
+      '.gp-bp-cap { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11.5px; color:var(--text-secondary,#94a3b8); font-weight:600; } ' +
+      '.gp-bp-cap b { color:var(--accent,#06b6d4); font-weight:800; } ' +
+      '.gp-bp-chip { display:flex; align-items:center; gap:9px; font-size:11.5px; padding:8px 11px; border-radius:9px; border:1px solid; line-height:1.35; } ' +
+      '.gp-bp-chip .ic { font-size:15px; flex-shrink:0; } ' +
+      '.gp-bp-chip .right { margin-left:auto; white-space:nowrap; font-weight:800; font-size:11px; } ' +
+      '.gp-bp-chip--ok { background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.3); color:#6ee7b7; } ' +
+      '.gp-bp-chip--amber { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.35); color:#fcd34d; } ' +
+      '.gp-bp-chip--red { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.35); color:#fca5a5; } ' +
+      '.gp-bp-chip--info { background:rgba(59,130,246,0.07); border-color:rgba(59,130,246,0.3); color:#93c5fd; } ' +
       '.opt-desc { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:1px; line-height:1.4; } ' +
       // width:auto + margin:0 + flex:0 0 auto neutralize the legacy unscoped
       // `button { width:100%; margin-top:25px }` / `input, select, button {

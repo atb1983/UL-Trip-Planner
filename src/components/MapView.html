@@ -1,5 +1,5 @@
 <!-- src/components/MapView.html -->
-<!-- In-app map modal: Leaflet + OpenStreetMap tiles + Overpass overlays + OpenRouteService routing. -->
+<!-- In-app map modal: Leaflet + OpenStreetMap tiles + OpenRouteService routing. -->
 <!-- Leaflet is lazy-loaded on first open to keep the main bundle small. -->
 <!-- Everything is gated by PLUGIN_TIERS.map === 'pro' (see Config.js). -->
 <!-- Supports 3 modes: 'single' (one point), 'multi' (N points, fit bounds), 'route' (2 points + foot-hiking route). -->
@@ -301,17 +301,18 @@
           <!-- Right-click context popover (shown on map contextmenu) -->
           <div class="map-ctx-popover hidden" id="map-ctx-popover" role="menu" aria-label="Map actions">
             <div class="map-ctx-coords" id="map-ctx-coords">40.0000, -3.0000</div>
+            <!-- Edit type (user request): first menu item, above Copy
+                 Coordinates. Only shown when the popover targets an EXISTING
+                 waypoint (the MapPanel marker contextmenu shows it); bare-map
+                 right-click hides it. Opens the waypoint point-type picker. -->
+            <button type="button" class="map-ctx-item" data-ctx-action="edit-waypoint-type" role="menuitem" style="display:none;">
+              <span aria-hidden="true">🏷️</span> Edit type
+            </button>
             <button type="button" class="map-ctx-item" data-ctx-action="copy-coords" role="menuitem">
               <span aria-hidden="true">📋</span> Copy Coordinates
             </button>
             <button type="button" class="map-ctx-item" data-ctx-action="add-waypoint" role="menuitem">
               <span aria-hidden="true">📍</span> Add as Waypoint
-            </button>
-            <button type="button" class="map-ctx-item" data-ctx-action="check-forecast" role="menuitem">
-              <span aria-hidden="true">🌤️</span> Check Forecast
-            </button>
-            <button type="button" class="map-ctx-item" data-ctx-action="wikipedia" role="menuitem">
-              <span aria-hidden="true">📖</span> Wikipedia
             </button>
             <div class="map-ctx-separator" role="separator"></div>
             <button type="button" class="map-ctx-item" data-ctx-action="google-maps" role="menuitem">
@@ -355,8 +356,11 @@
  * Dependencies (all free / key-less, except ORS which uses a user-supplied free key):
  *   • Leaflet (lazy-loaded from unpkg, MIT license, ~40 KB)
  *   • OpenStreetMap / OpenTopoMap / Esri tiles (no API key)
- *   • OpenStreetMap via Overpass API (no API key, CORS-enabled)
  *   • OpenRouteService foot-hiking routing (user-supplies free API key in Preferences)
+ *
+ * POI overlays (water/campsites/…) previously fetched Overpass from the
+ * browser; that engine is removed — the map now filters the route's own
+ * waypoint types via the Types pill instead (user decision).
  */
 (function () {
   'use strict';
@@ -381,10 +385,9 @@
   //
   // Phase 27 PR-N: dropped the Phase 25 `new Proxy({}, ...)` wrapper. The
   // runtime functions further below (ensureMap, createBaseLayer,
-  // toggleOverlay, refreshEnabledOverlays,
   // renderSingleMarker, hasOrsKey, fetchRoute) all fire from
-  // USER INTERACTION — a map button click, an overlay toggle, a manual
-  // geocode — which happens long AFTER src/utils/Config.mjs's `<script type="module">`
+  // USER INTERACTION — a map button click, a manual geocode — which happens
+  // long AFTER src/utils/Config.mjs's `<script type="module">`
   // body has executed (HTML spec: module scripts run AFTER parse, classic
   // scripts run during parse, user interaction fires after both). So each
   // function calls getConfig() at its entry and reads window.MAP_CONFIG
@@ -395,21 +398,21 @@
   function getConfig() {
     return (typeof window !== 'undefined' && window.MAP_CONFIG)
       || (typeof getMapConfig === 'function' ? getMapConfig() : null)
-      || { tiles: [], overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 } };
+      || { tiles: [], routing: {}, geocoding: {}, defaults: { zoom: 12 } };
   }
 
   // Sanity-check the loaded config. Cheap insurance against the Config.js
   // ↔ Config_App.js MAP_CONFIG duplication drifting: a missing tile layer
-  // or zero overlays would be silent otherwise. Anyone editing one file and
-  // forgetting the other will see a clear console warning.
+  // would be silent otherwise. Anyone editing one file and forgetting the
+  // other will see a clear console warning.
   //
   // Phase 27 PR-N: defer the check via DOMContentLoaded (when it fires,
   // every <script type="module"> body has executed, so window.MAP_CONFIG is
   // reliably populated). Falls back to setTimeout(0) for non-DOM
   // environments (Node test runners, etc.).
   // Phase 131 PR-N: sanityCheckMapConfig is a DIAGNOSTIC (not a gate).
-  // `getConfig()` already has a safe fallback ({tiles:[],overlays:[]}) so
-  // the map renders correctly via user-interaction-time getConfig() calls.
+  // `getConfig()` already has a safe fallback ({tiles:[]}) so the map
+  // renders correctly via user-interaction-time getConfig() calls.
   // The DOMContentLoaded check is a cold-boot snapshot — Config.mjs may
   // not have resolved yet (ESM module load is async). Downgrading to
   // Logger.info avoids alarming users with red warnings that have no
@@ -419,10 +422,8 @@
       if (typeof console === 'undefined') return;
       const config = getConfig();
       const tileCount = (config.tiles || []).length;
-      const overlayCount = (config.overlays || []).length;
       if (tileCount === 0) globalThis._Logger?.info('[MapView] MAP_CONFIG.tiles empty (Config.mjs may not have loaded yet — fallback active).');
-      if (overlayCount === 0) globalThis._Logger?.info('[MapView] MAP_CONFIG.overlays empty (Config.mjs may not have loaded yet — fallback active).');
-      globalThis._Logger?.info('[MapView] Config snapshot: ' + tileCount + ' tiles, ' + overlayCount + ' overlays, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
+      globalThis._Logger?.info('[MapView] Config snapshot: ' + tileCount + ' tiles, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
     }
     if (typeof document !== 'undefined' && document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', run);
@@ -432,9 +433,6 @@
   })();
 
   // -------- Internal state (module-scoped) --------
-  // P7.5: leafletPromise + overlayLayerCache + overlayState are shared
-  // with the extracted mapLeaflet.js module so its helpers see the same
-  // objects that ensureMap() populates.
   let leafletPromise = null;     // Promise resolving once window.L is available
   let mapInstance = null;        // L.Map after first open
   let leafletMarker = null;      // single-point or route-destination marker
@@ -443,10 +441,6 @@
   let leafletRoute = null;       // The current route polyline (any mode)
   let userLocationMarker = null; // "You are here" pin dropped by the locate-me button (lifecycle: cleared on every new click)
   let userLocationCircle = null; // Accuracy radius around the user-location pin (skipped when accuracy is missing or <= 0)
-  let viewEpoch = 1;             // Bumped on every moveend/zoomend; guards against stale Overpass data racing a newer pan. Initialised to 1 (not 0) so the `null` toggle-on sentinel never collides with a real epoch.
-  const overlayLayerCache = window.mapLeaflet.overlayLayerCache;
-  const overlayState = window.mapLeaflet.overlayState;
-  const overpassInflight = new Map();  // overlayId -> Promise (dedupe concurrent fetches)
   let currentMode = 'single';          // 'single' | 'multi' | 'route'
   let routeRequestId = 0;              // Bumped on every new route request
   var _mapIsInline = false;            // true when map is embedded inside MapPanel (set by the opener)
@@ -780,6 +774,19 @@
             (opts.lon !== undefined && !isNaN(opts.lon)) ? opts.lon : 2
           ]; // pick mode may open with no coords → shared app default (48, 2)
 
+    // Blank-map prevention: the singleton #map-view-modal can be destroyed or
+    // replaced while this module's mapInstance survives (a panel slot wipe
+    // without the rescueMapModal handshake, or a FragmentLoader remount after
+    // the modal went missing). Leaflet's instance then references a DETACHED
+    // container — reusing it skips map creation and renders a blank map that
+    // never heals ("edit/create route opens blank the first time"). When the
+    // map's own container is no longer in the document, drop the stale
+    // instance so a fresh map is created below.
+    if (mapInstance && typeof mapInstance.getContainer === 'function'
+        && typeof document !== 'undefined' && document.body
+        && !document.body.contains(mapInstance.getContainer())) {
+      mapInstance = null;
+    }
     if (!mapInstance) {
       const container = document.getElementById('map-view-container');
       // Remove the loading indicator from the container (Leaflet will mount into it).
@@ -811,6 +818,11 @@
       addFitToZoomControl(L);
 
       // ── Custom map controls (stacked below the Leaflet zoom control) ──
+      // measBtn is created below within the MapActionsControl and toggled by
+      // _toggleMeasureMode; declared here in the shared ensureMap scope (not
+      // relying on var hoisting across a large block) so the control can be
+      // lifted into a nested module without a ReferenceError.
+      var measBtn = null;
       var MapActionsControl = L.Control.extend({
         options: { position: 'topleft' },
         onAdd: function () {
@@ -900,7 +912,6 @@
 
       // Helper: fit map bounds to all waypoints (from MapPanel when inline, or standalone landmarks)
       // ── Distance measurement mode (📏 button) ──
-      var measBtn = null;
       var _measuring = false;
       var _measPoint1 = null;  // { lat, lng }
       var _measPoint2 = null;
@@ -1068,25 +1079,6 @@
       // Safety net in case tiles never fire (offline / blocked).
       setTimeout(hideLoading, 4000);
 
-      // Pre-create empty L.LayerGroups for each overlay so toggle-on is instant.
-      (config.overlays || []).forEach((o) => {
-        overlayLayerCache.set(o.id, L.layerGroup());
-        overlayState.set(o.id, { enabled: false, count: 0, lastBbox: null });
-      });
-
-      // Re-fetch overlays when the user finishes panning/zooming.
-      // The `viewEpoch` counter is module-scoped (declared near the top of
-      // the IIFE alongside `mapInstance`) so it can be read by the epoch
-      // race-guard in `fetchAndRenderOverlay`. Every move/zoom bumps it,
-      // and each in-flight fetch captures the value it was started with.
-      // If the captured epoch is no longer current, the result is dropped.
-      let moveTimer = null;
-      mapInstance.on('moveend zoomend', () => {
-        viewEpoch++;
-        clearTimeout(moveTimer);
-        moveTimer = setTimeout(() => { refreshEnabledOverlays(viewEpoch); }, 250);
-      });
-
       // Dynamic custom landmarks (waypoint markers) + GPX exporter
       let landmarksCount = 0;
       
@@ -1143,6 +1135,8 @@
         // does not permanently hide it for a later editable open (singleton).
         var delBtn = ctxPopover ? ctxPopover.querySelector('[data-ctx-action="delete-waypoint"]') : null;
         if (delBtn) delBtn.style.display = 'none';
+        var editTypeBtn = ctxPopover ? ctxPopover.querySelector('[data-ctx-action="edit-waypoint-type"]') : null;
+        if (editTypeBtn) editTypeBtn.style.display = 'none';
         var addBtn = ctxPopover ? ctxPopover.querySelector('[data-ctx-action="add-waypoint"]') : null;
         if (addBtn) addBtn.style.display = (_mapIsInline || !_standaloneReadOnly) ? '' : 'none';
         if (window) window._mpCtxWpIdx = null;
@@ -1168,9 +1162,11 @@
         if (ev.key === 'Escape' && ctxPopover && !ctxPopover.classList.contains('hidden')) {
           ev.stopPropagation();
           ctxPopover.classList.add('hidden');
-          // Clean up waypoint-delete bridge + hide delete button
+          // Clean up waypoint bridge + hide delete/edit-type buttons
           var delBtn = ctxPopover.querySelector('[data-ctx-action="delete-waypoint"]');
           if (delBtn) delBtn.style.display = 'none';
+          var eTypeBtn = ctxPopover.querySelector('[data-ctx-action="edit-waypoint-type"]');
+          if (eTypeBtn) eTypeBtn.style.display = 'none';
           if (window) window._mpCtxWpIdx = null;
         }
       });
@@ -1195,14 +1191,16 @@
                 document.execCommand('copy'); document.body.removeChild(ta);
                 if (typeof globalShowToast === 'function') globalShowToast('📋 Coordinates copied: ' + text, 'success');
               }
-            } else if (action === 'check-forecast') {
-              window.open('https://openweathermap.org/weathermap?basemap=map&cities=true&layer=temperature&lat=' + _ctxLat + '&lon=' + _ctxLon + '&zoom=11', '_blank');
-            } else if (action === 'wikipedia') {
-              window.open('https://en.wikipedia.org/w/index.php?search=' + _ctxLat.toFixed(4) + '+' + _ctxLon.toFixed(4), '_blank');
             } else if (action === 'google-maps') {
               window.open('https://www.google.com/maps?q=' + _ctxLat + ',' + _ctxLon, '_blank');
             } else if (action === 'openstreetmap') {
               window.open('https://www.openstreetmap.org/?mlat=' + _ctxLat + '&mlon=' + _ctxLon + '&zoom=14', '_blank');
+            } else if (action === 'edit-waypoint-type') {
+              if (!_mapIsInline && _standaloneReadOnly) return;  // preview maps are read-only
+              var ewIdx = window._mpCtxWpIdx;
+              if (typeof ewIdx === 'number' && window.MapPanel && typeof window.MapPanel.editWaypointType === 'function') {
+                window.MapPanel.editWaypointType(ewIdx);
+              }
             } else if (action === 'delete-waypoint') {
               if (!_mapIsInline && _standaloneReadOnly) return;  // preview maps are read-only
               var wpIdx = window._mpCtxWpIdx;
@@ -1354,95 +1352,6 @@
     mapInstance.fitBounds(bounds, { padding: [60, 60], maxZoom: 13 });
   }
 
-  // -------- Overlay layers (programmatic surface) --------
-  // The sidebar toggle list was removed with the map sidebar; this engine is
-  // now reachable only through window.MapService.toggleOverlay /
-  // refreshEnabledOverlays (documented debugging/programmatic seam) and is
-  // kept because the Overpass integration is shared with mapLeaflet and may
-  // be re-surfaced by MapPanel once Overpass discovery is stable.
-  async function toggleOverlay(overlayId, enable) {
-    const config = getConfig();
-    const layer = overlayLayerCache.get(overlayId);
-    const def = (config.overlays || []).find(o => o.id === overlayId);
-    if (!layer || !def || !mapInstance) return;
-    const state = overlayState.get(overlayId) || { enabled: false, count: 0 };
-    state.enabled = enable;
-    overlayState.set(overlayId, state);
-    if (enable) {
-      if (!mapInstance.hasLayer(layer)) layer.addTo(mapInstance);
-      // Pass `null` (not -1) for the epoch so the toggle-on path bypasses
-      // the race check entirely. Using `null` instead of a numeric sentinel
-      // means the guard is robust if `viewEpoch`'s initial value ever changes.
-      await fetchAndRenderOverlay(overlayId, def, null);
-    } else {
-      if (mapInstance.hasLayer(layer)) mapInstance.removeLayer(layer);
-    }
-  }
-
-  async function refreshEnabledOverlays(epoch) {
-    const config = getConfig();
-    for (const [overlayId, state] of overlayState.entries()) {
-      if (state.enabled) {
-        const def = (config.overlays || []).find(o => o.id === overlayId);
-        if (def) await fetchAndRenderOverlay(overlayId, def, epoch);
-      }
-    }
-  }
-
-  async function fetchAndRenderOverlay(overlayId, def, epoch) {
-    if (!mapInstance || !window.L) return;
-    const layer = overlayLayerCache.get(overlayId);
-    if (!layer) return;
-    const b = mapInstance.getBounds();
-    // Overpass expects [south, west, north, east] = ymin,xmin,ymax,xmax.
-    const bbox = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].join(',');
-    const state = overlayState.get(overlayId);
-    if (state && state.lastBbox === bbox) return; // unchanged viewport → skip
-
-    // Dedupe in-flight requests for the same overlay (overlapping toggles / move events).
-    if (overpassInflight.has(overlayId)) return overpassInflight.get(overlayId);
-
-    const query = (def.overpass || '').replace(/\{\{bbox\}\}/g, bbox);
-    const inflight = (async () => {
-      try {
-        const resp = await fetch('https://overpass-api.de/api/interpreter', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: 'data=' + encodeURIComponent(query)
-        });
-        if (!resp.ok) throw new Error('Overpass HTTP ' + resp.status);
-        const data = await resp.json();
-        // If a newer pan/zoom has happened since this fetch started, drop
-        // the result — a subsequent fetchAndRenderOverlay (or refreshEnabled
-        // Overlays) will paint the correct viewport. `null` (the toggle-on
-        // sentinel) skips the check, since a toggle is a one-shot user
-        // action, not a viewport race.
-        if (epoch != null && epoch !== _getCurrentEpoch()) return;
-        renderOverpassIntoLayer(overlayId, def, data, layer);
-        if (state) {
-          state.lastBbox = bbox;
-          state.count = (data.elements || []).length;
-        }
-      } catch (e) {
-        console.warn('[MapView] Overpass fetch failed for', overlayId, e);
-        if (typeof globalShowToast === 'function') {
-          globalShowToast(`Could not load ${def.label}. Overpass API may be busy.`, 'error');
-        }
-      } finally {
-        overpassInflight.delete(overlayId);
-      }
-    })();
-    overpassInflight.set(overlayId, inflight);
-    return inflight;
-  }
-
-  // Module-scoped epoch reader (used by the race guard above). Returns
-  // `null` when the module-scoped `viewEpoch` is somehow not yet a number,
-  // which is the same sentinel the toggle-on path uses to bypass the check.
-  function _getCurrentEpoch() { return typeof viewEpoch === 'number' ? viewEpoch : null; }
-
-  var renderOverpassIntoLayer = window.mapLeaflet.renderOverpassIntoLayer;
-
   // -------- Directions (OpenRouteService foot-hiking) --------
   // The browser receives only configured/masked status. Route execution and
   // credential selection stay inside the authenticated server adapter.
@@ -1505,7 +1414,7 @@
     // Bump routeRequestId so any stale in-flight fetch (e.g. user opened
     // the insight map, then closed it, then re-opened before the first
     // route resolved) can't paint its result on top of the new markers.
-    // Same pattern as the viewEpoch guard on Overpass fetches.
+    // Same race-guard pattern as the routeRequestId used above.
     const myRequestId = ++routeRequestId;
     try {
       const route = await fetchRoute(origin, destination);
@@ -1647,8 +1556,6 @@
       var m = document.getElementById('map-view-modal');
       if (m) m.classList.add('hidden');
     },
-    toggleOverlay,
-    refreshEnabledOverlays,
     getMode: () => currentMode,
     locateUser
   };

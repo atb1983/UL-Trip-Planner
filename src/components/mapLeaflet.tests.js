@@ -412,6 +412,16 @@ function run() {
     t.assert(/if \(!opts\.skipSingleMarker\) renderSingleMarker/.test(mapViewFile),
       'MapView skips the single-mode home pin when skipSingleMarker is set');
 
+    // The Overpass POI-overlay engine is REMOVED (user decision): the map's
+    // POI overlays were replaced by the waypoint-type filter (Types pill) so
+    // no browser-side Overpass fetch remains to 504 against overloaded public
+    // mirrors. Guard against regressing the old engine back in.
+    t.assert(!/overpassInflight/.test(mapViewFile)
+      && !/fetchAndRenderOverlay/.test(mapViewFile)
+      && !/toggleOverlay/.test(mapViewFile)
+      && !/overpass\.intermodal\.i0\.it|overpass-api\.de|overpass\.kumi\.systems/.test(mapViewFile),
+      'MapView no longer contains the Overpass overlay engine (fetchAndRenderOverlay / overpassInflight / mirrors)');
+
     // Container not attached at boot tick (slot attach / sheet reveal racing
     // the caller's timer): bootInlineMap must self-heal with a bounded retry
     // instead of permanently missing the map. The console.warn only fires
@@ -475,16 +485,32 @@ function run() {
       // script stub whose onload can be driven for the lazy-load path.
       let adapterCalls = 0;
       let scriptLoads = [];
+      let registeredProtocols = [];
       const fakeAdapter = {
+        addProtocol(proto, handler, settings) { registeredProtocols.push({ proto, handler, settings }); },
         createTileLayer(url, opts) {
           return { _omUrl: url, _opts: opts, added: 0, addTo(map) { map.addLayer(this); } };
         }
       };
       const fakeLib = {
-        addLeafletProtocolSupport() { adapterCalls++; return fakeAdapter; }
+        addLeafletProtocolSupport() { adapterCalls++; return fakeAdapter; },
+        omProtocol() { return Promise.resolve({ data: null }); },
+        defaultOmProtocolSettings: { marker: 'settings' },
+        updateCurrentBounds() {}
       };
       function omHarness(preloadLib, consoleOverride) {
-        const map = { _layers: [], addLayer(l) { l.added = (l.added || 0) + 1; this._layers.push(l); }, removeLayer(l) { this._layers = this._layers.filter((x) => x !== l); }, hasLayer(l) { return this._layers.indexOf(l) !== -1; } };
+        const boundsCalls = [];
+        const listeners = {};
+        const map = {
+          _layers: [],
+          addLayer(l) { l.added = (l.added || 0) + 1; this._layers.push(l); },
+          removeLayer(l) { this._layers = this._layers.filter((x) => x !== l); },
+          hasLayer(l) { return this._layers.indexOf(l) !== -1; },
+          on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); },
+          off(evt, fn) { listeners[evt] = (listeners[evt] || []).filter((x) => x !== fn); },
+          _listeners: listeners,
+          getBounds() { return { getWest: () => -3.2, getSouth: () => 39.8, getEast: () => -2.8, getNorth: () => 40.2 }; }
+        };
         const document = {
           head: { appendChild(s) { scriptLoads.push(s); } },
           body: { contains: () => true, appendChild() {}, removeChild() {} },
@@ -496,16 +522,20 @@ function run() {
           L: { GridLayer: { extend: () => function () {} } }
         };
         const sb = { window: win, document, console: consoleOverride || console, setTimeout, clearTimeout };
-        if (preloadLib) sb.OMWeatherMapLayer = preloadLib;
+        if (preloadLib) {
+          sb.OMWeatherMapLayer = Object.assign({}, preloadLib, {
+            updateCurrentBounds(b) { boundsCalls.push(b); }
+          });
+        }
         vm.createContext(sb);
         vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
         win.mapLeaflet.mapInstance = map;
-        return { mapLeaflet: win.mapLeaflet, map, win, sb };
+        return { mapLeaflet: win.mapLeaflet, map, win, sb, boundsCalls };
       }
 
       // 1. Preloaded lib: toggle ON adds the GridLayer to the map, OFF removes it.
       {
-        adapterCalls = 0; scriptLoads = [];
+        adapterCalls = 0; scriptLoads = []; registeredProtocols = [];
         const h = omHarness(fakeLib);
         const on1 = await h.mapLeaflet.toggleOmRainLayer(true);
         t.assert(on1 === true, 'toggle(true) enables the overlay');
@@ -517,11 +547,25 @@ function run() {
         t.assert((h.map._layers[0]._opts.attribution || '').indexOf('Open-Meteo') !== -1
           && (h.map._layers[0]._opts.attribution || '').indexOf('CC BY 4.0') !== -1,
           'overlay carries the required CC BY 4.0 Open-Meteo attribution');
-        t.assert(adapterCalls === 1, 'protocol adapter registered exactly once');
+        t.assert(adapterCalls === 1, 'protocol adapter factory called exactly once');
+        // Regression (user report: "No handler registered for protocol: om"):
+        // the adapter only CREATES the protocol registry — the om:// handler
+        // must be registered before createTileLayer resolves the om:// URL.
+        t.assert(registeredProtocols.length === 1 && registeredProtocols[0].proto === 'om'
+          && typeof registeredProtocols[0].handler === 'function',
+          'om protocol handler registered via addProtocol(om, omProtocol)');
+        t.assert(registeredProtocols[0].settings && registeredProtocols[0].settings.marker === 'settings',
+          'om protocol handler registered with defaultOmProtocolSettings');
+        // Bounds wiring: toggle-on feeds the current viewport bounds to the
+        // engine (map-scoped data fetches) and subscribes to moveend.
+        t.assert(h.boundsCalls.length >= 1, 'toggle-on pushes initial viewport bounds to updateCurrentBounds');
+        t.assert((h.map._listeners.moveend || []).length >= 1, 'moveend → updateCurrentBounds wired while overlay is on');
         const on2 = await h.mapLeaflet.toggleOmRainLayer(true);
         t.assert(on2 === true && h.map._layers.length === 1, 'toggle(true) when already on is a no-op (no duplicate layer)');
+        t.assert(h.mapLeaflet.omRainLayerState() === true, 'state reflects on');
         const off = await h.mapLeaflet.toggleOmRainLayer(false);
         t.assert(off === false && h.map._layers.length === 0, 'toggle(false) removes the overlay');
+        t.assert((h.map._listeners.moveend || []).length === 0, 'toggle-off removes the moveend bounds listener');
         t.assert(h.mapLeaflet.omRainLayerState() === false, 'state reflects off after removal');
       }
 
@@ -553,7 +597,7 @@ function run() {
         const on = await h.mapLeaflet.toggleOmRainLayer(true);
         t.assert(on === true && h.map._layers.length === 1, 'enables once a map exists');
         // Simulate a re-mount: new map instance, old layer reference stale.
-        const map2 = { _layers: [], addLayer(l) { this._layers.push(l); }, removeLayer(l) { this._layers = this._layers.filter((x) => x !== l); }, hasLayer(l) { return this._layers.indexOf(l) !== -1; } };
+        const map2 = { _layers: [], addLayer(l) { this._layers.push(l); }, removeLayer(l) { this._layers = this._layers.filter((x) => x !== l); }, hasLayer(l) { return this._layers.indexOf(l) !== -1; }, on() {}, off() {}, getBounds() { return { getWest: () => 0, getSouth: () => 0, getEast: () => 1, getNorth: () => 1 }; } };
         h.mapLeaflet.mapInstance = map2;
         const on2 = await h.mapLeaflet.toggleOmRainLayer(true);
         t.assert(on2 === true && map2._layers.length === 1, 're-mount recreates the overlay on the new map');
@@ -989,8 +1033,8 @@ function run() {
       ml2.makeWaypointMarker(L, 40, -3, 3, '#e67e22', '⛺', '3 · Camp');
       t.assert(iconCalls.length === 3, 'makeWaypointMarker called for every variant');
       t.assert(tips[0] === '1', 'no-tip icon marker keeps the numeric tooltip');
-      t.assert(tips[1] === '2', 'no-tip numbered marker keeps the numeric tooltip');
-      t.assert(tips[2] === '3 · Camp', 'tip arg overrides the tooltip with number + type label');
+      t.assert(tips.length === 2, 'plain numbered badge gets NO duplicate numeric tooltip');
+      t.assert(tips[1] === '3 · Camp', 'tip arg overrides the tooltip with number + type label');
       t.assert(typeof iconCalls[0] === 'string' && iconCalls[0].indexOf('💧') !== -1
           && iconCalls[0].indexOf('mp-wp-map-marker-icon') !== -1,
         'icon variant renders the type emoji with the icon marker class');
