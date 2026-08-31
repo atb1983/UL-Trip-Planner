@@ -493,17 +493,31 @@
    text removed per request. Shared surface/hover/focus live in the
    consolidated .sr-sidebar-toggle, .sr-detail-toggle rule above. */
 .sr-detail-toggle {
-  width: 100%; height: 28px; padding: 0;
+  width: 100%; height: 30px; padding: 0;
+  /* Lighter surface than the dark sidebar grip so the detail bar reads as a
+     raised, in-content control rather than a heavy black strip. */
+  background: rgba(255,255,255,0.04);
   font-size: 12px; text-align: center;
   transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
-.sr-detail-toggle-chevron { transition: transform 0.15s ease; font-size: 12px; line-height: 1; }
+.sr-detail-toggle:hover { background: rgba(6,182,212,0.10); }
+.sr-detail-toggle-chevron {
+  transition: transform 0.15s ease;
+  font-size: 18px; font-weight: 800; line-height: 1;
+  color: var(--text-secondary, #94a3b8);
+}
+.sr-detail-toggle:hover .sr-detail-toggle-chevron { color: var(--accent, #06b6d4); }
 .sr-detail.collapsed .sr-detail-toggle-chevron { transform: rotate(-90deg); }
 .sr-detail-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
 .sr-detail.collapsed .sr-detail-body { display: none; }
+/* Detail title + actions share one header row: title left, actions right. */
+.sr-detail-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
 .sr-detail-title {
   font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
   color: var(--text-primary, #f8fafc); display: flex; align-items: center; gap: 10px;
+  min-width: 0; flex: 1 1 auto;
 }
 .sr-detail-title .route-id {
   font-size: 8px; color: var(--text-tertiary, #64748b); font-weight: 700;

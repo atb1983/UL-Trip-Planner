@@ -158,6 +158,56 @@ async function run() {
   assert.equal(docs.has('user-a:Tent'), false);
   assert.equal(docs.has('user-a:Shelter'), true);
 
+  // Regression: backpack specs survive the sheets mirror. The Gear Closet
+  // reads the sheets Master Gear library (getGearLibraryFull), so an
+  // add/edit that dropped isBackpack/capacityL/comfortWeightG at the mirror
+  // boundary lost the user's capacity + comfort edits on the next fetch
+  // (user report: "changing 🎒 Backpack Specs they are not saved").
+  await handler.execute('addGearItemServer', [{
+    name: 'Osprey Atmos 65', category: 'Backpack 🎒', weight: 1800,
+    isBackpack: true, capacityL: 65, comfortWeightG: 12000,
+  }], 'user-a');
+  const bpDoc = docs.get('user-a:Osprey Atmos 65');
+  assert.equal(bpDoc.isBackpack, true, 'gear_items doc keeps isBackpack');
+  assert.equal(bpDoc.capacityL, 65, 'gear_items doc keeps capacityL');
+  assert.equal(bpDoc.comfortWeightG, 12000, 'gear_items doc keeps comfortWeightG');
+  const bpSheet = sheetsDocs.get('user-a:Master Gear');
+  const bpHdr = bpSheet.rows[0].map((h) => String(h).toLowerCase().trim());
+  const bpIdx = (name) => bpHdr.indexOf(name);
+  const bpRow = bpSheet.rows.find((row) => String(row[bpIdx('item')]) === 'Osprey Atmos 65');
+  assert.ok(bpRow, 'backpack row exists in the sheets mirror');
+  assert.equal(bpRow[bpIdx('isbackpack')], '1', 'isBackpack mirrored as 1');
+  assert.equal(bpRow[bpIdx('capacityl')], '65', 'capacityL mirrored as 65');
+  assert.equal(bpRow[bpIdx('comfortweightg')], '12000', 'comfortWeightG mirrored as 12000');
+  // Editing the specs updates the mirrored row (not just the gear_items doc).
+  await handler.execute('editGearItemServer', ['Osprey Atmos 65', {
+    name: 'Osprey Atmos 65', category: 'Backpack 🎒', weight: 1800,
+    isBackpack: true, capacityL: 70, comfortWeightG: 15000,
+  }], 'user-a');
+  const bpSheet2 = sheetsDocs.get('user-a:Master Gear');
+  const bpRow2 = bpSheet2.rows.find((row) => String(row[bpIdx('item')]) === 'Osprey Atmos 65');
+  assert.equal(bpRow2[bpIdx('capacityl')], '70', 'edited capacityL mirrored (65 → 70)');
+  assert.equal(bpRow2[bpIdx('comfortweightg')], '15000', 'edited comfortWeightG mirrored (12000 → 15000)');
+
+  // Legacy sheets (created before the backpack columns existed) get the
+  // columns appended on mirror — the specs must not be silently dropped.
+  const legacyKey = 'user-b:Master Gear';
+  sheetsDocs.set(legacyKey, {
+    category: 'Master Gear', userId: 'user-b',
+    rows: [['item', 'category', 'weight'], ['Legacy Pack', 'Essentials 🧭', '1500']],
+  });
+  await handler.execute('editGearItemServer', ['Legacy Pack', {
+    name: 'Legacy Pack', category: 'Backpack 🎒', weight: 1500,
+    isBackpack: true, capacityL: 50, comfortWeightG: 12000,
+  }], 'user-b');
+  const legacySheet = sheetsDocs.get(legacyKey);
+  const legacyHdr = legacySheet.rows[0].map((h) => String(h).toLowerCase().trim());
+  assert.ok(legacyHdr.includes('isbackpack') && legacyHdr.includes('capacityl') && legacyHdr.includes('comfortweightg'),
+    'legacy sheet gets the backpack columns appended on mirror');
+  const legacyRow = legacySheet.rows.find((row) => String(row[legacyHdr.indexOf('item')]) === 'Legacy Pack');
+  assert.equal(legacyRow[legacyHdr.indexOf('capacityl')], '50', 'legacy row capacityL mirrored');
+  assert.equal(legacyRow[legacyHdr.indexOf('comfortweightg')], '12000', 'legacy row comfortWeightG mirrored');
+
   const seeded = await handler.execute('seedCategoryServer', [
     'Master Gear', [['Item', 'Weight', 'userId'], ['Bivy', '500', 'attacker'], ['Pad', '300', 'attacker']],
   ], 'user-a');
@@ -165,6 +215,35 @@ async function run() {
   assert.equal(docs.has('user-a:Bivy'), true);
   assert.equal(docs.get('user-a:Bivy').userId, 'user-a', 'CSV userId cannot override authenticated ownership');
   assert.equal(docs.get('user-a:Bivy').name, 'Bivy');
+
+  // Regression: loading the default gear closet (seedCategoryServer) must ALSO
+  // mirror the seeded rows into the sheets Master Gear library the Gear
+  // Closet panel reads (getGearLibraryFull → GearRepository → 'sheets').
+  // Before the fix, the seed wrote only 'gear_items', so after the import
+  // toast the panel's re-fetch returned [] and stayed on the empty state.
+  const seededSheet = sheetsDocs.get('user-a:Master Gear');
+  assert.ok(seededSheet && Array.isArray(seededSheet.rows) && seededSheet.rows.length >= 3,
+    'seedCategoryServer creates the sheets Master Gear doc with header + seeded rows');
+  const seededHdr = seededSheet.rows[0].map((h) => String(h).toLowerCase().trim());
+  const seededNameIdx = seededHdr.indexOf('item');
+  assert.ok(seededNameIdx >= 0, 'sheets doc carries the canonical item column');
+  const seededSheetNames = seededSheet.rows.slice(1).map((row) => String(row[seededNameIdx]));
+  assert.ok(seededSheetNames.includes('Bivy') && seededSheetNames.includes('Pad'),
+    'seeded default-gear rows appear in the sheets Master Gear library');
+  assert.ok(
+    repoCalls.some((call) => call[0] === 'invalidateCache' && call[1] === 'Master Gear'),
+    'seedCategoryServer invalidates the GearRepository cache after the sheets mirror'
+  );
+
+  // Non-Master-Gear categories (Sleep / Clothing & Activities rule sheets)
+  // must NOT touch the Master Gear sheets doc — the mirror is Master-Gear
+  // specific, and rule-sheet seeds are read via their own category docs.
+  const beforeRuleSeed = sheetsDocs.get('user-a:Master Gear');
+  await handler.execute('seedCategoryServer', [
+    'Sleep', [['Min Temp', 'System'], ['-5', 'Quilt + Pad']],
+  ], 'user-a');
+  assert.equal(sheetsDocs.get('user-a:Master Gear'), beforeRuleSeed,
+    'non-Master-Gear seeds do not mutate the Master Gear sheets doc');
 
   const emptyHeaderSeed = await handler.execute('seedCategoryServer', [
     'Header Edge Cases', [['Item', 'Weight', '', '$unsafe', 'nested.path'], ['Socks', '50', 'stray-data', 'blocked', 'blocked']],
@@ -189,7 +268,11 @@ async function run() {
   const bulk = await handler.execute('bulkModifyGearLibraryCsvServer', [['Bivy', 'Pad'], 'setWeightType:consumable'], 'user-a');
   assert.equal(bulk.modifiedCount, 2);
   const deleted = await handler.execute('bulkModifyGearLibraryCsvServer', [['Bivy', 'Pad'], 'delete'], 'user-a');
-  assert.equal(deleted.deletedCount, 2);
+  // Dual-store contract: Bivy + Pad were mirrored into the sheets Master Gear
+  // doc by the seed above, so the bulk delete removes them from BOTH stores
+  // (2 gear_items + 2 sheets rows — same counting as deleteGearItemServer).
+  assert.equal(deleted.deletedCount, 4, 'bulk delete removes mirrored rows from gear_items AND sheets');
+  assert.equal(deleted.sheetRemoved, true, 'bulk delete reports the sheets-row removals');
 
   await assert.rejects(
     () => handler.execute('addGearItemServer', [{ brand: 'Missing name' }], 'user-a'),

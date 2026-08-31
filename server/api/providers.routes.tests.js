@@ -64,6 +64,9 @@ function request(port, options, body) {
           content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Madrid' } },
         }) };
       }
+      if (url.includes('api.open-meteo.com/v1/elevation')) {
+        return { status: 200, json: () => ({ elevation: [300.4, 410.8, 379.9] }) };
+      }
       return {
         status: 200,
         json: () => ({ type: 'FeatureCollection', features: [{ type: 'Feature' }] }),
@@ -171,6 +174,25 @@ function request(port, options, body) {
     assert.equal(emptyWiki.status, 400);
     assert.equal(calls.length, beforeEmpty, 'empty title never reaches Wikipedia');
 
+    // Per-waypoint elevation (keyless Open-Meteo proxy): the MapPanel draws a
+    // real profile for freshly-dropped waypoints without a full ORS route.
+    const elev = await request(port, { path: '/api/providers/elevation' }, {
+      coordinates: [[8.68, 49.41], [8.69, 49.42], [8.70, 49.43]],
+    });
+    assert.equal(elev.status, 200);
+    assert.deepEqual(elev.body.elevations, [300, 411, 380], 'elevations rounded + returned in waypoint order');
+    assert.ok(calls.some(c => c.url.includes('api.open-meteo.com/v1/elevation')
+      && c.url.includes('latitude=49.410000%2C49.420000%2C49.430000')
+      && c.url.includes('longitude=8.680000%2C8.690000%2C8.700000')),
+      'elevation proxy queries Open-Meteo with lat/lon in order');
+    assert.ok(!JSON.stringify(elev.body).includes('openrouteservice'), 'elevation response never touches ORS keys');
+
+    // Too few points is rejected by the schema before any upstream call.
+    const beforeElev = calls.length;
+    const invalidElev = await request(port, { path: '/api/providers/elevation' }, { coordinates: [[8.68, 49.41]] });
+    assert.equal(invalidElev.status, 400);
+    assert.equal(calls.length, beforeElev, 'single-coordinate elevation request never reaches Open-Meteo');
+
     authenticated = false;
     const unauthorized = await request(port, { path: '/api/providers/openrouteservice/route' }, {
       coordinates: [[8.68, 49.41], [8.69, 49.42]],
@@ -182,6 +204,11 @@ function request(port, options, body) {
 
     const unauthorizedWiki = await request(port, { method: 'GET', path: '/api/providers/wikipedia/summary?title=madrid' }, {});
     assert.equal(unauthorizedWiki.status, 401, 'wikipedia summary requires authentication');
+
+    const unauthorizedElev = await request(port, { path: '/api/providers/elevation' }, {
+      coordinates: [[8.68, 49.41], [8.69, 49.42]],
+    });
+    assert.equal(unauthorizedElev.status, 401, 'elevation requires authentication');
 
     console.log('providers.routes.tests.js: all assertions passed');
   } finally {

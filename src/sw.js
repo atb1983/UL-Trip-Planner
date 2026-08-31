@@ -20,7 +20,7 @@
  * showNotification so they work even when the tab is backgrounded.
  */
 
-import { strategyFor, CACHE_VERSION, TILE_CACHE } from '/js/offline-cache.mjs';
+import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType } from '/js/offline-cache.mjs';
 
 // Version + tile cache name come from the shared module so page-context
 // warm/check helpers can open the REAL tile cache by name (offline-map
@@ -103,16 +103,31 @@ async function cacheFirst(request, cacheName) {
   const hit = await cache.match(request);
   if (hit) return hit;
   try {
-    const res = await fetch(request);
-    // Cross-origin tile responses are OPAQUE (the intercepted <img> request
-    // is mode 'no-cors'): `ok` is false but the response IS storable and is
-    // served back by cache.match (keyed by URL). Without storing opaque
-    // responses, no cross-origin tile is ever cached — the offline-map
-    // review finding (§0.3). cacheFirst is only used for the tiles branch.
-    if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
+    // Verify a tile is a REAL image before caching it. Tile hosts send
+    // `Access-Control-Allow-Origin: *`, so a CORS-mode fetch returns a
+    // readable response we can validate (ok + image/* content-type via the
+    // tested isImageContentType helper). NEVER cache opaque/unverifiable
+    // responses: OSM returns HTML pages for over-zoom / rate-limit
+    // requests, and caching those poisoned the tile cache — Chrome's
+    // OpaqueResponseBlocking blocked them on every later load (repeated
+    // identical ORB errors for the same tile URLs). Verified-image entries
+    // only.
+    const corsReq = new Request(request.url, { mode: 'cors' });
+    const res = await fetch(corsReq);
+    if (res.ok && isImageContentType(res.headers.get('content-type'))) {
+      cache.put(request, res.clone());
+    }
     return res;
   } catch (err) {
-    return new Response('', { status: 504, statusText: 'Offline (tile not cached)' });
+    // CORS fetch failed (host without CORS headers, or offline). Fall back
+    // to a plain no-cors fetch so the tile still displays, but do NOT cache
+    // it — an unverifiable opaque response could be an HTML error page.
+    try {
+      const res = await fetch(request);
+      return res;
+    } catch (err2) {
+      return new Response('', { status: 504, statusText: 'Offline (tile not cached)' });
+    }
   }
 }
 

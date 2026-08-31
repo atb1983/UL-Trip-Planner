@@ -289,6 +289,9 @@
   <!-- Shared guided route exporter (window.RouteExporter) — summary + format
        picker (GPX/KML/KMZ/PDF/JPG) + share, used by SavedRoutesPanel. -->
   <script type="module" src="/js/route-exporter.mjs"></script>
+  <!-- Shared guided Gear Closet exporter (window.GearExporter) — summary +
+       format picker (CSV/PDF/JPG), used by GearClosetPanel. -->
+  <script type="module" src="/js/gear-exporter.mjs"></script>
   <script type="module" src="/js/sight-lines.mjs"></script>
   <script>
   <?!= include('src/components/gearLogicActions.mjs'); ?>
@@ -1382,6 +1385,11 @@
        the inline block so its window.SavedRoutesPanel shim is present when
        the shell registers panels below. -->
   <script type="module" src="/js/panels/SavedRoutesPanel.mjs"></script>
+  <!-- MapPanel as a real ESM module (findings P3) — god-file decoupling.
+       Converted from an inlined include so it can import shared modules.
+       Loaded before the inline block so its window.MapPanel shim is present
+       when the shell registers panels below. -->
+  <script type="module" src="/js/panels/MapPanel.mjs"></script>
   <!-- src/utils modules as real ESM scripts (findings P2 slice). Each is
        a shared-module-scope singleton attaching ONLY a documented window
        bridge (window.globalLocationStore / window.LunarUtils), with no
@@ -1411,7 +1419,6 @@
   <?!= include('src/shell/chrome/CommandPalette.mjs'); ?>
   <?!= include('src/shared/EventImageHelper.mjs'); ?>
   <?!= include('src/panels/PreferencesPanel.mjs'); ?>
-  <?!= include('src/panels/MapPanel.mjs'); ?>
   <?!= include('src/panels/QuickMapPanel.mjs'); ?>
   <?!= include('src/components/PillPicker.mjs'); ?>
   <?!= include('src/components/SetLocationPicker.mjs'); ?>
@@ -1618,7 +1625,6 @@
     import '/js/safety-beacon.mjs';
     import '/js/gps-trail.mjs';
     import '/js/rainviewer.mjs';
-    import '/js/point-forecast.mjs';
     // PR-TF.2 (slice 1): load the shared offline-cache classifier into the
     // page so window.OfflineCache.TILE_CACHE is set — mapLeaflet.js reads it
     // to open the REAL versioned tile cache for warm/check coverage. The

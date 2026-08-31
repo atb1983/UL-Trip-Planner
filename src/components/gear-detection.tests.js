@@ -77,7 +77,49 @@ function run() {
     assert.equal(det.detect('Merino Wool Socks').weightEstimateGrams, 50, 'socks estimate beats generic merino');
     // Category fallback when neither sub-type nor fixture matches.
     assert.equal(det.detect('MSR Hubba Hubba 2 Tent').weightEstimateGrams, 500, 'sleep category fallback');
-    assert.equal(det.detect('Osprey Exos 58 Backpack').weightEstimateGrams, 150, 'essentials category fallback');
+    // Sized backpacks get the capacity-driven estimate (58 L × 22 + 250),
+    // not the tiny Essentials fallback.
+    assert.equal(det.detect('Osprey Exos 58 Backpack').weightEstimateGrams, 1526, 'backpack weight scales with capacity');
+  }
+
+  // ── 3b. Backpack-as-gear: category + capacity + comfort estimates ────
+  {
+    // Flagship example (user request): '20L backpack osprey' → the new
+    // Backpack main category, capacity parsed from the explicit liter
+    // marker, and comfort weight derived from capacity (20 L × 0.25 = 5 kg).
+    const d = det.detect('20L backpack osprey');
+    assert.equal(d.category, 'Backpack 🎒', 'backpack name → Backpack main category');
+    assert.equal(d.subCategory, '', 'Backpack category has no subcategory');
+    assert.equal(d.isBackpack, true, 'backpack flagged');
+    assert.equal(d.capacityL, 20, 'capacity parsed from explicit liter marker');
+    assert.equal(d.comfortWeightG, 5000, 'comfort weight derived from capacity (5 kg)');
+    assert.equal(d.weightEstimateGrams, 690, 'weight estimate scales with capacity (20 × 22 + 250)');
+    assert.equal(d.weightType, 0, 'backpack always carries (base weight)');
+    assert.deepEqual(norm(d.tags), ['essentials', 'carry'], 'backpack tags');
+
+    // Bare-number capacity (Osprey Exos 58 → 58 L) + derived comfort.
+    const exos = det.detect('Osprey Exos 58 Backpack');
+    assert.equal(exos.capacityL, 58, 'bare in-range number is the capacity');
+    assert.equal(exos.comfortWeightG, 15000, '58 L → 14.5 rounds to 15 kg comfort');
+    assert.equal(exos.weightEstimateGrams, 1526, '58 L → 1526 g estimate');
+
+    // No capacity hint → median defaults (weight 1500 g, comfort 12 kg).
+    const bare = det.detect('Osprey backpack');
+    assert.equal(bare.capacityL, null, 'no capacity hint in the name');
+    assert.equal(bare.weightEstimateGrams, 1500, 'median pack weight fallback');
+    assert.equal(bare.comfortWeightG, 12000, 'median 12 kg comfort fallback');
+
+    // Non-literal numbers out of pack range are ignored (cubic-inch codes).
+    const hyperlite = det.detect('Hyperlite 2400 Backpack');
+    assert.equal(hyperlite.isBackpack, true, 'cubic-inch-coded pack is still a backpack');
+    assert.equal(hyperlite.capacityL, null, 'out-of-range number is NOT parsed as liters');
+    assert.equal(hyperlite.comfortWeightG, 12000, 'median comfort when capacity unknown');
+
+    // Non-backpack items never get capacity/comfort extras.
+    const tent = det.detect('MSR Hubba Hubba 2 Tent');
+    assert.equal(tent.isBackpack, false, 'tent is not a backpack');
+    assert.equal(tent.capacityL, null, 'no capacity for non-backpacks');
+    assert.equal(tent.comfortWeightG, undefined, 'no comfort weight for non-backpacks');
   }
 
   // ── 4. Unknown / empty input safety ──────────────────────────────────
@@ -116,8 +158,17 @@ function run() {
     assert.equal(det.detect('Sawyer Squeeze Water Filter').subCategory, 'Filter', 'filter → Cook & Hydration>Filter');
     assert.equal(det.detect('Nitecore NU25 Headlamp').subCategory, 'Headlamp', 'headlamp → Essentials>Headlamp');
     assert.equal(det.detect('Garmin inReach Mini 2').subCategory, 'Navigation', 'inReach → Essentials>Navigation');
-    // No matching sub in the dialog taxonomy → empty (Auto-Fill skips the row).
-    assert.equal(det.detect('Osprey Exos 58 Backpack').subCategory, '', 'backpack has no Essentials sub');
+    // Backpack-as-gear: a real backpack resolves to the dedicated
+    // 'Backpack 🎒' main category (no subs) so the dialog opens the Backpack
+    // Specs drawer with the category itself (docs/backpack-gear-feature.md).
+    assert.equal(det.detect('Osprey Exos 58 Backpack').subCategory, '', 'backpack has no subcategory');
+    assert.equal(det.detect('Osprey Exos 58 Backpack').category, 'Backpack 🎒', 'backpack → Backpack category');
+    assert.equal(det.detect('Osprey Exos 58 Backpack').isBackpack, true, 'backpack flagged isBackpack');
+    // Fringe pack-like items stay generic (no Backpack category) — fanny
+    // packs, pack liners and packable items are NOT backpacks.
+    assert.equal(det.detect('Hip Sack Fanny Pack').subCategory, '', 'fanny pack has no Pack sub');
+    assert.equal(det.detect('Sea to Summit Pack Liner').subCategory, '', 'pack liner has no Pack sub');
+    assert.equal(det.detect('Packable Daypack').isBackpack, true, 'packable DAYPACK still a backpack (name keyword wins)');
   }
 
   // ── 7. Best-For Temp & Activity auto-inference ───────────────────────

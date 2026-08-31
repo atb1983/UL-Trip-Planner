@@ -19,6 +19,7 @@
  *   - scripts/ directory
  *   - docs/ directory
  *   - node_modules/
+ *   - src/vendor/ (generated third-party bundles)
  *   - public/ (generated)
  */
 
@@ -31,7 +32,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 
 const SOURCE_EXTS = new Set(['.mjs', '.js', '.html']);
-const SKIP_DIRS = new Set(['node_modules', 'public', 'proposal', 'scripts', 'docs', '.git', '.freebuff']);
+const SKIP_DIRS = new Set(['node_modules', 'public', 'proposal', 'scripts', 'docs', '.git', '.freebuff', 'vendor']);
 const SKIP_FILES = new Set(['test', 'tests', 'spec']);
 const ALLOWED_CONSOLE_FILES = new Set([
   'src/utils/Logger.mjs',       // Canonical logger

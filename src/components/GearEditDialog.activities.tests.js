@@ -81,6 +81,21 @@ function openDialog(seed, itemData, tier) {
   // Default the stub to 'pro' so plugin-ON cases exercise the pill logic;
   // CASE 8 overrides it to exercise the non-pro fail-closed path.
   sandbox.globalGetUserTier = () => sandbox.__tier || 'pro';
+  // Canonical GearTaxonomy bridge (the dialog reads it at render time for
+  // subcategory ORDER + category tints). Minimal stub mirroring the real
+  // palette so the tint assertions below pin the canonical colors.
+  sandbox.GearTaxonomy = {
+    normalizeCategory: (raw) => ({
+      'Backpack 🎒': 'Backpack', 'Clothing 🧥': 'Clothing', 'Companion 🐕': 'Companion',
+      'Sleep 🛌': 'Sleep', 'Shelter ⛺': 'Shelter', 'Cook & Hydration 🍳': 'Cook & Hydration',
+      'Essentials 🧭': 'Essentials', 'Other 📦': 'Other',
+    })[String(raw)] || String(raw),
+    color: (k) => ({
+      Backpack: '#94a3b8', Clothing: '#38bdf8', Companion: '#52d399', Sleep: '#a78bfa',
+      Shelter: '#60a5fa', 'Cook & Hydration': '#f472b6', Essentials: '#f59e0b', Other: '#94a3b8',
+    })[k] || '#94a3b8',
+    subs: () => [],
+  };
   vm.createContext(sandbox);
   vm.runInContext(SCRIPT_MATCH[1], sandbox, { filename: 'GearEditDialog-inline.js' });
   sandbox.window.globalShowEditGearModal(itemData, () => {});
@@ -252,7 +267,7 @@ function hiddenActivityValue(bodyHtml) {
 
   const shelter = openPrefilled({ category: 'Shelter', subcategory: 'Tent' });
   assert.ok(
-    shelter.includes('class="cat-pill active" data-cat="Shelter ⛺"'),
+    /class="cat-pill active"[^>]*data-cat="Shelter ⛺"/.test(shelter),
     'Shelter prefill activates the Shelter ⛺ pill (bare taxonomy key mapped)'
   );
   assert.ok(
@@ -262,7 +277,7 @@ function hiddenActivityValue(bodyHtml) {
 
   const cook = openPrefilled({ category: 'Cook & Hydration', subcategory: 'Stove' });
   assert.ok(
-    cook.includes('class="cat-pill active" data-cat="Cook & Hydration 🍳"'),
+    /class="cat-pill active"[^>]*data-cat="Cook & Hydration 🍳"/.test(cook),
     'Cook & Hydration prefill activates the Cook & Hydration 🍳 pill'
   );
   assert.ok(
@@ -270,9 +285,19 @@ function hiddenActivityValue(bodyHtml) {
     'Cook & Hydration prefill opens the Stove subcategory row'
   );  const clothing = openPrefilled({ category: 'Clothing', subcategory: 'Socks' });
   assert.ok(
-    clothing.includes('class="cat-pill active" data-cat="Clothing 🧥"')
+    /class="cat-pill active"[^>]*data-cat="Clothing 🧥"/.test(clothing)
       && /class="sub-pill active" data-sub="Socks"/.test(clothing),
     'Clothing prefill still maps onto the emoji pill + Socks sub row'
+  );
+  // Backpack-as-gear: the dedicated 'Backpack 🎒' main category was added to
+  // mainCats AFTER the pillById prefilled maps — a canonical 'Backpack'
+  // prefill must still canonicalize to the emoji pill (previously it fell
+  // through to the bare key, so the pill never lit and the stored category
+  // kept the un-canonical form).
+  const backpack = openPrefilled({ category: 'Backpack' });
+  assert.ok(
+    /class="cat-pill active"[^>]*data-cat="Backpack 🎒"/.test(backpack),
+    'Backpack prefill canonicalizes to the Backpack 🎒 pill (bare tax key mapped)'
   );
 }
 
@@ -309,13 +334,13 @@ function hiddenActivityValue(bodyHtml) {
   assert.ok(captured && typeof captured.bodyHtml === 'string', 'globalShowSharedModal received bodyHtml');
   const body = captured.bodyHtml;
 
-  const activeCat = (body.match(/class="cat-pill active" data-cat="([^"]+)"/g) || []);
+  const activeCat = (body.match(/class="cat-pill active"[^>]*data-cat="([^"]+)"/g) || []);
   assert.ok(
     activeCat.length === 1 && activeCat[0].indexOf('Clothing 🧥') !== -1,
     'fresh Create opens with exactly the FIRST main category active (got ' + JSON.stringify(activeCat) + ')'
   );
   assert.ok(
-    body.indexOf('class="cat-pill active" data-cat="Essentials 🧭"') === -1,
+    !/class="cat-pill active"[^>]*data-cat="Essentials 🧭"/.test(body),
     'Essentials is no longer the default for a fresh Create'
   );
   assert.strictEqual(
@@ -337,7 +362,7 @@ function hiddenActivityValue(bodyHtml) {
   // Fresh create: exactly one active cat pill, no secondary section, the
   // secondary hidden inputs start empty.
   const fresh = openDialog({}, { name: 'x' });
-  const activeCats = (fresh.html.match(/class="cat-pill active" data-cat="([^"]+)"/g) || []);
+  const activeCats = (fresh.html.match(/class="cat-pill active"[^>]*data-cat="([^"]+)"/g) || []);
   assert.ok(
     activeCats.length === 1 && activeCats[0].indexOf('Clothing 🧥') !== -1,
     'fresh create has EXACTLY ONE active main category (got ' + JSON.stringify(activeCats) + ')'
@@ -354,7 +379,7 @@ function hiddenActivityValue(bodyHtml) {
     category: 'Clothing 🧥;Sleep 🛌',
     subcategory: ['Clothing 🧥>Bottoms;Clothing 🧥>Shell', 'Sleep 🛌>Bottoms'],
   });
-  const legacyCats = (legacy.html.match(/class="cat-pill active" data-cat="([^"]+)"/g) || []);
+  const legacyCats = (legacy.html.match(/class="cat-pill active"[^>]*data-cat="([^"]+)"/g) || []);
   assert.ok(
     legacyCats.length === 1 && legacyCats[0].indexOf('Clothing 🧥') !== -1,
     'legacy multi-category collapses to the FIRST main category (got ' + JSON.stringify(legacyCats) + ')'
@@ -369,6 +394,60 @@ function hiddenActivityValue(bodyHtml) {
     'Clothing 🧥>Bottoms',
     'legacy multi-sub collapses to the FIRST sub token'
   );
+
+  // Backpack-as-gear (docs/backpack-gear-feature.md): the dialog exposes the
+  // conditional Backpack Specs drawer + isBackpack flag; a flagged item
+  // renders it OPEN with Carry forced (weight-type hidden input = 0).
+  const bp = openDialog({}, {
+    name: 'Osprey Aether 60', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack',
+    isBackpack: true, capacityL: 60, comfortWeightG: 12000, weightType: 0,
+  });
+  assert.ok(bp.html.indexOf('id="edit-gear-is-backpack" value="1"') !== -1,
+    'backpack item renders the hidden isBackpack flag = 1');
+  assert.ok(bp.html.indexOf('id="backpack-specs-group"') !== -1
+    && bp.html.indexOf('id="edit-gear-capacity"') !== -1
+    && bp.html.indexOf('id="edit-gear-comfort-weight"') !== -1,
+    'backpack item renders the Backpack Specs drawer (capacity + comfort weight inputs)');
+  assert.ok(/value="60"[^>]*id="edit-gear-capacity"|id="edit-gear-capacity"[^>]*value="60"/.test(bp.html),
+    'capacity input carries the stored 60 L');
+  assert.ok(bp.html.indexOf('id="edit-gear-weight-type" value="0"') !== -1,
+    'backpack forces Base Weight (Carry) in the hidden weight-type input');
+  // Category pills carry their canonical GearTaxonomy tint (same palette as
+  // the Gear Closet group headers); Backpack — dialog-only, outside the
+  // canonical enum — takes the accent as its identity color.
+  assert.ok(/--cat-tint:#38bdf8[^>]*data-cat="Clothing 🧥"/.test(bp.html),
+    'Clothing pill is tinted with the canonical Clothing color');
+  assert.ok(/--cat-tint:#a78bfa[^>]*data-cat="Sleep 🛌"/.test(bp.html),
+    'Sleep pill is tinted with the canonical Sleep color');
+  assert.ok(/--cat-tint:var\(--accent, #06b6d4\)[^>]*data-cat="Backpack 🎒"/.test(bp.html),
+    'Backpack pill uses the accent identity color');
+  assert.ok(/--cat-tint:#f59e0b[^>]*data-cat="Essentials 🧭"/.test(bp.html),
+    'Essentials pill is tinted with the canonical Essentials color');
+  // Non-backpack items keep the drawer hidden + flag empty.
+  const nonBp = openDialog({}, { name: 'Merino Baselayer', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer' });
+  assert.ok(nonBp.html.indexOf('id="edit-gear-is-backpack" value="1"') === -1,
+    'non-backpack item has no forced isBackpack flag');
+  assert.ok(nonBp.html.indexOf('id="backpack-specs-group" hidden') !== -1,
+    'non-backpack item renders the Backpack Specs drawer HIDDEN');
+  // Legacy item whose NAME matches the backpack regex opens the drawer too
+  // (migration shim — no flag needed).
+  const legacyBp = openDialog({}, { name: 'Deuter 60+10 Backpack', category: 'Essentials 🧭' });
+  assert.ok(legacyBp.html.indexOf('id="edit-gear-is-backpack" value="1"') !== -1,
+    'legacy backpack name (no flag) still opens the drawer via the name regex');
+
+  // Polish (2026-08-31): the backpack-name regex is a SINGLE _isBackpackName
+  // helper (no drifted copies), and the live drawer sync must NOT classify
+  // from the hidden flag itself — that self-reference made the flag
+  // permanently stuck once set (picking Essentials>Pack then a different sub
+  // could never clear it). The clear branch reads the explicit
+  // _editingGearItemData.isBackpack, the sub token and the name regex only.
+  assert.ok(DIALOG_SRC.indexOf('function _isBackpackName') !== -1
+    && DIALOG_SRC.indexOf('_BP_NAME_RE') !== -1 && DIALOG_SRC.indexOf('_BP_NAME_EXCLUDE_RE') !== -1,
+    'dialog ships ONE shared _isBackpackName helper (name + exclude regex)');
+  assert.ok(DIALOG_SRC.indexOf('const explicitBp = !!(window._editingGearItemData') !== -1
+    && DIALOG_SRC.indexOf('const isBp = explicitBp || bpByCat || isPack || bpByName') !== -1
+    && !/const isBp = !!\(backpackFlagInput/.test(DIALOG_SRC),
+    'drawer sync classifies from explicit flag + category + sub + name ONLY (hidden flag is not self-referential)');
 
 }
 

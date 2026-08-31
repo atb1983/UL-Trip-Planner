@@ -139,17 +139,22 @@
   }
 
   .edit-modal-card .cat-pill:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--text-primary, #f8fafc);
+    /* Preview the category's canonical tint on hover (inactive pills stay
+       muted; the .active rule below wins for the selected pill). */
+    background: color-mix(in srgb, var(--cat-tint, var(--accent, #06b6d4)) 12%, transparent);
+    border-color: color-mix(in srgb, var(--cat-tint, var(--accent, #06b6d4)) 45%, transparent);
+    color: var(--cat-tint, var(--accent, #06b6d4));
     transform: translateY(-1px);
   }
 
   .edit-modal-card .cat-pill.active {
-    background: rgba(6, 182, 212, 0.16);
-    border-color: var(--accent, #06b6d4);
-    color: var(--accent, #06b6d4);
+    /* Tinted per category via the inline --cat-tint (GearTaxonomy.color —
+       same palette as the Gear Closet group headers). */
+    background: color-mix(in srgb, var(--cat-tint, var(--accent, #06b6d4)) 16%, transparent);
+    border-color: var(--cat-tint, var(--accent, #06b6d4));
+    color: var(--cat-tint, var(--accent, #06b6d4));
     font-weight: 700;
-    box-shadow: 0 0 10px rgba(6, 182, 212, 0.25);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--cat-tint, var(--accent, #06b6d4)) 25%, transparent);
   }
 
   .edit-modal-card .category-sub-row {
@@ -308,6 +313,17 @@
     background: linear-gradient(135deg, rgba(167, 139, 250, 0.3) 0%, rgba(139, 92, 246, 0.28) 100%);
     border-color: rgba(167, 139, 250, 0.6);
     box-shadow: 0 0 10px rgba(167, 139, 250, 0.25);
+  }
+
+  /* The 🪄 emoji was swapped for the brand robot.svg (user request): size the
+     inline SVG to the pill's line-height and keep it optically centered. */
+  .edit-modal-card .magic-wand-btn .magic-wand-img {
+    width: 18px;
+    height: 18px;
+    display: inline-block;
+    flex-shrink: 0;
+    object-fit: contain;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
   }
 
   /* Vertical-centering guard: the unscoped legacy _forms.css applies
@@ -489,13 +505,100 @@
     background: rgba(16, 185, 129, 0.15);
     border-color: var(--accent-green, #10b981);
     color: var(--accent-green, #10b981);
-  }
-
-  .edit-modal-card .wt-option.active[data-wt="2"] {
+  }  .edit-modal-card .wt-option.active[data-wt="2"] {
     background: rgba(245, 158, 11, 0.15);
     border-color: var(--warning, #f59e0b);
     color: var(--warning, #f59e0b);
   }
+
+  /* Backpack-as-gear: the conditional Backpack Specs drawer (capacity +
+     comfort weight) — a subtle panel under the Counts As control, styled in
+     the repo's drawer language (docs/backpack-gear-feature.md). */
+  .edit-modal-card .backpack-specs-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .edit-modal-card #backpack-specs-group {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: rgba(6, 182, 212, 0.05);
+    border: 1px solid rgba(6, 182, 212, 0.18);
+    border-left: 3px solid rgba(6, 182, 212, 0.5);
+    border-radius: 10px;
+  }
+  /* Backpack Specs picker chips fill their drawer column so the two specs
+     sit side by side at equal width (the row is flex:1 per field-group). */
+  .edit-modal-card .bp-spec-chip {
+    width: 100%;
+    justify-content: space-between;
+    font-family: var(--font-sans, 'Inter', sans-serif);
+  }
+  /* Preset pill rows inside the capacity / comfort popovers (2–8 pills,
+     wrap on narrow drawers). */
+  .edit-modal-card .bp-preset-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .edit-modal-card .bp-preset-pill {
+    flex: 1 1 auto;
+    min-width: 50px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    color: var(--text-secondary, #94a3b8);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+    user-select: none;
+    min-height: 44px;
+  }
+  .edit-modal-card .bp-preset-pill:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  .edit-modal-card .bp-preset-pill.active {
+    background: rgba(6, 182, 212, 0.15);
+    border-color: var(--accent, #06b6d4);
+    color: var(--accent, #06b6d4);
+  }
+  .edit-modal-card .bp-custom-row {
+    margin-top: 2px;
+  }
+  /* Zone hint (ultralight / overweight thresholds) — popover + drawer. */
+  .edit-modal-card .bp-zone-hint {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.1);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .edit-modal-card .bp-zone-hint-text {
+    color: var(--text-secondary, #94a3b8);
+  }
+  .edit-modal-card .bp-zone-hint-text.bp-zone-muted {
+    font-style: italic;
+    color: var(--text-tertiary, #64748b);
+  }
+  .edit-modal-card .bp-zone-sub {
+    color: var(--text-tertiary, #64748b);
+  }
+  .edit-modal-card .bp-spec-hint {
+    font-size: 11px;
+    color: var(--text-tertiary, #64748b);
+    display: block;
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+
+
+
 
   .edit-modal-card .advanced-toggle-bar {
     display: flex;
@@ -1070,6 +1173,9 @@
   // Auto-Fill can push detected grams through the canonical picker without a
   // new window global (window-namespace audit).
   var _gearWeightPickerApi = null;
+  // Same lifecycle for the Backpack Specs comfort-weight picker (kg domain,
+  // separate instance — torn down on every open like the weight picker).
+  var _gearComfortPickerApi = null;
   // Display unit for the gear weight chip (g/oz). Captured once from the
   // user's Preferences unit at dialog open (no inline toggle — user
   // request); the hidden edit-gear-weight field ALWAYS stores grams, so
@@ -1681,7 +1787,11 @@
     const _pillById = {
       clothing: 'Clothing 🧥', companion: 'Companion 🐕', sleep: 'Sleep 🛌',
       shelter: 'Shelter ⛺', cook: 'Cook & Hydration 🍳', nutrition: 'Cook & Hydration 🍳',
-      essentials: 'Essentials 🧭', other: 'Other 📦'
+      essentials: 'Essentials 🧭', other: 'Other 📦',
+      // Backpack-as-gear: the dedicated 'Backpack 🎒' main category (no subs)
+      // was added AFTER this map — a canonical 'backpack' prefill key must
+      // still light the pill instead of silently staying a bare key.
+      backpack: 'Backpack 🎒'
     };
     const _catKey = _rawCat.toLowerCase().split(' ')[0];
     // Empty/invalid prefill falls back to the FIRST main category (user
@@ -1724,7 +1834,8 @@
     const pillById = {
       'clothing': 'Clothing 🧥', 'companion': 'Companion 🐕', 'sleep': 'Sleep 🛌',
       'shelter': 'Shelter ⛺', 'cook': 'Cook & Hydration 🍳', 'nutrition': 'Cook & Hydration 🍳',
-      'essentials': 'Essentials 🧭', 'other': 'Other 📦'
+      'essentials': 'Essentials 🧭', 'other': 'Other 📦',
+      'backpack': 'Backpack 🎒'
     };
     const catKey = rawCat.toLowerCase().split(' ')[0];
     // Empty/invalid prefill falls back to the FIRST main category (user
@@ -1755,6 +1866,12 @@
       quantity: 1,
       unit: 'g',
       tags: [],
+      // Backpack-as-gear: pass the flag through so the dialog opens with
+      // the Backpack Specs drawer (pre-filled pack flows — e.g. the Gear
+      // Optimizer's pack cells — set isBackpack: true + Essentials > Pack).
+      isBackpack: prefill && prefill.isBackpack === true ? true : undefined,
+      capacityL: (prefill && prefill.capacityL != null) ? prefill.capacityL : undefined,
+      comfortWeightG: (prefill && prefill.comfortWeightG != null) ? prefill.comfortWeightG : undefined,
       _forceCreate: true
     };
     window.globalShowEditGearModal(newItemData, _defaultGearSaveRefresh(onSaveCallback));
@@ -1768,6 +1885,18 @@
     any: 'Any temp', range_gt18: '>18°C', range15_18: '15–18°C', range12_15: '12–15°C',
     range8_12: '8–12°C', range5_8: '5–8°C', range2_5: '2–5°C', range0_2: '0–2°C', range_lt0: '<0°C'
   };
+
+  // Backpack-as-gear: SINGLE source for "is this item name a backpack?" —
+  // shared by the open-time classification, the live drawer sync, and the
+  // auto-fill re-sync (one regex, no drift between copies). The negative
+  // lookahead keeps Pack Liners, packable items and packing accessories out
+  // (they match the generic pack rule, not the Backpack drawer).
+  const _BP_NAME_RE = /\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b/;
+  const _BP_NAME_EXCLUDE_RE = /(pack liner|packable|packing)/;
+  function _isBackpackName(name) {
+    const lower = String(name || '').toLowerCase();
+    return _BP_NAME_RE.test(lower) && !_BP_NAME_EXCLUDE_RE.test(lower);
+  }
 
   /**
    * Auto-detect gear specs from a product name.
@@ -2009,6 +2138,44 @@
         if (window._editingGearItemData) window._editingGearItemData.unit = unit;
         filled.push('Weight: ~' + (unit === 'oz' ? (det.weightEstimateGrams * 0.035274).toFixed(2) + ' oz' : det.weightEstimateGrams + ' g'));
       }
+      // Backpack Specs (user request): for a detected backpack, Auto-Fill
+      // estimates capacity (parsed from the name, e.g. '20L backpack osprey'
+      // → 20 L) and comfort weight (derived from capacity — the zone line
+      // then shows the ultralight / overweight thresholds automatically).
+      // Only fills fields the user hasn't already set, mirroring the weight
+      // guard; the capacity/comfort hidden inputs feed the save path, and
+      // the chips + preset pills + slider stay in sync.
+      if (det.isBackpack) {
+        const capHidden = topDoc.getElementById('edit-gear-capacity');
+        if (det.capacityL && capHidden && !String(capHidden.value || '').trim()) {
+          capHidden.value = String(det.capacityL);
+          const capVal = topDoc.getElementById('bp-capacity-val');
+          if (capVal) capVal.innerText = det.capacityL + ' L';
+          const capPresets = topDoc.getElementById('bp-capacity-presets');
+          if (capPresets && typeof capPresets.querySelectorAll === 'function') {
+            capPresets.querySelectorAll('.bp-preset-pill[data-cap-l]').forEach(p => {
+              const on = Number(p.getAttribute('data-cap-l')) === det.capacityL;
+              p.classList.toggle('active', on);
+              p.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+          }
+          filled.push('Capacity: ' + det.capacityL + ' L');
+        }
+        const comHidden = topDoc.getElementById('edit-gear-comfort-weight');
+        if (det.comfortWeightG && comHidden && !String(comHidden.value || '').trim()) {
+          comHidden.value = String(det.comfortWeightG);
+          const kg = det.comfortWeightG / 1000;
+          const comVal = topDoc.getElementById('bp-comfort-val');
+          if (comVal) comVal.innerText = kg + ' kg';
+          if (_gearComfortPickerApi && typeof _gearComfortPickerApi.setValue === 'function') {
+            _gearComfortPickerApi.setValue(kg);
+          }
+          // Refresh the drawer hint + popover zone line — the ultralight
+          // (half) / overweight (above) thresholds derive from comfort.
+          if (typeof window._gearSyncBackpackSpecs === 'function') window._gearSyncBackpackSpecs();
+          filled.push('Comfort: ~' + kg + ' kg (UL <' + Math.max(1, Math.round(kg / 2)) + ' · heavy >' + kg + ')');
+        }
+      }
       const imgInput = topDoc.getElementById('popover-img-url');
       if (det && det.query && imgInput && !String(imgInput.value || '').trim()) {
         // Photo = the ACTUAL first image match via the server-owned adapter
@@ -2067,6 +2234,10 @@
         toast('🪄 Couldn\'t auto-detect "' + name + '" — try adding a keyword (tent, pad, jacket…).', 'info');
       }
     }
+    // Backpack-as-gear: a detected 'Pack' sub opens the specs drawer (the
+    // category/sub clicks above run before this, so the hidden flag + wt
+    // lock follow the classification).
+    if (typeof window._gearSyncBackpackSpecs === 'function') window._gearSyncBackpackSpecs();
   };
 
   window.globalShowEditGearModal = function (itemData, onSaveCallback) {
@@ -2113,10 +2284,15 @@
     // A stale TripWeightPicker instance from a previous open must be torn
     // down before the fresh bodyHtml mounts (shared-modal ✕/Esc/backdrop
     // closes don't run our close hook, so the registry may still hold a live
-    // api pointing at removed DOM).
+    // api pointing at removed DOM). Same for the Backpack Specs comfort
+    // picker.
     if (_gearWeightPickerApi && typeof _gearWeightPickerApi.destroy === 'function') {
       _gearWeightPickerApi.destroy();
       _gearWeightPickerApi = null;
+    }
+    if (_gearComfortPickerApi && typeof _gearComfortPickerApi.destroy === 'function') {
+      _gearComfortPickerApi.destroy();
+      _gearComfortPickerApi = null;
     }
     // At-least-one rule: a fresh Create defaults to the FIRST main category
     // (with its first subcategory auto-selected below) so the form never
@@ -2230,7 +2406,60 @@
     GEAR_ACT_ORDER.forEach(id => { if (gearActEnabled(id)) _gearVisibleActIds.add(id); });
     if (_gearCustomActName) _gearVisibleActIds.add('custom');
     const initialActivityValue = _gearActValueTokens.filter(v => _gearVisibleActIds.has(v)).join(';') || 'any';
-    const currentWeightType = parseInt(itemData.weightType ?? itemData.markedAsWeightType ?? '0', 10);
+    // Backpack-as-gear (docs/backpack-gear-feature.md §3.1a): the explicit
+    // isBackpack flag wins; the carry name/subcategory regex is the migration
+    // shim for legacy packs (matches the pack's _layer() carry routing). A
+    // backpack is forced to Base Weight (Carry) — never 'Worn'/'Consumed'.
+    const _bpByName = _isBackpackName(currentName);
+    const _bpBySub = /(^|>|\s)pack(\s|$)/i.test(String(itemData.subcategory || ''));
+    // The dialog-only 'Backpack 🎒' main category classifies the item as a
+    // backpack too — the drawer opens, Counts As hides, Carry is forced.
+    const _bpByCat = String(currentCategory).indexOf('Backpack') === 0;
+    const currentIsBackpack = !!(itemData.isBackpack === true || _bpByName || _bpBySub || _bpByCat);
+    const currentCapacityL = (itemData.capacityL != null && !isNaN(Number(itemData.capacityL))) ? Number(itemData.capacityL) : '';
+    const currentComfortWeightG = (itemData.comfortWeightG != null && !isNaN(Number(itemData.comfortWeightG))) ? Number(itemData.comfortWeightG) : '';
+    const currentWeightType = currentIsBackpack ? 0 : parseInt(itemData.weightType ?? itemData.markedAsWeightType ?? '0', 10);
+
+    // ── Backpack Specs pickers (user request) ──────────────────────────
+    // Capacity presets are common pack sizes (L); comfort-weight presets are
+    // common comfort loads in KG — the hidden field + save path stay GRAMS
+    // (the API boundary GearPackRender/backpack-gear-feature.md read). The
+    // comfort picker's Fine-Tune slider spans 2–20 kg; the zone line below
+    // it marks the ultralight threshold (half the comfort weight) and the
+    // overweight threshold (anything above the comfort weight).
+    const BP_CAPACITY_PRESETS = [10, 20, 30, 40, 50, 60, 70, 80];
+    const BP_COMFORT_PRESETS_KG = [4, 6, 8, 10, 12, 15, 18, 20];
+    const BP_COMFORT_MIN_KG = 2;
+    const BP_COMFORT_MAX_KG = 20;
+    const _bpKgOfG = (g) => { const v = Number(g); return (!isNaN(v) && v > 0) ? parseFloat((v / 1000).toFixed(1)) : null; };
+    const bpCapacityVal = (currentCapacityL !== '' && !isNaN(Number(currentCapacityL))) ? Number(currentCapacityL) : null;
+    const bpComfortKgVal = _bpKgOfG(currentComfortWeightG);
+    const _bpZoneLine = (comfortKg) => {
+      if (comfortKg == null) return '';
+      const ulKg = Math.max(1, Math.round(comfortKg / 2));
+      return '⚡ Ultralight &lt; ' + ulKg + ' kg · ⚠️ Overweight &gt; ' + comfortKg + ' kg';
+    };
+    const bpCapacityPillsHtml = BP_CAPACITY_PRESETS.map(l => {
+      const on = bpCapacityVal !== null && bpCapacityVal === l;
+      return `<button type="button" class="bp-preset-pill${on ? ' active' : ''}" data-cap-l="${l}" aria-pressed="${on ? 'true' : 'false'}">${l} L</button>`;
+    }).join('');
+    const bpComfortPillsHtml = BP_COMFORT_PRESETS_KG.map(kg => {
+      const on = bpComfortKgVal !== null && Math.abs(bpComfortKgVal - kg) < 0.05;
+      return `<button type="button" class="bp-preset-pill${on ? ' active' : ''}" data-comfort-kg="${kg}" aria-pressed="${on ? 'true' : 'false'}">${kg} kg</button>`;
+    }).join('');
+    const bpComfortPickerHtml = (typeof window.globalGetTripWeightPickerHtml === 'function')
+      ? window.globalGetTripWeightPickerHtml({
+          // unit 'kg' FORCED: comfort weight is a pack spec (like capacity L)
+          // — it always reads in kg, never the user's g/oz preference. The
+          // slider spans the user-requested 2–20 kg range with a labeled
+          // ruler; presets are the dialog's own pills above (the picker's
+          // trip preset chips don't fit comfort weight).
+          prefix: 'bpcw', unitSystem: 'kg', unit: 'kg',
+          value: bpComfortKgVal !== null ? bpComfortKgVal : 10,
+          min: BP_COMFORT_MIN_KG, max: BP_COMFORT_MAX_KG,
+          label: 'Comfort Weight', hideLabel: true, hidePresets: true, hideFooter: true, showTicks: true
+        })
+      : '';
 
     const doc = (typeof window.globalGetActiveDocument === 'function' && window.globalGetActiveDocument()) || (window.parent && window.parent.document) || document;
     const brandsSet = new Set();
@@ -2261,8 +2490,14 @@
 
     // Unified gear categories — mirrors the app-wide canonical set + order
     // (Clothing, Companion, Sleep, Nutrition, Essentials, Other) with
-    // subcategories from Theme.mjs UNIFIED_GEAR_TAXONOMY.
+    // subcategories from Theme.mjs UNIFIED_GEAR_TAXONOMY. The dialog-only
+    // Backpack category leads the row (user request): it has NO subs, opens
+    // the Backpack Specs drawer, and always counts as Base Weight (Carry).
+    // It is NOT part of the canonical GearTaxonomy enum — unknown categories
+    // keep their raw label + neutral color/icon in every consumer, and the
+    // canonical ORDER below is untouched.
     const mainCats = [
+      { id: "Backpack 🎒", label: "🎒 Backpack", subs: [] },
       { id: "Clothing 🧥", label: "🧥 Clothing", subs: [
         // Body-part order (head → torso → legs → bottom/feet) — mirrors the
         // canonical GearTaxonomy order; the runtime sync below re-asserts it
@@ -2378,11 +2613,29 @@
 
     // At-least-one-main rule: an empty selection (fresh create, or a legacy
     // item saved before categories were enforced) falls back to the first
-    // main category so the form never opens with zero categories.
-    if (!currentCats.length) currentCats = [mainCats[0].id];
+    // main category so the form never opens with zero categories. The
+    // Backpack category is deliberately SKIPPED as the default — a fresh
+    // create is far more likely to be a tent than a pack, and Backpack is a
+    // special-cased surface (drawer + forced Carry), not a generic default.
+    const _defaultMainCat = () => (mainCats.find(c => c.id !== 'Backpack 🎒') || mainCats[0]).id;
+    if (!currentCats.length) currentCats = [_defaultMainCat()];
+    // Canonical category tints — the SAME GearTaxonomy.color palette the
+    // Gear Closet group headers use, so the dialog and the closet always
+    // agree. Backpack is dialog-only (not in the canonical enum), so it
+    // takes the accent as its identity color; unknown categories fall back
+    // to the accent too (bridge absent → no drift, just the old look).
+    const _catTint = (catId) => {
+      if (String(catId).indexOf('Backpack') === 0) return 'var(--accent, #06b6d4)';
+      if (typeof window.GearTaxonomy === 'object' && window.GearTaxonomy
+        && typeof window.GearTaxonomy.color === 'function'
+        && typeof window.GearTaxonomy.normalizeCategory === 'function') {
+        return window.GearTaxonomy.color(window.GearTaxonomy.normalizeCategory(catId));
+      }
+      return 'var(--accent, #06b6d4)';
+    };
     const categoryPillsHtml = mainCats.map(c => {
       const isActive = currentCats.includes(c.id);
-      return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
+      return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" style="--cat-tint:${_catTint(c.id)}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
     }).join('');
     const initialCategoryValue = currentCats.join(';');
     const subTokenOf = (parentId, subId) => parentId + '>' + subId;
@@ -2473,7 +2726,7 @@
               <input type="text" class="std-input" id="edit-gear-name" placeholder="Item Name (e.g. Therm-a-Rest NeoAir XLite NXT)" value="${currentName.replace(/"/g, '&quot;')}" required>
 
               <button type="button" class="magic-wand-btn" id="magic-wand-trigger" title="Auto-detect specs from name">
-                <span>🪄 Auto-Fill</span>
+                <span class="magic-wand-txt"><img class="magic-wand-img" src="assets/svg/robot.svg" alt="" aria-hidden="true" draggable="false"> Auto-Fill</span>
               </button>
             </div>
             <span id="edit-gear-name-error" class="emc-field-error">Item name is required.</span>
@@ -2558,14 +2811,74 @@
           </div>
           </div>
 
-          <!-- 6. Counts As Segmented Control -->
-          <div class="field-group">
+          <!-- 6. Counts As Segmented Control — hidden for backpack-classified
+               items (a backpack ALWAYS counts as Base Weight / Carry; the
+               id lets syncBackpackSpecs toggle it). -->
+          <div class="field-group" id="gear-counts-as-group">
             <div class="field-label">Counts As</div>
             <div class="weight-type-grid" role="group" aria-label="Weight type">
               <button type="button" class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" aria-pressed="${currentWeightType === 0 ? 'true' : 'false'}">🎒 Base Weight (Carry)</button>
               <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">👕 Worn on Body</button>
               <button type="button" class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" aria-pressed="${currentWeightType === 2 ? 'true' : 'false'}">🍏 Consumed</button>
             </div>
+          </div>
+
+          <!-- 6b. Backpack Specs (conditional — backpack-classified items
+               only; docs/backpack-gear-feature.md). Capacity + comfort
+               weight are chip+popover pickers: capacity gets common-size
+               preset pills + a custom input; comfort weight gets preset
+               pills + the canonical Fine-Tune slider (2–20 kg) with the
+               ultralight (half comfort) / overweight (over comfort)
+               thresholds shown live. Hidden inputs are declared ONCE here
+               (capacity stores L, comfort stores GRAMS) and read at save
+               time. -->
+          <input type="hidden" id="edit-gear-is-backpack" value="${currentIsBackpack ? '1' : ''}">
+          <div class="field-group" id="backpack-specs-group" ${currentIsBackpack ? '' : 'hidden'}>
+            <div class="field-label">🎒 Backpack Specs</div>
+            <div class="backpack-specs-row">
+              <div class="field-group" style="flex:1; min-width:140px;">
+                <div class="field-label" style="font-size:11px;">Capacity <span style="color:var(--text-tertiary, #64748b); font-weight:400;">· optional</span></div>
+                <div class="popover-anchor">
+                  <button type="button" class="weight-popover-chip bp-spec-chip" id="bp-capacity-chip" aria-haspopup="dialog" aria-expanded="false" title="Click to pick capacity">
+                    <span>🎒 <span id="bp-capacity-val">${bpCapacityVal !== null ? bpCapacityVal + ' L' : 'Pick'}</span></span>
+                  </button>
+                  <div class="popover-box" id="bp-capacity-popover" style="left:0; top:52px; width:270px;">
+                    <div class="popover-header">
+                      <span>🎒 Capacity (L)</span>
+                      <button type="button" class="popover-close-btn" aria-label="Close capacity picker">✕</button>
+                    </div>
+                    <div class="bp-preset-pills" id="bp-capacity-presets" role="group" aria-label="Common pack capacities">
+                      ${bpCapacityPillsHtml}
+                    </div>
+                    <div class="bp-custom-row">
+                      <input type="number" class="std-input" id="bp-capacity-custom" min="1" max="200" step="1" placeholder="Custom size…" aria-label="Custom capacity in liters" style="font-size:12px;">
+                    </div>
+                  </div>
+                </div>
+                <input type="hidden" id="edit-gear-capacity" value="${currentCapacityL}">
+              </div>
+              <div class="field-group" style="flex:1; min-width:170px;">
+                <div class="field-label" style="font-size:11px;">Comfort weight <span style="color:var(--text-tertiary, #64748b); font-weight:400;">· optional</span></div>
+                <div class="popover-anchor">
+                  <button type="button" class="weight-popover-chip bp-spec-chip" id="bp-comfort-chip" aria-haspopup="dialog" aria-expanded="false" title="Click to pick comfort weight">
+                    <span>🏋️ <span id="bp-comfort-val">${bpComfortKgVal !== null ? bpComfortKgVal + ' kg' : 'Pick'}</span></span>
+                  </button>
+                  <div class="popover-box" id="bp-comfort-popover" style="left:0; top:52px; width:300px;">
+                    <div class="popover-header">
+                      <span>🏋️ Comfort Weight</span>
+                      <button type="button" class="popover-close-btn" aria-label="Close comfort weight picker">✕</button>
+                    </div>
+                    <div class="bp-preset-pills" id="bp-comfort-presets" role="group" aria-label="Common comfort weights">
+                      ${bpComfortPillsHtml}
+                    </div>
+                    ${bpComfortPickerHtml}
+                    <div class="bp-zone-hint" id="bp-zone-hint" aria-live="polite">${_bpZoneLine(bpComfortKgVal) ? '<span class="bp-zone-hint-text">' + _bpZoneLine(bpComfortKgVal) + '</span>' : '<span class="bp-zone-hint-text bp-zone-muted">Pick a comfort weight to see the ultralight / overweight thresholds.</span>'}</div>
+                  </div>
+                </div>
+                <input type="hidden" id="edit-gear-comfort-weight" value="${currentComfortWeightG}">
+              </div>
+            </div>
+            <span class="bp-spec-hint" id="bp-spec-hint">${_bpZoneLine(bpComfortKgVal) ? _bpZoneLine(bpComfortKgVal) + ' · <span class="bp-zone-sub">used for trip advisories</span>' : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.'}</span>
           </div>
 
           <!-- 7. Advanced / Optional Specs Drawer Toggle -->
@@ -2890,6 +3203,114 @@
       syncGearWeightChip(parseFloat(hiddenWeight ? hiddenWeight.value : 0) || 0, false);
     }
 
+    // ── Backpack Specs pickers (capacity + comfort weight) ──────────────
+    // Chip → popover pattern mirrors the weight chip; the document-level
+    // popover close/outside/Escape machinery above covers them too. Presets
+    // write the hidden inputs directly (capacity in L, comfort in GRAMS —
+    // the API boundary the pack advisory reads), so the save path is
+    // unchanged. `syncBackpackZones` also feeds the drawer's live hint and
+    // is called from syncBackpackSpecs (declared below) via hoisted const
+    // lookup at call time.
+    const bpCapacityHidden = topDoc.getElementById('edit-gear-capacity');
+    const bpCapacityValEl = topDoc.getElementById('bp-capacity-val');
+    const bpCapacityPresetsEl = topDoc.getElementById('bp-capacity-presets');
+    const bpComfortHidden = topDoc.getElementById('edit-gear-comfort-weight');
+    const bpComfortValEl = topDoc.getElementById('bp-comfort-val');
+    const bpComfortPresetsEl = topDoc.getElementById('bp-comfort-presets');
+    const bpZonePopEl = topDoc.getElementById('bp-zone-hint');
+    const bpZoneDrawerEl = topDoc.getElementById('bp-spec-hint');
+
+    const _bpSetCapacity = (l) => {
+      if (bpCapacityHidden) bpCapacityHidden.value = String(l);
+      if (bpCapacityValEl) bpCapacityValEl.innerText = l + ' L';
+      if (bpCapacityPresetsEl) {
+        bpCapacityPresetsEl.querySelectorAll('.bp-preset-pill[data-cap-l]').forEach(p => {
+          const on = Number(p.getAttribute('data-cap-l')) === l;
+          p.classList.toggle('active', on);
+          p.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      const custom = topDoc.getElementById('bp-capacity-custom');
+      if (custom) custom.value = '';
+      _gearFieldsTouched = true;
+    };
+    if (bpCapacityPresetsEl) {
+      bpCapacityPresetsEl.addEventListener('click', (e) => {
+        const pill = e.target && e.target.closest ? e.target.closest('.bp-preset-pill[data-cap-l]') : null;
+        if (!pill) return;
+        _bpSetCapacity(Number(pill.getAttribute('data-cap-l')));
+      });
+    }
+    const bpCapacityCustom = topDoc.getElementById('bp-capacity-custom');
+    if (bpCapacityCustom) {
+      bpCapacityCustom.addEventListener('input', () => {
+        const l = Number(bpCapacityCustom.value);
+        if (!isNaN(l) && l > 0) _bpSetCapacity(l);
+      });
+    }
+
+    // Zone line shared by the popover + the drawer hint: ultralight is half
+    // the comfort weight (rounded up to a whole kg), overweight is anything
+    // ABOVE the comfort weight (docs/backpack-gear-feature.md §5).
+    const syncBackpackZones = () => {
+      const g = bpComfortHidden ? Number(bpComfortHidden.value) : NaN;
+      const has = !isNaN(g) && g > 0;
+      const line = has ? _bpZoneLine(_bpKgOfG(g)) : '';
+      if (bpZonePopEl) {
+        bpZonePopEl.innerHTML = has
+          ? '<span class="bp-zone-hint-text">' + line + '</span>'
+          : '<span class="bp-zone-hint-text bp-zone-muted">Pick a comfort weight to see the ultralight / overweight thresholds.</span>';
+      }
+      if (bpZoneDrawerEl) {
+        bpZoneDrawerEl.innerHTML = has
+          ? line + ' · <span class="bp-zone-sub">used for trip advisories</span>'
+          : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.';
+      }
+    };
+
+    // Single sync for every comfort-weight input (preset click, slider
+    // onChange): hidden grams field + chip label + preset active states +
+    // zone lines. Marked touched so the save button enables.
+    const syncComfortUI = (kg, markTouched) => {
+      const g = Math.round(kg * 1000);
+      if (bpComfortHidden) bpComfortHidden.value = String(g);
+      if (bpComfortValEl) bpComfortValEl.innerText = _bpKgOfG(g) + ' kg';
+      if (bpComfortPresetsEl) {
+        bpComfortPresetsEl.querySelectorAll('.bp-preset-pill[data-comfort-kg]').forEach(p => {
+          const on = Math.abs(Number(p.getAttribute('data-comfort-kg')) - kg) < 0.05;
+          p.classList.toggle('active', on);
+          p.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      syncBackpackZones();
+      if (markTouched) _gearFieldsTouched = true;
+    };
+    if (bpComfortPresetsEl) {
+      bpComfortPresetsEl.addEventListener('click', (e) => {
+        const pill = e.target && e.target.closest ? e.target.closest('.bp-preset-pill[data-comfort-kg]') : null;
+        if (!pill) return;
+        const kg = Number(pill.getAttribute('data-comfort-kg'));
+        syncComfortUI(kg, true);
+        // Keep the Fine-Tune slider in sync when a preset is tapped.
+        if (_gearComfortPickerApi && typeof _gearComfortPickerApi.setValue === 'function') {
+          _gearComfortPickerApi.setValue(kg);
+        }
+      });
+    }
+    if (typeof window.globalInitTripWeightPicker === 'function' && topDoc.getElementById('bpcw-root')) {
+      _gearComfortPickerApi = window.globalInitTripWeightPicker('bpcw', {
+        onChange: (kg) => syncComfortUI(kg, true)
+      }, { value: bpComfortKgVal !== null ? bpComfortKgVal : 10, unitSystem: 'kg', unit: 'kg',
+          min: BP_COMFORT_MIN_KG, max: BP_COMFORT_MAX_KG, doc: topDoc });
+    }
+    const bpCapacityChip = topDoc.getElementById('bp-capacity-chip');
+    if (bpCapacityChip) bpCapacityChip.addEventListener('click', (e) => togglePopover('bp-capacity-popover', e));
+    const bpComfortChip = topDoc.getElementById('bp-comfort-chip');
+    if (bpComfortChip) bpComfortChip.addEventListener('click', (e) => togglePopover('bp-comfort-popover', e));
+    // Initial zone state (comfort pre-filled on edit); syncBackpackSpecs
+    // re-calls this on every classification change.
+    syncBackpackZones();
+
     // Live rebuild of the subcategory row for the FIRST active main category
     // (reads the hidden inputs, so it is safe to call after every toggle).
     const renderSubRow = () => {
@@ -2962,17 +3383,20 @@
           // auto-selects below).
           const subInput = topDoc.getElementById('edit-gear-subcategory');
           if (subInput) subInput.value = '';
-          _gearFieldsTouched = true;
-          window._gearManualCategory = true;
-          window.globalRenderEditGearTagSuggestions();
-          // Rebuild the sub row for the new main (auto-selects its first sub).
-          renderSubRow();
-          syncBestTempVisibility();
-          // Live-refresh the photo popover's empty-state emoji when the
-          // category changes (it reads edit-gear-category at render time).
-          renderImgPreview();
-        });
+        _gearFieldsTouched = true;
+        window._gearManualCategory = true;
+        window.globalRenderEditGearTagSuggestions();
+        // Rebuild the sub row for the new main (auto-selects its first sub).
+        renderSubRow();
+        syncBestTempVisibility();
+        // Backpack-as-gear: a swap to Essentials auto-selects Pack (first
+        // sub) → open the drawer; away from it → hide.
+        if (window._gearSyncBackpackSpecs) window._gearSyncBackpackSpecs();
+        // Live-refresh the photo popover's empty-state emoji when the
+        // category changes (it reads edit-gear-category at render time).
+        renderImgPreview();
       });
+    });
     }
 
     // Sub-pill clicks are DELEGATED on the row because renderSubRow()
@@ -3002,6 +3426,9 @@
           p.classList.toggle('active', on);
           p.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
+        // Backpack-as-gear: picking the Pack sub opens the specs drawer
+        // (manual path — the flag follows the sub token).
+        if (window._gearSyncBackpackSpecs) window._gearSyncBackpackSpecs();
         _gearFieldsTouched = true;
       });
     }
@@ -3012,20 +3439,84 @@
     // worse, double-toggle 'active' after the delegated handler's
     // at-least-one-sub guard had already rejected the click — audit #3).
 
+    // Backpack-as-gear: selecting a backpack locks Counts As to Carry — the
+    // Worn/Consumed options are ignored (a backpack is never worn/consumed;
+    // docs/backpack-gear-feature.md §5.2). The flag + specs drawer sync here
+    // too, so a manual Essentials > Pack pick opens the drawer.
+    const backpackFlagInput = topDoc.getElementById('edit-gear-is-backpack');
+    const backpackSpecsGroup = topDoc.getElementById('backpack-specs-group');
+    const syncBackpackSpecs = () => {
+      if (!backpackFlagInput || !backpackSpecsGroup) return;
+      // The EXPLICIT flag (from the opened item / Add-Backpack prefill) is
+      // sticky: it stays a backpack even if the user renames it to something
+      // that doesn't match the regex (the flag is the source of truth; the
+      // name/sub regex is only the migration shim for legacy packs). The
+      // hidden flag input is NOT part of the classification — that was a
+      // self-referential bug where the flag could never clear once set.
+      const explicitBp = !!(window._editingGearItemData && window._editingGearItemData.isBackpack === true);
+      const subInput = topDoc.getElementById('edit-gear-subcategory');
+      const isPack = /(^|>|\s)pack(\s|$)/i.test(String(subInput && subInput.value || ''));
+      const nameInput = topDoc.getElementById('edit-gear-name');
+      const bpByName = _isBackpackName(nameInput && nameInput.value);
+      const catInput = topDoc.getElementById('edit-gear-category');
+      const bpByCat = !!(catInput && catInput.value && String(catInput.value).indexOf('Backpack') === 0);
+      const isBp = explicitBp || bpByCat || isPack || bpByName;
+      backpackSpecsGroup.hidden = !isBp;
+      // A backpack never uses Counts As (always Base Weight / Carry) — hide
+      // the whole section so there is nothing to mis-set (the hidden wt
+      // input is forced to 0 below; the section reappears when the item
+      // stops classifying as a backpack).
+      const countsAsGroup = topDoc.getElementById('gear-counts-as-group');
+      if (countsAsGroup) countsAsGroup.hidden = isBp;
+      // Force the hidden flag + weight type to match the classification.
+      if (isBp) {
+        backpackFlagInput.value = '1';
+        const hiddenWt = topDoc.getElementById('edit-gear-weight-type');
+        if (hiddenWt) hiddenWt.value = '0';
+        topDoc.querySelectorAll('.wt-option').forEach(o => {
+          const on = o.getAttribute('data-wt') === '0';
+          o.classList.toggle('active', on);
+          o.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      } else {
+        // No longer classified as a backpack — clear the forced flag, keep
+        // the user's current weight-type choice (don't fight a manual pick).
+        backpackFlagInput.value = '';
+      }
+      // The drawer hint + popover zone line follow the classification (they
+      // read the hidden comfort field, which survives drawer toggles).
+      if (typeof syncBackpackZones === 'function') syncBackpackZones();
+    };
+
+    let _bpLockToastShown = false;
     topDoc.querySelectorAll('.wt-option').forEach(wt => {
       wt.addEventListener('click', () => {
+        const isBp = backpackFlagInput && backpackFlagInput.value === '1';
+        const wtCode = wt.getAttribute('data-wt');
+        // A backpack stays Carry — clicking Worn/Consumed is a no-op.
+        if (isBp && wtCode !== '0') {
+          // One toast per dialog open (not per click) so repeated taps on
+          // the locked options don't spam the user.
+          if (!_bpLockToastShown && typeof window.globalShowToast === 'function') {
+            _bpLockToastShown = true;
+            window.globalShowToast('🎒 A backpack always counts as carried weight', 'info');
+          }
+          return;
+        }
         topDoc.querySelectorAll('.wt-option').forEach(o => {
           o.classList.remove('active');
           o.setAttribute('aria-pressed', 'false');
         });
         wt.classList.add('active');
         wt.setAttribute('aria-pressed', 'true');
-        const wtCode = wt.getAttribute('data-wt');
         const hiddenWt = topDoc.getElementById('edit-gear-weight-type');
         if (hiddenWt) hiddenWt.value = wtCode;
         _gearFieldsTouched = true;
       });
     });
+    // Initial sync after the category/sub listeners wire below (declared
+    // here so the sub-pill handler can call it).
+    window._gearSyncBackpackSpecs = syncBackpackSpecs;
 
     topDoc.querySelectorAll('.temp-pills-grid .temp-pill').forEach(pill => {
       pill.addEventListener('click', () => {
@@ -3205,6 +3696,9 @@
     // Best For Temp visibility follows the (pre-filled) main category:
     // non-Clothing items hide the field and force 'any' on open.
     syncBestTempVisibility();
+    // Backpack-as-gear: initial drawer state on open (flag / name / sub all
+    // evaluated; the wt-option lock + hidden flag are set in the sync).
+    if (window._gearSyncBackpackSpecs) window._gearSyncBackpackSpecs();
     globalUpdateEditGearSaveButton();
 
     setTimeout(() => {
@@ -3271,6 +3765,18 @@
     const bestForTemp = topDoc.getElementById('edit-gear-best-temp')?.value || 'any';
     const bestForActivity = topDoc.getElementById('edit-gear-best-activity')?.value || 'any';
     const markedAsWeightType = parseInt(topDoc.getElementById('edit-gear-weight-type')?.value || '0', 10);
+    // Backpack-as-gear: read the hidden backpack flag + capacity / comfort
+    // weight. isBackpack is persisted as a REAL boolean so the closet rows
+    // and pack advisories can trust the explicit flag (not just the name).
+    // A backpack is always Base Weight (Carry) — never Worn/Consumed.
+    const backpackFlag = topDoc.getElementById('edit-gear-is-backpack')?.value === '1';
+    const capacityRaw = topDoc.getElementById('edit-gear-capacity')?.value;
+    const comfortRaw = topDoc.getElementById('edit-gear-comfort-weight')?.value;
+    const capacityL = (capacityRaw != null && String(capacityRaw).trim() !== '' && !isNaN(Number(capacityRaw)))
+      ? Number(capacityRaw) : undefined;
+    const comfortWeightG = (comfortRaw != null && String(comfortRaw).trim() !== '' && !isNaN(Number(comfortRaw)))
+      ? Number(comfortRaw) : undefined;
+    const effectiveWeightType = backpackFlag ? 0 : markedAsWeightType;
 
     const updatedItem = {
       brand: topDoc.getElementById('edit-gear-brand')?.value || '',
@@ -3281,7 +3787,14 @@
       item: topDoc.getElementById('edit-gear-name')?.value || '',
       listSubtitle: '',
       listTitle: listTitle,
-      markedAsWeightType: markedAsWeightType,
+      // A backpack is always carried — the flag forces the hidden weight-type
+      // input to 0 on save even if the UI was opened with a legacy value.
+      markedAsWeightType: effectiveWeightType,
+      // Backpack-as-gear spec fields (undefined when the item isn't a
+      // backpack or the fields were left blank).
+      isBackpack: backpackFlag || undefined,
+      capacityL: capacityL,
+      comfortWeightG: comfortWeightG,
       price: window._editingGearItemData?.price || '',
       quantity: quantity,
       unit: unit,

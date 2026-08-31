@@ -95,6 +95,24 @@ export function fmtRouteElev(metres) {
   return Math.round(metres).toLocaleString() + ' m';
 }
 
+/**
+ * Sum positive elevation deltas across a geometry point array of the form
+ * `[lon, lat, elev]`. Pure — extracted from MapPanel (god-file decoupling)
+ * so both the map stats and any route summary share one implementation.
+ * @param {Array} coords - array of [lon, lat, elev] tuples.
+ * @returns {number} total positive ascent in metres (rounded).
+ */
+export function ascentFromCoords(coords) {
+  if (!coords || !coords.length || coords.length < 2) return 0;
+  var total = 0;
+  for (var c = 1; c < coords.length; c++) {
+    if (coords[c].length < 3 || coords[c - 1].length < 3) continue;
+    var d = coords[c][2] - coords[c - 1][2];
+    if (d > 0) total += d;
+  }
+  return Math.round(total);
+}
+
 export const ACTIVITY_EMOJI = {
   hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶'
 };
@@ -117,6 +135,7 @@ if (typeof window !== 'undefined') {
     haversineKm: haversineKm,
     fmtRouteDist: fmtRouteDist,
     fmtRouteElev: fmtRouteElev,
+    ascentFromCoords: ascentFromCoords,
     ACTIVITY_EMOJI: ACTIVITY_EMOJI,
     ACTIVITY_LABELS: ACTIVITY_LABELS,
     TRANSPORT_EMOJI: TRANSPORT_EMOJI,

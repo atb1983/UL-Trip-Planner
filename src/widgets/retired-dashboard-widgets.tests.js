@@ -44,8 +44,15 @@ for (const source of [fixture, generatedCatalog, dashboard]) {
 present(widgetCatalogue, 'dashboardSlot: null', 'AT-only gallery entries declare dashboardSlot: null');
 present(widgetCatalogue, "id: 'slot-waypoint-at'", 'AT-only gallery entry uses the Active Trip slot id');
 present(widgetCatalogue, "tripSlot: 'slot-waypoint-at'", 'AT-only gallery entry maps to the Active Trip slot');
-// The AT template still owns the widget's mount surface.
+// The AT template still owns the widget's mount surface, and it spans a
+// SINGLE column (user request: the check-in screenshots showed it taking 2
+// slots — marker a single-column widget). The sibling GearPack/Journal
+// slots are span-2 (full width), so pin that Waypoint Check-In is not.
 present(activeTrip, "id=\"slot-waypoint-at\"", 'Active Trip template still mounts slot-waypoint-at');
+// The check-in card is single-column (user request): its Focus-slot marker is
+// span-1, NOT the full-width span-2 the GearPack/Journal sibling slots use.
+absent(activeTrip, 'id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-2"', 'Waypoint Check-In slot is not full-width (span-2)');
+present(activeTrip, 'id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-1"', 'Waypoint Check-In slot spans a single column (span-1)');
 
 if (fs.existsSync(path.join(__dirname, 'FavouritesRotorWidget.mjs'))) {
   throw new Error('FavouritesRotorWidget.mjs still exists');

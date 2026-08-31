@@ -10,7 +10,10 @@
  *     requests pass through untouched (network-only).
  *   - Tiles: cache-first + background fill. Tile URLs are content-hashed by
  *     zoom/coord — safe to serve from cache immediately; a failed network
- *     never blocks the map.
+ *     never blocks the map. Tile responses are VERIFIED as real images
+ *     (CORS re-fetch + image/* content-type) before being stored — HTML
+ *     error/rate-limit pages from a tile server are never cached, so a
+ *     poisoned tile can't be served back to an <img> (OpaqueResponseBlocking).
  *   - Static assets (same-origin /js, /styles, /vendor, /fragments, /assets
  *     + css/js/mjs/svg/png/woff2): stale-while-revalidate — fresh first,
  *     cached copy as fallback.
@@ -29,8 +32,9 @@
 // caches on the SW's activate sweep. Exposed to page context through the
 // window.OfflineCache bridge so warm/check helpers can open the real tile
 // cache by name (offline-map proposal §0.4).
-var CACHE_VERSION = '2026-08-8-2';   // bump: I18n newer keys (panel.map.setType/chooseType/…)
-                                      // were served stale by the SW—purge old statics
+var CACHE_VERSION = '2026-08-18';    // bump: gear exporter (new js/gear-exporter.mjs + i18n
+                                      // panel.gear.export.* + shell script include) was served
+                                      // stale by the SW—purge old statics
 var TILE_CACHE = 'td-tiles-' + CACHE_VERSION;
 
 // Tile hosts (mirrors src/utils/Config.mjs base layers + the Open-Meteo rain
@@ -57,6 +61,14 @@ function _originOf(urlStr) {
   } catch (_) {
     return null;
   }
+}
+
+function isImageContentType(value) {
+  // Tile responses must be verified as real images before caching. A tile
+  // server can answer an over-zoom / rate-limit request with an HTML page;
+  // caching that and serving it to an <img> triggers Chrome's
+  // OpaqueResponseBlocking on every load. Accept image/* only.
+  return typeof value === 'string' && /^image\//i.test(value);
 }
 
 function isTileUrl(urlStr) {
@@ -144,6 +156,7 @@ var OfflineCache = {
   isApiUrl: isApiUrl,
   isStaticAssetUrl: isStaticAssetUrl,
   isSameOrigin: isSameOrigin,
+  isImageContentType: isImageContentType,
   strategyFor: strategyFor
 };
 
@@ -159,5 +172,6 @@ export {
   isApiUrl,
   isStaticAssetUrl,
   isSameOrigin,
+  isImageContentType,
   strategyFor
 };

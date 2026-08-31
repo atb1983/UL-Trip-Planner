@@ -59,13 +59,17 @@
 
   /**
    * Full Leaflet tile-layer URL template for a frame.
-   * `frame` = { host, path } or { time, path } + host passed separately.
-   * Accepts either a parsed manifest (host + frames) with the frame from
-   * latestFrame(), or an explicit { host, path } object.
+   * `frame` = { host, path } or { time, path } with the host passed as the
+   * second argument. Accepts either a parsed manifest (host + frames) with
+   * the frame from latestFrame(), or an explicit { host, path } object.
+   * Regression: latestFrame() returns { time, path } WITHOUT the host (the
+   * RainViewer manifest keeps host at the top level) — callers must supply
+   * it, or the template silently resolves to '' and the overlay reports
+   * "Radar unavailable".
    */
-  function tileUrlTemplate(frame, size) {
+  function tileUrlTemplate(frame, size, manifestHost) {
     if (!frame) return '';
-    var host = frame.host || '';
+    var host = frame.host || manifestHost || '';
     var path = frame.path || '';
     if (!host || !path) return '';
     var s = size === 512 ? '512' : '256';

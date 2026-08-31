@@ -299,53 +299,6 @@ export const MAP_CONFIG = {
       maxZoom: 16
     }
   ],
-  overlays: [
-    {
-      id: 'water', icon: '💧', label: 'Water sources',
-      overpass: '[out:json][timeout:25];(node["natural"="spring"]({{bbox}});node["amenity"="drinking_water"]({{bbox}});way["amenity"="drinking_water"]({{bbox}});node["man_made"="water_well"]({{bbox}}););out body 50;',
-      style: { color: '#3498db', fillColor: '#3498db', icon: '💧' }
-    },
-    {
-      id: 'dog_friendly', icon: '🐕', label: 'Dog-friendly areas',
-      overpass: '[out:json][timeout:25];(node["leisure"="dog_park"]({{bbox}});way["leisure"="dog_park"]({{bbox}});relation["leisure"="dog_park"]({{bbox}});way["leisure"="garden"]["dog"="yes"]({{bbox}}););out body 50;',
-      style: { color: '#e67e22', fillColor: '#e67e22', icon: '🐕' }
-    },
-    {
-      id: 'campgrounds', icon: '⛺', label: 'Campgrounds',
-      overpass: '[out:json][timeout:25];(node["tourism"="camp_site"]({{bbox}});way["tourism"="camp_site"]({{bbox}});relation["tourism"="camp_site"]({{bbox}}););out body 50;',
-      style: { color: '#2ecc71', fillColor: '#2ecc71', icon: '⛺' }
-    },
-    {
-      id: 'viewpoints', icon: '⛰️', label: 'Viewpoints',
-      overpass: '[out:json][timeout:25];(node["tourism"="viewpoint"]({{bbox}});way["tourism"="viewpoint"]({{bbox}}););out body 50;',
-      style: { color: '#9b59b6', fillColor: '#9b59b6', icon: '⛰️' }
-    },
-    {
-      id: 'food', icon: '🍽️', label: 'Food & cafés',
-      overpass: '[out:json][timeout:25];(node["amenity"="restaurant"]({{bbox}});way["amenity"="restaurant"]({{bbox}});node["amenity"="cafe"]({{bbox}});way["amenity"="cafe"]({{bbox}});node["amenity"="fast_food"]({{bbox}}););out body 50;',
-      style: { color: '#f1c40f', fillColor: '#f1c40f', icon: '🍽️' }
-    },
-    {
-      id: 'toilets', icon: '🚻', label: 'Toilets',
-      overpass: '[out:json][timeout:25];(node["amenity"="toilets"]({{bbox}}););out body 50;',
-      style: { color: '#95a5a6', fillColor: '#95a5a6', icon: '🚻' }
-    },
-    {
-      id: 'parking', icon: '🅿️', label: 'Parking',
-      overpass: '[out:json][timeout:25];(node["amenity"="parking"]({{bbox}});way["amenity"="parking"]({{bbox}}););out body 50;',
-      style: { color: '#7f8c8d', fillColor: '#7f8c8d', icon: '🅿️' }
-    },
-    {
-      id: 'emergency', icon: '🏥', label: 'Emergency',
-      overpass: '[out:json][timeout:25];(node["amenity"="hospital"]({{bbox}});way["amenity"="hospital"]({{bbox}});node["amenity"="pharmacy"]({{bbox}});node["amenity"="clinic"]({{bbox}}););out body 50;',
-      style: { color: '#e74c3c', fillColor: '#e74c3c', icon: '🏥' }
-    },
-    {
-      id: 'natural', icon: '🏞️', label: 'Peaks & waterfalls',
-      overpass: '[out:json][timeout:25];(node["natural"="peak"]({{bbox}});node["waterway"="waterfall"]({{bbox}});way["waterway"="waterfall"]({{bbox}}););out body 50;',
-      style: { color: '#16a085', fillColor: '#16a085', icon: '🏞️' }
-    }
-  ],
   routing: {
     provider: 'openrouteservice',
     profile: 'foot-hiking',

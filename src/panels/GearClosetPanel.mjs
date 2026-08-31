@@ -87,6 +87,23 @@
     try { return typeof window !== 'undefined' && !!window.tripdialedDesktop; } catch (_) { return false; }
   }
 
+  // Shared guided gear exporter (js/gear-exporter.mjs) — one dialog shows a
+  // summary of what will be exported + a format picker (CSV · PDF · JPG),
+  // mirroring the route exporter. Falls back to the direct CSV download when
+  // the exporter module hasn't loaded. Lives at MODULE scope (not in
+  // _bindEvents) because the delegated document-level detail handler also
+  // routes single-item Export here — a bind-scoped copy was a ReferenceError
+  // at runtime ("_openGearExport is not defined").
+  function _openGearExport(items) {
+    if (items && items.length && typeof window.GearExporter === 'object' && typeof window.GearExporter.start === 'function') {
+      window.GearExporter.start(items);
+      return;
+    }
+    if (items && items.length && typeof window.globalExportGearLibraryToCsv === 'function') {
+      window.globalExportGearLibraryToCsv(items);
+    }
+  }
+
   function _getUnitPref() {
     try {
       if (typeof window !== 'undefined' && window.Storage && window.Storage.agm && typeof window.Storage.agm.getWeightUnit === 'function') {
@@ -220,6 +237,74 @@
     return subParts.filter(Boolean).join(', ');
   }
 
+  // Backpack-as-gear: name heuristic mirroring the dialog's _isBackpackName
+  // (Essentials > Pack + the carry regex) so legacy packs without the flag
+  // still surface their capacity/comfort spec cards in the detail panel. The
+  // explicit isBackpack flag is checked at the call site.
+  function _isCarryName(item) {
+    if (!item) return false;
+    if (/\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b/.test(String(item.name || item.item || '').toLowerCase())
+      && !/(pack liner|packable|packing)/.test(String(item.name || item.item || '').toLowerCase())) {
+      return true;
+    }
+    var subs = Array.isArray(item.subcategory)
+      ? item.subcategory.join(' ')
+      : String(item.subcategory || '');
+    return /(^|>|\s)pack(\s|$)/i.test(subs);
+  }
+
+  // Load-grade color for the hero's base-weight stat (user request: "use
+  // color grading — red usually looks like overweight"). Same pack-aware
+  // thresholds as the donut badge: red when the base is OVER the pack's
+  // comfort load, amber when near it (80–100%), green when it fits (≤
+  // comfort, above half), cyan when it's at or under half (ultralight).
+  // No pack → generic 4.5/9.0 kg thresholds. Returns the CSS class suffix
+  // ('over' | 'near' | 'fit' | 'ul') for the .gc-hero-stat--* palette.
+  function _baseWeightGrade(packWeightG, bp) {
+    if (bp && bp.comfortWeightG != null && Number(bp.comfortWeightG) > 0) {
+      var com = Number(bp.comfortWeightG);
+      if (packWeightG > com) return 'over';
+      if (packWeightG > com * 0.8) return 'near';
+      if (packWeightG > com / 2) return 'fit';
+      return 'ul';
+    }
+    if (packWeightG > 9000) return 'over';
+    if (packWeightG > 4500) return 'near';
+    return 'ul';
+  }
+
+  // Verdict → donut-card modifier: the donut card's border + ring/body
+  // divider are tinted by the load verdict (user request: "add some border
+  // and dividers depending on the category") — same palette as the badge.
+  function _verdictMod(badgeClass) {
+    if (badgeClass.indexOf('gc-badge--heavy') !== -1) return 'gc-donut--over';
+    if (badgeClass.indexOf('gc-badge--light') !== -1) return 'gc-donut--near';
+    if (badgeClass.indexOf('gc-badge--super') !== -1) return 'gc-donut--ul';
+    return 'gc-donut--fit';
+  }
+
+  // Backpack-aware weight classification for the donut badge (user request):
+  // when the closet owns a backpack with a comfort load, the base-weight
+  // verdict is relative to THAT pack (docs/backpack-gear-feature.md §5) —
+  // ultralight = at most half the comfort weight, overweight = anything
+  // above it — instead of the generic 4.5/9.0 kg thresholds. Returns ''
+  // when no pack applies so the caller falls back to the generic verdict.
+  function _packVerdictBadge(packWeightG, bp) {
+    if (!bp) return '';
+    var comfortG = Number(bp.comfortWeightG);
+    if (!(bp.comfortWeightG != null && !isNaN(comfortG) && comfortG > 0)) return '';
+    var name = _esc(String(bp.name || bp.item || 'backpack'));
+    var ulKg = (comfortG / 2000).toFixed(1);
+    var comKg = (comfortG / 1000).toFixed(1);
+    if (packWeightG <= comfortG / 2) {
+      return '<span class="gc-badge gc-badge--super">⚡ UL for ' + name + ' (&lt;' + ulKg + 'kg)</span>';
+    }
+    if (packWeightG <= comfortG) {
+      return '<span class="gc-badge gc-badge--light">✅ Fits ' + name + ' (≤' + comKg + 'kg)</span>';
+    }
+    return '<span class="gc-badge gc-badge--heavy">⚠️ Over ' + name + ' (&gt;' + comKg + 'kg)</span>';
+  }
+
   // Detail-hero icon resolution: prefer the item's subcategory icon from the
   // canonical gear taxonomy (window.CONFIG.UNIFIED_GEAR_TAXONOMY — exposed by
   // Config.mjs for classic-script consumers) and fall back to the detected
@@ -275,7 +360,7 @@
     if (img) {
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (mirrors _cardVisual's XSS-safe img contract, AGENTS.md §3.6).
-      return '<span class="gc-td-name-ico gc-td-name-ico--img" aria-hidden="true"><img class="gc-td-name-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" /></span>';
+      return '<button type="button" class="gc-td-name-ico gc-td-name-ico--img gc-td-name-visual" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="View image" aria-label="View image of ' + _esc(item.name || item.displayName || 'item') + '"><img class="gc-td-name-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" /></button>';
     }
     var glyph = _subCatIcon(item)
       || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '')
@@ -384,6 +469,10 @@
       + '<div class="gc-card-body"><div class="gc-card-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
       + '<div class="gc-card-brand">' + _esc(brandCat) + '</div>'
       + (sub ? '<div class="gc-card-sub">' + _esc(sub) + '</div>' : '')
+      // Backpack-as-gear: a compact capacity chip on backpack cards (the
+      // explicit flag OR the carry name/sub — same _isCarryName shim).
+      + ((item.isBackpack === true || _isCarryName(item)) && item.capacityL != null && !isNaN(Number(item.capacityL))
+        ? '<div class="gc-card-cap">🎒 ' + _esc(String(Number(item.capacityL))) + ' L</div>' : '')
       + '</div>'
       + '</div>'
       + '<div class="gc-card-footer">'
@@ -403,19 +492,29 @@
     var w = (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0;
     var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
     var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
+    // data-type is kept on the row (weight classification) for downstream
+    // consumers; the Type COLUMN itself is removed (user request).
     var type = isW ? 'Worn' : (isC ? 'Cons.' : 'Base');
-    var typeCls = isW ? 'gc-type-worn' : (isC ? 'gc-type-cons' : 'gc-type-base');
     var sub = _subLabel(item);
-    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    var tempLabel = _tempTokens(item).map(function (tk) { return TEMP_LABELS[tk] || tk; }).join(', ');
+    var linkUrl = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
+    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + idx + '" /></td>'
       + '<td class="gc-td-name">' + _tdNameVisual(item) + ' '
       +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(item.name || item.displayName || 'Item') + '</span>'
       +   (sub ? '<span class="gc-td-sub">' + _esc(sub) + '</span>' : '')
-      +   '</span></td>'
-      + '<td class="gc-td-brand">' + _esc(item.brand || '—') + '</td>'
+      +   '</span>'
+      +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="name" data-idx="' + idx + '" title="Rename item" aria-label="Rename ' + _esc(item.name || item.displayName || 'item') + '">✏️</button>'
+      +   '</td>'
+      + '<td class="gc-td-brand">' + _esc(item.brand || '—')
+      +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="Edit brand" aria-label="Edit brand">✏️</button></td>'
       + '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>'
-      + '<td class="gc-td-wt">' + _fmtWeight(w) + '</td>'
-      + '<td><span class="gc-table-type-badge ' + typeCls + '">' + type + '</span></td>'
+      + '<td class="gc-td-wt">' + _fmtWeight(w)
+      +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="Edit weight (grams)" aria-label="Edit weight in grams">✏️</button></td>'
+      + '<td class="gc-td-temp" title="Best for temperature">' + _esc(tempLabel) + '</td>'
+      + (linkUrl
+          ? '<td class="gc-td-link"><a class="gc-td-link-ico" href="' + _esc(linkUrl) + '" target="_blank" rel="noopener noreferrer" title="Open product page" aria-label="Open product page of ' + _esc(item.name || item.displayName || 'item') + '">🔗</a></td>'
+          : '<td class="gc-td-link"></td>')
       + '<td><button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + idx + '">✏️</button></td>'
       + '</tr>';
   }
@@ -515,11 +614,462 @@
   function _actDataAttr(item) {
     return _actTokens(item && item.bestForActivity).join(';');
   }
+  // Best-for-temperature tokens (';'-joined with legacy range_* shape) and a
+  // numeric sort rank (min °C; 'any' sinks to the end) so the table's Temp
+  // column sorts coldest → warmest rather than alphabetically.
+  function _tempTokens(item) {
+    var v = item && item.bestForTemp;
+    return (v && String(v).trim()) ? _actTokens(v) : ['any'];
+  }
+  function _tempRank(val) {
+    var tok = String(val || '').split(';')[0] || 'any';
+    var map = {
+      'range_lt0': -5, 'range0_2': 0, 'range2_5': 2, 'range5_8': 5,
+      'range8_12': 8, 'range12_15': 12, 'range15_18': 15, 'range_gt18': 19,
+      'any': 99
+    };
+    return (typeof map[tok] === 'number') ? map[tok] : 99;
+  }
   // Human label for an activity token (emoji + label from the canonical
   // vocabulary, falling back to the raw token for custom activities).
   function _actLabelFor(token) {
     if (ACT_LABELS && ACT_LABELS[token]) return ACT_LABELS[token];
     return token;
+  }
+
+  // ═══ Trip Dialed Recommendations ════════════════════════════════════════
+  // The ⋯ menu's "Trip Dialer Recommendations" modal composes the closet's
+  // weight snapshot, band × activity coverage, the most pressing gaps, and
+  // duplicate / redundant items ("things to sell") into one read-only
+  // digest. The coverage + layer primitives reuse the SAME exported GearKit
+  // engine the Gear Optimizer and Gear Pack consume
+  // (requiredLayersForBand + matchForBandActivity + layerFor), so the verdict
+  // matches the optimizer — no parallel hand-rolled engine. Duplicate
+  // detection is the one genuinely new computation (optimizer has none).
+  //
+  // Fallback temperature bands (used only when window.GearKit.TEMPS is
+  // unavailable at early boot) mirror the canonical kit's 8-band list.
+  var RECO_TEMPS = [
+    { key: 'lt0', label: '<0°C', icon: '🏔️' },
+    { key: 'range0_2', label: '0–2°C', icon: '🧊' },
+    { key: 'range2_5', label: '2–5°C', icon: '❄️' },
+    { key: 'range5_8', label: '5–8°C', icon: '🥶' },
+    { key: 'range8_12', label: '8–12°C', icon: '🌤️' },
+    { key: 'range12_15', label: '12–15°C', icon: '🍃' },
+    { key: 'range15_18', label: '15–18°C', icon: '☀️' },
+    { key: 'gt18', label: '>18°C', icon: '🔥' }
+  ];
+  // Friendly names for the Clothing layer keys required by the weather spec.
+  var RECO_LAYER_LABELS = {
+    'active': 'Base / active layer', 'static': 'Insulation (puffy)', 'shell': 'Rain / wind shell',
+    'bottom': 'Bottoms', 'socks': 'Socks', 'shoes': 'Shoes', 'gloves': 'Gloves', 'acc': 'Headwear'
+  };
+
+  function _recoGk() {
+    return (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
+  }
+
+  // Conservative duplicate grouping requires a recognized role, so a tent and
+  // its footprint never collide. Canonical activities for the matrix.
+  function _recoActs(GK) {
+    return (GK && GK.ACT_BASE_ICONS)
+      ? Object.keys(GK.ACT_BASE_ICONS)
+      : ['hiking', 'walk', 'running', 'cycling'];
+  }
+  function _recoBands(GK) {
+    return (GK && GK.TEMPS && GK.TEMPS.length) ? GK.TEMPS : RECO_TEMPS;
+  }
+
+  // Normalized item name for duplicate matching (case/punct/whitespace folded).
+  function _normItemName(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/^\s+|\s+$/g, '');
+  }
+  // Strip generation/model noise so "Rain Shell V2" ≈ "Rain Shell". Keeps at
+  // least one token so a bare name never collapses to ''.
+  function _stemItemName(s) {
+    var n = _normItemName(s).split(' ').filter(function (t) {
+      return t && !/^(v\d|mk\d|\d+(\.\d+)?)$/.test(t);
+    });
+    return n.length ? n.join(' ') : _normItemName(s);
+  }
+
+  // Normalized best-for-temp / best-for-activity token lists (accepts either
+  // the mapped { temp, act } arrays or the stored ';'-joined bestForTemp /
+  // bestForActivity shape). Empty → ['any'].
+  function _itemTempTokens(item, GK) {
+    var v = item && (item.bestForTemp != null ? item.bestForTemp : item.temp);
+    var raw = String(v == null ? '' : v).trim();
+    if (!raw) return ['any'];
+    var parts = raw.split(';');
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var t = parts[i].trim();
+      if (!t) continue;
+      out.push((GK && typeof GK.normTempKey === 'function') ? GK.normTempKey(t) : t);
+    }
+    if (!out.length) out.push('any');
+    return out;
+  }
+  function _itemActTokens(item, GK) {
+    var v = item && (item.bestForActivity != null ? item.bestForActivity : item.act);
+    var raw = String(v == null ? '' : v).trim();
+    if (!raw) return ['any'];
+    var parts = raw.split(';');
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var t = parts[i].trim();
+      if (!t) continue;
+      out.push((GK && typeof GK.normActivityId === 'function') ? GK.normActivityId(t) : t);
+    }
+    if (!out.length) out.push('any');
+    return out;
+  }
+  function _itemWeightG(it) {
+    return (it && typeof it.weight === 'number' && isFinite(it.weight)) ? it.weight : 0;
+  }
+  function _itemIsWorn(it) {
+    return it && (it.isWorn === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 1));
+  }
+  function _itemIsConsumable(it) {
+    return it && (it.isConsumable === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 2));
+  }
+  function _itemCategory(it) {
+    return _catLabel((it && (it.category || 'Other')) ? String(it.category).trim() : 'Other');
+  }
+  // Same-role temp/activity overlap tests. 'any' on either side matches.
+  function _sharedTempKey(a, b, GK) {
+    var ta = _itemTempTokens(a, GK), tb = _itemTempTokens(b, GK);
+    for (var x = 0; x < ta.length; x++) if (ta[x] === 'any' || tb.indexOf(ta[x]) !== -1) return true;
+    for (var y = 0; y < tb.length; y++) if (tb[y] === 'any') return true;
+    return false;
+  }
+  function _sharedActKey(a, b, GK) {
+    var aa = _itemActTokens(a, GK), ab = _itemActTokens(b, GK);
+    for (var x = 0; x < aa.length; x++) if (aa[x] === 'any' || ab.indexOf(aa[x]) !== -1) return true;
+    for (var y = 0; y < ab.length; y++) if (ab[y] === 'any') return true;
+    return false;
+  }
+
+  // Layer a closet item occupies for its category — reuses GearKit.layerFor
+  // so the gap/redundancy view lines up with the optimizer's matrix columns.
+  function _recoLayer(item, GK) {
+    if (GK && typeof GK.layerFor === 'function') {
+      var l = GK.layerFor(item, _itemCategory(item));
+      if (l) return l;
+    }
+    return '';
+  }
+
+  // Recognizable-role key for redundancy grouping: the item's NORMALIZED
+  // subcategory token set (parent prefix + emoji stripped, lowercase), sorted
+  // and joined. Two items only share a "role" when they sit in the SAME
+  // category AND SAME subcategory — the coarse GearKit.layerFor collapses
+  // whole categories to one layer (e.g. every Companion item → 'dog'), which
+  // falsely flagged a bowl, booties, a jacket and a pack as "the same role"
+  // (user report). Returns '' when the item has no subcategory, so
+  // unrecognized items are never grouped as same-role (exact-name duplicates
+  // still catch literal repeats).
+  function _recoSubKey(item) {
+    var toks = _subTokens(item);
+    if (!toks.length) return '';
+    var norm = [];
+    for (var i = 0; i < toks.length; i++) {
+      var t = String(toks[i]).toLowerCase();
+      var gt = t.indexOf('>');
+      if (gt >= 0) t = t.slice(gt + 1);
+      t = t.replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+      if (t) norm.push(t);
+    }
+    return norm.sort().join('|');
+  }
+
+  // Type signature for same-role redundancy — the "improved detection" that
+  // separates genuinely different garments sharing a subcategory (a Softshell
+  // and a Rain Shell are both 'Shells' but DIFFERENT types — user report:
+  // "to sell would be 2 rain shells covering the same temperatures and
+  // activities"). Combines the garment kind (top vs bottom) with the
+  // material/weather family (rain/hard, soft, wind, insulated, fleece, base).
+  // Returns '' when the name carries no recognizable type word, so
+  // undetectable items are never flagged as same-role (conservative: a miss
+  // beats a false "sell this" on different gear).
+  function _recoTypeSig(item) {
+    var n = String(item.name || item.item || '').toLowerCase();
+    var k = [];
+    if (/\b(jacket|shell|hoody|hoodie|top|shirt|pullover|parka|coat|puffy|windbreaker|windshirt|poncho|vest|jersey|baselayer|base\s*layer|midlayer|mid\s*layer)\b/.test(n)) k.push('top');
+    if (/\b(pants|trousers|tights|bottoms|shorts)\b/.test(n)) k.push('bottom');
+    if (/\b(rain|hardshell|hard\s?shell|waterproof)\b/.test(n)) k.push('rain');
+    if (/\bsoftshell\b|\bsoft\s?shell\b|\bsoft\b/.test(n)) k.push('soft');
+    if (/\bwind\w*\b/.test(n)) k.push('wind');
+    if (/\b(down|puffy|insulated|parka)\b/.test(n)) k.push('insulated');
+    if (/\bfleece\b/.test(n)) k.push('fleece');
+    if (/\b(merino|wool|base\s*layer)\b/.test(n)) k.push('base');
+    return k.length ? k.sort().join('|') : '';
+  }
+
+  // One Clothing band × activity cell — how many of the required layers are
+  // satisfied by matching closet items (via the canonical matcher).
+  function _clothingBandState(items, GK, bandKey, actKey) {
+    var spec = (GK && typeof GK.requiredLayersForBand === 'function')
+      ? GK.requiredLayersForBand('Clothing', bandKey, 'clear')
+      : null;
+    if (!spec) return { state: 'none', satisfied: 0, total: 0, missing: [], hasItems: false };
+    var byLayer = {};
+    var matched = false;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (_itemCategory(it) !== 'Clothing') continue;
+      var layer = _recoLayer(it, GK);
+      if (!layer) continue;
+      if (typeof GK.matchForBandActivity !== 'function' || !GK.matchForBandActivity(it, bandKey, actKey)) continue;
+      matched = true;
+      if (!byLayer[layer]) byLayer[layer] = true;
+    }
+    var satisfied = 0;
+    var missing = [];
+    var req = spec.req || [], anyOf = spec.anyOf || [];
+    var total = req.length + anyOf.length;
+    for (var r = 0; r < req.length; r++) {
+      if (byLayer[req[r]]) satisfied++; else missing.push(req[r]);
+    }
+    for (var g = 0; g < anyOf.length; g++) {
+      var grp = anyOf[g]; var ok = false;
+      for (var m = 0; m < grp.length; m++) if (byLayer[grp[m]]) { ok = true; break; }
+      if (ok) satisfied++; else missing.push(grp[0] || 'layer');
+    }
+    return {
+      state: total ? (satisfied === total ? 'covered' : (satisfied ? 'partial' : 'gap')) : 'none',
+      satisfied: satisfied, total: total, missing: missing, hasItems: matched
+    };
+  }
+
+  // Full Clothing coverage matrix (8 bands × 4 activities) + tally.
+  function _recoCoverage(items, GK) {
+    var kit = GK || _recoGk();
+    var acts = _recoActs(kit);
+    var bands = _recoBands(kit);
+    var rows = [];
+    var covered = 0, partial = 0, gap = 0, total = 0;
+    for (var b = 0; b < bands.length; b++) {
+      var c = [];
+      for (var a = 0; a < acts.length; a++) {
+        var st = _clothingBandState(items, kit, bands[b].key, acts[a]);
+        var icon = (kit && kit.ACT_BASE_ICONS) ? (kit.ACT_BASE_ICONS[acts[a]] || '📍') : '📍';
+        c.push({ act: acts[a], icon: icon, state: st.state, frac: st.total ? st.satisfied + '/' + st.total : '—', missing: st.missing });
+        if (st.state === 'covered') covered++;
+        else if (st.state === 'partial') partial++;
+        else if (st.state === 'gap') gap++;
+        total++;
+      }
+      rows.push({ band: bands[b], cells: c });
+    }
+    return { rows: rows, covered: covered, partial: partial, gap: gap, total: total, acts: acts };
+  }
+
+  // Most pressing Clothing gaps: cold→warm, one line per band that isn't fully
+  // covered, with the specific missing role labels + how many activities lack it.
+  function _recoGaps(coverage, GK) {
+    var out = [];
+    var kit = GK || _recoGk();
+    var rows = coverage.rows || [];
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r];
+      var missingAgg = {};
+      var missingCells = [];
+      for (var a = 0; a < row.cells.length; a++) {
+        var cell = row.cells[a];
+        if (cell.state === 'covered') continue;
+        missingCells.push(cell);
+        var miss = cell.missing || [];
+        for (var m = 0; m < miss.length; m++) missingAgg[miss[m]] = true;
+      }
+      if (!missingCells.length) continue;
+      var keys = Object.keys(missingAgg).map(function (k) { return RECO_LAYER_LABELS[k] || k; });
+      var actTxt = missingCells.slice(0, 2).map(function (cell) {
+        return cell.icon + ' ' + ((kit && typeof kit.actDisplay === 'function') ? kit.actDisplay(cell.act) : cell.act);
+      }).join(' · ');
+      if (missingCells.length > 2) actTxt += ' +' + (missingCells.length - 2);
+      out.push({
+        bandKey: row.band.key, bandLabel: row.band.label, bandIcon: row.band.icon || '',
+        missing: keys, actTxt: actTxt, actsMissing: missingCells.length
+      });
+    }
+    return out;
+  }
+
+  // Build one duplicate group from an index set: keep the lightest, sell the
+  // rest, sum the dropped weight.
+  function _recoGroupFromIdxs(items, idxList, GK, reason) {
+    var ranked = idxList.map(function (i) {
+      return { idx: i, w: _itemWeightG(items[i]) };
+    }).sort(function (x, y) { return x.w - y.w; });
+    var keep = ranked[0];
+    var sell = ranked.slice(1).map(function (s) {
+      return { idx: s.idx, name: String(items[s.idx].name || items[s.idx].item || 'Item'), weight: s.w };
+    });
+    var drop = 0;
+    for (var i = 0; i < sell.length; i++) drop += sell[i].weight;
+    return {
+      keepIdx: keep.idx,
+      keepName: String(items[keep.idx].name || items[keep.idx].item || 'Item'),
+      keepWeight: keep.w,
+      sell: sell, drop: drop, reason: reason
+    };
+  }
+
+  // Union-find over item indices to cluster redundant pairs into components.
+  function _recoDuplicates(items, GK) {
+    var kit = GK || _recoGk();
+    var n = items.length;
+    var groups = [];
+    var consumed = {};
+
+    // 1) Exact normalized-name duplicates (same name + category).
+    var byNorm = {};
+    for (var i = 0; i < n; i++) {
+      var nm = _normItemName(items[i].name || items[i].item || '');
+      if (!nm) continue;
+      nm = _itemCategory(items[i]) + '|' + nm;
+      (byNorm[nm] = byNorm[nm] || []).push(i);
+    }
+    var nk = Object.keys(byNorm);
+    for (var x = 0; x < nk.length; x++) {
+      var bucket = byNorm[nk[x]];
+      if (bucket.length >= 2) {
+        for (var z = 0; z < bucket.length; z++) consumed[bucket[z]] = true;
+        groups.push(_recoGroupFromIdxs(items, bucket, kit, 'Exact duplicate'));
+      }
+    }
+
+    // 2) Same-role redundant: same category + same recognizable subcategory +
+    //    same detectable TYPE + overlapping best-for temp AND activity →
+    //    heavier/duplicate alternatives (user rule: different subcategories or
+    //    different types — Softshell vs Rain Shell — are different items).
+    var parent = {};
+    function find(idx) {
+      if (parent[idx] == null) return idx;
+      parent[idx] = find(parent[idx]);
+      return parent[idx];
+    }
+    function union(a, b) {
+      var ra = find(a), rb = find(b);
+      if (ra !== rb) parent[rb] = ra;
+    }
+    var redundantPairs = [];
+    for (var p = 0; p < n; p++) {
+      if (consumed[p]) continue;
+      for (var q = p + 1; q < n; q++) {
+        if (consumed[q]) continue;
+        if (_itemCategory(items[p]) !== _itemCategory(items[q])) continue;
+        // Same role = same category + same recognizable subcategory AND the
+        // same detectable TYPE (user rule: to sell means 2 of the SAME type —
+        // e.g. two rain shells — covering the same temps/activities; a
+        // Softshell vs Rain Shell are different types despite sharing 'Shells').
+        // Items we can't recognize (no subcategory / no type word in the name)
+        // are never same-role grouped — a miss beats a false "sell this".
+        var subA = _recoSubKey(items[p]), subB = _recoSubKey(items[q]);
+        if (!subA || subA !== subB) continue;
+        var sigA = _recoTypeSig(items[p]), sigB = _recoTypeSig(items[q]);
+        if (!sigA || sigA !== sigB) continue;
+        if (!_sharedTempKey(items[p], items[q], kit)) continue;
+        if (!_sharedActKey(items[p], items[q], kit)) continue;
+        union(p, q);
+        redundantPairs.push({ a: p, b: q });
+      }
+    }
+    if (redundantPairs.length) {
+      var compRoot = {};
+      for (var c = 0; c < n; c++) {
+        if (consumed[c]) continue;
+        var root = find(c);
+        (compRoot[root] = compRoot[root] || []).push(c);
+      }
+      var cr = Object.keys(compRoot);
+      for (var g = 0; g < cr.length; g++) {
+        var comp = compRoot[cr[g]];
+        if (comp.length < 2) continue;
+        var pair = redundantPairs.filter(function (pp) { return comp.indexOf(pp.a) !== -1 && comp.indexOf(pp.b) !== -1; })[0];
+        var reason = (pair && _sharedTempKey(items[pair.a], items[pair.b], kit))
+          ? (pair && _sharedActKey(items[pair.a], items[pair.b], kit) ? 'Same role — covers the same temperature range & activity' : 'Covers the same temperature range')
+          : 'Heavier alternative for the same role';
+        for (var cc = 0; cc < comp.length; cc++) consumed[comp[cc]] = true;
+        groups.push(_recoGroupFromIdxs(items, comp, kit, reason));
+      }
+    }
+
+    groups.sort(function (x, y) { return y.drop - x.drop; });
+    var totalDrop = 0;
+    for (var t = 0; t < groups.length; t++) totalDrop += groups[t].drop;
+    return { groups: groups, drop: totalDrop, count: groups.length };
+  }
+
+  // Golden-path computation feeding the modal: single pure-ish entry so tests
+  // and the renderer share one model. Returns { snapshot, coverage, gaps, dupes }.
+  function _recoCompute(items, GK) {
+    var kit = GK || _recoGk();
+    var list = Array.isArray(items) ? items : [];
+    var totalItems = list.length, totalWeight = 0, baseWeight = 0, wornWeight = 0, consWeight = 0;
+    var bpItem = null;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      var w = _itemWeightG(it);
+      totalWeight += w;
+      if (_itemIsWorn(it)) wornWeight += w;
+      else if (_itemIsConsumable(it)) consWeight += w;
+      else baseWeight += w;
+      if (!bpItem && (it.isBackpack === true || _isCarryName(it)) && it.comfortWeightG != null && Number(it.comfortWeightG) > 0) {
+        bpItem = it;
+      }
+    }
+    var verdict = '';
+    if (bpItem) {
+      verdict = _packVerdictBadge(baseWeight, bpItem);
+    } else {
+      verdict = baseWeight < 4500
+        ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
+        : (baseWeight < 9000
+          ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
+          : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
+    }
+    var coverage = _recoCoverage(list, kit);
+    var gaps = _recoGaps(coverage, kit);
+    var dupes = _recoDuplicates(list, kit);
+
+    // Coverage is only scoreable when the closet actually has Clothing — with
+    // none, the matrix is all gaps and a "0% coverage" pill would mislead.
+    var hasClothing = false;
+    for (var hc = 0; hc < list.length; hc++) {
+      if (_itemCategory(list[hc]).indexOf('Clothing') === 0) { hasClothing = true; break; }
+    }
+
+    // Findings row for "Closet at a glance": one pill per concern. Split the
+    // duplicate groups into literal repeats (exact) vs same-role redundants so
+    // the row can tell "2 rain shells you own" apart from "4 dog items that
+    // are actually different" (user rule: to sell = the SAME type covering
+    // the same temps/activities).
+    var dupExact = 0, dupRedundant = 0;
+    for (var gi = 0; gi < dupes.groups.length; gi++) {
+      if (dupes.groups[gi].reason.indexOf('Exact') === 0) dupExact++;
+      else dupRedundant++;
+    }
+    return {
+      snapshot: {
+        totalItems: totalItems, totalWeight: totalWeight, baseWeight: baseWeight,
+        wornWeight: wornWeight, consumableWeight: consWeight,
+        bp: bpItem && { name: bpItem.name || bpItem.item || 'backpack', capacity: bpItem.capacityL, comfortG: bpItem.comfortWeightG }
+      },
+      verdict: verdict,
+      // `items` powers the pill click-to-filter (data.idx matches the rendered
+      // cards/rows), so the shared _recoFindIdxSet can map keys to indices.
+      items: list,
+      coverage: coverage, gaps: gaps, dupes: dupes,
+      findings: {
+        coveragePct: (hasClothing && coverage.total) ? Math.round(((coverage.covered + coverage.partial * 0.5) / coverage.total) * 100) : null,
+        gaps: gaps.length,
+        duplicates: dupExact,
+        redundant: dupRedundant,
+        shed: dupes.drop
+      }
+    };
   }
 
   // Derives the ordered groups for the current _groupBy mode. Each group is
@@ -560,7 +1110,11 @@
         label = key;
         iconHtml = _catIcon(key);
       }
-      groups.push({ key: key, label: label, iconHtml: iconHtml, items: map[key] });
+      // Canonical tint per group (user request): category/subcategory groups
+      // carry their category's GearTaxonomy color ('Clothing 🧥>Active Layer'
+      // normalizes to the Clothing tint); activity groups have none (neutral).
+      var tint = (groupBy === 'activity') ? '' : _catColor(key);
+      groups.push({ key: key, label: label, iconHtml: iconHtml, tint: tint, items: map[key] });
     }
     // Stable, count-desc order (matches the legacy category ordering and
     // keeps the largest groups on top). 'Uncategorized'/'any' sink to the end.
@@ -572,7 +1126,12 @@
     return groups;
   }
 
-  var _groupBy = 'category';
+  var _groupBy = 'subcategory';  // default Group by — the ⋯ menu offers Category / Subcategory / Activity
+
+  // Active table sort ({ field, dir }) — module-scoped so a header sort
+  // survives the re-render/refresh cycle (mount re-applies it at bind time),
+  // mirroring how filters/search are preserved across re-renders.
+  var _activeTableSort = null;
 
   // Multi-value label resolver for best-for-temp / best-for-activity.
   // The Add Gear dialog stores MULTI-SELECT values joined with ';' (e.g.
@@ -622,19 +1181,61 @@
       if (isW) wornWeight += w;
       else if (isC) consumableWeight += w;
       else packWeight += w;
+    }    var totalWeight = packWeight + wornWeight + consumableWeight;
+
+    // The closet's backpack (explicit flag OR carry name/sub) with a comfort
+    // load — when present, the donut verdict is relative to it rather than
+    // the generic 4.5/9.0 kg thresholds. First match wins (a second pack is
+    // unusual; the flag + comfort data is what matters).
+    var bpItem = null;
+    for (var bp = 0; bp < items.length; bp++) {
+      var bi = items[bp];
+      if ((bi.isBackpack === true || _isCarryName(bi))
+        && bi.comfortWeightG != null && Number(bi.comfortWeightG) > 0) {
+        bpItem = bi;
+        break;
+      }
     }
-    var totalWeight = packWeight + wornWeight + consumableWeight;
+
+    // Gear-insight findings row for the FULL hero (user request: the hero
+    // stats were repeating the analytics donut's base/worn split). Uses the
+    // SAME shared _recoFindingsHtml renderer + _recoCompute engine as the
+    // Trip Dialed Recommendations modal, so the hero pills and the modal
+    // always show the exact same numbers. Best-effort — skipped when GearKit
+    // isn't loaded yet.
+    var recoData = null;
+    if (items.length && (typeof window === 'undefined' || window.GearKit)) {
+      try { recoData = _recoCompute(items, _recoGk()); } catch (_) { recoData = null; }
+    }
+
     var basePct = totalWeight > 0 ? Math.round((packWeight / totalWeight) * 100) : 0;
     var wornPct = totalWeight > 0 ? Math.round((wornWeight / totalWeight) * 100) : 0;
     var baseKg = (packWeight / 1000).toFixed(2);
 
-    var catList = Object.keys(categories).sort(function (a, b) { return categories[b] - categories[a]; });
+    // Category chips + list follow the CANONICAL taxonomy order (Clothing,
+    // Companion, Sleep, Shelter, Cook & Hydration, Essentials, Other — user
+    // request: "gc-cat-chips are not in canonical order"), not item count.
+    // Custom/unknown categories sink after the canonical ones, still sorted
+    // by count so the most-used custom group leads.
+    var txOrder = null;
+    try { txOrder = (typeof window !== 'undefined' && window.GearTaxonomy && window.GearTaxonomy.ORDER) ? window.GearTaxonomy.ORDER : null; } catch (_) { txOrder = null; }
+    var catList = Object.keys(categories).sort(function (a, b) {
+      if (txOrder) {
+        var ia = txOrder.indexOf(a);
+        var ib = txOrder.indexOf(b);
+        if (ia === -1 && ib === -1) return categories[b] - categories[a];
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      }
+      return categories[b] - categories[a];
+    });
     var catByWeight = Object.keys(categoryWeight).sort(function (a, b) { return categoryWeight[b] - categoryWeight[a]; });
 
-    // The grid + table are always grouped by category (per-category headers).
-    // The grid + table below are always grouped by category (per-category
-    // headers). The earlier .gc-ov-groupby toggle was removed — group-by
-    // is the only supported browse shape now.
+    // The grid + table are grouped per the ⋯ menu's Group by choice
+    // (category / subcategory / activity; default subcategory — user
+    // request). _computeGroups handles all three modes; multi-value
+    // subcategories/activities appear in each of their groups.
 
     // ═══════════════════════════════════════════════════════════════
     // CONDENSED VIEW
@@ -643,7 +1244,9 @@
 
     // Hero header (condensed)
     html += '<div class="gc-hero panel-hero-tinted panel-hero-tint--red">'
-      + '<div class="gc-hero-ico" aria-hidden="true">🎒</div>'
+      + '<div class="gc-hero-ico" aria-hidden="true">'
+      + '<img class="gc-hero-ico-img" src="assets/svg/plugins/gear closet.svg" alt="" />'
+      + '</div>'
       + '<div class="gc-hero-body">'
       + '<div class="gc-hero-title-row"><div class="gc-hero-title">Gear Closet</div></div>'
       + '<div class="gc-hero-stats">'
@@ -656,15 +1259,18 @@
       + '</div>';
 
     if (totalItems > 0) {
-      // Ultralight badge
-      var ulBadge = packWeight < 4500
-        ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
-        : (packWeight < 9000
-          ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
-          : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
+      // Ultralight badge — relative to the closet's backpack comfort load
+      // when one exists (UL = half comfort, over = above comfort), else the
+      // generic 4.5/9.0 kg thresholds.
+      var ulBadge = _packVerdictBadge(packWeight, bpItem)
+        || (packWeight < 4500
+          ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
+          : (packWeight < 9000
+            ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
+            : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>'));
 
-      // Donut card
-      html += '<div class="gc-donut-card">'
+      // Donut card — border + divider tinted by the load verdict.
+      html += '<div class="gc-donut-card ' + _verdictMod(ulBadge) + '">'
         + '<div class="gc-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
         + '<div class="gc-donut-center"><div class="gc-donut-val">' + baseKg + '</div><div class="gc-donut-label">kg base</div></div></div>'
         + '<div class="gc-donut-body">'
@@ -753,17 +1359,20 @@
     // Hero banner with embedded stats & toolbar actions (only when closet has items)
     if (totalItems > 0) {
       html += '<div class="gc-hero gc-hero--full panel-hero-tinted panel-hero-tint--red">'
-        + '<div class="gc-hero-ico" aria-hidden="true">🎒</div>'
+        + '<div class="gc-hero-ico" aria-hidden="true">'
+        + '<img class="gc-hero-ico-img" src="assets/svg/plugins/gear closet.svg" alt="" />'
+        + '</div>'
         + '<div class="gc-hero-body">'
         + '<div class="gc-hero-title-row">'
         + '<div class="gc-hero-title">Gear Closet</div>'
-        + '<div class="gc-hero-sub"><span class="sel-count" id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
         + '</div>'
         + '<div class="gc-hero-stats">'
         + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> items</span>'
         + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> total</span>'
-        + '<span>📦 <strong class="gc-hero-accent">' + _fmtWeight(packWeight) + '</strong> base</span>'
-        + '<span>👕 <strong class="gc-hero-purple">' + _fmtWeight(wornWeight) + '</strong> worn</span>'
+        + (recoData
+          ? _recoFindingsHtml(recoData.findings || {})
+            + '<button type="button" class="gc-hero-reco-btn" title="Open Trip Dialer Recommendations — coverage, gaps, duplicates &amp; things to sell">📊 Recommendations</button>'
+          : '')
         + '</div>'
         + '</div>'
         + '<div class="gc-hero-actions">'
@@ -794,22 +1403,25 @@
         + '</div>'
         + '</div>'
         + '<div class="ov-divider"></div>'
+        + '<button class="ov-action gc-ov-reco" role="menuitem" title="Summary of your closet — coverage, gaps, duplicates &amp; things to sell">📊 Trip Dialer Recommendations</button>'
+        + '<div class="ov-divider"></div>'
         + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import Data</button>'
-        + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export Data</button>'
-        + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>' + '</div>'
+        + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export Data</button>' + '</div>'
         + '</div>'
         + '</div>'
         + '</div>';
 
       // Analytics — directly below the hero banner (before search/chips).
-      var ulBadge2 = packWeight < 4500
-        ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
-        : (packWeight < 9000
-          ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
-          : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
+      // Same pack-aware verdict as the condensed digest.
+      var ulBadge2 = _packVerdictBadge(packWeight, bpItem)
+        || (packWeight < 4500
+          ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
+          : (packWeight < 9000
+            ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
+            : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>'));
 
       html += '<div class="gc-analytics">'
-        + '<div class="gc-analytics-donut-card">'
+        + '<div class="gc-analytics-donut-card ' + _verdictMod(ulBadge2) + '">'
         + '<div class="gc-analytics-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
         + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + baseKg + '</div><div class="gc-analytics-donut-label">kg base</div></div>'
         + '</div>'
@@ -835,11 +1447,19 @@
       // Discovery/Favourites: .search-input-canonical + clear button; the
       // shared buildPanelToolbar helper isn't used here because the panel
       // composes search into its own full-view flow, not the shared toolbar).
-      html += '<div class="gc-search-wrap">'
-        + '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
-        + '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="Search gear by name, brand, category, or tags…" aria-label="Search gear by name, brand, category, or tags" />'
-        + '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="Clear search" hidden>✕</button>'
-        + '</div>';
+      html += '<div class="gc-toolbar-row">'
+        + '<label class="gc-master-select-all" id="gc-master-select-all" title="Select all gear items">'
+        + '<input type="checkbox" id="gc-select-all-search" aria-label="Select all gear items" />'
+        + '<span>Select all</span></label>'
+        + '<div class="gc-search-wrap">'
+        +   '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
+        +   '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="Search gear by name, brand, category, or tags…" aria-label="Search gear by name, brand, category, or tags" />'
+        +   '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="Clear search" hidden>✕</button>'
+        + '</div>'
+        + '</div>'
+        // Active pill-driven findings filter (hero/modal pill click) — rendered
+        // by _recoApplyFindFilter with a ✕ Clear affordance; hidden by default.
+        + '<div class="gc-find-filter-bar" id="gc-find-filter-bar" hidden></div>';
 
       // Category chips
       if (catList.length) {
@@ -900,7 +1520,7 @@
       var _gridGroups = _computeGroups(items, _groupBy);
       for (var gz = 0; gz < _gridGroups.length; gz++) {
         var _gg = _gridGroups[gz];
-        html += '<div class="gc-group-hdr" data-group="' + _esc(_gg.key) + '">' + _gg.iconHtml + ' ' + _esc(_gg.label) + '<span class="gc-group-count">' + _gg.items.length + '</span></div>';
+        html += '<div class="gc-group-hdr" data-group="' + _esc(_gg.key) + '"' + (_gg.tint ? ' style="--gc-group-tint:' + _esc(_gg.tint) + '"' : '') + '>' + _gg.iconHtml + ' ' + _esc(_gg.label) + '<span class="gc-group-count">' + _gg.items.length + '</span></div>';
         for (var g = 0; g < _gg.items.length; g++) {
           html += _gcCardHtml(_gg.items[g], items.indexOf(_gg.items[g]));
         }
@@ -912,12 +1532,18 @@
       html += '<div id="gc-view-table">'
         + '<table class="gc-table"><thead><tr>'
         + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
-        + '<th>Item / Model</th><th>Brand</th><th>Category</th><th>Weight</th><th>Type</th><th></th>'
+        + '<th data-sort="name" aria-sort="none">Item / Model</th>'
+        + '<th data-sort="brand" aria-sort="none">Brand</th>'
+        + '<th data-sort="cat" aria-sort="none">Category</th>'
+        + '<th data-sort="weight" aria-sort="none">Weight</th>'
+        + '<th data-sort="temp" aria-sort="none" title="Best for temperature">Temp</th>'
+        + '<th title="Product link">Link</th>'
+        + '<th></th>'
         + '</tr></thead><tbody>';
       var _tableGroups = _computeGroups(items, _groupBy);
       for (var mz = 0; mz < _tableGroups.length; mz++) {
         var _tg = _tableGroups[mz];
-        html += '<tr class="gc-group-row" data-group="' + _esc(_tg.key) + '"><td colspan="7" class="gc-group-hdr-cell">' + _tg.iconHtml + ' ' + _esc(_tg.label) + '<span class="gc-group-count">' + _tg.items.length + '</span></td></tr>';
+        html += '<tr class="gc-group-row" data-group="' + _esc(_tg.key) + '"' + (_tg.tint ? ' style="--gc-group-tint:' + _esc(_tg.tint) + '"' : '') + '><td colspan="8" class="gc-group-hdr-cell">' + _tg.iconHtml + ' ' + _esc(_tg.label) + '<span class="gc-group-count">' + _tg.items.length + '</span></td></tr>';
         for (var m = 0; m < _tg.items.length; m++) {
           html += _gcTableRowHtml(_tg.items[m], items.indexOf(_tg.items[m]));
         }
@@ -925,18 +1551,26 @@
       html += '</tbody></table></div>';
 
       // Card view (formerly Visual view; photo-first browse — default view).
-      // Contains a grid (scan everything) and per-category carousels.
+      // Contains a grid (scan everything) and per-category carousels. The
+      // GRID respects the active group-by mode like the grid/table views
+      // (user report: "Card view and grouped by category don't work well
+      // together") — .gc-group-hdr headers carry the canonical tint, and
+      // _syncGroupHeaders keeps empty groups hidden under filters.
       html += '<div id="gc-view-visual" class="gc-visual">'
         + '<div id="gc-visual-grid-sect">'
         + '<div class="vis-grid">';
-      for (var vg = 0; vg < items.length; vg++) {
-        html += _visCardHtml(items[vg], vg);
+      var _visGroups = _computeGroups(items, _groupBy);
+      for (var vg = 0; vg < _visGroups.length; vg++) {
+        var _vgg = _visGroups[vg];
+        html += '<div class="gc-group-hdr" data-group="' + _esc(_vgg.key) + '"' + (_vgg.tint ? ' style="--gc-group-tint:' + _esc(_vgg.tint) + '"' : '') + '>' + _vgg.iconHtml + ' ' + _esc(_vgg.label) + '<span class="gc-group-count">' + _vgg.items.length + '</span></div>';
+        for (var vg2 = 0; vg2 < _vgg.items.length; vg2++) {
+          html += _visCardHtml(_vgg.items[vg2], items.indexOf(_vgg.items[vg2]));
+        }
       }
       html += '</div></div>'
         + '<div id="gc-visual-carousel-sect" hidden>';
       // One carousel track per group (ordered by item count desc), matching
       // the grid/table group-by mode (category / subcategory / activity).
-      var _visGroups = _computeGroups(items, _groupBy);
       for (var cv = 0; cv < _visGroups.length; cv++) {
         var _vg = _visGroups[cv];
         if (!_vg.items.length) continue;
@@ -954,11 +1588,6 @@
           + '</div>';
       }
       html += '</div></div>';
-
-      // Show more / pagination
-      if (items.length > 12) {
-        html += '<button type="button" class="gc-show-more" id="gc-show-more" data-total="' + items.length + '">↓ Show More · ' + (items.length - 12) + ' remaining</button>';
-      }
 
     } else {
       // Empty full view
@@ -1065,18 +1694,128 @@
   }
 
   /* ── Mount ────────────────────────────────────────────────────── */
+  // Capture the current DOM-driven filter state (active category/activity
+  // chips + the search query) so it can be restored after a re-mount.
+  // The closet's filters are DOM-only (.active chip classes + inline
+  // display toggling) with no backing state var, so a full re-render resets
+  // them to defaults — preserving them across edit/add/delete/refresh keeps
+  // the user pinned where they were working. Returns { cat, activity, search }.
+  function _snapshotFilters(slotEl) {
+    var snap = { cat: 'all', activity: 'all', search: '' };
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return snap;
+    var catChip = slotEl.querySelector('.gc-chip.active[data-cat]');
+    if (catChip) snap.cat = catChip.getAttribute('data-cat') || 'all';
+    var actChip = slotEl.querySelector('.gc-chip.active[data-activity]');
+    if (actChip) snap.activity = actChip.getAttribute('data-activity') || 'all';
+    var si = slotEl.querySelector('#gc-panel-search');
+    if (si) snap.search = si.value;
+    return snap;
+  }
+
+  // Re-apply a captured filter snapshot onto a freshly rendered closet DOM:
+  // light the matching chips and re-hide cards/rows/vis-cards that don't
+  // match the category, activity, and (case-insensitive) search filters in
+  // turn. Each re-filter overwrites display, so the combination is an AND.
+  function _restoreFilters(slotEl, snap) {
+    if (!slotEl || !snap || typeof slotEl.querySelector !== 'function') return;
+    var chips = slotEl.querySelectorAll('.gc-chip[data-cat]');
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].classList.toggle('active', chips[i].getAttribute('data-cat') === snap.cat);
+    }
+    var actChips = slotEl.querySelectorAll('.gc-chip[data-activity]');
+    for (var j = 0; j < actChips.length; j++) {
+      actChips[j].classList.toggle('active', actChips[j].getAttribute('data-activity') === snap.activity);
+    }
+    var selectors = ['.gc-card', '.gc-table-row', '.vis-card'];
+    for (var s = 0; s < selectors.length; s++) {
+      var els = slotEl.querySelectorAll(selectors[s]);
+      for (var q = 0; q < els.length; q++) {
+        var el = els[q];
+        var showByCat = (snap.cat === 'all' || el.getAttribute('data-cat') === snap.cat);
+        var da = el.getAttribute('data-activity') || '';
+        var showByAct = (snap.activity === 'all' || (';' + da + ';').indexOf(';' + snap.activity + ';') !== -1);
+        var hay = (el.getAttribute('data-search') || '').toLowerCase();
+        var qs = (snap.search || '').toLowerCase().trim();
+        var showBySearch = !qs || hay.indexOf(qs) !== -1;
+        el.style.display = (showByCat && showByAct && showBySearch) ? '' : 'none';
+      }
+    }
+    var si = slotEl.querySelector('#gc-panel-search');
+    if (si) si.value = snap.search;
+    var clearBtn = slotEl.querySelector('#gc-search-clear');
+    if (clearBtn) clearBtn.hidden = !snap.search;
+    _syncClosetGroupHeaders(slotEl);
+  }
+
+  // Replicated from _bindEvents' local _syncGroupHeaders (which is bind-scoped
+  // and therefore unavailable at the module level): after a filter restore,
+  // hide any group header whose group has no currently-visible item so the
+  // grid doesn't show empty category/subcategory/activity headers.
+  function _syncClosetGroupHeaders(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var conts = [];
+    var gridC = slotEl.querySelector('#gc-view-grid');
+    var tableC = slotEl.querySelector('#gc-view-table tbody');
+    var visGridC = slotEl.querySelector('#gc-view-visual .vis-grid');
+    if (gridC) conts.push({ el: gridC, itemCls: 'gc-card', hdrCls: 'gc-group-hdr' });
+    if (tableC) conts.push({ el: tableC, itemCls: 'gc-table-row', hdrCls: 'gc-group-row' });
+    if (visGridC) conts.push({ el: visGridC, itemCls: 'vis-card', hdrCls: 'gc-group-hdr' });
+    for (var c = 0; c < conts.length; c++) {
+      var cont = conts[c];
+      var kids = Array.prototype.slice.call(cont.el.children);
+      for (var i = 0; i < kids.length; i++) {
+        if (!kids[i].classList.contains(cont.hdrCls)) continue;
+        var visible = 0;
+        var total = 0;
+        for (var j = i + 1; j < kids.length; j++) {
+          if (kids[j].classList.contains(cont.hdrCls)) break;
+          if (kids[j].classList.contains(cont.itemCls)) {
+            total++;
+            if ((kids[j].style.display || '') !== 'none') visible++;
+          }
+        }
+        // Hide a group entirely when a filter/search hides every item in it.
+        kids[i].style.display = visible > 0 ? '' : 'none';
+        // Reflect the SHOWN count (user request: group counters should track
+        // the filtered view). When only part of a group is visible, show
+        // "visible/total" so the hidden remainder is clear; else just total.
+        var cnt = kids[i].querySelector && kids[i].querySelector('.gc-group-count');
+        if (cnt) cnt.textContent = (visible > 0 && visible < total) ? visible + '/' + total : String(total);
+      }
+    }
+  }
+
   function mount(slotEl) {
     if (!slotEl) return;
+    // The pill-driven findings filter is keyed by ITEM ID, so it survives the
+    // re-render below: _recoApplyFindFilter re-resolves ids against the fresh
+    // DOM (indices may shift on add/delete; the ids don't). _recoFindApplied
+    // is reset because this is a fresh DOM (no inline hides to undo).
+    _recoFindApplied = false;
+    // Preserve the user's selected category/activity/search across the
+    // re-render below (and the async re-fetch), so editing/saving an item
+    // doesn't reset the filters.
+    var _fs = _snapshotFilters(slotEl);
     // Store reference for subpanel callbacks (edit button in detail view)
     if (typeof window !== 'undefined' && window.GearClosetPanel) window.GearClosetPanel._slotEl = slotEl;
     slotEl.innerHTML = _buildHtml();
+    _restoreFilters(slotEl, _fs);
+    _recoApplyFindFilter(slotEl);
 
     // Fetch data in background
     var updateWithItems = function (items) {
       if (Array.isArray(items) && items.length > 0) {
         window.cachedGearItems = items;
         try { if (window.localStorage) window.localStorage.setItem('td_gear_closet', JSON.stringify(items)); } catch (_) { }
-        if (slotEl.isConnected) { slotEl.innerHTML = _buildHtml(); _bindEvents(slotEl); }
+        if (slotEl.isConnected) {
+          // Re-capture at resolution time so whatever the user has selected
+          // right now (not the pre-mount state) survives the data refresh.
+          var fsNow = _snapshotFilters(slotEl);
+          slotEl.innerHTML = _buildHtml();
+          _restoreFilters(slotEl, fsNow);
+          _recoApplyFindFilter(slotEl);
+          _bindEvents(slotEl);
+        }
         _notifyGearChanged();
       }
     };
@@ -1160,11 +1899,37 @@
     });
 
     _onAll('.gc-ov-export', function () {
-      if (typeof window.globalExportGearLibraryToCsv === 'function') window.globalExportGearLibraryToCsv();
+      _openGearExport(_readItems());
     });
 
     // Refresh
-    _onAll('.gc-ov-refresh', function () { slotEl._gearFetched = false; mount(slotEl); });
+    // Trip Dialer Recommendations — composes the closet's weight snapshot,
+    // band × activity coverage, top gaps and duplicate / "things to sell"
+    // candidates into one modal (reuses the shared GearKit coverage engine,
+    // so it agrees with the Gear Optimizer). `updateCount` is the bind-scoped
+    // bulk-selection refresher (hoisted), so "Select in closet" reuses it.
+    _onAll('.gc-ov-reco', function () {
+      _openRecommendations(slotEl, updateCount);
+    });
+    // Full-hero shortcut chip — opens the SAME Trip Dialer Recommendations
+    // modal as the ⋯ menu action (hero chips are computed from the same
+    // engine, so the button deepens rather than duplicates).
+    _onAll('.gc-hero-reco-btn', function () {
+      _openRecommendations(slotEl, updateCount);
+    });
+    // Full-hero findings pills (shared renderer with the modal) — clicking a
+    // pill filters the closet list to the items that drive that pill
+    // (user request: "we click and we filter those elements"). EXCEPT the
+    // gaps pill: gaps are MISSING layers, so there are no items to filter —
+    // it opens the recommendations dialog with the 🩹 Top gaps section
+    // scrolled into view + highlighted instead (user request).
+    _onAll('.gcr-find-pill[data-gcr-find]', function (e) {
+      if (e) e.stopPropagation();
+      var key = this.getAttribute('data-gcr-find');
+      if (key === 'gaps') { _openRecommendations(slotEl, updateCount, 'gaps'); return; }
+      _recoFindFilter(slotEl, key);
+    });
+
 
     // Drag & Drop CSV onto the Gear Closet canvas
     var dropZone = slotEl.querySelector('.gc-container') || slotEl;
@@ -1262,7 +2027,8 @@
     // scatters a category across the list). Sorting by Category also
     // reorders the groups by label. Returns false when no headers exist so
     // the caller falls back to the flat sort.
-    function _sortGrouped(container, itemCls, key) {
+    function _sortGrouped(container, itemCls, key, desc) {
+      desc = !!desc;
       var headers = container.querySelectorAll('.gc-group-hdr, .gc-group-row');
       if (!headers.length) return false;
       var children = Array.prototype.slice.call(container.children);
@@ -1280,14 +2046,16 @@
       var cmp = function (a, b) {
         var va = a.getAttribute('data-' + key) || '';
         var vb = b.getAttribute('data-' + key) || '';
-        if (key === 'weight') return parseFloat(va) - parseFloat(vb);
-        return va.localeCompare(vb);
+        var r = (key === 'weight') ? (parseFloat(va) - parseFloat(vb))
+          : (key === 'temp') ? (_tempRank(va) - _tempRank(vb)) : va.localeCompare(vb);
+        return desc ? -r : r;
       };
       if (key === 'cat') {
         groups.sort(function (a, b) {
           var ga = (a.hdr.getAttribute && a.hdr.getAttribute('data-group')) || '';
           var gb = (b.hdr.getAttribute && b.hdr.getAttribute('data-group')) || '';
-          return ga.localeCompare(gb);
+          var g = ga.localeCompare(gb);
+          return desc ? -g : g;
         });
       }
       for (var g = 0; g < groups.length; g++) {
@@ -1297,54 +2065,69 @@
       }
       return true;
     }
-    function applySort(key) {
+    // Sort a container by the row's data-<key> attr; numeric for weight.
+    function _flatSort(container, itemCls, key, desc) {
+      var els = Array.prototype.slice.call(container.children);
+      els.sort(function (a, b) {
+        var va = a.getAttribute('data-' + key) || '';
+        var vb = b.getAttribute('data-' + key) || '';
+        var r = (key === 'weight') ? (parseFloat(va) - parseFloat(vb))
+          : (key === 'temp') ? (_tempRank(va) - _tempRank(vb)) : va.localeCompare(vb);
+        return desc ? -r : r;
+      });
+      els.forEach(function (c) { container.appendChild(c); });
+    }
+    function applySort(key, desc) {
+      desc = !!desc;
       for (var s = 0; s < allSort.length; s++) {
         allSort[s].setAttribute('aria-checked', allSort[s].classList.contains('gc-sort-' + key) ? 'true' : 'false');
       }
-      if (gridEl) {
-        if (!_sortGrouped(gridEl, 'gc-card', key)) {
-          var cards = Array.prototype.slice.call(gridEl.children);
-          cards.sort(function (a, b) {
-            var va = a.getAttribute('data-' + key) || '';
-            var vb = b.getAttribute('data-' + key) || '';
-            if (key === 'weight') return parseFloat(va) - parseFloat(vb);
-            return va.localeCompare(vb);
-          });
-          cards.forEach(function (c) { gridEl.appendChild(c); });
-        }
+      // Reflect the active sort on the column headers.
+      var ths = slotEl.querySelectorAll('th[data-sort]');
+      for (var hi = 0; hi < ths.length; hi++) {
+        var isActive = ths[hi].getAttribute('data-sort') === key;
+        ths[hi].setAttribute('aria-sort', isActive ? (desc ? 'descending' : 'ascending') : 'none');
+        ths[hi].classList.toggle('sorted', isActive);
       }
-      if (tableEl) {
+      if (gridEl && !_sortGrouped(gridEl, 'gc-card', key, desc)) _flatSort(gridEl, 'gc-card', key, desc);
+      if (tableEl && tableEl.querySelector('tbody')) {
         var tbody = tableEl.querySelector('tbody');
-        if (tbody) {
-          if (!_sortGrouped(tbody, 'gc-table-row', key)) {
-            var rows = Array.prototype.slice.call(tbody.children);
-            rows.sort(function (a, b) {
-              var va = a.getAttribute('data-' + key) || '';
-              var vb = b.getAttribute('data-' + key) || '';
-              if (key === 'weight') return parseFloat(va) - parseFloat(vb);
-              return va.localeCompare(vb);
-            });
-            rows.forEach(function (r) { tbody.appendChild(r); });
-          }
-        }
+        if (!_sortGrouped(tbody, 'gc-table-row', key, desc)) _flatSort(tbody, 'gc-table-row', key, desc);
       }
       if (visualEl) {
         var visGridEl = slotEl.querySelector('#gc-view-visual .vis-grid');
-        if (visGridEl) {
-          var visCards = Array.prototype.slice.call(visGridEl.children);
-          visCards.sort(function (a, b) {
-            var va = a.getAttribute('data-' + key) || '';
-            var vb = b.getAttribute('data-' + key) || '';
-            if (key === 'weight') return parseFloat(va) - parseFloat(vb);
-            return va.localeCompare(vb);
-          });
-          visCards.forEach(function (c) { visGridEl.appendChild(c); });
-        }
+        if (visGridEl) _flatSort(visGridEl, 'vis-card', key, desc);
       }
     }
-    _onAll('.gc-sort-name', function () { applySort('name'); });
-    _onAll('.gc-sort-weight', function () { applySort('weight'); });
-    _onAll('.gc-sort-cat', function () { applySort('cat'); });
+    // Unified entry: toggles the direction when re-sorting the same field,
+    // otherwise sorts ascending; records the active sort for re-apply after
+    // any re-render and post-sort re-filters/syncs empty group headers.
+    function doSort(field) {
+      var dir = (_activeTableSort && _activeTableSort.field === field && _activeTableSort.dir === 'asc') ? 'desc' : 'asc';
+      _activeTableSort = { field: field, dir: dir };
+      applySort(field, dir);
+      _syncClosetGroupHeaders(slotEl);
+    }
+    _onAll('.gc-sort-name', function () { doSort('name'); });
+    _onAll('.gc-sort-weight', function () { doSort('weight'); });
+    _onAll('.gc-sort-cat', function () { doSort('cat'); });
+
+    // ── Sortable column headers (user request: sort by ANY field) ──
+    // Each sortable <th data-sort> toggles asc/desc on click. The last
+    // chosen field/dir is kept in _activeTableSort so a re-render (inline
+    // edit, add, group-by change) re-applies it below.
+    var sortThs = slotEl.querySelectorAll('th[data-sort]');
+    for (var thi = 0; thi < sortThs.length; thi++) {
+      sortThs[thi].addEventListener('click', function () {
+        doSort(this.getAttribute('data-sort'));
+      });
+    }
+    // Re-apply any previously chosen sort after this mount's render + bind
+    // (keeps a header sort sticky across re-renders, like the filters).
+    if (_activeTableSort) {
+      applySort(_activeTableSort.field, _activeTableSort.dir);
+      _syncClosetGroupHeaders(slotEl);
+    }
 
     // ── Group by (Category / Subcategory / Activity) ────────────
     // Re-renders with the new grouping. mount() reuses the cached gear
@@ -1379,7 +2162,6 @@
         for (var j = 0; j < arows.length; j++) arows[j].style.display = _actMatches(arows[j]) ? '' : 'none';
         for (var v = 0; v < avcards.length; v++) avcards[v].style.display = _actMatches(avcards[v]) ? '' : 'none';
         _syncGroupHeaders();
-        _updateShowMoreCount();
       });
     }
 
@@ -1394,6 +2176,7 @@
 
     // ── Select all / selection counter / bulk bar ──────────────
     var selectAll = slotEl.querySelector('#gc-select-all');
+    var searchSelectAll = slotEl.querySelector('#gc-select-all-search');
     var checkboxes = slotEl.querySelectorAll('.gc-item-checkbox');
     var selCountEl = slotEl.querySelector('#gc-selected-count');
     var bulkBar = slotEl.querySelector('#gc-bulk-bar');
@@ -1448,18 +2231,10 @@
         selectAll.checked = isAllSelected;
         selectAll.indeterminate = isSomeSelected;
       }
-    }
-
-    function _updateShowMoreCount() {
-      var showMoreBtn = slotEl.querySelector('#gc-show-more');
-      if (!showMoreBtn) return;
-      var visibleCards = slotEl.querySelectorAll('.gc-card:not([style*="display: none"])');
-      var visibleRows = slotEl.querySelectorAll('.gc-table-row:not([style*="display: none"])');
-      var visibleVis = slotEl.querySelectorAll('.vis-card:not([style*="display: none"])');
-      var visibleCount = visibleCards.length + visibleRows.length + visibleVis.length;
-      var total = parseInt(showMoreBtn.getAttribute('data-total') || '0', 10);
-      var remaining = Math.max(0, total - visibleCount);
-      showMoreBtn.textContent = '↓ Show More · ' + remaining + ' remaining';
+      if (searchSelectAll) {
+        searchSelectAll.checked = isAllSelected;
+        searchSelectAll.indeterminate = isSomeSelected;
+      }
     }
 
     function syncCheckboxGroup(targetCb) {
@@ -1481,6 +2256,7 @@
 
     if (selectAll) selectAll.addEventListener('change', function () { toggleAll(selectAll.checked); });
     if (bulkSelectAll) bulkSelectAll.addEventListener('change', function () { toggleAll(bulkSelectAll.checked); });
+    if (searchSelectAll) searchSelectAll.addEventListener('change', function () { toggleAll(searchSelectAll.checked); });
     for (var c = 0; c < checkboxes.length; c++) {
       checkboxes[c].addEventListener('click', function (e) { e.stopPropagation(); });
       checkboxes[c].addEventListener('change', function () { syncCheckboxGroup(this); });
@@ -1629,43 +2405,18 @@
         var items = _readItems();
         var selIndices = _getSelectedIndices();
         var selectedItems = selIndices.map(function (idx) { return items[idx]; }).filter(Boolean);
-        if (selectedItems.length && typeof window.globalExportGearLibraryToCsv === 'function') {
-          window.globalExportGearLibraryToCsv(selectedItems);
-        }
-      });
-    }
-
-    // ── Show more ──────────────────────────────────────────────
-    var showMore = slotEl.querySelector('#gc-show-more');
-    if (showMore) {
-      showMore.addEventListener('click', function () {
-        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-        if (wrapper) wrapper.classList.add('fullscreen');
+        _openGearExport(selectedItems);
       });
     }
 
     // ── Group headers: hide any header whose items are all hidden (search
     // / category-chip filters), so an empty category never leaves a bare
     // header behind.
+    // Delegates to the module-level sync so filter/search/sort all keep the
+    // per-group SHOWN counters (and empty-group hiding) correct. Kept as a
+    // thin wrapper for the historical intra-bind call sites.
     function _syncGroupHeaders() {
-      var conts = [];
-      var gridC = slotEl.querySelector('#gc-view-grid');
-      var tableC = slotEl.querySelector('#gc-view-table tbody');
-      if (gridC) conts.push({ el: gridC, itemCls: 'gc-card', hdrCls: 'gc-group-hdr' });
-      if (tableC) conts.push({ el: tableC, itemCls: 'gc-table-row', hdrCls: 'gc-group-row' });
-      for (var c = 0; c < conts.length; c++) {
-        var cont = conts[c];
-        var kids = Array.prototype.slice.call(cont.el.children);
-        for (var i = 0; i < kids.length; i++) {
-          if (!kids[i].classList.contains(cont.hdrCls)) continue;
-          var anyVisible = false;
-          for (var j = i + 1; j < kids.length; j++) {
-            if (kids[j].classList.contains(cont.hdrCls)) break;
-            if (kids[j].classList.contains(cont.itemCls) && (kids[j].style.display || '') !== 'none') { anyVisible = true; break; }
-          }
-          kids[i].style.display = anyVisible ? '' : 'none';
-        }
-      }
+      _syncClosetGroupHeaders(slotEl);
     }
 
     // ── Search filter ───────────────────────────────────────────
@@ -1699,7 +2450,6 @@
         var clearBtn = slotEl.querySelector('#gc-search-clear');
         if (clearBtn) clearBtn.hidden = !q;
         _syncGroupHeaders();
-        _updateShowMoreCount();
       });
       var clearBtn = slotEl.querySelector('#gc-search-clear');
       if (clearBtn) {
@@ -1711,12 +2461,17 @@
     }
 
     // ── Category chip filter ────────────────────────────────────
+    // Only chips that carry data-cat (category + All) belong here — the
+    // activity chips are ALSO .gc-chip and would otherwise run this filter
+    // with selCat === null and hide every card (user report: activity
+    // filtering showed nothing). Their own handler (above) owns them.
     var chips = slotEl.querySelectorAll('.gc-chip');
     for (var chi = 0; chi < chips.length; chi++) {
       chips[chi].addEventListener('click', function () {
+        var selCat = this.getAttribute('data-cat');
+        if (selCat === null) return; // activity chip — handled by its own filter
         for (var x = 0; x < chips.length; x++) chips[x].classList.remove('active');
         this.classList.add('active');
-        var selCat = this.getAttribute('data-cat');
         var cards = slotEl.querySelectorAll('.gc-card');
         var rows = slotEl.querySelectorAll('.gc-table-row');
         var vcards = slotEl.querySelectorAll('.vis-card');
@@ -1730,7 +2485,6 @@
           vcards[v].style.display = (selCat === 'all' || vcards[v].getAttribute('data-cat') === selCat) ? '' : 'none';
         }
         _syncGroupHeaders();
-        _updateShowMoreCount();
       });
     }
 
@@ -1746,6 +2500,29 @@
       });
     }
 
+    // ── Inline table editing ────────────────────────────────────
+    // Pencil buttons on Name/Brand/Weight cells open a small inline editor.
+    var inlineBtns = slotEl.querySelectorAll('.gc-td-inline-edit');
+    for (var ile = 0; ile < inlineBtns.length; ile++) {
+      inlineBtns[ile].addEventListener('click', function (e) {
+        e.stopPropagation();
+        _beginInlineEdit(slotEl, this);
+      });
+    }
+    // ── Table photo thumbnails open the image preview overlay ──
+    // Tapping the item's photo chip (when it has one) opens the shared image
+    // viewer (user request) — same preview the detail's "View Image" uses.
+    var tableImgVisuals = slotEl.querySelectorAll('.gc-td-name-visual');
+    for (var tiv = 0; tiv < tableImgVisuals.length; tiv++) {
+      tableImgVisuals[tiv].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var imgUrl = this.getAttribute('data-gc-img');
+        var imgName = this.getAttribute('data-gc-img-name') || '';
+        if (imgUrl && typeof window.globalShowImagePreview === 'function') {
+          window.globalShowImagePreview(imgUrl, imgName, e);
+        }
+      });
+    }
     // ── Card click → detail view ───────────────────────────────
     var cards = slotEl.querySelectorAll('.gc-card');
     for (var ci = 0; ci < cards.length; ci++) {
@@ -1853,6 +2630,149 @@
     if (footerEl && built.footerActions) {
       footerEl.innerHTML = built.footerActions;
     }
+  }
+
+  // ── Inline table editing ────────────────────────────────────────
+  // The table's Name / Brand / Weight cells get a pencil (user request: edit
+  // in place without opening the full dialog); the Type badge cycles
+  // Base → Worn → Consumable on click. Every committed change persists
+  // through the SAME server RPC the full GearEditDialog uses
+  // (editGearItemServer = originalName + updatedItem in the dialog's field
+  // vocabulary) so an inline edit survives a reload — plus an optimistic local
+  // merge + re-render (without a server re-fetch, so the hot change isn't
+  // clobbered by a stale read).
+  function _itemToEditVocabulary(item) {
+    var wtype = (typeof item.markedAsWeightType === 'number')
+      ? item.markedAsWeightType : (item.isWorn ? 1 : (item.isConsumable ? 2 : 0));
+    return {
+      brand: item.brand || '',
+      category: item.category || '',
+      subcategory: Array.isArray(item.subcategory) ? item.subcategory.join(';') : String(item.subcategory || ''),
+      description: item.description || item.desc || '',
+      imageUrl: item.imageUrl || item.imgUrl || '',
+      item: item.name || item.item || item.displayName || '',
+      listSubtitle: item.displayName || '',
+      listTitle: item.listTitle || '',
+      markedAsWeightType: wtype,
+      isBackpack: item.isBackpack === true ? true : undefined,
+      capacityL: item.capacityL != null ? item.capacityL : undefined,
+      comfortWeightG: item.comfortWeightG != null ? item.comfortWeightG : undefined,
+      price: item.price || '',
+      quantity: (typeof item.quantity === 'number' && isFinite(item.quantity)) ? item.quantity : 1,
+      unit: item.unit || 'g',
+      url: item.url || '',
+      bestForTemp: item.bestForTemp || 'any',
+      bestForActivity: item.bestForActivity || 'any',
+      weight: (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0,
+      tags: Array.isArray(item.tags) ? item.tags.slice() : []
+    };
+  }
+
+  // patch is in closet-key terms ({ name? | brand? | weight? |
+  // markedAsWeightType? }). Updates the local cache/localStorage, re-renders
+  // from memory (no refetch → filters/sort persist), notifies subscribers,
+  // then fires the server RPC best-effort.
+  function _persistInlineEdit(slotEl, idx, patch) {
+    var items = _readItems();
+    var it = items[idx];
+    if (!slotEl || !it || !patch) return;
+    var originalName = String(it.name || it.item || '');
+    var vocab = _itemToEditVocabulary(it);
+    var merged = {};
+    for (var k in it) merged[k] = it[k];
+    if ('name' in patch) { var nv = String(patch.name).trim(); vocab.item = nv; merged.name = nv; merged.item = nv; merged.displayName = nv; }
+    if ('brand' in patch) { vocab.brand = patch.brand; merged.brand = patch.brand; }
+    if ('weight' in patch) { vocab.weight = patch.weight; merged.weight = patch.weight; }
+    if ('markedAsWeightType' in patch) {
+      vocab.markedAsWeightType = patch.markedAsWeightType;
+      merged.markedAsWeightType = patch.markedAsWeightType;
+      merged.isWorn = patch.markedAsWeightType === 1;
+      merged.isConsumable = patch.markedAsWeightType === 2;
+    }
+    items[idx] = merged;
+    window.cachedGearItems = items;
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
+        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
+      }
+    } catch (_) { /* best-effort — never break the edit */ }
+    _notifyGearChanged();
+    // Re-render from memory WITHOUT a server re-fetch: mount's fetch block is
+    // keyed on _gearFetched, and we leave it true here so the fresh data (and
+    // the preserved filters from the mount snapshot/restore) come from cache.
+    mount(slotEl);
+    if (window.API && typeof window.API.rpc === 'function' && originalName) {
+      window.API.rpc('editGearItemServer', originalName, vocab)
+        .then(function () { /* server write landed; next full mount/reload reflects it */ })
+        .catch(function (err) {
+          console.warn('[GearCloset] inline edit saved locally, but the server write failed (will not survive reload):',
+            (err && err.message) || err);
+        });
+    }
+  }
+
+  // Swap a Name/Brand/Weight cell into a small inline editor (input + ✓/✕)
+  // with Enter-commits / Esc-cancels. Commit builds a closet-key patch and
+  // persists; cancel re-renders to restore the original cell.
+  function _beginInlineEdit(slotEl, buttonEl) {
+    if (!slotEl || !buttonEl) return;
+    var kind = buttonEl.getAttribute('data-gc-inline');
+    var idx = parseInt(buttonEl.getAttribute('data-idx'), 10);
+    // The pencil lives directly inside its cell, so prefer the parent for the
+    // td — closest('td') works in real browsers but not every test DOM.
+    var cell = buttonEl.parentElement || buttonEl.parentNode;
+    if (!cell || (kind !== 'name' && kind !== 'brand' && kind !== 'weight')) return;
+    var doc = (typeof window !== 'undefined' && window.document) ? window.document : null;
+    if (!doc) return;
+    var items = _readItems();
+    var item = items[idx];
+    if (!item) return;
+    var cur = (kind === 'name') ? (item.name || item.displayName || '')
+      : (kind === 'brand') ? (item.brand || '')
+      : String((typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0);
+    var input = doc.createElement('input');
+    input.type = (kind === 'weight') ? 'number' : 'text';
+    if (input.type === 'number') { input.step = '1'; input.min = '0'; }
+    input.className = 'gc-inline-editor';
+    input.value = cur;
+    input.setAttribute('aria-label', 'Edit ' + kind);
+    var ok = doc.createElement('button');
+    ok.type = 'button'; ok.className = 'gc-inline-editor-act gc-inline-editor-act--ok';
+    ok.textContent = '✓'; ok.setAttribute('aria-label', 'Save');
+    var x = doc.createElement('button');
+    x.type = 'button'; x.className = 'gc-inline-editor-act gc-inline-editor-act--x';
+    x.textContent = '✕'; x.setAttribute('aria-label', 'Cancel');
+    cell.textContent = '';
+    cell.appendChild(input);
+    cell.appendChild(ok);
+    cell.appendChild(x);
+    var finished = false;
+    var commit = function () {
+      if (finished) return; finished = true;
+      var raw = input.value;
+      if (kind === 'name') {
+        var nv = String(raw).trim();
+        if (!nv) { mount(slotEl); return; }
+        _persistInlineEdit(slotEl, idx, { name: nv });
+      } else if (kind === 'brand') {
+        _persistInlineEdit(slotEl, idx, { brand: String(raw).trim() });
+      } else {
+        var wv = parseFloat(raw);
+        if (isNaN(wv) || wv < 0) { mount(slotEl); return; }
+        _persistInlineEdit(slotEl, idx, { weight: wv });
+      }
+    };
+    var cancel = function () { if (finished) return; finished = true; mount(slotEl); };
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+    });
+    ok.addEventListener('click', commit);
+    x.addEventListener('click', cancel);
+    // focus/select are best-effort — absent in non-browser/test DOMs.
+    try { if (typeof input.focus === 'function') input.focus(); } catch (_) {}
+    try { if (typeof input.select === 'function') input.select(); } catch (_) {}
   }
 
   function _openEditForm(item, idx, slotEl) {
@@ -2048,6 +2968,23 @@
         + '<div class="sp-spec-info"><div class="sp-spec-label">Subcategory</div>'
         + '<div class="sp-spec-value">' + _esc(subLabel) + '</div></div></div>';
     }
+    // Backpack-as-gear: capacity + comfort-load spec cards for backpacks
+    // (mirror the dialog's Backpack Specs drawer — the detail panel must
+    // surface the same specs the user entered, docs/backpack-gear-feature.md).
+    var bpCapL = (item.isBackpack === true || _isCarryName(item)) ? item.capacityL : null;
+    if (bpCapL != null && !isNaN(Number(bpCapL))) {
+      specCards += '<div class="sp-detail-spec sp-detail-spec--bp">'
+        + '<div class="sp-spec-ico" aria-hidden="true">🎒</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">Capacity</div>'
+        + '<div class="sp-spec-value">' + _esc(String(Number(bpCapL))) + ' L</div></div></div>';
+    }
+    var bpComfortG = (item.isBackpack === true || _isCarryName(item)) ? item.comfortWeightG : null;
+    if (bpComfortG != null && !isNaN(Number(bpComfortG))) {
+      specCards += '<div class="sp-detail-spec sp-detail-spec--bp">'
+        + '<div class="sp-spec-ico" aria-hidden="true">🏋️</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">Comfort Load</div>'
+        + '<div class="sp-spec-value">' + _esc(_fmtWeight(Number(bpComfortG))) + '</div></div></div>';
+    }
     if (urlVal) {
       specCards += '<div class="sp-detail-spec">'
         + '<div class="sp-spec-ico" aria-hidden="true">🔗</div>'
@@ -2099,15 +3036,14 @@
       notesHtml += '<div class="sp-detail-notes-card sp-detail-notes-card--empty">No notes added.</div>';
     }
 
-    // Persistent footer actions (mockup): Edit (secondary) + Duplicate
-    // (primary) rendered OUTSIDE the scrollable body via openSubPanel's
-    // footerActions slot — the panel's transform/backdrop-filter create a
-    // containing block that breaks position:sticky, so the footer slot is
-    // the reliable way to pin the bar to the bottom (user request). All
-    // other actions live in the header ⋯ overflow menu above.
+    // Persistent footer action rendered OUTSIDE the scrollable body via
+    // openSubPanel's footerActions slot — the panel's transform/backdrop-filter
+    // create a containing block that breaks position:sticky, so the footer
+    // slot is the reliable way to pin the bar to the bottom (user request).
+    // All other actions live in the header ⋯ overflow menu above.
     var footerActions = '<div class="sp-detail-actions">'
+      + '<button type="button" class="sp-btn sp-btn--cancel" data-gc-detail="close" data-gc-idx="' + idx + '">Cancel</button>'
       + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
-      + '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
       + '</div>';
     var html = '<div class="sp-detail-wrap">'
       + heroHtml
@@ -2338,9 +3274,445 @@
     };
   }
 
+  /* ── Trip Dialed Recommendations modal ═══════════════════════════ */
+  // Shared "findings" pills row — ONE renderer used by BOTH the full hero and
+  // the recommendations modal (user request: "make it the same and make it
+  // shareable so we use exact the same"). Pills are <button>s carrying
+  // data-gcr-find so any surface can wire click-to-filter: tapping a pill
+  // filters the closet list to the items that drive that pill (duplicates →
+  // the duplicate items, coverage → the Clothing items that score it, …).
+  function _recoFindingsHtml(f) {
+    if (!f || f.coveragePct == null) return '';
+    var covCls = f.coveragePct >= 90 ? 'gcr-finding--ok' : (f.coveragePct >= 50 ? 'gcr-finding--mid' : 'gcr-finding--warn');
+    return '<div class="gcr-findings">'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + covCls + '" data-gcr-find="coverage" title="Filter the closet to the Clothing items that score this coverage">🧥 <strong>' + f.coveragePct + '%</strong> coverage</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.gaps === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="gaps" title="Filter to Clothing in the bands that still have gaps">🩹 <strong>' + f.gaps + '</strong> gap' + (f.gaps === 1 ? '' : 's') + '</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.duplicates === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="dup" title="Filter to the duplicate items (same name &amp; category)">♻️ <strong>' + f.duplicates + '</strong> dup' + (f.shed ? ' · shed <strong>' + _fmtWeight(f.shed) + '</strong>' : '') + '</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="redundant" title="Filter to the redundant same-role items">🔁 <strong>' + f.redundant + '</strong> redundant</button>'
+      + '</div>';
+  }
+
+  // Labels for the active find-filter chip rendered above the closet list.
+  var RECO_FIND_LABELS = {
+    coverage: '🧥 Coverage items',
+    gaps: '🩹 Gap-related Clothing',
+    dup: '♻️ Duplicates',
+    redundant: '🔁 Redundant'
+  };
+
+  // Active pill-driven find filter on the closet list — { key, idSet, label }.
+  // Keyed by ITEM ID (not index) so the filter survives a re-render/refresh:
+  // add/edit/delete can shift data-idx, but _recoApplyFindFilter re-resolves
+  // the ids against the current DOM each time, so the lens stays correct
+  // (user request: "persist filter by id"). Module scope so the hero pills
+  // (full view) AND the modal pills (teleported overlay) drive the SAME filter.
+  var _recoFindState = null;
+  // True once a find-filter has been APPLIED to the current DOM: clearing it
+  // must reset exactly those elements. On a fresh mount it's false, so
+  // _recoApplyFindFilter leaves the standard cat/activity/search filters' own
+  // inline displays untouched.
+  var _recoFindApplied = false;
+
+  // Stable per-item key for the find-filter: the item's id when present,
+  // otherwise a synthetic 'idx:<index>' key (best-effort — id-less items
+  // can't be re-matched after a re-render, they just drop out of the lens).
+  function _recoItemKey(it, i) {
+    return (it && it.id != null && String(it.id) !== '') ? String(it.id) : 'idx:' + i;
+  }
+
+  // Item IDS that "drive" a findings pill, from the computed model:
+  //   dup        → every member of the exact-name duplicate groups
+  //   redundant  → every member of the same-role redundant groups
+  //   coverage   → every Clothing item (they are what the matrix scores)
+  //   gaps       → Clothing items that match a band × activity cell with a gap
+  function _recoFindIdxSet(key, data, GK) {
+    var set = {};
+    if (!data) return set;
+    if (key === 'dup' || key === 'redundant') {
+      var groups = data.dupes ? data.dupes.groups : [];
+      var items = Array.isArray(data.items) ? data.items : [];
+      for (var g = 0; g < groups.length; g++) {
+        var grp = groups[g];
+        var isExact = grp.reason.indexOf('Exact') === 0;
+        if ((key === 'dup') !== isExact) continue;
+        if (grp.keepIdx != null && items[grp.keepIdx]) set[_recoItemKey(items[grp.keepIdx], grp.keepIdx)] = true;
+        for (var s = 0; s < (grp.sell || []).length; s++) {
+          var si = grp.sell[s].idx;
+          if (items[si]) set[_recoItemKey(items[si], si)] = true;
+        }
+      }
+      return set;
+    }
+    var items2 = Array.isArray(data.items) ? data.items : [];
+    var kit = GK || _recoGk();
+    var cov = data.coverage;
+    var rows = cov && cov.rows ? cov.rows : [];
+    for (var i = 0; i < items2.length; i++) {
+      var it = items2[i];
+      // Category prefix match (not exact): the canonical label normalizes
+      // 'Clothing 🧥' → 'Clothing', but without GearTaxonomy the raw emoji
+      // string survives, so compare the leading word.
+      if (_itemCategory(it).indexOf('Clothing') !== 0) continue;
+      if (key === 'coverage') { set[_recoItemKey(it, i)] = true; continue; }
+      if (key === 'gaps') {
+        for (var r = 0; r < rows.length; r++) {
+          var cells = rows[r].cells || [];
+          for (var c = 0; c < cells.length; c++) {
+            if (cells[c].state !== 'gap') continue;
+            if (!kit || typeof kit.matchForBandActivity !== 'function'
+              || kit.matchForBandActivity(it, rows[r].band.key, cells[c].act)) {
+              set[_recoItemKey(it, i)] = true;
+              r = rows.length; break;
+            }
+          }
+        }
+      }
+    }
+    return set;
+  }
+
+  // Reset the DOM-driven cat/activity/search filters so a pill filter is the
+  // only active lens (it is applied LAST, overriding the others).
+  function _recoResetDomFilters(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var chips = slotEl.querySelectorAll('.gc-chip[data-cat], .gc-chip[data-activity]');
+    for (var i = 0; i < chips.length; i++) chips[i].classList.remove('active');
+    var alls = slotEl.querySelectorAll('.gc-chip[data-cat="all"], .gc-chip[data-activity="all"]');
+    for (var a = 0; a < alls.length; a++) alls[a].classList.add('active');
+    var si = slotEl.querySelector('#gc-panel-search');
+    if (si) si.value = '';
+    var clearBtn = slotEl.querySelector('#gc-search-clear');
+    if (clearBtn) clearBtn.hidden = true;
+  }
+
+  // Resolve the id-keyed find filter against the CURRENT item list, returning
+  // { curIdx: true } for the indices that still match (items re-resolve by id,
+  // so a delete/add/edit that shifts indices doesn't break the lens).
+  function _recoResolveFindIds(st) {
+    var out = {};
+    if (!st || !st.idSet) return out;
+    var items = _readItems();
+    for (var i = 0; i < items.length; i++) {
+      if (st.idSet[_recoItemKey(items[i], i)]) out[String(i)] = true;
+    }
+    return out;
+  }
+
+  // Apply (or clear) the module-scope find filter against the current closet
+  // DOM: hide every card/row/vis-card whose data-idx isn't in the id-resolved
+  // set, and render a "✕ Clear" chip above the list. Runs AFTER the standard
+  // cat/activity/search restore so it is the final override.
+  function _recoApplyFindFilter(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var st = _recoFindState;
+    var selectors = ['.gc-card', '.gc-table-row', '.vis-card'];
+    var hasSet = st && st.idSet && Object.keys(st.idSet).length > 0;
+    if (hasSet) {
+      // Re-resolve by id on every apply — this is what makes the filter
+      // survive re-renders/refreshes (user request: "persist filter by id").
+      var cur = _recoResolveFindIds(st);
+      var matched = Object.keys(cur).length;
+      if (matched === 0) {
+        // Every item behind the pill is gone (e.g. the dup items were
+        // deleted) — the lens is meaningless, clear it instead of hiding all.
+        _recoFindState = null;
+        st = null;
+        hasSet = false;
+      } else {
+        for (var s = 0; s < selectors.length; s++) {
+          var els = slotEl.querySelectorAll(selectors[s]);
+          for (var q = 0; q < els.length; q++) {
+            var el = els[q];
+            var di = el.getAttribute('data-idx');
+            el.style.display = (di !== null && cur[di]) ? '' : 'none';
+          }
+        }
+        _recoFindApplied = true;
+      }
+    }
+    if (!hasSet && _recoFindApplied) {
+      // Clear the previously-applied find-filter hiding (the pill flow resets
+      // the standard filters first, so '' is the correct visible state).
+      for (var s2 = 0; s2 < selectors.length; s2++) {
+        var els2 = slotEl.querySelectorAll(selectors[s2]);
+        for (var q2 = 0; q2 < els2.length; q2++) els2[q2].style.display = '';
+      }
+      _recoFindApplied = false;
+    }
+    // else: no find-filter was ever applied to this DOM — leave the standard
+    // cat/activity/search filters' own inline displays untouched.
+    var bar = slotEl.querySelector('#gc-find-filter-bar');
+    if (bar) {
+      if (!hasSet) { bar.hidden = true; bar.innerHTML = ''; }
+      else {
+        bar.hidden = false;
+        var n = Object.keys(_recoResolveFindIds(st)).length;
+        bar.innerHTML = '<span class="gc-find-filter-lbl">' + (st.label || 'Filtered') + ' · ' + n + ' item' + (n === 1 ? '' : 's') + '</span>'
+          + '<button type="button" class="gc-find-filter-clear" id="gc-find-filter-clear" aria-label="Clear findings filter">✕ Clear</button>';
+        // The clear chip is created dynamically (the bar starts empty), so it
+        // can't be pre-bound at mount — attach it here, right after render.
+        var clearBtn = bar.querySelector('#gc-find-filter-clear');
+        if (clearBtn && typeof clearBtn.addEventListener === 'function') {
+          clearBtn.addEventListener('click', function () {
+            _recoFindState = null;
+            _recoApplyFindFilter(slotEl);
+          });
+        }
+      }
+    }
+    _syncClosetGroupHeaders(slotEl);
+  }
+
+  // Shared pill-click handler: compute the item set for the key from a fresh
+  // recompute (indices match the rendered DOM), set the module-scope state,
+  // reset the other filters, and apply. Empty set → clears the filter (e.g.
+  // tapping "0 gaps" when fully covered just shows everything again).
+  function _recoFindFilter(slotEl, key) {
+    if (!slotEl) return;
+    var data = _recoCompute(_readItems(), _recoGk());
+    var idSet = _recoFindIdxSet(key, data, _recoGk());
+    var has = Object.keys(idSet).length > 0;
+    _recoFindState = has ? { key: key, idSet: idSet, label: RECO_FIND_LABELS[key] || key } : null;
+    if (has) _recoResetDomFilters(slotEl);
+    _recoApplyFindFilter(slotEl);
+    if (has) {
+      var first = null;
+      var selectors = ['.gc-card', '.gc-table-row', '.vis-card'];
+      for (var s = 0; s < selectors.length && !first; s++) {
+        var els = slotEl.querySelectorAll(selectors[s]);
+        for (var q = 0; q < els.length; q++) {
+          if (els[q].style.display !== 'none') { first = els[q]; break; }
+        }
+      }
+      if (first && typeof first.scrollIntoView === 'function') {
+        try { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      }
+    }
+  }
+
+  // Render the read-only recommendations modal markup from the computed model.
+  function _recoModalHtml(data, GK) {
+    var kit = GK || _recoGk();
+    var s = data.snapshot;
+    var snap = '<div class="gcr-snap">'
+      + '<span>🎒 <strong>' + s.totalItems + '</strong> items</span>'
+      + '<span>⚖️ <strong>' + _fmtWeight(s.totalWeight) + '</strong> total</span>'
+      + '<span>📦 <strong>' + _fmtWeight(s.baseWeight) + '</strong> base</span>'
+      + '<span>👕 <strong>' + _fmtWeight(s.wornWeight) + '</strong> worn</span>'
+      + '<span>⚡ <strong>' + _fmtWeight(s.consumableWeight) + '</strong> consumable</span>'
+      + '</div>';
+    // Findings pills row (user request) — shared renderer, same pills as the
+    // full hero. Hidden when the closet has no Clothing items (no coverage
+    // model to score). In the modal the pills close it and filter the closet.
+    var findHtml = _recoFindingsHtml(data.findings || {});
+
+    var bp = '';
+    if (s.bp) {
+      bp = '<div class="gcr-bp">🎒 Backpack: <strong>' + _esc(s.bp.name) + '</strong>'
+        + (s.bp.capacity != null && s.bp.capacity !== '' ? ' · ' + _esc(String(s.bp.capacity)) + 'L' : '')
+        + (s.bp.comfortG != null && Number(s.bp.comfortG) > 0 ? ' · ≤ ' + _fmtWeight(Number(s.bp.comfortG)) + ' comfort' : '')
+        + '</div>';
+    }
+
+    // Coverage matrix (activity columns × band rows).
+    var cov = data.coverage;
+    var actsHtml = cov.acts.map(function (a) {
+      var ic = (kit && kit.ACT_BASE_ICONS) ? (kit.ACT_BASE_ICONS[a] || '📍') : '📍';
+      return '<th scope="col" title="' + _esc((kit && typeof kit.actDisplay === 'function') ? kit.actDisplay(a) : a) + '">' + _esc(ic) + '</th>';
+    }).join('');
+    var rowsHtml = cov.rows.map(function (row) {
+      var cells = row.cells.map(function (cell) {
+        var m = 'gcr-m-' + cell.state;
+        var lbl = cell.state === 'covered'
+          ? 'Covered — ' + cell.frac + ' layers present'
+          : (cell.state === 'partial' ? 'Partial — ' + cell.frac + ' layers' : 'Gap — ' + cell.frac + ' layers missing');
+        return '<td class="' + m + '" title="' + _esc(row.band.label) + ' · ' + lbl + '"><span class="gcr-cell-mark">'
+          + (cell.state === 'covered' ? '✓' : (cell.state === 'partial' ? '◐' : '✗')) + '</span></td>';
+      }).join('');
+      return '<tr><th scope="row" class="gcr-band">' + _esc(row.band.icon || '') + ' ' + _esc(row.band.label) + '</th>' + cells + '</tr>';
+    }).join('');
+    var matrix = cov.total
+      ? '<div class="gcr-matrix-wrap"><table class="gcr-matrix"><thead><tr><th class="gcr-band-hd"></th>' + actsHtml + '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
+      : '<div class="gcr-empty">No closet items yet — add gear to see your coverage.</div>';
+    var legend = '<div class="gcr-legend">'
+      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--covered"></span> covered</span>'
+      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--partial"></span> partial</span>'
+      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--gap"></span> gap</span>'
+      + '<span class="gcr-tally">✓ ' + cov.covered + ' · ◐ ' + cov.partial + ' · ✗ ' + cov.gap + '</span>' + '</div>';
+
+    // Top gaps.
+    var gapsHtml;
+    if (data.gaps.length) {
+      gapsHtml = '<ul class="gcr-gaps">' + data.gaps.map(function (g) {
+        return '<li class="gcr-gap"><span class="gcr-gap-band">' + _esc(g.bandIcon) + ' ' + _esc(g.bandLabel) + '</span>'
+          + '<span class="gcr-gap-act">' + _esc(g.actTxt) + '</span>'
+          + '<span class="gcr-gap-missing">add: ' + g.missing.map(_esc).join(' · ') + '</span></li>';
+      }).join('') + '</ul>';
+    } else {
+      gapsHtml = '<div class="gcr-empty gcr-empty--ok">🎉 Every Clothing layer is covered for every activity × temperature.</div>';
+    }
+
+    // Duplicates / things to sell.
+    var dupHtml;
+    if (data.dupes.groups.length) {
+      dupHtml = '<div class="gcr-dups">' + data.dupes.groups.map(function (g) {
+        return '<div class="gcr-dup">'
+          + '<div class="gcr-dup-head">'
+          + '<span class="gcr-dup-reason">' + _esc(g.reason) + '</span>'
+          + '<span class="gcr-dup-drop">▼ ' + _fmtWeight(g.drop) + '</span>'
+          + '<button type="button" class="gcr-btn gcr-btn--sm gcr-btn--primary gcr-select" data-gcr-select="' + g.sell.map(function (x) { return x.idx; }).join(',') + '">✓ Select in closet</button>'
+          + '</div>'
+          + '<div class="gcr-dup-item gcr-dup-keep">✅ Keep <strong>' + _esc(g.keepName) + '</strong> · ' + _fmtWeight(g.keepWeight) + '</div>'
+          + g.sell.map(function (x) { return '<div class="gcr-dup-item gcr-dup-sell">🔻 ' + _esc(x.name) + ' · ' + _fmtWeight(x.weight) + '</div>'; }).join('')
+          + '</div>';
+      }).join('') + '</div>';
+    } else {
+      dupHtml = '<div class="gcr-empty gcr-empty--ok">🎉 No obvious duplicates — everything earns its weight.</div>';
+    }
+
+    return '<div class="gcr-modal" role="dialog" aria-modal="true" aria-labelledby="gcr-title">'
+      + '<div class="gcr-head">'
+      + '<div class="gcr-head-title"><span class="gcr-ico">📊</span><div>'
+      + '<div class="gcr-title" id="gcr-title">Trip Dialer Recommendations</div>'
+      + '<div class="gcr-sub">Read-only summary · duplicate removal is a closet action you confirm</div>'
+      + '</div></div>'
+      + '<button type="button" class="gcr-close" data-gcr-close aria-label="Close">✕</button>'
+      + '</div>'
+      + '<div class="gcr-body">'
+      + '<section class="gcr-sec" data-gcr-sec="snapshot"><div class="gcr-sec-title">🎒 Closet at a glance</div>'
+      + snap + findHtml + bp + '<div class="gcr-verdict">' + data.verdict + '</div></section>'
+      + '<section class="gcr-sec" data-gcr-sec="coverage"><div class="gcr-sec-title">🧥 Layer coverage <span class="gcr-sec-sub">Clothing × temperature × activity</span></div>'
+      + matrix + legend + '</section>'
+      + '<section class="gcr-sec" data-gcr-sec="gaps"><div class="gcr-sec-title">🩹 Top gaps</div>'
+      + gapsHtml + '</section>'
+      + '<section class="gcr-sec" data-gcr-sec="dupes"><div class="gcr-sec-title">♻️ Duplicates &amp; things to sell'
+      + (data.dupes.count ? ' <span class="gcr-sec-sub">keep the lightest · shed ' + _fmtWeight(data.dupes.drop) + '</span>' : '') + '</div>'
+      + dupHtml + '</section>'
+      + '</div>'
+      + '<div class="gcr-foot"><button type="button" class="gcr-btn gcr-btn--ghost" data-gcr-close>Close</button></div>'
+      + '</div>';
+  }
+
+  // Check the closet's row boxes for the given item indices (data-idx), then
+  // let the caller refresh the bulk bar (the bind-scoped updater). The header
+  // select-all box has no data-idx, so it is never affected.
+  function _selectItemIndices(slotEl, idxList) {
+    if (!slotEl || !idxList || !idxList.length) return;
+    var set = {};
+    for (var i = 0; i < idxList.length; i++) set[String(idxList[i])] = true;
+    var boxes = slotEl.querySelectorAll('.gc-item-checkbox');
+    for (var c = 0; c < boxes.length; c++) {
+      var attr = boxes[c].getAttribute('data-idx');
+      if (attr !== null && set[attr]) boxes[c].checked = true;
+    }
+  }
+
+  // Open the Trip Dialer Recommendations modal (teleported to <body> like the
+  // other shared dialogs). `updater` is the bind-scoped bulk-selection
+  // refresher so "Select in closet" highlights the sell candidates and shows
+  // the bulk bar.
+  // `focusSection` (optional) deep-links the dialog to a section — e.g. the
+  // hero gaps pill opens it with the 🩹 Top gaps section scrolled + highlighted
+  // (gaps are missing layers, so the pill shows the list instead of filtering).
+  function _openRecommendations(slotEl, updater, focusSection) {
+    if (typeof document === 'undefined' || !document.body) return;
+    var items = _readItems();
+    var GK = _recoGk();
+    var data = _recoCompute(items, GK);
+    var overlay = document.createElement('div');
+    overlay.setAttribute('class', 'gcr-backdrop');
+    overlay.setAttribute('id', 'gcr-overlay');
+    overlay.innerHTML = _recoModalHtml(data, GK);
+    document.body.appendChild(overlay);
+    var prevActive = document.activeElement || null;
+    function close() {
+      if (typeof overlay.remove === 'function') overlay.remove();
+      else if (overlay.parentNode && typeof overlay.parentNode.removeChild === 'function') overlay.parentNode.removeChild(overlay);
+      if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onKey);
+      if (prevActive && typeof prevActive.focus === 'function') { try { prevActive.focus(); } catch (_) {} }
+    }
+    function onKey(e) {
+      if (e && e.key === 'Escape') { e.preventDefault(); close(); }
+    }
+    document.addEventListener('keydown', onKey);
+    var closers = overlay.querySelectorAll('[data-gcr-close]');
+    for (var i = 0; i < closers.length; i++) closers[i].addEventListener('click', close);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    var selectors = overlay.querySelectorAll('[data-gcr-select]');
+    for (var s = 0; s < selectors.length; s++) {
+      selectors[s].addEventListener('click', function () {
+        var raw = this.getAttribute('data-gcr-select') || '';
+        var idxs = [];
+        var parts = raw.split(',');
+        for (var p = 0; p < parts.length; p++) {
+          var v = parseInt(parts[p], 10);
+          if (!isNaN(v)) idxs.push(v);
+        }
+        _selectItemIndices(slotEl, idxs);
+        if (typeof updater === 'function') updater();
+        close();
+        var wrap = slotEl && typeof slotEl.closest === 'function' ? slotEl.closest('.rail-sheet-wrapper') : null;
+        var target = wrap || slotEl;
+        if (target && typeof target.scrollIntoView === 'function') {
+          try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+        }
+      });
+    }
+    // Findings pills (shared renderer with the hero) — tapping one filters the
+    // closet list to the items that drive that pill, then closes the modal
+    // (the pill's filter lens replaces the read-only overlay). EXCEPT gaps:
+    // we're already inside the dialog, so the gaps pill scrolls to + highlights
+    // the 🩹 Top gaps section instead (user request).
+    var findPills = overlay.querySelectorAll('[data-gcr-find]');
+    for (var fp = 0; fp < findPills.length; fp++) {
+      findPills[fp].addEventListener('click', function () {
+        var key = this.getAttribute('data-gcr-find');
+        if (key === 'gaps') { _recoFocusSection(overlay, 'gaps'); return; }
+        close();
+        if (slotEl) _recoFindFilter(slotEl, key);
+      });
+    }
+    var first = overlay.querySelector('[data-gcr-close]');
+    if (first && typeof first.focus === 'function') { try { first.focus(); } catch (_) {} }
+    // Deep-link focus (e.g. the hero gaps pill → open with Top gaps in view).
+    if (focusSection) _recoFocusSection(overlay, focusSection);
+  }
+
+  // Scroll a recommendations-dialog section into view and pulse-highlight it
+  // (used by the gaps pill: gaps are MISSING layers, so instead of filtering
+  // to nothing the pill deep-links to the gap list).
+  function _recoFocusSection(overlay, secKey) {
+    if (!overlay || typeof overlay.querySelector !== 'function') return;
+    var sec = overlay.querySelector('[data-gcr-sec="' + secKey + '"]');
+    if (!sec || typeof sec.classList === 'undefined') return;
+    sec.classList.add('gcr-sec-focus');
+    if (typeof sec.scrollIntoView === 'function') {
+      try { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && window.setTimeout) {
+      window.setTimeout(function () { sec.classList.remove('gcr-sec-focus'); }, 2600);
+    }
+  }
+
   /* ── Panel export ──────────────────────────────────────────────── */
   var GearClosetPanel = {
     mount: mount,
+    // Trip Dialed Recommendations — public seams so tests and other surfaces
+    // can compute/build without a full DOM mount. These ARE the shared "share
+    // view": the Gear Optimizer's ⋯ menu calls openRecommendations(null, null)
+    // to open this same digest (one implementation, no duplicated engine).
+    buildRecommendations: function (items, GK) {
+      var gk = GK || _recoGk();
+      return _recoModalHtml(_recoCompute(items || _readItems(), gk), gk);
+    },
+    openRecommendations: function (slotEl, updater) { _openRecommendations(slotEl, updater); },
+    _recoCompute: _recoCompute,
+    _recoCoverage: _recoCoverage,
+    _recoDuplicates: _recoDuplicates,
+    _recoFindingsHtml: _recoFindingsHtml,
+    _recoFindIdxSet: _recoFindIdxSet,
+    _recoFindFilter: _recoFindFilter,
+    _recoFocusSection: _recoFocusSection,
     unmount: function (slotEl) {
       // Detach the active-slot reference so the module-level listeners stop
       // acting on a removed slot (they are registered once per page load).
@@ -2396,7 +3768,16 @@
         }
         var action = btn.getAttribute('data-gc-detail');
         var idx = parseInt(btn.getAttribute('data-gc-idx'), 10);
-        if (action === 'edit') { if (window.globalEditGearItemFromDetail) window.globalEditGearItemFromDetail(idx); }
+        if (action === 'close') {
+          // Cancel: dismiss only the item-detail subpanel (same contract as
+          // delete's finishDelete — never close() the whole inspector).
+          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+            try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+          } else if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+            try { window.globalRightInspector.close(); } catch (_) {}
+          }
+        }
+        else if (action === 'edit') { if (window.globalEditGearItemFromDetail) window.globalEditGearItemFromDetail(idx); }
         else if (action === 'delete') { if (window.globalDeleteGearItemFromDetail) window.globalDeleteGearItemFromDetail(idx); }
         else if (action === 'trip') { if (window.globalAddGearToTripFromDetail) window.globalAddGearToTripFromDetail(idx); }
         else if (action === 'optimizer') { if (window.globalViewGearInOptimizerFromDetail) window.globalViewGearInOptimizerFromDetail(idx); }
@@ -2404,9 +3785,7 @@
         else if (action === 'export') {
           var items = _readItems();
           var it = items && items[idx];
-          if (it && typeof window.globalExportGearLibraryToCsv === 'function') {
-            window.globalExportGearLibraryToCsv([it]);
-          }
+          if (it) _openGearExport([it]);
         }
         else if (action === 'image') {
           var imgUrl = btn.getAttribute('data-gc-img');

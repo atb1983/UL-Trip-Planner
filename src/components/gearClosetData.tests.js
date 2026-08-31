@@ -187,7 +187,120 @@ async function main() {
     assert.ok(links.length === 1, 'export triggers exactly one download link click');
   }
 
-  console.log('\ngearClosetData.tests.js: 5 scenarios passed');
+  // 6. Backpack-as-gear CSV round-trip (docs/backpack-gear-feature.md §5.2):
+  //    isBackpack / capacityL / comfortWeightG export as their own columns so
+  //    a master-sheet export → import keeps the capacity spec.
+  {
+    let csvContent = '';
+    const fakeDoc = {
+      getElementById: () => ({ classList: { remove() {}, add() {} } }),
+      createElement: (tag) => ({ tagName: String(tag).toUpperCase(), style: {}, setAttribute() {}, click() {} }),
+      body: { appendChild() {}, removeChild() {} },
+    };
+    class FakeBlob2 { constructor(parts) { csvContent = String(parts.join('')); } }
+    const fakeURL2 = { createObjectURL: () => 'blob:fake-bp-export', revokeObjectURL: () => {} };
+    const { window } = loadModule(
+      {
+        globalGetActiveDocument: () => fakeDoc,
+        API: { rpc: async (method) => {
+          if (method === 'getGearLibraryFull') {
+            return [{
+              name: 'Osprey Aether 60', brand: 'Osprey', category: 'Backpack 🎒',
+              subcategory: [], weight: 2100, price: '', desc: '',
+              imgUrl: '', url: '', bestForTemp: 'any', bestForActivity: 'any',
+              markedAsWeightType: 0, isBackpack: true, capacityL: 60,
+              comfortWeightG: 12000, tags: [],
+            }];
+          }
+          return null;
+        } },
+      },
+      { Blob: FakeBlob2, URL: fakeURL2, document: fakeDoc }
+    );
+    window.globalExportGearLibraryToCsv();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const lines = csvContent.split('\n');
+    const headerLine = lines[0] || '';
+    ['isBackpack', 'capacityL', 'comfortWeightG'].forEach((col) => {
+      assert.ok(headerLine.indexOf(col) !== -1, 'export header carries the ' + col + ' column');
+    });
+    const dataLine = lines[1] || '';
+    // The new 'Backpack 🎒' main category round-trips like any free-string
+    // category (importer support), alongside the backpack spec columns.
+    assert.ok(dataLine.indexOf('Backpack 🎒') !== -1, 'export row carries the Backpack main category');
+    assert.ok(dataLine.indexOf('Osprey Aether 60') !== -1 && dataLine.indexOf(',1,60,12000,') !== -1,
+      'export row carries the backpack flag + capacity + comfort weight');
+  }
+
+  // 7. Dialog-driven Load Defaults (user request): when onProgress is passed
+  //    it drives the in-dialog progress bar (no toasts), and the function
+  //    returns the imported item count for the results summary. A seed
+  //    failure in dialog mode throws instead of degrading to a local-only
+  //    success summary.
+  {
+    const progress = [];
+    const toasts = [];
+    const { window } = loadModule(
+      {},
+      { globalShowToast: (msg) => { toasts.push(msg); } }
+    );
+    const count = await window.globalImportDefaultGear({
+      clearFirst: true,
+      onProgress: (percent, msg) => { progress.push([percent, msg]); }
+    });
+    assert.equal(count, DEFAULT_ITEMS.length, 'dialog mode returns the imported item count');
+    assert.ok(progress.length >= 3, 'dialog mode reports progress milestones');
+    assert.deepEqual(progress[0], [10, 'Generating sample Gear Closet...'], 'first milestone is generation');
+    assert.ok(progress.some(([p]) => p === 50), 'reports the server-seed milestone (50)');
+    assert.ok(progress.some(([p]) => p === 80), 'reports the local-cache milestone (80)');
+    assert.deepEqual(progress[progress.length - 1], [100, 'Gear Closet successfully imported!'], 'final milestone is 100%');
+    assert.equal(toasts.length, 0, 'dialog mode suppresses the toast series (no double feedback)');
+  }
+  {
+    // Seed failure in dialog mode → throws (the ImportDialog surfaces the
+    // error and restores the upload view instead of a misleading summary).
+    const { window } = loadModule({
+      API: {
+        rpc: async (method) => {
+          if (method === 'seedCategoryServer') throw new Error('server down');
+          return null;
+        }
+      }
+    });
+    await assert.rejects(
+      () => window.globalImportDefaultGear({ clearFirst: true, onProgress: () => {} }),
+      /Server sync failed/,
+      'dialog mode rethrows a failed server sync for the host dialog to surface'
+    );
+  }
+
+  // 8. CSV export honors a passed items array (gear exporter dialog): the
+  //    library is NOT re-fetched and the CSV contains exactly those items.
+  {
+    let csvContent = '';
+    const fakeDoc = {
+      getElementById: () => ({ classList: { remove() {}, add() {} } }),
+      createElement: (tag) => ({ tagName: String(tag).toUpperCase(), style: {}, setAttribute() {}, click() {} }),
+      body: { appendChild() {}, removeChild() {} },
+    };
+    class FakeBlob3 { constructor(parts) { csvContent = String(parts.join('')); } }
+    const fakeURL3 = { createObjectURL: () => 'blob:fake-items-export', revokeObjectURL: () => {} };
+    const rpcCalls = [];
+    const { window } = loadModule(
+      {
+        globalGetActiveDocument: () => fakeDoc,
+        API: { rpc: async (method) => { rpcCalls.push(method); return null; } },
+      },
+      { Blob: FakeBlob3, URL: fakeURL3, document: fakeDoc }
+    );
+    window.globalExportGearLibraryToCsv([{ name: 'Solo Item', brand: 'X', category: 'Essentials 🧭', weight: 500 }]);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.ok(!rpcCalls.includes('getGearLibraryFull'), 'items passed → no server library fetch');
+    assert.ok(csvContent.indexOf('Solo Item') !== -1, 'CSV carries the passed item');
+    assert.ok(csvContent.indexOf('No Gear') === -1, 'passed items are not treated as empty');
+  }
+
+  console.log('\ngearClosetData.tests.js: 8 scenarios passed');
   process.exit(0);
 }
 

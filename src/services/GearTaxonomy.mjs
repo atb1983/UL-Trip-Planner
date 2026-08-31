@@ -82,7 +82,11 @@ const CATEGORIES = Object.freeze({
   },
   'Essentials': {
     label: 'Essentials', icon: '🧭', color: '#f59e0b',
-    subs: Object.freeze(['Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']),
+    // 'Pack' is the backpack-as-gear subcategory (docs/backpack-gear-feature.md
+    // §3.1a): an owned backpack is a first-class, capacity-aware item. Kept
+    // first so the dialog's Essentials row opens on the Pack sub for legacy
+    // Essentials>Pack backpacks and the optimizer's pre-filled pack cells.
+    subs: Object.freeze(['Pack', 'Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']),
   },
   'Other': {
     label: 'Other', icon: '📦', color: '#94a3b8',

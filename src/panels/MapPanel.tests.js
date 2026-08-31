@@ -450,20 +450,44 @@ async function runTests() {
   t.assert(trailMore.indexOf('data-action="gps-trail"') !== -1
     && trailMore.indexOf('mp-dev-badge') !== -1,
     'More menu offers the GPS trail toggle with a DEV badge (dev users)');
-  t.assert(trailMore.indexOf('data-action="gps-trail-clear"') === -1,
-    'Clear trail action moved out of the More menu into the Overlays popover');
-  var trailOverlay = trailSlot._innerHTML.slice(
-    trailSlot._innerHTML.indexOf('id="mp-overlay-popover"'),
-    trailSlot._innerHTML.indexOf('id="mp-overlay-popover"') + 1200);
-  t.assert(trailOverlay.indexOf('data-action="gps-trail-clear"') !== -1,
-    'Overlays popover offers the Clear trail action (dev users)');
+  t.assert(trailMore.indexOf('data-action="gps-trail-clear"') !== -1,
+    'Clear trail action returned to the More menu (Types popover was removed)');
+  t.assert(trailSlot._innerHTML.indexOf('id="mp-overlay-popover"') === -1
+    && trailSlot._innerHTML.indexOf('mp-overlay-pill') === -1,
+    'the Types filter pill + popover are fully removed from the header');
   t.assert(trailSlot._innerHTML.indexOf('role="menuitemcheckbox"') !== -1
     && trailSlot._innerHTML.indexOf('aria-checked="false"') !== -1,
     'GPS trail toggle is an unchecked menuitemcheckbox initially');
   trailWin.MapPanel.unmount();
 
-  // ── 3e. RainViewer radar menu (PR-TF.7) ────────────────────────────
-  console.log('\n3e. RainViewer radar menu (PR-TF.7)');
+  // ── 3e. Offline-map download in the map editor (user request) ────
+  console.log('\n3e. Offline map download in the map editor');
+  // "Download map" mirrors Saved Routes' offline cache, scoped to the route
+  // being edited: a ⋮-menu item that warms the waypoint bbox via the shared
+  // mapLeaflet warm/check/clear path, flips to "Cached (click to delete)"
+  // when the real SW cache already covers it, and requires 2+ waypoints.
+  var dlSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  t.assert(/data-action="download-map"/.test(dlSrc)
+    && /id="mp-more-dlmap"/.test(dlSrc),
+    'the More menu offers a Download map item');
+  t.assert(/function _cacheRouteForMap/.test(dlSrc)
+    && /waypoints: _panelState\.waypoints/.test(dlSrc)
+    && /function _refreshDownloadMapItem/.test(dlSrc)
+    && /function _downloadCurrentMap/.test(dlSrc)
+    && /function _deleteCurrentMapCache/.test(dlSrc),
+    'the map editor has cache helpers (route-from-waypoints, refresh, warm, clear)');
+  t.assert(/window\.mapLeaflet\.warmRouteTiles\(route, cacheOpts\)/.test(dlSrc)
+    && /window\.mapLeaflet\.isRouteCached/.test(dlSrc)
+    && /window\.mapLeaflet\.clearRouteCache\(route, opts\)/.test(dlSrc),
+    'download/check/clear route through the shared mapLeaflet offline path');
+  t.assert(/case 'download-map':\n[\s\S]*?if \(_mapCacheAvailable\) _deleteCurrentMapCache\(\);\n\s*else _downloadCurrentMap\(\);/.test(dlSrc),
+    'clicking Download map deletes when the bbox is already cached, else warms');
+  t.assert(/_t\('panel\.savedRoutes\.caching', 'Caching map…'\)/.test(dlSrc)
+    && /_t\('panel\.savedRoutes\.cacheUnavailable'/.test(dlSrc),
+    'the map cache flow reuses the already-translated saved-routes cache strings');
+
+  // ── 3f. Rain/radar/sight removed from the map (user request) ──────
+  console.log('\n3e. Rain/radar/sight removed from the map');
   var radarWin = loadMapPanel();
   var radarSlot = createSlotEl();
   radarSlot.closest = function () { return fullWrapper; };
@@ -471,15 +495,13 @@ async function runTests() {
   var radarOverlay = radarSlot._innerHTML.slice(
     radarSlot._innerHTML.indexOf('id="mp-overlay-popover"'),
     radarSlot._innerHTML.indexOf('id="mp-overlay-popover"') + 1400);
-  t.assert(radarOverlay.indexOf('data-action="radar-overlay"') !== -1
-    && radarOverlay.indexOf('id="mp-more-radar"') !== -1,
-    'Overlays popover offers the radar-overlay toggle');
-  t.assert(radarOverlay.indexOf('role="menuitemcheckbox"') !== -1
-    && radarOverlay.indexOf('aria-checked="false"') !== -1,
-    'radar toggle is an unchecked menuitemcheckbox initially');
-  t.assert(radarOverlay.indexOf('data-action="sight-lines"') !== -1
-    && radarOverlay.indexOf('id="mp-more-sight"') !== -1,
-    'Overlays popover offers the sight-lines toggle (PR-TF.3)');
+  t.assert(radarOverlay.indexOf('data-action="rain-overlay"') === -1
+    && radarOverlay.indexOf('data-action="radar-overlay"') === -1
+    && radarOverlay.indexOf('data-action="sight-lines"') === -1
+    && radarOverlay.indexOf('id="mp-more-rain"') === -1
+    && radarOverlay.indexOf('id="mp-more-radar"') === -1
+    && radarOverlay.indexOf('id="mp-more-sight"') === -1,
+    'rain/radar/sight toggles are absent from the Types popover');
   var radarMore = radarSlot._innerHTML.slice(
     radarSlot._innerHTML.indexOf('id="mp-more-popover"'),
     radarSlot._innerHTML.indexOf('id="mp-more-popover"') + 900);
@@ -487,6 +509,12 @@ async function runTests() {
     && radarMore.indexOf('data-action="radar-overlay"') === -1
     && radarMore.indexOf('data-action="sight-lines"') === -1,
     'rain/radar/sight items removed from the More menu');
+  // The toggles + helpers were removed from the source entirely.
+  var mpRadarSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  t.assert(mpRadarSrc.indexOf('_toggleRadarOverlay') === -1
+    && mpRadarSrc.indexOf('_toggleSightLines') === -1
+    && mpRadarSrc.indexOf('RainViewer.latestFrame') === -1,
+    'radar/sight toggle helpers removed from source');
   radarWin.MapPanel.unmount();
 
   // ── 3f. Waypoint point forecast (PR-TF.27) ─────────────────────────
@@ -503,10 +531,11 @@ async function runTests() {
     transportMode: 'walk'
   });
   var fcList = fcSlot.querySelector('#mp-wp-list');
-  t.assert(fcList != null && fcList._innerHTML.indexOf('data-action="check-forecast"') !== -1,
-    'waypoint menu offers Check Forecast (in-app point forecast)');
-  t.assert(fcList != null && fcList._innerHTML.indexOf('data-action="shadow-check"') !== -1,
-    'waypoint menu offers the ridge Shadow check (PR-TF.6)');
+  // Check Forecast + Shadow check were removed from the waypoint menu (user request).
+  t.assert(fcList != null
+    && fcList._innerHTML.indexOf('data-action="check-forecast"') === -1
+    && fcList._innerHTML.indexOf('data-action="shadow-check"') === -1,
+    'waypoint menu no longer offers Check Forecast / Shadow check');
   // First / last waypoints are tagged Start / Destination by POSITION with
   // distinct icons (user request): green ⛳ start bubble + tag, amber 🏁
   // destination bubble + tag — matching the map marker colors. Drawn routes
@@ -570,6 +599,72 @@ async function runTests() {
   t.equal(closeCalls, 2, 'original close() stays in place after the hook fired');
   t.equal(restoredCalls, 1, 'close hook is one-shot (not re-armed)');
   closeWin.MapPanel.unmount();
+
+  // ── 3c. Unsaved-changes guard on NEW routes (user request) ──────────
+  // Creating a fresh route, adding waypoints, then pressing back/exit used
+  // to silently drop everything — the guard only armed for saved-route edits
+  // (_editRouteId). It now arms for every editable mount (new route AND
+  // edit): closing/backing with unsaved waypoints shows the discard confirm;
+  // confirming proceeds; the one-shot wrappers restore the originals.
+  console.log('\n3c. Unsaved-changes guard on new routes');
+  var nrCloseCalls = 0;
+  var nrBackCalls = 0;
+  var nrDialogs = [];
+  function nrHarness() {
+    return loadMapPanel({
+      globalRightInspector: {
+        close: function () { nrCloseCalls++; },
+        goBack: function () { nrBackCalls++; },
+        open: function () {},
+        mountPanel: function () {}
+      },
+      globalShowConfirmDialogV2: function (opts) { nrDialogs.push(opts); },
+      addEventListener: function () {},
+      removeEventListener: function () {}
+    });
+  }
+  function nrMountNewRoute(win, slot) {
+    win.MapPanel.mount(slot, {
+      newRoute: true,
+      waypoints: [{ lat: 40.0, lon: -3.0, name: 'North Peak', type: 'origin' }],
+      transportMode: 'walk'
+    });
+  }
+  var nrWin = nrHarness();
+  var nrSlot = createSlotEl();
+  nrSlot.closest = function () { return fullWrapper; };
+  // New route seeded with the origin waypoint — baseline == current, so
+  // closing right away must NOT warn (and consumes the one-shot close hook).
+  nrMountNewRoute(nrWin, nrSlot);
+  nrWin.globalRightInspector.close();
+  t.equal(nrCloseCalls, 1, 'closing an unchanged new route does not warn');
+  t.equal(nrDialogs.length, 0, 'no confirm dialog for an unchanged new route');
+  // goBack path is guarded: add a waypoint → now unsaved; going back must ask.
+  nrWin.MapPanel.addWaypoint(40.1, -3.1, 'Creek');
+  nrWin.globalRightInspector.goBack();
+  t.equal(nrDialogs.length, 1, 'going back with unsaved waypoints shows the confirm dialog');
+  t.equal(nrBackCalls, 0, 'inspector goBack() deferred until the user confirms');
+  t.equal(nrDialogs[0].type, 'danger', 'the dialog is the discard confirmation (danger)');
+  t.equal(nrDialogs[0].title, 'Discard route changes?', 'dialog title matches the discard copy');
+  nrDialogs[0].onConfirm();
+  t.equal(nrBackCalls, 1, 'confirming proceeds with the inspector goBack()');
+  nrWin.MapPanel.unmount();
+  // close() path with unsaved waypoints (fresh mount re-arms the hooks).
+  var nrWin2 = nrHarness();
+  var nrSlot2 = createSlotEl();
+  nrSlot2.closest = function () { return fullWrapper; };
+  nrMountNewRoute(nrWin2, nrSlot2);
+  nrWin2.MapPanel.addWaypoint(40.2, -3.2, 'Meadow');
+  nrWin2.globalRightInspector.close();
+  t.equal(nrDialogs.length, 2, 'closing a new route with added waypoints shows the confirm dialog');
+  t.equal(nrCloseCalls, 1, 'inspector close() deferred until the user confirms');
+  nrDialogs[1].onConfirm();
+  t.equal(nrCloseCalls, 2, 'confirming proceeds with the inspector close()');
+  // One-shot: after confirming, the original close is restored.
+  nrWin2.globalRightInspector.close();
+  t.equal(nrCloseCalls, 3, 'original close() restored after the guard fired once');
+  t.equal(nrDialogs.length, 2, 'no dialog when the wrapper is no longer armed');
+  nrWin2.MapPanel.unmount();
 
   // ── 5. Waypoints (internal logic) ────────────────────────────────────
   console.log('\n5. Waypoints logic');
@@ -743,10 +838,12 @@ async function runTests() {
   // Save mode keeps "Save Route" with the tall variant.
   t.assert(/mp-btn-primary--tall/.test(mpSrc),
     'Save/Update CTA gets the tall variant');
-  // Secondary "Save & plan trip" action renders only in edit mode (the
-  // template emits it inside the _editRouteId ternary, nowhere else).
-  t.assert(/id="mp-save-plan-btn"/.test(mpSrc) && /panel\.map\.savePlanTrip/.test(mpSrc),
-    'edit mode adds the secondary Save & plan trip button');
+  // Secondary action renders only in edit mode (the template emits it inside
+  // the _editRouteId ternary, nowhere else). Since it only ever appears while
+  // UPDATING a route, it reads "Update & plan trip" (i18n updatePlanTrip) —
+  // never the new-route "Save & plan trip" copy.
+  t.assert(/id="mp-save-plan-btn"/.test(mpSrc) && /panel\.map\.updatePlanTrip/.test(mpSrc),
+    'edit mode adds the secondary Update & plan trip button (updatePlanTrip i18n)');
   t.assert(/\(_editRouteId \? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn"/.test(mpSrc),
     'secondary button gated by the edit-mode ternary (canonical ul-cta --success)');
   // The id appears once in the template markup + once in the querySelector
@@ -940,8 +1037,8 @@ async function runTests() {
   t.assert(/function _bindPopover[\s\S]{0,200}?var root = _headerRoot\(\) || slotEl/.test(mpSrc),
     '_bindPopover resolves wrap/pill/popover against the current header root');
   t.assert(/function _selectTile[\s\S]{0,300}?var headRoot = _headerRoot\(\)/.test(mpSrc)
-    && /function _updateTransportPill[\s\S]{0,160}?var headRoot = _headerRoot\(\)/.test(mpSrc),
-    'tile + transport handlers re-query against the header root after relocation');
+    && /function _updateCalcProfilePill[\s\S]{0,200}?var headRoot = _headerRoot\(\)/.test(mpSrc),
+    'tile + calc-profile handlers re-query against the header root after relocation');
   // CSS: the transferred header blends into the sheet-head chrome.
   t.assert(/\.rail-sheet-head \.mp-header\s*\{[^}]*background: transparent/.test(mapPanelCss),
     'CSS blends the relocated header into the sheet head (no duplicate border/background)');
@@ -958,19 +1055,20 @@ async function runTests() {
   t.assert(/insertBefore\(headerEl, _slotEl\.firstChild\)/.test(mpSrc),
     'the relocated header is moved back into the panel slot on unmount');
 
-  // ── 12c. Sidebar route head: editable title + activity picker ────────
-  // User request: above the search bar in the map sidebar, show the route's
-  // editable title and an activity picker (popover radiogroup) so the route
-  // owns its name + activity before saving.
-  console.log('\n12c. Sidebar route head (editable title + activity picker)');
-  // The route-head block renders above .mp-search-wrap with a title input +
-  // activity pill + popover.
+  // ── 12c. Route head (title) + header activity picker + calc-time profile ─
+  // User request (system redesign): the activity picker is the route's
+  // persistent identity + pace and now lives in the HEADER toolbar; the bottom
+  // Details route-head keeps only the editable title. The route algorithm
+  // (transport) is chosen at Calculate time via a compact "Route by" pill.
+  console.log('\n12c. Route head (editable title) + header activity picker + calc-time route profile');
   t.assert(/class="mp-route-head"/.test(mpSrc) && /mp-route-title-input/.test(mpSrc)
-    && /mp-sidebar-content/.test(mpSrc),
-    'a route-head block (title input + activity) renders inside the sidebar, before search');
-  t.assert(/id="mp-activity-pill"/.test(mpSrc) && /id="mp-activity-popover"/.test(mpSrc)
+    && /mp-details-body/.test(mpSrc)
+    && !/for="mp-activity-pill"/.test(mpSrc),
+    'the route-head block holds the editable title and NO activity picker (moved to the header)');
+  t.assert(/id="mp-activity-wrap"/.test(mpSrc)
+    && /id="mp-activity-pill"/.test(mpSrc) && /id="mp-activity-popover"/.test(mpSrc)
     && /data-i18n="panel\.map\.activityLabel"/.test(mpSrc),
-    'an activity picker pill + popover radiogroup is wired in the route head');
+    'the activity picker pill + popover radiogroup lives in the header toolbar (not the collapsed Details)');
   t.assert(/ROUTE_ACTIVITIES = \[[\s\S]*?value: 'hiking'[\s\S]*?value: 'cycling'/.test(mpSrc),
     'the activity catalog spans the canonical activities (hiking…cycling)');
   t.assert(/customActivityName/.test(mpSrc) && /data-custom-name/.test(mpSrc),
@@ -983,25 +1081,43 @@ async function runTests() {
     'the title input commits its value to route state');
   t.assert(/activity = _effectiveActivity\(\)/.test(mpSrc),
     'persist uses the sidebar activity picker (explicit wins)');
-  // Dead-pill regression: the route head lives in the SIDEBAR, but the
-  // toolbar popovers relocate into the sheet head when the map owns it.
-  // Binding the activity picker via _headerRoot() (which points at the head
-  // after relocation) misses the sidebar wrap/pill/popover → clicking the
-  // pill does nothing. The picker must bind against _slotEl directly.
-  t.assert(/Route activity picker \(sidebar head\)[\s\S]{0,500}?_bindPopover\(slotEl, 'mp-activity-wrap'/.test(mpSrc)
-    && /var actItems = slotEl\.querySelectorAll\('#mp-activity-popover/.test(mpSrc)
-    && !/_headerRoot\(\) \|\| slotEl\)\.querySelectorAll\('#mp-activity-popover/.test(mpSrc),
-    'the activity picker binds against the SIDEBAR (slotEl), never the relocated sheet head');
+  // Header-toolbar binding (dead-pill-prevention, inverted): the activity
+  // picker now lives in the header, which relocates into the sheet head when
+  // the map owns it — so it binds via the shared _bindPopover (resolves
+  // _headerRoot(), the current header host) plus header-root item handlers.
+  t.assert(/_bindPopover\(slotEl, 'mp-activity-wrap', 'mp-activity-pill', 'mp-activity-popover', null\);/.test(mpSrc),
+    'the header activity picker routes through _bindPopover (resolves the relocated header root, no dead pill)');
+  t.assert(/var headRoot = _headerRoot\(\) \|\| slotEl;[\s\S]*?var actItems = headRoot\.querySelectorAll\('#mp-activity-popover/.test(mpSrc),
+    'the activity item handlers re-query the picker against the current header root (live after relocation)');
+  // Calc-time route-profile chooser (system redesign): Transport is no longer
+  // a header pill — a compact "Route by" pill next to Calculate lets the user
+  // pick the route algorithm, pre-set to the activity default.
+  t.assert(/id="mp-calc-profile-wrap"/.test(mpSrc)
+    && /id="mp-calc-profile-btn"/.test(mpSrc)
+    && /id="mp-calc-profile-label"/.test(mpSrc)
+    && /id="mp-calc-profile-popover"/.test(mpSrc),
+    'a calc-time route-profile chooser sits next to Calculate (pick the route algorithm)');
+  t.assert(/function _activityDefaultTransport/.test(mpSrc)
+    && /_currentTransport\(\)/.test(mpSrc),
+    'the profile default derives from the activity (walking-family → on foot, cycling → cycle)');
+  t.assert(/function _selectCalcProfile\(slotEl, mode\)[\s\S]*?_attemptCalculate\(null, mode\);/.test(mpSrc)
+    && /function _updateCalcProfilePill/.test(mpSrc),
+    'selecting a profile persists it and runs the route with the new mode');
+  t.assert(!/id="mp-transport-pill"/.test(mpSrc)
+    && !/function _updateTransportPill/.test(mpSrc),
+    'the header Transport pill is gone (route algorithm now lives at Calculate time)');
   t.assert(/_routeTitle && _routeTitle\.trim\(\)[\s\S]{0,120}?\.trim\(\)/.test(mpSrc),
-    'persist lets the editable sidebar title win over the derived name');
+    'persist lets the editable title win over the derived name');
   // CSS for the title input + activity pill.
   t.assert(/\.mp-route-title-input\s*\{[^}]*height:\s*44px/.test(mapPanelCss),
     'title input matches the search bar height (44px touch target)');
   t.assert(/\.mp-activity-pill\s*\{[^}]*height:\s*44px/.test(mapPanelCss),
     'activity pill is a 44px touch target');
+  t.assert(/\.mp-activity-pill\s*\{[^}]*margin:\s*0/.test(mapPanelCss),
+    'activity pill neutralizes the legacy button margin-top (no longer pushed low in the Details body)');
   // i18n parity (EN + ES) for the two new keys.
   const i18nSrcRH = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-  ['activityLabel', 'routeTitlePlaceholder'].forEach((k) => {
+  ['activityLabel', 'routeTitlePlaceholder', 'routeByLabel'].forEach((k) => {
     const reRH = new RegExp("'panel\\.map\\." + k + "'");
     t.assert(reRH.test(i18nSrcRH) && i18nSrcRH.split(reRH).length - 1 >= 2,
       'i18n key panel.map.' + k + ' present in EN + ES');
@@ -1027,24 +1143,25 @@ async function runTests() {
   var ctxStart = mpTypeSrc.indexOf('<div class="mp-wp-ctx-popover');
   var ctxEnd = mpTypeSrc.indexOf("</div></div>'\n", ctxStart);
   var ctxMenuHtml = mpTypeSrc.slice(ctxStart, (ctxEnd > ctxStart ? ctxEnd : ctxStart + 1200));
-  t.assert((ctxMenuHtml.match(/class="mp-popover-separator"/g) || []).length >= 4,
+  t.assert((ctxMenuHtml.match(/class="mp-popover-separator"/g) || []).length >= 3,
     'waypoint context-menu groups every option cluster with a separator');
-  t.assert(ctxMenuHtml.indexOf('openstreetmap') > ctxMenuHtml.indexOf('google-maps')
+  t.assert(ctxMenuHtml.indexOf('data-action="set-type"') < ctxMenuHtml.indexOf('copy-coords')
+    && ctxMenuHtml.indexOf('openstreetmap') > ctxMenuHtml.indexOf('google-maps')
     && ctxMenuHtml.indexOf('google-maps') > ctxMenuHtml.indexOf('copy-coords')
     && ctxMenuHtml.indexOf('data-action="remove"') > ctxMenuHtml.indexOf('data-action="set-type"')
-    && ctxMenuHtml.indexOf('data-action="set-type"') > ctxMenuHtml.indexOf('data-action="shadow-check"'),
-    'context-menu groups keep related options together (coords → explore → conditions → set-type → delete)');
+    && ctxMenuHtml.indexOf('check-forecast') === -1
+    && ctxMenuHtml.indexOf('shadow-check') === -1,
+    'context-menu order: set-type first → coords → explore → delete; forecast/shadow removed');
   t.assert(/function _buildPointTypePicker/.test(mpTypeSrc)
     && /data-point-type-key/.test(mpTypeSrc)
     && /data-point-type-custom-input/.test(mpTypeSrc)
     && /data-point-type-clear/.test(mpTypeSrc),
     'picker exposes the built-in icon grid + custom-name input + clear action');
-  // The ⋮ menu's Check Forecast / Shadow check actions must reach their
-  // helpers: both live at MODULE scope, not nested inside bindEvents
-  // (a nested definition threw "_openPointForecast is not defined").
-  t.assert(/^  function _openPointForecast\(lat, lon\) \{/m.test(mpTypeSrc)
-    && /^  function _openShadowCheck\(lat, lon\) \{/m.test(mpTypeSrc),
-    'forecast + shadow helpers are module-scope (reachable from the waypoint ⋮ menu)');
+  // Check Forecast / Shadow check actions were removed along with the menu
+  // items (user request), so their helpers must also be gone from source.
+  t.assert(/function _openPointForecast/.test(mpTypeSrc) === false
+    && /function _openShadowCheck/.test(mpTypeSrc) === false,
+    'forecast + shadow helpers removed with their menu items');
   t.assert(/mp-wp-type-badge/.test(mpTypeSrc) && /_pointTypeInfo\(wp\)/.test(mpTypeSrc),
     'a waypoint with a type renders a badge on its row');
   t.assert(/mp-wp-type-picker/.test(mpTypeSrc) && /_wpShowTypeSubmenu/.test(mpTypeSrc)
@@ -1069,30 +1186,56 @@ async function runTests() {
   // collapsed header bar hugs the bottom of the map, no display:none gating,
   // and without real per-point elevation the expanded chart shows an honest
   // empty-state — never a fabricated placeholder profile.
-  t.assert(/id="mp-elevation"/.test(mpTypeSrc)
-    && !/mp-elevation[\s\S]{0,70}?display:none/.test(mpTypeSrc),
-      'elevation strip is rendered WITHOUT display:none (always visible in full view)');
-  t.assert(/mp-elevation collapsed"/.test(mpTypeSrc),
-    'elevation strip is collapsed by default (collapsible/expandable)');
+  t.assert(/id="mp-details"/.test(mpTypeSrc)
+    && !/mp-details[\s\S]{0,70}?display:none/.test(mpTypeSrc),
+      'Details strip is rendered WITHOUT display:none (always visible in full view)');
+  t.assert(/mp-details collapsed"/.test(mpTypeSrc),
+    'Details strip is collapsed by default (collapsible/expandable)');
+  t.assert(/id="mp-details-body"/.test(mpTypeSrc)
+    && /mp-details collapsed"[\s\S]{0,2000}?id="mp-details-body"/.test(mpTypeSrc),
+    'Details body holds the collapse-toggleable content');
   t.assert(/id="mp-elevation-empty"/.test(mpTypeSrc)
     && /mp-elevation-empty"/.test(mpTypeSrc),
-    'empty-state exists in the elevation strip markup');
+    'empty-state exists in the Details elevation-chart markup');
+  t.assert(/panel\.map\.details/.test(mpTypeSrc)
+    && /panel\.map\.details/.test(i18nDict),
+    'the Details heading uses the panel.map.details i18n key');
   t.assert(/panel\.map\.elevationEmpty/.test(mpTypeSrc)
     && /panel\.map\.elevationEmpty/.test(i18nDict),
     'empty-state copy uses a dedicated i18n key');
   t.assert(!/Q 40 30/.test(mpTypeSrc) && !/0km/.test(mpTypeSrc),
     'no fabricated placeholder profile line remains in the markup (real plot only)');
+  // Auto-fetch per-waypoint elevation (user request): freshly dropped
+  // waypoints get a profile without waiting for Calculate Route. Keyless
+  // Open-Meteo via the server adapter; a real ORS geometry wins and failed
+  // fetches back off instead of hammering on every stats update.
+  t.assert(/function _fetchWaypointElevation\(\) \{/.test(mpTypeSrc)
+    && /wps\.length < 2\) return;[\s\S]*?_routeElevCoords\) return/.test(mpTypeSrc)
+    && /_elevFetchInflight/.test(mpTypeSrc) && /_elevFetchFailedAt/.test(mpTypeSrc),
+    'auto-fetch guard: needs ≥2 waypoints, no cached ORS geometry, no inflight/backoff');
+  t.assert(/if \(!hasData\) \{[\s\S]*?_fetchWaypointElevation\(\);/.test(mpTypeSrc),
+    'elevation visibility triggers the auto-fetch when no elevation data exists');
+  t.assert(/apiRequest\('\/providers\/elevation', 'POST', \{ coordinates: coords \}\)/.test(mpTypeSrc),
+    'waypoint elevation goes through the server-owned /providers/elevation adapter');
+  t.assert(/wps\[e\]\.elev = Math\.round\(elevs\[e\]\)/.test(mpTypeSrc)
+    && /_renderElevationChart\(\);/.test(mpTypeSrc),
+    'fetched elevations attach to the waypoints and re-render the profile');
+  t.assert(/'panel\.map\.elevationEmpty': 'Add at least two waypoints to see the elevation profile'/.test(i18nDict)
+    && /'panel\.map\.elevationEmpty': 'Añade al menos dos puntos de ruta para ver el perfil de elevación'/.test(i18nDict),
+    'elevationEmpty copy is honest in EN + ES (waypoints alone suffice after auto-fetch)');
   const elevCssSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
   t.assert(/\.mp-elevation-empty\s*\{[^}]*justify-content: center/.test(elevCssSrc),
     'CSS defines the elevation empty-state style');
-  // Elevation header bar: centered (user request) with a VISIBLE down
-  // chevron that flips up when expanded — not the old transparent grip
-  // strip (color:transparent / font-size:0 must be gone).
-  t.assert(/\.mp-elevation-header \{[^}]*justify-content: center/.test(elevCssSrc),
-    'elevation header is justified center');
-  t.assert(/\.mp-elevation-collapse-btn \{[^}]*color: var\(--text-secondary/.test(elevCssSrc)
+  // Details header bar: centered (user request) with a VISIBLE down chevron
+  // that flips up when expanded — not the old transparent grip strip
+  // (color:transparent / font-size:0 must be gone).
+  t.assert(/\.mp-details-header \{[^}]*justify-content: center/.test(elevCssSrc),
+    'Details header is justified center');
+  t.assert(/\.mp-details-header h4 \{[^}]*white-space: nowrap/.test(elevCssSrc),
+    'Details heading stays on one line (nowrap)');
+  t.assert(/\.mp-details-collapse-btn \{[^}]*color: var\(--text-secondary/.test(elevCssSrc)
     && !/color: transparent; font-size: 0/.test(elevCssSrc)
-    && /\.mp-elevation:not\(\.collapsed\) \.mp-elevation-collapse-btn \{[^}]*rotate\(180deg\)/.test(elevCssSrc),
+    && /\.mp-details:not\(\.collapsed\) \.mp-details-collapse-btn \{[^}]*rotate\(180deg\)/.test(elevCssSrc),
     'collapse chevron is visible (no transparent grip) and rotates to up when expanded');
   t.assert(/wp\.pointType = key/.test(mpTypeSrc) && /wp\.customPointType = val/.test(mpTypeSrc),
     'picker writes pointType / customPointType onto the waypoint (rides through saveRoute)');
@@ -1113,18 +1256,87 @@ async function runTests() {
   // marker reveals a "Clear waypoint type" menu item (shared _mpCtxWpIdx
   // bridge via clearWaypointType) so the icon drops back to the numbered chip.
   t.assert(/var ptInfo = _pointTypeInfo\(wp\);\s*var markerTip/.test(mpTypeSrc)
-    && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, ptInfo \? ptInfo\.icon : null, markerTip\)/.test(mpTypeSrc),
-    'marker icon + tooltip come from the waypoint point type (number · label)');
+    && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, markerIcon, markerTip\)/.test(mpTypeSrc)
+    && /var roleIcon = isFirstWp \? '⛳' : \(isLastWp \? '🏁' : null\);/.test(mpTypeSrc)
+    && /var markerIcon = roleIcon \|\| \(ptInfo \? ptInfo\.icon : null\);/.test(mpTypeSrc),
+    'marker icon = role emoji for first/last (⛳/🏁), else point-type icon, else number');
   t.assert(/clearTypeBtn\.style\.display = \(wp\.pointType \|\| wp\.customPointType\) \? '' : 'none'/.test(mpTypeSrc),
     'the clear-type menu item shows only when the waypoint has a type');
+  // Right-clicking an EXISTING waypoint is editing it, so "Add as Waypoint"
+  // is hidden for that popover (user request); the bare-map right-click
+  // handler re-shows it for empty spots.
+  t.assert(/addBtn = popover\.querySelector\('\[data-ctx-action=\"add-waypoint\"\]'\);\s*if \(addBtn\) addBtn\.style\.display = 'none';/.test(mpTypeSrc),
+    'marker right-click hides the "Add as Waypoint" item (editing, not adding)');
   t.assert(/clearWaypointType: function \(idx\)/.test(mpTypeSrc)
     && /delete wp\.pointType;[\s\S]*?delete wp\.customPointType;/.test(mpTypeSrc)
     && /_renderWaypointMarkers\(\);\s*\}/.test(mpTypeSrc),
     'MapPanel.clearWaypointType bridge clears the type and re-renders markers');
+
+  // ── 12c. Types map filter REMOVED (user request). The header Types pill
+  // (waypoint-type map filter + badge + tap-to-fit) and its hidden-type
+  // persistence are gone — the header is tile / Activity / ⋮ only. Waypoint
+  // TYPE TAGGING (Set type / Edit type → icon menu) and icon markers stay.
+  console.log('\n12c. Types map filter removed (header declutter)');
+  t.assert(!/mp-overlay-pill/.test(mpTypeSrc)
+    && !/mp-overlay-popover/.test(mpTypeSrc)
+    && !/mp-types-badge/.test(mpTypeSrc)
+    && !/data-point-filter-key/.test(mpTypeSrc),
+    'the Types filter pill + popover + badge markup are removed from MapPanel');
+  t.assert(!/function _rebuildTypeFilterItems/.test(mpTypeSrc)
+    && !/function _fitMapToTypedWaypoints/.test(mpTypeSrc)
+    && !/function _typedWaypointCount/.test(mpTypeSrc)
+    && !/function _updateTypesBadge/.test(mpTypeSrc)
+    && !/function _typeKeyCount/.test(mpTypeSrc)
+    && !/function _routeTypeKeys/.test(mpTypeSrc)
+    && !/HIDDEN_TYPES_KEY = 'mp_hiddenPointTypes'/.test(mpTypeSrc)
+    && !/_panelState\.hiddenPointTypes/.test(mpTypeSrc),
+    'all Types-filter helpers + hidden-type persistence are removed (no dead branch code)');
+  t.assert(/var ptInfo = _pointTypeInfo\(wp\);\s*var markerTip/.test(mpTypeSrc)
+    && /var visible = wps;/.test(mpTypeSrc)
+    && !/_isTypeHidden/.test(mpTypeSrc),
+    'marker render now draws EVERY waypoint (no hidden-type skip); type markers still use _pointTypeInfo');
+  t.assert(/marker\._mpWpIdx = wpOrigIdx/.test(mpTypeSrc),
+    'markers keep their ORIGINAL waypoints index so right-click delete/edit still hits the right waypoint');
+  t.assert(/wpOrigIdx = w;\s*var color/.test(mpTypeSrc)
+    && !/visibleIdx/.test(mpTypeSrc),
+    'marker index derives directly from the loop position — no stale visibleIdx reference (a leftover that threw in _renderWaypointMarkers and broke the preview-stats refresh chain)');
+  // 12b (above) keeps the waypoint TYPE TAGGING feature (Set type → picker,
+  // icon markers on the map + in the list); only the filter UI was removed.
+  t.assert(/data-action="set-type"/.test(mpTypeSrc)
+    && /function _wpShowTypeSubmenu/.test(mpTypeSrc)
+    && /function _pointTypeInfo/.test(mpTypeSrc),
+    'waypoint type tagging (Set type / Edit type → icon picker) is intact after removing the filter');
+  // Clicking an EXISTING marker selects it in the sidebar for editing instead
+  // of dropping a new draft waypoint: the marker click must stopPropagation
+  // (so the map's setPendingWaypoint handler doesn't fire), highlight the
+  // matching row via _selectWaypointInSidebar, AND open the waypoint's
+  // context menu (whose FIRST item is Set type) so type editing is one click
+  // away from the map.
+  t.assert(/marker\.on\('click', function \(e\) \{[\s\S]*?L\.DomEvent\.stopPropagation\(e\);[\s\S]*?var clickIdx = this\._mpWpIdx;[\s\S]*?_selectWaypointInSidebar\(clickIdx\);[\s\S]*?_wpTogglePopover\(_wrap, _pop, _btn, true\)/.test(mpTypeSrc)
+    && /function _selectWaypointInSidebar\(idx\) \{[\s\S]*?classList\.toggle\('selected', isSel\)/.test(mpTypeSrc)
+    && /function _wpTogglePopover\(wrap, popover, btn, forceOpen\) \{/.test(mpTypeSrc),
+    'marker click highlights the row and opens its menu (Set type first) — no new draft on top');
+
   var mapViewSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
   t.assert(/data-ctx-action="clear-waypoint-type"/.test(mapViewSrc)
     && /window\.MapPanel\.clearWaypointType\(ctIdx\)/.test(mapViewSrc),
     'MapView renders the clear-type item and dispatches to the panel bridge');
+  // Edit type in the map marker context menu (user request): the FIRST action
+  // above Copy Coordinates, shown only when right-clicking an EXISTING
+  // waypoint, opens the same point-type picker as the sidebar "Set type"".
+  t.assert(/data-ctx-action="edit-waypoint-type"/.test(mapViewSrc)
+    && mapViewSrc.indexOf('data-ctx-action="edit-waypoint-type"') < mapViewSrc.indexOf('data-ctx-action="copy-coords"')
+    && /style="display:none;"/.test(mapViewSrc.slice(0, mapViewSrc.indexOf('data-ctx-action="copy-coords"'))),
+    'MapView renders an "Edit type" item ABOVE Copy Coordinates, hidden by default');
+  t.assert(/window\.MapPanel\.editWaypointType\(ewIdx\)/.test(mapViewSrc),
+    'MapView dispatches Edit type to the MapPanel.editWaypointType bridge');
+  t.assert(/editTypeBtn\.style\.display = '';/.test(mpTypeSrc),
+    'marker right-click SHOWS the Edit type item');
+  t.assert(/editTypeBtn\.style\.display = 'none';/.test(mapViewSrc)
+    && /eTypeBtn\.style\.display = 'none';/.test(mapViewSrc),
+    'bare-map right-click + Escape HIDE the Edit type item');
+  t.assert(/editWaypointType: function \(idx\)[\s\S]*?_wpShowTypeSubmenu\(popover, wp, idx\)/.test(mpTypeSrc),
+    'MapPanel.editWaypointType opens the sidebar waypoint\u2019s point-type picker');
 
   // Unified route import (user request): one "Import route" entry replaces the
   // two separate GPX + KML/KMZ items. The picker accepts all three formats and
@@ -1141,8 +1353,8 @@ async function runTests() {
     && /window\.KmlParser\.parse/.test(routeImporterSrc)
     && /window\.GpxParser\.parse/.test(routeImporterSrc),
     'shared RouteImporter dispatches .kml/.kmz to KmlParser, other formats to GpxParser');
-  t.assert(/'panel\.map\.importRoute': '📥 Import route/.test(i18nDict)
-    && /'panel\.map\.importRoute': '📥 Importar ruta/.test(i18nDict),
+  t.assert(/'panel\.map\.importRoute': '📥 Import'/.test(i18nDict)
+    && /'panel\.map\.importRoute': '📥 Importar'/.test(i18nDict),
     'unified import-route i18n label in EN + ES');
   // Import REPLACES the whole route, so when waypoints exist the panel first
   // shows a 3-way confirm (user request): Save current & import, Discard
@@ -1191,6 +1403,167 @@ async function runTests() {
   // inline boot must skip MapView's single-mode home pin next to the route.
   t.assert(/skipSingleMarker: true/.test(mpBootSrc),
     'MapPanel inline boot opts out of the single-mode home pin (skipSingleMarker)');
+
+  // Zoom-to-fit when editing a route once the map is loaded (user request):
+  // the boot-time fitBounds runs while the fullscreen container is still
+  // settling at a stale/zero size, and the staggered invalidateSize retries
+  // re-measure WITHOUT re-fitting — so an edit can open zoomed off the route
+  // and never correct. _fitMapToRoute() re-fits after the map settles,
+  // preferring the route polyline (_mpRoute) when present, and _drawRoutePolyline
+  // schedules it at 500ms; the sheet-flip refit shares the same helper.
+  t.assert(/function _fitMapToRoute\(\) \{[\s\S]*?_mpRoute \|\| mi\._mpWpGroup[\s\S]*?fitBounds\(target\.getBounds\(\)/.test(mpBootSrc),
+    '_fitMapToRoute prefers the route polyline (_mpRoute), else the waypoint group (_mpWpGroup)');
+  t.assert(/function _refitAfterSheetAnimation\(\) \{[\s\S]*?_fitMapToRoute\(\);/.test(mpBootSrc),
+    'sheet-flip refit now delegates to the shared _fitMapToRoute (fits the route polyline, not just waypoints)');
+  t.assert(/setTimeout\(_fitMapToRoute, 500\);/.test(mpBootSrc),
+    '_drawRoutePolyline schedules a settled re-fit after the map loads');
+  t.assert(/_fitMapToRoute\(\);[\s\S]*?setTimeout\(function \(\) \{ if \(mi\) mi\.invalidateSize\(\); \}, 100\);\s*setTimeout\(_fitMapToRoute, 500\);/.test(mpBootSrc),
+    'the settled re-fit fires after the boot-time fit + 100ms invalidate (not before the polyline renders)');
+  // Fit-on-open (user request): opening the map with EXISTING waypoints must
+  // frame them (single → local zoom 13, multiple → fitBounds on the marker
+  // group) instead of staying centered on home; only a route with NO
+  // waypoints keeps the home-centered view. Previously the fit only ran for
+  // routes loaded from props / read-only favourites, so a fresh draw with
+  // waypoints re-opened on home.
+  t.assert(/else if \(_panelState\.waypoints\.length\) \{[\s\S]*?_fitToWaypoints\(\);[\s\S]*?setTimeout\(_fitToWaypoints, 500\);/.test(mpBootSrc)
+    && /var _fitToWaypoints = function \(\) \{[\s\S]*?if \(_panelState\.waypoints\.length === 1\) \{[\s\S]*?setView\(\[sw\.lat, sw\.lon\], 13\)[\s\S]*?fitBounds\(m\._mpWpGroup\.getBounds\(\)/.test(mpBootSrc),
+    'onReady fits any existing waypoints on open (single → zoom 13, multiple → fitBounds; re-fit at 500ms for the settling sheet); home only when empty');
+
+  // Inactive "+ Add Waypoint" button guides the user (user request): when no
+  // waypoint is selected the button is greyed out, and clicking it must NOT
+  // silently drop a waypoint at the map center. Instead it toasts that the
+  // user should click on the map first (which sets the pending draft + makes
+  // the button active).
+  t.assert(/No pending waypoint — the button is in its inactive state\. Don't[\s\S]{0,40}?silently drop a waypoint at the map center/.test(mpBootSrc),
+    'the else branch (no pending waypoint) no longer drops a waypoint at the map center');
+  t.assert(/panel\.map\.addWaypointClickFirst/.test(mpBootSrc)
+    && /'Click on the map first to place a waypoint'/.test(mpBootSrc),
+    'inactive Add Waypoint click toasts the click-the-map-first hint (_t key + default)');
+  t.assert(/_toast\(_t\('panel\.map\.addWaypointClickFirst'.*\)/.test(mpBootSrc),
+    'the hint is shown as a toast (info) when the button has no pending waypoint');
+  t.assert(/'panel\.map\.addWaypointClickFirst': 'Click on the map first to place a waypoint'/.test(i18nDict)
+    && /'panel\.map\.addWaypointClickFirst': 'Haz clic primero en el mapa para colocar un punto de ruta'/.test(i18nDict),
+    'addWaypointClickFirst toast has both EN + ES entries');
+
+  // Demo/API-key pattern on the Calculate Route button (user request): when no
+  // ORS key is set, clicking Calculate Route must open the SAME DemoDataDialog
+  // explainer as the demo badge (why it's demo + "Add API key" deep-link to
+  // the API-key panel) instead of silently jumping to the preferences modal.
+  // _openOrsDemoDialog/_hasOrsKey/_attemptCalculate are module-level and shared
+  // by both the badge and the Calculate button (and the calc-time profile
+  // chooser). The no-key branch lives once in _attemptCalculate.
+  t.assert(/function _openOrsDemoDialog\(ev\) \{[\s\S]*?providerKey: 'openrouteservice'/.test(mpBootSrc),
+    '_openOrsDemoDialog is the shared module-level handler targeting the ORS key');
+  t.assert(/function _hasOrsKey\(\)/.test(mpBootSrc)
+    && /status.openrouteservice && status\.openrouteservice\.configured/.test(mpBootSrc),
+    '_hasOrsKey reads the status-only ORS DTO (no raw key in the browser)');
+  t.assert(/function _attemptCalculate\(e, mode\)/.test(mpBootSrc)
+    && /if \(_panelState\.waypoints\.length < 2\)/.test(mpBootSrc)
+    && /if \(!_hasOrsKey\(\)\) \{[\s\S]*?_openOrsDemoDialog\(e\);\s*return;/.test(mpBootSrc)
+    && /_calculateRoute\(mode \|\| _currentTransport\(\)\);/.test(mpBootSrc),
+    '_attemptCalculate (module-level) gates on 2 waypoints + ORS key, then computes with the given or current transport profile');
+  t.assert(/demoBadge\.addEventListener\('click', _openOrsDemoDialog\);\s*demoBadge\.addEventListener\('keydown'/.test(mpBootSrc),
+    'the demo badge binds the shared dialog handler (click + keyboard)');
+  t.assert(/calcBtn\.addEventListener\('click', function \(e\) \{[\s\S]*?_attemptCalculate\(e, _currentTransport\(\)\);/.test(mpBootSrc),
+    'the Calculate Route button routes through the shared _attemptCalculate guard');
+  t.assert(!/if \(!hasOrsKey\) \{[\s\S]*?globalOpenPreferencesModal\('apikeys'\);\s*return;/.test(mpBootSrc),
+    'the Calculate Route button no longer jumps straight to the preferences modal');
+
+  // Auto-route between waypoints (user request): adding/removing waypoints
+  // schedules a debounced, quiet route calculation so a real road/path
+  // polyline appears without pressing Calculate Route. Read-only/condensed
+  // previews never auto-route; a missing ORS key skips silently (the demo
+  // badge explains it); the manual button still routes through
+  // _attemptCalculate unchanged.
+  t.assert(/function _scheduleAutoRoute/.test(mpBootSrc)
+    && /_calculateRoute\(_currentTransport\(\), \{ quiet: true \}\)/.test(mpBootSrc)
+    && /900\)/.test(mpBootSrc),
+    'waypoint changes schedule a debounced (900ms) quiet auto-route');
+  t.assert(/function _calculateRoute\(mode, opts\)/.test(mpBootSrc)
+    && /opts = opts \|\| \{\};/.test(mpBootSrc)
+    && /if \(!opts\.quiet\) _toast/.test(mpBootSrc),
+    'auto-route runs the calc with quiet toasts (progress + success suppressed; errors stay)');
+  t.assert(/if \(_autoRouteTimer\) \{ clearTimeout\(_autoRouteTimer\); _autoRouteTimer = null; \}/.test(mpBootSrc),
+    'clearing the route cancels a pending auto-route');
+  var autoRouteCalls = mpBootSrc.split('_scheduleAutoRoute();').length - 1;
+  t.assert(autoRouteCalls >= 3,
+    'addWaypoint / removeWaypoint / insertWaypoint all schedule the auto-route (' + autoRouteCalls + ' call sites)');
+
+  // Preview stats inside the bottom Details section (user request): distance,
+  // est. duration, and elevation render from the drafted waypoints BEFORE any
+  // route is calculated, so the user sees how the route is shaping up. The
+  // block lives in the Details body (next to the route head + elevation chart),
+  // shares the .mp-stat styling, and is populated by the same _updateStats /
+  // _updateStatsFromRoute paths that drive the Route Statistics section.
+  t.assert(/<div class="mp-details-body" id="mp-details-body">[\s\S]{0,2500}?<div class="mp-preview-stats">/.test(mpBootSrc),
+    'preview stats block renders inside the Details body');
+  t.assert(/id="mp-preview-dist"/.test(mpBootSrc) && /id="mp-preview-dur"/.test(mpBootSrc)
+    && /id="mp-preview-elev"/.test(mpBootSrc),
+    'preview block exposes distance / duration / elevation value cells');
+  t.assert(/<div class="mp-route-head" id="mp-route-head">[\s\S]{0,2500}?<div class="mp-preview-stats">/.test(mpBootSrc)
+    && /<div class="mp-preview-stats">[\s\S]{0,1200}?<div class="mp-elevation-chart" id="mp-elevation-chart">/.test(mpBootSrc),
+    'the Details body groups route head → preview stats → elevation chart');
+  t.assert(/panel\.map\.estimated/.test(mpBootSrc),
+    'the duration label marks the estimate via the panel.map.estimated i18n key');
+  t.assert(/querySelector\('#mp-preview-dist'\)/.test(mpBootSrc)
+    && /querySelector\('#mp-preview-elev'\)/.test(mpBootSrc)
+    && /querySelector\('#mp-preview-dur'\)/.test(mpBootSrc),
+    '_updateStats reads the preview cells so drafted-waypoint estimates populate');
+  t.assert(/querySelector\('#mp-preview-dist'\)[\s\S]{0,1200}?if \(prevDist\) prevDist\.textContent[\s\S]{0,400}?if \(prevElev\) prevElev\.textContent[\s\S]{0,400}?if \(prevDur\) prevDur\.textContent/.test(mpBootSrc),
+    'the waypoint-estimate branch writes distance/elevation/duration into the preview cells');
+  t.assert(/querySelector\('#mp-preview-elev'\)/.test(mpBootSrc)
+    && /if \(prevElev\) prevElev\.textContent = '\+' \+ _fmtUnitElev\(elevGain\);/.test(mpBootSrc),
+    'the route-feature stats path also updates the preview elevation cell');
+  t.assert(/'panel\.map\.estimated': 'est\.'/.test(i18nDict)
+    && /'panel\.map\.estimated': 'est\.'/.test(i18nDict),
+    'panel.map.estimated i18n key present in the dict');
+
+  // Stats consistency with the SavedRoutes preview (user request): the map
+  // Details + Route Statistics must carry the SAME 📏/⏱️/⛰️ icons as the
+  // saved-route preview, and when editing a SAVED route (no live routeFeature
+  // yet) they must show the route's REAL stored stats — not a straight-line
+  // estimate (which previously inflated ascent to ~2,073 m and rounded the
+  // distance to whole km) — so both surfaces agree.
+  t.assert((mpBootSrc.match(/mp-stat-ico/g) || []).length >= 6
+    && /aria-hidden="true">📏<\/span>/.test(mpBootSrc)
+    && /aria-hidden="true">⏱️<\/span>/.test(mpBootSrc)
+    && /aria-hidden="true">⛰️<\/span>/.test(mpBootSrc),
+    'the route stats expose the SavedRoutes-style 📏 / ⏱️ / ⛰️ icons');
+  t.assert(/function _savedRouteStats\(\)/.test(mpBootSrc)
+    && /window\.SavedRoutesPanel\.getRoutes/.test(mpBootSrc)
+    && /String\(_editRouteId\)/.test(mpBootSrc),
+    '_savedRouteStats looks the edited route up in the shared store (by id)');
+  t.assert(/var savedStats = _savedRouteStats\(\);\s*if \(savedStats\)/.test(mpBootSrc),
+    '_updateStats prefers the saved route\'s real stats before the estimate');
+  t.assert(/sAscent = '\+' \+ _fmtUnitElev\(Math\.round\(parseFloat\(savedStats\.ascent\)/.test(mpBootSrc)
+    && /sDist = _fmtUnitDist\(parseFloat\(savedStats\.distance\)\)/.test(mpBootSrc),
+    'the saved route path formats real distance + ascent (not the x25 estimate)');
+
+  // Real stats from waypoint elevation (user request): on a fresh draw the
+  // Ascent is computed from real per-waypoint gains (sum of ups) instead of
+  // the flat x25 m/km estimate, and the ~ (estimate) marker drops once real
+  // so the stat reads as measured. For WALKING, the duration also goes
+  // through the shared gradient PaceEngine with the elevation profile.
+  t.assert(/function _waypointElevPts\(wps\)\s*\{\s*var pts\s*=\s*\[\];\s*for \(var i = 0; i < wps\.length; i\+\+\)/.test(mpBootSrc)
+    && /pts\.push\(\{ elev: e \}\)/.test(mpBootSrc),
+    'a helper extracts elevation points from the waypoints for real stats');
+  t.assert(/var hasRealElev = false;\s*var estAscent = Math\.round\(totalDist \* 25\)/.test(mpBootSrc)
+    && /gain > 0\) ascent \+= gain;/.test(mpBootSrc)
+    && /if \(ascent > 0\) \{ estAscent = Math\.round\(ascent\); hasRealElev = true; \}/.test(mpBootSrc),
+    'ascent uses the real sum of positive gains once elevation is present (flat fallback stays)');
+  t.assert(/var ascentStr = \(hasRealElev \? '\+' : '\+~'\) \+ estAscent/.test(mpBootSrc),
+    'the ~ (estimate) marker drops from the Ascent once real elevation is used');
+  t.assert(/_currentTransport\(\) === 'walk' && totalDist > 0/.test(mpBootSrc)
+    && /window\.PaceEngine\.timeAtDistance\(elevPts, totalDist, totalDist, WALK_SPEED_KPH\)/.test(mpBootSrc),
+    'walking duration uses the gradient PaceEngine with the real elevation profile');
+
+  // God-file decoupling: MapPanel defers its geometry/format helpers to the
+  // shared RouteUiHelpers seam (same formula) instead of duplicating them,
+  // so map stats and saved-route preview share one implementation.
+  t.assert(/window\.RouteUiHelpers\.ascentFromCoords/.test(mpBootSrc)
+    && /window\.RouteUiHelpers\.haversineKm/.test(mpBootSrc)
+    && /window\.RouteUiHelpers\.fmtRouteDist/.test(mpBootSrc),
+    'MapPanel delegates ascentFromCoords / haversineKm / fmtRouteDist to RouteUiHelpers');
 
   // ── Done ──
   const ok = t.report();

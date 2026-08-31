@@ -100,6 +100,49 @@ async function run() {
   const editedRow = rows.find((r) => String(r[0]).toLowerCase() === 'new quilt');
   assert.equal(editedRow[subIdx], 'Sleep 🛌>Pad', 'editGearItem updates the subcategory cell');
 
+  // ── Backpack-as-gear spec round-trip (user report: "changing 🎒 Backpack
+  // Specs they are not saved"). The specs must survive add → edit → read
+  // through the sheets library the Gear Closet actually reads.
+  await repo.addGearItem({
+    item: 'Zpacks Arc Haul', category: 'Backpack 🎒', weight: 800,
+    isBackpack: true, capacityL: 58, comfortWeightG: 14000,
+  });
+  rows = sheets.get('user-a:Master Gear').rows;
+  const hdr = rows[0].map((h) => String(h).toLowerCase());
+  const idxOf = (name) => hdr.indexOf(name);
+  assert.notEqual(idxOf('isbackpack'), -1, 'addGearItem creates the isBackpack column');
+  assert.notEqual(idxOf('capacityl'), -1, 'addGearItem creates the capacityL column');
+  assert.notEqual(idxOf('comfortweightg'), -1, 'addGearItem creates the comfortWeightG column');
+  let packRow = rows.find((r) => String(r[0]).toLowerCase() === 'zpacks arc haul');
+  assert.equal(packRow[idxOf('isbackpack')], '1', 'addGearItem writes the isBackpack cell');
+  assert.equal(packRow[idxOf('capacityl')], '58', 'addGearItem writes the capacityL cell');
+  assert.equal(packRow[idxOf('comfortweightg')], '14000', 'addGearItem writes the comfortWeightG cell');
+
+  // getGearLibraryFull surfaces the specs back.
+  let lib = await repo.getGearLibraryFull();
+  let pack = lib.find((i) => i.item === 'Zpacks Arc Haul');
+  assert.equal(pack.isBackpack, true, 'getGearLibraryFull returns isBackpack=true');
+  assert.equal(pack.capacityL, 58, 'getGearLibraryFull returns capacityL');
+  assert.equal(pack.comfortWeightG, 14000, 'getGearLibraryFull returns comfortWeightG');
+
+  // Editing the specs updates the cell; a plain item reads back undefined
+  // (no phantom flag) for the same columns.
+  await repo.editGearItem('Zpacks Arc Haul', {
+    item: 'Zpacks Arc Haul', category: 'Backpack 🎒', weight: 800,
+    isBackpack: true, capacityL: 60, comfortWeightG: 15000,
+  });
+  rows = sheets.get('user-a:Master Gear').rows;
+  packRow = rows.find((r) => String(r[0]).toLowerCase() === 'zpacks arc haul');
+  assert.equal(packRow[idxOf('capacityl')], '60', 'editGearItem updates capacityL (58 → 60)');
+  assert.equal(packRow[idxOf('comfortweightg')], '15000', 'editGearItem updates comfortWeightG (14000 → 15000)');
+  lib = await repo.getGearLibraryFull();
+  pack = lib.find((i) => i.item === 'Zpacks Arc Haul');
+  assert.equal(pack.capacityL, 60, 'edited capacityL reads back');
+  assert.equal(pack.comfortWeightG, 15000, 'edited comfortWeightG reads back');
+  const plain = lib.find((i) => i.item === 'Legacy Pad');
+  assert.equal(plain.isBackpack, undefined, 'non-backpack rows read isBackpack=undefined');
+  assert.equal(plain.capacityL, undefined, 'non-backpack rows read capacityL=undefined');
+
   // Test-runner pass line, matching every other harness in the repo (the
   // .mjs console.log ban targets production modules, not test entrypoints).
   // eslint-disable-next-line no-restricted-syntax -- test harness pass line

@@ -926,6 +926,17 @@
     return LAYERS.accessory;
   }
 
+  // Backpack-as-gear: SINGLE source for "is this item the trip backpack?" —
+  // the explicit isBackpack flag wins, then the carry-layer classification
+  // (_layer() routes pack names/subs to LAYERS.carry). Shared by the
+  // missing-scan satisfaction check and the pack's capacity advisory so the
+  // two can never disagree about which item is the pack.
+  function _isCarryItem(it) {
+    if (!it) return false;
+    if (it.isBackpack === true) return true;
+    return _layer(it).cls === 'carry';
+  }
+
   // Typical weights + on-body status for MISSING mandatory recommendations:
   // the item isn't in the closet yet, so there is no real data — show an
   // honest "~N g" estimate and whether the layer is worn or carried so the
@@ -1009,6 +1020,12 @@
       var isWarmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
       if (band == null || band <= 1) return isWarmHat;
       return isWarmHat || nm.indexOf('sun hat') >= 0 || nm.indexOf('cap') >= 0 || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0;
+    }
+    // Backpack-as-gear: an owned backpack (explicit flag or carry-layer
+    // classification via _isCarryItem) satisfies the carry recommendation —
+    // the missing scan must not claim NOT-IN-CLOSET when the user owns a pack.
+    if (cls === 'carry') {
+      return _isCarryItem(it);
     }
     return false;
   }
@@ -1492,13 +1509,17 @@
     nav: LAYERS.nav, first: LAYERS.first, light: LAYERS.light,
     repair: LAYERS.repair, sun: LAYERS.sun,
     dog: LAYERS.dog, 'dog-sleep': LAYERS['dog-sleep'],
+    // 'carry' maps the SUGGEST 'Backpack' entry (Essentials) to the pack's
+    // carry layer so the optimizer row + pack checklist agree (backpack-as-
+    // gear feature).
+    carry: LAYERS.carry,
     Other: LAYERS.other
   };
 
   // Human reason for a kit-category recommendation row (the badge tooltip /
   // detail meta). Stays pack-specific copy; the NAME/icon/weight come from
   // the shared SUGGEST catalog.
-  function _kitRecReason(catKey, layerKey, pick, wxCtx) {
+  function _kitRecReason(catKey, layerKey, pick, wxCtx, draft) {
     var map = {
       'Companion': 'Companion Essential · Recommended gear for your dog',
       'Sleep': 'Overnight Essential · Thermal sleep envelope for ' + ((wxCtx && wxCtx.nightTemp) || '--'),
@@ -1507,6 +1528,21 @@
       'Essentials': 'Safety Essential · Basic safety & comfort kit',
       'Other': 'Recommended Kit · Useful item for the trip'
     };
+    // Backpack-as-gear: the carry row's reason carries the capacity hint so
+    // the recommendation is actionable (docs/backpack-gear-feature.md §8).
+    // Trip-style aware: a 2-day overnighter needs 20–40 L, a week-long trip
+    // 40–70 L — the SUGGEST 'Backpack' entry carries no capacity itself, so
+    // the hint lives here where the draft's length is known.
+    if (layerKey === 'carry') {
+      var nights = 0;
+      try {
+        if (draft) {
+          nights = Math.max(Number(draft.nights) || 0, Number(draft.durationDays) || 0, 1);
+        }
+      } catch (_) {}
+      var capHint = nights >= 4 ? '40–70 L' : '20–40 L';
+      return 'Overnight Essential · Carry your kit — suggest ' + capHint + ' for this trip';
+    }
     return map[catKey] || 'Recommended · ' + (pick.name || 'Kit item');
   }
 
@@ -1831,6 +1867,10 @@
           if (!Object.prototype.hasOwnProperty.call(bestByLayer, kl)) continue;
           var pick = bestByLayer[kl];
           var layerObj = SUG_LAYER_MAP[kl] || LAYERS.accessory;
+          // Backpack-as-gear (docs/backpack-gear-feature.md §3.3/§4.2): the
+          // carry layer (the SUGGEST 'Backpack' entry) is overnight/multi-
+          // gated — a day trip genuinely doesn't need a pack recommendation.
+          if (kl === 'carry' && !_isOvernightTrip(draft)) continue;
           // Already covered by a trip/closet item for this layer? (The
           // generic layer has-flags mirror _satisfiesLayer; sleep/shelter
           // keep their own base checks below where relevant.)
@@ -1843,7 +1883,7 @@
             _name: pick.name,
             name: pick.name,
             category: kc.cat,
-            _reason: _kitRecReason(kc.cat, kl, pick, wxCtx),
+            _reason: _kitRecReason(kc.cat, kl, pick, wxCtx, draft),
             _isMissing: true,
             // Kit rows keep the catalog's own MUST designation (1 source of
             // truth with the optimizer's MUST badge).
@@ -2072,4 +2112,4 @@
   }
 
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems };
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };

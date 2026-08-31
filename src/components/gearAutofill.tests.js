@@ -102,7 +102,10 @@ async function run() {
     ['Zpacks Duplex Tent', 'Shelter ⛺', 'Tent', ['sleep', 'shelter']],
     ['Big Agnes Copper Spur HV UL2', 'Shelter ⛺', 'Tent', ['sleep', 'shelter']],
     ['Enlightened Equipment Revelation Quilt', 'Sleep 🛌', 'Bag', ['sleep', 'insulation']],
-    ['Osprey Exos 58 Backpack', 'Essentials 🧭', '', ['essentials', 'carry']],
+    // Backpack-as-gear (docs/backpack-gear-feature.md): a real backpack now
+    // resolves to the dialog's dedicated 'Backpack 🎒' main category (no
+    // subs) so the Backpack Specs drawer opens with the category itself.
+    ['Osprey Exos 58 Backpack', 'Backpack 🎒', '', ['essentials', 'carry']],
     ['Patagonia Nano Puff Jacket', 'Clothing 🧥', 'Active Layer', ['clothing', 'insulation']],
     ['Sawyer Squeeze Water Filter', 'Cook & Hydration 🍳', 'Filter', ['nutrition', 'water']],
     ['Soto Windmaster Stove', 'Cook & Hydration 🍳', 'Stove', ['nutrition', 'kitchen']],
@@ -366,6 +369,62 @@ async function run() {
     assert.equal(toasts.length, 1, 'dedupe toast fires');
     assert.ok(toasts[0].msg.includes('Tags: essentials, carry'), 'only newly-added tags are reported');
     assert.ok(!toasts[0].msg.includes('Tags: pack, carry'), 'existing tags are not over-reported');
+  }
+
+  {
+    // Backpack Auto-Fill (user request): '20L backpack osprey' → the new
+    // Backpack category + capacity parsed from the name + comfort weight
+    // derived from capacity (the zone thresholds follow in the drawer hint).
+    const { window, fakeDoc } = loadDialog();
+    const toasts = [];
+    window.globalShowToast = (msg, type) => toasts.push({ msg, type });
+    window.globalAddEditGearTag = () => true;
+    window._editingGearItemData = { name: '20L backpack osprey', tags: [] };
+    const els = {};
+    const mkEl = () => ({
+      value: '', innerText: '', textContent: '',
+      classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+      getAttribute: () => null, setAttribute() {}, querySelectorAll: () => [],
+    });
+    fakeDoc.getElementById = (id) => { if (!els[id]) els[id] = mkEl(); return els[id]; };
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
+    els['edit-gear-name'] = { value: '20L backpack osprey' };
+    await window.globalAutoRecommendGearFields(true);
+    assert.equal(els['edit-gear-capacity'].value, '20', 'capacity auto-filled from the name');
+    assert.equal(els['bp-capacity-val'].innerText, '20 L', 'capacity chip updated');
+    assert.equal(els['edit-gear-comfort-weight'].value, '5000', 'comfort weight auto-filled (grams)');
+    assert.equal(els['bp-comfort-val'].innerText, '5 kg', 'comfort chip updated');
+    assert.equal(els['edit-gear-weight'].value, '690', 'backpack weight estimate applied (20 × 22 + 250)');
+    const msg = toasts[toasts.length - 1].msg;
+    assert.ok(msg.includes('Capacity: 20 L'), 'toast reports the parsed capacity');
+    assert.ok(msg.includes('Comfort: ~5 kg'), 'toast reports the estimated comfort weight');
+    assert.ok(msg.includes('UL <3'), 'toast reports the ultralight threshold (half of comfort)');
+    assert.ok(msg.includes('heavy >5'), 'toast reports the overweight threshold (above comfort)');
+  }
+
+  {
+    // Auto-Fill never clobbers a manually-entered backpack spec: a pre-filled
+    // capacity / comfort weight stay untouched even when the name matches.
+    const { window, fakeDoc } = loadDialog();
+    const toasts = [];
+    window.globalShowToast = (msg, type) => toasts.push({ msg, type });
+    window.globalAddEditGearTag = () => true;
+    window._editingGearItemData = { name: 'Osprey Exos 58 Backpack', tags: [] };
+    const els = {};
+    const mkEl = () => ({
+      value: '', innerText: '', textContent: '',
+      classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+      getAttribute: () => null, setAttribute() {}, querySelectorAll: () => [],
+    });
+    fakeDoc.getElementById = (id) => { if (!els[id]) els[id] = mkEl(); return els[id]; };
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
+    els['edit-gear-name'] = { value: 'Osprey Exos 58 Backpack' };
+    els['edit-gear-capacity'] = { value: '65' };
+    els['edit-gear-comfort-weight'] = { value: '16000' };
+    await window.globalAutoRecommendGearFields(true);
+    assert.equal(els['edit-gear-capacity'].value, '65', 'manual capacity preserved (58 parsed from name is ignored)');
+    assert.equal(els['edit-gear-comfort-weight'].value, '16000', 'manual comfort weight preserved');
+    assert.ok(!toasts[toasts.length - 1].msg.includes('Capacity:'), 'no capacity toast when already set');
   }
 
   {

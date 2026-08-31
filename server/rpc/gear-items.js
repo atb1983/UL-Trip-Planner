@@ -101,6 +101,12 @@ function sheetHeaderIndexes(rows) {
     bestForActivity: find(['bestforactivity', 'activity']),
     weight: find(['weight']),
     tags: find(['tags', 'tag']),
+    // Backpack-as-gear spec columns (mirror GearRepository's own header
+    // contract — without these, an edit/add round-trip silently dropped
+    // isBackpack/capacityL/comfortWeightG from the closet's sheets library).
+    isBackpack: find(['isbackpack']),
+    capacityL: find(['capacityl']),
+    comfortWeightG: find(['comfortweightg']),
   };
 }
 
@@ -173,6 +179,11 @@ function itemToSheetRow(item, itemName, idx, columnCount) {
   set(idx.bestForActivity, item.bestForActivity || 'any');
   set(idx.weight, item.weight != null ? item.weight : 0);
   set(idx.tags, Array.isArray(item.tags) ? item.tags.join(';') : (item.tags ? String(item.tags) : ''));
+  // Backpack-as-gear: mirror the specs into their own columns so the
+  // closet's sheets library keeps them across a save round-trip.
+  set(idx.isBackpack, item.isBackpack === true ? '1' : '');
+  set(idx.capacityL, item.capacityL != null ? String(item.capacityL) : '');
+  set(idx.comfortWeightG, item.comfortWeightG != null ? String(item.comfortWeightG) : '');
   return row;
 }
 
@@ -185,7 +196,50 @@ const MASTER_GEAR_HEADERS = [[
   'brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle',
   'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url',
   'bestForTemp', 'bestForActivity', 'weight', 'tags', 'subcategory',
+  // Backpack-as-gear spec columns (kept in lockstep with the RPC mirror +
+  // GearRepository's own findIdxOrCreate default names).
+  'isBackpack', 'capacityL', 'comfortWeightG',
 ]];
+
+// Build a normalized item object (the shape upsertRowToMasterGearSheet /
+// itemToSheetRow expects) from a raw seed row + its header list. Header
+// lookup is case-insensitive so arbitrary CSV seeds (ImportDialog) map onto
+// the canonical sheet columns even when the file uses different casing.
+// Used by seedCategoryServer's sheets mirror — the default-gear import must
+// land in the sheets Master Gear library the Gear Closet reads, not only in
+// 'gear_items' (dual-store contract, same as add/edit/delete/importGearBatch).
+function seedRowToSheetItem(headers, row, itemName) {
+  const find = (keys) => {
+    for (let i = 0; i < headers.length && i < row.length; i += 1) {
+      const h = String(headers[i] == null ? '' : headers[i]).toLowerCase().trim();
+      if (keys.includes(h)) {
+        const v = row[i];
+        return (v === null || v === undefined) ? '' : v;
+      }
+    }
+    return '';
+  };
+  return {
+    name: itemName,
+    item: itemName,
+    brand: find(['brand']),
+    category: find(['category']),
+    subcategory: find(['subcategory', 'sub']),
+    description: find(['description', 'desc']),
+    imageUrl: find(['imageurl', 'imgurl', 'image', 'img']),
+    listSubtitle: find(['listsubtitle', 'displayname', 'display']),
+    listTitle: find(['listtitle']),
+    markedAsWeightType: parseSheetWeightType(find(['markedasweighttype', 'weighttype'])),
+    price: find(['price']),
+    quantity: parseInt(String(find(['quantity'])), 10) || 1,
+    unit: find(['unit']) || 'g',
+    url: find(['url']),
+    bestForTemp: find(['bestfortemp', 'bestfortemperature', 'temperature']) || 'any',
+    bestForActivity: find(['bestforactivity', 'activity']) || 'any',
+    weight: parseFloat(String(find(['weight']))) || 0,
+    tags: find(['tags', 'tag']),
+  };
+}
 
 // Upsert a row for addGearItemServer / editGearItemServer: update the row
 // whose name matches originalName (case-insensitive), or append a new row.
@@ -202,17 +256,27 @@ async function upsertRowToMasterGearSheet(sheetsCollection, userId, originalName
     : doc.rows;
   let idx = sheetHeaderIndexes(rows);
   if (idx.name < 0) return { changed: false };
-  // Ensure the 'subcategory' column exists even on sheets created before the
-  // field was introduced, so mirrored rows keep the sub category (the same
-  // findIdxOrCreate pattern GearRepository uses for its own writes). Bail
-  // paths above return before mutating the caller's rows array.
-  if (idx.subcategory < 0) {
-    rows[0].push('subcategory');
-    for (let r = 1; r < rows.length; r += 1) {
-      while (rows[r].length < rows[0].length) rows[r].push('');
+  // Ensure the 'subcategory' + backpack-spec columns exist even on sheets
+  // created before the fields were introduced, so mirrored rows keep the sub
+  // category AND the backpack specs (the same findIdxOrCreate pattern
+  // GearRepository uses for its own writes). Bail paths above return before
+  // mutating the caller's rows array.
+  const ensureColumns = (names) => {
+    let changed = false;
+    for (const name of names) {
+      if (idx[name] >= 0) continue;
+      rows[0].push(name);
+      changed = true;
     }
-    idx = sheetHeaderIndexes(rows);
-  }
+    if (changed) {
+      for (let r = 1; r < rows.length; r += 1) {
+        while (rows[r].length < rows[0].length) rows[r].push('');
+      }
+      idx = sheetHeaderIndexes(rows);
+    }
+  };
+  ensureColumns(['subcategory', 'isbackpack', 'capacityl', 'comfortweightg']);
+  if (idx.name < 0) return { changed: false };
   const itemName = String((item && (item.name || item.item)) || '').toString().trim();
   const newName = itemName || String(originalName || '').trim();
   const matchKey = String(originalName || newName || '').toLowerCase().trim();
@@ -327,6 +391,12 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
       bestForActivity: item.bestForActivity || 'any',
       weight: item.weight != null ? item.weight : 0,
       tags: normalizeTags(item.tags),
+      // Backpack-as-gear specs: persisted on the gear_items doc AND mirrored
+      // to the sheets library (without this they were stripped from both
+      // stores — the closet reads sheets, so a save round-trip lost them).
+      isBackpack: item.isBackpack === true ? true : undefined,
+      capacityL: item.capacityL != null && !isNaN(Number(item.capacityL)) ? Number(item.capacityL) : undefined,
+      comfortWeightG: item.comfortWeightG != null && !isNaN(Number(item.comfortWeightG)) ? Number(item.comfortWeightG) : undefined,
     };
   }
 
@@ -739,7 +809,9 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         const headers = rows[0].map((header) => String(header || '').trim());
         const reservedHeaders = new Set(['userid', '_id', 'createdat', 'updatedat', 'name', 'item']);
         const itemIndex = Math.max(0, headers.findIndex((header) => header.toLowerCase() === 'item'));
+        const isMasterGear = String(categoryName || '').trim() === MASTER_GEAR_SHEET;
         const operations = [];
+        const sheetItems = [];
         for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
           const dataRow = rows[rowIndex];
           if (!dataRow || !dataRow.length) continue;
@@ -766,9 +838,32 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
               upsert: true,
             },
           });
+          if (isMasterGear) sheetItems.push(seedRowToSheetItem(headers, dataRow, itemName));
         }
         if (operations.length > 0) await collection.bulkWrite(operations, { ordered: false });
-        return { success: true, persisted: true, category: categoryName, count: operations.length };
+
+        // Mirror the seeded rows into the sheets Master Gear library the Gear
+        // Closet reads (getGearLibraryFull → GearRepository → 'sheets') — the
+        // same dual-store contract add/edit/delete/importGearBatch follow.
+        // Without this, loading the default gear closet seeds only
+        // 'gear_items', so the panel's next server fetch returns [] and the
+        // closet stays on the "Your Gear Closet is empty" state after the
+        // "successfully imported" toast (user report).
+        let sheetPersisted = 0;
+        let sheetChanged = false;
+        if (isMasterGear && sheetItems.length > 0) {
+          try {
+            const sheetsColl = db.collection('sheets');
+            for (const item of sheetItems) {
+              const r = await upsertRowToMasterGearSheet(sheetsColl, userId, '', item);
+              if (r && r.changed) { sheetPersisted += 1; sheetChanged = true; }
+            }
+            if (sheetChanged) invalidateGearRepoCache(MASTER_GEAR_SHEET);
+          } catch (error) {
+            logger.warn('[gear_items] seedCategoryServer sheets mirror failed:', error.message);
+          }
+        }
+        return { success: true, persisted: true, category: categoryName, count: operations.length, sheetPersisted };
       }
 
       if (method === 'bulkModifyGearLibraryCsvServer') {

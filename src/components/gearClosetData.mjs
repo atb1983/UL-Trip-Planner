@@ -43,13 +43,24 @@ export function globalClickSelectFile() {
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 2. globalImportDefaultGear — fetch and import the sample Gear Closet
-//    options: { clearFirst: boolean } — true (default) REPLACES the Master
-//    Gear category with the defaults (legacy behavior); false MERGES the
-//    defaults into the user's existing gear rows so nothing is deleted.
+//    options: { clearFirst: boolean, onProgress: fn(percent, msg) } —
+//    clearFirst true (default) REPLACES the Master Gear category with the
+//    defaults (legacy behavior); false MERGES the defaults into the user's
+//    existing gear rows so nothing is deleted. When onProgress is provided
+//    (the ImportDialog Load Defaults path) it drives the in-dialog progress
+//    bar instead of the toast series, and the function returns the number of
+//    items imported for the results summary.
 // ═══════════════════════════════════════════════════════════════════════════
 export async function globalImportDefaultGear(options = {}) {
+  const onProgress = (typeof options.onProgress === 'function') ? options.onProgress : null;
+  // Progress drives the host dialog's bar when onProgress is provided;
+  // standalone callers (legacy toast-only path) keep the toast series.
+  const report = (percent, msg, toastType) => {
+    if (onProgress) onProgress(percent, msg);
+    else if (typeof globalShowToast === 'function') globalShowToast(msg, toastType || 'info');
+  };
   try {
-    if (typeof globalShowToast === 'function') globalShowToast("Generating sample Gear Closet...", "info");
+    report(10, "Generating sample Gear Closet...");
     // USER REQUEST (2026-08): sample gear is GENERATED from the canonical
     // GearKit catalog (defined in src/onboarding/Onboarding_Welcome.html) —
     // the old /fixtures/atb1983's Pack.csv fetch is gone. AllGear Manager
@@ -104,24 +115,25 @@ export async function globalImportDefaultGear(options = {}) {
       }
     }
 
-    if (typeof globalShowToast === 'function') globalShowToast("Importing gear items to server...", "info");
+    report(50, "Importing gear items to server...");
     try {
       await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
       var _seedOk = true;
     } catch (e) {
       console.error('Failed to sync gear items to server:', (e && e.message) || e);
+      _seedOk = false;
+      // Dialog mode: surface the failure through the host dialog's error
+      // path instead of degrading to a local-only toast + success summary.
+      if (onProgress) throw new Error('Server sync failed — gear saved locally only. Refresh to retry.');
       if (typeof globalShowToast === 'function') {
         globalShowToast('Server sync failed — gear saved locally only. Refresh to retry.', 'warning');
       }
-      _seedOk = false;
     }
 
-    if (typeof globalShowToast === 'function') globalShowToast("Caching gear items locally...", "info");
+    report(80, "Caching gear items locally...");
     await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
 
-    if (typeof globalShowToast === 'function') {
-      globalShowToast(_seedOk ? "Gear Closet successfully imported!" : "Gear Closet saved locally.", _seedOk ? "success" : "warning");
-    }
+    report(100, _seedOk ? "Gear Closet successfully imported!" : "Gear Closet saved locally.", _seedOk ? "success" : "warning");
 
     if (typeof window.loadAllGearManager === 'function') {
       window.loadAllGearManager();
@@ -132,9 +144,13 @@ export async function globalImportDefaultGear(options = {}) {
     } else if (typeof window.invalidateAllGearCache === 'function') {
       window.invalidateAllGearCache();
     }
+
+    return safeMasterData.length;
   } catch (err) {
     console.error(err);
     if (typeof globalShowToast === 'function') globalShowToast("Failed to import default gear: " + err.message, "error");
+    if (onProgress) throw err;
+    return 0;
   }
 }
 
@@ -372,13 +388,21 @@ export function globalRunPackWizardSync() {
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 6. globalExportGearLibraryToCsv — export the Gear Closet as CSV download
+//    itemsOverride: optional array of gear items — when provided (the gear
+//    exporter dialog already holds the list), export exactly those instead of
+//    re-fetching the whole library from the server (also fixes the legacy
+//    single-item/selected export callers whose argument was being ignored).
 // ═══════════════════════════════════════════════════════════════════════════
-export function globalExportGearLibraryToCsv() {
+export function globalExportGearLibraryToCsv(itemsOverride) {
   const doc = window.globalGetActiveDocument();
   const spinner = doc.getElementById('agm-loading-spinner');
   if (spinner) spinner.classList.remove('hidden');
 
-  window.API.rpc('getGearLibraryFull')
+  const itemsPromise = (Array.isArray(itemsOverride) && itemsOverride.length)
+    ? Promise.resolve(itemsOverride)
+    : window.API.rpc('getGearLibraryFull');
+
+  itemsPromise
     .then(items => {
       if (spinner) spinner.classList.add('hidden');
       if (!items || items.length === 0) {
@@ -386,7 +410,10 @@ export function globalExportGearLibraryToCsv() {
         return;
       }
 
-      const headers = ['Item', 'Brand', 'Category', 'Subcategory', 'Weight', 'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType', 'tags'];
+      // Backpack-as-gear: isBackpack / capacityL / comfortWeightG survive a
+      // CSV round-trip (docs/backpack-gear-feature.md §5.2) — the master
+      // sheet stores flat objects and the save path writes the whole item.
+      const headers = ['Item', 'Brand', 'Category', 'Subcategory', 'Weight', 'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType', 'isBackpack', 'capacityL', 'comfortWeightG', 'tags'];
       const csvRows = [headers.join(',')];
 
       items.forEach(item => {
@@ -405,6 +432,9 @@ export function globalExportGearLibraryToCsv() {
           item.bestForTemp || '',
           item.bestForActivity || '',
           item.markedAsWeightType !== undefined ? item.markedAsWeightType : '',
+          item.isBackpack === true ? '1' : '',
+          item.capacityL !== undefined ? item.capacityL : '',
+          item.comfortWeightG !== undefined ? item.comfortWeightG : '',
           tagsStr
         ];
 

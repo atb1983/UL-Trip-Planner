@@ -1087,6 +1087,14 @@ async function runTests() {
     t.assert(/rescueMapModal\(_slotEl\)/.test(mjsSrc)
       && !/if \(_drawMode \|\| _previewMapInit\) \{[\s\S]{0,80}?rescueMapModal/.test(mjsSrc),
       'map modal rescue on render is unconditional (never gated on _previewMapInit)');
+    // Same handshake on unmount: the preview/draw boot can land via
+    // bootInlineMap's INTERNAL retry chain while the panel's own flags are
+    // still false — unmounting then wiped the modal and the next map open
+    // (Saved Routes → Edit) found no #map-view-modal (blank map on first
+    // open). The rescue must never be gated on those flags.
+    t.assert(/function unmount\(\) \{[\s\S]*?rescueMapModal\(_slotEl\)/.test(mjsSrc)
+      && !/function unmount\(\) \{[\s\S]*?if \(_drawMapInit \|\| _previewMapInit\) \{[\s\S]{0,120}?rescueMapModal/.test(mjsSrc),
+      'map modal rescue on unmount is unconditional (never gated on _drawMapInit/_previewMapInit)');
     t.assert(/\[50, 200, 450\]\.forEach/.test(mjsSrc)
       && /invalidateSize\(\)/.test(mjsSrc),
       'staggered invalidateSize (50/200/450ms) re-measures the re-booted map');
@@ -1135,6 +1143,20 @@ async function runTests() {
       '_drawPreviewRoute draws + fits geometry-only routes (no bare waypoints gate)');
     t.assert(/if \(_srSel && _routeHasMapData\(_srSel\)\) \{\s*_wirePreviewMap\(_srSel\)/.test(mjsSrc),
       'the preview boot guard accepts geometry-only routes');
+  });
+
+  await tester.group('SavedRoutesPanel: _drawPreviewRoute declares wps before the loop (regression)', (t) => {
+    // Regression (bootInlineMap open rejected: "wps is not defined"):
+    // _drawPreviewRoute iterated a `wps` variable that was never declared in
+    // that function's scope, so every route preview boot rejected the map
+    // open promise. The loop MUST read wps from the route (like every other
+    // consumer) — assert the declaration appears before the loop so a future
+    // bare-reference regression fails this test instead of surfacing as a
+    // runtime ReferenceError in the map boot chain.
+    t.assert(/function _drawPreviewRoute\(route\) \{[\s\S]*?var wps = \(route && Array\.isArray\(route\.waypoints\)\) \? route\.waypoints : \[\];/.test(mjsSrc),
+      '_drawPreviewRoute declares wps from route.waypoints before drawing');
+    t.assert(/var wps = \(route && Array\.isArray\(route\.waypoints\)\) \? route\.waypoints : \[\];\s*var latlngs = \[\];\s*for \(var w = 0; w < wps\.length; w\+\+\)/.test(mjsSrc),
+      'the waypoint loop iterates the declared wps (no bare wps reference)');
   });
 
   return tester.report();

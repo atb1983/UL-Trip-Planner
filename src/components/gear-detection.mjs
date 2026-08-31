@@ -73,6 +73,19 @@
       regex: /bear canister|bear bag|ursack|bearvault|bear vault|garcia/i
     },
     {
+      // Backpack-as-gear (docs/backpack-gear-feature.md): a real backpack
+      // resolves to the dialog's dedicated 'Backpack 🎒' main category (no
+      // subs) so the Backpack Specs drawer opens with the category AND the
+      // name/sub heuristics agree. Narrow explicit list placed BEFORE the
+      // generic pack rule — fanny / hip / chest packs, pack liners, stuff
+      // sacks and 'packable' items fall through to the generic rule below
+      // (Essentials, no Pack sub), so only genuine backpacks get the
+      // drawer + capacity/comfort estimates.
+      category: 'Backpack 🎒', subCategory: '', isBackpack: true, weightType: 0,
+      tags: ['essentials', 'carry'],
+      regex: /\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b(?![ -]liner|able)/i
+    },
+    {
       category: 'Essentials 🧭', weightType: 0,
       tags: ['essentials', 'carry'],
       regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|pack liner|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag|bag/i
@@ -409,6 +422,49 @@
     return CATEGORY_FALLBACK_G[category] || 0;
   }
 
+  // ── Backpack capacity + comfort-weight estimation (Auto-Fill) ─────────
+  // Capacity parses an explicit liter marker FIRST ('20L', '20 l', '20
+  // litre'); without one, the first bare integer in a plausible pack range
+  // (5–120 L — Osprey Exos 58, Atmos 65, Daylite 13) is used, so the
+  // flagship "20L backpack osprey" AND the common "Osprey Exos 58" both
+  // land. Out-of-range numbers (e.g. Hyperlite's cubic-inch model codes
+  // like 2400) are ignored, as are non-backpack items (only called for
+  // isBackpack).
+  function _detectCapacityL(name) {
+    var m = String(name || '').match(/(\d+(?:\.\d+)?)\s*(?:l|liters?|litres?|lt|ltrs?)\b/i);
+    if (m) {
+      var v = parseFloat(m[1]);
+      if (v >= 1 && v <= 200) return Math.round(v);
+    }
+    var bare = String(name || '').match(/(\d+)/);
+    if (bare) {
+      var b = parseInt(bare[1], 10);
+      if (b >= 5 && b <= 120) return b;
+    }
+    return null;
+  }
+
+  // Pack shell weight scales with size: ~22 g per liter + a 250 g base
+  // (a 20 L daypack ≈ 0.7 kg, a 60 L multi-day pack ≈ 1.6 kg, an 80 L
+  // hauler ≈ 2.0 kg) — only used when the curated sub-type/fixture tables
+  // have nothing (they never do for a sized pack). No capacity hint → the
+  // median 1500 g so the Auto-Fill weight chip is never 0.
+  function _backpackWeightGrams(capacityL) {
+    if (capacityL != null) return Math.round(capacityL * 22 + 250);
+    return 1500;
+  }
+
+  // Comfort load scales with pack size: ~0.25 kg per liter, clamped to the
+  // dialog's 2–20 kg Fine-Tune range (20 L ≈ 5 kg, 40 L ≈ 10 kg, 60 L ≈
+  // 15 kg, 80 L ≈ 20 kg). The zone line derives ultralight (half) +
+  // overweight (above) from this on the fly — the dialog never needs the
+  // values precomputed.
+  function _backpackComfortG(capacityL) {
+    var kg = capacityL != null ? capacityL * 0.25 : 12;
+    kg = Math.max(2, Math.min(20, Math.round(kg)));
+    return kg * 1000;
+  }
+
   // ─────────────────────────────────────────────────────────────────────
   // 4. BRAND DETECTION — dictionary first, then a first-word heuristic.
   // ─────────────────────────────────────────────────────────────────────
@@ -507,7 +563,21 @@
     }
 
     var category = rule ? rule.category : '';
+    // Backpack-as-gear: the narrow rule carries an explicit isBackpack flag
+    // (the legacy 'Pack' sub check is kept for older rule shapes). Only
+    // genuine backpacks get the drawer + capacity/comfort estimates.
+    var isBackpack = !!(rule && (rule.isBackpack === true || rule.subCategory === 'Pack'));
+    // Capacity + comfort are backpack-only extras: parsed from the name
+    // ('20L backpack', 'Osprey Exos 58') and derived from it when absent.
+    var capacityL = isBackpack ? _detectCapacityL(name) : null;
     var grams = category ? _weightGrams(name, category) : 0;
+    if (isBackpack && grams === 0) {
+      // Sized packs never match the sub-type/fallback tables — the
+      // capacity-driven estimate replaces the (non-existent) Essentials
+      // fallback so the Auto-Fill weight chip is meaningful.
+      grams = _backpackWeightGrams(capacityL);
+    }
+    var comfortWeightG = isBackpack ? _backpackComfortG(capacityL) : undefined;
     var brand = _detectBrand(name);
     var bestTemp = category ? _detectBestForTemp(name, category, rule && rule.bestForTemp) : 'any';
     var bestAct = category ? _detectBestForActivity(name, category) : 'any';
@@ -517,6 +587,12 @@
       brand: brand,
       category: category,
       subCategory: rule && rule.subCategory ? rule.subCategory : '',
+      isBackpack: isBackpack,
+      // Backpack Specs extras (Auto-Fill): capacity (L) parsed from the
+      // name; comfort weight in GRAMS — the API boundary the dialog + pack
+      // advisory read. Undefined for non-backpacks.
+      capacityL: capacityL,
+      comfortWeightG: comfortWeightG,
       weightType: rule ? rule.weightType : 0,
       bestForTemp: bestTemp,
       bestForActivity: bestAct,
