@@ -520,11 +520,13 @@
 .gc-search-clear[hidden] { display: none; }
 
 /* ── CATEGORY CHIPS ─────────────────────────────────────────────── */
-.gc-chips { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 20px 14px; overflow-x: auto; flex-wrap: wrap; }
+/* Category rail: single-line horizontal scroll like the optimizer's
+   gop-cat-rail (user request: match the Gear Optimizer ribbon). */
+.gc-chips { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 20px 14px; overflow-x: auto; scrollbar-width: thin; }
 .gc-chips > * { margin-top: 0; margin-bottom: 0; }
-/* Activity filter chips sit under the category chips when the activities
-   customization plugin is enabled. */
-.gc-chips--activity { padding-top: 0; padding-bottom: 14px; }
+/* Activity filter chips live INSIDE the toolbar ribbon (gop-act-row parity):
+   no rail padding, free to wrap beside Select-all and the search. */
+.gc-chips--activity { padding: 0; flex: 0 1 auto; flex-wrap: wrap; }
 .gc-chip {
   display: inline-flex; align-items: center; justify-content: center;
   width: auto !important; max-width: max-content; flex: 0 0 auto; margin: 0 !important;
@@ -533,13 +535,33 @@
   color: var(--text-secondary, #cbd5e1); cursor: pointer; white-space: nowrap;
   transition: all 0.2s ease; font-family: 'Sora', sans-serif;
 }
-.gc-chip:hover { background: rgba(255,255,255,0.09); color: var(--text-primary, #ffffff); border-color: rgba(255,255,255,0.22); }
+.gc-chip:hover { background: rgba(255,255,255,0.09); color: var(--text-primary, #ffffff); border-color: color-mix(in srgb, var(--cat-c, var(--text-accent, #22d3ee)) 55%, transparent); }
 .gc-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+/* Active chip tints with its OWN category color (--cat-c, set inline per
+   chip); the All Items + activity chips fall back to the accent. */
 .gc-chip.active {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent) 0%, color-mix(in srgb, var(--accent, #0284c7) 18%, transparent) 100%);
-  border-color: var(--text-accent, #22d3ee); color: var(--text-primary, #ffffff);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--text-accent, #22d3ee) 40%, transparent);
+  background: color-mix(in srgb, var(--cat-c, var(--accent, #06b6d4)) 16%, rgba(255,255,255,0.05));
+  border-color: var(--cat-c, var(--text-accent, #22d3ee)); color: var(--text-primary, #ffffff);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--cat-c, var(--accent, #06b6d4)) 22%, transparent);
 }
+/* Count pill + weight sublabel (gop-cnt / gop-cat-wt parity). */
+.gc-chip-cnt {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 16px; padding: 0 6px; margin-left: 5px;
+  border-radius: 99px; font-size: 9.5px; font-weight: 800;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+  color: var(--text-tertiary, #64748b); line-height: 1;
+}
+.gc-chip.active .gc-chip-cnt {
+  background: color-mix(in srgb, var(--cat-c, var(--accent, #06b6d4)) 22%, transparent);
+  border-color: color-mix(in srgb, var(--cat-c, var(--text-accent, #22d3ee)) 40%, transparent);
+  color: var(--text-primary, #ffffff);
+}
+.gc-chip-wt {
+  margin-left: 6px; font-size: 10px; font-weight: 700;
+  color: var(--text-tertiary, #64748b); white-space: nowrap;
+}
+.gc-chip.active .gc-chip-wt { color: var(--text-secondary, #cbd5e1); }
 
 /* ── ANALYTICS GRID ────────────────────────────────────────────── */
 /* Collapsible section toggle (user request): a canonical disclosure button
@@ -560,7 +582,7 @@
 /* Collapsed state must WIN over .gc-analytics display:grid — same
    specificity otherwise, so the later rule would override display:none. */
 .gc-analytics.gc-analytics--collapsed { display: none; }
-.gc-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 20px 16px; }
+.gc-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 20px 16px; }
 .gc-analytics-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; transition: all 0.2s ease; }
 .gc-analytics-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }.gc-analytics-donut-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 18px; transition: all 0.2s ease; }
   .gc-analytics-donut-card:hover { border-color: color-mix(in srgb, var(--gc-donut-tint, var(--accent, #06b6d4)) 35%, transparent); }
