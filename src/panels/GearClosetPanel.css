@@ -168,6 +168,14 @@
   vertical-align: middle;
 }
 
+/* The shared .panel-hero-tinted [class*="hero-stats"] strong rule tints
+   hero stat numbers with the hero's tint color (red here) — the Gear Closet
+   stat values are brand-signature cyan by design (user request: "change the
+   red text color to blue"), so pin them back with a stronger selector. */
+.gc-hero.panel-hero-tinted .gc-hero-stats strong.gc-hero-accent {
+  color: var(--text-accent, #22d3ee);
+}
+
 .gc-hero-purple {
   font-family: 'Sora', sans-serif;
   font-weight: 850;
@@ -286,6 +294,8 @@
 .gc-badge--super { background: color-mix(in srgb, var(--success, #10b981) 18%, transparent); color: var(--text-success, #34d399); border: 1px solid color-mix(in srgb, var(--success, #10b981) 35%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--text-success, #34d399) 30%, transparent); }
 .gc-badge--light { background: color-mix(in srgb, var(--warning, #f59e0b) 16%, transparent); color: var(--text-warning, #fbbf24); border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent); }
 .gc-badge--heavy { background: color-mix(in srgb, var(--critical, #ef4444) 16%, transparent); color: var(--critical, #f87171); border: 1px solid color-mix(in srgb, var(--critical, #ef4444) 35%, transparent); }
+.gc-badge--base { background: color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent); color: var(--text-accent, #22d3ee); border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent); }
+.gc-badge--worn { background: color-mix(in srgb, var(--accent-purple, #a78bfa) 16%, transparent); color: var(--accent-purple, #a78bfa); border: 1px solid color-mix(in srgb, var(--accent-purple, #a78bfa) 35%, transparent); }
 .gc-badge--cat { background: rgba(255,255,255,0.06); color: var(--text-secondary, #e2e8f0); border: 1px solid rgba(255,255,255,0.14); }
 
 /* ── CATEGORY BARS ──────────────────────────────────────────────── */
@@ -527,6 +537,22 @@
 }
 
 /* ── ANALYTICS GRID ────────────────────────────────────────────── */
+/* Collapsible section toggle (user request): a canonical disclosure button
+   pinning the Analytics heading + chevron above the grid. */
+.gc-analytics-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  margin: 16px 0 0; padding: 10px 20px;
+  background: transparent; border: none; border-top: 1px solid rgba(255,255,255,0.07);
+  color: var(--text-secondary, #94a3b8);
+  font-family: 'Sora', sans-serif; font-size: 10.5px; font-weight: 800;
+  letter-spacing: 0.7px; text-transform: uppercase;
+  cursor: pointer; text-align: left;
+}
+.gc-analytics-toggle:hover { color: var(--text-primary, #ffffff); }
+.gc-analytics-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px; border-radius: 6px; }
+.gc-analytics-toggle-chev { transition: transform 0.2s ease; }
+.gc-analytics-toggle[aria-expanded="false"] .gc-analytics-toggle-chev { transform: rotate(-90deg); }
+.gc-analytics--collapsed { display: none; }
 .gc-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 20px 16px; }
 .gc-analytics-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; transition: all 0.2s ease; }
 .gc-analytics-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }.gc-analytics-donut-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 18px; transition: all 0.2s ease; }
@@ -545,6 +571,7 @@
 .gc-analytics-donut-val { font-family: 'Sora', sans-serif; font-weight: 900; font-size: 14px; line-height: 1; letter-spacing: -0.3px; color: var(--text-primary, #ffffff); }
 .gc-analytics-donut-label { font-size: 7.5px; color: var(--text-secondary, #94a3b8); font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-top: 1px; }
 .gc-analytics-donut-body { min-width: 0; }
+.gc-analytics-donut-pills { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
 .gc-analytics-donut-title { font-size: 13px; font-weight: 800; color: var(--text-primary, #ffffff); font-family: 'Sora', sans-serif; }
 .gc-analytics-donut-sub { font-size: 10.5px; color: var(--text-secondary, #cbd5e1); margin-top: 2px; }
 .gc-analytics-hdr { font-size: 10.5px; font-weight: 800; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }

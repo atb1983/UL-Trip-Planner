@@ -154,18 +154,42 @@
   function _tax() {
     try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
   }
+  // Backpack-as-category detection: a standalone 'Backpack 🎒' (legacy
+  // storage label for backpack-as-gear; the canonical taxonomy keeps packs
+  // under Essentials>Pack) or any pack-named category. Shared by the icon
+  // resolution and the category-chip sort so the pack row is consistent.
+  function _isBackpackCat(cat) {
+    var n = String(cat || '').toLowerCase();
+    return n.indexOf('🎒') !== -1 || n.indexOf('backpack') !== -1
+      || n.indexOf('daypack') !== -1 || n.indexOf('rucksack') !== -1;
+  }
   function _catIcon(cat) {
     var tx = _tax();
-    if (tx) return tx.icon(cat);
-    var k = String(cat || '').trim();
-    var n = k.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-    var legacy = { 'clothing': '🧥', 'companion': '🐕', 'sleep': '🛌', 'nutrition': '🍳', 'essentials': '🧭', 'other': '📦' };
-    return legacy[n] || '📦';
+    if (tx) {
+      var k = (typeof tx.normalizeCategory === 'function') ? tx.normalizeCategory(cat) : String(cat || '').trim();
+      var m = (k && tx.CATEGORIES) ? tx.CATEGORIES[k] : null;
+      if (m) return m.icon;
+      // Canonical packs live under Essentials>Pack — a legacy standalone
+      // 'Backpack 🎒' category still gets the canonical pack emoji (user
+      // request) instead of the neutral 📦.
+      if (_isBackpackCat(cat)) return '🎒';
+      return '📦';
+    }
+    var k2 = String(cat || '').trim();
+    var n = k2.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    var legacy = { 'clothing': '🧥', 'companion': '🐕', 'sleep': '🛌', 'nutrition': '🍳', 'essentials': '🧭', 'other': '📦', 'backpack': '🎒' };
+    return legacy[n] || (_isBackpackCat(cat) ? '🎒' : '📦');
   }
   function _catLabel(cat) {
     var tx = _tax();
     if (tx) return tx.label(cat);
     return String(cat || '').trim();
+  }
+  // Chip display label: backpack categories render bare ('Backpack') so the
+  // canonical 🎒 icon is not doubled by the emoji-suffixed stored label.
+  function _chipLabel(cat) {
+    var lbl = _catLabel(cat);
+    return _isBackpackCat(cat) ? String(lbl).replace(/\p{Extended_Pictographic}/gu, '').trim() : lbl;
   }
   // Canonical per-category color (GearTaxonomy.color) — used to tint the
   // category weight bars so each category has its own accent. Falls back to
@@ -1132,6 +1156,7 @@
   // survives the re-render/refresh cycle (mount re-applies it at bind time),
   // mirroring how filters/search are preserved across re-renders.
   var _activeTableSort = null;
+  var _gcAnalyticsCollapsed = false;  // full-view packing-analytics section collapse state (persists across re-mounts)
 
   // Multi-value label resolver for best-for-temp / best-for-activity.
   // The Add Gear dialog stores MULTI-SELECT values joined with ';' (e.g.
@@ -1220,6 +1245,14 @@
     var txOrder = null;
     try { txOrder = (typeof window !== 'undefined' && window.GearTaxonomy && window.GearTaxonomy.ORDER) ? window.GearTaxonomy.ORDER : null; } catch (_) { txOrder = null; }
     var catList = Object.keys(categories).sort(function (a, b) {
+      // Backpack categories sink to the END of the chip row (user request:
+      // the backpack filter sits after all other items' categories — a pack
+      // is a carry/container, not a consumable class), then canonical
+      // taxonomy order, then unknown groups by item count.
+      var pa = _isBackpackCat(a) ? 1 : 0;
+      var pb = _isBackpackCat(b) ? 1 : 0;
+      if (pa !== pb) return pa - pb;
+      if (pa === 1) return categories[b] - categories[a];
       if (txOrder) {
         var ia = txOrder.indexOf(a);
         var ib = txOrder.indexOf(b);
@@ -1420,14 +1453,26 @@
             ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
             : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>'));
 
-      html += '<div class="gc-analytics">'
+      // Analytics is a collapsible section (user request): the toggle header
+      // sits ABOVE the grid and flips aria-expanded + the collapsed class;
+      // state lives in _gcAnalyticsCollapsed so a re-mount keeps the choice.
+      html += '<button type="button" class="gc-analytics-toggle" id="gc-analytics-toggle" aria-expanded="' + (!_gcAnalyticsCollapsed) + '" aria-controls="gc-analytics-body" title="Expand or collapse the packing analytics">'
+        + '<span class="gc-analytics-toggle-title">📊 Analytics</span>'
+        + '<span class="gc-analytics-toggle-chev" aria-hidden="true">▾</span>'
+        + '</button>'
+        + '<div class="gc-analytics' + (_gcAnalyticsCollapsed ? ' gc-analytics--collapsed' : '') + '" id="gc-analytics-body">'
         + '<div class="gc-analytics-donut-card ' + _verdictMod(ulBadge2) + '">'
         + '<div class="gc-analytics-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
         + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + baseKg + '</div><div class="gc-analytics-donut-label">kg base</div></div>'
         + '</div>'
         + '<div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">' + totalItems + ' items in closet</div>'
-        + '<div class="gc-analytics-donut-sub">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + '</div>'
-        + '<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap">' + ulBadge2 + '</div>'
+        // Base/Worn/verdict render as pills (user request: "we need pills")
+        // — same badge pill family as the verdict, tinted accent/purple.
+        + '<div class="gc-analytics-donut-pills">'
+        + '<span class="gc-badge gc-badge--base">🎒 Base ' + _fmtWeight(packWeight) + '</span>'
+        + '<span class="gc-badge gc-badge--worn">👕 Worn ' + _fmtWeight(wornWeight) + '</span>'
+        + ulBadge2
+        + '</div>'
         + '</div>'
         + '</div>'
         + '<div class="gc-analytics-card">'
@@ -1467,7 +1512,7 @@
           + '<button type="button" class="gc-chip active" data-cat="all">All Items (' + totalItems + ')</button>';
         for (var k = 0; k < catList.length; k++) {
           var cn = catList[k];
-          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '">' + _catIcon(cn) + ' ' + _esc(_catLabel(cn)) + ' (' + categories[cn] + ')</button>';
+          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '">' + _catIcon(cn) + ' ' + _esc(_chipLabel(cn)) + ' (' + categories[cn] + ')</button>';
         }
         html += '</div>';
       }
@@ -1878,6 +1923,18 @@
           });
         }
       })(ovWraps[o]);
+    }
+
+    // ── Analytics collapse toggle (user request) ────────────────
+    var anaToggle = slotEl.querySelector('#gc-analytics-toggle');
+    if (anaToggle) {
+      anaToggle.addEventListener('click', function () {
+        var body = slotEl.querySelector('#gc-analytics-body');
+        if (!body) return;
+        _gcAnalyticsCollapsed = !body.classList.contains('gc-analytics--collapsed');
+        body.classList.toggle('gc-analytics--collapsed', _gcAnalyticsCollapsed);
+        anaToggle.setAttribute('aria-expanded', String(!_gcAnalyticsCollapsed));
+      });
     }
 
     // ── Shared actions ──────────────────────────────────────────
@@ -2954,8 +3011,12 @@
         + '<div class="sp-spec-info"><div class="sp-spec-label">Brand</div>'
         + '<div class="sp-spec-value">' + _esc(brandStr) + '</div></div></div>';
     }
+    // Category + subcategory spec cards carry the CANONICAL taxonomy icons
+    // (user request) — the same emoji used in the chips/bars/groups — instead
+    // of generic folder glyphs; sub falls back to the folder when the stored
+    // token has no taxonomy match.
     specCards += '<div class="sp-detail-spec">'
-      + '<div class="sp-spec-ico" aria-hidden="true">📂</div>'
+      + '<div class="sp-spec-ico" aria-hidden="true">' + _catIcon(catName) + '</div>'
       + '<div class="sp-spec-info"><div class="sp-spec-label">Category</div>'
       + '<div class="sp-spec-value">' + _esc(_catLabel(catName)) + '</div></div></div>';
     // Subcategory spec card (pairs with Category in the 2-col grid). Renders
@@ -2964,7 +3025,7 @@
     var subLabel = _subLabel(item);
     if (subLabel) {
       specCards += '<div class="sp-detail-spec">'
-        + '<div class="sp-spec-ico" aria-hidden="true">🗂️</div>'
+        + '<div class="sp-spec-ico" aria-hidden="true">' + (_subCatIcon(item) || '🗂️') + '</div>'
         + '<div class="sp-spec-info"><div class="sp-spec-label">Subcategory</div>'
         + '<div class="sp-spec-value">' + _esc(subLabel) + '</div></div></div>';
     }

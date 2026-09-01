@@ -383,6 +383,13 @@ export function getTempStyles(val) {
 // Node (no `window` global).
 if (typeof window !== 'undefined') {
   window.CONFIG = CONFIG;
+  // Canonical gear taxonomy for classic-script consumers
+  // (window.CONFIG.UNIFIED_GEAR_TAXONOMY — consumed by GearClosetPanel's
+  // subcategory-icon resolution; also reachable as
+  // window.APP_CONSTANTS.UNIFIED_GEAR_TAXONOMY). Same object identity:
+  // APP_CONSTANTS carries the canonical copy, CONFIG mirrors it so the
+  // documented panel contract holds.
+  window.CONFIG.UNIFIED_GEAR_TAXONOMY = UNIFIED_GEAR_TAXONOMY;
   window.APP_URLS = APP_URLS;
   window.APP_CONSTANTS = APP_CONSTANTS;
   window.PLUGIN_TIERS = PLUGIN_TIERS;
