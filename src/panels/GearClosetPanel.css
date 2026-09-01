@@ -782,6 +782,16 @@
   gap: 8px;
   vertical-align: middle;
 }
+/* The Item/Mode column absorbs the row's free width (user request: the
+   name cell should fit the whole available width). width:100% on the
+   header + cell makes this the grower in the auto-layout table; the
+   value (dotted-edit button + name text) stretches to the cell edge with
+   an ellipsis for very long names instead of the old 240px cap. */
+#gc-view-table th[data-sort="name"],
+.gc-table .gc-td-name { width: 100%; }
+.gc-table .gc-td-name .gc-td-inline-edit { flex: 1 1 auto; min-width: 0; }
+.gc-table .gc-td-name-inner { flex: 1 1 auto; min-width: 0; max-width: none; }
+.gc-table .gc-td-name-text { max-width: none; }
 /* Name-cell visual chip: the item's own photo or icon (photo > subcategory
    icon > detected emoji > category emoji) on a tinted tile, bigger than the
    old bare category emoji (user request). */
@@ -865,34 +875,44 @@
 /* The Type column was removed from the table (user request); the inline
    weight-type-cycle badge and its .gc-type-* classes are gone with it. */
 
-/* Inline cell editing (user request): a small pencil appears on a table
-   row hover / keyboard focus and opens an in-cell editor on click. */
+/* Inline cell editing (user choice): the cell VALUE itself is the edit
+   control — no pencil icon. The value renders as a text-like button; on
+   hover / keyboard focus it shows the classic click-to-edit cue (dotted
+   accent underline + soft highlight + text cursor) and clicking swaps the
+   cell into the in-line editor. It stays a real <button>, so keyboard
+   (Tab + Enter/Space) and AT (aria-label) support are unchanged. */
 .gc-td-inline-edit {
   margin: 0 !important;
-  padding: 2px !important;
-  width: auto !important;
-  flex: 0 0 auto;
-  font-size: 11px;
-  line-height: 1;
+  padding: 2px 4px !important;
+  width: auto !important; /* legacy `button { width: 100% }` leak would stretch it full-width */
+  max-width: 100%;
   border: none;
+  border-bottom: 1.5px dotted transparent; /* hidden at rest, accent on hover/focus */
+  border-radius: 6px;
   background: none;
-  color: var(--text-tertiary, #64748b);
-  opacity: 0;
-  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  cursor: text;
   vertical-align: middle;
-  transition: opacity 0.12s ease, color 0.12s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
 }
-.gc-table-row:hover .gc-td-inline-edit,
+.gc-td-inline-edit:hover,
 .gc-td-inline-edit:focus,
 .gc-td-inline-edit:focus-visible {
-  opacity: 1;
-}
-.gc-td-inline-edit:hover {
   color: var(--accent, #06b6d4);
+  border-bottom-color: var(--accent, #06b6d4);
+  background: color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent);
 }
 .gc-td-inline-edit:focus-visible {
   outline: 2px solid var(--accent, #06b6d4);
   outline-offset: 1px;
+}
+/* Touch screens have no hover — keep a faint dotted underline so the
+   editable cells still read as such (the whole value is the tap target). */
+@media (hover: none) {
+  .gc-td-inline-edit { border-bottom-color: var(--text-tertiary, #64748b); }
 }
 
 .gc-inline-editor {
@@ -980,6 +1000,45 @@
 }
 .gc-table-edit-btn { font-size: 13px; cursor: pointer; opacity: 0.4; transition: all 0.15s; background: none; border: none; padding: 3px 6px; border-radius: 4px; color: var(--text-secondary, #94a3b8); font-family: inherit; margin: 0 !important; width: auto !important; flex: 0 0 auto; vertical-align: middle; }
 .gc-table-edit-btn:hover { opacity: 1; color: var(--accent, #06b6d4); background: rgba(255,255,255,0.06); }
+
+/* "+" on a grouped header (user request): creates a new item with that
+   group's category (and subcategory when grouping by subcategory) already
+   selected. Compact pill that brightens on hover/focus; sits right after
+   the count chip in the grid/table/visual headers. */
+.gc-add-in-group {
+  margin: 0 0 0 4px !important;
+  padding: 0 7px !important;
+  width: auto !important; /* legacy `button { width: 100% }` leak */
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent, #06b6d4);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0.65;
+  vertical-align: middle;
+  transition: opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+.gc-group-hdr:hover .gc-add-in-group,
+.gc-group-row:hover .gc-add-in-group,
+.vis-section:hover .gc-add-in-group,
+.gc-add-in-group:hover,
+.gc-add-in-group:focus-visible { opacity: 1; }
+.gc-add-in-group:hover {
+  color: #fff;
+  background: color-mix(in srgb, var(--accent, #06b6d4) 22%, transparent);
+  border-color: var(--accent, #06b6d4);
+}
+.gc-add-in-group:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 1px;
+}
 
 /* ── BULK BAR ───────────────────────────────────────────────────── */
 .gc-bulk-bar[hidden] { display: none !important; }
