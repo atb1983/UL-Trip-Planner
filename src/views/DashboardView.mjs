@@ -764,6 +764,18 @@ var _dwCollapsed = {};
 // the bus + storage listeners exactly once — the bus accumulates).
 var _dashPluginRefreshWired = false;
 var _dashPluginToggledUnsub = null;
+// Dashboard hero telemetry-capsule timer: the capsule mirrors the Active
+// Trip hero's countup but must keep TICKING on the dashboard too (it was
+// hydrated once — after a reload the elapsed value froze while the AT
+// view's own interval kept running there). One interval, scoped to the
+// live capsule; self-clears when the capsule leaves the DOM.
+var _dashHeroTimerInterval = null;
+function _dashClearHeroTimer() {
+  if (_dashHeroTimerInterval) {
+    try { clearInterval(_dashHeroTimerInterval); } catch (_) { /* best-effort */ }
+    _dashHeroTimerInterval = null;
+  }
+}
 (function _loadDwCollapse() {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -2429,6 +2441,26 @@ function globalMountDashboardView(canvasEl, props) {
         if (typeof window.atHydrateHeroTimer === 'function') window.atHydrateHeroTimer(telemetryCapsule);
         if (typeof window.atWireHeroWeather === 'function') window.atWireHeroWeather(telemetryCapsule);
       } catch (_) { /* capsule is cosmetic — never block the hero swap */ }
+      // Ticking hero timer (regression fix): the capsule mirrors the AT
+      // hero's 1s countup but previously hydrated ONCE — after a reload
+      // the dashboard showed a frozen elapsed value. Mirror the AT view's
+      // interval scoped to this capsule; it self-clears when the capsule
+      // leaves the DOM (dashboard unmount / hero swap), so no orphan
+      // timer survives a view switch.
+      _dashClearHeroTimer();
+      if (typeof setInterval === 'function') {
+        _dashHeroTimerInterval = setInterval(function () {
+          try {
+            if (!telemetryCapsule || !telemetryCapsule.isConnected) {
+              _dashClearHeroTimer();
+              return;
+            }
+            if (typeof window.atHydrateHeroTimer === 'function') {
+              window.atHydrateHeroTimer(telemetryCapsule);
+            }
+          } catch (_) { _dashClearHeroTimer(); }
+        }, 1000);
+      }
     }
     // Hero stat badges mirror (user request): hydrate the SAME .ha-stat
     // badges the Active Trip hero shows (day · intensity · distance ·

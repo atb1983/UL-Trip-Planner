@@ -43,6 +43,8 @@
     savingsRec:   { en: 'with recommendations',  es: 'con recomendaciones' },
     savingsUL:    { en: 'going ultralight',      es: 'yendo ultraligero' },
     totalItems:   { en: 'items in closet',       es: 'equipos en el armario' },
+    nothingToSave:{ en: 'Nothing to save — your closet is already dialed in.',
+                    es: 'Nada que ahorrar — tu armario ya está optimizado.' },
   };
 
   // ═══ CSS — widget-scoped ═══════════════════════════════════════════════════
@@ -79,7 +81,7 @@
     // ── Gap recommendations ─────────────────────────────────────────────────
     + '.goful-gaps{display:grid;gap:8px;margin-top:4px}'
     + '.goful-gap{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.28)}'
-    + '.goful-gap[data-band-count="0"]{display:none}'
+    + '.goful-gap--ok{display:flex;grid-column:1/-1;background:rgba(16,185,129,0.10);border-color:rgba(16,185,129,0.28);color:#6ee7b7;justify-content:center;font-weight:800}'
     + '.goful-gap-band{font-family:Sora,sans-serif;font-weight:850;font-size:16px;color:#fcd34d;letter-spacing:-0.3px;display:flex;align-items:center;gap:6px}'
     + '.goful-gap-band-band{font-size:10px;font-weight:800;color:var(--text-tertiary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px}'
     + '.goful-gap-list{display:flex;flex-wrap:wrap;gap:6px;min-width:0}'
@@ -88,7 +90,7 @@
     + '.goful-gap-sug-wt{font-family:Sora,sans-serif;font-weight:800;color:var(--text-tertiary,#cbd5e1);font-size:10px}'
     // ── Footer ──────────────────────────────────────────────────────────────
     + '.goful-cta{display:flex;justify-content:center;margin-top:20px;padding-top:16px;border-top:1px dashed rgba(255,255,255,0.10)}'
-    + '.goful-cta-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:99px;background:linear-gradient(90deg,var(--accent,#06b6d4),#818cf8);color:#0f172a;font-family:Sora,sans-serif;font-weight:800;font-size:12px;border:none;cursor:pointer;text-decoration:none;transition:transform 0.15s ease,box-shadow 0.15s ease}'
+    + '.goful-cta-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 16px;border-radius:99px;background:linear-gradient(90deg,var(--accent,#06b6d4),#818cf8);color:#0f172a;font-family:Sora,sans-serif;font-weight:800;font-size:12px;border:none;cursor:pointer;text-decoration:none;transition:transform 0.15s ease,box-shadow 0.15s ease}'
     + '.goful-cta-btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(99,102,241,0.28)}'
     + '@media (max-width:560px){.goful-cov{grid-template-columns:24px repeat(8,minmax(0,1fr));gap:3px;padding:8px}.goful-hero-delta{font-size:36px}.goful-stat-val{font-size:18px}}'
     + '@media (prefers-reduced-motion:reduce){.goful-cta-btn{transition:none!important}.goful-cta-btn:hover{transform:none}}';
@@ -279,7 +281,14 @@
     var saveUL = Math.max(0, curG - ulG);
     var headlineG = saveUL > saveRec ? saveUL : saveRec;
     var headlineMode = saveUL > saveRec ? 'ul' : 'rec';
-    var headlineNote = headlineMode === 'ul' ? _t('savingsUL') : _t('savingsRec');
+    var headlineNote;
+    if (!(headlineG > 0)) {
+      // Nothing to save: don't lead with a misleading '−0 g'.
+      headlineG = 0;
+      headlineNote = _t('nothingToSave');
+    } else {
+      headlineNote = headlineMode === 'ul' ? _t('savingsUL') : _t('savingsRec');
+    }
 
     var pctRec = curG > 0 ? Math.round((saveRec / curG) * 100) : 0;
     var pctUL = curG > 0 ? Math.round((saveUL / curG) * 100) : 0;
@@ -363,7 +372,7 @@
     }
 
     var emptyGaps = gapBandCount === 0
-      ? '<div class="goful-gap" data-band-count="0" style="display:flex;grid-column:1/-1;background:rgba(16,185,129,0.10);border-color:rgba(16,185,129,0.28);color:#6ee7b7;justify-content:center;font-weight:800">' + _esc(_t('covered')) + ' 🎉</div>'
+      ? '<div class="goful-gap goful-gap--ok">' + _esc(_t('covered')) + ' 🎉</div>'
       : '';
 
     // ── Compose ──
@@ -374,7 +383,7 @@
       + '<div class="goful-hero-h">' + _esc(_t('title')) + '</div>'
       + '<div class="goful-hero-sub">' + _esc(_t('sub')) + '</div>'
       + '<div class="goful-hero-amount">'
-      + '<span class="goful-hero-delta' + (headlineMode === 'ul' ? ' gow-ul' : '') + '">−' + _esc(_fmtG(headlineG)) + '</span>'
+      + '<span class="goful-hero-delta' + (headlineMode === 'ul' && headlineG > 0 ? ' gow-ul' : '') + '">' + (headlineG > 0 ? '−' : '') + _esc(_fmtG(headlineG)) + '</span>'
       + '</div>'
       + '<div class="goful-hero-note">' + _esc(headlineNote) + '</div>'
       + statsHtml
@@ -442,11 +451,60 @@
       }
     } catch (_) { /* sandbox-safe */ }
     _refresh(slotEl);
+    // Listen for closet data changes and re-render every mounted slot
+    // (refcounted — same pattern as the compact GearOptimizerWidget).
+    try {
+      if (typeof window !== 'undefined') {
+        if (!_gofDocWired) {
+          _gofDocWired = true;
+          _gofStorageHandler = function (e) {
+            if (e && e.key && (e.key.indexOf('td_gear') === 0 ||
+                e.key.indexOf('trip_dialed_master_gear') === 0)) {
+              _gofRefreshAll();
+            }
+          };
+          _gofClosetHandler = function () {
+            _gofRefreshAll();
+          };
+          window.addEventListener('storage', _gofStorageHandler);
+          window.addEventListener('td:gear-closet-changed', _gofClosetHandler);
+        }
+        if (_gofSlots.indexOf(slotEl) === -1) _gofSlots.push(slotEl);
+      }
+    } catch (_) { /* sandbox-safe */ }
   }
+
+  function _gofRefreshAll() {
+    for (var i = 0; i < _gofSlots.length; i++) _refresh(_gofSlots[i]);
+  }
+
   function unmountGearOptimizerFull(slotEl) {
     if (!slotEl) return;
-    try { slotEl.innerHTML = ''; } catch (_) { /* best-effort */ }
+    var idx = _gofSlots.indexOf(slotEl);
+    if (idx !== -1) _gofSlots.splice(idx, 1);
+    try {
+      // Keep the style element so concurrent re-mounts don't re-inject.
+      // Each individual slot just clears its DOM.
+      slotEl.innerHTML = '';
+    } catch (_) { /* best-effort */ }
+    // Remove global listeners only when the LAST mounted slot leaves.
+    if (_gofDocWired && !_gofSlots.length && typeof window !== 'undefined') {
+      if (_gofStorageHandler) {
+        try { window.removeEventListener('storage', _gofStorageHandler); } catch (_) {}
+      }
+      if (_gofClosetHandler) {
+        try { window.removeEventListener('td:gear-closet-changed', _gofClosetHandler); } catch (_) {}
+      }
+      _gofDocWired = false;
+      _gofStorageHandler = null;
+      _gofClosetHandler = null;
+    }
   }
+
+  var _gofDocWired = false;
+  var _gofSlots = [];
+  var _gofStorageHandler = null;
+  var _gofClosetHandler = null;
 
   if (typeof window !== 'undefined') {
     window.mountGearOptimizerFull = mountGearOptimizerFull;

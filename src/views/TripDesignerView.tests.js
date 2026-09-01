@@ -2190,6 +2190,41 @@ async function runTests() {
       'tap: selection moves to the tapped opt (.td-active)');
   });
 
+  // Group 21c — Custom activity DELETE: the pack panel's 🗑️ action clears
+  // the persisted definition (canonical + legacy flat keys), resets the
+  // trip state, and falls back to a real activity profile so the trip
+  // never dangles on activity='custom' with no definition.
+  await tester.group('Custom activity delete: clears definition + falls back to a real activity', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // Apply a definition first (the pack Save path).
+    sb.sandbox.window.TripDesignerView.applyCustomActivity(sb.canvas, 'Kayaking', 'high');
+    t.assert(st.activity === 'custom' && st.customActivityName === 'Kayaking',
+      'setup: custom activity applied');
+
+    // Delete it (the pack 🗑️ path).
+    sb.sandbox.window.TripDesignerView.deleteCustomActivity(sb.canvas);
+    t.assert(st.customActivityName === '' && st.customIntensity === '',
+      'delete: definition cleared from state');
+    t.assert(st.activity !== 'custom' && !!st.activity,
+      'delete: trip falls back to a real activity (got: ' + st.activity + ')');
+    t.assert(sb.sandbox.window.localStorage.getItem('td_custom_activity') === null,
+      'delete: canonical storage key removed');
+    t.assert(sb.sandbox.window.localStorage.getItem('customActivityName') === null
+      && sb.sandbox.window.localStorage.getItem('customIntensity') === null,
+      'delete: legacy flat keys removed (inspector-panel parity)');
+    const labelEl = sb.canvas.querySelector('#td-custom-activity-label');
+    t.assert(labelEl && labelEl.textContent === 'Custom',
+      'delete: Custom opt label back to default (got: ' + (labelEl && labelEl.textContent) + ')');
+    const badgeEl = sb.canvas.querySelector('#td-custom-activity-al');
+    t.assert(badgeEl && badgeEl.getAttribute('hidden') !== null,
+      'delete: intensity badge hidden');
+  });
+
   // Group 22 — Progressive-disclosure roadmap: full starting-point lifecycle.
   // Covers the approved preset-first flow (landed 2026-08-08): on a fresh
   // mount NO preset is selected and the form renders as a compact numbered
@@ -7984,6 +8019,10 @@ async function runTests() {
       'designer.where.cacheDone', 'designer.where.cacheRetry',
       'designer.where.cacheFailed',
       'designer.routePicker.cacheAvailable', 'designer.routePicker.cachePartial',
+      // Custom Activity Pack 🗑️ delete action.
+      'designer.what.customDeleteBtn', 'designer.what.customDeleteTitle',
+      'designer.what.customDeleteMsg', 'designer.what.customDeleteConfirm',
+      'designer.what.customDeleted',
     ];
     for (const k of routeKeys) {
       const re = new RegExp('\'' + k.replace(/\./g, '\.') + '\': \{ en: \'[^\']*\', es: \'[^\']*\' \}');

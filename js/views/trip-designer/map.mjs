@@ -278,7 +278,7 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl) 
   // checking state (brief).
   banner.hidden = false;
   ico.textContent = '⏳';
-  text.textContent = tdResolveBadgeText('designer.where.cacheChecking', 'Checking map cache…');
+  _tdBannerText(text, est, tdResolveBadgeText('designer.where.cacheChecking', 'Checking map cache…'), '');
   if (action) action.hidden = true;
   if (_tdCacheReadinessTimer) clearTimeout(_tdCacheReadinessTimer);
   _tdCacheReadinessTimer = setTimeout(function () {
@@ -299,11 +299,10 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl) 
         banner.hidden = false;
         ico.textContent = '⚠️';
         if (state === 'partial') {
-          text.textContent = tdResolveBadgeText('designer.where.cachePartial', 'Map data incomplete offline — {est} missing. Download map to cache this area.').replace('{est}', estLabel);
+          _tdBannerText(text, est, tdResolveBadgeText('designer.where.cachePartial', 'Map data incomplete offline — {est} missing.'), estLabel);
         } else {
-          text.textContent = tdResolveBadgeText('designer.where.cacheMissing', 'Map not available offline — {est} needed. Download map to cache this area.').replace('{est}', estLabel);
+          _tdBannerText(text, est, tdResolveBadgeText('designer.where.cacheMissing', 'Map not available offline — {est} needed.'), estLabel);
         }
-        est.hidden = true;
         if (action) {
           action.hidden = estInfo.tooLarge;
           action.disabled = estInfo.tooLarge;
@@ -312,11 +311,29 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl) 
       .catch(function () {
         banner.hidden = false;
         ico.textContent = '🚫';
-        text.textContent = tdResolveBadgeText('designer.where.cacheError', 'Could not check map cache');
+        _tdBannerText(text, est, tdResolveBadgeText('designer.where.cacheError', 'Could not check map cache'), '');
         if (action) action.hidden = true;
       });
   }, 60);
 };
+
+// Set the banner sentence while PRESERVING the est <strong> element — a
+// wholesale `text.textContent = …` would detach the strong (and, in the
+// old markup, the Download button that lived inside the span). The
+// sentence may embed {est}, which is rendered as the live <strong> node.
+function _tdBannerText(textEl, estEl, sentence, estLabel) {
+  if (!textEl) return;
+  var parts = String(sentence).split('{est}');
+  textEl.textContent = '';
+  if (parts[0]) textEl.appendChild(document.createTextNode(parts[0]));
+  var showEst = !!(estEl && estLabel != null && String(estLabel).length > 0);
+  if (estEl) {
+    estEl.textContent = showEst ? String(estLabel) : '';
+    estEl.hidden = !showEst;
+    if (showEst) textEl.appendChild(estEl);
+  }
+  if (parts[1]) textEl.appendChild(document.createTextNode(parts[1]));
+}
 
 // Human-readable storage estimate (offline-map §12.5).
 function _tdCacheEstimateLabel(est) {

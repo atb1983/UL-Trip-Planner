@@ -180,6 +180,41 @@
     return GK ? GK.escAttr(s) : String(s == null ? '' : s);
   }
 
+  // i18n — the established classic-include pattern (GearClosetPanel /
+  // CrewPanel + widget renderers): window._sharedPanel.t wraps globalT
+  // against the EN+ES bridge dict with an English fallback; absent the
+  // bridge (early boot, tests) the English fallback renders. Every
+  // user-facing string goes through _t with a stable flat key + English
+  // value so the optimizer translates like the rest of the app.
+  var _S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+  function _t(key, fallback) {
+    if (typeof _S.t === 'function') return _S.t(key, fallback || key);
+    return fallback || key;
+  }
+
+  // Focus traps for the four dialogs (anatomy, pack summary, assign picker,
+  // shared swap drawer) — the shared FocusTrap (js/focus-trap.mjs, exposed
+  // as window.FocusTrap) keeps Tab inside the dialog and restores focus to
+  // the trigger on close. Absent the bridge (test sandbox) the dialogs
+  // still open/close; keyboard focus just isn't trapped.
+  var _focusTraps = {};
+  function _trapActivate(key, el) {
+    if (typeof window === 'undefined' || !window.FocusTrap || !el) return;
+    if (!_focusTraps[key]) {
+      try { _focusTraps[key] = new window.FocusTrap(el); } catch (_) { return; }
+    }
+    var tr = _focusTraps[key];
+    if (tr && !tr.isActive()) tr.activate();
+  }
+  function _trapDeactivate(key) {
+    var tr = _focusTraps[key];
+    if (tr && tr.isActive()) tr.deactivate();
+  }
+  function _trapReset() {
+    for (var k in _focusTraps) if (Object.prototype.hasOwnProperty.call(_focusTraps, k)) _trapDeactivate(k);
+    _focusTraps = {};
+  }
+
   function _getTripWeather() {
     try {
       var d = (typeof window !== 'undefined' && window.draftTripData) || null;
@@ -905,7 +940,11 @@
     var isAny = item.temp.indexOf('any') !== -1 || item.act.indexOf('any') !== -1;
     var ico = item.icon || fallbackIco || '📦';
     var barCls = _tempBarStyle(item.temp);
-    return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + ' · hover for item options">' +
+    // Chips are keyboard-operable: tabindex + role=button + Enter/Space in
+    // _bindEvents opens the same item popover the mouse click does. The ✕
+    // remove glyph is a REAL button (nested interactive element) so it is
+    // independently focusable; the chip's own activation ignores it.
+    return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + _esc(item.name) + ' ' + _t('panel.gearOptimizer.hoverForOptions', '· hover for item options') + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
       '<span class="gop-c-ico">' + ico + '</span>' +
@@ -915,13 +954,13 @@
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
         '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
       '</span>' +
-      (isAny ? '' : '<span class="gop-x" data-m-x="' + item.id + '" title="Remove this item from the closet" aria-label="Remove ' + _escAttr(item.name) + ' from the closet">✕</span>') +
+      (isAny ? '' : '<button type="button" class="gop-x" data-m-x="' + item.id + '" title="' + _t('panel.gearOptimizer.removeFromCloset', 'Remove this item from the closet') + '" aria-label="' + _t('panel.gearOptimizer.remove', 'Remove') + ' ' + _escAttr(item.name) + ' ' + _t('panel.gearOptimizer.fromTheCloset', 'from the closet') + '">✕</button>') +
     '</span>';
   }
 
   function _sugChipHtml(s, catIcon) {
     var barCls = _tempBarStyle(s.temp);
-    return '<span class="gop-chip gop-chip-sug" data-chip-sug="' + _esc(s.name) + '" data-chip-layer="' + _esc(s.layer) + '" title="' + _esc(s.name) + ' · recommended — not in your closet · hover for options">' +
+    return '<span class="gop-chip gop-chip-sug" data-chip-sug="' + _esc(s.name) + '" data-chip-layer="' + _esc(s.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + _esc(s.name) + ' · recommended — not in your closet · hover for options">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       // Badges first, then the icon — same order as the ANY-group chips
       // (user request: badges before icon everywhere). Suggestions are by
@@ -931,11 +970,11 @@
       // Icon-only badges (user: text badges take too much space): MUST ⚠ /
       // rec ✦ / NOT-IN-CLOSET 🚫 as single glyphs with their badge color;
       // the title (and the hover item-detail overlay) carries the full text.
-      '<span class="gop-c-badge gop-b-ico ' + (s.must ? 'gop-b-must' : 'gop-b-rec') + '" title="' + (s.must ? 'REQUIRED — essential' : 'RECOMMENDED — suggested') + '">' + (s.must ? '&#9888;' : '&#10022;') + '</span>' +
+      '<span class="gop-c-badge gop-b-ico ' + (s.must ? 'gop-b-must' : 'gop-b-rec') + '" title="' + (s.must ? _t('panel.gearOptimizer.reqEssential', 'REQUIRED — essential') : _t('panel.gearOptimizer.recSuggested', 'RECOMMENDED — suggested')) + '">' + (s.must ? '&#9888;' : '&#10022;') + '</span>' +
       // NOT-IN-CLOSET badge: CSS-drawn closet + ✕ (user: the 🚫 emoji
       // rendered RED — it ignores the badge color; the drawn icon uses
       // currentColor so it always reads purple like the legend).
-      '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' +
+      '<span class="gop-c-badge gop-b-ico gop-b-missing" title="' + _t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET') + '"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' +
       '<span class="gop-c-ico">' + (s.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(s.name) + '</span>' +
@@ -953,9 +992,9 @@
     var title = crossCat
       ? _esc(item.name) + ' · no Sleep > ' + _esc(sleepLabel || item.layer) + ' in your closet — wear these to sleep · hover for options'
       : _esc(item.name) + ' · already in your closet — rated for ' + _esc(_actLabels(item)) + ', works here too · hover for options';
-    return '<span class="gop-chip gop-chip-reuse" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + title + '">' +
+    return '<span class="gop-chip gop-chip-reuse" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + title + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
-      '<span class="gop-c-badge gop-b-reuse">' + (crossCat ? '🛌 sleep' : 'reuse') + '</span>' +
+      '<span class="gop-c-badge gop-b-reuse">' + (crossCat ? '🛌 ' + _t('panel.gearOptimizer.sleepBadge', 'sleep') : _t('panel.gearOptimizer.reuseBadge', 'reuse')) + '</span>' +
       '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
@@ -967,7 +1006,7 @@
   // Kit checklist chip — no temp/any tags, optional cold flag.
   function _kitChipHtml(item, catIcon) {
     var barCls = _tempBarStyle(item.temp);
-    return '<span class="gop-chip" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + ' · hover for item options">' +
+    return '<span class="gop-chip" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + _esc(item.name) + ' · hover for item options">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
@@ -983,10 +1022,10 @@
       : 'data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '"';
     var barCls = _tempBarStyle(item.temp);
     var title = _esc(item.name)
-      + (risk ? ' · lightest pick, but rated for warmer temps' : ' · lightest pick')
-      + (crossCat && !risk ? ' — no Sleep item in your closet, sleep in these' : '')
-      + ' · hover for options';
-    return '<span class="gop-chip' + (isSug ? ' gop-chip-sug' : '') + '" ' + chipData + ' title="' + title + '">' +
+      + (risk ? ' ' + _t('panel.gearOptimizer.lightestRisk', '· lightest pick, but rated for warmer temps') : ' ' + _t('panel.gearOptimizer.lightest', '· lightest pick'))
+      + (crossCat && !risk ? ' ' + _t('panel.gearOptimizer.sleepInThese', '— no Sleep item in your closet, sleep in these') : '')
+      + ' ' + _t('panel.gearOptimizer.hoverForOptions', '· hover for options');
+    return '<span class="gop-chip' + (isSug ? ' gop-chip-sug' : '') + '" ' + chipData + ' tabindex="0" role="button" aria-haspopup="dialog" title="' + title + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       '<span class="gop-c-badge gop-b-ico gop-b-feather">🪶</span>' +
       (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-rec" title="RECOMMENDED — suggested">&#10022;</span>' : '') +
@@ -994,7 +1033,7 @@
       // NOT-IN-CLOSET badge alongside the rec/feather (same rule as the
       // matrix suggestion chips).
       (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' : '') +
-      (risk ? '<span class="gop-c-badge gop-b-ico gop-b-risk" title="Rated for warmer temps — lightest may underperform in the cold">&#9888;&#65039;</span>' : '') +
+      (risk ? '<span class="gop-c-badge gop-b-ico gop-b-risk" title="' + _t('panel.gearOptimizer.riskTitle', 'Rated for warmer temps — lightest may underperform in the cold') + '">&#9888;&#65039;</span>' : '') +
       '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
@@ -1006,7 +1045,7 @@
   function _compactChipHtml(item, catIcon) {
     var isAny = item.temp.indexOf('any') !== -1 || item.act.indexOf('any') !== -1;
     var barCls = _tempBarStyle(item.temp);
-    return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + (isAny ? ' · ' + _anyLabel(item) + ' — counts everywhere · hover for options' : ' · hover for item options') + '">' +
+    return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + _esc(item.name) + (isAny ? ' · ' + _anyLabel(item) + ' — counts everywhere · hover for options' : ' · hover for item options') + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
       '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
@@ -1014,7 +1053,7 @@
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
         '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
       '</span>' +
-      '<span class="gop-compact-x" data-c-x="' + item.id + '" title="Remove ' + _esc(item.name) + '">✕</span>' +
+      '<button type="button" class="gop-compact-x" data-c-x="' + item.id + '" title="' + _t('panel.gearOptimizer.remove', 'Remove') + ' ' + _esc(item.name) + '" aria-label="' + _t('panel.gearOptimizer.remove', 'Remove') + ' ' + _escAttr(item.name) + '">✕</button>' +
     '</span>';
   }
 
@@ -1022,7 +1061,7 @@
   function _emptyCell(ctxIdx) {
     var ctx = _matrixCtx[ctxIdx];
     return '<div class="gop-cell gop-cell-empty" data-heat="0" data-gop-cell="' + _escAttr(ctx.cellKey) + '">' +
-      '<button type="button" class="gop-cell-add" data-m-add="' + ctxIdx + '" title="Create a new gear item for this layer" aria-label="Create a new gear item for this layer">' +
+      '<button type="button" class="gop-cell-add" data-m-add="' + ctxIdx + '" title="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '" aria-label="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '">' +
       '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
       '</button></div>';
   }
@@ -1044,11 +1083,11 @@
       // old separate "Required Slot Badges" option is retired — user
       // request). Gold wash + ⚠️ badge appear/clear together.
       var reqBadge = (_showGaps && isReq && !anyOnly)
-        ? '<span class="cell-req-indicator req-missing" title="Required layer — missing">\u26A0\uFE0F</span>'
+        ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqMissing', 'Required layer — missing') + '">\u26A0\uFE0F</span>'
         : '';
-      return '<div class="gop-cell gop-cell-empty' + (missingReq ? ' cell-req-missing-slot' : '') + '"' + (missingReq ? ' title="Required layer — no gear assigned"' : '') + ' data-heat="0" data-gop-cell="' + _escAttr(cellKey) + '">' +
+      return '<div class="gop-cell gop-cell-empty' + (missingReq ? ' cell-req-missing-slot' : '') + '"' + (missingReq ? ' title="' + _t('panel.gearOptimizer.reqNoGear', 'Required layer — no gear assigned') + '"' : '') + ' data-heat="0" data-gop-cell="' + _escAttr(cellKey) + '">' +
         reqBadge +
-        '<button type="button" class="gop-cell-add" data-m-add="' + mIdx + '" title="Create a new gear item for this layer" aria-label="Create a new gear item for this layer">' +
+        '<button type="button" class="gop-cell-add" data-m-add="' + mIdx + '" title="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '" aria-label="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '">' +
         '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
         '</button></div>';
     }
@@ -1125,12 +1164,12 @@
       var covers = isSug ? _matchesSug(best, tempKey, actKey) : _matches(best, tempKey, actKey);
       var risk = !covers && !anyOnly;
       var reqBadgeUl = (_showGaps && isReq && !anyOnly)
-        ? '<span class="cell-req-indicator req-filled" title="Required layer (Equipped)">\u2713</span>'
+        ? '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>'
         : '';
       // Cell-level ultralight risk warning (user: when the lightest pick is
       // rated for warmer temps and we're "risking" it, warn on the cell —
       // not just the tiny ⚠ chip badge).
-      return '<div class="gop-cell' + (risk ? ' gop-cell-risk' : '') + '" data-heat="1"' + (risk ? ' title="Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here"' : '') + '><div class="gop-cell-chips">' +
+      return '<div class="gop-cell' + (risk ? ' gop-cell-risk' : '') + '" data-heat="1"' + (risk ? ' title="' + _t('panel.gearOptimizer.riskCell', 'Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here') + '"' : '') + '><div class="gop-cell-chips">' +
         reqBadgeUl + _ultraChipHtml(best, cat.icon, isSug, risk, xPick) + '</div></div>';
     }
 
@@ -1141,10 +1180,9 @@
     var moreKey = layer + '|' + (anyOnly ? 'any' : tempKey) + '|' + actKey;
     var expanded = !!_expandedCells[moreKey];
     var cap = expanded ? totalChips : Math.min(totalChips, 3);
-    var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;
-    var reqBadgeNorm = (_showGaps && isReq && !anyOnly)
-      ? '<span class="cell-req-indicator req-filled" title="Required layer (Equipped)">\u2713</span>'
-      : '';
+    var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;      var reqBadgeNorm = (_showGaps && isReq && !anyOnly)
+        ? '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>'
+        : '';
     var html = '<div class="gop-cell" data-heat="' + heat + '"><div class="gop-cell-chips">' + reqBadgeNorm;
     var rendered = 0;
     function pushChip(h) { if (rendered < cap) { html += h; rendered++; } }
@@ -1156,7 +1194,7 @@
       if (!hits.length && !reuse.length && !xReuse.length) for (var s2 = 0; s2 < sugArr.length; s2++) pushChip(_sugChipHtml(sugArr[s2], cat.icon));
     }
     if (!expanded && totalChips > 3) {
-      html += '<button type="button" class="gop-cell-more" data-m-more="' + _escAttr(moreKey) + '" title="Show all ' + totalChips + ' items">+' + (totalChips - cap) + '</button>';
+      html += '<button type="button" class="gop-cell-more" data-m-more="' + _escAttr(moreKey) + '" title="' + _t('panel.gearOptimizer.showAll', 'Show all') + ' ' + totalChips + ' ' + _t('panel.gearOptimizer.items', 'items') + '">+' + (totalChips - cap) + '</button>';
     }
     html += '</div></div>';
     return html;
@@ -1176,10 +1214,9 @@
       var wtLabel = totalWt >= 1000 ? (totalWt / 1000).toFixed(2) + ' kg' : Math.round(totalWt) + ' g';
       html += '<button type="button" class="gop-cat-tab' + (key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(key) + '" style="--cat-c:' + cat.color + '">' +
         '<span class="gop-ico">' + cat.icon + '</span>' +
-        '<div class="gop-cat-body">' +
-          '<span class="gop-nm">' + _esc(key) + '</span>' +
+        '<div class="gop-cat-body">' +            '<span class="gop-nm">' + _esc(key) + '</span>' +
           '<div class="gop-cat-meta">' +
-            '<span class="gop-cnt">' + cat.items.length + ' items</span>' +
+            '<span class="gop-cnt">' + cat.items.length + ' ' + _t('panel.gearOptimizer.items', 'items') + '</span>' +
             '<span class="gop-cat-wt">' + wtLabel + '</span>' +
           '</div>' +
         '</div>' +
@@ -1226,12 +1263,12 @@
     // → A–Z → Z–A. Only row EMISSION is affected — coverage math stays on
     // the canonical axes (order-independent).
     var tempArrow = _sortTempDir === 'asc' ? '▲' : '▼';
-    var tempSortTxt = _sortTempDir === 'asc' ? 'Coldest first — click to sort warmest first' : 'Warmest first — click to sort coldest first';
+    var tempSortTxt = _sortTempDir === 'asc' ? _t('panel.gearOptimizer.sortColdest', 'Coldest first — click to sort warmest first') : _t('panel.gearOptimizer.sortWarmest', 'Warmest first — click to sort coldest first');
     var actArrow = _sortActDir === 'order' ? '⇅' : (_sortActDir === 'asc' ? '▲' : '▼');
-    var actSortTxt = _sortActDir === 'order' ? 'Canonical order — click for A–Z' : (_sortActDir === 'asc' ? 'A–Z — click for Z–A' : 'Z–A — click to restore canonical order');
+    var actSortTxt = _sortActDir === 'order' ? _t('panel.gearOptimizer.sortCanonical', 'Canonical order — click for A–Z') : (_sortActDir === 'asc' ? _t('panel.gearOptimizer.sortAz', 'A–Z — click for Z–A') : _t('panel.gearOptimizer.sortZa', 'Z–A — click to restore canonical order'));
     var html = '<thead><tr>' +
-      '<th aria-sort="' + (_sortTempDir === 'asc' ? 'ascending' : 'descending') + '"><button type="button" class="gop-th-sort" data-sort-temp="1" title="Sort rows by temperature — ' + tempSortTxt + '">Temperature <span class="gop-th-sort-arrow" aria-hidden="true">' + tempArrow + '</span></button></th>' +
-      (showAct ? '<th aria-sort="' + (_sortActDir === 'order' ? 'none' : (_sortActDir === 'asc' ? 'ascending' : 'descending')) + '" style="min-width:92px"><button type="button" class="gop-th-sort" data-sort-act="1" title="Sort activities — ' + actSortTxt + '">Activity <span class="gop-th-sort-arrow" aria-hidden="true">' + actArrow + '</span></button></th>' : '');
+      '<th aria-sort="' + (_sortTempDir === 'asc' ? 'ascending' : 'descending') + '"><button type="button" class="gop-th-sort" data-sort-temp="1" title="' + _t('panel.gearOptimizer.sortRowsByTemp', 'Sort rows by temperature —') + ' ' + tempSortTxt + '">' + _t('panel.gearOptimizer.temperature', 'Temperature') + ' <span class="gop-th-sort-arrow" aria-hidden="true">' + tempArrow + '</span></button></th>' +
+      (showAct ? '<th aria-sort="' + (_sortActDir === 'order' ? 'none' : (_sortActDir === 'asc' ? 'ascending' : 'descending')) + '" style="min-width:92px"><button type="button" class="gop-th-sort" data-sort-act="1" title="' + _t('panel.gearOptimizer.sortActivities', 'Sort activities —') + ' ' + actSortTxt + '">' + _t('panel.gearOptimizer.activity', 'Activity') + ' <span class="gop-th-sort-arrow" aria-hidden="true">' + actArrow + '</span></button></th>' : '');
     for (var c = 0; c < cat.cols.length; c++) {
       var col = cat.cols[c];
       var n = 0;
@@ -1306,7 +1343,7 @@
                 : '') +
               (showAct ? '' : '<span class="gop-combo-temp">' + tr.icon + ' ' + _esc(tr.label) + '</span>') +
             '</div>' +
-            '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + tr.key + '" data-open-anatomy-act="' + ar2.key + '" title="Preview Layering Anatomy for ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '" aria-label="Preview Layering Anatomy for ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '"><span aria-hidden="true">🥼</span></button>' +
+            '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + tr.key + '" data-open-anatomy-act="' + ar2.key + '" title="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '" aria-label="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '"><span aria-hidden="true">🥼</span></button>' +
           '</div></td>' +
           (showAct ? '<td><div class="gop-cell-combo gop-cell-combo--act">' +
             '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar2.cls + '">' + ar2.icon + ' ' + _esc(ar2.label) + '</span></span>' +
@@ -1327,10 +1364,10 @@
     var viewItems = _searchFiltered(cat.items);
     var totalWt = 0;
     for (var i = 0; i < cat.items.length; i++) totalWt += _wtNum(cat.items[i]);
-    var html = '<div class="gop-kit-head">' +
+    var html =      '<div class="gop-kit-head">' +
       '<span class="gop-kit-ico">' + cat.icon + '</span>' +
       '<span class="gop-kit-name">' + _esc(_activeCat) + '</span>' +
-      '<span class="gop-kit-meta">' + cat.items.length + ' item' + (cat.items.length === 1 ? '' : 's') + ' · ' + totalWt + ' g total</span>' +
+      '<span class="gop-kit-meta">' + cat.items.length + ' ' + _t('panel.gearOptimizer.item', 'item') + (cat.items.length === 1 ? '' : 's') + ' · ' + totalWt + ' g ' + _t('panel.gearOptimizer.total', 'total') + '</span>' +
     '</div>';
     html += '<div class="gop-kit-grid">';
     for (var c = 0; c < cat.cols.length; c++) {
@@ -1376,15 +1413,14 @@
           spanLabel = '<span class="span-t-point span-cold">' + _esc(span.min.label) + '</span> <span class="span-arrow">→</span> <span class="span-t-point span-warm">' + _esc(span.max.label) + '</span>';
         }
       } else {
-        spanLabel = '<span class="span-none">no coverage</span>';
+        spanLabel = '<span class="span-none">' + _t('panel.gearOptimizer.noCoverage', 'no coverage') + '</span>';
       }
-      html += '<div class="gop-compact-card">' +
-        '<div class="gop-compact-head">' +
+      html += '<div class="gop-compact-card">' +          '<div class="gop-compact-head">' +
           '<div class="gop-compact-act-id">' +
-            '<span class="gop-act-badge gop-ab-lg gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + ' System</span>' +
-            '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + simBand + '" data-open-anatomy-act="' + ar.key + '" title="Preview Layering Anatomy for ' + _esc(ar.label) + '" aria-label="Preview Layering Anatomy for ' + _esc(ar.label) + '"><span aria-hidden="true">🥼</span></button>' +
+            '<span class="gop-act-badge gop-ab-lg gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + ' ' + _t('panel.gearOptimizer.system', 'System') + '</span>' +
+            '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + simBand + '" data-open-anatomy-act="' + ar.key + '" title="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(ar.label) + '" aria-label="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(ar.label) + '"><span aria-hidden="true">🥼</span></button>' +
           '</div>' +
-          '<div class="compact-span-badge"><span class="span-lbl">Span:</span><span class="span-gradient-track">' + spanLabel + '</span></div>' +
+          '<div class="compact-span-badge"><span class="span-lbl">' + _t('panel.gearOptimizer.span', 'Span:') + '</span><span class="span-gradient-track">' + spanLabel + '</span></div>' +
         '</div>' +
         '<div class="gop-compact-layers">';
       for (var c = 0; c < cat.cols.length; c++) {
@@ -1449,12 +1485,12 @@
         _matrixCtx.push({ layer: col.key, tempKey: simBand, actKey: ar.key, cellKey: cellKey });
         // Show Gaps off → no red missing tint and no ⚠️ label (gap info hidden).
         var rowStyle = (!_showGaps || items.length) ? '' : ' style="--row-color:var(--gop-red)"';
-        html += '<div class="gop-compact-layer-row' + (rowRisk ? ' gop-cell-risk' : '') + '" data-gop-cell="' + _escAttr(cellKey) + '"' + rowStyle + (rowRisk ? ' title="Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here"' : '') + '>' +
+        html += '<div class="gop-compact-layer-row' + (rowRisk ? ' gop-cell-risk' : '') + '" data-gop-cell="' + _escAttr(cellKey) + '"' + rowStyle + (rowRisk ? ' title="' + _t('panel.gearOptimizer.riskCell', 'Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here') + '"' : '') + '>' +
           '<div class="gop-compact-layer-lead"><span class="gop-layer-ico">' + col.ico + '</span><span>' + _esc(col.label) + '</span></div>' +
           '<div class="gop-compact-layer-chips">' +
             (chipsHtml ? '<span class="gop-cell-chips">' + chipsHtml + '</span>' : '') +
-            (_showGaps && !chipsHtml ? '<span class="gop-compact-missing">⚠️ Missing gear for ' + _esc(col.label) + '</span>' : '') +
-            '<button type="button" class="btn-cell-add" data-m-add="' + ctxIdx + '" title="Add item to ' + _esc(col.label) + '" aria-label="Add item to ' + _escAttr(col.label) + '">+</button>' +
+            (_showGaps && !chipsHtml ? '<span class="gop-compact-missing">⚠️ ' + _t('panel.gearOptimizer.missingGearFor', 'Missing gear for') + ' ' + _esc(col.label) + '</span>' : '') +
+            '<button type="button" class="btn-cell-add" data-m-add="' + ctxIdx + '" title="' + _t('panel.gearOptimizer.addItemTo', 'Add item to') + ' ' + _esc(col.label) + '" aria-label="' + _t('panel.gearOptimizer.addItemTo', 'Add item to') + ' ' + _escAttr(col.label) + '">+</button>' +
           '</div>' +
         '</div>';
       }
@@ -1473,8 +1509,8 @@
     if (_isKit(catKey)) {
       var missing = _kitMissing(catKey);
       out.next = missing.length
-        ? '⚡ <strong>' + _esc(catKey) + '</strong> — add missing kit: <strong class="gop-next-missing">' + _esc(missing.join(' · ')) + '</strong>'
-        : '✓ <strong>' + _esc(catKey) + '</strong> kit complete — nothing to add.';
+        ? '⚡ <strong>' + _esc(catKey) + '</strong> ' + _t('panel.gearOptimizer.addMissingKit', '— add missing kit:') + ' <strong class="gop-next-missing">' + _esc(missing.join(' · ')) + '</strong>'
+        : '✓ <strong>' + _esc(catKey) + '</strong> ' + _t('panel.gearOptimizer.kitComplete', 'kit complete — nothing to add.');
       return out;
     }
 
@@ -1486,16 +1522,16 @@
         var fr = _coverageFraction(catKey, tr.key, _activeAct);
         st = _coverageState(catKey, tr.key, _activeAct);
         mark = STATE_MARK[st];
-        hint = fr.satisfied + ' of ' + fr.total + ' layers present';
+        hint = _t('panel.gearOptimizer.layersPresent', '{n} of {total} layers present').replace('{n}', fr.satisfied).replace('{total}', fr.total);
       } else {
         // Worst-case intersection (v3 mockup semantics): a band is only
         // "covered" when EVERY activity has a full set; the mark shows the
         // n/4 count so hikers don't read cycling kit as winter-ready.
-        var covCount = 0;
+        var        covCount = 0;
         for (var a = 0; a < _ACTS.length; a++) if (_coverageState(catKey, tr.key, _ACTS[a].key) === 'covered') covCount++;
         st = covCount === _ACTS.length ? 'covered' : covCount > 0 ? 'partial' : 'gap';
         mark = covCount + '/' + _ACTS.length;
-        hint = covCount + ' of ' + _ACTS.length + ' activities dialed';
+        hint = _t('panel.gearOptimizer.activitiesDialed', '{n} of {total} activities dialed').replace('{n}', covCount).replace('{total}', _ACTS.length);
       }
       stripHtml += '<span class="gop-heat-seg gop-heat-seg--' + st + '" title="' + _esc(tr.label) + ' — ' + STATE_LABEL[st] + ' — ' + hint + '">' +
         '<span class="gop-heat-seg-lbl">' + _esc(tr.label) + '</span>' +
@@ -1506,9 +1542,9 @@
     var n = _heroNextLine(catKey);
     var scope = filtered ? (actIcon + ' ' + actLbl).trim() : catKey;
     if (n.missing.length) {
-      out.next = '⚡ <strong>' + _esc(scope) + '</strong> — to cover <strong>' + _esc(n.temp.label) + '</strong>, add: <strong class="gop-next-missing">' + _esc(n.missing.join(' · ')) + '</strong>';
+      out.next = '⚡ <strong>' + _esc(scope) + '</strong> ' + _t('panel.gearOptimizer.toCover', '— to cover') + ' <strong>' + _esc(n.temp.label) + '</strong>' + _t('panel.gearOptimizer.addColon', ', add:') + ' <strong class="gop-next-missing">' + _esc(n.missing.join(' · ')) + '</strong>';
     } else {
-      out.next = '✓ <strong>' + _esc(scope) + '</strong> fully covered down to <strong>' + _esc(n.temp.label) + '</strong> — nothing to add.';
+      out.next = '✓ <strong>' + _esc(scope) + '</strong> ' + _t('panel.gearOptimizer.fullyCovered', 'fully covered down to') + ' <strong>' + _esc(n.temp.label) + '</strong> ' + _t('panel.gearOptimizer.nothingToAdd', '— nothing to add.');
     }
     return out;
   }
@@ -1562,9 +1598,9 @@
 
     // Hero stats strip — overall score, covered cells, remaining gaps.
     var stats = '<div class="gop-cond-stats">' +
-      '<span class="gop-cond-stat">🔥 <strong>' + digest.score + '%</strong> coverage</span>' +
-      '<span class="gop-cond-stat">✓ <strong>' + digest.covered + '</strong> covered</span>' +
-      '<span class="gop-cond-stat">⚠️ <strong>' + digest.gap + '</strong> gap' + (digest.gap === 1 ? '' : 's') + '</span>' +
+      '<span class="gop-cond-stat">🔥 <strong>' + digest.score + '%</strong> ' + _t('panel.gearOptimizer.coverage', 'coverage') + '</span>' +
+      '<span class="gop-cond-stat">✓ <strong>' + digest.covered + '</strong> ' + _t('panel.gearOptimizer.covered', 'covered') + '</span>' +
+      '<span class="gop-cond-stat">⚠️ <strong>' + digest.gap + '</strong> ' + _t('panel.gearOptimizer.gap', 'gap') + (digest.gap === 1 ? '' : 's') + '</span>' +
     '</div>';
 
     // Coverage donut — covered / partial / gap split with the score center.
@@ -1572,15 +1608,15 @@
     var parEnd = covPct + (digest.total ? Math.round((digest.partial / digest.total) * 100) : 0);
     var ring = 'conic-gradient(var(--success, #34d399) 0% ' + covPct + '%, var(--warning, #f59e0b) ' + covPct + '% ' + parEnd + '%, var(--critical, #f87171) ' + parEnd + '% 100%)';
     var donutHint = digest.weakestGaps > 0
-      ? '🩹 Weakest: <strong>' + _esc(digest.weakest) + '</strong> — ' + digest.weakestGaps + ' gap' + (digest.weakestGaps === 1 ? '' : 's')
-      : '🎉 Every category fully covered!';
+      ? '🩹 ' + _t('panel.gearOptimizer.weakest', 'Weakest:') + ' <strong>' + _esc(digest.weakest) + '</strong> — ' + digest.weakestGaps + ' ' + _t('panel.gearOptimizer.gap', 'gap') + (digest.weakestGaps === 1 ? '' : 's')
+      : _t('panel.gearOptimizer.allCovered', '🎉 Every category fully covered!');
     var donut = '<div class="gop-cond-donut">' +
-      '<div class="gop-cond-ring" style="background:' + ring + '" role="img" aria-label="' + digest.score + '% coverage: ' + digest.covered + ' covered, ' + digest.partial + ' partial, ' + digest.gap + ' gaps">' +
-        '<div class="gop-cond-ring-center"><div class="gop-cond-ring-val">' + digest.score + '%</div><div class="gop-cond-ring-label">coverage</div></div>' +
+      '<div class="gop-cond-ring" style="background:' + ring + '" role="img" aria-label="' + digest.score + '% ' + _t('panel.gearOptimizer.coverage', 'coverage') + ': ' + digest.covered + ' ' + _t('panel.gearOptimizer.covered', 'covered') + ', ' + digest.partial + ' ' + _t('panel.gearOptimizer.partial', 'partial') + ', ' + digest.gap + ' ' + _t('panel.gearOptimizer.gaps', 'gaps') + '">' +
+        '<div class="gop-cond-ring-center"><div class="gop-cond-ring-val">' + digest.score + '%</div><div class="gop-cond-ring-label">' + _t('panel.gearOptimizer.coverage', 'coverage') + '</div></div>' +
       '</div>' +
       '<div class="gop-cond-donut-body">' +
-        '<div class="gop-cond-donut-title">' + digest.total + ' cells checked</div>' +
-        '<div class="gop-cond-donut-sub">✓ Covered <strong>' + digest.covered + '</strong> · ◐ Partial <strong>' + digest.partial + '</strong> · ✕ Gaps <strong>' + digest.gap + '</strong></div>' +
+        '<div class="gop-cond-donut-title">' + digest.total + ' ' + _t('panel.gearOptimizer.cellsChecked', 'cells checked') + '</div>' +
+        '<div class="gop-cond-donut-sub">✓ ' + _t('panel.gearOptimizer.covered', 'Covered') + ' <strong>' + digest.covered + '</strong> · ◐ ' + _t('panel.gearOptimizer.partial', 'Partial') + ' <strong>' + digest.partial + '</strong> · ✕ ' + _t('panel.gearOptimizer.gaps', 'Gaps') + ' <strong>' + digest.gap + '</strong></div>' +
         '<div class="gop-cond-donut-hint">' + donutHint + '</div>' +
       '</div>' +
     '</div>';
@@ -1597,7 +1633,7 @@
       var c = sorted[b];
       var cat = CATS[c.key];
       var cScore = c.total ? Math.round(((c.covered + c.partial * 0.5) / c.total) * 100) : 0;
-      bars += '<button type="button" class="gop-cond-bar' + (c.key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(c.key) + '" style="--cat-c:' + cat.color + '" title="' + _esc(c.key) + ' — ' + cScore + '% coverage' + (c.gap ? ' — ' + c.gap + ' gap' + (c.gap === 1 ? '' : 's') : '') + '">' +
+      bars += '<button type="button" class="gop-cond-bar' + (c.key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(c.key) + '" style="--cat-c:' + cat.color + '" title="' + _esc(c.key) + ' — ' + cScore + '% ' + _t('panel.gearOptimizer.coverage', 'coverage') + (c.gap ? ' — ' + c.gap + ' ' + _t('panel.gearOptimizer.gap', 'gap') + (c.gap === 1 ? '' : 's') : '') + '">' +
         '<span class="gop-cond-bar-label">' + cat.icon + ' ' + _esc(c.key) + '</span>' +
         '<span class="gop-cond-bar-track"><span class="gop-cond-bar-fill" style="width:' + Math.max(cScore, 2) + '%"></span></span>' +
         '<span class="gop-cond-bar-val">' + cScore + '%' + (c.gap ? '<span class="gop-cond-bar-gap"> ⚠' + c.gap + '</span>' : '') + '</span>' +
@@ -1615,15 +1651,15 @@
       '<div class="gop-cond-head panel-hero-tinted panel-hero-tint--red">' +
         '<div class="gop-cond-ico" aria-hidden="true">⚡</div>' +
         '<div class="gop-cond-title-group">' +
-          '<div class="gop-cond-title">Gear Optimizer</div>' +
-          '<div class="gop-cond-sub">Temperature × activity matrix, derived live from your Gear Closet</div>' +
+          '<div class="gop-cond-title">' + _t('panel.gearOptimizer.title', 'Gear Optimizer') + '</div>' +
+          '<div class="gop-cond-sub">' + _t('panel.gearOptimizer.condSub', 'Temperature × activity matrix, derived live from your Gear Closet') + '</div>' +
         '</div>' +
       '</div>' +
       stats +
       donut +
       covBlock +
       '<div class="gop-cond-bars">' + bars + '</div>' +
-      '<button type="button" id="gop-open-full" class="gop-cond-open">Open Gear Optimizer ⛶</button>' +
+      '<button type="button" id="gop-open-full" class="gop-cond-open">' + _t('panel.gearOptimizer.openFull', 'Open Gear Optimizer ⛶') + '</button>' +
     '</div>';
   }
 
@@ -1665,6 +1701,42 @@
     return out;
   }
 
+  // ═══ Shared simulated-trip weight model ════════════════════════════════
+  // ONE classification + consumable estimate so the simulator drawer and
+  // the Pack Summary report the SAME totals for the SAME simulated trip
+  // (they previously disagreed: the drawer counted food/bottles as packed
+  // while the summary counted them as consumables on top of the estimate).
+  // worn = worn on the body (active layer, socks/shoes, warm-weather
+  // bottoms, rain/snow shell, sun protection / InReach); consumable =
+  // food & bottles — owned items ADD to the baseline Food/Water estimate
+  // (the estimate covers consumables you don't own; never double-counted
+  // within one surface); everything else is packed in the bag.
+  function _simRole(it, catKey) {
+    if (catKey === 'Clothing') {
+      if (['active', 'socks', 'shoes'].indexOf(it.layer) !== -1) return 'worn';
+      if (it.layer === 'bottom' && _simTemp > 10) return 'worn';
+      if (it.layer === 'shell' && (_simWeather === 'rain' || _simWeather === 'snow')) return 'worn';
+      return 'packed';
+    }
+    if (catKey === 'Cook & Hydration' && (it.layer === 'food' || it.layer === 'bottle')) return 'consumable';
+    if (catKey === 'Essentials' && (it.layer === 'sun' || String(it.name || '').toLowerCase().indexOf('inreach') !== -1)) return 'worn';
+    return 'packed';
+  }
+
+  function _simConsumableEstimate() {
+    var tripDays = 1;
+    try {
+      var d = (typeof window !== 'undefined' && window.draftTripData) || null;
+      if (!d && typeof window !== 'undefined' && window.localStorage) {
+        var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+        if (rawDraft) d = JSON.parse(rawDraft);
+      }
+      if (d && d.durationDays) tripDays = Math.max(1, Number(d.durationDays));
+    } catch (_) { }
+    var multiDays = Math.max(2, tripDays > 1 ? tripDays : 4);
+    return _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? (multiDays * 800) : 1200;
+  }
+
   function _renderSimulatorDrawer() {
     var totalSlots = 0;
     var coveredSlots = 0;
@@ -1678,7 +1750,7 @@
       }
     }
     var scoreVal = totalSlots > 0 ? Math.round((coveredSlots / totalSlots) * 100) : 100;
-    var scoreText = scoreVal >= 90 ? 'Dialed' : scoreVal >= 75 ? 'Good' : scoreVal >= 50 ? 'Partial' : 'Gaps';
+    var scoreText = scoreVal >= 90 ? _t('panel.gearOptimizer.scoreDialed', 'Dialed') : scoreVal >= 75 ? _t('panel.gearOptimizer.scoreGood', 'Good') : scoreVal >= 50 ? _t('panel.gearOptimizer.scorePartial', 'Partial') : _t('panel.gearOptimizer.scoreGaps', 'Gaps');
     var scoreColor = scoreVal >= 90 ? '#34d399' : scoreVal >= 75 ? '#38bdf8' : scoreVal >= 50 ? '#fbbf24' : '#f87171';
 
     var totalClosetWt = 0;
@@ -1688,13 +1760,22 @@
     }
 
     var weatherIcons = { clear: '☀️', rain: '🌧️', wind: '💨', snow: '❄️' };
-    var weatherLabels = { clear: 'Clear Sky', rain: 'Rain / Deluge', wind: 'High Wind', snow: 'Freezing Snow' };
+    var weatherLabels = {
+      clear: _t('panel.gearOptimizer.wxClear', 'Clear Sky'),
+      rain: _t('panel.gearOptimizer.wxRain', 'Rain / Deluge'),
+      wind: _t('panel.gearOptimizer.wxWind', 'High Wind'),
+      snow: _t('panel.gearOptimizer.wxSnow', 'Freezing Snow')
+    };
     var styleIcons = { overnight: '⛺', day: '🎒', multi: '🏔️' };
-    var styleLabels = { overnight: 'Overnight', day: 'Day Fastpack', multi: 'Multi-Day Trek' };
+    var styleLabels = {
+      overnight: _t('panel.gearOptimizer.styleOvernight', 'Overnight'),
+      day: _t('panel.gearOptimizer.styleDay', 'Day Fastpack'),
+      multi: _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek')
+    };
 
-    var actLabel = _activeAct === 'all' ? 'All Activities' : _actDisplay(_activeAct);
+    var actLabel = _activeAct === 'all' ? _t('panel.gearOptimizer.allActivities', 'All Activities') : _actDisplay(_activeAct);
     var actIcon = ACT_BASE_ICONS[_activeAct] || '🏃';
-    var tempDesc = _simTemp <= 0 ? 'Freezing' : _simTemp <= 8 ? 'Chilly' : _simTemp <= 15 ? 'Mild' : 'Warm';
+    var tempDesc = _simTemp <= 0 ? _t('panel.gearOptimizer.freezing', 'Freezing') : _simTemp <= 8 ? _t('panel.gearOptimizer.chilly', 'Chilly') : _simTemp <= 15 ? _t('panel.gearOptimizer.mild', 'Mild') : _t('panel.gearOptimizer.warm', 'Warm');
 
     var strokeDashoffset = Math.round(94.25 * (1 - scoreVal / 100));
 
@@ -1702,17 +1783,7 @@
     var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
     var targetAct = !_activitiesPluginEnabled() ? 'any' : (_activeAct === 'all' ? 'hiking' : _activeAct);
     var simPackedWt = 0, simWornWt = 0;
-    var tripDays = 1;
-    try {
-      var d = (typeof window !== 'undefined' && window.draftTripData) || null;
-      if (!d && typeof window !== 'undefined' && window.localStorage) {
-        var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
-        if (rawDraft) d = JSON.parse(rawDraft);
-      }
-      if (d && d.durationDays) tripDays = Math.max(1, Number(d.durationDays));
-    } catch (_) { }
-    var multiDays = Math.max(2, tripDays > 1 ? tripDays : 4);
-    var simConsWt = _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? (multiDays * 800) : 1200;
+    var simConsWt = _simConsumableEstimate();
 
     var totalItemsCount = 0;
     // Shared seen-set: a Clothing item cross-reused into Sleep is packed
@@ -1725,9 +1796,10 @@
       var catItems = _tablePackItems(catKey, matchedTemp.key, catAct, simSeen);
       for (var ci = 0; ci < catItems.length; ci++) {
         var it = catItems[ci];
-        var role = (catKey === 'Clothing' && it.layer === 'active') ? 'worn' : 'packed';
+        var role = _simRole(it, catKey);
         var wt = _wtG(it);
-        if (role === 'packed') simPackedWt += wt;
+        if (role === 'consumable') simConsWt += wt;
+        else if (role === 'packed') simPackedWt += wt;
         else if (role === 'worn') simWornWt += wt;
         totalItemsCount++;
       }
@@ -1735,7 +1807,7 @@
     var simTotalTripWt = simPackedWt + simWornWt + simConsWt;
 
     var ulCls = simTotalTripWt < 4500 ? '' : simTotalTripWt < 9000 ? ' ul-light' : ' ul-heavy';
-    var ulLabel = simTotalTripWt < 4500 ? '🟢 Super Ultralight (<4.5kg)' : simTotalTripWt < 9000 ? '🟡 Lightweight (<9.0kg)' : '🔴 Traditional (>9.0kg)';
+    var ulLabel = simTotalTripWt < 4500 ? _t('panel.gearOptimizer.ulSuper', '🟢 Super Ultralight (<4.5kg)') : simTotalTripWt < 9000 ? _t('panel.gearOptimizer.ulLight', '🟡 Lightweight (<9.0kg)') : _t('panel.gearOptimizer.ulHeavy', '🔴 Traditional (>9.0kg)');
 
     var basePct = Math.max(12, Math.min(75, Math.round((simPackedWt / (simTotalTripWt || 1)) * 100)));
     var wornPct = Math.max(10, Math.min(45, Math.round((simWornWt / (simTotalTripWt || 1)) * 100)));
@@ -1748,60 +1820,60 @@
       '<div class="sim-cockpit-top">' +
         '<div class="sim-cockpit-title-wrap">' +
           '<span class="sim-pulse-dot" aria-hidden="true"></span>' +
-          '<span class="sim-cockpit-title">🎯 Live Trip Simulator</span>' +
-          '<span class="sim-live-badge">' + _simTemp + '°C · ' + (weatherLabels[_simWeather] || 'Clear') + '</span>' +
+          '<span class="sim-cockpit-title">🎯 ' + _t('panel.gearOptimizer.liveSimTitle', 'Live Trip Simulator') + '</span>' +
+          '<span class="sim-live-badge">' + _simTemp + '°C · ' + (weatherLabels[_simWeather] || _t('panel.gearOptimizer.wxClear', 'Clear Sky')) + '</span>' +
         '</div>' +
-        '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="Close Simulator" aria-label="Close">✕</button>' +
+        '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _t('panel.gearOptimizer.closeSim', 'Close Simulator') + '" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
       '</div>' +
       '<div class="sim-pills-row">' +
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-temp"><span class="pill-ico">🌡️</span><span class="pill-lbl">Temp:</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-temp"><span class="pill-ico">🌡️</span><span class="pill-lbl">' + _t('panel.gearOptimizer.temp', 'Temp:') + '</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-temp">' +
-            '<div class="sim-pop-head"><span>Set Forecast Temperature</span><span class="sim-temp-display" id="picker-temp-display">' + _simTemp + '°C (' + tempDesc + ')</span></div>' +
+            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setForecastTemp', 'Set Forecast Temperature') + '</span><span class="sim-temp-display" id="picker-temp-display">' + _simTemp + '°C (' + tempDesc + ')</span></div>' +
             '<div class="sim-slider-wrap"><input type="range" class="sim-slider" id="sim-temp-slider" min="-10" max="30" value="' + _simTemp + '" step="1"/></div>' +
             '<div class="pop-quick-presets">' +
               (function () {
                 var tw = _getTripWeather();
-                return tw ? '<button type="button" class="preset-btn preset-btn--trip" id="btn-sync-trip-weather" data-trip-temp="' + tw.temp + '" data-trip-weather="' + tw.weather + '">📍 Use Active Trip (' + _esc(tw.label) + ')</button>' : '';
+                return tw ? '<button type="button" class="preset-btn preset-btn--trip" id="btn-sync-trip-weather" data-trip-temp="' + tw.temp + '" data-trip-weather="' + tw.weather + '">📍 ' + _t('panel.gearOptimizer.useActiveTrip', 'Use Active Trip') + ' (' + _esc(tw.label) + ')</button>' : '';
               })() +
-              '<button type="button" class="preset-btn" data-preset-temp="-5">🏔️ -5°C Deep Freeze</button>' +
-              '<button type="button" class="preset-btn" data-preset-temp="0">🧊 0°C Freezing</button>' +
-              '<button type="button" class="preset-btn" data-preset-temp="5">🥶 5°C Chilly Spring</button>' +
-              '<button type="button" class="preset-btn" data-preset-temp="10">🌤️ 10°C Mild Alpine</button>' +
-              '<button type="button" class="preset-btn" data-preset-temp="18">☀️ 18°C Warm Summer</button>' +
-              '<button type="button" class="preset-btn" data-preset-temp="25">🔥 25°C Heatwave</button>' +
+              '<button type="button" class="preset-btn" data-preset-temp="-5">🏔️ ' + _t('panel.gearOptimizer.deepFreeze', '-5°C Deep Freeze') + '</button>' +
+              '<button type="button" class="preset-btn" data-preset-temp="0">🧊 ' + _t('panel.gearOptimizer.freezing0', '0°C Freezing') + '</button>' +
+              '<button type="button" class="preset-btn" data-preset-temp="5">🥶 ' + _t('panel.gearOptimizer.chillySpring', '5°C Chilly Spring') + '</button>' +
+              '<button type="button" class="preset-btn" data-preset-temp="10">🌤️ ' + _t('panel.gearOptimizer.mildAlpine', '10°C Mild Alpine') + '</button>' +
+              '<button type="button" class="preset-btn" data-preset-temp="18">☀️ ' + _t('panel.gearOptimizer.warmSummer', '18°C Warm Summer') + '</button>' +
+              '<button type="button" class="preset-btn" data-preset-temp="25">🔥 ' + _t('panel.gearOptimizer.heatwave', '25°C Heatwave') + '</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-weather"><span class="pill-ico" id="pill-weather-ico">' + (weatherIcons[_simWeather] || '☀️') + '</span><span class="pill-lbl">Weather:</span><span class="pill-val" id="pill-weather-val">' + (weatherLabels[_simWeather] || 'Clear') + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-weather"><span class="pill-ico" id="pill-weather-ico">' + (weatherIcons[_simWeather] || '☀️') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.weather', 'Weather:') + '</span><span class="pill-val" id="pill-weather-val">' + (weatherLabels[_simWeather] || 'Clear') + '</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-weather">' +
-            '<div class="sim-pop-head"><span>Forecast Weather</span></div>' +
+            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.forecastWeather', 'Forecast Weather') + '</span></div>' +
             '<div class="sim-picker-options">' +
-              _simOptHtml('data-weather-opt="clear" data-weather-ico="☀️" data-weather-label="Clear Sky"', '☀️', 'Clear & Dry', 'Standard base + sun protection', _simWeather === 'clear') +
-              _simOptHtml('data-weather-opt="rain" data-weather-ico="🌧️" data-weather-label="Rain / Deluge"', '🌧️', 'Active Rain / Wet', 'Requires a waterproof shell &amp; pack liner', _simWeather === 'rain') +
-              _simOptHtml('data-weather-opt="wind" data-weather-ico="💨" data-weather-label="High Wind"', '💨', 'High Wind (&gt;35 km/h)', 'Requires a breathable windshell &amp; buff', _simWeather === 'wind') +
-              _simOptHtml('data-weather-opt="snow" data-weather-ico="❄️" data-weather-label="Freezing Snow"', '❄️', 'Snow & Frost', 'Requires a high-loft puffy &amp; gloves', _simWeather === 'snow') +
+              _simOptHtml('data-weather-opt="clear" data-weather-ico="☀️" data-weather-label="Clear Sky"', '☀️', _t('panel.gearOptimizer.wxOptClear', 'Clear & Dry'), _t('panel.gearOptimizer.wxDescClear', 'Standard base + sun protection'), _simWeather === 'clear') +
+              _simOptHtml('data-weather-opt="rain" data-weather-ico="🌧️" data-weather-label="Rain / Deluge"', '🌧️', _t('panel.gearOptimizer.wxOptRain', 'Active Rain / Wet'), _t('panel.gearOptimizer.wxDescRain', 'Requires a waterproof shell &amp; pack liner'), _simWeather === 'rain') +
+              _simOptHtml('data-weather-opt="wind" data-weather-ico="💨" data-weather-label="High Wind"', '💨', _t('panel.gearOptimizer.wxOptWind', 'High Wind (&gt;35 km/h)'), _t('panel.gearOptimizer.wxDescWind', 'Requires a breathable windshell &amp; buff'), _simWeather === 'wind') +
+              _simOptHtml('data-weather-opt="snow" data-weather-ico="❄️" data-weather-label="Freezing Snow"', '❄️', _t('panel.gearOptimizer.wxOptSnow', 'Snow & Frost'), _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy &amp; gloves'), _simWeather === 'snow') +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-style"><span class="pill-ico" id="pill-style-ico">' + (styleIcons[_simTripStyle] || '⛺') + '</span><span class="pill-lbl">Trip Style:</span><span class="pill-val" id="pill-style-val">' + (styleLabels[_simTripStyle] || 'Overnight') + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-style"><span class="pill-ico" id="pill-style-ico">' + (styleIcons[_simTripStyle] || '⛺') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.tripStyle', 'Trip Style:') + '</span><span class="pill-val" id="pill-style-val">' + (styleLabels[_simTripStyle] || 'Overnight') + '</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-style">' +
-            '<div class="sim-pop-head"><span>Select Trip Style</span></div>' +
+            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectTripStyle', 'Select Trip Style') + '</span></div>' +
             '<div class="sim-picker-options">' +
-              _simOptHtml('data-style-opt="overnight" data-style-ico="⛺" data-style-label="Overnight"', '⛺', 'Overnight', 'Standard pack — sleep &amp; shelter included', _simTripStyle === 'overnight') +
-              _simOptHtml('data-style-opt="day" data-style-ico="🎒" data-style-label="Day Fastpack"', '🎒', 'Day Fastpack', 'No sleep/shelter — lightest possible pack', _simTripStyle === 'day') +
-              _simOptHtml('data-style-opt="multi" data-style-ico="🏔️" data-style-label="Multi-Day Trek"', '🏔️', 'Multi-Day Trek', 'Extra food &amp; fuel for longer routes', _simTripStyle === 'multi') +
+              _simOptHtml('data-style-opt="overnight" data-style-ico="⛺" data-style-label="Overnight"', '⛺', _t('panel.gearOptimizer.styleOvernight', 'Overnight'), _t('panel.gearOptimizer.styleDescOvernight', 'Standard pack — sleep &amp; shelter included'), _simTripStyle === 'overnight') +
+              _simOptHtml('data-style-opt="day" data-style-ico="🎒" data-style-label="Day Fastpack"', '🎒', _t('panel.gearOptimizer.styleDay', 'Day Fastpack'), _t('panel.gearOptimizer.styleDescDay', 'No sleep/shelter — lightest possible pack'), _simTripStyle === 'day') +
+              _simOptHtml('data-style-opt="multi" data-style-ico="🏔️" data-style-label="Multi-Day Trek"', '🏔️', _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek'), _t('panel.gearOptimizer.styleDescMulti', 'Extra food &amp; fuel for longer routes'), _simTripStyle === 'multi') +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="sim-pill-wrap"' + (_activitiesPluginEnabled() ? '' : ' hidden') + '>' +
-          '<button type="button" class="sim-param-pill" id="pill-act"><span class="pill-ico" id="pill-act-ico">' + actIcon + '</span><span class="pill-lbl">Activity:</span><span class="pill-val" id="pill-act-val">' + _esc(actLabel) + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-act"><span class="pill-ico" id="pill-act-ico">' + actIcon + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.activity', 'Activity:') + '</span><span class="pill-val" id="pill-act-val">' + _esc(actLabel) + '</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-act">' +
-            '<div class="sim-pop-head"><span>Select Activity</span></div>' +
+            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectActivity', 'Select Activity') + '</span></div>' +
             '<div class="sim-picker-options">' +
-              _simOptHtml('data-act-opt="all" data-act-ico="🎯" data-act-label="All Activities"', '🎯', 'All Activities', 'Show the whole coverage matrix', _activeAct === 'all') +
+              _simOptHtml('data-act-opt="all" data-act-ico="🎯" data-act-label="All Activities"', '🎯', _t('panel.gearOptimizer.allActivities', 'All Activities'), _t('panel.gearOptimizer.actDescAll', 'Show the whole coverage matrix'), _activeAct === 'all') +
               (_activitiesPluginEnabled()
                 ? _activityOptionsHtml()
                 : '') +
@@ -1812,7 +1884,7 @@
       '<div class="sim-cockpit-grid">' +
         '<div class="sim-hud-card sim-hud-env">' +
           '<div class="sim-hud-head">' +
-            '<span class="sim-hud-title">🌍 Forecast Telemetry</span>' +
+            '<span class="sim-hud-title">🌍 ' + _t('panel.gearOptimizer.telemetry', 'Forecast Telemetry') + '</span>' +
             '<div class="metric-gauge" style="width:28px; height:28px;">' +
               '<svg viewBox="0 0 36 36" style="width:28px; height:28px;"><circle class="bg-circle" cx="18" cy="18" r="15"/><circle class="val-circle" id="radial-gauge-circle" cx="18" cy="18" r="15" style="stroke:' + scoreColor + '; stroke-dashoffset:' + strokeDashoffset + ';"/></svg>' +
               '<span class="metric-gauge-text" id="radial-gauge-val" style="color:' + scoreColor + '; font-size:8px;">' + scoreVal + '%</span>' +
@@ -1826,7 +1898,7 @@
             '<div class="sim-env-meta-grid">' +
               '<div class="sim-env-meta-item">' +
                 '<span class="sem-ico">' + (weatherIcons[_simWeather] || '☀️') + '</span>' +
-                '<span class="sem-val">' + (_simWeather === 'rain' ? 'High Wet Risk' : _simWeather === 'snow' ? 'Freezing Snow' : _simWeather === 'wind' ? 'Wind Exposure' : 'Clear Skies') + '</span>' +
+                '<span class="sem-val">' + (_simWeather === 'rain' ? _t('panel.gearOptimizer.wetRisk', 'High Wet Risk') : _simWeather === 'snow' ? _t('panel.gearOptimizer.wxSnow', 'Freezing Snow') : _simWeather === 'wind' ? _t('panel.gearOptimizer.windExposure', 'Wind Exposure') : _t('panel.gearOptimizer.clearSkies', 'Clear Skies')) + '</span>' +
               '</div>' +
               '<div class="sim-env-meta-item">' +
                 '<span class="sem-ico">🛡️</span>' +
@@ -1837,47 +1909,47 @@
         '</div>' +
         '<div class="sim-hud-card sim-hud-pack">' +
           '<div class="sim-hud-head">' +
-            '<span class="sim-hud-title">⚖️ Pack Weight &amp; Breakdown</span>' +
-            '<div class="ul-badge' + ulCls + '" title="Weight classification"><span>' + ulLabel + '</span></div>' +
+            '<span class="sim-hud-title">⚖️ ' + _t('panel.gearOptimizer.packWeight', 'Pack Weight &amp; Breakdown') + '</span>' +
+            '<div class="ul-badge' + ulCls + '" title="' + _t('panel.gearOptimizer.weightClass', 'Weight classification') + '"><span>' + ulLabel + '</span></div>' +
           '</div>' +
           '<div class="sim-pack-body">' +
             '<div class="sim-weight-bar-wrap">' +
               '<div class="sim-weight-bar">' +
-                '<div class="swb-seg swb-base" style="width:' + basePct + '%;" title="Base Pack in bag: ' + (simPackedWt / 1000).toFixed(2) + 'kg"></div>' +
-                '<div class="swb-seg swb-worn" style="width:' + wornPct + '%;" title="Worn Active: ' + (simWornWt / 1000).toFixed(2) + 'kg"></div>' +
-                '<div class="swb-seg swb-cons" style="width:' + consPct + '%;" title="Consumables: ' + (simConsWt / 1000).toFixed(2) + 'kg"></div>' +
+                '<div class="swb-seg swb-base" style="width:' + basePct + '%;" title="' + _t('panel.gearOptimizer.basePackInBag', 'Base Pack in bag:') + ' ' + (simPackedWt / 1000).toFixed(2) + 'kg"></div>' +
+                '<div class="swb-seg swb-worn" style="width:' + wornPct + '%;" title="' + _t('panel.gearOptimizer.wornActive', 'Worn Active:') + ' ' + (simWornWt / 1000).toFixed(2) + 'kg"></div>' +
+                '<div class="swb-seg swb-cons" style="width:' + consPct + '%;" title="' + _t('panel.gearOptimizer.consumables', 'Consumables:') + ' ' + (simConsWt / 1000).toFixed(2) + 'kg"></div>' +
               '</div>' +
             '</div>' +
             '<div class="sim-weight-legend">' +
-              '<div class="swb-leg-item"><span class="swb-dot swb-base"></span><span>Pack: <strong>' + (simPackedWt / 1000).toFixed(2) + 'kg</strong></span></div>' +
-              '<div class="swb-leg-item"><span class="swb-dot swb-worn"></span><span>Worn: <strong>' + (simWornWt / 1000).toFixed(2) + 'kg</strong></span></div>' +
-              '<div class="swb-leg-item"><span class="swb-dot swb-cons"></span><span>Food/Water: <strong>' + (simConsWt / 1000).toFixed(2) + 'kg</strong></span></div>' +
+              '<div class="swb-leg-item"><span class="swb-dot swb-base"></span><span>' + _t('panel.gearOptimizer.pack', 'Pack:') + ' <strong>' + (simPackedWt / 1000).toFixed(2) + 'kg</strong></span></div>' +
+              '<div class="swb-leg-item"><span class="swb-dot swb-worn"></span><span>' + _t('panel.gearOptimizer.worn', 'Worn:') + ' <strong>' + (simWornWt / 1000).toFixed(2) + 'kg</strong></span></div>' +
+              '<div class="swb-leg-item"><span class="swb-dot swb-cons"></span><span>' + _t('panel.gearOptimizer.foodWater', 'Food/Water:') + ' <strong>' + (simConsWt / 1000).toFixed(2) + 'kg</strong></span></div>' +
             '</div>' +
             '<div class="sim-total-load-line">' +
-              '<span class="stll-lbl">Total Skin-Out Weight:</span>' +
+              '<span class="stll-lbl">' + _t('panel.gearOptimizer.totalSkinOut', 'Total Skin-Out Weight:') + '</span>' +
               '<span class="stll-val" id="sim-pack-weight">' + (simTotalTripWt / 1000).toFixed(2) + ' kg</span>' +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="sim-hud-card sim-hud-actions">' +
           '<div class="sim-hud-head">' +
-            '<span class="sim-hud-title">🔍 Live Deep-Dives</span>' +
-            '<span class="sim-hud-tag" style="color:var(--accent,#22d3ee);">Interactive</span>' +
+            '<span class="sim-hud-title">🔍 ' + _t('panel.gearOptimizer.deepDives', 'Live Deep-Dives') + '</span>' +
+            '<span class="sim-hud-tag" style="color:var(--accent,#22d3ee);">' + _t('panel.gearOptimizer.interactive', 'Interactive') + '</span>' +
           '</div>' +
           '<div class="sim-actions-body">' +
             '<button type="button" class="sim-cockpit-action-btn btn-anatomy-preview" id="btn-open-sim-anatomy">' +
               '<div class="scab-ico">🥼</div>' +
               '<div class="scab-body">' +
-                '<span class="scab-title">Layering Anatomy</span>' +
-                '<span class="scab-sub">Visual Mannequin Inspection</span>' +
+                '<span class="scab-title">' + _t('panel.gearOptimizer.layeringAnatomy', 'Layering Anatomy') + '</span>' +
+                '<span class="scab-sub">' + _t('panel.gearOptimizer.mannequinInspection', 'Visual Mannequin Inspection') + '</span>' +
               '</div>' +
               '<span class="scab-arrow">→</span>' +
             '</button>' +
             '<button type="button" class="sim-cockpit-action-btn btn-pack-summary" id="btn-open-sim-pack">' +
               '<div class="scab-ico">🎒</div>' +
               '<div class="scab-body">' +
-                '<span class="scab-title">Pack Summary &amp; Checklist</span>' +
-                '<span class="scab-sub">' + totalItemsCount + ' Items · PDF / Copy</span>' +
+                '<span class="scab-title">' + _t('panel.gearOptimizer.packSummary', 'Pack Summary &amp; Checklist') + '</span>' +
+                '<span class="scab-sub">' + totalItemsCount + ' ' + _t('panel.gearOptimizer.items', 'Items') + ' · PDF / ' + _t('panel.gearOptimizer.copy', 'Copy') + '</span>' +
               '</div>' +
               '<span class="scab-arrow">→</span>' +
             '</button>' +
@@ -1939,12 +2011,13 @@
     var sockItems = items.filter(function (i) { return i.layer === 'socks'; });
     var shoeItems = items.filter(function (i) { return i.layer === 'shoes'; });
     var accItems = items.filter(function (i) { return i.layer === 'acc' || i.layer === 'gloves'; });
-    var baseText = baseItems.map(function (i) { return i.name; }).join(', ') || 'None equipped';
-    var midText = midItems.map(function (i) { return i.name; }).join(', ') || (_simTemp <= 8 ? 'Missing Midlayer!' : 'Not needed');
-    var shellText = shellItems.map(function (i) { return i.name; }).join(', ') || (_simWeather === 'rain' ? '⚠️ Missing 20k Hardshell!' : 'Not needed');
-    var bottomText = bottomItems.map(function (i) { return i.name; }).join(', ') || 'None equipped';
-    var feetText = (sockItems.concat(shoeItems)).map(function (i) { return i.name; }).join(', ') || 'None equipped';
-    var headText = accItems.map(function (i) { return i.name; }).join(', ') || 'Standard Buff / Beanie';
+    var noneEq = _t('panel.gearOptimizer.noneEquipped', 'None equipped');
+    var baseText = baseItems.map(function (i) { return i.name; }).join(', ') || noneEq;
+    var midText = midItems.map(function (i) { return i.name; }).join(', ') || (_simTemp <= 8 ? _t('panel.gearOptimizer.missingMidlayer', 'Missing Midlayer!') : _t('panel.gearOptimizer.notNeeded', 'Not needed'));
+    var shellText = shellItems.map(function (i) { return i.name; }).join(', ') || (_simWeather === 'rain' ? _t('panel.gearOptimizer.missingHardshell', '⚠️ Missing 20k Hardshell!') : _t('panel.gearOptimizer.notNeeded', 'Not needed'));
+    var bottomText = bottomItems.map(function (i) { return i.name; }).join(', ') || noneEq;
+    var feetText = (sockItems.concat(shoeItems)).map(function (i) { return i.name; }).join(', ') || noneEq;
+    var headText = accItems.map(function (i) { return i.name; }).join(', ') || _t('panel.gearOptimizer.buffBeanie', 'Standard Buff / Beanie');
     var isRain = _simWeather === 'rain' || _simWeather === 'snow';
     var isWind = _simWeather === 'wind';
     var torsoHighlight = isRain || isWind ? ' weather-highlight' : '';
@@ -1953,41 +2026,41 @@
       var active = TEMPS[t].key === matchedTemp.key ? ' active' : '';
       bandChips += '<button type="button" class="preset-btn' + active + '" data-anatomy-band="' + TEMPS[t].key + '">' + TEMPS[t].icon + ' ' + _esc(TEMPS[t].label) + '</button>';
     }
-    return '<div class="anatomy-modal">' +
+    return '<div class="anatomy-modal" role="dialog" aria-modal="true" aria-label="' + _t('panel.gearOptimizer.anatomyTitle', 'Simulated Layering Anatomy') + '">' +
       '<div class="anatomy-modal-header">' +
         '<div class="anatomy-modal-title">' +
-          '<span>🥼 Simulated Layering Anatomy</span>' +
+          '<span>🥼 ' + _t('panel.gearOptimizer.anatomyTitle', 'Simulated Layering Anatomy') + '</span>' +
           '<span class="summary-condition-badge">' + matchedTemp.label + ' · ' + _actDisplay(targetAct) + ' · ' + weatherLabel + '</span>' +
         '</div>' +
-        '<button type="button" class="gop-mcp-close" id="btn-close-anatomy-modal">✕</button>' +
+        '<button type="button" class="gop-mcp-close" id="btn-close-anatomy-modal" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
       '</div>' +
       '<div class="anatomy-modal-body">' +
         '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' +
-          '<span style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:var(--text-secondary,#94a3b8);">Switch Temperature Band:</span>' +
+          '<span style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:var(--text-secondary,#94a3b8);">' + _t('panel.gearOptimizer.switchTempBand', 'Switch Temperature Band:') + '</span>' +
           bandChips +
         '</div>' +
         '<div class="anatomy-mannequin-grid">' +
           '<div class="mannequin-column">' +
             '<div class="mannequin-diagram">' +
-              '<div class="body-zone zone-head"><span class="body-zone-title">Head &amp; Neck</span><span class="body-zone-items">' + _esc(headText) + '</span></div>' +
+              '<div class="body-zone zone-head"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneHead', 'Head &amp; Neck') + '</span><span class="body-zone-items">' + _esc(headText) + '</span></div>' +
               '<div class="body-zone zone-torso' + torsoHighlight + '">' +
-                '<span class="body-zone-title">Torso &amp; Core' + (isRain ? ' (🌧️ 20,000mm DWR)' : isWind ? ' (💨 0 CFM Windblock)' : '') + '</span>' +
+                '<span class="body-zone-title">' + _t('panel.gearOptimizer.zoneTorso', 'Torso &amp; Core') + (isRain ? ' (🌧️ 20,000mm DWR)' : isWind ? ' (💨 0 CFM Windblock)' : '') + '</span>' +
                 '<span class="body-zone-items">' + _esc(baseText + ' ➔ ' + midText + ' ➔ ' + shellText) + '</span>' +
               '</div>' +
-              '<div class="body-zone zone-legs"><span class="body-zone-title">Lower Body</span><span class="body-zone-items">' + _esc(bottomText) + '</span></div>' +
-              '<div class="body-zone zone-feet"><span class="body-zone-title">Feet &amp; Trail</span><span class="body-zone-items">' + _esc(feetText) + '</span></div>' +
+              '<div class="body-zone zone-legs"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneLegs', 'Lower Body') + '</span><span class="body-zone-items">' + _esc(bottomText) + '</span></div>' +
+              '<div class="body-zone zone-feet"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneFeet', 'Feet &amp; Trail') + '</span><span class="body-zone-items">' + _esc(feetText) + '</span></div>' +
             '</div>' +
           '</div>' +
           '<div class="thermal-prog-stack">' +
-            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">1</span><div><div style="font-weight:800; color:#fff;">Active Base Layer</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(baseText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#34d399;">Moisture Wicking</span></div>' +
-            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">2</span><div><div style="font-weight:800; color:#fff;">Mid / Active Insulation</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(midText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#fbbf24;">Thermal Loft</span></div>' +
-            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">3</span><div><div style="font-weight:800; color:#fff;">Static Parka / Outer Shield</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(shellText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#38bdf8;">' + (isRain ? '🌧️ 20k Hardshell' : isWind ? '💨 0 CFM Windblock' : 'Weather Barrier') + '</span></div>' +
+            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">1</span><div><div style="font-weight:800; color:#fff;">' + _t('panel.gearOptimizer.layerBase', 'Active Base Layer') + '</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(baseText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#34d399;">' + _t('panel.gearOptimizer.moistureWicking', 'Moisture Wicking') + '</span></div>' +
+            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">2</span><div><div style="font-weight:800; color:#fff;">' + _t('panel.gearOptimizer.layerMid', 'Mid / Active Insulation') + '</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(midText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#fbbf24;">' + _t('panel.gearOptimizer.thermalLoft', 'Thermal Loft') + '</span></div>' +
+            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">3</span><div><div style="font-weight:800; color:#fff;">' + _t('panel.gearOptimizer.layerShell', 'Static Parka / Outer Shield') + '</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(shellText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#38bdf8;">' + (isRain ? '🌧️ 20k Hardshell' : isWind ? '💨 0 CFM Windblock' : _t('panel.gearOptimizer.weatherBarrier', 'Weather Barrier')) + '</span></div>' +
           '</div>' +
         '</div>' +
       '</div>' +
       '<div class="summary-modal-footer">' +
-        '<span style="font-size:11px; color:var(--text-secondary,#94a3b8);">Mannequin actively adapts to weather and temperature.</span>' +
-        '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-anatomy-modal" style="max-width:120px;">Done</button>' +
+        '<span style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _t('panel.gearOptimizer.mannequinNote', 'Mannequin actively adapts to weather and temperature.') + '</span>' +
+        '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-anatomy-modal" style="max-width:120px;">' + _t('panel.gearOptimizer.done', 'Done') + '</button>' +
       '</div>' +
     '</div>';
   }
@@ -2016,11 +2089,11 @@
     if (!overlay || !overlay.querySelector) return;
     var closeBtn = overlay.querySelector('#btn-close-anatomy-modal');
     if (closeBtn) {
-      closeBtn.addEventListener('click', function () { overlay.setAttribute('hidden', ''); });
+      closeBtn.addEventListener('click', function () { overlay.setAttribute('hidden', ''); _trapDeactivate('anatomy'); });
     }
     var doneBtn = overlay.querySelector('#btn-done-anatomy-modal');
     if (doneBtn) {
-      doneBtn.addEventListener('click', function () { overlay.setAttribute('hidden', ''); });
+      doneBtn.addEventListener('click', function () { overlay.setAttribute('hidden', ''); _trapDeactivate('anatomy'); });
     }
     var bandBtns = overlay.querySelectorAll('[data-anatomy-band]');
     for (var bb = 0; bb < bandBtns.length; bb++) {
@@ -2120,11 +2193,11 @@
     // The pack list follows the LIVE simulator temperature, not the anatomy
     // band — otherwise the badge (simTemp) and the listed items disagree.
     var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
-    var styleDesc = _simTripStyle === 'day' ? 'Day Fastpack' : _simTripStyle === 'multi' ? 'Multi-Day Trek' : 'Overnight';
+    var styleDesc = _simTripStyle === 'day' ? _t('panel.gearOptimizer.styleDay', 'Day Fastpack') : _simTripStyle === 'multi' ? _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek') : _t('panel.gearOptimizer.styleOvernight', 'Overnight');
     var weatherLabel = _simWeather.toUpperCase();
     var actLabel = _activitiesPluginEnabled()
-      ? (_activeAct === 'all' ? 'Hiking' : _actDisplay(_activeAct))
-      : 'Any Activity';
+      ? (_activeAct === 'all' ? _t('panel.gearOptimizer.hiking', 'Hiking') : _actDisplay(_activeAct))
+      : _t('panel.gearOptimizer.anyActivity', 'Any Activity');
     // The simulated trip commits to ONE activity (the badge shows it):
     // Hiking when 'all' is selected, otherwise the active filter; 'any' for
     // activity-independent categories (Companion / Sleep) and plugin-off.
@@ -2132,18 +2205,19 @@
       : (_activeAct === 'all' ? 'hiking' : _activeAct);
 
     var packedWt = 0, wornWt = 0;
-    var tripDays = 1;
+    var consWt = _simConsumableEstimate();
+    // Multi-day label duration — same draft-driven value the estimate uses
+    // (only the label needs it here; the weight math lives in the helper).
+    var multiDays = 4;
     try {
-      var d = (typeof window !== 'undefined' && window.draftTripData) || null;
-      if (!d && typeof window !== 'undefined' && window.localStorage) {
-        var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
-        if (rawDraft) d = JSON.parse(rawDraft);
+      var dLbl = (typeof window !== 'undefined' && window.draftTripData) || null;
+      if (!dLbl && typeof window !== 'undefined' && window.localStorage) {
+        var rawLbl = window.localStorage.getItem('td_shell_designer_draft');
+        if (rawLbl) dLbl = JSON.parse(rawLbl);
       }
-      if (d && d.durationDays) tripDays = Math.max(1, Number(d.durationDays));
+      if (dLbl && dLbl.durationDays) multiDays = Math.max(2, Number(dLbl.durationDays));
     } catch (_) { }
-    var multiDays = Math.max(2, tripDays > 1 ? tripDays : 4);
-    var consWt = _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? (multiDays * 800) : 1200;
-    var consLabel = _simTripStyle === 'multi' ? '💧 Consumables (' + multiDays + 'd)' : '💧 Consumables';
+    var consLabel = _simTripStyle === 'multi' ? '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables') + ' (' + multiDays + 'd)' : '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables');
     var sectionsHtml = '';
     // Shared seen-set: a Clothing item cross-reused into Sleep is packed
     // once (weight counted once) across the whole pack summary.
@@ -2162,22 +2236,13 @@
       sectionsHtml += '<div class="summary-cat-section">' +
         '<div class="summary-cat-head">' +
           '<span>' + cat.icon + ' ' + _esc(catKey) + '</span>' +
-          '<span style="font-size:10px; color:var(--text-secondary,#94a3b8); font-family:var(--font-mono, monospace);">' + catItems.length + ' items</span>' +
+          '<span style="font-size:10px; color:var(--text-secondary,#94a3b8); font-family:var(--font-mono, monospace);">' + catItems.length + ' ' + _t('panel.gearOptimizer.items', 'items') + '</span>' +
         '</div>' +
         '<div class="summary-cat-items">';
 
       for (var i = 0; i < catItems.length; i++) {
         var it = catItems[i];
-        var role = 'packed';
-        if (catKey === 'Clothing') {
-          if (['active', 'socks', 'shoes'].indexOf(it.layer) !== -1) role = 'worn';
-          else if (it.layer === 'bottom' && _simTemp > 10) role = 'worn';
-          else if (it.layer === 'shell' && (_simWeather === 'rain' || _simWeather === 'snow')) role = 'worn';
-        } else if (catKey === 'Cook & Hydration') {
-          if (it.layer === 'food' || it.layer === 'bottle') role = 'consumable';
-        } else if (catKey === 'Essentials') {
-          if (it.layer === 'sun' || it.name.toLowerCase().indexOf('inreach') !== -1) role = 'worn';
-        }
+        var role = _simRole(it, catKey);
 
         // _wtG parses the display weight ('150 g' / '124 g') — suggestions
         // carry only wt, so _wtNum (weightNum-based) would count them as 0.
@@ -2196,11 +2261,11 @@
           '<div class="sum-item-left">' +
             '<span>' + (it.icon || cat.icon) + '</span>' +
             '<div><span style="font-weight:750; color:#fff;">' + _esc(it.name) + '</span> <span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(col) + ')</span>' +
-            (isSug ? ' <span class="sum-not-closet" title="Not in your closet — suggested for this trip">NOT IN CLOSET</span>' : '') +
+            (isSug ? ' <span class="sum-not-closet" title="' + _t('panel.gearOptimizer.notInClosetTitle', 'Not in your closet — suggested for this trip') + '">' + _t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET') + '</span>' : '') +
           '</div>' +
           '</div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
-            '<span class="sum-role-badge role-' + role + '">' + role + '</span>' +
+            '<span class="sum-role-badge role-' + role + '">' + _t('panel.gearOptimizer.role' + role.charAt(0).toUpperCase() + role.slice(1), role) + '</span>' +
             '<span style="font-family:var(--font-mono, monospace); font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); min-width:45px; text-align:right;">' + _esc(it.wt) + '</span>' +
           '</div>' +
         '</div>';
@@ -2212,27 +2277,27 @@
     var totalWt = packedWt + wornWt + consWt;
 
     return '<div class="gop-pack-summary-overlay" id="pack-summary-modal" hidden>' +
-      '<div class="pack-summary-modal">' +
+      '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="Simulated Trip Pack Summary">' +
         '<div class="summary-modal-header">' +
           '<div class="summary-modal-title">' +
-            '<span>🎒 Simulated Trip Pack Summary</span>' +
+            '<span>🎒 ' + _t('panel.gearOptimizer.packSummaryTitle', 'Simulated Trip Pack Summary') + '</span>' +
             '<span class="summary-condition-badge" id="sum-modal-condition">' + _simTemp + '°C · ' + _esc(actLabel) + ' · ' + weatherLabel + ' · ' + styleDesc + '</span>' +
           '</div>' +
-          '<button type="button" class="gop-mcp-close" id="btn-close-pack-summary">✕</button>' +
+          '<button type="button" class="gop-mcp-close" id="btn-close-pack-summary" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
         '</div>' +
         '<div class="summary-metrics-ribbon">' +
-          '<div class="summary-metric-box"><span class="sum-metric-lbl">🎒 Packed in Bag</span><span class="sum-metric-val" id="sum-modal-packed-wt">' + (packedWt / 1000).toFixed(2) + ' kg</span></div>' +
-          '<div class="summary-metric-box"><span class="sum-metric-lbl">👕 Worn Active</span><span class="sum-metric-val" id="sum-modal-worn-wt">' + (wornWt / 1000).toFixed(2) + ' kg</span></div>' +
+          '<div class="summary-metric-box"><span class="sum-metric-lbl">🎒 ' + _t('panel.gearOptimizer.packedInBag', 'Packed in Bag') + '</span><span class="sum-metric-val" id="sum-modal-packed-wt">' + (packedWt / 1000).toFixed(2) + ' kg</span></div>' +
+          '<div class="summary-metric-box"><span class="sum-metric-lbl">👕 ' + _t('panel.gearOptimizer.wornActive', 'Worn Active') + '</span><span class="sum-metric-val" id="sum-modal-worn-wt">' + (wornWt / 1000).toFixed(2) + ' kg</span></div>' +
           '<div class="summary-metric-box"><span class="sum-metric-lbl">' + consLabel + '</span><span class="sum-metric-val" id="sum-modal-cons-wt">' + (consWt / 1000).toFixed(2) + ' kg</span></div>' +
-          '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ Total Trip Weight</span><span class="sum-metric-val" id="sum-modal-total-wt" style="color:var(--accent,#22d3ee);">' + (totalWt / 1000).toFixed(2) + ' kg</span></div>' +
+          '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ ' + _t('panel.gearOptimizer.totalTripWeight', 'Total Trip Weight') + '</span><span class="sum-metric-val" id="sum-modal-total-wt" style="color:var(--accent,#22d3ee);">' + (totalWt / 1000).toFixed(2) + ' kg</span></div>' +
         '</div>' +
         '<div class="summary-modal-body" id="summary-modal-items-list">' + sectionsHtml + '</div>' +
         '<div class="summary-modal-footer">' +
           '<div style="display:flex; gap:8px;">' +
-            '<button type="button" class="gop-mcp-btn" id="btn-print-pack-summary" style="max-width:130px;">🖨️ Print / PDF</button>' +
-            '<button type="button" class="gop-mcp-btn" id="btn-copy-checklist" style="max-width:140px;">📋 Copy Checklist</button>' +
+            '<button type="button" class="gop-mcp-btn" id="btn-print-pack-summary" style="max-width:130px;">🖨️ ' + _t('panel.gearOptimizer.printPdf', 'Print / PDF') + '</button>' +
+            '<button type="button" class="gop-mcp-btn" id="btn-copy-checklist" style="max-width:140px;">📋 ' + _t('panel.gearOptimizer.copyChecklist', 'Copy Checklist') + '</button>' +
           '</div>' +
-          '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-pack-summary" style="max-width:100px;">Done</button>' +
+          '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-pack-summary" style="max-width:100px;">' + _t('panel.gearOptimizer.done', 'Done') + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -2243,22 +2308,22 @@
     var filtered = _activeAct !== 'all';
     var cov = _coverageParts();
 
-    var actsChips = '<span class="gop-lbl">Activity</span>';
-    actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === 'all' ? ' active' : '') + '" data-gop-act="all">🌐 All</button>';
+    var actsChips = '<span class="gop-lbl">' + _t('panel.gearOptimizer.activity', 'Activity') + '</span>';
+    actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === 'all' ? ' active' : '') + '" data-gop-act="all">🌐 ' + _t('panel.gearOptimizer.all', 'All') + '</button>';
     for (var a = 0; a < _ACTS.length; a++) {
       var ar = _ACTS[a];
       actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '">' + ar.icon + ' ' + _esc(ar.label) + '</button>';
     }
 
     var overflowHtml = '<div class="gop-overflow-wrap" id="gop-overflow-wrap">' +
-      '<button type="button" class="gop-overflow-btn" id="gop-overflow-btn" aria-haspopup="true" aria-expanded="false" title="View options" aria-label="View options">⋯</button>' +
+      '<button type="button" class="gop-overflow-btn" id="gop-overflow-btn" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearOptimizer.viewOptions', 'View options') + '" aria-label="' + _t('panel.gearOptimizer.viewOptions', 'View options') + '">⋯</button>' +
       '<div class="gop-overflow-popover" id="gop-overflow-popover" role="menu" hidden>' +
         '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">Optimization Mode</div>' +
+          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.optMode', 'Optimization Mode') + '</div>' +
           '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk' + (_mode === 'manual' ? ' active' : '') + '" data-mode="manual" role="menuitemradio" aria-checked="' + (_mode === 'manual') + '">🖐️ Manual</button>' +
-            '<button type="button" class="gop-ov-chk' + (_mode === 'recommended' ? ' active' : '') + '" data-mode="recommended" role="menuitemradio" aria-checked="' + (_mode === 'recommended') + '">✨ Recommended</button>' +
-            '<button type="button" class="gop-ov-chk' + (_mode === 'ultralight' ? ' active' : '') + '" data-mode="ultralight" role="menuitemradio" aria-checked="' + (_mode === 'ultralight') + '">🪶 Ultralight</button>' +
+            '<button type="button" class="gop-ov-chk' + (_mode === 'manual' ? ' active' : '') + '" data-mode="manual" role="menuitemradio" aria-checked="' + (_mode === 'manual') + '">🖐️ ' + _t('panel.gearOptimizer.modeManual', 'Manual') + '</button>' +
+            '<button type="button" class="gop-ov-chk' + (_mode === 'recommended' ? ' active' : '') + '" data-mode="recommended" role="menuitemradio" aria-checked="' + (_mode === 'recommended') + '">✨ ' + _t('panel.gearOptimizer.modeRecommended', 'Recommended') + '</button>' +
+            '<button type="button" class="gop-ov-chk' + (_mode === 'ultralight' ? ' active' : '') + '" data-mode="ultralight" role="menuitemradio" aria-checked="' + (_mode === 'ultralight') + '">🪶 ' + _t('panel.gearOptimizer.modeUltralight', 'Ultralight') + '</button>' +
           '</div>' +
           // Only the SELECTED mode's hint shows (user request) — the other
           // modes' descriptions were a wall of text; the mode buttons already
@@ -2266,34 +2331,34 @@
           // behaviour under the radio group.
           '<div class="gop-ov-hint gop-ov-hint--' + _mode + '">' +
             (_mode === 'ultralight'
-              ? '🪶 One lightest pick per layer — the feather marks it. Any-temp items repeat across every temperature row.'
+              ? _t('panel.gearOptimizer.hintUltralight', '🪶 One lightest pick per layer — the feather marks it. Any-temp items repeat across every temperature row.')
               : _mode === 'recommended'
-                ? '✨ Your closet plus suggested gear for this trip — suggestions are purple and marked NOT IN CLOSET.'
-                : '🖐️ Your closet only — no suggestions, no reuse picks. Every cell shows exactly what you own.') +
+                ? _t('panel.gearOptimizer.hintRecommended', '✨ Your closet plus suggested gear for this trip — suggestions are purple and marked NOT IN CLOSET.')
+                : _t('panel.gearOptimizer.hintManual', '🖐️ Your closet only — no suggestions, no reuse picks. Every cell shows exactly what you own.')) +
           '</div>' +
         '</div>' +
         '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">View Layout</div>' +
+          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.viewLayout', 'View Layout') + '</div>' +
           '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table">📋 Full Matrix</button>' +
-            '<button type="button" class="gop-ov-chk' + (_viewMode === 'compact' ? ' active' : '') + '" data-view="compact">📏 Compact Spans</button>' +
+            '<button type="button" class="gop-ov-chk' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table">📋 ' + _t('panel.gearOptimizer.viewFullMatrix', 'Full Matrix') + '</button>' +
+            '<button type="button" class="gop-ov-chk' + (_viewMode === 'compact' ? ' active' : '') + '" data-view="compact">📏 ' + _t('panel.gearOptimizer.viewCompact', 'Compact Spans') + '</button>' +
           '</div>' +
         '</div>' +
         '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">Trip Simulation</div>' +
+          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.tripSim', 'Trip Simulation') + '</div>' +
           '<div class="gop-ov-row">' +
             (_mode === 'manual'
               // Trip Simulation is a Recommended/Ultralight feature — in
               // Manual mode the option is locked (no toggle) with a tooltip
               // explaining why (user request).
-              ? '<span class="gop-ov-chk gop-ov-chk--locked" title="Trip Simulation needs ✨ Recommended or 🪶 Ultralight mode — switch modes to enable it.">🔒 Live Simulator</span>'
-              : '<button type="button" class="gop-ov-chk' + (_simEnabled ? ' active' : '') + '" id="gop-sim-toggle">🎯 Live Simulator (' + (_simEnabled ? 'ON' : 'OFF') + ')</button>') +
+              ? '<span class="gop-ov-chk gop-ov-chk--locked" title="' + _t('panel.gearOptimizer.simLocked', 'Trip Simulation needs ✨ Recommended or 🪶 Ultralight mode — switch modes to enable it.') + '">🔒 ' + _t('panel.gearOptimizer.liveSim', 'Live Simulator') + '</span>'
+              : '<button type="button" class="gop-ov-chk' + (_simEnabled ? ' active' : '') + '" id="gop-sim-toggle">🎯 ' + _t('panel.gearOptimizer.liveSim', 'Live Simulator') + ' (' + (_simEnabled ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>') +
           '</div>' +
         '</div>' +
         '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">Matrix Guides</div>' +
+          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.matrixGuides', 'Matrix Guides') + '</div>' +
           '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk' + (_showGaps ? ' active' : '') + '" id="gop-gaps-toggle">👁️ Show Gaps (' + (_showGaps ? 'ON' : 'OFF') + ')</button>' +
+            '<button type="button" class="gop-ov-chk' + (_showGaps ? ' active' : '') + '" id="gop-gaps-toggle">👁️ ' + _t('panel.gearOptimizer.showGaps', 'Show Gaps') + ' (' + (_showGaps ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>' +
           '</div>' +
         '</div>' +
         // Closet Insights — opens the SHARED Trip Dialer Recommendations modal
@@ -2301,9 +2366,9 @@
         // computed by the GearClosetPanel module and reused here — one
         // implementation, no duplicated coverage/gaps/duplicates engine).
         '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">Closet Insights</div>' +
+          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.closetInsights', 'Closet Insights') + '</div>' +
           '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk" id="gop-reco-action" title="Open the shared Trip Dialer Recommendations digest — coverage, gaps, duplicates &amp; things to sell">📊 Closet Recommendations</button>' +
+            '<button type="button" class="gop-ov-chk" id="gop-reco-action" title="' + _t('panel.gearOptimizer.recoTitle', 'Open the shared Trip Dialer Recommendations digest — coverage, gaps, duplicates &amp; things to sell') + '">📊 ' + _t('panel.gearOptimizer.closetRecs', 'Closet Recommendations') + '</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -2315,12 +2380,12 @@
           '<div class="gop-hero-brand">' +
             '<div class="gop-hero-ico" aria-hidden="true">⚡</div>' +
             '<div class="gop-hero-title-group">' +
-              '<div class="gop-hero-title">Gear Optimizer</div>' +
-              '<div class="gop-hero-subtitle">Multi-season layering matrix &amp; adaptive gap solver</div>' +
+              '<div class="gop-hero-title">' + _t('panel.gearOptimizer.title', 'Gear Optimizer') + '</div>' +
+              '<div class="gop-hero-subtitle">' + _t('panel.gearOptimizer.subtitle', 'Multi-season layering matrix &amp; adaptive gap solver') + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="gop-hero-actions">' +
-            '<button type="button" class="gop-closet-switch" id="gop-closet-switch" title="Open the Gear Closet">📦 Closet</button>' +
+            '<button type="button" class="gop-closet-switch" id="gop-closet-switch" title="' + _t('panel.gearOptimizer.openCloset', 'Open the Gear Closet') + '">📦 ' + _t('panel.gearOptimizer.closet', 'Closet') + '</button>' +
             overflowHtml +
           '</div>' +
         '</div>' +
@@ -2339,29 +2404,29 @@
     html += '<div class="gop-act-row">' +
       '<span class="gop-act-chips" id="gop-act-chips"' + (kit ? ' hidden' : '') + '>' + actsChips + '</span>' +
       '<div class="gop-search-wrap">' +
-        '<input type="search" class="gop-search" id="gop-search" placeholder="🔍 Search gear…" aria-label="Search gear" value="' + _escAttr(_searchQ) + '" />' +
-        '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="Clear search" title="Clear search"' + (_searchQ ? '' : ' hidden') + '>✕</button>' +
+        '<input type="search" class="gop-search" id="gop-search" placeholder="🔍 ' + _t('panel.gearOptimizer.searchPlaceholder', 'Search gear…') + '" aria-label="' + _t('panel.gearOptimizer.searchAria', 'Search gear') + '" value="' + _escAttr(_searchQ) + '" />' +
+        '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="' + _t('panel.gearOptimizer.clearSearch', 'Clear search') + '" title="' + _t('panel.gearOptimizer.clearSearch', 'Clear search') + '"' + (_searchQ ? '' : ' hidden') + '>✕</button>' +
       '</div>' +
       '<div class="gop-filter-wrap" id="gop-filter-wrap">' +
-        '<button type="button" class="gop-filter-pill" id="gop-filter-pill" aria-haspopup="true" aria-expanded="false" title="Quick filters" aria-label="Quick filters">⚡ Filters<span class="gop-filter-badge" id="gop-filter-badge"' + (_activeFilters.wildcards || _activeFilters.heavy ? '' : ' hidden') + '>' +
+        '<button type="button" class="gop-filter-pill" id="gop-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '">⚡ ' + _t('panel.gearOptimizer.filters', 'Filters') + '<span class="gop-filter-badge" id="gop-filter-badge"' + (_activeFilters.wildcards || _activeFilters.heavy ? '' : ' hidden') + '>' +
           (Number(!!_activeFilters.wildcards) + Number(!!_activeFilters.heavy)) + '</span></button>' +
-        '<div class="gop-filter-menu" id="gop-filter-menu" role="group" aria-label="Quick filters" hidden>' +
-          '<div class="gop-filter-item' + (_activeFilters.wildcards ? ' active' : '') + '" data-filter="wildcards" role="checkbox" aria-checked="' + (_activeFilters.wildcards) + '" tabindex="0"><span>✨ Wildcards ("Any")</span><span class="gop-filter-chk">' + (_activeFilters.wildcards ? '☑' : '◻') + '</span></div>' +
-          '<div class="gop-filter-item' + (_activeFilters.heavy ? ' active' : '') + '" data-filter="heavy" role="checkbox" aria-checked="' + (_activeFilters.heavy) + '" tabindex="0"><span>⚖️ Heavy (&gt;200g)</span><span class="gop-filter-chk">' + (_activeFilters.heavy ? '☑' : '◻') + '</span></div>' +
+        '<div class="gop-filter-menu" id="gop-filter-menu" role="group" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" hidden>' +
+          '<div class="gop-filter-item' + (_activeFilters.wildcards ? ' active' : '') + '" data-filter="wildcards" role="checkbox" aria-checked="' + (_activeFilters.wildcards) + '" tabindex="0"><span>✨ ' + _t('panel.gearOptimizer.filterWildcards', 'Wildcards ("Any")') + '</span><span class="gop-filter-chk">' + (_activeFilters.wildcards ? '☑' : '◻') + '</span></div>' +
+          '<div class="gop-filter-item' + (_activeFilters.heavy ? ' active' : '') + '" data-filter="heavy" role="checkbox" aria-checked="' + (_activeFilters.heavy) + '" tabindex="0"><span>⚖️ ' + _t('panel.gearOptimizer.filterHeavy', 'Heavy (&gt;200g)') + '</span><span class="gop-filter-chk">' + (_activeFilters.heavy ? '☑' : '◻') + '</span></div>' +
         '</div>' +
       '</div>' +
     '</div>' +
-    '<div class="gop-ctx-search" id="gop-ctx-search"' + (_searchQ ? '' : ' hidden') + '>🔍 Search mode — showing matching items only; coverage summary hidden.</div>';
+    '<div class="gop-ctx-search" id="gop-ctx-search"' + (_searchQ ? '' : ' hidden') + '>🔍 ' + _t('panel.gearOptimizer.searchMode', 'Search mode — showing matching items only; coverage summary hidden.') + '</div>';
 
     var modeNoteHtml = '';
     if (!_modeNoteDismissed && !_searchQ) {
       var noteTxt = _mode === 'recommended'
-        ? '✨ <strong>Recommended</strong> — auto-fills temperature gaps with expert suggestions; “reuse” chips are closet items that already work here too.'
+        ? '✨ <strong>' + _t('panel.gearOptimizer.modeRecommended', 'Recommended') + '</strong> ' + _t('panel.gearOptimizer.noteRecommended', '— auto-fills temperature gaps with expert suggestions; “reuse” chips are closet items that already work here too.')
         : _mode === 'ultralight'
-          ? '🪶 <strong>Ultralight</strong> — one lightest pick per layer; any-temp items appear in every row, so the “Any temperature” group is hidden.'
-          : '🖐️ <strong>Manual</strong> — your closet only. No suggestions or reuse; every cell shows exactly what you own.';
+          ? '🪶 <strong>' + _t('panel.gearOptimizer.modeUltralight', 'Ultralight') + '</strong> ' + _t('panel.gearOptimizer.noteUltralight', '— one lightest pick per layer; any-temp items appear in every row, so the “Any temperature” group is hidden.')
+          : '🖐️ <strong>' + _t('panel.gearOptimizer.modeManual', 'Manual') + '</strong> ' + _t('panel.gearOptimizer.noteManual', '— your closet only. No suggestions or reuse; every cell shows exactly what you own.');
       modeNoteHtml = '<div class="gop-mode-note" id="gop-mode-note">' + noteTxt +
-        '<button type="button" class="gop-note-dismiss" id="gop-note-dismiss" title="Don’t show mode tips again" aria-label="Dismiss mode tips">✕</button></div>';
+        '<button type="button" class="gop-note-dismiss" id="gop-note-dismiss" title="' + _t('panel.gearOptimizer.noModeTips', 'Don’t show mode tips again') + '" aria-label="' + _t('panel.gearOptimizer.dismissModeTips', 'Dismiss mode tips') + '">✕</button></div>';
     }
     html += modeNoteHtml;
     html += '<div class="gop-cat-rail" id="gop-cat-rail">' + _catRailHtml() + '</div>';
@@ -2372,13 +2437,13 @@
       if (isSimFiltered) {
         var simBandObj = _tempByKey(_bandForTemp(_simTemp));
         simNoticeHtml = '<div class="gop-sim-filter-notice">' +
-          '<span>🎯 Matrix filtered to <strong>' + _esc((simBandObj && simBandObj.label) || _simTemp + '°C') + '</strong> band (' + _simTemp + '°C Forecast)</span>' +
-          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-show-all-temps" title="Click to view all temperature bands in the matrix">Show all bands</button>' +
+          '<span>🎯 ' + _t('panel.gearOptimizer.matrixFilteredTo', 'Matrix filtered to') + ' <strong>' + _esc((simBandObj && simBandObj.label) || _simTemp + '°C') + '</strong> ' + _t('panel.gearOptimizer.band', 'band') + ' (' + _simTemp + '°C ' + _t('panel.gearOptimizer.forecast', 'Forecast') + ')</span>' +
+          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-show-all-temps" title="' + _t('panel.gearOptimizer.showAllBandsTitle', 'Click to view all temperature bands in the matrix') + '">' + _t('panel.gearOptimizer.showAllBands', 'Show all bands') + '</button>' +
         '</div>';
       } else {
         simNoticeHtml = '<div class="gop-sim-filter-notice" style="background:rgba(34,211,238,0.06); border-color:rgba(34,211,238,0.25);">' +
-          '<span>👁️ Showing all 8 temperature bands · Live Forecast: <strong>' + _simTemp + '°C</strong></span>' +
-          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-filter-sim-temp" style="border-color:#38bdf8; color:#38bdf8;">Filter to ' + _simTemp + '°C</button>' +
+          '<span>👁️ ' + _t('panel.gearOptimizer.showingAllBands', 'Showing all 8 temperature bands · Live Forecast:') + ' <strong>' + _simTemp + '°C</strong></span>' +
+          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-filter-sim-temp" style="border-color:#38bdf8; color:#38bdf8;">' + _t('panel.gearOptimizer.filterTo', 'Filter to') + ' ' + _simTemp + '°C</button>' +
         '</div>';
       }
     }
@@ -2407,23 +2472,23 @@
     // states and the action glyphs sit above the shortcuts row, separated by
     // a hairline divider.
     html += '<div class="gop-foot-note">' +
-      '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="Legend">' +
-        '<span class="gop-bl-item gop-bl-must">&#9888; REQUIRED — essential</span>' +
-        '<span class="gop-bl-item gop-bl-rec">&#10022; RECOMMENDED — suggested</span>' +
-        '<span class="gop-bl-item gop-bl-any">🔵 any — counts everywhere</span>' +
-        '<span class="gop-bl-item gop-bl-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> not in closet</span>' +
-        '<span class="gop-bl-item gop-bl-reuse">🟢 reuse — in closet, works here</span>' +
-        '<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> covered</span>' +
-        '<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> partial</span>' +
-        '<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> gap</span>' +
-        '<span class="gop-lg">➕ assigns · ✕ removes · 🔄 swaps</span>' +
-        '<span class="gop-lg">🪶 lightest pick</span>' +
+      '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="' + _t('panel.gearOptimizer.legend', 'Legend') + '">' +
+        '<span class="gop-bl-item gop-bl-must">&#9888; ' + _t('panel.gearOptimizer.lgRequired', 'REQUIRED — essential') + '</span>' +
+        '<span class="gop-bl-item gop-bl-rec">&#10022; ' + _t('panel.gearOptimizer.lgRecommended', 'RECOMMENDED — suggested') + '</span>' +
+        '<span class="gop-bl-item gop-bl-any">🔵 ' + _t('panel.gearOptimizer.lgAny', 'any — counts everywhere') + '</span>' +
+        '<span class="gop-bl-item gop-bl-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> ' + _t('panel.gearOptimizer.lgNotInCloset', 'not in closet') + '</span>' +
+        '<span class="gop-bl-item gop-bl-reuse">🟢 ' + _t('panel.gearOptimizer.lgReuse', 'reuse — in closet, works here') + '</span>' +
+        '<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> ' + _t('panel.gearOptimizer.covered', 'covered') + '</span>' +
+        '<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> ' + _t('panel.gearOptimizer.partial', 'partial') + '</span>' +
+        '<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> ' + _t('panel.gearOptimizer.gap', 'gap') + '</span>' +
+        '<span class="gop-lg">➕ ' + _t('panel.gearOptimizer.lgActions', 'assigns · ✕ removes · 🔄 swaps') + '</span>' +
+        '<span class="gop-lg">🪶 ' + _t('panel.gearOptimizer.lgLightest', 'lightest pick') + '</span>' +
       '</div>' +
       '<div class="gop-foot-divider"></div>' +
       '<p class="gop-shortcuts">' +
-        '<span class="gop-kbd">Esc</span> close popovers / dialogs' +
+        '<span class="gop-kbd">Esc</span> ' + _t('panel.gearOptimizer.escHint', 'close popovers / dialogs') +
         '<span class="gop-kbd-sep"></span>' +
-        '<span class="gop-kbd">Enter</span> / <span class="gop-kbd">Space</span> activate focused button' +
+        '<span class="gop-kbd">Enter</span> / <span class="gop-kbd">Space</span> ' + _t('panel.gearOptimizer.enterHint', 'activate focused button') +
       '</p>' +
     '</div>';
     return html;
@@ -2495,7 +2560,7 @@
       _clearGearLibraryCache();
       applyLocal();
       if (typeof window.globalShowToast === 'function' && !(fields && fields.silent)) {
-        window.globalShowToast('✓ "' + payload.name + '" updated in your Gear Closet.');
+        window.globalShowToast(_t('panel.gearOptimizer.toastUpdated', '✓ "{a}" updated in your Gear Closet.').replace('{a}', payload.name));
       }
       _softRefreshAll();
     }).catch(function (err) {
@@ -2504,7 +2569,7 @@
       }
       applyLocal();
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('✓ Saved locally (queued for reconnect): ' + ((err && err.message) || err));
+        window.globalShowToast('✓ ' + _t('panel.gearOptimizer.toastSavedLocal', 'Saved locally (queued for reconnect):') + ' ' + ((err && err.message) || err));
       }
       _softRefreshAll();
     });
@@ -2529,7 +2594,7 @@
     _persistItem(src.raw, { bestForTemp: curT, bestForActivity: curA, silent: true });
     _persistItem(cur.raw, { bestForTemp: srcT, bestForActivity: srcA, silent: true });
     if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('🔄 Swapped "' + src.name + '" and "' + cur.name + '" conditions.');
+      window.globalShowToast(_t('panel.gearOptimizer.toastSwapped', '🔄 Swapped "{a}" and "{b}" conditions.').replace('{a}', src.name).replace('{b}', cur.name));
     }
   }
 
@@ -2553,24 +2618,24 @@
         removeLocal();
         _clearGearLibraryCache();
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('🗑 "' + name + '" removed from your Gear Closet.');
+          window.globalShowToast(_t('panel.gearOptimizer.toastRemoved', '🗑 "{a}" removed from your Gear Closet.').replace('{a}', name));
         }
         _softRefreshAll();
       }).catch(function (err) {
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Could not remove item: ' + ((err && err.message) || err), 'error');
+          window.globalShowToast(_t('panel.gearOptimizer.toastRemoveFailed', 'Could not remove item:') + ' ' + ((err && err.message) || err), 'error');
         }
       });
     };
     if (typeof window.globalShowConfirmDialogV2 === 'function') {
       window.globalShowConfirmDialogV2({
-        title: 'Remove "' + name + '"?',
-        message: 'This deletes the item from your Gear Closet — it will no longer appear in the pack list or the optimizer either.',
+        title: _t('panel.gearOptimizer.confirmRemoveTitle', 'Remove "{a}"?').replace('{a}', name),
+        message: _t('panel.gearOptimizer.confirmRemoveMsg', 'This deletes the item from your Gear Closet — it will no longer appear in the pack list or the optimizer either.'),
         // Opt-in rich message — highlights the affected surface. Static
         // app text only (no user-controlled values interpolated here).
-        messageHtml: 'This deletes the item from your <strong>Gear Closet</strong> — it will no longer appear in the pack list or the optimizer either.',
-        confirmLabel: 'Remove',
-        cancelLabel: 'Cancel',
+        messageHtml: _t('panel.gearOptimizer.confirmRemoveMsgHtml', 'This deletes the item from your <strong>Gear Closet</strong> — it will no longer appear in the pack list or the optimizer either.'),
+        confirmLabel: _t('panel.gearOptimizer.remove', 'Remove'),
+        cancelLabel: _t('panel.gearOptimizer.cancel', 'Cancel'),
         iconHtml: '🗑',
         type: 'warning',
         onConfirm: doDelete
@@ -2584,7 +2649,7 @@
     if (!raw) return;
     if (typeof window.globalShowEditGearModal !== 'function') {
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Gear editor unavailable right now.', 'warning');
+        window.globalShowToast(_t('panel.gearOptimizer.editorUnavailable', 'Gear editor unavailable right now.'), 'warning');
       }
       return;
     }
@@ -2610,7 +2675,7 @@
   function _openNewItemFlow(catKey, tempKey, actKey, layerKey, extra) {
     if (typeof window.globalShowAddGearModalWithPrefilledItem !== 'function') {
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Gear editor unavailable right now.', 'warning');
+        window.globalShowToast(_t('panel.gearOptimizer.editorUnavailable', 'Gear editor unavailable right now.'), 'warning');
       }
       return;
     }
@@ -2743,11 +2808,11 @@
       // "RECOMMENDED — suggested and similar should have their icon"): ⚠
       // REQUIRED, ✦ RECOMMENDED, drawn closet ✕ NOT IN CLOSET.
       badgeHtml += cur.must
-        ? '<span class="gp-badge gp-badge-must">&#9888; REQUIRED — essential</span>'
-        : '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED — suggested</span>';
+        ? '<span class="gp-badge gp-badge-must">&#9888; ' + _t('panel.gearOptimizer.reqEssential', 'REQUIRED — essential') + '</span>'
+        : '<span class="gp-badge gp-badge-rec">&#10022; ' + _t('panel.gearOptimizer.recSuggested', 'RECOMMENDED — suggested') + '</span>';
       // Suggestions are by definition not in the closet — first-class purple
       // badge (same as the pack's missing rows).
-      badgeHtml += '<span class="gp-badge gp-badge-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
+      badgeHtml += '<span class="gp-badge gp-badge-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> ' + _t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET') + '</span>';
     } else {
       // NO blue "any" badge here (user: "remove the first any — duplicated
       // data") — the wildcard already reads from the dh-temp chip ("Any
@@ -2775,7 +2840,7 @@
       // Purple NOT-IN-CLOSET marker — same signal the pack's missing rows
       // carry, so the popover's missing status reads at a glance.
       metaHtml += '<div class="gid-meta-row">' +
-        '<span class="gid-meta-left gop-mcp-meta-missing">Not in your closet — add it to use it</span>' +
+        '<span class="gid-meta-left gop-mcp-meta-missing">' + _t('panel.gearOptimizer.addToUseIt', 'Not in your closet — add it to use it') + '</span>' +
         (cur.wt ? '<span class="gid-wt">' + _esc(cur.wt) + '</span>' : '') +
         '</div>';
     } else {
@@ -2785,7 +2850,7 @@
       if (leftHtml || wtHtml) metaHtml += '<div class="gid-meta-row">' + leftHtml + wtHtml + '</div>';
       // In-your-closet badge (user): green with the CSS-drawn wardrobe ✓ —
       // the mirror of the purple NOT-IN-CLOSET wardrobe ✕.
-      metaHtml += '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>';
+      metaHtml += '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _t('panel.gearOptimizer.inYourCloset', 'In your closet') + '</span>';
     }
     // Swap is a Full Matrix power action — the compact/condensed view is a
     // glanceable packing surface and must NOT open the Swap Item dialog
@@ -2793,13 +2858,13 @@
     // the shared pack-style classes (dla/.swap/.edit/.unpin/.add) so the
     // dialog looks identical; data-pop-action keeps the existing delegation.
     var actions = isSug
-      ? '<button type="button" class="add gp-dpa gp-dpa-add" data-pop-action="add">🛒 Add to Closet</button>'
-      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-pop-action="edit">✏️ Edit</button>' +
-        '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-pop-action="remove">✕ Remove</button>';
+      ? '<button type="button" class="add gp-dpa gp-dpa-add" data-pop-action="add">🛒 ' + _t('panel.gearOptimizer.addToCloset', 'Add to Closet') + '</button>'
+      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-pop-action="edit">✏️ ' + _t('panel.gearOptimizer.edit', 'Edit') + '</button>' +
+        '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-pop-action="remove">✕ ' + _t('panel.gearOptimizer.remove', 'Remove') + '</button>';
     // Full Details opens the item's full Gear Item dialog — the pack's
     // popover carries the same button; here it reuses the Edit flow.
-    var fullHtml = isSug ? '' : '<button type="button" class="dh-detail-btn" data-pop-action="full">&#128203; Full Details</button>';
-    var closeHtml = '<button type="button" class="dh-close gp-dp-close" data-pop-action="close" aria-label="Close">\u2715</button>';
+    var fullHtml = isSug ? '' : '<button type="button" class="dh-detail-btn" data-pop-action="full">&#128203; ' + _t('panel.gearOptimizer.fullDetails', 'Full Details') + '</button>';
+    var closeHtml = '<button type="button" class="dh-close gp-dp-close" data-pop-action="close" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">\u2715</button>';
     var body = (typeof window !== 'undefined' && window.GearItemDetail && typeof window.GearItemDetail.render === 'function')
       ? window.GearItemDetail.render({
           name: name,
@@ -3137,7 +3202,7 @@
     var ctxPill = _gpSwapFind(ov, '[data-gp-context-pill]');
     if (ctxPill) {
       var simBand = _tempByKey(_bandForTemp(_simTemp));
-      ctxPill.textContent = 'SAME LAYER \u00B7 ' + String((CATS[_activeCat] && CATS[_activeCat].label) || _activeCat).toUpperCase()
+      ctxPill.textContent = _t('panel.gearOptimizer.sameLayer', 'SAME LAYER') + ' \u00B7 ' + String((CATS[_activeCat] && CATS[_activeCat].label) || _activeCat).toUpperCase()
         + ' \u00B7 ' + String(_layerLabel(_activeCat, cur.layer)).toUpperCase()
         + (_simEnabled ? ' \u00B7 ' + ((simBand && simBand.label) || _simTemp + '\u00B0C') + ' \u00B7 ' + String(_actDisplay(_activeAct === 'all' ? 'any' : _activeAct)).toUpperCase() : '');
     }
@@ -3157,6 +3222,7 @@
     _gpSwapUpdateSelected(ov);
     _gpSwapRenderRows(ov);
     ov.removeAttribute('hidden');
+    _trapActivate('swap', ov.querySelector ? (ov.querySelector('.gp-swap-drawer') || ov) : ov);
     try {
       var search = _gpSwapFind(ov, '[data-gp-search]');
       if (search && search.focus) search.focus();
@@ -3168,6 +3234,7 @@
   }
 
   function _closeGpSwapDrawer() {
+    _trapDeactivate('swap');
     var ov = _gpSwapOverlay();
     if (ov) ov.setAttribute('hidden', '');
     _gpSwapCur = null;
@@ -3188,7 +3255,7 @@
     else ov.className = 'gop-swap-overlay';
     ov.setAttribute('hidden', '');
     ov.innerHTML =
-      '<div class="gop-swap-drawer" role="dialog" aria-modal="true" aria-label="Gear picker">' +
+      '<div class="gop-swap-drawer" role="dialog" aria-modal="true" aria-label="' + _t('panel.gearOptimizer.gearPicker', 'Gear picker') + '">' +
         '<div class="gop-swap-head">' +
           '<span class="gop-swap-title" data-gop-swap-title=""><span class="gop-swap-ico" aria-hidden="true">➕</span>Gear Picker</span>' +
           '<button type="button" class="gop-swap-close" data-gop-swap-close="" aria-label="Close" title="Close">✕</button>' +
@@ -3231,13 +3298,14 @@
     if (!ov) { _ensureSwapDialog(slot); ov = slot.querySelector ? slot.querySelector('.gop-swap-overlay') : null; }
     if (!ov) return;
     var titleEl = ov.querySelector('[data-gop-swap-title]');
-    if (titleEl) titleEl.innerHTML = '<span class="gop-swap-ico" aria-hidden="true">➕</span>Assign gear&hellip;';
+    if (titleEl) titleEl.innerHTML = '<span class="gop-swap-ico" aria-hidden="true">➕</span>' + _t('panel.gearOptimizer.assignGearEllipsis', 'Assign gear&hellip;');
     var dlg = ov.querySelector ? ov.querySelector('[role="dialog"]') : null;
-    if (dlg) dlg.setAttribute('aria-label', 'Assign gear');
+    if (dlg) dlg.setAttribute('aria-label', _t('panel.gearOptimizer.assignGear', 'Assign gear'));
     var srcEl = ov.querySelector('[data-gop-swap-source-line]');
     var tempLbl = _tempByKey(ctx.tempKey);
-    if (srcEl) srcEl.textContent = 'Pick gear for ' + (tempLbl ? tempLbl.label : ctx.tempKey) + ' · ' + _actDisplay(ctx.actKey) + ' · ' + (_layerLabel(_activeCat, ctx.layer) || ctx.layer);
+    if (srcEl) srcEl.textContent = _t('panel.gearOptimizer.pickGearFor', 'Pick gear for') + ' ' + (tempLbl ? tempLbl.label : ctx.tempKey) + ' · ' + _actDisplay(ctx.actKey) + ' · ' + (_layerLabel(_activeCat, ctx.layer) || ctx.layer);
     ov.removeAttribute('hidden');
+    _trapActivate('assign', ov.querySelector ? ov.querySelector('.gop-swap-drawer') : null);
     _renderSwapOptions(ov, { layer: ctx.layer, id: -1, name: '—' });
     try {
       var closeBtn = ov.querySelector('.gop-swap-close');
@@ -3270,7 +3338,7 @@
         '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' +
         '<span class="gop-c-ico">' + (sugArr[s2].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(sugArr[s2].name) + '</span><span class="gop-c-wt">' + _esc(sugArr[s2].wt) + '</span></button>';
     }
-    if (!list) list = '<span class="gop-compact-pick-title">Nothing to swap in — create it in the Gear Closet</span>';
+    if (!list) list = '<span class="gop-compact-pick-title">' + _t('panel.gearOptimizer.nothingToSwap', 'Nothing to swap in — create it in the Gear Closet') + '</span>';
     var box = ov.querySelector ? ov.querySelector('[data-gop-swap-options]') : null;
     if (box) box.innerHTML = list;
     _bindSwapOptions(ov);
@@ -3314,6 +3382,7 @@
   }
 
   function _closeSwapDialog() {
+    _trapDeactivate('assign');
     if (!_mountedSlot || !_mountedSlot.querySelector) return;
     var ov = _mountedSlot.querySelector('.gop-swap-overlay');
     if (ov) ov.setAttribute('hidden', '');
@@ -3599,8 +3668,8 @@
           _showGaps = !_showGaps;
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast(_showGaps
-              ? '👁️ Gap indicators shown — coverage bar, gap states, missing-gear labels and the ✓/⚠️ required-slot badges are visible again.'
-              : '👁️ Gap indicators hidden — the optimizer now shows only what you have.');
+              ? _t('panel.gearOptimizer.toastGapsOn', '👁️ Gap indicators shown — coverage bar, gap states, missing-gear labels and the ✓/⚠️ required-slot badges are visible again.')
+              : _t('panel.gearOptimizer.toastGapsOff', '👁️ Gap indicators hidden — the optimizer now shows only what you have.'));
           }
           _saveState();
           ovPop.setAttribute('hidden', '');
@@ -3621,7 +3690,7 @@
             && typeof window.GearClosetPanel.openRecommendations === 'function') {
             try { window.GearClosetPanel.openRecommendations(null, null); } catch (_) {}
           } else if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('📊 Open the Gear Closet and use ⋯ → Trip Dialer Recommendations.');
+            window.globalShowToast(_t('panel.gearOptimizer.toastReco', '📊 Open the Gear Closet and use ⋯ → Trip Dialer Recommendations.'));
           }
         });
       }
@@ -3837,10 +3906,10 @@
             if (deltaVal2) deltaVal2.textContent = 'Added ' + found.name + ' (' + found.wt + ') · +' + grams + ' g dialed';
           }
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('⚡ Added "' + found.name + '" (' + found.wt + ') to your Gear Closet for ' + matchedTemp.label + '.');
+            window.globalShowToast(_t('panel.gearOptimizer.toastAdded', '⚡ Added "{a}" ({b}) to your Gear Closet for {c}.').replace('{a}', found.name).replace('{b}', found.wt).replace('{c}', matchedTemp.label));
           }
         } else if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('✅ Layering kit already dialed for ' + _simTemp + '°C ' + _simWeather + '!');
+          window.globalShowToast(_t('panel.gearOptimizer.toastAlreadyDialed', '✅ Layering kit already dialed for {temp}°C {weather}!').replace('{temp}', _simTemp).replace('{weather}', _simWeather));
         }
       });
     }
@@ -3855,7 +3924,10 @@
       // (the modal is built with the default band at panel render) — an
       // in-place card swap keeps the overlay mounted, so no flicker.
       _refreshAnatomyModal();
-      if (anatomyModal) anatomyModal.removeAttribute('hidden');
+      if (anatomyModal) {
+        anatomyModal.removeAttribute('hidden');
+        _trapActivate('anatomy', anatomyModal.querySelector('.anatomy-modal'));
+      }
     }
     if (openAnatomyBtn) {
       // From the simulator drawer, preview the LIVE sim band + activity.
@@ -3918,21 +3990,24 @@
     var copyChecklistBtn = container.querySelector('#btn-copy-checklist');
 
     if (openPackBtn && packModal) {
-      openPackBtn.addEventListener('click', function () { packModal.removeAttribute('hidden'); });
+      openPackBtn.addEventListener('click', function () {
+        packModal.removeAttribute('hidden');
+        _trapActivate('pack', packModal.querySelector('.pack-summary-modal'));
+      });
     }
     if (closePackBtn && packModal) {
-      closePackBtn.addEventListener('click', function () { packModal.setAttribute('hidden', ''); });
+      closePackBtn.addEventListener('click', function () { packModal.setAttribute('hidden', ''); _trapDeactivate('pack'); });
     }
     if (donePackBtn && packModal) {
-      donePackBtn.addEventListener('click', function () { packModal.setAttribute('hidden', ''); });
+      donePackBtn.addEventListener('click', function () { packModal.setAttribute('hidden', ''); _trapDeactivate('pack'); });
     }
     if (printPackBtn) {
       printPackBtn.addEventListener('click', function () { window.print(); });
     }
     if (copyChecklistBtn) {
       copyChecklistBtn.addEventListener('click', function () {
-        var lines = ['--- UL TRIP PLANNER PACK LIST ---'];
-        lines.push('Conditions: ' + _simTemp + '°C · ' + _simWeather + ' · ' + _simTripStyle);
+        var lines = [_t('panel.gearOptimizer.packListHeader', '--- UL TRIP PLANNER PACK LIST ---')];
+        lines.push(_t('panel.gearOptimizer.conditions', 'Conditions:') + ' ' + _simTemp + '°C · ' + _simWeather + ' · ' + _simTripStyle);
         var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
         var targetAct = !_activitiesPluginEnabled() ? 'any'
           : (_activeAct === 'all' ? 'hiking' : _activeAct);
@@ -3951,9 +4026,9 @@
         var text = lines.join('\n');
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           navigator.clipboard.writeText(text);
-          if (typeof window.globalShowToast === 'function') window.globalShowToast('📋 Checklist copied to clipboard!');
+          if (typeof window.globalShowToast === 'function') window.globalShowToast(_t('panel.gearOptimizer.toastChecklistCopied', '📋 Checklist copied to clipboard!'));
         } else {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast('Checklist copied!');
+          if (typeof window.globalShowToast === 'function') window.globalShowToast(_t('panel.gearOptimizer.toastChecklistCopied2', 'Checklist copied!'));
         }
       });
     }
@@ -4027,6 +4102,19 @@
           if (_chipPopItem && ((cid2 && _chipPopItem.id === Number(cid2)) || (csug2 && _chipPopItem.sug === csug2))) return;
           _chipPopOpen(chip);
         });
+        // Keyboard activation (chips are role=button + tabindex=0): Enter /
+        // Space open the same item popover. Nested interactive elements (the
+        // ✕ remove button) handle their own keys — keydown with focus inside
+        // the chip is ignored so Enter on ✕ doesn't also open the popover.
+        chip.addEventListener('keydown', function (e) {
+          if (e.target !== chip) return;
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          var cid3 = chip.getAttribute('data-chip-id');
+          var csug3 = chip.getAttribute('data-chip-sug');
+          var sameOpenK = _chipPopItem && ((cid3 && _chipPopItem.id === Number(cid3)) || (csug3 && _chipPopItem.sug === csug3));
+          if (sameOpenK) _chipPopClose(); else _chipPopOpen(chip);
+        });
       })(chips[ch]);
     }
   }
@@ -4038,6 +4126,9 @@
       if (e.key === 'Escape') {
         _chipPopClose();
         _closeSwapDialog();
+        _trapDeactivate('anatomy');
+        _trapDeactivate('pack');
+        _trapDeactivate('swap');
         var slot = window.__gopSlotEl;
         if (slot && slot.querySelector) {
           var op = slot.querySelector('#gop-overflow-popover');
@@ -4124,12 +4215,31 @@
   function _softRefreshAll(keepPickerId) {
     if (!_mountedSlot) return;
     var slot = _mountedSlot;
+    // Preserve search focus across the full rebuild: the input is destroyed
+    // and recreated on every keystroke, so without this the user would lose
+    // focus after the FIRST character (search would only ever capture one).
+    var wasSearch = false;
+    try {
+      var ae = typeof document !== 'undefined' ? document.activeElement : null;
+      wasSearch = !!(ae && ae.id === 'gop-search');
+    } catch (_) { }
     _chipPopClose();
+    _trapReset(); // dialogs are re-rendered hidden — drop any stale traps
     slot.innerHTML = _buildHtml(window.__gopProps || {});
     _ensureChipPop(slot);
     _ensureSwapDialog(slot);
     _bindEvents(slot, window.__gopProps || {});
     _updateGearBadge();
+    if (wasSearch) {
+      var ni = slot.querySelector('#gop-search');
+      if (ni && typeof ni.focus === 'function') {
+        ni.focus();
+        try {
+          var len = (ni.value || '').length;
+          ni.setSelectionRange(len, len);
+        } catch (_) { }
+      }
+    }
     if (keepPickerId) {
       var picker = slot.querySelector(keepPickerId);
       if (picker) picker.classList.add('open');
@@ -4170,6 +4280,7 @@
     window.__gopProps = null;
     _mountedSlot = null;
     _chipPopClose();
+    _trapReset();
   }
 
   function refresh(slotEl, props) { mount(slotEl, props); }

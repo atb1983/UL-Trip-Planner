@@ -217,8 +217,14 @@ globalThis.WHERE_TEMPLATE = `
           <span class="td-cache-readiness-ico" data-bind="td-cache-readiness-ico" aria-hidden="true">⚠️</span>
           <span class="td-cache-readiness-text" data-bind="td-cache-readiness-text">
             Map not available offline — <strong data-bind="td-cache-readiness-est">200 tiles (~8 MB)</strong>.
-            <button type="button" class="td-cache-readiness-action" id="td-cache-readiness-action" data-i18n="designer.where.cacheDownload">Download map</button>
           </span>
+          <!-- Download + ✕ are flex SIBLINGS of the text span (the CSS
+               styles them as flex items — margin-left/flex:none). They must
+               stay outside the span: tdRefreshCacheReadiness replaces the
+               span's text via textContent, which would destroy any child
+               controls (the old markup nested the button inside the span,
+               so the Download action was wiped on the first refresh). -->
+          <button type="button" class="td-cache-readiness-action" id="td-cache-readiness-action" data-i18n="designer.where.cacheDownload">Download map</button>
           <button type="button" class="td-cache-readiness-close" id="td-cache-readiness-close" data-i18n-aria-label="designer.where.cacheDismiss" aria-label="Dismiss map cache notice">✕</button>
         </div>
       </div>
@@ -682,8 +688,11 @@ globalThis.CUSTOM_PACK_PANEL_TEMPLATE = `
   </header>
   ${getCustomActivityPickerHtml()}
   <footer class="td-custom-pack-actions">
-    <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-custom-pack-cancel">Cancel</button>
-    <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-custom-pack-save">✨ Save Activity</button>
+    <button type="button" class="td-qa-btn td-custom-delete-btn" id="td-custom-pack-delete" hidden data-i18n-aria-label="designer.what.customDeleteBtn" aria-label="Delete custom activity" title="Delete custom activity"><span data-i18n="designer.what.customDeleteBtn">🗑️ Delete Activity</span></button>
+    <div class="td-custom-pack-actions-right">
+      <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-custom-pack-cancel">Cancel</button>
+      <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-custom-pack-save">✨ Save Activity</button>
+    </div>
   </footer>
 </aside>
 `;
