@@ -87,14 +87,16 @@ test('current Phase 142 banner count matches EXPECTED.phase142Banner (1)', async
   assert.equal(banners, 1, `current banners: ${banners}; if this deviates the audit must be updated`);
 });
 
-test('current charcount is within EXPECTED range (20000 - 419000)', async () => {
+test('current charcount is within EXPECTED range (20000 - 448000)', async () => {
   // 2026-08: the bound was stale at 394K while the audit script had already
   // moved to 407K (the test was not synced). Raised to 419K for the same
   // legitimate expansion as the audit's own cap (hydration i18n keys + 26
-  // localized plugin descriptions + waypoint gallery-key rename).
+  // localized plugin descriptions + waypoint gallery-key rename). Raised
+  // again 419K → 448K (2026-09): Gear Closet panel i18n pass
+  // (panel.gearCloset.*, EN+ES) — the test tracks the audit script's cap.
   const { readFile } = await import('node:fs/promises');
   const src = await readFile('js/i18n-dict.mjs', 'utf-8');
-  assert.ok(src.length >= 20_000 && src.length <= 419_000,
+  assert.ok(src.length >= 20_000 && src.length <= 448_000,
     `charcount = ${src.length} (out of bounds)`);
 });
 

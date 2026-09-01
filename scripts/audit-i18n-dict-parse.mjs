@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   432_000, // raised 419K → 432K (2026-09, tenth pass): map-panel + gear-exporter copy (EN+ES), and the Trip Route widget keys (widget.title.tripRoute / widget.tripRoute.*, EN+ES). Same reasoning as prior raises — a legitimate catalog expansion, not runaway insertion.
+  charcountMax:   448_000, // raised 419K → 432K (2026-09, tenth pass): map-panel + gear-exporter copy (EN+ES), and the Trip Route widget keys (widget.title.tripRoute / widget.tripRoute.*, EN+ES). Raised again 432K → 448K (eleventh pass): the Gear Closet panel i18n pass (panel.gearCloset.*, EN+ES). Same reasoning as prior raises — a legitimate catalog expansion, not runaway insertion.
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence

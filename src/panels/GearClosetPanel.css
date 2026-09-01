@@ -530,7 +530,8 @@
 .gc-chip {
   display: inline-flex; align-items: center; justify-content: center;
   width: auto !important; max-width: max-content; flex: 0 0 auto; margin: 0 !important;
-  padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  padding: 6px 16px; min-height: 44px; box-sizing: border-box;
+  border-radius: 999px; font-size: 11px; font-weight: 800;
   border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04);
   color: var(--text-secondary, #cbd5e1); cursor: pointer; white-space: nowrap;
   transition: all 0.2s ease; font-family: 'Sora', sans-serif;
@@ -562,6 +563,28 @@
   color: var(--text-tertiary, #64748b); white-space: nowrap;
 }
 .gc-chip.active .gc-chip-wt { color: var(--text-secondary, #cbd5e1); }
+/* Two-line category-rail pills (user request): label + count pill on the
+   first line, total weight centered underneath — gop-cat-tab parity. The
+   modifier is scoped so the toolbar activity chips stay single-line. */
+.gc-chip--rail {
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 16px;
+  line-height: 1.15;
+}
+.gc-chip-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.gc-chip--rail .gc-chip-wt {
+  margin-left: 0;
+  font-size: 9.5px;
+  letter-spacing: 0.2px;
+}
 
 /* ── ANALYTICS GRID ────────────────────────────────────────────── */
 /* Collapsible section toggle (user request): a canonical disclosure button
@@ -732,6 +755,11 @@
   margin: 0 !important;
   width: auto !important;
   flex: 0 0 auto;
+  /* 40×40 hit area — documented exception to the 44px baseline: the edit
+     icon sits in dense card/table rows where 44px would inflate every row
+     height. The whole card is also clickable (opens details). */
+  min-width: 40px;
+  min-height: 40px;
 }
 .gc-card-edit:hover { opacity: 1; background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent); }
 
@@ -882,9 +910,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  /* 36×36 — documented exception to the 44px baseline: dense table row
+     (the row itself + the name cell are also tap targets). */
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   font-size: 13px;
   color: var(--text-secondary, #94a3b8);
   background: rgba(255, 255, 255, 0.04);
@@ -2034,13 +2064,13 @@
 .carousel-track .vis-card { flex: 0 0 220px; scroll-snap-align: start; }
 .carousel-arrow {
   position: absolute; top: 42%; transform: translateY(-50%);
-  width: 36px; height: 36px; border-radius: 999px; z-index: 4;
+  width: 44px; height: 44px; border-radius: 999px; z-index: 4;
   border: 1px solid rgba(255,255,255,0.16);
   background: rgba(11,15,26,0.85); backdrop-filter: blur(10px);
   color: #fff; font-size: 16px; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   transition: all 0.15s ease; box-shadow: 0 6px 18px rgba(0,0,0,0.4);
-  margin: 0; width: 36px; padding: 0;
+  margin: 0; padding: 0;
 }
 .carousel-arrow:hover { background: color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent); border-color: color-mix(in srgb, var(--accent, #06b6d4) 50%, transparent); }
 .carousel-arrow--prev { left: -10px; }
@@ -2211,7 +2241,7 @@
   display: inline-flex; align-items: center;
   width: auto !important; /* fit content — neutralize the legacy `button { width: 100% }` leak */
   margin: 0; /* …and its `margin-top: 10px` pushes it down */
-  padding: 3px 12px;
+  padding: 3px 12px; min-height: 40px; box-sizing: border-box;
   background: rgba(255,255,255,0.06);
   border: 1px solid var(--border, rgba(255,255,255,0.12));
   border-radius: 999px;
