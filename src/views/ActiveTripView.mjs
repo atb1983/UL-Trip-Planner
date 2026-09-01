@@ -1154,6 +1154,10 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
       <div id="slot-advice-at" data-widget="Advice" data-widget-cat="planning"></div>
       <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning"></div>
+      <!-- Trip Route widget (user request): the trip's loaded route / start →
+           destination → waypoints on a mini map with waypoint pills + stats.
+           Span-2 so the map + pills get room in the Everything Else grid. -->
+      <div id="slot-trip-route-at" data-widget="TripRoute" data-widget-cat="trips" class="span-2"></div>
     </div>
     <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">📋</span>
@@ -3533,34 +3537,34 @@ var AT_STEP_FOCUS_SLOTS = {
 var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
     'slot-gearpack-at', 'slot-water-radar-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
-    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at', 'slot-waypoint-at', 'slot-achievements-at'
+    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at', 'slot-waypoint-at', 'slot-achievements-at', 'slot-trip-route-at'
   ],
   'gear': [
     'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at', 'slot-trip-route-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
-    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at', 'slot-water-radar-at', 'slot-achievements-at'
+    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at', 'slot-water-radar-at', 'slot-achievements-at', 'slot-trip-route-at'
   ],
   'ontrail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-achievements-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at', 'slot-trip-route-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at', 'slot-achievements-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at', 'slot-trip-route-at'
   ],
   'summary': [
     'slot-gearpack-at', 'slot-journal-at', 'slot-score-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
     'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
     'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at', 'slot-achievements-at',
-    'slot-advice-at', 'slot-mission-tips-at'
+    'slot-advice-at', 'slot-mission-tips-at', 'slot-trip-route-at'
   ]
 };
 
@@ -3580,7 +3584,8 @@ var AT_STEP_HIDDEN_SLOTS = {
   // card) is hidden rather than shown empty.
   // My Notes is a pre-deploy / live-trip planning tool — it is not in the
   // at-complete profile, so hide its (empty) slot on the Summary step.
-  'summary': ['slot-timer-at', 'slot-trip-dialer-at', 'slot-notes-at']
+  // Trip Route is the same scope (pre-deploy / live planning surface).
+  'summary': ['slot-timer-at', 'slot-trip-dialer-at', 'slot-notes-at', 'slot-trip-route-at']
 };
 
 // Step → Right Inspector Panel auto-activation default
@@ -7015,11 +7020,11 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'TrailTips', 'Achievements', 'Notes'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'TrailTips', 'Achievements', 'Notes', 'TripRoute'
       ]);
       wr.setProfile('at-active', [
         'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
       ]);
       wr.setProfile('at-complete', [
         'Debrief', 'Insights', 'Score', 'Journal', 'Forecast', 'GearPack',
@@ -10210,18 +10215,21 @@ function _insertResolvedTripStop(name) {
   }).catch(function () { /* best-effort — unresolved stops just aren't placed */ });
 }
 
-// Global opener for the Active Trip's Route Map — backs the MAP sidebar
-// button (user request). Opens the full MapPanel seeded with the trip's
-// route, with waypoints left editable:
+// ── Shared trip-route assembler ─────────────────────────────────
+// Single source of truth for the ACTIVE TRIP's route data, consumed by
+// the MAP button (globalOpenActiveTripMap) AND the Trip Route widget
+// (src/views/widgets/TripRouteWidget.mjs). Resolution order:
 //   • Trip created from a saved route (draft.routeId): the route's full
-//     waypoint polyline + geometry load (routeFeature included).
-//   • No associated route: the map is seeded with the trip's own start →
-//     waypoints → destination chosen at creation. Origin + destination mark
-//     immediately; name-only intermediate stops (the draft stores them
-//     without coordinates) are forward-geocoded in the background and
-//     inserted before the destination as their coordinates resolve.
-function globalOpenActiveTripMap() {
-  if (typeof window === 'undefined') return;
+//     waypoint polyline + geometry + stats load (routeFeature included).
+//   • No associated route: the trip's own start → waypoints → destination
+//     chosen at creation. Origin + destination mark immediately; name-only
+//     intermediate stops (the draft stores them without coordinates) are
+//     returned in `pendingNames` so callers can forward-geocode them in
+//     the background and insert them before the destination as they
+//     resolve (the map opener does this today).
+// Returns { routeId, routeName, routeFeature, transportMode, waypoints,
+//           pendingNames } — waypoints only carry coordinate stops.
+function globalGetActiveTripRoute() {
   var draft = {};
   try { draft = atReadRawTripDraft() || {}; } catch (_) { /* best-effort */ }
 
@@ -10262,7 +10270,8 @@ function globalOpenActiveTripMap() {
     // Stored home-coords fallback (mirrors ConditionsPreview._deriveState).
     if (originLat == null || originLon == null) {
       try {
-        var raw = window.localStorage && window.localStorage.getItem('user_location_coords');
+        var raw = (typeof window !== 'undefined' && window.localStorage)
+          ? window.localStorage.getItem('user_location_coords') : null;
         var c = raw ? JSON.parse(raw) : null;
         if (c) {
           var clat = _coordNum(c.lat), clon = _coordNum(c.lon);
@@ -10297,6 +10306,36 @@ function globalOpenActiveTripMap() {
       wps.push({ lat: destLat, lon: destLon, name: draft.destinationName || draft.destination || 'Destination' });
     }
   }
+
+  return { routeId: routeId, routeName: routeName, routeFeature: routeFeature,
+    transportMode: transportMode, waypoints: wps, pendingNames: pendingNames };
+}
+
+// Global opener for the Active Trip's Route Map — backs the MAP sidebar
+// button (user request). Opens the full MapPanel seeded with the trip's
+// route, with waypoints left editable (assembly shared with the Trip Route
+// widget via globalGetActiveTripRoute above).
+// Designer edit opener for the Trip Route widget's empty-state CTA — keeps
+// the __tdEditActivePending flag + mode flip inside this module so the
+// widget never writes shell globals itself (window-namespace gate). Same
+// flow as the canvas-head ← Trip Designer badge, minus the custom toast
+// (the badge's live-trip lock lives in atWireCanvasHead).
+function globalOpenTripDesignerEdit() {
+  if (typeof window === 'undefined') return;
+  try { window.__tdEditActivePending = true; } catch (_) { /* non-fatal */ }
+  try {
+    if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+      window.globalShellMode.set('designing');
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+function globalOpenActiveTripMap() {
+  if (typeof window === 'undefined') return;
+  var data = globalGetActiveTripRoute();
+  var wps = data.waypoints;
+  var pendingNames = data.pendingNames;
+  var routeId = data.routeId, routeName = data.routeName, routeFeature = data.routeFeature, transportMode = data.transportMode;
 
   if (!window.globalRightInspector
       || typeof window.globalRightInspector.mountPanel !== 'function') {
@@ -10434,6 +10473,10 @@ if (typeof window !== 'undefined') {
   // Functions exposed for vm.runInContext tests.
   window.globalShowPanel = globalShowPanel;
   window.globalOpenActiveTripMap = globalOpenActiveTripMap;
+  // Shared trip-route assembler (map opener + Trip Route widget).
+  window.globalGetActiveTripRoute = globalGetActiveTripRoute;
+  // Designer edit opener for the Trip Route widget empty-state CTA.
+  window.globalOpenTripDesignerEdit = globalOpenTripDesignerEdit;
   window.atWeatherStepSatisfied = atWeatherStepSatisfied;
   window.globalConfirmWeather = globalConfirmWeather;
   window.globalFinishPacking = globalFinishPacking;

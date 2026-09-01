@@ -123,6 +123,10 @@
         { slot: 'slot-debrief-at',   span: 1, tint: 'slate-dark', label: 'Trip Debrief',     focus: ['active'] },
         { slot: 'slot-timer-at',     span: 1, tint: 'slate',  label: 'Timer',            focus: ['active'] },
         { slot: 'slot-today-at',     span: 1, tint: 'slate-light',  label: 'Today',            focus: ['active'] },
+        // Trip Route (user request): Active-Trip-only surface — the trip's
+        // loaded saved route / start → destination → waypoints on a mini
+        // map with waypoint pills + stats. System-owned (no plugin gate).
+        { slot: 'slot-trip-route-at', span: 2, tint: 'slate-light',  label: 'Trip Route', focus: ['active'] },
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
