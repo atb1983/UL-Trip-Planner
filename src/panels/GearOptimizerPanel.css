@@ -164,6 +164,11 @@
   border-radius: 18px 18px 0 0;
   background: linear-gradient(90deg, #22d3ee 0%, #60a5fa 35%, #c084fc 65%, #fbbf24 100%); opacity: 0.85;
 }
+/* ONE top line only: the hero's brand gradient (above) is the tint —
+   neutralize the shared .panel-hero-tinted::before red border-top that
+   would otherwise stack a second line on the same pseudo-element (same
+   pattern as .fav-v2-hero.panel-hero-tinted::before). */
+.gop-hero.panel-hero-tinted::before { border-top: none; }
 .gop-hero-top {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
 }
@@ -206,9 +211,9 @@
 .gop-note-dismiss {
   margin-left: auto; margin-top: 0; margin-bottom: 0; flex-shrink: 0; align-self: center;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; padding: 0;
+  width: 28px; height: 28px; padding: 0;
   border: none; background: transparent; color: var(--text-tertiary, #64748b);
-  font-size: 11px; line-height: 1; border-radius: 5px; cursor: pointer; transition: all 0.14s ease;
+  font-size: 12px; line-height: 1; border-radius: 6px; cursor: pointer; transition: all 0.14s ease;
 }
 .gop-note-dismiss:hover { background: rgba(244,63,94,0.14); color: var(--gop-red); }
 .gop-note-dismiss:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
@@ -340,7 +345,7 @@
 .gop-compact-layer-chips .gop-cell-chips { flex-wrap: wrap; overflow: visible; }
 .gop-compact-missing { font-size: 11px; color: var(--gop-red); font-weight: 700; }
 .btn-cell-add {
-  width: 26px; height: 26px; border-radius: 6px; border: 1px dashed var(--gop-border-strong);
+  width: 30px; height: 30px; border-radius: 6px; border: 1px dashed var(--gop-border-strong);
   background: rgba(255, 255, 255, 0.02); color: var(--text-tertiary, #64748b); display: grid; place-items: center;
   cursor: pointer; font-size: 13px; transition: all 0.15s ease;
   padding: 0; margin: 0; /* reset legacy unscoped button width/padding/margin leaks */
@@ -348,8 +353,9 @@
 .btn-cell-add:hover { border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); border-style: solid; }
 .btn-cell-add:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 .gop-compact-x {
-  width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 3px; color: var(--text-tertiary, #64748b); font-size: 7.5px; cursor: pointer; flex-shrink: 0;
+  /* 20px hit area — same documented dense-row exception as .gop-x. */
+  width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 4px; color: var(--text-tertiary, #64748b); font-size: 9px; cursor: pointer; flex-shrink: 0;
 }
 .gop-compact-x:hover { background: var(--gop-red-soft); color: var(--gop-red); }
 .gop-compact-pick-title { font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-tertiary, #64748b); }
@@ -467,9 +473,9 @@
 /* Hide the native search cancel — we ship our own clear button. */
 .gop-search::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
 .gop-search-clear {
-  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-  width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
-  border: none; background: transparent; color: var(--text-tertiary, #64748b); font-size: 10px; cursor: pointer;
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: transparent; color: var(--text-tertiary, #64748b); font-size: 11px; cursor: pointer;
   border-radius: 50%; transition: all 0.12s;
   padding: 0; margin: 0; /* reset legacy unscoped button width/margin/padding leaks */
 }
@@ -643,7 +649,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* 2+ items in a cell (heat 2) — allow wrapping to multiple lines. */
 .gop-cell[data-heat="2"] .gop-cell-chips { flex-wrap: wrap; overflow-x: visible; overflow-y: visible; }
 .gop-cell-add {
-  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
   border: 1.5px dashed var(--gop-border-strong); border-radius: 8px; color: var(--text-tertiary, #64748b);
   cursor: pointer; align-self: center; transition: all 0.14s ease;
   background: rgba(255,255,255,0.02);
@@ -658,8 +664,8 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-cell-more {
   display: inline-flex; align-items: center; justify-content: center;
   border: 1px dashed var(--gop-border-strong); background: rgba(255,255,255,0.03);
-  color: var(--text-tertiary, #64748b); font-size: 8.5px; font-weight: 800; border-radius: 6px;
-  padding: 3px 6px; cursor: pointer; flex-shrink: 0; transition: all 0.12s; font-family: inherit;
+  color: var(--text-tertiary, #64748b); font-size: 9px; font-weight: 800; border-radius: 6px;
+  padding: 6px 9px; cursor: pointer; flex-shrink: 0; transition: all 0.12s; font-family: inherit;
   width: auto; margin: 0; /* reset legacy unscoped button width/margin leaks */
 }
 .gop-cell-more:hover { border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); border-style: solid; }
@@ -699,8 +705,11 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .gop-chip .gop-x {
   margin-left: auto; flex-shrink: 0;
-  width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 4px; color: var(--text-tertiary, #64748b); font-size: 8px; cursor: pointer;
+  /* 22px hit area — documented exception: full 44px would inflate every
+     matrix row; the chip itself is the primary target, ✕ is the dense
+     secondary. Bigger than the old 14px glyph. */
+  width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 5px; color: var(--text-tertiary, #64748b); font-size: 9px; cursor: pointer;
 }
 .gop-chip .gop-x:hover { background: var(--gop-red-soft); color: var(--gop-red); }
 /* mode badges: suggested gear (rec), essential (MUST), lightest pick (feather), risk */
@@ -1205,7 +1214,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .btn-row-preview {
   background: rgba(255, 255, 255, 0.04); border: 1px solid var(--gop-border); color: var(--text-secondary, #94a3b8);
   border-radius: 8px; padding: 0; font-size: 12px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: all 0.15s ease; width: 24px; height: 24px; flex-shrink: 0;
+  cursor: pointer; transition: all 0.15s ease; width: 30px; height: 30px; flex-shrink: 0;
   margin: 0; /* reset legacy unscoped button margin leaks */
 }
 .btn-row-preview:hover { border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
@@ -1351,6 +1360,17 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   .anatomy-modal, .pack-summary-modal {
     max-height: 85vh; border-radius: 20px 20px 0 0; position: fixed; bottom: 0; left: 0; right: 0; max-width: 100%;
   }
+}
+
+/* 9. Reduced motion — the sim pulse, pop-in animations and hover
+   transforms are decorative; disable them for prefers-reduced-motion. */
+@media (prefers-reduced-motion: reduce) {
+  .sim-pulse-dot { animation: none; }
+  .gop-filter-menu, .sim-popover-picker, .anatomy-modal, .pack-summary-modal,
+  .gop-anatomy-modal-overlay, .gop-pack-summary-overlay { animation: none; }
+  .gop-cat-tab, .gop-chip, .gop-heat-seg, .sim-cockpit-action-btn,
+  .thermal-layer-row, .btn-pack-summary, .btn-anatomy-preview,
+  .gop-cond-bar, .gop-cond-open, .sim-param-pill, .sim-slider::-webkit-slider-thumb { transition: none; }
 }
 
 @media print {

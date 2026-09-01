@@ -435,6 +435,9 @@ globalThis.tdOpenCustomPackPanel = function tdOpenCustomPackPanel(canvasEl) {
   var panel = root.querySelector('#td-custom-pack-panel');
   if (!panel) return;
   var state = tdGetState();
+  // The 🗑️ delete action only makes sense when a definition already exists.
+  var deleteBtn = panel.querySelector('#td-custom-pack-delete');
+  if (deleteBtn) deleteBtn.hidden = !(typeof tdHasCustomActivity === 'function' && tdHasCustomActivity());
   var nameInput = panel.querySelector('#td-custom-name-input');
   if (nameInput) nameInput.value = state.customActivityName || '';
   
@@ -472,11 +475,40 @@ globalThis.tdWireCustomPackPanel = function tdWireCustomPackPanel(canvasEl) {
   var closeBtn = root.querySelector('#td-custom-pack-close');
   var cancelBtn = root.querySelector('#td-custom-pack-cancel');
   var saveBtn = root.querySelector('#td-custom-pack-save');
+  var deleteBtn = root.querySelector('#td-custom-pack-delete');
   var backdrop = root.querySelector('#td-custom-pack-backdrop');
   
   if (closeBtn) closeBtn.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
   if (cancelBtn) cancelBtn.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
   if (backdrop) backdrop.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
+
+  // 🗑️ Delete the custom-activity definition (confirm first — the dialog
+  // escStr()s its message, so pass plain text, never pre-escaped HTML).
+  if (deleteBtn) {
+    deleteBtn.addEventListener('click', function () {
+      var curState = tdGetState();
+      var label = ((curState && curState.customActivityName) || '').trim() || 'Custom activity';
+      var doDelete = function () {
+        tdDeleteCustomActivity(canvasEl);
+        tdCloseCustomPackPanel(canvasEl);
+        var stAfter = tdGetState();
+        tdRefreshCompletion(canvasEl, stAfter);
+        tdScheduleInspectorRefresh(canvasEl);
+      };
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+        window.globalShowConfirmDialogV2({
+          title: tdResolveBadgeText('designer.what.customDeleteTitle', 'Delete custom activity?'),
+          message: tdResolveBadgeText('designer.what.customDeleteMsg', 'Remove \u201C{name}\u201D? Hydration, energy, and gear calculations will fall back to the standard activity profiles.').replace('{name}', label),
+          confirmLabel: tdResolveBadgeText('designer.what.customDeleteConfirm', 'Delete activity'),
+          cancelLabel: tdResolveBadgeText('designer.action.cancel', 'Cancel'),
+          type: 'danger',
+          onConfirm: doDelete
+        });
+      } else {
+        doDelete();
+      }
+    });
+  }
 
   var intensityOpts = root.querySelectorAll('#td-custom-intensity-panel .td-int-opt');
   for (var i = 0; i < intensityOpts.length; i++) {
@@ -520,6 +552,8 @@ globalThis.tdWireCustomPackPanel = function tdWireCustomPackPanel(canvasEl) {
       var curState = tdGetState();
       tdRefreshCompletion(canvasEl, curState);
       tdScheduleInspectorRefresh(canvasEl);
+      // A definition now exists → surface the delete action on reopen.
+      if (deleteBtn) deleteBtn.hidden = !(typeof tdHasCustomActivity === 'function' && tdHasCustomActivity());
     });
   }
 };;

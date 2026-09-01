@@ -3982,6 +3982,59 @@
     filter: brightness(0.95);
   }
 
+  /* Right-hand action group (Cancel + Save) — keeps the 🗑️ delete action
+     pinned to the left edge of the footer via space-between. */
+  .td-custom-pack-actions-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
+
+  /* Delete — danger ghost (only shown when a custom activity exists;
+     tdOpenCustomPackPanel syncs the hidden state). */
+  .td-custom-delete-btn {
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: 'Sora', sans-serif;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: rgba(239, 68, 68, 0.10);
+    border: 1px solid color-mix(in srgb, var(--td-critical, #ef4444) 35%, transparent);
+    color: #fca5a5;
+    transition: all 0.15s ease;
+    /* Keep the localized label readable but bounded: allow wrapping but
+       never more than 2 lines (narrow drawers would otherwise stretch
+       the footer). */
+    max-width: 150px;
+    line-height: 1.3;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .td-custom-delete-btn:hover {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: color-mix(in srgb, var(--td-critical, #ef4444) 60%, transparent);
+    color: #fecaca;
+  }
+
+  .td-custom-delete-btn:focus-visible {
+    outline: 2px solid var(--td-critical, #ef4444);
+    outline-offset: 2px;
+  }
+
+  .td-custom-delete-btn[hidden] {
+    display: none;
+  }
+
   /* ── Custom Pack close (✕) button ─────────────────────────────── */
   .td-custom-pack-close-btn {
     width: 34px;
@@ -7294,6 +7347,10 @@
     font-weight: 600;
     color: var(--td-text-secondary, #94a3b8);
     line-height: 1.35;
+    /* Icon, message, Download and ✕ are all flex siblings — never wrap
+       the controls onto their own rows (the ✕ previously read as
+       "pushed downwards" when the old nested markup left it orphaned). */
+    flex-wrap: nowrap;
   }
   .td-cache-readiness-ico {
     font-size: 13px;
@@ -7304,7 +7361,11 @@
   }
   .td-cache-readiness-action {
     flex: none;
-    margin-left: 4px;
+    /* width: auto + margin — neutralize the legacy unscoped `_forms.css`
+       `button { width: 100%; margin-top: 25px }` leak so the Download pill
+       fits its content instead of stretching full-width + dropping down. */
+    width: auto;
+    margin: 0 0 0 4px;
     padding: 4px 10px;
     border-radius: 999px;
     border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
@@ -7325,6 +7386,9 @@
     flex: none;
     width: 22px;
     height: 22px;
+    /* margin: 0 — neutralize the same `_forms.css` `button { margin-top:
+       25px }` leak so the ✕ stays vertically centered in the row. */
+    margin: 0;
     border: none;
     background: transparent;
     color: var(--td-text-tertiary, #64748b);
@@ -7982,8 +8046,8 @@
     'designer.where.badge.route': { en: '✓ Route', es: '✓ Ruta' },
     // Offline-map cache readiness (offline-map §12.5).
     'designer.where.cacheChecking': { en: 'Checking map cache…', es: 'Comprobando caché del mapa…' },
-    'designer.where.cacheMissing': { en: 'Map not available offline — {est} needed. Download map to cache this area.', es: 'El mapa no está disponible sin conexión — se necesitan {est}. Descarga el mapa para guardar esta zona.' },
-    'designer.where.cachePartial': { en: 'Map data incomplete offline — {est} missing. Download map to cache this area.', es: 'Datos del mapa incompletos sin conexión — faltan {est}. Descarga el mapa para guardar esta zona.' },
+    'designer.where.cacheMissing': { en: 'Map not available offline — {est} needed.', es: 'El mapa no está disponible sin conexión — se necesitan {est}.' },
+    'designer.where.cachePartial': { en: 'Map data incomplete offline — {est} missing.', es: 'Datos del mapa incompletos sin conexión — faltan {est}.' },
     'designer.where.cacheError': { en: 'Could not check map cache', es: 'No se pudo comprobar la caché del mapa' },
     'designer.where.cacheTooLarge': { en: 'Area too large — zoom in or reduce distance', es: 'Zona demasiado grande — haz zoom o reduce la distancia' },
     'designer.where.cacheDownload': { en: 'Download map', es: 'Descargar mapa' },
@@ -7992,6 +8056,11 @@
     'designer.where.cacheDone': { en: 'Map cached for offline use', es: 'Mapa guardado para uso sin conexión' },
     'designer.where.cacheRetry': { en: 'Retry', es: 'Reintentar' },
     'designer.where.cacheFailed': { en: 'Could not cache the map — check your connection', es: 'No se pudo guardar el mapa — comprueba tu conexión' },
+    'designer.what.customDeleteBtn': { en: '🗑️ Delete Activity', es: '🗑️ Eliminar actividad' },
+    'designer.what.customDeleteTitle': { en: 'Delete custom activity?', es: '¿Eliminar la actividad personalizada?' },
+    'designer.what.customDeleteMsg': { en: 'Remove "{name}"? Hydration, energy, and gear calculations will fall back to the standard activity profiles.', es: '¿Eliminar "{name}"? Los cálculos de hidratación, energía y equipo volverán a los perfiles de actividad estándar.' },
+    'designer.what.customDeleteConfirm': { en: 'Delete activity', es: 'Eliminar actividad' },
+    'designer.what.customDeleted': { en: '🗑️ Custom activity deleted', es: '🗑️ Actividad personalizada eliminada' },
     'designer.routePicker.cacheAvailable': { en: 'Available offline', es: 'Disponible sin conexión' },
     'designer.routePicker.cachePartial': { en: 'Partial offline coverage', es: 'Cobertura parcial sin conexión' },
     // Route picker stage (.td-canvas-side) + Route details card.

@@ -145,6 +145,55 @@ globalThis.tdApplyCustomActivity = function tdApplyCustomActivity(canvasEl, name
   tdRenderCustomActivityOpt(canvasEl);
 };
 
+// Delete the persisted custom-activity definition (the Custom Activity Pack
+// panel's 🗑️ action): clears BOTH the canonical JSON key and the legacy
+// flat keys (older builds + the inspector panel write those), resets the
+// trip state, and falls back to a real activity so a trip never dangles on
+// activity='custom' with no definition.
+globalThis.tdDeleteCustomActivity = function tdDeleteCustomActivity(canvasEl) {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.removeItem(TD_CUSTOM_ACTIVITY_KEY);
+      window.localStorage.removeItem('customActivityName');
+      window.localStorage.removeItem('customIntensity');
+    } catch (_) { /* storage unavailable — best-effort */ }
+  }
+  // tdFirstAvailableActivity already excludes 'custom' once the definition
+  // is gone, so the trip lands on a real profile (walk/hike/run/cycle).
+  var fallback = (typeof tdFirstAvailableActivity === 'function')
+    ? tdFirstAvailableActivity() : 'walk';
+  if (typeof tdStateStore !== 'undefined' && tdStateStore.batch) {
+    tdStateStore.batch({
+      activity: fallback,
+      customActivityName: '',
+      customIntensity: ''
+    });
+  } else {
+    var state = tdGetState();
+    state.activity = fallback;
+    state.customActivityName = '';
+    state.customIntensity = '';
+  }
+  tdRenderCustomActivityOpt(canvasEl);
+  if (typeof tdHydrateCustomPack === 'function') {
+    try { tdHydrateCustomPack(canvasEl, tdGetState()); } catch (_) { /* best-effort */ }
+  }
+  // Reflect the fallback selection in the activity radio group.
+  if (canvasEl && typeof canvasEl.querySelectorAll === 'function') {
+    var activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+    for (var k = 0; k < activityOpts.length; k++) {
+      var isFallback = activityOpts[k].getAttribute &&
+        activityOpts[k].getAttribute('data-activity') === fallback;
+      activityOpts[k].setAttribute('aria-checked', isFallback ? 'true' : 'false');
+    }
+  }
+  if (typeof globalShowToast === 'function') {
+    try {
+      globalShowToast(tdResolveBadgeText('designer.what.customDeleted', '🗑️ Custom activity deleted'), 'success');
+    } catch (_) { /* best-effort */ }
+  }
+};
+
 globalThis.tdRefreshRecommendedChipLabels = function tdRefreshRecommendedChipLabels(canvasEl) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
   var recStart = canvasEl.querySelector('.td-when-chip[data-start-segment="recommended"]');

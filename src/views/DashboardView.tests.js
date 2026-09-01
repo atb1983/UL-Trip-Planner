@@ -305,6 +305,10 @@ function makeMockNode(canvas, fingerprint) {
     _className: attrs['class'] || '',
     _fingerprint: fingerprint,
     _attrs: attrs,
+    // The node lives inside the (mock) canvas — connected, like a real
+    // rendered element. The dashboard telemetry-capsule timer uses
+    // isConnected to self-clear when the capsule leaves the DOM.
+    isConnected: true,
     // _slotHasVisibleWidget() reads el.style.display during the mount
     // path (globalArrangeDashboardWidgets / globalUpdateCanvasTools) —
     // without a style object that read throws and the customize-button
@@ -910,6 +914,25 @@ async function runTests() {
     t.assert(ctx.calls.weather === 1, 'active trip → atHydrateHeroWeather called once');
     t.assert(ctx.calls.timer === 1, 'active trip → atHydrateHeroTimer called once');
     t.assert(ctx.calls.wire === 1, 'active trip → atWireHeroWeather called once (weather opens the briefing)');
+  });
+
+  // Regression: the capsule timer must TICK on the dashboard. It was
+  // hydrated ONCE — after a reload the elapsed value froze while the AT
+  // view's own 1s interval kept running there (user report: "close the
+  // app and open it again, the timer doesn't work anymore").
+  await tester.group('Hero telemetry capsule timer ticks every second (reload regression)', async (t) => {
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+    let timerCalls = 0;
+    sb.sandbox.window.atHydrateHeroTimer = function () { timerCalls++; };
+    sb.sandbox.window.atHydrateHeroWeather = function () {};
+    sb.sandbox.window.atWireHeroWeather = function () {};
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'PCT', activity: 'Hike', startDate: '2026-08-20T06:00' }));
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    t.assert(timerCalls === 1, 'initial hydrate runs once at mount');
+    await new Promise((res) => setTimeout(res, 1150));
+    t.assert(timerCalls >= 2, 'capsule timer keeps ticking after 1s (got ' + timerCalls + ' calls)');
   });
 
   // Group 7d — Plan New Trip with an active trip must discard the FULL

@@ -590,6 +590,7 @@ if (typeof window !== 'undefined') {
   // Reset/new trips; only editable via the ✏️ Custom pack panel.
   window.TripDesignerView.renderCustomActivityOpt = tdRenderCustomActivityOpt;
   window.TripDesignerView.applyCustomActivity = tdApplyCustomActivity;
+  window.TripDesignerView.deleteCustomActivity = tdDeleteCustomActivity;
 
   // Environment Preview helpers (v2 Conditions card) — exposed on window
   // so the generated bundle can call them from classic script context.

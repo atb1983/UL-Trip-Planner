@@ -47,6 +47,8 @@
                     es: 'Aún no hay equipo en tu armario' },
     noClosetHint: { en: 'Add items in the Gear Closet to see savings.',
                     es: 'Añade equipo en el Armario para ver ahorros.' },
+    openAria:     { en: 'Open the Gear Optimizer',
+                    es: 'Abrir el Optimizador de Equipo' },
     totalLbl:     { en: 'total',              es: 'total' },
     itemsUnit:    { en: 'items',              es: 'equipos' },
     coveredBadge: { en: 'Covered',            es: 'Cubierto' },
@@ -354,6 +356,14 @@
       }
     }
 
+    // ── Coverage block (header + strip) — hidden when there are no bands
+    // (GearKit absent at early boot) so it never renders a bare "0/0".
+    var covBlock = bands.length
+      ? '<div class="gow-cov-h"><span>' + _esc(_t('coverageH')) + '</span>'
+        +   '<span>' + gaps.coveredCount + '/' + bands.length + '</span></div>'
+        + '<div class="gow-cov-strip">' + covHtml + '</div>'
+      : '';
+
     // ── Assemble ──
     var html = ''
       // Hero card
@@ -376,10 +386,7 @@
       + '<div class="gow-bar-val">' + _esc(_fmtG(ulG)) + (saveUL > 0 ? ' <small>−' + _esc(_fmtG(saveUL)) + '</small>' : '') + '</div>'
       + '</div>'
       + '</div>'
-      // Coverage strip
-      + '<div class="gow-cov-h"><span>' + _esc(_t('coverageH')) + '</span>'
-      +   '<span>' + gaps.coveredCount + '/' + bands.length + '</span></div>'
-      + '<div class="gow-cov-strip">' + covHtml + '</div>';
+      + covBlock;
 
     return html;
   }
@@ -443,11 +450,11 @@
     if (!slotEl || !slotEl.isConnected) return;
     var state = _computeState();
     var html = _compose(state);
-    // Preserve any data-widget-state="mini" — re-render only the body/mini
-    // pieces, leaving the chrome (header + widget-action-menu) intact.
+    // Full innerHTML swap. The shell re-applies any data-widget-state="mini"
+    // and the widget-action-menu re-binds via its deferred re-apply on next
+    // focus (DashboardView/ActiveTripView state-re-apply paths) — this widget
+    // itself only owns the body/mini content.
     try {
-      // Easiest correct path: full innerHTML swap; the WAM re-binds via the
-      // shell widget-action-menu factory on next focus.
       slotEl.innerHTML = html;
     } catch (_) { /* DOM unavailable in test sandbox */ }
     _wireClick(slotEl);
@@ -462,23 +469,47 @@
   }
 
   // Click → open the full panel via the shared dashboard resolver.
+  // The HERO card is the primary tap + keyboard target (tabindex + role +
+  // Enter/Space; the CTA glyph stays aria-hidden — the hero's aria-label
+  // names the action). The coverage-strip area below is a secondary click
+  // surface (root clicks OUTSIDE the hero), so "tapping the card" works
+  // across the whole body. The header / widget-action-menu live outside
+  // .gow-root and never reach these handlers.
   function _wireClick(slotEl) {
     if (!slotEl || !slotEl.addEventListener) return;
     try {
-      // Capture clicks on the hero card specifically (avoid swallowing the
-      // widget-action-menu / ⋯ menu — those stopPropagation themselves).
+      function open() {
+        try {
+          if (typeof window !== 'undefined' &&
+              typeof window.globalOpenWidgetFullPanel === 'function') {
+            window.globalOpenWidgetFullPanel('GearOptimizer');
+          }
+        } catch (_) { /* best-effort */ }
+      }
       var hero = slotEl.querySelector('.gow-hero');
       if (hero && !hero._gowWired) {
-        hero.addEventListener('click', function () {
-          try {
-            if (typeof window !== 'undefined' &&
-                typeof window.globalOpenWidgetFullPanel === 'function') {
-              window.globalOpenWidgetFullPanel('GearOptimizer');
-            }
-          } catch (_) { /* best-effort */ }
+        hero.addEventListener('click', function () { open(); });
+        hero.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
         });
+        if (hero.setAttribute) {
+          hero.setAttribute('tabindex', '0');
+          hero.setAttribute('role', 'button');
+          hero.setAttribute('aria-label', _t('openAria'));
+        }
         hero.style.cursor = 'pointer';
         hero._gowWired = true;
+      }
+      var root = slotEl.querySelector('.gow-root');
+      if (root && !root._gowWired) {
+        // Clicks outside the hero (coverage strip) also open; hero clicks
+        // are handled by the hero's own listener above, so skip them here.
+        root.addEventListener('click', function (e) {
+          if (e && e.target && e.target.closest &&
+              (e.target.closest('.gow-hero') || e.target.closest('button, a, input, select'))) return;
+          open();
+        });
+        root._gowWired = true;
       }
     } catch (_) { /* best-effort */ }
   }
@@ -497,7 +528,8 @@
       }
     } catch (_) { /* sandbox-safe */ }
     _refresh(slotEl);
-    // Listen for closet data changes and re-render (debounced).
+    // Listen for closet data changes and re-render every mounted slot
+    // (refcounted — multiple dashboard slots each stay live).
     try {
       if (typeof window !== 'undefined') {
         if (!_gowDocWired) {
@@ -505,29 +537,35 @@
           _gowStorageHandler = function (e) {
             if (e && e.key && (e.key.indexOf('td_gear') === 0 ||
                 e.key.indexOf('trip_dialed_master_gear') === 0)) {
-              _refresh(_gowCurrentSlot);
+              _gowRefreshAll();
             }
           };
           _gowClosetHandler = function () {
-            _refresh(_gowCurrentSlot);
+            _gowRefreshAll();
           };
           window.addEventListener('storage', _gowStorageHandler);
           window.addEventListener('td:gear-closet-changed', _gowClosetHandler);
         }
-        _gowCurrentSlot = slotEl;
+        if (_gowSlots.indexOf(slotEl) === -1) _gowSlots.push(slotEl);
       }
     } catch (_) { /* sandbox-safe */ }
   }
 
+  function _gowRefreshAll() {
+    for (var i = 0; i < _gowSlots.length; i++) _refresh(_gowSlots[i]);
+  }
+
   function unmountGearOptimizerWidget(slotEl) {
     if (!slotEl) return;
+    var idx = _gowSlots.indexOf(slotEl);
+    if (idx !== -1) _gowSlots.splice(idx, 1);
     try {
       // Keep the style element so concurrent re-mounts don't re-inject.
       // Each individual slot just clears its DOM.
       slotEl.innerHTML = '';
     } catch (_) { /* best-effort */ }
-    // Remove global listeners if this was the last mount.
-    if (_gowDocWired && typeof window !== 'undefined') {
+    // Remove global listeners only when the LAST mounted slot leaves.
+    if (_gowDocWired && !_gowSlots.length && typeof window !== 'undefined') {
       if (_gowStorageHandler) {
         try { window.removeEventListener('storage', _gowStorageHandler); } catch (_) {}
       }
@@ -538,11 +576,10 @@
       _gowStorageHandler = null;
       _gowClosetHandler = null;
     }
-    _gowCurrentSlot = null;
   }
 
   var _gowDocWired = false;
-  var _gowCurrentSlot = null;
+  var _gowSlots = [];
   var _gowStorageHandler = null;
   var _gowClosetHandler = null;
 

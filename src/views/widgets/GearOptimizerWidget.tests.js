@@ -340,6 +340,40 @@ async function runTests() {
     t.assert(html.indexOf('Open full Gear Optimizer') !== -1, 'CTA label localized');
   });
 
+  await tester.group('full widget shows a neutral hero when there is nothing to save', (t) => {
+    // Empty closet: current = recommended = ultralight = 0 → savings 0.
+    const items = [];
+    const sb = buildSandbox({ items: items }).sandbox;
+    vm.runInContext(stripEsm(fullSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountGearOptimizerFull(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('−0 g') === -1, 'no misleading "−0 g" hero amount');
+    t.assert(html.indexOf('Nothing to save') !== -1, 'neutral savings note rendered');
+  });
+
+  await tester.group('full widget re-renders on closet-change events (refcounted listeners)', (t) => {
+    const sb = buildSandbox({ items: [{ id: '1', name: 'Parka', weight: '900 g', bestForTemp: 'lt0' }] }).sandbox;
+    let storageCb = null, closetCb = null;
+    sb.window.addEventListener = function (type, fn) {
+      if (type === 'storage') storageCb = fn;
+      if (type === 'td:gear-closet-changed') closetCb = fn;
+    };
+    vm.runInContext(stripEsm(fullSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountGearOptimizerFull(slot);
+    t.assert(storageCb !== null, 'storage listener wired');
+    t.assert(closetCb !== null, 'td:gear-closet-changed listener wired');
+    t.assert(slot._innerHTML.indexOf('1 items in closet') !== -1, 'initial render shows 1 item');
+    // Closet changes while the panel is open: cached items grow, event fires.
+    sb.window.cachedGearItems = [
+      { id: '1', name: 'Parka', weight: '900 g', bestForTemp: 'lt0' },
+      { id: '2', name: 'Tent', weight: '2000 g', bestForTemp: 'any' },
+    ];
+    closetCb();
+    t.assert(slot._innerHTML.indexOf('2 items in closet') !== -1, 're-rendered with the updated item count');
+  });
+
   tester.report();
   process.exit(tester.failed > 0 ? 1 : 0);
 }
