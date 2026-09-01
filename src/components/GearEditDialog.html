@@ -104,9 +104,24 @@
   }
 
   .edit-modal-card .category-pills-row {
+    /* Single-line scrollable strip (user request): many categories overflow
+       the modal width, so the row scrolls horizontally instead of wrapping
+       — same pattern as the preferences category rail + G\H swap chips. */
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+    padding: 1px 1px 3px; /* breathing room so the scrollbar never clips the focus ring */
+  }
+  .edit-modal-card .category-pills-row::-webkit-scrollbar { height: 6px; }
+  .edit-modal-card .category-pills-row::-webkit-scrollbar-track { background: transparent; }
+  .edit-modal-card .category-pills-row::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 3px;
   }
 
   /* Legacy _forms.css leak (Styles.html → forms section): the unscoped
@@ -136,6 +151,8 @@
     align-items: center;
     gap: 5px;
     line-height: 1.2;
+    /* Keep pills at their content size inside the scrollable row (no shrink). */
+    flex: 0 0 auto;
   }
 
   .edit-modal-card .cat-pill:hover {
@@ -158,11 +175,26 @@
   }
 
   .edit-modal-card .category-sub-row {
+    /* Same single-line scrollable strip as the primary category row (user
+       request): sub-categories scroll horizontally when they overflow. */
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 6px;
     margin-top: 8px;
     padding-left: 2px;
+    padding-right: 1px;
+    padding-bottom: 3px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+  }
+  .edit-modal-card .category-sub-row::-webkit-scrollbar { height: 6px; }
+  .edit-modal-card .category-sub-row::-webkit-scrollbar-track { background: transparent; }
+  .edit-modal-card .category-sub-row::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 3px;
   }
   /* Author display:flex would override the UA [hidden] rule and leave stale
      sub-pills visible — keep the hidden attribute authoritative. */
@@ -198,6 +230,8 @@
     align-items: center;
     gap: 4px;
     line-height: 1.2;
+    /* Same no-shrink rule as .cat-pill inside the scrollable sub row. */
+    flex: 0 0 auto;
   }
 
   .edit-modal-card .sub-pill:hover {
