@@ -19,6 +19,17 @@
     return String(s || '').replace(/'/g, "\\'").replace(/\\/g, '\\\\');
   }
 
+  // i18n — the established classic-include pattern (CrewPanel/SkytimePanel
+  // + widget renderers): window._sharedPanel.t wraps globalT against the
+  // EN+ES bridge dict with an English fallback; absent the bridge (early
+  // boot, tests) the English fallback renders. Every user-facing string
+  // goes through _t with a stable flat key + English value.
+  var _S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+  function _t(key, fallback) {
+    if (typeof _S.t === 'function') return _S.t(key, fallback || key);
+    return fallback || key;
+  }
+
   /** Phase 3 (reactive badge system): announce a gear change to keyed
    *  store subscribers (dashboard GearCloset widget re-syncs its counts,
    *  rail 'gear' badges refresh). Called at every gear mutation site. */
@@ -321,12 +332,12 @@
     var ulKg = (comfortG / 2000).toFixed(1);
     var comKg = (comfortG / 1000).toFixed(1);
     if (packWeightG <= comfortG / 2) {
-      return '<span class="gc-badge gc-badge--super">⚡ UL for ' + name + ' (&lt;' + ulKg + 'kg)</span>';
+      return '<span class="gc-badge gc-badge--super">⚡ ' + _t('panel.gearCloset.ulFor', 'UL for') + ' ' + name + ' (&lt;' + ulKg + 'kg)</span>';
     }
     if (packWeightG <= comfortG) {
-      return '<span class="gc-badge gc-badge--light">✅ Fits ' + name + ' (≤' + comKg + 'kg)</span>';
+      return '<span class="gc-badge gc-badge--light">✅ ' + _t('panel.gearCloset.fits', 'Fits') + ' ' + name + ' (≤' + comKg + 'kg)</span>';
     }
-    return '<span class="gc-badge gc-badge--heavy">⚠️ Over ' + name + ' (&gt;' + comKg + 'kg)</span>';
+    return '<span class="gc-badge gc-badge--heavy">⚠️ ' + _t('panel.gearCloset.over', 'Over') + ' ' + name + ' (&gt;' + comKg + 'kg)</span>';
   }
 
   // Detail-hero icon resolution: prefer the item's subcategory icon from the
@@ -433,7 +444,12 @@
   function _visType(item) {
     var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
     var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
-    return isW ? { label: 'Worn', cls: 'worn' } : (isC ? { label: 'Cons.', cls: 'cons' } : { label: 'Base', cls: 'base' });
+    // Weight-class labels: Carry / Worn / Consumed (user request — "instead
+    // of type BASE we should say if Carry, Worn or Consumed"; 'Carry' also
+    // matches the legacy AllGearManager weight-type select).
+    return isW ? { label: _t('panel.gearCloset.worn', 'Worn'), cls: 'worn' }
+      : (isC ? { label: _t('panel.gearCloset.consumed', 'Consumed'), cls: 'cons' }
+        : { label: _t('panel.gearCloset.carry', 'Carry'), cls: 'base' });
   }
 
   function _visCardHtml(item, idx) {
@@ -479,7 +495,7 @@
     var w = (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0;
     var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
     var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
-    var type = isW ? 'Worn' : (isC ? 'Cons.' : 'Base');
+    var type = isW ? _t('panel.gearCloset.worn', 'Worn') : (isC ? _t('panel.gearCloset.consumed', 'Consumed') : _t('panel.gearCloset.carry', 'Carry'));
     var typeCls = isW ? 'worn' : (isC ? 'cons' : 'base');
     // No 'Gear' placeholder brand (user request): unbranded items show
     // just their category label. The subcategory renders on its own line
@@ -518,7 +534,7 @@
     var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
     // data-type is kept on the row (weight classification) for downstream
     // consumers; the Type COLUMN itself is removed (user request).
-    var type = isW ? 'Worn' : (isC ? 'Cons.' : 'Base');
+    var type = isW ? _t('panel.gearCloset.worn', 'Worn') : (isC ? _t('panel.gearCloset.consumed', 'Consumed') : _t('panel.gearCloset.carry', 'Carry'));
     var sub = _subLabel(item);
     var tempLabel = _tempTokens(item).map(function (tk) { return TEMP_LABELS[tk] || tk; }).join(', ');
     var linkUrl = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
@@ -528,17 +544,17 @@
       // choice: no pencil — a dotted underline on hover signals
       // click-to-edit, and the value swaps into the inline editor).
       + '<td class="gc-td-name">' + _tdNameVisual(item) + ' '
-      +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="name" data-idx="' + idx + '" title="Rename item" aria-label="Rename ' + _esc(item.name || item.displayName || 'item') + '">'
+      +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="name" data-idx="' + idx + '" title="' + _t('panel.gearCloset.renameItem', 'Rename item') + '" aria-label="' + _t('panel.gearCloset.renameItemAria', 'Rename') + ' ' + _esc(item.name || item.displayName || 'item') + '">'
       +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(item.name || item.displayName || 'Item') + '</span>'
       +   (sub ? '<span class="gc-td-sub">' + _esc(sub) + '</span>' : '')
       +   '</span></button>'
       +   '</td>'
-      + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="Edit brand" aria-label="Edit brand">' + _esc(item.brand || '—') + '</button></td>'
+      + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '" aria-label="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '">' + _esc(item.brand || '—') + '</button></td>'
       + '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>'
-      + '<td class="gc-td-wt"><button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="Edit weight (grams)" aria-label="Edit weight in grams">' + _fmtWeight(w) + '</button></td>'
+      + '<td class="gc-td-wt"><button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editWeight', 'Edit weight (grams)') + '" aria-label="' + _t('panel.gearCloset.editWeightAria', 'Edit weight in grams') + '">' + _fmtWeight(w) + '</button></td>'
       + '<td class="gc-td-temp" title="Best for temperature">' + _esc(tempLabel) + '</td>'
       + (linkUrl
-          ? '<td class="gc-td-link"><a class="gc-td-link-ico" href="' + _esc(linkUrl) + '" target="_blank" rel="noopener noreferrer" title="Open product page" aria-label="Open product page of ' + _esc(item.name || item.displayName || 'item') + '">🔗</a></td>'
+          ? '<td class="gc-td-link"><a class="gc-td-link-ico" href="' + _esc(linkUrl) + '" target="_blank" rel="noopener noreferrer" title="' + _t('panel.gearCloset.openProductPage', 'Open product page') + '" aria-label="' + _t('panel.gearCloset.openProductPageAria', 'Open product page of') + ' ' + _esc(item.name || item.displayName || 'item') + '">🔗</a></td>'
           : '<td class="gc-td-link"></td>')
       + '<td><button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + idx + '">✏️</button></td>'
       + '</tr>';
@@ -1173,7 +1189,7 @@
     if (!cat) return '';
     return '<button type="button" class="gc-add-in-group" data-add-cat="' + _esc(cat) + '"'
       + (sub ? ' data-add-sub="' + _esc(sub) + '"' : '')
-      + ' title="Add item in ' + _esc(label) + '" aria-label="Add item in ' + _esc(label) + '">+</button>';
+      + ' title="' + _t('panel.gearCloset.addInGroup', 'Add item in') + ' ' + _esc(label) + '" aria-label="' + _t('panel.gearCloset.addInGroup', 'Add item in') + ' ' + _esc(label) + '">+</button>';
   }
 
   var _groupBy = 'subcategory';  // default Group by — the ⋯ menu offers Category / Subcategory / Activity
@@ -1182,7 +1198,11 @@
   // survives the re-render/refresh cycle (mount re-applies it at bind time),
   // mirroring how filters/search are preserved across re-renders.
   var _activeTableSort = null;
-  var _gcAnalyticsCollapsed = false;  // full-view packing-analytics section collapse state (persists across re-mounts)
+  // Full-view packing-analytics section starts COLLAPSED (audit: the
+  // expanded donut + top-categories card pushed the search/list below the
+  // fold on open; it's a summary, not the working surface — the toggle
+  // persists the user's choice across re-mounts).
+  var _gcAnalyticsCollapsed = true;
 
   // Multi-value label resolver for best-for-temp / best-for-activity.
   // The Add Gear dialog stores MULTI-SELECT values joined with ';' (e.g.
@@ -1309,12 +1329,12 @@
       + '<img class="gc-hero-ico-img" src="assets/svg/plugins/gear closet.svg" alt="" />'
       + '</div>'
       + '<div class="gc-hero-body">'
-      + '<div class="gc-hero-title-row"><div class="gc-hero-title">Gear Closet</div></div>'
+      + '<div class="gc-hero-title-row"><div class="gc-hero-title">' + _t('panel.gearCloset.title', 'Gear Closet') + '</div></div>'
       + '<div class="gc-hero-stats">'
       // Headline numbers only — the base/worn/consumable split lives in the
       // donut card below, so nothing is repeated across the digest.
-      + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> items</span>'
-      + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> total</span>'
+      + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
+      + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
       + '</div>'
       + '</div>'
       + '</div>';
@@ -1325,20 +1345,20 @@
       // generic 4.5/9.0 kg thresholds.
       var ulBadge = _packVerdictBadge(packWeight, bpItem)
         || (packWeight < 4500
-          ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
+          ? '<span class="gc-badge gc-badge--super">' + _t('panel.gearCloset.badgeUltralight', '🟢 Super Ultralight (&lt;4.5kg)') + '</span>'
           : (packWeight < 9000
-            ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
-            : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>'));
+            ? '<span class="gc-badge gc-badge--light">' + _t('panel.gearCloset.badgeLight', '🟡 Lightweight (&lt;9.0kg)') + '</span>'
+            : '<span class="gc-badge gc-badge--heavy">' + _t('panel.gearCloset.badgeHeavy', '🔴 Traditional (&gt;9.0kg)') + '</span>'));
 
       // Donut card — border + divider tinted by the load verdict.
       html += '<div class="gc-donut-card ' + _verdictMod(ulBadge) + '">'
         + '<div class="gc-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
-        + '<div class="gc-donut-center"><div class="gc-donut-val">' + baseKg + '</div><div class="gc-donut-label">kg base</div></div></div>'
+        + '<div class="gc-donut-center"><div class="gc-donut-val">' + baseKg + '</div><div class="gc-donut-label">' + _t('panel.gearCloset.kgBase', 'kg base') + '</div></div></div>'
         + '<div class="gc-donut-body">'
         // No title line — the item count already lives in the hero stats.
         // The sub is the ring legend: Base (center) · Worn · Consumable.
-        + '<div class="gc-donut-sub">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + ' · Consum. ' + _fmtWeight(consumableWeight) + '</div>'
-        + '<div class="gc-donut-badges">' + ulBadge + '<span class="gc-badge gc-badge--cat">' + catList.length + ' categories</span></div>'
+        + '<div class="gc-donut-sub">' + _t('panel.gearCloset.carry', 'Carry') + ' ' + _fmtWeight(packWeight) + ' · ' + _t('panel.gearCloset.worn', 'Worn') + ' ' + _fmtWeight(wornWeight) + ' · ' + _t('panel.gearCloset.consumed', 'Consumed') + ' ' + _fmtWeight(consumableWeight) + '</div>'
+        + '<div class="gc-donut-badges">' + ulBadge + '<span class="gc-badge gc-badge--cat">' + catList.length + ' ' + _t('panel.gearCloset.categories', 'categories') + '</span></div>'
         + '</div></div>';
 
       // Category bars
@@ -1346,7 +1366,7 @@
         html += '<div class="gc-bars-sect">'
           // The right-side "X total base" was dropped — the hero total and
           // the donut center already show it; the bars are the breakdown.
-          + '<div class="gc-bars-header"><span>📊 Category Weight Breakdown</span></div>';
+          + '<div class="gc-bars-header"><span>' + _t('panel.gearCloset.catWeightBreakdown', '📊 Category Weight Breakdown') + '</span></div>';
         var maxCW = categoryWeight[catByWeight[0]] || 1;
         for (var j = 0; j < Math.min(catByWeight.length, 6); j++) {
           var c = catByWeight[j];
@@ -1365,7 +1385,7 @@
       if (heaviest.length) {
         var RANKS = ['gold', 'silver', 'bronze'];
         html += '<div class="gc-heavy-sect">'
-          + '<div class="gc-heavy-header"><span>⚖️ Top 3 Heaviest Gear Items</span></div>';
+          + '<div class="gc-heavy-header"><span>' + _t('panel.gearCloset.top3Heaviest', '⚖️ Top 3 Heaviest Gear Items') + '</span></div>';
         for (var h = 0; h < heaviest.length; h++) {
           var hi = heaviest[h];
           var hpct = packWeight > 0 ? Math.round((hi.weight / packWeight) * 100) : 0;
@@ -1383,7 +1403,7 @@
             + '<div class="gc-heavy-rank ' + RANKS[h] + '">' + (h + 1) + '</div>'
             + '<div class="gc-heavy-left"><span class="gc-heavy-ico">' + hVisual + '</span>'
             + '<div class="gc-heavy-body"><div class="gc-heavy-name">' + _esc(hi.name || hi.displayName || 'Item') + '</div>'
-            + '<div class="gc-heavy-sub">' + _esc(hi.brand || _catLabel(hi.category) || '') + ' · <span class="pct">' + hpct + '%</span> of pack</div>'
+            + '<div class="gc-heavy-sub">' + _esc(hi.brand || _catLabel(hi.category) || '') + ' · <span class="pct">' + hpct + '%</span> ' + _t('panel.gearCloset.ofPack', 'of pack') + '</div>'
             + '</div></div>'
             + '<span class="gc-heavy-wt">' + _fmtWeight(hi.weight) + '</span></div>';
         }
@@ -1396,14 +1416,14 @@
       // adding/importing lives.
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico">📦</div>'
-        + '<strong class="gc-empty-title">Your Gear Closet is empty</strong>'
-        + '<p class="gc-empty-desc">Start building your <span class="gc-empty-accent">ultralight</span> Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.</p>'
+        + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
+        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescCondensed', 'Start building your <span class="gc-empty-accent">ultralight</span> Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.') + '</p>'
         + '</div>';
     }
 
     // Canonical bottom "Open Full" CTA (matches LunarForecastPanel/SavedRoutesPanel
     // panel-open-full-btn pattern) — the only action the condensed digest exposes.
-    html += '<button type="button" class="panel-open-full-btn" id="gc-open-full"><span aria-hidden="true">⛶</span> Open Full Gear Closet</button>';
+    html += '<button type="button" class="panel-open-full-btn" id="gc-open-full"><span aria-hidden="true">⛶</span> ' + _t('panel.gearCloset.openFull', 'Open Full Gear Closet') + '</button>';
 
     html += '</div>'; // close sheet-condensed
 
@@ -1425,51 +1445,51 @@
         + '</div>'
         + '<div class="gc-hero-body">'
         + '<div class="gc-hero-title-row">'
-        + '<div class="gc-hero-title">Gear Closet</div>'
+        + '<div class="gc-hero-title">' + _t('panel.gearCloset.title', 'Gear Closet') + '</div>'
         + '</div>'
         + '<div class="gc-hero-stats">'
-        + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> items</span>'
-        + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> total</span>'
+        + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
+        + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
         + (recoData
           // ONE summary pill (user request): the four findings pills + the
           // separate shortcut collapsed into a single pill that opens the
           // full Trip Dialer Recommendations modal on click.
-          ? '<button type="button" class="gc-hero-reco-btn" title="Open Trip Dialer Recommendations — coverage, gaps, duplicates &amp; things to sell">' + _recoSummaryPill(recoData.findings || {}) + '</button>'
+          ? '<button type="button" class="gc-hero-reco-btn" title="' + _t('panel.gearCloset.recoBtnTitle', 'Open Trip Dialer Recommendations — coverage, gaps, duplicates &amp; things to sell') + '">' + _recoSummaryPill(recoData.findings || {}) + '</button>'
           : '')
         + '</div>'
         + '</div>'
         + '<div class="gc-hero-actions">'
-        + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">➕ Add Item</button>'
-        + '<button type="button" class="btn-can gc-open-optimizer" title="Open the Gear Optimizer">⚖️ Optimizer</button>'
+        + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">' + _t('panel.gearCloset.addItem', '➕ Add Item') + '</button>'
+        + '<button type="button" class="btn-can gc-open-optimizer" title="' + _t('panel.gearCloset.optimizerTitle', 'Open the Gear Optimizer') + '">' + _t('panel.gearCloset.optimizer', '⚖️ Optimizer') + '</button>'
         + '<div class="ov-pos">'
-        + '<button class="ov-btn gc-ov-trigger" type="button" title="View, sort &amp; options" aria-haspopup="true" aria-expanded="false">⋯</button>'
+        + '<button class="ov-btn gc-ov-trigger" type="button" title="' + _t('panel.gearCloset.ovTitle', 'View, sort &amp; options') + '" aria-haspopup="true" aria-expanded="false">⋯</button>'
         + '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
-        + '<div class="ov-section"><div class="ov-section-label">View</div>'
+        + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.view', 'View') + '</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-ov-view-card gc-ov-view-visual" role="menuitemradio" aria-checked="true">🎴 Card</button>'
-        + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="false">▦ Grid</button>'
-        + '<button class="ov-chk gc-ov-view-table gc-ov-view-list" role="menuitemradio" aria-checked="false">☰ List</button>'
+        + '<button class="ov-chk gc-ov-view-card gc-ov-view-visual" role="menuitemradio" aria-checked="true">' + _t('panel.gearCloset.card', '🎴 Card') + '</button>'
+        + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="false">' + _t('panel.gearCloset.grid', '▦ Grid') + '</button>'
+        + '<button class="ov-chk gc-ov-view-table gc-ov-view-list" role="menuitemradio" aria-checked="false">' + _t('panel.gearCloset.list', '☰ List') + '</button>'
         + '</div>'
         + '</div>'
-        + '<div class="ov-section"><div class="ov-section-label">Sort by</div>'
+        + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.sortBy', 'Sort by') + '</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="false">🔤 Name</button>'
-        + '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button>'
-        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="true">📂 Category</button>'
+        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="false">' + _t('panel.gearCloset.name', '🔤 Name') + '</button>'
+        + '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="false">' + _t('panel.gearCloset.weight', '⚖️ Weight') + '</button>'
+        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="true">' + _t('panel.gearCloset.category', '📂 Category') + '</button>'
         + '</div>'
         + '</div>'
-        + '<div class="ov-section"><div class="ov-section-label">Group by</div>'
+        + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.groupBy', 'Group by') + '</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-group-cat" role="menuitemradio" aria-checked="' + (_groupBy === 'category' ? 'true' : 'false') + '">📂 Category</button>'
-        + '<button class="ov-chk gc-group-subcat" role="menuitemradio" aria-checked="' + (_groupBy === 'subcategory' ? 'true' : 'false') + '">🏷️ Subcategory</button>'
-        + (_activitiesEnabled() ? '<button class="ov-chk gc-group-act" role="menuitemradio" aria-checked="' + (_groupBy === 'activity' ? 'true' : 'false') + '">🏃 Activity</button>' : '')
+        + '<button class="ov-chk gc-group-cat" role="menuitemradio" aria-checked="' + (_groupBy === 'category' ? 'true' : 'false') + '">' + _t('panel.gearCloset.category', '📂 Category') + '</button>'
+        + '<button class="ov-chk gc-group-subcat" role="menuitemradio" aria-checked="' + (_groupBy === 'subcategory' ? 'true' : 'false') + '">' + _t('panel.gearCloset.subcategory', '🏷️ Subcategory') + '</button>'
+        + (_activitiesEnabled() ? '<button class="ov-chk gc-group-act" role="menuitemradio" aria-checked="' + (_groupBy === 'activity' ? 'true' : 'false') + '">' + _t('panel.gearCloset.activity', '🏃 Activity') + '</button>' : '')
         + '</div>'
         + '</div>'
         + '<div class="ov-divider"></div>'
-        + '<button class="ov-action gc-ov-reco" role="menuitem" title="Summary of your closet — coverage, gaps, duplicates &amp; things to sell">📊 Trip Dialer Recommendations</button>'
+        + '<button class="ov-action gc-ov-reco" role="menuitem" title="' + _t('panel.gearCloset.recoTitle', 'Summary of your closet — coverage, gaps, duplicates &amp; things to sell') + '">' + _t('panel.gearCloset.reco', '📊 Trip Dialer Recommendations') + '</button>'
         + '<div class="ov-divider"></div>'
-        + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import Data</button>'
-        + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export Data</button>' + '</div>'
+        + '<button class="ov-action gc-ov-import" role="menuitem">' + _t('panel.gearCloset.importData', '📥 Import Data') + '</button>'
+        + '<button class="ov-action gc-ov-export" role="menuitem">' + _t('panel.gearCloset.exportData', '📤 Export Data') + '</button>' + '</div>'
         + '</div>'
         + '</div>'
         + '</div>';
@@ -1486,27 +1506,27 @@
       // Analytics is a collapsible section (user request): the toggle header
       // sits ABOVE the grid and flips aria-expanded + the collapsed class;
       // state lives in _gcAnalyticsCollapsed so a re-mount keeps the choice.
-      html += '<button type="button" class="gc-analytics-toggle" id="gc-analytics-toggle" aria-expanded="' + (!_gcAnalyticsCollapsed) + '" aria-controls="gc-analytics-body" title="Expand or collapse the packing analytics">'
-        + '<span class="gc-analytics-toggle-title">📊 Analytics</span>'
+      html += '<button type="button" class="gc-analytics-toggle" id="gc-analytics-toggle" aria-expanded="' + (!_gcAnalyticsCollapsed) + '" aria-controls="gc-analytics-body" title="' + _t('panel.gearCloset.analyticsToggle', 'Expand or collapse the packing analytics') + '">'
+        + '<span class="gc-analytics-toggle-title">' + _t('panel.gearCloset.analytics', '📊 Analytics') + '</span>'
         + '<span class="gc-analytics-toggle-chev" aria-hidden="true">▾</span>'
         + '</button>'
         + '<div class="gc-analytics' + (_gcAnalyticsCollapsed ? ' gc-analytics--collapsed' : '') + '" id="gc-analytics-body">'
         + '<div class="gc-analytics-donut-card ' + _verdictMod(ulBadge2) + '">'
         + '<div class="gc-analytics-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
-        + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + baseKg + '</div><div class="gc-analytics-donut-label">kg base</div></div>'
+        + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + baseKg + '</div><div class="gc-analytics-donut-label">' + _t('panel.gearCloset.kgBase', 'kg base') + '</div></div>'
         + '</div>'
-        + '<div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">' + totalItems + ' items in closet</div>'
+        + '<div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">' + totalItems + ' ' + _t('panel.gearCloset.itemsInCloset', 'items in closet') + '</div>'
         // Base/Worn/verdict render as pills (user request: "we need pills")
         // — same badge pill family as the verdict, tinted accent/purple.
         + '<div class="gc-analytics-donut-pills">'
-        + '<span class="gc-badge gc-badge--base">🎒 Base ' + _fmtWeight(packWeight) + '</span>'
-        + '<span class="gc-badge gc-badge--worn">👕 Worn ' + _fmtWeight(wornWeight) + '</span>'
+        + '<span class="gc-badge gc-badge--base">🎒 ' + _t('panel.gearCloset.carry', 'Carry') + ' ' + _fmtWeight(packWeight) + '</span>'
+        + '<span class="gc-badge gc-badge--worn">👕 ' + _t('panel.gearCloset.worn', 'Worn') + ' ' + _fmtWeight(wornWeight) + '</span>'
         + ulBadge2
         + '</div>'
         + '</div>'
         + '</div>'
         + '<div class="gc-analytics-card">'
-        + '<div class="gc-analytics-hdr">📊 Top Categories</div>';
+        + '<div class="gc-analytics-hdr">' + _t('panel.gearCloset.topCategories', '📊 Top Categories') + '</div>';
       var maxCW2 = categoryWeight[catByWeight[0]] || 1;
       for (var j2 = 0; j2 < Math.min(catByWeight.length, 4); j2++) {
         var c2 = catByWeight[j2];
@@ -1539,7 +1559,7 @@
         });
         if (actKeys.length) {
           actChipsHtml = '<div class="gc-chips gc-chips--activity" id="gc-act-chips">'
-            + '<button type="button" class="gc-chip active" data-activity="all">All Activities <span class="gc-chip-cnt">' + totalItems + '</span></button>';
+            + '<button type="button" class="gc-chip active" data-activity="all">' + _t('panel.gearCloset.allActivities', 'All Activities') + ' <span class="gc-chip-cnt">' + totalItems + '</span></button>';
           for (var _ak = 0; _ak < actKeys.length; _ak++) {
             var _akTok = actKeys[_ak];
             actChipsHtml += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '">' + _esc(_actLabelFor(_akTok)) + ' <span class="gc-chip-cnt">' + actBuckets[_akTok] + '</span></button>';
@@ -1555,14 +1575,14 @@
       // The toolbar ribbon = Select-all · activity chips · search (search
       // right-aligns via flex:1), mirroring the optimizer's gop-act-row.
       html += '<div class="gc-toolbar-row">'
-        + '<label class="gc-master-select-all" id="gc-master-select-all" title="Select all gear items">'
-        + '<input type="checkbox" id="gc-select-all-search" aria-label="Select all gear items" />'
-        + '<span>Select all</span></label>'
+        + '<label class="gc-master-select-all" id="gc-master-select-all" title="' + _t('panel.gearCloset.selectAllTitle', 'Select all gear items') + '">'
+        + '<input type="checkbox" id="gc-select-all-search" aria-label="' + _t('panel.gearCloset.selectAllTitle', 'Select all gear items') + '" />'
+        + '<span>' + _t('panel.gearCloset.selectAll', 'Select all') + '</span></label>'
         + actChipsHtml
         + '<div class="gc-search-wrap">'
         +   '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
-        +   '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="Search gear by name, brand, category, or tags…" aria-label="Search gear by name, brand, category, or tags" />'
-        +   '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="Clear search" hidden>✕</button>'
+        +   '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="' + _t('panel.gearCloset.searchPlaceholder', 'Search gear by name, brand, category, or tags…') + '" aria-label="' + _t('panel.gearCloset.searchAria', 'Search gear by name, brand, category, or tags') + '" />'
+        +   '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="' + _t('panel.gearCloset.clearSearch', 'Clear search') + '" hidden>✕</button>'
         + '</div>'
         + '</div>'
         // Active pill-driven findings filter (hero/modal pill click) — rendered
@@ -1573,14 +1593,20 @@
       // gop-cat-rail: per-category tint (--cat-c), count pill + total weight
       // per category, horizontal scroll instead of wrapping rows.
       if (catList.length) {
+        // Two-line rail pills (user request): icon + label + count on the
+        // first line, total weight centered underneath — mirrors the
+        // optimizer's gop-cat-tab (gop-nm on top, gop-cnt · gop-cat-wt meta
+        // below). The All Items pill shows the closet total weight.
         html += '<div class="gc-chips" id="gc-cat-chips">'
-          + '<button type="button" class="gc-chip active" data-cat="all">All Items <span class="gc-chip-cnt">' + totalItems + '</span></button>';
+          + '<button type="button" class="gc-chip gc-chip--rail active" data-cat="all">'
+          + '<span class="gc-chip-top">' + _t('panel.gearCloset.allItems', 'All Items') + ' <span class="gc-chip-cnt">' + totalItems + '</span></span>'
+          + '<span class="gc-chip-wt">' + _fmtWeight(totalWeight) + '</span>'
+          + '</button>';
         for (var k = 0; k < catList.length; k++) {
           var cn = catList[k];
-          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '" style="--cat-c:' + _catColor(cn) + '">'
-            + _catIcon(cn) + ' ' + _esc(_chipLabel(cn))
-            + ' <span class="gc-chip-cnt">' + categories[cn] + '</span>'
-            + ' <span class="gc-chip-wt">' + _fmtWeight(categoryWeight[cn] || 0) + '</span>'
+          html += '<button type="button" class="gc-chip gc-chip--rail" data-cat="' + _esc(cn) + '" style="--cat-c:' + _catColor(cn) + '">'
+            + '<span class="gc-chip-top">' + _catIcon(cn) + ' ' + _esc(_chipLabel(cn)) + ' <span class="gc-chip-cnt">' + categories[cn] + '</span></span>'
+            + '<span class="gc-chip-wt">' + _fmtWeight(categoryWeight[cn] || 0) + '</span>'
             + '</button>';
         }
         html += '</div>';
@@ -1588,12 +1614,12 @@
 
       // Bulk bar (hidden until items selected) - positioned above the grid/table views
       html += '<div class="gc-bulk-bar" id="gc-bulk-bar" hidden>'
-        + '<label class="gc-bulk-select-all-lbl"><input type="checkbox" id="gc-bulk-select-all" /> Select All</label>'
+        + '<label class="gc-bulk-select-all-lbl"><input type="checkbox" id="gc-bulk-select-all" /> ' + _t('panel.gearCloset.selectAll', 'Select all') + '</label>'
         + '<span class="gc-bulk-bar-divider">·</span>'
-        + '<span class="bulk-count" id="gc-bulk-count">0</span> selected'
+        + '<span class="bulk-count" id="gc-bulk-count">0</span> ' + _t('panel.gearCloset.selected', 'selected')
         + '<span class="bulk-wt" id="gc-bulk-wt"></span>'
-        + '<button type="button" class="btn-can gc-bulk-delete">🗑 Delete</button>'
-        + '<button type="button" class="btn-can gc-bulk-export">📤 Export Selected</button>'
+        + '<button type="button" class="btn-can gc-bulk-delete">' + _t('panel.gearCloset.delete', '🗑 Delete') + '</button>'
+        + '<button type="button" class="btn-can gc-bulk-export">' + _t('panel.gearCloset.exportSelected', '📤 Export Selected') + '</button>'
         + '</div>';
 
       // Grid + table + visual carousels are grouped by the active _groupBy
@@ -1618,13 +1644,13 @@
       // container can carry the card background + rounded corners.
       html += '<div id="gc-view-table">'
         + '<table class="gc-table"><thead><tr>'
-        + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
-        + '<th data-sort="name" aria-sort="none">Item / Model</th>'
-        + '<th data-sort="brand" aria-sort="none">Brand</th>'
-        + '<th data-sort="cat" aria-sort="none">Category</th>'
-        + '<th data-sort="weight" aria-sort="none">Weight</th>'
-        + '<th data-sort="temp" aria-sort="none" title="Best for temperature">Temp</th>'
-        + '<th title="Product link">Link</th>'
+        + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="' + _t('panel.gearCloset.selectAll', 'Select all') + '" /></th>'
+        + '<th data-sort="name" aria-sort="none">' + _t('panel.gearCloset.colItem', 'Item / Model') + '</th>'
+        + '<th data-sort="brand" aria-sort="none">' + _t('panel.gearCloset.colBrand', 'Brand') + '</th>'
+        + '<th data-sort="cat" aria-sort="none">' + _t('panel.gearCloset.colCategory', 'Category') + '</th>'
+        + '<th data-sort="weight" aria-sort="none">' + _t('panel.gearCloset.colWeight', 'Weight') + '</th>'
+        + '<th data-sort="temp" aria-sort="none" title="' + _t('panel.gearCloset.bestForTemp', 'Best for temperature') + '">' + _t('panel.gearCloset.colTemp', 'Temp') + '</th>'
+        + '<th title="' + _t('panel.gearCloset.productLink', 'Product link') + '">' + _t('panel.gearCloset.colLink', 'Link') + '</th>'
         + '<th></th>'
         + '</tr></thead><tbody>';
       var _tableGroups = _computeGroups(items, _groupBy);
@@ -1668,9 +1694,9 @@
         html += '<div class="vis-carousel-section">'
           + '<div class="vis-section">' + _vg.iconHtml + ' ' + _esc(_vg.label) + '<span class="vis-section-count">' + _vg.items.length + '</span>' + _groupAddHtml(_vg) + '</div>'
           + '<div class="carousel-wrap">'
-          + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + cv + '" aria-label="Previous ' + _esc(_vg.label) + ' items">‹</button>'
+          + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + cv + '" aria-label="' + _t('panel.gearCloset.prevItems', 'Previous') + ' ' + _esc(_vg.label) + ' ' + _t('panel.gearCloset.items', 'items') + '">‹</button>'
           + '<div class="carousel-track" id="gc-car-track-' + cv + '">' + cvHtml + '</div>'
-          + '<button type="button" class="carousel-arrow carousel-arrow--next" data-car-track="' + cv + '" aria-label="Next ' + _esc(_vg.label) + ' items">›</button>'
+          + '<button type="button" class="carousel-arrow carousel-arrow--next" data-car-track="' + cv + '" aria-label="' + _t('panel.gearCloset.nextItems', 'Next') + ' ' + _esc(_vg.label) + ' ' + _t('panel.gearCloset.items', 'items') + '">›</button>'
           + '</div>'
           + '</div>';
       }
@@ -1680,13 +1706,13 @@
       // Empty full view
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico">📦</div>'
-        + '<strong class="gc-empty-title">Your Gear Closet is empty</strong>'
-        + '<p class="gc-empty-desc">Start building your <span class="gc-empty-accent">ultralight</span> Gear Closet. Add items manually, or load data from a CSV file or the pre-populated defaults.</p>'
+        + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
+        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescFull', 'Start building your <span class="gc-empty-accent">ultralight</span> Gear Closet. Add items manually, or load data from a CSV file or the pre-populated defaults.') + '</p>'
         + '<div class="gc-empty-actions">'
-        + '<button type="button" class="btn-can btn-can--primary gc-empty-add">➕ Add New Item</button>'
+        + '<button type="button" class="btn-can btn-can--primary gc-empty-add">' + _t('panel.gearCloset.addNewItem', '➕ Add New Item') + '</button>'
         + '<div class="gc-empty-actions-row">'
-        + '<button type="button" class="btn-can gc-ov-import">📥 Import Data</button>'
-        + '<button type="button" class="btn-can gc-open-optimizer" title="Open the Gear Optimizer">⚖️ Optimizer</button>'
+        + '<button type="button" class="btn-can gc-ov-import">' + _t('panel.gearCloset.importData', '📥 Import Data') + '</button>'
+        + '<button type="button" class="btn-can gc-open-optimizer" title="' + _t('panel.gearCloset.optimizerTitle', 'Open the Gear Optimizer') + '">' + _t('panel.gearCloset.optimizer', '⚖️ Optimizer') + '</button>'
         + '</div>'
         + '</div></div>';
     }
@@ -1700,13 +1726,13 @@
     // shortcuts themselves are gated the same way in _bindDocumentListeners.
     if (totalItems > 0 && _isDesktop()) {
       html += '<div class="gc-kbd-footer">'
-        + '<span class="gc-kbd-footer-hdr">⌨️ Shortcuts</span>'
-        + '<div class="kbd-item"><span class="kbd-key">⌘</span> K Search</div>'
-        + '<div class="kbd-item"><span class="kbd-key">⌘</span> N New Item</div>'
-        + '<div class="kbd-item"><span class="kbd-key">⌫</span> Delete</div>'
-        + '<div class="kbd-item"><span class="kbd-key">⏎</span> Details</div>'
-        + '<div class="kbd-item"><span class="kbd-key">G</span>/<span class="kbd-key">T</span>/<span class="kbd-key">V</span> Grid/List/Visual</div>'
-        + '<div class="kbd-item"><span class="kbd-key">Esc</span> Close</div>'
+        + '<span class="gc-kbd-footer-hdr">' + _t('panel.gearCloset.shortcuts', '⌨️ Shortcuts') + '</span>'
+        + '<div class="kbd-item"><span class="kbd-key">⌘</span> K ' + _t('panel.gearCloset.kbdSearch', 'Search') + '</div>'
+        + '<div class="kbd-item"><span class="kbd-key">⌘</span> N ' + _t('panel.gearCloset.kbdNewItem', 'New Item') + '</div>'
+        + '<div class="kbd-item"><span class="kbd-key">⌫</span> ' + _t('panel.gearCloset.kbdDelete', 'Delete') + '</div>'
+        + '<div class="kbd-item"><span class="kbd-key">⏎</span> ' + _t('panel.gearCloset.kbdDetails', 'Details') + '</div>'
+        + '<div class="kbd-item"><span class="kbd-key">G</span>/<span class="kbd-key">T</span>/<span class="kbd-key">V</span> ' + _t('panel.gearCloset.kbdViews', 'Grid/List/Visual') + '</div>'
+        + '<div class="kbd-item"><span class="kbd-key">Esc</span> ' + _t('panel.gearCloset.kbdClose', 'Close') + '</div>'
         + '</div>';
     }
 
@@ -1905,22 +1931,25 @@
     _restoreFilters(slotEl, _fs);
     _recoApplyFindFilter(slotEl);
 
-    // Fetch data in background
+    // Fetch data in background. Apply ANY successful resolve — including an
+    // empty array — so a closet emptied on the server is reflected here
+    // instead of leaving a stale cache on screen (audit: the old
+    // `items.length > 0` guard skipped empty results, so deleted items
+    // lingered until the next local mutation).
     var updateWithItems = function (items) {
-      if (Array.isArray(items) && items.length > 0) {
-        window.cachedGearItems = items;
-        try { if (window.localStorage) window.localStorage.setItem('td_gear_closet', JSON.stringify(items)); } catch (_) { }
-        if (slotEl.isConnected) {
-          // Re-capture at resolution time so whatever the user has selected
-          // right now (not the pre-mount state) survives the data refresh.
-          var fsNow = _snapshotFilters(slotEl);
-          slotEl.innerHTML = _buildHtml();
-          _restoreFilters(slotEl, fsNow);
-          _recoApplyFindFilter(slotEl);
-          _bindEvents(slotEl);
-        }
-        _notifyGearChanged();
+      if (!Array.isArray(items)) return;
+      window.cachedGearItems = items;
+      try { if (window.localStorage) window.localStorage.setItem('td_gear_closet', JSON.stringify(items)); } catch (_) { }
+      if (slotEl.isConnected) {
+        // Re-capture at resolution time so whatever the user has selected
+        // right now (not the pre-mount state) survives the data refresh.
+        var fsNow = _snapshotFilters(slotEl);
+        slotEl.innerHTML = _buildHtml();
+        _restoreFilters(slotEl, fsNow);
+        _recoApplyFindFilter(slotEl);
+        _bindEvents(slotEl);
       }
+      _notifyGearChanged();
     };
 
     var fetchFromImporter = function () {
@@ -1971,6 +2000,44 @@
           var isHidden = !ovPopover.hidden;
           ovPopover.hidden = isHidden;
           ovBtn.setAttribute('aria-expanded', String(!isHidden));
+          // Move focus INTO the menu on open (role=menu contract) so arrow
+          // keys work immediately.
+          if (!isHidden) {
+            var firstItem = ovPopover.querySelector('[role^="menuitem"]');
+            if (firstItem && typeof firstItem.focus === 'function') firstItem.focus();
+          }
+        });
+        // ArrowDown on the trigger opens the menu and focuses its first item.
+        ovBtn.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowDown' && ovPopover.hidden) {
+            e.preventDefault();
+            ovPopover.hidden = false;
+            ovBtn.setAttribute('aria-expanded', 'true');
+            var firstItem = ovPopover.querySelector('[role^="menuitem"]');
+            if (firstItem && typeof firstItem.focus === 'function') firstItem.focus();
+          }
+        });
+        // Menu keyboard nav (audit): role=menu expects arrows — ArrowDown/
+        // ArrowUp cycle focus, Home/End jump, Esc closes + returns focus to
+        // the trigger. Items are real buttons, so Enter/Space stay native.
+        var menuItems = Array.prototype.slice.call(ovPopover.querySelectorAll('[role^="menuitem"]'));
+        ovPopover.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            ovPopover.hidden = true;
+            ovBtn.setAttribute('aria-expanded', 'false');
+            if (typeof ovBtn.focus === 'function') ovBtn.focus();
+            return;
+          }
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+          var idx = menuItems.indexOf(document.activeElement);
+          if (idx === -1) return;
+          e.preventDefault();
+          var next = (e.key === 'Home') ? 0
+            : (e.key === 'End') ? menuItems.length - 1
+              : (e.key === 'ArrowDown') ? (idx + 1) % menuItems.length
+                : (idx - 1 + menuItems.length) % menuItems.length;
+          var target = menuItems[next];
+          if (target && typeof target.focus === 'function') target.focus();
         });
         // Outside-click close is handled by the module-level document listener.
         var actions = ovPopover.querySelectorAll('[role^="menuitem"]');
@@ -3460,11 +3527,11 @@
   // the SAME Trip Dialer Recommendations modal.
   function _recoSummaryPill(f) {
     var parts = [];
-    if (f && f.coveragePct != null) parts.push('<strong>' + f.coveragePct + '%</strong> coverage');
-    if (f && f.gaps) parts.push('<strong>' + f.gaps + '</strong> gap' + (f.gaps === 1 ? '' : 's'));
-    if (f && f.duplicates) parts.push('<strong>' + f.duplicates + '</strong> dup');
-    if (f && f.redundant) parts.push('<strong>' + f.redundant + '</strong> redundant');
-    return parts.length ? '📊 ' + parts.join(' · ') : '📊 Recommendations';
+    if (f && f.coveragePct != null) parts.push('<strong>' + f.coveragePct + '%</strong> ' + _t('panel.gearCloset.recoCoverage', 'coverage'));
+    if (f && f.gaps) parts.push('<strong>' + f.gaps + '</strong> ' + _t('panel.gearCloset.recoGap', 'gap') + (f.gaps === 1 ? '' : 's'));
+    if (f && f.duplicates) parts.push('<strong>' + f.duplicates + '</strong> ' + _t('panel.gearCloset.recoDup', 'dup'));
+    if (f && f.redundant) parts.push('<strong>' + f.redundant + '</strong> ' + _t('panel.gearCloset.recoRedundant', 'redundant'));
+    return parts.length ? '📊 ' + parts.join(' · ') : '📊 ' + _t('panel.gearCloset.recoRecommendations', 'Recommendations');
   }
 
   function _recoFindingsHtml(f) {
@@ -3480,10 +3547,10 @@
 
   // Labels for the active find-filter chip rendered above the closet list.
   var RECO_FIND_LABELS = {
-    coverage: '🧥 Coverage items',
-    gaps: '🩹 Gap-related Clothing',
-    dup: '♻️ Duplicates',
-    redundant: '🔁 Redundant'
+    coverage: _t('panel.gearCloset.findCoverage', '🧥 Coverage items'),
+    gaps: _t('panel.gearCloset.findGaps', '🩹 Gap-related Clothing'),
+    dup: _t('panel.gearCloset.findDup', '♻️ Duplicates'),
+    redundant: _t('panel.gearCloset.findRedundant', '🔁 Redundant')
   };
 
   // Active pill-driven find filter on the closet list — { key, idSet, label }.
@@ -3633,8 +3700,8 @@
       else {
         bar.hidden = false;
         var n = Object.keys(_recoResolveFindIds(st)).length;
-        bar.innerHTML = '<span class="gc-find-filter-lbl">' + (st.label || 'Filtered') + ' · ' + n + ' item' + (n === 1 ? '' : 's') + '</span>'
-          + '<button type="button" class="gc-find-filter-clear" id="gc-find-filter-clear" aria-label="Clear findings filter">✕ Clear</button>';
+        bar.innerHTML = '<span class="gc-find-filter-lbl">' + (st.label || _t('panel.gearCloset.filtered', 'Filtered')) + ' · ' + n + ' ' + _t('panel.gearCloset.item', 'item') + (n === 1 ? '' : 's') + '</span>'
+          + '<button type="button" class="gc-find-filter-clear" id="gc-find-filter-clear" aria-label="' + _t('panel.gearCloset.clearFindingsFilter', 'Clear findings filter') + '">✕ ' + _t('panel.gearCloset.clear', 'Clear') + '</button>';
         // The clear chip is created dynamically (the bar starts empty), so it
         // can't be pre-bound at mount — attach it here, right after render.
         var clearBtn = bar.querySelector('#gc-find-filter-clear');
@@ -3681,11 +3748,11 @@
     var kit = GK || _recoGk();
     var s = data.snapshot;
     var snap = '<div class="gcr-snap">'
-      + '<span>🎒 <strong>' + s.totalItems + '</strong> items</span>'
-      + '<span>⚖️ <strong>' + _fmtWeight(s.totalWeight) + '</strong> total</span>'
-      + '<span>📦 <strong>' + _fmtWeight(s.baseWeight) + '</strong> base</span>'
-      + '<span>👕 <strong>' + _fmtWeight(s.wornWeight) + '</strong> worn</span>'
-      + '<span>⚡ <strong>' + _fmtWeight(s.consumableWeight) + '</strong> consumable</span>'
+      + '<span>🎒 <strong>' + s.totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
+      + '<span>⚖️ <strong>' + _fmtWeight(s.totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
+      + '<span>📦 <strong>' + _fmtWeight(s.baseWeight) + '</strong> ' + _t('panel.gearCloset.carry', 'Carry') + '</span>'
+      + '<span>👕 <strong>' + _fmtWeight(s.wornWeight) + '</strong> ' + _t('panel.gearCloset.worn', 'Worn') + '</span>'
+      + '<span>⚡ <strong>' + _fmtWeight(s.consumableWeight) + '</strong> ' + _t('panel.gearCloset.consumable', 'consumable') + '</span>'
       + '</div>';
     // Findings pills row (user request) — shared renderer, same pills as the
     // full hero. Hidden when the closet has no Clothing items (no coverage
@@ -3694,9 +3761,9 @@
 
     var bp = '';
     if (s.bp) {
-      bp = '<div class="gcr-bp">🎒 Backpack: <strong>' + _esc(s.bp.name) + '</strong>'
+      bp = '<div class="gcr-bp">🎒 ' + _t('panel.gearCloset.backpack', 'Backpack:') + ' <strong>' + _esc(s.bp.name) + '</strong>'
         + (s.bp.capacity != null && s.bp.capacity !== '' ? ' · ' + _esc(String(s.bp.capacity)) + 'L' : '')
-        + (s.bp.comfortG != null && Number(s.bp.comfortG) > 0 ? ' · ≤ ' + _fmtWeight(Number(s.bp.comfortG)) + ' comfort' : '')
+        + (s.bp.comfortG != null && Number(s.bp.comfortG) > 0 ? ' · ≤ ' + _fmtWeight(Number(s.bp.comfortG)) + ' ' + _t('panel.gearCloset.comfort', 'comfort') : '')
         + '</div>';
     }
 
@@ -3710,8 +3777,8 @@
       var cells = row.cells.map(function (cell) {
         var m = 'gcr-m-' + cell.state;
         var lbl = cell.state === 'covered'
-          ? 'Covered — ' + cell.frac + ' layers present'
-          : (cell.state === 'partial' ? 'Partial — ' + cell.frac + ' layers' : 'Gap — ' + cell.frac + ' layers missing');
+          ? _t('panel.gearCloset.cellCovered', 'Covered —') + ' ' + cell.frac + ' ' + _t('panel.gearCloset.layersPresent', 'layers present')
+          : (cell.state === 'partial' ? _t('panel.gearCloset.cellPartial', 'Partial —') + ' ' + cell.frac + ' ' + _t('panel.gearCloset.layers', 'layers') : _t('panel.gearCloset.cellGap', 'Gap —') + ' ' + cell.frac + ' ' + _t('panel.gearCloset.layersMissing', 'layers missing'));
         return '<td class="' + m + '" title="' + _esc(row.band.label) + ' · ' + lbl + '"><span class="gcr-cell-mark">'
           + (cell.state === 'covered' ? '✓' : (cell.state === 'partial' ? '◐' : '✗')) + '</span></td>';
       }).join('');
@@ -3719,11 +3786,11 @@
     }).join('');
     var matrix = cov.total
       ? '<div class="gcr-matrix-wrap"><table class="gcr-matrix"><thead><tr><th class="gcr-band-hd"></th>' + actsHtml + '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
-      : '<div class="gcr-empty">No closet items yet — add gear to see your coverage.</div>';
+      : '<div class="gcr-empty">' + _t('panel.gearCloset.noItemsYet', 'No closet items yet — add gear to see your coverage.') + '</div>';
     var legend = '<div class="gcr-legend">'
-      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--covered"></span> covered</span>'
-      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--partial"></span> partial</span>'
-      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--gap"></span> gap</span>'
+      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--covered"></span> ' + _t('panel.gearCloset.covered', 'covered') + '</span>'
+      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--partial"></span> ' + _t('panel.gearCloset.partial', 'partial') + '</span>'
+      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--gap"></span> ' + _t('panel.gearCloset.gap', 'gap') + '</span>'
       + '<span class="gcr-tally">✓ ' + cov.covered + ' · ◐ ' + cov.partial + ' · ✗ ' + cov.gap + '</span>' + '</div>';
 
     // Top gaps.
@@ -3732,10 +3799,10 @@
       gapsHtml = '<ul class="gcr-gaps">' + data.gaps.map(function (g) {
         return '<li class="gcr-gap"><span class="gcr-gap-band">' + _esc(g.bandIcon) + ' ' + _esc(g.bandLabel) + '</span>'
           + '<span class="gcr-gap-act">' + _esc(g.actTxt) + '</span>'
-          + '<span class="gcr-gap-missing">add: ' + g.missing.map(_esc).join(' · ') + '</span></li>';
+          + '<span class="gcr-gap-missing">' + _t('panel.gearCloset.add', 'add:') + ' ' + g.missing.map(_esc).join(' · ') + '</span></li>';
       }).join('') + '</ul>';
     } else {
-      gapsHtml = '<div class="gcr-empty gcr-empty--ok">🎉 Every Clothing layer is covered for every activity × temperature.</div>';
+      gapsHtml = '<div class="gcr-empty gcr-empty--ok">🎉 ' + _t('panel.gearCloset.allCovered', 'Every Clothing layer is covered for every activity × temperature.') + '</div>';
     }
 
     // Duplicates / things to sell.
@@ -3746,36 +3813,36 @@
           + '<div class="gcr-dup-head">'
           + '<span class="gcr-dup-reason">' + _esc(g.reason) + '</span>'
           + '<span class="gcr-dup-drop">▼ ' + _fmtWeight(g.drop) + '</span>'
-          + '<button type="button" class="gcr-btn gcr-btn--sm gcr-btn--primary gcr-select" data-gcr-select="' + g.sell.map(function (x) { return x.idx; }).join(',') + '">✓ Select in closet</button>'
+          + '<button type="button" class="gcr-btn gcr-btn--sm gcr-btn--primary gcr-select" data-gcr-select="' + g.sell.map(function (x) { return x.idx; }).join(',') + '">✓ ' + _t('panel.gearCloset.selectInCloset', 'Select in closet') + '</button>'
           + '</div>'
-          + '<div class="gcr-dup-item gcr-dup-keep">✅ Keep <strong>' + _esc(g.keepName) + '</strong> · ' + _fmtWeight(g.keepWeight) + '</div>'
+          + '<div class="gcr-dup-item gcr-dup-keep">✅ ' + _t('panel.gearCloset.keep', 'Keep') + ' <strong>' + _esc(g.keepName) + '</strong> · ' + _fmtWeight(g.keepWeight) + '</div>'
           + g.sell.map(function (x) { return '<div class="gcr-dup-item gcr-dup-sell">🔻 ' + _esc(x.name) + ' · ' + _fmtWeight(x.weight) + '</div>'; }).join('')
           + '</div>';
       }).join('') + '</div>';
     } else {
-      dupHtml = '<div class="gcr-empty gcr-empty--ok">🎉 No obvious duplicates — everything earns its weight.</div>';
+      dupHtml = '<div class="gcr-empty gcr-empty--ok">🎉 ' + _t('panel.gearCloset.noDuplicates', 'No obvious duplicates — everything earns its weight.') + '</div>';
     }
 
     return '<div class="gcr-modal" role="dialog" aria-modal="true" aria-labelledby="gcr-title">'
       + '<div class="gcr-head">'
       + '<div class="gcr-head-title"><span class="gcr-ico">📊</span><div>'
-      + '<div class="gcr-title" id="gcr-title">Trip Dialer Recommendations</div>'
-      + '<div class="gcr-sub">Read-only summary · duplicate removal is a closet action you confirm</div>'
+      + '<div class="gcr-title" id="gcr-title">' + _t('panel.gearCloset.reco', '📊 Trip Dialer Recommendations') + '</div>'
+      + '<div class="gcr-sub">' + _t('panel.gearCloset.recoSub', 'Read-only summary · duplicate removal is a closet action you confirm') + '</div>'
       + '</div></div>'
-      + '<button type="button" class="gcr-close" data-gcr-close aria-label="Close">✕</button>'
+      + '<button type="button" class="gcr-close" data-gcr-close aria-label="' + _t('panel.gearCloset.close', 'Close') + '">✕</button>'
       + '</div>'
       + '<div class="gcr-body">'
-      + '<section class="gcr-sec" data-gcr-sec="snapshot"><div class="gcr-sec-title">🎒 Closet at a glance</div>'
+      + '<section class="gcr-sec" data-gcr-sec="snapshot"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoAtAGlance', '🎒 Closet at a glance') + '</div>'
       + snap + findHtml + bp + '<div class="gcr-verdict">' + data.verdict + '</div></section>'
-      + '<section class="gcr-sec" data-gcr-sec="coverage"><div class="gcr-sec-title">🧥 Layer coverage <span class="gcr-sec-sub">Clothing × temperature × activity</span></div>'
+      + '<section class="gcr-sec" data-gcr-sec="coverage"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoLayerCoverage', '🧥 Layer coverage') + ' <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoLayerCoverageSub', 'Clothing × temperature × activity') + '</span></div>'
       + matrix + legend + '</section>'
-      + '<section class="gcr-sec" data-gcr-sec="gaps"><div class="gcr-sec-title">🩹 Top gaps</div>'
+      + '<section class="gcr-sec" data-gcr-sec="gaps"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoTopGaps', '🩹 Top gaps') + '</div>'
       + gapsHtml + '</section>'
-      + '<section class="gcr-sec" data-gcr-sec="dupes"><div class="gcr-sec-title">♻️ Duplicates &amp; things to sell'
-      + (data.dupes.count ? ' <span class="gcr-sec-sub">keep the lightest · shed ' + _fmtWeight(data.dupes.drop) + '</span>' : '') + '</div>'
+      + '<section class="gcr-sec" data-gcr-sec="dupes"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoDuplicates', '♻️ Duplicates &amp; things to sell')
+      + (data.dupes.count ? ' <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoKeepLightest', 'keep the lightest · shed') + ' ' + _fmtWeight(data.dupes.drop) + '</span>' : '') + '</div>'
       + dupHtml + '</section>'
       + '</div>'
-      + '<div class="gcr-foot"><button type="button" class="gcr-btn gcr-btn--ghost" data-gcr-close>Close</button></div>'
+      + '<div class="gcr-foot"><button type="button" class="gcr-btn gcr-btn--ghost" data-gcr-close>' + _t('panel.gearCloset.close', 'Close') + '</button></div>'
       + '</div>';
   }
 
