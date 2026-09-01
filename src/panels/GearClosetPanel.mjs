@@ -1518,38 +1518,12 @@
       }
       html += '</div></div>';
 
-      // Search bar — canonical search component (same structure as
-      // Discovery/Favourites: .search-input-canonical + clear button; the
-      // shared buildPanelToolbar helper isn't used here because the panel
-      // composes search into its own full-view flow, not the shared toolbar).
-      html += '<div class="gc-toolbar-row">'
-        + '<label class="gc-master-select-all" id="gc-master-select-all" title="Select all gear items">'
-        + '<input type="checkbox" id="gc-select-all-search" aria-label="Select all gear items" />'
-        + '<span>Select all</span></label>'
-        + '<div class="gc-search-wrap">'
-        +   '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
-        +   '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="Search gear by name, brand, category, or tags…" aria-label="Search gear by name, brand, category, or tags" />'
-        +   '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="Clear search" hidden>✕</button>'
-        + '</div>'
-        + '</div>'
-        // Active pill-driven findings filter (hero/modal pill click) — rendered
-        // by _recoApplyFindFilter with a ✕ Clear affordance; hidden by default.
-        + '<div class="gc-find-filter-bar" id="gc-find-filter-bar" hidden></div>';
-
-      // Category chips
-      if (catList.length) {
-        html += '<div class="gc-chips" id="gc-cat-chips">'
-          + '<button type="button" class="gc-chip active" data-cat="all">All Items (' + totalItems + ')</button>';
-        for (var k = 0; k < catList.length; k++) {
-          var cn = catList[k];
-          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '">' + _catIcon(cn) + ' ' + _esc(_chipLabel(cn)) + ' (' + categories[cn] + ')</button>';
-        }
-        html += '</div>';
-      }
-
-      // Activity filter chips (only when activities customization is on).
+      // Activity filter chips (only when activities customization is on) —
+      // MERGED into the toolbar ribbon (user request: match the Gear
+      // Optimizer's gop-act-row, one toolbar instead of a third stacked row).
       // Each chip carries the raw activity token; cards/rows carry the
       // joined bestForActivity tokens in data-activity for multi-match.
+      var actChipsHtml = '';
       if (_activitiesEnabled()) {
         var actBuckets = {};
         for (var _ai = 0; _ai < items.length; _ai++) {
@@ -1564,14 +1538,52 @@
           return (actBuckets[b] || 0) - (actBuckets[a] || 0);
         });
         if (actKeys.length) {
-          html += '<div class="gc-chips gc-chips--activity" id="gc-act-chips">'
-            + '<button type="button" class="gc-chip active" data-activity="all">All Activities (' + totalItems + ')</button>';
+          actChipsHtml = '<div class="gc-chips gc-chips--activity" id="gc-act-chips">'
+            + '<button type="button" class="gc-chip active" data-activity="all">All Activities <span class="gc-chip-cnt">' + totalItems + '</span></button>';
           for (var _ak = 0; _ak < actKeys.length; _ak++) {
             var _akTok = actKeys[_ak];
-            html += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '">' + _esc(_actLabelFor(_akTok)) + ' (' + actBuckets[_akTok] + ')</button>';
+            actChipsHtml += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '">' + _esc(_actLabelFor(_akTok)) + ' <span class="gc-chip-cnt">' + actBuckets[_akTok] + '</span></button>';
           }
-          html += '</div>';
+          actChipsHtml += '</div>';
         }
+      }
+
+      // Search bar — canonical search component (same structure as
+      // Discovery/Favourites: .search-input-canonical + clear button; the
+      // shared buildPanelToolbar helper isn't used here because the panel
+      // composes search into its own full-view flow, not the shared toolbar).
+      // The toolbar ribbon = Select-all · activity chips · search (search
+      // right-aligns via flex:1), mirroring the optimizer's gop-act-row.
+      html += '<div class="gc-toolbar-row">'
+        + '<label class="gc-master-select-all" id="gc-master-select-all" title="Select all gear items">'
+        + '<input type="checkbox" id="gc-select-all-search" aria-label="Select all gear items" />'
+        + '<span>Select all</span></label>'
+        + actChipsHtml
+        + '<div class="gc-search-wrap">'
+        +   '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
+        +   '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="Search gear by name, brand, category, or tags…" aria-label="Search gear by name, brand, category, or tags" />'
+        +   '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="Clear search" hidden>✕</button>'
+        + '</div>'
+        + '</div>'
+        // Active pill-driven findings filter (hero/modal pill click) — rendered
+        // by _recoApplyFindFilter with a ✕ Clear affordance; hidden by default.
+        + '<div class="gc-find-filter-bar" id="gc-find-filter-bar" hidden></div>';
+
+      // Category chips — single-line scrolling rail mirroring the optimizer's
+      // gop-cat-rail: per-category tint (--cat-c), count pill + total weight
+      // per category, horizontal scroll instead of wrapping rows.
+      if (catList.length) {
+        html += '<div class="gc-chips" id="gc-cat-chips">'
+          + '<button type="button" class="gc-chip active" data-cat="all">All Items <span class="gc-chip-cnt">' + totalItems + '</span></button>';
+        for (var k = 0; k < catList.length; k++) {
+          var cn = catList[k];
+          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '" style="--cat-c:' + _catColor(cn) + '">'
+            + _catIcon(cn) + ' ' + _esc(_chipLabel(cn))
+            + ' <span class="gc-chip-cnt">' + categories[cn] + '</span>'
+            + ' <span class="gc-chip-wt">' + _fmtWeight(categoryWeight[cn] || 0) + '</span>'
+            + '</button>';
+        }
+        html += '</div>';
       }
 
       // Bulk bar (hidden until items selected) - positioned above the grid/table views
