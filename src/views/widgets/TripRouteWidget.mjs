@@ -1,0 +1,630 @@
+/**
+ * TripRouteWidget.mjs — Active Trip route widget ("Everything Else" version).
+ * ==========================================================================
+ * Trip-specific alternative to the dashboard's saved-routes widget (user
+ * request): shows the CURRENT TRIP's route — either the saved route the
+ * trip was created from (draft.routeId → SavedRoutesPanel, full waypoint
+ * coords + geometry + stats) or the start → destination → waypoints picked
+ * at creation — on a small interactive Leaflet map with:
+ *   • waypoint pills by type (Start / Stops / Destination) — clicking a
+ *     pill flies the map to that waypoint and opens its marker popup
+ *   • a stats strip (distance / ascent / duration / waypoint count)
+ *   • an "Open full map" footer that drills into the read-only MapPanel
+ *     with the same route data (globalOpenActiveTripMap flow).
+ *
+ * Data source: window.globalGetActiveTripRoute() (ActiveTripView.mjs) —
+ * the same shared assembler the Active Trip MAP button uses, so the widget
+ * and the full map always agree. A `props.routeData` override exists for
+ * tests / hosts that already assembled the route.
+ *
+ * Mount contract:
+ *   window.mountTripRouteWidget(slotEl, props)
+ *   window.unmountTripRouteWidget(slotEl)
+ *   window.refreshTripRouteWidget(slotEl, data)
+ *
+ * Leaflet is lazily loaded through the shared window.mapLeaflet.ensureLeaflet
+ * loader (no tiles, no coords, or offline → the stats + pills still render;
+ * the map host stays empty rather than erroring).
+ *
+ * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell.
+ */
+
+  'use strict';
+
+  var TR_CSS = ''
+    // Expanded body — map first, stats strip, pills, footer.
+    + '.tr-widget-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
+    + '.tr-body{padding:4px 2px 2px;display:flex;flex-direction:column;gap:8px}'
+    // Map host — Leaflet fills this; falls back to a quiet placeholder tint.
+    + '.tr-map-host{position:relative;height:172px;border-radius:12px;border:1px solid rgba(16,185,129,0.22);background:linear-gradient(145deg,rgba(16,185,129,0.07),rgba(6,182,212,0.04));overflow:hidden}'
+    + '.tr-map-host .leaflet-container{background:#0b1424;font-family:inherit}'
+    + '.tr-map-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700;letter-spacing:0.3px;text-transform:uppercase}'
+    // Numbered marker icons (Leaflet divIcon).
+    + '.tr-marker{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50% 50% 50% 4px;background:linear-gradient(140deg,#10b981,#0d9488);border:2px solid rgba(255,255,255,0.85);box-shadow:0 2px 8px rgba(0,0,0,0.45);color:#fff;font:800 10px/1 Sora,sans-serif;transform:rotate(-45deg)}'
+    + '.tr-marker>span{transform:rotate(45deg)}'
+    + '.tr-marker.tr-marker--start{background:linear-gradient(140deg,#22d3ee,#0e7490)}'
+    + '.tr-marker.tr-marker--dest{background:linear-gradient(140deg,#f43f5e,#be123c)}'
+    + '.tr-marker.tr-marker--active{box-shadow:0 0 0 4px rgba(16,185,129,0.25)}'
+    // Stats strip — 4 chips.
+    + '.tr-stats{display:flex;gap:6px;flex-wrap:wrap}'
+    + '.tr-stat{flex:1;min-width:64px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:6px 4px;text-align:center}'
+    + '.tr-stat-val{font-family:Sora,sans-serif;font-weight:850;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.tr-stat-val.accent{color:var(--accent,#06b6d4)}'
+    + '.tr-stat-val.green{color:var(--success,#10b981)}'
+    + '.tr-stat-lbl{font-size:7.5px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // Waypoint pills row — horizontally scrollable.
+    + '.tr-wp-row{display:flex;gap:6px;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.08) transparent}'
+    + '.tr-wp-pill{flex:0 0 auto;display:flex;align-items:center;gap:6px;max-width:190px;padding:5px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.15s ease;font-family:inherit;margin:0}'
+    + '.tr-wp-pill:hover{border-color:rgba(6,182,212,0.4);color:var(--text-primary,#f8fafc);background:rgba(6,182,212,0.07)}'
+    + '.tr-wp-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-wp-pill[aria-pressed="true"]{background:rgba(16,185,129,0.14);border-color:rgba(16,185,129,0.4);color:#d1fae5}'
+    + '.tr-wp-ico{font-size:12px;line-height:1;flex-shrink:0}'
+    + '.tr-wp-txt{display:flex;flex-direction:column;min-width:0}'
+    + '.tr-wp-type{font-size:7px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-tertiary,#64748b);line-height:1.2}'
+    + '.tr-wp-pill[aria-pressed="true"] .tr-wp-type{color:var(--success,#10b981)}'
+    + '.tr-wp-name{font-size:10.5px;font-weight:700;color:inherit;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // Footer — open full map.
+    + '.tr-open-map{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:7px 8px;border-radius:8px;border:1px dashed rgba(16,185,129,0.35);background:rgba(16,185,129,0.05);color:var(--success,#10b981);font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;transition:all 0.15s ease;font-family:inherit}'
+    + '.tr-open-map:hover{border-color:rgba(16,185,129,0.6);background:rgba(16,185,129,0.12)}'
+    + '.tr-open-map:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    // Mini preview (collapsed Everything-Else state).
+    + '.tr-mini-preview{display:none;gap:8px;align-items:center;min-width:0}'
+    + '[data-widget-state="mini"] .tr-widget-root{display:none!important}'
+    + '[data-widget-state="mini"] .tr-mini-preview{display:flex!important}'
+    + '.tr-mp-ico{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(6,182,212,0.1));border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}'
+    + '.tr-mp-txt{min-width:0;flex:1}'
+    + '.tr-mp-name{font-family:Sora,sans-serif;font-weight:800;font-size:11.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.tr-mp-sub{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // Empty state.
+    + '.tr-empty{padding:10px 6px 6px;text-align:center}'
+    + '.tr-empty-ic{font-size:30px;margin-bottom:6px;opacity:0.9;display:block}'
+    + '.tr-empty-title{font-size:12px;font-weight:800;color:var(--text-secondary,#94a3b8);margin-bottom:4px}'
+    + '.tr-empty-desc{font-size:10.5px;color:var(--text-tertiary,#64748b);line-height:1.5;max-width:250px;margin:0 auto 10px}'
+    + '.tr-empty-cta{height:32px;padding:0 14px;border-radius:8px;border:1px solid rgba(6,182,212,0.3);background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(6,182,212,0.08));color:var(--accent,#06b6d4);font-weight:800;font-size:10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s;font-family:inherit;text-transform:uppercase;letter-spacing:0.3px}'
+    + '.tr-empty-cta:hover{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.5);transform:translateY(-1px)}'
+    + '.tr-empty-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '@media (prefers-reduced-motion:reduce){.tr-wp-pill,.tr-open-map,.tr-empty-cta{transition:none!important}.tr-wp-pill:hover,.tr-open-map:hover,.tr-empty-cta:hover{transform:none}}';
+
+  function _esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+    } catch (_) { /* pre-boot / tests — keep fallback */ }
+    return fallback || key;
+  }
+
+  // ── Tiny local formatters (RouteUiHelpers fallbacks — the canonical
+  // window.RouteUiHelpers bridge is used when present, same as the map
+  // panel; these copies keep the widget self-contained for tests). ──
+
+  function _haversineKm(lat1, lon1, lat2, lon2) {
+    var R = 6371;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+      + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+      * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function _fmtDist(km) {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers &&
+        typeof window.RouteUiHelpers.fmtRouteDist === 'function') {
+      try { return window.RouteUiHelpers.fmtRouteDist(km); } catch (_) {}
+    }
+    return (typeof km === 'number' && isFinite(km)) ? km.toFixed(1) + ' km' : '--';
+  }
+
+  function _fmtElev(m) {
+    if (typeof m !== 'number' || !isFinite(m) || m <= 0) return '--';
+    if (typeof window !== 'undefined' && window.RouteUiHelpers &&
+        typeof window.RouteUiHelpers.fmtRouteElev === 'function') {
+      try { return window.RouteUiHelpers.fmtRouteElev(m); } catch (_) {}
+    }
+    return Math.round(m).toLocaleString ? Math.round(m).toLocaleString() + ' m' : Math.round(m) + ' m';
+  }
+
+  // route.duration is stored in SECONDS (SavedRoutesPanel contract).
+  function _fmtDur(totalSec) {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers &&
+        typeof window.RouteUiHelpers.fmtDuration === 'function') {
+      try { return window.RouteUiHelpers.fmtDuration(totalSec); } catch (_) {}
+    }
+    if (typeof totalSec !== 'number' || !isFinite(totalSec) || totalSec <= 0) return '--';
+    var hrs = Math.floor(totalSec / 3600);
+    var mins = Math.round((totalSec % 3600) / 60);
+    if (hrs > 0 && mins > 0) return hrs + 'h ' + mins + 'm';
+    if (hrs > 0) return hrs + 'h';
+    return (mins || 1) + 'm';
+  }
+
+  function _looksLikeCoords(str) {
+    if (!str) return false;
+    return /^-?\d{1,2}\.?\d*\s*,\s*-?\d{1,3}\.?\d*$/.test(String(str).trim());
+  }
+
+  function _wpLabel(wp) {
+    if (!wp) return '';
+    if (wp.name && String(wp.name).trim() && !_looksLikeCoords(String(wp.name))) return String(wp.name).trim();
+    if (typeof wp.lat === 'number' && typeof wp.lon === 'number') {
+      return wp.lat.toFixed(3) + ', ' + wp.lon.toFixed(3);
+    }
+    return '';
+  }
+
+  function _wpType(i, total) {
+    if (total <= 0) return 'stop';
+    if (i === 0) return 'start';
+    if (i === total - 1) return 'dest';
+    return 'stop';
+  }
+
+  // ── Data ───────────────────────────────────────────────────────────
+
+  // Canonical trip-route assembler (same source as the AT map button).
+  // props.routeData overrides the live read for tests / pre-assembled hosts.
+  function _readRoute(props) {
+    props = props || {};
+    if (props.routeData && props.routeData.waypoints) return props.routeData;
+    if (typeof window !== 'undefined' && typeof window.globalGetActiveTripRoute === 'function') {
+      try {
+        var data = window.globalGetActiveTripRoute();
+        if (data && Array.isArray(data.waypoints)) return data;
+      } catch (_) {}
+    }
+    return { routeId: null, routeName: '', routeFeature: null, transportMode: 'walk', waypoints: [], pendingNames: [] };
+  }
+
+  // Stats: saved route carries real distance/ascent/duration; the trip's
+  // own start → destination fallback computes straight-line distance via
+  // haversine and reports '--' where no data exists (never fabricated).
+  function _computeStats(data) {
+    var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
+    var dist = (typeof data.distance === 'number' && isFinite(data.distance)) ? data.distance : null;
+    var ascent = (typeof data.ascent === 'number' && isFinite(data.ascent)) ? data.ascent : null;
+    var duration = (typeof data.duration === 'number' && isFinite(data.duration)) ? data.duration : null;
+    if (dist == null) {
+      dist = 0;
+      for (var i = 1; i < wps.length; i++) {
+        var a = wps[i - 1], b = wps[i];
+        if (!a || !b || typeof a.lat !== 'number' || typeof a.lon !== 'number' ||
+            typeof b.lat !== 'number' || typeof b.lon !== 'number') continue;
+        dist += _haversineKm(a.lat, a.lon, b.lat, b.lon);
+      }
+    }
+    return {
+      dist: dist,
+      ascent: ascent,
+      duration: duration,
+      count: wps.length
+    };
+  }
+
+  // ── Rendering ──────────────────────────────────────────────────────
+
+  function _statsStripHtml(stats) {
+    return '<div class="tr-stats">'
+      + '<div class="tr-stat"><div class="tr-stat-val accent">' + _esc(_fmtDist(stats.dist)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.distance', 'Distance')) + '</div></div>'
+      + '<div class="tr-stat"><div class="tr-stat-val green">' + _esc(_fmtElev(stats.ascent)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.ascent', 'Ascent')) + '</div></div>'
+      + '<div class="tr-stat"><div class="tr-stat-val">' + _esc(_fmtDur(stats.duration)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.duration', 'Duration')) + '</div></div>'
+      + '<div class="tr-stat"><div class="tr-stat-val">' + stats.count + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>'
+      + '</div>';
+  }
+
+  function _wpPillHtml(wp, i, total) {
+    var type = _wpType(i, total);
+    var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
+      : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
+      : _t('widget.tripRoute.stop', 'Stop');
+    var ico = type === 'start' ? '📍' : (type === 'dest' ? '🏁' : '🔹');
+    var jumpAria = _t('widget.tripRoute.jumpAria', 'Jump to {name}').replace('{name}', _wpLabel(wp) || String(i + 1));
+    return '<button type="button" class="tr-wp-pill" data-tr-wp="' + i + '" aria-pressed="false" aria-label="' + _esc(jumpAria) + '">'
+      + '<span class="tr-wp-ico" aria-hidden="true">' + ico + '</span>'
+      + '<span class="tr-wp-txt">'
+      + '<span class="tr-wp-type">' + _esc(typeLabel) + '</span>'
+      + '<span class="tr-wp-name">' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</span>'
+      + '</span>'
+      + '</button>';
+  }
+
+  function _popupHtml(wp, i, total) {
+    var type = _wpType(i, total);
+    var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
+      : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
+      : _t('widget.tripRoute.stop', 'Stop');
+    return '<strong>' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</strong><br><span style="font-size:10px;opacity:0.75">' + _esc(typeLabel) + '</span>';
+  }
+
+  function _routeName(data) {
+    if (data.routeName && String(data.routeName).trim()) return String(data.routeName).trim();
+    var wps = data.waypoints || [];
+    if (wps.length >= 2) {
+      var a = _wpLabel(wps[0]);
+      var b = _wpLabel(wps[wps.length - 1]);
+      if (a && b) return a + ' → ' + b;
+    }
+    return '';
+  }
+
+  function _buildBody(slotEl, data) {
+    var stats = _computeStats(data);
+    var name = _routeName(data);
+    var pills = '';
+    var wps = data.waypoints || [];
+    for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length);
+    var body = ''
+      + '<div class="tr-body">'
+      + '<div class="tr-map-host" id="tr-map-host">'
+      + '<div class="tr-map-placeholder" id="tr-map-placeholder">🗺️ ' + _esc(_t('widget.tripRoute.mapLoading', 'Loading map…')) + '</div>'
+      + '</div>'
+      + _statsStripHtml(stats)
+      + '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>'
+      + '<button type="button" class="tr-open-map" id="tr-open-map">🗺️ ' + _esc(_t('widget.tripRoute.openFullMap', 'Open full map')) + '</button>'
+      + '</div>';
+    return { body: body, name: name, stats: stats };
+  }
+
+  function _renderPopulated(slotEl, props, data) {
+    var name = _routeName(data);
+    var stats = _computeStats(data);
+    var meta = data.routeName ? _esc(name.length > 22 ? name.substring(0, 21) + '…' : name) : '';
+    var h = window.BaseWidget.header('🗺️', _t('widget.title.tripRoute', 'Trip Route'), meta, {
+      titleId: 'trip-route-widget-title',
+      i18nKey: 'widget.title.tripRoute'
+    });
+    var mini = '<div class="widget-mini-preview tr-mini-preview">'
+      + '<div class="tr-mp-ico" aria-hidden="true">🗺️</div>'
+      + '<div class="tr-mp-txt">'
+      + '<div class="tr-mp-name">' + _esc(name || _t('widget.title.tripRoute', 'Trip Route')) + '</div>'
+      + '<div class="tr-mp-sub" data-bind="tr-mp-sub">' + _esc(_fmtDist(stats.dist)) + ' · ' + stats.count + ' ' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div>'
+      + '</div>'
+      + '</div>';
+    slotEl.innerHTML = '<style>' + TR_CSS + '</style>' + window.BaseWidget.container(
+      h + mini + '<div class="tr-widget-root">' + _buildBody(slotEl, data).body + '</div>',
+      null,
+      { labelledBy: 'trip-route-widget-title' }
+    );
+    _wire(slotEl, props, data);
+    // Deferred so the synchronous AT step-layout mini pass (which runs right
+    // after mountProfile) has applied data-widget-state="mini" before we
+    // decide — a card that is about to collapse must not boot Leaflet.
+    try { setTimeout(function () { _ensureMap(slotEl, data); }, 60); } catch (_) {
+      _ensureMap(slotEl, data);
+    }
+  }
+
+  function _renderEmpty(slotEl, props) {
+    var h = window.BaseWidget.header('🗺️', _t('widget.title.tripRoute', 'Trip Route'), null, {
+      titleId: 'trip-route-widget-title',
+      i18nKey: 'widget.title.tripRoute'
+    });
+    var mini = '<div class="widget-mini-preview tr-mini-preview">'
+      + '<div class="tr-mp-ico" aria-hidden="true">🗺️</div>'
+      + '<div class="tr-mp-txt">'
+      + '<div class="tr-mp-name">' + _esc(_t('widget.tripRoute.miniNoRoute', 'No route yet')) + '</div>'
+      + '<div class="tr-mp-sub">' + _esc(_t('widget.tripRoute.emptyDesc', 'Pick a start & destination in the Trip Designer.')) + '</div>'
+      + '</div>'
+      + '</div>';
+    slotEl.innerHTML = '<style>' + TR_CSS + '</style>' + window.BaseWidget.container(
+      h + mini + '<div class="tr-widget-root"><div class="tr-empty">'
+        + '<span class="tr-empty-ic" aria-hidden="true">🗺️</span>'
+        + '<div class="tr-empty-title">' + _esc(_t('widget.tripRoute.emptyTitle', 'No route loaded for this trip')) + '</div>'
+        + '<div class="tr-empty-desc">' + _esc(_t('widget.tripRoute.emptyDesc', 'Add a saved route or pick start & destination in the Trip Designer to see the map here.')) + '</div>'
+        + '<button type="button" class="tr-empty-cta" id="tr-empty-cta">✏️ ' + _esc(_t('widget.tripRoute.openDesigner', 'Open Trip Designer')) + '</button>'
+        + '</div></div>',
+      null,
+      { labelledBy: 'trip-route-widget-title' }
+    );
+    var cta = slotEl.querySelector('#tr-empty-cta');
+    if (cta && typeof cta.addEventListener === 'function') {
+      cta.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        _openDesigner();
+      });
+    }
+  }
+
+  // Designer CTA — mirrors the AT canvas-head ← Trip Designer badge
+  // (locked once the trip has started).
+  function _openDesigner() {
+    if (typeof window === 'undefined') return;
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_active_trip_confirm_state');
+      var cs = raw ? JSON.parse(raw) : null;
+      if (cs && cs.tripState === 'active') {
+        if (typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast('🔒 ' + _t('widget.tripRoute.lockedToast', 'Trip has started — the itinerary is locked.'), 'warning'); } catch (_) {}
+        }
+        return;
+      }
+    } catch (_) {}
+    // Route through the AT module's helper so shell globals (the
+    // __tdEditActivePending edit flag + mode flip) stay owned by
+    // ActiveTripView.mjs (window-namespace gate).
+    try {
+      if (typeof window.globalOpenTripDesignerEdit === 'function') {
+        window.globalOpenTripDesignerEdit();
+      } else if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('designing');
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  // ── Map ────────────────────────────────────────────────────────────
+
+  // Lazy Leaflet init — only when the widget is EXPANDED (the AT secondary
+  // grid collapses to mini by default; a 0-height map would mis-fit). The
+  // slot attribute is set by WidgetRegistry.setWidgetState; the wrapper
+  // mirror (.widget[data-widget-state]) is set by the same call — check
+  // both so a mount that is about to collapse never boots the map.
+  function _ensureMap(slotEl, data) {
+    if (!slotEl || !data || !Array.isArray(data.waypoints) || data.waypoints.length < 2) return;
+    var host = slotEl.querySelector('.tr-map-host');
+    if (!host) return;
+    var isExpanded = !(slotEl.getAttribute && slotEl.getAttribute('data-widget-state') === 'mini');
+    if (isExpanded && typeof slotEl.querySelector === 'function') {
+      var wrapper = slotEl.querySelector('.widget');
+      if (wrapper && wrapper.getAttribute && wrapper.getAttribute('data-widget-state') === 'mini') isExpanded = false;
+    }
+    if (!isExpanded) return;
+    if (typeof window === 'undefined') return;
+    if (!window.L) {
+      if (window.mapLeaflet && typeof window.mapLeaflet.ensureLeaflet === 'function') {
+        window.mapLeaflet.ensureLeaflet()
+          .then(function () { _ensureMap(slotEl, data); })
+          .catch(function () { /* offline — keep the placeholder */ });
+      }
+      return;
+    }
+    try { _initMap(slotEl, data); } catch (_) { /* best-effort — Leaflet partial */ }
+  }
+
+  function _initMap(slotEl, data) {
+    var host = slotEl.querySelector('.tr-map-host');
+    if (!host) return;
+    var wps = (data.waypoints || []).filter(function (w) {
+      return w && typeof w.lat === 'number' && typeof w.lon === 'number';
+    });
+    if (wps.length < 2) return;
+    var placeholder = slotEl.querySelector('.tr-map-placeholder');
+    if (placeholder && placeholder.parentNode) {
+      try { placeholder.parentNode.removeChild(placeholder); } catch (_) {}
+    }
+    var latlngs = wps.map(function (w) { return [w.lat, w.lon]; });
+    if (!host._trMap) {
+      var map = window.L.map(host, {
+        zoomControl: false, attributionControl: true,
+        dragging: true, scrollWheelZoom: false, doubleClickZoom: false,
+        boxZoom: true, keyboard: true, tap: true, touchZoom: true
+      });
+      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+      var poly = window.L.polyline(latlngs, { color: '#10b981', weight: 3, opacity: 0.9 }).addTo(map);
+      var markers = [];
+      for (var i = 0; i < wps.length; i++) {
+        var type = _wpType(i, wps.length);
+        var cls = 'tr-marker' + (type === 'start' ? ' tr-marker--start' : (type === 'dest' ? ' tr-marker--dest' : ''));
+        var m = window.L.marker(latlngs[i], {
+          icon: window.L.divIcon({
+            className: cls + ' tr-marker',
+            html: '<span>' + (i + 1) + '</span>',
+            iconSize: [22, 22], iconAnchor: [11, 22]
+          }),
+          riseOnHover: true
+        }).addTo(map);
+        m.bindPopup(_popupHtml(wps[i], i, wps.length), { closeButton: false });
+        m.on('click', function (idx) {
+          return function () { _setActivePill(slotEl, idx); };
+        }(i));
+        markers.push(m);
+      }
+      var bounds = window.L.latLngBounds(latlngs);
+      host._trMap = map;
+      host._trPolyline = poly;
+      host._trMarkers = markers;
+      host._trBounds = bounds;
+      try {
+        map.fitBounds(bounds, { padding: [28, 28] });
+        setTimeout(function () { try { map.invalidateSize(); } catch (_) {} }, 60);
+      } catch (_) {}
+    } else {
+      // Update in place (route swap after refresh while still expanded).
+      try {
+        host._trPolyline.setLatLngs(latlngs);
+        for (var mi = 0; mi < host._trMarkers.length && mi < wps.length; mi++) {
+          host._trMarkers[mi].setLatLng(latlngs[mi]);
+        }
+        host._trBounds = window.L.latLngBounds(latlngs);
+        host._trMap.fitBounds(host._trBounds, { padding: [28, 28] });
+        setTimeout(function () { try { host._trMap.invalidateSize(); } catch (_) {} }, 60);
+      } catch (_) {}
+    }
+  }
+
+  function _teardownMap(slotEl) {
+    if (!slotEl) return;
+    var host = slotEl.querySelector ? slotEl.querySelector('.tr-map-host') : null;
+    if (host && host._trMap) {
+      try { host._trMap.remove(); } catch (_) {}
+      host._trMap = null;
+      host._trPolyline = null;
+      host._trMarkers = null;
+      host._trBounds = null;
+    }
+  }
+
+  function _setActivePill(slotEl, idx) {
+    if (!slotEl) return;
+    var pills = slotEl.querySelectorAll ? slotEl.querySelectorAll('.tr-wp-pill') : [];
+    for (var i = 0; i < pills.length; i++) {
+      var on = Number(pills[i].getAttribute('data-tr-wp')) === idx;
+      pills[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on && typeof pills[i].scrollIntoView === 'function') {
+        try { pills[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {}
+      }
+    }
+    var host = slotEl.querySelector('.tr-map-host');
+    if (host && host._trMarkers && host._trMarkers[idx]) {
+      try {
+        host._trMarkers[idx].openPopup();
+      } catch (_) {}
+    }
+  }
+
+  function _jumpTo(slotEl, data, idx) {
+    var wps = (data && data.waypoints) || [];
+    var wp = wps[idx];
+    if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') return;
+    _setActivePill(slotEl, idx);
+    var host = slotEl.querySelector('.tr-map-host');
+    if (host && host._trMap) {
+      try {
+        var targetZoom = Math.max(host._trMap.getZoom(), 14);
+        if (typeof host._trMap.flyTo === 'function') {
+          host._trMap.flyTo([wp.lat, wp.lon], targetZoom, { duration: 0.6 });
+        } else {
+          host._trMap.setView([wp.lat, wp.lon], targetZoom);
+        }
+      } catch (_) {}
+    }
+  }
+
+  function _openFullMap(slotEl, data) {
+    if (typeof window === 'undefined') return;
+    var props = {
+      waypoints: (data.waypoints || []).slice(),
+      transportMode: data.transportMode || 'walk',
+      routeFeature: data.routeFeature || null,
+      readOnly: true
+    };
+    if (data.routeId) { props.routeId = data.routeId; props.routeName = data.routeName || ''; }
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true });
+        return;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('map');
+    } catch (_) {}
+  }
+
+  // ── Wiring ─────────────────────────────────────────────────────────
+
+  function _watchExpand(slotEl, data) {
+    if (!slotEl || typeof MutationObserver === 'undefined') return;
+    if (slotEl.__trStateObs) return;
+    try {
+      var obs = new MutationObserver(function () {
+        if (slotEl.getAttribute('data-widget-state') !== 'mini') {
+          _ensureMap(slotEl, data);
+        }
+      });
+      obs.observe(slotEl, { attributes: true, attributeFilter: ['data-widget-state'] });
+      slotEl.__trStateObs = obs;
+    } catch (_) {}
+  }
+
+  function _wire(slotEl, props, data) {
+    if (!slotEl) return;
+    _watchExpand(slotEl, data);
+    var pillRow = slotEl.querySelector('.tr-wp-row');
+    if (pillRow) {
+      // Keep handler identity for potential off/on; one listener per render.
+      if (!pillRow.__trWired) {
+        pillRow.__trWired = true;
+        pillRow.addEventListener('click', function (ev) {
+          var t = ev && ev.target;
+          var pill = t && typeof t.closest === 'function' ? t.closest('[data-tr-wp]') : null;
+          if (!pill) return;
+          var idx = Number(pill.getAttribute('data-tr-wp'));
+          if (isNaN(idx)) return;
+          if (ev.stopPropagation) ev.stopPropagation();
+          _jumpTo(slotEl, data, idx);
+        });
+      }
+    }
+    var openBtn = slotEl.querySelector('#tr-open-map');
+    if (openBtn && typeof openBtn.addEventListener === 'function') {
+      openBtn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        _openFullMap(slotEl, data);
+      });
+    }
+  }
+
+  // ── Mount / unmount / refresh ─────────────────────────────────────
+
+  function mountTripRouteWidget(slotEl, props) {
+    if (!slotEl) return;
+    props = props || {};
+    if (typeof window !== 'undefined' && window.PluginEventBus &&
+        typeof window.PluginEventBus.on === 'function') {
+      // Re-render when saved routes change (the trip's route may have been
+      // replaced by the user from the Routes panel).
+      try { window.PluginEventBus.on('saved-routes', 'data:updated', _handleUpdate); } catch (_) {}
+    }
+    _teardownMap(slotEl);
+    var data = _readRoute(props);
+    if (data && Array.isArray(data.waypoints) && data.waypoints.length >= 2) {
+      _renderPopulated(slotEl, props, data);
+    } else {
+      _renderEmpty(slotEl, props);
+    }
+  }
+
+  function unmountTripRouteWidget(slotEl) {
+    if (!slotEl) return;
+    _teardownMap(slotEl);
+    if (slotEl.__trStateObs) {
+      try { slotEl.__trStateObs.disconnect(); } catch (_) {}
+      slotEl.__trStateObs = null;
+    }
+    var pillRow = slotEl.querySelector && slotEl.querySelector('.tr-wp-row');
+    if (pillRow) pillRow.__trWired = false;
+    if (typeof window !== 'undefined' && window.PluginEventBus &&
+        typeof window.PluginEventBus.off === 'function') {
+      try { window.PluginEventBus.off('saved-routes', 'data:updated', _handleUpdate); } catch (_) {}
+    }
+    slotEl.innerHTML = '';
+  }
+
+  function refreshTripRouteWidget(slotEl, data) {
+    if (!slotEl) return;
+    var props = {};
+    if (data && data.waypoints) props.routeData = data;
+    mountTripRouteWidget(slotEl, props);
+  }
+
+  function _handleUpdate() {
+    try {
+      if (typeof document !== 'undefined') {
+        var slots = document.querySelectorAll('[data-widget="TripRoute"]');
+        for (var si = 0; si < slots.length; si++) {
+          mountTripRouteWidget(slots[si], {});
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (typeof window !== 'undefined') {
+    window.mountTripRouteWidget = mountTripRouteWidget;
+    window.unmountTripRouteWidget = unmountTripRouteWidget;
+    window.refreshTripRouteWidget = refreshTripRouteWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('TripRoute', {
+        mount: mountTripRouteWidget,
+        unmount: unmountTripRouteWidget
+      });
+    }
+  }
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountTripRouteWidget, refreshTripRouteWidget, unmountTripRouteWidget };

@@ -104,6 +104,12 @@
       // the dashboard slot so the toggle writes td_widget_visibility for
       // slot-notes, which the dashboard arrange honors.
       { id: 'slot-notes', label: 'My Notes', icon: '📝', accent: '#94a3b8', category: 'planning', type: 'grid', pluginId: 'system', tripSlot: ['slot-notes-at', 'slot-briefing-notes-at'], desc: 'Quick trip notes and reminders.' },
+      // Trip Route is an Active-Trip-ONLY surface (user request: the trip's
+      // loaded saved route / start → destination → waypoints on a mini map
+      // with waypoint pills + stats). It mounts in the Everything Else grid
+      // (slot-trip-route-at) and is not plugin-gated — it reads the trip
+      // draft + saved routes directly, same as the AT map opener.
+      { id: 'slot-trip-route-at', label: 'Trip Route', icon: '🗺️', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-trip-route-at', desc: 'This trip\'s route on a mini map with waypoint pills and distance / ascent / duration stats.' },
       // User request: Alpine Conditions / Summit Lapse Rate, Timeline and
       // On-Trail Water Radar are Active-Trip-only widgets — they must never
       // be shown on the dashboard (dashboardSlot: null + AT slot id, same

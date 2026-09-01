@@ -125,6 +125,7 @@ Active Trip is the deployed field workspace. It provides a trip canvas with cont
 - Gear checklist, gear pack, pack weight, and gear optimizer context.
 - Trip Insights & Warnings, Trip Score, Trail Tips, and Advice.
 - Timer, Today, Elevation Profile, journal, debrief, and trends.
+- Trip Route (mini map of the trip's loaded route / start → destination → waypoints, with jump-to-waypoint pills + distance/ascent/duration stats).
 - Celestial/sky and Pitch Guide features where enabled.
 
 Active Trip is designed to keep mission-critical information visible while allowing optional cards to be configured through the plugin/widget system.

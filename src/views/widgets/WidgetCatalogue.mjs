@@ -271,6 +271,17 @@
     pluginId: 'map', tier: 'pro'
   });
 
+  // Active Trip route surface (user request): shows the trip's loaded
+  // saved route / start → destination → waypoints on a mini map with
+  // waypoint pills + stats. System-owned (no plugin gate) — it reads the
+  // trip draft + saved routes the same way the Active Trip map opener does.
+  WR.registerMeta('TripRoute', {
+    label: 'Trip Route', icon: '🗺️', accent: '#10b981',
+    category: 'trips', type: 'grid',
+    desc: 'This trip\'s route on a mini map with waypoint pills and distance / ascent / duration stats.',
+    // No pluginId: reads trip + saved-route data directly (system surface).
+  });
+
   // ── Active Trip workspace widgets ──────────────────────────────────
   // These appear in the ActiveTripView overview grid.
 

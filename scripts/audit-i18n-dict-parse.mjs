@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   419_000, // raised 407K → 419K (2026-08, ninth pass): hydration tracker i18n keys + 26 localized plugin descriptions (Preferences → extensions, EN+ES) + waypoint gallery-key rename. Same reasoning as prior raises — a legitimate catalog expansion, not runaway insertion.
+  charcountMax:   432_000, // raised 419K → 432K (2026-09, tenth pass): map-panel + gear-exporter copy (EN+ES), and the Trip Route widget keys (widget.title.tripRoute / widget.tripRoute.*, EN+ES). Same reasoning as prior raises — a legitimate catalog expansion, not runaway insertion.
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence
