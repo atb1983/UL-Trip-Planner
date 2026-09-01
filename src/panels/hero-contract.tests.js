@@ -28,12 +28,12 @@ for (const [file, tint] of cases) {
 
 const favourites = fs.readFileSync(`${__dirname}/FavouritesPanel.mjs`, 'utf8');
 assert.ok(
-  /_buildHeroHeader\(places, headerActionsHtml\)/.test(favourites),
-  'Favourites: full-panel actions are passed into the hero header'
+  /_buildHeroHeader\(places, headerActionsHtml, overflowHtml\)/.test(favourites),
+  'Favourites: full-panel actions + overflow are passed into the hero header'
 );
 assert.ok(
-  /function _buildHeroHeader[\s\S]*_buildHero\(places, actionsHtml\)/.test(favourites),
-  'Favourites: hero header delegates full-panel actions to the hero'
+  /function _buildHeroHeader[\s\S]*_buildHero\(places, actionsHtml, overflowHtml\)/.test(favourites),
+  'Favourites: hero header delegates full-panel actions + overflow to the hero'
 );
 assert.ok(
   /panel-condensed panel-hero-tint--pink/.test(favourites),

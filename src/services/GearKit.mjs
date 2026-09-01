@@ -294,6 +294,10 @@ function isKit(catKey) { return KIT_CATS.indexOf(catKey) !== -1; }
 function layerFor(item, catKey) {
   var sub = String(item.subcategory || '').toLowerCase();
   var token = sub;
+  // Backpack main category (Gear Optimizer rail leads with the pack): every
+  // item bucketed there maps to the single 'pack' carry column. Additive —
+  // no other consumer passes this catKey today.
+  if (catKey === 'Backpack') return 'pack';
   var gt = token.indexOf('>');
   if (gt >= 0) token = token.slice(gt + 1);
   token = token.replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();

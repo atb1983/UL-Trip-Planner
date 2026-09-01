@@ -1266,19 +1266,21 @@
     // Category chips + list follow the CANONICAL taxonomy order (Clothing,
     // Companion, Sleep, Shelter, Cook & Hydration, Essentials, Other — user
     // request: "gc-cat-chips are not in canonical order"), not item count.
-    // Custom/unknown categories sink after the canonical ones, still sorted
-    // by count so the most-used custom group leads.
+    // Backpack categories lead the row (user request: the backpack filter
+    // comes before the canonical categories), then the canonical set;
+    // custom/unknown categories sink after, still sorted by count so the
+    // most-used custom group leads.
     var txOrder = null;
     try { txOrder = (typeof window !== 'undefined' && window.GearTaxonomy && window.GearTaxonomy.ORDER) ? window.GearTaxonomy.ORDER : null; } catch (_) { txOrder = null; }
     var catList = Object.keys(categories).sort(function (a, b) {
-      // Backpack categories sink to the END of the chip row (user request:
-      // the backpack filter sits after all other items' categories — a pack
-      // is a carry/container, not a consumable class), then canonical
-      // taxonomy order, then unknown groups by item count.
-      var pa = _isBackpackCat(a) ? 1 : 0;
-      var pb = _isBackpackCat(b) ? 1 : 0;
+      // Backpack categories LEAD the chip row (user request: the backpack
+      // filter comes before all canonical categories — a pack is the
+      // primary carry, so it leads), then canonical taxonomy order, then
+      // unknown groups by item count.
+      var pa = _isBackpackCat(a) ? 0 : 1;
+      var pb = _isBackpackCat(b) ? 0 : 1;
       if (pa !== pb) return pa - pb;
-      if (pa === 1) return categories[b] - categories[a];
+      if (pa === 0) return categories[b] - categories[a];
       if (txOrder) {
         var ia = txOrder.indexOf(a);
         var ib = txOrder.indexOf(b);
@@ -1429,8 +1431,10 @@
         + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> items</span>'
         + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> total</span>'
         + (recoData
-          ? _recoFindingsHtml(recoData.findings || {})
-            + '<button type="button" class="gc-hero-reco-btn" title="Open Trip Dialer Recommendations — coverage, gaps, duplicates &amp; things to sell">📊 Recommendations</button>'
+          // ONE summary pill (user request): the four findings pills + the
+          // separate shortcut collapsed into a single pill that opens the
+          // full Trip Dialer Recommendations modal on click.
+          ? '<button type="button" class="gc-hero-reco-btn" title="Open Trip Dialer Recommendations — coverage, gaps, duplicates &amp; things to sell">' + _recoSummaryPill(recoData.findings || {}) + '</button>'
           : '')
         + '</div>'
         + '</div>'
@@ -2016,18 +2020,9 @@
     _onAll('.gc-hero-reco-btn', function () {
       _openRecommendations(slotEl, updateCount);
     });
-    // Full-hero findings pills (shared renderer with the modal) — clicking a
-    // pill filters the closet list to the items that drive that pill
-    // (user request: "we click and we filter those elements"). EXCEPT the
-    // gaps pill: gaps are MISSING layers, so there are no items to filter —
-    // it opens the recommendations dialog with the 🩹 Top gaps section
-    // scrolled into view + highlighted instead (user request).
-    _onAll('.gcr-find-pill[data-gcr-find]', function (e) {
-      if (e) e.stopPropagation();
-      var key = this.getAttribute('data-gcr-find');
-      if (key === 'gaps') { _openRecommendations(slotEl, updateCount, 'gaps'); return; }
-      _recoFindFilter(slotEl, key);
-    });
+    // Findings-pill filtering now lives exclusively in the modal (the hero
+    // collapses to ONE summary pill that opens it — user request). The modal
+    // binds its own pills inside _openRecommendations.
 
 
     // Drag & Drop CSV onto the Gear Closet canvas
@@ -3165,17 +3160,8 @@
         + '<span>Open product page</span><span class="sp-detail-ext-ico" aria-hidden="true">↗</span>'
         + '</a></div></div>';
     }
-    // Photo card sits to the RIGHT of Product Link in the 2-col grid. It
-    // opens the same image preview the hero zoom button uses (the photo is
-    // still the hero banner; this is a paired spec link, not a duplicate).
-    if (hasImg) {
-      specCards += '<div class="sp-detail-spec">'
-        + '<div class="sp-spec-ico" aria-hidden="true">📷</div>'
-        + '<div class="sp-spec-info"><div class="sp-spec-label">Photo</div>'
-        + '<button type="button" class="sp-detail-photo-link" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '">'
-        + '<span>View photo</span><span class="sp-detail-ext-ico" aria-hidden="true">↗</span>'
-        + '</button></div></div>';
-    }
+    // No Photo spec card: the image IS the hero banner with its 🔍 View
+    // Image zoom (user request — a second Photo spec card was a duplicate).
     var specsHtml = '<div class="sp-detail-section-title">Specifications</div>'
       + '<div class="sp-detail-specs">' + specCards + '</div>';
 
@@ -3453,6 +3439,22 @@
   // data-gcr-find so any surface can wire click-to-filter: tapping a pill
   // filters the closet list to the items that drive that pill (duplicates →
   // the duplicate items, coverage → the Clothing items that score it, …).
+  // Single overall-recommendations pill for the FULL hero (user request:
+  // the hero's findings pills + shortcut collapse into ONE summary pill the
+  // user clicks to see the full summary). Composes the non-zero findings
+  // into a compact line — e.g. "📊 90% coverage · 2 gaps · 1 dup · 1
+  // redundant" — and falls back to a plain "📊 Recommendations" when there
+  // is nothing to report (no Clothing, or a perfect closet). The pill opens
+  // the SAME Trip Dialer Recommendations modal.
+  function _recoSummaryPill(f) {
+    var parts = [];
+    if (f && f.coveragePct != null) parts.push('<strong>' + f.coveragePct + '%</strong> coverage');
+    if (f && f.gaps) parts.push('<strong>' + f.gaps + '</strong> gap' + (f.gaps === 1 ? '' : 's'));
+    if (f && f.duplicates) parts.push('<strong>' + f.duplicates + '</strong> dup');
+    if (f && f.redundant) parts.push('<strong>' + f.redundant + '</strong> redundant');
+    return parts.length ? '📊 ' + parts.join(' · ') : '📊 Recommendations';
+  }
+
   function _recoFindingsHtml(f) {
     if (!f || f.coveragePct == null) return '';
     var covCls = f.coveragePct >= 90 ? 'gcr-finding--ok' : (f.coveragePct >= 50 ? 'gcr-finding--mid' : 'gcr-finding--warn');
@@ -3882,6 +3884,7 @@
     _recoCoverage: _recoCoverage,
     _recoDuplicates: _recoDuplicates,
     _recoFindingsHtml: _recoFindingsHtml,
+    _recoSummaryPill: _recoSummaryPill,
     _recoFindIdxSet: _recoFindIdxSet,
     _recoFindFilter: _recoFindFilter,
     _recoFocusSection: _recoFocusSection,
