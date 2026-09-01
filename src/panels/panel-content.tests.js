@@ -4084,10 +4084,12 @@ async function runTests() {
   });
 
   // ─── GearClosetPanel table inline editing ────────────────────────
-  // The table's Name / Brand / Weight cells get a pencil (user request: edit
-  // in place, no full dialog), and the Type badge cycles Base → Worn → Cons.
-  // Commits persist through _persistInlineEdit → editGearItemServer (skipped
-  // here without window.API) + update cachedGearItems + re-render.
+  // The table's Name / Brand / Weight values themselves are the edit
+  // controls (user choice: no pencil — a dotted underline on hover signals
+  // click-to-edit, the value swaps into the inline editor), and the Type
+  // badge cycles Base → Worn → Cons. Commits persist through
+  // _persistInlineEdit → editGearItemServer (skipped here without
+  // window.API) + update cachedGearItems + re-render.
   await tester.group('GearClosetPanel: table inline edit of name/brand/weight/type', (t) => {
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       cachedGearItems: [
@@ -4158,6 +4160,15 @@ async function runTests() {
       .find(b => (b._textContent || '').indexOf('✕') !== -1));
     t.assert(gcWin.cachedGearItems[0].name === 'Tent v2',
       'cancelling an inline edit leaves the cache untouched');
+
+    // Regression (user report): the ✓/✕ buttons live INSIDE the row, so
+    // their clicks must never bubble into the row's detail-opener — the
+    // handlers stop propagation AND the row guard excludes the editor.
+    const srcR = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(/ok\.addEventListener\('click', function \(e\) \{ if \(e\) e\.stopPropagation\(\); commit\(\); \}\)/.test(srcR)
+      && /x\.addEventListener\('click', function \(e\) \{ if \(e\) e\.stopPropagation\(\); cancel\(\); \}\)/.test(srcR)
+      && /closest\('\.gc-inline-editor, \.gc-inline-editor-act'\)/.test(srcR),
+      'inline-editor ✓/✕ clicks stop propagation and never open the detail');
   });
 
   // ─── GearClosetPanel table sort by any column header ─────────────
@@ -4479,9 +4490,11 @@ async function runTests() {
 
     // The grid container (#gc-view-grid) is grouped and always rendered, so
     // it's the testable surface for header counters in the mock DOM.
-    const grid = slotEl.querySelector('#gc-view-grid');
-    const headers = () => Array.prototype.slice.call(grid.children)
-      .filter(c => c.classList.contains('gc-group-hdr'));
+    const headers = () => {
+      const grid = slotEl.querySelector('#gc-view-grid');
+      return Array.prototype.slice.call(grid.children)
+        .filter(c => c.classList.contains('gc-group-hdr'));
+    };
     const countOf = (part) => {
       const h = headers().find(hr => (hr.getAttribute('data-group') || '').indexOf(part) !== -1);
       return h ? h : null;
@@ -5112,6 +5125,83 @@ async function runTests() {
       t.assert(gcWin3.cachedGearItems[0].imgUrl === '' && gcWin3.cachedGearItems[0].url === '',
         'clearing photo/link in the dialog propagates to the cache (no truthy-guard stale value)');
     }
+
+    // 5. Regression (user report): the post-edit HEAD refresh must PRESERVE
+    //    the shell's live ✕ close button — its click handler was bound by
+    //    openSubPanel at open time, so rebuilding the whole head with
+    //    innerHTML left a fresh button with NO listener and the detail panel
+    //    could never be closed again. The source now transplants the new
+    //    header actions in FRONT of the surviving close button.
+    const srcL = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(/insertBefore\(freshNode, keepBtn\)/.test(srcL)
+      && /data-subpanel-close/.test(srcL)
+      && /keepBtn/.test(srcL),
+      'post-edit head refresh preserves the live close button (no dead rebuild)');
+  });
+
+  // ─── GearClosetPanel + on group headers pre-fills the Add flow ──
+  // Every category/subcategory group header shows a compact "+" (user
+  // request): clicking it opens the Add Item dialog with that group's
+  // category — and its subcategory when grouped by subcategory — already
+  // selected, so a new item lands directly in its section. Activity groups
+  // and the 'Uncategorized' bucket have nothing to inherit → no button.
+  await tester.group('GearClosetPanel: + on group headers pre-fills the add dialog', (t) => {
+    const captured = [];
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Quilt', weight: 400, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Quilts', markedAsWeightType: 0 },
+        { id: '2', name: 'Tent', weight: 1200, category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Freestanding', markedAsWeightType: 0 },
+      ],
+      globalShowAddGearModalWithPrefilledItem: (prefill) => { captured.push(prefill); },
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+    const headers = () => {
+      const grid = slotEl.querySelector('#gc-view-grid');
+      return Array.prototype.slice.call(grid.children)
+        .filter(c => c.classList.contains('gc-group-hdr'));
+    };
+
+    // Default grouping is subcategory → each header's + carries parent+child.
+    // (The mock's getAttribute keeps HTML entities, so match on the button's
+    // own data-add-sub instead of the '>' in data-group.)
+    const hdr = headers().find(h => {
+      const p = h.querySelector('.gc-add-in-group');
+      return p && p.getAttribute('data-add-sub');
+    });
+    t.assert(!!hdr, 'a subcategory-grouped header renders');
+    const plus = hdr.querySelector('.gc-add-in-group');
+    t.assert(!!plus, 'subcategory header shows the + button');
+    t.assert((plus.getAttribute('data-add-cat') || '').indexOf('Sleep') !== -1
+      && plus.getAttribute('data-add-sub') === 'Quilts',
+      'the + carries the parent category + child subcategory');
+    plus.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(captured.length === 1 && captured[0].category.indexOf('Sleep') !== -1
+      && captured[0].subcategory === 'Quilts',
+      'clicking + opens the add dialog pre-filled with the group (category + subcategory)');
+
+    // The category/activity branches are mode-dependent, so they're pinned
+    // against the SOURCE (the mock's selector matcher can't query the
+    // comma-separated group-by buttons, so a click can't flip _groupBy here):
+    //  - category mode: + carries the category alone, no data-add-sub
+    //  - activity mode: no + at all (nothing to inherit)
+    //  - 'Uncategorized' sub bucket: no + (falls back to the plain add)
+    const srcG = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const groupAddFn = srcG.slice(srcG.indexOf('function _groupAddHtml'), srcG.indexOf('var _groupBy = '));
+    t.assert(/if \(!group \|\| _groupBy === 'activity'\) return '';/.test(groupAddFn)
+      && /var sub = '';/.test(groupAddFn)
+      && /if \(_groupBy === 'subcategory'\) \{/.test(groupAddFn)
+      && /sub = key\.slice\(sep \+ 1\)\.trim\(\);/.test(groupAddFn),
+      'activity groups never render a +; the category branch carries no sub (only subcategory grouping resolves one)');
+    t.assert(/key === 'Uncategorized' \|\| !key/.test(groupAddFn)
+      && groupAddFn.indexOf('sep === -1') !== -1,
+      'Uncategorized / bare-sub groups get no + (nothing to inherit)');
+    const trigFn = srcG.slice(srcG.indexOf('function _triggerAddInGroup'), srcG.indexOf('/* ── Module-level document listeners'));
+    t.assert(/globalShowAddGearModalWithPrefilledItem\(\{ category: cat \|\| '', subcategory: sub \}, _refreshAfterAdd\)/.test(trigFn)
+      && /globalShowAddGearModalWithPrefilledCategory\(cat \|\| '', _refreshAfterAdd\)/.test(trigFn),
+      'the + click opens the pre-filled add dialog (item prefill, then category-only fallback)');
   });
 
   // ─── GearClosetPanel detail hero icon fallback chain (no photo) ────

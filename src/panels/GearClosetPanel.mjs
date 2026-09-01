@@ -524,17 +524,18 @@
     var linkUrl = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
     return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + idx + '" /></td>'
+      // Name/Brand/Weight: the CELL VALUE itself is the edit control (user
+      // choice: no pencil — a dotted underline on hover signals
+      // click-to-edit, and the value swaps into the inline editor).
       + '<td class="gc-td-name">' + _tdNameVisual(item) + ' '
+      +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="name" data-idx="' + idx + '" title="Rename item" aria-label="Rename ' + _esc(item.name || item.displayName || 'item') + '">'
       +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(item.name || item.displayName || 'Item') + '</span>'
       +   (sub ? '<span class="gc-td-sub">' + _esc(sub) + '</span>' : '')
-      +   '</span>'
-      +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="name" data-idx="' + idx + '" title="Rename item" aria-label="Rename ' + _esc(item.name || item.displayName || 'item') + '">✏️</button>'
+      +   '</span></button>'
       +   '</td>'
-      + '<td class="gc-td-brand">' + _esc(item.brand || '—')
-      +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="Edit brand" aria-label="Edit brand">✏️</button></td>'
+      + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="Edit brand" aria-label="Edit brand">' + _esc(item.brand || '—') + '</button></td>'
       + '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>'
-      + '<td class="gc-td-wt">' + _fmtWeight(w)
-      +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="Edit weight (grams)" aria-label="Edit weight in grams">✏️</button></td>'
+      + '<td class="gc-td-wt"><button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="Edit weight (grams)" aria-label="Edit weight in grams">' + _fmtWeight(w) + '</button></td>'
       + '<td class="gc-td-temp" title="Best for temperature">' + _esc(tempLabel) + '</td>'
       + (linkUrl
           ? '<td class="gc-td-link"><a class="gc-td-link-ico" href="' + _esc(linkUrl) + '" target="_blank" rel="noopener noreferrer" title="Open product page" aria-label="Open product page of ' + _esc(item.name || item.displayName || 'item') + '">🔗</a></td>'
@@ -1150,6 +1151,31 @@
     return groups;
   }
 
+  // "+" on a grouped header (user request): opens the Add Item dialog
+  // pre-filled with that group's category (and its subcategory when grouping
+  // by subcategory), so a new item lands directly in its section. Returns the
+  // button markup or '' when there is nothing to inherit: activity groups (a
+  // + there can't pick a category) and the 'Uncategorized' bucket (no
+  // category to copy — that click falls back to the plain Add flow).
+  function _groupAddHtml(group) {
+    if (!group || _groupBy === 'activity') return '';
+    var key = String(group.key || '');
+    var label = String(group.label || key || '');
+    var cat = key;
+    var sub = '';
+    if (_groupBy === 'subcategory') {
+      if (key === 'Uncategorized' || !key) return ''; // nothing to inherit
+      var sep = key.indexOf('>');
+      if (sep === -1) return ''; // bare sub token without a parent
+      cat = key.slice(0, sep).trim();
+      sub = key.slice(sep + 1).trim();
+    }
+    if (!cat) return '';
+    return '<button type="button" class="gc-add-in-group" data-add-cat="' + _esc(cat) + '"'
+      + (sub ? ' data-add-sub="' + _esc(sub) + '"' : '')
+      + ' title="Add item in ' + _esc(label) + '" aria-label="Add item in ' + _esc(label) + '">+</button>';
+  }
+
   var _groupBy = 'subcategory';  // default Group by — the ⋯ menu offers Category / Subcategory / Activity
 
   // Active table sort ({ field, dir }) — module-scoped so a header sort
@@ -1565,7 +1591,7 @@
       var _gridGroups = _computeGroups(items, _groupBy);
       for (var gz = 0; gz < _gridGroups.length; gz++) {
         var _gg = _gridGroups[gz];
-        html += '<div class="gc-group-hdr" data-group="' + _esc(_gg.key) + '"' + (_gg.tint ? ' style="--gc-group-tint:' + _esc(_gg.tint) + '"' : '') + '>' + _gg.iconHtml + ' ' + _esc(_gg.label) + '<span class="gc-group-count">' + _gg.items.length + '</span></div>';
+        html += '<div class="gc-group-hdr" data-group="' + _esc(_gg.key) + '"' + (_gg.tint ? ' style="--gc-group-tint:' + _esc(_gg.tint) + '"' : '') + '>' + _gg.iconHtml + ' ' + _esc(_gg.label) + '<span class="gc-group-count">' + _gg.items.length + '</span>' + _groupAddHtml(_gg) + '</div>';
         for (var g = 0; g < _gg.items.length; g++) {
           html += _gcCardHtml(_gg.items[g], items.indexOf(_gg.items[g]));
         }
@@ -1588,7 +1614,7 @@
       var _tableGroups = _computeGroups(items, _groupBy);
       for (var mz = 0; mz < _tableGroups.length; mz++) {
         var _tg = _tableGroups[mz];
-        html += '<tr class="gc-group-row" data-group="' + _esc(_tg.key) + '"' + (_tg.tint ? ' style="--gc-group-tint:' + _esc(_tg.tint) + '"' : '') + '><td colspan="8" class="gc-group-hdr-cell">' + _tg.iconHtml + ' ' + _esc(_tg.label) + '<span class="gc-group-count">' + _tg.items.length + '</span></td></tr>';
+        html += '<tr class="gc-group-row" data-group="' + _esc(_tg.key) + '"' + (_tg.tint ? ' style="--gc-group-tint:' + _esc(_tg.tint) + '"' : '') + '><td colspan="8" class="gc-group-hdr-cell">' + _tg.iconHtml + ' ' + _esc(_tg.label) + '<span class="gc-group-count">' + _tg.items.length + '</span>' + _groupAddHtml(_tg) + '</td></tr>';
         for (var m = 0; m < _tg.items.length; m++) {
           html += _gcTableRowHtml(_tg.items[m], items.indexOf(_tg.items[m]));
         }
@@ -1607,7 +1633,7 @@
       var _visGroups = _computeGroups(items, _groupBy);
       for (var vg = 0; vg < _visGroups.length; vg++) {
         var _vgg = _visGroups[vg];
-        html += '<div class="gc-group-hdr" data-group="' + _esc(_vgg.key) + '"' + (_vgg.tint ? ' style="--gc-group-tint:' + _esc(_vgg.tint) + '"' : '') + '>' + _vgg.iconHtml + ' ' + _esc(_vgg.label) + '<span class="gc-group-count">' + _vgg.items.length + '</span></div>';
+        html += '<div class="gc-group-hdr" data-group="' + _esc(_vgg.key) + '"' + (_vgg.tint ? ' style="--gc-group-tint:' + _esc(_vgg.tint) + '"' : '') + '>' + _vgg.iconHtml + ' ' + _esc(_vgg.label) + '<span class="gc-group-count">' + _vgg.items.length + '</span>' + _groupAddHtml(_vgg) + '</div>';
         for (var vg2 = 0; vg2 < _vgg.items.length; vg2++) {
           html += _visCardHtml(_vgg.items[vg2], items.indexOf(_vgg.items[vg2]));
         }
@@ -1624,7 +1650,7 @@
           cvHtml += _visCardHtml(_vg.items[cvj], items.indexOf(_vg.items[cvj]));
         }
         html += '<div class="vis-carousel-section">'
-          + '<div class="vis-section">' + _vg.iconHtml + ' ' + _esc(_vg.label) + '<span class="vis-section-count">' + _vg.items.length + '</span></div>'
+          + '<div class="vis-section">' + _vg.iconHtml + ' ' + _esc(_vg.label) + '<span class="vis-section-count">' + _vg.items.length + '</span>' + _groupAddHtml(_vg) + '</div>'
           + '<div class="carousel-wrap">'
           + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + cv + '" aria-label="Previous ' + _esc(_vg.label) + ' items">‹</button>'
           + '<div class="carousel-track" id="gc-car-track-' + cv + '">' + cvHtml + '</div>'
@@ -1688,6 +1714,22 @@
     if (typeof window.globalShowAddGearModal === 'function') window.globalShowAddGearModal(_refreshAfterAdd);
     else if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') window.globalShowAddGearModalWithPrefilledCategory('', _refreshAfterAdd);
     else if (typeof window.globalOpenGearClosetInline === 'function') window.globalOpenGearClosetInline();
+  }
+
+  // The + on a group header (see _groupAddHtml) opens the Add Item dialog
+  // pre-filled with that group's category — and its subcategory too when
+  // grouping by subcategory (user request: the fields come pre-filled).
+  // Falls back to the category-only bridge, then to the plain Add flow.
+  function _triggerAddInGroup(cat, sub) {
+    if (sub && typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
+      window.globalShowAddGearModalWithPrefilledItem({ category: cat || '', subcategory: sub }, _refreshAfterAdd);
+      return;
+    }
+    if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') {
+      window.globalShowAddGearModalWithPrefilledCategory(cat || '', _refreshAfterAdd);
+      return;
+    }
+    _triggerAddItem();
   }
 
   /* ── Module-level document listeners ──────────────────────────────
@@ -2230,6 +2272,16 @@
     for (var ea = 0; ea < emptyAddBtns.length; ea++) {
       emptyAddBtns[ea].addEventListener('click', _triggerAddItem);
     }
+    // ── ＋ on group headers: pre-fill the Add dialog with the group ──
+    // (category + subcategory when grouping by subcategory — user request).
+    // stopPropagation keeps it from tripping any header-level handling.
+    var groupAdds = slotEl.querySelectorAll('.gc-add-in-group');
+    for (var gai = 0; gai < groupAdds.length; gai++) {
+      groupAdds[gai].addEventListener('click', function (e) {
+        if (e) e.stopPropagation();
+        _triggerAddInGroup(this.getAttribute('data-add-cat') || '', this.getAttribute('data-add-sub') || '');
+      });
+    }
 
     // ── Select all / selection counter / bulk bar ──────────────
     var selectAll = slotEl.querySelector('#gc-select-all');
@@ -2596,7 +2648,10 @@
     var tableRows = slotEl.querySelectorAll('.gc-table-row');
     for (var tri = 0; tri < tableRows.length; tri++) {
       tableRows[tri].addEventListener('click', function (e) {
-        if (e.target.closest('input[type="checkbox"]') || e.target.closest('.gc-table-edit-btn')) return;
+        // The in-cell editor (input + ✓/✕ controls) lives inside the row —
+        // its clicks must never bubble into this detail-opener.
+        if (e.target.closest('input[type="checkbox"]') || e.target.closest('.gc-table-edit-btn')
+          || e.target.closest('.gc-inline-editor, .gc-inline-editor-act')) return;
         var checkbox = this.querySelector('.gc-item-checkbox');
         if (!checkbox) return;
         var idx = parseInt(checkbox.getAttribute('data-idx'), 10);
@@ -2675,13 +2730,66 @@
     if (iconEl && built.icon) iconEl.textContent = built.icon;
     // Re-render the ⋯ head actions AND the pinned footer (both carry the
     // item index, so an edit after open must refresh them with the new
-    // payload). The close button is rebuilt alongside the head actions so
-    // its data-subpanel-close wiring is re-established by the shell's
-    // openSubPanel listener set.
+    // payload). The header refresh below must NOT rebuild the ✕ close
+    // button (see the inline comment — that was a user-reported dead-close bug).
     var actionsEl = overlay.querySelector('.insp-subpanel-head-actions');
     if (actionsEl && built.headerActions) {
-      actionsEl.innerHTML = built.headerActions
-        + '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="Close">✕</button>';
+      // Re-render ONLY the action part: the ✕ close button that follows it
+      // was bound by shell's openSubPanel at open time (its handler lives on
+      // THAT node). A wholesale innerHTML swap destroys the live node and
+      // leaves a replica with NO listener — the subpanel could then never
+      // be closed again (user report: after editing from the detail, the
+      // right panel got stuck open). Preserve the existing button and slip
+      // the fresh actions in before it.
+      var keepBtn = null;
+      var kids = Array.prototype.slice.call((actionsEl.children || []));
+      for (var ki = 0; ki < kids.length; ki++) {
+        if (kids[ki].getAttribute && kids[ki].getAttribute('data-subpanel-close') === 'true') { keepBtn = kids[ki]; break; }
+      }
+      var canPreserve = !!keepBtn
+        && typeof actionsEl.insertBefore === 'function'
+        && typeof keepBtn.previousSibling !== 'undefined'
+        && typeof keepBtn.nextSibling !== 'undefined';
+      if (canPreserve) {
+        var staleNode = keepBtn.previousSibling;
+        while (staleNode) {
+          var doomed = staleNode;
+          staleNode = staleNode.previousSibling;
+          try { if (typeof actionsEl.removeChild === 'function') actionsEl.removeChild(doomed); } catch (_r) {}
+        }
+        var holder = (typeof document !== 'undefined' && typeof document.createElement === 'function') ? document.createElement('span') : null;
+        if (holder) {
+          holder.innerHTML = built.headerActions;
+          var freshNode = holder.firstChild;
+          while (freshNode) {
+            var nextN = freshNode.nextSibling;
+            try { actionsEl.insertBefore(freshNode, keepBtn); } catch (_f) {}
+            freshNode = nextN;
+          }
+        }
+      } else {
+        // No surviving node (or a non-browser test DOM): keep the old full
+        // swap, but RE-BIND the replacement close button so it never dangles.
+        actionsEl.innerHTML = built.headerActions
+          + '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="Close">✕</button>';
+        var freshClose = actionsEl.querySelector('.insp-subpanel-close');
+        if (freshClose && typeof freshClose.addEventListener === 'function') {
+          freshClose.addEventListener('click', function (e) {
+            if (e) e.stopPropagation();
+            var ins = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+            if (ins && typeof ins.closeSubPanel === 'function') {
+              // No closure over the original key listener here, so drop the
+              // top overlay directly; the stale keydown handler self-neuters
+              // (its `top === overlay` guard fails after removal).
+              var cont = ins.container;
+              if (cont && typeof cont.querySelector === 'function') {
+                var top = cont.querySelector('.insp-subpanel-overlay:last-of-type');
+                if (top && top.parentNode) top.parentNode.removeChild(top);
+              }
+            }
+          });
+        }
+      }
     }
     var footerEl = overlay.querySelector('.insp-subpanel-footer');
     if (footerEl && built.footerActions) {
@@ -2825,8 +2933,11 @@
       if (e.key === 'Enter') { e.preventDefault(); commit(); }
       else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
     });
-    ok.addEventListener('click', commit);
-    x.addEventListener('click', cancel);
+    // The ✓/✕ live INSIDE the row — stop propagation so the click never
+    // bubbles up to the row's detail-opener (user report: cancelling an
+    // inline edit opened the item detail panel).
+    ok.addEventListener('click', function (e) { if (e) e.stopPropagation(); commit(); });
+    x.addEventListener('click', function (e) { if (e) e.stopPropagation(); cancel(); });
     // focus/select are best-effort — absent in non-browser/test DOMs.
     try { if (typeof input.focus === 'function') input.focus(); } catch (_) {}
     try { if (typeof input.select === 'function') input.select(); } catch (_) {}
