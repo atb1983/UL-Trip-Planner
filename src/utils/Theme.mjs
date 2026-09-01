@@ -147,6 +147,7 @@ const UNIFIED_GEAR_TAXONOMY = {
     color: '#f59e0b',
     label: 'Essentials',
     subcategories: {
+      pack:          { icon: '🎒', color: '#f59e0b', label: 'Pack' },
       navigation:    { icon: '🧭', color: '#f59e0b', label: 'Navigation' },
       firstAid:      { icon: '🩹', color: '#fbbf24', label: 'First Aid' },
       headlamp:      { icon: '🔦', color: '#fcd34d', label: 'Headlamp' },
