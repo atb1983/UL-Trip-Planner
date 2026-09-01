@@ -3962,6 +3962,10 @@ async function runTests() {
         { id: '5', name: 'Pad', weight: 400, category: 'Sleep' },
         { id: '6', name: 'Puffy', weight: 300, category: 'Clothing' },
         { id: '7', name: 'Custom Widget', weight: 50, category: 'Gadgets' },
+        // Backpack category (legacy standalone 'Backpack 🎒' label) must
+        // LEAD the row, ahead of the canonical categories (user request:
+        // "backpack should come before clothing's category").
+        { id: '8', name: 'Pack', weight: 1500, category: 'Backpack 🎒' },
       ],
     });
     const slotEl = gcWin.document.createElement('div');
@@ -3972,12 +3976,15 @@ async function runTests() {
     const chips = wrap ? Array.prototype.slice.call(wrap.children) : [];
     const cats = chips.map((c) => c.getAttribute && c.getAttribute('data-cat'));
     t.assert(cats[0] === 'all', 'All Items chip leads');
+    // Backpack category leads the row (user request), ahead of Clothing and
+    // the rest of the canonical ORDER.
+    t.assert(cats[1] === 'Backpack 🎒', 'backpack chip leads the row (got ' + cats[1] + ')');
     // Canonical ORDER: Clothing (1 item) before Sleep (1) before Shelter (1)
     // before Cook & Hydration (3) — count order would put Cook first.
-    t.assert(cats[1] === 'Clothing' && cats[2] === 'Sleep' && cats[3] === 'Shelter' && cats[4] === 'Cook &amp; Hydration',
-      'chips follow canonical order, not count order (got ' + cats.slice(1).join(', ') + ')');
+    t.assert(cats[2] === 'Clothing' && cats[3] === 'Sleep' && cats[4] === 'Shelter' && cats[5] === 'Cook &amp; Hydration',
+      'chips follow canonical order, not count order (got ' + cats.slice(2).join(', ') + ')');
     // Custom category sinks after the canonical set.
-    t.assert(cats[5] === 'Gadgets', 'custom category chip trails the canonical set');
+    t.assert(cats[6] === 'Gadgets', 'custom category chip trails the canonical set');
   });
 
   // ─── GearClosetPanel activity-chip filter (user report: "shows nothing") ──
@@ -4864,9 +4871,13 @@ async function runTests() {
     t.assert(html.indexOf('sp-detail-actions') === -1, 'actions bar no longer renders inside the scrollable body');
     t.assert(footerActions.indexOf('sp-btn--danger') === -1, 'no standalone Delete button in the footer bar (lives in ⋯ menu)');
     t.assert(html.indexOf('sp-detail-links') === -1, 'no second links row (moved into ⋯ menu)');
-    t.assert(html.indexOf('sp-detail-photo-link') !== -1 && html.indexOf('data-gc-detail="image"') !== -1,
-      'Photo card links to the image preview (sits right of Product Link in the 2-col grid)');
-    t.assert(html.indexOf('sp-spec-label">Photo<') !== -1, 'Photo spec card renders next to Product Link');
+    // No Photo spec card (user request: it duplicated the hero image banner,
+    // which already carries the 🔍 View Image zoom). The image preview is
+    // still reachable via the hero's data-gc-detail="image" zoom button.
+    t.assert(html.indexOf('sp-detail-photo-link') === -1 && html.indexOf('sp-spec-label">Photo<') === -1,
+      'no duplicate Photo spec card in the specs grid (hero banner + zoom is the single photo surface)');
+    t.assert(html.indexOf('sp-detail-media-zoom-btn') !== -1 && html.indexOf('data-gc-detail="image"') !== -1,
+      'hero zoom button still opens the image preview');
     t.assert(html.indexOf('sp-spec-label">Brand<') !== -1 && html.indexOf('>Big Agnes<') !== -1,
       'branded item still renders the Brand spec card with the real brand');
 
@@ -5757,22 +5768,23 @@ async function runTests() {
     const fullStart = html.indexOf('class="sheet-full-only');
     const fullHtml = html.slice(fullStart);
 
-    t.assert(fullHtml.indexOf('gcr-findings') !== -1 && fullHtml.indexOf('data-gcr-find') !== -1,
-      'full hero renders the SHARED findings pills row (same renderer as the modal)');
-    t.assert(/🧥 <strong>\d+%<\/strong> coverage/.test(fullHtml),
-      'coverage pill shows the optimizer-style score (Clothing cells)');
-    t.assert(fullHtml.indexOf('🩹 <strong>8</strong> gaps') !== -1, 'gap pill flags the uncovered temperature bands');
-    t.assert(fullHtml.indexOf('♻️ <strong>1</strong> dup') !== -1 && fullHtml.indexOf('shed <strong>620g</strong>') !== -1
-      && fullHtml.indexOf('🔁 <strong>1</strong> redundant') !== -1,
-      'duplicate + redundant pills split the groups (1 exact dup + 1 same-role, shed 620g)');
+    // The hero collapses the findings row + shortcut into ONE summary pill
+    // (user request): e.g. "📊 88% coverage · 8 gaps · 1 dup · 1 redundant",
+    // which opens the full recommendations modal on click.
+    t.assert(fullHtml.indexOf('gcr-findings') === -1 && fullHtml.indexOf('data-gcr-find') === -1,
+      'the full hero no longer renders the shared findings pills row');
+    t.assert(/gc-hero-reco-btn[^>]*>📊 <strong>\d+%<\/strong> coverage · <strong>8<\/strong> gaps · <strong>1<\/strong> dup · <strong>1<\/strong> redundant/.test(fullHtml),
+      'the hero renders ONE summary pill with the overall recommendations (coverage · gaps · dup · redundant)');
+    t.assert((fullHtml.match(/gc-hero-reco-btn/g) || []).length === 1,
+      'exactly one recommendations pill in the hero (no separate shortcut remains)');
     t.assert(fullHtml.indexOf('gc-hero-stat-insight') === -1,
-      'the old bespoke insight chips are gone — the hero uses the shared findings row');
+      'the old bespoke insight chips are gone — the hero uses the single summary pill');
     t.assert(fullHtml.indexOf('</strong> base</span>') === -1 && fullHtml.indexOf('</strong> worn</span>') === -1,
       'base/worn are no longer repeated in the full hero (they live in the analytics donut)');
 
-    // The shortcut opens the same modal the ⋯ menu action opens.
+    // The summary pill opens the same modal the ⋯ menu action opens.
     const recoBtn = slotEl.querySelector('.gc-hero-reco-btn');
-    t.assert(recoBtn !== null, 'Recommendations shortcut renders in the full hero');
+    t.assert(recoBtn !== null, 'the single summary pill renders in the full hero');
     t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal is closed before the click');
     recoBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
     t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 1,
@@ -5819,10 +5831,16 @@ async function runTests() {
     t.assert(covSet['1'] && covSet['2'] && covSet['3'] && covSet['4'] && !covSet['5'],
       'coverage pill maps to every Clothing item by id (never the tent)');
 
-    // Clicking the hero dup pill filters the rendered list + shows the clear chip.
-    const dupPill = slotEl.querySelector('.gcr-find-pill[data-gcr-find="dup"]');
-    t.assert(dupPill !== null, 'hero renders a clickable dup pill');
-    dupPill.dispatchEvent({ type: 'click', stopPropagation() {} });
+    // The hero now collapses to ONE summary pill, so the modal is the pill-
+    // filter entry point: opening it + tapping dup applies the lens and
+    // closes the dialog (hero filter clicks no longer exist).
+    gcObj.openRecommendations(slotEl, () => {});
+    const overlayEl = gcWin.document.body.querySelector('#gcr-overlay');
+    t.assert(overlayEl !== null, 'modal opens for the pill-filter check');
+    const modalDup = overlayEl.querySelector('[data-gcr-find="dup"]');
+    t.assert(modalDup !== null, 'modal renders the clickable findings pills');
+    modalDup.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal closes after a pill click');
     const cards = slotEl.querySelectorAll('.gc-card');
     const vis = (idx) => { for (let i = 0; i < cards.length; i++) { if (cards[i].getAttribute('data-idx') === String(idx)) return (cards[i].style.display || '') !== 'none'; } return false; };
     t.assert(vis(0) && vis(1) && !vis(2) && !vis(4),
@@ -5836,16 +5854,6 @@ async function runTests() {
     const clearBtn = slotEl.querySelector('#gc-find-filter-clear');
     clearBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
     t.assert(vis(2) && vis(4) && bar.hidden, '✕ Clear restores the full list and hides the bar');
-
-    // The modal's pills filter the same way (and close the modal).
-    gcObj.openRecommendations(slotEl, () => {});
-    const overlayEl = gcWin.document.body.querySelector('#gcr-overlay');
-    t.assert(overlayEl !== null, 'modal opens for the pill-filter check');
-    const modalDup = overlayEl.querySelector('[data-gcr-find="dup"]');
-    t.assert(modalDup !== null, 'modal shares the same clickable findings pills');
-    modalDup.dispatchEvent({ type: 'click', stopPropagation() {} });
-    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal closes after a pill click');
-    t.assert(vis(0) && vis(1) && !vis(2), 'modal dup pill applies the same closet filter');
   });
 
   // ─── GearClosetPanel gaps pill opens the dialog focused on Top gaps ──
@@ -5864,17 +5872,16 @@ async function runTests() {
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
-    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'no modal before the gaps pill click');
+    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'no modal before the summary pill click');
 
-    // Hero gaps pill → opens the dialog + focuses the gaps section.
-    const gapPill = slotEl.querySelector('.gcr-find-pill[data-gcr-find="gaps"]');
-    t.assert(gapPill !== null, 'hero renders a clickable gaps pill');
-    gapPill.dispatchEvent({ type: 'click', stopPropagation() {} });
+    // The hero is now ONE summary pill → opens the dialog; the gaps section
+    // is focused from inside the modal via its gaps pill (the hero no longer
+    // has individual findings pills to deep-link from).
+    const heroPill = slotEl.querySelector('.gc-hero-reco-btn');
+    t.assert(heroPill !== null, 'hero renders the single summary pill');
+    heroPill.dispatchEvent({ type: 'click', stopPropagation() {} });
     const overlayEl = gcWin.document.body.querySelector('#gcr-overlay');
-    t.assert(overlayEl !== null, 'gaps pill opens the recommendations dialog (not a closet filter)');
-    const gapsSec = overlayEl.querySelector('[data-gcr-sec="gaps"]');
-    t.assert(gapsSec !== null && gapsSec.classList.contains('gcr-sec-focus'),
-      'the 🩹 Top gaps section is highlighted on open');
+    t.assert(overlayEl !== null, 'summary pill opens the recommendations dialog');
 
     // Inside the dialog, the gaps pill scrolls in place (does not close).
     const modalGapPill = overlayEl.querySelector('[data-gcr-find="gaps"]');
@@ -5908,8 +5915,13 @@ async function runTests() {
       return false;
     };
 
-    // Apply the dup filter (ids 1+2 visible).
-    slotEl.querySelector('.gcr-find-pill[data-gcr-find="dup"]').dispatchEvent({ type: 'click', stopPropagation() {} });
+    // Apply the dup filter via the modal (the hero is now a single summary
+    // pill, so the pill-filter entry point is the recommendations dialog).
+    slotEl.querySelector('.gc-hero-reco-btn').dispatchEvent({ type: 'click', stopPropagation() {} });
+    const modalDupPill = gcWin.document.body.querySelector('#gcr-overlay').querySelector('[data-gcr-find="dup"]');
+    t.assert(modalDupPill !== null, 'modal renders the clickable dup pill');
+    modalDupPill.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal closes after the pill click');
     t.assert(vis(0) && vis(1) && !vis(2) && !vis(3), 'dup filter applied (ids 1+2 visible)');
 
     // Re-render (simulates an edit save re-mount) — the lens must survive.
@@ -8265,6 +8277,58 @@ async function runTests() {
       t.assert(tPop.querySelector('[data-pop-action="swap"]') === null,
         'Full Matrix (table) popover removes the Swap action');
     }
+  });
+
+  // ─── GearOptimizerPanel Backpack main category (user request) ─────────
+  // The category rail leads with the pack: a Backpack tab renders FIRST
+  // (before Clothing), and backpack-as-gear items (legacy 'Backpack 🎒'
+  // category, the isBackpack flag, carry names, or the Essentials>Pack
+  // subcategory) bucket into it instead of falling through to Other or
+  // being dropped by the layer classifier.
+  await tester.group('GearOptimizerPanel: Backpack category leads the rail (before Clothing)', (t) => {
+    const ls = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: ls(),
+      cachedGearItems: [
+        { id: '1', name: 'Exped 45L Pack', weight: 1500, category: 'Backpack 🎒', bestForTemp: 'any', bestForActivity: 'any' },
+        { id: '2', name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+        { id: '3', name: 'Stove', category: 'Cook & Hydration 🍳', subcategory: 'Cook & Hydration 🍳>Stove', bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    });
+
+    // Rail order: Backpack first, then Clothing — user request ("place it
+    // before clothing"). The slice starts at the rail so the condensed
+    // coverage bars (also data-gop-cat) are not counted.
+    const html = win.GearOptimizerPanel.getContent({});
+    const railStart = html.indexOf('id="gop-cat-rail"');
+    const rail = html.slice(railStart, railStart + 12000);
+    const catOrder = [];
+    const re = /data-gop-cat="([^"]+)"/g;
+    let rm;
+    while ((rm = re.exec(rail)) !== null && catOrder.length < 12) catOrder.push(rm[1]);
+    t.assert(catOrder[0] === 'Backpack', 'rail leads with the Backpack tab (got ' + catOrder[0] + ')');
+    t.assert(catOrder.indexOf('Backpack') !== -1 && catOrder.indexOf('Backpack') < catOrder.indexOf('Clothing'),
+      'Backpack tab sits before the Clothing tab');
+    t.assert(catOrder.length === 8, 'rail renders 8 category tabs (Backpack + 7 canonical, got ' + catOrder.length + ')');
+    t.assert(rail.indexOf('>🎒<') !== -1, 'Backpack tab carries the pack icon');
+
+    // Clicking the Backpack tab shows the pack item in the pack column and
+    // nothing else leaks into it.
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    const packTab = slot.querySelector('[data-gop-cat="Backpack"]');
+    t.assert(packTab !== null, 'mounted rail renders the Backpack switcher');
+    packTab.dispatchEvent(evt('click', { target: packTab }));
+    const pkHtml = slot.innerHTML;
+    t.assert(pkHtml.indexOf('Exped 45L Pack') !== -1,
+      'backpack item renders in the Backpack matrix');
+    t.assert(pkHtml.indexOf('T-Shirt') === -1,
+      'non-backpack items stay out of the Backpack matrix');
   });
 
   // ── Gear Optimizer v2 — dynamic interaction flows ───────────────────────

@@ -206,9 +206,18 @@
   // Clothing's body-part progression (head → torso → legs → bottom/feet).
   // Column keys are the display abbreviation; each maps to exactly one
   // taxonomy subcategory.
+  //
+  // DELIBERATE LOCAL EXTENSION: 'Backpack' leads the rail. The canonical
+  // taxonomy keeps packs under Essentials>Pack (docs/backpack-gear-feature.md)
+  // — this rail surfaces the owned pack as its own main category so the pack
+  // filter sits FIRST, before Clothing (user request), mirroring the Gear
+  // Closet's backpack-first category chips. _catKeyFor routes backpack items
+  // here before the canonical checks.
   var TAXONOMY = {
-    ORDER: ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
+    ORDER: ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
     CATEGORIES: {
+      'Backpack': { label: 'Backpack', icon: '🎒', color: '#2dd4bf',
+        subs: ['Pack'] },
       'Clothing': { label: 'Clothing', icon: '🧥', color: '#38bdf8',
         subs: ['Accessories', 'Gloves', 'Active Layer', 'Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes'] },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
@@ -226,6 +235,7 @@
   };
 
   var LAYER_COLS = {
+    'Pack':             { key: 'pack', ico: '🎒', label: 'Pack' },
     'Active Layer':     { key: 'active', ico: '👕', label: 'Active' },
     'Camp Layer':       { key: 'static', ico: '🧥', label: 'Static/Carry' },
     'Shell':            { key: 'shell',  ico: '🛡️', label: 'Shell' },
@@ -406,7 +416,32 @@
     return out;
   }
 
+  // Backpack-as-gear detection — mirrors GearClosetPanel's _isBackpackCat +
+  // _isCarryName (same name/subcategory heuristics) so the optimizer buckets
+  // the same items into its Backpack main category: the explicit isBackpack
+  // flag, a legacy standalone 'Backpack 🎒' category, a carry name, or the
+  // canonical Essentials>Pack subcategory token.
+  function _isBackpackItem(item) {
+    if (item && item.isBackpack === true) return true;
+    var cat = String(item && item.category || '').toLowerCase();
+    if (cat.indexOf('🎒') !== -1 || cat.indexOf('backpack') !== -1
+      || cat.indexOf('daypack') !== -1 || cat.indexOf('rucksack') !== -1) return true;
+    var nm = String(item && (item.name || item.item || '') || '').toLowerCase();
+    if (/\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b/.test(nm)
+      && !/(pack liner|packable|packing)/.test(nm)) return true;
+    var subs = Array.isArray(item && item.subcategory)
+      ? item.subcategory.join(' ')
+      : String(item && item.subcategory || '');
+    // The pack token must be its OWN subcategory ('Pack' or 'Essentials>Pack'),
+    // not a trailing word — so a 'Dog Pack' (Companion gear) is never stolen
+    // into the human Backpack category.
+    return /(^|>)\s*pack(\s|$)/i.test(subs);
+  }
+
   function _catKeyFor(item) {
+    // Backpack items lead: they route to the Backpack main category before
+    // any canonical check (user request: the pack is a first-class carry).
+    if (_isBackpackItem(item)) return 'Backpack';
     var cat = String(item.category || '').toLowerCase();
     var sub = String(item.subcategory || '').toLowerCase();
     if (cat.indexOf('clothing') !== -1 || sub.indexOf('clothing') !== -1) return 'Clothing';

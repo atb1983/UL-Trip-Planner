@@ -80,6 +80,15 @@ function run() {
   assert.equal(k.actMeta('bogus').color, '', 'unknown activity has no tint');
   assert.equal(k.actMeta('bogus').icon, '📍', 'unknown activity falls back to the neutral icon');
 
+  // ── layerFor: the subcategory → layer classifier both surfaces use ──
+  // Clothing body-wear maps to its layer; the Backpack main category (the
+  // optimizer's rail leads with the pack) always maps to the single 'pack'
+  // carry column.
+  assert.equal(k.layerFor({ subcategory: 'Clothing 🧥>Active Layer' }, 'Clothing'), 'active', 'clothing active layer');
+  assert.equal(k.layerFor({ subcategory: 'Clothing 🧥>Camp Layer' }, 'Clothing'), 'static', 'clothing static/carry layer');
+  assert.equal(k.layerFor({ subcategory: 'Essentials>Pack' }, 'Backpack'), 'pack', 'Backpack category → pack column');
+  assert.equal(k.layerFor({ category: 'Backpack 🎒', subcategory: 'Pack 🎒' }, 'Backpack'), 'pack', 'legacy Backpack category → pack column');
+
   // ── bandForTemp: live temps land on the row the optimizer shows ─────
   assert.equal(k.bandForTemp(-2), 'lt0', 'below zero → lt0');
   assert.equal(k.bandForTemp(5), 'range2_5', '5°C → 2–5 band (top edge)');
