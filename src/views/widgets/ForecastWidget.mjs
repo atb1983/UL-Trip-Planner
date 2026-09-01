@@ -31,7 +31,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-hero{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:10px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.05));border:1px solid rgba(6,182,212,0.22);position:relative;}'
     // USER REQUEST (2026-08): the condition icon is the SYSTEM emoji font
     // (no more custom SVG tiles), so the box sizes the glyph via font-size.
-    + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;font-size:26px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));}'
+    + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;font-size:26px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));animation:fcHeroFloat 4s ease-in-out infinite;}'
+    + '.fc-hero-ico.fc-hero-ico-hover{animation:fcHeroPulse 1.2s ease-out 1}'
     + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}'
     + '.fc-hero-today{font-family:Sora,sans-serif;font-weight:800;font-size:9px;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;}'
     + '.fc-hero-cond{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);text-transform:capitalize;line-height:1.15;}'
@@ -48,6 +49,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-trend-toggle{margin:0;box-sizing:border-box;}'
     + '.fc-trend-toggle[aria-checked="false"]{opacity:0.5;border-color:rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-tertiary,#64748b);box-shadow:none;}'
     + '.fc-trend-svg{display:block;width:100%;height:auto;overflow:visible;}'
+    + '.fc-trend-dot{animation:fcTrendGlow 2.4s ease-in-out infinite}'
+    + '.fc-trend-dot.fc-trend-dot-hover{animation:fcTrendPop 0.35s cubic-bezier(0.34,1.56,0.64,1) 1;filter:drop-shadow(0 0 6px rgba(251,191,36,0.7))}'
     + '.fc-trend-tooltip{position:absolute;top:0;left:0;padding:6px 10px;background:rgba(15,23,42,0.95);border:1px solid rgba(255,255,255,0.15);border-radius:6px;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);pointer-events:none;opacity:0;transition:opacity 0.12s ease;white-space:nowrap;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,0.4);}'
     + '.fc-trend-tooltip.visible{opacity:1;}'
     + '.fc-card-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}'
@@ -72,10 +75,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-hero-sub.fc-rain-yellow{color:var(--warning,#f59e0b);font-weight:800}'
     + '.fc-day-rain.fc-rain-red{color:#ff6b6b}'
     + '.fc-day-rain.fc-rain-yellow{color:var(--warning,#f59e0b)}'
-    + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25);transform:translateY(-1px)}'
+    + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25);transform:translateY(-2px)}'
     + '.fc-day-today{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.28)}'
     + '.fc-day-name{font-family:Sora,sans-serif;font-weight:800;font-size:9px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.4px;line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
-    + '.fc-day-emoji{display:flex;align-items:center;justify-content:center;width:24px;height:24px;margin:2px 0;font-size:16px;line-height:1}'
+    + '.fc-day-emoji{display:flex;align-items:center;justify-content:center;width:24px;height:24px;margin:2px 0;font-size:16px;line-height:1;animation:fcDayBreathe 3s ease-in-out infinite;transition:transform 0.25s cubic-bezier(0.34,1.56,0.64,1),filter 0.25s ease;}'
+    + '.fc-day-emoji.fc-day-emoji-hover{animation:fcDayBounce 0.45s ease-out 1;filter:drop-shadow(0 0 8px rgba(6,182,212,0.5))}'
     + '.fc-day-high{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.2}'
     + '.fc-day-low{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.2}'
     + '.fc-day-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;line-height:1}'
@@ -96,6 +100,17 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-trip-note.fc-trip-note--outside{border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);color:var(--warning,#f59e0b);}'
     + '.fc-trip-note[hidden]{display:none}'
     + '.fc-grade-freezing{color:#7dd3fc}.fc-grade-cold{color:#60a5fa}.fc-grade-mild{color:#2dd4bf}.fc-grade-warm{color:#fbbf24}.fc-grade-hot{color:#f87171}'
+    + '@keyframes fcHeroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}'
+    + '@keyframes fcHeroPulse{0%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}50%{transform:scale(1.18);filter:drop-shadow(0 0 22px rgba(6,182,212,0.6))}100%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}}'
+    + '@keyframes fcDayBreathe{0%,100%{transform:scale(1);filter:drop-shadow(0 0 4px rgba(6,182,212,0.2))}50%{transform:scale(1.04);filter:drop-shadow(0 0 7px rgba(6,182,212,0.35))}}'
+    + '@keyframes fcDayBounce{0%{transform:scale(1)}30%{transform:scale(1.22)}60%{transform:scale(0.96)}100%{transform:scale(1)}}'
+    + '@keyframes fcTrendGlow{0%,100%{filter:drop-shadow(0 0 2px rgba(251,191,36,0.3))}50%{filter:drop-shadow(0 0 6px rgba(251,191,36,0.6))}}'
+    + '@keyframes fcTrendPop{0%{transform:scale(1)}50%{transform:scale(1.25)}100%{transform:scale(1)}}'
+    + '.fc-hero-ico:hover{animation:fcHeroPulse 0.8s cubic-bezier(0.34,1.56,0.64,1) 1}'
+    + '.fc-day-emoji:hover{animation:fcDayBounce 0.5s cubic-bezier(0.34,1.56,0.64,1) 1}'
+    + '.fc-trend-dot:hover{animation:fcTrendPop 0.3s cubic-bezier(0.34,1.56,0.64,1) 1}'
+    + '.fc-day-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;line-height:1;transition:color 0.2s ease,transform 0.2s ease}'
+    + '.fc-day-card:hover .fc-day-rain{transform:translateX(-2px)}'
     + '.fc-mini-preview{display:none;gap:10px;align-items:center}'
     + '.fc-mp-emoji{display:flex;align-items:center;justify-content:center;width:22px;height:22px;font-size:15px;line-height:1;}'
     + '.fc-mp-txt{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-secondary,#94a3b8)}'
@@ -116,7 +131,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '[data-widget="Forecast"] .widget{padding:12px 14px}'
     // Keep the collapsed mini state flush (overrides the compact padding).
     + '[data-widget="Forecast"] .widget[data-widget-state="mini"]{padding:10px 14px}'
-    + '@media (prefers-reduced-motion:reduce){.fc-day-card{transition:none!important}.fc-hero,.fc-trend-svg{animation:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.fc-hero-ico,.fc-hero-ico:hover,.fc-day-emoji,.fc-day-emoji:hover,.fc-trend-dot,.fc-trend-dot:hover{animation:none!important}.fc-day-card{transition:none!important}.fc-hero,.fc-trend-svg,.fc-day-rain{transition:none!important}}';
 
   function _esc(s) {
     return String(s == null ? '' : s)

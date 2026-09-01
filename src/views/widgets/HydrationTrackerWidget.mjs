@@ -29,7 +29,13 @@
     + '.ht-mini-label{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3}'
     + '.ht-mini-sub{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:0}'
     + '.ht-mini-bar{height:4px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden}'
-    + '.ht-mini-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent,#06b6d4),#38bdf8);transition:width 0.4s cubic-bezier(0.22,1,0.36,1)}'
+    + '.ht-mini-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent,#06b6d4),#38bdf8);transition:width 0.4s cubic-bezier(0.22,1,0.36,1);position:relative;overflow:hidden}'
+    + '.ht-mini-bar-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.2),transparent);transform:translateX(-100%);transition:transform 0.8s ease;opacity:0}'
+    + '.ht-mini-bar-fill.htt-light{animation:htMiniShimmer 1.6s ease-in-out infinite;transform:translateX(100%)}'
+    + '@keyframes htMiniShimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}'
+    + '.ht-mini-pct{animation:htMiniPct 2.2s ease-in-out infinite}'
+    + '.ht-mini-pct.htt-rm{animation:none!important}'
+    + '@keyframes htMiniPct{0%,100%{transform:scale(1);color:var(--accent,#06b6d4)}50%{transform:scale(1.05);color:#38bdf8}}'
     // Collapsed (mini) state — left-justified and only the crucial line
     // (pct + label): the global [data-widget-state=mini] rule forces the
     // preview into a single nowrap row, so the secondary nutrition line +
@@ -65,9 +71,15 @@
     + '.ht-fuel-value{margin-left:auto;font-family:Sora,sans-serif;font-size:18px;line-height:1;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
     + '.ht-fuel-track{height:12px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,0.22)}'
     + '.ht-fuel-fill{--ht-fuel-pct:90%;height:100%;width:var(--ht-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,var(--success,#10b981),#a3e635);box-shadow:0 0 14px rgba(34,197,94,0.28);animation:ht-fuel-fill 1.2s cubic-bezier(0.22,1,0.36,1) both}'
-    + '.ht-fuel-caption{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700}'
-    + '.ht-intensity{display:inline-flex;align-items:center;gap:5px;margin-top:13px;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:700}'
-    + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor}'
+    + '.ht-fuel-caption{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;transition:color .2s ease}'
+    + '.ht-fuel:hover .ht-fuel-caption{color:var(--text-secondary,#94a3b8)}'
+    + '.ht-fuel-track:hover .ht-fuel-fill{animation:htFuelFillPulse .8s ease 1;box-shadow:0 0 18px rgba(52,211,153,0.4)}'
+    + '@keyframes htFuelFillPulse{0%{box-shadow:0 0 14px rgba(34,197,94,0.28)}50%{box-shadow:0 0 20px rgba(52,211,153,0.5)}100%{box-shadow:0 0 14px rgba(34,197,94,0.28)}}'
+    + '.ht-intensity{display:inline-flex;align-items:center;gap:5px;margin-top:13px;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:700;transition:background .2s ease,border-color .2s ease,transform .2s ease}'
+    + '.ht-intensity:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35);transform:translateY(-1px)}'
+    + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite}'
+    + '.ht-intensity:hover .ht-intensity-dot{animation:htDotPulse 1.2s ease-in-out infinite;box-shadow:0 0 14px currentColor}'
+    + '@keyframes htDotPulse{0%,100%{transform:scale(1);opacity:0.85}50%{transform:scale(1.2);opacity:1}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
     + '@keyframes ht-fuel-fill{from{width:0}to{width:var(--ht-fuel-pct)}}'
@@ -450,6 +462,10 @@
     // the canonical globalOpenWidgetFullPanel route — the same pattern as
     // the Score / Insights / Forecast / legacy Hydration widgets.
     _wireTrackerFullTap(slotEl);
+
+    // Mini bar shimmer + pct pulse: wire after the template is in the DOM
+    // so the class application is visible on first render.
+    _wireMiniAnimations(slotEl);
   }
 
   // Open the FULL hydration planner in the right inspector. Canonical route
@@ -476,6 +492,16 @@
         }
         window.globalRightInspector.mountPanel(fullName);
       }
+    } catch (_) { /* best-effort */ }
+  }
+
+  function _wireMiniAnimations(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    try {
+      var barFill = slotEl.querySelector('.ht-mini-bar-fill');
+      if (barFill && barFill.classList) barFill.classList.add('htt-light');
+      var pctEl = slotEl.querySelector('.ht-mini-pct');
+      if (pctEl && pctEl.classList) pctEl.classList.add('htt-rm');
     } catch (_) { /* best-effort */ }
   }
 
