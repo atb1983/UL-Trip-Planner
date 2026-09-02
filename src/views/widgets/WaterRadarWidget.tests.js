@@ -114,6 +114,25 @@ function createMockElement(tag) {
         });
         return this._allTabs;
       }
+      if (selector === '[data-wr-intake-add]') {
+        if (!this._intakeBtns) {
+          this._intakeBtns = ['0.25', '0.5', '1'].map(function (v) {
+            const b = createMockElement('button');
+            b.setAttribute('data-wr-intake-add', v);
+            b.setAttribute('data-wr-intake-cat', 'water');
+            return b;
+          });
+        }
+        return this._intakeBtns;
+      }
+      if (selector === '[data-wr-intake-clear]') {
+        if (!this._clearBtn) {
+          const b = createMockElement('button');
+          b.setAttribute('data-wr-intake-clear', 'water');
+          this._clearBtn = b;
+        }
+        return [this._clearBtn];
+      }
       return [];
     }
   };
@@ -356,6 +375,82 @@ const tester = new SimpleTester();
     // assert on the RENDERED element (class="wr-carry" node), not the CSS.
     t.assert(!/class="wr-carry"/.test(slot2.innerHTML),
       'No carry line when no hydration scenario pace exists');
+  });
+
+  // ── Nutrition carry on the resupply tab (user request) ─────────────
+  await tester.group('9. Food carry between resupplies + intake log + approach alert', (t) => {
+    // Food pace from the shared scenario: foodKg 0.8 over a 10h day →
+    // 0.1 kg/h; a ~6.4 km leg (2h at 3.2 km/h) → 0.2 kg carry.
+    const hscWithFood = {
+      tripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ perPersonWaterRate: 0.5, foodKg: 0.8, totalWater: 4, scenario: { duration: 10 } })
+    };
+    const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscWithFood });
+    const slot = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slot, { category: 'resupply', waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.058, lon: -3.058, name: 'Mountain Store', type: 'waypt', pointType: 'food' }
+    ] });
+    t.assert(slot.innerHTML.indexOf('Carry between resupplies:') !== -1,
+      'resupply tab shows a food carry recommendation (kg)');
+    t.assert(/Carry between resupplies: <span class="wr-carry-val">([\d.]+) kg<\/span>/.test(slot.innerHTML),
+      'food carry value is in kg');
+    const firstCarry = slot.innerHTML.match(/wr-carry-val">([\d.]+) kg</);
+    t.assert(firstCarry && Number(firstCarry[1]) > 0.15 && Number(firstCarry[1]) < 0.3,
+      'food carry is a plausible ration (≈0.2 kg for the ≈6.4 km leg)');
+
+    // Intake log on the water tab: today's log + quick-add persists.
+    const { sandbox: sw } = runSandbox({ HydrationScenarioCalculator: hscWithFood });
+    const slotW = createMockElement('div');
+    sw.mountWaterRadarWidget(slotW, {});
+    t.assert(slotW.innerHTML.indexOf('Water logged today') !== -1 &&
+      slotW.innerHTML.indexOf('0.0 L') !== -1,
+      'water tab renders the intake log starting at 0.0 L');
+    t.assert(slotW.innerHTML.indexOf('data-wr-intake-add="0.5"') !== -1,
+      'water intake has a +0.5 L quick-add button');
+    const addBtn = slotW.querySelectorAll('[data-wr-intake-add]').find(function (b) { return b.getAttribute('data-wr-intake-add') === '0.5'; });
+    t.assert(!!addBtn, 'found the +0.5 L button');
+    addBtn.trigger('click');
+    const stored = sw.localStorage.getItem('td_water_intake_log');
+    t.assert(stored && JSON.parse(stored) && Object.keys(JSON.parse(stored)).length === 1,
+      'quick-add writes today\'s water entry into the intake log');
+
+    // Clear resets today's log.
+    const clearBtn = slotW.querySelectorAll('[data-wr-intake-clear]')[0];
+    clearBtn.trigger('click');
+    const afterClear = sw.localStorage.getItem('td_water_intake_log');
+    t.assert(afterClear === null || JSON.stringify(afterClear).indexOf('waterL') === -1,
+      'clear removes today\'s logged intake');
+
+    // Approach alert (user request): live trip clock + next source within
+    // ~1.2 km → amber "Refill ahead" line; no live trip → no alert.
+    // ≈1.25 h elapsed → ≈4.0 km traveled; a source ~5.04 km ahead sits
+    // ~1.04 km in front of the estimate → inside the 1.2 km alert window.
+    const deployedAgo = Date.now() - (1.25 * 3600 * 1000);
+    const approachWp = [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.036, lon: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' }
+    ];
+    const { sandbox: sa } = runSandbox({
+      HydrationScenarioCalculator: hscWithFood,
+      mission_deployed_at: deployedAgo
+    });
+    const slotA = createMockElement('div');
+    sa.mountWaterRadarWidget(slotA, { waypoints: approachWp });
+    // NB: the injected <style> always contains the `.wr-alert` CSS rule —
+    // assert on the RENDERED node (class="wr-alert"), not a bare substring.
+    t.assert(slotA.innerHTML.indexOf('class="wr-alert"') !== -1 &&
+      slotA.innerHTML.indexOf('Refill ahead:') !== -1,
+      'live trip + next source just ahead → approach alert renders');
+    t.assert(/Refill ahead: Cedar Spring ~[\d.]+ km/.test(slotA.innerHTML),
+      'approach alert names the upcoming source + remaining km');
+
+    const { sandbox: sn } = runSandbox({ HydrationScenarioCalculator: hscWithFood });
+    const slotN = createMockElement('div');
+    sn.mountWaterRadarWidget(slotN, { waypoints: approachWp });
+    t.assert(slotN.innerHTML.indexOf('class="wr-alert"') === -1,
+      'no live trip clock → no approach alert (honest, no fabricated position)');
   });
 
   const success = tester.report();

@@ -392,7 +392,9 @@ function _refreshChrome(slotEl, notes) {
   }
   var open = _openCount(notes);
   var total = notes.length;
-  var pct = total ? Math.round((open / total) * 100) : 0;
+  // Progress = share of COMPLETED notes (user request: checking off the
+  // last note must read 100%, not 0% — open/total was inverted).
+  var pct = total ? Math.round(((total - open) / total) * 100) : 0;
   var progressFill = slotEl.querySelector('#nt-progress');
   var progressText = slotEl.querySelector('#nt-progress-text');
   if (progressFill) progressFill.style.width = pct + '%';

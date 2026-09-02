@@ -362,9 +362,33 @@
     };
   }
 
+  // Live-sync bridge (user request: the compact card + mini must follow the
+  // full planner in real time, not only after a refresh). The planner emits
+  // td:hydration-changed on every recompute; we re-mount the live slot so it
+  // re-reads the persisted dashboard scenario (or re-derives the trip
+  // scenario). Bound once per load like the Gear Pack's hydration bridge
+  // (_gpHydDocWired); the current slot/props are refreshed on every mount so
+  // the handler always targets the live card. Re-mounting recomputes via the
+  // same HydrationScenarioCalculator bridge as a fresh mount, so the card
+  // and the planner can never disagree.
+  var _htHydDocWired = false;
+  var _htHydSlot = null;
+  var _htHydProps = null;
+
   function mountHydrationTrackerWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
+
+    // Refresh the live-sync targets and bind the document listener on first
+    // mount (Gear Pack pattern) — later mounts only update the target slot.
+    _htHydSlot = slotEl;
+    _htHydProps = props;
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !_htHydDocWired) {
+      _htHydDocWired = true;
+      document.addEventListener('td:hydration-changed', function () {
+        if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+      });
+    }
 
     var draft = props.draft || readTripDraft() || {};
     // In the ACTIVE TRIP derive the trip-total scenario through the shared
@@ -599,6 +623,9 @@
   }
 
   function unmountHydrationTrackerWidget(slotEl) {
+    // Drop the live-sync target so a late td:hydration-changed can't
+    // re-mount a torn-down card.
+    if (_htHydSlot === slotEl) _htHydSlot = null;
     _clearTrackerFullTap(slotEl);
     if (slotEl) slotEl.innerHTML = '';
   }

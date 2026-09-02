@@ -329,7 +329,77 @@ preserve, so `plugin_hydration` defaults to enabled (2026-08).
 
 ---
 
-## 12. Related files
+## 12. Cross-widget sync contracts (Hydration ↔ Gear Pack)
+
+Delivered 2026-09. The Hydration & Nutrition planner and the Gear Pack are a
+**two-way** component: the planner writes recommended consumable rows into the
+gear checklist, and packing/unpacking those rows in the pack updates the
+planner's status strip live. Contracts below are load-bearing — new consumers
+must match the exact dispatch target (see the two event rows).
+
+### Events
+
+| Event | Dispatch target (producer) | Producers | Consumers (bind target) |
+|---|---|---|---|
+| `td:hydration-changed` | **`document`** (`HydrationTrackerFullWidget` after persisting `htfp_scenario_state`) | `HydrationTrackerFullWidget` | GearPack AUTO-row re-derive, compact `HydrationTrackerWidget` live-sync — bound on `document` |
+| `td:gear-closet-changed` | **`window`** | `GearPackCore._writeChecklist`, `HydrationTrackerFullWidget._writeGearChecklist`, TripDialer Pack All | GearOptimizer(Full), TripDialer, BriefingPanel, `HydrationTrackerFullWidget._wirePackLiveSync` — all bound on `window` |
+
+**The asymmetry is intentional and pinned by tests:** `td:hydration-changed`
+fires on `document` (bubbles to `window` listeners too — strictly more
+compatible). `td:gear-closet-changed` fires on `window` (**no** `document`
+listener ever fires). A document-bound listener for the gear event silently
+never runs — the Full widget's test suite pins this contract to keep future
+consumers from repeating the original `document`-listener bug.
+
+### Persisted state
+
+| Key | Owner | Shape / meaning |
+|---|---|---|
+| `htfp_scenario_state` | `HydrationTrackerFullWidget` | Raw JSON of the dashboard scenario (activity/intensity/duration/temperature/crew). Persisted on every planner change and read by compact + mini on mount and on `td:hydration-changed`. |
+| `htfp_pack_mode` | `HydrationTrackerFullWidget` | `'AUTO'` (default) or `'MANUAL'`. AUTO keeps derived rows in the checklist as unpacked entries; MANUAL never writes by itself. |
+| `td_gear_checklist` | `GearPackCore._writeChecklist` (canonical writer) | `{ [item name]: boolean }` pack state. The planner writes derived rows as `false` (nothing is ever auto-packed). |
+| `td_water_intake_log` | `WaterRadarWidget` (via `TripDialedStorage` v1, flat-key fallback pre-boot) | Per-day water/food intake log with quick-add + clear (see the widget's in-code owner/shape doc). |
+| `htfp_adjust_*` | *(none — transient)* | MANUAL stepper adjustments (`packAdjust = { water, food, tabs }`) are per-mount module state, deliberately **not** persisted: tuning before Add is an ephemeral action, not a preference. |
+
+### AUTO/MANUAL ownership latch
+
+- AUTO mode writes derived recommendation rows (Water Carry / Food Rations /
+  Electrolyte Tabs) to the checklist as **unpacked** entries and prunes stale
+  plan-amount names on plan change (name-scoped — user inventory untouched).
+- If a derived row is **packed** in the checklist, that can only come from the
+  user (AUTO only writes `false`). The planner's `_autoManageChecklist`
+  detects ownership and **hands over one-way**: mode flips to MANUAL
+  (persisted), the pack is left exactly as-is (no prune of packed rows), a
+  toast explains the hand-over, and forcing AUTO back re-detects ownership and
+  flips straight to MANUAL again.
+- MANUAL mode exposes adjust steppers (💧 ±0.25 L, 🍎 ±0.1 kg, 🧂 ±1 tab) and
+  an **Add to gear checklist** CTA writing the adjusted rows unpacked; once
+  added, the CTA shows "Already added · X of Y packed" and a popover lists each
+  row with its packed state. The popover closes via Escape / outside-click /
+  any picker close path (`_closePickers`).
+
+### Notifications
+
+`waterApproach` is declared on the **notifications** plugin in
+`fixtures/plugin-surfaces.json5` (regenerate via `npm run build:plugins`).
+`NotificationCenter.waterApproach(name, distKm)` runs the standard dedup /
+pref / tier / plugin-enablement pipeline; the On-Trail Water Radar fires it
+from the trip-clock approach estimate while the trip is live. As with every
+notification type, it only ever fires when the notifications plugin is enabled
+(the pipeline enforces this — no additional caller-side gate needed).
+
+Severe-weather alerts (`NotificationCenter.weatherAdvisory(alert, locationName)`
+→ `processMissionResult(result, locationName)`) fire from the two mission-
+result seams: `DashboardController` locked-mission hydration and `index-shell`
+`globalRefreshMissionData`. The producer sends through the **catalog
+`severeWeather`** type — basic tier (non-pro users get severe alerts), gated
+on the weather plugin, controlled by the real `notif_severeWeather` config
+toggle, 12h dedup. There is deliberately **no** legacy `'weather'` bridge type
+in `_FALLBACK_TYPES`: it existed only as a pro-only fallback with no config
+UI and silently filtered every non-pro user (and left the toggle dead).
+Consumers must send catalog types so the config-panel prefs actually gate.
+
+## 13. Related files
 
 | File | Role |
 |---|---|

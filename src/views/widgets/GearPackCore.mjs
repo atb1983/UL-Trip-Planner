@@ -134,6 +134,19 @@
         try { window.atHydrateHeroTools(_c); } catch (_) {}
       }
     } catch (_) {}
+    // TWO-WAY (pack → planner): announce the mutation on the canonical
+    // td:gear-closet-changed signal (same one TripDialer's Pack All fires) so
+    // the Hydration & Nutrition planner's pack-sync strip re-reads the
+    // checklist live — packing/unpacking a row here updates the planner's
+    // packed-status without a refresh. Guarded for sandboxes without
+    // CustomEvent/dispatchEvent. Callers that also announce (Pack All) get
+    // a harmless duplicate — listeners are idempotent re-reads.
+    try {
+      if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' &&
+          typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
+      }
+    } catch (_) {}
   }
 
   function _invalidateGearConfirmation() {

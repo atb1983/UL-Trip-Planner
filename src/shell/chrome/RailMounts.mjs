@@ -809,6 +809,7 @@ function globalMountRail(container) {
       overview: 'assets/svg/plugins/dashboard.svg',
       preferences: 'assets/svg/preferences.svg',
       active: 'assets/svg/rocket.svg',
+      map: 'assets/svg/plugins/routes.svg',
       gear: 'assets/svg/plugins/gear closet.svg',
       'gear-checklist': 'assets/svg/plugins/gear closet.svg',
       'gear-optimizer': 'assets/svg/plugins/gear optimizer.svg',
@@ -825,9 +826,9 @@ function globalMountRail(container) {
       pitch: 'assets/svg/plugins/pitch guide.svg',
       'trip-history': 'assets/svg/plugins/history.svg',
       'trip-designer': 'assets/svg/plugins/globe.svg',
-      briefing: 'assets/svg/plugins/briefing.svg',
+      briefing: 'assets/svg/plugins/weather.svg',
       widgets: 'assets/svg/plugins/widget.svg',
-      summary: 'assets/svg/plugins/summary.svg',
+      summary: 'assets/svg/plugins/stats.svg',
       tips: 'assets/svg/rocket.svg',
       trips: 'assets/svg/plugins/trips.svg'
     };

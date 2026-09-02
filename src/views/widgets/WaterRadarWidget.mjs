@@ -551,6 +551,11 @@ function _renderBody(catId, props) {
 
   // Approaching-supply alert (user request): when the trip is live and the
   // trip-clock estimate puts the next source within ~1.2 km, surface it.
+  // The same condition ALSO fires the canonical push/in-app notification via
+  // NotificationCenter.waterApproach — that pipeline enforces the Notifications
+  // plugin toggle (the user's guard), master + per-type prefs, pro tier and
+  // dedup, so repeated radar re-renders can never spam; this call is a
+  // best-effort invitation, not a second gate.
   var alertTxt = '';
   var traveledKm = _estimatedTraveledKm();
   var nextAhead = _nextSourceAhead(sources, traveledKm);
@@ -560,6 +565,12 @@ function _renderBody(catId, props) {
       alertTxt = '<div class="wr-alert" role="status"><span aria-hidden="true">⏳</span> '
         + _esc(_t('widget.waterRadar.alertAhead', 'Refill ahead: {name} ~{km} km (from trip clock)').replace('{name}', nextAhead.name || '').replace('{km}', _fmtKm(Math.max(0.1, kmAhead))))
         + '</div>';
+      try {
+        if (typeof window !== 'undefined' && window.NotificationCenter &&
+            typeof window.NotificationCenter.waterApproach === 'function') {
+          window.NotificationCenter.waterApproach(nextAhead.name || 'Water supply', Math.max(0.1, kmAhead));
+        }
+      } catch (_) { /* notification pipeline is best-effort */ }
     }
   }
 

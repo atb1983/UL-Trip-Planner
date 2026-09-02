@@ -979,11 +979,16 @@
         { id: 'status-badge-notifications', label: 'Notification alerts' },
       ],
     },
-    // Notifications plugin owns trip-day, achievement, and one-off event reminders.
+    // Notifications plugin owns trip-day, achievement, and one-off event
+    // reminders, plus the on-trail water-approach alert (user request 2026-09:
+    // the Water Radar fires a "refill ahead" notification ONLY while this
+    // plugin is enabled — the plugin gate is the same privilege check every
+    // other notification type goes through).
     notifications: [
       { type: 'tripDay',           label: 'Trip-day reminders',     icon: '📅', desc: '24h reminder before any archived trip date.',      tier: 'pro', defaultOn: true, dedupMs: 0 },
       { type: 'eventReminder',     label: 'Event reminders',        icon: '⏰', desc: 'One-off reminders for scheduled events in your timeline.', tier: 'pro', defaultOn: true, dedupMs: 604800000 },
       { type: 'achievementUnlock', label: 'Achievement unlocked',   icon: '🏅', desc: 'When a new achievement badge is earned.',            tier: 'pro', defaultOn: true, dedupMs: 604800000 },
+      { type: 'waterApproach',     label: 'Water supply ahead',     icon: '💧', desc: 'When the trip clock puts you within ~1.2 km of the next water supply on your route.', tier: 'pro', defaultOn: true, dedupMs: 21600000 },
     ],
   },
 

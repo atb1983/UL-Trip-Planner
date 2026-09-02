@@ -119,7 +119,7 @@ function assert(condition, message) {
 // sandbox has no DOM, so these assert the emitted markup/CSS strings.
 (function resultsAboveSimulatorAndCondensedLayout() {
   assert(/_\(inTrip \? '' : _scenarioControls\(scenario\) \+ _membersControls\(scenario, members\)\)/.test(source) ||
-    source.indexOf('_resultsHtml(result, inTrip)') !== -1,
+    source.indexOf('_resultsHtml(result, inTrip, packAdjust, true)') !== -1,
     'results render ABOVE the scenario simulator (scenario blocks gated after them)');
   assert(source.indexOf('padding:12px 14px 16px') !== -1,
     'htfp-root carries real padding');
@@ -219,8 +219,8 @@ function assert(condition, message) {
   realSandbox.window.mountHydrationTrackerFull(realSlot, {});
   assert(realSlot.innerHTML.indexOf('Trip estimate') !== -1,
     'active trip: results kicker says Trip estimate, not Your scenario');
-  assert(realSlot.innerHTML.indexOf('8h ·') !== -1,
-    'active trip: duration comes from durationDays (1 day → 8h outing), not the 4h default');
+  assert(realSlot.innerHTML.indexOf('htfp-ctx-pill">8h<') !== -1,
+    'active trip: duration comes from durationDays (1 day → 8h pill), not the 4h default');
   assert(realSlot.innerHTML.indexOf('Mild · 22°C') !== -1,
     'active trip: no live weather in sandbox → mild band fallback');
 
@@ -312,19 +312,76 @@ function assert(condition, message) {
     'dashboard: menu options are option buttons with data-scenario-* values');
 })();
 
-// User request: Gear Pack sync strip in the ACTIVE TRIP (gearManager
-// enabled) — the full widget INFORMS the user that the recommended
-// consumables (Water Carry / Food Rations / Electrolyte Tabs) are always
-// carried as AUTO rows in the Gear Pack. It only reports — it never packs,
-// un-packs or writes to the checklist (no auto-packing anything by design).
-// Mount-level contract with the slot mock.
+// User request: Gear Pack sync is a TWO-WAY component. The strip in the
+// ACTIVE TRIP (gearManager enabled) keeps the derived consumables (Water
+// Carry / Food Rations / Electrolyte Tabs) in the LIVE checklist: AUTO mode
+// syncs them automatically as UNPACKED rows (never auto-packing anything),
+// MANUAL mode exposes adjust steppers + an Add CTA. Pack mutations announce
+// td:gear-closet-changed (GearPackCore._writeChecklist) and the planner
+// re-reads the checklist live. Mount-level contract with the slot mock.
 (function gearPackSyncStrip() {
   assert(source.indexOf('deriveHydrationRows') !== -1,
     'pack sync uses the shared deriveHydrationRows service');
-  assert(source.indexOf('data-htfp-pack-now') === -1 &&
-    source.indexOf('_packRecommendedHydration') === -1 &&
-    source.indexOf('_readGearChecklist') === -1,
-    'pack sync is informational only — no auto-pack action, no checklist writes');
+  assert(source.indexOf('_syncDerivedRowsToChecklist') !== -1 &&
+    source.indexOf('_readGearChecklist') !== -1 &&
+    source.indexOf("_writeGearChecklist(map)") !== -1,
+    'pack sync owns the two-way contract: sync helpers read + write the live checklist');
+  assert(source.indexOf('_readPackMode') !== -1 &&
+    source.indexOf("htfp_pack_mode") !== -1,
+    'pack sync mode (AUTO/MANUAL) persists under htfp_pack_mode');
+  assert(source.indexOf('data-htfp-pack-mode') !== -1 &&
+    source.indexOf('data-htfp-pack-add') !== -1 &&
+    source.indexOf('data-htfp-open-gear') !== -1 &&
+    source.indexOf('data-htfp-adj-dir') !== -1 &&
+    source.indexOf('data-htfp-pack-list-box') === -1 &&
+    source.indexOf('data-htfp-pack-list aria-expanded') === -1 &&
+    source.indexOf('htfp-pack-status') === -1,
+    'strip exposes: mode chip toggle, MANUAL Add CTA, adjust steppers + the open-Gear-Pack shortcut; no status line, no caret/popover');
+  // The CTA opens the SAME surface as the Active Trip hero's Gear chip
+  // (sc-gear → gear-checklist tool): globalShowPanel('gear-checklist',
+  // { tool: true }) — NOT the GearPackFull inspector widget (user request:
+  // "same as when we click on the Gear chip").
+  assert(source.indexOf("globalShowPanel('gear-checklist', { tool: true, opener: openGearBtn })") !== -1 &&
+    source.indexOf('__atHeroToolOpener = openGearBtn') !== -1 &&
+    source.indexOf("mountPanel('gear-checklist')") !== -1 &&
+    source.indexOf('[data-htfp-open-gear]') !== -1 &&
+    source.indexOf("globalOpenWidgetFullPanel('GearPack')") === -1,
+    'open-Gear-Pack CTA mirrors the hero Gear chip (globalShowPanel gear-checklist tool), not GearPackFull');
+  // The producer side fires window.dispatchEvent (TripDialer / GearOptimizer /
+  // GearPackCore._writeChecklist all use window) — so the planner listener
+  // MUST bind on window too. A document listener would never fire: an event
+  // dispatched on window only reaches window listeners. This pin caught the
+  // original doc-listener bug.
+  assert(source.indexOf('window.addEventListener(\'td:gear-closet-changed\'') !== -1 &&
+    source.indexOf("document.addEventListener('td:gear-closet-changed'") === -1,
+    'two-way: planner listens for the pack\'s gear-change event on WINDOW (producer target), not document');
+  assert(source.indexOf('_refreshAdjustView') !== -1 &&
+    source.indexOf('_fmtAdjustValue') !== -1,
+    'steppers refresh IN PLACE (_refreshAdjustView) — no full re-render on +/- taps');
+  assert(source.indexOf('function _refreshAdjustView() {') !== -1 &&
+    source.indexOf('rowsEl.textContent') !== -1 &&
+    source.indexOf('data-htfp-adj-val="') !== -1 &&
+    source.indexOf('_refreshAdjustView();') !== -1,
+    'steppers refresh in place — no full re-render on +/- taps');
+  // User request: scenario edits must NOT invalidate/re-animate the results
+  // card. There is no pulse anywhere; the meter/fuel fill animation is
+  // gated behind .htfp-fill-init which ONLY the first mount adds, so every
+  // later update swaps values silently.
+  assert(source.indexOf('.htfp-results.htfp-pulse') === -1 &&
+    source.indexOf('@keyframes htfp-pulse') === -1 &&
+    source.indexOf("nextEl.classList.add('htfp-pulse')") === -1 &&
+    source.indexOf('nextEl.classList.add') === -1,
+    'no pulse/resize animation exists anymore (scenario edits do not re-animate)');
+  assert(source.indexOf("_resultsHtml(result, inTrip, packAdjust, true)") !== -1 &&
+    source.indexOf("_resultsHtml(nextResult, inTrip, packAdjust)") !== -1 &&
+    source.indexOf("animFirst ? ' htfp-fill-init' : ''") !== -1,
+    'fill animation plays once (mount passes animFirst → htfp-fill-init); updates re-render with zero animation');
+  assert(source.indexOf('_hasOwnedDerivedRows') !== -1 &&
+    source.indexOf("_writePackMode('MANUAL')") !== -1 &&
+    source.indexOf('packOwnershipToast') !== -1,
+    'ownership: user-packed derived row flips AUTO → MANUAL (one-way, with toast)');
+  assert(source.indexOf('map[key] !== true') !== -1,
+    'ownership: AUTO sync never prunes a PACKED derived row (user owns it)');
   assert(source.indexOf('_pluginEnabled(\'gearManager\')') !== -1,
     'pack sync is gated on the gearManager plugin');
 
@@ -364,25 +421,138 @@ function assert(condition, message) {
     return { html, store: w.localStorage._store };
   }
 
-  // The strip renders whenever the trip scenario produces consumable rows —
-  // the recommendation is ALWAYS carried as AUTO rows (nothing to pack).
+  // AUTO (default): the planner keeps the derived rows in the LIVE checklist
+  // as UNPACKED (false) entries — nothing is auto-packed, but the rows are
+  // there for the user to tick in the pack. The strip then reads the
+  // checklist back and reports the packed count.
   const trip = mountWith({ storage: {} });
   assert(trip.html.indexOf('class="htfp-pack-sync') !== -1,
     'active trip + gearManager: pack sync strip renders');
-  assert(trip.html.indexOf('htfp-pack-rows') !== -1,
-    'strip lists the recommended consumable rows');
-  assert(/htfp-pack-rows">[^<]+/.test(trip.html),
-    'strip rows carry the derived consumable names');
-  assert(trip.html.indexOf('Recommended consumables') !== -1,
-    'strip presents the consumables as recommendations to pack (nothing auto-packed)');
-  assert(trip.html.indexOf('htfp-pack-chip ok">AUTO<') !== -1,
-    'strip shows the AUTO badge chip');
-  // The info is independent of the checklist: packing nothing and packing
-  // everything produce the SAME informational strip (no state, no CTA).
-  const tripEmptyLs = mountWith({ storage: {} });
-  const tripFullLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({ 'Water Carry 1.0L': true }) } });
-  assert(tripEmptyLs.html === tripFullLs.html,
-    'strip is info-only: identical regardless of checklist contents');
+  assert(trip.html.indexOf('Already added') !== -1 &&
+    trip.html.indexOf('0 of ') !== -1 &&
+    trip.html.indexOf('htfp-pack-status') === -1,
+    'auto mode: the CTA carries the packed count (Already added · 0 of 3) — no separate status line');
+  const autoChecklist = JSON.parse(trip.store['td_gear_checklist']);
+  assert(autoChecklist && typeof autoChecklist === 'object' &&
+    Object.keys(autoChecklist).length === 3 &&
+    Object.keys(autoChecklist).every((k) => autoChecklist[k] === false),
+    'auto mode: derived rows land in td_gear_checklist as UNPACKED entries (3 rows, all false)');
+  assert(trip.html.indexOf('data-htfp-open-gear') !== -1 &&
+    trip.html.indexOf('data-htfp-pack-list-box') === -1,
+    'auto mode: already-added CTA opens the Gear Pack — no compact popover');
+  assert(trip.html.indexOf('data-htfp-pack-adjust') === -1 &&
+    trip.html.indexOf('data-htfp-adj=') === -1,
+    'auto mode: no MANUAL steppers');
+  assert(/data-htfp-pack-mode[^>]*aria-pressed="true"/.test(trip.html) &&
+    trip.html.indexOf('>AUTO<') !== -1,
+    'chip is a BUTTON toggle labeled AUTO when auto mode is active');
+
+  // OWNERSHIP (user request: "if the user changes the auto recommendation,
+  // the auto becomes MANUAL"): packing a derived row means the user OWNS it.
+  // AUTO hands over one-way — the persisted mode flips to MANUAL, the pack
+  // is left exactly as-is (never pruned/overwritten), and the strip renders
+  // the MANUAL already-added state with the real packed count.
+  // Real-flow fixture: AUTO had synced all three rows, the user packed the
+  // water row → the planner hands over to MANUAL and leaves the pack alone.
+  const tripOwnedLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({
+    'Water Carry 1.0L': true, 'Food Rations 0.28kg': false, 'Electrolyte Tabs x2': false
+  }) } });
+  assert(tripOwnedLs.store['htfp_pack_mode'] === 'MANUAL',
+    'ownership: a user-packed derived row flips persisted mode AUTO → MANUAL at mount');
+  assert(tripOwnedLs.html.indexOf('>MANUAL<') !== -1 &&
+    /data-htfp-pack-mode[^>]*aria-pressed="false"/.test(tripOwnedLs.html),
+    'ownership: chip shows MANUAL after the hand-over');
+  assert(tripOwnedLs.html.indexOf('Already added') !== -1 &&
+    tripOwnedLs.html.indexOf('1 of ') !== -1,
+    'ownership: strip keeps the packed count (Already added · 1 of 3) — the pack is untouched');
+  const ownedChecklist = JSON.parse(tripOwnedLs.store['td_gear_checklist']);
+  assert(ownedChecklist['Water Carry 1.0L'] === true &&
+    Object.keys(ownedChecklist).indexOf('Water Carry 1.0L') !== -1,
+    'ownership: the user-packed row survives (no AUTO prune/overwrite)');
+
+  // A derived row that is merely PRESENT but unpacked (false) is still AUTO-
+  // owned — no flip; the planner keeps syncing it.
+  const tripUnpackedLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({ 'Water Carry 1.0L': false }) } });
+  assert(tripUnpackedLs.store['htfp_pack_mode'] === undefined ||
+    tripUnpackedLs.store['htfp_pack_mode'] === 'AUTO',
+    'auto mode: an unpacked (false) derived row does NOT trigger the hand-over');
+  assert(tripUnpackedLs.html.indexOf('>AUTO<') !== -1,
+    'auto mode: chip stays AUTO with an unpacked derived row');
+
+  // MANUAL: no auto-write; the strip shows adjust steppers + an Add CTA, and
+  // the checklist stays untouched until the user taps Add.
+  const manualW = Object.assign({}, window, {
+    globalShellMode: { currentMode: 'deployed' },
+    globalIsPluginEnabled: (id) => id === 'gearManager',
+    globalShowToast: function () {},
+    globalUpdateTripUI: function () {},
+    localStorage: makeStore({ htfp_pack_mode: 'MANUAL' })
+  });
+  const manualSb = { window: manualW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(manualSb);
+  vm.runInContext(source, manualSb);
+  let manualHtml = '';
+  const manualSlot = {
+    set innerHTML(v) { manualHtml = String(v); },
+    get innerHTML() { return manualHtml; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    __htfpCleanup: null,
+  };
+  manualSb.window.mountHydrationTrackerFull(manualSlot, {});
+  assert(manualHtml.indexOf('data-htfp-pack-adjust') === -1 &&
+    manualHtml.indexOf('data-htfp-adj-dir') !== -1,
+    'manual mode: adjust steppers render (water/food/tabs have +/- buttons)');
+  assert(manualHtml.indexOf('data-htfp-pack-add') !== -1 &&
+    manualHtml.indexOf('htfp-pack-status') === -1 &&
+    manualHtml.indexOf('data-htfp-open-gear') === -1,
+    'manual mode: nothing added yet → plain Add CTA (no status line, no open-Gear-Pack button yet)');
+  assert(manualW.localStorage.getItem('td_gear_checklist') === null,
+    'manual mode: mount does NOT auto-write the checklist (user controls the add)');
+  assert(manualHtml.indexOf('>MANUAL<') !== -1 &&
+    /data-htfp-pack-mode[^>]*aria-pressed="false"/.test(manualHtml),
+    'chip reads MANUAL when manual mode is active (aria-pressed false)');
+
+  // MANUAL + already added (names present from a previous tap): the Add CTA
+  // becomes the already-added button with the element list behind it.
+  const manualAddedW = Object.assign({}, window, {
+    globalShellMode: { currentMode: 'deployed' },
+    globalIsPluginEnabled: (id) => id === 'gearManager',
+    globalShowToast: function () {},
+    globalUpdateTripUI: function () {},
+    localStorage: makeStore({
+      htfp_pack_mode: 'MANUAL',
+      // Names must equal the trip scenario's derived rows (8h trip): the
+      // mock checklist reflects a previous "Add" tap.
+      td_gear_checklist: JSON.stringify({ 'Water Carry 1.0L': false, 'Food Rations 0.28kg': false, 'Electrolyte Tabs x2': false })
+    })
+  });
+  const manualAddedSb = { window: manualAddedW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(manualAddedSb);
+  vm.runInContext(source, manualAddedSb);
+  let manualAddedHtml = '';
+  const manualAddedSlot = {
+    set innerHTML(v) { manualAddedHtml = String(v); },
+    get innerHTML() { return manualAddedHtml; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    __htfpCleanup: null,
+  };
+  manualAddedSb.window.mountHydrationTrackerFull(manualAddedSlot, {});
+  assert(manualAddedHtml.indexOf('data-htfp-pack-add') === -1 &&
+    manualAddedHtml.indexOf('data-htfp-open-gear') !== -1 &&
+    manualAddedHtml.indexOf('data-htfp-pack-list-box') === -1 &&
+    manualAddedHtml.indexOf('Already added') !== -1,
+    'manual mode + already added: Add CTA becomes the already-added button that opens the Gear Pack');
+
+  // Result context renders as PILLS (user request) — not one long sentence.
+  assert(trip.html.indexOf('htfp-ctx-pill') !== -1 &&
+    (trip.html.match(/htfp-ctx-pill"/g) || []).length >= 5,
+    'result context renders as pills (activity/intensity/duration/conditions/group)');
 
   // Gear manager disabled → nothing to report, strip gone.
   const offW = Object.assign({}, window, {
