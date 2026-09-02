@@ -327,6 +327,29 @@ function fullHours(d) {
   return out;
 }
 
+/** Actual clock hour of a real hourly slot (0..23), or null. The OWM
+ *  hourly array is 3-hour blocks that start at "now" for today — the ARRAY
+ *  INDEX is not the clock hour, and treating it as such shifts every slot
+ *  and (with peak-temp fills for missing hours) fabricated a "Heatwave
+ *  around 00:00". The payload always carries the slot's real time
+ *  (tz-corrected, e.g. "15:00") and/or a unix dt; prefer time, fall back to
+ *  dt's local hour, then the caller's index fallback. */
+function _slotRealHour(ent, fallbackIdx) {
+  try {
+    var src = (ent && ent.time != null) ? ent.time : (ent && ent.slot && ent.slot.time != null ? ent.slot.time : '');
+    var tm = String(src).match(/(\d{1,2}):(\d{2})/);
+    if (tm) {
+      var h = parseInt(tm[1], 10);
+      if (h >= 0 && h < 24) return h;
+    }
+    if (ent && typeof ent.dt === 'number') {
+      var h2 = new Date(ent.dt * 1000).getHours();
+      if (h2 >= 0 && h2 < 24) return h2;
+    }
+  } catch (_) { /* best-effort */ }
+  return (typeof fallbackIdx === 'number') ? fallbackIdx : null;
+}
+
 /** Shared x-scale: hour → fraction of width (column centers, 1/24 each). */
 function hourX(h) { return (h + 0.5) / 24; }
 
@@ -435,7 +458,12 @@ function tempDots(d) {
 }
 
 // ── Hazard thresholds ──
-var WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0, rainSevere: 80, windSevere: 45, freezeSevere: -3 };
+// heatHigh/heatSevere are °C daily-peak temps (user request 2026-09: a 36°C
+// day graded the temperature 'hot' red but raised no warning). heatHigh ≥ 30
+// matches the forecast temp grade flipping to 'hot' past 30°, heatSevere ≥ 36
+// is a heatwave-level day. UV is not graded here because the forecast/timeline
+// day shapes carry no per-day UV data (only current.uvi exists server-side).
+var WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0, rainSevere: 80, windSevere: 45, freezeSevere: -3, heatHigh: 30, heatSevere: 36 };
 
 /** Phase grouping for the list (pre-dawn / morning / afternoon / evening). */
 function phaseFor(time) {
@@ -453,11 +481,13 @@ function buildEvents(d) {
 
   var rainOnset = null, rainPeak = null, rainPeakVal = -1;
   var windPeak = null, windPeakVal = -1;
+  var hotVal = null, hotHour = null;
   for (var i = 0; i < hrs.length; i++) {
     var o = hrs[i];
     if (o.r >= 20 && rainOnset === null && o.h >= '06') rainOnset = o.h;
     if (o.r > rainPeakVal) { rainPeakVal = o.r; rainPeak = o.h; }
     if (o.g > windPeakVal) { windPeakVal = o.g; windPeak = o.h; }
+    if (typeof o.t === 'number' && (hotVal === null || o.t > hotVal)) { hotVal = o.t; hotHour = o.h; }
   }
 
   // Hour keys in the series are zero-padded STRINGS ("02", "14"), so the
@@ -480,12 +510,22 @@ function buildEvents(d) {
   var freezeWarn = !isNaN(coldestNum) && coldestNum <= WT_HAZ.freeze;
   var rainWarn = rainPeakVal >= WT_HAZ.rainHeavy;
   var windWarn = windPeakVal >= WT_HAZ.windHigh;
+  var heatWarn = hotVal !== null && hotVal >= WT_HAZ.heatHigh;
   // Per-event severity: severe (red) vs medium (orange) so the row/dot tint
   // distinguishes them (user request). Thresholds mirror hazardSeverity's red
-  // line (rain ≥ 80 / wind ≥ 45 / freeze ≤ -3); medium covers warn-but-below.
+  // line (rain ≥ 80 / wind ≥ 45 / freeze ≤ -3 / heat ≥ 36); medium covers
+  // warn-but-below.
   var freezeSev = freezeWarn ? (coldestNum <= WT_HAZ.freezeSevere ? 'red' : 'yellow') : null;
   var rainSev = rainWarn ? (rainPeakVal >= WT_HAZ.rainSevere ? 'red' : 'yellow') : null;
   var windSev = windWarn ? (windPeakVal >= WT_HAZ.windSevere ? 'red' : 'yellow') : null;
+  var heatSev = heatWarn ? (hotVal >= WT_HAZ.heatSevere ? 'red' : 'yellow') : null;
+  // Heat warning (user request): a day peaking ≥ 30°C is a yellow "Hot day",
+  // ≥ 36°C a red "Heatwave" — the same red/yellow hazard vocabulary as rain /
+  // wind / freeze, so every weather surface (day chips, hero ⚠, Hazards
+  // section, timeline rows) flags it with the SAME helper.
+  if (heatWarn) {
+    hazards.push({ ico: '🥵', text: (heatSev === 'red' ? 'Heatwave' : 'Hot day') + ' up to <b>' + Math.round(hotVal) + '°C</b> around ' + hh(hotHour) });
+  }
 
   // Chronological order, one row per event, phase grouped. Ties at the same
   // clock time keep a stable priority. Quick-trip branch: no camping — the
@@ -501,7 +541,9 @@ function buildEvents(d) {
   if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn, sev: rainSev });
   ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: 'Peak precipitation hour — seek shelter if exposed.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
   if (!isQuick) {
-    ev.push({ time: d.hottest.time, ico: '☀️', title: 'Hottest peak', sub: 'Highest sun & storm risk of the day.', val: d.hottest.temp, cls: 'temp-hot', dot: 'hot', cap: 'Peak heat' });
+    // Heat-aware "Hottest peak" row: ≥ 30° gets the same warn dot + severity
+    // tint as the rain/wind/freeze rows (red heatwave vs yellow hot day).
+    ev.push({ time: d.hottest.time, ico: heatWarn ? '🥵' : '☀️', title: heatSev === 'red' ? 'Heatwave peak' : 'Hottest peak', sub: heatSev === 'red' ? 'Heatwave — plan around the heat; hydrate and use shade.' : (heatWarn ? 'Hot day — carry extra water and plan shade breaks.' : 'Highest sun & storm risk of the day.'), val: d.hottest.temp, cls: 'temp-hot', dot: 'hot', cap: heatSev === 'red' ? 'Heatwave' : (heatWarn ? 'Hot' : 'Peak heat'), warn: heatWarn, sev: heatSev });
   }
   ev.push({ time: hh(windPeak), ico: '💨', title: 'Strongest gusts', sub: 'Wind risk for ridgelines & exposed passes.', val: windPeakVal + ' km/h', cls: 'wind', dot: 'wind', cap: 'Peak', warn: windWarn, sev: windSev, peakCrit: windWarn });
   if (isQuick) {
@@ -519,15 +561,17 @@ function buildEvents(d) {
 
 /** Hazard severity: yellow (moderate) vs red (severe). */
 function hazardSeverity(d) {
-  var rainMax = -1, windMax = -1;
+  var rainMax = -1, windMax = -1, hotMax = null;
   var hrs = d.hours || [];
   for (var i = 0; i < hrs.length; i++) {
     if (hrs[i].r > rainMax) rainMax = hrs[i].r;
     if (hrs[i].g > windMax) windMax = hrs[i].g;
+    if (typeof hrs[i].t === 'number' && (hotMax === null || hrs[i].t > hotMax)) hotMax = hrs[i].t;
   }
   var m = String(d.coldest && d.coldest.temp).match(/-?\d+(\.\d+)?/);
   var coldestNum = m ? parseFloat(m[0]) : NaN;
-  if (rainMax >= 80 || windMax >= 45 || (!isNaN(coldestNum) && coldestNum <= -3)) return 'red';
+  if (rainMax >= 80 || windMax >= 45 || (!isNaN(coldestNum) && coldestNum <= -3) ||
+      (hotMax !== null && hotMax >= WT_HAZ.heatSevere)) return 'red';
   return 'yellow';
 }
 
@@ -714,13 +758,24 @@ function _resolveMultiDayData(props) {
       var day0 = wData.days[0];
       var hourly0 = Array.isArray(day0.hourly) ? day0.hourly : [];
       var series = [];
-      for (var hq = 0; hq < 24; hq++) {
-        var slotObj = hourly0[hq] ? (hourly0[hq].slot || hourly0[hq]) : null;
-        series.push({
-          t: slotObj && slotObj.temp != null ? slotObj.temp : (day0.peak ? day0.peak.temp : 18),
-          r: slotObj && slotObj.rain != null ? slotObj.rain : 0,
-          g: slotObj && slotObj.wind != null ? slotObj.wind : 12
-        });
+      for (var hq = 0; hq < 24; hq++) series.push(null);
+      // Real-hour mapping (same rule as the multi-day loop): the OWM hourly
+      // array starts at "now", so slot index ≠ clock hour — place each real
+      // slot on its ACTUAL hour; missing hours stay null (quickDay fills
+      // neutral defaults, never the day's peak temp).
+      for (var hqi = 0; hqi < hourly0.length; hqi++) {
+        var entQ = hourly0[hqi] || {};
+        var slotQ = entQ.slot || entQ;
+        if (!slotQ || typeof slotQ.temp !== 'number') continue;
+        var realHQ = _slotRealHour(entQ, hqi % 24);
+        if (realHQ == null || realHQ < 0 || realHQ > 23) realHQ = hqi % 24;
+        if (series[realHQ] == null) {
+          series[realHQ] = {
+            t: slotQ.temp,
+            r: slotQ.rain != null ? slotQ.rain : 0,
+            g: slotQ.wind != null ? slotQ.wind : 12
+          };
+        }
       }
       return { 1: quickDay(series, day0.weekday, day0.dateLabel) };
     }
@@ -754,35 +809,81 @@ function _resolveMultiDayData(props) {
       var dayNum = dIdx + 1;
       var hourly = Array.isArray(d.hourly) ? d.hourly : [];
       var hours = [];
-      var minT = 999, maxT = -999;
-      var minTime = '05:00', maxTime = '14:00';
+      var minT = Infinity, maxT = -Infinity;
+      var minTime = null, maxTime = null;
 
-      for (var h = 0; h < 24; h++) {
-        var slotObj = hourly[h] ? (hourly[h].slot || hourly[h]) : null;
-        var t = slotObj && slotObj.temp != null ? slotObj.temp : (d.peak ? d.peak.temp : 18);
-        var r = slotObj && slotObj.rain != null ? slotObj.rain : 0;
-        var g = slotObj && slotObj.wind != null ? slotObj.wind : 12;
-        var hStr = (h < 10 ? '0' : '') + h;
-
+      // Map each REAL hourly slot onto its ACTUAL clock hour. The OWM hourly
+      // array is 3-hour blocks that start at "now" for today — the array
+      // index is NOT the clock hour (user report: "Heatwave up to 37°C
+      // around 00:00" — index-as-hour PLUS peak-temp fills for missing hours
+      // made hour 00 look hottest). Hours without a real slot are left out:
+      // fullHours() interpolates them for the band, and the hazard/peak scan
+      // only ever sees real slots. Days the forecast window doesn't reach
+      // fall back to the server's REAL day-level anchors below.
+      for (var hi = 0; hi < hourly.length; hi++) {
+        var ent = hourly[hi] || {};
+        var slotObj = ent.slot || ent;
+        if (!slotObj || typeof slotObj.temp !== 'number') continue;
+        var realH = _slotRealHour(ent, hi % 24);
+        if (realH == null || realH < 0 || realH > 23) realH = hi % 24;
+        var t = slotObj.temp;
+        var r = slotObj.rain != null ? slotObj.rain : 0;
+        var g = slotObj.wind != null ? slotObj.wind : 12;
+        var hStr = (realH < 10 ? '0' : '') + realH;
+        // Same clock hour twice (3h blocks straddling midnight) → keep the
+        // hottest cell so the curve + peak scan stay stable.
+        var existing = null;
+        for (var ei = 0; ei < hours.length; ei++) {
+          if (hours[ei].h === hStr) { existing = hours[ei]; break; }
+        }
+        if (existing) {
+          if (t > existing.t) existing.t = Math.round(t * 10) / 10;
+          existing.r = Math.max(existing.r, Math.round(r));
+          existing.g = Math.max(existing.g, Math.round(g));
+          continue;
+        }
         if (t < minT) { minT = t; minTime = hStr + ':00'; }
         if (t > maxT) { maxT = t; maxTime = hStr + ':00'; }
-
         hours.push({
           h: hStr,
           t: Math.round(t * 10) / 10,
           r: Math.round(r),
           g: Math.round(g),
-          depart: h === 6,
-          camp: h === 18
+          depart: realH === 6,
+          camp: realH === 18
         });
+      }
+
+      // No real hourly slots for this day (forecast window doesn't reach
+      // it): fall back to the server's REAL day-level anchors (peak/cold
+      // slots with their actual times) so the peak hour + stats stay honest
+      // — never a fabricated midnight peak. The band interpolates between
+      // the two anchors.
+      if (hours.length === 0) {
+        var anHi = (d.actualHigh != null) ? d.actualHigh
+          : (d.peak && typeof d.peak.temp === 'number' ? d.peak.temp : null);
+        var anLo = (d.actualLow != null) ? d.actualLow
+          : (d.cold && typeof d.cold.temp === 'number' ? d.cold.temp : null);
+        var pTime = /(\d{1,2}):/.test(String(d.peakTime || '')) ? String(d.peakTime) : '14:00';
+        var cTime = /(\d{1,2}):/.test(String(d.coldTime || '')) ? String(d.coldTime) : '05:00';
+        if (anHi != null) {
+          var ph = parseInt(String(pTime).split(':')[0], 10);
+          hours.push({ h: (ph < 10 ? '0' : '') + ph, t: Math.round(anHi * 10) / 10, r: 0, g: 12, depart: ph === 6, camp: ph === 18 });
+          maxT = anHi; maxTime = pTime;
+        }
+        if (anLo != null && pTime !== cTime) {
+          var ch = parseInt(String(cTime).split(':')[0], 10);
+          hours.push({ h: (ch < 10 ? '0' : '') + ch, t: Math.round(anLo * 10) / 10, r: 0, g: 12, depart: ch === 6, camp: ch === 18 });
+          minT = anLo; minTime = cTime;
+        }
       }
 
       result[dayNum] = {
         date: 'Day ' + dayNum + ' · ' + (d.weekday || 'Day ' + dayNum) + (d.dateLabel ? ', ' + d.dateLabel : ''),
         dawn: '05:42', dusk: '20:09',
         departTime: '06:00', campTime: '18:00',
-        coldest: { temp: (minT > 0 ? '+' : '') + minT + '°C', time: minTime, label: 'Dawn' },
-        hottest: { temp: (maxT > 0 ? '+' : '') + maxT + '°C', time: maxTime, label: 'Peak' },
+        coldest: { temp: (minT !== Infinity && minT > 0 ? '+' : '') + (minT !== Infinity ? minT : '--') + '°C', time: minTime || '05:00', label: 'Dawn' },
+        hottest: { temp: (maxT !== -Infinity && maxT > 0 ? '+' : '') + (maxT !== -Infinity ? maxT : '--') + '°C', time: maxTime || '14:00', label: 'Peak' },
         hours: hours
       };
     }

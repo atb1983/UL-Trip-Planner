@@ -29,8 +29,12 @@ const { isProduction } = require('./security-baseline');
  * All state-changing browser mutations fail closed with a stable 403 code
  * when the origin is foreign or the token is missing/invalid. GET, HEAD,
  * and OPTIONS are read-only and pass through. Login initiation and the
- * Google OAuth callback remain GET flows and are intentionally excluded,
- * matching the documented legacy exception policy in AGENTS.md §3.3.
+ * Google OAuth callback remain GET flows and are intentionally excluded
+ * (safe methods), matching the documented legacy exception policy in
+ * AGENTS.md §3.3. Pre-auth POST mutations (/api/auth/login, /register,
+ * password flows) are NOT exempt: browsers pass the same-origin check and
+ * non-browser pre-auth clients obtain a token via GET /api/auth/csrf —
+ * see server/bootstrap/middleware.mjs for the mount contract.
  */
 
 const CSRF_COOKIE_NAME = 'td_csrf_token';

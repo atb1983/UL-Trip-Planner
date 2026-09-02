@@ -5421,10 +5421,13 @@
   .ha-telemetry-capsule .ha-wx .wx-desc {
     display: none;
   }
-  /* Hero hazards: the warning bell + per-advisory chips render inline with
-     the temperature. Insights-independent — identical with the Trip
-     Insights plugin on or off (atHydrateHeroWeather derives them straight
-     from live weather). Empty when weather is confirmed/acknowledged. */
+  /* Hero hazards: the compact warning bell (🚨/⚠️ + advisory-count badge)
+     renders inline with the temperature — bell-only since 2026-09 (the
+     per-advisory chip spans were dropped from the hero capsule; the bell
+     tooltip names all advisories). Insights-independent — identical with
+     the Trip Insights plugin on or off (atHydrateHeroWeather derives them
+     straight from live weather). Empty when weather is
+     confirmed/acknowledged. */
   .ha-telemetry-capsule .ha-wx .wx-warn {
     display: inline-flex;
     align-items: center;
@@ -5489,6 +5492,15 @@
     white-space: nowrap;
   }
   .ha-wx .wx-temp .lo { font-size: 14px; font-weight: 700; color: var(--text-tertiary, #64748b); }
+  /* Hero temp color grading (user request 2026-09): same scale + colors as
+     the forecast day cards (window.forecastTempGrade) — freezing ≤0 · cold
+     ≤10 · mild ≤20 · warm ≤30 · hot >30. Applied by atHydrateHeroWeather to
+     the whole .wx-temp readout (temp + low). */
+  .ha-wx .wx-temp.at-grade-freezing { color: #7dd3fc; }
+  .ha-wx .wx-temp.at-grade-cold { color: #60a5fa; }
+  .ha-wx .wx-temp.at-grade-mild { color: #2dd4bf; }
+  .ha-wx .wx-temp.at-grade-warm { color: #fbbf24; }
+  .ha-wx .wx-temp.at-grade-hot { color: #f87171; }
   .ha-wx .wx-desc {
     font-size: 11px;
     color: var(--text-secondary, #94a3b8);

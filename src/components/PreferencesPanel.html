@@ -3847,18 +3847,44 @@
     // the field being changed; the server merges it with the encrypted
     // sibling values so the browser never needs a raw-key cache.
     const payload = { [keyName]: value || '' };
+    // TEMP DIAGNOSTIC (user report: valid key never sticks) — request out.
+    console.error('[api-key:diag] POST /api/auth/api-keys | keyName=' + keyName +
+      ' | valueLen=' + String(value || '').trim().length +
+      ' | hasCsrfHeader=' + (typeof window.__csrfToken !== 'undefined'));
     return fetch('/api/auth/api-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     })
-      .then(res => (res && typeof res.json === 'function') ? res.json() : {})
-      .then(data => {
-        if (!data || data.success === false) {
+      .then(function (res) {
+        // A non-standard stub (tests) may omit `ok`; only an explicit
+        // `ok: false` counts as an HTTP failure.
+        var httpOk = !(res && typeof res.ok === 'boolean' && res.ok === false);
+        if (res && typeof res.json === 'function') {
+          return res.json().then(function (body) { return { httpOk: httpOk, status: res.status, data: body || {} }; });
+        }
+        return { httpOk: false, status: res && res.status, data: {} };
+      })
+      .then(function (result) {
+        var data = result.data;
+        // TEMP DIAGNOSTIC (user report: valid key never sticks) — response back.
+        console.error('[api-key:diag] save response | httpOk=' + result.httpOk + ' | status=' + result.status +
+          ' | success=' + (data && data.success) +
+          (data && data.error ? ' | error=' + data.error : ''));
+        // Fail-closed success gate. The server's error responses (401 / 403 /
+        // 400 / 500) carry NO `success` field, and an unauthenticated POST can
+        // 302 to an HTML login page whose body isn't JSON — so `success ===
+        // false` can never catch them (undefined === false is false). Treat
+        // any non-2xx response or any body without `success: true` as a
+        // failure: never flash "Saved", never update the status cache, for a
+        // write that did not persist (user report: "key saved, but the
+        // config is empty again" — the save was erroring and the UI lied).
+        if (!result.httpOk || data.success !== true) {
           if (typeof globalShowToast === 'function') {
             var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
-            var errKey = data && data.error ? '' : 'preferences.apiKey.notSaved';
-            var errMsg = data && data.error ? data.error : t(errKey, 'Failed to save ' + (info ? info.displayName : 'API key') + '.');
+            var errMsg = data && data.error
+              ? data.error
+              : t('preferences.apiKey.notSaved', 'Failed to save ' + (info ? info.displayName : 'API key') + '. Check your connection and try again.');
             globalShowToast(errMsg, 'error');
           }
           return;
@@ -3923,7 +3949,9 @@
           try { window.globalUpdatePluginTileAfterKeySave(keyName); } catch (e) { /* best-effort */ }
         }
       })
-      .catch(() => {
+      .catch(function (err) {
+        // TEMP DIAGNOSTIC (user report: valid key never sticks).
+        console.error('[api-key:diag] save NETWORK error:', err && err.message ? err.message : String(err));
         if (typeof globalShowToast === 'function') {
           var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           globalShowToast(t('preferences.apiKey.networkError', 'Network error — ' + (info ? info.displayName : '') + ' API key not saved.'), 'error');

@@ -93,6 +93,32 @@ assert.deepEqual(encryptApiKeys(sampleKeys, null), sampleKeys, 'no key → plain
 assert.deepEqual(encryptApiKeys(sampleKeys, undefined), sampleKeys, 'no key (undefined) → plaintext stored as-is');
 assert.deepEqual(decryptApiKeys(sampleKeys, ''), sampleKeys, 'no key → plaintext read as-is');
 
+// ─── Mongoose subdocument unwrap (user report: a saved key always read as
+// ─── "Missing" while the DB envelope was intact). Every server caller passes
+// ─── user.apiKeys, which Mongoose returns as a subdocument wrapper whose
+// ─── Object.keys() yields only internals ($__parent, _doc, …) — the schema
+// ─── paths live inside _doc. encrypt/decrypt must enumerate through
+// ─── toObject() so a real provider map is seen.
+const mongooseShaped = {
+  $__parent: null,
+  $__: {},
+  _doc: Object.assign({}, stored), // stored = envelope map, as Mongoose would hold after a save
+  toObject: function () { return Object.assign({}, stored); },
+};
+assert.deepEqual(decryptApiKeys(mongooseShaped, SECRET), sampleKeys,
+  'decryptApiKeys unwraps a Mongoose-shaped subdocument (toObject) before enumerating');
+const mongoosePlain = {
+  $__parent: null,
+  $__: {},
+  _doc: Object.assign({}, sampleKeys), // plaintext map, as Mongoose holds before first save
+  toObject: function () { return Object.assign({}, sampleKeys); },
+};
+const reStored = encryptApiKeys(mongoosePlain, SECRET);
+assert.ok(isEnvelopeString(reStored.openweather) && isEnvelopeString(reStored.nasa),
+  'encryptApiKeys unwraps a Mongoose-shaped subdocument before enumerating');
+assert.deepEqual(decryptApiKeys(reStored, SECRET), sampleKeys,
+  'subdocument -> encrypt -> decrypt round-trips the original providers');
+
 // ─── Envelope detection guards ───────────────────────────────────────────────
 assert.equal(isEnvelopeString(''), false, 'empty string is not an envelope');
 assert.equal(isEnvelopeString('plaintext-key'), false, 'plaintext key is not an envelope');

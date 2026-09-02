@@ -64,7 +64,13 @@
   // would back it.)
   var METHOD_POLICIES = {
     // public / location-based (cacheable, safe across users)
-    getCurrentWeather:    { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
+    // getCurrentWeather / getWeatherForecast declare `forwardForceRefresh`:
+    // a `{ forceRefresh: true }` opts ALSO flips the positional forceRefresh
+    // arg (index 2) sent to the server. Without it the client cache is
+    // bypassed but the server's own WeatherService TTL cache answers — the
+    // widget refresh button looked like a no-op (user report).
+    getCurrentWeather:    { ttl: 21600, private: false, owner: 'public', invalidation: 'none', forwardForceRefresh: true },
+    getWeatherForecast:   { ttl: 21600, private: false, owner: 'public', invalidation: 'none', forwardForceRefresh: true },
     getAstroEventsData:   { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
     reverseGeocode:       { ttl: 21600, private: false, owner: 'public', invalidation: 'location-change' },
     getIpLocation:        { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
@@ -175,6 +181,23 @@
     // The cache key is based on method + the first param (typically the
     // data-fetching params object, not 'live'/'detail' strings).
     var params = extraArgs.length > 0 ? extraArgs[0] : null;
+
+    // ── Force-refresh forwarding (declared methods only) ────────────
+    // Bypassing the CLIENT cache is not enough: the weather RPC handlers
+    // take a positional forceRefresh arg and the server-side WeatherService
+    // keeps its own TTL cache. Flip that arg to true so the server bypasses
+    // its cache too — otherwise the refresh button returns the server's
+    // cached (stale) forecast and looks broken. Mutating extraArgs before
+    // the dedup key also keeps forced and plain requests on separate
+    // in-flight tracks (a force refresh must never dedup onto a normal
+    // request's promise).
+    if (forceRefresh && policy && policy.forwardForceRefresh) {
+      if (extraArgs.length >= 3 && typeof extraArgs[2] === 'boolean') {
+        extraArgs[2] = true;
+      } else if (extraArgs.length < 3) {
+        extraArgs.push(true);
+      }
+    }
 
     // ── Dedup key: method + all extra args (not just first param) ──
     // Includes all extraArgs so callers with different 'detail' vs 'live'

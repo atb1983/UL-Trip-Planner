@@ -339,24 +339,17 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     return null;
   }
 
+  // Mock scenarios are DEMO-ONLY (user rule): the dev scenario override
+  // (td_weather_mock_scenario) shapes synthetic weather for the no-key demo
+  // fallback — it must NEVER override a real OpenWeather key. This fetch is
+  // only reached when the demo pre-check passed (key available), so the RPC
+  // always runs in 'live' mode; the demo path applies the scenario via
+  // WeatherDemoState.getDemoScenario() in _buildDemoWeather instead.
   function _weatherLocInfo(homeLocation) {
-    var locInfo = { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' };
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var scenario = window.localStorage.getItem('td_weather_mock_scenario');
-        if (scenario && scenario !== 'live') locInfo.mockScenario = scenario;
-      }
-    } catch (_) {}
-    return locInfo;
+    return { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' };
   }
 
   function _weatherMode() {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var scenario = window.localStorage.getItem('td_weather_mock_scenario');
-        if (scenario && scenario !== 'live') return 'mock';
-      }
-    } catch (_) {}
     return 'live';
   }
 
@@ -928,6 +921,18 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       (typeof location.lon === 'number' || typeof location.lng === 'number'));
   }
 
+  // Canonical key for a home location (rounded coords, ~11 m precision) so
+  // subscribers can tell a REAL location change from a same-location restore
+  // broadcast (preferences sync re-writes identical coords + emits an empty
+  // location:changed payload). Returns null when there is no usable location.
+  function _homeKey(location) {
+    if (!location || typeof location.lat !== 'number' ||
+        (typeof location.lon !== 'number' && typeof location.lng !== 'number')) return null;
+    var lon = typeof location.lon === 'number' ? location.lon : location.lng;
+    var r = function (n) { return Math.round(n * 10000) / 10000; };
+    return r(location.lat) + ',' + r(lon);
+  }
+
   function _getDemoReason() {
     // Delegate isDemo detection to WeatherDemoState (single source of truth).
     try {
@@ -1191,6 +1196,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 
   function _renderDemo(slotEl, reason) {
     if (!slotEl) return;
+    // The demo template replaces live content — a later same-location
+    // refresh must rebuild the shell (no on-screen live data to keep).
+    slotEl.__fcLiveKey = null;
     _clearDemoInteraction(slotEl);
     slotEl.innerHTML = POPULATED_TEMPLATE;
     _wireTrendToggle(slotEl);
@@ -1213,6 +1221,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     _clearDemoInteraction(slotEl);
     var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.remove('fc-demo-widget');
+    // The live path is only reached with a valid key (the demo pre-check
+    // returns early otherwise), and mock scenarios are demo-only — so this
+    // badge always means real data.
     _setMeta(slotEl, _t('widget.forecast.status.live', 'Live data'), 'fc-meta-live');
     // Reset any demo-state chrome left on the badge / notice (a demo → live
     // transition reuses the same mounted DOM).
@@ -1271,37 +1282,88 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     } catch (_) { /* best-effort */ }
   }
 
+  // ─── Location-change subscription ───────────────────────────────
+  // Re-render whenever the home location is SET or CLEARED (user request:
+  // clearing the location left the mounted widget showing stale weather).
+  // Subscribes via the canonical store change signal (same pattern as
+  // MapPanel/SkytimePanel/SetLocationPanel). One subscription per slot —
+  // refresh/remount reuses it, unmount tears it down.
+  function _wireLocationChange(slotEl) {
+    try {
+      if (typeof window === 'undefined' || !window.globalLocationStore ||
+          typeof window.globalLocationStore.onChange !== 'function') return;
+      if (slotEl.__fcLocUnsub) return; // already wired for this slot
+      slotEl.__fcLocUnsub = window.globalLocationStore.onChange(function () {
+        // The slot may have been removed from the DOM since subscribe
+        // (unmount without cleanup) — don't render into a dead node.
+        if (!slotEl || !slotEl.parentNode) return;
+        // A location:changed event is not always a real move: at boot the
+        // preferences sync restores the SAME coordinates and broadcasts an
+        // empty payload. Remounting then refetches for no change and flashes
+        // the placeholders — skip when the coordinates are unchanged (the
+        // mount-time key is the current on-screen state). Real changes
+        // remount through NORMAL cache semantics (new coords are a fresh
+        // cache key; a restored/warm location must HIT, not bypass caches).
+        try {
+          var cur = getHomeLocation();
+          if (cur && typeof cur.lat === 'number') {
+            var k = _homeKey({ lat: cur.lat, lon: cur.lon || cur.lng });
+            if (k && k === slotEl.__fcHomeKey) return;
+          }
+        } catch (_) { /* best-effort */ }
+        mountForecastWidget(slotEl);
+      });
+    } catch (_) { /* best-effort */ }
+  }
+
   // ─── Mount ───────────────────────────────────────────────────
   function mountForecastWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
 
+    _wireLocationChange(slotEl);
+
     var homeLocation = props.homeLocation || getHomeLocation();
     var forceRefresh = !!props.forceRefresh;
+    // Mount-time location key — the current on-screen state. Used to skip
+    // no-op location:changed broadcasts (see _wireLocationChange) and to
+    // keep rendered data on screen during same-location refreshes.
+    var locKey = _hasValidLocation(homeLocation) ? _homeKey(homeLocation) : null;
+    slotEl.__fcHomeKey = locKey;
 
     // Missing location is a setup gap, not an empty product state. Show the
     // same useful demo forecast as the missing-key path and explain the next
     // step on tap.
     if (!_hasValidLocation(homeLocation)) {
+      slotEl.__fcLiveKey = null;
       _renderDemo(slotEl, 'location');
       return;
     }
 
-    // Render the UI structure first with placeholders.
-    _clearDemoInteraction(slotEl);
-    slotEl.innerHTML = POPULATED_TEMPLATE;
-    _wireTrendToggle(slotEl);
+    // A forced same-location refresh of an already-rendered live forecast
+    // keeps the current data on screen and swaps in the fresh payload when
+    // it arrives — a remount must not flash empty placeholders during the
+    // network round trip (boot restore broadcasts + ⋯ refresh + Retry all
+    // land here). Real location changes still rebuild the shell.
+    var keepCurrent = forceRefresh && locKey && slotEl.__fcLiveKey === locKey;
+    if (!keepCurrent) {
+      // Render the UI structure first with placeholders.
+      _clearDemoInteraction(slotEl);
+      slotEl.innerHTML = POPULATED_TEMPLATE;
+      _wireTrendToggle(slotEl);
+    }
 
     // Stale hint (offline-app step 5): when cachedRpc falls back to a
     // last-known forecast (offline / failed refresh) it emits
     // ('cached-rpc', 'stale-data') for the method — surface it as
-    // "⚠️ last synced X ago". Fresh renders rebuild the template with the
-    // note hidden, so no explicit clear is needed. Idempotent per mount.
+    // "⚠️ last synced X ago". Wired ONCE per slot (remounts must not stack
+    // listeners) and removed on unmount; fresh renders rebuild the template
+    // with the note hidden, so no explicit clear is needed.
     try {
       if (typeof window !== 'undefined' && window.PluginEventBus &&
           typeof window.PluginEventBus.on === 'function' &&
-          typeof slotEl.querySelector === 'function') {
-        window.PluginEventBus.on('cached-rpc', 'stale-data', function (dto) {
+          typeof slotEl.querySelector === 'function' && !slotEl.__fcStaleHandler) {
+        var staleHandler = function (dto) {
           try {
             if (!dto || dto.method !== 'getWeatherForecast') return;
             var note = slotEl.querySelector('[data-bind="fc-stale-note"]');
@@ -1311,7 +1373,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
             text.textContent = ago ? _t('widget.forecast.stale', 'last synced {ago}').replace('{ago}', ago) : '';
             note.hidden = !ago;
           } catch (_) { /* best-effort */ }
-        });
+        };
+        slotEl.__fcStaleHandler = staleHandler;
+        window.PluginEventBus.on('cached-rpc', 'stale-data', staleHandler);
       }
     } catch (_) { /* best-effort */ }
 
@@ -1320,9 +1384,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // key state. Normal dashboard mounts take the status-gated path below.
     if (props.weather) {
       if (props.weather.demo === true) {
+        slotEl.__fcLiveKey = null;
         _renderDemo(slotEl, 'unavailable');
       } else {
         _renderLive(slotEl, props.weather);
+        slotEl.__fcLiveKey = locKey;
       }
       return;
     }
@@ -1331,13 +1397,16 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // status seam. No raw key is read by this widget.
     var demoReason = _getDemoReason();
     if (demoReason === 'api-key') {
+      slotEl.__fcLiveKey = null;
       _renderDemo(slotEl, demoReason);
       return;
     }
 
-    // Fetch forecast data via the server-side RPC. If the provider is
-    // unavailable or a key was removed between status check and request,
-    // replace the loading shell with the clearly labeled demo state.
+    // Fetch forecast data via the server-side RPC. When a key IS
+    // configured, a failed/empty/silently-mock live fetch must NEVER fall
+    // back to sample/demo data — the user rule: with a key you get real
+    // data or an explicit failure state (no cachedRpc seam / no key status
+    // seam falls back to the demo template via _renderFetchFailure).
     try {
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
         window.cachedRpc('getWeatherForecast',
@@ -1345,29 +1414,111 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           _weatherMode(), false,
           { forceRefresh: forceRefresh }
         ).then(function (data) {
-          if (data && data.days && data.days.length > 0) {
+          if (data && data.days && data.days.length > 0 && data.isDemo !== true) {
             _renderLive(slotEl, data);
+            slotEl.__fcLiveKey = locKey;
           } else {
-            _renderDemo(slotEl, _getDemoReason());
+            slotEl.__fcLiveKey = null;
+            _renderFetchFailure(slotEl);
           }
         }).catch(function () {
-          _renderDemo(slotEl, _getDemoReason());
+          slotEl.__fcLiveKey = null;
+          _renderFetchFailure(slotEl);
         });
       } else {
-        _renderDemo(slotEl, 'unavailable');
+        slotEl.__fcLiveKey = null;
+        _renderFetchFailure(slotEl);
       }
     } catch (_) {
-      _renderDemo(slotEl, _getDemoReason());
+      slotEl.__fcLiveKey = null;
+      _renderFetchFailure(slotEl);
+    }
+  }
+
+  // Does the centralized key-status seam say the account has a working
+  // weather key? Used to distinguish a REAL keyed live-fetch failure (error
+  // state — never demo) from an indeterminate/no-seam environment (demo
+  // fallback preserved for sandboxes + the no-key status path).
+  function _hasLiveKeyConfigured() {
+    try {
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        return !!(st && st.available === true && st.demo !== true);
+      }
+    } catch (_) { /* best-effort */ }
+    return false;
+  }
+
+  // ── Live-fetch failure state (user rule: valid key ⇒ real data or an
+  // explicit failure — NEVER demo/sample). Only reached when the demo
+  // pre-check passed, i.e. the account HAS a weather key; if the key status
+  // flips to missing mid-flight we may still fall back to the honest
+  // no-key demo. Rendered with an inline <style> block (same pattern as the
+  // POPULATED_TEMPLATE's self-contained CSS) so the failure card needs no
+  // external stylesheet.
+  var FC_ERROR_CSS = ''
+    + '.fc-live-error{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 12px;margin:4px 0 10px;border-radius:var(--radius,12px);background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.22);text-align:center;}'
+    + '.fc-live-error-ico{font-size:18px;line-height:1;}'
+    + '.fc-live-error-text{font-size:10.5px;line-height:1.5;color:var(--text-secondary,#94a3b8);font-weight:600;max-width:230px;}'
+    + '.fc-live-error .ul-cta{padding:5px 12px;font-size:10px;min-height:26px;}'
+    + '@media (prefers-reduced-motion: reduce){.fc-live-error *{animation:none!important;transition:none!important}}';
+  function _renderLiveError(slotEl) {
+    if (!slotEl) return;
+    // The error card replaces live content — a later retry rebuilds the shell.
+    slotEl.__fcLiveKey = null;
+    _clearDemoInteraction(slotEl);
+    var h = window.BaseWidget.header('🌤️', _t('widget.title.forecast', 'Forecast'), null, {
+      titleId: 'forecast-widget-title',
+      i18nKey: 'widget.title.forecast'
+    });
+    slotEl.innerHTML = '<style>' + FORECAST_CSS + FC_ERROR_CSS + '</style>' + window.BaseWidget.container(
+      h + '<div class="fc-live-error" role="status" aria-live="polite">' +
+        '<span class="fc-live-error-ico" aria-hidden="true">⚠️</span>' +
+        '<p class="fc-live-error-text" data-bind="fc-live-error-text">' + _esc(_t('widget.forecast.liveFail.body', 'Your weather key is connected, but live conditions could not be reached right now. No sample data is shown — retry in a moment.')) + '</p>' +
+        '<button type="button" class="ul-cta ul-cta--primary" data-fc-live-retry role="button" aria-label="' + _esc(_t('widget.forecast.liveFail.retryAria', 'Retry fetching live forecast')) + '">' + _esc(_t('widget.forecast.liveFail.retry', 'Retry')) + '</button>' +
+      '</div>', null, { labelledBy: 'forecast-widget-title' }
+    );
+    var retry = slotEl.querySelector ? slotEl.querySelector('[data-fc-live-retry]') : null;
+    if (retry && typeof retry.addEventListener === 'function') {
+      retry.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        mountForecastWidget(slotEl, { forceRefresh: true });
+      });
+    }
+  }
+
+  // Route a live-fetch failure. Only fall back to the demo/sample state
+  // when no working key is configured (missing key, or an indeterminate
+  // environment with no status seam — keeps the no-key UX + sandbox tests
+  // on the demo template). A configured key renders the explicit
+  // live-unavailable state — never sample data (user rule).
+  function _renderFetchFailure(slotEl) {
+    if (_hasLiveKeyConfigured()) {
+      _renderLiveError(slotEl);
+    } else {
+      var reason = _getDemoReason() === 'api-key' ? 'api-key' : 'unavailable';
+      _renderDemo(slotEl, reason);
     }
   }
 
   function unmountForecastWidget(slotEl) {
     if (slotEl) {
+      if (slotEl.__fcLocUnsub) {
+        try { slotEl.__fcLocUnsub(); } catch (_) { /* best-effort */ }
+        slotEl.__fcLocUnsub = null;
+      }
       _clearDemoInteraction(slotEl);
       if (typeof window !== 'undefined' && window.PluginEventBus &&
           typeof window.PluginEventBus.off === 'function') {
+        if (slotEl.__fcStaleHandler) {
+          try { window.PluginEventBus.off('cached-rpc', 'stale-data', slotEl.__fcStaleHandler); } catch (_) {}
+          slotEl.__fcStaleHandler = null;
+        }
         try { window.PluginEventBus.off('weather', 'data:updated', _handleWeatherUpdate); } catch (_) {}
       }
+      slotEl.__fcLiveKey = null;
+      slotEl.__fcHomeKey = null;
       slotEl.innerHTML = '';
     }
   }

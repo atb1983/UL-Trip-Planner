@@ -225,7 +225,11 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
       clouds: (match.clouds ? match.clouds.all : 0),
-      uvi: match.uvi || 0,
+      // OWM 2.5 endpoints (weather + 5-day forecast) NEVER return uvi — only
+      // the One Call API does. Fabricating 0 made every consumer show a
+      // fake "UV Index 0" (user report). Carry null when the API doesn't
+      // provide it so clients render honest '—'/alternate data instead.
+      uvi: (typeof match.uvi === 'number') ? match.uvi : null,
       humidity: (match.main ? match.main.humidity : 0),
       condition: (match.weather && match.weather[0] ? match.weather[0].main : "") || "",
       thermalIcon: tempVal > 30 ? "🔥" : (tempVal < 5 ? "🧊" : "🌡️")

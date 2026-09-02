@@ -52,7 +52,7 @@ function run() {
     'getAstroEventsData 2-arg (CelestialOutlookPanel)');
 
   assertOk(rpcSchemas.getCurrentWeather, [loc, 'live', false],
-    'getCurrentWeather 3-arg (TodayWeatherFullWidget)');
+    'getCurrentWeather 3-arg (weather callers)');
   assertOk(rpcSchemas.getWeatherForecast, [loc, 'live', false],
     'getWeatherForecast 3-arg (ForecastWidget/ForecastFullWidget)');
 

@@ -105,6 +105,10 @@ function makeCookieJar() {
   app.get('/api/csrf', createCsrfTokenHandler(TEST_ENV));
   app.post('/api/login-echo', loginLimiter, (_req, res) => res.json({ ok: true }));
   app.post('/api/protected', (_req, res) => res.json({ ok: true }));
+  // Pre-auth-shaped route (login/register): the hardened contract keeps
+  // these behind the SAME origin-or-token boundary as every other /api
+  // mutation — there is no CSRF exemption for pre-auth POSTs.
+  app.post('/api/auth/login', (_req, res) => res.json({ ok: true }));
 
   const server = await listen(app);
   const jar = makeCookieJar();
@@ -164,7 +168,33 @@ function makeCookieJar() {
     });
     assert.equal(cookieOnly.statusCode, 200, 'mirrored cookie alone satisfies the token check');
 
-    // 7. Rate limiter: 3 allowed, 4th rejected with Retry-After.
+    // 7. Pre-auth routes are NOT exempt: login-shaped POST without
+    //    Origin/Referer/token fails closed, same-origin passes, and a
+    //    foreign origin is rejected exactly like any other mutation.
+    const loginNoToken = await request(server, {
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: jar.headerWithout('td_csrf_token') },
+    });
+    assert.equal(loginNoToken.statusCode, 403, 'pre-auth POST without origin/token fails closed');
+    assert.equal(JSON.parse(loginNoToken.body).code, 'CSRF_TOKEN_INVALID');
+
+    const loginSameOrigin = await request(server, {
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Origin: origin, Cookie: jar.header() },
+    });
+    assert.equal(loginSameOrigin.statusCode, 200, 'pre-auth POST passes the same-origin check');
+
+    const loginCrossOrigin = await request(server, {
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Origin: 'https://evil.example', Cookie: jar.header() },
+    });
+    assert.equal(loginCrossOrigin.statusCode, 403, 'pre-auth POST rejects a foreign origin');
+    assert.equal(JSON.parse(loginCrossOrigin.body).code, 'CSRF_ORIGIN_MISMATCH');
+
+    // 8. Rate limiter: 3 allowed, 4th rejected with Retry-After.
     let last = null;
     for (let i = 0; i < 4; i += 1) {
       last = await request(server, {

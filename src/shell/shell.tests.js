@@ -2299,6 +2299,17 @@ async function runTests() {
     // (m) Renderer uses modern replaceChildren() idiom (not while-loop).
     t.assert(/avatar\.replaceChildren\(\)/.test(chromeSrc),
       '_renderTopbarUserPill uses avatar.replaceChildren() to reset (modern idiom)');
+    // (n) Topbar chrome neutralizes the legacy unscoped `button/select { width:
+    // 100% }` leak from Styles.html — every pill must hug its content instead
+    // of stretching across the whole .topbar-right row (fit-to-content; the
+    // avatar is a <span> so it was never affected). Fixed-geometry controls
+    // (e.g. .topbar-notif-badge width:22px) still win by specificity.
+    t.assert(/#shell-topbar\s+button,\s*#shell-topbar\s+select\s*\{\s*width:\s*auto\s*!important/.test(topbarCssSrc),
+      'Topbar.html resets button/select width:auto (defeats the legacy width:100% leak)');
+    // (o) Sunrise/sunset readouts flex-center the emoji glyph on the time's
+    // baseline (no vertical offset) and stay on one line.
+    t.assert(/#shell-topbar\s+\.topbar-weather-pill\s+#tw-sunrise,\s*#shell-topbar\s+\.topbar-weather-pill\s+#tw-sunset\s*\{\s*display:\s*inline-flex/.test(topbarCssSrc),
+      'Topbar.html flex-centers the sunrise/sunset icon+time readout groups');
   });
 
   // ─── 20. Integration: globalMountShell applies mode-class before active-new-shell ──
@@ -4562,6 +4573,22 @@ async function runTests() {
     // PluginsPresenter chip carries the provider for the shared handler.
     t.assert(/data-demo-provider=\"\$\{demoProvider\}\"/.test(presenterSrc),
       'plugin catalog chip passes its provider key to the shared handler');
+  });
+
+  // ─── Version-based cache busting must not fire on local dev ───────
+  // src/utils/ver.html is a timestamp regenerated on EVERY `npm run build`,
+  // so without a localhost guard a dev rebuild makes the next page load
+  // look like a production UPDATE → globalHardReset() wipes __app_cache +
+  // reloads. That silently defeated local cache testing (every dev restart
+  // refetched from cold). Pin the guard so it cannot regress.
+  await tester.group('DashboardController version purge is skipped on localhost (cache survives dev restarts)', (t) => {
+    const dashboardSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'DashboardController.html'), 'utf8');
+    t.assert(dashboardSrc.includes("const isDevHost = typeof location !== 'undefined'")
+      && dashboardSrc.includes("location.hostname === 'localhost'")
+      && dashboardSrc.includes("location.hostname === '127.0.0.1'"),
+      'DashboardController defines a localhost dev-host guard');
+    t.assert(dashboardSrc.includes('savedVersion !== CLIENT_VERSION_ID && !isDevHost'),
+      'version-mismatch purge branch is gated behind !isDevHost');
   });
 
   return tester.report();

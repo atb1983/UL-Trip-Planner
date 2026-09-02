@@ -1019,6 +1019,51 @@ async function runTests() {
     t.assert(slotA.innerHTML === '' && slotB.innerHTML === '' && slotC.innerHTML === '', 'all slots cleared');
   });
 
+  // ─── Duplicate-mount watchdog: redundant re-mounts are counted ──
+  // Boot/arrange/profile passes used to re-mount already-live slots silently
+  // (each re-mount wipes the rendered DOM and re-fetches). The registry now
+  // marks mounted slots and counts re-mount attempts against a live marker.
+  await tester.group('WidgetRegistry: duplicate-mount watchdog counts redundant re-mounts', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var mountLog = [];
+    wr.register('Foo', { mount: function (slot) { mountLog.push(slot); } });
+
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'Foo';
+    var parent = buildMockParent([slot]);
+
+    wr.mountSlots(parent);
+    t.assert(slot.getAttribute('data-widget-mounted') === 'Foo', 'successful mount marks the slot');
+    t.assert(wr.getChurnStats().total === 0, 'first mount is not churn');
+
+    // A second mountSlots pass over the same still-live slot (redundant).
+    wr.mountSlots(parent);
+    var stats = wr.getChurnStats();
+    t.assert(stats.total === 1, 're-mounting a live slot counts as churn');
+    t.assert(stats.byName.Foo === 1, 'churn attributes the widget name');
+    t.assert(mountLog.length === 2, 'mount still ran (registry keeps mounting; watchdog only reports)');
+
+    // A legit unmount clears the marker → a later mount is clean.
+    wr.unmountSlots(parent);
+    t.assert(slot.getAttribute('data-widget-mounted') === null, 'unmount clears the mounted marker');
+    wr.mountSlots(parent);
+    t.assert(wr.getChurnStats().total === 1, 'mount after unmount is not counted as churn');
+
+    // Swapping the slot to a different widget refreshes the marker without
+    // tripping the same-name duplicate counter; the new widget's own
+    // redundant re-mount is then caught.
+    wr.register('Bar', { mount: function () {} });
+    slot._dataWidget = 'Bar';
+    wr.mountSlots(parent);
+    t.assert(slot.getAttribute('data-widget-mounted') === 'Bar', 'marker follows the mounted widget name');
+    t.assert(wr.getChurnStats().total === 1, 'widget swap into the slot is not a duplicate');
+    wr.mountSlots(parent);
+    t.assert(wr.getChurnStats().total === 2, 'redundant re-mount of the swapped widget is caught too');
+  });
+
   var passed = tester.report();
   if (!passed) process.exit(1);
 }

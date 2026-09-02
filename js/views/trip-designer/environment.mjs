@@ -48,13 +48,36 @@ globalThis.tdEnvLocPayload = function tdEnvLocPayload(state, key) {
 
 globalThis.tdEnvHasForecastFor = function tdEnvHasForecastFor(state, wx) {
   if (!wx || wx.isDemo || wx.demo || typeof wx.temp !== 'number') return false;
-  var fetchedKey = (typeof window !== 'undefined') ? window.__tdForecastOrigin : null;
+  var fetchedKey = (typeof window !== 'undefined') ? String(window.__tdForecastOrigin || '').trim().toLowerCase() : '';
   if (!fetchedKey) return true;
   var locPayload = tdResolveForecastLocation(state);
   var locKey = (typeof locPayload === 'string')
     ? String(locPayload).trim().toLowerCase()
-    : (locPayload ? (locPayload.lat + ',' + locPayload.lon).toLowerCase() : '');
-  return !!locKey && fetchedKey === locKey;
+    : (locPayload ? (String(locPayload.lat) + ',' + String(locPayload.lon)).toLowerCase() : '');
+  if (!!locKey && fetchedKey === locKey) return true;
+  // Key-format tolerance (2026-09): the AT live bridge publishes this seam
+  // under a numeric "lat,lon" key while the designer's own fetch keys a
+  // NAME origin by its string (and vice versa) — same place, different
+  // bookkeeping, which blanked the env grid ("No forecast yet") even
+  // though real weather existed. Accept a real payload whose own location
+  // name matches the selected forecast location's name. Never matches
+  // across locations, and a payload without a location name stays
+  // unmatched (the strict key check is the only path for those).
+  try {
+    var wxName = String(wx.location || '').trim().toLowerCase();
+    var selName = (locPayload && typeof locPayload === 'object' && locPayload.name)
+      ? String(locPayload.name).trim().toLowerCase()
+      : (typeof locPayload === 'string' ? String(locPayload).trim().toLowerCase() : '');
+    if (wxName && selName && wxName === selName) return true;
+    // Friendly-label tolerance (2026-09): the AT live bridge names its
+    // payload after the draft origin label ("My Location") while the
+    // designer may resolve the same origin to home coords — same place,
+    // different bookkeeping. Accept when the payload's own location name
+    // matches the SELECTED location's label.
+    var selLabel = String(tdEnvSelectedLocLabel(state) || '').trim().toLowerCase();
+    if (wxName && selLabel && wxName === selLabel) return true;
+  } catch (_) { /* best-effort */ }
+  return false;
 };;
 
 globalThis.tdEnvPayloadCoversSelected = function tdEnvPayloadCoversSelected(state, wx) {
@@ -68,7 +91,26 @@ globalThis.tdEnvPayloadCoversSelected = function tdEnvPayloadCoversSelected(stat
       var locKey = (typeof locPayload === 'string')
         ? String(locPayload).trim().toLowerCase()
         : (locPayload ? (locPayload.lat + ',' + locPayload.lon).toLowerCase() : '');
-      return !!locKey && String(wx._locKey).toLowerCase() === locKey;
+      if (!!locKey && String(wx._locKey).toLowerCase() === locKey) return true;
+      // Friendly-name tolerance (2026-09): demo payloads resolved for the
+      // origin are tagged with the RAW origin label ("My Location") while
+      // the coverage check resolves the origin to its home coords — same
+      // place, different bookkeeping, which blanked the Conditions card
+      // with "No forecast for this location yet" even though the start
+      // point was set and demo data for that exact place was present.
+      // Accept the tag when it matches the selected location's label or
+      // the resolved payload's name (never matches across locations: the
+      // tag and the label both refer to the SELECTED loc).
+      try {
+        var tag = String(wx._locKey).trim().toLowerCase();
+        var selLabel = String(tdEnvSelectedLocLabel(state) || '').trim().toLowerCase();
+        if (tag && selLabel && tag === selLabel) return true;
+        if (locPayload && typeof locPayload === 'object' && locPayload.name) {
+          var pName = String(locPayload.name).trim().toLowerCase();
+          if (tag && pName && tag === pName) return true;
+        }
+      } catch (_) { /* best-effort */ }
+      return false;
     }
     return true;
   }

@@ -174,9 +174,9 @@ const getLastMissionState = z.tuple([]);
 // locationInfo an object (or null per the server defaults) and mode a
 // string like 'live'/'detail'. Real call sites (NearEventsFullWidget,
 // AstroEventsDialog, CelestialOutlookPanel, LunarPhaseDialog,
-// LunarForecastPanel, ForecastWidget, ForecastFullWidget,
-// TodayWeatherFullWidget) send 1-3 positional args; cachedRpc strips the
-// trailing opts object so it never reaches the wire. Tuple elements are
+// LunarForecastPanel, ForecastWidget, ForecastFullWidget, ChromeMounts
+// topbar) send 1-3 positional args; cachedRpc strips the trailing opts
+// object so it never reaches the wire. Tuple elements are
 // optional so 1/2/3-arg calls all validate and 4+ args are rejected.
 const locationModeArgs = z.tuple([
   looseObj.nullable().optional(),

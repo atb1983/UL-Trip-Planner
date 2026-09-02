@@ -190,3 +190,41 @@ Migration-complete when:
 - `src/views/index-shell.html`, `src/views/DialogSavedLocation.html`, `src/components/MapView.html`, `src/legacy/*`
 - `server/server.js`, `server/rpc/` (13 domain handlers), `server/legacy/render-template.mjs`
 - `scripts/audit-gas-style.mjs`, `scripts/audit-window-namespace.mjs`, `scripts/audit-html-orphans.mjs`, `scripts/check-index-shell-graph.mjs`, `scripts/audit-map-entrypoint.mjs`
+## 11. Weather data sources — surface × seam × re-render trigger (2026-09)
+
+**Purpose:** one map of every browser weather surface, the seam it reads,
+and what makes it re-render — so a change can never silently fork a second
+data path (the root cause of the 2026-09 mock-vs-live bug cluster: AT/dash
+showed ~20° mock while the Forecast widget showed the real 36° heatwave).
+
+**The one rule (user mandate):** real data from the server RPC, or an
+explicit unavailable state. Demo/mock is served ONLY when the server
+confirms no key (populated `__apiKeyStatus` with `configured:false`) or
+the caller explicitly requests demo. An UNKNOWN key status (empty
+`__apiKeyStatus` at boot) is never treated as confirmed-demo: the bridge
+serves the demo fallback synchronously but kicks the real fill and swaps
+in real data when it lands (Group 44-B pins this).
+
+| Surface | Seam | Location key | Re-render trigger |
+|---|---|---|---|
+| AT hero capsule temp/desc/bell (AT canvas + dashboard mirror) | `atWxService()` → live bridge (`window.__tdWeatherService`, built by `atBuildWeatherBridge` → `cachedRpc('getWeatherForecast')`) | trip origin (draft coords / home match / coords-shaped origin) | `PluginEventBus` `weather / data:updated` → `atRehydrateWeatherHeroes()`; plus `weather:updated` window events (env-preview publish) |
+| AT hero warning bell (chips derivation feeds bell count/tooltip/severity) | same bridge payload via `atHydrateHeroWeather` | trip origin | same re-hydration path |
+| AT trip score / advisories / triggers / focus weather card | `atWxService()` bridge (`atComputeWeatherScore`, `atDeriveAdvisories`, `atHydrateWeatherFocusCard`) | trip origin | same `weather / data:updated` path |
+| Trip designer env-preview / briefing Conditions card | `window.__tdLastWeatherData` + `__tdForecastOrigin` + `__tdForecastFetchTime` (bridge publishes real fills; designer fetch owns it otherwise) | trip origin (locKey `lat,lon`) | `weather:updated` / `td:weather-updated` window events + mount-time read |
+| Forecast widget (compact + Detail full panel) | `cachedRpc('getWeatherForecast', home)` directly (never the bridge) | HOME location | mount, `globalLocationStore.onChange` (real coord change), ⋯ refresh (`forceRefresh`), key-status re-render |
+| WeatherTimeline / Skyline / Alpine / Insights / Score / Pitch / TripDialer / GearPackCore / HydrationTracker / BriefingPanel | legacy chain `window.__tdWeatherService || window.WeatherInteractor || new WeatherService(new MockWeatherProvider())` — in practice the AT bridge installs at boot so these read the bridge; `WeatherInteractor`/`WeatherService` remain only as no-key fallbacks | origin/home per surface | mount + plugin `data:updated` (WidgetRegistry `dependsOn`) |
+| Topbar weather pill | ChromeMounts `cachedRpc` home-weather read | HOME location | mount + explicit refresh |
+
+**Known forks (deliberate, documented):** the Forecast widget + dashboard
+grid always fetch the HOME forecast (trip-day highlighting only); the
+hero capsule/AT surfaces fetch the TRIP origin. They agree on data source
+(real RPC), not on location — so home ≠ trip origin shows different temps
+by design. Surfacing trip risks from the dashboard grid is deferred (user
+choice, 2026-09).
+
+**Retirement (open):** `js/services/WeatherService.mjs` + `MockWeatherProvider`
+remain for the no-key demo path and the legacy widget chains; the AT bridge
+supersedes them at boot whenever a real seam exists. Retiring the chains
+(route every widget through the bridge/RPC) is the structural fix for this
+bug class and remains on the roadmap.
+

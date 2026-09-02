@@ -233,6 +233,18 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     return null;
   }
 
+  // Canonical key for a home location (rounded coords, ~11 m precision) so
+  // the location subscription can tell a REAL move from a same-location
+  // restore broadcast (boot preferences sync re-writes identical coords and
+  // emits an empty location:changed payload). Mirrors the compact widget.
+  function _fcfHomeKey(location) {
+    if (!location || typeof location.lat !== 'number' ||
+        (typeof location.lon !== 'number' && typeof location.lng !== 'number')) return null;
+    var lon = typeof location.lon === 'number' ? location.lon : location.lng;
+    var r = function (n) { return Math.round(n * 10000) / 10000; };
+    return r(location.lat) + ',' + r(lon);
+  }
+
   // Header meta (user request 2026-08): the "Updated …" line + refresh
   // button were removed — the location / demo badge alone sits right after
   // the title (the .w-meta pill keeps its margin-left:auto push). Shared by
@@ -318,6 +330,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     var rain = (cur && typeof cur.rain === 'number') ? cur.rain : null;
     var humidity = (cur && typeof cur.humidity === 'number') ? cur.humidity : null;
     var uvi = (cur && typeof cur.uvi === 'number') ? cur.uvi : null;
+    var clouds = (cur && typeof cur.clouds === 'number') ? cur.clouds : null;
     var sunrise = (d0 && d0.sunrise) || (wx && wx.sunrise) || null;
     var sunset = (d0 && d0.sunset) || (wx && wx.sunset) || null;
 
@@ -345,11 +358,21 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       '</div>';
     }
 
+    // UV index is only available from the OWM One Call API (a separate
+    // product) — the standard endpoints never return uvi, so the server
+    // now carries null instead of a fabricated 0. When UV is genuinely
+    // present (future One Call support) show it; otherwise swap the cell
+    // to REAL cloud cover, which the API does provide (user request:
+    // swap to other available info when UV can't be fetched).
+    var uvCell = uvi != null
+      ? cell('☀️', 'UV Index', String(Math.round(uvi)))
+      : cell('☁️', 'Clouds', clouds != null ? Math.round(clouds) + '%' : '--');
+
     return '<div class="fcf-grid">' +
       cell('💨', 'Wind', wind != null ? Math.round(wind) + ' km/h' : '--') +
       cell('🌧️', 'Rain', rain != null ? Math.round(rain) + '%' : '--') +
       cell('💧', 'Humidity', humidity != null ? Math.round(humidity) + '%' : '--') +
-      cell('☀️', 'UV Index', uvi != null ? String(Math.round(uvi)) : '--') +
+      uvCell +
       cell('🌅', 'Sunrise', _esc(sunrise || '--')) +
       cell('🌇', 'Sunset', _esc(sunset || '--')) +
     '</div>';
@@ -662,6 +685,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 
   function _renderDemo(slotEl, homeLocation) {
     if (!slotEl) return;
+    // Demo content is not live — a later refresh rebuilds the shell.
+    slotEl.__fcfRendered = false;
     var demoWx;
     try { demoWx = _buildDemoWeather(); } catch (_) {}
     if (!demoWx || !demoWx.days || !demoWx.days.length) {
@@ -669,6 +694,33 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       return;
     }
     _render(slotEl, demoWx, homeLocation, { demo: true });
+  }
+
+  // Live-fetch failure state (user rule: valid key ⇒ real data or an
+  // explicit failure — NEVER demo/sample). Only reached after the demo
+  // pre-check passed (the account HAS a weather key), so a failed/empty
+  // live fetch must not swap in sample data. Retry re-mounts with a forced
+  // refresh.
+  function _renderLiveError(slotEl, homeLocation) {
+    if (!slotEl) return;
+    // The error card replaces live content — a later retry rebuilds.
+    slotEl.__fcfRendered = false;
+    var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
+      metaHtml: _fcfHeaderMeta({ locName: (homeLocation && homeLocation.name) || '' }),
+      i18nKey: 'widget.title.forecastFull'
+    });
+    slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(
+      headerHtml + '<div class="fcf-empty" role="status" aria-live="polite">' +
+        '<p class="fcf-empty-text">⚠️ ' + _esc(_t('widget.forecast.liveFail.body', 'Your weather key is connected, but live conditions could not be reached right now. No sample data is shown — retry in a moment.')) + '</p>' +
+        '<button type="button" class="ul-cta ul-cta--primary" id="fcf-live-retry" aria-label="' + _esc(_t('widget.forecast.liveFail.retryAria', 'Retry fetching live forecast')) + '">' + _esc(_t('widget.forecast.liveFail.retry', 'Retry')) + '</button>' +
+      '</div>', 'forecast-full-widget'
+    );
+    var retry = slotEl.querySelector('#fcf-live-retry');
+    if (retry && typeof retry.addEventListener === 'function') {
+      retry.addEventListener('click', function () {
+        mountForecastFull(slotEl, { forceRefresh: true });
+      });
+    }
   }
 
   function _render(slotEl, wx, homeLocation, opts) {
@@ -746,14 +798,49 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   }
 
   // ── Mount ─────────────────────────────────────────────────────
+  // Location-change subscription (user request: clearing the location left
+  // the mounted widget stale). Same canonical store signal + re-mount
+  // pattern as the compact Forecast widget — one subscription per slot,
+  // torn down on unmount.
+  function _wireLocationChange(slotEl) {
+    try {
+      if (typeof window === 'undefined' || !window.globalLocationStore ||
+          typeof window.globalLocationStore.onChange !== 'function') return;
+      if (slotEl.__fcfLocUnsub) return; // already wired for this slot
+      slotEl.__fcfLocUnsub = window.globalLocationStore.onChange(function () {
+        if (!slotEl || !slotEl.parentNode) return;
+        // Skip no-op broadcasts: a same-location restore (empty payload)
+        // must not wipe the panel into the Loading shell + refetch for zero
+        // change (mirrors the compact widget's guard). Real changes remount
+        // through NORMAL cache semantics (new coords = fresh cache key; a
+        // warm location must HIT, not bypass caches).
+        try {
+          var cur = getHomeLocation();
+          if (cur && typeof cur.lat === 'number') {
+            var k = _fcfHomeKey({ lat: cur.lat, lon: cur.lon || cur.lng });
+            if (k && k === slotEl.__fcfHomeKey) return;
+          }
+        } catch (_) { /* best-effort */ }
+        mountForecastFull(slotEl);
+      });
+    } catch (_) { /* best-effort */ }
+  }
+
   function mountForecastFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
 
+    _wireLocationChange(slotEl);
+
     var homeLocation = props.homeLocation || getHomeLocation();
+    // Mount-time location key — the current on-screen state (same-location
+    // restore broadcasts must not remount the panel, see _wireLocationChange).
+    var locKey = _fcfHomeKey(homeLocation);
+    slotEl.__fcfHomeKey = locKey;
 
     if (!homeLocation || typeof homeLocation.lat !== 'number' ||
         (typeof homeLocation.lon !== 'number' && typeof homeLocation.lng !== 'number')) {
+      slotEl.__fcfRendered = false;
       var h = window.BaseWidget.header('🌤️', 'Forecast Detail', null, { i18nKey: 'widget.title.forecastFull' });
       slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(
         h + '<div class="fcf-empty">' +
@@ -779,6 +866,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         _renderDemo(slotEl, homeLocation);
       } else {
         _render(slotEl, props.weather, homeLocation);
+        slotEl.__fcfRendered = true;
       }
       return;
     }
@@ -795,48 +883,48 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     }
 
     // Render a loading shell first — the header shows the location/demo
-    // badge (aria-busy marks the re-fetch state).
-    var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
-      metaHtml: _fcfHeaderMeta({ locName: (homeLocation && homeLocation.name) || '' }),
-      i18nKey: 'widget.title.forecastFull'
-    });
-    slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(
-      headerHtml + '<div class="fcf-empty">Loading forecast…</div>', 'forecast-full-widget'
-    );
+    // badge (aria-busy marks the re-fetch state). A forced refresh of a
+    // panel that ALREADY shows live data keeps the current content on
+    // screen and swaps in the fresh payload on arrival (no Loading flash).
+    var isRefresh = !!props.forceRefresh && slotEl.__fcfRendered === true;
+    if (!isRefresh) {
+      var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
+        metaHtml: _fcfHeaderMeta({ locName: (homeLocation && homeLocation.name) || '' }),
+        i18nKey: 'widget.title.forecastFull'
+      });
+      slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(
+        headerHtml + '<div class="fcf-empty">Loading forecast…</div>', 'forecast-full-widget'
+      );
+    }
 
     // Fetch via server-side RPC (same path as the compact widget)
     try {
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
         var locInfo = { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' };
-        try {
-          if (typeof window !== 'undefined' && window.localStorage) {
-            var scenario = window.localStorage.getItem('td_weather_mock_scenario');
-            if (scenario && scenario !== 'live') locInfo.mockScenario = scenario;
-          }
-        } catch (_) {}
-        var mode = 'live';
-        try {
-          if (typeof window !== 'undefined' && window.localStorage) {
-            var s = window.localStorage.getItem('td_weather_mock_scenario');
-            if (s && s !== 'live') mode = 'mock';
-          }
-        } catch (_) {}
+        // Mock scenarios are DEMO-ONLY (user rule): the dev scenario override
+        // (td_weather_mock_scenario) shapes the no-key demo fallback, never a
+        // valid key — this fetch only runs after the demo pre-check passed,
+        // so it always requests live mode.
         window.cachedRpc('getWeatherForecast',
-          locInfo, mode, false,
+          locInfo, 'live', false,
           { forceRefresh: !!props.forceRefresh }
         ).then(function (data) {
-          if (data && data.days && data.days.length > 0) {
+          if (data && data.days && data.days.length > 0 && data.isDemo !== true) {
             _render(slotEl, data, homeLocation);
+            slotEl.__fcfRendered = true;
           } else {
-            // No API key / provider unavailable → demo data with a gold
-            // badge + Add API key CTA (never an eternal loading shell).
-            _renderDemo(slotEl, homeLocation);
+            // A key is present here (the demo pre-check returned early
+            // otherwise), so a failed/empty/silently-mock live fetch shows
+            // an explicit failure state — never sample data (user rule).
+            _renderLiveError(slotEl, homeLocation);
           }
         }).catch(function () {
-          _renderDemo(slotEl, homeLocation);
+          _renderLiveError(slotEl, homeLocation);
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      try { _renderLiveError(slotEl, homeLocation); } catch (_) { /* best-effort */ }
+    }
   }
 
   // Refresh hook (user request): re-mounts with forceRefresh so the header
@@ -854,7 +942,15 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   }
 
   function unmountForecastFull(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (slotEl) {
+      if (slotEl.__fcfLocUnsub) {
+        try { slotEl.__fcfLocUnsub(); } catch (_) { /* best-effort */ }
+        slotEl.__fcfLocUnsub = null;
+      }
+      slotEl.__fcfRendered = false;
+      slotEl.__fcfHomeKey = null;
+      slotEl.innerHTML = '';
+    }
   }
 
   // ── Window + registry wiring ──────────────────────────────────

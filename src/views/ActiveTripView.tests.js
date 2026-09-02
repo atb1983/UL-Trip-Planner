@@ -862,16 +862,27 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
 
 // ─── Group 4-B: hero weather block — rich mockup .trip-weather port ──────────
 // The hero weather element is now the rich block (condition icon + hi/lo
-// temps + one-line summary + warning chips). Assert the template structure
-// AND that live data from __tdWeatherService drives temp/lo/desc/chips.
+// temps + one-line summary + warning bell). Assert the template structure
+// AND that live data from __tdWeatherService drives temp/lo/desc/bell +
+// the color-graded temp.
 
-tester.group('Group 4-B — hero weather block hydrates live data + warning chips', function () {
+tester.group('Group 4-B — hero weather block hydrates live data + warning bell', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
     origin: 'Mt. Whitney, CA',
     intensity: 'mod',
     forecastSource: 'live',
   }));
+  // Canonical temp-grade stub (mirrors ForecastWidget._tempGradeClass) so
+  // the hero's shared-grade class application is pinned.
+  sandboxWindow.forecastTempGrade = function (t) {
+    if (typeof t !== 'number' || !isFinite(t)) return 'mild';
+    if (t <= 0) return 'freezing';
+    if (t <= 10) return 'cold';
+    if (t <= 20) return 'mild';
+    if (t <= 30) return 'warm';
+    return 'hot';
+  };
   // Live weather seam — same shape __tdWeatherService.getWeatherData
   // returns (current.temp / feel / wind / uvi / rain / condition + daily low).
   sandboxWindow.__tdWeatherService = {
@@ -894,7 +905,13 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning chip
         set textContent(v) { writesByBinding[sel] = v; },
         get textContent() { return writesByBinding[sel] || ''; },
         innerHTML: '', value: '', disabled: false,
-        classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+        classList: {
+          _set: [],
+          add: function (c) { if (this._set.indexOf(c) === -1) this._set.push(c); },
+          remove: function (c) { var i = this._set.indexOf(c); if (i !== -1) this._set.splice(i, 1); },
+          toggle: function () {},
+          contains: function (c) { return this._set.indexOf(c) !== -1; },
+        },
         addEventListener: function () {},
         querySelectorAll: function () { return []; },
       };
@@ -933,17 +950,21 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning chip
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'icon derived from Clouds condition');
   tester.assertContains(writesByBinding['[data-bind="rm-step-icon-weather"]'] || '', '⛅', 'roadmap weather step mirrors the live-condition icon');
   const warnHtml = bySel['#at-hero-wx-warn'] ? bySel['#at-hero-wx-warn'].innerHTML : '';
-  tester.assertContains(warnHtml, 'Wind', 'wind chip rendered from live wind>=30');
-  tester.assertContains(warnHtml, 'UV', 'UV chip rendered from live uvi>=8');
-  tester.assertContains(warnHtml, 'at-trip-wx-chip high', 'wind chip uses the high-severity chip class');
-  tester.assert(!/Rain/.test(warnHtml), 'no rain chip when live rain is below threshold');
-  // Item 20: with warnings present, the hero weather block leads with a
-  // compact warning icon + counter badge (🚨 for any high, ⚠️ for med-only)
-  // carrying the total advisory count and a tooltip naming the advisories.
+  // Bell-only contract (user request 2026-09): the compact 🚨/⚠️ bell +
+  // count conveys the advisories — the per-advisory chip spans are dropped
+  // from the hero capsule (the bell tooltip names them all).
   tester.assertContains(warnHtml, 'at-wx-warn-bell high', 'warning icon badge shows the high-severity bell');
   tester.assertContains(warnHtml, '>2<', 'counter badge shows the total advisory count (wind + uv)');
   tester.assertContains(warnHtml, 'title="High winds — gust risk on exposed ridges · High UV at altitude — use SPF 50+"',
     'warning icon tooltip names the advisories');
+  tester.assert(!/at-trip-wx-chip/.test(warnHtml), 'hero shows the bell only — no per-advisory chip spans');
+  tester.assert(!/data-wx-chip/.test(warnHtml), 'no data-wx-chip spans in the hero warning block');
+  tester.assert(!/Rain/.test(warnHtml), 'no rain chip when live rain is below threshold');
+  // Hero temp color grading (user request): the readout carries the same
+  // forecastTempGrade class the forecast day cards use (mild for 18° here).
+  const heroGraded = bySel['.wx-temp'] ? bySel['.wx-temp'].classList : null;
+  tester.assert(!!heroGraded && heroGraded.contains('at-grade-mild'),
+    'hero temp readout is color-graded via forecastTempGrade (at-grade-mild for 18°)');
 });
 
 // ─── Group 4-Bb: reviewed weather clears the hero warning icon (item 21) ─
@@ -4915,6 +4936,110 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
     'completed → wrap-up hint wins over the ack summary (got "' + h.hint + '")');
   tester.assert(h.ico === '🏆', 'completed hint uses the 🏆 icon');
   tester.assert(h.warnBtn._hidden === true, 'completed → Review Warnings button hidden');
+});
+
+// User request (2026-09): fresh weather data can introduce NEW advisories
+// (e.g. a heatwave that arrives after the forecast was confirmed) — the
+// hero bell re-hydrates on the canonical weather data:updated event, but
+// the deploy footer/CTA/milestone must too, or the footer keeps a stale
+// "No major concerns. Ready to start." while the bell shows a warning.
+// atRehydrateWeatherHeroes() now re-runs the deploy hydration for the
+// deployed AT canvas; this pins that the footer hint picks up warnings
+// that appear after the initial render.
+tester.group('Group 24-D5c — weather update re-hydrates the deploy footer (no stale "No major concerns")', function () {
+  // Instrumented shell-canvas: captures the footer-hint text while
+  // returning benign stubs for everything else the hero/deploy hydrators
+  // touch (generic nested querySelector returns null so child lookups
+  // no-op instead of throwing).
+  function makeInstrumentedCanvas() {
+    const state = { hint: null };
+    const mkEl = function () {
+      return {
+        style: {}, _text: '', innerHTML: '', textContent: '',
+        classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+        setAttribute: function () {}, removeAttribute: function () {},
+        getAttribute: function () { return null; },
+        addEventListener: function () {},
+        querySelector: function () { return null; },
+        querySelectorAll: function () { return []; },
+      };
+    };
+    const hintEl = mkEl();
+    Object.defineProperty(hintEl, 'textContent', { set: function (v) { state.hint = v; }, get: function () { return state.hint; } });
+    Object.defineProperty(hintEl, 'innerHTML', {
+      set: function (v) { state.hint = String(v).replace(/<[^>]+>/g, ''); },
+      get: function () { return state.hint; },
+    });
+    const labelEl = mkEl();
+    const deployBtn = mkEl();
+    deployBtn.querySelector = function (sel) {
+      if (sel === '.deploy-label') return labelEl;
+      if (sel === '.deploy-icon') return mkEl();
+      return null;
+    };
+    const canvas = mkEl();
+    canvas.querySelector = function (sel) {
+      // Deployed AT branch must engage.
+      if (sel === '.at-hero #at-hero-weather') return mkEl();
+      if (sel === '#at-deploy-btn') return deployBtn;
+      if (sel === '#at-footer-warn-btn') return mkEl();
+      // atHydrateDeployBtn prefers the id selector (#at-footer-hint) over
+      // the data-bind fallback — both must resolve to the SAME capture
+      // element or the hint write lands on a throwaway stub.
+      if (sel === '#at-footer-hint' || sel === '[data-bind="at-footer-hint"]') return hintEl;
+      if (sel === '[data-bind="at-footer-hint-ico"]') return mkEl();
+      if (sel === '#at-confirm-weather-cta' || sel === '#at-confirm-gear-cta'
+        || sel === '#at-log-trip-cta' || sel === '#at-finish-trip-cta') return mkEl();
+      return mkEl();
+    };
+    return { canvas: canvas, state: state };
+  }
+
+  const inst = makeInstrumentedCanvas();
+  const customDoc = {
+    getElementById: function (id) { return id === 'shell-canvas' ? inst.canvas : null; },
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    addEventListener: function () {},
+    body: {}, head: {},
+  };
+  const customWindow = makeDefaultSandboxWindow();
+  customWindow.__document__ = customDoc;
+  const sandbox = runOrchestratorInSandbox(customWindow);
+  // Draft with intensity 'mod' → the internal advisory path derives exactly
+  // one MED advisory (Moderate winds); NO confirm state → weather step
+  // unsatisfied → the footer must name the caution count, not the clean
+  // "No major concerns" line.
+  // atClearActiveTripState wipes the draft + confirm keys, so seed AFTER
+  // the clear (same ordering as Group 24-D5's runHint).
+  sandbox.window.atClearActiveTripState();
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'mod' }));
+  sandbox.window.atRehydrateWeatherHeroes();
+  tester.assert(inst.state.hint === '1 caution advisories — you can start now, or review them first.',
+    'weather update re-hydrates the deploy footer: advisory appears in the hint (got "' + inst.state.hint + '")');
+
+  // Same re-hydration with the weather step CONFIRMED: the footer carries
+  // the acknowledged-advisories summary instead of a stale ready line.
+  const inst2 = makeInstrumentedCanvas();
+  const customDoc2 = {
+    getElementById: function (id) { return id === 'shell-canvas' ? inst2.canvas : null; },
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    addEventListener: function () {},
+    body: {}, head: {},
+  };
+  const customWindow2 = makeDefaultSandboxWindow();
+  customWindow2.__document__ = customDoc2;
+  const sandbox2 = runOrchestratorInSandbox(customWindow2);
+  sandbox2.window.atClearActiveTripState();
+  sandbox2.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'mod' }));
+  sandbox2.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
+  sandbox2.window.atRehydrateWeatherHeroes();
+  tester.assert(inst2.state.hint === 'Acknowledged ⚠️ 1 MED advisories detected on route',
+    'confirmed + advisory → re-hydration shows the acknowledged summary (got "' + inst2.state.hint + '")');
 });
 
 tester.group('Group 24-D5b — live-trip hint: "Add notes" button only with the Journal plugin on', function () {
@@ -11313,7 +11438,462 @@ tester.group('Group 40-E — section empty states never sit alongside widgets', 
     'CSS re-asserts .ov-empty-state[hidden] display:none (author display:flex would override UA rule)');
 });
 
-const out = tester.report();
-process.stdout.write(out);
-const c = tester.counts();
-if (c.fail > 0) process.exit(1);
+tester.group('live weather bridge: valid key ⇒ real RPC data, never mock (mock only without a key)', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'My City', originName: 'My City', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  }));
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const w = sandbox.window;
+  // atInit installs the bridge when no __tdWeatherService seam pre-exists
+  // (it never stomps an existing stub — Groups 17/18 rely on their own).
+  tester.assert(w.__tdWeatherService && w.__tdWeatherService.__atLiveBridge === true,
+    'bridge installs as __tdWeatherService when no seam pre-exists');
+  const real = {
+    location: 'My City',
+    current: { temp: 36, wind: 4, rain: 0, uvi: 9, condition: 'Clear' },
+    days: [{ weekday: 'Tue', actualHigh: 36 }],
+  };
+  w.AppCache = { peek: function () { return { value: real }; } };
+  // Valid key → the sync cache-first read returns the REAL payload (36°),
+  // never the mock provider (the pre-bridge seam silently served mock).
+  w.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  const outLive = w.__tdWeatherService.getWeatherData('My City', false, 'live');
+  tester.assert(outLive === real && outLive.current.temp === 36,
+    'valid key + locatable trip origin → REAL cached forecast (36°), never mock');
+  // No key → demo delegate (legacy path), NOT the real payload. Fresh
+  // sandbox: the real-payload slot from the valid-key read above must not
+  // contaminate the demo contract (once a real payload HAS landed for an
+  // origin, the bridge keeps serving it — Group 44-B pins that rule).
+  const noKeyWin = makeDefaultSandboxWindow();
+  noKeyWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'My City', originName: 'My City', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  }));
+  noKeyWin.WeatherDemoState = { isWeatherDemo: function () { return true; } };
+  const noKeySb = runOrchestratorInSandbox(noKeyWin);
+  const outDemo = noKeySb.window.__tdWeatherService.getWeatherData('My City', false, 'live');
+  tester.assert(outDemo === null,
+    'no key → legacy demo path serves demo/mock, never the real payload');
+  // Explicit demo request even with a valid key → legacy demo path.
+  w.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  const outExplicit = w.__tdWeatherService.getWeatherData('My City', false, 'demo');
+  tester.assert(outExplicit === null,
+    'explicit demo request bypasses the real payload (demo only on request / no key)');
+  // Unlocatable origin (name-only, no coords, not home) → unavailable, not
+  // mock — with a valid key the bridge must not fabricate a location.
+  const outUnknown = w.__tdWeatherService.getWeatherData('Somewhere Else', false, 'live');
+  tester.assert(outUnknown === null,
+    'valid key + unlocatable origin → null (unavailable), never mock data');
+});
+
+tester.group('live weather bridge: reclaims legacy browser seams (WeatherInteractor / WeatherService instance), keeps custom stubs', function () {
+  // a) The WeatherService.mjs module boot assigns window.__tdWeatherService =
+  //    WeatherInteractor (the in-browser service that post-key-migration can
+  //    only serve MOCK ~20°C). The bridge must replace that legacy default at
+  //    boot and reclaim it if the trip designer's tdSetWeatherService('live')
+  //    stomps the seam later.
+  const bootWin = makeDefaultSandboxWindow();
+  bootWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'My City', originName: 'My City', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  }));
+  const legacyInteractor = {
+    getWeatherData: function () { return { current: { temp: 20, condition: 'Clouds' } }; },
+  };
+  bootWin.WeatherInteractor = legacyInteractor;
+  bootWin.__tdWeatherService = legacyInteractor; // WeatherService.mjs boot assignment
+  runOrchestratorInSandbox(bootWin);
+  tester.assert(bootWin.__tdWeatherService && bootWin.__tdWeatherService.__atLiveBridge === true,
+    'boot-time WeatherInteractor seam is replaced by the live bridge (mock 20° never served)');
+  // Late designer overwrite (tdSetWeatherService('live')) → the next read via
+  // atWxService reclaims the same bridge object (per-origin cache survives).
+  const firstBridge = bootWin.__tdWeatherService;
+  bootWin.__tdWeatherService = legacyInteractor;
+  const reclaimed = bootWin.atWxService && bootWin.atWxService();
+  tester.assert(reclaimed === firstBridge && reclaimed.__atLiveBridge === true,
+    'post-boot legacy overwrite is reclaimed by atWxService (same bridge object)');
+  // b) Custom seam (tests / WidgetsPanel preview) is never replaced.
+  const stubWin = makeDefaultSandboxWindow();
+  const customStub = { getWeatherData: function () { return { current: { temp: 9 } }; } };
+  stubWin.__tdWeatherService = customStub;
+  stubWin.WeatherInteractor = legacyInteractor;
+  runOrchestratorInSandbox(stubWin);
+  tester.assert(stubWin.__tdWeatherService === customStub,
+    'custom __tdWeatherService stub is preserved (bridge never stomps it)');
+});
+
+tester.group('Group 44 — live bridge publishes real weather into the env-preview seam so the briefing Conditions card is never blank', function () {
+  // Real cache-hit → the bridge must publish a shaped REAL payload into
+  // window.__tdLastWeatherData + __tdForecastOrigin (the seam the briefing
+  // Conditions Preview / designer env card render from). User report: the
+  // AT hero showed the correct temp while the briefing sidebar card showed
+  // blank weather — the env-preview pipeline reads __tdLastWeatherData,
+  // which only the DESIGNER's own fetch populates, so AT-only sessions
+  // never filled it.
+  const realWin = makeDefaultSandboxWindow();
+  realWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'My City', originName: 'My City', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  }));
+  const realPayload = {
+    location: 'My City',
+    current: { temp: 36, wind: 4, rain: 0, uvi: 9, condition: 'Clear', dt: 1780000000 },
+    days: [{ weekday: 'Tue', actualHigh: 36, start: { temp: 30 }, peak: { temp: 36 }, cold: { temp: 20 } }],
+  };
+  realWin.AppCache = { peek: function () { return { value: realPayload }; } };
+  realWin.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  const realSb = runOrchestratorInSandbox(realWin);
+  const w2 = realSb.window;
+  tester.assert(w2.__tdWeatherService && w2.__tdWeatherService.__atLiveBridge === true,
+    'env-preview seam test: bridge installed');
+  w2.__tdWeatherService.getWeatherData('My City', false, 'live');
+  tester.assert(!!w2.__tdLastWeatherData && w2.__tdLastWeatherData.temp === 36
+    && w2.__tdLastWeatherData.isDemo === false && typeof w2.__tdLastWeatherData.days === 'object'
+    && typeof w2.__tdLastWeatherData._fetchedAt === 'number',
+    'real cache hit publishes a shaped REAL payload (36°, isDemo=false, days + _fetchedAt) into __tdLastWeatherData');
+  tester.assert(w2.__tdForecastOrigin === '40.4,-3.7' && typeof w2.__tdForecastFetchTime === 'number',
+    'env-preview origin bookkeeping matches the trip origin coords (40.4,-3.7)');
+  // Demo path must NEVER publish (real-data-only rule — a demo badge must
+  // never masquerade as live through the env-preview seam).
+  const demoWin = makeDefaultSandboxWindow();
+  demoWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'My City', originName: 'My City', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  }));
+  demoWin.AppCache = { peek: function () { return { value: realPayload }; } };
+  demoWin.WeatherDemoState = { isWeatherDemo: function () { return true; } }; // no key
+  const demoSb = runOrchestratorInSandbox(demoWin);
+  const w3 = demoSb.window;
+  w3.__tdWeatherService.getWeatherData('My City', false, 'live');
+  tester.assert(w3.__tdLastWeatherData === undefined && w3.__tdForecastOrigin === undefined,
+    'no key → demo delegate path never publishes real-looking data into __tdLastWeatherData');
+  // Unlocatable origin with a valid key → null, no publish (no fabricated loc).
+  const locWin = makeDefaultSandboxWindow();
+  locWin.AppCache = { peek: function () { return null; } };
+  locWin.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  locWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'My City', originName: 'My City', activity: 'hike', startDate: '2026-09-05T08:00',
+  }));
+  const locSb = runOrchestratorInSandbox(locWin);
+  const w4 = locSb.window;
+  const none = w4.__tdWeatherService.getWeatherData('Somewhere Else', false, 'live');
+  tester.assert(none === null && w4.__tdLastWeatherData === undefined,
+    'valid key + unlocatable origin → null + no env-preview publish');
+});
+
+tester.group('Group 44-B — live bridge: unknown key status (empty __apiKeyStatus) never strands the hero on mock — kicks the real fill and swaps in real data', function () {
+  // Boot race (user report: the dashboard hero capsule shows the wrong
+  // weather while the AT shows the real forecast): the server key-status
+  // DTO fills asynchronously, so the FIRST hero hydration can see an empty
+  // map and take the demo path. PluginKeyAvailability treats an empty map
+  // as demo — but that is an UNKNOWN state, not a confirmed missing key.
+  // The bridge must serve the demo fallback NOW and still kick the real
+  // fill, swapping in real data when it lands (never stranded on mock).
+  const bootWin = makeDefaultSandboxWindow();
+  bootWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'My City', originName: 'My City', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  }));
+  const realPayload = {
+    location: 'My City',
+    current: { temp: 36, wind: 4, rain: 0, uvi: 9, condition: 'Clear', dt: 1780000000 },
+    days: [{ weekday: 'Tue', actualHigh: 36 }],
+  };
+  let rpcCalls = 0;
+  bootWin.cachedRpc = function () { rpcCalls++; return Promise.resolve(realPayload); };
+  // No __apiKeyStatus (unloaded at boot) + demo seam (computeStatus would
+  // say demo on an empty map).
+  bootWin.WeatherDemoState = { isWeatherDemo: function () { return true; } };
+  const bootSb = runOrchestratorInSandbox(bootWin);
+  const w = bootSb.window;
+  tester.assert(w.atWxKeyStatusUnknown && w.atWxKeyStatusUnknown() === true,
+    'empty/missing __apiKeyStatus ⇒ key status is UNKNOWN (not confirmed demo)');
+  // First read: demo fallback served synchronously (legacy mock absent in
+  // the sandbox ⇒ null) AND the real fill is kicked.
+  const first = w.__tdWeatherService.getWeatherData('My City', false, 'live');
+  tester.assert(first === null && rpcCalls === 1,
+    'unknown key status → sync demo fallback + real fill kicked (1 RPC)');
+  // After the fill's microtask resolves, the SAME origin serves the real
+  // payload — the hero re-hydration picks it up on the next read.
+  Promise.resolve().then(function () {
+    const second = w.__tdWeatherService.getWeatherData('My City', false, 'live');
+    tester.assert(second === realPayload && second.current.temp === 36,
+      'real fill lands → next read serves the REAL 36° payload (mock never stranded)');
+    // And a confirmed-missing key (DTO populated, configured:false) never
+    // kicks a fill — mock-only is correct there.
+    const noKeyWin = makeDefaultSandboxWindow();
+    noKeyWin.__apiKeyStatus = { openweather: { configured: false } };
+    noKeyWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'My City', originName: 'My City', activity: 'hike',
+      startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+    }));
+    let rpcCalls2 = 0;
+    noKeyWin.cachedRpc = function () { rpcCalls2++; return Promise.resolve({ isDemo: true }); };
+    noKeyWin.WeatherDemoState = { isWeatherDemo: function () { return true; } };
+    const noKeySb = runOrchestratorInSandbox(noKeyWin);
+    const w2 = noKeySb.window;
+    tester.assert(w2.atWxKeyStatusUnknown && w2.atWxKeyStatusUnknown() === false,
+      'populated __apiKeyStatus (configured:false) ⇒ key status KNOWN (confirmed missing)');
+    const d = w2.__tdWeatherService.getWeatherData('My City', false, 'live');
+    tester.assert(d === null && rpcCalls2 === 0,
+      'confirmed missing key → demo path only, no real fill kicked (mock allowed, no RPC)');
+  });
+});
+
+tester.group('Group 45 — heat detection on the AT factual hazard seams (hero chips + weather-only advisories), insights off', function () {
+  // Weather-only path (insights plugin disabled) must raise the SAME heat
+  // advisories the shared forecast engine + insights seam surface: a 36°+
+  // trip day is a RED Heatwave, 30–35° a yellow Hot day, <30 nothing.
+  // Regression: the AT factual seams only covered wind/cold/rain/UV, so a
+  // hot trip showed correct temp but no warning (user report).
+  function advisoriesFor(payload) {
+    const win = makeDefaultSandboxWindow();
+    win.localStorage.setItem('plugin_insights', 'false'); // factual weather-only path
+    win.__tdWeatherService = { getWeatherData: function () { return payload; } };
+    const sb = runOrchestratorInSandbox(win);
+    return sb.window.atDeriveAdvisories({
+      origin: 'Sierra', activity: 'hike', intensity: 'low', crew: 'solo', durationDays: 2,
+    });
+  }
+  // 38° peak inside the payload (current cooler) → red Heatwave advisory.
+  const heatwave = advisoriesFor({
+    current: { temp: 24, wind: 5, rain: 0, uvi: 2, condition: 'Clear' },
+    days: [{ start: { temp: 26 }, peak: { temp: 38 }, cold: { temp: 18 } }],
+  });
+  const hw = (heatwave || []).filter(function (a) { return String(a.title).indexOf('Heatwave') !== -1; });
+  tester.assert(hw.length === 1 && hw[0].severity === 'high' && String(hw[0].title).indexOf('38') !== -1,
+    '36°+ trip peak → high "Heatwave up to 38°C" advisory on the factual path (got ' + JSON.stringify(hw.map(function (a) { return a.title; })) + ')');
+  // 33° peak → med Hot-day advisory.
+  const hot = advisoriesFor({
+    current: { temp: 24, wind: 5, rain: 0, uvi: 2, condition: 'Clear' },
+    days: [{ start: { temp: 26 }, peak: { temp: 33 }, cold: { temp: 18 } }],
+  });
+  const hotRows = (hot || []).filter(function (a) { return String(a.title).indexOf('Hot day') !== -1; });
+  tester.assert(hotRows.length === 1 && hotRows[0].severity === 'med' && String(hotRows[0].title).indexOf('33') !== -1,
+    '30–35° trip peak → med "Hot day up to 33°C" advisory (got ' + JSON.stringify(hotRows.map(function (a) { return a.title; })) + ')');
+  // 29° peak → no heat advisory at all (thresholds stay honest).
+  const mild = advisoriesFor({
+    current: { temp: 24, wind: 5, rain: 0, uvi: 2, condition: 'Clear' },
+    days: [{ start: { temp: 22 }, peak: { temp: 29 }, cold: { temp: 18 } }],
+  });
+  const mildHeat = (mild || []).filter(function (a) { return /Heatwave|Hot day/.test(String(a.title)); });
+  tester.assert(mildHeat.length === 0,
+    '<30° trip peak → no heat advisory (got ' + JSON.stringify(mildHeat.map(function (a) { return a.title; })) + ')');
+  // Hero chips mirror the same thresholds (source pin — the chip block is
+  // rendered into the hero via innerHTML with the trip-window warmest).
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const heroStart = src.indexOf('function atHydrateHeroWeather');
+  const heroEnd = src.indexOf('function atIsWeatherDemo', heroStart);
+  const heroBlock = src.slice(heroStart, heroEnd > heroStart ? heroEnd : heroStart + 12000);
+  tester.assert(/atWarmestWeatherTemp\(wData, draft\)/.test(heroBlock)
+    && /_warm != null && _warm >= 36/.test(heroBlock)
+    && /_warm >= 30/.test(heroBlock),
+    'hero heat chip derives from the trip-window warmest temp (≥36 red / ≥30 yellow)');
+});
+
+// ── Gear-pack readiness in the pre-deploy hero (user request 2026-09) ──
+// gearManager on + a real pack exists (closet/plan) + packedComplete unset →
+//   scenario 1 (no weather warnings): footer gear caution + amber
+//     REVIEW GEAR & CONTINUE CTA (START hidden), Brief milestone amber
+//   scenario 2 (pack confirmed): CTA hidden, green START button, hint clear
+//   scenario 3 (weather warnings too): amber CONFIRM & CONTINUE (no emerald
+//     one-click start), gear row in the review dialog + soft-caution deploy
+//     dialog (confirm-or-ignore) — never a hard gate.
+tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pack is confirmed, green after', function () {
+  function makeClassList() {
+    const cls = {};
+    return {
+      _cls: cls,
+      add: function () { for (let i = 0; i < arguments.length; i++) cls[arguments[i]] = true; },
+      remove: function () { for (let i = 0; i < arguments.length; i++) delete cls[arguments[i]]; },
+      contains: function (c) { return !!cls[c]; },
+    };
+  }
+  // Element stub whose child writes (label/icon/gear-label) are captured in
+  // _subs so tests can read back exactly what the hydrator wrote.
+  function makeCta() {
+    const subs = {};
+    const el = {
+      _attrs: {}, _classes: {}, _subs: subs,
+      style: { display: 'block' },
+      _hidden: false,
+      setAttribute: function (k, v) { this._attrs[k] = String(v); if (k === 'hidden') this._hidden = true; },
+      removeAttribute: function (k) { if (k === 'hidden') this._hidden = false; },
+      querySelector: function (sel) {
+        if (!subs[sel]) subs[sel] = { textContent: '' };
+        return subs[sel];
+      },
+    };
+    el.classList = {
+      add: function () { for (let i = 0; i < arguments.length; i++) el._classes[arguments[i]] = true; },
+      remove: function () { for (let i = 0; i < arguments.length; i++) delete el._classes[arguments[i]]; },
+      contains: function (c) { return !!el._classes[c]; },
+    };
+    return el;
+  }
+
+  // Deploy-row run harness: stubs every element atHydrateDeployBtn touches.
+  // Weather warnings are driven deterministically via the DRAFT intensity
+  // (the internal advisory derivation is what the hydrator reads):
+  //   intensity 'low'  → zero warnings (Brief auto-satisfied)
+  //   NO draft / 'mod' → a caution (MED) advisory
+  function runDeployRow(w, opts) {
+    opts = opts || {};
+    const intensity = opts.intensity === undefined ? 'low' : opts.intensity;
+    const confirmState = opts.confirmState || { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+    // Clear the module's cached confirm state so each run reads the fresh
+    // localStorage below (mirrors Group 24-B2/24-C's reset pattern).
+    try { w.atClearActiveTripState(); } catch (_) {}
+    // Gear context: a 3-item closet → atGearPackedRatio().total = 3.
+    w.localStorage.setItem('td_gear_closet', JSON.stringify([
+      { name: 'Pack' }, { name: 'Sleep bag' }, { name: 'Shell' },
+    ]));
+    // Optional packed-checklist override (re-seeded after the clear above).
+    if (opts.checklist) {
+      w.localStorage.setItem('td_gear_checklist', JSON.stringify(opts.checklist));
+    }
+    if (intensity === null) w.localStorage.removeItem('td_shell_designer_draft');
+    else w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: intensity,
+      crew: 'solo', durationDays: 1,
+    }));
+    w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
+    const btn = makeCta();
+    const wxCta = makeCta();
+    const gearCta = makeCta();
+    const logCta = makeCta();
+    const finishCta = makeCta();
+    const hintIco = { textContent: '' };
+    const hintTxt = { textContent: '' };
+    const hint = { querySelector: function (sel) { return sel === '[data-bind="at-footer-hint"]' ? hintTxt : null; } };
+    const warnBtn = makeCta();
+    const gearBtn = makeCta();
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-deploy-btn') return btn;
+        if (sel === '#at-confirm-weather-cta') return wxCta;
+        if (sel === '#at-confirm-gear-cta') return gearCta;
+        if (sel === '#at-log-trip-cta') return logCta;
+        if (sel === '#at-finish-trip-cta') return finishCta;
+        if (sel === '#at-footer-hint') return hint;
+        if (sel === '[data-bind="at-footer-hint-ico"]') return hintIco;
+        if (sel === '#at-footer-warn-btn') return warnBtn;
+        if (sel === '#at-footer-gear-btn') return gearBtn;
+        return null;
+      },
+    };
+    w.atHydrateDeployBtn(canvas);
+    const lbl = function (el, sel) { return (el._subs[sel] || {}).textContent || ''; };
+    return {
+      btn: btn, wxCta: wxCta, gearCta: gearCta, logCta: logCta, finishCta: finishCta,
+      hintIco: hintIco, hintTxt: hintTxt, warnBtn: warnBtn, gearBtn: gearBtn,
+      wxLabel: lbl(wxCta, '.cta-label'), wxIcon: lbl(wxCta, '.cta-ico'),
+      gearBtnLabel: lbl(gearBtn, '.gear-btn-label'),
+    };
+  }
+
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const w = sandbox.window;
+  tester.assert(typeof w.atHydrateDeployBtn === 'function', 'atHydrateDeployBtn exposed on window');
+
+  // Scenario 1: gearManager on, nothing packed, NO weather warnings (low
+  // draft → Brief auto-satisfied) → the confirm CTA becomes the amber
+  // REVIEW GEAR & CONTINUE action, START stays hidden, the footer hint
+  // warns and carries the Review gear pack button.
+  const s1 = runDeployRow(w, { intensity: 'low' });
+  tester.assert(s1.wxCta.style.display === '' && s1.btn.style.display === 'none',
+    'scenario 1: amber gear CTA shown instead of the green START button (gear pending)');
+  tester.assert(s1.wxLabel === 'REVIEW GEAR & CONTINUE (0/3)' && s1.wxIcon === '🎒',
+    'scenario 1: CTA reads REVIEW GEAR & CONTINUE (0/3) — ratio on the label (got "' + s1.wxLabel + '")');
+  tester.assert(s1.wxCta._attrs['title'] && s1.wxCta._attrs['title'].indexOf('gear checklist') !== -1,
+    'scenario 1: CTA tooltip points at the gear checklist review');
+  tester.assert(s1.wxCta._classes['warn-amber'] === true && s1.wxCta._classes['emerald'] !== true && s1.wxCta._classes['warn-red'] !== true,
+    'scenario 1: CTA tinted warn-amber (never emerald/red) until the pack is confirmed');
+  tester.assert(s1.hintIco.textContent === '🎒', 'scenario 1: footer hint icon = 🎒');
+  tester.assert(s1.hintTxt.textContent.indexOf('review and confirm the pack') !== -1,
+    'scenario 1: footer hint warns about the unconfirmed pack (got "' + s1.hintTxt.textContent + '")');
+  tester.assert(s1.gearBtn.style.display === '' && !s1.gearBtn._hidden && s1.gearBtn._attrs['aria-label'].indexOf('gear checklist') !== -1,
+    'scenario 1: footer Review gear pack button is visible + labeled');
+
+  // Scenario 2: the pack IS confirmed (packedComplete) → the gear caution
+  // clears: CTA hidden, green emerald START button, hint back to neutral.
+  const s2 = runDeployRow(w, { intensity: 'low', confirmState: { weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' } });
+  tester.assert(s2.wxCta.style.display === 'none' && s2.btn.style.display === '',
+    'scenario 2: pack confirmed → START button shown, gear CTA gone');
+  tester.assert(s2.btn._classes['ready'] === true && s2.btn._classes['emerald'] === true,
+    'scenario 2: START button is ready + emerald green (no amber)');
+  tester.assert(s2.gearBtn.style.display === 'none' && s2.hintIco.textContent !== '🎒',
+    'scenario 2: footer gear button + gear hint gone');
+
+  // Scenario 3 (MED weather warning + gear pending): the CTA stays amber —
+  // the emerald one-click CONFIRM & START TRIP is withheld while the pack
+  // is unconfirmed (label becomes CONFIRM & CONTINUE). No draft → the
+  // internal advisory heuristic emits a MED caution (same state group
+  // 33-C3 uses for its yellow-advisory case).
+  const s3 = runDeployRow(w, { intensity: null });
+  tester.assert(s3.wxCta.style.display === '' && s3.wxCta._classes['warn-amber'] === true && s3.wxCta._classes['emerald'] !== true,
+    'scenario 3: weather+gear pending → CTA amber, never the emerald one-click start');
+  tester.assert(s3.wxLabel === 'CONFIRM & CONTINUE',
+    'scenario 3: CTA label = CONFIRM & CONTINUE while gear pending (got "' + s3.wxLabel + '")');
+  tester.assert(s3.gearBtn.style.display === '' && s3.hintIco.textContent !== '🎒',
+    'scenario 3: footer gear button visible (weather message keeps the hint)');
+
+  // Progress on the CTA: a partially packed pack reports the live ratio on
+  // the amber REVIEW GEAR action (1 of 3 checklist items packed).
+  const s4 = runDeployRow(w, { intensity: 'low', checklist: { Pack: true, 'Sleep bag': false, Shell: false } });
+  tester.assert(s4.wxLabel === 'REVIEW GEAR & CONTINUE (1/3)',
+    'partial pack → CTA shows the live ratio (1/3) (got "' + s4.wxLabel + '")');
+});
+
+tester.group('Group 43-B — gear-pack soft caution: gear row in the review dialog + confirm-or-ignore start dialog', function () {
+  function makeSandboxWithGear(intensity, confirmState) {
+    confirmState = confirmState || { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+    const sbWin = makeDefaultSandboxWindow();
+    sbWin.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Shell' }]));
+    // intensity 'high' → red hazard path; 'low' → no weather warnings.
+    sbWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: intensity,
+      crew: 'solo', durationDays: 1,
+    }));
+    sbWin.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
+    const sb = runOrchestratorInSandbox(sbWin);
+    const win = sb.window;
+    const dialogs = [];
+    win.globalShowConfirmDialogV2 = function (opts) { dialogs.push(opts); };
+    return { win: win, dialogs: dialogs, ls: sbWin.localStorage };
+  }
+
+  // atReviewHazards (red hazard path) carries a gear row when the pack is
+  // pending — the user weighs both before acknowledging.
+  const rev = makeSandboxWithGear('high');
+  try { rev.win.atReviewHazards(); } catch (_) { /* score/advice seams are best-effort */ }
+  tester.assert(rev.dialogs.length === 1, 'review dialog shown for the red hazard');
+  const gearRow = rev.dialogs[0] && rev.dialogs[0].items && rev.dialogs[0].items[0];
+  tester.assert(gearRow && gearRow.emoji === '🎒' && gearRow.name.indexOf('Gear pack not confirmed') !== -1,
+    'review dialog lists the unconfirmed gear pack as its first row (scenario 3)');
+
+  // globalDeployMission with a pending pack asks once (soft caution): the
+  // dialog carries the gear row; accepting marks the pack confirmed + starts.
+  const dep = makeSandboxWithGear('low');
+  dep.win.globalDeployMission();
+  tester.assert(dep.dialogs.length === 1 && dep.dialogs[0].title === 'Start with an unconfirmed gear pack?',
+    'deploy with gear pending asks through the soft-caution dialog (never silently starts)');
+  tester.assert(dep.dialogs[0].items[0].name.indexOf('Gear pack not confirmed') !== -1,
+    'deploy dialog carries the gear pack row');
+  dep.dialogs[0].onConfirm();
+  const saved = JSON.parse(dep.ls.getItem('td_active_trip_confirm_state'));
+  tester.assert(saved && saved.packedComplete === true && saved.tripState === 'active',
+    'accepting the soft caution confirms the pack + starts the trip (confirm-or-ignore in one step)');
+});
+
+// Deferred one microtask so Group 44-B's async fill assertions register
+// before the report is printed.
+Promise.resolve().then(function () {
+  const out = tester.report();
+  process.stdout.write(out);
+  const c = tester.counts();
+  if (c.fail > 0) process.exit(1);
+});

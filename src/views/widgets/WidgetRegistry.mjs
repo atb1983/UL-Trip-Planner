@@ -56,6 +56,11 @@
      * @type {Object<string, Object>}
      */
     this._meta = {};
+    /**
+     * Churn counters — see the duplicate-mount watchdog helpers below.
+     * @type {{total:number, byName:Object<string,number>, warned:Object<string,boolean>}}
+     */
+    this._churn = { total: 0, byName: {}, warned: {} };
   }
 
   /**
@@ -417,6 +422,7 @@
             try { cleanup(slotEl); } catch (_) {}
           }
           try { slotEl.innerHTML = ''; } catch (_) {}
+          this._clearMountMarker(slotEl);
         }
         if (slotEl.style) slotEl.style.display = 'none';
         slotEl.setAttribute('data-widget-unavailable', reason);
@@ -444,6 +450,70 @@
       result.available.push(name);
     }
     return result;
+  };
+
+  // ── Duplicate-mount watchdog (widget churn audit) ───────────────
+  // A mount that lands on a slot the registry already mounted (same widget,
+  // no intervening unmount/clear) wipes the rendered DOM and re-runs the
+  // widget's render + fetch for zero benefit. Repeated arrange/profile
+  // passes used to do this silently on every boot, and per-widget guards
+  // cannot see it. Every slot is marked data-widget-mounted on a successful
+  // mount; a re-mount attempt against that marker is counted here. Console
+  // warnings are gated to local dev + opt-in (localStorage
+  // td_churn_audit=1) and fire once per widget name per registry instance;
+  // the counters are ALWAYS recorded and exposed via getChurnStats() so
+  // tests and the shell can assert on them.
+  function _churnAuditEnabled() {
+    try {
+      if (typeof window === 'undefined') return false;
+      if (window.location && (window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1')) return true;
+      if (window.localStorage && typeof window.localStorage.getItem === 'function' &&
+          window.localStorage.getItem('td_churn_audit') === '1') return true;
+    } catch (_) { /* best-effort */ }
+    return false;
+  }
+
+  /**
+   * Record a mount attempt against a slot. When the slot is already marked
+   * mounted for the SAME widget name, count it as a duplicate re-mount
+   * (the mount will wipe + re-render live content).
+   * @param {HTMLElement} slot
+   * @param {string} name
+   */
+  WidgetRegistry.prototype._noteMountAttempt = function (slot, name) {
+    if (!slot || typeof slot.getAttribute !== 'function') return;
+    try {
+      if (slot.getAttribute('data-widget-mounted') === name) {
+        this._churn.total += 1;
+        this._churn.byName[name] = (this._churn.byName[name] || 0) + 1;
+        if (_churnAuditEnabled() && !this._churn.warned[name]) {
+          this._churn.warned[name] = true;
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[widget-churn] "' + name + '" mounted while already mounted — the mount wipes + re-renders live content. Skip the redundant mount or unmount first (count: ' + this._churn.byName[name] + ').');
+          }
+        }
+      }
+    } catch (_) { /* non-DOM slot */ }
+  };
+
+  /** Mark a slot as mounted for the given widget (after a successful mount). */
+  WidgetRegistry.prototype._markMounted = function (slot, name) {
+    if (slot && typeof slot.setAttribute === 'function') {
+      try { slot.setAttribute('data-widget-mounted', name); } catch (_) {}
+    }
+  };
+
+  /** Clear a slot's mounted marker (unmount / content-clear paths). */
+  WidgetRegistry.prototype._clearMountMarker = function (slot) {
+    if (slot && typeof slot.removeAttribute === 'function') {
+      try { slot.removeAttribute('data-widget-mounted'); } catch (_) {}
+    }
+  };
+
+  /** Read-only duplicate-mount counters. */
+  WidgetRegistry.prototype.getChurnStats = function () {
+    return { total: this._churn.total, byName: Object.assign({}, this._churn.byName) };
   };
 
   /**
@@ -482,6 +552,7 @@
           try { gUnmount(slot); } catch (_) {}
         }
         try { slot.innerHTML = ''; } catch (_) {}
+        this._clearMountMarker(slot);
         skipped.push(name);
         continue;
       }
@@ -514,8 +585,10 @@
       }
 
       try {
+        this._noteMountAttempt(slot, name);
         mountFn(slot, slotProps);
         mounted.push(name);
+        this._markMounted(slot, name);
       } catch (err) {
         errored.push({ name: name, err: err });
         if (typeof console !== 'undefined' && console.warn) {
@@ -568,6 +641,7 @@
       if (s && typeof s.innerHTML !== 'undefined') {
         try { s.innerHTML = ''; } catch (_) {}
       }
+      this._clearMountMarker(s);
     }
 
     return { unmounted: unmounted, skipped: skipped };
@@ -787,6 +861,7 @@
           try { skipUnmount(slot); } catch (_) {}
         }
         try { slot.innerHTML = ''; } catch (_) {}
+        this._clearMountMarker(slot);
         skipped.push(name);
         continue;
       }
@@ -800,6 +875,7 @@
           try { pUnmount(slot); } catch (_) {}
         }
         try { slot.innerHTML = ''; } catch (_) {}
+        this._clearMountMarker(slot);
         skipped.push(name);
         continue;
       }
@@ -829,8 +905,10 @@
       }
 
       try {
+        this._noteMountAttempt(slot, name);
         mountFn(slot, slotProps);
         mounted.push(name);
+        this._markMounted(slot, name);
       } catch (err) {
         errored.push({ name: name, err: err });
         if (typeof console !== 'undefined' && console.warn) {

@@ -86,6 +86,14 @@ const path = require('node:path');
   // so the assertion matches the object-literal start + first property rather than
   // a single-line form that the extracted source never emits.
   assert.match(middlewareSource, /app\.use\('\/api', createCsrfProtection\(\{\s*env\b/);
+  // Hardening pass: the pre-auth skip block that used to live in that mount
+  // was DEAD code — the middleware is mounted at '/api', so req.path is
+  // relative to the mount and the '/api/auth/...' comparisons never matched.
+  // Every state-changing /api request (including pre-auth login/register)
+  // stays origin-or-token protected; pin that no such path-skip matcher can
+  // be reintroduced.
+  assert.doesNotMatch(middlewareSource, /p === '\/api\/auth\//,
+    'no dead pre-auth CSRF skip paths remain in the /api mount');
   assert.match(routeSource, /router\.get\('\/verify-email\/:token', rateLimits\.verifyEmail/);
   assert.match(routeSource, /router\.get\('\/google', rateLimits\.oauth/);
   assert.match(routeSource, /router\.get\('\/google\/callback', rateLimits\.oauth/);

@@ -96,6 +96,25 @@ const { logOperationalEvent } = require('./operational-log.js');
 // server/utils/api-keys.js so the merge can be unit-tested without
 // Express + Mongo — see server/utils/api-keys.tests.js.
 const { getDevEnvKeys, buildEffectiveApiKeys } = require('./utils/api-keys');
+// The live weather provider (src/services/weather-providers/OpenWeatherMapProvider.mjs)
+// resolves its API key through `globalThis.getApiKey` — a delegation seam
+// that nothing installed after the GAS-shim era, so the provider was ALWAYS
+// disabled server-side and every 'live' weather RPC silently served
+// scenario-shaped mock data to users who HAVE a stored key (badge said
+// "Live data", content was mock). Install the ALS-aware reader here: the
+// /api/rpc dispatcher decrypts the request user's keys into the
+// runWithUser store, and Utils/EnvKey reads that store per request (dev
+// env vars take priority for developer accounts, user keys otherwise).
+const { getApiKey: envKeyGetApiKey } = require('../Utils/EnvKey.mjs');
+globalThis.getApiKey = envKeyGetApiKey;
+// Same seam for outbound HTTP: OpenWeatherMapProvider (and other legacy
+// readers) call `globalThis.httpFetch` (GAS UrlFetchApp shape). Without it
+// the provider's local fallback returns a 500/empty shell → JSON.parse('')
+// throws → the weather RPC returns null → the widget (with a VALID key)
+// fell into its demo fallback. Utils/Net.httpFetch is the Node-compatible
+// implementation (sync curl) that replaces the retired gas-shim helper.
+const { httpFetch: envHttpFetch } = require('../Utils/Net.mjs');
+globalThis.httpFetch = envHttpFetch;
 // PR-R2.2 — Auth modules: Passport setup, service, and routes.
 const { getGoogleCallbackUrl, setupPassport } = require('./auth/passport.mjs');
 const { createAuthService } = require('./auth/auth.service.mjs');

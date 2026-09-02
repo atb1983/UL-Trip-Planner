@@ -105,6 +105,20 @@ function isEnvelopeString(value) {
 }
 
 /**
+ * Normalize a stored/plain apiKeys object before enumeration. Every server
+ * caller passes `user.apiKeys`, which Mongoose returns as a subdocument
+ * wrapper — `Object.keys(doc)` yields only internals (`$__parent`, `_doc`,
+ * …) and the schema paths live inside `_doc`, so iterating the wrapper
+ * directly would silently find NO providers (user report: a saved key
+ * always read as "Missing" while the DB envelope was intact). Unwrap via
+ * `toObject()` when present; plain objects pass through unchanged.
+ */
+function toPlainKeysObject(obj) {
+  if (obj && typeof obj.toObject === 'function') return obj.toObject() || {};
+  return obj || {};
+}
+
+/**
  * Encrypt an entire apiKeys object ({ provider: plaintext }) into its
  * stored shape ({ provider: envelope-json | '' }). The `secret` is the
  * raw application secret (e.g. the API_KEY_ENCRYPTION_KEY env value); it
@@ -114,11 +128,12 @@ function isEnvelopeString(value) {
  * unchanged so local workflows keep plaintext storage.
  */
 function encryptApiKeys(plainObj, secret) {
-  if (!secret) return plainObj;
+  if (!secret) return toPlainKeysObject(plainObj);
+  const src = toPlainKeysObject(plainObj);
   const key = deriveKey(secret);
   const out = {};
-  for (const name of Object.keys(plainObj || {})) {
-    const value = String(plainObj[name] || '').trim();
+  for (const name of Object.keys(src)) {
+    const value = String(src[name] || '').trim();
     out[name] = value ? JSON.stringify(encryptValue(value, key)) : '';
   }
   return out;
@@ -131,11 +146,12 @@ function encryptApiKeys(plainObj, secret) {
  * unchanged.
  */
 function decryptApiKeys(storedObj, secret) {
-  if (!secret) return storedObj;
+  if (!secret) return toPlainKeysObject(storedObj);
+  const src = toPlainKeysObject(storedObj);
   const key = deriveKey(secret);
   const out = {};
-  for (const name of Object.keys(storedObj || {})) {
-    const value = storedObj[name];
+  for (const name of Object.keys(src)) {
+    const value = src[name];
     if (isEnvelopeString(value)) {
       out[name] = decryptValue(JSON.parse(value), key);
     } else {

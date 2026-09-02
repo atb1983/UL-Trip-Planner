@@ -90,25 +90,27 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
     cookie: getSessionCookieOptions(env)
   }));
 
-  // CSRF protection — excludes pre-authentication auth routes per
-  // AGENTS.md §3.3. Login, register, OAuth, password reset, and
-  // email verification are pre-auth flows. Authenticated routes
-  // (/api/auth/api-keys, /api/auth/delete-account) remain protected.
+  // CSRF protection — a single boundary for EVERY state-changing /api
+  // request, including pre-auth POSTs (login, register, forgot/reset
+  // password, resend verification). There is deliberately NO skip list:
+  //   - This middleware is mounted at '/api', so req.path inside is
+  //     relative to the mount ('/auth/login'). The skip entries that used
+  //     to sit here compared against '/api/auth/...' and NEVER matched —
+  //     dead code that made the comment lie: every /api POST was already
+  //     origin-or-token protected. That protection is kept on purpose
+  //     (AGENTS.md §3.3: every mutation is POST/DELETE with CSRF/origin
+  //     protection — login-CSRF / session-fixation included).
+  //   - Browsers pass pre-auth flows through the same-origin Origin check
+  //     (they send Origin on same-origin POSTs), so no UX is lost.
+  //   - Non-browser pre-auth clients (curl, native, server-to-server)
+  //     follow the documented token flow: GET /api/auth/csrf first
+  //     (issues a session + X-CSRF-Token), then echo the token on the
+  //     mutation — see server/csrf.js.
+  //   - Pre-auth GET flows (OAuth initiation/callback, verify-email links,
+  //     /api/auth/check, /api/auth/csrf) pass through SAFE_METHODS inside
+  //     csrf.js and need no skip entry here.
   app.use('/api', createCsrfProtection({
-    env,
-    skip: (req) => {
-      const p = req.path;
-      if (p === '/api/auth/login') return true;
-      if (p === '/api/auth/register') return true;
-      if (p === '/api/auth/forgot-password') return true;
-      if (p === '/api/auth/reset-password') return true;
-      if (p === '/api/auth/resend-verification') return true;
-      if (p.startsWith('/api/auth/oauth/')) return true;
-      if (p === '/api/auth/check') return true;
-      // CSRF token endpoint — browser fetches this before mutations
-      if (p === '/api/auth/csrf') return true;
-      return false;
-    }
+    env
   }));
 
   // Body parsers

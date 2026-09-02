@@ -1366,8 +1366,6 @@
   <style id="trip-picker-css"><?!= include('src/components/TripPicker.css'); ?></style>
   <!-- StatsPanel.css — extracted inline styles -->
   <style id="stats-css"><?!= include('src/panels/StatsPanel.css'); ?></style>
-  <!-- WeatherPanel.css — canonical CSS -->
-  <style id="weather-css"><?!= include('src/panels/WeatherPanel.css'); ?></style>
   <!-- WidgetPanel.css — canonical CSS -->
   <style id="widget-css"><?!= include('src/panels/WidgetPanel.css'); ?></style>
   <!-- JournalWidget.css — canonical Journal Widget & Companion styles -->
@@ -1477,7 +1475,6 @@
   <?!= include('src/panels/ColorTintPanel.mjs'); ?>
   <?!= include('src/panels/SpaceInvadersPanel.mjs'); ?>
   <?!= include('src/panels/NotificationFeedPanel.mjs'); ?>
-  <?!= include('src/panels/WeatherPanel.mjs'); ?>
   <?!= include('src/panels/BriefingPanel.mjs'); ?>
   <?!= include('src/panels/PitchGuidePanel.mjs'); ?>
 
@@ -1500,7 +1497,20 @@
         if (window.SkytimePanel) window.globalRightInspector.registerPanel('skytime', window.SkytimePanel);
         if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
         if (window.SetLocationPanel) window.globalRightInspector.registerPanel('set-location', window.SetLocationPanel);
-        if (window.WeatherPanel) window.globalRightInspector.registerPanel('weather', window.WeatherPanel);
+        // 'weather' panel → the modern Forecast Detail (ForecastFullWidget).
+        // The legacy cfw-panel surface (TodayWeatherFullWidget via the
+        // WeatherPanel adapter) is RETIRED (user request): every 'weather'
+        // consumer (topbar pill, AT weather focus-card, DashboardView
+        // full-open map, command palette) now resolves to the same Forecast
+        // Detail surface the dashboard Forecast widget opens.
+        window.globalRightInspector.registerPanel('weather', {
+          mount: function (slotEl, props) {
+            if (typeof window.mountForecastFull === 'function') window.mountForecastFull(slotEl, props || {});
+          },
+          unmount: function (slotEl) {
+            if (typeof window.unmountForecastFull === 'function') window.unmountForecastFull(slotEl);
+          }
+        });
         if (window.BriefingPanel) window.globalRightInspector.registerPanel('briefing', window.BriefingPanel);
         if (window.PitchGuidePanel) window.globalRightInspector.registerPanel('pitch-guide', window.PitchGuidePanel);
         if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
@@ -1597,7 +1607,6 @@
         import '/js/widgets/CelestialWidget.mjs';
         import '/js/widgets/DebriefWidget.mjs';
     import '/js/widgets/WeatherFullWidget.mjs';
-    import '/js/widgets/TodayWeatherFullWidget.mjs';
     import '/js/widgets/InsightsFullWidget.mjs';
     import '/js/widgets/ScoreFullWidget.mjs';
     import '/js/widgets/TodayFullWidget.mjs';
