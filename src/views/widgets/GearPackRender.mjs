@@ -325,8 +325,9 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       var catPacked = 0;
       var reqUnpacked = 0;
       for (var cii = 0; cii < items.length; cii++) {
-        // Derived AUTO hydration rows are always packed.
-        if (packed[items[cii]._name] === true || items[cii]._derivedHydration === true) catPacked++;
+        // Nothing is auto-packed (user rule): derived hydration rows count
+        // toward the category total only when the user actually packed them.
+        if (packed[items[cii]._name] === true) catPacked++;
         else if (items[cii]._badge === 'must' || items[cii]._must === true) reqUnpacked++;
       }
       // Required-but-unentered: missing mandatory recommendations for this
@@ -500,10 +501,11 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       for (var i3 = 0; i3 < items.length; i3++) {
         var g = items[i3];
         if (!g || !g._name) continue;
-        // Derived AUTO hydration rows (Water/Food/Electrolytes) are always
-        // packed and carry their own cyan AUTO badge — computed from the
-        // HydrationScenario service, never user-toggled.
-        var isPacked = packed[g._name] === true || g._derivedHydration === true;
+        // Derived hydration rows (Water/Food/Electrolytes) are computed from
+        // the HydrationScenario service (cyan AUTO badge = plan-calculated
+        // amounts), but packed state is USER-controlled like every other row
+        // — nothing is auto-packed (user rule).
+        var isPacked = packed[g._name] === true;
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
@@ -513,7 +515,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
         var badgeHtml = '';
         var tierCls = '';
         if (g._derivedHydration) {
-          badgeHtml = '<span class="gp-badge gp-badge-auto" title="Calculated from your Hydration &amp; Nutrition plan \u2014 follows the side card, not user-toggled">AUTO</span>';
+          badgeHtml = '<span class="gp-badge gp-badge-auto" title="Calculated from your Hydration &amp; Nutrition plan \u2014 amounts follow the side card; tick the row to pack it">AUTO</span>';
           tierCls = ' gp-item-auto';
         }
         // Ghost-packed rows (packed NOT-IN-CLOSET recommendations) keep the

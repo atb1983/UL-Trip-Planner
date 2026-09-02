@@ -1,2 +1,37 @@
-ger closet class="gc-hero-stats" change the red text color to blue 
-<div id="gc-cat-chips"
+
+Hydratation  widget.  
+   - if dashboard mode let´s persit the user´s mock scenario´´s settings and also  the normal widget (and mini) should be updated to the scenario as well
+    - if dashboard don´t show the demo data badge . instead use a Your scenario badge.
+    - if active trip mode, the mini version shows nothing (just the header and ... button but the mini body shows blank), we need to fix this.
+    - if active trip mode and gear pack plugin is enabled . on the full widget version of this widget. we need to inform the user if the user has packed the recommended hydratation and nutrition for the trip. if not  we can add a shortcut thaat packs it automatically. (show a toast)
+    - how could this widget work with the On-Trail Water Radar? i.e. if we recommend to pack X liters of water on your backpack but we have some water supplies on the route ?
+
+
+On-Trail Water Radar
+ - can this widget work with the Hyratation widget and the recommended hydratation and nutrition for the trip? if yes, how could we implement this? maybe we can add a feature that shows the user where the water supplies are located on the route and how much water they can expect to find at each supply point. we could also provide recommendations for how much water to pack based on the distance between supply points and the user's hydration needs.
+ - perhaps this widget could also provide alerts or notifications if the user is approaching a supply point and needs to refill their water supply. Additionally, we could include a feature that allows users to log their water intake and track their hydration levels throughout the trip. This data could then be used to provide personalized recommendations for future trips based on the user's hydration habits and needs.
+ - what about nutrition ? perhaps we coudl rneame this radar to be also a nutrition radar and provide information about food supply points along the route as well. we could also provide recommendations for how much food to pack based on the distance between supply points and the user's nutritional needs. Additionally, we could include a feature that allows users to log their food intake and track their nutrition levels throughout the trip. This data could then be used to provide personalized recommendations for future trips based on the user's nutrition habits and needs.
+ - 
+
+
+ bugs
+-  <span class="plugin-demo-badge" id="ov-score-demo" data-bind="ov-score-demo" hidden=""></span> the height of this selement is wrong or we are not adding the Demo badge correctly.
+justify right <span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range" title="Trip window this score covers (start → start + duration)">🗓️ Sep 4 06:09 – Sep 6 18:00</span>
+
+-  if trip dialer is not enabled we should hide this card: <div class="br-card br-card--tripprep br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel('TripDialer');else if(window.globalShowPanel)window.globalShowPanel('activetrip')"><div class="br-card-head"><span class="br-card-title"><span class="br-chip">🚀</span> Trip Dialer</span><button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Dialer details" title="Collapse/Expand">▾</button></div><div class="br-card-sep"></div><div class="br-tp-row"><span class="br-tp-pill warn">50% Ready</span><span class="br-tp-pct">50%</span></div><div class="br-tp-track" aria-hidden="true"><i style="width:50%;"></i></div><div class="br-micro-radar" aria-label="5-pillar readiness summary"><div class="br-radar-pillar"><span class="br-dot"></span><span>Route</span></div><div class="br-radar-pillar"><span class="br-dot"></span><span>Weather</span></div><div class="br-radar-pillar"><span class="br-dot warn"></span><span>Gear</span></div><div class="br-radar-pillar"><span class="br-dot warn"></span><span>SOS</span></div></div><div class="br-tp-blocker"><span class="br-tp-ico" aria-hidden="true">🎒</span> Pack your checklist</div><div class="br-tp-grid"><div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">2d left</strong></div><div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">Pack checklist</strong></div></div></div>
+- class="at-brief-note"
+  add separation lines between notes
+  if the user taps on a note, it should expand to show the full note content (right panel)
+
+
+TODO 
+
+- Gear pack scenarios
+-  If no weather/trips warnings but gear pack is enabled. 
+            scenario 1: no gear is packed at all, we should show a warning in the id="at-hero-footer" (reuse this id="at-footer-hint" and button) the review button shows the gear checklist full modal view.  and since we have a warning until the user has confirmed the gear pack the id="at-confirm-weather-cta"  is tinted orange, and id="rm-step-weather" too
+            scenario 2: gear is confirmed. so teh ctas are tinted green.
+            scenario 3: no gear is packed and we also have warnings due to weather or trip conditions . in hte REview warnings shall we include a row saying that the gear pack hasn´t been confirmed ? or maybe an additional CTA before the user can confirm and start the trip ?
+
+
+
+

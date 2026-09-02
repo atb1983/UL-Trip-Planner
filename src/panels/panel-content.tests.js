@@ -931,6 +931,22 @@ async function runTests() {
         'gearManager off → no gear blocker is claimed');
     }
 
+    // (e2) Trip Dialer plugin off → the whole Trip Prep companion card is
+    //     hidden (user request: a Trip Dialer card with the plugin disabled
+    //     is a dead card). Mirrors the AT canvas gate on slot-trip-dialer-at.
+    {
+      const win = loadPanel('BriefingPanel.mjs', mkWin(draftJson, {
+        profile: { emergencyName: 'Maria' },
+        weather: CLEAR_WEATHER,
+      }));
+      win._isPluginEnabled = (pid) => pid !== 'tripDialer';
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('br-card--tripprep') === -1,
+        'tripDialer off → Trip Prep companion card is hidden');
+      t.assert(html.length > 0,
+        'tripDialer off → the briefing still renders its other cards');
+    }
+
     // (f) Everything ready but serious hazards are UNACKNOWLEDGED (hero CTA
     //     warn-red) → the weather pillar is not green, so the card can never
     //     claim 100% Ready; the blocker names the pending hazard review

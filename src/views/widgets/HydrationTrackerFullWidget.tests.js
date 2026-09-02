@@ -231,6 +231,63 @@ function assert(condition, message) {
     dashSlot.innerHTML.indexOf('data-scenario-activity') !== -1,
     'dashboard: the .htfp-scenario simulators still render');
 
+  // User request: the dashboard mock scenario's settings are PERSISTED so
+  // the planner reopens at the user's last picks (and the compact widget +
+  // mini show the same scenario). The Full widget owns the key, restores it
+  // on dashboard mounts, writes it on every update, and exposes it through
+  // the shared bridge for the compact widget.
+  (function dashboardScenarioPersistence() {
+    assert(source.indexOf("SCENARIO_STATE_KEY = 'htfp_scenario_state'") !== -1,
+      'dashboard scenario persisted under the htfp_scenario_state key');
+    assert(source.indexOf('readSavedScenario: _readScenarioState') !== -1,
+      'bridge exposes readSavedScenario so the compact widget + mini agree');
+    assert(source.indexOf('normalizeScenario: normalizeScenario') !== -1,
+      'bridge exposes normalizeScenario for the compact widget to bound saved values');
+    assert(source.indexOf('_writeScenarioState(next)') !== -1 &&
+      source.indexOf('if (!inTrip) _writeScenarioState(next);') !== -1,
+      'update() persists the scenario only in dashboard (non-trip) mode');
+    assert(source.indexOf(': normalizeScenario(Object.assign({}, _getDraft(props), _readScenarioState() || {}));') !== -1,
+      'dashboard mount restores the persisted scenario over the draft defaults');
+
+    // Mount-time restore: a persisted dashboard scenario (walk / easy /
+    // cool / 2h / 55 kg) must re-populate the pickers + results instead of
+    // the defaults (hike/moderate/mild/4h/68kg).
+    const savedWindow = Object.assign({}, window, {
+      localStorage: {
+        getItem: (k) => (k === 'htfp_scenario_state'
+          ? JSON.stringify({ duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55 })
+          : null),
+      },
+    });
+    const savedSandbox = { window: savedWindow, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(savedSandbox);
+    vm.runInContext(source, savedSandbox);
+    const savedSlot = makeSlot();
+    savedSandbox.window.mountHydrationTrackerFull(savedSlot, {});
+    assert(savedSlot.innerHTML.indexOf('data-bind="htfp-picker-activity">Walk<') !== -1,
+      'persisted dashboard scenario restores the Activity picker (Walk)');
+    assert(savedSlot.innerHTML.indexOf('data-bind="htfp-picker-intensity">Easy<') !== -1,
+      'persisted dashboard scenario restores the Intensity picker (Easy)');
+    assert(savedSlot.innerHTML.indexOf('value="2"') !== -1 &&
+      savedSlot.innerHTML.indexOf('data-bind="htfp-duration-value">2h<') !== -1,
+      'persisted dashboard scenario restores the duration slider (2h)');
+    assert(savedSlot.innerHTML.indexOf('value="55"') !== -1 &&
+      savedSlot.innerHTML.indexOf('data-bind="htfp-user-weight-value">55 kg<') !== -1,
+      'persisted dashboard scenario restores the user-weight slider (55 kg)');
+
+    // Active-trip mounts must NOT clobber (nor be clobbered by) the saved
+    // dashboard scenario — the trip derivation stays primary.
+    const tripW = Object.assign({}, savedWindow, { globalShellMode: { currentMode: 'deployed' } });
+    const tripSandbox2 = { window: tripW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(tripSandbox2);
+    vm.runInContext(source, tripSandbox2);
+    const tripSlot2 = makeSlot();
+    tripSandbox2.window.mountHydrationTrackerFull(tripSlot2, {});
+    assert(tripSlot2.innerHTML.indexOf('Trip estimate') !== -1 &&
+      tripSlot2.innerHTML.indexOf('id="htfp-scenario-controls"') === -1,
+      'active trip with a saved dashboard scenario still shows the trip estimate, not the sandbox');
+  })();
+
   // User request: picker pills — three compact pills (Activity / Intensity /
   // Conditions) with the CURRENT value + caret, each opening an option menu
   // on click instead of a 4-across grid of radio pills.
@@ -253,6 +310,128 @@ function assert(condition, message) {
   assert(dashSlot.innerHTML.indexOf('role="option" aria-selected="true" data-scenario-activity="hike"') !== -1 &&
     dashSlot.innerHTML.indexOf('role="option" aria-selected="false" data-scenario-activity="run"') !== -1,
     'dashboard: menu options are option buttons with data-scenario-* values');
+})();
+
+// User request: Gear Pack sync strip in the ACTIVE TRIP (gearManager
+// enabled) — the full widget INFORMS the user that the recommended
+// consumables (Water Carry / Food Rations / Electrolyte Tabs) are always
+// carried as AUTO rows in the Gear Pack. It only reports — it never packs,
+// un-packs or writes to the checklist (no auto-packing anything by design).
+// Mount-level contract with the slot mock.
+(function gearPackSyncStrip() {
+  assert(source.indexOf('deriveHydrationRows') !== -1,
+    'pack sync uses the shared deriveHydrationRows service');
+  assert(source.indexOf('data-htfp-pack-now') === -1 &&
+    source.indexOf('_packRecommendedHydration') === -1 &&
+    source.indexOf('_readGearChecklist') === -1,
+    'pack sync is informational only — no auto-pack action, no checklist writes');
+  assert(source.indexOf('_pluginEnabled(\'gearManager\')') !== -1,
+    'pack sync is gated on the gearManager plugin');
+
+  function makeStore(entries) {
+    const store = {};
+    for (const k in entries) store[k] = String(entries[k]);
+    return {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      _store: store
+    };
+  }
+
+  function mountWith(opts) {
+    const w = Object.assign({}, window, {
+      globalShellMode: { currentMode: 'deployed' },
+      // gearManager ON → the pack sync strip may render (trips only).
+      globalIsPluginEnabled: (id) => id === 'gearManager',
+      globalShowToast: function () {},
+      globalUpdateTripUI: function () {},
+      localStorage: makeStore(opts.storage || {})
+    });
+    const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    vm.runInContext(source, sb);
+    let html = '';
+    const slot = {
+      set innerHTML(v) { html = String(v); },
+      get innerHTML() { return html; },
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      __htfpCleanup: null,
+    };
+    sb.window.mountHydrationTrackerFull(slot, {});
+    return { html, store: w.localStorage._store };
+  }
+
+  // The strip renders whenever the trip scenario produces consumable rows —
+  // the recommendation is ALWAYS carried as AUTO rows (nothing to pack).
+  const trip = mountWith({ storage: {} });
+  assert(trip.html.indexOf('class="htfp-pack-sync') !== -1,
+    'active trip + gearManager: pack sync strip renders');
+  assert(trip.html.indexOf('htfp-pack-rows') !== -1,
+    'strip lists the recommended consumable rows');
+  assert(/htfp-pack-rows">[^<]+/.test(trip.html),
+    'strip rows carry the derived consumable names');
+  assert(trip.html.indexOf('Recommended consumables') !== -1,
+    'strip presents the consumables as recommendations to pack (nothing auto-packed)');
+  assert(trip.html.indexOf('htfp-pack-chip ok">AUTO<') !== -1,
+    'strip shows the AUTO badge chip');
+  // The info is independent of the checklist: packing nothing and packing
+  // everything produce the SAME informational strip (no state, no CTA).
+  const tripEmptyLs = mountWith({ storage: {} });
+  const tripFullLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({ 'Water Carry 1.0L': true }) } });
+  assert(tripEmptyLs.html === tripFullLs.html,
+    'strip is info-only: identical regardless of checklist contents');
+
+  // Gear manager disabled → nothing to report, strip gone.
+  const offW = Object.assign({}, window, {
+    globalShellMode: { currentMode: 'deployed' },
+    globalIsPluginEnabled: () => false,
+    localStorage: makeStore({})
+  });
+  const offSb = { window: offW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(offSb);
+  vm.runInContext(source, offSb);
+  let offHtml = '';
+  const offSlot = {
+    set innerHTML(v) { offHtml = String(v); },
+    get innerHTML() { return offHtml; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    __htfpCleanup: null,
+  };
+  offSb.window.mountHydrationTrackerFull(offSlot, {});
+  assert(offHtml.indexOf('class="htfp-pack-sync') === -1,
+    'gearManager off: pack sync strip never renders');
+
+  // Dashboard (no trip): the strip never renders even with gearManager on.
+  const dashW = Object.assign({}, window, {
+    globalIsPluginEnabled: (id) => id === 'gearManager',
+    globalShowToast: function () {},
+    globalUpdateTripUI: function () {},
+    localStorage: makeStore({})
+  });
+  const dashSb = { window: dashW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(dashSb);
+  vm.runInContext(source, dashSb);
+  let dashHtml = '';
+  const dashSlot = {
+    set innerHTML(v) { dashHtml = String(v); },
+    get innerHTML() { return dashHtml; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    __htfpCleanup: null,
+  };
+  dashSb.window.mountHydrationTrackerFull(dashSlot, {});
+  // (The injected <style> always contains `.htfp-pack-sync`/`.htfp-pack-rows`
+  // CSS rules — assert on the RENDERED element node only.)
+  assert(dashHtml.indexOf('class="htfp-pack-sync') === -1,
+    'dashboard: pack sync strip never renders (trip-only contract)');
 })();
 
 console.log('HydrationTrackerFullWidget tests: ' + passed + ' passed / ' + failed + ' failed');

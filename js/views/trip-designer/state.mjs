@@ -512,16 +512,18 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-waypoints-list" id="td-env-waypoints-list"></span>
     </div>
 
-    <!-- Day selector row (v2, user request): the date label button moved
-         from the header into this row, sitting beside the day-selector
-         chips. Multi-day trips only (the whole row hides for a 1-day trip). -->
+    <!-- Day selector row (v2, user request): the day-selector chips.
+         Multi-day trips only (the whole row hides for a 1-day trip). The
+         row had a redundant date-label button beside the chips showing the
+         same day the active chip already highlights — removed (user
+         request: "duplicated information"); the chips are the single day
+         selector. -->
     <div class="td-env-day-row" id="td-env-day-row" hidden>
-      <button type="button" class="ic ic-muted td-env-date-btn" id="td-env-date-label" data-bind="env-date-label" aria-label="Select preview day" title="Select preview day">—</button>
       <!-- Day chips use the CANONICAL day-tab pills (.wt-mn-tabs / .wt-mn-tab,
            shared with WeatherTimeline) — the td-env-day-strip class only adds
            the horizontal-scroll behavior. -->
       <div class="td-env-day-strip wt-mn-tabs" id="td-env-day-strip" hidden>
-        <button type="button" class="td-env-day-chip wt-mn-tab" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-num">—</span></button>
+        <button type="button" class="td-env-day-chip wt-mn-tab" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-month">—</span><span class="td-env-day-num">—</span></button>
       </div>
     </div>
 
@@ -859,5 +861,6 @@ globalThis.tdFlashingNodes = [];
 globalThis.tdAutoTripName = '';
 globalThis.tdAutoNameDisabled = false;
 globalThis.TD_ENV_DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+globalThis.TD_ENV_MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 globalThis._tdEnvPreviewDay = null;
 globalThis.RESET_CONFIRM_WINDOW_MS = 4000;

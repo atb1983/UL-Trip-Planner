@@ -631,24 +631,6 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
       }
     });
   }
-  var dateBtn = card.querySelector('#td-env-date-label');
-  if (dateBtn && !dateBtn._wired) {
-    dateBtn._wired = true;
-    dateBtn.addEventListener('click', function () {
-      // Tap the header date chip to reveal/point at the day selector strip
-      // (user request: "tap on ic ic-muted and select the day").
-      var strip = (card.querySelector) ? card.querySelector('#td-env-day-strip') : null;
-      if (strip && !strip.hidden) {
-        if (typeof strip.scrollIntoView === 'function') {
-          try { strip.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
-        }
-        strip.classList.remove('td-env-day-strip-glow');
-        void strip.offsetWidth; // restart the animation
-        strip.classList.add('td-env-day-strip-glow');
-        setTimeout(function () { strip.classList.remove('td-env-day-strip-glow'); }, 1300);
-      }
-    });
-  }
   // Demo-data badge → canonical API-key config flow (user request: same
   // behavior as the widgets). Click OR Enter/Space opens the key config;
   // stopPropagation keeps the click from collapsing the card (the badge

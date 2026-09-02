@@ -252,7 +252,6 @@ function makeDefaultDocumentStub() {
 tester.group('Group 1 — Template constants are non-empty + structured', function () {
   const sandbox = runOrchestratorInSandbox();
   tester.assert(typeof sandbox.window.AT_HERO_TEMPLATE === 'string' && sandbox.window.AT_HERO_TEMPLATE.length > 0, 'AT_HERO_TEMPLATE exists');
-  tester.assert(typeof sandbox.window.AT_BRIEFING_TEMPLATE === 'string' && sandbox.window.AT_BRIEFING_TEMPLATE.length > 0, 'AT_BRIEFING_TEMPLATE exists');
   tester.assert(typeof sandbox.window.AT_INSPECTOR_TEMPLATE === 'string' && sandbox.window.AT_INSPECTOR_TEMPLATE.length > 0, 'AT_INSPECTOR_TEMPLATE exists');
   tester.assert(typeof sandbox.window.AT_CANVAS_TEMPLATE === 'string' && sandbox.window.AT_CANVAS_TEMPLATE.length > 0, 'AT_CANVAS_TEMPLATE exists');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-hero', 'AT_HERO has its .at-hero root');
@@ -287,11 +286,11 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
     'confirm-weather CTA carries the amber hero-CTA color (got "' + wxCtaTmpl + '")');
   tester.assert(!/btn-step-action cyan confirm-cta confirm-weather/.test(sandbox.window.AT_HERO_TEMPLATE),
     'no cyan base remains on the confirm-weather CTA');
-  tester.assertContains(sandbox.window.AT_BRIEFING_TEMPLATE, 'at-briefing-grid', 'AT_BRIEFING has its grid');
+  tester.assertContains(sandbox.window.AT_SECONDARY_GRID_TEMPLATE, 'slot-briefing-notes-at', 'secondary grid includes the My Notes slot');
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'at-hero', 'AT_CANVAS_TEMPLATE includes the hero');
-  const canonNorm = sandbox.window.AT_CANVAS_TEMPLATE.replace(/\s+/g, ' ');
-  const briefNorm = sandbox.window.AT_BRIEFING_TEMPLATE.replace(/\s+/g, ' ');
-  tester.assert(canonNorm.indexOf(briefNorm) !== -1, 'AT_CANVAS_TEMPLATE includes the briefing grid');
+  // My Notes lives in the Everything Else grid, not a standalone briefing
+  // strip — the secondary template is part of the canvas composition.
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'slot-briefing-notes-at', 'AT_CANVAS_TEMPLATE includes the My Notes slot');
   // Filter-bar parity (user request): the dashboard's canvas filter pills
   // (All / Planning / Weather / …) + the ⚙️ Customize button now render on
   // the Active Trip — the button MOVED out of the canvas head into the bar.
@@ -343,7 +342,7 @@ tester.group('Group 2 — mode=deployed mounts canvas + pre-loads inspector', fu
   tester.assert(inspCalls.some(function (s) { return typeof s === 'string' && s.indexOf('setContent') === 0; }), 'inspector setContent called on deployed');
   const canvas = sandbox.document.getElementById('shell-canvas');
   tester.assertContains(canvas.innerHTML, 'at-hero', 'canvas now contains the hero banner');
-  tester.assertContains(canvas.innerHTML, 'at-briefing-grid', 'canvas now contains the briefing-grid');
+  tester.assertContains(canvas.innerHTML, 'slot-briefing-notes-at', 'canvas now contains the My Notes slot');
   // User request: entering the Active Trip is a NEXT navigation — the
   // canvas enter animation runs forward + the canvas auto-scrolls to top.
   tester.assert(enterCalls.length > 0 && enterCalls[enterCalls.length - 1] === 'fwd',
@@ -765,7 +764,10 @@ tester.group('Group 4-H — briefing side panel shows the My Notes section', fun
   ];
 h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
   h.sandbox.window.atHydrateBriefingNotes();
-  const host = h.sandbox.document.getElementById('slot-briefing-notes-at');
+  // Hydration writes the legacy notes markup ONLY into the side panel
+  // (#at-side-briefing-content) — the canvas slot is owned by the canonical
+  // NotesWidget mount inside the Everything Else grid.
+  const host = h.sandbox.document.getElementById('at-side-briefing-content');
   const html = host.innerHTML;
   tester.assert(html.indexOf('at-brief-notes') !== -1, 'briefing renders the notes section wrapper');
   tester.assert(html.indexOf('Refill water at the spring') !== -1 && html.indexOf('Call the ranger station') !== -1,
@@ -794,7 +796,7 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
   // aria-expanded + persists under td_at_brief_notes_visible.
   h.sandbox.window.localStorage.removeItem('td_at_brief_notes_visible');
   h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
-  const hostT = h.sandbox.document.getElementById('slot-briefing-notes-at');
+  const hostT = h.sandbox.document.getElementById('at-side-briefing-content');
   const btnState = { aria: 'true', handlers: {} };
   const btn = {
     setAttribute: (n, v) => { if (n === 'aria-expanded') btnState.aria = v; },
@@ -829,6 +831,33 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
     'second click re-expands the notes body');
   tester.assert(h.sandbox.window.localStorage.getItem('td_at_brief_notes_visible') === '1',
     'expand state persists');
+
+  // User request: tap a note row to expand the full note content. Each
+  // row is a role=button with aria-expanded; click (and Enter/Space)
+  // toggles .expanded + flips aria-expanded via _wireBriefingNoteExpand.
+  const rowState = { expanded: false, aria: 'false', clicks: [], keys: [] };
+  const noteRow = {
+    classList: {
+      toggle: function () { rowState.expanded = !rowState.expanded; return rowState.expanded; },
+    },
+    setAttribute: function (n, v) { if (n === 'aria-expanded') rowState.aria = v; },
+    getAttribute: function () { return rowState.aria; },
+    addEventListener: function (t, fn) { if (t === 'click') rowState.clicks.push(fn); else rowState.keys.push(fn); },
+  };
+  const sideHostExpand = h.sandbox.document.getElementById('at-side-briefing-content');
+  sideHostExpand.querySelectorAll = function (sel) { return sel === '.at-brief-note' ? [noteRow] : []; };
+  h.sandbox.window.atHydrateBriefingNotes();
+  tester.assert(rowState.clicks.length > 0 && rowState.keys.length > 0,
+    'each note row wires click + keydown expand handlers');
+  rowState.clicks[0]({ stopPropagation: function () {}, preventDefault: function () {} });
+  tester.assert(rowState.expanded === true && rowState.aria === 'true',
+    'click expands the note (class + aria-expanded)');
+  rowState.clicks[0]({ stopPropagation: function () {}, preventDefault: function () {} });
+  tester.assert(rowState.expanded === false && rowState.aria === 'false',
+    'second click collapses the note');
+  rowState.keys[0]({ key: ' ', stopPropagation: function () {}, preventDefault: function () {} });
+  tester.assert(rowState.expanded === true && rowState.aria === 'true',
+    'Space key expands the note (keyboard support)');
 });
 
 // ─── Group 4-B: hero weather block — rich mockup .trip-weather port ──────────
@@ -1586,7 +1615,7 @@ tester.group('Group 12 — Secondary grid declares canonical widget slots', func
   const sandbox = runOrchestratorInSandbox();
   const sg = sandbox.window.AT_SECONDARY_GRID_TEMPLATE;
   tester.assert(typeof sg === 'string' && sg.length > 0, 'AT_SECONDARY_GRID_TEMPLATE is a non-empty string');
-  ['Forecast', 'Lunar', 'Trends', 'Advice', 'TrailTips'].forEach(function (name) {
+  ['Forecast', 'Lunar', 'Trends', 'TrailTips'].forEach(function (name) {
     tester.assertContains(sg, 'data-widget="' + name + '"', 'Secondary grid has ' + name + ' slot');
   });
   tester.assertContains(sg, 'ov-secondary-grid', 'Secondary grid container id present');
@@ -2210,6 +2239,15 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   // step layout can show it.
   tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('TripDialer') !== -1,
     'at-pre-deploy profile includes TripDialer (planning card shown on the AT canvas)');
+  // User request: slot-map-at / slot-elevation-at must MOUNT on the
+  // pre-deploy steps — atApplyStepWidgetLayout arranges both slots into
+  // the Everything Else grid, and mountProfile CLEARS any slot whose
+  // widget is missing from the profile (the revealed card sat empty
+  // otherwise). Same contract as HydrationTracker / TripDialer above.
+  tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('Map') !== -1,
+    'at-pre-deploy profile includes Map (topo map card shown on the planning steps)');
+  tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('ElevationProfile') !== -1,
+    'at-pre-deploy profile includes ElevationProfile (elevation card shown on the planning steps)');
   const activeProfiles = [];
   const activeProfileWin = makeDefaultSandboxWindow();
   activeProfileWin.WidgetRegistry = {
@@ -2223,6 +2261,25 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   activeProfileWin.globalActiveTripOnModeChange('deployed');
   tester.assert(activeProfiles.length > 0 && activeProfiles[0].indexOf('TripDialer') !== -1,
     'at-active profile includes TripDialer (planning card shown while the trip is live)');
+  // Map + Elevation mount on the completed Summary step too: the summary
+  // step layout keeps slot-map-at / slot-elevation-at in Everything Else
+  // (not in AT_STEP_HIDDEN_SLOTS.summary), so the at-complete profile must
+  // not clear them.
+  const completeProfiles = [];
+  const completeProfileWin = makeDefaultSandboxWindow();
+  completeProfileWin.WidgetRegistry = {
+    mountSlots: function () {},
+    mountProfile: function () {},
+    setProfile: function (name, list) { if (name === 'at-complete') completeProfiles.push(list.slice()); },
+  };
+  completeProfileWin.globalRightInspector = { isOpen: false, open: function () {}, close: function () {}, setContent: function () {} };
+  completeProfileWin.globalShellMode = { currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; } };
+  runOrchestratorInSandbox(completeProfileWin);
+  completeProfileWin.globalActiveTripOnModeChange('deployed');
+  tester.assert(completeProfiles.length > 0 && completeProfiles[0].indexOf('Map') !== -1,
+    'at-complete profile includes Map (summary step keeps the map card)');
+  tester.assert(completeProfiles.length > 0 && completeProfiles[0].indexOf('ElevationProfile') !== -1,
+    'at-complete profile includes ElevationProfile (summary step keeps the elevation card)');
 });
 
 tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus grid on the gear step', function () {
@@ -2368,6 +2425,85 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
     'GearPack content mounted inside the slot (focus grid shows the widget)');
   tester.assert(secGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') !== -1,
     'GearPack slot stays in the secondary grid after mounting');
+});
+
+// Alpine Lapse Rate lives in Everything Else on EVERY step — including the
+// weather step, which previously placed it in the Focus grid (user request:
+// "Alpine lapse rate — move it to the everything else section").
+tester.group('Group 14-A2 — Alpine Lapse Rate demoted to Everything Else on the weather step', function () {
+  function mkEl(tag, id) {
+    const el = {
+      id: id, tagName: tag.toUpperCase(), _children: [], parentNode: null, style: {},
+      _attrs: {}, _inner: '', hidden: false,
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      getAttribute: function (n) { return n === 'data-widget' ? this._attrs[n] : null; },
+      set innerHTML(v) { this._inner = String(v); },
+      get innerHTML() { return this._inner; },
+      appendChild: function (c) {
+        if (c.parentNode) {
+          const i = c.parentNode._children.indexOf(c);
+          if (i !== -1) c.parentNode._children.splice(i, 1);
+        }
+        c.parentNode = this;
+        this._children.push(c);
+        return c;
+      },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      addEventListener: function () {},
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    };
+    return el;
+  }
+  const focusGrid = mkEl('div', 'ov-focus-grid');
+  const secGrid = mkEl('div', 'ov-secondary-grid');
+  const slotById = {};
+  // Include the Alpine slot alongside the minimal profile slots the layout
+  // walker needs (allMovable + focus/secondary lists reference them).
+  const SLOT_WIDGET_NAMES = {
+    'slot-gearpack-at': 'GearPack', 'slot-hydration-at': 'HydrationTracker',
+    'slot-weather-at': 'Forecast', 'slot-insights-at': 'Insights',
+    'slot-score-at': 'Score', 'slot-today-at': 'Today', 'slot-pitch-at': 'Pitch',
+    'slot-timer-at': 'Timer', 'slot-map-at': 'Map', 'slot-journal-at': 'Journal',
+    'slot-debrief-at': 'Debrief', 'slot-elevation-at': 'ElevationProfile',
+    'slot-alpine-conditions-at': 'AlpineConditions',
+  };
+  Object.keys(SLOT_WIDGET_NAMES).forEach(function (id) {
+    const s = mkEl('div', id);
+    s._attrs['data-widget'] = SLOT_WIDGET_NAMES[id];
+    slotById[id] = s;
+    focusGrid.appendChild(s);
+  });
+  const canvas = {
+    _children: [focusGrid, secGrid],
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-grid') return focusGrid;
+      if (sel === '#ov-secondary-grid') return secGrid;
+      if (sel.indexOf('#') === 0 && slotById[sel.slice(1)]) return slotById[sel.slice(1)];
+      return null;
+    },
+    querySelectorAll: function (sel) {
+      if (sel === '[data-widget]') {
+        const out = [];
+        for (const k in slotById) out.push(slotById[k]);
+        return out;
+      }
+      return [];
+    },
+  };
+
+  const sbWindow = makeDefaultSandboxWindow();
+  const sb = runOrchestratorInSandbox(sbWindow);
+  // Weather step (pre-deploy, weather confirmed) — the only step where
+  // Alpine used to reach the Focus grid.
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
+  sb.window.atApplyStepWidgetLayout(canvas);
+  tester.assert(focusGrid._children.map(function (s) { return s.id; }).indexOf('slot-alpine-conditions-at') === -1,
+    'weather step: Alpine Lapse Rate slot NOT in the Focus grid');
+  tester.assert(secGrid._children.map(function (s) { return s.id; }).indexOf('slot-alpine-conditions-at') !== -1,
+    'weather step: Alpine Lapse Rate slot sits in the Everything Else grid');
 });
 
 tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboard)', function () {
@@ -7027,14 +7163,12 @@ tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + o
     };
   }
   const focusSlots = [mkSlot('slot-insights-at', 'Insights'), mkSlot('slot-score-at', 'Score')];
-  const secSlots = [mkSlot('slot-weather-at', 'Weather'), mkSlot('slot-lunar-at', 'Lunar')];
-  // My Notes lives in the briefing strip (#at-briefing-grid), outside the
-  // ov grids — the arrange must honor its persisted visibility too.
-  const briefSlots = [mkSlot('slot-briefing-notes-at', 'Notes')];
+  // My Notes (slot-briefing-notes-at) is a regular secondary-grid card —
+  // same arrange/visibility rules as the other Everything Else slots.
+  const secSlots = [mkSlot('slot-weather-at', 'Weather'), mkSlot('slot-lunar-at', 'Lunar'), mkSlot('slot-briefing-notes-at', 'Notes')];
   const grids = {
     'ov-focus-grid': mkGrid('ov-focus-grid', focusSlots),
     'ov-secondary-grid': mkGrid('ov-secondary-grid', secSlots),
-    'at-briefing-grid': mkGrid('at-briefing-grid', briefSlots),
   };
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.localStorage.setItem('td_widget_visibility', JSON.stringify({
@@ -7062,17 +7196,17 @@ tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + o
     'focus order follows persisted order (insights before score)');
   tester.assert(secSlots[0].id === 'slot-lunar-at' && secSlots[1].id === 'slot-weather-at',
     'secondary grid reordered by persisted order (lunar first)');
-  tester.assert(briefSlots[0].style.display === 'none',
-    'briefing strip Notes slot hidden by explicit vis false (Customize toggle)');
-  // Briefing slot back on → display cleared.
+  tester.assert(secSlots[2].style.display === 'none',
+    'My Notes slot hidden by explicit vis false (Customize toggle)');
+  // Notes slot back on → display cleared.
   sandboxWindow.localStorage.setItem('td_widget_visibility', JSON.stringify({
     'slot-score-at': false,
     'slot-weather-at': true,
     'slot-briefing-notes-at': true,
   }));
   sandbox.window.globalArrangeActiveTripWidgets();
-  tester.assert(briefSlots[0].style.display === '',
-    'briefing strip Notes slot restored when vis true');
+  tester.assert(secSlots[2].style.display === '',
+    'My Notes slot restored when vis true');
   sandbox.window.globalArrangeActiveTripWidgets();
   tester.assert(secSlots[0].id === 'slot-lunar-at', 'second call keeps the same order (idempotent)');
 });
@@ -7252,7 +7386,7 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
     'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
     'slot-weather-at', 'slot-lunar-at',
-    'slot-trends-at', 'slot-advice-at', 'slot-mission-tips-at'];
+    'slot-trends-at', 'slot-mission-tips-at'];
   const slots = {};
   allIds.forEach(function (id) {
     const s = mkSlot(id, id.replace('slot-', '').replace('-at', ''));
@@ -11051,7 +11185,6 @@ function makeEmptyStateCanvas() {
         if (sel === '#ov-focus-empty') return focusEmpty;
         if (sel === '#ov-secondary-grid') return secGrid;
         if (sel === '#ov-secondary-empty') return secEmpty;
-        if (sel === '#at-briefing-grid') return briefingGrid;
         if (sel.indexOf(':scope > .widget') === 0) {
           for (var i = 0; i < (this._children || []).length; i++) {
             var c = this._children[i];
@@ -11087,14 +11220,12 @@ function makeEmptyStateCanvas() {
   var focusEmpty = makeEl('ov-focus-empty', { attrs: { hidden: '' } });
   var secGrid = makeEl('ov-secondary-grid', { children: [] });
   var secEmpty = makeEl('ov-secondary-empty', { attrs: { hidden: '' } });
-  var briefingGrid = makeEl('at-briefing-grid', { children: [] });
   var canvas = makeEl('canvas');
   canvas._focusGrid = focusGrid;
   canvas._focusEmpty = focusEmpty;
   canvas._secGrid = secGrid;
   canvas._secEmpty = secEmpty;
-  canvas._briefingGrid = briefingGrid;
-  return { canvas: canvas, focusGrid: focusGrid, focusEmpty: focusEmpty, secGrid: secGrid, secEmpty: secEmpty, briefingGrid: briefingGrid, makeSlot: makeSlot };
+  return { canvas: canvas, focusGrid: focusGrid, focusEmpty: focusEmpty, secGrid: secGrid, secEmpty: secEmpty, makeSlot: makeSlot };
 }
 
 tester.group('Group 40-E — section empty states never sit alongside widgets', function () {
@@ -11139,24 +11270,23 @@ tester.group('Group 40-E — section empty states never sit alongside widgets', 
   sync(dom.canvas);
   tester.assert(dom.focusEmpty.getAttribute('hidden') === null, 'display:none slot does not mask the focus empty state');
 
-  // The briefing strip (My Notes) renders directly below the Everything
-  // Else section — a visible briefing card keeps the secondary empty state
-  // hidden even when the secondary grid itself has no visible widgets
+  // My Notes (slot-briefing-notes-at) is a regular secondary-grid card
+  // now — a visible Notes widget keeps the secondary empty state hidden
   // (user request: "showing the empty scenario but we got the My Notes
   // widget there").
   dom = makeEmptyStateCanvas();
-  dom.briefingGrid._children = [dom.makeSlot('slot-briefing-notes-at', true, false)];
+  dom.secGrid._children = [dom.makeSlot('slot-briefing-notes-at', true, false)];
   sync(dom.canvas);
-  tester.assert(dom.secEmpty.getAttribute('hidden') === '', 'secondary empty state hidden when the briefing grid shows My Notes');
+  tester.assert(dom.secEmpty.getAttribute('hidden') === '', 'secondary empty state hidden when the grid shows My Notes');
 
-  // A user-hidden briefing slot (display:none, via the Customize toggle)
+  // A user-hidden Notes slot (display:none, via the Customize toggle)
   // does not mask the empty state.
   dom = makeEmptyStateCanvas();
   const hiddenNotes = dom.makeSlot('slot-briefing-notes-at', true, false);
   hiddenNotes.style.display = 'none';
-  dom.briefingGrid._children = [hiddenNotes];
+  dom.secGrid._children = [hiddenNotes];
   sync(dom.canvas);
-  tester.assert(dom.secEmpty.getAttribute('hidden') === null, 'display:none briefing slot does not mask the secondary empty state');
+  tester.assert(dom.secEmpty.getAttribute('hidden') === null, 'display:none My Notes slot does not mask the secondary empty state');
 
   // Re-sync wiring: the arrange pass and the filter-pill path must call it
   // so a visibility change can never leave a stale empty state.

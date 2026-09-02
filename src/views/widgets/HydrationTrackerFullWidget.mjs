@@ -14,7 +14,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
@@ -46,7 +46,7 @@
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Sora,Inter,sans-serif;transition:background .2s ease,border-color .2s ease,transform .2s ease,box-shadow .2s ease}.htfp-duration-value:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.4);transform:translateY(-1px);box-shadow:0 4px 12px rgba(56,189,248,.2)}'
     + '.htfp-members{display:grid;gap:6px}.htfp-member{display:grid;grid-template-columns:auto 28px minmax(0,1fr) 64px auto;align-items:center;gap:7px;padding:7px 8px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.025);line-height:1;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease,background .15s ease;border-color .25s ease}.htfp-member:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 10px rgba(56,189,248,.15);border-color:rgba(56,189,248,.3);background:rgba(255,255,255,.045)}.htfp-member.is-off{opacity:.48}.htfp-member.is-off:hover{transform:none;box-shadow:none;transform:none}.htfp-member input[type=checkbox]{width:16px;height:16px;margin:0;padding:0;accent-color:var(--htfp-green);flex-shrink:0}.htfp-member-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(167,139,250,.2));font-size:15px;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}.htfp-member:hover .htfp-member-avatar{transform:scale(1.1)}.htfp-member-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:800;line-height:1.2}.htfp-member-type{display:block;margin-top:1px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:650}.htfp-member-weight{width:64px;padding:4px 5px;margin:0;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(0,0,0,.16);color:var(--text-primary,#f8fafc);font:750 10px Inter,system-ui,sans-serif;text-align:right;line-height:1.1;transition:background .2s ease,border-color .2s ease,transform .2s ease}.htfp-member:hover .htfp-member-weight{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.3);transform:translateY(-1px)}.htfp-member-unit{color:var(--text-tertiary,#64748b);font-size:8px}.htfp-crew-note{margin-top:7px;color:var(--text-tertiary,#64748b);font-size:9px;line-height:1.35}.htfp-crew-note strong{color:var(--htfp-green);}'
     + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px;}.htfp-results.htfp-pulse{animation:htfp-pulse .35s ease}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-meter{height:11px;margin:10px 0 13px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden}.htfp-meter-fill{height:100%;width:var(--htfp-water-pct);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;animation:htfp-fill .7s cubic-bezier(.22,1,.36,1) both}.htfp-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease}.htfp-stat:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 14px rgba(56,189,248,.18);border-color:rgba(56,189,248,.3)}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Sora,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15;transition:color .25s ease}.htfp-stat:hover .htfp-stat-label{color:var(--text-secondary,#94a3b8)}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
-    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635);animation:htfp-fill .8s .08s cubic-bezier(.22,1,.36,1) both}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-empty{padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:10px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.4}.htfp-hidden{display:none!important}@keyframes htfp-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes htfp-pulse{0%{transform:scale(1)}50%{transform:scale(1.012)}100%{transform:scale(1)}}'
+    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635);animation:htfp-fill .8s .08s cubic-bezier(.22,1,.36,1) both}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-pack-sync{display:flex;align-items:center;gap:9px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.2)}.htfp-pack-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(56,189,248,.14);font-size:15px;flex-shrink:0}.htfp-pack-main{min-width:0;flex:1}.htfp-pack-title{font-size:10px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;color:#7dd3fc}.htfp-pack-rows{margin-top:2px;font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-pack-status{margin-top:3px;font-size:9px;font-weight:750;color:#34d399}.htfp-pack-chip{flex-shrink:0;font-size:8.5px;font-weight:850;letter-spacing:.6px;padding:2px 6px;border-radius:4px;background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.35);color:#7dd3fc}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-empty{padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:10px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.4}.htfp-hidden{display:none!important}@keyframes htfp-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes htfp-pulse{0%{transform:scale(1)}50%{transform:scale(1.012)}100%{transform:scale(1)}}'
     + '@media (max-width:390px){.htfp-pickers{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-picker--wide{grid-column:1/-1}.htfp-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-result-head{align-items:flex-start;flex-direction:column}.htfp-total{text-align:left}.htfp-member{grid-template-columns:auto 28px minmax(0,1fr) 58px auto}.htfp-member-weight{width:58px}}'
     + '@media (prefers-reduced-motion:reduce){.htfp-meter-fill,.htfp-fuel-fill,.htfp-results{animation:none!important}}';
 
@@ -168,6 +168,34 @@
     try { if (window.localStorage) window.localStorage.setItem(SCENARIO_COLLAPSE_KEY, collapsed ? '1' : '0'); } catch (_) {}
   }
 
+  // Persisted dashboard scenario state (user request: the mock scenario's
+  // settings survive remounts and the compact widget + mini show the SAME
+  // scenario). Owned by this widget; flat JSON of the normalized scenario's
+  // user-tweakable fields (participants stay live from the crew store). Only
+  // written in dashboard (non-trip) mode — the Active Trip derives its
+  // scenario from real trip data and must never be clobbered by a sandbox
+  // setting left behind on the dashboard.
+  var SCENARIO_STATE_KEY = 'htfp_scenario_state';
+  function _readScenarioState() {
+    try {
+      if (!window.localStorage) return null;
+      var raw = window.localStorage.getItem(SCENARIO_STATE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) { return null; }
+  }
+  function _writeScenarioState(scenario) {
+    try {
+      if (!window.localStorage || !scenario) return;
+      window.localStorage.setItem(SCENARIO_STATE_KEY, JSON.stringify({
+        duration: scenario.duration,
+        activity: scenario.activity,
+        intensity: scenario.intensity,
+        temperature: scenario.temperature,
+        userWeight: scenario.userWeight
+      }));
+    } catch (_) { /* storage full/blocked — scenario survives for this render only */ }
+  }
+
   function _getDraft(props) {
     if (props && props.draft) return props.draft;
     try {
@@ -256,6 +284,35 @@
     }).join('') + '</div><div class="htfp-crew-note">💡 ' + _esc(_t('widget.hydration.crewNote', 'People use human rates; pets use a separate companion rate. The solo path stays unchanged.')) + '</div></div>';
   }
 
+  // ── Gear Pack sync (user request) ──────────────────────────────────
+  // In the Active Trip (with the Gear Pack plugin enabled) the planner's
+  // derived rows (Water Carry / Food Rations / Electrolyte Tabs) appear in
+  // the Gear Pack with AUTO amounts calculated from this plan. Nothing is
+  // auto-packed (user rule): the strip only informs the user which consumables
+  // the plan recommends — packing them is their choice in the pack.
+  function _recommendedHydrationNames(result) {
+    return deriveHydrationRows(result || {}).map(function (r) { return r.name; })
+      .filter(function (n) { return !!n; });
+  }
+
+  // The pack-sync strip rendered under the results card in AT mode, gated on
+  // the Gear Pack plugin being enabled (its AUTO rows are what this reports).
+  function _packStatusHtml(result, inTrip) {
+    if (!inTrip) return '';
+    if (!_pluginEnabled('gearManager')) return '';
+    var names = _recommendedHydrationNames(result);
+    if (!names.length) return '';
+    return '<div class="htfp-pack-sync">'
+      + '<div class="htfp-pack-ico" aria-hidden="true">🎒</div>'
+      + '<div class="htfp-pack-main">'
+      + '<div class="htfp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</div>'
+      + '<div class="htfp-pack-rows">' + _esc(names.join(' · ')) + '</div>'
+      + '<div class="htfp-pack-status ok">✓ ' + _esc(_t('widget.hydration.packSyncAuto', 'Recommended consumables — pack them in your Gear Pack checklist')) + '</div>'
+      + '</div>'
+      + '<span class="htfp-pack-chip ok">AUTO</span>'
+      + '</div>';
+  }
+
   function _resultsHtml(result, inTrip) {
     var activityLabel = _t('widget.hydration.activity.' + result.scenario.activity, result.activity.label);
     var intensityLabel = _t('widget.hydration.intensity.' + result.scenario.intensity, result.intensity.label);
@@ -279,6 +336,7 @@
       '</div>' +
       '<div class="htfp-fuel"><div class="htfp-fuel-icon" aria-hidden="true">🍎</div><div><div class="htfp-fuel-label">' + _esc(_t('widget.hydration.nutritionLoad', 'Nutrition load')) + ' · ' + result.protein + _esc(_t('widget.hydration.proteinPeople', 'g protein for people')) + '</div><div class="htfp-fuel-bar" role="progressbar" aria-valuenow="' + fuelPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedNutrition', 'Estimated nutrition load')) + '"><div class="htfp-fuel-fill"></div></div></div><div class="htfp-fuel-value">' + result.totalCalories.toLocaleString() + '</div></div>' +
       '<div class="htfp-warning"' + (result.warning ? '' : ' hidden') + '>⚠️ <span>' + _esc(result.warning ? _t('widget.hydration.demandWarning', result.warning) : '') + '</span></div>' +
+      _packStatusHtml(result, inTrip) +
       '<div class="htfp-footnote">' + _esc(_t('widget.hydration.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.')) + '</div>' +
     '</div>';
   }
@@ -326,8 +384,14 @@
     // In the Active Trip the planner shows REAL trip data (durationDays,
     // designed intensity, live weather temp, profile weight) instead of the
     // interactive sandbox defaults — user request. Outside the trip the
-    // draft may already be scenario-shaped, so normalize directly.
-    var scenario = inTrip ? tripDraftScenario(_getDraft(props), { weatherPrimary: true }) : normalizeScenario(_getDraft(props));
+    // draft may already be scenario-shaped, so normalize directly; a
+    // PERSISTED dashboard scenario (user request: the mock scenario's
+    // settings survive remounts) then overlays the draft so the planner
+    // reopens at the user's last picks. The saved state only carries the
+    // user-tweakable fields, so draft defaults still fill the rest.
+    var scenario = inTrip
+      ? tripDraftScenario(_getDraft(props), { weatherPrimary: true })
+      : normalizeScenario(Object.assign({}, _getDraft(props), _readScenarioState() || {}));
     var members = _readCrewMembers();
     if (!scenario.participants.length) {
       scenario.participants = members.map(function (member) { return Object.assign({}, member, { selected: false }); });
@@ -381,6 +445,11 @@
       var weightOutput = slotEl.querySelector('[data-bind="htfp-user-weight-value"]');
       if (durationOutput) durationOutput.textContent = next.duration + 'h';
       if (weightOutput) weightOutput.textContent = next.userWeight + ' kg';
+      // Persist the dashboard mock scenario on every change (user request:
+      // the normal widget + mini must show the same scenario the next time
+      // the dashboard mounts). Never persisted on a live trip — the Active
+      // Trip scenario derives from real trip data.
+      if (!inTrip) _writeScenarioState(next);
       // Announce the recomputed scenario to the Gear Pack checklist.
       _dispatchHydrationChanged(calculateScenario(next));
     }
@@ -554,11 +623,17 @@
     // exact same real-trip estimate as the planner and the Gear Pack.
     window.HydrationScenarioCalculator = {
       calculate: calculateScenario,
+      normalizeScenario: normalizeScenario,
       activities: ACTIVITIES,
       intensities: INTENSITIES,
       temperatures: TEMPERATURES,
       tripDraftScenario: tripDraftScenario,
-      readTripDraftScenario: readTripDraftScenario
+      readTripDraftScenario: readTripDraftScenario,
+      // Persisted dashboard mock scenario (user request): returns the saved
+      // {duration, activity, intensity, temperature, userWeight} the user
+      // last set in the dashboard planner, or null when never customized.
+      // The compact widget + mini consume this so the whole surface agrees.
+      readSavedScenario: _readScenarioState
     };
     window.mountHydrationTrackerFull = mountHydrationTrackerFull;
     window.unmountHydrationTrackerFull = unmountHydrationTrackerFull;

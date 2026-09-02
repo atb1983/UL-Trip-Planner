@@ -103,7 +103,7 @@ export function fmtRouteElev(metres) {
  * @returns {number} total positive ascent in metres (rounded).
  */
 export function ascentFromCoords(coords) {
-  if (!coords || !coords.length || coords.length < 2) return 0;
+  if (!coords || coords.length < 2) return 0;
   var total = 0;
   for (var c = 1; c < coords.length; c++) {
     if (coords[c].length < 3 || coords[c - 1].length < 3) continue;
@@ -111,6 +111,88 @@ export function ascentFromCoords(coords) {
     if (d > 0) total += d;
   }
   return Math.round(total);
+}
+
+/**
+ * Sum negative elevation deltas (descent) across a geometry point array of
+ * the form `[lon, lat, elev]`. Mirror of ascentFromCoords — pure, shared
+ * by the map stats, the AT route card, and the designer preview card so the
+ * two surfaces can never diverge (user request: show descent too).
+ * @param {Array} coords - array of [lon, lat, elev] tuples.
+ * @returns {number} total descent in metres (rounded, positive value).
+ */
+export function descentFromCoords(coords) {
+  if (!coords || coords.length < 2) return 0;
+  var total = 0;
+  for (var c = 1; c < coords.length; c++) {
+    if (coords[c].length < 3 || coords[c - 1].length < 3) continue;
+    var d = coords[c - 1][2] - coords[c][2];
+    if (d > 0) total += d;
+  }
+  return Math.round(total);
+}
+
+/**
+ * Shared route-stats aggregator (user request: ONE source for the AT route
+ * card + the designer map card so they can never diverge). Accepts a route
+ * object in either of the two canonical shapes:
+ *   - saved-route: { distance, ascent, descent, duration, waypoints: [{lat,lon,…}] }
+ *   - geometry:    { routeFeature: { geometry: { coordinates: [[lon,lat,elev],…] } } }
+ * Returns {
+ *   dist, ascent, descent, duration (null when unknown — never fabricated),
+ *   count, legs (cumulative km per waypoint, for leg breakdowns)
+ * }.
+ * Prefer the route's explicit fields; fall back to computing distance via
+ * haversine (waypoints) and ascent/descent via elevation (geometry)
+ * exactly like the surfaces used to do privately.
+ */
+export function computeRouteStats(route) {
+  route = route || {};
+  var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+  var geo = route.routeFeature && route.routeFeature.geometry && route.routeFeature.geometry.coordinates;
+  var dist = (typeof route.distance === 'number' && isFinite(route.distance)) ? route.distance : null;
+  var ascent = (typeof route.ascent === 'number' && isFinite(route.ascent)) ? route.ascent : null;
+  var descent = (typeof route.descent === 'number' && isFinite(route.descent)) ? route.descent : null;
+  var duration = (typeof route.duration === 'number' && isFinite(route.duration)) ? route.duration : null;
+  // Elevation fallback: geometry coordinates carry [lon, lat, elev].
+  if ((ascent == null || descent == null) && Array.isArray(geo)) {
+    if (ascent == null) ascent = ascentFromCoords(geo);
+    if (descent == null) descent = descentFromCoords(geo);
+  }
+  // km-along-route legs + distance: use the saved distance when present,
+  // otherwise sum the haversine legs. Each element = cumulative km at that
+  // waypoint (legs[0] = 0).
+  var cum = 0;
+  var rawDist = 0;
+  var legs = [];
+  for (var i = 0; i < wps.length; i++) {
+    if (i > 0) {
+      var a = wps[i - 1], b = wps[i];
+      if (a && b && typeof a.lat === 'number' && typeof a.lon === 'number' &&
+          typeof b.lat === 'number' && typeof b.lon === 'number') {
+        cum += haversineKm(a.lat, a.lon, b.lat, b.lon);
+        rawDist += cum;
+      }
+    }
+    legs.push(Math.round(cum * 100) / 100);
+  }
+  // Normalize the legs to the saved distance share (a saved route's
+  // distance may differ from the straight-line haversine sum).
+  if (dist != null && cum > 0 && wps.length > 1) {
+    var scale = dist / cum;
+    for (var li = 1; li < legs.length; li++) legs[li] = Math.round(legs[li] * scale * 100) / 100;
+  }
+  if (dist == null) {
+    dist = cum > 0 ? Math.round(cum * 10) / 10 : (wps.length ? 0 : null);
+  }
+  return {
+    dist: dist,
+    ascent: ascent,
+    descent: descent,
+    duration: duration,
+    count: wps.length,
+    legs: legs
+  };
 }
 
 export const ACTIVITY_EMOJI = {
@@ -136,6 +218,8 @@ if (typeof window !== 'undefined') {
     fmtRouteDist: fmtRouteDist,
     fmtRouteElev: fmtRouteElev,
     ascentFromCoords: ascentFromCoords,
+    descentFromCoords: descentFromCoords,
+    computeRouteStats: computeRouteStats,
     ACTIVITY_EMOJI: ACTIVITY_EMOJI,
     ACTIVITY_LABELS: ACTIVITY_LABELS,
     TRANSPORT_EMOJI: TRANSPORT_EMOJI,

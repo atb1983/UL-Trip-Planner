@@ -129,15 +129,13 @@
   // globalArrangeActiveTripWidgets when the ov grids are live, else
   // globalArrangeDashboardWidgets.
   function _resolveGrids() {
-    // The Active Trip's My Notes slot lives in the briefing strip
-    // (#at-briefing-grid), NOT the ov focus/secondary grids — include it
-    // so the ⚙️ Customize list on the trip shows My Notes too. Absent on
-    // the dashboard (no at-briefing-grid), so the dashboard menu is
-    // unchanged.
+    // My Notes (slot-briefing-notes-at) is a regular Active Trip secondary
+    // slot — it lives inside #ov-secondary-grid, so no separate briefing
+    // grid resolution is needed (the dashboard pair is absent on the trip
+    // and vice versa).
     return {
       focus: document.getElementById('dw-focus-grid') || document.getElementById('ov-focus-grid'),
-      sec: document.getElementById('dw-secondary-grid') || document.getElementById('ov-secondary-grid'),
-      briefing: document.getElementById('at-briefing-grid') || null
+      sec: document.getElementById('dw-secondary-grid') || document.getElementById('ov-secondary-grid')
     };
   }
 
@@ -493,35 +491,11 @@
     var focusCount = _appendSection(
       menu, _t('dashboard.customize.focus', '🎯 Focus'), grids.focus, vis, true, pluginMap, 'focus', dragState
     );
-    // Active Trip: merge briefing grid widgets into the secondary section
-    // so My Notes appears in "Everything else" instead of a separate
-    // "Briefing" section (user request).
-    var secGrid = grids.sec;
-    if (grids.briefing) {
-      // Create a merged grid that includes both secondary and briefing slots
-      // by temporarily adding briefing slots to the secondary grid for
-      // the customize menu only.
-      var briefingSlots = grids.briefing.querySelectorAll('[data-widget]');
-      var wrapper = document.createElement('div');
-      // Clone secondary slots first (preserving DOM order). DEEP clones:
-      // _appendSection's hasContent guard reads slot.innerHTML, and a
-      // shallow cloneNode(false) carries no children in the real DOM —
-      // content-less clones would drop every secondary widget from the
-      // trip customize list (the test mock copies innerHTML even on
-      // shallow clones, masking the bug). The wrapper is read-only here,
-      // so deep-cloning the handful of slots is safe and cheap.
-      var secSlots = secGrid ? secGrid.querySelectorAll('[data-widget]') : [];
-      for (var si = 0; si < secSlots.length; si++) {
-        wrapper.appendChild(secSlots[si].cloneNode(true));
-      }
-      // Then add briefing slots
-      for (var bi = 0; bi < briefingSlots.length; bi++) {
-        wrapper.appendChild(briefingSlots[bi].cloneNode(true));
-      }
-      secGrid = wrapper;
-    }
+    // My Notes (slot-briefing-notes-at) is a regular secondary-grid slot
+    // now — it flows through _appendSection with the other Everything else
+    // cards, so no separate briefing-grid merge is needed.
     var secCount = _appendSection(
-      menu, _t('dashboard.customize.everything', '📂 Everything else'), secGrid, vis, false, pluginMap, 'secondary', dragState
+      menu, _t('dashboard.customize.everything', '📂 Everything else'), grids.sec, vis, false, pluginMap, 'secondary', dragState
     );
     if (!focusCount && !secCount) {
       var empty = document.createElement('div');

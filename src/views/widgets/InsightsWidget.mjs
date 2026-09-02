@@ -480,6 +480,10 @@
       badgeEl.style.background = valStyle.bg;
       badgeEl.style.color = valStyle.fg;
       badgeEl.style.border = '1px solid ' + valStyle.border;
+      // Tooltip (user request): the badge is just a word ('OK'), so the
+      // title explains what the valuation means — the trip-window
+      // conditions vs the advisory severity profile.
+      badgeEl.title = valuationLabel(valKey) + ' \u2014 ' + _t('widget.insights.valuation.tooltip', 'Conditions rating for this trip window');
     }
 
     if (!advisories || !advisories.length) {

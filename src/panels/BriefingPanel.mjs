@@ -523,9 +523,15 @@ function _brBuildOverview(draft, opts) {
   // Same data seams as TripDialerWidget.mjs (draft startDate/durationDays,
   // td_gear_checklist, mission flags via atDeriveTripState fallbacks) so
   // the two surfaces can never disagree.
-  var tripDialerHtml = companionRenderer && typeof companionRenderer.render === 'function'
+  // Trip Dialer is its own toggleable plugin (fixtures/plugin-surfaces.json5
+  // `tripDialer`; the AT canvas gates slot-trip-dialer-at on the same id).
+  // When disabled, hide the whole Trip Prep companion card — a Trip Dialer
+  // card with the plugin off is a dead card (same rule as Route Map / Lunar).
+  var tripDialerOn = _isPluginEnabled('tripDialer');
+  var tripDialerHtml = !tripDialerOn ? '' :
+    (companionRenderer && typeof companionRenderer.render === 'function'
     ? companionRenderer.render({ draft: draft, phase: _brTripDialerPhase(), gear: _brTripDialerGear(), verdict: _brTripDialerReadiness(draft, _brTripDialerGear()), departs: (function () { var n = _brTripDialerDaysLeft(draft.startDate); return n === 0 ? 'Today' : (typeof n === 'number' ? n + 'd left' : '—'); })(), crewTxt: (function () { var c = _brCrewStats(draft); return c.humans > 1 && c.pets > 0 ? c.humans + ' · ' + c.pets + ' pets' : c.humans > 1 ? String(c.humans) : c.pets > 0 ? c.pets + ' pet' + (c.pets > 1 ? 's' : '') : ''; })(), env: { isPluginEnabled: _isPluginEnabled, weatherData: _brTripWeatherData(draft), peakWind: _brPeakWind(_brTripWeatherData(draft)), emergencyContact: _brEmergencyContact(), hazardsNeedAck: _brHazardsNeedAck() } })
-    : _brTripDialerCompanionHtml(draft);
+    : _brTripDialerCompanionHtml(draft));
 
   var routeMapAction = mapOn
     ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'

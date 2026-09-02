@@ -124,6 +124,7 @@ function buildCardTree() {
     '[data-bind="rd-dist"]': makeEl('rd-dist'),
     '[data-bind="rd-dur"]': makeEl('rd-dur'),
     '[data-bind="rd-ascent"]': makeEl('rd-ascent'),
+    '[data-bind="rd-descent"]': makeEl('rd-descent'),
     '[data-bind="rd-stops"]': makeEl('rd-stops'),
   };
 
@@ -296,6 +297,46 @@ tester.group('refreshRouteDetails — saved-route details strip', (t) => {
   t.assert(bySel['[data-bind="rd-dur"]'].textContent === '2d', 'duration (days)');
   t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '800 m', 'ascent');
   t.assert(bySel['[data-bind="rd-stops"]'].textContent === '1', 'stops = waypoints - 2');
+});
+
+tester.group('refreshRouteDetails — shared stats drive descent + transport mode', (t) => {
+  // User request: the designer map card must show DESCENT and the transport
+  // mode, computed by the SAME shared RouteUiHelpers.computeRouteStats
+  // aggregator the AT Trip Route widget uses (single source of truth).
+  const { win } = runModule({
+    RouteUiHelpers: {
+      computeRouteStats: (route) => ({
+        dist: route.distance, ascent: route.ascent, descent: route.descent, duration: route.duration,
+        count: (route.waypoints || []).length, legs: [0, 6.2, 12.4],
+      }),
+      TRANSPORT_EMOJI: { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' },
+      TRANSPORT_LABELS: { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' },
+    },
+  });
+  const { canvas, bySel } = buildCardTree();
+  const route = {
+    name: 'Sierra Loop', activity: 'hiking', transportMode: 'cycle',
+    distance: 12.4, duration: 2, ascent: 800, descent: 420,
+    waypoints: [{ name: 'Start' }, { name: 'Mid' }, { name: 'End' }],
+  };
+  win.TripMapPreviewCard.refreshRouteDetails(canvas, route);
+  t.assert(bySel['[data-bind="rd-descent"]'].textContent === '420 m',
+    'descent shown from the shared stats (420 m)');
+  t.assert(bySel['#td-route-details-act'].textContent.indexOf('🚴 Bike') !== -1,
+    'transport mode rides along in the activity line (Bike)');
+  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '800 m', 'ascent still shown');
+
+  // Unknown mode / absent bridge → no mode suffix; descent falls back to —.
+  const { win: win2 } = runModule();
+  const { canvas: c2, bySel: b2 } = buildCardTree();
+  win2.TripMapPreviewCard.refreshRouteDetails(c2, {
+    name: 'Plain', activity: 'hiking', distance: 5, duration: 1, ascent: 100,
+    waypoints: [{ name: 'Start' }, { name: 'End' }],
+  });
+  t.assert(b2['#td-route-details-act'].textContent === '🥾 Hike',
+    'no mode suffix without a known transport mode (card activity map uses 🥾 for hiking)');
+  t.assert(b2['[data-bind="rd-descent"]'].textContent === '—',
+    'descent unknown → em dash (never fabricated)');
 });
 
 tester.group('initRouteMap — no Leaflet → false; live map init + fitBounds', (t) => {

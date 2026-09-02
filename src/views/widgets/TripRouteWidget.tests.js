@@ -135,7 +135,9 @@ function runSandbox(customGlobals = {}) {
   const registered = {};
   const sandbox = {
     console: console,
-    setTimeout: () => 0,
+    // Invoke deferred callbacks synchronously so the widget's deferred map
+    // boot (setTimeout 60) actually runs in the sandbox.
+    setTimeout: (fn) => { try { fn(); } catch (_) {} return 0; },
     window: {
       BaseWidget: {
         header: (emoji, title, meta, opts) => {
@@ -347,6 +349,76 @@ const tester = new SimpleTester();
     const cta = slot.querySelector('#tr-empty-cta');
     t.assert(cta != null, 'empty state has a designer CTA');
     t.assert(html.indexOf('widget-mini-preview') !== -1, 'mini preview still present when collapsed');
+  });
+
+  await tester.group('10. Descent stat + transport mode chip', (t) => {
+    // User request: the route stats strip must include descent, and the
+    // saved-route transport mode should be visible.
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountTripRouteWidget(slot, {
+      routeData: Object.assign({}, ROUTE_DATA, { descent: 420, transportMode: 'cycle' })
+    });
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('420') !== -1 && html.indexOf('Descent') !== -1,
+      'descent stat rendered from route.descent (420 m)');
+    t.assert(html.indexOf('tr-mode') !== -1 && html.indexOf('Bike') !== -1 && html.indexOf('🚴') !== -1,
+      'transport-mode chip shows the saved mode (Bike 🚴)');
+    t.assert(html.indexOf('Transport mode') !== -1, 'mode chip carries an accessible title');
+    // Unknown mode → chip omitted entirely (never a dead chip).
+    const slot2 = createMockElement('div');
+    sandbox.mountTripRouteWidget(slot2, { routeData: Object.assign({}, ROUTE_DATA, { transportMode: 'hoverboard' }) });
+    t.assert(slot2.innerHTML.indexOf('class="tr-mode"') === -1,
+      'unrecognized transport mode renders no chip (CSS rule still present, element omitted)');
+  });
+
+  await tester.group('11. Start-only mode — a bare start point is not an empty state', (t) => {
+    // User request: an active trip has at minimum a START point — show the
+    // origin info instead of the dead-end "no route" empty card.
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, {
+      routeData: {
+        routeId: null, routeName: '', routeFeature: null, transportMode: 'walk',
+        waypoints: [{ lat: 40.0, lon: -3.0, name: 'Base Camp' }]
+      }
+    });
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('class="tr-startonly"') !== -1, 'start-only block renders for a single waypoint');
+    t.assert(html.indexOf('Trip start') !== -1 && html.indexOf('Base Camp') !== -1,
+      'start-only block names the trip start');
+    t.assert(html.indexOf('class="tr-empty"') === -1,
+      'single-start trips do NOT render the empty state (CSS rule still present, element omitted)');
+    t.assert(html.indexOf('--') !== -1, 'un-derivable stats stay -- (never fabricated)');
+    const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="tr-widget-root"'));
+    t.assert(mini.indexOf('Start set') !== -1, 'mini preview reflects the start-only state');
+    // The start-only map boots with a single pin (setView, not fitBounds).
+    let setViewCalls = 0;
+    const mapStub = {
+      setView: function () { setViewCalls++; },
+      fitBounds: function () {},
+      invalidateSize: function () {},
+      remove: function () {}
+    };
+    const L = {
+      map: () => mapStub,
+      tileLayer: () => ({ addTo: () => ({}) }),
+      polyline: () => ({ addTo: () => ({}) }),
+      marker: () => ({ addTo: () => ({ bindPopup: () => ({ on: () => {} }), on: () => {} }), bindPopup: () => ({ on: () => {} }), on: () => {}, setLatLng: function () {} }),
+      latLngBounds: (ll) => ({ _ll: ll }),
+      divIcon: (o) => o
+    };
+    const { sandbox: sb2 } = runSandbox({ L: L, mapLeaflet: { ensureLeaflet: () => Promise.resolve() } });
+    const slot2 = createMockElement('div');
+    slot2.setAttribute('data-widget-state', 'expanded');
+    sb2.mountTripRouteWidget(slot2, {
+      routeData: {
+        routeId: null, routeName: '', routeFeature: null, transportMode: 'walk',
+        waypoints: [{ lat: 40.0, lon: -3.0, name: 'Base Camp' }]
+      }
+    });
+    t.assert(setViewCalls >= 1, 'start-only map uses setView for the single pin');
   });
 
   await tester.group('9. Unmount cleanup', (t) => {

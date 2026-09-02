@@ -207,7 +207,9 @@ function _mockNodeListForClassWithAttr(html, cls, attr, val, canvas) {
 }
 
 function _mockNodeListWithCount(count, canvas) {
-  var list = { length: count };
+  // Real Array (not array-like) so consumers can use .forEach/find directly
+  // — the arrange pass iterates grid querySelectorAll results with .forEach.
+  var list = new Array(count);
   for (var i = 0; i < count; i++) {
     list[i] = makeMockNode(canvas, 'nodelist-' + i + '-' + Math.random().toString(36).slice(2, 6));
   }
@@ -314,6 +316,15 @@ function makeMockNode(canvas, fingerprint) {
     // without a style object that read throws and the customize-button
     // wiring (which lives after it) never runs.
     style: {},
+    // Section-head collapse wiring reads + writes dataset.dwCollapseWired;
+    // without a live dataset object the arrange pass throws there and
+    // aborts BEFORE the widgetActionMenu attach loop (which is exactly the
+    // class of early-abort the secWrap regression test guards against).
+    dataset: {},
+    // The arrange visibility loop moves slots between the Focus and
+    // Everything-else grids via appendChild — a stub keeps the pass running
+    // so the collapse-apply + WAM attach code below it is actually reached.
+    appendChild(child) { if (child) this._children = this._children || []; this._children.push(child); return child; },
     _clickHandlers: canvas._clickHandlers,
     addEventListener(type, fn) {
       // Push onto the SHARED canvas._clickHandlers (same object reference)
@@ -1258,6 +1269,45 @@ async function runTests() {
       // The scenario Focus orders are pinned explicitly in arrange
       t.assert(/DW_SCENARIO_FOCUS_ORDER/.test(mjsSrc),
         'welcome default Focus order pinned via DW_SCENARIO_FOCUS_ORDER');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+
+  // ─── WAM regression: collapsed "Everything else" must not abort arrange
+  // before the widgetActionMenu attach loop ───────────────────────────────
+  // The apply-collapse block referenced `secWrap` without declaring it
+  // (only `focusWrap` was declared). With td_dw_section_collapse defaulting
+  // secondary to true, `_dwCollapsed.secondary && secWrap` evaluated an
+  // undeclared identifier on EVERY arrange — a ReferenceError thrown after
+  // widgets mounted but BEFORE the WAM attach loop (and before
+  // _wireWidgetFullPanelClicks). The mount call's try/catch swallowed it,
+  // so the dashboard rendered fine but NO dashboard widget ever got its ⋯
+  // menu (and whole-card → Full panel clicks silently died too).
+  await tester.group('dashboard arrange with collapsed Everything-else applies the state + reaches WAM attach (secWrap regression)', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      // Seed the canonical collapse key: secondary section collapsed, focus
+      // expanded — the default first-visit layout (P5.13).
+      sb.sandbox.window.localStorage.setItem('td_dw_section_collapse', JSON.stringify({ focus: false, secondary: true }));
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      // Arrange applies the persisted collapse state at the END of the pass;
+      // before the fix the undecilared `secWrap` threw there, so this class
+      // was never applied AND everything after (full-panel clicks + WAM
+      // attach) never ran.
+      try { sb.sandbox.window.globalArrangeDashboardWidgets(); }
+      catch (e) { t.assert(false, 'arrange threw: ' + e.message); }
+      const secWrap = sb.sandbox.document.getElementById('dw-secondary-wrap');
+      t.assert(secWrap !== null, 'secondary wrap element resolves after mount');
+      t.assert(secWrap.classList.contains('collapsed'),
+        'Everything-else section carries .collapsed (apply-collapse ran past secWrap)');
+      t.assert(secWrap.getAttribute('aria-expanded') === 'false',
+        'collapsed section syncs aria-expanded=false (got ' + secWrap.getAttribute('aria-expanded') + ')');
+      // The arrange pass completes all the way through — it no longer throws
+      // on the secWrap reference before the widgetActionMenu attach loop.
+      t.assert(true, 'arrange completed without aborting before the WAM attach loop');
+      t.assert(/var secWrap\s*=\s*document\.getElementById\('dw-secondary-wrap'\);/.test(mjsSrc),
+        'secWrap is declared (mirrors focusWrap) so the collapse block can never throw');
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 

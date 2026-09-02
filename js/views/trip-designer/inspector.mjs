@@ -594,21 +594,6 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     }
   }
 
-  // Date label (e.g. "Jul 24" or "—") — shows the PREVIEW day so the
-  // header chip stays in step with the day-strip selection.
-  var dateLabel = card.querySelector('[data-bind="env-date-label"]');
-  if (dateLabel) {
-    if (prevDate) {
-      try {
-        var d = new Date(prevDate);
-        if (!isNaN(d.getTime())) {
-          var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-          dateLabel.textContent = months[d.getMonth()] + ' ' + d.getDate();
-        } else { dateLabel.textContent = '\u2014'; }
-      } catch (_) { dateLabel.textContent = '\u2014'; }
-    } else { dateLabel.textContent = '\u2014'; }
-  }
-
   // Sun times — computed from the preview day.
   var sun = null;
   if (prevDate) {
