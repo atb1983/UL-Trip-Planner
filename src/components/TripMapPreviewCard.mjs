@@ -160,6 +160,7 @@
       <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.distance">Distance</span><span class="rd-val" data-bind="rd-dist"></span></div>
       <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.duration">Duration</span><span class="rd-val" data-bind="rd-dur"></span></div>
       <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.ascent">Ascent</span><span class="rd-val" data-bind="rd-ascent"></span></div>
+      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.descent">Descent</span><span class="rd-val" data-bind="rd-descent"></span></div>
       <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.stops">Stops</span><span class="rd-val" data-bind="rd-stops"></span></div>
     </div>
   </div>
@@ -284,10 +285,35 @@
     var meta = activityMeta(route.activity);
     var wps = route.waypoints || [];
     var stops = Math.max(0, wps.length - 2);
-    var distTxt = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
+    // Route stats from ONE shared source (user request): the canonical
+    // RouteUiHelpers.computeRouteStats aggregator (same module the AT Trip
+    // Route widget + map panel consume) so descent and the distance/ascent
+    // pair can never diverge between the two surfaces. Local fallbacks keep
+    // the card self-contained when the bridge is absent (early boot / tests).
+    var st = null;
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    if (RU && typeof RU.computeRouteStats === 'function') {
+      try { st = RU.computeRouteStats(route); } catch (_) { st = null; }
+    }
+    var distTxt = ((st && typeof st.dist === 'number' && !isNaN(st.dist)) ? st.dist
+      : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0)).toFixed(1) + ' km';
+    var ascentTxt = (st && typeof st.ascent === 'number' && !isNaN(st.ascent))
+      ? (st.ascent > 0 ? st.ascent + ' m' : '—')
+      : (((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) > 0
+        ? route.ascent + ' m' : '—');
+    var descentTxt = (st && typeof st.descent === 'number' && !isNaN(st.descent) && st.descent > 0)
+      ? st.descent + ' m'
+      : '—';
     var durTxt = (typeof route.duration === 'number' && !isNaN(route.duration)) ? formatDuration(route.duration) : '—';
     var startLabel = wps.length ? waypointLabel(wps[0]) : '';
     var endLabel = wps.length >= 2 ? waypointLabel(wps[wps.length - 1]) : '';
+    var modeLabel = '';
+    if (RU && (RU.TRANSPORT_EMOJI || RU.TRANSPORT_LABELS)) {
+      var mKey = route.transportMode || 'walk';
+      if (RU.TRANSPORT_EMOJI && RU.TRANSPORT_EMOJI[mKey] && RU.TRANSPORT_LABELS && RU.TRANSPORT_LABELS[mKey]) {
+        modeLabel = ' · ' + RU.TRANSPORT_EMOJI[mKey] + ' ' + RU.TRANSPORT_LABELS[mKey];
+      }
+    }
     var set = function (root, sel, txt) {
       var el = root.querySelector(sel);
       if (el) el.textContent = txt;
@@ -296,12 +322,13 @@
     if (!details) return;
     details.hidden = false;
     set(details, '#td-route-details-name', route.name || 'Untitled Route');
-    set(details, '#td-route-details-act', meta.ico + ' ' + meta.label);
+    set(details, '#td-route-details-act', meta.ico + ' ' + meta.label + modeLabel);
     set(details, '#td-route-details-path',
       (startLabel && endLabel) ? (startLabel + ' → ' + endLabel) : (startLabel || endLabel));
     set(details, '[data-bind="rd-dist"]', distTxt);
     set(details, '[data-bind="rd-dur"]', durTxt);
-    set(details, '[data-bind="rd-ascent"]', ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) + ' m');
+    set(details, '[data-bind="rd-ascent"]', ascentTxt);
+    set(details, '[data-bind="rd-descent"]', descentTxt);
     set(details, '[data-bind="rd-stops"]', String(stops));
   }
 

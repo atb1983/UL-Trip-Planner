@@ -45,13 +45,21 @@
     + '.tr-marker.tr-marker--start{background:linear-gradient(140deg,#22d3ee,#0e7490)}'
     + '.tr-marker.tr-marker--dest{background:linear-gradient(140deg,#f43f5e,#be123c)}'
     + '.tr-marker.tr-marker--active{box-shadow:0 0 0 4px rgba(16,185,129,0.25)}'
-    // Stats strip — 4 chips.
+    // Stats strip — 5 chips (descent added: user request).
     + '.tr-stats{display:flex;gap:6px;flex-wrap:wrap}'
     + '.tr-stat{flex:1;min-width:64px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:6px 4px;text-align:center}'
     + '.tr-stat-val{font-family:Sora,sans-serif;font-weight:850;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.tr-stat-val.accent{color:var(--accent,#06b6d4)}'
     + '.tr-stat-val.green{color:var(--success,#10b981)}'
+    + '.tr-stat-val.pink{color:#f472b6}'
     + '.tr-stat-lbl{font-size:7.5px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // Transport-mode chip + start-only badge — a compact meta row between
+    // the stats strip and the waypoint pills.
+    + '.tr-mode{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:750;letter-spacing:0.3px;text-transform:uppercase}'
+    + '.tr-startonly{display:flex;flex-direction:column;gap:2px;padding:8px 4px 2px;text-align:left}'
+    + '.tr-startonly-lbl{font-size:9px;font-weight:800;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px}'
+    + '.tr-startonly-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+    + '.tr-startonly-desc{font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.5}'
     // Waypoint pills row — horizontally scrollable.
     + '.tr-wp-row{display:flex;gap:6px;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.08) transparent}'
     + '.tr-wp-pill{flex:0 0 auto;display:flex;align-items:center;gap:6px;max-width:190px;padding:5px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.15s ease;font-family:inherit;margin:0}'
@@ -183,13 +191,25 @@
     return { routeId: null, routeName: '', routeFeature: null, transportMode: 'walk', waypoints: [], pendingNames: [] };
   }
 
-  // Stats: saved route carries real distance/ascent/duration; the trip's
-  // own start → destination fallback computes straight-line distance via
-  // haversine and reports '--' where no data exists (never fabricated).
+  // Stats: saved route carries real distance/ascent/descent/duration; the
+  // trip's own start → destination fallback computes straight-line distance
+  // via haversine and reports null where no data exists (never fabricated).
+  // When the shared RouteUiHelpers bridge exposes computeRouteStats (the
+  // canonical aggregator the map panel + designer preview card consume), USE
+  // IT — descent + per-waypoint legs come from one shared source (user
+  // request: the widget and the td-canvas-map-card must never diverge).
   function _computeStats(data) {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers &&
+        typeof window.RouteUiHelpers.computeRouteStats === 'function') {
+      try {
+        var shared = window.RouteUiHelpers.computeRouteStats(data || {});
+        if (shared && typeof shared === 'object') return shared;
+      } catch (_) { /* corrupt input — fall through to local */ }
+    }
     var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
     var dist = (typeof data.distance === 'number' && isFinite(data.distance)) ? data.distance : null;
     var ascent = (typeof data.ascent === 'number' && isFinite(data.ascent)) ? data.ascent : null;
+    var descent = (typeof data.descent === 'number' && isFinite(data.descent)) ? data.descent : null;
     var duration = (typeof data.duration === 'number' && isFinite(data.duration)) ? data.duration : null;
     if (dist == null) {
       dist = 0;
@@ -199,13 +219,58 @@
             typeof b.lat !== 'number' || typeof b.lon !== 'number') continue;
         dist += _haversineKm(a.lat, a.lon, b.lat, b.lon);
       }
+      dist = Math.round(dist * 10) / 10;
+    }
+    // Per-waypoint cumulative km legs (waypoint-only routes) so popups can
+    // show km-along-route + proportional leg durations.
+    var legs = [];
+    var cum = 0;
+    for (var li = 0; li < wps.length; li++) {
+      if (li > 0) {
+        var wa = wps[li - 1], wb = wps[li];
+        if (wa && wb && typeof wa.lat === 'number' && typeof wa.lon === 'number' &&
+            typeof wb.lat === 'number' && typeof wb.lon === 'number') {
+          cum += _haversineKm(wa.lat, wa.lon, wb.lat, wb.lon);
+        }
+      }
+      legs.push(Math.round(cum * 100) / 100);
     }
     return {
-      dist: dist,
+      dist: dist == null ? null : dist,
       ascent: ascent,
+      descent: descent,
       duration: duration,
-      count: wps.length
+      count: wps.length,
+      legs: legs
     };
+  }
+
+  // Transport mode label (walk/cycle/car/bus from the saved-route contract)
+  // via the shared RouteUiHelpers vocabulary, with a tiny local fallback.
+  function _modeMeta(mode) {
+    var emoji = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' }[mode] || '';
+    var label = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' }[mode] || '';
+    if (typeof window !== 'undefined' && window.RouteUiHelpers) {
+      var RH = window.RouteUiHelpers;
+      if (RH.TRANSPORT_EMOJI && RH.TRANSPORT_LABELS) {
+        emoji = RH.TRANSPORT_EMOJI[mode] || emoji;
+        label = RH.TRANSPORT_LABELS[mode] || label;
+      }
+    }
+    return { emoji: emoji, label: label };
+  }
+
+  // Proportional per-leg duration (seconds) from a known total: each leg
+  // gets its km share of the trip duration. Null when no total duration.
+  function _legDurationSec(stats, idx) {
+    if (!stats || typeof stats.duration !== 'number' || !isFinite(stats.duration) || stats.duration <= 0) return null;
+    var legs = stats.legs || [];
+    var totalKm = stats.dist;
+    if (!totalKm || totalKm <= 0 || idx <= 0 || idx >= legs.length) return null;
+    var prev = legs[idx - 1] || 0;
+    var legKm = legs[idx] - prev;
+    if (legKm <= 0) return null;
+    return Math.round(stats.duration * (legKm / totalKm));
   }
 
   // ── Rendering ──────────────────────────────────────────────────────
@@ -214,6 +279,7 @@
     return '<div class="tr-stats">'
       + '<div class="tr-stat"><div class="tr-stat-val accent">' + _esc(_fmtDist(stats.dist)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.distance', 'Distance')) + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val green">' + _esc(_fmtElev(stats.ascent)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.ascent', 'Ascent')) + '</div></div>'
+      + '<div class="tr-stat"><div class="tr-stat-val pink">' + _esc(_fmtElev(stats.descent)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.descent', 'Descent')) + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val">' + _esc(_fmtDur(stats.duration)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.duration', 'Duration')) + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val">' + stats.count + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>'
       + '</div>';
@@ -235,12 +301,22 @@
       + '</button>';
   }
 
-  function _popupHtml(wp, i, total) {
+  function _popupHtml(wp, i, total, stats) {
     var type = _wpType(i, total);
     var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
       : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
       : _t('widget.tripRoute.stop', 'Stop');
-    return '<strong>' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</strong><br><span style="font-size:10px;opacity:0.75">' + _esc(typeLabel) + '</span>';
+    var extra = '';
+    // km-along-route + proportional leg duration (user request: richer
+    // waypoint popups). Both only render when real data exists.
+    var legs = stats && stats.legs;
+    if (legs && Array.isArray(legs) && i > 0 && typeof legs[i] === 'number') {
+      var kmTxt = _fmtDist(legs[i]);
+      var legDur = _legDurationSec(stats, i);
+      var durTxt = legDur != null ? ' · ' + _fmtDur(legDur) : '';
+      extra = '<br><span style="font-size:10px;opacity:0.75">' + _esc(kmTxt + ' along route' + durTxt) + '</span>';
+    }
+    return '<strong>' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</strong><br><span style="font-size:10px;opacity:0.75">' + _esc(typeLabel) + '</span>' + extra;
   }
 
   function _routeName(data) {
@@ -254,25 +330,51 @@
     return '';
   }
 
-  function _buildBody(slotEl, data) {
+  function _buildBody(slotEl, data, opts) {
+    opts = opts || {};
     var stats = _computeStats(data);
     var name = _routeName(data);
     var pills = '';
     var wps = data.waypoints || [];
     for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length);
+    var mode = _modeMeta(data.transportMode);
+    var modeHtml = mode.label
+      ? '<span class="tr-mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">' + _esc(mode.emoji) + ' ' + _esc(mode.label) + '</span>'
+      : '';
+    var startOnlyHtml = '';
+    // Start-only mode (user request): an active trip has at least a start
+    // point (the assembler returns a 1-waypoint list when no destination /
+    // saved route exists) — show the origin pin + name instead of the
+    // dead-end empty state, with whatever stats ARE derivable (distance 0,
+    // elevation '--').
+    if (opts.startOnly && wps.length === 1) {
+      var startLabel = _wpLabel(wps[0]) || data.startPoint || '';
+      startOnlyHtml = '<div class="tr-startonly">'
+        + '<span class="tr-startonly-lbl">📍 ' + _esc(_t('widget.tripRoute.startOnly', 'Trip start')) + '</span>'
+        + '<span class="tr-startonly-name">' + _esc(startLabel) + '</span>'
+        + '<span class="tr-startonly-desc">' + _esc(_t('widget.tripRoute.startOnlyDesc', 'Head out from here — add a destination or saved route to see the full track.')) + '</span>'
+        + '</div>';
+    }
+    var mapPlaceholder = '';
+    if (!opts.startOnly) {
+      mapPlaceholder = '<div class="tr-map-placeholder" id="tr-map-placeholder">🗺️ ' + _esc(_t('widget.tripRoute.mapLoading', 'Loading map…')) + '</div>';
+    }
     var body = ''
       + '<div class="tr-body">'
       + '<div class="tr-map-host" id="tr-map-host">'
-      + '<div class="tr-map-placeholder" id="tr-map-placeholder">🗺️ ' + _esc(_t('widget.tripRoute.mapLoading', 'Loading map…')) + '</div>'
+      + mapPlaceholder
       + '</div>'
       + _statsStripHtml(stats)
+      + modeHtml
+      + startOnlyHtml
       + '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>'
       + '<button type="button" class="tr-open-map" id="tr-open-map">🗺️ ' + _esc(_t('widget.tripRoute.openFullMap', 'Open full map')) + '</button>'
       + '</div>';
     return { body: body, name: name, stats: stats };
   }
 
-  function _renderPopulated(slotEl, props, data) {
+  function _renderPopulated(slotEl, props, data, opts) {
+    opts = opts || {};
     var name = _routeName(data);
     var stats = _computeStats(data);
     var meta = data.routeName ? _esc(name.length > 22 ? name.substring(0, 21) + '…' : name) : '';
@@ -283,12 +385,16 @@
     var mini = '<div class="widget-mini-preview tr-mini-preview">'
       + '<div class="tr-mp-ico" aria-hidden="true">🗺️</div>'
       + '<div class="tr-mp-txt">'
-      + '<div class="tr-mp-name">' + _esc(name || _t('widget.title.tripRoute', 'Trip Route')) + '</div>'
-      + '<div class="tr-mp-sub" data-bind="tr-mp-sub">' + _esc(_fmtDist(stats.dist)) + ' · ' + stats.count + ' ' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div>'
+      + '<div class="tr-mp-name">' + _esc(name || (opts.startOnly
+        ? _t('widget.tripRoute.startOnlyMiniName', 'Start set — no route yet')
+        : _t('widget.title.tripRoute', 'Trip Route'))) + '</div>'
+      + '<div class="tr-mp-sub" data-bind="tr-mp-sub">' + (opts.startOnly
+        ? _esc(_t('widget.tripRoute.startOnlyMiniSub', '📍 Trip start set — add a destination'))
+        : _esc(_fmtDist(stats.dist) + ' · ' + stats.count + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints'))) + '</div>'
       + '</div>'
       + '</div>';
     slotEl.innerHTML = '<style>' + TR_CSS + '</style>' + window.BaseWidget.container(
-      h + mini + '<div class="tr-widget-root">' + _buildBody(slotEl, data).body + '</div>',
+      h + mini + '<div class="tr-widget-root">' + _buildBody(slotEl, data, opts).body + '</div>',
       null,
       { labelledBy: 'trip-route-widget-title' }
     );
@@ -296,8 +402,8 @@
     // Deferred so the synchronous AT step-layout mini pass (which runs right
     // after mountProfile) has applied data-widget-state="mini" before we
     // decide — a card that is about to collapse must not boot Leaflet.
-    try { setTimeout(function () { _ensureMap(slotEl, data); }, 60); } catch (_) {
-      _ensureMap(slotEl, data);
+    try { setTimeout(function () { _ensureMap(slotEl, data, opts); }, 60); } catch (_) {
+      _ensureMap(slotEl, data, opts);
     }
   }
 
@@ -365,8 +471,10 @@
   // slot attribute is set by WidgetRegistry.setWidgetState; the wrapper
   // mirror (.widget[data-widget-state]) is set by the same call — check
   // both so a mount that is about to collapse never boots the map.
-  function _ensureMap(slotEl, data) {
-    if (!slotEl || !data || !Array.isArray(data.waypoints) || data.waypoints.length < 2) return;
+  function _ensureMap(slotEl, data, opts) {
+    opts = opts || {};
+    if (!slotEl || !data || !Array.isArray(data.waypoints) || data.waypoints.length < 1) return;
+    if (!opts.startOnly && data.waypoints.length < 2) return;
     var host = slotEl.querySelector('.tr-map-host');
     if (!host) return;
     var isExpanded = !(slotEl.getAttribute && slotEl.getAttribute('data-widget-state') === 'mini');
@@ -379,21 +487,23 @@
     if (!window.L) {
       if (window.mapLeaflet && typeof window.mapLeaflet.ensureLeaflet === 'function') {
         window.mapLeaflet.ensureLeaflet()
-          .then(function () { _ensureMap(slotEl, data); })
+          .then(function () { _ensureMap(slotEl, data, opts); })
           .catch(function () { /* offline — keep the placeholder */ });
       }
       return;
     }
-    try { _initMap(slotEl, data); } catch (_) { /* best-effort — Leaflet partial */ }
+    try { _initMap(slotEl, data, opts); } catch (_) { /* best-effort — Leaflet partial */ }
   }
 
-  function _initMap(slotEl, data) {
+  function _initMap(slotEl, data, opts) {
+    opts = opts || {};
     var host = slotEl.querySelector('.tr-map-host');
     if (!host) return;
+    var stats = _computeStats(data);
     var wps = (data.waypoints || []).filter(function (w) {
       return w && typeof w.lat === 'number' && typeof w.lon === 'number';
     });
-    if (wps.length < 2) return;
+    if (wps.length < 2 && !opts.startOnly) return;
     var placeholder = slotEl.querySelector('.tr-map-placeholder');
     if (placeholder && placeholder.parentNode) {
       try { placeholder.parentNode.removeChild(placeholder); } catch (_) {}
@@ -406,7 +516,12 @@
         boxZoom: true, keyboard: true, tap: true, touchZoom: true
       });
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
-      var poly = window.L.polyline(latlngs, { color: '#10b981', weight: 3, opacity: 0.9 }).addTo(map);
+      // Start-only mode: a single route start has no polyline — the map
+      // shows the origin pin alone (user request: at least use the start
+      // point info instead of a dead empty state).
+      var poly = wps.length >= 2
+        ? window.L.polyline(latlngs, { color: '#10b981', weight: 3, opacity: 0.9 }).addTo(map)
+        : null;
       var markers = [];
       for (var i = 0; i < wps.length; i++) {
         var type = _wpType(i, wps.length);
@@ -419,7 +534,7 @@
           }),
           riseOnHover: true
         }).addTo(map);
-        m.bindPopup(_popupHtml(wps[i], i, wps.length), { closeButton: false });
+        m.bindPopup(_popupHtml(wps[i], i, wps.length, stats), { closeButton: false });
         m.on('click', function (idx) {
           return function () { _setActivePill(slotEl, idx); };
         }(i));
@@ -431,18 +546,29 @@
       host._trMarkers = markers;
       host._trBounds = bounds;
       try {
-        map.fitBounds(bounds, { padding: [28, 28] });
+        if (wps.length >= 2) {
+          map.fitBounds(bounds, { padding: [28, 28] });
+        } else {
+          map.setView(latlngs[0], 15);
+        }
         setTimeout(function () { try { map.invalidateSize(); } catch (_) {} }, 60);
       } catch (_) {}
     } else {
       // Update in place (route swap after refresh while still expanded).
       try {
-        host._trPolyline.setLatLngs(latlngs);
+        if (host._trPolyline && typeof host._trPolyline.setLatLngs === 'function') {
+          host._trPolyline.setLatLngs(latlngs);
+        }
         for (var mi = 0; mi < host._trMarkers.length && mi < wps.length; mi++) {
           host._trMarkers[mi].setLatLng(latlngs[mi]);
+          host._trMarkers[mi].bindPopup(_popupHtml(wps[mi], mi, wps.length, stats), { closeButton: false });
         }
         host._trBounds = window.L.latLngBounds(latlngs);
-        host._trMap.fitBounds(host._trBounds, { padding: [28, 28] });
+        if (wps.length >= 2) {
+          host._trMap.fitBounds(host._trBounds, { padding: [28, 28] });
+        } else {
+          host._trMap.setView(latlngs[0], 15);
+        }
         setTimeout(function () { try { host._trMap.invalidateSize(); } catch (_) {} }, 60);
       } catch (_) {}
     }
@@ -575,6 +701,12 @@
     var data = _readRoute(props);
     if (data && Array.isArray(data.waypoints) && data.waypoints.length >= 2) {
       _renderPopulated(slotEl, props, data);
+    } else if (data && Array.isArray(data.waypoints) && data.waypoints.length === 1) {
+      // Start-only mode (user request): the assembler returns a single
+      // waypoint when the trip has a start but no destination/saved route.
+      // Render the populated card WITH the origin pin + "Trip start" block
+      // instead of the dead-end empty state.
+      _renderPopulated(slotEl, props, data, { startOnly: true });
     } else {
       _renderEmpty(slotEl, props);
     }

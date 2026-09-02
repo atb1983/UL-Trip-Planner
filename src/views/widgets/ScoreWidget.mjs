@@ -29,13 +29,19 @@
       actionsHtml: bdToggle,
       // User request: the numeric 88/100 chip is REMOVED (the dial already
       // shows the score; the verdict/sub lines own the grade words). The
-      // header keeps the trip-window range chip plus a hidden canonical
-      // .plugin-demo-badge slot (same as Alpine) that mount reveals only
-      // when the score is demo/unavailable.
-      metaHtml: '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range" hidden></span>' +
-        '<span class="plugin-demo-badge" id="ov-score-demo" data-bind="ov-score-demo" hidden></span>',
+      // header keeps only a hidden canonical .plugin-demo-badge slot (same
+      // as Alpine) that mount reveals only when the score is
+      // demo/unavailable. The trip-window range chip moved OUT of the
+      // header meta row into its own line ABOVE the dial + advice (user
+      // request: "put it above the advice row" — the header placement let
+      // it sit to the side instead of leading the verdict).
+      metaHtml: '<span class="plugin-demo-badge" id="ov-score-demo" data-bind="ov-score-demo" hidden></span>',
       i18nKey: 'widget.title.tripScore'
     });
+    var rangeRow = '<div class="ov-score-range-row">' +
+      '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range"' +
+      ' title="' + _t('widget.score.range.tooltip', 'Trip window this score covers (start → start + duration)') + '" hidden></span>' +
+      '</div>';
     return window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview" style="gap:10px;">' +
@@ -44,6 +50,7 @@
         // User request: the numeric 88/100 chip was removed — the mini
         // preview shows only the score number (the dial owns the grade).
       '</div>' +
+      rangeRow +
       '<div class="ov-scorecard-top">' +
         '<div class="ov-score-dial" id="ov-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">' +
           '<div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">--</b></div>' +

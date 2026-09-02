@@ -109,8 +109,11 @@ function buildSandbox(opts) {
     addEventListener() {},
     console: console,
     BaseWidget: {
-      header: function (emoji, title) {
-        return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + title + '</span></div>';
+      header: function (emoji, title, meta, opts) {
+        // Production BaseWidget.header renders opts.metaHtml raw (no w-meta
+        // wrapper) — mirror that so badge placement is observable in tests.
+        var metaHtml = (opts && opts.metaHtml) || '';
+        return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + title + '</span>' + metaHtml + '</div>';
       },
       container: function (body, extraClass) {
         return '<div class="widget ' + (extraClass || '') + '">' + body + '</div>';
@@ -166,6 +169,20 @@ async function runTests() {
       'demo badge is delivered via opts.metaHtml (renders raw, no blue pill)');
     t.assert(!/header\('💧', 'Hydration & Nutrition', metaHtml,/.test(mjsSrc),
       'badge is no longer passed as the wrapped positional meta arg');
+    // AT mini-blank regression: the AT step layout stamps the slot with
+    // data-widget-state="mini" BEFORE the widget mounts; setWidgetState then
+    // short-circuits on the re-run (state unchanged) so the inner .widget
+    // wrapper never receives the mirrored attribute. The mini SHOW rule must
+    // therefore be slot-scoped ([data-widget-state="mini"], ancestor match),
+    // exactly like TripRoute / WaterRadar / Alpine — a wrapper-scoped
+    // .widget[data-widget-state="mini"] rule hides both the body AND the
+    // preview, leaving a blank collapsed card.
+    t.assert(/\[data-widget-state="mini"\] \.ht-mini-preview\{display:flex!important/.test(mjsSrc),
+      'mini preview show rule is slot-scoped ([data-widget-state="mini"]) — AT mini stays visible');
+    t.assert(!/\.widget\[data-widget-state="mini"\] \.ht-mini-preview/.test(mjsSrc),
+      'no wrapper-scoped mini preview rule remains (AT blank-mini regression)');
+    t.assert(/\[data-widget-state="mini"\] \.ht-body\{display:none!important\}/.test(mjsSrc),
+      'mini body hide rule is slot-scoped');
   });
 
   await tester.group('_esc escapes HTML at the output boundary', (t) => {
@@ -254,6 +271,61 @@ async function runTests() {
     const paceMatches = mini.match(/[0-9]\.[0-9]{2} L\/h/g) || [];
     t.assert(paceMatches.length === 1, 'pace appears exactly once in the mini (headline only)');
     t.assert(/total/.test(mini), 'scenario mini flags the trip total');
+  });
+
+  await tester.group('dashboard saved scenario drives the compact card + mini and swaps the badge', (t) => {
+    // User request: the dashboard mock scenario's settings persist and the
+    // normal widget (and mini) reflect the SAME scenario; the weather demo
+    // badge is replaced by a "Your scenario" pill on the dashboard.
+    const sb = buildSandbox({});
+    sb.sandbox.window.NUTRITION_CONFIG = {
+      intensity: { rates: {
+        low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+        standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+        aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
+      } },
+      environment: { tiers: [
+        { tempC: 35, envMult: 1.5, exclusive: false },
+        { tempC: 28, envMult: 1.3, exclusive: false },
+        { tempC: 25, envMult: 1.1, exclusive: true }
+      ] },
+      electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+      human: { restWater: 0.6, restCal: 1 },
+      dog: { restWater: 0.9, restCal: 1.6 },
+      consumables: { kcalPerKg: 4000 }
+    };
+    try { vm.runInContext(stripEsm(hydrationScenarioSrc), sb.sandbox); } catch (e) { /* best-effort */ }
+    // Production bridge (full planner) shape — including the NEW
+    // readSavedScenario + normalizeScenario members the compact widget reads.
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      calculate: sb.sandbox.calculateScenario,
+      normalizeScenario: sb.sandbox.normalizeScenario,
+      tripDraftScenario: sb.sandbox.tripDraftScenario,
+      readSavedScenario: function () {
+        return { duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55 };
+      }
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
+    // Walk 2h easy cool 55kg → small totals; the card + mini must show the
+    // scenario numbers, not the dashboard daily heuristic (3.0–3.5 L/day).
+    const expected = sb.sandbox.calculateScenario(sb.sandbox.normalizeScenario({ duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55 }));
+    t.assert(new RegExp('data-bind="ht-amt">' + expected.totalWater.toFixed(1) + '<').test(slot._innerHTML),
+      'compact card shows the saved dashboard scenario total (' + expected.totalWater.toFixed(1) + ' L)');
+    t.assert(slot._innerHTML.indexOf('>total<') !== -1 && slot._innerHTML.indexOf('>per day<') === -1,
+      'compact card labels the scenario amount as total (not per day)');
+    const mini = slot._innerHTML.slice(slot._innerHTML.indexOf('widget-mini-preview'), slot._innerHTML.indexOf('class="ht-root"'));
+    t.assert(mini.indexOf(expected.totalWater.toFixed(1) + ' L') !== -1,
+      'mini headline reflects the saved scenario total');
+    t.assert(mini.indexOf('total') !== -1, 'mini flags the scenario as a total');
+    // Badge swap: dashboard + saved scenario → "Your scenario" pill, never
+    // the weather demo badge.
+    t.assert(slot._innerHTML.indexOf('ht-scenario-badge') !== -1 &&
+      slot._innerHTML.indexOf('Your scenario') !== -1,
+      'dashboard: "Your scenario" badge replaces the demo pill');
+    t.assert(slot._innerHTML.indexOf('data-gp-action="demo-api-keys"') === -1,
+      'dashboard: no weather demo-data badge element when a saved scenario exists (CSS rules may still reference the class)');
   });
 
   await tester.group('compact view keeps detailed inspector metrics out', (t) => {

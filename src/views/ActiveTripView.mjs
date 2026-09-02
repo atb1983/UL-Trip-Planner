@@ -1062,10 +1062,9 @@ var AT_HERO_TEMPLATE = `
   // User request: the Notes widget occupies a single column (one slot),
   // not the full briefing-grid width — drop the grid-column: 1 / -1 span
   // so it lays out as one grid cell like the other briefing cards.
-  var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">' +
-    '<div id="at-briefing-live-region" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;" aria-live="polite" aria-atomic="true"></div>' +
-    '<div id="slot-briefing-notes-at" data-widget="Notes" data-widget-cat="planning"></div>' +
-    '</div>';
+// My Notes (slot-briefing-notes-at) no longer has its own briefing strip —
+// the slot lives inside the Everything Else grid (AT_SECONDARY_GRID_TEMPLATE)
+// so it is arranged/hidden/ordered like every other secondary card.
 
 // ── AT-20: Inspector panels ──────────────────────────────────────
 // Lightweight templates for hydration, gear checklist, and map
@@ -1152,12 +1151,17 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" class="span-1"></div>
       <div id="slot-lunar-at" data-widget="Lunar" data-widget-cat="celestial"></div>
       <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
-      <div id="slot-advice-at" data-widget="Advice" data-widget-cat="planning"></div>
       <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning"></div>
       <!-- Trip Route widget (user request): the trip's loaded route / start →
            destination → waypoints on a mini map with waypoint pills + stats.
-           Span-2 so the map + pills get room in the Everything Else grid. -->
-      <div id="slot-trip-route-at" data-widget="TripRoute" data-widget-cat="trips" class="span-2"></div>
+           Single grid cell (user request: "use 1 slot instead of 2" — the
+           compact card no longer spans the full secondary-grid row). -->
+      <div id="slot-trip-route-at" data-widget="TripRoute" data-widget-cat="trips"></div>
+      <!-- User request: My Notes is a regular Everything Else card — it
+           previously rendered in a separate #at-briefing-grid strip below
+           the sections. The slot now lives in this grid so it follows the
+           same arrange/visibility/empty-state rules as the other cards. -->
+      <div id="slot-briefing-notes-at" data-widget="Notes" data-widget-cat="planning"></div>
     </div>
     <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">📋</span>
@@ -1241,7 +1245,6 @@ var AT_CANVAS_TEMPLATE =
         AT_FOCUS_GRID_TEMPLATE +
         AT_SECONDARY_GRID_TEMPLATE +
       '</div>' +
-      AT_BRIEFING_TEMPLATE +
     '</div>' +
     '<div class="at-canvas-side" id="at-canvas-side">' +
       // Briefing side panel — TODO-item polish: hardcoded hex top border
@@ -2410,22 +2413,54 @@ function _atBriefingT(key, fallback) {
             }
           }
         } catch (_) {}
-        html += '<li class="at-brief-note' + (n.done ? ' done' : '') + '">'
+        html += '<li class="at-brief-note' + (n.done ? ' done' : '') + '" role="button" tabindex="0" aria-expanded="false"'
+          + ' title="' + escapeHtml(_atBriefingT('widget.notes.expandTip', 'Tap to expand')) + '">'
           + '<span class="at-brief-note-emoji" aria-hidden="true">' + escapeHtml(n.emoji || '\u{1F4CC}') + '</span>'
           + '<span class="at-brief-note-text">' + escapeHtml(n.text || '') + '</span>'
           + (when ? '<span class="at-brief-note-meta"><span class="at-brief-note-when">' + escapeHtml(when) + '</span>' +
             '<span class="at-brief-note-priority ' + pri + '">' + priLabel + '</span></span>' : '')
+          + '<span class="at-brief-note-caret" aria-hidden="true">▾</span>'
           + '</li>';
       }
       html += '</ul>';
     }
     html += '</div></div>';
-    // Briefing grid slot (main canvas)
-    var gridHost = document.getElementById('slot-briefing-notes-at');
-    if (gridHost) { gridHost.innerHTML = html; _wireBriefingNotesToggle(gridHost); }
-    // Side panel (briefing panel)
+    // Side panel (briefing panel) — the ONLY legacy hydration target. The
+    // canvas slot (slot-briefing-notes-at) is owned by the canonical
+    // NotesWidget mount inside the Everything Else grid, so we never write
+    // legacy markup there (would clobber the widget card).
     var sideHost = document.getElementById('at-side-briefing-content');
-    if (sideHost) { sideHost.innerHTML = html; _wireBriefingNotesToggle(sideHost); }
+    if (sideHost) { sideHost.innerHTML = html; _wireBriefingNotesToggle(sideHost); _wireBriefingNoteExpand(sideHost); }
+  }
+
+  // Tap-to-expand wiring for the briefing My Notes list (user request):
+  // each .at-brief-note row is collapsed to 2 lines by default; tapping
+  // (click or Enter/Space) flips .expanded to reveal the full note text.
+  // Wired per host after hydration because innerHTML replaces the rows on
+  // every notes:changed refresh.
+  function _wireBriefingNoteExpand(host) {
+    try {
+      if (!host || typeof host.querySelectorAll !== 'function') return;
+      var rows = host.querySelectorAll('.at-brief-note');
+      if (!rows || typeof rows.length !== 'number') return;
+      for (var ri = 0; ri < rows.length; ri++) {
+        (function (row) {
+          if (!row || typeof row.addEventListener !== 'function') return;
+          var toggle = function (ev) {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+            var expanded = row.classList && typeof row.classList.toggle === 'function'
+              ? row.classList.toggle('expanded')
+              : !(row.getAttribute && row.getAttribute('aria-expanded') === 'true');
+            if (row.setAttribute) row.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          };
+          row.addEventListener('click', toggle);
+          row.addEventListener('keydown', function (ev) {
+            if (ev && (ev.key === 'Enter' || ev.key === ' ')) toggle(ev);
+          });
+        })(rows[ri]);
+      }
+    } catch (_) { /* best-effort — notes list may be empty or stubbed */ }
   }
 
   // Collapse/expand wiring for the briefing My Notes section (user request):
@@ -3456,21 +3491,6 @@ function globalArrangeActiveTripWidgets() {
       }
     }
   }
-  // Briefing strip: My Notes (#slot-briefing-notes-at) lives in
-  // #at-briefing-grid, outside the ov focus/secondary grids. Honor the
-  // same persisted visibility so the ⚙️ Customize toggle for the briefing
-  // section works (absent key = template default = visible).
-  try {
-    var briefingGrid = document.getElementById('at-briefing-grid');
-    if (briefingGrid && typeof briefingGrid.querySelectorAll === 'function') {
-      var bSlots = briefingGrid.querySelectorAll('[data-widget]');
-      for (var bi = 0; bi < bSlots.length; bi++) {
-        var bSlot = bSlots[bi];
-        if (!bSlot || !bSlot.id || !bSlot.style) continue;
-        bSlot.style.display = vis[bSlot.id] === false ? 'none' : '';
-      }
-    }
-  } catch (_) { /* best-effort — briefing strip may not be mounted */ }
   // Keep the filter pills/counts in sync with the arranged visibility.
   try { atUpdateCanvasTools(); } catch (_) {}
   // AT-37: the arrange pass can hide the last visible widget (plugin
@@ -3503,14 +3523,16 @@ var AT_FOCUS_TEMPLATE_ORDER = [
 
 var AT_SECONDARY_TEMPLATE_ORDER = [
   'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-water-radar-at',
-  'slot-trends-at', 'slot-lunar-at', 'slot-advice-at', 'slot-mission-tips-at'
+  'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at'
 ];
 
 // Step → widgets that belong in the FOCUS grid per scenarios-widgets-matrix.md
 // User request: Trip Prep is the highest-priority Focus widget on every
 // step where it renders — it leads each step's Focus list.
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at'],
+  // User request: Alpine Lapse Rate lives in Everything Else like the other
+  // secondary steps — it was the only step where it reached the Focus grid.
+  'weather': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
   'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at'],
@@ -3536,35 +3558,38 @@ var AT_STEP_FOCUS_SLOTS = {
 // Step → widgets that belong in the SECONDARY grid (ordered by priority)
 var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
-    'slot-gearpack-at', 'slot-water-radar-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
-    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at', 'slot-waypoint-at', 'slot-achievements-at', 'slot-trip-route-at'
+    'slot-gearpack-at', 'slot-water-radar-at', 'slot-alpine-conditions-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-map-at', 'slot-waypoint-at',
+    'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'gear': [
     'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at', 'slot-trip-route-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-waypoint-at', 'slot-water-radar-at',
+    'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
-    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at', 'slot-water-radar-at', 'slot-achievements-at', 'slot-trip-route-at'
+    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-water-radar-at',
+    'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'ontrail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-achievements-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at', 'slot-trip-route-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at', 'slot-achievements-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at', 'slot-trip-route-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'summary': [
     'slot-gearpack-at', 'slot-journal-at', 'slot-score-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
     'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
     'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at', 'slot-achievements-at',
-    'slot-advice-at', 'slot-mission-tips-at', 'slot-trip-route-at'
+    'slot-mission-tips-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ]
 };
 
@@ -3585,7 +3610,7 @@ var AT_STEP_HIDDEN_SLOTS = {
   // My Notes is a pre-deploy / live-trip planning tool — it is not in the
   // at-complete profile, so hide its (empty) slot on the Summary step.
   // Trip Route is the same scope (pre-deploy / live planning surface).
-  'summary': ['slot-timer-at', 'slot-trip-dialer-at', 'slot-notes-at', 'slot-trip-route-at']
+  'summary': ['slot-timer-at', 'slot-trip-dialer-at', 'slot-briefing-notes-at', 'slot-trip-route-at']
 };
 
 // Step → Right Inspector Panel auto-activation default
@@ -3855,22 +3880,9 @@ function atSyncSectionEmptyStates(canvas) {
     for (var i = 0; i < slots.length; i++) {
       if (_atSlotHasWidgetVisible(slots[i])) { anyVisible = true; break; }
     }
-    // The briefing strip (#at-briefing-grid, My Notes) renders directly
-    // below the Everything Else section as part of the same visual area —
-    // a visible briefing card means the section must not claim "No …
-    // configured" (user request). Hidden (user-toggled) briefing slots
-    // have display:none, so _atSlotHasWidgetVisible already excludes them.
-    if (!anyVisible && p === 1) {
-      try {
-        var briefingGrid = canvas.querySelector('#at-briefing-grid');
-        if (briefingGrid && typeof briefingGrid.querySelectorAll === 'function') {
-          var bSlots = briefingGrid.querySelectorAll('[data-widget]');
-          for (var bi = 0; bi < bSlots.length; bi++) {
-            if (_atSlotHasWidgetVisible(bSlots[bi])) { anyVisible = true; break; }
-          }
-        }
-      } catch (_) { /* best-effort — briefing strip may not be mounted */ }
-    }
+    // My Notes (slot-briefing-notes-at) is a regular secondary-grid card
+    // and flows through the generic visible-slot scan above — nothing
+    // renders outside the two grids anymore, so no extra scan is needed.
     if (anyVisible) {
       if (typeof empty.setAttribute === 'function') {
         empty.setAttribute('hidden', '');
@@ -4018,11 +4030,9 @@ function atUpdateCanvasTools() {
     if (focusCntEl) focusCntEl.textContent = String(focusCount);
   }
 
-  // Everything Else section badge: count of VISIBLE secondary slots +
-  // the briefing strip (My Notes) that renders directly below the section
-  // as part of the same visual area (user request — the badge must match
-  // what the section shows, so it can't read 0 while a briefing card is
-  // on screen).
+  // Everything Else section badge: count of VISIBLE secondary slots
+  // (My Notes is a regular secondary card now — nothing renders outside
+  // the grid, so the badge reads straight from the grid's visible slots).
   if (secGrid) {
     var secCount = 0;
     var secSlots = secGrid.querySelectorAll('[data-widget-cat]');
@@ -4030,16 +4040,6 @@ function atUpdateCanvasTools() {
       var sslot = secSlots[sg];
       if (_atSlotHasVisibleWidget(sslot) && visOverride[sslot.id] !== false) secCount++;
     }
-    try {
-      var briefingCntGrid = document.getElementById('at-briefing-grid');
-      if (briefingCntGrid && typeof briefingCntGrid.querySelectorAll === 'function') {
-        var bCntSlots = briefingCntGrid.querySelectorAll('[data-widget]');
-        for (var bci = 0; bci < bCntSlots.length; bci++) {
-          var bSlot = bCntSlots[bci];
-          if (_atSlotHasVisibleWidget(bSlot) && visOverride[bSlot.id] !== false) secCount++;
-        }
-      }
-    } catch (_) { /* best-effort — briefing strip may not be mounted */ }
     var secCntEl = document.getElementById('ov-secondary-count');
     if (secCntEl) secCntEl.textContent = String(secCount);
   }
@@ -7020,15 +7020,27 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'TrailTips', 'Achievements', 'Notes', 'TripRoute'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'Achievements', 'Notes', 'TripRoute',
+        // Map + Elevation Profile must be in the pre-deploy profile too:
+        // atApplyStepWidgetLayout arranges slot-map-at / slot-elevation-at
+        // into the secondary grid on the pre-deploy steps, and mountProfile
+        // CLEARS any slot whose widget is missing from the profile — the
+        // revealed slot would otherwise sit empty (same pattern as the
+        // HydrationTracker / TripDialer entries above).
+        'Map', 'ElevationProfile'
       ]);
       wr.setProfile('at-active', [
         'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
       ]);
       wr.setProfile('at-complete', [
         'Debrief', 'Insights', 'Score', 'Journal', 'Forecast', 'GearPack',
-        'WaypointCheckIn', 'WaterRadar', 'AlpineConditions', 'WeatherTimeline', 'Achievements'
+        'WaypointCheckIn', 'WaterRadar', 'AlpineConditions', 'WeatherTimeline', 'Achievements',
+        // Map + Elevation Profile mount on the Summary step too — the
+        // summary step layout arranges their slots into Everything Else
+        // (AT_STEP_HIDDEN_SLOTS.summary does not hide them), and
+        // mountProfile clears any slot missing from the profile.
+        'Map', 'ElevationProfile'
       ]);
     }
     // Mount only widgets for the current trip state profile. Falls back to
@@ -10450,7 +10462,7 @@ if (typeof window !== 'undefined') {
   // Template constants + draft key — exposed for tests via vm.runInContext.
   window.AT_HERO_TEMPLATE = AT_HERO_TEMPLATE;
   window.AT_HEADER_TEMPLATE = ''; // Legacy — hero replaces the old card header
-  window.AT_BRIEFING_TEMPLATE = AT_BRIEFING_TEMPLATE;
+
   window.AT_CANVAS_TEMPLATE = AT_CANVAS_TEMPLATE;
   window.AT_FILTERS_BAR_TEMPLATE = AT_FILTERS_BAR_TEMPLATE;
   window.AT_DRAFT_KEY = AT_DRAFT_KEY;

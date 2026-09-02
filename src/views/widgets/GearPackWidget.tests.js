@@ -5945,11 +5945,12 @@ async function runTests() {
       'category tab click handled successfully');
   });
 
-  await tester.group('Hydration & Nutrition sync: derived AUTO rows in the checklist', (t) => {
+  await tester.group('Hydration & Nutrition sync: derived AUTO rows are user-toggleable (nothing auto-packed)', (t) => {
     // The shared HydrationScenario service computes the default scenario
     // (4h hike / moderate / mild / 68kg) with the injected NUTRITION_CONFIG:
-    // water 1.0L (1000 g), food 0.28 kg (280 g), electrolytes 2 (10 g) — all
-    // as always-packed consumables under Cook & Hydration.
+    // water 1.0L (1000 g), food 0.28 kg (280 g), electrolytes 2 (10 g) — rows
+    // under Cook & Hydration whose AMOUNTS are plan-calculated (AUTO) but
+    // whose PACKED state is the user's choice (no auto-packing — user rule).
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -5998,14 +5999,18 @@ async function runTests() {
     // by the Water marker ± the row's inline width, not the next gp-item).
     const waterIdx = html.indexOf('data-gp-item="Water Carry 1.0L"');
     const waterRow = html.slice(waterIdx - 150, waterIdx + 900);
-    t.assert(waterRow.indexOf('gp-checked') !== -1,
-      'Water Carry renders packed (gp-checked on the row div)');
+    t.assert(waterRow.indexOf('gp-checked') === -1,
+      'Water Carry renders UNpacked by default (nothing auto-packed)');
+    const foodIdx = html.indexOf('data-gp-item="Food Rations 0.28kg"');
+    const foodRow = html.slice(foodIdx - 150, foodIdx + 900);
+    t.assert(foodRow.indexOf('gp-checked') === -1,
+      'Food Rations renders UNpacked by default (nothing auto-packed)');
     t.assert(waterRow.indexOf('&#127861; Consumed') !== -1,
       'derived rows count as Consumed (consumable weightType)');
     t.assert(waterRow.indexOf('1.00 kg') !== -1,
       'Water Carry weight = 1.00 kg (1000 g formatted)');
 
-    // Clicking a derived row's checkbox must NOT persist anything.
+    // Clicking a derived row's checkbox PERSISTS like any other row.
     const cbTarget = {
       closest(sel) {
         if (sel === '[data-gp-cb]') return { closest: () => ({ getAttribute: (a) => a === 'data-gp-item' ? 'Water Carry 1.0L' : null }) };
@@ -6013,10 +6018,11 @@ async function runTests() {
       },
     };
     slot._card.fire('click', { target: cbTarget });
-    t.assert(!sb.storage['td_gear_checklist'] || JSON.stringify(sb.storage['td_gear_checklist']).indexOf('Water Carry 1.0L') === -1,
-      'clicking a derived row never writes it into td_gear_checklist');
+    const storedChecklist = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
+    t.assert(storedChecklist['Water Carry 1.0L'] === true,
+      'clicking a derived row writes it into td_gear_checklist (user-packed)');
 
-    // Pack all / Unpack all on the category skips derived rows.
+    // Pack all on the category includes derived rows too.
     const packAllTarget = {
       closest(sel) {
         if (sel === '.gp-pack-btn[data-gp-pack-cat]') return { getAttribute: (a) => a === 'data-gp-pack-cat' ? 'Cook & Hydration' : null };
@@ -6024,8 +6030,15 @@ async function runTests() {
       },
     };
     slot._card.fire('click', { target: packAllTarget });
-    t.assert(!sb.storage['td_gear_checklist'] || JSON.stringify(sb.storage['td_gear_checklist']).indexOf('Water Carry 1.0L') === -1,
-      'category Pack all skips derived rows in persisted storage');
+    const storedChecklist2 = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
+    t.assert(storedChecklist2['Food Rations 0.28kg'] === true && storedChecklist2['Electrolyte Tabs x2'] === true,
+      'category Pack all includes the derived rows in persisted storage');
+
+    // Unpack-all clears the derived entries again.
+    slot._card.fire('click', { target: packAllTarget });
+    const storedChecklist3 = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
+    t.assert(storedChecklist3['Water Carry 1.0L'] !== true,
+      'category Unpack all clears the derived rows from persisted storage');
 
     // The derived rows re-derive from the live draft: a 6h draft grows the
     // water carry (active hours 5 → more water).

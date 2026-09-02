@@ -35,6 +35,12 @@ var AC_CSS = ''
   // The view toggle is a canonical header action (round .widget-action-btn,
   // same slot as the Forecast 📈 trend toggle) — only the pressed tint is
   // local; the shell owns shape/hover/focus.
+  // margin:0 + box-sizing — neutralize the legacy unscoped `_forms.css`
+  // `button { margin-top: 25px }` leak (same neutralizer Forecast adds to
+  // .fc-trend-toggle): .widget .widget-action-btn never sets margin-top, so
+  // without this the 🏔️ button drops out of the header row (user request:
+  // "pushed downwards").
+  + '.ac-view-toggle-btn{margin:0;box-sizing:border-box;}'
   + '.ac-view-toggle-btn.active{background:rgba(16,185,129,0.2);border-color:var(--success,#10b981);color:var(--success,#10b981);}'
   + '.ac-pill-badge{font-size:10.5px;font-family:var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.04);padding:2px 8px;border-radius:4px;border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
   + '.ac-telemetry-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}'
@@ -64,7 +70,7 @@ var AC_CSS = ''
   + '.ac-pin-lbl{font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:rgba(0,0,0,0.75);border:1px solid rgba(255,255,255,0.15);color:var(--text-primary,#f8fafc);}'
   + '.ac-altitude-slider-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(0,0,0,0.4);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,8px);padding:6px 12px;margin-top:6px;}'
   + '.ac-quick-chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}'
-  + '.ac-chip-btn{font-size:10px;font-weight:750;font-family:var(--font-mono,monospace);padding:2px 8px;border-radius:5px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.15s ease;}'
+  + '.ac-chip-btn{font-size:10px;font-weight:750;font-family:var(--font-mono,monospace);padding:2px 8px;border-radius:5px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.15s ease;margin:0;width:auto;box-sizing:border-box;}'
   + '.ac-chip-btn:hover{background:rgba(255,255,255,0.1);color:#fff;}'
   + '.ac-chip-btn.active{background:rgba(6,182,212,0.2);border-color:var(--accent,#06b6d4);color:var(--accent,#06b6d4);box-shadow:0 0 8px rgba(6,182,212,0.3);}'
   + '.ac-slider-input{flex:1;accent-color:var(--accent,#06b6d4);cursor:pointer;}'

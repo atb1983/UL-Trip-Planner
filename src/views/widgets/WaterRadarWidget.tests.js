@@ -323,6 +323,41 @@ const tester = new SimpleTester();
       'No route/poi → honest empty state, no dummy sources');
   });
 
+  // ── Segment-aware carry estimate (user request) ───────────────────
+  await tester.group('8. Segment-aware carry from hydration scenario pace', (t) => {
+    const hscStub = {
+      tripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ perPersonWaterRate: 0.5, scenario: { duration: 10 } })
+    };
+    const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscStub });
+    const slot = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slot, {
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+        { lat: 40.1, lon: -3.1, name: 'Cedar Spring', type: 'waypt', pointType: 'water' }
+      ]
+    });
+    // 0.5 L/h × (≈13.3 km / 3.2 km/h ≈ 4.2 h) + 0.2 buffer ≈ 2.3 L
+    t.assert(slot.innerHTML.includes('wr-carry'), 'Carry line renders with a measurable next-source leg');
+    t.assert(/Carry between fills:/.test(slot.innerHTML), 'Carry line carries the i18n label');
+    t.assert(/wr-carry-val">[\d.]+ L<\/span>/.test(slot.innerHTML), 'Carry line shows a numeric litres value');
+
+    // No hydration calculator → no carry line (never fabricates).
+    const { sandbox: sb2 } = runSandbox();
+    const slot2 = createMockElement('div');
+    sb2.mountWaterRadarWidget(slot2, {
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+        { lat: 40.1, lon: -3.1, name: 'Cedar Spring', type: 'waypt', pointType: 'water' }
+      ]
+    });
+    // Note: the injected <style> always contains the `.wr-carry` CSS —
+    // assert on the RENDERED element (class="wr-carry" node), not the CSS.
+    t.assert(!/class="wr-carry"/.test(slot2.innerHTML),
+      'No carry line when no hydration scenario pace exists');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

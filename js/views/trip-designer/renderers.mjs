@@ -243,17 +243,24 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
     // Compare on the date part only (dateStr is a full YYYY-MM-DDTHH:mm
     // datetime, previewDay is the trip's day). The chip uses the CANONICAL
     // day-tab pill (.wt-mn-tab, shared with WeatherTimeline); the td-env-day
-    // class only carries the two-line name/num content layout.
+    // class only carries the one-line name + month-prefixed day layout
+    // (user request: "place it in 1 line, add a prefix the day" — the
+    // month prefix restores the month context the removed date label
+    // used to carry).
     chip.className = 'td-env-day-chip wt-mn-tab' + (dateStr.slice(0, 10) === previewDay ? ' active' : '');
     chip.setAttribute('data-date', dateStr);
-    chip.setAttribute('aria-label', TD_ENV_DAY_NAMES[d.getDay()] + ' ' + d.getDate());
+    chip.setAttribute('aria-label', TD_ENV_DAY_NAMES[d.getDay()] + ' ' + TD_ENV_MONTH_NAMES[d.getMonth()] + ' ' + d.getDate());
     var nameSpan = document.createElement('span');
     nameSpan.className = 'td-env-day-name';
     nameSpan.textContent = TD_ENV_DAY_NAMES[d.getDay()];
+    var monthSpan = document.createElement('span');
+    monthSpan.className = 'td-env-day-month';
+    monthSpan.textContent = TD_ENV_MONTH_NAMES[d.getMonth()];
     var numSpan = document.createElement('span');
     numSpan.className = 'td-env-day-num';
     numSpan.textContent = d.getDate();
     chip.appendChild(nameSpan);
+    chip.appendChild(monthSpan);
     chip.appendChild(numSpan);
     (function (chipEl, dayStr) {
       chipEl.addEventListener('click', function () {

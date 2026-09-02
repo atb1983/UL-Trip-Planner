@@ -13,11 +13,9 @@
     CREATE TRIP handler). The cyan→blue→purple top-bar gradient is the
     mode accent — `--shell-chroma` cascade already provides cyan when
     `#shell.shell-mode-deployed` is set by shellMode._applyClass().
-  - Briefing-grid placeholder (`.at-briefing-grid`) ships as an MVP
-    single-card stub to prove the canvas layout + 2-col collapse at
-    <1180px. The 7 briefing cards (Weather · Lunar · Advice · Sky ·
-    Trends · Pitches · Gear Rec) ship in P4.2-P4.N (per
-    proposal/implementation_roadmap.md §P4 split).
+  - My Notes (slot-briefing-notes-at) is a regular card in the
+    Everything Else grid (AT_SECONDARY_GRID_TEMPLATE) — no separate
+    briefing-strip section on the canvas.
   - Inspector-side journal sidebar chrome (`.at-insp-journal-card`)
     provides the persistent note input + latest-note card. Save handler
     is a P4.2 wiring point (JournalService write); for P4.1 the input
@@ -479,62 +477,6 @@
     font-family: 'Sora';
     font-weight: 850;
     font-size: 11px;
-  }
-
-  /* ── Briefing-grid placeholder (`.at-briefing-grid`) ────────────────────
-     MVP single-card scaffold — proves the 2-col layout + the
-     <1180px collapse-to-1-col pattern from the mockup. The full
-     7 cards ship in P4.2-P4.N. */
-  .at-briefing-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    padding: 14px 14px 14px 12px;
-  }
-
-  .at-briefing-card {
-    background: rgba(15, 23, 42, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    padding: 18px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.03);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-  }
-
-  .at-briefing-card h3 {
-    margin: 0 0 10px;
-    font-family: 'Sora', sans-serif;
-    font-weight: 800;
-    font-size: 11px;
-    letter-spacing: 1.2px;
-    text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .at-briefing-card .emoji {
-    font-size: 16px;
-  }
-
-  .at-briefing-card .body {
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--text-primary, #f8fafc);
-  }
-
-  .at-briefing-card .body .muted {
-    font-size: 10px;
-    color: var(--text-tertiary, #64748b);
-    margin-top: 4px;
-  }
-
-  @media (max-width: 1180px) {
-    .at-briefing-grid {
-      grid-template-columns: 1fr;
-    }
   }
 
   /* ── Inspector-side journal sidebar (`.at-insp-journal-card`) ────────────
@@ -1265,8 +1207,8 @@
      Pitches). The `.at-card.expanded` class flips both the visible content
      (`.preview` ↔ `.collapse`) and the `aria-expanded` attribute via the
      orchestrator's `atToggleBriefingCard()`. Keyboard support: Enter / Space
-     activate the card region (tabindex=0). Click handler is delegated at
-     `.at-briefing-grid` so each card doesn't need its own listener.
+     activate the card region (tabindex=0). Click handler is delegated
+     on the shared container so each card doesn't need its own listener.
      AGENTS.md §6 compliance: native focus indicators are styled below. */
   .at-card {
     background: rgba(15, 23, 42, 0.4);
@@ -2383,6 +2325,16 @@
   }
 
   /* ── AT-11: Score card — dial + breakdown ────────────────────── */
+  /* Range-chip row — leads the dial + advice block (user request: the
+     Trip Score range sits ABOVE the advice row, not off to the side in
+     the header meta). The chip aligns RIGHT (user request: "justify
+     right") — it reads as a compact metadata badge over the verdict. */
+  .ov-score-range-row {
+    display: flex;
+    justify-content: flex-end;
+    margin: -2px 0 8px;
+  }
+
   .ov-scorecard-top {
     display: flex;
     align-items: center;
@@ -7514,7 +7466,6 @@
   .at-brief-notes-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -7526,6 +7477,48 @@
     font-size: 11px;
     line-height: 1.4;
     color: var(--text-secondary, #cbd5e1);
+    cursor: pointer;
+    border-radius: 8px;
+    padding: 7px 6px;
+    transition: background 0.12s ease;
+  }
+  /* Separator line between notes (user request) — each row after the
+     first draws a hairline above it instead of relying on loose gaps. */
+  .at-brief-note + .at-brief-note {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .at-brief-note:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .at-brief-note:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: 1px;
+  }
+  .at-brief-note .at-brief-note-text {
+    min-width: 0;
+    word-break: break-word;
+  }
+  /* Collapsed: 2-line clamp so the list stays compact; tapping the row
+     (click / Enter / Space) expands it to the full note content. */
+  .at-brief-note:not(.expanded) .at-brief-note-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .at-brief-note.expanded .at-brief-note-text {
+    display: block;
+  }
+  .at-brief-note-caret {
+    margin-left: auto;
+    flex-shrink: 0;
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--text-tertiary, #64748b);
+    transition: transform 0.15s ease;
+  }
+  .at-brief-note.expanded .at-brief-note-caret {
+    transform: rotate(180deg);
   }
   .at-brief-note.done {
     opacity: 0.55;
@@ -7536,10 +7529,6 @@
   .at-brief-note-emoji {
     flex-shrink: 0;
     line-height: 1.3;
-  }
-  .at-brief-note-text {
-    min-width: 0;
-    word-break: break-word;
   }
   .at-brief-note-meta {
     display: inline-flex;

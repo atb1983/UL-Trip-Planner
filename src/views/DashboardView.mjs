@@ -1322,6 +1322,12 @@ function globalArrangeDashboardWidgets() {
     focusWrap.classList.add('collapsed');
     focusWrap.setAttribute('aria-expanded', 'false');
   }
+  // secWrap mirrors focusWrap (dw-secondary-wrap) — it was referenced but
+  // never declared, so with _dwCollapsed.secondary defaulting to true the
+  // `&& secWrap` evaluated an undeclared identifier every arrange, threw a
+  // ReferenceError, and aborted the function BEFORE the WAM ⋯ attach loop
+  // below — leaving every dashboard widget without its action menu.
+  var secWrap = document.getElementById('dw-secondary-wrap');
   if (_dwCollapsed.secondary && secWrap) {
     secWrap.classList.add('collapsed');
     secWrap.setAttribute('aria-expanded', 'false');

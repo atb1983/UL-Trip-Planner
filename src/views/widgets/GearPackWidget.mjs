@@ -2243,17 +2243,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         }
       }
     }
+    // Nothing is auto-packed (user rule): the packed map comes straight from
+    // the user's checklist — no hidden auto-pack flag ever fills it in.
     var packed = _getPackedState();
-    var autoPackEnabled = false;
-    try {
-      autoPackEnabled = window.localStorage && window.localStorage.getItem('td_gear_autopack') === '1';
-    } catch (_) {}
-    if (autoPackEnabled) {
-      for (var apK = 0; apK < allItems.length; apK++) {
-        var apNm = allItems[apK] ? (allItems[apK].name || allItems[apK].item || '') : '';
-        if (apNm && packed[apNm] !== false) packed[apNm] = true;
-      }
-    }
 
     // Merge ghost-packed items back into the list so a recommendation packed
     // without creating it in the closet renders as a real packed row after
@@ -2363,9 +2355,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
     // Derived AUTO rows (user request: Hydration & Nutrition ↔ Kitchen sync):
     // Water Carry / Food Rations / Electrolyte Tabs computed from the shared
-    // HydrationScenario service (same calc as the planner). Always-packed
-    // consumables, re-derived on td:hydration-changed, and never written to
-    // persisted checklist storage (handlers skip _derivedHydration items).
+    // HydrationScenario service (same calc as the planner). The AMOUNTS are
+    // plan-calculated and re-derived on td:hydration-changed, but their packed
+    // state is the USER's choice like every other row — nothing auto-packs.
     _derivedHydrationNames = {};
     try {
       var _hydRows = deriveHydrationRows(_gpHydLastResult || calculateScenario(readTripDraftScenario()));
@@ -2477,7 +2469,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // FULL panel versions — same data-gp-action seams as before, handled
       // by the card-level delegation).
       '<div style="display:flex; align-items:center; gap:8px;">' +
-        (currentStrategy !== 'manual' && hasWeather ? '<button type="button" class="opt-action-btn gp-auto-pack-btn" data-gp-action="auto-pack-all" style="font-size:10.5px; padding:5px 10px;">⚡ Auto-Pack Active Rules</button>' : '') +
         _getGearShortcutsHtml() +
       '</div>' +
     '</div>';
@@ -3161,17 +3152,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
             }
           }
         }
-        // Derived AUTO rows (Water/Food/Electrolytes) are computed, not
-        // user-toggled: never persist them, and surface why the click didn't
-        // move the checkbox (the re-mount keeps them packed).
-        if (_derivedHydrationNames[itemName]) {
-          if (window.globalShowToast) {
-            window.globalShowToast('\uD83D\uDCA7 ' + _tGp('widget.gearPack.hydrationAutoLockTitle', 'Auto-calculated'),
-              _tGp('widget.gearPack.hydrationAutoLockBody', 'Water, food and electrolytes follow your Hydration & Nutrition plan — adjust it in the side card.'));
-          }
-          mountGearPackWidget(slotEl, props);
-          return;
-        }
+        // Derived hydration rows (Water/Food/Electrolytes) are user-toggleable
+        // like every other row — the amounts are plan-calculated, but packing
+        // is the user's choice, so they fall through to the normal persist
+        // path (nothing is auto-packed).
         var state = _getPackedState();
         state[itemName] = !(state[itemName] === true);
         _writeChecklist(state);
@@ -3277,16 +3261,16 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           }
           if (pAnyUnpacked) {
             for (var pi3 = 0; pi3 < pItems.length; pi3++) {
-              // Derived AUTO rows are always packed — skip them so Pack all
-              // never writes them into persisted storage.
-              if (pItems[pi3] && pItems[pi3]._name && !pItems[pi3]._derivedHydration) {
+              // Every row is user-toggleable (nothing auto-packed) — Pack all
+              // marks derived hydration rows too.
+              if (pItems[pi3] && pItems[pi3]._name) {
                 pState[pItems[pi3]._name] = true;
                 if (pItems[pi3].packed !== undefined) pItems[pi3].packed = true;
               }
             }
           } else {
             for (var pi4 = 0; pi4 < pItems.length; pi4++) {
-              if (pItems[pi4] && pItems[pi4]._name && !pItems[pi4]._derivedHydration) {
+              if (pItems[pi4] && pItems[pi4]._name) {
                 delete pState[pItems[pi4]._name];
                 if (pItems[pi4].packed !== undefined) pItems[pi4].packed = false;
               }

@@ -490,15 +490,16 @@ async function runTests() {
     t.assert(vis['slot-insights-at'] === false, 'persists the AT slot hide under its namespaced id');
   });
 
-  await tester.group('Active Trip list includes the briefing strip (My Notes)', (t) => {
-    // User request: My Notes mounts in #at-briefing-grid, outside the ov
-    // focus/secondary grids — the trip customize menu must still list +
-    // toggle it. The briefing slots are merged into the "Everything else"
-    // section (merge landed after the original separate-Briefing version).
+  await tester.group('Active Trip list includes My Notes as a secondary card', (t) => {
+    // My Notes (slot-briefing-notes-at) lives in #ov-secondary-grid like
+    // the other Everything Else cards — the trip customize menu lists and
+    // toggles it with no separate briefing-strip resolution or merge.
     const { sandbox, doc, storage } = buildSandbox({ noGrids: true });
     doc._byId['ov-focus-grid'] = _mkGrid('ov-focus-grid', [_mkSlot('slot-insights-at', 'Insights')]);
-    doc._byId['ov-secondary-grid'] = _mkGrid('ov-secondary-grid', [_mkSlot('slot-weather-at', 'Weather')]);
-    doc._byId['at-briefing-grid'] = _mkGrid('at-briefing-grid', [_mkSlot('slot-briefing-notes-at', 'Notes')]);
+    doc._byId['ov-secondary-grid'] = _mkGrid('ov-secondary-grid', [
+      _mkSlot('slot-weather-at', 'Weather'),
+      _mkSlot('slot-briefing-notes-at', 'Notes'),
+    ]);
     const atArrange = { count: 0 };
     sandbox.window.globalArrangeActiveTripWidgets = function () { atArrange.count++; };
     const origMeta = sandbox.window.WidgetRegistry.getMeta;
@@ -508,27 +509,23 @@ async function runTests() {
     };
     vm.runInContext(mjsSrc, sandbox);
     const opened = sandbox.window.globalOpenDashboardCustomize();
-    t.assert(opened === true, 'popover opens with the briefing grid present');
+    t.assert(opened === true, 'popover opens with the ov grids present');
     const menu = doc.body._children[doc.body._children.length - 1];
     const items = menu._children.filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
     const labels = items.map(c => c.getAttribute('data-widget'));
     t.assert(labels.indexOf('Notes') !== -1, 'My Notes row appears in the trip customize list (got: ' + labels.join(', ') + ')');
-    // Regression (2026-08): the merge used shallow cloneNode(false), whose
-    // innerHTML is '' in the real DOM — the hasContent guard then dropped
-    // EVERY secondary-grid widget (only Focus rows appeared). The wrapper
-    // must deep-clone so the secondary widgets list too.
     t.assert(labels.indexOf('Weather') !== -1,
-      'secondary-grid widget (Weather) survives the briefing merge (got: ' + labels.join(', ') + ')');
+      'secondary-grid widget (Weather) lists too (got: ' + labels.join(', ') + ')');
     const notesRow = items.find(c => c.getAttribute('data-widget') === 'Notes');
     t.assert(notesRow.getAttribute('data-dwc-section') === 'secondary',
-      'Notes row is merged into the Everything else section');
+      'My Notes row is in the Everything else section');
     t.assert(notesRow._children.some(c => c.className === 'rail-ctx-label' && c.textContent === 'My Notes'),
-      'Notes row shows the My Notes label');
-    // Toggling the briefing slot persists under its namespaced id.
+      'My Notes row shows the My Notes label');
+    // Toggling the Notes slot persists under its namespaced id.
     notesRow._listeners.click[0]({ stopPropagation: function () {} });
     const vis = JSON.parse(storage['td_widget_visibility'] || '{}');
     t.assert(vis['slot-briefing-notes-at'] === false,
-      'briefing Notes toggle persists td_widget_visibility[slot-briefing-notes-at]');
+      'My Notes toggle persists td_widget_visibility[slot-briefing-notes-at]');
     t.assert(atArrange.count === 1, 'toggle calls globalArrangeActiveTripWidgets');
   });
 

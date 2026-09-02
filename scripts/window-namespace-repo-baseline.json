@@ -1313,7 +1313,6 @@
     ],
     "src/views/ActiveTripView.mjs": [
       "AT_ACTIVE_TRIP_KEYS",
-      "AT_BRIEFING_TEMPLATE",
       "AT_CANVAS_TEMPLATE",
       "AT_DRAFT_KEY",
       "AT_FILTERS_BAR_TEMPLATE",

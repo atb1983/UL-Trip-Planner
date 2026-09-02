@@ -23,6 +23,10 @@
     + '.hydration-tracker-widget .w-h .plugin-demo-badge + .wam-trigger{margin-left:6px}'
     + '.ht-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
     + '.ht-mini-preview{display:flex;flex-direction:column;gap:6px;padding:6px 0 2px}'
+    // Dashboard "Your scenario" badge — same right-aligned slot as the demo
+    // pill (mirrors .plugin-demo-badge chrome) but informational (no click).
+    + '.hydration-tracker-widget .w-h .ht-scenario-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.38);color:#6ee7b7;font-size:8.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;margin-left:auto;line-height:1.5;white-space:nowrap}'
+    + '.hydration-tracker-widget .w-h .ht-scenario-badge + .wam-trigger{margin-left:6px}'
     + '.ht-mini-row{display:flex;align-items:center;gap:8px}'
     + '.ht-mini-pct{font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:18px;letter-spacing:-0.5px;color:var(--accent,#06b6d4);line-height:1;min-width:42px}'
     + '.ht-mini-info{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}'
@@ -37,13 +41,22 @@
     + '.ht-mini-pct.htt-rm{animation:none!important}'
     + '@keyframes htMiniPct{0%,100%{transform:scale(1);color:var(--accent,#06b6d4)}50%{transform:scale(1.05);color:#38bdf8}}'
     // Collapsed (mini) state — left-justified and only the crucial line
-    // (pct + label): the global [data-widget-state=mini] rule forces the
-    // preview into a single nowrap row, so the secondary nutrition line +
-    // progress bar are hidden instead of being ellipsis-clipped (user
-    // request: "justify left, only crucial info when condensed").
-    + '.widget[data-widget-state="mini"] .ht-mini-preview{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}'
-    + '.widget[data-widget-state="mini"] .ht-mini-sub{display:none}'
-    + '.widget[data-widget-state="mini"] .ht-mini-bar{display:none}'
+    // (pct + label). The show/hide rules are SLOT-scoped ([data-widget-state],
+    // not .widget[data-widget-state]): the AT step layout stamps the slot
+    // BEFORE the widget mounts and setWidgetState short-circuits on the
+    // re-run (state unchanged), so the inner .widget wrapper never receives
+    // the mirrored attribute — wrapper-scoped rules would hide BOTH the body
+    // and the preview, leaving a blank mini card (AT mini-blank bug). Same
+    // slot-scoped pattern as TripRoute / WaterRadar / Alpine. The global
+    // [data-widget-state=mini] rule forces the preview into a single nowrap
+    // row, so the secondary nutrition line + progress bar are hidden instead
+    // of being ellipsis-clipped (user request: "justify left, only crucial
+    // info when condensed"). !important beats the global
+    // .widget-mini-preview{display:none!important} hide rule when the slot is
+    // collapsed, while expanded cards keep the preview hidden.
+    + '[data-widget-state="mini"] .ht-mini-preview{display:flex!important;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}'
+    + '[data-widget-state="mini"] .ht-mini-sub{display:none}'
+    + '[data-widget-state="mini"] .ht-mini-bar{display:none}'
     + '.widget-mini-preview .ht-body{display:none}'
     + '[data-widget-state="mini"] .ht-body{display:none!important}'
     // ── Compact visual summary ──
@@ -209,6 +222,18 @@
       '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
   }
 
+  // Informational dashboard pill (user request): when the compact widget
+  // reflects a persisted dashboard mock scenario, the header badge says
+  // "Your scenario" instead of the weather demo-data pill — the numbers come
+  // from the user's own sandbox settings, not from a demo provider. Opens
+  // nothing (informational); tooltip points at the full planner.
+  function _scenarioBadgeHtml() {
+    return '<span class="ht-scenario-badge" role="img"' +
+      ' aria-label="' + _esc(_t('widget.hydration.yourScenarioBadgeAria', 'Your scenario — customize it in the full planner')) + '"' +
+      ' title="' + _esc(_t('widget.hydration.yourScenarioBadgeTitle', 'Custom scenario from the Hydration & Nutrition planner')) + '">' +
+      '<span aria-hidden="true">&#127894;&#65039;</span> ' + _esc(_t('widget.hydration.yourScenario', 'Your scenario')) + '</span>';
+  }
+
   function _openDemoDialog() {
     if (typeof window === 'undefined') return;
     if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
@@ -343,17 +368,35 @@
 
     var draft = props.draft || readTripDraft() || {};
     // In the ACTIVE TRIP derive the trip-total scenario through the shared
-    // bridge (same number as the full planner + Gear Pack). Outside a live
-    // trip the daily heuristic stays, but its unit is now explicit.
+    // bridge (same number as the full planner + Gear Pack). On the DASHBOARD,
+    // when the user has customized a mock scenario in the full planner, show
+    // THAT scenario (persisted across mounts — user request) instead of the
+    // daily heuristic; the mini preview follows automatically.
     var scen = null;
-    if (_inActiveTrip() && typeof window !== 'undefined' && window.HydrationScenarioCalculator) {
+    if (typeof window !== 'undefined' && window.HydrationScenarioCalculator) {
       try {
         var hsc = window.HydrationScenarioCalculator;
-        if (typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
+        if (_inActiveTrip() && typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
           scen = hsc.calculate(hsc.tripDraftScenario(draft, { weatherPrimary: true }));
+        } else if (!_inActiveTrip() && typeof hsc.readSavedScenario === 'function' && typeof hsc.calculate === 'function') {
+          var saved = hsc.readSavedScenario();
+          if (saved && typeof saved === 'object') {
+            var sc = {
+              duration: saved.duration, activity: saved.activity,
+              intensity: saved.intensity, temperature: saved.temperature,
+              userWeight: saved.userWeight
+            };
+            if (typeof hsc.normalizeScenario === 'function') sc = hsc.normalizeScenario(sc);
+            scen = hsc.calculate(sc);
+          }
         }
       } catch (_) {}
     }
+    // Dashboard scenario badge — the numbers come from the user's saved mock
+    // scenario, not demo data, so the weather demo pill is never shown there
+    // (user request: "if dashboard don't show the demo data badge, instead use
+    // a Your scenario badge"). The badge is informational only.
+    var hasSavedScen = !_inActiveTrip() && scen !== null;
     var hData = scen ? _scenarioData(scen) : getHydrationData(draft);
     var nData = scen
       ? { cals: Math.round(scen.totalCalories || 0), foodKg: scen.foodKg || 0, protein: scen.protein || 0 }
@@ -432,8 +475,14 @@
       + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'
     + '</div>';
 
-    var metaHtml = _demoBadgeHtml();
-    // Pass the demo badge as opts.metaHtml, NOT the positional `meta` arg:
+    // Dashboard: the weather demo-data badge is NEVER shown (user request:
+    // "if dashboard don't show the demo data badge") — the numbers come
+    // from the heuristic or the user's own mocked scenario, so a demo
+    // provider flag would be misleading. When a saved mock scenario drives
+    // the card, an informational "Your scenario" pill replaces it. Live-trip
+    // keeps the demo badge (it genuinely flags provider demo data there).
+    var metaHtml = _inActiveTrip() ? _demoBadgeHtml() : (hasSavedScen ? _scenarioBadgeHtml() : '');
+    // Pass the badge as opts.metaHtml, NOT the positional `meta` arg:
     // BaseWidget.header wraps the positional meta in <span class="w-meta">,
     // and the global .w-meta rule paints that wrapper cyan — so the gold
     // .plugin-demo-badge pill showed inside a blue capsule (user report).

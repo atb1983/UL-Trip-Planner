@@ -126,7 +126,7 @@
         // Trip Route (user request): Active-Trip-only surface — the trip's
         // loaded saved route / start → destination → waypoints on a mini
         // map with waypoint pills + stats. System-owned (no plugin gate).
-        { slot: 'slot-trip-route-at', span: 2, tint: 'slate-light',  label: 'Trip Route', focus: ['active'] },
+        { slot: 'slot-trip-route-at', span: 1, tint: 'slate-light',  label: 'Trip Route', focus: ['active'] },
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
@@ -739,11 +739,8 @@
         { slot: 'slot-tips',         span: 1, tint: 'gold',  label: 'Tips',         focus: [] },
         // Active-Trip-only Trail Tips widget (user request): no dashboard
         // slot — the gallery card uses the AT slot for per-surface
-        // visibility, same pattern as Advice below.
+        // visibility.
         { slot: 'slot-mission-tips-at', span: 1, tint: 'gold', label: 'Trail Tips', focus: ['active'] },
-        // Active-Trip-only Advice widget (2026-08): gallery card uses the AT
-        // slot for per-surface visibility.
-        { slot: 'slot-advice-at',    span: 1, tint: 'gold-light', label: 'Advice',       focus: ['active'] },
       ],
       active: [],
       designer: [],

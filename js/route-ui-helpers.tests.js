@@ -58,7 +58,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -91,6 +91,58 @@ async function runTests() {
     t.assert(h.ascentFromCoords([[0, 0, 100]]) === 0, 'ascentFromCoords needs ≥2 points → 0');
     t.assert(h.ascentFromCoords([[0, 0, 100], [0, 1, 80]]) === 0, 'ascentFromCoords ignores descents');
     t.assert(h.ascentFromCoords([[0, 0], [0, 1]]) === 0, 'ascentFromCoords skips points without elevation');
+  });
+
+  await tester.group('descent helpers + the shared route-stats aggregator', (t) => {
+    const { exports: h } = loadHelpers();
+    // [lon, lat, elev]
+    const sample = [[0, 0, 200], [0, 1, 140], [0, 2, 180], [0, 3, 130]];
+    t.assert(h.descentFromCoords(sample) === 110, 'descentFromCoords sums negative deltas (60+50=110)');
+    t.assert(h.descentFromCoords([]) === 0 && h.descentFromCoords(null) === 0,
+      'descentFromCoords on empty/null → 0');
+    t.assert(h.descentFromCoords([[0, 0, 100], [0, 1, 140]]) === 0,
+      'descentFromCoords ignores ascents');
+    t.assert(h.descentFromCoords([[0, 0, 100]]) === 0, 'descentFromCoords needs ≥2 points → 0');
+
+    // Saved-route shape: explicit fields win + legs are scaled to the saved
+    // distance share.
+    const wps = [
+      { lat: 40, lon: -3, name: 'Start' },
+      { lat: 40, lon: -2, name: 'Mid' },
+      { lat: 40, lon: -1, name: 'End' },
+    ];
+    const saved = h.computeRouteStats({
+      distance: 200, ascent: 800, descent: 600, duration: 7200, waypoints: wps
+    });
+    t.assert(saved.dist === 200 && saved.ascent === 800 && saved.descent === 600 && saved.duration === 7200,
+      'saved-route explicit distance/ascent/descent/duration are kept');
+    t.assert(saved.count === 3, 'waypoint count reported');
+    t.assert(saved.legs.length === 3 && saved.legs[0] === 0 && saved.legs[2] === 200,
+      'cumulative legs span 0 → saved distance (midpoint scaled ~100)');
+    t.assert(Math.abs(saved.legs[1] - 100) < 5, 'midpoint leg ≈ half the saved distance');
+
+    // Waypoint-only shape: distance computed via haversine, elevation from
+    // the geometry coordinates, legs cumulative.
+    const computed = h.computeRouteStats({
+      waypoints: [{ lat: 40, lon: -3 }, { lat: 40, lon: -2 }],
+      routeFeature: { geometry: { coordinates: [[-3, 40, 200], [-2, 40, 260]] } }
+    });
+    t.assert(computed.dist > 0 && computed.dist < 200, 'waypoint-only distance derived from haversine');
+    t.assert(computed.ascent === 60, 'geometry elevation fallback computes ascent (60m)');
+    t.assert(computed.descent === 0, 'no descent in a monotone climb');
+    t.assert(computed.duration === null, 'unknown duration stays null (never fabricated)');
+    t.assert(computed.legs[0] === 0 && Math.abs(computed.legs[1] - computed.dist) < 0.05,
+      'legs cumulative to the derived distance (1-decimal dist vs 2-decimal leg rounding)');
+
+    // Empty/unusable routes report nulls, never throw.
+    const empty = h.computeRouteStats({});
+    t.assert(empty.dist === null && empty.ascent === null && empty.descent === null && empty.duration === null && empty.count === 0,
+      'empty route → null stats + zero waypoints');
+    const noRoute = h.computeRouteStats();
+    t.assert(noRoute.dist === null && noRoute.count === 0, 'undefined route handled');
+    // Bridge parity: the new helpers ride the sanctioned bridge too.
+    t.assert(typeof h.descentFromCoords === 'function' && typeof h.computeRouteStats === 'function',
+      'exports carry descentFromCoords + computeRouteStats');
   });
 
   await tester.group('t/toast use the canonical globals; Units drives dist/elev', (t) => {
