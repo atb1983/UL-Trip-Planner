@@ -5663,6 +5663,14 @@
     grid-row: 1 / span 2;
     align-self: center;
   }
+  /* SVG icon inside the hero tool chips (Journal svg, …): the emoji glyphs
+     sized via the chip font, images need explicit dimensions. */
+  .ha-tool-chip .trip-chip-ico img.ha-tool-ico-img {
+    display: block;
+    width: 15px;
+    height: 15px;
+    object-fit: contain;
+  }
   .ha-tool-chip .ha-tool-name,
   .ha-tool-chip .ha-tool-status {
     grid-column: 2;

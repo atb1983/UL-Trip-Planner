@@ -665,9 +665,9 @@ var AT_HERO_TEMPLATE = `
   <!-- Persistent trip icon: left of the title + chip stack. Tile visual
        comes from the canonical .hero-icon primitive; .ha-icon carries
        only the grid placement. -->
-  <!-- User request: the hero icon is the nature-robot SVG (static image —
+  <!-- User request: the hero icon is the briefing SVG (static image —
        the per-activity emoji derivation was retired with the 🏔️ glyph). -->
-  <div class="hero-icon ha-icon" aria-hidden="true"><img class="ha-icon-img" src="assets/svg/nature robot icon.svg" alt="" draggable="false"></div>
+  <div class="hero-icon ha-icon" aria-hidden="true"><img class="ha-icon-img" src="assets/svg/plugins/briefing.svg" alt="" draggable="false"></div>
   <!-- Row 1: title stack + state badge, to the right of the icon. -->
   <div class="ha-row1">
     <div class="ha-title-stack">
@@ -1013,6 +1013,7 @@ var AT_HERO_TEMPLATE = `
         <span class="ha-tool-status" data-bind="at-hero-gear-status">Review gear first</span>
       </button>
       <button type="button" class="trip-chip ha-tool-chip" id="sc-journal" aria-controls="at-side-journal-panel" aria-expanded="false" title="Open Journal">
+        <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
         <span class="ha-tool-name">Journal</span>
       </button>
     </div>

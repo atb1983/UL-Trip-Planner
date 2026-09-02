@@ -365,6 +365,39 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('done'), 're-render applies the strike-through done class');
   });
 
+  await tester.group('6b. Progress bar = completed share (not inverted — user request)', (t) => {
+    function progressSandbox(doneFlags) {
+      const notes = doneFlags.map((done, i) => ({
+        id: 'n' + i, emoji: '📌', text: 'Note ' + i, done: done, createdAt: '2026-08-21T10:00:00Z'
+      }));
+      const store = { 'td_notes': notes };
+      const storage = {
+        get: (k, fb) => (store[k] !== undefined ? store[k] : fb),
+        set: (k, v) => { store[k] = v; },
+        has: (k) => store[k] !== undefined && store[k].length > 0,
+        remove: (k) => { store[k] = []; }
+      };
+      const { sandbox } = runSandbox({}, storage);
+      const slot = createMockElement('div');
+      sandbox.mountNotesWidget(slot);
+      return slot;
+    }
+
+    const none = progressSandbox([false, false, false]);
+    t.assert(none.querySelector('#nt-progress').style.width === '0%',
+      '0 of 3 done → 0% (nothing completed yet)');
+
+    const partial = progressSandbox([true, false, false]);
+    t.assert(partial.querySelector('#nt-progress').style.width === '33%' &&
+      partial.querySelector('#nt-progress-text').textContent === '33%',
+      '1 of 3 done → 33% completed');
+
+    const done = progressSandbox([true, true, true]);
+    t.assert(done.querySelector('#nt-progress').style.width === '100%' &&
+      done.querySelector('#nt-progress-text').textContent === '100%',
+      'all done → 100% (checking everything off completes the bar — not inverted)');
+  });
+
   await tester.group('7. Remove Note Interaction', (t) => {
     const notes = [{ id: 'n1', emoji: '📌', text: 'Buy map', done: false, createdAt: '2026-08-21T10:00:00Z' },
                    { id: 'n2', emoji: '✅', text: 'Charge GPS', done: true, createdAt: '2026-08-21T11:00:00Z' }];

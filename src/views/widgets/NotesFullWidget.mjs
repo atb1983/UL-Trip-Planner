@@ -48,7 +48,7 @@
     + '.nt-filter-chip{flex:0 0 auto;width:auto;max-width:100%;margin:0;box-sizing:border-box;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));background:transparent;color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.15s ease;font-family:inherit;letter-spacing:0.01em}'
     + '.nt-filter-chip:hover{border-color:rgba(255,255,255,0.2);color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.04)}'
     + '.nt-filter-chip.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.3);color:var(--text-accent,#22d3ee)}'
-    + '.nt-search{flex:1;min-width:120px;height:30px;padding:0 10px 0 30px;font-size:12px;font-family:inherit;font-weight:500;color:var(--text-primary,#f8fafc);background:rgba(15,23,42,0.6);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:8px;transition:border-color 0.15s ease;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'14\' height=\'14\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2364748b\' stroke-width=\'2\'%3E%3Ccircle cx=\'11\' cy=\'11\' r=\'7\'/%3E%3Cline x1=\'21\' y1=\'21\' x2=\'16.65\' y2=\'16.65\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:9px center}'
+    + '.nt-search{flex:1;min-width:120px;width:auto;height:30px;margin:0;padding:0 10px 0 30px;font-size:12px;font-family:inherit;font-weight:500;color:var(--text-primary,#f8fafc);background:rgba(15,23,42,0.6);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:8px;transition:border-color 0.15s ease;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'14\' height=\'14\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2364748b\' stroke-width=\'2\'%3E%3Ccircle cx=\'11\' cy=\'11\' r=\'7\'/%3E%3Cline x1=\'21\' y1=\'21\' x2=\'16.65\' y2=\'16.65\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:9px center}'
     + '.nt-search::placeholder{color:var(--text-tertiary,#64748b);font-weight:500}'
     + '.nt-search:focus{outline:none;border-color:var(--accent,#06b6d4);box-shadow:0 0 0 2px rgba(6,182,212,0.12)}'
     // Add area — one aligned row: emoji popover button + input + priority + Add.
@@ -288,7 +288,9 @@
     }
     var open = _openCount(notes);
     var total = notes.length;
-    var pct = total ? Math.round((open / total) * 100) : 0;
+    // Progress = share of COMPLETED notes (user request: checking off the
+    // last note must read 100%, not 0% — open/total was inverted).
+    var pct = total ? Math.round(((total - open) / total) * 100) : 0;
     var progressFill = slotEl.querySelector('#at-insp-notes-progress');
     var progressText = slotEl.querySelector('#at-insp-notes-progress-text');
     if (progressFill) progressFill.style.width = pct + '%';

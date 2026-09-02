@@ -45,8 +45,15 @@
     + '@keyframes htfpMenuIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}'
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Sora,Inter,sans-serif;transition:background .2s ease,border-color .2s ease,transform .2s ease,box-shadow .2s ease}.htfp-duration-value:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.4);transform:translateY(-1px);box-shadow:0 4px 12px rgba(56,189,248,.2)}'
     + '.htfp-members{display:grid;gap:6px}.htfp-member{display:grid;grid-template-columns:auto 28px minmax(0,1fr) 64px auto;align-items:center;gap:7px;padding:7px 8px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.025);line-height:1;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease,background .15s ease;border-color .25s ease}.htfp-member:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 10px rgba(56,189,248,.15);border-color:rgba(56,189,248,.3);background:rgba(255,255,255,.045)}.htfp-member.is-off{opacity:.48}.htfp-member.is-off:hover{transform:none;box-shadow:none;transform:none}.htfp-member input[type=checkbox]{width:16px;height:16px;margin:0;padding:0;accent-color:var(--htfp-green);flex-shrink:0}.htfp-member-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(167,139,250,.2));font-size:15px;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}.htfp-member:hover .htfp-member-avatar{transform:scale(1.1)}.htfp-member-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:800;line-height:1.2}.htfp-member-type{display:block;margin-top:1px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:650}.htfp-member-weight{width:64px;padding:4px 5px;margin:0;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(0,0,0,.16);color:var(--text-primary,#f8fafc);font:750 10px Inter,system-ui,sans-serif;text-align:right;line-height:1.1;transition:background .2s ease,border-color .2s ease,transform .2s ease}.htfp-member:hover .htfp-member-weight{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.3);transform:translateY(-1px)}.htfp-member-unit{color:var(--text-tertiary,#64748b);font-size:8px}.htfp-crew-note{margin-top:7px;color:var(--text-tertiary,#64748b);font-size:9px;line-height:1.35}.htfp-crew-note strong{color:var(--htfp-green);}'
-    + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px;}.htfp-results.htfp-pulse{animation:htfp-pulse .35s ease}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-meter{height:11px;margin:10px 0 13px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden}.htfp-meter-fill{height:100%;width:var(--htfp-water-pct);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;animation:htfp-fill .7s cubic-bezier(.22,1,.36,1) both}.htfp-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease}.htfp-stat:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 14px rgba(56,189,248,.18);border-color:rgba(56,189,248,.3)}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Sora,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15;transition:color .25s ease}.htfp-stat:hover .htfp-stat-label{color:var(--text-secondary,#94a3b8)}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
-    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635);animation:htfp-fill .8s .08s cubic-bezier(.22,1,.36,1) both}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-pack-sync{display:flex;align-items:center;gap:9px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.2)}.htfp-pack-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(56,189,248,.14);font-size:15px;flex-shrink:0}.htfp-pack-main{min-width:0;flex:1}.htfp-pack-title{font-size:10px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;color:#7dd3fc}.htfp-pack-rows{margin-top:2px;font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-pack-status{margin-top:3px;font-size:9px;font-weight:750;color:#34d399}.htfp-pack-chip{flex-shrink:0;font-size:8.5px;font-weight:850;letter-spacing:.6px;padding:2px 6px;border-radius:4px;background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.35);color:#7dd3fc}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-empty{padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:10px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.4}.htfp-hidden{display:none!important}@keyframes htfp-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes htfp-pulse{0%{transform:scale(1)}50%{transform:scale(1.012)}100%{transform:scale(1)}}'
+    + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-meter{height:11px;margin:10px 0 13px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden}.htfp-meter-fill{height:100%;width:var(--htfp-water-pct);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left}.htfp-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease}.htfp-stat:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 14px rgba(56,189,248,.18);border-color:rgba(56,189,248,.3)}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Sora,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15;transition:color .25s ease}.htfp-stat:hover .htfp-stat-label{color:var(--text-secondary,#94a3b8)}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
+    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635)}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-pack-sync{position:relative;display:flex;align-items:flex-start;gap:9px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.2)}.htfp-pack-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(56,189,248,.14);font-size:15px;flex-shrink:0}.htfp-pack-main{min-width:0;flex:1}.htfp-pack-title{font-size:10px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;color:#7dd3fc}.htfp-pack-rows{margin-top:2px;font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-pack-chip{flex-shrink:0;width:auto;margin:0;padding:3px 8px;border-radius:5px;font:850 8.5px/1.2 Inter,sans-serif;letter-spacing:.6px;cursor:pointer;background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.35);color:#7dd3fc;transition:background .15s ease,border-color .15s ease,color .15s ease}.htfp-pack-chip.ok{background:rgba(6,182,212,.14);border-color:rgba(6,182,212,.35);color:#7dd3fc}.htfp-pack-chip.manual{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.35);color:#fbbf24}.htfp-pack-chip:hover{filter:brightness(1.15)}.htfp-pack-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-action{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:7px;padding:5px 10px;border-radius:7px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);color:#d1fae5;font:800 9.5px/1.2 Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}.htfp-pack-action:hover{background:rgba(52,211,153,.24);transform:translateY(-1px)}.htfp-pack-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-adjust{margin-top:7px;padding:6px 7px;border-radius:8px;background:rgba(251,191,36,.06);border:1px dashed rgba(251,191,36,.28);display:grid;gap:4px}.htfp-pack-adjust-title{color:#fbbf24;font-size:8px;font-weight:850;letter-spacing:.6px;text-transform:uppercase}.htfp-pack-adj-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:7px;font-size:9.5px;color:var(--text-secondary,#94a3b8)}.htfp-pack-adj-ico{font-size:12px;line-height:1}.htfp-pack-adj-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.htfp-pack-adj-val{font-weight:850;color:var(--text-primary,#f8fafc);white-space:nowrap}.htfp-pack-adj-btns{display:inline-flex;gap:4px}.htfp-pack-adj-btn{display:grid;place-items:center;width:20px;height:20px;margin:0;padding:0;border-radius:5px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);color:#fde68a;font:800 11px/1 Inter,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease}.htfp-pack-adj-btn:hover{background:rgba(251,191,36,.22);transform:translateY(-1px)}.htfp-pack-adj-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-empty{padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:10px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.4}.htfp-hidden{display:none!important}'
+    // User request: scenario/stepper edits must NOT re-animate the results
+    // card (the old pulse resize + bar re-fill on EVERY update was a
+    // blink/grow effect). The meter/fuel fill animation plays exactly once —
+    // gated behind .htfp-fill-init, which only the FIRST mount adds. All
+    // later updates swap values with zero animation.
+    + '.htfp-results.htfp-fill-init .htfp-meter-fill{animation:htfp-fill .7s cubic-bezier(.22,1,.36,1) both}.htfp-results.htfp-fill-init .htfp-fuel-fill{animation:htfp-fill .8s .08s cubic-bezier(.22,1,.36,1) both}'
+    + '@keyframes htfp-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}'
     + '@media (max-width:390px){.htfp-pickers{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-picker--wide{grid-column:1/-1}.htfp-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-result-head{align-items:flex-start;flex-direction:column}.htfp-total{text-align:left}.htfp-member{grid-template-columns:auto 28px minmax(0,1fr) 58px auto}.htfp-member-weight{width:58px}}'
     + '@media (prefers-reduced-motion:reduce){.htfp-meter-fill,.htfp-fuel-fill,.htfp-results{animation:none!important}}';
 
@@ -284,36 +291,243 @@
     }).join('') + '</div><div class="htfp-crew-note">💡 ' + _esc(_t('widget.hydration.crewNote', 'People use human rates; pets use a separate companion rate. The solo path stays unchanged.')) + '</div></div>';
   }
 
-  // ── Gear Pack sync (user request) ──────────────────────────────────
+  // ── Gear Pack sync · TWO-WAY bridge (user request) ─────────────────
   // In the Active Trip (with the Gear Pack plugin enabled) the planner's
-  // derived rows (Water Carry / Food Rations / Electrolyte Tabs) appear in
-  // the Gear Pack with AUTO amounts calculated from this plan. Nothing is
-  // auto-packed (user rule): the strip only informs the user which consumables
-  // the plan recommends — packing them is their choice in the pack.
+  // derived rows (Water Carry / Food Rations / Electrolyte Tabs) belong in
+  // the LIVE checklist (td_gear_checklist) so the pack and the planner
+  // agree. Nothing is auto-PACKED (user rule): rows are written as UNPACKED
+  // (false) checklist entries the user ticks in the pack.
+  //
+  // Two modes (persisted in htfp_pack_mode, chip toggles it):
+  //  · AUTO (default): the planner keeps the derived rows in the checklist
+  //    in sync automatically — adds the plan's current rows (unpacked) and
+  //    prunes stale plan-amount names when the plan changes.
+  //  · MANUAL: the planner never writes by itself; the user adjusts the
+  //    amounts with steppers, then taps "Add to gear checklist" to write
+  //    the rows (unpacked). Once added, the strip reports packed status and
+  //    a button reveals the list of added elements.
+  //
+  // Reverse direction (pack → planner): every pack mutation goes through
+  // GearPackCore._writeChecklist, which dispatches td:gear-closet-changed;
+  // this widget listens and re-reads the checklist, so packing a row in the
+  // pack immediately updates the strip's packed count (and the AUTO sync
+  // reconciles any stale plan names).
+
+  // Derived-row name pattern — used to prune stale plan-amount names from
+  // the checklist without touching user inventory (names always carry the
+  // English base labels + amount suffix; locale is irrelevant here because
+  // both this widget and the pack derive without a t() lookup).
+  var DERIVED_NAME_RE = /^(Water Carry \d+(\.\d+)?L|Food Rations \d+(\.\d+)?kg|Electrolyte Tabs x\d+)$/;
+
+  // TWO-WAY (pack → planner): every pack mutation funnels through
+  // GearPackCore._writeChecklist, which dispatches td:gear-closet-changed;
+  // re-render the live planner so its packed-status strip + AUTO sync follow
+  // the pack without a refresh. Bound ONCE per load (GearPack pattern); the
+  // current slot's refresh fn is swapped in on every mount. AUTO re-syncs on
+  // the event too — it terminates because the sync only writes when the plan
+  // actually changed (no write → no second dispatch).
+  //
+  // Listens on WINDOW, not document: every producer of this signal (TripDialer
+  // Pack All, GearOptimizer closet refresh, GearPackCore._writeChecklist, this
+  // widget's own _writeGearChecklist) fires window.dispatchEvent, and an event
+  // dispatched on window only reaches window listeners — a document listener
+  // would silently miss the pack's live toggles (same trap as the hydration
+  // event; see the compact widget's live-sync bridge).
+  var _htfpPackWired = false;
+  var _htfpLiveRefresh = null;
+  function _wirePackLiveSync(refresh) {
+    _htfpLiveRefresh = refresh;
+    if (typeof window !== 'undefined' && window.addEventListener && !_htfpPackWired) {
+      _htfpPackWired = true;
+      window.addEventListener('td:gear-closet-changed', function () {
+        if (typeof _htfpLiveRefresh === 'function') {
+          try { _htfpLiveRefresh(); } catch (_) { /* best-effort */ }
+        }
+      });
+    }
+  }
+
+  function _readPackMode() {
+    try {
+      var m = window.localStorage && window.localStorage.getItem('htfp_pack_mode');
+      if (m === 'MANUAL' || m === 'AUTO') return m;
+    } catch (_) {}
+    return 'AUTO';
+  }
+  function _writePackMode(mode) {
+    try { if (window.localStorage) window.localStorage.setItem('htfp_pack_mode', mode); } catch (_) {}
+  }
+
+  function _readGearChecklist() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
+  // Persist the checklist + tell the rest of the app (pack, briefing card,
+  // optimizers) that gear changed. Same signal TripDialer's Pack All fires
+  // (td:gear-closet-changed on window) — guarded for sandboxes without
+  // CustomEvent/dispatchEvent.
+  function _writeGearChecklist(map) {
+    try {
+      if (window.localStorage) window.localStorage.setItem('td_gear_checklist', JSON.stringify(map));
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' &&
+          typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
+      }
+    } catch (_) {}
+  }
+
+  // Override the scenario result's consumable amounts with the user's MANUAL
+  // stepper adjustments (null / undefined = follow the plan).
+  function _packEffectiveResult(result, adjust) {
+    if (!adjust || (!adjust.water && !adjust.food && !adjust.tabs)) return result;
+    var eff = {};
+    for (var k in result) {
+      if (Object.prototype.hasOwnProperty.call(result, k)) eff[k] = result[k];
+    }
+    if (adjust.water != null) eff.totalWater = adjust.water;
+    if (adjust.food != null) eff.foodKg = adjust.food;
+    if (adjust.tabs != null) eff.electrolytes = adjust.tabs;
+    return eff;
+  }
+
   function _recommendedHydrationNames(result) {
     return deriveHydrationRows(result || {}).map(function (r) { return r.name; })
       .filter(function (n) { return !!n; });
   }
 
-  // The pack-sync strip rendered under the results card in AT mode, gated on
-  // the Gear Pack plugin being enabled (its AUTO rows are what this reports).
-  function _packStatusHtml(result, inTrip) {
+  // True when the user has taken OWNERSHIP of a derived recommendation — a
+  // derived-name row that is PACKED (true). AUTO only ever writes false, so a
+  // true on a derived name can only come from the user ticking it in the pack.
+  function _hasOwnedDerivedRows(map) {
+    var keys = Object.keys(map || {});
+    for (var i = 0; i < keys.length; i++) {
+      if (map[keys[i]] === true && DERIVED_NAME_RE.test(keys[i])) return true;
+    }
+    return false;
+  }
+
+  // Write the plan's derived rows into the LIVE checklist as UNPACKED (false)
+  // entries and prune stale plan-amount names. Returns true when the map
+  // changed (so AUTO sync only writes/dispatches on an actual change — no
+  // event loops). PACKED rows (true) are never pruned: the user owns them.
+  function _syncDerivedRowsToChecklist(names) {
+    if (!names || !names.length) return false;
+    var map = _readGearChecklist();
+    var inSet = {};
+    var changed = false;
+    names.forEach(function (n) {
+      inSet[n] = true;
+      if (map[n] === undefined) { map[n] = false; changed = true; }
+    });
+    Object.keys(map).forEach(function (key) {
+      // Never delete a PACKED derived row — the user owns it (their tick).
+      if (DERIVED_NAME_RE.test(key) && !inSet[key] && map[key] !== true) { delete map[key]; changed = true; }
+    });
+    if (!changed) return false;
+    _writeGearChecklist(map);
+    return true;
+  }
+
+  // The AUTO-mode management step (user request: "if the user changes the
+  // auto recommendation, the auto becomes MANUAL"). When the user has packed
+  // a derived row, they own the recommendation — flip the persisted mode to
+  // MANUAL (one-way hand-over), toast, and leave their pack exactly as it is.
+  // Otherwise keep the plan's rows in sync as before. Guards: trip + pack
+  // plugin + AUTO mode only; MANUAL mode (and the MANUAL Add button, which
+  // calls _syncDerivedRowsToChecklist directly) never runs this.
+  function _autoManageChecklist(result, inTrip) {
+    if (!inTrip) return false;
+    if (!_pluginEnabled('gearManager')) return false;
+    if (_readPackMode() !== 'AUTO') return false;
+    var names = _recommendedHydrationNames(result || {});
+    if (!names.length) return false;
+    var map = _readGearChecklist();
+    if (_hasOwnedDerivedRows(map)) {
+      _writePackMode('MANUAL');
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('🔄 ' + _t('widget.hydration.packOwnershipToast', 'You changed an auto recommendation — Gear Pack sync switched to MANUAL'));
+      }
+      return true;
+    }
+    return _syncDerivedRowsToChecklist(names);
+  }
+
+  function _packStatusHtml(result, inTrip, adjust) {
     if (!inTrip) return '';
     if (!_pluginEnabled('gearManager')) return '';
-    var names = _recommendedHydrationNames(result);
+    var mode = _readPackMode();
+    var eff = _packEffectiveResult(result, adjust);
+    var names = _recommendedHydrationNames(eff);
     if (!names.length) return '';
+    var map = _readGearChecklist();
+    var packed = 0, present = 0;
+    names.forEach(function (n) {
+      if (map[n] !== undefined) present++;
+      if (map[n] === true) packed++;
+    });
+    var added = mode === 'AUTO' || present === names.length;
+    // Single CTA. User requests: no separate status line (the CTA label
+    // already carries the packed count) and no compact popover — the CTA
+    // opens the Gear Pack FULL surface directly.
+    var actionHtml;
+    if (!added && mode === 'MANUAL') {
+      actionHtml = '<button type="button" class="htfp-pack-action" data-htfp-pack-add aria-label="' + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '">➕ ' + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '</button>';
+    } else {
+      var listLabel = _t('widget.hydration.packAddedCta', 'Already added · {packed} of {total} packed')
+        .replace('{packed}', packed).replace('{total}', names.length);
+      actionHtml = '<button type="button" class="htfp-pack-action" data-htfp-open-gear aria-label="' + _esc(_t('widget.hydration.packOpenPackAria', 'Open the Gear Pack')) + '" title="' + _esc(_t('widget.hydration.packOpenPackAria', 'Open the Gear Pack')) + '">🎒 ' + _esc(listLabel) + '</button>';
+    }
+    var chipCls = mode === 'MANUAL' ? ' manual' : ' ok';
+    var chipTxt = mode === 'MANUAL' ? 'MANUAL' : 'AUTO';
+    var chipAria = _t('widget.hydration.packModeAria', 'Hydration pack sync mode — click to switch between AUTO and MANUAL');
     return '<div class="htfp-pack-sync">'
       + '<div class="htfp-pack-ico" aria-hidden="true">🎒</div>'
       + '<div class="htfp-pack-main">'
       + '<div class="htfp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</div>'
       + '<div class="htfp-pack-rows">' + _esc(names.join(' · ')) + '</div>'
-      + '<div class="htfp-pack-status ok">✓ ' + _esc(_t('widget.hydration.packSyncAuto', 'Recommended consumables — pack them in your Gear Pack checklist')) + '</div>'
+      + (mode === 'MANUAL'
+        // MANUAL steppers: tune the amounts BEFORE they land in the checklist.
+        ? '<div class="htfp-pack-adjust"><div class="htfp-pack-adjust-title">' + _esc(_t('widget.hydration.packAdjustTitle', 'Adjust before adding')) + '</div>'
+          + _packAdjustStepper('water', '💧', _t('widget.gearPack.waterCarry', 'Water Carry'), eff.totalWater, 0.25)
+          + _packAdjustStepper('food', '🍎', _t('widget.gearPack.foodRations', 'Food Rations'), eff.foodKg, 0.1)
+          + _packAdjustStepper('tabs', '🧂', _t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'), eff.electrolytes, 1)
+        + '</div>'
+        : '')
+      + actionHtml
       + '</div>'
-      + '<span class="htfp-pack-chip ok">AUTO</span>'
+      + '<button type="button" class="htfp-pack-chip' + chipCls + '" data-htfp-pack-mode aria-pressed="' + (mode === 'AUTO' ? 'true' : 'false') + '" title="' + _esc(chipAria) + '" aria-label="' + _esc(chipAria) + '">' + chipTxt + '</button>'
       + '</div>';
   }
 
-  function _resultsHtml(result, inTrip) {
+  function _fmtAdjustValue(key, value) {
+    if (key === 'water') return Number(value).toFixed(1) + ' L';
+    if (key === 'food') return Number(value).toFixed(2) + ' kg';
+    return Math.round(value) + ' tabs';
+  }
+
+  function _packAdjustStepper(key, icon, label, value, step) {
+    var fmt = _fmtAdjustValue(key, value);
+    var minus = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
+    var plus = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
+    return '<div class="htfp-pack-adj-row" data-htfp-adj="' + key + '">'
+      + '<span class="htfp-pack-adj-ico" aria-hidden="true">' + icon + '</span>'
+      + '<span class="htfp-pack-adj-label">' + _esc(label) + '</span>'
+      + '<span class="htfp-pack-adj-val" data-htfp-adj-val="' + key + '">' + fmt + '</span>'
+      + '<span class="htfp-pack-adj-btns">'
+      + '<button type="button" class="htfp-pack-adj-btn" data-htfp-adj-dir="-1" aria-label="' + _esc(minus) + '">−</button>'
+      + '<button type="button" class="htfp-pack-adj-btn" data-htfp-adj-dir="1" aria-label="' + _esc(plus) + '">+</button>'
+      + '</span>'
+    + '</div>';
+  }
+
+  function _resultsHtml(result, inTrip, adjust, animFirst) {
     var activityLabel = _t('widget.hydration.activity.' + result.scenario.activity, result.activity.label);
     var intensityLabel = _t('widget.hydration.intensity.' + result.scenario.intensity, result.intensity.label);
     var temperatureLabel = _t('widget.hydration.temperature.' + result.scenario.temperature, result.temperature.label);
@@ -322,11 +536,26 @@
     var personLabel = _t('widget.hydration.person', 'Person');
     var petLabel = _t('widget.hydration.pet', 'Pet');
     var groupLabel = result.people.length + ' ' + personLabel + (result.people.length === 1 ? '' : 's') + (result.pets.length ? ' · ' + result.pets.length + ' ' + petLabel + (result.pets.length === 1 ? '' : 's') : '');
+    // Context pills (user request): the trip-context line renders as small
+    // chips — activity, intensity, duration, conditions, group — instead of
+    // one long dot-separated sentence.
+    var ctxPills = [
+      result.activity.icon + ' ' + activityLabel,
+      intensityLabel,
+      result.scenario.duration + 'h',
+      temperatureLabel,
+      groupLabel
+    ].map(function (p) {
+      return '<span class="htfp-ctx-pill">' + _esc(p) + '</span>';
+    }).join('');
     var kicker = inTrip
       ? _t('widget.hydration.tripEstimate', 'Trip estimate')
       : _t('widget.hydration.yourScenario', 'Your scenario');
-    return '<div class="htfp-results" style="--htfp-water-pct:' + waterPct + '%;--htfp-fuel-pct:' + fuelPct + '%" data-results="true">' +
-      '<div class="htfp-result-head"><div><div class="htfp-result-kicker">' + _esc(kicker) + '</div><div class="htfp-result-context">' + result.activity.icon + ' ' + _esc(activityLabel) + ' · ' + _esc(intensityLabel) + ' · ' + result.scenario.duration + 'h · ' + _esc(temperatureLabel) + ' · ' + groupLabel + '</div></div><div class="htfp-total"><div class="htfp-total-value">' + result.totalWater.toFixed(1) + 'L</div><div class="htfp-total-unit">' + _esc(_t('widget.hydration.totalFluids', 'Total fluids')) + '</div></div></div>' +
+    // animFirst (first mount only): the meter/fuel bars play their fill
+    // animation exactly once. Later updates (scenario picks, steppers) swap
+    // values with NO animation — user request (no blink / pulse resize).
+    return '<div class="htfp-results' + (animFirst ? ' htfp-fill-init' : '') + '" style="--htfp-water-pct:' + waterPct + '%;--htfp-fuel-pct:' + fuelPct + '%" data-results="true">' +
+      '<div class="htfp-result-head"><div><div class="htfp-result-kicker">' + _esc(kicker) + '</div><div class="htfp-result-context">' + ctxPills + '</div></div><div class="htfp-total"><div class="htfp-total-value">' + result.totalWater.toFixed(1) + 'L</div><div class="htfp-total-unit">' + _esc(_t('widget.hydration.totalFluids', 'Total fluids')) + '</div></div></div>' +
       '<div class="htfp-meter" role="progressbar" aria-valuenow="' + waterPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedDemand', 'Estimated fluid demand {litres} litres').replace('{litres}', result.totalWater.toFixed(1))) + '"><div class="htfp-meter-fill"></div></div>' +
       '<div class="htfp-stat-grid">' +
         '<div class="htfp-stat htfp-stat--blue"><div class="htfp-stat-value">' + result.perPersonWaterRate.toFixed(2) + ' L/h</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.perPersonPace', 'Per-person pace')) + '</div></div>' +
@@ -336,7 +565,7 @@
       '</div>' +
       '<div class="htfp-fuel"><div class="htfp-fuel-icon" aria-hidden="true">🍎</div><div><div class="htfp-fuel-label">' + _esc(_t('widget.hydration.nutritionLoad', 'Nutrition load')) + ' · ' + result.protein + _esc(_t('widget.hydration.proteinPeople', 'g protein for people')) + '</div><div class="htfp-fuel-bar" role="progressbar" aria-valuenow="' + fuelPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedNutrition', 'Estimated nutrition load')) + '"><div class="htfp-fuel-fill"></div></div></div><div class="htfp-fuel-value">' + result.totalCalories.toLocaleString() + '</div></div>' +
       '<div class="htfp-warning"' + (result.warning ? '' : ' hidden') + '>⚠️ <span>' + _esc(result.warning ? _t('widget.hydration.demandWarning', result.warning) : '') + '</span></div>' +
-      _packStatusHtml(result, inTrip) +
+      _packStatusHtml(result, inTrip, adjust) +
       '<div class="htfp-footnote">' + _esc(_t('widget.hydration.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.')) + '</div>' +
     '</div>';
   }
@@ -400,12 +629,21 @@
     // Single source of truth bridge: announce the computed scenario so the
     // Gear Pack checklist can sync its derived Water/Food/Electrolytes rows.
     _dispatchHydrationChanged(result);
+    // MANUAL stepper adjustments (module-scoped per mount so the strip can
+    // represent them; null = follow the plan).
+    var packAdjust = { water: null, food: null, tabs: null };
+    // AUTO mode keeps the derived rows in the LIVE checklist automatically
+    // (unpacked); the strip below then reads it back. MANUAL never writes by
+    // itself — the user taps "Add to gear checklist" instead. Ownership:
+    // if the user already packed a derived row, AUTO hands over to MANUAL
+    // (one-way) so the planner never prunes/overwrites their pack.
+    _autoManageChecklist(result, inTrip);
     slotEl.innerHTML = '<style>' + CSS + '</style><div class="htfp" id="htfp-root" role="region" aria-labelledby="htfp-title">' +
       '<div class="htfp-head"><div class="htfp-head-icon" aria-hidden="true">💧</div><div class="htfp-head-copy"><div class="htfp-title" id="htfp-title">' + _esc(_t('widget.hydration.plannerTitle', 'Hydration & Nutrition Planner')) + '</div><div class="htfp-subtitle">' + _esc(_t('widget.hydration.plannerSubtitle', 'Build a realistic outing plan and see how each choice changes your load.')) + '</div>' + _demoBadgeHtml() + '</div></div>' +
       // Results first (user request): the estimate answers the question
       // before the simulator controls, so the numbers sit above the
       // scenario card instead of buried under it.
-      _resultsHtml(result, inTrip) +
+      _resultsHtml(result, inTrip, packAdjust, true) +
       // In the Active Trip the .htfp-scenario simulators ("Try a scenario"
       // + Adventure Crew) are NOT rendered (user request) — the estimate
       // reflects the trip plan as-is; only the results stay.
@@ -431,14 +669,20 @@
 
     function update() {
       var next = normalizeScenario(scenario);
+      // ONE-WAY ownership first (user request: "if the user changes the auto
+      // recommendation, the auto becomes MANUAL"): a user-packed derived row
+      // flips AUTO → MANUAL BEFORE the strip renders, so the UI shows the
+      // handed-over MANUAL state immediately. The pack hears the plan via
+      // td:hydration-changed below (idempotent).
+      var nextResult = calculateScenario(next);
+      _autoManageChecklist(nextResult, inTrip);
       var resultEl = slotEl.querySelector('[data-results="true"]');
       if (resultEl) {
         var replacement = document.createElement('div');
-        replacement.innerHTML = _resultsHtml(calculateScenario(next), inTrip);
+        replacement.innerHTML = _resultsHtml(nextResult, inTrip, packAdjust);
         var nextEl = replacement.firstChild;
         if (nextEl) {
           resultEl.parentNode.replaceChild(nextEl, resultEl);
-          nextEl.classList.add('htfp-pulse');
         }
       }
       var durationOutput = slotEl.querySelector('[data-bind="htfp-duration-value"]');
@@ -451,16 +695,48 @@
       // Trip scenario derives from real trip data.
       if (!inTrip) _writeScenarioState(next);
       // Announce the recomputed scenario to the Gear Pack checklist.
-      _dispatchHydrationChanged(calculateScenario(next));
+      _dispatchHydrationChanged(nextResult);
+    }
+
+    // MANUAL steppers: IN-PLACE refresh so a +/− click never re-renders the
+    // whole results card (user request — the old update() rebuild triggered
+    // the htfp-pulse resize + the meter/fuel bar re-fill on every tap). Only
+    // the touched amount label and the derived-rows names line can change:
+    // amounts tune what gets ADDED to the checklist, not the metabolic
+    // estimate above, so there is nothing else to refresh — no pulse, no bar
+    // re-animation, no focus loss, no scenario write/dispatch spam.
+    function _refreshAdjustView() {
+      if (!slotEl || !slotEl.querySelector) return;
+      var eff = _packEffectiveResult(calculateScenario(normalizeScenario(scenario)), packAdjust);
+      var names = _recommendedHydrationNames(eff);
+      if (names.length) {
+        var rowsEl = slotEl.querySelector('.htfp-pack-rows');
+        if (rowsEl) rowsEl.textContent = names.join(' · ');
+      }
+      ['water', 'food', 'tabs'].forEach(function (key) {
+        if (packAdjust[key] == null) return;
+        var valEl = slotEl.querySelector('[data-htfp-adj-val="' + key + '"]');
+        if (valEl) valEl.textContent = _fmtAdjustValue(key, packAdjust[key]);
+      });
     }
 
     // Emits the canonical hydration result on a document-level event so the
     // Gear Pack can re-derive its AUTO rows. No-op when the host has no
     // CustomEvent support (test sandboxes).
+    // Emits the recomputed scenario on a document-level event so consumers
+    // (the Gear Pack AUTO rows, the dashboard HydrationTracker compact card
+    // + mini) can re-derive LIVE, without a refresh. Deliberately fired on
+    // `document`, not `window`: a window-dispatched event only reaches window
+    // listeners, while every current consumer (and the full widget's own
+    // once-per-load handlers) binds on document — window listeners also see
+    // a document-dispatched event, so document is the strictly more
+    // compatible target. No-op when the host has no CustomEvent support
+    // (test sandboxes).
     function _dispatchHydrationChanged(result) {
       try {
-        if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
-          window.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: result } }));
+        if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function' &&
+            typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+          document.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: result } }));
         }
       } catch (_) { /* best-effort */ }
     }
@@ -516,6 +792,82 @@
         if (event.stopPropagation) event.stopPropagation();
         if (event.preventDefault) event.preventDefault();
         _openDemoDialog();
+        return;
+      }
+      // Gear Pack sync — mode chip (AUTO ⇄ MANUAL). Persisted so the mode
+      // survives remounts; AUTO re-syncs the checklist immediately, MANUAL
+      // stops auto-writing (the Add button takes over).
+      var modeBtn = event.target.closest ? event.target.closest('[data-htfp-pack-mode]') : null;
+      if (modeBtn) {
+        var nextMode = _readPackMode() === 'MANUAL' ? 'AUTO' : 'MANUAL';
+        _writePackMode(nextMode);
+        // Forcing AUTO back re-runs the ownership check: if the user packed
+        // a derived row, the one-way latch flips straight back to MANUAL
+        // (their pack is theirs — AUTO can't take management back).
+        if (nextMode === 'AUTO') {
+          _autoManageChecklist(calculateScenario(normalizeScenario(scenario)), inTrip);
+        }
+        update();
+        return;
+      }
+      // Gear Pack sync — MANUAL "Add" CTA: writes the (possibly adjusted)
+      // derived rows into the live checklist as UNPACKED entries. The pack
+      // hears the plan through td:hydration-changed (update()); the checklist
+      // write itself announces td:gear-closet-changed so every gear surface
+      // re-reads it.
+      var addBtn = event.target.closest ? event.target.closest('[data-htfp-pack-add]') : null;
+      if (addBtn) {
+        var addEff = _packEffectiveResult(calculateScenario(normalizeScenario(scenario)), packAdjust);
+        _syncDerivedRowsToChecklist(_recommendedHydrationNames(addEff));
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('✓ ' + _t('widget.hydration.packAddToast', 'Added to your gear checklist'), 'success');
+        }
+        update();
+        return;
+      }
+      // Gear Pack sync — the already-added CTA opens the SAME surface as
+      // the Active Trip hero's Gear chip (sc-gear → gear-checklist tool):
+      // globalShowPanel('gear-checklist', { tool: true }) routes to the
+      // deployed AT gear-checklist panel. NOT the GearPackFull inspector
+      // widget (user request: "same as when we click on the Gear chip"). The
+      // CTA also stands in as the panel's opener for back-focus. Right-
+      // inspector + deployed-tab fallbacks stay for non-AT mounts.
+      var openGearBtn = event.target.closest ? event.target.closest('[data-htfp-open-gear]') : null;
+      if (openGearBtn) {
+        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+          try {
+            window.__atHeroToolOpener = openGearBtn;
+            window.globalShowPanel('gear-checklist', { tool: true, opener: openGearBtn });
+            return;
+          } catch (_) {}
+        }
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          try { window.globalRightInspector.mountPanel('gear-checklist'); return; } catch (_) {}
+        }
+        if (typeof window.globalShowPanel === 'function') {
+          try { window.globalShowPanel('gear'); return; } catch (_) {}
+        }
+        return;
+      }
+      // Gear Pack sync — MANUAL steppers adjust the amount BEFORE it lands in
+      // the checklist. Steppers refresh IN PLACE (_refreshAdjustView) — the
+      // plan result is unchanged, so the numbers above stay put and nothing
+      // re-animates (user request).
+      var adjBtn = event.target.closest ? event.target.closest('[data-htfp-adj-dir]') : null;
+      if (adjBtn && adjBtn.parentNode) {
+        var row = adjBtn.parentNode.parentNode || null;
+        var key = row && row.getAttribute ? row.getAttribute('data-htfp-adj') : null;
+        if (key && packAdjust) {
+          var dir = Number(adjBtn.getAttribute('data-htfp-adj-dir')) || 0;
+          var step = key === 'water' ? 0.25 : (key === 'food' ? 0.1 : 1);
+          var cur = packAdjust[key];
+          var base = calculateScenario(normalizeScenario(scenario));
+          var start = cur != null ? cur : (key === 'water' ? base.totalWater : (key === 'food' ? base.foodKg : base.electrolytes));
+          var next = Math.round((start + dir * step) * 100) / 100;
+          packAdjust[key] = Math.max(key === 'tabs' ? 0 : 0.1, next);
+          _refreshAdjustView();
+        }
         return;
       }
       // Scenario controls collapse/expand toggle (user request).
@@ -598,6 +950,11 @@
     };
     slotEl.addEventListener('click', onClick);
     slotEl.addEventListener('input', onInput);
+    // TWO-WAY (pack → planner): register this mount's refresh so a
+    // td:gear-closet-changed from any pack mutation re-reads the checklist
+    // live (packed counts + AUTO stale-name reconciliation). Bound once per
+    // load; the refresh target is swapped on every mount.
+    _wirePackLiveSync(update);
     slotEl.__htfpCleanup = function () {
       slotEl.removeEventListener('click', onClick);
       slotEl.removeEventListener('input', onInput);

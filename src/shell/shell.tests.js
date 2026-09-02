@@ -2470,6 +2470,17 @@ async function runTests() {
     t.assert(/NotificationCenter\.processMissionResult = function \(result, locationName\)/.test(ncSrc)
       && /NotificationCenter\.weatherAdvisory\(\{ title: a\.title, text: a\.text/.test(ncSrc),
       'NotificationCenter exposes processMissionResult producer that feeds weatherAdvisory');
+    // The producer must route through the CATALOG 'severeWeather' type —
+    // basic tier + the real notif_severeWeather toggle — and NOT a legacy
+    // 'weather' bridge type. A bare _send('weather', ...) would resolve to
+    // a pro-only fallback with no config-panel pref (the original bug: the
+    // seam was wired but non-pro users were silently filtered and the
+    // toggle did nothing).
+    t.assert(/_send\('severeWeather', id, '⛈️ Severe Weather: ' \+ alert\.title/.test(ncSrc)
+      && !/return _send\('weather',/.test(ncSrc),
+      'weatherAdvisory producer sends the catalog severeWeather type (basic tier, notif_severeWeather pref), not a legacy weather bridge');
+    t.assert(/severeWeather:\s*\{ type: 'severeWeather',\s*pluginId: 'weather',[\s\S]*?tier: 'basic'/.test(ncSrc),
+      'FALLBACK_TYPES carries severeWeather (weather plugin, basic tier) so the self-contained/test path resolves it pre-catalog');
     const dashSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'DashboardController.html'), 'utf8');
     t.assert(/NotificationCenter\.processMissionResult\(/.test(dashSrc),
       'DashboardController hydrates weather notifications from the locked-mission result');

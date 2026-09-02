@@ -86,16 +86,21 @@
   }
 
   // Minimal fallback so the NotificationCenter works even if the catalog
-  // hasn't loaded yet (or in test environments). Covers the original 5
-  // legacy types plus the dedupMs field.
+  // hasn't loaded yet (or in test environments). Covers the legacy types
+  // plus the dedupMs field. NOTE: there is deliberately no bare 'weather'
+  // bridge type here — the weatherAdvisory producer sends the catalog
+  // 'severeWeather' type (basic tier, real notif_severeWeather toggle,
+  // 12h dedup) so the config-panel pref actually gates, not a vestigial
+  // pro-only 'weather' key that no UI controls.
   var _FALLBACK_TYPES = {
-    weather:           { type: 'weather',           pluginId: 'weather',          label: 'Weather',            tier: 'pro',   defaultOn: true, dedupMs: 12 * 60 * 60 * 1000 },
+    severeWeather:     { type: 'severeWeather',     pluginId: 'weather',          label: 'Severe weather',     tier: 'basic',  defaultOn: true, dedupMs: 12 * 60 * 60 * 1000 },
     celestial:         { type: 'celestial',         pluginId: 'celestial',        label: 'Celestial',          tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
     tripReady:         { type: 'tripReady',         pluginId: 'system',           label: 'Trip Ready',         tier: 'pro',   defaultOn: true, dedupMs: 24 * 60 * 60 * 1000 },
     missionComplete:   { type: 'missionComplete',   pluginId: 'system',           label: 'Complete',           tier: 'pro',   defaultOn: true, dedupMs: 7 * 24 * 60 * 60 * 1000 },
     tripDay:           { type: 'tripDay',           pluginId: 'notifications',    label: 'Trip Day',           tier: 'pro',   defaultOn: true, dedupMs: 0 },
     achievementUnlock: { type: 'achievementUnlock', pluginId: 'notifications',    label: 'Achievement Unlock', tier: 'pro',   defaultOn: true, dedupMs: 7 * 24 * 60 * 60 * 1000 },
     eventReminder:     { type: 'eventReminder',     pluginId: 'notifications',    label: 'Event reminders',     tier: 'pro',   defaultOn: true, dedupMs: 7 * 24 * 60 * 60 * 1000 },
+    waterApproach:     { type: 'waterApproach',     pluginId: 'notifications',    label: 'Water supply ahead',  tier: 'pro',   defaultOn: true, dedupMs: 6 * 60 * 60 * 1000 },
   };
 
   // ── Pending badge counter ──────────────────────────────────────────
@@ -527,7 +532,13 @@
     if (!alert || !alert.title) return false;
     const id = (alert.title || '') + '|' + (alert.text || '');
     const body = ((alert.text || '') + ' (' + (locationName || 'your destination') + ')').trim();
-    return _send('weather', id, '⛈️ Weather Alert: ' + alert.title, body);
+    // Send through the CATALOG 'severeWeather' type, not a legacy 'weather'
+    // bridge: the catalog entry is basic-tier (non-pro users get severe
+    // alerts), gated on the weather plugin, controlled by the real
+    // notif_severeWeather toggle in the Notifications config panel, and
+    // deduped for 12h. The legacy migration maps the old weatherAdvisory
+    // pref onto notif_severeWeather — this keeps that mapping live.
+    return _send('severeWeather', id, '⛈️ Severe Weather: ' + alert.title, body);
   };
 
   /**
@@ -597,6 +608,36 @@
     const id = (tripName || 'mission') + '|' + Date.now();
     const t = tripName ? `Trip: ${tripName}` : 'Your adventure';
     return _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.');
+  };
+
+  /**
+   * NotificationCenter.waterApproach(sourceName, kmAhead)
+   *
+   * On-trail water-approach alert (user request 2026-09): fired by the
+   * On-Trail Water Radar when the trip clock puts the hiker within ~1.2 km
+   * of the next water supply. Goes through the SAME _send pipeline as every
+   * other notification, so it is gated by:
+   *   - the Notifications plugin toggle (pluginId 'notifications' — the
+   *     literal "only when the notifications plugin is enabled" guard),
+   *   - the master notifications switch + the per-type Water supply ahead
+   *     preference (default ON when the plugin is enabled),
+   *   - the pro-tier gate,
+   *   - the dedup memo: one fire per source per ~1 h window (dedupMs 6h
+   *     from the catalog) so a radar re-render can't spam.
+   * Silent no-op (returns false) whenever any gate blocks it.
+   *
+   * @param {string} sourceName - the upcoming supply's name.
+   * @param {number} [kmAhead] - estimated distance remaining (km).
+   * @returns {boolean} true when a notification was actually sent.
+   */
+  NotificationCenter.waterApproach = function (sourceName, kmAhead) {
+    if (!sourceName) return false;
+    const id = 'water-' + String(sourceName);
+    const kmTxt = (typeof kmAhead === 'number' && isFinite(kmAhead) && kmAhead > 0)
+      ? ' ~' + kmAhead.toFixed(1) + ' km ahead'
+      : '';
+    return _send('waterApproach', id, '💧 Water supply ahead: ' + sourceName,
+      'Next water source' + kmTxt + ' — estimated from your trip clock.');
   };
 
   /**

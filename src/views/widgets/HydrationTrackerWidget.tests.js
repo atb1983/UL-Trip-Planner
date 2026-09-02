@@ -120,10 +120,21 @@ function buildSandbox(opts) {
       },
     },
   };
+
+  // Document stub capturing addEventListener registrations so tests can fire
+  // the widget's once-per-load live-sync listener (td:hydration-changed)
+  // and observe a re-mount — same seam as the Gear Pack's emitDoc helper.
+  const docListeners = {};
+  const docStub = {
+    addEventListener(type, fn) { docListeners[type] = fn; },
+    removeEventListener(type, fn) { if (docListeners[type] === fn) delete docListeners[type]; },
+    dispatchEvent() {},
+  };
+
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
-    document: {},
+    document: docStub,
     window: win,
     Date: Date,
     // NOTE: deliberately NO sandbox `_esc` — the widget must define its
@@ -132,7 +143,14 @@ function buildSandbox(opts) {
     // and the test fails, catching the bug the old fake-global masked.
   };
   vm.createContext(sb);
-  return { sandbox: sb };
+  return {
+    sandbox: sb,
+    // Fire a document-level event captured by the doc stub (the widget's
+    // live-sync bridge binds its listener on document).
+    emitDoc: function (type, detail) {
+      if (docListeners[type]) docListeners[type]({ detail: detail || {} });
+    },
+  };
 }
 
 async function runTests() {
@@ -326,6 +344,64 @@ async function runTests() {
       'dashboard: "Your scenario" badge replaces the demo pill');
     t.assert(slot._innerHTML.indexOf('data-gp-action="demo-api-keys"') === -1,
       'dashboard: no weather demo-data badge element when a saved scenario exists (CSS rules may still reference the class)');
+  });
+
+  await tester.group('live sync: td:hydration-changed re-mounts the card with the new scenario', (t) => {
+    // User request: "sync both in real time, not just when we refresh the
+    // app". The full planner emits td:hydration-changed on every recompute;
+    // the compact card must follow WITHOUT a remount/refresh, by re-reading
+    // the persisted dashboard scenario through the shared bridge.
+    const sb = buildSandbox({});
+    sb.sandbox.window.NUTRITION_CONFIG = {
+      intensity: { rates: {
+        low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+        standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+        aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
+      } },
+      environment: { tiers: [
+        { tempC: 35, envMult: 1.5, exclusive: false },
+        { tempC: 28, envMult: 1.3, exclusive: false },
+        { tempC: 25, envMult: 1.1, exclusive: true }
+      ] },
+      electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+      human: { restWater: 0.6, restCal: 1 },
+      dog: { restWater: 0.9, restCal: 1.6 },
+      consumables: { kcalPerKg: 4000 }
+    };
+    try { vm.runInContext(stripEsm(hydrationScenarioSrc), sb.sandbox); } catch (e) { /* best-effort */ }
+    // Bridge simulates the planner's persisted scenario — a mutable snapshot
+    // the widget re-reads on each mount (scenario A → update → B).
+    var saved = { duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55 };
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      calculate: sb.sandbox.calculateScenario,
+      normalizeScenario: sb.sandbox.normalizeScenario,
+      tripDraftScenario: sb.sandbox.tripDraftScenario,
+      readSavedScenario: function () { return saved; }
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
+    const calcA = sb.sandbox.calculateScenario(sb.sandbox.normalizeScenario({
+      duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55
+    }));
+    t.assert(new RegExp('data-bind="ht-amt">' + calcA.totalWater.toFixed(1) + '<').test(slot._innerHTML),
+      'precondition: card shows scenario A total (' + calcA.totalWater.toFixed(1) + ' L)');
+
+    // Planner recomputes + persists scenario B, then announces it.
+    saved = { duration: 8, activity: 'hike', intensity: 'high', temperature: 'hot', userWeight: 85 };
+    const calcB = sb.sandbox.calculateScenario(sb.sandbox.normalizeScenario(saved));
+    sb.emitDoc('td:hydration-changed');
+
+    t.assert(new RegExp('data-bind="ht-amt">' + calcB.totalWater.toFixed(1) + '<').test(slot._innerHTML),
+      'card follows the announced scenario live (' + calcB.totalWater.toFixed(1) + ' L, no refresh)');
+    t.assert(!new RegExp('data-bind="ht-amt">' + calcA.totalWater.toFixed(1) + '<').test(slot._innerHTML),
+      'the previous scenario total is gone from the card');
+    const miniB = slot._innerHTML.slice(slot._innerHTML.indexOf('widget-mini-preview'), slot._innerHTML.indexOf('class="ht-root"'));
+    t.assert(miniB.indexOf(calcB.totalWater.toFixed(1) + ' L') !== -1,
+      'mini preview follows the announced scenario live too');
+    t.assert(slot._innerHTML.indexOf('ht-scenario-badge') !== -1,
+      'dashboard badge still shows "Your scenario" after the live sync');
   });
 
   await tester.group('compact view keeps detailed inspector metrics out', (t) => {
