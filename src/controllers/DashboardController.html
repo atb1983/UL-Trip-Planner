@@ -234,7 +234,15 @@ window.globalRevealAfterLoader = globalRevealAfterLoader;
 window.addEventListener('load', function() {
   // 1. Version-based Cache Busting: Detect if app was updated
   const savedVersion = localStorage.getItem('app_deployment_version');
-  if (savedVersion && savedVersion !== CLIENT_VERSION_ID) {
+  // Local-dev guard: src/utils/ver.html is a timestamp regenerated on EVERY
+  // `npm run build`, so without this a dev rebuild makes the next page load
+  // look like a production UPDATE — globalHardReset() then wipes __app_cache
+  // + everything and reloads. That silently defeated local cache testing
+  // (every dev restart refetched from cold). Localhost reloads are already
+  // fresh from source; production deploys keep the purge-on-update behavior.
+  const isDevHost = typeof location !== 'undefined' &&
+    (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '[::1]');
+  if (savedVersion && savedVersion !== CLIENT_VERSION_ID && !isDevHost) {
     console.warn(`> [SYSTEM] Update detected: ${savedVersion} -> ${CLIENT_VERSION_ID}. Purging stale cache...`);
     // Write the new version BEFORE clearing caches so globalHardReset()
     // doesn't lose it (localStorage.clear() is the first step).

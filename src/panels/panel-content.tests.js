@@ -2282,10 +2282,16 @@ async function runTests() {
   });
 
   // ─── Weather freshness/status contract ───────────────────────────
-  await tester.group('TodayWeatherFullWidget: availability status uses provider freshness', (t) => {
-    const weatherSrc = fs.readFileSync(path.join(__dirname, '../views/widgets/TodayWeatherFullWidget.mjs'), 'utf8');
-    t.assert(/data-weather-status/.test(weatherSrc), 'weather widget renders an accessible status region');
-    t.assert(/lastUpdated \|\| weather\.updatedAt \|\| weather\.timestamp \|\| weather\.fetchedAt/.test(weatherSrc),
+  // The legacy cfw-panel surface (TodayWeatherFullWidget via the WeatherPanel
+  // adapter) is retired (user request) — the 'weather' panel + topbar pill
+  // now open ForecastFull (Forecast Detail). The modern WeatherFullWidget
+  // (AT-side Weather Detail) retains the shared freshness/status contract:
+  // an accessible status region fed by the provider timestamp with an honest
+  // unavailable fallback (see also WeatherFullWidget.tests.js).
+  await tester.group('WeatherFullWidget: availability status uses provider freshness', (t) => {
+    const weatherSrc = fs.readFileSync(path.join(__dirname, '../views/widgets/WeatherFullWidget.mjs'), 'utf8');
+    t.assert(/role="status" aria-live="polite"/.test(weatherSrc), 'weather widget renders an accessible status region');
+    t.assert(/lastUpdated \|\| wx\.updatedAt \|\| wx\.timestamp \|\| wx\.fetchedAt/.test(weatherSrc),
       'weather status consumes an available provider timestamp');
     t.assert(/Weather unavailable/.test(weatherSrc), 'weather status has an honest unavailable fallback');
   });

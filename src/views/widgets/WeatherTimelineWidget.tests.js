@@ -735,6 +735,82 @@ const tester = new SimpleTester();
       'no duration: 3-day window anchored to the trip start day (got keys ' + Object.keys(res3).join(',') + ')');
   });
 
+  // User report: "Heatwave up to 37°C around 00:00" — the OWM hourly array
+  // is 3-hour blocks that start at 'now' (today), so the ARRAY INDEX is not
+  // the clock hour, and the old builder filled hours without data with the
+  // day's PEAK temp, making an early fabricated hour look hottest. Real
+  // slots must land on their ACTUAL hour (from time/dt) and only real slots
+  // (or the server's real day anchors) may claim a peak time.
+  await tester.group('8c. Hourly slots map to their REAL clock hour; no fabricated midnight peak', (t) => {
+    const base = Math.round(Date.parse('2026-08-20T00:00') / 1000);
+    const mkSlots = function (startHour, count, temps) {
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const h = (startHour + i) % 24;
+        out.push({
+          time: (h < 10 ? '0' : '') + h + ':00',
+          slot: { temp: temps[i], rain: 0, wind: 8 },
+          dt: base + (startHour + i) * 3600
+        });
+      }
+      return out;
+    };
+    const days = [{
+      weekday: 'Fri', dateLabel: '21/08', dt: base,
+      peak: { temp: 37 }, peakTime: '15:00', cold: { temp: 20 }, coldTime: '05:00',
+      actualHigh: 37, actualLow: 20,
+      // Real OWM-ish: 3-hour blocks from 12:00 noon — the 37° hottest is at
+      // real hour 13 (index 1), NOT index-shifted to 01:00.
+      hourly: mkSlots(12, 4, [28, 37, 34, 30])
+    }];
+    const { ctx } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-21T08:00', durationDays: 1 })
+          : null
+      },
+      __tdWeatherService: { getWeatherData: () => ({ days }) }
+    });
+    const res = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx));
+    const day = res['1'];
+    const byHour = {};
+    day.hours.forEach(function (c) { byHour[c.h] = c.t; });
+    t.assert(byHour['13'] === 37 && byHour['12'] === 28,
+      'slots land on their REAL clock hours (37° at 13, 28° at 12) — got ' + JSON.stringify(byHour));
+    t.assert(day.hours.length === 4,
+      'only REAL slots are emitted — no fabricated peak-temp cells (got ' + day.hours.length + ')');
+    t.assert(day.hottest.time === '13:00' && String(day.hottest.temp).indexOf('37') !== -1,
+      'hottest = the real peak hour 13:00 (got ' + day.hottest.time + ' ' + day.hottest.temp + ')');
+    const ev = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(day) + '))', ctx));
+    const heat = (ev.hazards || []).filter(function (hz) { return hz.text.indexOf('Heatwave') !== -1; })[0];
+    t.assert(!!heat && heat.text.indexOf('around 13:00') !== -1,
+      'heatwave hazard names the REAL peak hour 13:00 (got ' + (heat && heat.text) + ')');
+
+    // Empty hourly → the server's REAL day anchors (peakTime/coldTime) carry
+    // the day; the hazard names the anchor hour, never a fabricated 00:00.
+    const days2 = [{
+      weekday: 'Fri', dateLabel: '21/08', dt: base,
+      peak: { temp: 37 }, peakTime: '15:00', cold: { temp: 20 }, coldTime: '05:00',
+      actualHigh: 37, actualLow: 20, hourly: []
+    }];
+    const { ctx: ctx2 } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-21T08:00', durationDays: 1 })
+          : null
+      },
+      __tdWeatherService: { getWeatherData: () => ({ days: days2 }) }
+    });
+    const res2 = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx2));
+    const day2 = res2['1'];
+    t.assert(day2.hottest.time === '15:00' && String(day2.hottest.temp).indexOf('37') !== -1,
+      'anchor fallback: hottest uses the server peakTime 15:00 (got ' + day2.hottest.time + ' ' + day2.hottest.temp + ')');
+    const ev2 = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(day2) + '))', ctx2));
+    const heat2 = (ev2.hazards || []).filter(function (hz) { return hz.text.indexOf('Heatwave') !== -1; })[0];
+    t.assert(!!heat2 && heat2.text.indexOf('around 15:00') !== -1,
+      'anchor fallback: heatwave hazard names 15:00, never 00:00 (got ' + (heat2 && heat2.text) + ')');
+  });
+
   // User request: the pin rows (Recommended depart / return) carry an
   // Apply button (with confirmation) that writes the recommended clock time
   // back into the trip draft — the return recomputes durationDays, the

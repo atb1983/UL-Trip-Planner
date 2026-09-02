@@ -343,7 +343,7 @@ checkPresent(shell, "include('src/panels/ApiKeysPanel.mjs')", 'API inspector scr
 checkPresent(shell, "registerPanel('api-keys', window.ApiKeysPanel)", 'API inspector registration');
 checkPresent(apiKeysPanel, 'data-api-config-input=', 'API inspector input hook');
 checkPresent(apiKeysPanel, 'data-api-config-visibility=', 'API inspector visibility hook');
-checkPresent(apiKeysPanel, 'data-api-config-copy=', 'API inspector copy hook');
+checkAbsent(apiKeysPanel, 'data-api-config-copy=', 'API inspector copy button removed (raw keys never hydrate into the field)');
 checkPresent(apiKeysPanel, 'data-api-config-verify=', 'API inspector verification hook');
 checkPresent(apiKeysPanel, 'focusKey', 'API inspector focused-provider support');
 checkPresent(apiKeysPanel, 'window.__preferencesApiKeys', 'API inspector bridge usage');
@@ -388,6 +388,14 @@ checkPresent(unitsPanel, 'aria-pressed="', 'Units panel accessible selection sta
 checkPresent(unitsCss, '.units-option[aria-pressed="true"]', 'Units panel selected state styling');
 checkPresent(component, 'window.__preferencesApiKeys = {', 'API provider bridge');
 checkPresent(component, 'window.globalRefreshApiKeyOverview = function', 'API overview refresh bridge');
+// Fail-closed persistence gate (user report: "key saved, but the config is
+// empty again"): the server's error responses (401/403/400/500) carry no
+// `success` field, so the old `success === false` guard treated them as
+// SUCCESS — flashing "Saved" for a write that never persisted. The save
+// handler must require an explicit `success: true` (plus HTTP ok) before it
+// updates the status cache or flashes the saved chip.
+checkPresent(component, 'data.success !== true', 'API key save fails closed unless the server body says success:true');
+checkAbsent(component, 'data.success === false', 'old error-guard (success === false) removed — it masked server errors as saves');
 checkAbsent(apiOverviewRenderer, 'data-api-key-input=', 'inline API key input removed from API overview');
 checkAbsent(apiOverviewRenderer, 'data-test-key=', 'inline API verification controls removed from API overview');
 checkAbsent(apiOverviewRenderer, 'data-copy-key=', 'inline API copy controls removed from API overview');

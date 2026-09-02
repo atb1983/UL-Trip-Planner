@@ -27,6 +27,18 @@
     overflow: hidden !important;
   }
 
+  /* Neutralize the legacy unscoped `button { width: 100% }` / `select { width:
+     100% }` rules from src/styles/Styles.html (the same leak every panel has to
+     kill with width:auto). The topbar pills are inline-flex with flex-basis auto,
+     so a leaked width:100% becomes their flex base size and stretches every
+     control across the whole .topbar-right row instead of hugging its content.
+     Fixed-geometry controls below re-declare their own width (e.g.
+     .topbar-notif-badge: 22px still wins by specificity). */
+  #shell-topbar button,
+  #shell-topbar select {
+    width: auto !important;
+  }
+
   #shell-topbar .topbar-inner {
     display: flex !important;
     align-items: center !important;
@@ -171,6 +183,32 @@
   #shell-topbar .topbar-weather-pill .tw-sep-dot {
     opacity: 0.3 !important;
     margin: 0 2px !important;
+  }
+
+  /* Sunrise/sunset readouts: each is a nested group (.tw-ico glyph + .tw-time
+     text). Flex-centering inside the group keeps the emoji glyph optically
+     centered on the time's baseline instead of sitting high/low beside the
+     9px text (user request: the pill's info looked vertically offset).
+     tabular-nums stops the HH:MM readouts jiggling as digits change. */
+  #shell-topbar .topbar-weather-pill #tw-sunrise,
+  #shell-topbar .topbar-weather-pill #tw-sunset {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 1px !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  #shell-topbar .topbar-weather-pill .tw-ico {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1 !important;
+  }
+
+  #shell-topbar .topbar-weather-pill .tw-time {
+    font-variant-numeric: tabular-nums !important;
+    white-space: nowrap !important;
   }
 
   #shell-topbar .topbar-weather-pill > span:first-child {

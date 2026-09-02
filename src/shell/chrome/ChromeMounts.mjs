@@ -361,6 +361,92 @@ function _isDevUser() {
   return false;
 }
 
+// Footer-clock 24h preference, shared with the topbar weather pill so the
+// two chrome clocks never disagree. Single source of truth for the key
+// (td_clock_24h, only '0' means 12h — an absent key defaults to 24h); the
+// footer's toggle writes it via _footerClockSet24h.
+var CLOCK_24H_KEY = 'td_clock_24h';
+function _clockPrefIs24h() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    return window.localStorage.getItem(CLOCK_24H_KEY) !== '0';
+  } catch (_) { return true; }
+}
+
+// Format a sunrise/sunset time ('7:51 AM') for the weather pill. 24h mode
+// matches the footer clock (zero-padded '07:51'); 12h mode keeps the
+// compact '7:51' the pill has always shown (no AM/PM to stay narrow).
+function _formatSunDisplay(raw) {
+  var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(raw || '').trim());
+  if (!m) return String(raw || '');
+  var h = parseInt(m[1], 10);
+  var mm = m[2];
+  var ampm = m[3] ? m[3].toUpperCase() : '';
+  if (_clockPrefIs24h()) {
+    if (ampm === 'PM' && h !== 12) h += 12;
+    if (ampm === 'AM' && h === 12) h = 0;
+    return String(h).padStart(2, '0') + ':' + mm;
+  }
+  return h + ':' + mm;
+}
+
+// Fill the pill's sunrise/sunset readouts (icon + time + tooltip). Runs on
+// every state render and when the footer clock toggles 12h/24h.
+function _fillTopbarSunTimes(weatherPill) {
+  if (!weatherPill || typeof weatherPill.querySelector !== 'function') return;
+  var home = _resolveHomeCoords();
+  if (!home || typeof home.lat !== 'number' || typeof home.lon !== 'number') return;
+  var times = _computeSunTimes(home.lat, home.lon);
+  var srEl = weatherPill.querySelector('#tw-sunrise');
+  var ssEl = weatherPill.querySelector('#tw-sunset');
+  if (srEl && times && times.sunrise) {
+    var srTime = _formatSunDisplay(times.sunrise);
+    var srTimeEl = typeof srEl.querySelector === 'function' ? srEl.querySelector('.tw-time') : null;
+    if (srTimeEl) srTimeEl.textContent = srTime;
+    else srEl.textContent = srTime;
+    srEl.title = 'Sunrise ' + srTime;
+  }
+  if (ssEl && times && times.sunset) {
+    var ssTime = _formatSunDisplay(times.sunset);
+    var ssTimeEl = typeof ssEl.querySelector === 'function' ? ssEl.querySelector('.tw-time') : null;
+    if (ssTimeEl) ssTimeEl.textContent = ssTime;
+    else ssEl.textContent = ssTime;
+    ssEl.title = 'Sunset ' + ssTime;
+  }
+}
+
+// Fill the pill's current temperature + sync label (user request: the live
+// pill showed '—°' forever). Self-contained: fetches getCurrentWeather via
+// the same cachedRpc seam the widgets use (deduped by the method TTL) and
+// writes into the existing #tw-temp/#tw-sync spans. Mock scenarios are
+// DEMO-ONLY (user rule): this runs only when a key exists (bailed above),
+// so it always requests live data — a scenario override must never replace
+// a real key's temperature.
+function _fetchTopbarCurrentTemp(weatherPill) {
+  if (!weatherPill || typeof window === 'undefined') return;
+  try {
+    if (typeof window.cachedRpc !== 'function') return;
+    var home = _resolveHomeCoords();
+    if (!home || typeof home.lat !== 'number' || typeof home.lon !== 'number') return;
+    if (!_hasWeatherApiKey()) return;
+    var locInfo = { lat: home.lat, lon: home.lon, name: home.name || '' };
+    window.cachedRpc('getCurrentWeather', locInfo, 'live', false, { forceRefresh: false })
+      .then(function (data) {
+        if (!data || typeof data.temp !== 'number') return;
+        if (!weatherPill || !weatherPill.parentNode) return;
+        if (typeof weatherPill.getAttribute === 'function'
+          && weatherPill.getAttribute('data-w-state') !== 'live') return;
+        var tempEl = weatherPill.querySelector('#tw-temp');
+        if (!tempEl) return;
+        tempEl.textContent = Math.round(data.temp) + '°';
+        window.__topbarLastSync = Date.now();
+        var syncEl = weatherPill.querySelector('#tw-sync');
+        if (syncEl) syncEl.textContent = 'now';
+      })
+      .catch(function () { /* best-effort — pill keeps sunrise/sunset */ });
+  } catch (_) { /* best-effort */ }
+}
+
 function _renderTopbarWeatherState(container) {
   if (!container) return;
   var weatherPill = container.querySelector('#topbar-weather');
@@ -433,25 +519,16 @@ function _renderTopbarWeatherState(container) {
   if (weatherPill.getAttribute('data-w-state') !== 'live') {
     weatherPill.setAttribute('data-w-state', 'live');
     weatherPill.innerHTML = '<span aria-hidden="true" style="margin-right:2px;">' + ((window.UL_ICONS && window.UL_ICONS.sun) || '☀️') + '</span>' +
-      '<span id="tw-sunrise">--:--</span><span class="tw-sep" aria-hidden="true"></span>' +
-      '<span id="tw-sunset">--:--</span><span class="tw-sep-dot" aria-hidden="true">·</span>' +
+      '<span id="tw-sunrise" title="Sunrise"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunrise) || '🌅') + '</span><span class="tw-time">--:--</span></span>' +
+      '<span class="tw-sep" aria-hidden="true"></span>' +
+      '<span id="tw-sunset" title="Sunset"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunset) || '🌇') + '</span><span class="tw-time">--:--</span></span>' +
+      '<span class="tw-sep-dot" aria-hidden="true">·</span>' +
       '<span aria-hidden="true" style="margin-right:1px;">' + ((window.UL_ICONS && window.UL_ICONS.temp) || '🌡️') + '</span>' +
       '<span id="tw-temp">—°</span><span class="tw-sep-dot" aria-hidden="true">·</span>' +
       '<span id="tw-sync">---</span>';
   }
-  var times = _computeSunTimes(home.lat, home.lon);
-  var srEl = weatherPill.querySelector('#tw-sunrise');
-  var ssEl = weatherPill.querySelector('#tw-sunset');
-  if (srEl && times.sunrise) {
-    var srShort = times.sunrise.replace(/\s*(AM|PM)/i, '').trim();
-    srEl.textContent = '↑' + srShort;
-    srEl.title = 'Sunrise ' + times.sunrise;
-  }
-  if (ssEl && times.sunset) {
-    var ssShort = times.sunset.replace(/\s*(AM|PM)/i, '').trim();
-    ssEl.textContent = '↓' + ssShort;
-    ssEl.title = 'Sunset ' + times.sunset;
-  }
+  _fillTopbarSunTimes(weatherPill);
+  _fetchTopbarCurrentTemp(weatherPill);
   weatherPill.style.display = '';
 }
 
@@ -1197,9 +1274,9 @@ function globalMountTopbar(container) {
       <div class="topbar-right">
          <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" style="display:none">
            <span aria-hidden="true" style="margin-right:2px;">${window.UL_ICONS.sun}</span>
-           <span id="tw-sunrise">--:--</span>
+           <span id="tw-sunrise" title="Sunrise"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunrise}</span><span class="tw-time">--:--</span></span>
            <span class="tw-sep" aria-hidden="true"></span>
-           <span id="tw-sunset">--:--</span>
+           <span id="tw-sunset" title="Sunset"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunset}</span><span class="tw-time">--:--</span></span>
            <span class="tw-sep-dot" aria-hidden="true">·</span>
            <span aria-hidden="true" style="margin-right:1px;">${window.UL_ICONS.temp}</span>
            <span id="tw-temp">—°</span>
@@ -1434,7 +1511,10 @@ function globalMountTopbar(container) {
   // (evaluated at click time so a change is always honored):
   //   no location   → set-location panel
   //   no API key    → Preferences → API keys → OpenWeather config
-  //   location + key → weather detail panel (TodayWeatherFull) with home coords
+  //   location + key → Forecast Detail full panel (ForecastFullWidget) —
+  //   same surface the dashboard Forecast widget opens. The legacy
+  //   cfw-panel (TodayWeatherFull / WeatherPanel) is retired (user
+  //   request); panel id 'weather' now resolves to ForecastFull.
   try {
     var weatherBtn = container.querySelector('#topbar-weather');
     if (weatherBtn && weatherBtn.getAttribute('data-td-weather-wired') !== 'true') {
@@ -1452,10 +1532,16 @@ function globalMountTopbar(container) {
           return;
         }
         try {
+          // Location + key → the modern Forecast Detail surface. Prefer the
+          // shared full-open route (ForecastFull via the WidgetRegistry, the
+          // same panel the dashboard Forecast widget's card opens), then fall
+          // back to panel 'weather' (registered as a ForecastFull adapter
+          // since the legacy cfw-panel retirement).
+          if (typeof window.globalOpenWidgetFullPanel === 'function') {
+            try { if (window.globalOpenWidgetFullPanel('Forecast')) return; } catch (_) { /* fall through */ }
+          }
           if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-            var _loc = null;
-            if (hasLoc) _loc = { lat: home.lat, lon: home.lon, name: home.name || '' };
-            window.globalRightInspector.mountPanel('weather', { location: _loc });
+            window.globalRightInspector.mountPanel('weather');
             return;
           }
         } catch (_) { /* fall through */ }
@@ -1516,6 +1602,22 @@ function globalMountTopbar(container) {
     } catch (_) { /* best-effort */ }
   }
 
+  // Native <select> width comes from the WIDEST <option> (the disabled
+  // separator rows), not the chosen value — so the dev source picker sat
+  // much wider than its content in the topbar-right row. Fit it to the
+  // currently selected option (char-width heuristic for the 9px UI font);
+  // the native dropdown still opens at full option width.
+  function _fitTopbarMockSelect(sel) {
+    try {
+      if (!sel || typeof sel.selectedIndex !== 'number') return;
+      var opt = sel.options && sel.options[sel.selectedIndex];
+      var text = (opt && opt.text) || 'Live';
+      // ≈6.4px per char at 9px Inter + emoji/arrow/padding allowance.
+      var w = Math.round(String(text).length * 6.4) + 34;
+      sel.style.width = Math.max(56, Math.min(150, w)) + 'px';
+    } catch (_) { /* best-effort */ }
+  }
+
   // First option is Live (default), then a separator, then the canonical
   // MockWeatherProvider scenarios. When a mock scenario is selected we store
   // it in localStorage and force-refresh all mounted Forecast widgets so
@@ -1529,7 +1631,9 @@ function globalMountTopbar(container) {
         var savedScenario = localStorage.getItem('td_weather_mock_scenario');
         if (savedScenario) mockSelect.value = savedScenario;
       } catch (_) {}
+      _fitTopbarMockSelect(mockSelect);
       mockSelect.addEventListener('change', function () {
+        _fitTopbarMockSelect(mockSelect);
         var val = mockSelect.value;
         if (val === 'offline') {
           _setOfflineSim(true);
@@ -2074,13 +2178,11 @@ function globalMountFooter(container) {
   // footer never leaks a tick.
   // Footer clock format preference (user request): 24h by default; tapping
   // the pill toggles to 12h AM/PM and back. Persisted under the td_ prefix
-  // (only '0' means 12h — an absent key defaults to 24h).
-  const CLOCK_24H_KEY = 'td_clock_24h';
+  // (only '0' means 12h — an absent key defaults to 24h). The read is
+  // shared with the topbar weather pill (_clockPrefIs24h) so the two
+  // chrome clocks stay in the same format.
   const _footerClockIs24h = function () {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return true;
-      return window.localStorage.getItem(CLOCK_24H_KEY) !== '0';
-    } catch (_) { return true; }
+    return _clockPrefIs24h();
   };
   const _footerClockSet24h = function (use24) {
     try {
@@ -2138,6 +2240,13 @@ function globalMountFooter(container) {
         const use24 = !_footerClockIs24h();
         _footerClockSet24h(use24);
         _refreshFooterClock();
+        // Keep the topbar weather pill sunrise/sunset in the same 12h/24h
+        // format as the footer clock (user request: match the two clocks).
+        try {
+          if (typeof document !== 'undefined' && typeof _fillTopbarSunTimes === 'function') {
+            _fillTopbarSunTimes(document.getElementById('topbar-weather'));
+          }
+        } catch (_) { /* best-effort */ }
       };
       pill.addEventListener('click', apply);
       pill.addEventListener('keydown', function (e) {

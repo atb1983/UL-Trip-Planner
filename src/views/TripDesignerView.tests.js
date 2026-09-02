@@ -4656,6 +4656,106 @@ async function runTests() {
       'demo: humidity fills from the scenario');
   });
 
+  // Group 15b4c — Env-preview key-format tolerance (2026-09): the AT live
+  // bridge publishes the env seam under a numeric "lat,lon" key while the
+  // designer's own fetch keys a NAME origin by its string. The real payload
+  // must still render for the same place (user report: env grid empty even
+  // though the active trip / forecast widget showed real weather), and a
+  // payload for a DIFFERENT place must still be rejected.
+  await tester.group('Conditions Preview: key-format tolerance (name origin + numeric bridge key)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Sierra';
+    st.originName = 'Sierra';
+    st.startDate = '2026-08-07T12:00';
+    const txt = (bind) => {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? el.textContent : null;
+    };
+    // Bridge-shaped real payload for the trip origin, booked under the
+    // numeric coords key the AT bridge writes (name origin → strict locKey
+    // would mismatch; the payload's own location name must win).
+    sb.sandbox.window.__tdForecastOrigin = '37.15,-3.60';
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 31, feel: '34°C', wind: 14, humidity: 42, rain: 0, uvi: 9,
+      condition: 'Clear', location: 'Sierra', isDemo: false, _fetchedAt: Date.now(),
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(txt('env-temp-now') === '31°C',
+      'numeric bridge key + name origin → real payload renders (got ' + txt('env-temp-now') + ')');
+    t.assert(txt('env-wind') === '14 km/h', 'wind fills from the same payload (got ' + txt('env-wind') + ')');
+    // Negative: payload for ANOTHER place (different location name + key)
+    // must NOT render — with a configured key the card shows honest dashes
+    // ("No forecast yet"), never a masquerade.
+    sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'test-key' }));
+    sb.sandbox.window.__tdForecastOrigin = '40.40,-3.70';
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 31, wind: 14, humidity: 42, rain: 0, condition: 'Clear',
+      location: 'Madrid', isDemo: false, _fetchedAt: Date.now(),
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(txt('env-temp-now') === '—',
+      'payload for another place stays rejected (honest dash, got ' + txt('env-temp-now') + ')');
+  });
+
+  // Group 15b4d — Home-origin ("My Location") coverage tolerance (2026-09):
+  // the demo resolver tags its payload with the RAW origin label while the
+  // coverage check resolves the origin to home coords — same place,
+  // different bookkeeping — which blanked the Conditions card with
+  // "No forecast for this location yet" even though the start point was
+  // set and demo data for that exact place was present. A demo payload
+  // tagged with the label must cover the home-resolved origin, the fixed
+  // tdResolveDemoWeather tag (home coords) must cover too, and a
+  // bridge-style real payload named "My Location" must render on the card.
+  await tester.group('Conditions Preview: home-origin "My Location" coverage', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // Home seeded under the canonical td_home_location key + a coords-only
+    // "My Location" origin: the designer resolves the origin to home coords.
+    sb.sandbox.window.localStorage.setItem('td_home_location',
+      JSON.stringify({ lat: 38.9838, lon: -3.9305, name: 'Home' }));
+    st.origin = 'My Location';
+    st.originName = 'My Location';
+    st.originLat = 38.9838; st.originLon = -3.9305;
+    st.startDate = '2026-08-07T12:00';
+    const txt = (bind) => {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? el.textContent : null;
+    };
+    // 1) Demo payload tagged with the RAW origin label must cover the
+    //    home-resolved origin (label tolerance) — the no-forecast strip
+    //    must NOT fire for the set start point.
+    const demoWx = { temp: 22, wind: 8, humidity: 55, rain: 0, condition: 'Clear', isDemo: true, _locKey: 'My Location' };
+    t.assert(sb.sandbox.tdEnvPayloadCoversSelected(st, demoWx) === true,
+      'demo payload tagged with the origin label covers a home-resolved origin');
+    // 2) The same demo payload tagged with the RESOLVED home coords (what
+    //    the fixed tdResolveDemoWeather writes) also covers.
+    const demoWx2 = Object.assign({}, demoWx, { _locKey: '38.9838,-3.9305' });
+    t.assert(sb.sandbox.tdEnvPayloadCoversSelected(st, demoWx2) === true,
+      'demo payload tagged with resolved home coords covers');
+    // 3) Bridge-style real payload named "My Location" booked under a
+    //    higher-precision numeric key (strict key mismatch) must still
+    //    render via the label tolerance — and the strip stays hidden.
+    sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'test-key' }));
+    sb.sandbox.window.__tdForecastOrigin = '38.983799,-3.930512';
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 31, feel: '34°C', wind: 14, humidity: 42, rain: 0, uvi: 9,
+      condition: 'Clear', location: 'My Location', isDemo: false, _fetchedAt: Date.now(),
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(txt('env-temp-now') === '31°C',
+      'bridge payload named "My Location" renders for the home origin (got ' + txt('env-temp-now') + ')');
+    const envEmpty = sb.canvas.querySelector('#td-env-empty');
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'no-forecast strip stays hidden for the set home origin');
+  });
+
   // Group 15b4b — Compact tile grid + location tag + waypoint strip +
   // multi-day window aggregate (user requirement): the Conditions Preview
   // keeps the tile grid but shows ONLY wind/rain/humidity; the header names

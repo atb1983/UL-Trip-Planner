@@ -121,7 +121,7 @@ This app handles accounts, sessions, locations, trip history, gear data, feedbac
 
 ### 3.3 CSRF, origins, request limits
 
-- Cookie-authenticated browser mutations get CSRF tokens (or documented equivalent). Login initiation, OAuth callbacks, token-authenticated non-browser clients have separate documented flows.
+- Cookie-authenticated browser mutations get CSRF tokens (or documented equivalent). Every state-changing `/api` request — including pre-auth POSTs (`/api/auth/login`, `/register`, password flows) — is Origin-checked; browsers pass the same-origin check and non-browser clients obtain a token via `GET /api/auth/csrf` and echo it. There is no pre-auth CSRF exemption: the old skip list was dead code (the middleware mounts at `/api`, so `req.path` is relative) and is gone. Login initiation and OAuth callbacks are GET flows and pass through as safe methods.
 - `GET`/`HEAD` are read-only. Logout + every mutation is `POST`/`DELETE` with CSRF/origin protection. **Legacy exception:** `GET /api/auth/logout` redirect in `server/server.js` — do not add callers; migrate to `POST /api/auth/logout` in a dedicated auth-hardening change.
 - Validate `Origin`/`Referer` as defense in depth for sensitive routes. Do not disable CSRF for iframes/modals — design token acquisition explicitly.
 - Keep global JSON body limit small; add larger limits only to specific import routes. Bound arrays/strings/rows/notes/nested objects with schemas; add timeouts + cancellation to external/expensive work.

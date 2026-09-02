@@ -597,7 +597,41 @@ async function runTests() {
       });
   });
 
-  // 19. File-level parse guard.
+  // 19. Force-refresh must reach the SERVER for declared weather methods
+  // (user report: the forecast widget's ⟳ refreshed the client cache but
+  // the server answered from its own WeatherService TTL cache — a no-op).
+  await tester.group('cachedRpc — forceRefresh forwards the flag to the server', function (t) {
+    var apiRpc = makeMockApiRpc({ days: [{ actualHigh: 20 }] });
+    var cachedRpc = loadCachedRpcInSandbox({ apiRpc: apiRpc });
+
+    // Widget shape: cachedRpc('getWeatherForecast', loc, 'live', false,
+    // { forceRefresh: true }) — the forwarded call must carry true in the
+    // positional forceRefresh slot (index 2).
+    return cachedRpc('getWeatherForecast', { lat: 40, lon: -3 }, 'live', false, { forceRefresh: true })
+      .then(function () {
+        var call = apiRpc._callLog[apiRpc._callLog.length - 1];
+        t.assert(call && call.method === 'getWeatherForecast', 'request reaches API.rpc');
+        t.assert(call && call.args.length === 3 && call.args[2] === true,
+          'forceRefresh=true forwarded positionally (got ' + JSON.stringify(call && call.args) + ')');
+        // Plain (non-forced) calls keep their positional flag untouched
+        // (distinct params so the forced call's cache entry is a miss).
+        return cachedRpc('getWeatherForecast', { lat: 41, lon: -3 }, 'live', false);
+      })
+      .then(function () {
+        var call = apiRpc._callLog[apiRpc._callLog.length - 1];
+        t.assert(call && call.args.length === 3 && call.args[2] === false,
+          'non-forced call forwards its original positional flag (got ' + JSON.stringify(call && call.args) + ')');
+        // Short-arg shape ({ lat } + opts.forceRefresh) appends the flag.
+        return cachedRpc('getCurrentWeather', { lat: 40 }, { forceRefresh: true });
+      })
+      .then(function () {
+        var call = apiRpc._callLog[apiRpc._callLog.length - 1];
+        t.assert(call && call.args[call.args.length - 1] === true,
+          'short-arg forceRefresh appends the server flag (got ' + JSON.stringify(call && call.args) + ')');
+      });
+  });
+
+  // 20. File-level parse guard.
   await tester.group('cachedRpc — cached-rpc.mjs parses cleanly', function (t) {
     var src = fs.readFileSync(path.join(__dirname, 'cached-rpc.mjs'), 'utf8');
     var parseOk = true;

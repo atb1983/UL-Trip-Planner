@@ -217,9 +217,14 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
 
   // Reset the fetched flag so tests can poll it.
   window.__tdForecastFetched = false;
-  // Clear stale weather data so env card resets to "—" while fetching
-  // for the new location.
-  window.__tdLastWeatherData = null;
+  // Do NOT clear the previous real payload while the new fetch flies: a
+  // failed or pending refresh must not blank the env card — the AT live
+  // bridge may have just published real data for the same place (user
+  // report: env grid empty even though the active trip / forecast widget
+  // showed real weather). The env card's tdEnvHasForecastFor key check
+  // already prevents a payload for ANOTHER place from masquerading (it
+  // renders honest dashes on a key mismatch), so retaining the old payload
+  // is safe and never misleading; a successful fetch still overwrites it.
   var envCard = (typeof document !== 'undefined') ? document.querySelector('#td-canvas-env') : null;
   if (envCard) { envCard.classList.remove('td-env-loaded'); tdRefreshEnvironmentPreview(null, state); }
   // Pre-fill home weather synchronously (AppCache / client cache) so the

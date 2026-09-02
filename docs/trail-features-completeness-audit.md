@@ -187,7 +187,7 @@ Purpose: map the requested trail/navigation feature set against the current code
 - **Status:** Split (decision 2026-08): in-app wiring is a **bug to fix**, push stays deferred
 - **Evidence:** `NotificationsConfigPanel.mjs` configures notification types, `NotificationCenter.html` implements the feed + dedup + tier gates + a 30-min scheduler, and the producer API `NotificationCenter.weatherAdvisory(alert, locationName)` exists — but **no caller exists anywhere** in `src/` (grep across panels/widgets/views finds zero invocations). The scheduler only runs trip-day reminders + scheduled events. Severe-weather alerts **never fire today** — the weather section of the notifications plugin is config UI with no producer behind it. No service-worker/web-push registration or push server exists.
 - **Code references:** `src/components/NotificationCenter.html`, `src/panels/NotificationsConfigPanel.mjs`
-- **Gaps:** wire `weatherAdvisory` into the weather data path (WeatherPanel / ActiveTripView, where severe-weather alerts are already detected and shown in-panel). Web push (permission flow, departure nudges, topic subscriptions) remains deferred.
+- **Gaps:** wire `weatherAdvisory` into the weather data path (the active-trip weather/forecast surfaces — ForecastFullWidget / WeatherFullWidget — where severe-weather alerts are already detected and shown; the legacy WeatherPanel adapter is retired). Web push (permission flow, departure nudges, topic subscriptions) remains deferred.
 - **Related PR:** PR-TF.21 (in-app wiring, do now); PR-TF.19 narrowed to push/service-worker only
 
 ## 9. Data, Units & App-Level Gaps
@@ -232,7 +232,7 @@ Newly detected during the 2026-08 audit pass (not part of the original trail-fea
 ### Weather Layer on the Map
 - **Status:** Provider selected; implementation gated on the dependency supply-chain review
 - **Evidence:** WeatherPanel/forecast exists as a panel and widgets exist, but `MapView.html` / `MapPanel.mjs` have no weather/rain overlay tile layer. Open-Meteo chosen (free/no-key); requires `@openmeteo/weather-map-layer` (GPL-2.0) + §3.6 supply-chain/CSP review.
-- **Code references:** `src/components/MapView.html`, `src/panels/MapPanel.mjs`, `src/panels/WeatherPanel.mjs`
+- **Code references:** `src/components/MapView.html`, `src/panels/MapPanel.mjs`, `src/views/widgets/ForecastFullWidget.mjs`, `src/views/widgets/WeatherFullWidget.mjs`
 - **Gaps:** toggleable precipitation overlay via the `om://` protocol + point forecast on tap.
 - **Related PR:** PR-TF.27 (lightweight version of the PR-TF.7 rain-radar work) — **shipped 2026-08** as the MapPanel 🌧️ Rain overlay.
 

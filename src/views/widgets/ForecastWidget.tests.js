@@ -96,6 +96,9 @@ function buildMockSlot() {
     _nodes: {},
     _listeners: {},
     _attributes: {},
+    // Real-DOM shape: the location-change subscription skips rendering into
+    // slots that are no longer attached (parentNode guard).
+    parentNode: {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(value) {
       this._innerHTML = String(value);
@@ -201,6 +204,14 @@ function buildSandbox(options) {
     DemoDataDialog: options.demoDataDialog || null,
     PluginEventBus: options.pluginEventBus || null,
     addEventListener() {},
+    // Canonical location-change signal. Default store reports no location
+    // (widget falls back to the localStorage keys, exactly like a live
+    // session without the store) — tests can inject a stateful store to
+    // exercise set/clear re-renders.
+    globalLocationStore: options.globalLocationStore || {
+      getHomeLocationFlat() { return null; },
+      onChange() { return function () {}; },
+    },
     console,
   };
   const sandbox = {
@@ -599,6 +610,92 @@ async function runTests() {
       'key present: mount fetches via cachedRpc');
   });
 
+  await tester.group('valid key + live-fetch failure ⇒ explicit error state, never demo (user rule)', (t) => {
+    // User rule: with a valid key we must show REAL data or an explicit
+    // failure state — we CANNOT show mock/demo data. The demo pre-check
+    // returns early only when the key is missing, so a failed/empty/silently
+    // mock live fetch (key present) must render the live-error card.
+    const loc = JSON.stringify({ lat: 40.4, lon: -3.7 });
+    // (a) Compact widget: key present + RPC resolves EMPTY → error state.
+    const ctxEmpty = buildSandbox({ keyAvailable: true, storage: { user_location_coords: loc } });
+    vm.runInContext(stripEsm(source), ctxEmpty.sandbox);
+    ctxEmpty.sandbox.window.cachedRpc = function () {
+      ctxEmpty.calls.push({ type: 'rpc' });
+      return Promise.resolve({ current: {}, days: [] });
+    };
+    const slotEmpty = buildMockSlot();
+    ctxEmpty.sandbox.window.mountForecastWidget(slotEmpty);
+    return Promise.resolve().then(function () { return Promise.resolve(); }).then(function () {
+      t.assert(slotEmpty._innerHTML.indexOf('fc-live-error') !== -1,
+        'empty live fetch with a key renders the explicit error card');
+      t.assert(slotEmpty._innerHTML.indexOf('No sample data is shown') !== -1,
+        'error card states no sample data is shown');
+      t.assert(slotEmpty._innerHTML.indexOf('data-fc-live-retry') !== -1,
+        'error card offers a Retry action');
+      t.assert(slotEmpty.querySelector('[data-bind="fc-day-0"]') === null,
+        'keyed failure renders no demo day cards');
+      t.assert(slotEmpty.getAttribute('data-forecast-demo') === null,
+        'keyed failure never marks the demo state');
+
+      // (b) Compact widget: key present + RPC REJECTS → error state too.
+      const ctxRej = buildSandbox({ keyAvailable: true, storage: { user_location_coords: loc } });
+      vm.runInContext(stripEsm(source), ctxRej.sandbox);
+      ctxRej.sandbox.window.cachedRpc = function () {
+        ctxRej.calls.push({ type: 'rpc' });
+        return Promise.reject(new Error('network down'));
+      };
+      const slotRej = buildMockSlot();
+      ctxRej.sandbox.window.mountForecastWidget(slotRej);
+      return Promise.resolve().then(function () { return Promise.resolve(); }).then(function () {
+        t.assert(slotRej._innerHTML.indexOf('fc-live-error') !== -1,
+          'rejected live fetch with a key renders the explicit error card');
+        t.assert(slotRej.querySelector('[data-bind="fc-day-0"]') === null &&
+          slotRej.getAttribute('data-forecast-demo') === null,
+          'keyed rejection NEVER falls back to demo data');
+
+        // (c) No key-status seam (indeterminate sandbox) + failed fetch keeps
+        // the honest demo fallback (demo template, not a dead error card).
+        const ctxNoSeam = buildSandbox({ storage: { user_location_coords: loc } });
+        vm.runInContext(stripEsm(source), ctxNoSeam.sandbox);
+        ctxNoSeam.sandbox.window.cachedRpc = function () {
+          return Promise.resolve({ current: {}, days: [] });
+        };
+        const slotNoSeam = buildMockSlot();
+        ctxNoSeam.sandbox.window.mountForecastWidget(slotNoSeam);
+        return Promise.resolve().then(function () { return Promise.resolve(); }).then(function () {
+          const metaNoSeam = slotNoSeam.querySelector('[data-bind="fc-meta"]');
+          t.assert(slotNoSeam.getAttribute('data-forecast-demo') === 'unavailable',
+            'no key seam: failed fetch keeps the labeled demo fallback');
+          t.assert(metaNoSeam && metaNoSeam.textContent === 'Demo data',
+            'no key seam: demo badge reads Demo data (got "' + (metaNoSeam && metaNoSeam.textContent) + '")');
+
+          // (d) Full widget: key present + RPC empty → explicit error card.
+          const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+          const ctxFull = buildSandbox({ keyAvailable: true, storage: { user_location_coords: loc } });
+          vm.runInContext(stripEsm(source), ctxFull.sandbox);
+          vm.runInContext(stripEsm(fullSrc), ctxFull.sandbox);
+          ctxFull.sandbox.window.cachedRpc = function () {
+            ctxFull.calls.push({ type: 'rpc' });
+            return Promise.resolve({ current: {}, days: [] });
+          };
+          const slotFull = buildMockSlot();
+          ctxFull.sandbox.window.mountForecastFull(slotFull, {});
+          return Promise.resolve().then(function () { return Promise.resolve(); }).then(function () {
+            t.assert(ctxFull.calls.some((c) => c.type === 'rpc'),
+              'full widget: key present fetches via cachedRpc');
+            t.assert(slotFull.innerHTML.indexOf('fcf-live-retry') !== -1,
+              'full widget: empty live fetch renders the error card with Retry');
+            t.assert(slotFull.innerHTML.indexOf('No sample data is shown') !== -1,
+              'full widget: error card states no sample data is shown');
+            t.assert(slotFull.innerHTML.indexOf('Demo data') === -1 &&
+              slotFull.innerHTML.indexOf('plugin-demo-badge') === -1,
+              'full widget: keyed failure NEVER shows the demo badge');
+          });
+        });
+      });
+    });
+  });
+
   await tester.group('full widget hero carries the unified hazard badge + tooltip', (t) => {
     // User request: the Forecast Detail hero showed no hazard indicator
     // where the compact hero does. The hero now carries the same red/yellow
@@ -858,6 +955,224 @@ async function runTests() {
     note.hidden = true;
     bus._handlers['cached-rpc::stale-data']({ method: 'getAstroEventsData', ts, ttl: 43200 });
     t.assert(note.hidden === true, 'other methods\' stale events do not touch the forecast note');
+  });
+
+  await tester.group('mock scenarios are demo-only: a key always means live data (user request)', (t) => {
+    // Even with a persisted dev scenario override, a valid key must produce
+    // the Live data badge — the scenario only shapes the no-key demo path.
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        td_weather_mock_scenario: 'clear',
+      },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Live data',
+      'scenario override ignored with a key: badge stays Live data (got "'
+      + slot.querySelector('[data-bind="fc-meta"]').textContent + '")');
+    t.assert(!slot._innerHTML.includes('data-forecast-demo'),
+      'keyed render never enters the demo path');
+    // The live fetch must never ask the server for synthetic data — the
+    // scenario is a demo-only concept.
+    t.assert(stripEsm(source).indexOf('mockScenario') === -1,
+      'live fetch no longer injects mockScenario into the RPC');
+  });
+
+  await tester.group('location set/clear re-renders the widget (user request)', (t) => {
+    const listeners = [];
+    const store = {
+      _loc: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      setLoc(loc) { this._loc = loc; },
+      getHomeLocationFlat() {
+        return this._loc ? { lat: this._loc.lat, lon: this._loc.lon, name: this._loc.name || '' } : null;
+      },
+      onChange(cb) { listeners.push(cb); return function () {}; },
+    };
+    const context = buildSandbox({ keyAvailable: true, globalLocationStore: store });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+
+    // Live mount (explicit weather payload) registers exactly one
+    // location subscription.
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    t.assert(slot.innerHTML.indexOf('Live data') !== -1, 'live mount shows the Live data badge');
+    t.assert(listeners.length === 1, 'mount registers one location subscription');
+
+    // Refresh (⋯ menu / mock-scenario force-refresh) must reuse the same
+    // subscription, not stack more.
+    context.sandbox.window.refreshForecastWidget(slot, {});
+    context.sandbox.window.refreshForecastWidget(slot, {});
+    t.assert(listeners.length === 1, 'refresh does not stack location subscriptions');
+
+    // Clearing the location emits a change → the widget re-renders into the
+    // location-demo state instead of keeping stale data for the old spot.
+    store.setLoc(null);
+    (listeners[0] || function () {})();
+    t.assert(slot.getAttribute('data-forecast-demo') === 'location',
+      'clearing the location re-renders the widget into the location-demo state');
+  });
+
+  await tester.group('same-coords location broadcasts skip remount; a real move refetches (no flicker)', (t) => {
+    // User report: "shows the real data, then flickers to empty, then real
+    // data — too much refreshing". At boot the preferences sync restores the
+    // SAME home coordinates and broadcasts location:changed with an empty
+    // payload; every weather widget force-refreshed for zero change. The
+    // widget must only remount when the coordinates actually changed.
+    const listeners = [];
+    const store = {
+      _loc: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      setLoc(loc) { this._loc = loc; },
+      getHomeLocationFlat() {
+        return this._loc ? { lat: this._loc.lat, lon: this._loc.lon, name: this._loc.name || '' } : null;
+      },
+      onChange(cb) { listeners.push(cb); return function () {}; },
+    };
+    const context = buildSandbox({ keyAvailable: true, globalLocationStore: store });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    let rpcCalls = 0;
+    let lastArgs = null;
+    context.sandbox.window.cachedRpc = function () {
+      rpcCalls += 1;
+      lastArgs = Array.prototype.slice.call(arguments);
+      return Promise.resolve({ current: { temp: 21, condition: 'Clear' }, days: [LIVE_WEATHER.days[0]] });
+    };
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    t.assert(rpcCalls === 0, 'weather-prop mount renders without fetching');
+    // Boot restore broadcast with unchanged coordinates → no remount.
+    (listeners[0] || function () {})();
+    t.assert(rpcCalls === 0, 'same-coords location:changed does not force a refetch');
+    t.assert(slot.querySelector('[data-bind="fc-hero-temp"]').textContent === '17°',
+      'same-coords broadcast keeps the rendered live content');
+    // A REAL move to different coordinates → remount + one refetch.
+    store.setLoc({ lat: 48.85, lon: 2.35, name: 'Paris' });
+    (listeners[0] || function () {})();
+    t.assert(rpcCalls === 1, 'real location change forces exactly one refetch');
+    // Location-driven remounts go through NORMAL cache semantics — a warm
+    // entry for those coords must HIT on restart, never bypass caches.
+    t.assert(lastArgs && lastArgs[3] === false,
+      'location-driven remount fetches WITHOUT forceRefresh (cache-first)');
+    t.assert(lastArgs && !(lastArgs[4] && lastArgs[4].forceRefresh === true),
+      'location-driven remount passes no forceRefresh opts');
+    return Promise.resolve().then(function () { return Promise.resolve(); }).then(function () {
+      t.assert(slot.querySelector('[data-bind="fc-hero-temp"]').textContent === '21°',
+        'moved widget re-renders with the new location data');
+    });
+  });
+
+  await tester.group('forced same-location refresh keeps content on screen until data lands (no empty flash)', (t) => {
+    // The ⋯-menu / Retry refresh used to wipe the populated card back to
+    // placeholders, so a forced network round trip flashed an empty state.
+    // A forced refresh of an already-live same-location card must keep the
+    // current data visible and swap in the fresh payload on arrival.
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    let resolveFetch;
+    context.sandbox.window.cachedRpc = function () {
+      return new Promise(function (res) { resolveFetch = res; });
+    };
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    t.assert(slot.querySelector('[data-bind="fc-hero-temp"]').textContent === '17°',
+      'live data is rendered before the refresh');
+    // Start a forced refresh and inspect BEFORE the fetch resolves: the
+    // populated card must still be on screen (no placeholder wipe).
+    context.sandbox.window.mountForecastWidget(slot, { forceRefresh: true });
+    t.assert(slot.querySelector('[data-bind="fc-hero-temp"]').textContent === '17°',
+      'forced refresh does NOT wipe to blank placeholders while the network is pending');
+    t.assert(rpcWasCalled(), 'forced refresh still fetches fresh data');
+    function rpcWasCalled() { return typeof resolveFetch === 'function'; }
+    resolveFetch({ current: { temp: 22, condition: 'Clear' }, days: [LIVE_WEATHER.days[0]] });
+    return Promise.resolve().then(function () { return Promise.resolve(); }).then(function () {
+      t.assert(slot.querySelector('[data-bind="fc-hero-temp"]').textContent === '22°',
+        'fresh payload swaps in when the fetch resolves');
+    });
+  });
+
+  await tester.group('full widget: same-coords location broadcast does not remount (no Loading flash)', (t) => {
+    const listeners = [];
+    const store = {
+      _loc: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      setLoc(loc) { this._loc = loc; },
+      getHomeLocationFlat() {
+        return this._loc ? { lat: this._loc.lat, lon: this._loc.lon, name: this._loc.name || '' } : null;
+      },
+      onChange(cb) { listeners.push(cb); return function () {}; },
+    };
+    const context = buildSandbox({ keyAvailable: true, globalLocationStore: store });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8')), context.sandbox);
+    let rpcCalls = 0;
+    let lastArgs = null;
+    context.sandbox.window.cachedRpc = function () {
+      rpcCalls += 1;
+      lastArgs = Array.prototype.slice.call(arguments);
+      return Promise.resolve({ current: {}, days: [] });
+    };
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastFull(slot, {
+      weather: LIVE_WEATHER,
+      homeLocation: { lat: 40.41, lon: -3.7, name: 'Madrid' },
+    });
+    t.assert(rpcCalls === 0, 'full widget weather-prop mount does not fetch');
+    (listeners[0] || function () {})();
+    t.assert(rpcCalls === 0, 'full widget: same-coords broadcast does not remount/refetch');
+    t.assert(slot.innerHTML.indexOf('Loading forecast') === -1,
+      'full widget: same-coords broadcast never shows the Loading shell');
+    // A real move → refetch happens through normal cache semantics.
+    store.setLoc({ lat: 48.85, lon: 2.35, name: 'Paris' });
+    (listeners[0] || function () {})();
+    t.assert(rpcCalls === 1, 'full widget: real location change refetches');
+    t.assert(lastArgs && lastArgs[3] === false &&
+      !(lastArgs[4] && lastArgs[4].forceRefresh === true),
+      'full widget: location-driven refetch is NOT forceRefresh (cache-first)');
+  });
+
+  await tester.group('heat hazard: a hot day raises red/yellow heat warnings (user request: 36° graded hot but no warning)', (t) => {
+    // Day peak ≥ 36°C → red Heatwave; ≥ 30°C → yellow Hot day; < 30°C → none.
+    function heatWeather(peak0, peak1, peak2) {
+      function day(peak, weekday) {
+        return {
+          actualHigh: peak, actualLow: peak - 12, weekday: weekday, start: { condition: 'Clear' },
+          hourly: [
+            { time: '08:00', slot: { temp: peak - 10, rain: 0, wind: 5 } },
+            { time: '14:00', slot: { temp: peak, rain: 0, wind: 8 } }
+          ]
+        };
+      }
+      return { current: { temp: peak0, condition: 'Clear' }, days: [day(peak0, 'Tue'), day(peak1, 'Wed'), day(peak2, 'Thu')] };
+    }
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+
+    const slot36 = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot36, { weather: heatWeather(36, 33, 29) });
+    const haz0 = slot36.querySelector('[data-bind="fc-haz-0"]');
+    t.assert(!!haz0 && haz0.hidden === false && haz0.classList.contains('red'),
+      'a 36°C peak shows a RED hazard badge (heatwave)');
+    t.assert(!!haz0 && /Heatwave/.test(haz0.getAttribute('title') || ''),
+      '36°C tooltip says Heatwave (got: ' + ((haz0 && haz0.getAttribute('title')) || '') + ')');
+    const haz33 = slot36.querySelector('[data-bind="fc-haz-1"]');
+    t.assert(!!haz33 && haz33.hidden === false && haz33.classList.contains('yellow'),
+      'a 33°C peak shows a YELLOW hazard badge (hot day)');
+    t.assert(!!haz33 && /Hot day/.test(haz33.getAttribute('title') || ''),
+      '33°C tooltip says Hot day (got: ' + ((haz33 && haz33.getAttribute('title')) || '') + ')');
+    const haz29 = slot36.querySelector('[data-bind="fc-haz-2"]');
+    t.assert(!!haz29 && haz29.hidden === true, 'a 29°C peak keeps the hazard badge hidden');
+
+    // Red-heat today also tints the hero warning badge red (same severity).
+    const heroWarn = slot36.querySelector('[data-bind="fc-hero-warn"]');
+    t.assert(!!heroWarn && heroWarn.hidden === false && heroWarn.classList.contains('red'),
+      'heatwave today shows the RED unified ⚠ on the hero');
   });
 
   await tester.group('unmount clears demo state and listeners', (t) => {

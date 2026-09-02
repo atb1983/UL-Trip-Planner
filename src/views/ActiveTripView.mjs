@@ -999,6 +999,16 @@ var AT_HERO_TEMPLATE = `
        <button type="button" class="hint-warn-btn" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings">
          <span aria-hidden="true">🚩</span> <span class="warn-btn-label">Review Warnings</span>
       </button>
+       <!-- Gear-pack caution (user request): shown while the gearManager
+            plugin is on, the trip is pre-deploy, and the pack has not been
+            confirmed (packedComplete unset). Amber pill — same chrome
+            family as the weather Review Warnings button; clicking opens the
+            gear-checklist full panel where the pack gets packed + confirmed
+            (Confirm Gear Packed → globalFinishPacking). Shown/hidden by
+            atHydrateDeployBtn, wired by atWireFooterGearBtn. -->
+       <button type="button" class="hint-warn-btn hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack before starting">
+         <span aria-hidden="true">🎒</span> <span class="gear-btn-label">Review gear pack</span>
+      </button>
     </div>
     <!-- Cross-phase hero tools (Gear / Journal): compact shortcuts that sit
          at the right end of the footer, LEFT of the morphing CTA with a
@@ -1079,7 +1089,7 @@ var AT_HERO_TEMPLATE = `
 // below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + (window.NotesFullTemplate || '') + '</div>';
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + (window.NotesFullTemplate || '') + '</div>';
 
 // AT_OVERVIEW_TEMPLATE REMOVED — merged into AT_HERO_TEMPLATE above.
 
@@ -1496,6 +1506,432 @@ function atColdPenalty(feel) {
   return 0;
 }
 
+// ── Live weather bridge (user request 2026-09) ────────────────────────
+// The AT hero temp, trip score, advisories/triggers, timeline and the
+// mounted weather widgets all read weather through the legacy in-browser
+// seam:
+//   window.__tdWeatherService || window.WeatherInteractor || new WeatherService(new MockWeatherProvider())
+// After the API-key migration the browser holds no key, so that chain
+// silently fell back to the MockWeatherProvider (deterministic ~20°) while
+// the Forecast widget fetched REAL data through cachedRpc (e.g. a 36°
+// heatwave) — the AT said "No major concerns" because it scored mock data.
+// This bridge installs itself as window.__tdWeatherService so every legacy
+// consumer shares the REAL server forecast at the trip origin when a valid
+// key exists, with the SAME rule as the widgets: a valid key ⇒ real data
+// (or an explicit unavailable state) — never mock/demo. Demo/mock data is
+// only served when there is NO key (or the caller explicitly asks for it).
+var _atWxBridgeObj = null;
+var _atWxBridgeInstalled = false;
+
+// Legacy fallback used ONLY for demo mode / missing key: the pre-bridge
+// default chain minus ourselves, so no-key demo behavior is unchanged.
+function atLegacyWxData(origin, mode) {
+  try {
+    if (typeof window === 'undefined') return null;
+    var ws = (window.WeatherInteractor || (typeof window.WeatherService === 'function'
+      ? new window.WeatherService(new window.MockWeatherProvider()) : null));
+    if (ws && typeof ws.getWeatherData === 'function') {
+      return ws.getWeatherData(origin || 'Mock City', false, mode || 'live');
+    }
+  } catch (_) { /* best-effort */ }
+  return null;
+}
+
+// Demo-state seam (mirrors ForecastWidget's WeatherDemoState / key-status
+// logic): true when the weather provider key is unavailable. An
+// indeterminate environment (no seams — sandboxes/tests) is treated as
+// demo so the legacy mock behavior is preserved there.
+function atWxIsDemo() {
+  try {
+    if (typeof window === 'undefined') return true;
+    if (window.WeatherDemoState && typeof window.WeatherDemoState.isWeatherDemo === 'function') {
+      return !!window.WeatherDemoState.isWeatherDemo();
+    }
+    if (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.computeStatus === 'function') {
+      var st = window.PluginKeyAvailability.computeStatus('weather');
+      if (st) return !!(st.available === false || st.demo === true);
+    }
+  } catch (_) { /* fall through to demo */ }
+  return true;
+}
+
+// Resolve a named origin ("Madrid", "My Location", "40.4,-3.7") to real
+// coordinates for the live forecast. Sources, in order: coords-shaped
+// origin → home location name match → the trip draft's stored
+// originLat/originLon (deployed trip origin). Returns null when the origin
+// cannot be located — the bridge then reports unavailable rather than mock.
+function atLocForOrigin(origin) {
+  try {
+    if (!origin || String(origin) === 'Mock City') return null;
+    var name = String(origin).trim();
+    var m = name.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+    if (m) {
+      var lat = parseFloat(m[1]); var lon = parseFloat(m[2]);
+      if (isFinite(lat) && isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+        return { lat: lat, lon: lon, name: name };
+      }
+    }
+    if (typeof window !== 'undefined' && window.globalLocationStore &&
+        typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+      try {
+        var home = window.globalLocationStore.getHomeLocationFlat();
+        if (home && typeof home.lat === 'number' &&
+            (home.name === name || (home.name || '').toLowerCase() === name.toLowerCase() ||
+             name.toLowerCase() === 'my location' || name.toLowerCase() === 'home base')) {
+          return { lat: home.lat, lon: home.lon || home.lng, name: name };
+        }
+      } catch (_) { /* best-effort */ }
+    }
+    var d = atReadTripDraft();
+    if (d) {
+      var dName = d.originName || d.origin || '';
+      if (dName === name || dName.toLowerCase() === name.toLowerCase()) {
+        var dLat = (typeof d.originLat === 'number' && isFinite(d.originLat)) ? d.originLat : null;
+        var dLon = (typeof d.originLon === 'number' && isFinite(d.originLon)) ? d.originLon : null;
+        if (dLat !== null && dLon !== null) {
+          return { lat: dLat, lon: dLon, name: d.originName || d.origin || name };
+        }
+      }
+    }
+  } catch (_) { /* best-effort */ }
+  return null;
+}
+
+// The bridge object: a synchronous getWeatherData() (the legacy consumers'
+// contract) backed by the cachedRpc live forecast for the resolved origin.
+// Sync reads hit the primed payload or the AppCache; a cold origin kicks an
+// async fill and emits the canonical 'weather' data:updated bus event when
+// real data lands, which re-applies the AT/dashboard dep-refresh layout so
+// every weather surface re-renders from the bridge (real data, one source).
+function atBuildWeatherBridge() {
+  var byOrigin = {};
+  function emitWeatherUpdated() {
+    try {
+      if (typeof window !== 'undefined' && window.PluginEventBus &&
+          typeof window.PluginEventBus.emit === 'function') {
+        window.PluginEventBus.emit('weather', 'data:updated', {
+          method: 'getWeatherForecast', source: 'active-trip-bridge'
+        });
+      }
+    } catch (_) { /* best-effort */ }
+  }
+  // Publish a REAL forecast payload into the designer env-preview seam
+  // (window.__tdLastWeatherData + __tdForecastOrigin) so surfaces that
+  // render through that pipeline — the briefing Conditions Preview card
+  // (BriefingPanel) and the trip designer's environment card — show the
+  // same live data the AT hero/score read, instead of the "No forecast
+  // yet" empty state (user report: briefing card shows blank weather
+  // while the hero shows the correct temp). The bridge fills for the trip
+  // origin, so the payload is only published when it covers that location
+  // (locKey comparison) and only real data is ever published (never
+  // demo). Mounted BriefingPanel / TripDialer companion cards already
+  // listen for the canonical weather:updated window events and re-render
+  // in place; dispatching here keeps an already-open briefing in sync.
+  function publishEnvPreviewWeather(loc, payload) {
+    try {
+      if (typeof window === 'undefined' || !loc || !payload) return;
+      var demo = !!(payload.isDemo === true || payload.demo === true ||
+        (payload.current && payload.current.isDemo === true));
+      var cur = (payload.current && typeof payload.current === 'object') ? payload.current : null;
+      if (demo || !cur || typeof cur.temp !== 'number') return; // real data only
+      var locKey = String(loc.lat) + ',' + String(loc.lon);
+      // Do not clobber a fresher real payload already owned by the same
+      // seam for the same location (designer may have just fetched).
+      var existing = window.__tdLastWeatherData;
+      if (existing && typeof existing === 'object' && !existing.isDemo && !existing.demo &&
+          typeof existing.temp === 'number' && window.__tdForecastOrigin === locKey &&
+          typeof existing._fetchedAt === 'number' && existing._fetchedAt > Date.now() - 5000) {
+        return;
+      }
+      var firstDay = (Array.isArray(payload.days) && payload.days[0] && typeof payload.days[0] === 'object') ? payload.days[0] : {};
+      var shaped = {
+        location: loc.name || payload.location || 'Current Location',
+        dt: cur.dt || payload.dt,
+        temp: cur.temp,
+        feel: cur.feel,
+        wind: cur.wind,
+        windDeg: cur.windDeg,
+        humidity: cur.humidity,
+        rain: cur.rain != null ? cur.rain : 0,
+        uvi: cur.uvi,
+        condition: cur.condition,
+        clouds: cur.clouds,
+        thermalIcon: cur.thermalIcon,
+        sunrise: payload.sunrise || firstDay.sunrise,
+        sunset: payload.sunset || firstDay.sunset,
+        moonrise: payload.moonrise || firstDay.moonrise,
+        moonset: payload.moonset || firstDay.moonset,
+        isNight: !!payload.isNight,
+        isDemo: false,
+        lastUpdatedRaw: payload.lastUpdatedRaw || (cur.dt ? cur.dt * 1000 : Date.now()),
+        lastUpdated: payload.lastUpdated || 'N/A',
+        // Per-day window data for the multi-day Conditions tile ranges.
+        days: (Array.isArray(payload.days) && payload.days.length) ? payload.days : null,
+        _fetchedAt: Date.now()
+      };
+      window.__tdLastWeatherData = shaped;
+      window.__tdForecastOrigin = locKey;
+      window.__tdForecastFetchTime = Date.now();
+      // Re-sync already-mounted briefing / Trip Dialer companion cards.
+      try {
+        if (typeof window.CustomEvent === 'function') {
+          window.dispatchEvent(new window.CustomEvent('weather:updated'));
+          window.dispatchEvent(new window.CustomEvent('td:weather-updated'));
+        }
+      } catch (_) { /* event seams unavailable — mount-time read still picks it up */ }
+    } catch (_) { /* best-effort — never break the weather fetch */ }
+  }
+  // Shared cold-origin fill: one coalesced async fetch of the REAL server
+  // forecast for a resolved origin. When the payload lands it is stored in
+  // the per-origin slot; if it was the FIRST real payload for that origin
+  // the canonical weather data:updated event fires so every surface
+  // (hero capsule, score, briefing card, widgets) re-renders from real
+  // data. Demo/empty server responses are never stored as real data.
+  var kickFill = function (key, loc, refresh) {
+      var slot = byOrigin[key];
+      if (!slot) return;
+      var now = Date.now();
+      // Coalesced: never stack fills; retry only on an explicit refresh or
+      // after the 30s failure backoff.
+      if (slot.inflight || (refresh !== true && slot.failedAt && (now - slot.failedAt) <= 30000)) return;
+      slot.inflight = true;
+      try {
+        if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
+          window.cachedRpc('getWeatherForecast',
+            { lat: loc.lat, lon: loc.lon, name: loc.name },
+            'live', false, { forceRefresh: false }
+          ).then(function (data) {
+            slot.inflight = false;
+            var had = !!slot.data;
+            if (data && data.days && data.days.length && data.isDemo !== true) {
+              slot.data = data; slot.failedAt = 0;
+            } else {
+              // The server confirmed no key (demo payload) or returned an
+              // empty/failed payload — never store demo as real data. The
+              // sync demo/mock path keeps serving until a real payload
+              // lands (user rule: mock only when there is no key).
+              slot.data = null; slot.failedAt = Date.now();
+            }
+            if (slot.data) { try { publishEnvPreviewWeather(loc, slot.data); } catch (_) {} }
+            if (!had && slot.data) { try { emitWeatherUpdated(); } catch (_) {} }
+          }).catch(function () {
+            slot.inflight = false;
+            slot.data = null; slot.failedAt = Date.now();
+          });
+        } else {
+          slot.inflight = false;
+          slot.failedAt = Date.now();
+        }
+      } catch (_) {
+        slot.inflight = false;
+        slot.failedAt = Date.now();
+      }
+    };
+  return {
+    __atLiveBridge: true,
+    getWeatherData: function (origin, refresh, mode) {
+      origin = origin || '';
+      var wantDemo = mode === 'demo' || mode === 'mock';
+      var demo = wantDemo;
+      var unknownKey = false;
+      if (!demo) { try { demo = atWxIsDemo(); } catch (_) { demo = true; } }
+      // Demo chosen while the server key-status DTO is still unloaded (boot
+      // race: __apiKeyStatus fills asynchronously after the hero capsule
+      // hydrates) is an UNKNOWN state, not a confirmed missing key — per the
+      // user rule the bridge must never silently serve mock on an unknown
+      // state. Serve the demo fallback NOW so the capsule shows plausible
+      // weather during the round-trip, but also kick the REAL fill; when it
+      // lands the emit below re-hydrates every surface with real data.
+      if (demo) {
+        try { unknownKey = atWxKeyStatusUnknown(); } catch (_) { unknownKey = false; }
+        // Boot-race only: when the key status was UNKNOWN (not a confirmed
+        // missing key) and the real fill already landed a payload for this
+        // origin, that REAL data wins over the demo fallback — never serve
+        // mock once real data is known for these coords (user rule). A
+        // confirmed-missing key or an explicit demo request keeps the pure
+        // demo path (no slot check).
+        var demoData = null;
+        if (unknownKey && !wantDemo) {
+          try {
+            var locD = atLocForOrigin(origin);
+            if (locD) {
+              var keyD = String(origin) || (locD.lat + ',' + locD.lon);
+              var slotD = byOrigin[keyD];
+              if (slotD && slotD.data) return slotD.data;
+            }
+          } catch (_) { /* best-effort */ }
+        }
+        demoData = atLegacyWxData(origin, mode);
+        if (unknownKey) {
+          try {
+            var locU = atLocForOrigin(origin);
+            if (locU) {
+              var keyU = String(origin) || (locU.lat + ',' + locU.lon);
+              if (!byOrigin[keyU]) byOrigin[keyU] = { data: null, failedAt: 0, inflight: false };
+              kickFill(keyU, locU, refresh);
+            }
+          } catch (_) { /* best-effort */ }
+        }
+        return demoData;
+      }
+      var loc = atLocForOrigin(origin);
+      if (!loc) return null;
+      var key = String(origin) || (loc.lat + ',' + loc.lon);
+      var slot = byOrigin[key];
+      if (!slot) { slot = { data: null, failedAt: 0, inflight: false }; byOrigin[key] = slot; }
+      if (slot.data) return slot.data;
+      // Sync cache hit (real payload fetched earlier for these coords).
+      try {
+        if (typeof window !== 'undefined' && window.AppCache &&
+            typeof window.AppCache.peek === 'function') {
+          var cached = window.AppCache.peek('getWeatherForecast', {
+            lat: loc.lat, lon: loc.lon, name: loc.name
+          });
+          if (cached && cached.value && cached.value.days && cached.value.isDemo !== true) {
+            slot.data = cached.value;
+            publishEnvPreviewWeather(loc, slot.data);
+            return slot.data;
+          }
+        }
+      } catch (_) { /* best-effort */ }
+      // Cold origin: kick one async fill (coalesced; failed fills retry
+      // after 30s or on an explicit refresh).
+      kickFill(key, loc, refresh);
+      return slot.data;
+    }
+  };
+}
+
+// True while the server key-status DTO (window.__apiKeyStatus) is unloaded
+// or empty. PluginKeyAvailability.computeStatus() treats an empty map as
+// demo — correct for cards that have nothing better to show, but at boot
+// that is an UNKNOWN state, not a confirmed missing key. The bridge uses
+// this to avoid silently serving mock on an unknown state: it serves the
+// demo fallback synchronously but kicks the real fill, and the server's
+// response is authoritative (demo payload ⇒ genuinely no key; real payload
+// ⇒ swap in and re-hydrate). In tests the stubbed WeatherDemoState/PKA
+// seams still drive the demo branch; the unknown flag only adds the fill
+// kick, which is a no-op without cachedRpc, so the demo/no-key contract
+// tests keep their semantics.
+function atWxKeyStatusUnknown() {
+  try {
+    if (typeof window === 'undefined') return false;
+    var ks = window.__apiKeyStatus;
+    if (!ks || typeof ks !== 'object') return true;
+    return Object.keys(ks).length === 0;
+  } catch (_) { return true; }
+}
+
+// True when the current seam is one of the LEGACY browser defaults the live
+// bridge must supersede: the WeatherInteractor singleton (assigned to
+// window.__tdWeatherService by WeatherService.mjs at module load) or a
+// WeatherService instance the trip designer's tdSetWeatherService('live')
+// installed. Post-API-key-migration no key lives in the browser, so those
+// services silently serve MOCK data (deterministic ~20°C) even when a valid
+// server-side key exists — exactly the "AT shows 20° while the Forecast
+// widget shows 36°" bug. Custom seams (test stubs, WidgetsPanel preview)
+// are never replaced.
+function atIsLegacyDefaultWxSeam(svc) {
+  if (!svc) return true; // absent → install ours
+  if (svc.__atLiveBridge === true) return false; // already ours
+  try {
+    if (typeof window === 'undefined') return false;
+    if (svc === window.WeatherInteractor) return true;
+    if (typeof window.WeatherService === 'function' && (svc instanceof window.WeatherService)) return true;
+  } catch (_) { /* best-effort */ }
+  return false;
+}
+
+// Single accessor every AT weather consumer reads through. Installs (or
+// re-claims) the live bridge over the legacy browser defaults, but never
+// stomps a custom stub (tests / WidgetsPanel preview). Re-claims reuse the
+// SAME bridge object so a designer tdSetWeatherService() overwrite later
+// doesn't lose already-fetched per-origin data.
+function atWxService() {
+  try {
+    if (typeof window === 'undefined') return null;
+    atEnsureWeatherBridge();
+    var svc = window.__tdWeatherService || window.WeatherInteractor || null;
+    if (!svc || !atIsLegacyDefaultWxSeam(svc)) return svc;
+    // Legacy default present → reclaim with (or keep) the live bridge.
+    if (!_atWxBridgeObj) _atWxBridgeObj = atBuildWeatherBridge();
+    window.__tdWeatherService = _atWxBridgeObj;
+    return _atWxBridgeObj;
+  } catch (_) { /* best-effort */ }
+  return null;
+}
+
+function atEnsureWeatherBridge() {
+  if (_atWxBridgeInstalled) return;
+  _atWxBridgeInstalled = true;
+  try {
+    if (typeof window === 'undefined') return;
+    var existing = window.__tdWeatherService;
+    if (!existing || atIsLegacyDefaultWxSeam(existing)) {
+      _atWxBridgeObj = atBuildWeatherBridge();
+      window.__tdWeatherService = _atWxBridgeObj;
+    }
+    // Existing custom seam (test stub / WidgetsPanel preview) is kept as-is.
+  } catch (_) { /* best-effort */ }
+}
+
+// Re-hydrate the trip-hero weather surfaces once REAL data lands on the
+// bridge (async fill) or after a Forecast refresh broadcast: the deployed
+// AT header (hero weather block, hydrated by atHydrateHeaderFromDraft) +
+// the score ring / briefing weather card (atHydrateBriefingCards →
+// atHydrateOverview), and the dashboard's mirrored hero capsule. Idempotent
+// + fully guarded — safe to call from any shell mode.
+function atRehydrateWeatherHeroes() {
+  try {
+    if (typeof document === 'undefined') return;
+    // Lenient raw read (no origin+activity+startDate gate): the dashboard
+    // hero swap accepts drafts via the weaker globalGetDesignerDraft gate,
+    // so a draft that fails the strict AT gate must still re-hydrate the
+    // mirrored capsule when real data lands — otherwise the dashboard stays
+    // on the boot-time fallback while the AT (mounted later) shows real.
+    var draft = atReadRawTripDraft();
+    if (!draft) return;
+    var canvas = document.getElementById('shell-canvas');
+    if (!canvas) return;
+    // Deployed Active Trip canvas (.at-hero holds #at-hero-weather).
+    if (canvas.querySelector('.at-hero #at-hero-weather')) {
+      try { atHydrateHeaderFromDraft(canvas); } catch (_) { /* best-effort */ }
+      try { atHydrateBriefingCards(canvas); } catch (_) { /* best-effort */ }
+      // Fresh weather can introduce NEW advisories (e.g. a heatwave that
+      // arrives after the forecast was confirmed). Re-hydrate the deploy
+      // footer + stepper so the hint / CTA / milestone re-derive from the
+      // updated warning counts — the fingerprint-aware ack gate flips them
+      // back to "review required" when a serious advisory appears (user
+      // report: the hero bell showed a heatwave while the footer still
+      // read "No major concerns. Ready to start.").
+      try { atHydrateDeployBtn(canvas); } catch (_) { /* best-effort */ }
+      try { atHydrateStepper(canvas); } catch (_) { /* best-effort */ }
+    }
+    // Dashboard's active-trip hero capsule (mirrored AT markup).
+    var dashCap = canvas.querySelector('.dashboard-hero .ha-telemetry-capsule');
+    if (dashCap && dashCap.querySelector('#at-hero-weather')) {
+      try { atHydrateHeroWeather(dashCap, draft); } catch (_) { /* best-effort */ }
+    }
+  } catch (_) { /* best-effort — never break a refresh */ }
+}
+
+// Eager prime for the AT: fetch the trip-origin forecast now (cache-first
+// via the bridge), so by the time the deployed canvas renders its weather
+// surfaces they read REAL data instead of a flash of placeholders.
+function atPrimeTripWeather() {
+  try {
+    atEnsureWeatherBridge();
+    var d = atReadTripDraft();
+    if (!d) return;
+    var origin = d.originName || d.origin || '';
+    var bridge = _atWxBridgeObj || window.__tdWeatherService;
+    if (bridge && typeof bridge.getWeatherData === 'function') {
+      bridge.getWeatherData(origin, false, 'live');
+    }
+  } catch (_) { /* best-effort — never block the mount */ }
+}
+
+
 // ── Trip score — ONE canonical algorithm for every surface ──────────────
 // Shared by the hero score ring, the Trip Score widget (ScoreWidget), its
 // full panel (ScoreFullWidget), the journal, and the summary — so every
@@ -1523,7 +1959,7 @@ function atComputeTripScore(draft) {
   var wData = null;
   try {
     if (atIsPluginEnabled('weather')) {
-      var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+      var ws = atWxService();
       if (ws && typeof ws.getWeatherData === 'function') {
         wData = ws.getWeatherData(origin || 'Mock City', false, 'live');
       }
@@ -2240,7 +2676,7 @@ function atBuildTripTriggers() {
   if (atIsPluginEnabled('weather')) {
     try {
       var ws = (typeof window !== 'undefined')
-        ? (window.__tdWeatherService || window.WeatherInteractor || null) : null;
+        ? atWxService() : null;
       if (ws && typeof ws.getWeatherData === 'function') {
         var wd = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
         var cur = wd && wd.current;
@@ -2554,7 +2990,7 @@ function atDeriveWeatherOnlyAdvisories(draft) {
   // plugin there is no forecast data to derive hazards from.
   if (!atIsPluginEnabled('weather')) return out;
   try {
-    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor) : null;
+    var ws = atWxService();
     if (!ws || typeof ws.getWeatherData !== 'function') return out;
     var wData = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
     var cur = (wData && wData.current) ? wData.current : null;
@@ -2574,6 +3010,18 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     }
     if (uvi >= WX_THRESH.UV) {
       out.push({ icon: '☀️', title: 'High UV at altitude — use SPF 50+', sub: 'UV index ' + uvi + ' is at or above the ' + WX_THRESH.UV + ' exposure threshold.', severity: 'med' });
+    }
+    // Heat advisory (user request 2026-09): heat detection lives in the
+    // insights-owned seam + the shared forecast engine, but the factual
+    // weather-only path (insights plugin OFF) never warned on a hot day.
+    // Same thresholds as the hero chips + shared engine (≥36 red
+    // Heatwave, ≥30 yellow Hot) over the trip-window warmest temp.
+    var _warm2 = null;
+    try { if (typeof atWarmestWeatherTemp === 'function') _warm2 = atWarmestWeatherTemp(wData, draft); } catch (_) {}
+    if (_warm2 != null && _warm2 >= 36) {
+      out.push({ icon: '🥵', title: 'Heatwave — up to ' + Math.round(_warm2) + '°C', sub: 'High risk of heat stress. Pack extra water, avoid midday exertion, seek shade.', severity: 'high' });
+    } else if (_warm2 != null && _warm2 >= 30) {
+      out.push({ icon: '🥵', title: 'Hot day — up to ' + Math.round(_warm2) + '°C', sub: 'Stay hydrated, use sun protection, plan activity for cooler hours.', severity: 'med' });
     }
   } catch (_) { /* weather fetch failed — no weather hazards */ }
   return out;
@@ -2654,7 +3102,7 @@ function atDeriveAdvisories(draft) {
         // falls back to the intensity constants below (identical to the
         // "no weather data" state).
         if (atIsPluginEnabled('weather')) {
-          var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor) : null;
+          var ws = atWxService();
           if (ws && typeof ws.getWeatherData === 'function') {
             wData = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
           }
@@ -2987,6 +3435,48 @@ function atGearPackedRatio() {
     return { packed: packedCount, total: items.length };
   } catch (_) {}
   return { packed: 0, total: 0 };
+}
+
+// Gear-pack readiness for the pre-deploy hero (user request 2026-09): with
+// the gearManager plugin on and a REAL gear pack in play (atGearPackedRatio
+// total > 0 — a plan/closet list actually exists), the pack must be
+// CONFIRMED (packedComplete, set by the gear widgets' Confirm Gear Packed
+// bar → globalFinishPacking) before the hero reads green. Until then the
+// hero surfaces a gear caution: footer hint + Review gear button, amber
+// tints on the continue CTA and the Brief milestone. Gear stays a pure tool
+// when there is no gear context (nothing to pack) and is never a hard gate
+// — START remains reachable through the soft-caution review dialog.
+function atGearPackPending(cs) {
+  cs = cs || tdTripConfirmState || atLoadConfirmState();
+  try {
+    if (!cs || cs.tripState !== 'pre-deploy') return false;
+    if (!atIsPluginEnabled('gearManager')) return false;
+    if (cs.packedComplete) return false;
+    return atGearPackedRatio().total > 0;
+  } catch (_) { return false; }
+}
+
+// Gear-pack caution copy — the SAME reads the gear widgets use (checklist
+// packed count + dialed total), so the hero footer hint, the amber CTA
+// title and the start-dialog gear row can never disagree with the gear
+// panels. Returns null when no gear caution is owed.
+function atGearPackCautionText() {
+  try {
+    if (!atGearPackPending()) return null;
+    var counts = atGearPackCounts();
+    var ratio = atGearPackedRatio();
+    var packed = counts.packed;
+    var total = ratio.total || counts.packed || 0;
+    var text = packed === 0
+      ? 'No gear packed yet'
+      : (packed < total ? packed + ' of ' + total + ' packed' : 'All ' + total + ' packed');
+    return {
+      text: text,
+      packed: packed,
+      total: total,
+      detail: text + ' — review and confirm the pack before starting',
+    };
+  } catch (_) { return null; }
 }
 
 
@@ -4653,13 +5143,19 @@ function atHydrateStepper(canvas) {
   var forecastPending = !wxSatisfied;
   var warnCounts = atWeatherWarningCounts();
   var yellowOnly = !redPending && warnCounts.med > 0 && warnCounts.high === 0;
+  // Gear-pack caution (user request 2026-09): while the pack is unconfirmed
+  // the Brief milestone reads "Review gear pack" (and tints amber below)
+  // instead of "Ready to start"; once the pack is confirmed it reverts.
+  var gearCaution = atGearPackCautionText();
+  var gearPending = !!gearCaution;
+  var gearStepActive = state === 'pre-deploy' && gearPending && wxSatisfied && !redPending;
   // User request: with only caution (MED) advisories pending, the Brief
   // step state line names them instead of claiming "Ready to start" (the
   // deploy CTA is the green confirm+start action for that case).
   var cautionLabel = warnCounts.med === 1 ? '1 Advisory' : (warnCounts.med || 0) + ' Advisories';
   var phaseDefs = [
     { key: 'weather', label: 'Brief', icon: '🌤️', title: 'Brief — review conditions, hazards, and forecast',
-      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? (yellowOnly ? cautionLabel : 'Confirm forecast') : 'Ready to start')) : 'Brief complete ✓',
+      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? (yellowOnly ? cautionLabel : 'Confirm forecast') : (gearStepActive ? 'Review gear pack' : 'Ready to start'))) : 'Brief complete ✓',
       cls: state === 'pre-deploy' ? 'active' : 'done' },
     { key: 'ontrail', label: 'On Trail', icon: '🥾', title: 'On Trail — monitor the live trip and record notes',
       state: state === 'active' ? 'In progress' : (state === 'complete' ? 'Trip complete ✓' : 'Locked'),
@@ -4684,11 +5180,15 @@ function atHydrateStepper(canvas) {
   // and the milestone returns to its normal active blue. Same warning
   // source as the deploy CTA (atWeatherWarningCounts), so the node and the
   // footer warning never disagree.
-  var warnCounts = atWeatherWarningCounts();
   var wxTint = '';
   if (state === 'pre-deploy' && !wxSatisfied) {
     if (redPending || warnCounts.high > 0) wxTint = 'warn-red';
     else if (warnCounts.med > 0) wxTint = 'warn-amber';
+  } else if (state === 'pre-deploy' && gearPending) {
+    // Pending gear pack → amber attention tint on the Brief milestone
+    // (weather red/amber above outrank it; scenario 1 amber → clears to
+    // active blue once the pack is confirmed — the CTA goes green).
+    wxTint = 'warn-amber';
   }
   for (var i = 0; i < phaseDefs.length; i++) {
     var def = phaseDefs[i];
@@ -5177,15 +5677,27 @@ function atHydrateDeployBtn(canvas) {
   // when there is nothing to acknowledge).
   var wxSatisfied = atWeatherStepSatisfied(cs);
   var redPending = atHazardsNeedAcknowledgement(cs);
+  // Gear-pack caution (user request 2026-09): with the gearManager plugin on
+  // and the pack still unconfirmed the continue CTA turns amber and the Brief
+  // milestone tints — the pack is confirmed from the gear-checklist panel
+  // (Confirm Gear Packed → globalFinishPacking), which turns everything
+  // green. The gear caution is ONLY owed when a real gear pack exists, so
+  // gear-less trips/tests are untouched (see atGearPackPending).
+  var gearCaution = atGearPackCautionText();
+  var gearPending = !!gearCaution;
   var wxCta = canvas.querySelector('#at-confirm-weather-cta');
   var gearCta = canvas.querySelector('#at-confirm-gear-cta');
   var logCta = canvas.querySelector('#at-log-trip-cta');
   var finishCta = canvas.querySelector('#at-finish-trip-cta');
   if (gearCta && gearCta.style) gearCta.style.display = 'none';
   if (logCta && logCta.style) logCta.style.display = 'none';
-  if (wxCta && wxCta.style) wxCta.style.display = state === 'pre-deploy' && !wxSatisfied ? '' : 'none';
+  // While the pack is pending the weather-confirm CTA doubles as the gear
+  // review CTA (label/icon swapped below) and the green START button stays
+  // hidden — one amber action until the pack is confirmed.
+  var showWxCta = state === 'pre-deploy' && (!wxSatisfied || gearPending);
+  if (wxCta && wxCta.style) wxCta.style.display = showWxCta ? '' : 'none';
   if (finishCta && finishCta.style) finishCta.style.display = state === 'active' ? '' : 'none';
-  if (btn.style) btn.style.display = ((state === 'pre-deploy' && wxSatisfied) || state === 'complete') ? '' : 'none';
+  if (btn.style) btn.style.display = ((state === 'pre-deploy' && wxSatisfied && !gearPending) || state === 'complete') ? '' : 'none';
   if (btn.classList && typeof btn.classList.remove === 'function') {
     btn.classList.remove('pre-deploy', 'active', 'complete', 'review', 'ready', 'cyan', 'emerald', 'amber', 'purple');
   }
@@ -5221,36 +5733,63 @@ function atHydrateDeployBtn(canvas) {
     var wxLabel = wxCta.querySelector('.cta-label');
     var wxIcon = wxCta.querySelector('.cta-ico');
     var yellowOnly = !redPending && counts.med > 0 && counts.high === 0;
+    // Gear-only caution: weather is fine (auto-satisfied) but the pack is
+    // not confirmed → the CTA becomes the gear-review action (opens the
+    // gear-checklist panel; the pack's Confirm bar sets packedComplete,
+    // which swaps this CTA for the green START button).
+    var gearOnly = gearPending && wxSatisfied;
     // Generic CTA copy (user request): the wording must not presume the
     // weather/forecast plugin — the gate is the conditions briefing step
     // and the hazard review, which exist regardless of plugins.
     if (redPending) {
+      // Severe hazards always keep the review action on top — the pending
+      // pack shows up as the amber gear row inside the review dialog.
       if (wxLabel) wxLabel.textContent = 'REVIEW HAZARDS & CONTINUE';
       if (wxIcon) wxIcon.textContent = '🚩';
+    } else if (gearOnly) {
+      // Carry the packed/total ratio on the CTA (user request): the amber
+      // action doubles as the pack progress readout ("0/3" → "3/3"), so the
+      // footer communicates progress at a glance before the green START.
+      if (wxLabel) {
+        wxLabel.textContent = gearCaution && gearCaution.total > 0
+          ? 'REVIEW GEAR & CONTINUE (' + gearCaution.packed + '/' + gearCaution.total + ')'
+          : 'REVIEW GEAR & CONTINUE';
+      }
+      if (wxIcon) wxIcon.textContent = '🎒';
     } else if (yellowOnly) {
-      if (wxLabel) wxLabel.textContent = 'CONFIRM & START TRIP';
-      if (wxIcon) wxIcon.textContent = '✅';
+      // With the pack still pending the one-click start is withheld — the
+      // confirm goes through the soft-caution review dialog instead.
+      if (wxLabel) wxLabel.textContent = gearPending ? 'CONFIRM & CONTINUE' : 'CONFIRM & START TRIP';
+      if (wxIcon) wxIcon.textContent = gearPending ? '🎒' : '✅';
     } else {
       if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0 ? 'REVIEW ADVISORIES & CONTINUE' : 'CONFIRM & CONTINUE';
       if (wxIcon) wxIcon.textContent = counts.high > 0 ? '🚩' : (counts.med > 0 ? '⚠️' : '✅');
     }
     if (wxCta.classList) {
       wxCta.classList.remove('warn-red', 'warn-amber', 'amber', 'emerald');
+      // Red hazards outrank every other tint; a pending pack holds the
+      // amber attention tint until confirmed (scenario 1 amber → scenario 2
+      // green once packedComplete lands and this CTA hides). The plain
+      // amber default is kept for the no-warning hydrated state.
       if (redPending || counts.high > 0) wxCta.classList.add('warn-red', 'amber');
-      else if (yellowOnly) wxCta.classList.add('emerald');
-      else if (counts.med > 0) wxCta.classList.add('warn-amber', 'amber');
+      else if (yellowOnly && !gearPending) wxCta.classList.add('emerald');
+      else if (gearPending) wxCta.classList.add('warn-amber', 'amber');
       else wxCta.classList.add('amber');
     }
     if (typeof wxCta.setAttribute === 'function') {
-      if (redPending) {
+      var gearNote = gearPending ? (gearCaution.detail + '. ') : '';
+      if (gearOnly) {
+        wxCta.setAttribute('aria-label', 'Review the gear pack and continue');
+        wxCta.setAttribute('title', gearNote + 'Tapping opens the gear checklist — confirm the pack there to start');
+      } else if (redPending) {
         wxCta.setAttribute('aria-label', 'Review serious hazards and continue');
-        wxCta.setAttribute('title', 'Review the serious hazards and explicitly continue in one action');
+        wxCta.setAttribute('title', 'Review the serious hazards and explicitly continue in one action' + (gearPending ? ' · gear pack also pending' : ''));
       } else if (yellowOnly) {
-        wxCta.setAttribute('aria-label', 'Confirm the briefing and start the trip');
-        wxCta.setAttribute('title', 'Confirm the conditions briefing and start your trip in one step');
+        wxCta.setAttribute('aria-label', 'Confirm the briefing and continue');
+        wxCta.setAttribute('title', (gearPending ? 'Confirm the conditions briefing, then review the gear pack before starting' : 'Confirm the conditions briefing and start your trip in one step'));
       } else {
         wxCta.setAttribute('aria-label', 'Confirm and continue');
-        wxCta.setAttribute('title', 'Confirm the current conditions briefing and continue');
+        wxCta.setAttribute('title', (gearPending ? gearNote : '') + 'Confirm the current conditions briefing and continue');
       }
     }
   }
@@ -5268,16 +5807,23 @@ function atHydrateDeployBtn(canvas) {
   if (warnCounts.med > 0) ackParts.push('⚠️ ' + warnCounts.med + ' MED');
   var ackSummary = ackParts.length ? 'Acknowledged ' + ackParts.join(' · ') + ' advisories detected on route' : '';
   if (hint) {
+    // Gear-pack caution owns the hint when the weather step is otherwise
+    // satisfied (scenario 1): the footer warns until the pack is confirmed
+    // (then it reverts to the normal ready/ack copy). With weather warnings
+    // still pending the weather message keeps priority — the gear signal is
+    // carried by the amber tints + the footer gear button (scenario 3).
+    var gearHintActive = !!(gearPending && wxSatisfied && !redPending);
     var hintText = state === 'complete' ? 'Review your trip summary, journal, and gear audit.'
       : (state === 'active' ? 'Your trip is live. Add notes anytime, then finish when you are done.'
       : (redPending ? 'Serious hazards require review before you can continue.'
+      : (gearHintActive ? (gearCaution.detail + '.')
       : (wxSatisfied
         ? (ackSummary || 'No major concerns. Ready to start.')
         : (warnCounts.high > 0
           ? warnCounts.high + ' severe advisories — review required before starting.'
           : (warnCounts.med > 0
             ? warnCounts.med + ' caution advisories — you can start now, or review them first.'
-            : 'Review conditions, then continue.')))));
+            : 'Review conditions, then continue.'))))));
     var hintTarget = (typeof hint.querySelector === 'function')
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;
@@ -5287,7 +5833,7 @@ function atHydrateDeployBtn(canvas) {
         // wins over any acknowledged-warnings summary (the icon logic below
         // already checks complete first; the text must agree).
         hintTarget.textContent = hintText;
-      } else if (wxConfirmed && !redPending && ackSummary) {
+      } else if (wxConfirmed && !redPending && ackSummary && !gearHintActive) {
         // Acknowledged-warnings state (user request): the footer hint
         // carries the acknowledged advisory summary instead of the old
         // "No major concerns" line, and tapping the summary re-opens the
@@ -5330,7 +5876,7 @@ function atHydrateDeployBtn(canvas) {
       }
     }
   }
-  if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : ((wxConfirmed && ackSummary) ? '✅' : '👉'));
+  if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : (gearHintActive ? '🎒' : ((wxConfirmed && ackSummary) ? '✅' : '👉')));
   var warnBtn = canvas.querySelector('#at-footer-warn-btn');
   var showWarn = state === 'pre-deploy' && !wxConfirmed && !redPending && warnCounts.high === 0 && warnCounts.med > 0;
   if (warnBtn) {
@@ -5349,6 +5895,31 @@ function atHydrateDeployBtn(canvas) {
       if (warnBtn.classList && typeof warnBtn.classList.remove === 'function') {
         warnBtn.classList.remove('warn-amber');
       }
+    }
+  }
+  // Gear-pack review button (user request): the footer hint carries an
+  // amber pill while the pack is pending — tapping opens the gear-checklist
+  // full panel where the pack gets packed + confirmed. Same chrome family
+  // as the weather Review Warnings pill (hint-warn-btn warn-amber).
+  var gearBtn = canvas.querySelector('#at-footer-gear-btn');
+  var showGearBtn = state === 'pre-deploy' && gearPending;
+  if (gearBtn) {
+    if (gearBtn.style) gearBtn.style.display = showGearBtn ? '' : 'none';
+    if (showGearBtn) {
+      if (typeof gearBtn.removeAttribute === 'function') gearBtn.removeAttribute('hidden');
+      var gearLabel = (typeof gearBtn.querySelector === 'function' ? gearBtn.querySelector('.gear-btn-label') : null) || gearBtn;
+      if (typeof gearLabel.textContent !== 'undefined') {
+        gearLabel.textContent = gearCaution.packed === 0
+          ? 'Review gear pack'
+          : 'Review pack (' + gearCaution.packed + '/' + gearCaution.total + ')';
+      }
+      if (typeof gearBtn.setAttribute === 'function') {
+        var gearAria = 'Open the gear checklist. ' + gearCaution.detail;
+        gearBtn.setAttribute('aria-label', gearAria);
+        gearBtn.setAttribute('title', gearAria);
+      }
+    } else if (typeof gearBtn.setAttribute === 'function') {
+      gearBtn.setAttribute('hidden', '');
     }
   }
 }
@@ -5702,8 +6273,22 @@ function atWireDeployBtn(canvas) {
       var current = tdTripConfirmState || atLoadConfirmState();
       var counts = atWeatherWarningCounts();
       var yellowOnly = !atHazardsNeedAcknowledgement(current) && counts.med > 0 && counts.high === 0;
+      // Gear-only caution: the CTA is REVIEW GEAR & CONTINUE — tapping opens
+      // the gear-checklist full panel (same route as the sc-gear tool chip)
+      // where the pack is packed + confirmed; the confirm flip (globalFinish-
+      // Packing → globalUpdateTripUI) then swaps this CTA for the green
+      // START button.
+      var gearOnly = atGearPackPending(current) && atWeatherStepSatisfied(current) && !atHazardsNeedAcknowledgement(current);
       if (atHazardsNeedAcknowledgement(current)) {
         try { atReviewHazards(); } catch (_) {}
+      } else if (gearOnly) {
+        try {
+          if (typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('gear-checklist');
+          } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('gear-checklist');
+          }
+        } catch (_) { /* best-effort */ }
       } else if (yellowOnly) {
         if (typeof window.globalConfirmWeather === 'function') {
           try { window.globalConfirmWeather(); } catch (_) {}
@@ -5846,7 +6431,7 @@ function atHydrateScoreCard(canvas, draft) {
   // weather-derived deductions when the weather plugin is disabled.
   if (atIsPluginEnabled('weather')) {
   try {
-    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    var ws = atWxService();
     if (ws && typeof ws.getWeatherData === 'function') {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
@@ -6142,7 +6727,7 @@ function atHydrateWeatherFocusCard(canvas, draft) {
   // Fetch live weather data.
   var wData = null;
   try {
-    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    var ws = atWxService();
     if (ws && typeof ws.getWeatherData === 'function') {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
@@ -6738,6 +7323,34 @@ function atWireFooterWarnBtn(canvas) {
   });
 }
 
+// Footer Review gear-pack button (user request 2026-09): the footer hint's
+// gear-caution action — opens the gear-checklist full panel (same route as
+// the sc-gear tool chip), where the user packs + confirms the pack (Confirm
+// Gear Packed → globalFinishPacking flips packedComplete → the deploy row
+// re-hydrates green). Native <button> = Enter/Space for free.
+function atWireFooterGearBtn(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#at-footer-gear-btn');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-footer-gear') !== null) return;
+  btn.setAttribute('data-wired-footer-gear', '');
+  function goGear() {
+    try {
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('gear-checklist');
+      } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('gear-checklist'); } catch (_) {}
+      }
+    } catch (_) { /* best-effort */ }
+  }
+  btn.addEventListener('click', goGear);
+  btn.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      goGear();
+    }
+  });
+}
+
 // User request: clicking the hero mission-score ring (#at-ov-score) scrolls
 // to the Trip Score widget in the Focus grid and flashes it. Mirrors the
 // header-weather block pattern (role=button + tabindex + Enter/Space). The
@@ -7001,6 +7614,9 @@ function globalActiveTripOnModeChange(mode) {
   // Footer warning action (user request): Review Warnings button → Trip
   // Insights & Warnings + flash the widget.
   atWireFooterWarnBtn(canvas);
+  // Footer gear-pack caution (user request): Review gear pack button → the
+  // gear-checklist full panel (confirm the pack → green state).
+  atWireFooterGearBtn(canvas);
   // Mission stepper: populate + wire.
   atHydrateStepper(canvas);
   atWireStepper(canvas);
@@ -7200,7 +7816,6 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountJournalFull) window.mountJournalFull(document.getElementById('at-insp-journal')); } catch (_) {}
   // Mount Full widgets (extracted inspector panels) — each reads draft + hydrates.
   try { if (window.mountWeatherFull) window.mountWeatherFull(document.getElementById('at-insp-weather')); } catch (_) {}
-  try { if (window.mountTodayWeatherFull) window.mountTodayWeatherFull(document.getElementById('at-insp-todayweather')); } catch (_) {}
   try { if (window.mountInsightsFull) window.mountInsightsFull(document.getElementById('at-insp-insights')); } catch (_) {}
   try { if (window.mountTodayFull) window.mountTodayFull(document.getElementById('at-insp-today')); } catch (_) {}
   try { if (window.mountScoreFull) window.mountScoreFull(document.getElementById('at-insp-score')); } catch (_) {}
@@ -7755,7 +8370,7 @@ function atHydrateHeroWeather(canvas, draft) {
   // atHydrateWeatherFocusCard).
   var wData = null;
   try {
-    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    var ws = atWxService();
     if (ws && typeof ws.getWeatherData === 'function') {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
@@ -7816,6 +8431,20 @@ function atHydrateHeroWeather(canvas, draft) {
     if (cur.rain != null && cur.rain >= WX_THRESH.RAIN) {
       chips.push({ icon: '🌧️', label: 'Rain', severity: 'high', title: 'Rain likely — pack the shell' });
     }
+    // Heat chip (user request 2026-09): heat detection was added to the
+    // shared forecast hazard engine (Forecast widget / timeline) but never
+    // backfilled into the hero chips — a 36° day graded hot/red in the
+    // forecast yet raised no warning here. Same thresholds as the shared
+    // engine (≥36 red Heatwave, ≥30 yellow Hot) over the TRIP-WINDOW
+    // warmest temp (atWarmestWeatherTemp), so a future hot day inside the
+    // trip warns even when "now" at the origin is cooler.
+    var _warm = null;
+    try { if (typeof atWarmestWeatherTemp === 'function') _warm = atWarmestWeatherTemp(wData, draft); } catch (_) {}
+    if (_warm != null && _warm >= 36) {
+      chips.push({ icon: '🥵', label: 'Heatwave', severity: 'high', title: 'Heatwave — up to ' + Math.round(_warm) + '°C · high risk of heat stress' });
+    } else if (_warm != null && _warm >= 30) {
+      chips.push({ icon: '🥵', label: 'Hot', severity: 'med', title: 'Hot day — up to ' + Math.round(_warm) + '°C · hydrate + plan around midday heat' });
+    }
   } else {
     // No live data: keep the intensity-derived preview (icon + temp + a
     // plausible night low) and a small intensity advisory so the block
@@ -7853,6 +8482,20 @@ function atHydrateHeroWeather(canvas, draft) {
   atSetBind(canvas, 'at-header-wx-icon', icon);
   atSetBind(canvas, 'at-header-wx-temp', temp);
   atSetBind(canvas, 'at-header-wx-lo', lo);
+  // Color-grade the hero temp (user request): same scale + colors as the
+  // forecast day cards (window.forecastTempGrade — freezing ≤0 · cold ≤10
+  // · mild ≤20 · warm ≤30 · hot >30). Cosmetic only — never blocks
+  // hydration, and a missing Forecast module falls back to the neutral
+  // grade. Applied to the whole .wx-temp readout (temp + low).
+  try {
+    var tempGradeFn = (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function')
+      ? window.forecastTempGrade : null;
+    var tempGrade = tempGradeFn ? tempGradeFn(temp) : 'mild';
+    if (wxTempEl && wxTempEl.classList) {
+      wxTempEl.classList.remove('at-grade-freezing', 'at-grade-cold', 'at-grade-mild', 'at-grade-warm', 'at-grade-hot');
+      wxTempEl.classList.add('at-grade-' + tempGrade);
+    }
+  } catch (_) { /* cosmetic — never block hydration */ }
   atSetBind(canvas, 'at-header-wx-desc', wxPluginOn ? desc : 'Conditions overview');
   // Roadmap weather step: mirror the live-condition icon (same source as
   // the header) so the stepper chip shows the real condition when
@@ -7894,10 +8537,11 @@ function atHydrateHeroWeather(canvas, draft) {
         warnMarkup = '<span class="at-wx-warn-bell ' + bellCls + '" title="' + advTitles + '" role="button" tabindex="0" data-wx-warn-bell>' +
           bellIco + '<b class="at-wx-warn-count">' + chips.length + '</b></span>';
       }
-      // Chip markup is built from hard-coded strings only — no user input.
-      warnEl.innerHTML = warnMarkup + chips.map(function (c) {
-        return '<span class="at-trip-wx-chip ' + c.severity + '" title="' + c.title + '" role="button" tabindex="0" data-wx-chip>' + c.icon + ' ' + c.label + '</span>';
-      }).join('');
+      // Bell-only (user request 2026-09): the compact 🚨/⚠️ bell + count
+      // conveys the advisories; the per-advisory chip spans are dropped
+      // from the hero capsule (the bell tooltip still names them all).
+      // Markup is hard-coded + advisory titles only — no user input.
+      warnEl.innerHTML = warnMarkup;
     }
   }
   atWireHeroWeather(canvas);
@@ -8491,6 +9135,11 @@ function globalUnmountActiveTripView() {
 function atInit() {
   if (typeof window === 'undefined') return;
   if (window.__atListenerRegistered) return;
+  // Live-weather bridge (user request 2026-09): install the real-data seam
+  // BEFORE any consumer (hero / score / advisories / canvas widgets) reads
+  // weather, so a valid key is never served mock data. No-op when another
+  // __tdWeatherService already exists (test stubs / WidgetsPanel preview).
+  try { atEnsureWeatherBridge(); } catch (_) { /* best-effort */ }
   // P4.4: bootstrap pitch pool before registering the mode-change
   // listener so atDerivePitches() finds the pool on first render.
   atBootstrapPitchPool();
@@ -8623,6 +9272,13 @@ function atInit() {
     try {
       window.PluginEventBus.onAny(function (pluginId, eventType) {
         if (eventType !== 'data:updated') return;
+        // Weather data landing (live-bridge async fill / Forecast refresh)
+        // must also re-hydrate the trip-hero weather surfaces (hero temp
+        // block + score ring + briefing weather card) — the dep-refresh
+        // below only re-mounts widget slots, which never cover the hero.
+        if (pluginId === 'weather') {
+          try { atRehydrateWeatherHeroes(); } catch (_) { /* best-effort */ }
+        }
         _atDepRefresh(pluginId);
       });
     } catch (_) {}
@@ -8732,6 +9388,11 @@ function atRefreshTripMapPreview(canvas) {
 function globalMountActiveTripView(canvasEl, props) {
   props = props || {};
   if (!canvasEl) return;
+
+  // Prime the live-weather bridge for the trip origin (cache-first async
+  // fill) so the deployed canvas renders real data once it lands and the
+  // dep-refresh event re-applies the weather surfaces. Never blocks mount.
+  try { atPrimeTripWeather(); } catch (_) { /* best-effort */ }
 
   // Clear dashboard hero from #shell-header (P2.12 split — defined in
   // DashboardView.mjs and exposed on window). Best-effort wrap in case
@@ -8952,6 +9613,18 @@ function atReviewHazards() {
       items.push({ name: t, emoji: _icon });
     }
   } catch (_) { /* advisory derivation unavailable — title-only fallback below */ }
+  // Gear-pack row (user request 2026-09, scenario 3): when the gearManager
+  // plugin is on and the pack is still unconfirmed, the review dialog also
+  // lists it — the user weighs the un-packed state together with the
+  // weather/trip warnings before acknowledging + continuing. The pack stays
+  // pending here (confirming it is the gear checklist's job); acknowledging
+  // only clears the hazard gate.
+  try {
+    var _gearRow = atGearPackCautionText();
+    if (_gearRow) {
+      items.unshift({ name: 'Gear pack not confirmed — ' + _gearRow.text, emoji: '🎒' });
+    }
+  } catch (_) { /* best-effort */ }
   if (!items.length) {
     // Last resort: the title-only list (all red) when the advisory source
     // cannot be reached in the caller's context.
@@ -9257,6 +9930,9 @@ function globalDeployMissionLegacy() {
 
 // Production start transition. It never auto-confirms Gear or Forecast:
 // Gear is a tool, while Forecast and serious hazards are explicit gates.
+// The one gear exception (user request 2026-09): when a real pack exists
+// and is still UNCONFIRMED, starting asks ONCE through the shared review
+// dialog (which carries the gear row) — soft caution, never a hard gate.
 function globalDeployMission() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   if (tdTripConfirmState.tripState !== 'pre-deploy') return;
@@ -9274,26 +9950,48 @@ function globalDeployMission() {
     tdTripConfirmState.weatherConfirmed = true;
     atSaveConfirmState();
   }
-  tdTripConfirmState.tripState = 'active';
-  atSaveConfirmState();
-  try {
-    var deployStamp = String(Date.now());
-    window.mission_deployed_at = deployStamp;
-    window.localStorage.setItem('mission_deployed_at', deployStamp);
-    window.isMissionLocked = true;
-    window.localStorage.setItem('is_mission_locked', 'true');
-  } catch (_) {}
-  tdStepFocusOverride = null;
-  atSetTrailLaunched(false);
-  var canvas = document.getElementById('shell-canvas');
-  if (canvas) {
-    try { globalUpdateTripUI(canvas); } catch (_) {}
-    try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('activetrip'); } catch (_) {}
-    if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('🏁 Trip started', 'You are on trail. Gear and Journal remain available anytime.'); } catch (_) {}
+  var _deployActive = function () {
+    tdTripConfirmState.tripState = 'active';
+    atSaveConfirmState();
+    try {
+      var deployStamp = String(Date.now());
+      window.mission_deployed_at = deployStamp;
+      window.localStorage.setItem('mission_deployed_at', deployStamp);
+      window.isMissionLocked = true;
+      window.localStorage.setItem('is_mission_locked', 'true');
+    } catch (_) {}
+    tdStepFocusOverride = null;
+    atSetTrailLaunched(false);
+    var canvas = document.getElementById('shell-canvas');
+    if (canvas) {
+      try { globalUpdateTripUI(canvas); } catch (_) {}
+      try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('activetrip'); } catch (_) {}
+      if (typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast('🏁 Trip started', 'You are on trail. Gear and Journal remain available anytime.'); } catch (_) {}
+      }
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
     }
-    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
+  };
+  // Gear-pack soft caution (user request): with the pack still unconfirmed
+  // the start confirms once — the dialog's gear row makes the un-packed
+  // state explicit, and accepting marks the pack confirmed + starts
+  // (confirm-or-ignore in one step). Declined → nothing changes.
+  var _gearCaution = atGearPackCautionText();
+  if (_gearCaution && atShowConfirmDialog({
+    title: 'Start with an unconfirmed gear pack?',
+    message: _gearCaution.detail + '. You can review and confirm the pack from the gear checklist.',
+    items: [{ name: 'Gear pack not confirmed — ' + _gearCaution.text, emoji: '🎒' }],
+    confirmLabel: 'Start anyway',
+    type: 'warning',
+    onConfirm: function () {
+      tdTripConfirmState.packedComplete = true;
+      atSaveConfirmState();
+      _deployActive();
+    }
+  })) {
+    return;
   }
+  _deployActive();
 }
 
 // Archive the completed trip into BOTH history stores the UI reads:
@@ -10511,6 +11209,9 @@ if (typeof window !== 'undefined') {
   window.atHydrateHeaderFromDraft = atHydrateHeaderFromDraft;
   window.atHydrateOverview = atHydrateOverview;
   window.atHydrateHeroWeather = atHydrateHeroWeather;
+  window.atWxService = atWxService;
+  window.atRehydrateWeatherHeroes = atRehydrateWeatherHeroes;
+  window.atWxKeyStatusUnknown = atWxKeyStatusUnknown;
   window.atInit = atInit;
   window.atFormatDate = atFormatDate;
   window.atFormatLocation = atFormatLocation;

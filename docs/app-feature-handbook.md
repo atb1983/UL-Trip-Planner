@@ -253,7 +253,7 @@ Dashboard Sponsor widget displaying sponsored gear recommendations.
 
 Deployed Weather Detail and Hydration sidebar tabs; Dashboard Weather Window and Hydration widgets; Active Trip Alpine Conditions, Timeline, and Water Radar widgets; Weather and Hydration panels. Includes severe-weather, temperature, precipitation, hydration, freeze, lightning, and electrolyte notifications according to tier/settings.
 
-**Suggestions:** show forecast age/source on every weather surface; cache the trip window; degrade to a clearly labeled last-known/demo state when offline; avoid blocking planning when weather is unavailable. Both normal WeatherFullWidget and TodayWeatherFullWidget now expose shared availability/freshness status; full source attribution and trip-window caching remain open.
+**Suggestions:** show forecast age/source on every weather surface; cache the trip window; degrade to a clearly labeled last-known/demo state when offline; avoid blocking planning when weather is unavailable. The normal WeatherFullWidget exposes shared availability/freshness status (the legacy cfw-panel surface, TodayWeatherFullWidget, is retired — the topbar weather pill now opens the same Forecast Detail panel as the dashboard Forecast widget); full source attribution and trip-window caching remain open.
 
 #### Pitch Guide — pro
 

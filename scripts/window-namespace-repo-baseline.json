@@ -1054,9 +1054,6 @@
       "WeatherConfigPanel",
       "getWeatherCacheTtl"
     ],
-    "src/panels/WeatherPanel.mjs": [
-      "WeatherPanel"
-    ],
     "src/panels/WidgetPanel.mjs": [
       "WidgetPanel",
       "__pendingRegistrations"
@@ -2089,12 +2086,6 @@
       "TodayFullTemplate",
       "mountTodayFull",
       "unmountTodayFull"
-    ],
-    "src/views/widgets/TodayWeatherFullWidget.mjs": [
-      "TodayWeatherFullTemplate",
-      "mountTodayWeatherFull",
-      "refreshTodayWeatherFull",
-      "unmountTodayWeatherFull"
     ],
     "src/views/widgets/TodayWidget.mjs": [
       "mountTodayWidget",

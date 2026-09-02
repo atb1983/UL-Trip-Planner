@@ -144,6 +144,25 @@ globalThis.tdResolveDemoWeather = function tdResolveDemoWeather() {
       }
     } catch (_) { /* state store unavailable */ }
     var locKey = origin || 'Mock City';
+    // The _locKey coverage tag must match what the coverage check
+    // (tdEnvPayloadCoversSelected) computes for the SELECTED location —
+    // which resolves the origin to its HOME COORDS when the start point is
+    // "My Location" / a named home. Tag with the resolved forecast-location
+    // key so a home-matched origin never falls into the "No forecast for
+    // this location yet" strip even though demo data for that exact place
+    // is present. The raw locKey stays for the per-location demo scenario
+    // lookup below (scenarios persist under the user's label).
+    var tagKey = locKey;
+    try {
+      if (st && typeof tdResolveForecastLocation === 'function' && selKey === 'origin') {
+        var resolved = tdResolveForecastLocation(st);
+        if (resolved && typeof resolved === 'object' && typeof resolved.lat === 'number') {
+          tagKey = resolved.lat + ',' + resolved.lon;
+        } else if (typeof resolved === 'string' && String(resolved).trim()) {
+          tagKey = String(resolved).trim();
+        }
+      }
+    } catch (_) { /* keep the raw origin tag */ }
     var scenario = 'clear';
     try {
       if (window.WeatherDemoState && typeof window.WeatherDemoState.getDemoScenario === 'function') {
@@ -184,7 +203,7 @@ globalThis.tdResolveDemoWeather = function tdResolveDemoWeather() {
       // Which forecast location this demo payload covers (the loc-row
       // dropdown key) — lets the no-forecast empty state tell a demo
       // payload for the selected location apart from one for another place.
-      _locKey: locKey
+      _locKey: tagKey
     };
   } catch (_) { /* weather seam unavailable — fall through to seasonal */ }
   return null;
