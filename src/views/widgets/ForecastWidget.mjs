@@ -75,6 +75,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-hero-sub.fc-rain-yellow{color:var(--warning,#f59e0b);font-weight:800}'
     + '.fc-day-rain.fc-rain-red{color:#ff6b6b}'
     + '.fc-day-rain.fc-rain-yellow{color:var(--warning,#f59e0b)}'
+    + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:default;border:1px solid transparent;background:transparent;width:auto;margin:0 0 0 auto;box-sizing:border-box;flex-shrink:0;}'
+    + '.wt-haz-chip.show{display:inline-flex;}'
+    + '.wt-haz-chip.yellow{color:var(--warning,#f59e0b);background:var(--warning-soft,rgba(245,158,11,0.12));border-color:var(--warning-border,rgba(245,158,11,0.35));}'
+    + '.wt-haz-chip.red{color:var(--critical,#ef4444);background:var(--critical-soft,rgba(239,68,68,0.12));border-color:var(--critical-border,rgba(239,68,68,0.35));box-shadow:0 0 12px rgba(239,68,68,0.25);}'
+    + '.wt-haz-chip.show + .w-meta{margin-left:0;}'
     + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25);transform:translateY(-2px)}'
     + '.fc-day-today{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.28)}'
     + '.fc-day-name{font-family:Sora,sans-serif;font-weight:800;font-size:9px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.4px;line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
@@ -358,7 +363,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     var h = window.BaseWidget.header('🌤️', 'Forecast', null, {
       titleId: 'forecast-widget-title',
       i18nKey: 'widget.title.forecast',
-      metaHtml: '<span class="w-meta" data-bind="fc-meta">' + _esc(_t('widget.forecast.status.live', 'Live data')) + '</span>',
+      metaHtml: '<span class="wt-haz-chip" data-bind="fc-haz-chip" role="img" hidden></span><span class="w-meta" data-bind="fc-meta">' + _esc(_t('widget.forecast.status.live', 'Live data')) + '</span>',
       // Right-aligned header action: temperature-trend chart visibility
       // switch (role=switch, persisted under td_fc_trend_visible). Trusted
       // chrome slot — no user input.
@@ -666,6 +671,47 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           }
         }
       } catch (_) { /* hero warning is progressive enhancement */ }
+      try {
+        var isDemoWidget = slotEl && slotEl.querySelector && !!slotEl.querySelector('.fc-demo-widget, .plugin-demo-badge');
+        var hazCount = (!isDemoWidget && heroHaz && heroHaz.hazards) ? heroHaz.hazards.length : 0;
+        var hazSev = (!isDemoWidget && heroHaz && heroHaz.severity) ? heroHaz.severity : 'yellow';
+        if (!isDemoWidget && hazCount === 0 && Array.isArray(weather.days)) {
+          for (var di = 1; di < weather.days.length; di++) {
+            try {
+              var dHaz = forecastDayHazard(weather.days[di]);
+              if (dHaz && dHaz.hazards && dHaz.hazards.length) {
+                hazCount += dHaz.hazards.length;
+                if (dHaz.severity === 'red' || !hazSev) hazSev = dHaz.severity;
+              }
+            } catch (_) {}
+          }
+        }
+        var hazChipEl = slotEl.querySelector('[data-bind="fc-haz-chip"]');
+        if (hazChipEl) {
+          if (hazCount > 0 && !isDemoWidget) {
+            var hazLabel = hazCount + ' hazard' + (hazCount > 1 ? 's' : '') + ' detected';
+            if (hazChipEl.classList && hazChipEl.classList.add) {
+              if (hazChipEl.classList.remove) hazChipEl.classList.remove('yellow', 'red');
+              hazChipEl.classList.add('wt-haz-chip', 'show', hazSev);
+            }
+            hazChipEl.className = 'wt-haz-chip show ' + hazSev;
+            hazChipEl.setAttribute('title', hazLabel);
+            hazChipEl.setAttribute('role', 'img');
+            hazChipEl.setAttribute('aria-label', hazLabel);
+            hazChipEl.textContent = '⚠️ ' + hazCount;
+            if (hazChipEl.removeAttribute) hazChipEl.removeAttribute('hidden');
+            hazChipEl.hidden = false;
+          } else {
+            if (hazChipEl.classList && hazChipEl.classList.remove) {
+              hazChipEl.classList.remove('show', 'yellow', 'red');
+            }
+            hazChipEl.className = 'wt-haz-chip';
+            hazChipEl.setAttribute('hidden', '');
+            hazChipEl.hidden = true;
+            hazChipEl.textContent = '';
+          }
+        }
+      } catch (_) { /* hazard chip is progressive enhancement */ }
     }
 
     // Temperature trend band chart

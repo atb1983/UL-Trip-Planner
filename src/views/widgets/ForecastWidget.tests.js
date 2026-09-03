@@ -71,10 +71,16 @@ function makeNode(slot, selector) {
     set innerHTML(value) { this._innerHTML = String(value); },
     get innerHTML() { return this._innerHTML || ''; },
     setAttribute(name, value) { this._attributes[name] = String(value); },
-    getAttribute(name) { return this._attributes[name] || null; },
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(this._attributes, name) ? this._attributes[name] : null;
+    },
+    removeAttribute(name) { delete this._attributes[name]; },
     addEventListener(type, handler) {
       if (!this._listeners[type]) this._listeners[type] = [];
       this._listeners[type].push(handler);
+    },
+    click() {
+      (this._listeners.click || []).slice().forEach((handler) => handler({ target: this, preventDefault() {}, stopPropagation() {} }));
     },
     removeEventListener(type, handler) {
       this._listeners[type] = (this._listeners[type] || []).filter((item) => item !== handler);
@@ -105,7 +111,9 @@ function buildMockSlot() {
       this._nodes = {};
     },
     setAttribute(name, value) { this._attributes[name] = String(value); },
-    getAttribute(name) { return this._attributes[name] || null; },
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(this._attributes, name) ? this._attributes[name] : null;
+    },
     removeAttribute(name) { delete this._attributes[name]; },
     addEventListener(type, handler) {
       if (!this._listeners[type]) this._listeners[type] = [];
@@ -147,8 +155,29 @@ function buildMockSlot() {
     },
     querySelectorAll(selector) {
       const bind = /^\[data-bind="([^"]+)"\]$/.exec(selector);
-      if (!bind || !this._innerHTML.includes('data-bind="' + bind[1] + '"')) return [];
-      return [this.querySelector(selector)];
+      if (bind) {
+        if (!this._innerHTML.includes('data-bind="' + bind[1] + '"')) return [];
+        return [this.querySelector(selector)];
+      }
+      const fcf = /^\[data-fcf-(day-tab|day-detail)(?:="(\d+)")?\]$/.exec(selector);
+      if (fcf) {
+        if (this._nodes[selector]) return this._nodes[selector];
+        const attr = 'data-fcf-' + fcf[1];
+        const matches = [...this._innerHTML.matchAll(new RegExp(attr + '=\\"(\\d+)\\"', 'g'))];
+        this._nodes[selector] = matches
+          .filter((match) => !fcf[2] || match[1] === fcf[2])
+          .map((match) => {
+            const node = makeNode(this, selector);
+            node.setAttribute(attr, match[1]);
+            const start = this._innerHTML.lastIndexOf('<', match.index);
+            const tag = this._innerHTML.slice(start, this._innerHTML.indexOf('>', match.index) + 1);
+            if (/aria-selected=\"true\"/.test(tag)) node.setAttribute('aria-selected', 'true');
+            if (/ hidden(?:=\"\")?/.test(tag)) node.setAttribute('hidden', '');
+            return node;
+          });
+        return this._nodes[selector];
+      }
+      return [];
     },
   };
   return slot;
@@ -403,6 +432,10 @@ async function runTests() {
     t.assert(rain0 && /fc-rain-yellow/.test(rain0.getAttribute('class') || ''), 'day 0 rain tinted yellow');
     t.assert(rain1 && /fc-rain-red/.test(rain1.getAttribute('class') || ''), 'day 1 rain tinted red');
     t.assert(!(rain2 && /fc-rain-/.test(rain2.getAttribute('class') || '')), 'day 2 rain keeps the default color');
+    const hazChip = slot.querySelector('[data-bind="fc-haz-chip"]');
+    t.assert(!!hazChip && hazChip.hidden === false && hazChip.classList.contains('show'), 'hazard chip is shown');
+    t.assert(hazChip.classList.contains('yellow'), 'hazard chip severity is yellow');
+    t.assert(hazChip.textContent.includes('⚠️ 3'), 'hazard chip shows ⚠️ 3 badge text');
     // No-hazard hero keeps the warning hidden.
     const clearWeather = {
       current: { temp: 20, condition: 'Clear' },
@@ -417,6 +450,8 @@ async function runTests() {
     ctx2.sandbox.window.mountForecastWidget(slot2, { weather: clearWeather });
     const heroWarn2 = slot2.querySelector('[data-bind="fc-hero-warn"]');
     t.assert(!!heroWarn2 && heroWarn2.hidden === true, 'hero warning stays hidden on a clear day');
+    const hazChip2 = slot2.querySelector('[data-bind="fc-haz-chip"]');
+    t.assert(!!hazChip2 && hazChip2.hidden === true, 'hazard chip stays hidden on a clear day');
   });
 
   await tester.group('configured key keeps live rendering path', (t) => {
@@ -528,12 +563,11 @@ async function runTests() {
     t.assert(/\.fcf-h-card\{[^}]*flex:0 0 104px;[^}]*min-width:104px;/.test(fullSrc),
       'hour cards keep a stable width in the horizontal row');
     t.assert(/data-fcf-hour-count/.test(fullSrc), 'hourly detail records its rendered item count');
-    t.assert(/isToday \? ' selected open'/.test(fullSrc), 'today is selected and expanded by default');
-    t.assert(/aria-expanded="' \+ \(isToday \? 'true' : 'false'\)/.test(fullSrc),
-      'day selector exposes the initial selected state through aria-expanded');
-    t.assert(/openRows\[oi\]\.classList\.remove\('open', 'selected'\)/.test(fullSrc),
-      'selecting a day closes the previously selected day');
-    t.assert(/for \(var h2 = 0; h2 < day\.hourly\.length; h2\+\+\)/.test(fullSrc),
+    t.assert(/data-fcf-day-tab/.test(fullSrc) && /aria-selected/.test(fullSrc),
+      'day tabs expose the initial selected state');
+    t.assert(/data-fcf-day-detail/.test(fullSrc) && /removeAttribute\('hidden'\)/.test(fullSrc),
+      'selecting a day reveals its detail panel');
+    t.assert(/for \(var i = 0; i < hours\.length; i\+\+\)/.test(fullSrc) && /data-fcf-hour-count/.test(fullSrc),
       'hourly renderer does not sample or skip records');
     t.assert(/widget\.forecastFull\.hourlyTitle/.test(fullSrc) && /widget\.forecastFull\.hourlyEmpty/.test(fullSrc),
       'hourly detail has localized title and empty-state copy');
@@ -560,17 +594,29 @@ async function runTests() {
       weather: { current: { temp: 15, condition: 'Clear' }, days: fullDays },
       homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
     });
-    const todayRow = slot.innerHTML.match(/<div class="fcf-day-row ([^"]+)">/);
-    t.assert(todayRow && /\btoday\b/.test(todayRow[1]) && /\bselected\b/.test(todayRow[1]) && /\bopen\b/.test(todayRow[1]),
-      'today row is visibly selected and open on initial render');
-    t.assert(slot.innerHTML.indexOf('aria-expanded="true"') !== -1,
-      'today selector is expanded on initial render');
+    const todayTab = slot.innerHTML.match(/<button type="button" id="fcf-day-tab-0"[^>]+>/);
+    t.assert(todayTab && /aria-selected="true"/.test(todayTab[0]),
+      'today tab is selected on initial render');
+    t.assert(slot.innerHTML.indexOf('data-fcf-day-detail="0"') !== -1 &&
+      slot.innerHTML.indexOf('data-fcf-day-detail="1"') !== -1,
+      'all day detail panels are rendered for tab navigation');
+    t.assert(slot.innerHTML.indexOf('data-fcf-day-detail="1" hidden') !== -1,
+      'non-selected day detail is hidden on initial render');
     t.assert(slot.innerHTML.indexOf('data-fcf-hour-count="24"') !== -1,
       'selected day renders all 24 hourly records');
     t.assert(slot.innerHTML.indexOf('00:00') !== -1 && slot.innerHTML.indexOf('23:00') !== -1,
       'hourly detail includes the first and last available hours');
     t.assert(slot.innerHTML.indexOf('20 km/h') !== -1 && slot.innerHTML.indexOf('83%') !== -1,
       'hourly detail includes wind and humidity values');
+
+    const tabs = slot.querySelectorAll('[data-fcf-day-tab]');
+    const panels = slot.querySelectorAll('[data-fcf-day-detail]');
+    t.assert(tabs.length === 2 && panels.length === 2, 'renders two tabs and two detail panels');
+    tabs[1].click();
+    t.assert(tabs[1].getAttribute('aria-selected') === 'true' && tabs[0].getAttribute('aria-selected') === 'false',
+      'clicking a day tab selects only that day');
+    t.assert(panels[1].getAttribute('hidden') === null && panels[0].getAttribute('hidden') !== null,
+      'clicking a day tab shows only the selected day detail');
   });
 
   await tester.group('past trip does not show the future outside-forecast warning', (t) => {
@@ -619,7 +665,7 @@ async function runTests() {
     t.assert(/function _scheduleForecastReminder/.test(fullSrc), 'full widget schedules reminders via NotificationCenter');
     t.assert(/function _addForecastToCalendar/.test(fullSrc), 'full widget adds hazards to the calendar');
     t.assert(/globalExecuteCalendarAdd/.test(fullSrc), 'calendar action uses the canonical globalExecuteCalendarAdd seam');
-    t.assert(/body \+= _buildHazards\(wx\);/.test(fullSrc), 'hazards section is appended to the panel body');
+    t.assert(/_buildHazards\(wx, i\)/.test(fullSrc), 'hazards are scoped to the selected day detail');
     // Per-day unified red/yellow rows with the hazard time + actions.
     t.assert(/\.fcf-haz-item\{[^}]*\}/.test(fullSrc), 'hazard row CSS shipped (fcf-haz-item)');
     t.assert(/\.fcf-haz-item\.red\{/.test(fullSrc), 'severe hazards get the red variant');
@@ -627,20 +673,11 @@ async function runTests() {
     t.assert(/data-fcf-haz-remind/.test(fullSrc) && /data-fcf-haz-cal/.test(fullSrc),
       'hazard rows expose Remind + Add-to-calendar actions');
     // Trip-range highlight on the day rows (same green tint + chip).
-    t.assert(/fcf-day-row\.trip\{/.test(fullSrc), 'day-row trip tint CSS shipped');
-    t.assert(/fcf-trip-chip/.test(fullSrc), 'trip chip shipped in the day head');
-    t.assert(/\(inTrip \? '<span class=\"fcf-trip-chip\"/.test(fullSrc), 'trip chip renders on in-range day rows');
-    // Day-row hazard tint + chip (user request): the panel highlights the
-    // rows with warnings and shows the hazard time on the row itself.
-    t.assert(/haz-yellow/.test(fullSrc) && /haz-red/.test(fullSrc),
-      'day rows get the yellow/red hazard tint classes');
-    t.assert(/\.fcf-day-haz\{/.test(fullSrc), 'day-row hazard chip CSS shipped (fcf-day-haz)');
-    t.assert(/fcf-day-haz\s*\+\s*\(firstTime/.test(fullSrc) || /firstTime\s*\?\s*' <b>'/.test(fullSrc),
-      'day-row hazard chip shows the hazard time');
-    t.assert(fullSrc.indexOf("' fc-rain-'") !== -1 || /fc-rain-' \+ haz\.severity/.test(fullSrc),
-      'day-row rain read color-grades with the hazard severity');
-    t.assert(/\.fcf-day-rain\.fc-rain-red\{/.test(fullSrc) && /\.fcf-day-rain\.fc-rain-yellow\{/.test(fullSrc),
-      'rain red/yellow color-grade CSS shipped');
+    t.assert(/\.fcf-day-tab\.trip\{/.test(fullSrc), 'day-tab trip tint CSS shipped');
+    t.assert(/fcf-trip-chip/.test(fullSrc), 'trip chip shipped in the day tabs');
+    t.assert(/\(inTrip \? '<span class=\"fcf-trip-chip\"/.test(fullSrc), 'trip chip renders on in-range day tabs');
+    t.assert(/\.fcf-day-tab-haz/.test(fullSrc), 'day-tab hazard badge CSS shipped');
+    t.assert(/_hazardBadge\(haz, 'fcf-day-tab-haz'\)/.test(fullSrc), 'day-tab hazard badge shows the hazard state');
     // Demo pre-check (user request: hazards missing in Forecast Detail):
     // with the provider key unavailable the panel renders the shared demo
     // forecast (same per-location scenario as the compact widget — which
@@ -788,15 +825,15 @@ async function runTests() {
     // listing each hazard + its time (same forecastDayHazard detection as
     // the per-day chips + Hazards section).
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
-    // Source-level: hero badge CSS + wiring inside _buildHero.
+    // Source-level: selected-day hero badge derives from the unified helper.
     t.assert(/\.fcf-hero-warn\{/.test(fullSrc) && /\.fcf-hero-warn\.red\{/.test(fullSrc)
       && /\.fcf-hero-warn\.yellow\{/.test(fullSrc),
-      'hero hazard badge CSS shipped (fcf-hero-warn red/yellow)');
-    const heroFn = fullSrc.slice(fullSrc.indexOf('function _buildHero'), fullSrc.indexOf('function _buildHero') + 2600);
-    t.assert(/forecastDayHazard\(d0\)/.test(heroFn) && /heroWarnHtml/.test(heroFn),
-      '_buildHero derives the hero badge from forecastDayHazard(today)');
-    t.assert(/title=\"\' \+ _esc\(heroTip\)/.test(heroFn),
-      'hero badge exposes the hazard tooltip (title + aria-label)');
+      'selected-day hero hazard badge CSS shipped (fcf-hero-warn red/yellow)');
+    const heroFn = fullSrc.slice(fullSrc.indexOf('function _buildSelectedHero'), fullSrc.indexOf('function _buildSelectedHero') + 2600);
+    t.assert(/_hazardForDay\(day\)/.test(heroFn) && /_hazardBadge\(haz/.test(heroFn),
+      'selected-day hero derives its badge from forecastDayHazard');
+    t.assert(/title=\"\' \+ _esc\(tip\)/.test(fullSrc),
+      'hazard badge exposes the hazard tooltip (title + aria-label)');
     // Behavioral: mount the full panel with hazard weather.
     const hazWeather = {
       current: { temp: 17, condition: 'Clear' },

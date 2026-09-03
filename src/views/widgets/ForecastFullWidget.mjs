@@ -31,18 +31,43 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   // warning notice.
   var FCF_CSS = ''
     + '.fcf-panel{display:flex;flex-direction:column;gap:12px;padding:2px 0 0;}'
-    + '.fcf-hero{position:relative;display:flex;align-items:center;gap:14px;padding:14px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(59,130,246,0.06));border:1px solid rgba(6,182,212,0.22);}'
-    + '.fcf-hero-ico{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;font-size:30px;line-height:1;filter:drop-shadow(0 0 14px rgba(6,182,212,0.4));}'
-    + '.fcf-hero-main{flex:1;min-width:0;}'
-    + '.fcf-hero-cond{font-family:Sora,sans-serif;font-weight:850;font-size:34px;line-height:1;color:var(--text-primary,#f8fafc);letter-spacing:-0.5px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
-    + '.fcf-grade-freezing{color:#7dd3fc}.fcf-grade-cold{color:#60a5fa}.fcf-grade-mild{color:#2dd4bf}.fcf-grade-warm{color:#fbbf24}.fcf-grade-hot{color:#f87171}'
-    + '.fcf-hero-desc{font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:3px;text-transform:capitalize;}'
-    + '.fcf-hero-sub{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;margin-top:2px;}'
-    + '.fcf-hero-warn{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:10px;line-height:1;z-index:1;cursor:default;box-sizing:border-box;}'
+    + '.fcf-day-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:thin;}'
+    + '.fcf-day-tab{position:relative;display:flex;flex:0 0 92px;flex-direction:column;align-items:center;gap:3px;min-height:76px;margin:0;padding:8px 6px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;background:rgba(255,255,255,0.025);color:var(--text-secondary,#94a3b8);cursor:pointer;font-family:inherit;text-align:center;}'
+    + '.fcf-day-tab:hover{background:rgba(6,182,212,0.08);}'
+    + '.fcf-day-tab:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+    + '.fcf-day-tab[aria-selected="true"]{border-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);color:var(--text-primary,#f8fafc);box-shadow:inset 0 -2px var(--accent,#06b6d4);}'
+    + '.fcf-day-tab.trip{border-color:rgba(16,185,129,0.42);background:rgba(16,185,129,0.07);}'
+    + '.fcf-day-tab.trip[aria-selected="true"]{border-color:var(--success,#10b981);box-shadow:inset 0 -2px var(--success,#10b981);}'
+    + '.fcf-day-tab-name{font-size:10px;font-weight:800;text-transform:uppercase;}'
+    + '.fcf-day-tab-date{font-size:9px;color:var(--text-tertiary,#64748b);white-space:nowrap;}'
+    + '.fcf-day-tab-ico{font-size:18px;line-height:1;}'
+    + '.fcf-day-tab-temps{font-family:Sora,sans-serif;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;}'
+    + '.fcf-day-tab-temps .lo{color:#60a5fa;}'
+    + '.fcf-day-tab-haz{position:absolute;top:5px;right:5px;font-size:10px;}'
+    + '.fcf-day-tab-haz.yellow{color:var(--warning,#f59e0b)}.fcf-day-tab-haz.red{color:var(--critical,#ef4444)}'
+    + '.wt-haz-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:default;border:1px solid transparent;background:transparent;width:auto;margin:0 0 0 auto;box-sizing:border-box;flex-shrink:0;}'
+    + '.wt-haz-chip.yellow{color:var(--warning,#f59e0b);background:var(--warning-soft,rgba(245,158,11,0.12));border-color:var(--warning-border,rgba(245,158,11,0.35));}'
+    + '.wt-haz-chip.red{color:var(--critical,#ef4444);background:var(--critical-soft,rgba(239,68,68,0.12));border-color:var(--critical-border,rgba(239,68,68,0.35));box-shadow:0 0 12px rgba(239,68,68,0.25);}'
+    + '.fcf-selected{display:flex;align-items:center;gap:12px;min-width:0;padding:14px;border:1px solid rgba(6,182,212,0.28);border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(59,130,246,0.06));}'
+    + '.fcf-selected-ico{display:flex;align-items:center;justify-content:center;width:48px;height:48px;flex-shrink:0;font-size:32px;line-height:1;}'
+    + '.fcf-selected-main{flex:1;min-width:0;}'
+    + '.fcf-selected-date{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:800;}'
+    + '.fcf-selected-cond{font-family:Sora,sans-serif;font-weight:850;font-size:22px;line-height:1.15;color:var(--text-primary,#f8fafc);}'
+    + '.fcf-selected-sub{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700;margin-top:3px;}'
+    + '.fcf-selected-range{font-family:Sora,sans-serif;font-weight:850;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums;}'
+    + '.fcf-selected-range .hi{color:#fbbf24}.fcf-selected-range .lo{color:#60a5fa;}'
+    + '.fcf-selected-warn{align-self:flex-start;flex-shrink:0;font-size:14px;}'
+    + '.fcf-now{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 10px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;background:rgba(255,255,255,0.02);}'
+    + '.fcf-now-main{display:flex;align-items:center;gap:6px;min-width:0;flex:1;}'
+    + '.fcf-now-ico{font-size:18px;line-height:1;flex-shrink:0}.fcf-now-temp{font-family:Sora,sans-serif;font-size:16px;font-weight:850;white-space:nowrap;}'
+    + '.fcf-now-copy{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:700;}'
+    + '.fcf-now-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;min-width:0;}'
+    + '.fcf-now-cell{display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;font-size:9px;color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
+    + '.fcf-now-cell b{font-family:var(--font-mono,monospace);font-size:9px;color:var(--text-primary,#f8fafc);}'
+    + '.fcf-hero-warn,.fcf-selected-warn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0;border-radius:50%;font-size:10px;line-height:1;cursor:default;box-sizing:border-box;}'
+    + '.fcf-hero-warn{position:absolute;top:8px;right:8px;z-index:1;}'
     + '.fcf-hero-warn.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
     + '.fcf-hero-warn.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
-    + '.fcf-range{font-size:11px;color:var(--text-tertiary,#64748b);font-weight:700;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
-    + '.fcf-range b{color:var(--text-primary,#f8fafc);font-weight:800;}'
     + '.fcf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}'
     + '.fcf-cell{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease;}'
     + '.fcf-cell:hover{background:rgba(6,182,212,0.06);border-color:rgba(6,182,212,0.2);}'
@@ -51,16 +76,10 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-cell-v{font-family:Sora,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fcf-trend-wrap{padding:14px 10px 10px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));}'
     + '.fcf-trend-svg{display:block;width:100%;height:auto;overflow:visible;}'
-    + '.fcf-section-title{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;padding-top:10px;}'
+    + '.fcf-section-title{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;padding-top:4px;}'
+    + '.fcf-selected-detail{display:flex;flex-direction:column;gap:10px;min-width:0;}'
+    + '.fcf-day-trip{font-size:9px;color:var(--success,#10b981);font-weight:800;}'
     + '.fcf-metrics{margin:2px 0;}'
-    + '.fcf-day-list{display:flex;flex-direction:column;gap:6px;}'
-    + '.fcf-day-row{border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);overflow:hidden;}'
-    + '.fcf-day-row.today{border-color:rgba(6,182,212,0.28);background:rgba(6,182,212,0.05);}'
-    // User request: highlight the trip's day range in the full panel too
-    // (same green tint + Trip chip as the compact widget's day cards).
-    + '.fcf-day-row.trip{border-color:rgba(16,185,129,0.42);background:rgba(16,185,129,0.07);}'
-    + '.fcf-day-row.trip .fcf-day-name{color:var(--success,#10b981);}'
-    + '.fcf-trip-chip{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;font-size:8px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--success,#10b981);}'
     + '.fcf-haz-list{display:flex;flex-direction:column;gap:6px;}'
     + '.fcf-haz-day{display:flex;flex-direction:column;gap:4px;}'
     + '.fcf-haz-day-name{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px;}'
@@ -78,28 +97,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-haz-act.scheduled{color:var(--success,#10b981);border-color:rgba(16,185,129,0.4);}'
     // margin:0 neutralizes the legacy _forms.css `button { margin-top: 25px }`
     // leak (AGENTS.md §5.2) — without it the day-head row is pushed down.
-    + '.fcf-day-head{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:9px 12px;background:transparent;border:none;cursor:pointer;color:inherit;font-family:inherit;text-align:left;transition:background 0.12s ease;}'
-    + '.fcf-day-head:hover{background:rgba(6,182,212,0.07);}'
-    + '.fcf-day-head:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-1px;}'
-    + '.fcf-day-name{font-family:Sora,sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);min-width:64px;text-transform:uppercase;letter-spacing:0.4px;}'
-    + '.fcf-day-emoji{display:flex;align-items:center;justify-content:center;width:24px;height:24px;flex-shrink:0;font-size:16px;line-height:1;}'
-    + '.fcf-day-cond{flex:1;min-width:0;font-size:10.5px;color:var(--text-secondary,#94a3b8);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-    + '.fcf-day-temps{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;flex-shrink:0;}'
-    + '.fcf-day-temps .lo{color:var(--text-tertiary,#64748b);font-weight:700;}'
-    + '.fcf-day-rain{font-size:10px;color:var(--accent,#06b6d4);font-weight:700;flex-shrink:0;}'
-    + '.fcf-day-row.haz-yellow{border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.05);}'
-    + '.fcf-day-row.haz-red{border-color:rgba(239,68,68,0.42);background:rgba(239,68,68,0.06);}'
-    + '.fcf-day-haz{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;padding:2px 6px;border-radius:999px;font-size:9px;font-weight:800;line-height:1;}'
-    + '.fcf-day-haz b{font-family:var(--font-mono,monospace);font-weight:800;}'
-    + '.fcf-day-haz.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
-    + '.fcf-day-haz.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
-    + '.fcf-day-rain.fc-rain-red{color:#ff6b6b}'
-    + '.fcf-day-rain.fc-rain-yellow{color:var(--warning,#f59e0b)}'
-    + '.fcf-day-chevron{font-size:9px;color:var(--text-tertiary,#64748b);flex-shrink:0;transition:transform 0.2s ease;}'
-    + '.fcf-day-row.open .fcf-day-chevron{transform:rotate(180deg);}'
-    + '.fcf-day-row.selected{box-shadow:0 0 0 1px rgba(6,182,212,0.22);}'
-    + '.fcf-hourly{display:none;padding:2px 12px 12px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.06));}'
-    + '.fcf-day-row.open .fcf-hourly{display:block;}'
     + '.fcf-hourly-title{padding-top:9px;font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.7px;}'
     + '.fcf-hourly-grid{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:thin;}'
     + '.fcf-h-card{flex:0 0 104px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:104px;padding:8px 6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;}'
@@ -111,10 +108,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-h-metric{display:flex;justify-content:space-between;gap:4px;min-width:0;}'
     + '.fcf-h-metric b{color:var(--text-secondary,#94a3b8);font-weight:700;}'
     + '.fcf-hourly-empty{padding:10px 0 2px;color:var(--text-secondary,#94a3b8);font-size:11px;}'
+    + '@media (max-width:560px){.fcf-now{align-items:flex-start;flex-direction:column}.fcf-now-main{width:100%}.fcf-now-grid{width:100%}.fcf-selected-range{font-size:15px}}'
     + '@media (max-width:420px){.fcf-h-card{flex-basis:96px;min-width:96px;padding-left:5px;padding-right:5px;}}'
     + '.fcf-empty{padding:18px 0;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;}'
     + '.fcf-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px;}'
-    + '@media (prefers-reduced-motion:reduce){.fcf-cell,.fcf-day-head{transition:none!important}.fcf-day-chevron{transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.fcf-cell,.fcf-day-tab{transition:none!important}}';
 
   function _esc(s) {
     return String(s == null ? '' : s)
@@ -238,6 +236,10 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   function _fcfHeaderMeta(hOpts) {
     hOpts = hOpts || {};
     var locName = hOpts.locName || '';
+    var hazHtml = '';
+    if (hOpts.hazInfo && hOpts.hazInfo.count > 0 && !hOpts.demo) {
+      hazHtml = '<span class="wt-haz-chip show ' + hOpts.hazInfo.severity + '" title="' + hOpts.hazInfo.count + ' hazard' + (hOpts.hazInfo.count > 1 ? 's' : '') + ' detected" role="img" aria-label="' + hOpts.hazInfo.count + ' hazard' + (hOpts.hazInfo.count > 1 ? 's' : '') + ' detected">⚠️ ' + hOpts.hazInfo.count + '</span>';
+    }
     var badgeHtml = hOpts.demo
       // Canonical demo-data badge (same .plugin-demo-badge + data-gp-action
       // contract as the dashboard widgets, Active Trip hero + Conditions
@@ -249,96 +251,119 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' +
         _esc(_t('widget.forecastFull.demoBadge', 'Demo data')) +
         '</span>'
-      : '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
+      : (hazHtml ? hazHtml + ' ' : '') + '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
     return badgeHtml;
   }
 
-  // ── Build the current-conditions hero ─────────────────────────
-  function _buildHero(wx) {
-    var cur = wx && wx.current;
-    var d0 = wx && wx.days && wx.days[0];
-    if (!cur && !d0) {
-      return '<div class="fcf-hero">' +
-        '<span class="fcf-hero-ico" aria-hidden="true">⛅</span>' +
-        '<div class="fcf-hero-main">' +
-          '<div class="fcf-hero-cond">--°</div>' +
-          '<div class="fcf-hero-desc">Fetching live conditions…</div>' +
-        '</div>' +
-      '</div>';
-    }
-
-    // Temp: prefer current.temp, else today's high
-    var temp = (cur && typeof cur.temp === 'number') ? cur.temp
-      : (d0 && typeof d0.actualHigh === 'number') ? d0.actualHigh : null;
-    var cond = (cur && cur.condition) || (d0 && d0.start && d0.start.condition) || '';
-    var feel = (cur && typeof cur.feel === 'number') ? cur.feel : null;
-    var high = (d0 && typeof d0.actualHigh === 'number') ? d0.actualHigh
-      : (typeof temp === 'number' ? temp : null);
-    var low = (d0 && typeof d0.actualLow === 'number') ? d0.actualLow : null;
-    var grade = _tempGrade(temp);
-
-    // Hero hazard badge (user request 2026-08): when TODAY has hazards the
-    // hero carries the same red/yellow ⚠ as the compact widget hero, with
-    // a tooltip listing each hazard + its time. Same forecastDayHazard
-    // detection as the per-day chips + Hazards section, so the hero can
-    // never disagree with them.
-    var heroHaz = null;
-    try { heroHaz = d0 ? forecastDayHazard(d0) : null; } catch (_) { heroHaz = null; }
-    var heroWarnHtml = '';
-    if (heroHaz && heroHaz.severity && heroHaz.hazards.length) {
-      var heroTip = heroHaz.hazards.map(function (hz) {
-        return (hz.time ? hz.time + ' · ' : '') + String(hz.text).replace(/<[^>]+>/g, '');
-      }).join(' · ');
-      heroWarnHtml = '<span class="fcf-hero-warn ' + heroHaz.severity + '" title="' + _esc(heroTip) + '" aria-label="' + _esc(heroTip) + '">⚠</span>';
-    }
-
-    return '<div class="fcf-hero">' +
-      '<span class="fcf-hero-ico" aria-hidden="true">' + _condEmoji(cond) + '</span>' +
-      '<div class="fcf-hero-main">' +
-        '<div class="fcf-hero-cond fcf-grade-' + grade + '">' + (temp != null ? Math.round(temp) + '°' : '--°') + '</div>' +
-        '<div class="fcf-hero-desc">' + _esc(_shortCond(cond) || '--') + '</div>' +
-        '<div class="fcf-hero-sub">' +
-          (feel != null ? 'Feels like ' + Math.round(feel) + '°' : '') +
-          (high != null && low != null ? (feel != null ? ' · ' : '') + 'Today ' + Math.round(high) + '° / ' + Math.round(low) + '°' : '') +
-        '</div>' +
-      '</div>' +
-      heroWarnHtml +
-    '</div>';
+  // ── Selected-day and current-condition surfaces ───────────────
+  function _dayName(day, index) {
+    return index === 0 ? _t('widget.forecast.today', 'Today') : ((day && day.weekday) || _t('widget.forecastFull.day', 'Day ' + (index + 1)));
   }
 
-  // ── Metric cells ──────────────────────────────────────────────
-  function _buildMetrics(wx) {
-    var cur = wx && wx.current;
-    var d0 = wx && wx.days && wx.days[0];
+  function _dayDate(day, index) {
+    return (day && day.dateLabel) || _dayName(day, index);
+  }
 
-    var wind = (cur && typeof cur.wind === 'number') ? cur.wind : null;
-    var rain = (cur && typeof cur.rain === 'number') ? cur.rain : null;
-    var humidity = (cur && typeof cur.humidity === 'number') ? cur.humidity : null;
+  function _dayCondition(day) {
+    var condition = '';
+    var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
+    for (var i = 0; i < hours.length; i++) {
+      var slot = hours[i] && hours[i].slot;
+      if (slot && slot.condition) { condition = slot.condition; break; }
+    }
+    return condition || (day && day.start && day.start.condition) || '';
+  }
+
+  function _dayStats(day) {
+    var stats = { rain: null, wind: null, humidity: null, clouds: null };
+    var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
+    for (var i = 0; i < hours.length; i++) {
+      var slot = hours[i] && hours[i].slot;
+      if (!slot) continue;
+      if (typeof slot.rain === 'number' && (stats.rain === null || slot.rain > stats.rain)) stats.rain = slot.rain;
+      if (typeof slot.wind === 'number' && (stats.wind === null || slot.wind > stats.wind)) stats.wind = slot.wind;
+      if (typeof slot.humidity === 'number' && (stats.humidity === null || slot.humidity > stats.humidity)) stats.humidity = slot.humidity;
+      if (typeof slot.clouds === 'number' && (stats.clouds === null || slot.clouds > stats.clouds)) stats.clouds = slot.clouds;
+    }
+    return stats;
+  }
+
+  function _hazardForDay(day) {
+    try { return forecastDayHazard(day); } catch (_) { return null; }
+  }
+
+  function _hazardBadge(haz, className) {
+    if (!haz || !haz.severity || !haz.hazards || !haz.hazards.length) return '';
+    var tip = haz.hazards.map(function (item) {
+      return (item.time ? item.time + ' · ' : '') + String(item.text).replace(/<[^>]+>/g, '');
+    }).join(' · ');
+    return '<span class="' + (className || 'fcf-hero-warn') + ' ' + haz.severity + '" title="' + _esc(tip) + '" aria-label="' + _esc(tip) + '">⚠</span>';
+  }
+
+  function _buildSelectedHero(wx, day, index) {
+    if (!day) return '<div class="fcf-empty" role="status">No forecast day is available.</div>';
+    var high = typeof day.actualHigh === 'number' ? day.actualHigh : null;
+    var low = typeof day.actualLow === 'number' ? day.actualLow : null;
+    var condition = _dayCondition(day);
+    var haz = _hazardForDay(day);
+    var tripWin = _tripWindowFor(wx);
+    var tripCopy = tripWin && tripWin.hasTrip && tripWin.inTrip(index)
+      ? '<span class="fcf-day-trip">🎒 ' + _esc(_t('widget.forecastFull.tripDay', 'Trip day')) + '</span>' : '';
+    return '<section class="fcf-selected" aria-labelledby="fcf-selected-title-' + index + '">' +
+      '<span class="fcf-selected-ico" aria-hidden="true">' + _condEmoji(condition) + '</span>' +
+      '<div class="fcf-selected-main">' +
+        '<div class="fcf-selected-date" id="fcf-selected-title-' + index + '">' + _esc(_dayDate(day, index)) + '</div>' +
+        '<div class="fcf-selected-cond">' + _esc(_shortCond(condition) || '--') + '</div>' +
+        '<div class="fcf-selected-sub">' + tripCopy + (haz && haz.hazards.length ? (tripCopy ? ' · ' : '') + _esc(_t('widget.forecastFull.alertCount', haz.hazards.length + ' alerts')) : '') + '</div>' +
+      '</div>' +
+      '<div class="fcf-selected-range" aria-label="' + _esc((high !== null ? 'High ' + Math.round(high) + ' degrees' : 'High unavailable') + ', ' + (low !== null ? 'low ' + Math.round(low) + ' degrees' : 'low unavailable')) + '">' +
+        '<span class="hi fcf-grade-' + _tempGrade(high) + '">' + _esc(high !== null ? Math.round(high) + '°' : '--') + '</span>' +
+        '<span aria-hidden="true"> / </span>' +
+        '<span class="lo fcf-grade-' + _tempGrade(low) + '">' + _esc(low !== null ? Math.round(low) + '°' : '--') + '</span>' +
+      '</div>' +
+      _hazardBadge(haz) +
+    '</section>';
+  }
+
+  function _buildNow(wx) {
+    var cur = wx && wx.current || {};
+    var day = wx && wx.days && wx.days[0];
+    var stats = _dayStats(day);
+    var temp = typeof cur.temp === 'number' ? cur.temp : null;
+    var feel = typeof cur.feel === 'number' ? cur.feel : null;
+    var rain = typeof cur.rain === 'number' ? cur.rain : stats.rain;
+    var wind = typeof cur.wind === 'number' ? cur.wind : stats.wind;
+    var humidity = typeof cur.humidity === 'number' ? cur.humidity : stats.humidity;
+    var clouds = typeof cur.clouds === 'number' ? cur.clouds : stats.clouds;
+    var copy = _shortCond(cur.condition || _dayCondition(day)) || '--';
+    function metric(ico, value) {
+      return '<span class="fcf-now-cell"><span aria-hidden="true">' + ico + '</span><b>' + _esc(value == null ? '--' : String(Math.round(value)) + '%') + '</b></span>';
+    }
+    return '<section class="fcf-now" aria-label="' + _esc(_t('widget.forecastFull.now', 'Current conditions')) + '">' +
+      '<div class="fcf-now-main"><span class="fcf-now-ico" aria-hidden="true">' + _condEmoji(cur.condition || _dayCondition(day)) + '</span>' +
+        '<span class="fcf-now-temp fcf-grade-' + _tempGrade(temp) + '">' + _esc(temp == null ? '--°' : Math.round(temp) + '°') + '</span>' +
+        '<span class="fcf-now-copy">' + _esc(copy) + (feel == null ? '' : ' · feels ' + Math.round(feel) + '°') + '</span></div>' +
+      '<div class="fcf-now-grid">' + metric('🌧️', rain) + metric('💨', wind) + metric('💧', humidity) + metric('☁️', clouds) + '</div>' +
+    '</section>';
+  }
+
+  // ── Selected-day metric cells ────────────────────────────────
+  function _buildMetrics(wx, selectedDay) {
+    var cur = wx && wx.current;
+    var d0 = selectedDay || (wx && wx.days && wx.days[0]);
+    var stats = _dayStats(d0);
+    var wind = stats.wind;
+    var rain = stats.rain;
+    var humidity = stats.humidity;
     var uvi = (cur && typeof cur.uvi === 'number') ? cur.uvi : null;
-    var clouds = (cur && typeof cur.clouds === 'number') ? cur.clouds : null;
+    var clouds = stats.clouds;
     var sunrise = (d0 && d0.sunrise) || (wx && wx.sunrise) || null;
     var sunset = (d0 && d0.sunset) || (wx && wx.sunset) || null;
 
-    // Fallback: scan today's hourly for wind / rain if current missing
-    if (wind === null && d0 && d0.hourly && d0.hourly.length) {
-      for (var i = 0; i < d0.hourly.length; i++) {
-        var s = d0.hourly[i] && d0.hourly[i].slot;
-        if (s && typeof s.wind === 'number' && (wind === null || s.wind > wind)) wind = s.wind;
-      }
-    }
-    if (rain === null && d0 && d0.hourly && d0.hourly.length) {
-      var maxRain = 0;
-      for (var r = 0; r < d0.hourly.length; r++) {
-        var rs = d0.hourly[r] && d0.hourly[r].slot;
-        if (rs && typeof rs.rain === 'number' && rs.rain > maxRain) maxRain = rs.rain;
-      }
-      if (maxRain > 0) rain = maxRain;
-    }
-
-    function cell(ico, key, val) {
+    function cell(ico, key, val, grade) {
       return '<div class="fcf-cell">' +
         '<span class="fcf-cell-ico" aria-hidden="true">' + ico + '</span>' +
-        '<div class="fcf-cell-v">' + val + '</div>' +
+        '<div class="fcf-cell-v' + (grade ? ' fcf-grade-' + grade : '') + '">' + val + '</div>' +
         '<div class="fcf-cell-k">' + key + '</div>' +
       '</div>';
     }
@@ -350,22 +375,133 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // to REAL cloud cover, which the API does provide (user request:
     // swap to other available info when UV can't be fetched).
     var uvCell = uvi != null
-      ? cell('☀️', 'UV Index', String(Math.round(uvi)))
-      : cell('☁️', 'Clouds', clouds != null ? Math.round(clouds) + '%' : '--');
+      ? cell('☀️', 'UV Index', String(Math.round(uvi)), _tempGrade(uvi * 5))
+      : cell('☁️', 'Clouds', clouds != null ? Math.round(clouds) + '%' : '--', clouds > 70 ? 'warm' : 'mild');
 
     return '<div class="fcf-grid">' +
-      cell('💨', 'Wind', wind != null ? Math.round(wind) + ' km/h' : '--') +
-      cell('🌧️', 'Rain', rain != null ? Math.round(rain) + '%' : '--') +
-      cell('💧', 'Humidity', humidity != null ? Math.round(humidity) + '%' : '--') +
+      cell('💨', 'Wind', wind != null ? Math.round(wind) + ' km/h' : '--', wind > 40 ? 'hot' : 'mild') +
+      cell('🌧️', 'Rain', rain != null ? Math.round(rain) + '%' : '--', rain >= 60 ? 'hot' : (rain >= 25 ? 'warm' : 'mild')) +
+      cell('💧', 'Humidity', humidity != null ? Math.round(humidity) + '%' : '--', humidity >= 80 ? 'cold' : 'mild') +
       uvCell +
-      cell('🌅', 'Sunrise', _esc(sunrise || '--')) +
-      cell('🌇', 'Sunset', _esc(sunset || '--')) +
+      cell('🌅', 'Sunrise', _esc(sunrise || '--'), 'mild') +
+      cell('🌇', 'Sunset', _esc(sunset || '--'), 'warm') +
     '</div>';
   }
 
-  // ── Per-day rows with expandable hourly strips ────────────────
-  // Trip day-range highlight (user request: same as the compact widget —
-  // days inside the trip window get the green tint + Trip chip).
+  function _buildHourly(day) {
+    var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
+    if (!hours.length) return '<div class="fcf-hourly-empty" role="status">' + _esc(_t('widget.forecastFull.hourlyEmpty', 'No hourly forecast is available for this day.')) + '</div>';
+    var cards = '', count = 0;
+    for (var i = 0; i < hours.length; i++) {
+      var entry = hours[i], slot = entry && entry.slot;
+      if (!slot) continue;
+      count++;
+      var temp = typeof slot.temp === 'number' ? Math.round(slot.temp) + '°' : '--';
+      var rain = typeof slot.rain === 'number' ? Math.round(slot.rain) + '%' : '--';
+      var wind = typeof slot.wind === 'number' ? Math.round(slot.wind) + ' km/h' : '--';
+      var humidity = typeof slot.humidity === 'number' ? Math.round(slot.humidity) + '%' : '--';
+      var time = entry.time || slot.time || '--';
+      var condition = _shortCond(slot.condition) || '--';
+      cards += '<article class="fcf-h-card" aria-label="' + _esc(time + ' · ' + condition + ' · ' + temp) + '">' +
+        '<span class="fcf-h-time">' + _esc(time) + '</span>' +
+        '<span class="fcf-h-ico" aria-hidden="true">' + _condEmoji(slot.condition) + '</span>' +
+        '<span class="fcf-h-temp fcf-grade-' + _tempGrade(slot.temp) + '">' + _esc(temp) + '</span>' +
+        '<span class="fcf-h-cond">' + _esc(condition) + '</span>' +
+        '<span class="fcf-h-metrics">' +
+          '<span class="fcf-h-metric"><span aria-hidden="true">🌧️</span><b>' + _esc(rain) + '</b></span>' +
+          '<span class="fcf-h-metric"><span aria-hidden="true">💨</span><b>' + _esc(wind) + '</b></span>' +
+          '<span class="fcf-h-metric"><span aria-hidden="true">💧</span><b>' + _esc(humidity) + '</b></span>' +
+        '</span>' +
+      '</article>';
+    }
+    if (!cards) return '<div class="fcf-hourly-empty" role="status">' + _esc(_t('widget.forecastFull.hourlyEmpty', 'No hourly forecast is available for this day.')) + '</div>';
+    return '<div class="fcf-hourly-title">' + _esc(_t('widget.forecastFull.hourlyTitle', 'Hourly forecast')) + '</div>' +
+      '<div class="fcf-hourly-grid" data-fcf-hour-count="' + count + '">' + cards + '</div>';
+  }
+
+  function _buildDayTrend(day, index) {
+    var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
+    var points = [], min = Infinity, max = -Infinity;
+    for (var i = 0; i < hours.length; i++) {
+      var item = hours[i], slot = item && item.slot;
+      if (!slot || typeof slot.temp !== 'number') continue;
+      var time = item.time || slot.time || '';
+      var match = String(time).match(/(\\d{1,2}):(\\d{2})/);
+      var minutes = match ? parseInt(match[1], 10) * 60 + parseInt(match[2], 10) : i * 60;
+      points.push({ x: minutes, temp: slot.temp, label: time });
+      min = Math.min(min, slot.temp); max = Math.max(max, slot.temp);
+    }
+    if (points.length < 2) return '';
+    if (typeof day.actualLow === 'number') min = Math.min(min, day.actualLow);
+    if (typeof day.actualHigh === 'number') max = Math.max(max, day.actualHigh);
+    min = Math.floor(min - 2); max = Math.ceil(max + 2);
+    if (min >= max) max = min + 2;
+    var w = 560, h = 132, left = 30, right = 8, top = 12, bottom = 22;
+    var plotW = w - left - right, plotH = h - top - bottom;
+    function x(value) { return left + (value / 1440) * plotW; }
+    function y(value) { return top + plotH - ((value - min) / (max - min)) * plotH; }
+    var path = '', dots = '', labels = '';
+    for (var p = 0; p < points.length; p++) {
+      var px = x(points[p].x).toFixed(1), py = y(points[p].temp).toFixed(1);
+      path += (p ? ' L ' : 'M ') + px + ',' + py;
+      if (p === 0 || p === points.length - 1 || p === Math.floor(points.length / 2)) {
+        dots += '<circle cx="' + px + '" cy="' + py + '" r="3" fill="#fbbf24"><title>' + _esc(points[p].label + ' · ' + Math.round(points[p].temp) + '°') + '</title></circle>';
+      }
+    }
+    for (var tick = 0; tick < 4; tick++) {
+      var value = min + ((max - min) * tick / 3);
+      var gy = y(value).toFixed(1);
+      labels += '<line x1="' + left + '" y1="' + gy + '" x2="' + (w - right) + '" y2="' + gy + '" stroke="rgba(255,255,255,0.06)"/>' +
+        '<text x="' + (left - 6) + '" y="' + (Number(gy) + 3) + '" fill="#64748b" font-size="8" text-anchor="end">' + Math.round(value) + '°</text>';
+    }
+    labels += '<text x="' + left + '" y="' + (h - 7) + '" fill="#64748b" font-size="8">00:00</text>' +
+      '<text x="' + (w - right) + '" y="' + (h - 7) + '" fill="#64748b" font-size="8" text-anchor="end">24:00</text>';
+    return '<section class="fcf-trend-wrap" aria-labelledby="fcf-trend-title-' + index + '">' +
+      '<div class="fcf-section-title" id="fcf-trend-title-' + index + '">' + _esc(_t('widget.forecastFull.dayTrend', 'Temperature trend')) + '</div>' +
+      '<svg class="fc-trend-svg fcf-trend-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + _esc(_dayDate(day, index) + ' temperature trend') + '">' + labels +
+      '<path d="' + path + '" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' + dots + '</svg></section>';
+  }
+
+  function _buildDayTabs(wx) {
+    if (!wx || !Array.isArray(wx.days) || !wx.days.length) return '';
+    var days = wx.days.slice(0, 5), tripWin = _tripWindowFor(wx), html = '<section aria-label="Forecast days"><div class="fcf-section-title">' + _esc(_t('widget.forecastFull.daysTitle', 'Forecast days')) + '</div><div class="fcf-day-tabs" role="tablist">';
+    for (var i = 0; i < days.length; i++) {
+      var day = days[i];
+      if (!day) continue;
+      var haz = _hazardForDay(day), inTrip = !!(tripWin && tripWin.hasTrip && tripWin.inTrip(i));
+      var cls = inTrip ? ' trip' : '';
+      html +=        '<button type="button" id="fcf-day-tab-' + i + '" class="fcf-day-tab' + cls + '" role="tab" aria-selected="' + (i === 0 ? 'true' : 'false') + '" aria-controls="fcf-day-detail-' + i + '" tabindex="' + (i === 0 ? '0' : '-1') + '" data-fcf-day-tab="' + i + '">' +
+        '<span class="fcf-day-tab-name">' + _esc(_dayName(day, i)) + '</span>' +
+        '<span class="fcf-day-tab-date">' + _esc(_dayDate(day, i)) + '</span>' +
+        '<span class="fcf-day-tab-ico" aria-hidden="true">' + _condEmoji(_dayCondition(day)) + '</span>' +
+        '<span class="fcf-day-tab-temps"><span class="hi fcf-grade-' + _tempGrade(day.actualHigh) + '">' + _esc(typeof day.actualHigh === 'number' ? Math.round(day.actualHigh) + '°' : '--') + '</span> <span class="lo">' + _esc(typeof day.actualLow === 'number' ? Math.round(day.actualLow) + '°' : '--') + '</span></span>' +
+        (inTrip ? '<span class="fcf-trip-chip" aria-label="Trip day">🎒</span>' : '') +
+        _hazardBadge(haz, 'fcf-day-tab-haz') +
+      '</button>';
+    }
+    return html + '</div></section>';
+  }
+
+  function _buildDayDetails(wx) {
+    if (!wx || !Array.isArray(wx.days) || !wx.days.length) return '';
+    var days = wx.days.slice(0, 5), html = '<div class="fcf-selected-detail">';
+    for (var i = 0; i < days.length; i++) {
+      var day = days[i];
+      if (!day) continue;
+      var tripWin = _tripWindowFor(wx), inTrip = !!(tripWin && tripWin.hasTrip && tripWin.inTrip(i));
+      html += '<section class="fcf-day-detail" id="fcf-day-detail-' + i + '" role="tabpanel" aria-labelledby="fcf-day-tab-' + i + '" data-fcf-day-detail="' + i + '"' + (i === 0 ? '' : ' hidden') + '>' +
+        _buildSelectedHero(wx, day, i) +
+        (inTrip ? '<div class="fcf-day-trip">🎒 ' + _esc(_t('widget.forecastFull.tripDay', 'Trip day')) + '</div>' : '') +
+        '<div class="fcf-section-title">' + _esc(_t('widget.forecastFull.dayDetails', 'Day details')) + '</div>' +
+        _buildMetrics(wx, day) +
+        '<section class="fcf-hourly" aria-label="' + _esc(_dayName(day, i) + ' hourly forecast') + '">' + _buildHourly(day) + '</section>' +
+        _buildDayTrend(day, i) +
+        _buildHazards(wx, i) +
+      '</section>';
+    }
+    return html + '</div>';
+  }
+
   function _tripWindowFor(wx) {
     try {
       return _readTripWindow(wx && wx.days);
@@ -373,102 +509,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   }
 
   function _buildDayList(wx) {
-    if (!wx || !wx.days || !wx.days.length) return '';
-    var days = wx.days.slice(0, 5);
-    var tripWin = _tripWindowFor(wx);
-    var html = '<div class="fcf-section-title">5-Day Outlook</div><div class="fcf-day-list">';
-
-    for (var di = 0; di < days.length; di++) {
-      var day = days[di];
-      if (!day) continue;
-      var inTrip = !!(tripWin && tripWin.hasTrip && tripWin.inTrip(di));
-
-      var high = (typeof day.actualHigh === 'number') ? day.actualHigh : null;
-      var low = (typeof day.actualLow === 'number') ? day.actualLow : null;
-      var cond = '';
-      var maxRain = 0;
-      if (day.hourly && day.hourly.length) {
-        for (var hi = 0; hi < day.hourly.length; hi++) {
-          var hs = day.hourly[hi] && day.hourly[hi].slot;
-          if (!hs) continue;
-          if (hi >= 11 && hi <= 13 && hs.condition && !cond) cond = hs.condition;
-          if (typeof hs.rain === 'number' && hs.rain > maxRain) maxRain = hs.rain;
-        }
-      }
-      if (!cond && day.start && day.start.condition) cond = day.start.condition;
-      var isToday = di === 0;
-      var name = isToday ? 'Today' : (day.weekday || '');
-
-      // Render every hourly record for the selected day. The API currently
-      // returns up to 24 records per day; keeping the full series here makes
-      // the panel useful for choosing a departure or camp time.
-      var hourlyHtml = '';
-      var hourlyCount = 0;
-      if (day.hourly && day.hourly.length) {
-        var cards = '';
-        for (var h2 = 0; h2 < day.hourly.length; h2++) {
-          var hd = day.hourly[h2];
-          if (!hd || !hd.slot) continue;
-          hourlyCount++;
-          var hs2 = hd.slot;
-          var hTemp = (typeof hs2.temp === 'number') ? Math.round(hs2.temp) + '°' : '--';
-          var hRain = (typeof hs2.rain === 'number') ? Math.round(hs2.rain) + '%' : '--';
-          var hWind = (typeof hs2.wind === 'number') ? Math.round(hs2.wind) + ' km/h' : '--';
-          var hHumidity = (typeof hs2.humidity === 'number') ? Math.round(hs2.humidity) + '%' : '--';
-          var hTime = hd.time || hs2.time || '--';
-          var hCond = _shortCond(hs2.condition) || '--';
-          cards += '<article class="fcf-h-card" aria-label="' + _esc(hTime + ' · ' + hCond + ' · ' + hTemp) + '">' +
-            '<span class="fcf-h-time">' + _esc(hTime) + '</span>' +
-            '<span class="fcf-h-ico" aria-hidden="true">' + _condEmoji(hs2.condition) + '</span>' +
-            '<span class="fcf-h-temp">' + hTemp + '</span>' +
-            '<span class="fcf-h-cond">' + _esc(hCond) + '</span>' +
-            '<span class="fcf-h-metrics">' +
-              '<span class="fcf-h-metric"><span>🌧️</span><b>' + _esc(hRain) + '</b></span>' +
-              '<span class="fcf-h-metric"><span>💨</span><b>' + _esc(hWind) + '</b></span>' +
-              '<span class="fcf-h-metric"><span>💧</span><b>' + _esc(hHumidity) + '</b></span>' +
-            '</span>' +
-          '</article>';
-        }
-        if (cards) {
-          hourlyHtml = '<div class="fcf-hourly-title">' + _esc(_t('widget.forecastFull.hourlyTitle', 'Hourly forecast')) + '</div>' +
-            '<div class="fcf-hourly-grid" data-fcf-hour-count="' + hourlyCount + '">' + cards + '</div>';
-        }
-      }
-      if (!hourlyHtml) {
-        hourlyHtml = '<div class="fcf-hourly-empty" role="status">' +
-          _esc(_t('widget.forecastFull.hourlyEmpty', 'No hourly forecast is available for this day.')) +
-        '</div>';
-      }
-
-      var haz;
-      try { haz = forecastDayHazard(day); } catch (_) { haz = null; }
-      var hazCls = (haz && haz.severity && haz.hazards.length) ? ' haz-' + haz.severity : '';
-      var hazChip = '';
-      if (hazCls) {
-        var hazTip = haz.hazards.map(function (hz) {
-          return (hz.time ? hz.time + ' · ' : '') + String(hz.text).replace(/<[^>]+>/g, '');
-        }).join(' · ');
-        var firstTime = haz.hazards[0].time || '';
-        hazChip = '<span class="fcf-day-haz ' + haz.severity + '" title="' + _esc(hazTip) + '" aria-label="' + _esc(hazTip) + '">⚠' +
-          (firstTime ? ' <b>' + _esc(firstTime) + '</b>' : '') + '</span>';
-      }
-
-      html += '<div class="fcf-day-row' + (isToday ? ' today' : '') + (isToday ? ' selected open' : '') + (inTrip ? ' trip' : '') + hazCls + '">' +
-        '<button type="button" class="fcf-day-head" aria-expanded="' + (isToday ? 'true' : 'false') + '" aria-controls="fcf-hourly-' + di + '">' +
-          '<span class="fcf-day-name">' + _esc(name) + '</span>' +
-          (inTrip ? '<span class="fcf-trip-chip" aria-label="Trip day">🎒 Trip</span>' : '') +
-          '<span class="fcf-day-emoji" aria-hidden="true">' + _condEmoji(cond) + '</span>' +
-          '<span class="fcf-day-cond">' + _esc(_shortCond(cond) || '--') + '</span>' +
-          (maxRain > 0 ? '<span class="fcf-day-rain' + (hazCls ? ' fc-rain-' + haz.severity : '') + '">🌧️ ' + Math.round(maxRain) + '%</span>' : '') +
-          hazChip +
-          '<span class="fcf-day-temps">' + (high != null ? Math.round(high) + '°' : '--') + ' <span class="lo">' + (low != null ? Math.round(low) + '°' : '--') + '</span></span>' +
-          '<span class="fcf-day-chevron" aria-hidden="true">▾</span>' +
-        '</button>' +
-        '<div class="fcf-hourly" id="fcf-hourly-' + di + '" role="region" aria-label="' + _esc(name) + ' hourly forecast">' + hourlyHtml + '</div>' +
-      '</div>';
-    }
-
-    return html + '</div>';
+    return _buildDayTabs(wx) + _buildDayDetails(wx);
   }
 
   function _hazardAtMs(day, timeStr) {
@@ -492,20 +533,24 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     } catch (_) { return false; }
   }
 
-  function _buildHazards(wx) {
+  function _buildHazards(wx, selectedIndex) {
     if (!wx || !wx.days || !wx.days.length) return '';
     var days = wx.days.slice(0, 5);
+    if (typeof selectedIndex === 'number') {
+      days = days.slice(selectedIndex, selectedIndex + 1);
+    }
     var any = false;
     var html = '<div class="fcf-section-title">⚠️ Hazards</div><div class="fcf-haz-list">';
     for (var di = 0; di < days.length; di++) {
       var day = days[di];
       if (!day) continue;
+      var originalIndex = typeof selectedIndex === 'number' ? selectedIndex : di;
       var haz;
       try { haz = forecastDayHazard(day); } catch (_) { haz = null; }
       if (!haz || !haz.hazards.length) continue;
       any = true;
-      var isToday = di === 0;
-      var name = isToday ? 'Today' : (day.weekday || 'Day ' + (di + 1));
+      var isToday = originalIndex === 0;
+      var name = _dayName(day, originalIndex);
       html += '<div class="fcf-haz-day"><span class="fcf-haz-day-name">' + _esc(name) + '</span>';
       for (var j = 0; j < haz.hazards.length; j++) {
         var hz = haz.hazards[j];
@@ -722,29 +767,23 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     opts = opts || {};
 
     var locName = (homeLocation && homeLocation.name) || '';
+    var hazInfo = null;
+    if (!opts.demo && wx && Array.isArray(wx.days) && wx.days.length) {
+      try {
+        var fh = forecastDayHazard(wx.days[0]);
+        if (fh && fh.hazards && fh.hazards.length) {
+          hazInfo = { count: fh.hazards.length, severity: fh.severity };
+        }
+      } catch (_) {}
+    }
     var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
-      metaHtml: _fcfHeaderMeta({ demo: opts.demo, locName: locName }),
+      metaHtml: _fcfHeaderMeta({ demo: opts.demo, locName: locName, hazInfo: hazInfo }),
       i18nKey: 'widget.title.forecastFull'
     });
 
-    var body = _buildHero(wx) +
-      '<div class="fcf-metrics">' + _buildMetrics(wx) + '</div>';
-
-    // Trend chart (shared builder, bigger canvas for the full panel)
-    if (typeof window !== 'undefined' && typeof window.forecastTrendSvg === 'function' &&
-        wx && wx.days && wx.days.length >= 2) {
-      var trendSvg = window.forecastTrendSvg(wx.days, { prefix: 'fcfTrend', w: 560, h: 132 });
-      if (trendSvg) {
-        body += '<div class="fcf-trend-wrap"><div class="fcf-section-title">Temperature Trend</div>' +
-          trendSvg.replace('fc-trend-svg', 'fc-trend-svg fcf-trend-svg') +
-        '</div>';
-      }
-    }
-
-    body += _buildDayList(wx);
-    // Hazards section (user request): per-day unified red/yellow rows with
-    // the hazard time; tapping reveals Remind / Add-to-calendar actions.
-    body += _buildHazards(wx);
+    // The day tabs are the single forecast navigation state. Keep the
+    // current reading compact and render only the selected day's detail.
+    var body = _buildDayTabs(wx) + _buildNow(wx) + _buildDayDetails(wx);
 
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' +
       window.BaseWidget.container(headerHtml + '<div class="widget-body">' + body + '</div>', 'forecast-full-widget');
@@ -755,29 +794,39 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 
     _wireHazards(slotEl);
 
-    // Wire expand/collapse of day rows (event delegation)
-    var rows = slotEl.querySelectorAll('.fcf-day-head');
-    for (var ri = 0; ri < rows.length; ri++) {
-      (function (headBtn) {
-        headBtn.addEventListener('click', function () {
-          var row = headBtn.closest ? headBtn.closest('.fcf-day-row') : null;
-          if (!row) return;
-          var isOpen = row.classList.contains('open');
-          var list = headBtn.closest ? headBtn.closest('.fcf-day-list') : null;
-          if (list && typeof list.querySelectorAll === 'function') {
-            var openRows = list.querySelectorAll('.fcf-day-row.open');
-            for (var oi = 0; oi < openRows.length; oi++) {
-              openRows[oi].classList.remove('open', 'selected');
-              var openHead = openRows[oi].querySelector ? openRows[oi].querySelector('.fcf-day-head') : null;
-              if (openHead) openHead.setAttribute('aria-expanded', 'false');
-            }
+    // Day tabs re-render only the detail panels, preserving the tablist
+    // contract and keeping a single selected day in the accessibility tree.
+    var tabs = slotEl.querySelectorAll('[data-fcf-day-tab]');
+    for (var ti = 0; ti < tabs.length; ti++) {
+      (function (tab) {
+        tab.addEventListener('click', function () {
+          var selected = Number(tab.getAttribute('data-fcf-day-tab'));
+          var allTabs = slotEl.querySelectorAll('[data-fcf-day-tab]');
+          var panels = slotEl.querySelectorAll('[data-fcf-day-detail]');
+          for (var ai = 0; ai < allTabs.length; ai++) {
+            var active = Number(allTabs[ai].getAttribute('data-fcf-day-tab')) === selected;
+            allTabs[ai].setAttribute('aria-selected', active ? 'true' : 'false');
+            allTabs[ai].setAttribute('tabindex', active ? '0' : '-1');
           }
-          if (!isOpen) {
-            row.classList.add('open', 'selected');
-            headBtn.setAttribute('aria-expanded', 'true');
+          for (var pi = 0; pi < panels.length; pi++) {
+            var visible = Number(panels[pi].getAttribute('data-fcf-day-detail')) === selected;
+            if (visible) panels[pi].removeAttribute('hidden');
+            else panels[pi].setAttribute('hidden', '');
           }
+          if (tab.focus) tab.focus();
         });
-      })(rows[ri]);
+        tab.addEventListener('keydown', function (ev) {
+          if (!ev || (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft' && ev.key !== 'Home' && ev.key !== 'End')) return;
+          var allTabs = slotEl.querySelectorAll('[data-fcf-day-tab]');
+          if (!allTabs.length) return;
+          var current = Array.prototype.indexOf.call(allTabs, tab);
+          var next = ev.key === 'Home' ? 0 : ev.key === 'End' ? allTabs.length - 1 : current + (ev.key === 'ArrowRight' ? 1 : -1);
+          if (next < 0) next = allTabs.length - 1;
+          if (next >= allTabs.length) next = 0;
+          if (ev.preventDefault) ev.preventDefault();
+          allTabs[next].click();
+        });
+      })(tabs[ti]);
     }
 
     // Demo state: wire the canonical demo badge (same data-gp-action

@@ -11889,6 +11889,52 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
     'accepting the soft caution confirms the pack + starts the trip (confirm-or-ignore in one step)');
 });
 
+tester.group('Group 46 — weather conditions hazards detected by active trip hero and warning counts', function () {
+  // User report: weather conditions detect warnings, but hero banner said
+  // "👉 No major concerns. Ready to start" because Active Trip itself was
+  // not detecting those hazards.
+  const win = makeDefaultSandboxWindow();
+  win.localStorage.setItem('plugin_insights', 'true'); // insights enabled
+  win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Mount Washington', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low',
+    crew: 'solo', durationDays: 1,
+  }));
+  // Weather service provides payload where forecast days have high wind + rain
+  win.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 18, wind: 10, rain: 0, uvi: 2, condition: 'Clear' },
+        days: [{
+          dt: Math.floor(new Date('2026-08-14T06:00').getTime() / 1000),
+          actualHigh: 22, actualLow: 8,
+          peak: { temp: 22, wind: 40, rain: 60, uvi: 3 },
+          cold: { temp: 8, wind: 15, rain: 10 },
+          start: { temp: 12, wind: 10, rain: 0 },
+        }],
+      };
+    },
+  };
+  const sb = runOrchestratorInSandbox(win);
+  const counts = sb.window.atWeatherWarningCounts();
+  tester.assert(counts.high > 0, 'Active Trip detects weather warnings from forecast days (high count > 0, got ' + counts.high + ')');
+  const satisfied = sb.window.atWeatherStepSatisfied({ weatherConfirmed: false });
+  tester.assert(satisfied === false, 'weather step is not auto-satisfied when weather hazards are detected');
+  const titles = sb.window.atWeatherWarningTitles();
+  tester.assert(titles.length > 0 && titles.some(function (t) { return /wind|rain/i.test(t); }),
+    'warning titles identify detected weather hazards (got ' + JSON.stringify(titles) + ')');
+
+  // Lenient draft: works even if draft is raw (activity or startDate missing)
+  const win2 = makeDefaultSandboxWindow();
+  win2.localStorage.setItem('plugin_insights', 'true');
+  win2.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Mount Washington',
+  }));
+  win2.__tdWeatherService = win.__tdWeatherService;
+  const sb2 = runOrchestratorInSandbox(win2);
+  const counts2 = sb2.window.atWeatherWarningCounts();
+  tester.assert(counts2.high > 0, 'atWeatherWarningCounts works with raw draft missing activity/startDate (got ' + counts2.high + ')');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

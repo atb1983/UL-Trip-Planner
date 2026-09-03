@@ -6919,12 +6919,15 @@ async function runTests() {
     const routeBar = sb.canvas.querySelector('#td-route-bar');
     const routePicker = sb.canvas.querySelector('#td-route-picker');
     const canvasMapCard = sb.canvas.querySelector('#td-canvas-map-card');
+    const cacheReadiness = sb.canvas.querySelector('#td-cache-readiness');
     t.assert(routeBar && routeBar.style.display === 'none',
       'map off: route bar (Load a route… trigger) hidden at mount');
     t.assert(routePicker && routePicker.style.display === 'none',
       'map off: route picker drawer hidden at mount');
     t.assert(canvasMapCard && canvasMapCard.style.display === 'none',
       'map off: canvas Trip Map Preview card hidden at mount');
+    t.assert(cacheReadiness && cacheReadiness.hidden,
+      'map off: cache readiness banner hidden at mount');
 
     // Live re-enable (same-tab plugin toggle) restores all.
     sb.win.localStorage.setItem('plugin_map', 'true');
@@ -6945,6 +6948,8 @@ async function runTests() {
       'map off again: route picker hidden');
     t.assert(canvasMapCard && canvasMapCard.style.display === 'none',
       'map off again: canvas Trip Map Preview hidden');
+    t.assert(cacheReadiness && cacheReadiness.hidden,
+      'map off again: cache readiness banner hidden');
   });
 
   await tester.group('Surprise Me + recommended WHEN chips are BASE-plugin features (visible with Discovery off)', async (t) => {

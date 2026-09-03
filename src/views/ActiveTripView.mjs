@@ -2984,7 +2984,7 @@ function _atBriefingT(key, fallback) {
 // top. Weather plugin off / no data → [] (nothing to acknowledge, the
 // Brief step auto-satisfies — same as the pre-existing insights-off state).
 function atDeriveWeatherOnlyAdvisories(draft) {
-  if (!draft) draft = {};
+  if (!draft) draft = atReadTripDraft() || atReadRawTripDraft() || {};
   var out = [];
   // Weather-plugin gate (same as the hero chips): without the weather
   // plugin there is no forecast data to derive hazards from.
@@ -2992,13 +2992,49 @@ function atDeriveWeatherOnlyAdvisories(draft) {
   try {
     var ws = atWxService();
     if (!ws || typeof ws.getWeatherData !== 'function') return out;
-    var wData = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+    var origin = draft.origin || draft.originName || '';
+    if (!origin) {
+      try {
+        var rawD = atReadRawTripDraft();
+        if (rawD) origin = rawD.origin || rawD.originName || '';
+      } catch (_) {}
+    }
+    var wData = ws.getWeatherData(origin || 'Mock City', false, draft.forecastSource || 'live');
+    if (!wData) return out;
     var cur = (wData && wData.current) ? wData.current : null;
-    if (!cur) return out;
-    var wind = typeof cur.wind === 'number' ? cur.wind : 0;
-    var temp = typeof cur.temp === 'number' ? cur.temp : null;
-    var rain = typeof cur.rain === 'number' ? cur.rain : 0;
-    var uvi = typeof cur.uvi === 'number' ? cur.uvi : 0;
+    var wind = (cur && typeof cur.wind === 'number') ? cur.wind : 0;
+    var temp = (cur && typeof cur.temp === 'number') ? cur.temp : null;
+    var rain = (cur && typeof cur.rain === 'number') ? cur.rain : 0;
+    var uvi = (cur && typeof cur.uvi === 'number') ? cur.uvi : 0;
+
+    var days = (Array.isArray(wData.days) && wData.days.length) ? wData.days : [];
+    for (var di = 0; di < days.length; di++) {
+      var d = days[di];
+      if (!d || typeof d !== 'object') continue;
+      if (typeof d.actualLow === 'number' && (temp === null || d.actualLow < temp)) temp = d.actualLow;
+      if (d.cold && typeof d.cold.temp === 'number' && (temp === null || d.cold.temp < temp)) temp = d.cold.temp;
+      if (d.peak) {
+        if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = d.peak.wind;
+        if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = d.peak.rain;
+        if (typeof d.peak.uvi === 'number' && d.peak.uvi > uvi) uvi = d.peak.uvi;
+      }
+      if (d.start) {
+        if (typeof d.start.wind === 'number' && d.start.wind > wind) wind = d.start.wind;
+        if (typeof d.start.rain === 'number' && d.start.rain > rain) rain = d.start.rain;
+        if (typeof d.start.uvi === 'number' && d.start.uvi > uvi) uvi = d.start.uvi;
+      }
+      if (Array.isArray(d.hourly)) {
+        for (var hi = 0; hi < d.hourly.length; hi++) {
+          var hs = d.hourly[hi] && (d.hourly[hi].slot || d.hourly[hi]);
+          if (!hs) continue;
+          if (typeof hs.wind === 'number' && hs.wind > wind) wind = hs.wind;
+          if (typeof hs.rain === 'number' && hs.rain > rain) rain = hs.rain;
+          if (typeof hs.uvi === 'number' && hs.uvi > uvi) uvi = hs.uvi;
+          if (typeof hs.temp === 'number' && (temp === null || hs.temp < temp)) temp = hs.temp;
+        }
+      }
+    }
+
     if (wind >= WX_THRESH.WIND) {
       out.push({ icon: '🚩', title: 'High winds — gust risk on exposed ridges', sub: 'Sustained wind ' + Math.round(wind) + ' km/h exceeds the ' + WX_THRESH.WIND + ' km/h safety threshold.', severity: 'high' });
     }
@@ -3028,12 +3064,13 @@ function atDeriveWeatherOnlyAdvisories(draft) {
 }
 
 function atDeriveAdvisories(draft) {
-  if (!draft) draft = {};
+  if (!draft) draft = atReadTripDraft() || atReadRawTripDraft() || {};
+  var wxAdv = atDeriveWeatherOnlyAdvisories(draft);
   // Insights plugin OFF → only the factual weather hazards flow (user
   // request): weather triggers the stepper + review flow independently;
   // the insights plugin adds the narrative extras on top.
   if (!atIsPluginEnabled('insights')) {
-    return atDeriveWeatherOnlyAdvisories(draft);
+    return wxAdv;
   }
   // P-CANON: the Trip Insights & Warnings widget is the single source of
   // truth for the advisory list (weather/lunar/seasonal, all severity-
@@ -3065,6 +3102,19 @@ function atDeriveAdvisories(draft) {
               : ((/\uD83D\uDCA1|\u2601\uFE0F|\uD83C\uDF24/.test(_ic)) ? 'low' : 'med');
           }
           _iwsOut.push(_ia);
+        }
+        // User request: weather conditions detect warnings, Active Trip must detect those hazards.
+        // Merge factual weather advisories into the list, and remove placeholder "No active warnings".
+        if (wxAdv && wxAdv.length) {
+          _iwsOut = _iwsOut.filter(function (a) { return a.title !== 'No active warnings'; });
+          for (var wi = 0; wi < wxAdv.length; wi++) {
+            var wa = wxAdv[wi];
+            var already = _iwsOut.some(function (ex) {
+              return (ex.title && wa.title && ex.title.toLowerCase().split('—')[0].trim() === wa.title.toLowerCase().split('—')[0].trim()) ||
+                     (ex.icon && wa.icon && ex.icon === wa.icon);
+            });
+            if (!already) _iwsOut.unshift(wa);
+          }
         }
         if (_iwsOut.length) return _iwsOut;
       }
@@ -3221,6 +3271,13 @@ function atDeriveAdvisories(draft) {
   while (out.length < 3) {
     out.push({ icon: 'ℹ️', title: 'Standard Conditions', sub: 'No extraordinary advisories at this time.', severity: 'low' });
   }
+  if (wxAdv && wxAdv.length) {
+    var merged = wxAdv.slice();
+    for (var oi = 0; oi < out.length; oi++) {
+      if (out[oi].title !== 'Standard Conditions') merged.push(out[oi]);
+    }
+    return merged;
+  }
   return out.slice(0, 3);
 }
 
@@ -3229,7 +3286,8 @@ function atDeriveAdvisories(draft) {
 // (red-only warning). severity 'high' reads as red, 'med' as yellow.
 function atWeatherWarningCounts() {
   try {
-    var advisories = atDeriveAdvisories(atReadTripDraft());
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    var advisories = atDeriveAdvisories(draft);
     var high = 0;
     var med = 0;
     for (var i = 0; i < advisories.length; i++) {
@@ -3260,7 +3318,8 @@ function atWeatherStepSatisfied(cs) {
 // atWeatherWarningCounts — high/med severities, in advisory order, deduped.
 function atWeatherWarningTitles() {
   try {
-    var advisories = atDeriveAdvisories(atReadTripDraft());
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    var advisories = atDeriveAdvisories(draft);
     var titles = [];
     for (var i = 0; i < advisories.length; i++) {
       var a = advisories[i];
@@ -11319,5 +11378,8 @@ if (typeof window !== 'undefined') {
   // AT-35: Toast + quick-add exposure
   window.globalQuickAddNote = globalQuickAddNote;
   window.atIsPluginEnabled = atIsPluginEnabled;
+  window.atWeatherWarningCounts = atWeatherWarningCounts;
+  window.atWeatherWarningTitles = atWeatherWarningTitles;
+  window.atWeatherStepSatisfied = atWeatherStepSatisfied;
   atInit();
 }
