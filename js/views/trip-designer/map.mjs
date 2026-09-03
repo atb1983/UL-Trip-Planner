@@ -267,6 +267,10 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl) 
   if (_tdCacheReadinessDismissed) return;
   var banner = canvasEl.querySelector('#td-cache-readiness');
   if (!banner) return;
+  if (typeof tdIsPluginEnabled === 'function' && !tdIsPluginEnabled('map')) {
+    banner.hidden = true;
+    return;
+  }
   var ico = canvasEl.querySelector('[data-bind="td-cache-readiness-ico"]');
   var text = canvasEl.querySelector('[data-bind="td-cache-readiness-text"]');
   var est = canvasEl.querySelector('[data-bind="td-cache-readiness-est"]');
@@ -282,6 +286,10 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl) 
   if (action) action.hidden = true;
   if (_tdCacheReadinessTimer) clearTimeout(_tdCacheReadinessTimer);
   _tdCacheReadinessTimer = setTimeout(function () {
+    if (typeof tdIsPluginEnabled === 'function' && !tdIsPluginEnabled('map')) {
+      banner.hidden = true;
+      return;
+    }
     if (!window.mapLeaflet || typeof window.mapLeaflet.checkCacheCoverage !== 'function') {
       banner.hidden = true;
       return;

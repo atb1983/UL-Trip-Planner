@@ -74,18 +74,19 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
   </div>
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
     <!-- dayhike, quickfix, weekend, backcountry, thruhike presets removed per user request -->
+    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" data-preset-info="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
+      <span class="pi" aria-hidden="true">✨</span>
+      <span class="pn" data-i18n="designer.preset.custom">Custom</span>
+      <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>
+    </button>
     <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" data-preset-info="Trip: Surprise Me\nActivity: smart pick\nDuration: 1-3d\nDistance: 10-30km\nCrew: solo\nPack: ~8kg">
       <span class="pi" aria-hidden="true">🪄</span>
       <span class="pn" data-i18n="designer.preset.surprise">Surprise Me</span>
       <span class="pd" data-i18n="designer.preset.surprise.d">Smart trip idea</span>
     </button>
-    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" data-preset-info="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
-      <span class="pi" aria-hidden="true">✨</span>
-      <span class="pn" data-i18n="designer.preset.custom">Custom</span>
-      <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>        </button>
-          <span class="td-presets-sep" aria-hidden="true" id="td-suggested-sep"></span>
-          <div class="td-suggested" id="td-suggested-presets"></div>
-      </div>
+    <span class="td-presets-sep" aria-hidden="true" id="td-suggested-sep"></span>
+    <div class="td-suggested" id="td-suggested-presets"></div>
+  </div>
       <!-- Next-step callout — appears once a starting point is picked and
            required sections are still missing, so the handoff from "picked
            a preset" to "fill the highlighted sections" is explicit. Hidden

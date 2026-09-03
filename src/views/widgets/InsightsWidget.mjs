@@ -193,7 +193,10 @@
         // unchanged.
         if (wData && typeof window !== 'undefined' &&
             typeof window.atAggregateWeather === 'function') {
-          try { return window.atAggregateWeather(wData, draft); } catch (_) { /* keep raw below */ }
+          try {
+            var agg = window.atAggregateWeather(wData, draft);
+            if (agg && agg.current) return agg;
+          } catch (_) { /* keep raw below */ }
         }
         return wData;
       }
@@ -252,6 +255,40 @@
       var rain = cur.rain != null ? parseInt(cur.rain, 10) : 0;
       var humidity = cur.humidity != null ? parseInt(cur.humidity, 10) : null;
       var uvi = cur.uvi != null ? parseFloat(cur.uvi) : null;
+
+      var days = Array.isArray(wData.days) ? wData.days : [];
+      for (var di = 0; di < days.length; di++) {
+        var d = days[di];
+        if (!d || typeof d !== 'object') continue;
+        if (typeof d.actualLow === 'number' && (tempMin === null || d.actualLow < tempMin)) tempMin = Math.round(d.actualLow);
+        if (typeof d.actualHigh === 'number' && (tempMax === null || d.actualHigh > tempMax)) tempMax = Math.round(d.actualHigh);
+        if (d.cold && typeof d.cold.temp === 'number' && (tempMin === null || d.cold.temp < tempMin)) tempMin = Math.round(d.cold.temp);
+        if (d.peak) {
+          if (typeof d.peak.temp === 'number' && (tempMax === null || d.peak.temp > tempMax)) tempMax = Math.round(d.peak.temp);
+          if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = parseInt(d.peak.wind, 10);
+          if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = parseInt(d.peak.rain, 10);
+          if (typeof d.peak.uvi === 'number' && (uvi === null || d.peak.uvi > uvi)) uvi = parseFloat(d.peak.uvi);
+        }
+        if (d.start) {
+          if (typeof d.start.wind === 'number' && d.start.wind > wind) wind = parseInt(d.start.wind, 10);
+          if (typeof d.start.rain === 'number' && d.start.rain > rain) rain = parseInt(d.start.rain, 10);
+          if (typeof d.start.uvi === 'number' && (uvi === null || d.start.uvi > uvi)) uvi = parseFloat(d.start.uvi);
+        }
+        if (Array.isArray(d.hourly)) {
+          for (var hi = 0; hi < d.hourly.length; hi++) {
+            var hs = d.hourly[hi] && (d.hourly[hi].slot || d.hourly[hi]);
+            if (!hs) continue;
+            if (typeof hs.wind === 'number' && hs.wind > wind) wind = parseInt(hs.wind, 10);
+            if (typeof hs.rain === 'number' && hs.rain > rain) rain = parseInt(hs.rain, 10);
+            if (typeof hs.uvi === 'number' && (uvi === null || hs.uvi > uvi)) uvi = parseFloat(hs.uvi);
+            if (typeof hs.temp === 'number') {
+              if (tempMin === null || hs.temp < tempMin) tempMin = Math.round(hs.temp);
+              if (tempMax === null || hs.temp > tempMax) tempMax = Math.round(hs.temp);
+            }
+          }
+        }
+      }
+      if (tempMin != null && (feel == null || tempMin < feel)) feel = tempMin;
 
       // Wind advisories
       if (wind >= 40) {

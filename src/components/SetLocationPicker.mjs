@@ -239,6 +239,12 @@
       if (owner && typeof owner.globalIsMapPluginEnabled === 'function') {
         return owner.globalIsMapPluginEnabled();
       }
+      if (typeof tdIsPluginEnabled === 'function') {
+        return tdIsPluginEnabled('map');
+      }
+      if (typeof window !== 'undefined' && typeof window.tdIsPluginEnabled === 'function') {
+        return window.tdIsPluginEnabled('map');
+      }
       return !(typeof window !== 'undefined' && window.localStorage
         && window.localStorage.getItem('plugin_map') === 'false');
     } catch (_) {
@@ -500,10 +506,12 @@
     // The ⛶ affordance (map plugin only) expands the SAME shared map
     // into a fullscreen read-only overlay on click (see MAP PREVIEW
     // CLICK-TO-EXPAND in the header).
-    html += '<div class="sl-map-preview' + (mapEnabled ? ' sl-map-preview-expandable' : '') + '" id="' + id('map-preview') + '">'
-      + '<div class="sl-map-preview-inner" id="' + id('map-preview-inner') + '">'
-      + '<div class="sl-map-preview-pin">📍</div>'
-      + '</div>'
+    html += '<div class="sl-map-preview' + (mapEnabled ? ' sl-map-preview-expandable' : '') + '" id="' + id('map-preview') + '"' + (mapEnabled ? '' : ' style="display:none!important;"') + '>'
+      + (mapEnabled
+        ? '<div class="sl-map-preview-inner" id="' + id('map-preview-inner') + '">'
+          + '<div class="sl-map-preview-pin">📍</div>'
+          + '</div>'
+        : '')
       + '<div class="sl-map-preview-label" id="' + id('map-label') + '">&mdash;</div>'
       + '<div class="sl-map-preview-coords" id="' + id('map-coords') + '">&mdash;</div>'
       + (mapEnabled ? '<div class="sl-map-leaflet map-readonly" id="map-inline-container"></div>' : '')
@@ -1025,7 +1033,7 @@
     }
 
     function updateMapPreview(name, lat, lon) {
-      if (!mapPreview) return;
+      if (!mapPreview || !mapEnabled) return;
       if (name && lat != null && lon != null) {
         mapPreview.classList.add('visible');
         var displayName = _stripGeocoderFallbackName(name);

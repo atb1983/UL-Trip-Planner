@@ -386,6 +386,7 @@ globalThis._tdBuildLocationPickerHtml = function _tdBuildLocationPickerHtml(fiel
     sub: sub,
     icon: icon,
     hasLocation: false,
+    mapEnabled: typeof tdIsPluginEnabled === 'function' ? tdIsPluginEnabled('map') : undefined,
     startInEdit: true,
     applyLabel: isOrigin
       ? tdResolveBadgeText('designer.picker.origin.apply', 'Set as start')
@@ -417,6 +418,7 @@ globalThis._tdInitLocationPicker = function _tdInitLocationPicker(canvasEl, fiel
     }
   }, {
     initial: { name: existing.name, lat: existing.lat, lon: existing.lon },
+    mapEnabled: typeof tdIsPluginEnabled === 'function' ? tdIsPluginEnabled('map') : undefined,
     exitEditOnApply: false
   });
   globalThis._tdPickerApi = api;

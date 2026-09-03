@@ -27,6 +27,8 @@ globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state,
   if (routeBar) routeBar.style.display = mapOn ? '' : 'none';
   var routePicker = canvasEl.querySelector('#td-route-picker');
   if (routePicker) routePicker.style.display = mapOn ? '' : 'none';
+  var cacheReadiness = canvasEl.querySelector('#td-cache-readiness');
+  if (cacheReadiness && !mapOn) cacheReadiness.hidden = true;
   // Trip Map Preview cards (canvas + inspector) are also map-owned: with
   // the In-App Map extension off the designer shows no map surfaces.
   var canvasMapCard = canvasEl.querySelector('#td-canvas-map-card');
