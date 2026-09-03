@@ -6,8 +6,7 @@
  * inspector panel (opened by clicking the Forecast dashboard widget).
  * Layout follows the finalized proposal (proposal/forecast-full-panel-
  * mockup.html), adapted to real server data:
- *   - Location selector + ambient "now" strip (collapses on Today, where
- *     the hero already shows current-day conditions)
+ *   - Location selector pills
  *   - 5-day tab strip (trip days keep the green tint + legend; the old
  *     backpack chip was removed by user request)
  *   - Selected-day hero + hazard section (only when alerts exist)
@@ -66,16 +65,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-refresh-btn{margin:0;padding:0;box-sizing:border-box;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(148,163,184,0.22);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:17px;font-weight:700;line-height:1;cursor:pointer;transition:all 0.18s ease;}'
     + '.fcf-refresh-btn:hover{color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);}'
     + '.fcf-refresh-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
-    // ── Ambient "now" strip (hidden on Today — the hero shows today) ──
-    + '.fcf-now{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:linear-gradient(90deg,rgba(6,182,212,0.09) 0%,rgba(16,185,129,0.07) 100%);border:1px solid rgba(6,182,212,0.22);}'
-    + '.fcf-now[hidden]{display:none;}'
-    + '.fcf-now-main{display:flex;align-items:center;gap:7px;min-width:0;font-weight:700;font-size:11px;}'
-    + '.fcf-now-ico{font-size:16px;line-height:1;flex-shrink:0;}'
-    + '.fcf-now-temp{font-family:Sora,sans-serif;font-weight:850;font-size:13px;color:var(--text-accent,#22d3ee);font-variant-numeric:tabular-nums;}'
-    + '.fcf-now-copy{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-secondary,#94a3b8);font-weight:700;}'
-    + '.fcf-now-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex-shrink:0;}'
-    + '.fcf-now-cell{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
-    + '.fcf-now-cell b{font-family:var(--font-mono,monospace);font-weight:800;color:var(--text-primary,#f8fafc);}'
     // ── Section headings (5-day window, hazards, module heads) ──
     + '.fcf-sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}'
     + '.fcf-sec-head .fcf-sec-title,.fcf-module-title{margin:0;font-family:var(--font-heading,Sora);font-weight:800;font-size:11.5px;letter-spacing:0.02em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
@@ -94,7 +83,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-day-tab[aria-selected="true"] .fcf-day-tab-date{color:var(--text-accent,#22d3ee);}'
     + '.fcf-day-tab-ico{font-size:20px;line-height:1;margin:2px 0;}'
     + '.fcf-day-tab-temps{font-family:var(--font-mono,monospace);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;}'
-    + '.fcf-day-tab-temps .hi{color:var(--text-primary,#f8fafc)}.fcf-day-tab-temps .lo{color:#60a5fa;}'
+    // High/low numbers are color-graded by value via the .fcf-grade-*
+    // palette appended at the end of the sheet (no base color rules here,
+    // so the palette always wins).
     + '.fcf-day-tab-haz{position:absolute;top:4px;right:4px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-size:9px;line-height:1;color:#f59e0b;background:rgba(245,158,11,0.25);border:1px solid #f59e0b;}'
     + '.fcf-day-tab-haz.red{color:#ef4444;background:rgba(239,68,68,0.25);border:1px solid #ef4444;box-shadow:0 0 8px rgba(239,68,68,0.4);}'
     // ── Selected-day hero ──
@@ -106,7 +97,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-selected-cond{font-family:var(--font-heading,Sora);font-weight:850;font-size:18px;line-height:1.2;color:var(--text-primary,#f8fafc);margin:1px 0;}'
     + '.fcf-selected-right{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;}'
     + '.fcf-selected-range{font-family:var(--font-heading,Sora);font-weight:850;font-size:20px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;}'
-    + '.fcf-selected-range .hi{color:var(--text-primary,#f8fafc)}.fcf-selected-range .lo{color:#60a5fa;font-size:15px;}'
+    // Hero range spans already carry .fcf-grade-* on both high and low; keep
+    // only the lo size here — the palette owns both hues.
+    + '.fcf-selected-range .lo{font-size:15px;}'
     + '.fcf-range-caption{margin-top:4px;font:700 10px var(--font-mono,monospace);color:#8494a8;}'
     + '.fcf-hero-warn{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:10px;line-height:1;cursor:default;}'
     + '.fcf-hero-warn.yellow{color:#f59e0b;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.45);}'
@@ -161,8 +154,12 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '@container (max-width:334px){.fcf-metrics-grid{grid-template-columns:repeat(2,1fr);}}'
     + '.fcf-cell{display:flex;flex-direction:column;gap:4px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid rgba(148,163,184,0.16);min-width:0;transition:border-color 0.15s ease;}'
     + '.fcf-cell:hover{border-color:rgba(148,163,184,0.3);}'
-    + '.fcf-cell-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}'
-    + '.fcf-cell-k{font:700 10px var(--font-mono,monospace);letter-spacing:0.04em;text-transform:uppercase;color:#8494a8;}'
+    + '.fcf-cell-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:26px;}'
+    // Fixed line-height + a reserved two-line label row keep the icon and
+    // value row at the SAME Y in every cell — when a label wraps (e.g.
+    // "WIND / GUSTS" at 4-across widths) it no longer drags the icon down
+    // or shifts the value baseline per cell (user request).
+    + '.fcf-cell-k{font:700 10px var(--font-mono,monospace);line-height:1.3;letter-spacing:0.04em;text-transform:uppercase;color:#8494a8;}'
     + '.fcf-cell-ico{font-size:13px;line-height:1;}'
     + '.fcf-cell-v{font-family:var(--font-heading,Sora);font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;}'
     + '.fcf-cell-sub{font-size:10px;color:#8494a8;}'
@@ -198,8 +195,13 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-empty{padding:18px 0;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;}'
     + '.fcf-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px;}'
     + '@media (max-width:420px){.fcf-stack{gap:11px}.fcf-hour-card{flex-basis:70px;padding-left:4px;padding-right:4px;}.fcf-selected-ico{font-size:32px}.fcf-selected-cond{font-size:16px}}'
-    + '@media (max-width:560px){.fcf-now{align-items:flex-start;flex-direction:column}.fcf-now-main{width:100%}.fcf-now-grid{width:100%}}'
-    + '@media (prefers-reduced-motion:reduce){.fcf-day-tab,.fcf-hour-card,.fcf-fold-chev,.fcf-hs-btn{transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.fcf-day-tab,.fcf-hour-card,.fcf-fold-chev,.fcf-hs-btn{transition:none!important}}'
+    // ── Temperature color grading ────────────────────────────────
+    // Same scale + hues as the compact widget's fc-grade-* palette. The
+    // 5-day tab highs/lows, the selected-day hero range and the hourly card
+    // temps carry matching .fcf-grade-* classes; this block sits at the end
+    // so no earlier equal-specificity color rule can override it.
+    + '.fcf-grade-freezing{color:#7dd3fc}.fcf-grade-cold{color:#60a5fa}.fcf-grade-mild{color:#2dd4bf}.fcf-grade-warm{color:#fbbf24}.fcf-grade-hot{color:#f87171}';
 
   function _esc(s) {
     return String(s == null ? '' : s)
@@ -466,33 +468,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       pillsHtml +
     '</div>';
   }
-
-  // ── Ambient "now" strip ───────────────────────────────────────
-  // Collapsed by default: on Today it would duplicate the hero (same
-  // temp/condition/rain). Day-tab clicks reveal it for future days, where
-  // it anchors "current conditions".
-  function _buildNow(wx) {
-    var cur = wx && wx.current || {};
-    var day = wx && wx.days && wx.days[0];
-    var stats = _dayMaxStats(day);
-    var temp = typeof cur.temp === 'number' ? cur.temp : null;
-    var feel = typeof cur.feel === 'number' ? cur.feel : null;
-    var rain = typeof cur.rain === 'number' ? cur.rain : stats.rain;
-    var wind = typeof cur.wind === 'number' ? cur.wind : stats.wind;
-    var humidity = typeof cur.humidity === 'number' ? cur.humidity : stats.humidity;
-    var copy = _shortCond(cur.condition || _dayCondition(day)) || '--';
-    var feelTxt = feel == null ? '' : ' · ' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + Math.round(feel) + '°';
-    function cell(ico, value, unit) {
-      return '<span class="fcf-now-cell"><span aria-hidden="true">' + ico + '</span><b>' + _esc(value == null ? '--' : Math.round(value) + (unit || '')) + '</b></span>';
-    }
-    return '<section class="fcf-now" aria-label="' + _esc(_t('widget.forecastFull.now', 'Current conditions')) + '" hidden>' +
-      '<div class="fcf-now-main"><span class="fcf-now-ico" aria-hidden="true">' + _condEmoji(cur.condition || _dayCondition(day)) + '</span>' +
-        '<span class="fcf-now-temp">' + _esc(temp == null ? '--°' : Math.round(temp) + '°') + '</span>' +
-        '<span class="fcf-now-copy">' + _esc(copy) + feelTxt + '</span></div>' +
-      '<div class="fcf-now-grid">' + cell('🌧️', rain, '%') + cell('💨', wind, ' km/h') + cell('💧', humidity, '%') + '</div>' +
-    '</section>';
-  }
-
   // ── Collapsible module chrome ─────────────────────────────────
   // Accordion-style: the trigger is a real button inside the module h2 so
   // heading structure + keyboard semantics survive. One module per day
@@ -529,7 +504,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         '<span class="fcf-day-tab-name">' + _esc(_dayName(day, i)) + '</span>' +
         '<span class="fcf-day-tab-date">' + _esc(_dayDate(day, i)) + '</span>' +
         '<span class="fcf-day-tab-ico" aria-hidden="true">' + _condEmoji(_dayCondition(day)) + '</span>' +
-        '<span class="fcf-day-tab-temps"><span class="hi">' + _esc(typeof day.actualHigh === 'number' ? Math.round(day.actualHigh) + '°' : '--') + '</span> <span class="lo">' + _esc(typeof day.actualLow === 'number' ? Math.round(day.actualLow) + '°' : '--') + '</span></span>' +
+        '<span class="fcf-day-tab-temps"><span class="hi fcf-grade-' + _tempGrade(day.actualHigh) + '">' + _esc(typeof day.actualHigh === 'number' ? Math.round(day.actualHigh) + '°' : '--') + '</span> <span class="lo fcf-grade-' + _tempGrade(day.actualLow) + '">' + _esc(typeof day.actualLow === 'number' ? Math.round(day.actualLow) + '°' : '--') + '</span></span>' +
         _hazardBadge(haz, 'fcf-day-tab-haz') +
       '</button>';
     }
@@ -641,7 +616,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       cards += '<div class="fcf-hour-card">' +
         '<span class="fcf-h-time">' + _esc(time) + '</span>' +
         '<span class="fcf-h-ico" aria-hidden="true">' + _condEmoji(slot.condition) + '</span>' +
-        '<span class="fcf-h-temp">' + _esc(temp) + '</span>' +
+        '<span class="fcf-h-temp fcf-grade-' + _tempGrade(slot.temp) + '">' + _esc(temp) + '</span>' +
         '<span class="fcf-h-details">' +
           '<span class="rain">🌧️ ' + _esc(rain) + '</span>' +
           '<span class="wind">💨 ' + _esc(wind) + '</span>' +
@@ -1161,7 +1136,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // The day tabs are the single forecast navigation state. Keep the
     // current reading compact and render only the selected day's detail.
     var body = '<div class="fcf-stack">' +
-      _buildLocationBar(homeLocation, slotEl.__fcfSelectedLoc) + _buildNow(wx) + _buildDayTabs(wx) + _buildDayDetails(wx) +
+      _buildLocationBar(homeLocation, slotEl.__fcfSelectedLoc) + _buildDayTabs(wx) + _buildDayDetails(wx) +
       '</div>';
 
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' +
@@ -1210,8 +1185,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 
     // Day tabs re-render only the detail panels, preserving the tablist
     // contract and keeping a single selected day in the accessibility tree.
-    // The ambient "now" strip collapses on Today (hero already shows today)
-    // and reappears on future days.
     var tabs = slotEl.querySelectorAll('[data-fcf-day-tab]');
     for (var ti = 0; ti < tabs.length; ti++) {
       (function (tab) {
@@ -1229,8 +1202,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
             if (visible) panels[pi].removeAttribute('hidden');
             else panels[pi].setAttribute('hidden', '');
           }
-          var nowBar = slotEl.querySelector('.fcf-now');
-          if (nowBar && typeof nowBar.hidden === 'boolean') nowBar.hidden = selected === 0;
           if (tab.focus) tab.focus();
         });
         tab.addEventListener('keydown', function (ev) {

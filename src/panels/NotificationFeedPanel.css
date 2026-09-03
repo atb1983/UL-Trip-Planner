@@ -30,3 +30,16 @@
 .notif-feed-item-dismiss:hover { background: rgba(239,68,68,0.15); color: #ef4444; }
 .notif-feed-item-dismiss:focus-visible { outline: 2px solid rgba(6,182,212,0.55); outline-offset: 2px; }
 .notif-feed-footer { font-size: 9px; color: var(--text-tertiary, #64748b); padding: 8px 4px 2px; border-top: 1px solid rgba(255,255,255,0.04); font-weight: 600; }
+
+/* ── Upcoming Reminders section ─────────────────────────────── */
+.notif-feed-upcoming { padding: 6px 2px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 2px; }
+.notif-feed-upcoming-label { font-family: 'Sora', sans-serif; font-size: 10px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-tertiary, #64748b); padding: 2px 6px 6px; }
+.notif-feed-upcoming-item { display: flex; align-items: center; gap: 10px; padding: 8px 8px; border-radius: 10px; transition: background 0.15s ease; }
+.notif-feed-upcoming-item:hover { background: rgba(255,255,255,0.03); }
+.notif-feed-upcoming-ico { font-size: 16px; line-height: 1.4; flex-shrink: 0; }
+.notif-feed-upcoming-body { flex: 1; min-width: 0; }
+.notif-feed-upcoming-title { font-family: 'Sora', sans-serif; font-size: 11px; font-weight: 700; color: var(--text-primary, #f8fafc); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-feed-upcoming-time { font-size: 9.5px; font-weight: 700; color: var(--accent, #22d3ee); margin-top: 2px; }
+.notif-feed-upcoming-cancel { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: none; background: transparent; color: var(--text-tertiary, #64748b); font-size: 10px; cursor: pointer; flex-shrink: 0; transition: all 0.15s ease; }
+.notif-feed-upcoming-cancel:hover { background: rgba(239,68,68,0.15); color: #ef4444; }
+.notif-feed-upcoming-cancel:focus-visible { outline: 2px solid rgba(6,182,212,0.55); outline-offset: 2px; }

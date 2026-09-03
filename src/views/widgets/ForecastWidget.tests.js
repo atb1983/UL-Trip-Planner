@@ -700,13 +700,23 @@ async function runTests() {
     t.assert(slot.innerHTML.indexOf('20 km/h') !== -1, 'hourly detail includes per-hour wind values');
     t.assert(slot.innerHTML.indexOf('83%') !== -1,
       'day telemetry shows the day-max humidity (server-provided metric)');
-    t.assert(/<section class="fcf-now"[^>]*hidden/.test(slot.innerHTML),
-      'ambient now-strip starts collapsed on Today (hero already shows today)');
+    t.assert(slot.innerHTML.indexOf('fcf-now') === -1,
+      'ambient now-strip removed — the selected-day hero carries current conditions');
     t.assert(slot.innerHTML.indexOf('Rain Peak') !== -1 && slot.innerHTML.indexOf('Wind / Gusts') !== -1 &&
       slot.innerHTML.indexOf('Humidity') !== -1 && slot.innerHTML.indexOf('Cloud Cover') !== -1,
       'day telemetry grid is exactly the server-provided 2×2 (rain/wind/humidity/clouds)');
     t.assert(slot.innerHTML.indexOf('UV Index') === -1 && slot.innerHTML.indexOf('Pressure') === -1,
       'no UV/pressure cells — the server payload carries neither');
+    // Temp color grading (user request): 5-day tab highs/lows, the selected
+    // hero range and the hourly card temps each carry a .fcf-grade-* class,
+    // backed by the same freezing→hot palette as the compact widget.
+    t.assert(slot.innerHTML.indexOf('class="hi fcf-grade-') !== -1 && slot.innerHTML.indexOf('class="lo fcf-grade-') !== -1,
+      'day-tab + hero high/low values carry temp grade classes');
+    t.assert(slot.innerHTML.indexOf('fcf-h-temp fcf-grade-') !== -1,
+      'hourly card temps carry temp grade classes');
+    t.assert(fullSrc.indexOf('.fcf-grade-freezing{color:#7dd3fc}') !== -1 &&
+      fullSrc.indexOf('.fcf-grade-hot{color:#f87171}') !== -1,
+      'grade palette ships in the panel stylesheet');
 
     const tabs = slot.querySelectorAll('[data-fcf-day-tab]');
     const panels = slot.querySelectorAll('[data-fcf-day-detail]');
@@ -1607,6 +1617,16 @@ async function runTests() {
       '30% clouds → fc-grade-mild');
     t.assert((slot.querySelector('#fc-hourly-scroll').innerHTML || '').indexOf('fc-hour-chip') !== -1,
       'today hourly strip renders chips');
+
+    // Temp color grading on the 5-Day day cards (user request): both the
+    // high AND the low carry a .fc-grade-* class — same freezing→hot palette
+    // as the full panel, so the compact strip reads consistently.
+    const dayHiEl = slot.querySelector('[data-bind="fc-high-0"]');
+    const dayLoEl = slot.querySelector('[data-bind="fc-low-0"]');
+    t.assert(dayHiEl && (dayHiEl.getAttribute('class') || '').indexOf('fc-day-high fc-grade-warm') !== -1,
+      'day high (22° from hourly) carries the graded class');
+    t.assert(dayLoEl && (dayLoEl.getAttribute('class') || '').indexOf('fc-day-low fc-grade-') !== -1,
+      'day low carries a grade class too');
 
     // Click 5-Day → switches + persists.
     modeBtns[1].click();

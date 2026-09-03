@@ -2530,6 +2530,63 @@ async function runTests() {
       'config panel requests permission explicitly (not only first-notify)');
   });
 
+  await tester.group('NotificationCenter: setting a reminder confirms in the in-app feed (user request)', (t) => {
+    const ncSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8');
+    t.assert(/_logToFeed\('eventReminder', id, payload\.title/.test(ncSrc),
+      'scheduleEvent logs the reminder to the in-app feed on success');
+    t.assert(/Reminder set — will notify at/.test(ncSrc) && /_fmtClockMs\(payload\.atMs\)/.test(ncSrc),
+      'feed confirmation names the scheduled fire time');
+    t.assert(/if \(!alreadyScheduled && opts\.confirmInFeed !== false\)/.test(ncSrc),
+      're-scheduling the same id does not duplicate feed entries and confirmInFeed:false opts out');
+    t.assert(/\{ eventId: id \}\)/.test(ncSrc),
+      'feed confirmation carries the schedule eventId so dismissing it can cancel the reminder');
+  });
+
+  // ─── Reminder cancel/upcoming contracts: NotificationCenter exposes
+  // schedule reads + cancellation, and the feed panel lists queued
+  // reminders with fire times and a per-reminder cancel that removes the
+  // schedule + its confirmation entry. Auto departure nudges opt out of the
+  // feed confirmation (confirmInFeed:false) — only explicit user-set
+  // reminders confirm themselves in the feed. ───
+  await tester.group('NotificationCenter/Feed: reminder cancellation + Upcoming Reminders section', (t) => {
+    const ncSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8');
+    const panelSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationFeedPanel.mjs'), 'utf8');
+
+    // NotificationCenter exposes the schedule reader + canceller.
+    t.assert(/NotificationCenter\.getScheduledEvents = function/.test(ncSrc)
+      && /_getScheduledEvents\(\)/.test(ncSrc),
+      'NotificationCenter.getScheduledEvents returns the queued reminders (soonest first)');
+    t.assert(/NotificationCenter\.cancelScheduledEvent = function/.test(ncSrc)
+      && /_removeScheduledEvent\(eventId\)/.test(ncSrc)
+      && /NotificationCenter\.isEventScheduled\(eventId\)/.test(ncSrc),
+      'NotificationCenter.cancelScheduledEvent removes a queued reminder by id');
+    // Auto departure nudges skip the feed confirmation.
+    t.assert(/confirmInFeed: false/.test(ncSrc)
+      && /scheduleDepartureNudge/.test(ncSrc),
+      'auto departure nudges schedule silently (no feed confirmation)');
+
+    // Feed panel renders the Upcoming Reminders section from scheduled events.
+    t.assert(/getScheduledEvents !== 'function'/.test(panelSrc)
+      && /Upcoming Reminders/.test(panelSrc),
+      'feed panel reads NotificationCenter.getScheduledEvents for an Upcoming Reminders section');
+    t.assert(/_fireTimeLabel\(ev\.atMs\)/.test(panelSrc),
+      'upcoming rows show the reminder fire time');
+    t.assert(/data-cancel-event/.test(panelSrc)
+      && /_cancelReminderSchedule\(eventId\)/.test(panelSrc),
+      'each upcoming reminder has a cancel control that removes the schedule');
+    // Confirmation entries link to the schedule; dismissing them cancels it.
+    t.assert(/data-event-id/.test(panelSrc) && /eventIdAttr/.test(panelSrc),
+      'feed confirmation entries carry data-event-id back to the schedule');
+    t.assert(/item\.getAttribute\('data-event-id'\)/.test(panelSrc)
+      && /_cancelReminderSchedule\(eventId\)/.test(panelSrc),
+      'dismissing a confirmation entry cancels the underlying schedule');
+    t.assert(/eventId === eventId/.test(panelSrc)
+      && /!feed\[i\]\.dismissed/.test(panelSrc),
+      'cancelReminderSchedule also dismisses the linked feed confirmation entry');
+    t.assert(/NotificationFeedPanel/.test(panelSrc) && /getContent: function \(\) \{ return _buildBodyHtml\(\); \}/.test(panelSrc),
+      'feed panel public API unchanged (mount/unmount/refresh/getContent)');
+  });
+
   // ─── 22d. Boot anti-flicker: updateBadge skips identical writes and
   // globalRefreshSidebar skips rail DOM rebuilds when the tab set is
   // unchanged. Boot refreshes badges + the rail from several sources in the

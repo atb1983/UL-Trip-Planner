@@ -133,16 +133,15 @@ async function runTests() {
       'Share Plan button removed from the footer');
     t.assert(mjsSrc.indexOf('atf-sos-btn') !== -1,
       'Emergency SOS button stays in the footer');
-    // Reskin (user request: the side panel was too dark and didn't match
-    // the briefing chrome). The widget now uses the lighter slate family
-    // (rgba(26-30, 36-41, 58-59)) instead of the near-black fills, and the
-    // near-black markers (rgba(7,10,19), rgba(2,6,23), #0b1329) are gone.
-    t.assert(/\.atf-widget \{[^}]*background:rgba\(26, 36, 58, 0\.9\)/.test(mjsSrc),
-      'atf-widget base uses the lighter slate glass');
-    t.assert(/\.atf-solar-hero \{[^}]*rgba\(30, 41, 59, 0\.9\)/.test(mjsSrc),
-      'solar hero uses the lighter slate gradient');
-    t.assert(/\.atf-footer \{[^}]*rgba\(30, 41, 59, 0\.92\)/.test(mjsSrc),
-      'footer uses the lighter slate glass');
+    // Reskin (user request: match conditions card .td-insp-card deep glass aesthetic).
+    // The widget now uses the deep slate conditions palette (rgba(15, 23, 42) / rgba(8, 14, 28))
+    // instead of flat near-black fills, and the legacy markers are gone.
+    t.assert(/\.atf-widget \{[^}]*background:rgba\(15, 23, 42, 0\.95\)/.test(mjsSrc),
+      'atf-widget base uses the conditions glass background');
+    t.assert(/\.atf-solar-hero \{[^}]*rgba\(15, 23, 42, 0\.85\)/.test(mjsSrc),
+      'solar hero uses the conditions gradient');
+    t.assert(/\.atf-footer \{[^}]*rgba\(15, 23, 42, 0\.95\)/.test(mjsSrc),
+      'footer uses the conditions glass');
     t.assert(mjsSrc.indexOf('rgba(7, 10, 19') === -1 && mjsSrc.indexOf('rgba(2, 6, 23') === -1
       && mjsSrc.indexOf('#0b1329') === -1,
       'near-black fills removed from the widget chrome');
@@ -865,6 +864,37 @@ async function runTests() {
     sosBtn3.fire();
     t.assert(toasts.length === 1 && toasts[0].msg.indexOf('Maria') !== -1 && toasts[0].msg.indexOf('911') !== -1,
       'no dialog helper → toast fallback still shows the contact');
+  });
+
+  await tester.group('active trip: gear tab renders dead weight audit view', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }),
+        'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Puffy Jacket': true }),
+        'td_gear_used_state': JSON.stringify({ 'Puffy Jacket': false }),
+      },
+    });
+    sb.sandbox.window.lastApiResult = {
+      totalList: [
+        { name: 'Tent', category: 'Shelter', weight: 1800 },
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      ],
+    };
+    sb.sandbox.window.weatherData = {
+      sunriseRaw: 1750000000,
+      sunsetRaw: 1750050000,
+      current: { temp: 18, condition: 'Clear', wind: 10 },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Dead Weight') !== -1, 'gear tab title switches to Dead Weight when active');
+    t.assert(html.indexOf('Dead Weight Audit') !== -1, 'renders Dead Weight Audit card');
+    t.assert(html.indexOf('450 g') !== -1, 'dead weight total shows unused item weight');
+    t.assert(html.indexOf('data-atf-dw-toggle') !== -1, 'renders dead weight toggle buttons');
+    t.assert(html.indexOf('REMAINING DAYLIGHT') !== -1, 'solar card switches to remaining daylight when active');
+    t.assert(html.indexOf('CAMP WINDOW') !== -1, 'solar card renders camp window when active');
   });
 
   return tester.report();
