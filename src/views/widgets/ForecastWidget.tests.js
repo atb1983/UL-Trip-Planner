@@ -773,6 +773,16 @@ async function runTests() {
     t.assert(/fcf-haz-time/.test(fullSrc), 'hazard cards carry the time');
     t.assert(/data-fcf-haz-remind/.test(fullSrc) && /data-fcf-haz-cal/.test(fullSrc),
       'hazard cards expose Remind + Add-to-calendar actions');
+    // Regression (user report: "add to calendar doesn't work"): the action
+    // buttons sit in .fcf-haz-actions, a SIBLING of the data-holding
+    // .fcf-haz-item, so closest('.fcf-haz-item') from the button found
+    // nothing. Both actions must resolve the item through the owning card.
+    t.assert(/function _hazItemForAction/.test(fullSrc) && /_hazItemForAction\(remind\)/.test(fullSrc)
+      && /_hazItemForAction\(cal\)/.test(fullSrc),
+      'hazard action buttons resolve their item via the shared card helper');
+    t.assert(/closest\(['\"]\.fcf-haz-card['\"]\)/.test(fullSrc)
+      && /querySelector\(['\"]\.fcf-haz-item['\"]\)/.test(fullSrc),
+      'card helper walks to the card then queries the sibling item');
     // Trip-range highlight: the green tint stays on in-range day tabs, but
     // the 🎒 backpack chip + Trip-day labels were removed from the panel
     // (user request — icon and label both).

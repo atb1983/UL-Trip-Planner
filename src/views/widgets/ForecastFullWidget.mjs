@@ -915,6 +915,17 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     }
   }
 
+  // The action row (.fcf-haz-actions) is a SIBLING of the toggle row
+  // (.fcf-haz-item) inside each .fcf-haz-card — the hazard data attributes
+  // live on the item. closest('.fcf-haz-item') from an action button walks
+  // UP the tree and never finds a sibling, so the action buttons silently
+  // did nothing; resolve through the owning card instead (user report:
+  // "add to calendar doesn't work").
+  function _hazItemForAction(node) {
+    var card = node && typeof node.closest === 'function' ? node.closest('.fcf-haz-card') : null;
+    return (card && typeof card.querySelector === 'function') ? card.querySelector('.fcf-haz-item') : null;
+  }
+
   // Wire the hazard cards: tap toggles the actions row; action clicks
   // delegate to remind / calendar (no per-row listeners — re-render safe).
   function _wireHazards(slotEl) {
@@ -935,7 +946,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       if (remind) {
         if (ev.preventDefault) ev.preventDefault();
         if (ev.stopPropagation) ev.stopPropagation();
-        var item = remind.closest ? remind.closest('.fcf-haz-item') : null;
+        var item = _hazItemForAction(remind);
         if (item) _scheduleForecastReminder(item, remind);
         return;
       }
@@ -943,7 +954,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       if (cal) {
         if (ev.preventDefault) ev.preventDefault();
         if (ev.stopPropagation) ev.stopPropagation();
-        var item2 = cal.closest ? cal.closest('.fcf-haz-item') : null;
+        var item2 = _hazItemForAction(cal);
         if (item2) _addForecastToCalendar(item2);
       }
     });
