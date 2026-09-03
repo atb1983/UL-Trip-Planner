@@ -141,14 +141,14 @@ function buildMockSlot() {
       if (selector === '.widget' && this._innerHTML.includes('class="widget')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
-      if (selector === '#fc-trend-chart' && this._innerHTML.includes('id="fc-trend-chart"')) {
-        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
-      }
       if ((selector === '#fc-hourly-scroll' || selector === '#fc-hourly-scroll-cue') &&
           this._innerHTML.includes('id="' + selector.slice(1) + '"')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
-      if (selector === '.fc-trend-toggle' && this._innerHTML.includes('fc-trend-toggle')) {
+      if (selector === '.w-meta' && this._innerHTML.includes('class="w-meta')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
+      if (selector === '[data-fcf-refresh]' && this._innerHTML.includes('data-fcf-refresh')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
       // Mode-toggle views + hazard banner (compact Today/5-Day switcher):
@@ -168,6 +168,19 @@ function buildMockSlot() {
       if (bind) {
         if (!this._innerHTML.includes('data-bind="' + bind[1] + '"')) return [];
         return [this.querySelector(selector)];
+      }
+      if (selector === '.fcf-loc-pill') {
+        // Cache the nodes: the widget attaches click listeners at mount and
+        // the test must click the SAME set (same pattern as .fc-mode-btn).
+        if (this._nodes[selector]) return this._nodes[selector];
+        const pills = [...this._innerHTML.matchAll(/class="fcf-loc-pill" data-fcf-loc="([^"]+)" aria-pressed="(true|false)"/g)];
+        this._nodes[selector] = pills.map((m) => {
+          const node = makeNode(this, selector);
+          node.setAttribute('data-fcf-loc', m[1]);
+          node.setAttribute('aria-pressed', m[2]);
+          return node;
+        });
+        return this._nodes[selector];
       }
       if (selector === '.fc-mode-btn') {
         // Cache the nodes across calls: the widget attaches click listeners
@@ -511,31 +524,72 @@ async function runTests() {
       'meta line shows an updated-at HH:MM time');
   });
 
-  await tester.group('full widget header meta: Updated line + ⟳ refresh button removed (user request)', (t) => {
-    // User request (2026-08): the "Updated …" line and the ⟳ refresh button
-    // were REMOVED from the Forecast Full header — the location / demo badge
-    // alone sits right after the title (the .fcf-meta-row under the hero was
-    // removed earlier). The source must no longer carry the button, the
-    // Updated line, or their CSS.
+  await tester.group('full widget header meta: Updated / no-weather badge + ⟳ refresh button (user request)', (t) => {
+    // User request: the header badge now shows WHEN the shown forecast was
+    // last updated — or an explicit "No forecast for this location" note for
+    // waypoints that have no weather — and the header carries a ⟳ refresh
+    // button. The location name moved into the pills; no hero meta-row.
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
-    t.assert(!/\.fcf-meta-row\{/.test(fullSrc), 'fcf-meta-row rule removed from the source');
-    t.assert(!/class=\"fcf-meta-row\"/.test(fullSrc), 'meta row markup removed from the body');
-    t.assert(!/class=\"fcf-meta-right\"/.test(fullSrc), 'Updated-line span markup removed');
-    t.assert(!/\.fcf-refresh-btn\{/.test(fullSrc), 'refresh button CSS rule removed');
-    t.assert(!/data-fcf-refresh/.test(fullSrc), 'refresh data attribute removed');
-    t.assert(!/fcf-refresh-ico\{/.test(fullSrc), 'refresh SVG icon CSS rule removed');
-    t.assert(!/@keyframes\s+fcf-spin/.test(fullSrc), 'fcf-spin keyframes removed');
-    t.assert(!/spinning:\s*true/.test(fullSrc), 'spinning param no longer passed');
-    t.assert(!/Updated\s*<b>|Updated<\/span>/.test(fullSrc), 'Updated label text removed');
-    // Header meta is still built by the shared _fcfHeaderMeta helper — it
-    // now returns just the location/demo badge (no refresh chrome).
+    t.assert(!/\.fcf-meta-row\{/.test(fullSrc) && !/class=\"fcf-meta-row\"/.test(fullSrc),
+      'no fcf-meta-row chrome under the hero (badge lives in the header)');
+    t.assert(/\.fcf-refresh-btn\{/.test(fullSrc) && /data-fcf-refresh/.test(fullSrc),
+      '⟳ refresh button CSS + data hook ship in the header');
+    t.assert(/fcf-meta-status/.test(fullSrc) && /fcf-meta-nodata/.test(fullSrc),
+      'Updated-time + no-weather badge states ship');
+    t.assert(/widget\.forecastFull\.noWeather/.test(fullSrc),
+      'no-weather copy is a localized key');
+    t.assert(/fcf-loc-pill\{[^}]*margin:0;/.test(fullSrc),
+      'location pills neutralize the legacy button margin-top:25px leak');
     const hMatch = fullSrc.match(/function\s+_fcfHeaderMeta/);
     t.assert(!!hMatch, 'header meta built by the shared _fcfHeaderMeta helper');
     t.assert(/plugin-demo-badge/.test(fullSrc) || /w-meta/.test(fullSrc),
-      'header meta still renders the location / demo badge');
-    // The canonical refresh hook stays for the ⋯ menu + ChromeMounts.
+      'header meta still renders the demo / status badge');
     t.assert(/refreshForecastFullWidget/.test(fullSrc),
       'refreshForecastFullWidget hook defined + exported');
+  });
+
+  await tester.group('full widget location pills: scrollable pill grid + Updated/no-weather header badge', (t) => {
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    t.assert(/fcf-loc-pills/.test(fullSrc) && /data-fcf-loc/.test(fullSrc),
+      'location bar is a scrollable pill grid with per-pill hooks');
+    t.assert(/overflow-x:auto/.test(fullSrc.match(/fcf-loc-pills\{[^}]*\}/) ? fullSrc.match(/fcf-loc-pills\{[^}]*\}/)[0] : ''),
+      'pill grid scrolls horizontally instead of wrapping');
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        user_location_name: 'Sierra',
+        td_shell_designer_draft: JSON.stringify({ destinations: [{ name: 'Pass' }, { name: 'Summit' }] }),
+      },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    vm.runInContext(stripEsm(fullSrc), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastFull(slot, {
+      weather: { current: { temp: 15, condition: 'Clear' }, days: [{ actualHigh: 20, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' }, hourly: [] }] },
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Sierra' },
+    });
+    const pills = slot.querySelectorAll('.fcf-loc-pill');
+    t.assert(pills.length === 3, 'base + two draft waypoints render as pills (got ' + pills.length + ')');
+    t.assert(pills[0].getAttribute('aria-pressed') === 'true' && pills[1].getAttribute('aria-pressed') === 'false',
+      'base pill is selected by default');
+    const meta = slot.querySelector('.w-meta');
+    t.assert(!!meta && /fcf-meta-status/.test(slot._innerHTML) && /Updated \d{2}:\d{2}/.test(slot._innerHTML),
+      'live base badge shows the Updated time');
+    // Click a waypoint → no-weather badge + pressed state moves.
+    pills[1].click();
+    t.assert(pills[0].getAttribute('aria-pressed') === 'false' && pills[1].getAttribute('aria-pressed') === 'true',
+      'clicking a waypoint pill moves the pressed state');
+    t.assert(/No forecast for this location/.test(meta.textContent || ''), 'waypoint → no-weather badge');
+    // Click back to base → Updated badge restored.
+    pills[0].click();
+    t.assert(pills[0].getAttribute('aria-pressed') === 'true', 'base pill pressed again');
+    t.assert(/Updated/.test(meta.textContent || ''), 'base → Updated badge restored');
+    // The ⟳ refresh button ships in the live header and clicks without error.
+    const refreshBtn = slot.querySelector('[data-fcf-refresh]');
+    t.assert(!!refreshBtn && /aria-label="Refresh forecast"/.test(slot._innerHTML),
+      '⟳ refresh button in the header with localized label');
+    slot.dispatchClick(refreshBtn);
   });
 
   await tester.group('full widget trend curve: degree-labeled chart inside the trend shell (mockup 1:1)', (t) => {
@@ -1069,20 +1123,21 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('fc-demo-notice') === -1, 'Spanish demo state has no inline notice');
   });
 
-  await tester.group('trend chart always visible (no toggle); hero temp theme-graded', (t) => {
-    // User request: the 📈 trend-visibility toggle was removed from the
-    // header — the temperature trend chart is always shown, no persistence.
+  await tester.group('no trend chart ships (user request); hero temp theme-graded', (t) => {
+    // User request: the whole temperature trend chart was removed from the
+    // compact widget — no SVG builder, no chart div, no toggle (the mockup
+    // 5-Day view has no trend band; the full-panel owns that surface).
+    t.assert(!/fc-trend-toggle/.test(source), 'no trend-visibility toggle in the source');
+    t.assert(!/fc-trend-chart/.test(source), 'no trend chart container in the source');
+    t.assert(!/_buildTrendSvg/.test(source) && !/forecastTrendSvg/.test(source),
+      'no trend SVG builder or window bridge ships');
     const context = buildSandbox({ storage: {} });
     vm.runInContext(stripEsm(source), context.sandbox);
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot);
-    t.assert(/fc-trend-toggle/.test(source) === false, 'no trend-visibility toggle ships anymore');
-    // The trend chart div ships WITHOUT a hidden attribute (harness nodes
-    // default hidden:true, so assert via the markup, not node.hidden).
-    const chart = slot.querySelector('#fc-trend-chart');
-    t.assert(chart !== null && /<div class="fc-trend-wrap" id="fc-trend-chart">/.test(slot._innerHTML),
-      'trend chart always renders visible (no hidden attr in markup)');
-    t.assert(!slot.querySelector('.fc-trend-toggle'), 'no toggle button in the populated header');
+    t.assert(slot._innerHTML.indexOf('fc-trend') === -1, 'populated template carries no trend chrome');
+    t.assert(!slot.querySelector('.fc-trend-toggle') && !slot.querySelector('#fc-trend-chart'),
+      'no trend nodes resolve in the populated DOM');
     // Live path: hero temp carries the theme grade class (17° → mild).
     const ctxLive = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
     vm.runInContext(stripEsm(source), ctxLive.sandbox);
@@ -1552,8 +1607,8 @@ async function runTests() {
       '5-Day view becomes visible, Today hides');
     t.assert(context.sandbox.window.localStorage.getItem('td_fc_view_mode') === '5day',
       'mode choice persisted as 5day');
-    t.assert(/<div class="fc-trend-wrap" id="fc-trend-chart">/.test(slot._innerHTML),
-      'trend chart is always visible in 5-Day mode (toggle removed)');
+    t.assert(slot._innerHTML.indexOf('fc-trend') === -1,
+      'no trend chart in 5-Day mode (removed per user request)');
 
     // Re-mount honors the persisted choice.
     const slot2 = buildMockSlot();

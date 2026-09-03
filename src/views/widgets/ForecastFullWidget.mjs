@@ -41,12 +41,24 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   // variables are preferred with mockup-faithful fallback values.
   var FCF_CSS = ''
     + '.fcf-stack{display:flex;flex-direction:column;gap:14px;min-width:0;}'
-    // ── Location selector bar ──
-    + '.fcf-location-bar{display:flex;align-items:center;gap:8px;}'
-    + '.fcf-location-select-wrap{position:relative;flex:1;}'
-    + '.fcf-location-select{width:100%;min-height:38px;padding:8px 32px 8px 11px;border:1px solid rgba(148,163,184,0.28);border-radius:10px;background:rgba(255,255,255,0.03);color:var(--text-primary,#f8fafc);font-size:12px;font-weight:700;cursor:pointer;appearance:none;transition:border-color 0.2s ease;}'
-    + '.fcf-location-select:hover,.fcf-location-select:focus-visible{border-color:var(--accent,#06b6d4);outline:none;box-shadow:0 0 10px rgba(6,182,212,0.2);}'
-    + '.fcf-select-arrow{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:#8494a8;font-size:9px;}'
+    // ── Location pills (user request): horizontal scrollable pill grid of
+    // the trip's available locations — base + draft waypoints/camps. Each
+    // pill is a real button; the base pill owns the fetched forecast.
+    + '.fcf-loc-pills{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:thin;}'
+    // margin:0;width:auto;box-sizing — neutralize the legacy unscoped
+    // _forms.css `button { width:100%; padding:20px; margin-top:25px }` leak
+    // (AGENTS.md §5.2) that would push the pills down + stretch them.
+    + '.fcf-loc-pill{flex:0 0 auto;margin:0;width:auto;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border:1px solid rgba(148,163,184,0.22);border-radius:999px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-weight:800;font-size:10.5px;cursor:pointer;transition:all 0.18s ease;white-space:nowrap;}'
+    + '.fcf-loc-pill:hover{color:var(--text-primary,#f8fafc);border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);}'
+    + '.fcf-loc-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+    + '.fcf-loc-pill[aria-pressed="true"]{border-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.14);color:var(--text-primary,#f8fafc);box-shadow:0 2px 8px rgba(6,182,212,0.2);}'
+    // ── Header meta badge: Updated time / no-weather-for-location state ──
+    + '.fcf-meta-status{font:800 9.5px var(--font-mono,monospace);letter-spacing:0.02em;}'
+    + '.fcf-meta-nodata{font:800 9.5px var(--font-mono,monospace);letter-spacing:0.02em;color:var(--warning,#f59e0b)!important;background:rgba(245,158,11,0.14)!important;border-color:rgba(245,158,11,0.4)!important;}'
+    // ── Header ⟳ refresh button (user request) ──
+    + '.fcf-refresh-btn{margin:0;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(148,163,184,0.22);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:15px;line-height:1;cursor:pointer;transition:all 0.18s ease;}'
+    + '.fcf-refresh-btn:hover{color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);}'
+    + '.fcf-refresh-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
     // ── Ambient "now" strip (hidden on Today — the hero shows today) ──
     + '.fcf-now{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:linear-gradient(90deg,rgba(6,182,212,0.09) 0%,rgba(16,185,129,0.07) 100%);border:1px solid rgba(6,182,212,0.22);}'
     + '.fcf-now[hidden]{display:none;}'
@@ -283,6 +295,10 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     var r = function (n) { return Math.round(n * 10000) / 10000; };
     return r(location.lat) + ',' + r(lon);
   }
+  // The header meta badge tells the user WHEN the shown weather was last
+  // updated (user request), and switches to an explicit "no forecast for this
+  // location" note when the selected location has no weather data (only the
+  // base location is fetched). Demo keeps the canonical gold demo badge.
   function _fcfHeaderMeta(hOpts) {
     hOpts = hOpts || {};
     var locName = hOpts.locName || '';
@@ -290,19 +306,36 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     if (hOpts.hazInfo && hOpts.hazInfo.count > 0 && !hOpts.demo) {
       hazHtml = '<span class="wt-haz-chip show ' + hOpts.hazInfo.severity + '" title="' + hOpts.hazInfo.count + ' hazard' + (hOpts.hazInfo.count > 1 ? 's' : '') + ' detected" role="img" aria-label="' + hOpts.hazInfo.count + ' hazard' + (hOpts.hazInfo.count > 1 ? 's' : '') + ' detected">⚠️ ' + hOpts.hazInfo.count + '</span>';
     }
-    var badgeHtml = hOpts.demo
+    var badgeHtml;
+    if (hOpts.demo) {
       // Canonical demo-data badge (same .plugin-demo-badge + data-gp-action
       // contract as the dashboard widgets, Active Trip hero + Conditions
       // card): gold capsule with ⚠ icon, deep-links to the API-key config.
       // Wired in _render (click + Enter/Space → _openFullApiKeySetup).
-      ? '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
+      badgeHtml = '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
         ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"' +
         ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">' +
         '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' +
         _esc(_t('widget.forecastFull.demoBadge', 'Demo data')) +
-        '</span>'
-      : (hazHtml ? hazHtml + ' ' : '') + '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
-    return badgeHtml;
+        '</span>';
+    } else if (hOpts.noWeather) {
+      badgeHtml = '<span class="w-meta fcf-meta-nodata">⚠ ' +
+        _esc(_t('widget.forecastFull.noWeather', 'No forecast for this location')) + '</span>';
+    } else if (hOpts.updatedAt) {
+      badgeHtml = '<span class="w-meta fcf-meta-status">🕒 ' +
+        _esc(_t('widget.forecast.updated', 'Updated')) + ' ' + _esc(hOpts.updatedAt) + '</span>';
+    } else {
+      badgeHtml = '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
+    }
+    return (hazHtml ? hazHtml + ' ' : '') + badgeHtml;
+  }
+
+  // Header ⟳ refresh button (user request): re-mounts with forceRefresh so
+  // the shown forecast re-fetches. Wired in _render.
+  function _fcfHeaderActions() {
+    return '<button type="button" class="fcf-refresh-btn" data-fcf-refresh aria-label="' +
+      _esc(_t('widget.forecastFull.refresh', 'Refresh forecast')) + '" title="' +
+      _esc(_t('widget.forecastFull.refresh', 'Refresh forecast')) + '">⟳</button>';
   }
 
   // ── Day helpers ───────────────────────────────────────────────
@@ -376,10 +409,15 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     return '🌅 ' + _esc(rise || '--') + ' · 🌇 ' + _esc(set || '--');
   }
 
-  // ── Location selector bar ─────────────────────────────────────
-  function _buildLocationBar(homeLocation) {
+  // ── Location pills (user request): a horizontal scrollable pill grid of
+  // the trip's available locations — the base location first, then the
+  // draft's destinations (waypoints/camps). Only the base pill has a fetched
+  // forecast; selecting a waypoint pill shows the no-weather header state.
+  function _buildLocationBar(homeLocation, selectedLoc) {
     var locName = (homeLocation && homeLocation.name) || 'Base Location';
-    var optsHtml = '<option value="base" selected>📍 ' + _esc(locName) + '</option>';
+    selectedLoc = selectedLoc || 'base';
+    var pressed = function (id) { return selectedLoc === id ? 'true' : 'false'; };
+    var pillsHtml = '<button type="button" class="fcf-loc-pill" data-fcf-loc="base" aria-pressed="' + pressed('base') + '">📍 ' + _esc(locName) + '</button>';
     try {
       var draft = null;
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -391,21 +429,16 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           for (var dti = 0; dti < draft.destinations.length; dti++) {
             var dObj = draft.destinations[dti];
             var dName = (dObj && (dObj.name || dObj.title)) || ('Waypoint ' + (dti + 1));
-            optsHtml += '<option value="wp_' + dti + '">🚩 ' + _esc(dName) + '</option>';
+            pillsHtml += '<button type="button" class="fcf-loc-pill" data-fcf-loc="wp_' + dti + '" aria-pressed="' + pressed('wp_' + dti) + '">🚩 ' + _esc(dName) + '</button>';
           }
         } else if (draft.destination && draft.destination !== locName) {
-          optsHtml += '<option value="dest">🏁 ' + _esc(draft.destination) + '</option>';
+          pillsHtml += '<button type="button" class="fcf-loc-pill" data-fcf-loc="dest" aria-pressed="' + pressed('dest') + '">🏁 ' + _esc(draft.destination) + '</button>';
         }
       }
     } catch (_) {}
 
-    return '<div class="fcf-location-bar">' +
-      '<div class="fcf-location-select-wrap">' +
-        '<select class="fcf-location-select" id="fcf-location-select" aria-label="' + _esc(_t('widget.forecastFull.selectLocation', 'Select forecast waypoint or camp')) + '">' +
-          optsHtml +
-        '</select>' +
-        '<span class="fcf-select-arrow" aria-hidden="true">▾</span>' +
-      '</div>' +
+    return '<div class="fcf-loc-pills" role="group" aria-label="' + _esc(_t('widget.forecastFull.selectLocation', 'Select forecast waypoint or camp')) + '">' +
+      pillsHtml +
     '</div>';
   }
 
@@ -1070,15 +1103,29 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         }
       } catch (_) {}
     }
+    // "Updated HH:MM" reflects when the shown forecast was rendered/fetched
+    // (same convention as the compact widget's meta line).
+    var updAt = null;
+    if (!opts.demo) {
+      try {
+        var _now = new Date();
+        updAt = (String(_now.getHours()).padStart(2, '0')) + ':' + (String(_now.getMinutes()).padStart(2, '0'));
+      } catch (_) {}
+    }
+    slotEl.__fcfUpdatedAt = updAt;
     var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
-      metaHtml: _fcfHeaderMeta({ demo: opts.demo, locName: locName, hazInfo: hazInfo }),
+      metaHtml: _fcfHeaderMeta({
+        demo: opts.demo, locName: locName, hazInfo: hazInfo, updatedAt: updAt,
+        noWeather: !opts.demo && slotEl.__fcfSelectedLoc && slotEl.__fcfSelectedLoc !== 'base'
+      }),
+      actionsHtml: opts.demo ? '' : _fcfHeaderActions(),
       i18nKey: 'widget.title.forecastFull'
     });
 
     // The day tabs are the single forecast navigation state. Keep the
     // current reading compact and render only the selected day's detail.
     var body = '<div class="fcf-stack">' +
-      _buildLocationBar(homeLocation) + _buildNow(wx) + _buildDayTabs(wx) + _buildDayDetails(wx) +
+      _buildLocationBar(homeLocation, slotEl.__fcfSelectedLoc) + _buildNow(wx) + _buildDayTabs(wx) + _buildDayDetails(wx) +
       '</div>';
 
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' +
@@ -1088,15 +1135,40 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     _wireFolds(slotEl);
     _wireScrollCues(slotEl);
 
-    // Wire location selector
-    var locSelect = slotEl.querySelector('#fcf-location-select');
-    if (locSelect) {
-      locSelect.addEventListener('change', function () {
-        var opt = locSelect.options[locSelect.selectedIndex];
-        if (opt && opt.text) {
+    // Wire location pills (user request): the base pill owns the fetched
+    // forecast; waypoint pills have no weather, so the header badge flips
+    // to the no-weather note and back to the Updated time on base.
+    var locPills = slotEl.querySelectorAll('.fcf-loc-pill');
+    for (var pi = 0; pi < locPills.length; pi++) {
+      (function (pill) {
+        pill.addEventListener('click', function () {
+          var id = pill.getAttribute('data-fcf-loc') || 'base';
+          var allPills = slotEl.querySelectorAll('.fcf-loc-pill');
+          for (var qi = 0; qi < allPills.length; qi++) {
+            var active = allPills[qi].getAttribute('data-fcf-loc') === id;
+            allPills[qi].setAttribute('aria-pressed', active ? 'true' : 'false');
+          }
+          slotEl.__fcfSelectedLoc = id;
           var metaEl = slotEl.querySelector('.w-meta');
-          if (metaEl) metaEl.textContent = opt.text.replace(/^[📍🚩🏕️🏁⛰️]\s*/, '');
-        }
+          if (metaEl) {
+            if (id === 'base') {
+              metaEl.className = 'w-meta fcf-meta-status';
+              metaEl.textContent = '🕒 ' + _t('widget.forecast.updated', 'Updated') + ' ' + (slotEl.__fcfUpdatedAt || '');
+            } else {
+              metaEl.className = 'w-meta fcf-meta-nodata';
+              metaEl.textContent = '⚠ ' + _t('widget.forecastFull.noWeather', 'No forecast for this location');
+            }
+          }
+        });
+      })(locPills[pi]);
+    }
+
+    // Wire the header ⟳ refresh button (user request).
+    var refreshBtn = slotEl.querySelector('[data-fcf-refresh]');
+    if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
+      refreshBtn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        mountForecastFull(slotEl, { forceRefresh: true });
       });
     }
 
