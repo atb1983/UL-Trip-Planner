@@ -300,6 +300,16 @@ function _addManualSource(name, note) {
       return h >= 0 ? h : null;
     } catch (_) { return null; }
   }
+  // PRE-TRIP vs LIVE (user request): the radar is mounted on the Active Trip
+  // canvas BEFORE the trail launch too — the route's typed waypoints, flow
+  // tags and the carry plan all exist from the designer. While the trip has
+  // not been launched (no mission_deployed_at — the SAME flag the AT timer
+  // and the approach alert read) the card renders a preparation summary
+  // instead of on-trail tracking: first reliable fill from the trailhead,
+  // how much to carry before leaving, and no intake logging yet.
+  function _tripStarted() {
+    return _tripElapsedHours() != null;
+  }
   function _estimatedTraveledKm() {
     var h = _tripElapsedHours();
     if (h == null) return null;
@@ -424,8 +434,10 @@ function _buildCategorySources(cat, props) {
 }
 
 function _renderHeader(nextSrc) {
+  // Pre-launch the header reads "FIRST" (first fill from the trailhead);
+  // once the trip is live it reads "NEXT" (next source along the route).
   var meta = nextSrc && nextSrc.km != null
-    ? '<span class="w-meta accent">NEXT: ' + _fmtKm(nextSrc.km) + '</span>'
+    ? '<span class="w-meta accent">' + (_tripStarted() ? 'NEXT: ' : 'FIRST: ') + _fmtKm(nextSrc.km) + '</span>'
     : '<span class="w-meta">NO SOURCES TAGGED</span>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
@@ -444,8 +456,9 @@ function _renderMiniPreview(nextSrc) {
       + '</div>';
   }
   var kmTxt = nextSrc.km != null ? ' (' + _fmtKm(nextSrc.km) + ' km)' : '';
+  var label = _tripStarted() ? '💧 Next Source:' : '💧 First Fill:'; // pre-launch = from the trailhead
   return '<div class="wr-mini-preview" aria-hidden="true">'
-    + '<div class="wr-mini-capsule"><span style="color:#06b6d4;">💧 Next Source:</span> <strong>' + _esc(nextSrc.name) + '</strong>' + kmTxt + '</div>'
+    + '<div class="wr-mini-capsule"><span style="color:#06b6d4;">' + label + '</span> <strong>' + _esc(nextSrc.name) + '</strong>' + kmTxt + '</div>'
     + '</div>';
 }
 
@@ -529,9 +542,22 @@ function _renderBody(catId, props) {
     ? props.poi[cat]
     : _buildCategorySources(cat, props);
   var next = sources[0] || null;
+  var started = _tripStarted();
+  // Pre-launch the hero reads as a trailhead briefing (the first source is
+  // measured from the route start); live it reads as the next source along
+  // the traveled route.
+  // The hero sub restates the goal in the LIVE branch ("Next reliable fill:")
+  // — heroLabel already starts with "Next", so strip the leading word when
+  // composing the PRE-TRIP copy ("first reliable fill:") or it would read
+  // "first next reliable fill".
+  var heroNoun = catMeta.heroLabel.toLowerCase().replace(/^next\s+/, '');
   var heroSub = next
-    ? 'Next ' + catMeta.heroLabel.toLowerCase() + ': ' + _esc(next.name) + (next.km != null ? ' (' + _fmtKm(next.km) + ' ahead)' : '')
-    : 'No ' + _esc(cat) + ' points on this route yet. Tag waypoints on the map (💧 Water) or add one below.';
+    ? (started
+        ? 'Next ' + heroNoun + ': ' + _esc(next.name) + (next.km != null ? ' (' + _fmtKm(next.km) + ' ahead)' : '')
+        : 'Not started \u2014 first ' + heroNoun + ': ' + _esc(next.name) + (next.km != null ? ' (~' + _fmtKm(next.km) + ' from the trailhead)' : ''))
+    : (started
+        ? 'No ' + _esc(cat) + ' points on this route yet. Tag waypoints on the map (💧 Water) or add one below.'
+        : 'No ' + _esc(cat) + ' points tagged yet. Before you leave, mark the 💧 water sources on the route map or add one below.');
 
   // Segment-aware carry (user request): with a measurable next-source leg,
   // show how much water / food to carry based on the hydration scenario pace.
@@ -542,8 +568,16 @@ function _renderBody(catId, props) {
     var carry = cat === 'water' ? _carryForLeg(next.km) : _foodCarryForLeg(next.km);
     var carryUnit = cat === 'water' ? ' L' : ' kg';
     if (carry != null && carry > 0) {
-      var carryKey = cat === 'water' ? 'widget.waterRadar.carryLabel' : 'widget.waterRadar.foodCarryLabel';
-      var carryFallback = cat === 'water' ? 'Carry between fills:' : 'Carry between resupplies:';
+      // Pre-launch the first leg IS the start of the trip: the carry chip
+      // reads "from the trailhead" instead of "between fills". The key is
+      // state-aware too (the shared dict is static, so "between fills" and
+      // "from the trailhead" are two keys, both translated EN+ES).
+      var carryKey = cat === 'water'
+        ? (started ? 'widget.waterRadar.carryLabel' : 'widget.waterRadar.carryStartLabel')
+        : (started ? 'widget.waterRadar.foodCarryLabel' : 'widget.waterRadar.carryStartLabel');
+      var carryFallback = started
+        ? (cat === 'water' ? 'Carry between fills:' : 'Carry between resupplies:')
+        : 'Carry from trailhead:';
       carryTxt = '<div class="wr-carry"><span aria-hidden="true">🎒</span> '
         + _esc(_t(carryKey, carryFallback)) + ' <span class="wr-carry-val">' + (cat === 'water' ? carry.toFixed(1) : carry.toFixed(2)) + carryUnit + '</span></div>';
     }
@@ -576,22 +610,25 @@ function _renderBody(catId, props) {
 
   // Intake log (user request): today's logged water / food vs the scenario
   // recommendation, with quick-add buttons. Rendered on the water (L) and
-  // resupply (g) tabs — the two resources tracked on-trail.
+  // resupply (g) tabs — the two resources tracked ON-TRAIL. Before the
+  // launch there is nothing to log yet: the prep summary (first fill +
+  // carry) is the useful content, so the log stays hidden until the trip
+  // has started.
   var intakeHtml = '';
-  if (cat === 'water' || cat === 'resupply') {
+  if ((cat === 'water' || cat === 'resupply') && _tripStarted()) {
     intakeHtml = _renderIntakeLog(cat);
   }
   var hero;
   if (cat === 'water') {
     hero = '<div class="wr-hero-carry">'
       + '  <div class="wr-hero-main">'
-      + '    <div class="wr-hero-lbl">Next Reliable Fill</div>'
+      + '    <div class="wr-hero-lbl">' + (started ? 'Next Reliable Fill' : 'First Reliable Fill') + '</div>'
       + '    <div class="wr-hero-val">' + (next ? _esc(next.name) : '—') + '</div>'
       + '    <div class="wr-hero-sub">' + heroSub + '</div>'
       + carryTxt
       + alertTxt
       + '  </div>'
-      + '  <span class="card-badge green" style="font-size:9px;">ROUTE DATA</span>'
+      + '  <span class="card-badge ' + (started ? 'green" style="font-size:9px;">ROUTE DATA' : 'purple" style="font-size:9px;">PRE-TRIP') + '</span>'
       + '</div>';
   } else {
     hero = '<div class="wr-hero-carry">'

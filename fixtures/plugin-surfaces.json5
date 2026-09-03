@@ -271,16 +271,12 @@
         // User request: Trip Score is an Active-Trip widget (slot-score-at),
         // not a dashboard slot — no surface here.
         { slot: 'slot-hydration',  span: 1, tint: 'sky-light',   label: 'Hydration & Nutrition', focus: [] },
-        // Active-Trip weather widgets (catalogue gallery entries — mounted on
-        // the Active Trip via their slot-*-at slots in ActiveTripView.mjs).
-        // User request: these are AT-only — the -at ids keep them out of the
-        // dashboard's dynamic surface list (_resolveDynamicWidgetSurfaces
-        // skips /-at$/ slots).
-        { slot: 'slot-alpine-conditions-at', span: 1, tint: 'sky-dark',  label: 'Alpine Lapse Rate',      focus: ['active'] },
         // User request: the Timeline widget occupies a single grid column
-        // (it was span 2 — too wide for a compact hourly strip).
+        // (it was span 2 — too wide for a compact hourly strip). Active-Trip
+        // only (catalogue gallery entry — mounted via slot-weather-timeline-at
+        // in ActiveTripView.mjs; the -at id keeps it out of the dashboard's
+        // dynamic surface list, which skips /-at$/ slots).
         { slot: 'slot-weather-timeline-at',  span: 1, tint: 'sky',  label: 'Timeline',              focus: ['active'] },
-        { slot: 'slot-water-radar-at',       span: 1, tint: 'sky-light',       label: 'On-Trail Water Radar',   focus: ['active'] },
       ],
       active: [
         { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },
@@ -578,6 +574,14 @@
         // Elevation Profile is an Active-Trip-only widget (2026-08): its
         // gallery card uses the AT slot so the per-surface switch persists.
         { slot: 'slot-elevation-at', span: 1, tint: 'emerald-dark', label: 'Elevation Profile', focus: ['active'] },
+        // On-Trail Water Radar is MAP-owned (user request 2026-09): the radar
+        // surfaces the route's water/food points — typed from the designer and
+        // shown on the in-app Map — so it belongs to the In-App Map plugin,
+        // not weather. The AT surface already hid it with the map plugin off
+        // (arrange gate), so the catalogue + gallery must agree. Active-Trip-
+        // only: gallery card uses the AT slot (same pattern as the entries
+        // above), useful BEFORE launch (first fill prep) and on trail.
+        { slot: 'slot-water-radar-at', span: 1, tint: 'emerald-light', label: 'On-Trail Water Radar', focus: ['active'] },
       ],
       active: [
         { panel: 'map', atRef: 'AT-20', dataPanelName: 'map' },

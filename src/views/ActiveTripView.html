@@ -7407,53 +7407,82 @@
 
   /* ── My Notes section in the Briefing side panel (user request) ─────
      A read-only mirror of the My Notes widget (td_notes): head row with
-     count badge + compact emoji rows. Done rows strike through. */
+     count badge + compact emoji rows. Done rows strike through.
+     Card chrome matches the Trip Designer inspector cards (e.g. the
+     #td-env-sun-card / .td-insp-card sun card — user request): dark glass
+     panel with the 1px top accent hairline instead of the old cyan box +
+     thick 3px top bar. */
   .at-brief-notes {
+    position: relative;
     margin-top: 12px;
-    padding: 10px 11px;
-    border-radius: 10px;
-    /* Top border tint matches the briefing/activetrip side panels
-       (shell-chroma cyan) — user request: the notes section should read
-       as one of the tinted surfaces, not a plain bordered box. */
-    background:
-      linear-gradient(180deg, rgba(6, 182, 212, 0.07), rgba(6, 182, 212, 0) 30%),
-      rgba(26, 36, 58, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-top: 3px solid var(--shell-chroma, #06b6d4);
+    padding: 16px;
+    border-radius: 16px;
+    background: linear-gradient(165deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 14, 28, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
   }
+  /* Top accent hairline (visual garnish) — the same signature detail as
+     the designer's .td-canvas-env-card::before: a thin gradient line
+     across the card top in the shell accent color. */
+  .at-brief-notes::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--shell-chroma, #06b6d4) 50%, transparent) 50%, transparent 96%);
+    opacity: 0.7;
+    z-index: 1;
+    pointer-events: none;
+  }
+  /* Head matches the inspector-card head (.td-insp-head): hairline rule
+     under the row, Sora uppercase title at the same 11px scale. */
   .at-brief-notes-head {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-bottom: 6px;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
   .at-brief-notes-ico {
-    font-size: 13px;
+    font-size: 16px;
     line-height: 1;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
   }
   .at-brief-notes-title {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.6px;
+    font-family: 'Sora', sans-serif;
+    font-size: 11px;
+    font-weight: 850;
+    letter-spacing: 1.2px;
     text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
+    color: var(--text-primary, #f8fafc);
   }
-  /* Collapse/expand switch in the notes head (user request): same leak-
-     neutralized 22px toggle as .br-card-toggle — margin/width/padding
-     zeroed against the legacy unscoped _forms.css button rules. */
+  /* Collapse/expand switch in the notes head — the CANONICAL ROUNDED
+     chevron chip (.td-sec-chevron: the round accent-tinted circle the
+     Trip Designer env/sun cards + Quick Risks use), not the old square
+     6px-radius box (user report: "notes is using a square toggle but the
+     sun card uses our canon rounded one"). The glyph stays ▾ and the
+     chip rotates -90° when collapsed (aria-expanded=false) — same
+     rotation idiom as .td-sec-chevron. Margin/width/padding stay zeroed
+     against the legacy unscoped _forms.css button rules. */
   .at-brief-notes-toggle {
-    background: transparent;
-    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
-    color: var(--text-secondary, #94a3b8);
-    font-size: 12px;
-    width: 22px;
-    height: 22px;
-    min-width: 22px;
-    min-height: 22px;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent);
+    color: var(--accent, #06b6d4);
+    font-size: 13px;
+    font-weight: 800;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    border-radius: 6px;
+    border-radius: 50%;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -7462,12 +7491,15 @@
     flex-shrink: 0;
   }
   .at-brief-notes-toggle:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--text-primary, #f8fafc);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent);
   }
   .at-brief-notes-toggle:focus-visible {
-    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
+  }
+  .at-brief-notes-toggle[aria-expanded="false"] {
+    transform: rotate(-90deg);
+    color: var(--text-tertiary, #64748b);
   }
   .at-brief-notes-body[hidden] {
     display: none !important;

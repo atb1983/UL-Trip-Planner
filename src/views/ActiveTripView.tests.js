@@ -885,10 +885,12 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   };
   // Live weather seam — same shape __tdWeatherService.getWeatherData
   // returns (current.temp / feel / wind / uvi / rain / condition + daily low).
+  // Current wind 42 km/h sits at/above the canonical 40 km/h hazard
+  // threshold so the Wind warning chip is exercised.
   sandboxWindow.__tdWeatherService = {
     getWeatherData: function () {
       return {
-        current: { temp: 18, feel: '14°C', wind: 32, uvi: 9, rain: 5, condition: 'Clouds' },
+        current: { temp: 18, feel: '14°C', wind: 42, uvi: 9, rain: 5, condition: 'Clouds' },
         daily: [{ tempMin: -2 }],
       };
     },
@@ -945,7 +947,7 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   sandbox.window.atHydrateHeaderFromDraft(canvas);
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-temp"]'] || '', '18', 'live high temp hydrated');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-lo"]'] || '', '-2', 'live low temp hydrated from daily tempMin');
-  tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'wind 32 km/h', 'summary includes wind');
+  tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'wind 42 km/h', 'summary includes wind');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'feels 14°C', 'summary includes feels-like');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'icon derived from Clouds condition');
   tester.assertContains(writesByBinding['[data-bind="rm-step-icon-weather"]'] || '', '⛅', 'roadmap weather step mirrors the live-condition icon');
@@ -955,8 +957,8 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   // from the hero capsule (the bell tooltip names them all).
   tester.assertContains(warnHtml, 'at-wx-warn-bell high', 'warning icon badge shows the high-severity bell');
   tester.assertContains(warnHtml, '>2<', 'counter badge shows the total advisory count (wind + uv)');
-  tester.assertContains(warnHtml, 'title="High winds — gust risk on exposed ridges · High UV at altitude — use SPF 50+"',
-    'warning icon tooltip names the advisories');
+  tester.assertContains(warnHtml, 'title="High winds — gusts to 42 km/h · High UV at altitude — use SPF 50+"',
+    'warning icon tooltip names the advisories with the real km/h value');
   tester.assert(!/at-trip-wx-chip/.test(warnHtml), 'hero shows the bell only — no per-advisory chip spans');
   tester.assert(!/data-wx-chip/.test(warnHtml), 'no data-wx-chip spans in the hero warning block');
   tester.assert(!/Rain/.test(warnHtml), 'no rain chip when live rain is below threshold');
@@ -2448,85 +2450,6 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
     'GearPack slot stays in the secondary grid after mounting');
 });
 
-// Alpine Lapse Rate lives in Everything Else on EVERY step — including the
-// weather step, which previously placed it in the Focus grid (user request:
-// "Alpine lapse rate — move it to the everything else section").
-tester.group('Group 14-A2 — Alpine Lapse Rate demoted to Everything Else on the weather step', function () {
-  function mkEl(tag, id) {
-    const el = {
-      id: id, tagName: tag.toUpperCase(), _children: [], parentNode: null, style: {},
-      _attrs: {}, _inner: '', hidden: false,
-      setAttribute: function (n, v) { this._attrs[n] = String(v); },
-      getAttribute: function (n) { return n === 'data-widget' ? this._attrs[n] : null; },
-      set innerHTML(v) { this._inner = String(v); },
-      get innerHTML() { return this._inner; },
-      appendChild: function (c) {
-        if (c.parentNode) {
-          const i = c.parentNode._children.indexOf(c);
-          if (i !== -1) c.parentNode._children.splice(i, 1);
-        }
-        c.parentNode = this;
-        this._children.push(c);
-        return c;
-      },
-      querySelector: function () { return null; },
-      querySelectorAll: function () { return []; },
-      addEventListener: function () {},
-      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
-    };
-    return el;
-  }
-  const focusGrid = mkEl('div', 'ov-focus-grid');
-  const secGrid = mkEl('div', 'ov-secondary-grid');
-  const slotById = {};
-  // Include the Alpine slot alongside the minimal profile slots the layout
-  // walker needs (allMovable + focus/secondary lists reference them).
-  const SLOT_WIDGET_NAMES = {
-    'slot-gearpack-at': 'GearPack', 'slot-hydration-at': 'HydrationTracker',
-    'slot-weather-at': 'Forecast', 'slot-insights-at': 'Insights',
-    'slot-score-at': 'Score', 'slot-today-at': 'Today', 'slot-pitch-at': 'Pitch',
-    'slot-timer-at': 'Timer', 'slot-map-at': 'Map', 'slot-journal-at': 'Journal',
-    'slot-debrief-at': 'Debrief', 'slot-elevation-at': 'ElevationProfile',
-    'slot-alpine-conditions-at': 'AlpineConditions',
-  };
-  Object.keys(SLOT_WIDGET_NAMES).forEach(function (id) {
-    const s = mkEl('div', id);
-    s._attrs['data-widget'] = SLOT_WIDGET_NAMES[id];
-    slotById[id] = s;
-    focusGrid.appendChild(s);
-  });
-  const canvas = {
-    _children: [focusGrid, secGrid],
-    querySelector: function (sel) {
-      if (sel === '#ov-focus-grid') return focusGrid;
-      if (sel === '#ov-secondary-grid') return secGrid;
-      if (sel.indexOf('#') === 0 && slotById[sel.slice(1)]) return slotById[sel.slice(1)];
-      return null;
-    },
-    querySelectorAll: function (sel) {
-      if (sel === '[data-widget]') {
-        const out = [];
-        for (const k in slotById) out.push(slotById[k]);
-        return out;
-      }
-      return [];
-    },
-  };
-
-  const sbWindow = makeDefaultSandboxWindow();
-  const sb = runOrchestratorInSandbox(sbWindow);
-  // Weather step (pre-deploy, weather confirmed) — the only step where
-  // Alpine used to reach the Focus grid.
-  sb.window.localStorage.setItem('td_active_trip_confirm_state',
-    JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
-  sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
-  sb.window.atApplyStepWidgetLayout(canvas);
-  tester.assert(focusGrid._children.map(function (s) { return s.id; }).indexOf('slot-alpine-conditions-at') === -1,
-    'weather step: Alpine Lapse Rate slot NOT in the Focus grid');
-  tester.assert(secGrid._children.map(function (s) { return s.id; }).indexOf('slot-alpine-conditions-at') !== -1,
-    'weather step: Alpine Lapse Rate slot sits in the Everything Else grid');
-});
-
 tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboard)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const modeCalls = [];
@@ -2832,6 +2755,62 @@ tester.group('Group 17-D — cold penalty ladder scales with feels-like severity
   tester.assertEq(scoreFor('-3°C'), 88, 'feels-like -3°C → cold −12 → 88');
   tester.assertEq(scoreFor('-8°C'), 84, 'feels-like -8°C → severe cold −16 → 84');
   tester.assertEq(scoreFor('-15°C'), 80, 'feels-like -15°C → extreme cold −20 → 80');
+});
+
+tester.group('Group 17-E — heat penalty ladder scales with the temperature (39° heatwave bites)', function () {
+  // User report 2026-09: the score charged a flat −8 for any ≥35° day, so a
+  // serious 39° heatwave scored 83/100 (“Well dialed”) while the review
+  // dialog asked the user to acknowledge the red hazard. The heat penalty
+  // now runs the atHeatPenalty ladder (entry 35°, −10 … extreme 42°+, −32)
+  // aligned with the canonical forecast vocabulary (WT_HAZ heatSevere 36° =
+  // red Heatwave). NOTE: a ≥35° day ALSO stacks the Hydration demand row
+  // (≥35° → −8), so totals below are heat + hydration together.
+  function resultFor(temp) {
+    const win = makeDefaultSandboxWindow();
+    win.__tdWeatherService = {
+      getWeatherData: function () {
+        return { current: { temp: temp, feel: temp, wind: 5, rain: 0, uvi: 1 } };
+      },
+    };
+    const sb = runOrchestratorInSandbox(win);
+    return sb.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  }
+  function heatVal(r) {
+    const d = r.deductions.filter(function (x) { return x.label === 'Temp impact'; });
+    return d.length ? d[0].val : 0;
+  }
+  // 34° is below the ≥35 heat entry tier → no Temp impact row (the
+  // 28°+ hydration tier still adds its −5 demand row).
+  let r = resultFor(34);
+  tester.assertEq(heatVal(r), 0, '34°C → no heat penalty (entry tier starts at 35°C)');
+  tester.assertEq(r.score, 95, '34°C → only the 28°+ hydration tier −5 → 95');
+  // 35°C is the very-hot entry tier → −10 (was the old flat −8).
+  r = resultFor(35);
+  tester.assertEq(heatVal(r), 10, '35°C → heat ladder −10 (old flat was −8)');
+  tester.assertEq(r.score, 82, '35°C → −10 heat + −8 hydration → 82');
+  // 36°C is the canonical red-Heatwave line (WT_HAZ heatSevere) → −16.
+  r = resultFor(36);
+  tester.assertEq(heatVal(r), 16, '36°C (red heatwave line) → heat −16');
+  tester.assertEq(r.score, 76, '36°C → −16 heat + −8 hydration → 76');
+  // 39°C — the user\'s reported case — lands below the 80 “Well dialed”
+  // line even before any other hazard row.
+  r = resultFor(39);
+  tester.assertEq(heatVal(r), 22, '39°C heatwave → Temp impact −22 (got ' + heatVal(r) + ')');
+  tester.assertEq(r.score, 70, '39°C → −22 heat + −8 hydration → 70 (Some caution, not Well dialed)');
+  // Extreme heat keeps scaling.
+  r = resultFor(40);
+  tester.assertEq(heatVal(r), 28, '40°C → heat −28');
+  tester.assertEq(r.score, 64, '40°C → −28 heat + −8 hydration → 64');
+  r = resultFor(43);
+  tester.assertEq(heatVal(r), 32, '43°C → extreme heat −32');
+  tester.assertEq(r.score, 60, '43°C → −32 heat + −8 hydration → 60');
+  // The ladder is exposed on window for the mirrors (ScoreWidget fallback +
+  // hero breakdown) — they must never drift back to the flat −8.
+  const win = makeDefaultSandboxWindow();
+  const sb2 = runOrchestratorInSandbox(win);
+  tester.assert(typeof sb2.window.atHeatPenalty === 'function'
+    && sb2.window.atHeatPenalty(39) === 22 && sb2.window.atHeatPenalty(34) === 0,
+    'atHeatPenalty exposed on window for the widget/hero mirrors');
 });
 
 tester.group('Group 17-B — overview sections use the canonical hide/show toggle', function () {
@@ -3304,6 +3283,81 @@ tester.group('Group 24-I — insights off: weather-only advisories still derive 
   const adv4 = sb4.window.atDeriveAdvisories({ intensity: 'high', startDate: '2026-08-14T06:00', crew: 'solo', durationDays: 2 });
   tester.assert(Array.isArray(adv4) && adv4.length === 3,
     'insights on → full 3-advisory narrative list (unchanged)');
+});
+
+// ─── Group 24-J: weather wind advisory is REAL + carries km/h ───────────
+// User report: the review dialog repeated a "High winds" row the forecast
+// cards never flagged, with no km/h. Two root causes, both now pinned:
+//  1. The old wind row fired at WX_THRESH 30 km/h — the shared forecast /
+//     timeline engine (WT_HAZ) only flags gusts from 40, so a 30–39 km/h
+//     breeze warned here but never on a forecast card. It must fire at the
+//     same 40 threshold.
+//  2. The scan read EVERY forecast day — a gust on a day outside the trip
+//     flagged this trip. It must read trip-window days only.
+// And the advisory title must carry the real km/h value.
+tester.group('Group 24-J — wind advisory: canonical 40 threshold, trip-window scope, km/h in the title', function () {
+  // (a) Sub-threshold current wind (35 km/h, formerly ≥30 fired) → NO wind
+  // row: the forecast cards would never flag it.
+  const winA = makeDefaultSandboxWindow();
+  winA.localStorage.setItem('plugin_insights', 'false');
+  winA.__tdWeatherService = {
+    getWeatherData: function () {
+      return { current: { temp: 18, wind: 35, rain: 5, uvi: 2, condition: 'Clear' }, days: [] };
+    }
+  };
+  const sbA = runOrchestratorInSandbox(winA);
+  const advA = sbA.window.atDeriveWeatherOnlyAdvisories({ origin: 'Yosemite', intensity: 'mod', durationDays: 2 });
+  tester.assert(!advA.some(function (a) { return /wind/i.test(String(a.title)); }),
+    '35 km/h breeze does NOT warn (canonical forecast threshold is 40) — got ' + JSON.stringify(advA.map(function (a) { return a.title; })));
+
+  // (b) In-trip-day peak 45 → wind row fires WITH the km/h value in the title.
+  const winB = makeDefaultSandboxWindow();
+  winB.localStorage.setItem('plugin_insights', 'false');
+  winB.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', startDate: '2026-08-14T06:00', intensity: 'mod', durationDays: 1
+  }));
+  const dayMs = Date.parse('2026-08-14T00:00');
+  winB.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 18, wind: 8, rain: 0, uvi: 2, condition: 'Clear' },
+        days: [{
+          dt: Math.floor(dayMs / 1000),
+          peak: { temp: 30, wind: 45, rain: 0 },
+          start: { temp: 18, wind: 10, rain: 0 },
+          cold: { temp: 14, wind: 5, rain: 0 }
+        }]
+      };
+    }
+  };
+  const sbB = runOrchestratorInSandbox(winB);
+  const advB = sbB.window.atDeriveWeatherOnlyAdvisories(sbB.window.atReadTripDraft());
+  const windB = advB.filter(function (a) { return /wind/i.test(String(a.title)); })[0];
+  tester.assert(!!windB && /gusts to 45 km\/h/.test(windB.title) && windB.severity === 'high',
+    'trip-window 45 km/h peak warns with the real km/h (got ' + (windB && windB.title) + ')');
+
+  // (c) Wind on a day OUTSIDE the trip (start tomorrow, gust today) → NO
+  // wind row for THIS trip.
+  const winC = makeDefaultSandboxWindow();
+  winC.localStorage.setItem('plugin_insights', 'false');
+  winC.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', startDate: '2026-08-15T06:00', intensity: 'mod', durationDays: 1
+  }));
+  winC.__tdWeatherService = winB.__tdWeatherService; // days[0] = Aug 14 (before the trip)
+  const sbC = runOrchestratorInSandbox(winC);
+  const advC = sbC.window.atDeriveWeatherOnlyAdvisories(sbC.window.atReadTripDraft());
+  tester.assert(!advC.some(function (a) { return /wind/i.test(String(a.title)); }),
+    'a gust on a day outside the trip never warns THIS trip (got ' + JSON.stringify(advC.map(function (a) { return a.title; })) + ')');
+
+  // (d) Review-dialog score copy: it opens only for serious hazards, so it
+  // must never claim "No major concerns" next to a 39° heatwave — the sub
+  // points at the hazards instead.
+  const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const reviewBlock = atSrc.split('function atReviewHazards()')[1].split('function atShowConfirmDialog')[0];
+  tester.assert(reviewBlock.indexOf("'Strong readiness. No major concerns.'") === -1,
+    'review dialog never claims “Strong readiness. No major concerns.” while listing serious hazards');
+  tester.assert(reviewBlock.indexOf('serious hazards above need your attention before you start') !== -1,
+    'review dialog points at the listed hazards instead of claiming a clean bill');
 });
 
 // ─── Group 24-B: NEXT/confirm deploy button state machine ──────────────
@@ -7465,6 +7519,110 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
     'weather step: weather, insights, score in Focus');
   tester.assert(focusIds2.indexOf('slot-trip-dialer-at') === 0,
     'weather step: Trip Prep leads the Focus grid');
+});
+
+// ── Group 33-C3: Water Radar joins the Focus grid BEFORE the launch ──
+// User request (2026-09): the radar's route data (typed water waypoints +
+// carry plan) exists from the designer, so on the pre-launch Brief
+// (weather) step — the only pre-deploy step in the three-phase resolver —
+// the card surfaces in FOCUS as a PRE-TRIP briefing (first reliable fill +
+// carry from the trailhead) instead of sitting collapsed in Everything
+// Else. On the finished Summary step it demotes back to the secondary grid
+// (only Debrief + Today lead the recap Focus).
+tester.group('Group 33-C3 — Water Radar joins the pre-launch Focus grid', function () {
+  function mkSlot(id, name) {
+    return {
+      id: id, name: name, parentNode: null,
+      getAttribute: function (n) { return n === 'data-widget' ? this.name : null; },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? this._children.slice() : []; },
+      appendChild: function (el) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+      querySelector: function (sel) {
+        const m = /^#([\w-]+)$/.exec(sel);
+        if (!m) return null;
+        for (let i = 0; i < this._children.length; i++) if (this._children[i].id === m[1]) return this._children[i];
+        return null;
+      },
+    };
+  }
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  // Pre-deploy Focus/widget set INCLUDING the radar slot (starts in the
+  // secondary template — the step layout must re-parent it into Focus).
+  const slotIds = ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'];
+  const slots = {};
+  slotIds.forEach(function (id) {
+    const s = mkSlot(id, id.replace('slot-', '').replace('-at', ''));
+    slots[id] = s;
+    secGrid.appendChild(s);
+  });
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-grid') return focusGrid;
+      if (sel === '#ov-secondary-grid') return secGrid;
+      const m = /^#([\w-]+)$/.exec(sel);
+      if (!m) return null;
+      return focusGrid.querySelector(sel) || secGrid.querySelector(sel);
+    },
+  };
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.__document__ = {
+    getElementById: function (id) { return (id === 'ov-focus-grid') ? focusGrid : (id === 'ov-secondary-grid' ? secGrid : null); },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.atApplyStepWidgetLayout === 'function', 'atApplyStepWidgetLayout exported on window');
+  function setConfirmState(state) {
+    sandboxWindow.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(state));
+    sandbox.tdTripConfirmState = state;
+    sandbox.window.tdTripConfirmState = state;
+  }
+  function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
+  function secIds() { return secGrid._children.map(function (s) { return s.id; }); }
+
+  // Pre-launch, weather NOT confirmed (Brief step): the radar leaves
+  // Everything Else and joins the Focus grid as the pre-trip briefing.
+  setConfirmState({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
+  sandbox.window.atApplyStepWidgetLayout(canvas);
+  let wf = focusIds();
+  let ws = secIds();
+  tester.assert(wf.indexOf('slot-water-radar-at') !== -1,
+    'pre-launch Brief step: Water Radar joins the Focus grid (pre-trip briefing)');
+  tester.assert(ws.indexOf('slot-water-radar-at') === -1,
+    'pre-launch Brief step: Water Radar is NOT in Everything Else');
+  tester.assert(wf.indexOf('slot-trip-dialer-at') === 0,
+    'pre-launch Brief step: Trip Prep still leads the Focus grid');
+
+  // Weather-confirmed pre-deploy also stays on the Brief step — radar stays.
+  setConfirmState({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
+  sandbox.window.atApplyStepWidgetLayout(canvas);
+  wf = focusIds();
+  ws = secIds();
+  tester.assert(wf.indexOf('slot-water-radar-at') !== -1 && ws.indexOf('slot-water-radar-at') === -1,
+    'weather-confirmed pre-deploy: Water Radar stays in Focus');
+
+  // Finished trip (Summary step): radar demotes back to Everything Else.
+  setConfirmState({ tripState: 'complete', isComplete: true });
+  sandbox.window.atApplyStepWidgetLayout(canvas);
+  wf = focusIds();
+  ws = secIds();
+  tester.assert(wf.indexOf('slot-water-radar-at') === -1,
+    'summary step: Water Radar leaves the Focus grid (finished recap)');
+  tester.assert(ws.indexOf('slot-water-radar-at') !== -1,
+    'summary step: Water Radar demotes to Everything Else');
 });
 
 tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Focus grid per step', function () {

@@ -279,7 +279,140 @@ globalThis.tdEnvGradeValue = function tdEnvGradeValue(el, value, type) {
   el.classList.add(type === 'temp' ? 'td-env-temp-grad' : 'td-env-wind-grad');
 };;
 
-globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state) {
+// Canonical weather-hazard thresholds for the Quick Risks card — keep in
+// sync with WT_HAZ in WeatherTimelineWidget.mjs (the single engine behind
+// the forecast hazard cards + timeline). The risks card must never claim a
+// weather hazard the 5-day forecast does not show (user request), so the
+// wind/rain/heat/freeze lines reuse the SAME thresholds + text as the
+// forecast surfaces instead of the advisory engine's softer tiers (e.g.
+// "Breezy ≥ 15 km/h" never appears on a forecast card).
+var TD_WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0, rainSevere: 80, windSevere: 45, freezeSevere: -3, heatHigh: 30, heatSevere: 36 };
+
+// Advisory icons the Insights/AT engines use for WEATHER-derived rows.
+// When the canonical window hazards can be computed from the env payload
+// these rows are replaced by the canonical ones (dedupe against the
+// 5-day forecast); non-weather advisories (seasonal/lunar) stay.
+var TD_WEATHER_ADV_ICON = /(?:\uD83D\uDEA9|\uD83C\uDF2C\uFE0F|\uD83C\uDF43|\uD83E\uDDCA|\u2744\uFE0F|\uD83C\uDF21\uFE0F|\u2600\uFE0F|\uD83C\uDF27\uFE0F|\uD83D\uDCA7|\uD83D\uDD76\uFE0F|\u2601\uFE0F|\uD83C\uDF0A)/;
+
+/** True when an advisory row is weather-derived (icon classified). */
+globalThis.tdEnvIsWeatherAdvisory = function tdEnvIsWeatherAdvisory(a) {
+  return !!(a && TD_WEATHER_ADV_ICON.test(String(a.icon || '')));
+};;
+
+/**
+ * Canonical weather hazards for the trip's own window (user request: the
+ * risks card must agree with the 5-day forecast, and for Quick Trips only
+ * the hours actually spent out count). Walks the env payload's days[]
+ * (hourly slots with { temp, rain, wind } + time/dt) for the trip day(s)
+ * and applies the SAME WT_HAZ thresholds + text as forecastDayHazard — a
+ * wind spike at 03:00 or just after the return time never shows for a
+ * 2h evening trip. Returns an array of { icon, label, severity } rows or
+ * null when the payload cannot answer (no usable days/hourly → callers
+ * fall back to the advisory seams).
+ */
+globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
+  try {
+    if (!state || !state.startDate || !wxRaw || typeof wxRaw !== 'object' ||
+        !Array.isArray(wxRaw.days) || !wxRaw.days.length) return null;
+    if (!tdEnvPayloadCoversSelected(state, wxRaw)) return null;
+    var start = new Date(state.startDate);
+    if (isNaN(start.getTime())) return null;
+    var dur = (typeof state.durationDays === 'number' && isFinite(state.durationDays)) ? state.durationDays : 1;
+    var dayCount = Math.max(1, Math.ceil(dur));
+    // Quick Trip (< 1 day): hazards only count inside the actual clock
+    // window [start, start + duration]. Whole-day trips read the whole day
+    // (same as the forecast day cards).
+    var bounds = null;
+    if (dur > 0 && dur < 1) {
+      bounds = { startMs: start.getTime(), endMs: start.getTime() + dur * 86400000 };
+    }
+    var startDateStr = start.getFullYear() + '-' + String(start.getMonth() + 1).padStart(2, '0') + '-' + String(start.getDate()).padStart(2, '0');
+    var dayIdx = -1;
+    for (var di = 0; di < wxRaw.days.length; di++) {
+      var dd = wxRaw.days[di];
+      if (!dd || typeof dd.dt !== 'number') continue;
+      var dDate = new Date(dd.dt * 1000);
+      var dStr = dDate.getFullYear() + '-' + String(dDate.getMonth() + 1).padStart(2, '0') + '-' + String(dDate.getDate()).padStart(2, '0');
+      if (dStr === startDateStr) { dayIdx = di; break; }
+    }
+    if (dayIdx < 0) dayIdx = 0; // payload day 0 = trip day (fetch-day trips)
+    var rows = [];
+    var anyWindow = false;
+    var sawHours = false;
+    var append = function (ico, text, red) {
+      rows.push({ icon: ico, label: String(text).replace(/<\/?b>/g, ''), severity: red ? 'high' : 'med' });
+    };
+    for (var k = 0; k < dayCount; k++) {
+      var day = wxRaw.days[dayIdx + k];
+      if (!day || typeof day !== 'object') continue;
+      var hours = Array.isArray(day.hourly) ? day.hourly : [];
+      if (!hours.length) continue;
+      sawHours = true;
+      // Scoped candidates (Quick Trip): keep only hourly entries whose
+      // timestamp falls inside the trip window. Fall back to the full day
+      // when the payload has no usable dt (mock/manual shapes) or when no
+      // block falls inside the window (trip before the forecast horizon).
+      var cand = hours;
+      if (bounds) {
+        var inWin = [];
+        for (var hi = 0; hi < hours.length; hi++) {
+          var hd = hours[hi];
+          var dtNum = (hd && typeof hd.dt === 'number') ? hd.dt
+            : (hd && hd.slot && typeof hd.slot.dt === 'number') ? hd.slot.dt : null;
+          if (dtNum != null && dtNum * 1000 >= bounds.startMs && dtNum * 1000 < bounds.endMs) inWin.push(hd);
+        }
+        if (inWin.length) { cand = inWin; anyWindow = true; }
+      }
+      // Fold the chosen hour set (same math as the timeline forecast-day
+      // hazard engine): peak rain %, peak wind km/h, coldest temp, hottest
+      // temp + their clock hours.
+      var rainPeak = -1, rainH = '', windPeak = -1, windH = '', hot = null, hotH = '', cold = null, coldH = '';
+      for (var ci = 0; ci < cand.length; ci++) {
+        var he = cand[ci];
+        var s = (he && he.slot && typeof he.slot === 'object') ? he.slot : he;
+        if (!s) continue;
+        var tStr = (he && (he.time || (he.slot && he.slot.time))) || '';
+        var hh = String(tStr).slice(0, 2);
+        if (!/^\d{2}$/.test(hh)) hh = String(ci < 10 ? '0' + ci : ci);
+        var t = (typeof s.temp === 'number') ? s.temp : null;
+        var r = (typeof s.rain === 'number') ? s.rain : 0;
+        var g = (typeof s.wind === 'number') ? s.wind : 0;
+        if (r > rainPeak) { rainPeak = r; rainH = hh + ':00'; }
+        if (g > windPeak) { windPeak = g; windH = hh + ':00'; }
+        if (t !== null) {
+          if (hot === null || t > hot) { hot = t; hotH = hh + ':00'; }
+          if (cold === null || t < cold) { cold = t; coldH = hh + ':00'; }
+        }
+      }
+      if (rainPeak >= TD_WT_HAZ.rainHeavy) append('🌧️',
+        'Heavy rain up to <b>' + rainPeak + '%</b> around ' + rainH, rainPeak >= TD_WT_HAZ.rainSevere);
+      if (windPeak >= TD_WT_HAZ.windHigh) append('💨',
+        'High gusts to <b>' + windPeak + ' km/h</b> around ' + windH, windPeak >= TD_WT_HAZ.windSevere);
+      if (cold !== null && cold <= TD_WT_HAZ.freeze) append('🥶',
+        'Freezing low of <b>' + Math.round(cold) + '°C</b> near ' + coldH, cold <= TD_WT_HAZ.freezeSevere);
+      if (hot !== null && hot >= TD_WT_HAZ.heatHigh) append('🥵',
+        (hot >= TD_WT_HAZ.heatSevere ? 'Heatwave' : 'Hot day') + ' up to <b>' + Math.round(hot) + '°C</b> around ' + hotH,
+        hot >= TD_WT_HAZ.heatSevere);
+    }
+    // A Quick Trip whose window has no forecast block at all (fetch already
+    // past the return, or the day lacks dt-tagged hours): don't fabricate a
+    // narrower result — report nothing weather-wise rather than pulling in
+    // the whole day's pre-/post-trip extremes. Whole-day trips always answer.
+    if (bounds && sawHours && !anyWindow) return [];
+    if (!rows.length && !bounds) return [];
+    return rows;
+  } catch (_) { return null; }
+};;
+
+/**
+ * Quick Risks for the env inspector card. Weather rows come from the
+ * canonical forecast-hazard engine over the env payload (tdEnvWeatherRisks)
+ * so the card says exactly what the 5-day forecast says for the trip's own
+ * window; non-weather advisories (seasonal/lunar) still come from the
+ * shared advisory seams. Without a payload to answer from, the advisory
+ * seams alone drive the card (previous behavior).
+ */
+globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
   var out = [];
   var seen = {};
   var push = function (a) {
@@ -291,32 +424,54 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state) {
     seen[t] = true;
     out.push({ icon: a.icon || (sev === 'high' ? '🚩' : '⚠️'), label: t, severity: sev });
   };
+  var canonical = tdEnvWeatherRisks(state, wxRaw);
+  var seamRows = [];
+  var seamUsed = false;
+  var collectSeam = function (adv) {
+    if (!Array.isArray(adv)) return;
+    for (var i = 0; i < adv.length; i++) seamRows.push(adv[i]);
+  };
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveAdvisories === 'function' &&
         typeof window.atReadTripDraft === 'function') {
-      var adv = window.atDeriveAdvisories(window.atReadTripDraft());
-      if (Array.isArray(adv)) {
-        for (var i = 0; i < adv.length; i++) push(adv[i]);
-        if (out.length) return out;
-      }
+      collectSeam(window.atDeriveAdvisories(window.atReadTripDraft()));
+      seamUsed = true;
     }
   } catch (_) { /* fall through */ }
-  try {
-    if (typeof window !== 'undefined' && window.InsightsWidgetAdvisories &&
-        typeof window.InsightsWidgetAdvisories.derive === 'function') {
-      var wData = null;
-      if (typeof window.InsightsWidgetAdvisories.fetch === 'function') {
-        try { wData = window.InsightsWidgetAdvisories.fetch(state); } catch (_) {}
-      }
-      var adv2 = window.InsightsWidgetAdvisories.derive(state, wData);
-      if (Array.isArray(adv2)) {
-        for (var j = 0; j < adv2.length; j++) {
-          push({ title: adv2[j].title, icon: adv2[j].icon, severity: adv2[j].severity || 'med' });
+  if (!seamUsed) {
+    try {
+      if (typeof window !== 'undefined' && window.InsightsWidgetAdvisories &&
+          typeof window.InsightsWidgetAdvisories.derive === 'function') {
+        var wData = null;
+        if (typeof window.InsightsWidgetAdvisories.fetch === 'function') {
+          try { wData = window.InsightsWidgetAdvisories.fetch(state); } catch (_) {}
         }
-        if (out.length) return out;
+        var adv2 = window.InsightsWidgetAdvisories.derive(state, wData);
+        if (Array.isArray(adv2)) {
+          for (var j = 0; j < adv2.length; j++) {
+            seamRows.push({ title: adv2[j].title, icon: adv2[j].icon, severity: adv2[j].severity || 'med' });
+          }
+        }
       }
-    }
-  } catch (_) { /* fall through */ }
+    } catch (_) { /* fall through */ }
+  }
+  if (canonical === null) {
+    // No payload to derive canonical weather from — the seams alone answer
+    // (previous behavior, incl. demo / no-forecast states).
+    for (var p = 0; p < seamRows.length; p++) push(seamRows[p]);
+    return out;
+  }
+  // Payload answered: canonical weather rows first, then the NON-weather
+  // seam advisories. Weather-derived seam rows are dropped so the card can
+  // never contradict the canonical list (a "Breezy 18 km/h" advisory row
+  // disappears when the canonical engine found no ≥40 km/h wind).
+  for (var c = 0; c < canonical.length; c++) {
+    push({ title: canonical[c].label, icon: canonical[c].icon, severity: canonical[c].severity });
+  }
+  for (var s = 0; s < seamRows.length; s++) {
+    if (tdEnvIsWeatherAdvisory(seamRows[s])) continue;
+    push(seamRows[s]);
+  }
   return out;
 };;
 

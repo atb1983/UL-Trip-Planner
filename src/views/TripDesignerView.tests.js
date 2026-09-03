@@ -4569,6 +4569,134 @@ async function runTests() {
     }
   });
 
+  // Group 15b3b — Quick Risks WEATHER rows use the canonical forecast
+  // hazards (user report: a wind row appeared while the trip-window wind
+  // averaged 9 km/h and the 5-day forecast showed no such hazard). Weather
+  // rows are derived from the env payload with the SAME WT_HAZ thresholds +
+  // text as the forecast cards, and for Quick Trips (< 1 day) only the
+  // hours actually inside the trip window count — a gust after the return
+  // time or an advisory-tier "Breezy" row never shows. Non-weather seam
+  // advisories (seasonal/lunar) still render.
+  await tester.group('Conditions Preview: Quick Risks weather rows match the forecast window', (t) => {
+    const i18n = minimalI18nDict();
+    const build = (startDate, durationDays) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      runDesigner(sb);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+      const st = sb.sandbox.window.__tripDesignerState;
+      st.origin = 'Mock City';
+      st.startDate = startDate;
+      st.durationDays = durationDays;
+      // Advisory seam: a weather row the engine would have produced before
+      // (advisory-tier thresholds) + a real non-weather seasonal row.
+      sb.sandbox.window.InsightsWidgetAdvisories = {
+        derive: function () {
+          return [
+            { title: 'Breezy 18 km/h', icon: '🍃', severity: 'med' },
+            { title: 'Tick season is active', icon: '🕷️', severity: 'med' },
+          ];
+        },
+      };
+      return { sb, st };
+    };
+    const mkWx = () => {
+      const t = (hh) => Math.floor(new Date('2026-08-07T' + hh + ':00:00').getTime() / 1000);
+      return {
+        temp: 39, wind: 9, humidity: 40, rain: 0, condition: 'Clear',
+        // Day 0 = the trip day. Hourly: 18:00 inside a 17:00 Quick Trip
+        // window; 21:00 is AFTER the return (and gusts to 46 km/h there —
+        // a whole-day engine would have flagged it as a HIGH wind risk).
+        days: [{
+          dt: t('00'),
+          actualLow: 31, actualHigh: 40,
+          hourly: [
+            { dt: t('18'), time: '18:00', slot: { temp: 39, wind: 9, rain: 0 } },
+            { dt: t('21'), time: '21:00', slot: { temp: 36, wind: 46, rain: 0 } },
+          ],
+        }],
+        _fetchedAt: Date.now(),
+      };
+    };
+
+    // (a) Quick Trip 17:00–20:36: the 21:00 gust (46 km/h) is outside the
+    //     window → no wind row; the 18:00 heatwave (39°C) IS inside →
+    //     canonical "Heatwave" row; the advisory-tier "Breezy" row is
+    //     replaced (never rendered); the non-weather tick row stays.
+    const a = build('2026-08-07T17:00', 0.15);
+    a.sb.sandbox.window.__tdLastWeatherData = mkWx();
+    a.sb.sandbox.window.__tdForecastOrigin = undefined; // covers the loc
+    a.sb.sandbox.tdRefreshEnvironmentPreview(a.sb.canvas, a.st);
+    const htmlA = a.sb.canvas._innerHTML || '';
+    t.assert(htmlA.indexOf('Heatwave up to 39°C around 18:00') !== -1,
+      'quick trip: canonical heatwave row renders with the forecast text (got ' + htmlA + ')');
+    t.assert(htmlA.indexOf('High gusts to') === -1,
+      'quick trip: post-return 46 km/h gust is NOT a risk (outside the trip window)');
+    t.assert(htmlA.indexOf('Breezy') === -1,
+      'quick trip: advisory-tier Breezy row never renders (forecast shows no such hazard)');
+    t.assert(htmlA.indexOf('Tick season is active') !== -1,
+      'quick trip: non-weather seasonal advisory still renders');
+
+    // (b) Whole-day trip with the SAME payload: the 21:00 46 km/h gust
+    //     counts (it is inside the trip day) → canonical High-gusts row.
+    const b = build('2026-08-07T06:00', 1);
+    b.sb.sandbox.window.__tdLastWeatherData = mkWx();
+    b.sb.sandbox.window.__tdForecastOrigin = undefined;
+    b.sb.sandbox.tdRefreshEnvironmentPreview(b.sb.canvas, b.st);
+    const htmlB = b.sb.canvas._innerHTML || '';
+    t.assert(htmlB.indexOf('High gusts to 46 km/h around 21:00') !== -1,
+      'whole-day trip: canonical wind row matches the 5-day forecast text (got ' + htmlB + ')');
+    t.assert(htmlB.indexOf('Heatwave up to 39°C around 18:00') !== -1,
+      'whole-day trip: canonical heat row still renders');
+    t.assert(htmlB.indexOf('Breezy') === -1 && htmlB.indexOf('Tick season is active') !== -1,
+      'whole-day trip: advisory-tier weather row dropped, seasonal kept');
+
+    // (c) No payload days (pre-fetch / demo without hourly): the card falls
+    //     back to the advisory seam unchanged (previous behavior).
+    const c = build('2026-08-07T17:00', 0.15);
+    c.sb.sandbox.window.__tdLastWeatherData = { temp: 39, _fetchedAt: Date.now() }; // no days
+    c.sb.sandbox.tdRefreshEnvironmentPreview(c.sb.canvas, c.st);
+    const htmlC = c.sb.canvas._innerHTML || '';
+    t.assert(htmlC.indexOf('Breezy 18 km/h') !== -1 && htmlC.indexOf('Tick season is active') !== -1,
+      'no payload days: advisory seam rows still drive the card (legacy fallback)');
+  });
+
+  // Group 15b3c — Freshness bar temp range is the payload's REAL daily
+  // low–high (user report: "31°–44°C" — the 44° is made up; today's real
+  // max is 40°). The old temp+5/−8 anchor around the current temp is only
+  // a fallback for payloads without per-day data.
+  await tester.group('Conditions Preview: freshness bar shows the real daily range', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.startDate = '2026-08-07T12:00';
+    const freshText = () => {
+      const el = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
+      return el ? el.textContent : '';
+    };
+
+    // (a) Real per-day data present → the range reads the real low–high
+    //     (31°–40°C here), never the fabricated +5/−8 (31°–44°C).
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 39, wind: 9, _fetchedAt: Date.now() - 60000,
+      days: [{ actualLow: 31, actualHigh: 40 }],
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(freshText().indexOf('31°–40°C') !== -1,
+      'freshness bar shows the real daily range 31°–40°C (got "' + freshText() + '")');
+    t.assert(freshText().indexOf('44°C') === -1,
+      'fabricated +5 max (44°C) is gone (got "' + freshText() + '")');
+
+    // (b) No per-day data → legacy heuristic anchor stays (never blank).
+    sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() - 60000 };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(freshText().indexOf('13°–26°C') !== -1,
+      'no day data: heuristic range still fills the bar (got "' + freshText() + '")');
+  });
+
   // Group 15b4 — Weather grid tiles: the Conditions Preview shows the FULL
   // field set the weather service provides (condition banner + feels-like +
   // humidity + UV + clouds + wind direction), color-graded by value — not

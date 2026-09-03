@@ -283,9 +283,14 @@ const tester = new SimpleTester();
         departTime: depart, campTime: camp,
         coldest: { temp: '-1.8°C', time: '06:00', label: 'Dawn' },
         hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
-        hours: Array.from({ length: 12 }, (_, i) => ({
-          h: (12 + i < 10 ? '0' : '') + (12 + i), t: 5 + i, r: 0, g: 10
-        }))
+        // Afternoon showers (15:00, 60%) + a gusty hour (16:00, 30 km/h)
+        // keep the Heaviest-rain / Strongest-gust rows in the pager — a
+        // calm day (r 0 / g 10) drops them entirely (user request: "no
+        // need to show heaviest rain when it will not rain").
+        hours: Array.from({ length: 12 }, (_, i) => {
+          const h = 12 + i;
+          return { h: (h < 10 ? '0' : '') + h, t: 5 + i, r: h === 15 ? 60 : 0, g: h === 16 ? 30 : 10 };
+        })
       };
     }
     const todayDay = {
@@ -301,9 +306,9 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('wt-mn-next'), 'Next-events pager container rendered below the stats');
     const listEl = slot.querySelector('#wt-mn-next-list');
     t.assert(!!listEl && listEl.innerHTML.includes('Depart now'), 'Pager list shows the re-pinned Depart now row');
-    // Day 1 today (now 09:40) keeps: Depart now, Heaviest rain, Strongest
-    // gusts, Hottest peak, Recommended camp, Dusk — camp is NOT on the
-    // 3-row first page.
+    // Day 1 today (now 09:40) keeps: Depart now, Rain begins + Heaviest
+    // rain (15:00), Strongest gusts (16:00), Hottest peak, Recommended
+    // camp, Dusk — camp is NOT on the 3-row first page.
     t.assert(!!listEl && listEl.innerHTML.includes('Recommended camp') === false,
       'First page holds 3 rows — camp sits on a later page');
     t.assert(!!listEl && listEl.innerHTML.includes('D2 · ') === false,
@@ -637,6 +642,71 @@ const tester = new SimpleTester();
       'every event clock matches HH:MM');
   });
 
+  // User request 2026-09: a calm day must not advertise "Heaviest rain
+  // 0%" or "Strongest gusts 8 km/h" — the peak rows are only relevant when
+  // there is real weather (rain ≥ 30%, gusts ≥ 25 km/h), and below warning
+  // level their copy describes the hour plainly instead of telling the
+  // hiker to seek shelter / watch ridgelines.
+  await tester.group('7b. Calm days drop the rain/gust peak rows; relevant days keep them', (t) => {
+    const { ctx } = runSandbox();
+    function eventsFor(day) {
+      return JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(day) + ').events)', ctx));
+    }
+    function mkHours(specs) {
+      const hrs = [];
+      for (let i = 0; i < 24; i++) {
+        const h = (i < 10 ? '0' : '') + i;
+        const s = specs[h] || {};
+        hrs.push({ h: h, t: s.t != null ? s.t : 15, r: s.r != null ? s.r : 0, g: s.g != null ? s.g : 5 });
+      }
+      return hrs;
+    }
+    // The user's exact case: a calm evening loop (0% rain, 8 km/h gusts).
+    const calm = {
+      quickTrip: true,
+      hours: mkHours({}),
+      coldest: { temp: '13°C', time: '19:30' }, hottest: { temp: '18°C', time: '13:00' },
+      dawn: '05:45', dusk: '20:03', departTime: '17:00', returnTime: '19:30'
+    };
+    let titles = eventsFor(calm).map(function (e) { return e.title; });
+    t.assert(titles.indexOf('Heaviest rain') === -1 && titles.indexOf('Strongest gusts') === -1,
+      'calm day (rain 0%, gusts 8 km/h) → no Heaviest-rain / Strongest-gust rows');
+
+    // Noticeable but sub-hazard day (rain 40%, gusts 32 km/h): rows return
+    // with plain, honest copy (no "seek shelter" for a 40% shower).
+    const wet = {
+      quickTrip: false,
+      hours: mkHours({ '09': { r: 25 }, '15': { r: 40 }, '16': { g: 32 } }),
+      coldest: { temp: '10°C', time: '05:00' }, hottest: { temp: '22°C', time: '14:00' },
+      dawn: '06:00', dusk: '20:00', departTime: '08:00', campTime: '18:00'
+    };
+    const wetEvents = eventsFor(wet);
+    const rainRow = wetEvents.filter(function (e) { return e.title === 'Heaviest rain'; })[0];
+    const gustRow = wetEvents.filter(function (e) { return e.title === 'Strongest gusts'; })[0];
+    t.assert(!!rainRow && rainRow.val === '40%', '40% rain day keeps the Heaviest-rain row (40% ≥ 30% floor)');
+    t.assert(!!gustRow && gustRow.val === '32 km/h', '32 km/h day keeps the Strongest-gust row (≥ 25 km/h floor)');
+    t.assert(rainRow.sub === 'Wettest hour of the day — otherwise mostly dry.'
+      && gustRow.sub === 'Breeziest hour — otherwise mostly calm.',
+      'sub-hazard rows use plain copy (no shelter/ridgeline alarm)');
+    t.assert(rainRow.warn === false && gustRow.warn === false,
+      'sub-hazard rows carry no warning tint');
+
+    // Hazard-level day (rain 85 / gusts 50) keeps the strong advisory copy.
+    const storm = {
+      quickTrip: false,
+      hours: mkHours({ '14': { r: 85, g: 50 } }),
+      coldest: { temp: '8°C', time: '05:00' }, hottest: { temp: '24°C', time: '13:00' },
+      dawn: '06:00', dusk: '20:00', departTime: '08:00', campTime: '18:00'
+    };
+    const stormRows = eventsFor(storm);
+    const stRain = stormRows.filter(function (e) { return e.title === 'Heaviest rain'; })[0];
+    const stGust = stormRows.filter(function (e) { return e.title === 'Strongest gusts'; })[0];
+    t.assert(!!stRain && stRain.sub.indexOf('seek shelter') !== -1 && stRain.warn === true,
+      'hazard-level rain keeps the shelter advisory + warn tint');
+    t.assert(!!stGust && stGust.sub.indexOf('ridgelines') !== -1 && stGust.warn === true,
+      'hazard-level gusts keep the ridgeline advisory + warn tint');
+  });
+
   // User request: a quick trip (2–3h, starting now) must NOT show multiple
   // days — _resolveMultiDayData reads the designer draft and collapses the
   // roster to ONE quickTrip day anchored to the real depart → return window.
@@ -809,6 +879,85 @@ const tester = new SimpleTester();
     const heat2 = (ev2.hazards || []).filter(function (hz) { return hz.text.indexOf('Heatwave') !== -1; })[0];
     t.assert(!!heat2 && heat2.text.indexOf('around 15:00') !== -1,
       'anchor fallback: heatwave hazard names 15:00, never 00:00 (got ' + (heat2 && heat2.text) + ')');
+  });
+
+  // User report: "dummy temperatures" in the quick-trip timeline graph.
+  // Today's live OWM hourly only holds FUTURE 3h blocks (18:00/21:00 on an
+  // evening heatwave) — the old quickDay filled the other hours with a flat
+  // neutral 18°C, so the depart (17:00) and return (20:00) cells read 18°
+  // while the real forecast said 38°. Missing hours must be interpolated
+  // between REAL slots (copy at the edges), never a hardcoded neutral, and
+  // the coldest/hottest metadata must name a REAL slot hour.
+  await tester.group('8d. Quick trip on a sparse heatwave evening never fabricates 18°C fills', (t) => {
+    const base = Math.round(Date.parse('2026-09-03T00:00') / 1000);
+    const mk = (h, temp) => ({
+      time: (h < 10 ? '0' : '') + h + ':00',
+      dt: base + h * 3600,
+      slot: { temp: temp, rain: 0, wind: 12 }
+    });
+    const quickDraft = JSON.stringify({
+      origin: 'Mock City', startDate: '2026-09-03T17:00', durationDays: 0.13
+    });
+    const ls = (v) => ({ getItem: (k) => (k === 'td_shell_designer_draft' ? v : null) });
+
+    // (a) Sparse REAL evening blocks only (18:00 = 38°, 21:00 = 35°).
+    const days = [{
+      weekday: 'Thu', dateLabel: '03/09', dt: base,
+      actualHigh: 40, actualLow: 31, peakTime: '18:00', coldTime: '21:00',
+      hourly: [mk(18, 38), mk(21, 35)]
+    }];
+    const { ctx } = runSandbox({
+      localStorage: ls(quickDraft),
+      __tdWeatherService: { getWeatherData: () => ({ days }) }
+    });
+    const res = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx));
+    const day = res['1'];
+    const byHour = {};
+    day.hours.forEach(function (c) { byHour[c.h] = c.t; });
+    t.assert(byHour['17'] === 38 && byHour['18'] === 38,
+      'depart hour 17 reads the real evening heat (38°, interpolated from 18:00) — got ' + byHour['17']);
+    t.assert(byHour['20'] === 36.5 && byHour['19'] === 36.5,
+      'return hour 20 interpolates 38°/35° → 36.5°, never 18° (got ' + byHour['20'] + ')');
+    t.assert(Object.keys(byHour).every(function (h) { return byHour[h] >= 35; }),
+      'NO hour anywhere on the day fabricates a sub-heatwave 18° fill (min = ' + Math.min.apply(null, Object.keys(byHour).map(function (h) { return byHour[h]; })) + ')');
+    t.assert(day.hottest.time === '18:00' && String(day.hottest.temp).indexOf('38') !== -1,
+      'hottest names the REAL 18:00 slot, not a leading-copy 00:00 (got ' + day.hottest.time + ' ' + day.hottest.temp + ')');
+    t.assert(day.coldest.time === '21:00' && String(day.coldest.temp).indexOf('35') !== -1,
+      'coldest names the real 21:00 slot (got ' + day.coldest.time + ' ' + day.coldest.temp + ')');
+    const depCell = day.hours.filter(function (h) { return h.depart; })[0];
+    const retCell = day.hours.filter(function (h) { return h.return; })[0];
+    t.assert(!!depCell && depCell.h === '17' && !!retCell && retCell.h === '20',
+      'depart/return flags still land on the window hours');
+    const ev = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(day) + '))', ctx));
+    const heat = (ev.hazards || []).filter(function (hz) { return hz.text.indexOf('Heatwave') !== -1; })[0];
+    t.assert(!!heat && heat.text.indexOf('around 18:00') !== -1 && heat.text.indexOf('00:00') === -1,
+      'heatwave hazard names the real evening peak 18:00 (got ' + (heat && heat.text) + ')');
+
+    // (b) No remaining hourly blocks at all → the day's REAL anchors carry
+    // the curve (day high at peak hour, low at cold hour) — never a flat
+    // 18° line on a 37° day.
+    const days2 = [{
+      weekday: 'Thu', dateLabel: '03/09', dt: base,
+      peak: { temp: 37 }, peakTime: '15:00', cold: { temp: 20 }, coldTime: '05:00',
+      actualHigh: 37, actualLow: 20, hourly: []
+    }];
+    const { ctx: ctx2 } = runSandbox({
+      localStorage: ls(quickDraft),
+      __tdWeatherService: { getWeatherData: () => ({ days: days2 }) }
+    });
+    const res2 = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx2));
+    const day2 = res2['1'];
+    const byHour2 = {};
+    day2.hours.forEach(function (c) { byHour2[c.h] = c.t; });
+    t.assert(byHour2['05'] === 20 && byHour2['15'] === 37,
+      'anchor fallback: the real day low (20° @ 05:00) and high (37° @ 15:00) seed the day — got ' + JSON.stringify(byHour2));
+    t.assert(day2.hottest.time === '15:00' && String(day2.hottest.temp).indexOf('37') !== -1
+      && day2.coldest.time === '05:00' && String(day2.coldest.temp).indexOf('20') !== -1,
+      'anchor fallback: coldest/hottest metadata name the real anchor hours');
+    t.assert(byHour2['17'] === 37 && byHour2['20'] === 37,
+      'trek window interpolates the real day heat (37°) — got depart ' + byHour2['17'] + ' return ' + byHour2['20']);
+    t.assert(Object.keys(byHour2).every(function (h) { return byHour2[h] >= 20; }),
+      'anchor fallback: no 18° neutral anywhere (min = ' + Math.min.apply(null, Object.keys(byHour2).map(function (h) { return byHour2[h]; })) + ')');
   });
 
   // User request: the pin rows (Recommended depart / return) carry an

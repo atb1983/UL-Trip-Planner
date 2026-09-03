@@ -335,8 +335,25 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   var tempStr = '';
   var hasForLoc = tdEnvHasForecastFor(state, wx);
   if (hasForLoc && typeof wx.temp === 'number') {
-    var hi = Math.round(wx.temp + 5);
-    var lo = Math.round(wx.temp - 8);
+    // The range must be the payload's REAL daily low–high when the forecast
+    // days are present (user report: the bar invented "31°–44°C" from the
+    // current temp +5/−8 while today's real max was 40°). The merged
+    // getWeatherForecast days carry actualLow/actualHigh (now sourced from
+    // OWM main.temp_min/temp_max for the current day), so they never drift
+    // from the forecast day cards.
+    var day = (wx && Array.isArray(wx.days) && wx.days[0] && typeof wx.days[0] === 'object') ? wx.days[0] : null;
+    var dayLo = (day && typeof day.actualLow === 'number') ? day.actualLow : null;
+    var dayHi = (day && typeof day.actualHigh === 'number') ? day.actualHigh : null;
+    var lo = null, hi = null;
+    if (dayLo != null && dayHi != null) {
+      lo = Math.round(dayLo);
+      hi = Math.round(dayHi);
+    } else {
+      // No per-day data (demo/seasonal payload) — keep the legacy anchor
+      // so the bar never reads blank.
+      hi = Math.round(wx.temp + 5);
+      lo = Math.round(wx.temp - 8);
+    }
     tempStr = lo + '°–' + hi + '°C';
   }
   var isDemoPayload = !!(wx && (wx.isDemo || wx.demo));
@@ -501,12 +518,12 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   }
 };
 
-globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state) {
+globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
   var risks = card.querySelector('#td-env-risks');
   var list = card.querySelector('#td-env-risks-list');
   if (!risks || !list) return;
   if (!state.startDate) { risks.hidden = true; return; }
-  var items = tdEnvDeriveRisks(state);
+  var items = tdEnvDeriveRisks(state, wxRaw);
   risks.hidden = !items.length;
   // Collapse/expand toggle — canonical chevron + .collapsed pattern
   // (user request: wrap the risks in a card with a toggle).

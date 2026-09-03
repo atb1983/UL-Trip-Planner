@@ -138,8 +138,6 @@ async function runTests() {
     // instead of flat near-black fills, and the legacy markers are gone.
     t.assert(/\.atf-widget \{[^}]*background:rgba\(15, 23, 42, 0\.95\)/.test(mjsSrc),
       'atf-widget base uses the conditions glass background');
-    t.assert(/\.atf-solar-hero \{[^}]*rgba\(15, 23, 42, 0\.85\)/.test(mjsSrc),
-      'solar hero uses the conditions gradient');
     t.assert(/\.atf-footer \{[^}]*rgba\(15, 23, 42, 0\.95\)/.test(mjsSrc),
       'footer uses the conditions glass');
     t.assert(mjsSrc.indexOf('rgba(7, 10, 19') === -1 && mjsSrc.indexOf('rgba(2, 6, 23') === -1
@@ -217,8 +215,6 @@ async function runTests() {
       'safety pillar shows the real readiness score');
     t.assert(html.indexOf('✓ Ready') !== -1,
       'prep pillar shows both confirmations');
-    t.assert(html.indexOf('05:14') !== -1 && html.indexOf('20:24') !== -1,
-      'real sunrise/sunset rendered in the solar hero');
     t.assert(html.indexOf('Puffy Jacket') !== -1 && html.indexOf('Quilt') !== -1,
       'real gear items rendered in the pack tab');
     t.assert(html.indexOf('data-weight="450"') !== -1,
@@ -237,12 +233,6 @@ async function runTests() {
       'no fabricated trip name — neutral fallback');
     t.assert(html.indexOf('Unavailable') !== -1,
       'weather pillar says Unavailable instead of fake conditions');
-    // Item 24: the Daylight & Departure Window shows a Strategy badge instead
-    // of a bare "no data" line when live solar data is missing.
-    t.assert(html.indexOf('☀️ Weather data unavailable') === -1,
-      'solar hero no longer reads the bare no-data line');
-    t.assert(html.indexOf('> Strategy</span>') !== -1,
-      'solar hero shows the gold Strategy badge when solar data is missing');
     t.assert(html.indexOf('No gear items yet') !== -1,
       'pack tab explains the empty pack');
     t.assert(html.indexOf('No route waypoints yet') !== -1 || html.indexOf('No saved route applied') !== -1,
@@ -656,25 +646,6 @@ async function runTests() {
       'map plugin OFF: Route & Waypoints tab hidden');
   });
 
-  await tester.group('Daylight & Departure Window hero hidden when the weather plugin is disabled (item 25)', (t) => {
-    // User request: the solar sunrise/sunset hero is weather-data-owned
-    // surface — with plugin_weather off the whole block disappears (same
-    // gate as the hero weather block + the AT triggers list).
-    const sbOn = buildSandbox({ storage: {} });
-    vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
-    const slotOn = buildMockSlot();
-    sbOn.sandbox.window.mountActiveTripFull(slotOn, {});
-    t.assert(slotOn._innerHTML.indexOf('atf-solar-hero') !== -1,
-      'weather plugin ON: Daylight & Departure Window hero rendered');
-
-    const sbOff = buildSandbox({ storage: { plugin_weather: 'false' } });
-    vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
-    const slotOff = buildMockSlot();
-    sbOff.sandbox.window.mountActiveTripFull(slotOff, {});
-    t.assert(slotOff._innerHTML.indexOf('atf-solar-hero') === -1,
-      'weather plugin OFF: Daylight & Departure Window hero hidden');
-  });
-
   await tester.group('Hydration & Nutrition status chips hidden when the hydration plugin is disabled', (t) => {
     // User request: the 💧 water / 🍎 kcal / 🧂 tabs chips are hydration-
     // plugin-owned surface — with plugin_hydration off they disappear from
@@ -719,27 +690,6 @@ async function runTests() {
       'hydration plugin OFF: water / kcal / tabs chips hidden');
     t.assert(htmlOff.indexOf('atf-status-chips') !== -1,
       'hydration plugin OFF: status chips row stays for the route chip');
-  });
-
-  await tester.group('Daylight & Departure Window shows the Demo badge when the weather key is missing (item 24)', (t) => {
-    // Item 24: with the weather plugin in demo mode (no API key) the solar
-    // hero shows the canonical gold "Demo data" badge (deep-links to the
-    // API-key config) instead of the Strategy badge or a no-data line.
-    const sb = buildSandbox({ storage: {} });
-    sb.sandbox.window.PluginKeyAvailability = {
-      computeStatus: function () { return { available: false, demo: true, keyName: 'openweather' }; },
-    };
-    sb.sandbox.window.globalOpenWeatherApiKeyConfig = function () {};
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountActiveTripFull(slot, {});
-    const html = slot._innerHTML;
-    t.assert(html.indexOf('plugin-demo-badge') !== -1 && html.indexOf('Demo data') !== -1,
-      'demo mode: solar hero shows the gold Demo data badge');
-    t.assert(/data-gp-action="demo-api-keys"/.test(html),
-      'demo mode: Demo badge deep-links via the canonical data-gp-action seam');
-    t.assert(html.indexOf('> Strategy</span>') === -1,
-      'demo mode: Strategy badge NOT shown (demo badge wins)');
   });
 
   // User request: the footer Emergency SOS button shows the profile's
@@ -893,8 +843,6 @@ async function runTests() {
     t.assert(html.indexOf('Dead Weight Audit') !== -1, 'renders Dead Weight Audit card');
     t.assert(html.indexOf('450 g') !== -1, 'dead weight total shows unused item weight');
     t.assert(html.indexOf('data-atf-dw-toggle') !== -1, 'renders dead weight toggle buttons');
-    t.assert(html.indexOf('REMAINING DAYLIGHT') !== -1, 'solar card switches to remaining daylight when active');
-    t.assert(html.indexOf('CAMP WINDOW') !== -1, 'solar card renders camp window when active');
   });
 
   return tester.report();

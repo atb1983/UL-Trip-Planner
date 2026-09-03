@@ -370,6 +370,23 @@ export const WeatherInteractor = {
       const actualHigh = blocks.length > 0 ? Math.max(...blocks.map(b => b.main ? b.main.temp : (b.temp || 0))) : null;
       const actualLow = blocks.length > 0 ? Math.min(...blocks.map(b => b.main ? b.main.temp : (b.temp || 0))) : null;
 
+      // Today's REAL daily low/high (idx 0): the /forecast list only carries
+      // blocks from the next 3h step after "now", so blocks-based
+      // actualLow/actualHigh MISS the day's earlier extremes (the 15:00 peak
+      // on a heatwave day vanishes once 15:00 is past). The /weather current
+      // response carries the day's observed min/max on main.temp_min/max —
+      // prefer those for the CURRENT day so today's cards, freshness bars
+      // and ranges never under-read or fabricate (user report: a 44°C max
+      // was invented on a day that really peaked at 40°C).
+      let realHigh = null;
+      let realLow = null;
+      if (idx === 0 && current.main && typeof current.main === 'object') {
+        if (typeof current.main.temp_max === 'number' && isFinite(current.main.temp_max)) realHigh = current.main.temp_max;
+        if (typeof current.main.temp_min === 'number' && isFinite(current.main.temp_min)) realLow = current.main.temp_min;
+      }
+      const dayHigh = (realHigh != null) ? realHigh : actualHigh;
+      const dayLow = (realLow != null) ? realLow : actualLow;
+
       // Anchor the startSlot to the earliest available block of the day.
       const peakWithDt = peakBlock ? { ...provider.formatSlot(peakBlock), dt: peakBlock.dt } : provider.formatSlot(current, true);
       const coldWithDt = coldBlock ? { ...provider.formatSlot(coldBlock), dt: coldBlock.dt } : provider.formatSlot(current, true);
@@ -395,8 +412,8 @@ export const WeatherInteractor = {
         peakTime: peakBlock ? this._getFormattedTime(peakBlock.dt, tzOffset) : "Now",
         cold: coldWithDt,
         coldTime: coldBlock ? this._getFormattedTime(coldBlock.dt, tzOffset) : "Now",
-        actualHigh: actualHigh,
-        actualLow: actualLow,
+        actualHigh: dayHigh,
+        actualLow: dayLow,
         start: provider.formatSlot(startSlot || current),
         startTime: startSlot ? this._getFormattedTime(startSlot.dt, tzOffset) : "Now",
         hourly: hourlySource.slice(0, 24).map(b => ({

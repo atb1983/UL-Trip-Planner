@@ -3,8 +3,8 @@
  * =================================================================
  *
  * Before this module, the "is weather in demo mode?" question was
- * duplicated across 8+ widgets (WeatherTimelineWidget, AlpineConditionsWidget,
- * ScoreWidget, PitchWidget, ForecastWidget, InsightsWidget, GearPackCore,
+ * duplicated across 8+ widgets (WeatherTimelineWidget, ScoreWidget,
+ * PitchWidget, ForecastWidget, InsightsWidget, GearPackCore,
  * ActiveTripFullWidget) and ActiveTripView (`atIsWeatherDemo`). Each had
  * its own `_isDemoMode()` function that called
  * `window.PluginKeyAvailability.computeStatus('weather')` — same logic,

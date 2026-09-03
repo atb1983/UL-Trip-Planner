@@ -23,6 +23,10 @@
  */
 
 import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
+// Shared hazard ACTION CARD kit (user request): the Today hazard area is the
+// same fcf-haz-card list as Forecast Detail — same markup, styles and
+// Remind / Add-to-calendar actions, all from one shared module.
+import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards, hazardFireMs, hazardRemindersAvailable } from '/js/widgets/WeatherHazardCard.mjs';
 
   'use strict';
 
@@ -33,11 +37,21 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // (no more custom SVG tiles), so the box sizes the glyph via font-size.
     + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;font-size:26px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));animation:fcHeroFloat 4s ease-in-out infinite;}'
     + '.fc-hero-ico.fc-hero-ico-hover{animation:fcHeroPulse 1.2s ease-out 1}'
-    + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}'
-    + '.fc-hero-today{font-family:Sora,sans-serif;font-weight:800;font-size:9px;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;}'
+    + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start;}'
+    // TODAY badge (user request): pill label with a pulsing live dot so the
+    // hero card explicitly says it shows today/now conditions.
+    + '.fc-hero-today{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:rgba(6,182,212,0.13);border:1px solid rgba(6,182,212,0.32);font-family:Sora,sans-serif;font-weight:800;font-size:9px;line-height:1.6;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;white-space:nowrap;}'
+    + '.fc-hero-today::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 6px rgba(6,182,212,0.7);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;}'
     + '.fc-hero-cond{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);text-transform:capitalize;line-height:1.15;}'
     + '.fc-hero-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.3;}'
     + '.fc-hero-right{flex-shrink:0;text-align:right;}'
+    // NOW tag above the big temp (user request): current-conditions marker.
+    + '.fc-hero-nowline{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;margin-bottom:2px;}'
+    + '.fc-hero-nowline[hidden]{display:none}'
+    + '.fc-hero-now-dot{width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 6px rgba(6,182,212,0.8);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;}'
+    + '.fc-hero-now-tag{font-family:var(--font-mono,monospace);font-weight:850;font-size:8px;letter-spacing:0.09em;text-transform:uppercase;color:var(--accent,#06b6d4);line-height:1;white-space:nowrap;}'
+    + '@keyframes fcNowPulse{0%,100%{opacity:1}50%{opacity:0.35}}'
+    + '@media (prefers-reduced-motion:reduce){.fc-hero-today::before,.fc-hero-now-dot{animation:none!important}}'
     + '.fc-hero-temp{font-family:Sora,sans-serif;font-weight:850;font-size:24px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;letter-spacing:-0.5px;}'
     + '.fc-hero-range{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-top:3px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fc-card-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}'
@@ -88,9 +102,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-day-trip .fc-day-name{color:var(--success,#10b981)}'
     + '.fc-day-card.fc-day-today.fc-day-trip{border-color:rgba(16,185,129,0.5);background:linear-gradient(180deg,rgba(6,182,212,0.10),rgba(16,185,129,0.10))}'
     + '.fc-trip-chip{display:inline-flex;align-items:center;gap:2px;margin-top:1px;font-size:7px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--success,#10b981)}'
-    + '.fc-trip-note{display:flex;align-items:center;gap:6px;margin:8px 0 0;padding:7px 10px;border-radius:var(--radius-sm,8px);background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.22);font-size:9.5px;font-weight:600;color:var(--text-secondary,#94a3b8);line-height:1.3;}'
-    + '.fc-trip-note.fc-trip-note--outside{border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);color:var(--warning,#f59e0b);}'
-    + '.fc-trip-note[hidden]{display:none}'
     + '.fc-grade-freezing{color:#7dd3fc}.fc-grade-cold{color:#60a5fa}.fc-grade-mild{color:#2dd4bf}.fc-grade-warm{color:#fbbf24}.fc-grade-hot{color:#f87171}.fc-grade-warn{color:#fbbf24}.fc-grade-severe{color:#f87171}'
     + '@keyframes fcHeroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}'
     + '@keyframes fcHeroPulse{0%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}50%{transform:scale(1.18);filter:drop-shadow(0 0 22px rgba(6,182,212,0.6))}100%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}}'
@@ -126,14 +137,12 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-today-view.active{display:flex;}'
     + '.fc-5day-view{display:none;flex-direction:column;gap:0;}'
     + '.fc-5day-view.active{display:flex;}'
-    + '.fc-today-hazard{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:var(--radius-sm,8px);background:var(--warning-soft,rgba(245,158,11,0.12));border:1px solid var(--warning-border,rgba(245,158,11,0.35));font-size:9.5px;font-weight:700;color:var(--warning,#f59e0b);margin-bottom:6px;}'
-    // The banner tints with the SAME severity palette as the hero ⚠ badge
-    // (.fc-hero-warn): yellow = caution, red = severe (user request — the
-    // banner must match the hero badge color).
-    + '.fc-today-hazard.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
-    + '.fc-today-hazard.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
-    + '.fc-today-hazard[hidden]{display:none!important;}'
-    + '.fc-today-hazard span{flex:1;color:var(--text-primary,#f8fafc);font-weight:600;}'
+    // The old one-line ⚠ banner is RETIRED (user request): the Today hazard
+    // area renders the SHARED fcf-haz-card action cards (same chrome + Remind
+    // / Add-to-calendar actions as Forecast Detail), so the card styles come
+    // from WEATHER_HAZARD_CARD_CSS instead of bespoke banner rules.
+    + WEATHER_HAZARD_CARD_CSS
+    + '.fc-today-view > .fcf-haz-list{margin:0 0 2px;}'
     + '.fc-today-telemetry{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px;}'
     + '.fc-today-tel-card{padding:6px 4px 5px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));display:flex;flex-direction:column;gap:2px;text-align:center;}'
     + '.fc-today-tel-card .tel-lbl{font-family:var(--font-mono,monospace);font-weight:700;font-size:8px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.3px;}'
@@ -143,8 +152,20 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // the day-card fc-grade-* classes, which are defined later in the sheet).
     + '.fc-today-tel-card .tel-val.fc-grade-freezing{color:#7dd3fc}.fc-today-tel-card .tel-val.fc-grade-cold{color:#60a5fa}.fc-today-tel-card .tel-val.fc-grade-mild{color:#2dd4bf}.fc-today-tel-card .tel-val.fc-grade-warm{color:#fbbf24}.fc-today-tel-card .tel-val.fc-grade-hot{color:#f87171}.fc-today-tel-card .tel-val.fc-grade-warn{color:#fbbf24}.fc-today-tel-card .tel-val.fc-grade-severe{color:#f87171}'
     + '.fc-today-hourly{display:flex;flex-direction:column;gap:5px;margin-bottom:4px;}'
-    + '.fc-hourly-title{display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono,monospace);font-weight:800;font-size:9px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;padding:0 2px;}'
+    + '.fc-hourly-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--font-mono,monospace);font-weight:800;font-size:9px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;padding:0 2px;}'
+    // Fold toggle (user request): the title row folds the hourly strip away,
+    // persisted under td_fc_hourly_fold — same idiom as Forecast Detail's
+    // module shells (button carries the title, chevron rotates -90° when
+    // collapsed via aria-expanded). margin/width/padding zeroed against the
+    // legacy unscoped _forms.css button leak (AGENTS.md §5.2).
+    + '.fc-hourly-fold{display:inline-flex;align-items:center;gap:6px;min-width:0;margin:0;padding:2px 0;box-sizing:border-box;width:auto;border:0;background:none;color:var(--text-tertiary,#64748b);font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;transition:color 0.15s ease;}'
+    + '.fc-hourly-fold:hover{color:var(--text-primary,#f8fafc);}'
+    + '.fc-hourly-fold:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px;}'
+    + '.fc-hourly-chev{font-size:9px;line-height:1;color:#8494a8;transition:transform 0.18s ease;}'
+    + '.fc-hourly-fold:hover .fc-hourly-chev{color:var(--text-accent,#22d3ee);}'
+    + '.fc-hourly-fold[aria-expanded="false"] .fc-hourly-chev{transform:rotate(-90deg);}'
     + '.fc-hourly-wrap{position:relative;display:flex;align-items:center;min-width:0;}'
+    + '.fc-hourly-wrap[hidden]{display:none;}'
     + '.fc-hourly-scroll{display:flex;gap:5px;overflow-x:auto;padding:2px 1px 6px;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth;width:100%;}'
     + '.fc-hourly-scroll::-webkit-scrollbar{display:none;}'
     // margin:0 + full padding reset — neutralize the legacy unscoped
@@ -357,11 +378,20 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       '<div class="fc-hero">' +
         '<span class="fc-hero-ico" aria-hidden="true" data-bind="fc-hero-emoji">' + _conditionIcon('partly-cloudy', 38) + '</span>' +
         '<div class="fc-hero-main">' +
-          '<span class="fc-hero-today">Today</span>' +
+          // TODAY card identity (user request): badge label with a live dot;
+          // text hydrates at render with the localized Today + calendar date.
+          '<span class="fc-hero-today" data-bind="fc-hero-today">--</span>' +
           '<span class="fc-hero-cond" data-bind="fc-hero-cond">--</span>' +
           '<span class="fc-hero-sub" data-bind="fc-hero-sub"></span>' +
         '</div>' +
         '<div class="fc-hero-right">' +
+          // NOW tag (user request): marks the big temp as current conditions
+          // when real current data exists; hidden otherwise (the temp then
+          // falls back to the day high and must not claim to be Now).
+          '<span class="fc-hero-nowline" data-bind="fc-hero-nowline" hidden>' +
+            '<span class="fc-hero-now-dot" aria-hidden="true"></span>' +
+            '<span class="fc-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
+          '</span>' +
           '<div class="fc-hero-temp" data-bind="fc-hero-temp">--</div>' +
           '<div class="fc-hero-range" data-bind="fc-hero-range">-- / --</div>' +
         '</div>' +
@@ -373,7 +403,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // standard OWM endpoints never return a UV index, so the grid never
     // claims one (user rule: mock/demo must match what the server sends).
     var todayViewHtml = '<div class="fc-today-view active" id="fc-today-view">' +
-      '<div class="fc-today-hazard" id="fc-today-hazard" hidden><span>⚠️ <b>' + _esc(_t('widget.forecast.today.trailCaution', 'Trail Caution:')) + '</b> <span data-bind="fc-today-haz-txt"></span></span></div>' +
+      // Today hazards render as the shared fcf-haz-card action list; the
+      // host stays empty+hidden on clear days and is filled at data time.
+      '<div class="fcf-haz-list" data-bind="fc-haz-cards" hidden></div>' +
       '<div class="fc-today-telemetry">' +
         '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.feels', 'Feels Like')) + '</span><span class="tel-val" data-bind="fc-today-feel">--</span></div>' +
         '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.windGusts', 'Wind Gusts')) + '</span><span class="tel-val" data-bind="fc-today-wind">--</span></div>' +
@@ -381,8 +413,18 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.clouds', 'Cloud Cover')) + '</span><span class="tel-val" data-bind="fc-today-clouds">--</span></div>' +
       '</div>' +
       '<div class="fc-today-hourly">' +
-        '<div class="fc-hourly-title"><span>' + _esc(_t('widget.forecast.today.hourlyTitle', 'Hourly Telemetry')) + '</span><span>' + _esc(_t('widget.forecast.today.localTime', 'Local Time')) + '</span></div>' +
-        '<div class="fc-hourly-wrap">' +
+        // The title row is the collapse toggle (same fold idiom as Forecast
+        // Detail's module shells): the left button carries the section title
+        // + rotating chevron; the right label (Local Time) stays outside the
+        // button so it never scrolls away from the strip's meaning.
+        '<div class="fc-hourly-title">' +
+          '<button type="button" class="fc-hourly-fold" aria-expanded="true" aria-controls="fc-hourly-wrap">' +
+            '<span>' + _esc(_t('widget.forecast.today.hourlyTitle', 'Hourly Telemetry')) + '</span>' +
+            '<span class="fc-hourly-chev" aria-hidden="true">▾</span>' +
+          '</button>' +
+          '<span>' + _esc(_t('widget.forecast.today.localTime', 'Local Time')) + '</span>' +
+        '</div>' +
+        '<div class="fc-hourly-wrap" id="fc-hourly-wrap">' +
           '<div class="fc-hourly-scroll" id="fc-hourly-scroll" data-bind="fc-hourly-scroll"></div>' +
           '<button type="button" class="fc-scroll-cue" id="fc-hourly-scroll-cue" aria-label="' + _esc(_t('widget.forecast.today.scrollRight', 'Scroll hourly forecast right')) + '" title="' + _esc(_t('widget.forecast.today.scrollMore', 'Scroll right for more hours')) + '"><span class="scroll-cue-arrow" aria-hidden="true">›</span></button>' +
         '</div>' +
@@ -428,12 +470,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       '</span>' +
     '</div>';
 
-    // Trip-day-range note (user request)
-    var tripNote = '<div class="fc-trip-note" data-bind="fc-trip-note" hidden>' +
-      '<span aria-hidden="true">🎒</span><span data-bind="fc-trip-note-text"></span>' +
-    '</div>';
-
-    var body = h + miniPreview + heroHtml + todayViewHtml + fiveDayViewHtml + metaLine + tripNote;
+    var body = h + miniPreview + heroHtml + todayViewHtml + fiveDayViewHtml + metaLine;
     return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
   })();
 
@@ -442,8 +479,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   // duration from the signed-in draft (td_shell_designer_draft), then maps
   // each forecast day (by its date) to whether it falls inside the trip.
   // Returns { startLabel, endLabel, inTrip(i), hasTrip, startIsOutside,
-  // overlapping } so the cards can highlight the range and the note can
-  // explain when the trip start is outside the forecast window.
+  // overlapping } so the cards can highlight the range with the green tint
+  // + Trip chip (the explanatory note was removed per user request).
   function _readTripWindow(days) {
     var out = { hasTrip: false, startIsOutside: false, overlapping: false, inTrip: function () { return false; } };
     var draft = null;
@@ -565,6 +602,20 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     return stats;
   }
 
+  // Hazard action labels (Remind / Add-to-calendar toasts) — same keys as
+  // Forecast Detail's helper so both surfaces show identical copy; handed to
+  // the shared WeatherHazardCard wiring at render time.
+  function _hazardCardActionLabels() {
+    return {
+      reminderSet: _t('widget.forecastFull.reminderSet', 'Reminder set'),
+      eventAdded: _t('widget.forecastFull.toastEventAdded', 'Event added to calendar'),
+      eventFailed: _t('widget.forecastFull.toastEventFailed', 'Failed to add event to calendar'),
+      icsSaved: _t('widget.forecastFull.toastIcsSaved', 'Calendar event downloaded'),
+      icsFailed: _t('widget.forecastFull.toastIcsFailed', 'Failed to create calendar event'),
+      noTime: _t('widget.forecastFull.toastNoTime', 'Hazard time unavailable — try another day')
+    };
+  }
+
   function _renderData(slotEl, weather) {
     var setText = function (bind, val) {
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
@@ -684,6 +735,17 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       // (freezing → cold blue … hot → red), same grade scale as the day cards.
       setAttr('fc-hero-temp', 'class', 'fc-hero-temp fc-grade-' + grade);
       setText('fc-hero-range', (hHigh != null ? Math.round(hHigh) + '°' : '--') + ' / ' + (hLow != null ? Math.round(hLow) + '°' : '--'));
+      // TODAY card identity (user request): the hero label hydrates to the
+      // localized Today + the calendar date when the provider supplies one.
+      setText('fc-hero-today', _t('widget.forecast.today', 'Today') + (hero.dateLabel ? ' · ' + hero.dateLabel : ''));
+      // The NOW tag only claims "current" when real current data exists.
+      var heroNowLine = slotEl.querySelector('[data-bind="fc-hero-nowline"]');
+      if (heroNowLine) {
+        var hasCurrent = !!(weather.current && typeof weather.current.temp === 'number');
+        heroNowLine.hidden = !hasCurrent;
+        if (hasCurrent) { if (heroNowLine.removeAttribute) heroNowLine.removeAttribute('hidden'); }
+        else if (heroNowLine.setAttribute) heroNowLine.setAttribute('hidden', '');
+      }
       // Hero warning (user request): the today hero carries the same unified
       // red/yellow ⚠ as the day cards when today has hazards. The tooltip
       // lists each hazard with its time. The rain text in the sub line also
@@ -779,28 +841,33 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         setAttr('fc-today-clouds', 'class', 'tel-val fc-grade-' + _telGradeClass('clouds', cloudVal));
 
         var todayHaz = forecastDayHazard(hero);
-        var hazBanner = slotEl.querySelector('#fc-today-hazard');
-        var hazTxt = slotEl.querySelector('[data-bind="fc-today-haz-txt"]');
-        if (hazBanner && hazTxt) {
-          if (todayHaz && todayHaz.hazards && todayHaz.hazards.length) {
-            hazTxt.textContent = todayHaz.hazards[0].text ? String(todayHaz.hazards[0].text).replace(/<[^>]+>/g, '') : 'Caution advised';
-            // Same severity class as the hero ⚠ badge — the banner matches
-            // the badge color (red = severe, yellow = caution).
-            var hazSeverity = todayHaz.severity === 'red' ? 'red' : 'yellow';
-            if (hazBanner.classList && hazBanner.classList.add) {
-              hazBanner.classList.remove('red', 'yellow');
-              hazBanner.classList.add(hazSeverity);
-            } else {
-              hazBanner.className = 'fc-today-hazard ' + hazSeverity;
-            }
-            hazBanner.hidden = false;
+        // Today hazard area = the SHARED fcf-haz-card action list (user
+        // request): every today hazard as a severity card with Remind me +
+        // Add to calendar — identical markup to the Forecast Detail section.
+        var hazHost = slotEl.querySelector('[data-bind="fc-haz-cards"]');
+        if (hazHost) {
+          var todayCards = (todayHaz && todayHaz.hazards && todayHaz.hazards.length)
+            ? weatherHazardListHtml(todayHaz, {
+                name: _t('widget.forecast.today', 'Today'),
+                atMsFor: function (hz) { return hazardFireMs(hero, hz.time); },
+                showRemind: hazardRemindersAvailable(),
+                labels: {
+                  severe: _t('widget.forecastFull.sevSevere', 'Severe'),
+                  caution: _t('widget.forecastFull.sevCaution', 'Caution'),
+                  remind: _t('widget.forecastFull.remindMe', 'Remind me'),
+                  cal: _t('widget.forecastFull.addCal', 'Add to calendar')
+                }
+              })
+            : '';
+          if (todayCards) {
+            hazHost.innerHTML = todayCards;
+            hazHost.hidden = false;
+            if (hazHost.removeAttribute) hazHost.removeAttribute('hidden');
+            wireWeatherHazardCards(slotEl, _hazardCardActionLabels());
           } else {
-            if (hazBanner.classList && hazBanner.classList.remove) {
-              hazBanner.classList.remove('red', 'yellow');
-            } else {
-              hazBanner.className = 'fc-today-hazard';
-            }
-            hazBanner.hidden = true;
+            hazHost.innerHTML = '';
+            hazHost.hidden = true;
+            if (hazHost.setAttribute) hazHost.setAttribute('hidden', '');
           }
         }
 
@@ -937,37 +1004,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
             chipEl.textContent = '';
           }
         }
-      }
-    }
-
-    // Trip day-range note (user request).
-    var noteEl = slotEl.querySelector('[data-bind="fc-trip-note"]');
-    if (noteEl) {
-      if (tripWin.hasTrip) {
-        if (tripWin.overlapping) {
-          noteEl.hidden = false;
-          if (noteEl.classList) noteEl.classList.remove('fc-trip-note--outside');
-          var textEl = slotEl.querySelector('[data-bind="fc-trip-note-text"]');
-          if (textEl) {
-            var singleDay = (tripWin.startDateLabel === tripWin.endDateLabel);
-            textEl.textContent = singleDay
-              ? _t('widget.forecast.tripNote.single', 'Trip day: {start}').split('{start}').join(tripWin.startDateLabel)
-              : _t('widget.forecast.tripNote.range', 'Trip: {start} – {end}').split('{start}').join(tripWin.startDateLabel).split('{end}').join(tripWin.endDateLabel);
-          }
-        } else if (tripWin.startIsOutside) {
-          noteEl.hidden = false;
-          if (noteEl.classList) noteEl.classList.add('fc-trip-note--outside');
-          var textEl2 = slotEl.querySelector('[data-bind="fc-trip-note-text"]');
-          if (textEl2) {
-            textEl2.textContent = _t('widget.forecast.tripNote.outside', 'Your trip starts {start} — beyond this {days}-day forecast. Re-check closer to departure.')
-              .split('{start}').join(tripWin.startDateLabel)
-              .split('{days}').join(String(days.length || 5));
-          }
-        } else {
-          noteEl.hidden = true;
-        }
-      } else {
-        noteEl.hidden = true;
       }
     }
   }
@@ -1108,8 +1144,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   }
 
   function _clearDemoInteraction(slotEl) {
-    if (slotEl && slotEl.__forecastDemoClick && typeof slotEl.removeEventListener === 'function') {
-      try { slotEl.removeEventListener('click', slotEl.__forecastDemoClick); } catch (_) {}
+    if (slotEl && slotEl.__forecastCardTap && typeof slotEl.removeEventListener === 'function') {
+      try { slotEl.removeEventListener('click', slotEl.__forecastCardTap); } catch (_) {}
     }
     if (slotEl && slotEl.__forecastBadgeHandlers) {
       var bh = slotEl.__forecastBadgeHandlers;
@@ -1120,7 +1156,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       try { delete slotEl.__forecastBadgeHandlers; } catch (_) { slotEl.__forecastBadgeHandlers = null; }
     }
     if (slotEl) {
-      try { delete slotEl.__forecastDemoClick; } catch (_) { slotEl.__forecastDemoClick = null; }
+      try { delete slotEl.__forecastCardTap; } catch (_) { slotEl.__forecastCardTap = null; }
       try { slotEl.removeAttribute('data-forecast-demo'); } catch (_) {}
     }
   }
@@ -1322,23 +1358,35 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     } catch (_) { /* best-effort */ }
   }
 
-  function _wireDemoInteraction(slotEl, reason) {
-    _clearDemoInteraction(slotEl);
+  // One shared card-tap → full-panel listener for BOTH the live and demo
+  // states. Binding on the slot (not per day-card/hour-chip) means a tap
+  // anywhere on the card background opens Forecast Detail on EVERY host —
+  // the dashboard grid, the Active Trip canvas (whose compact cards had no
+  // host-level tap delegation, so hero/background taps silently did
+  // nothing there — user report), the widget gallery preview, etc.
+  // Interactive chrome (buttons, form controls, the ⋯ WAM menu, the demo
+  // badge [role=button], *-btn/*-cta styled controls) owns its own tap and
+  // is skipped. Re-bound idempotently on every render path.
+  function _bindCardTapToFull(slotEl) {
     if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
     var handler = function (event) {
       var target = event && event.target;
-      // Interactive chrome (buttons, the demo badge [role=button], WAM
-      // menu) owns its own taps — only card-background taps reach the
-      // full panel here (the demo dialog is badge-only).
-      var interactive = target && target.closest ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]') : null;
+      var interactive = target && target.closest ? target.closest('button, input, label, a, select, textarea, .wam-trigger, [role="button"], [class*=btn], [class*=cta], [class*=checkbox]') : null;
       if (interactive) return;
       if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
-      // Card tap → full version in the right panel (demo dialog is badge-only).
+      // Card tap → full version in the right panel (the demo dialog is
+      // badge-only, so a demo card tap never opens it).
       _openForecastFullPanel();
     };
-    slotEl.__forecastDemoClick = handler;
-    slotEl.setAttribute('data-forecast-demo', reason);
+    slotEl.__forecastCardTap = handler;
     slotEl.addEventListener('click', handler);
+  }
+
+  function _wireDemoInteraction(slotEl, reason) {
+    _clearDemoInteraction(slotEl);
+    if (!slotEl || typeof slotEl.setAttribute !== 'function') return;
+    slotEl.setAttribute('data-forecast-demo', reason);
+    _bindCardTapToFull(slotEl);
   }
 
   function _renderDemo(slotEl, reason) {
@@ -1356,6 +1404,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     _setMeta(slotEl, _t('widget.forecast.demo.badge', 'Demo data'), 'warning');
     _renderData(slotEl, _buildDemoWeather());
     _wireModeSwitcher(slotEl);
+    _applyTodayHourlyFold(slotEl);
+    _wireTodayHourlyFold(slotEl);
     _wireDemoInteraction(slotEl, reason);
     // The gold "Demo data" badge is the entry point for EVERY demo reason
     // (role=button + keyboard), opening the shared demo dialog — canonical
@@ -1385,15 +1435,54 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     }
     _renderData(slotEl, weather);
     _wireModeSwitcher(slotEl);
+    // Whole-card tap → Forecast Detail on any host (see _bindCardTapToFull).
+    _bindCardTapToFull(slotEl);
+  }
+
+  // ── Today hourly fold (user request): collapse the hourly strip, persisted
+  // across visits. State lives under td_fc_hourly_fold ('0' = collapsed,
+  // missing/'1' = expanded) — the same fold-idiom as Forecast Detail's
+  // module shells. apply() syncs the DOM whenever the template is written;
+  // the delegated toggle wire is bound once per slot.
+  var FC_HOURLY_FOLD_KEY = 'td_fc_hourly_fold';
+  function _hourlyFoldExpanded() {
     try {
-      var cards = slotEl.querySelectorAll('.fc-day-card, .fc-hour-chip');
-      for (var ci = 0; ci < cards.length; ci++) {
-        cards[ci].addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          _openForecastFullPanel();
-        });
-      }
-    } catch (_) {}
+      if (typeof window !== 'undefined' && window.localStorage &&
+          window.localStorage.getItem(FC_HOURLY_FOLD_KEY) === '0') return false;
+    } catch (_) { /* storage unavailable — keep expanded */ }
+    return true;
+  }
+  function _applyTodayHourlyFold(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btn = slotEl.querySelector('.fc-hourly-fold');
+    var wrap = slotEl.querySelector('#fc-hourly-wrap');
+    if (!btn || !wrap) return;
+    var expanded = _hourlyFoldExpanded();
+    if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    wrap.hidden = !expanded;
+  }
+  function _wireTodayHourlyFold(slotEl) {
+    if (!slotEl || slotEl.__fcHourlyFoldWired || typeof slotEl.addEventListener !== 'function') return;
+    if (typeof slotEl.querySelector !== 'function' || !slotEl.querySelector('.fc-hourly-fold')) return;
+    slotEl.__fcHourlyFoldWired = true;
+    var handler = function (ev) {
+      var target = ev && ev.target;
+      var btn = target && typeof target.closest === 'function' ? target.closest('.fc-hourly-fold') : null;
+      if (!btn) return;
+      var wrap = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('#fc-hourly-wrap') : null;
+      if (!wrap) return;
+      var expanded = !(btn.getAttribute && btn.getAttribute('aria-expanded') === 'false');
+      expanded = !expanded;
+      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      wrap.hidden = !expanded;
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(FC_HOURLY_FOLD_KEY, expanded ? '1' : '0');
+        }
+      } catch (_) { /* storage unavailable — state still applies in-memory */ }
+    };
+    slotEl.__fcHourlyFoldClick = handler;
+    slotEl.addEventListener('click', handler);
   }
 
   function _wireModeSwitcher(slotEl) {
@@ -1544,6 +1633,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       _clearDemoInteraction(slotEl);
       slotEl.innerHTML = POPULATED_TEMPLATE;
       _wireModeSwitcher(slotEl);
+      _applyTodayHourlyFold(slotEl);
+      _wireTodayHourlyFold(slotEl);
     }
 
     // Stale hint (offline-app step 5): when cachedRpc falls back to a
@@ -1700,6 +1791,15 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       if (slotEl.__fcLocUnsub) {
         try { slotEl.__fcLocUnsub(); } catch (_) { /* best-effort */ }
         slotEl.__fcLocUnsub = null;
+      }
+      // Remove the delegated hourly-fold toggle listener (slot-level, bound
+      // once per mount) so unmount leaves no click listeners behind.
+      if (slotEl.__fcHourlyFoldClick && typeof slotEl.removeEventListener === 'function') {
+        try { slotEl.removeEventListener('click', slotEl.__fcHourlyFoldClick); } catch (_) {}
+      }
+      if (slotEl.__fcHourlyFoldClick) {
+        try { delete slotEl.__fcHourlyFoldClick; } catch (_) { slotEl.__fcHourlyFoldClick = null; }
+        slotEl.__fcHourlyFoldWired = false;
       }
       _clearDemoInteraction(slotEl);
       if (typeof window !== 'undefined' && window.PluginEventBus &&

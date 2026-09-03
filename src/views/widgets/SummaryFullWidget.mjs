@@ -524,11 +524,18 @@
     var wtStr = totalWt > 0 ? (totalWt >= 1000 ? (totalWt / 1000).toFixed(1) + ' kg' : totalWt + ' g') : '--';
     var tipHtml = '';
     if (unusedItems.length > 0) {
-      tipHtml = '<div class="sf-tip">' +
-        '<span class="sf-tip-i">💡</span>' +
-        '<span class="sf-tip-t">' + _esc(unusedItems.slice(0, 2).join(' and ')) +
-        (unusedItems.length > 2 ? ' (and ' + (unusedItems.length - 2) + ' more)' : '') +
-        ' were not used — consider leaving them behind for similar conditions next trip.</span>' +
+      tipHtml = '<div class="sf-tip" style="flex-direction:column; gap:8px;">' +
+        '<div style="display:flex; gap:8px; align-items:flex-start;">' +
+          '<span class="sf-tip-i">💡</span>' +
+          '<span class="sf-tip-t">' + _esc(unusedItems.slice(0, 2).join(' and ')) +
+          (unusedItems.length > 2 ? ' (and ' + (unusedItems.length - 2) + ' more)' : '') +
+          ' were not used — consider leaving them behind for similar conditions next trip.</span>' +
+        '</div>' +
+        '<div style="display:flex; justify-content:flex-end; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">' +
+          '<button type="button" class="sf-ic sf-ic-corr" id="sf-tag-unused-closet" style="display:inline-flex; align-items:center; gap:5px; font-size:9.5px; padding:4px 10px; cursor:pointer;">' +
+            '🏷️ Update Gear Closet (Tag Low Utilization)' +
+          '</button>' +
+        '</div>' +
         '</div>';
     }
 
@@ -600,6 +607,41 @@
         if (typeof window.globalShowPanel === 'function') {
           try { window.globalShowPanel('score'); } catch (_) {}
         }
+      });
+    }
+
+    var tagBtn = panel.querySelector('#sf-tag-unused-closet');
+    if (tagBtn) {
+      tagBtn.addEventListener('click', function () {
+        try {
+          var usedState = _getUsedState();
+          var closet = _getGearList() || [];
+          var flaggedCount = 0;
+          for (var c = 0; c < closet.length; c++) {
+            var item = closet[c];
+            if (!item) continue;
+            var iName = item.name || item.item || '';
+            if (usedState[iName] === false) {
+              if (!Array.isArray(item.tags)) item.tags = [];
+              if (item.tags.indexOf('low-utilization') === -1 && item.tags.indexOf('low trail utilization') === -1) {
+                item.tags.push('low-utilization');
+                flaggedCount++;
+              }
+            }
+          }
+          if (typeof window !== 'undefined' && window.localStorage && closet.length) {
+            window.localStorage.setItem('td_gear_closet', JSON.stringify(closet));
+            window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(closet));
+            window.cachedGearItems = closet;
+          }
+          tagBtn.textContent = '✓ ' + (flaggedCount > 0 ? flaggedCount + ' Items Tagged in Closet' : 'Already Tagged in Closet');
+          tagBtn.style.color = '#10b981';
+          tagBtn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+          tagBtn.disabled = true;
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('🏷️ Gear Closet Updated', (flaggedCount ? flaggedCount : 'Unused') + ' items tagged with "low-utilization" for future trip planning.');
+          }
+        } catch (_) {}
       });
     }
   }

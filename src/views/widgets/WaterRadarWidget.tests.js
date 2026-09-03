@@ -349,7 +349,11 @@ const tester = new SimpleTester();
       normalizeScenario: (sc) => sc,
       calculate: () => ({ perPersonWaterRate: 0.5, scenario: { duration: 10 } })
     };
-    const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscStub });
+    // Live trip (mission_deployed_at set — the radar's trip clock): the
+    // carry chip reads "between fills". See group 10 for the pre-launch
+    // "from trailhead" copy on the same leg math.
+    const liveAgo = Date.now() - (20 * 60 * 1000);
+    const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscStub, mission_deployed_at: liveAgo });
     const slot = createMockElement('div');
     sandbox.mountWaterRadarWidget(slot, {
       waypoints: [
@@ -386,7 +390,8 @@ const tester = new SimpleTester();
       normalizeScenario: (sc) => sc,
       calculate: () => ({ perPersonWaterRate: 0.5, foodKg: 0.8, totalWater: 4, scenario: { duration: 10 } })
     };
-    const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscWithFood });
+    const liveAgo2 = Date.now() - (20 * 60 * 1000);
+    const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscWithFood, mission_deployed_at: liveAgo2 });
     const slot = createMockElement('div');
     sandbox.mountWaterRadarWidget(slot, { category: 'resupply', waypoints: [
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
@@ -400,8 +405,11 @@ const tester = new SimpleTester();
     t.assert(firstCarry && Number(firstCarry[1]) > 0.15 && Number(firstCarry[1]) < 0.3,
       'food carry is a plausible ration (≈0.2 kg for the ≈6.4 km leg)');
 
-    // Intake log on the water tab: today's log + quick-add persists.
-    const { sandbox: sw } = runSandbox({ HydrationScenarioCalculator: hscWithFood });
+    // Intake log on the water tab: today's log + quick-add persists. The
+    // log is an ON-TRAIL tracker — run this scenario on a LIVE trip (the
+    // pre-launch prep card hides it; group 10 pins that contrast).
+    const liveAgo3 = Date.now() - (20 * 60 * 1000);
+    const { sandbox: sw } = runSandbox({ HydrationScenarioCalculator: hscWithFood, mission_deployed_at: liveAgo3 });
     const slotW = createMockElement('div');
     sw.mountWaterRadarWidget(slotW, {});
     t.assert(slotW.innerHTML.indexOf('Water logged today') !== -1 &&
@@ -451,6 +459,74 @@ const tester = new SimpleTester();
     sn.mountWaterRadarWidget(slotN, { waypoints: approachWp });
     t.assert(slotN.innerHTML.indexOf('class="wr-alert"') === -1,
       'no live trip clock → no approach alert (honest, no fabricated position)');
+  });
+
+  // ── Pre-launch prep summary (user request) ────────────────────────
+  // The radar mounts on the Active Trip canvas BEFORE the trail launch too:
+  // without mission_deployed_at (the SAME flag the trip timer + approach
+  // alert read) the card renders a preparation briefing — FIRST reliable
+  // fill from the trailhead, carry from the trailhead, and no intake log
+  // (nothing is consumed on-trail yet). Once the trip is live the same data
+  // renders as NEXT-source tracking with the intake log restored.
+  await tester.group('10. Pre-launch prep summary vs live tracking', (t) => {
+    const hscStub = {
+      tripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ perPersonWaterRate: 0.5, scenario: { duration: 10 } })
+    };
+    const wp = [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.036, lon: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' }
+    ];
+
+    // PRE-TRIP (no deployment flag) → prep summary copy, no on-trail log.
+    const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscStub });
+    const slot = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slot, { waypoints: wp });
+    t.assert(slot.innerHTML.includes('FIRST:'), 'header meta reads FIRST: before the launch');
+    t.assert(slot.innerHTML.includes('💧 First Fill:'), 'mini preview names the FIRST fill before the launch');
+    t.assert(slot.innerHTML.includes('First Reliable Fill'), 'hero headline reads First Reliable Fill before the launch');
+    t.assert(/Not started . first reliable fill: Cedar Spring/.test(slot.innerHTML),
+      'hero sub explains the not-started state with the real source name');
+    t.assert(/~[\d.]+ km from the trailhead/.test(slot.innerHTML),
+      'prep distances are measured from the trailhead');
+    t.assert(/Carry from trailhead:/.test(slot.innerHTML),
+      'carry line reads from the trailhead (the first leg IS the start)');
+    t.assert(slot.innerHTML.includes('PRE-TRIP'), 'card badge marks the PRE-TRIP state');
+    t.assert(!slot.innerHTML.includes('Water logged today') && !slot.innerHTML.includes('data-wr-intake-add'),
+      'no intake log before the trip starts (nothing logged on-trail yet)');
+    t.assert(!slot.innerHTML.includes('class="wr-alert"'), 'no approach alert before the launch');
+
+    // LIVE (deployment flag set ~20 min ago) → NEXT-source tracking.
+    const liveAgo4 = Date.now() - (20 * 60 * 1000);
+    const { sandbox: sl } = runSandbox({ HydrationScenarioCalculator: hscStub, mission_deployed_at: liveAgo4 });
+    const slotL = createMockElement('div');
+    sl.mountWaterRadarWidget(slotL, { waypoints: wp });
+    t.assert(slotL.innerHTML.includes('NEXT: '), 'header meta reads NEXT once live');
+    t.assert(slotL.innerHTML.includes('💧 Next Source:'), 'mini preview names the NEXT source once live');
+    t.assert(slotL.innerHTML.includes('Next Reliable Fill'), 'hero headline reads Next Reliable Fill once live');
+    t.assert(!/first reliable fill/.test(slotL.innerHTML),
+      'no pre-launch copy leaks into the live card');
+    t.assert(/Carry between fills:/.test(slotL.innerHTML), 'carry line reads between fills once live');
+    t.assert(slotL.innerHTML.includes('Water logged today') && slotL.innerHTML.includes('data-wr-intake-add="0.5"'),
+      'intake log + quick-add return once the trip is live');
+    t.assert(slotL.innerHTML.includes('ROUTE DATA'), 'card badge reads ROUTE DATA once live');
+
+    // State-aware i18n keys: the static dict can't flip copy, so the widget
+    // resolves a DIFFERENT key pre-launch (carryStartLabel) than live
+    // (carryLabel) — with a globalT stub, the pre-trip card must never show
+    // the "between fills" translation.
+    const gt = (k) => ({ 'widget.waterRadar.carryLabel': 'CARRY-BETWEEN', 'widget.waterRadar.carryStartLabel': 'CARRY-START' }[k] || k);
+    const { sandbox: si } = runSandbox({ HydrationScenarioCalculator: hscStub, globalT: gt });
+    const slotI = createMockElement('div');
+    si.mountWaterRadarWidget(slotI, { waypoints: wp });
+    t.assert(slotI.innerHTML.includes('CARRY-START') && !slotI.innerHTML.includes('CARRY-BETWEEN'),
+      'pre-launch carry resolves the carryStartLabel i18n key (never the between-fills copy)');
+    const { sandbox: siL } = runSandbox({ HydrationScenarioCalculator: hscStub, globalT: gt, mission_deployed_at: liveAgo4 });
+    const slotIL = createMockElement('div');
+    siL.mountWaterRadarWidget(slotIL, { waypoints: wp });
+    t.assert(slotIL.innerHTML.includes('CARRY-BETWEEN') && !slotIL.innerHTML.includes('CARRY-START'),
+      'live carry still resolves the carryLabel i18n key');
   });
 
   const success = tester.report();

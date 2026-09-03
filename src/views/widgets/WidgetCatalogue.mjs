@@ -213,9 +213,10 @@
     label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6',
     category: 'activity', type: 'grid',
     desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.',
-    // Owning plugin is weather — the hydration surfaces (slot-hydration,
-    // slot-water-radar) are declared under weather in
-    // fixtures/plugin-surfaces.json5 + PluginCatalog.generated.html. The
+    // Owning plugin is weather — the hydration surface (slot-hydration) is
+    // declared under weather in fixtures/plugin-surfaces.json5 +
+    // PluginCatalog.generated.html (slot-water-radar-at is MAP-owned — it is
+    // the route water surface, so it lives under the In-App Map plugin). The
     // registry's _pluginUnavailable gate fails CLOSED for unknown plugin ids
     // (globalIsPluginEnabled returns false when pluginList has no match), so
     // a stale 'hydration' id silently gated both widgets off every surface.
@@ -229,7 +230,14 @@
     label: 'On-Trail Water Radar', icon: '💧', accent: '#06b6d4',
     category: 'activity', type: 'grid',
     desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.',
-    pluginId: 'weather', tier: 'pro',
+    // MAP-owned (user request 2026-09): the radar surfaces the route's
+    // water/food points — typed from the designer and shown on the in-app
+    // Map — so its single owning toggle is the In-App Map plugin (matches
+    // the AT arrange gate atMapPluginEnabled + the AT test contract). It
+    // still READS the hydration scenario pace for the carry line, so the
+    // weather dependency below is a REFRESH coupling only — weather off
+    // hides no map-owned surface, it just drops the carry estimate.
+    pluginId: 'map', tier: 'pro',
     dependsOn: ['weather']
   });
 
@@ -245,14 +253,6 @@
     label: 'Timeline', icon: '📊', accent: '#38bdf8',
     category: 'cond', type: 'grid',
     desc: 'Hourly temperature wave, rain & wind gust timeline with depart & camp window pins.',
-    pluginId: 'weather',
-    dependsOn: ['weather']
-  });
-
-  WR.registerMeta('AlpineConditions', {
-    label: 'Alpine Lapse Rate', icon: '⛰️', accent: '#06b6d4',
-    category: 'cond', type: 'grid',
-    desc: 'Interactive mountain ascent profile, 0°C freezing isotherm line, and summit lapse physics.',
     pluginId: 'weather',
     dependsOn: ['weather']
   });

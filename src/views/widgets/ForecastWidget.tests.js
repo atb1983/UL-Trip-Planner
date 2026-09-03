@@ -49,8 +49,15 @@ function stripEsm(source) {
 // WT_HAZ detection, not a stub.
 const baseSrc = fs.readFileSync(path.join(__dirname, 'WeatherTimelineWidget.mjs'), 'utf8')
   .replace(/^\s*export\s*\{[\s\S]*?\}\s*;\s*$/m, '');
-const source = fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8')
-  .replace(/^import\s*\{[\s\S]*?\}\s*from\s*'[^']+'\s*;?\s*/m, baseSrc + '\n');
+// The shared hazard ACTION CARD kit (WeatherHazardCard.mjs) is inlined the
+// same way — both forecast widgets import it, and the full-widget groups
+// reuse the helpers from this first run in the shared VM context.
+const hazKitSrc = fs.readFileSync(path.join(__dirname, 'WeatherHazardCard.mjs'), 'utf8');
+let forecastWidgetSrc = fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8');
+forecastWidgetSrc = forecastWidgetSrc
+  .replace(/^import\s*\{[\s\S]*?\}\s*from\s*'[^']+'\s*;?\s*/m, baseSrc + '\n')
+  .replace(/import\s*\{[\s\S]*?\}\s*from\s*'\/js\/widgets\/WeatherHazardCard\.mjs'\s*;?/, hazKitSrc + '\n');
+const source = forecastWidgetSrc;
 
 function makeNode(slot, selector) {
   const node = {
@@ -90,6 +97,10 @@ function makeNode(slot, selector) {
     // owns the tap — the same contract the real widget relies on).
     closest(selector) {
       if (this._attributes.role === 'button' && selector.includes('[role="button"]')) return this;
+      // Fold buttons: the widget delegates .fcf-fold-btn clicks on the stack
+      // host (target.closest), so fold nodes built by the persistence test
+      // resolve here.
+      if (selector === '.fcf-fold-btn' && this._isFoldButton) return this;
       return null;
     },
   };
@@ -138,11 +149,21 @@ function buildMockSlot() {
       }
     },
     querySelector(selector) {
+      if (selector === '.fcf-stack' && this._innerHTML.includes('class="fcf-stack"')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
+      const foldBodyId = /^#(fcf-fold-[a-z]+-\d+)$/.exec(selector);
+      if (foldBodyId && this._innerHTML.includes('id="' + foldBodyId[1] + '"')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
       if (selector === '.widget' && this._innerHTML.includes('class="widget')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
-      if ((selector === '#fc-hourly-scroll' || selector === '#fc-hourly-scroll-cue') &&
+      if ((selector === '#fc-hourly-scroll' || selector === '#fc-hourly-scroll-cue' || selector === '#fc-hourly-wrap') &&
           this._innerHTML.includes('id="' + selector.slice(1) + '"')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
+      if (selector === '.fc-hourly-fold' && this._innerHTML.includes('class="fc-hourly-fold"')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
       if (selector === '.w-meta' && this._innerHTML.includes('class="w-meta')) {
@@ -153,7 +174,7 @@ function buildMockSlot() {
       }
       // Mode-toggle views + hazard banner (compact Today/5-Day switcher):
       // nodes get a fresh classList, so wiring may toggle .active/.hidden.
-      if ((selector === '#fc-today-view' || selector === '#fc-5day-view' || selector === '#fc-today-hazard') &&
+      if ((selector === '#fc-today-view' || selector === '#fc-5day-view') &&
           this._innerHTML.includes('id="' + selector.slice(1) + '"')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
@@ -502,6 +523,33 @@ async function runTests() {
     t.assert(!slot._innerHTML.includes('data-forecast-demo'), 'live data does not carry demo state');
     t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Live data', 'live badge is shown');
     t.assert(slot.querySelector('[data-bind="fc-hero-temp"]').textContent === '17°', 'live temperature is rendered');
+    // TODAY card identity + NOW tag (user request): the hero label hydrates
+    // to the localized Today (+ calendar date when present) and the NOW tag
+    // shows next to the big temp because real current data exists.
+    const todayLabel = slot.querySelector('[data-bind="fc-hero-today"]');
+    t.assert(!!todayLabel && /^Today$/.test(todayLabel.textContent),
+      'hero badge label says Today with live data');
+    const nowLine = slot.querySelector('[data-bind="fc-hero-nowline"]');
+    t.assert(!!nowLine && nowLine.hidden === false && /fc-hero-now-tag">Now</.test(slot._innerHTML),
+      'NOW tag (with label) shows when current conditions exist');
+
+    // Without current conditions the big temp falls back to the day high and
+    // the NOW tag must stay hidden — no false "Now" claim. The badge label
+    // still appends the calendar date when the day carries one.
+    const ctxNoNow = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
+    vm.runInContext(stripEsm(source), ctxNoNow.sandbox);
+    const slotNoNow = buildMockSlot();
+    ctxNoNow.sandbox.window.mountForecastWidget(slotNoNow, {
+      weather: {
+        days: [Object.assign({}, LIVE_WEATHER.days[0], { dateLabel: 'Fri 4 Sep' })],
+      },
+    });
+    const todayLabelNo = slotNoNow.querySelector('[data-bind="fc-hero-today"]');
+    t.assert(!!todayLabelNo && todayLabelNo.textContent === 'Today · Fri 4 Sep',
+      'hero badge label appends the calendar date when present');
+    const nowLineNo = slotNoNow.querySelector('[data-bind="fc-hero-nowline"]');
+    t.assert(!!nowLineNo && nowLineNo.hidden === true,
+      'NOW tag hidden when no current conditions exist');
   });
 
   await tester.group('location + updated-at meta line renders and hydrates', (t) => {
@@ -728,38 +776,6 @@ async function runTests() {
       'clicking a day tab shows only the selected day detail');
   });
 
-  await tester.group('past trip does not show the future outside-forecast warning', (t) => {
-    const now = new Date();
-    now.setHours(12, 0, 0, 0);
-    const yesterday = new Date(now.getTime() - 86400000);
-    const todayDt = Math.floor(now.getTime() / 1000);
-    const pastDraft = JSON.stringify({
-      origin: 'Mock City',
-      startDate: dateToLocalISO(yesterday),
-      durationDays: 1,
-    });
-    const context = buildSandbox({
-      keyAvailable: true,
-      storage: {
-        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
-        td_shell_designer_draft: pastDraft,
-      },
-    });
-    vm.runInContext(stripEsm(source), context.sandbox);
-    const slot = buildMockSlot();
-    context.sandbox.window.mountForecastWidget(slot, {
-      weather: {
-        current: { temp: 15, condition: 'Clear' },
-        days: [{ dt: todayDt, actualHigh: 20, actualLow: 10, start: { condition: 'Clear' }, hourly: [] }],
-      },
-    });
-    const note = slot.querySelector('[data-bind="fc-trip-note"]');
-    t.assert(note && note.hidden === true,
-      'a trip that started before the forecast does not show the future outside warning');
-    t.assert(!((slot.querySelector('[data-bind="fc-trip-note-text"]') || {}).textContent || '').includes('beyond'),
-      'past trip copy does not say it is beyond the forecast');
-  });
-
   await tester.group('full widget hazards section + trip-range highlight', (t) => {
     // User request: the FULL forecast shows a per-day hazards section (with
     // the hazard time) using the unified red/yellow system, plus the same
@@ -769,30 +785,37 @@ async function runTests() {
       'full widget imports the shared trip-window resolver (_readTripWindow)');
     t.assert(fullSrc.indexOf("import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs'") !== -1,
       'full widget imports the unified hazard helper (forecastDayHazard)');
-    t.assert(/function _buildHazards/.test(fullSrc), 'full widget defines the hazards-section builder');
-    t.assert(/function _wireHazards/.test(fullSrc), 'full widget wires the hazard tap actions');
-    t.assert(/function _scheduleForecastReminder/.test(fullSrc), 'full widget schedules reminders via NotificationCenter');
-    t.assert(/function _addForecastToCalendar/.test(fullSrc), 'full widget adds hazards to the calendar');
-    t.assert(/globalExecuteCalendarAdd/.test(fullSrc), 'calendar action uses the canonical globalExecuteCalendarAdd seam');
+    // User request: the fcf-haz-card is SHARED — markup, card CSS and the
+    // Remind / Add-to-calendar wiring live in WeatherHazardCard.mjs, consumed
+    // by BOTH the full panel and the compact widget.
+    const hazKitSrc = fs.readFileSync(path.join(__dirname, 'WeatherHazardCard.mjs'), 'utf8');
+    t.assert(fullSrc.indexOf("import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards, hazardFireMs, hazardRemindersAvailable } from '/js/widgets/WeatherHazardCard.mjs'") !== -1,
+      'full widget imports the shared hazard-card kit');
+    t.assert(/WEATHER_HAZARD_CARD_CSS/.test(fullSrc) && /weatherHazardListHtml\(/.test(fullSrc)
+      && /wireWeatherHazardCards\(slotEl/.test(fullSrc),
+      'full widget embeds the shared card CSS + builds/wires via the shared kit');
     t.assert(/_buildHazards\(wx, i\)/.test(fullSrc), 'hazards are scoped to the selected day detail');
-    // Per-day unified red/yellow cards with a severity tag, the hazard time
-    // + actions (mockup card layout; the old flat row is gone).
-    t.assert(/\.fcf-haz-card\{/.test(fullSrc), 'hazard card chrome shipped (fcf-haz-card)');
-    t.assert(/\.fcf-haz-card\.red\{/.test(fullSrc), 'severe hazards get the red card variant');
-    t.assert(/fcf-haz-sev/.test(fullSrc), 'hazard cards carry the severity tag');
-    t.assert(/fcf-haz-time/.test(fullSrc), 'hazard cards carry the time');
-    t.assert(/data-fcf-haz-remind/.test(fullSrc) && /data-fcf-haz-cal/.test(fullSrc),
-      'hazard cards expose Remind + Add-to-calendar actions');
+    t.assert(/\.fcf-haz-card\{/.test(hazKitSrc), 'shared kit ships the hazard card chrome (fcf-haz-card)');
+    t.assert(/\.fcf-haz-card\.red\{/.test(hazKitSrc), 'shared kit ships the red severe card variant');
+    t.assert(/weatherHazardListHtml/.test(hazKitSrc) && /fcf-haz-sev/.test(hazKitSrc) && /fcf-haz-time/.test(hazKitSrc),
+      'shared kit builds cards with severity tag + time');
+    t.assert(/data-fcf-haz-remind/.test(hazKitSrc) && /data-fcf-haz-cal/.test(hazKitSrc),
+      'shared kit exposes Remind + Add-to-calendar actions');
     // Regression (user report: "add to calendar doesn't work"): the action
     // buttons sit in .fcf-haz-actions, a SIBLING of the data-holding
     // .fcf-haz-item, so closest('.fcf-haz-item') from the button found
     // nothing. Both actions must resolve the item through the owning card.
-    t.assert(/function _hazItemForAction/.test(fullSrc) && /_hazItemForAction\(remind\)/.test(fullSrc)
-      && /_hazItemForAction\(cal\)/.test(fullSrc),
-      'hazard action buttons resolve their item via the shared card helper');
-    t.assert(/closest\(['\"]\.fcf-haz-card['\"]\)/.test(fullSrc)
-      && /querySelector\(['\"]\.fcf-haz-item['\"]\)/.test(fullSrc),
-      'card helper walks to the card then queries the sibling item');
+    t.assert(/function _hazItemForAction/.test(hazKitSrc) && /_hazItemForAction\(remind\)/.test(hazKitSrc)
+      && /_hazItemForAction\(cal\)/.test(hazKitSrc)
+      && /closest\(['\"]\.fcf-haz-card['\"]\)/.test(hazKitSrc)
+      && /querySelector\(['\"]\.fcf-haz-item['\"]\)/.test(hazKitSrc),
+      'shared kit resolves action buttons through the owning card helper');
+    t.assert(/scheduleEvent/.test(hazKitSrc) && /globalExecuteCalendarAdd/.test(hazKitSrc)
+      && /BEGIN:VCALENDAR/.test(hazKitSrc),
+      'shared kit schedules reminders (NotificationCenter) + calendar events (Google seam, ICS fallback)');
+    t.assert(!/function _wireHazards/.test(fullSrc) && !/function _scheduleForecastReminder/.test(fullSrc)
+      && !/function _addForecastToCalendar/.test(fullSrc) && !/function _hazItemForAction/.test(fullSrc),
+      'hazard markup/wiring is NOT duplicated inside the full widget');
     // Trip-range highlight: the green tint stays on in-range day tabs, but
     // the 🎒 backpack chip + Trip-day labels were removed from the panel
     // (user request — icon and label both).
@@ -821,8 +844,10 @@ async function runTests() {
     t.assert(/function _moduleShell/.test(fullSrc) && /fcf-fold-btn/.test(fullSrc)
       && /aria-controls/.test(fullSrc),
       'module shells are built through one foldable-shell helper (aria-controls)');
-    t.assert(/fcf-fold-body/.test(fullSrc) && /aria-expanded=\"true\"/.test(fullSrc),
-      'fold bodies ship expanded by default (aria-expanded=true)');
+    t.assert(/fcf-fold-body/.test(fullSrc) && /aria-expanded="' \+ \(collapsed \? 'false' : 'true'\)/.test(fullSrc),
+      'fold buttons carry dynamic aria-expanded (opts-in collapsed, else expanded)');
+    t.assert(/data-fcf-fold-persist/.test(fullSrc) && /td_fcf_folds/.test(fullSrc),
+      'opts-in folds persist state under the td_fcf_folds namespace');
 
     const moduleDays = [0, 1].map(function (dayIndex) {
       return {
@@ -854,8 +879,74 @@ async function runTests() {
       t.assert(hits === 2, cls + ' renders once per day detail (got ' + hits + ')');
     });
     const foldIds = (slotM.innerHTML.match(/id="fcf-fold-[a-z]+-\d+"/g) || []);
-    t.assert(foldIds.length === 6 && new Set(foldIds).size === 6,
-      'each of the 3 modules × 2 days has its own unique fold-body id');
+    t.assert(foldIds.length === 7 && new Set(foldIds).size === 7,
+      '4 foldable shells (5-Day Window + 3 detail modules) render unique fold-body ids (got ' + foldIds.length + ')');
+
+    // 5-Day Window strip is itself a foldable card module (user request),
+    // sharing the .fcf-module chrome + the persist opt-in (data attr).
+    t.assert(/<section class="fcf-module fcf-day-shell"/.test(slotM.innerHTML) &&
+      /aria-controls="fcf-fold-days-0" data-fcf-fold-persist="days">/.test(slotM.innerHTML),
+      '5-Day Window strip = foldable card module (fcf-day-shell) with persist opt-in');
+    t.assert(/aria-expanded="true" aria-controls="fcf-fold-days-0"/.test(slotM.innerHTML) &&
+      /id="fcf-fold-days-0">/.test(slotM.innerHTML) && !/id="fcf-fold-days-0" hidden/.test(slotM.innerHTML),
+      '5-Day fold ships expanded by default (tab body visible)');
+
+    // Persisted collapsed state (td_fcf_folds) is applied on mount.
+    const ctxCol = buildSandbox({ keyAvailable: true, storage: { td_fcf_folds: '{"days":true}' } });
+    vm.runInContext(stripEsm(source), ctxCol.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctxCol.sandbox);
+    const slotCol = buildMockSlot();
+    ctxCol.sandbox.window.mountForecastFull(slotCol, {
+      weather: { current: { temp: 15, condition: 'Clear' }, days: moduleDays },
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    t.assert(/class="fcf-fold-btn fcf-is-collapsed" aria-expanded="false" aria-controls="fcf-fold-days-0"/.test(slotCol.innerHTML),
+      'persisted collapsed 5-Day strip mounts closed (aria-expanded=false + class)');
+    t.assert(/id="fcf-fold-days-0" hidden>/.test(slotCol.innerHTML),
+      'persisted collapsed 5-Day strip hides its tab body on mount');
+
+    // Collapsing the strip via the delegated fold listener writes the state
+    // back so the next visit restores the closed strip.
+    const stackEl = slotM.querySelector('.fcf-stack');
+    const dayFoldBtn = makeNode(slotM, '.fcf-fold-btn');
+    dayFoldBtn._isFoldButton = true;
+    dayFoldBtn.setAttribute('data-fcf-fold-persist', 'days');
+    dayFoldBtn.setAttribute('aria-controls', 'fcf-fold-days-0');
+    const dayFoldBody = slotM.querySelector('#fcf-fold-days-0');
+    const foldEv = { target: dayFoldBtn, _stopped: false, stopPropagation() { this._stopped = true; } };
+    (stackEl._listeners.click || []).slice().forEach((handler) => { try { handler(foldEv); } catch (_) {} });
+    t.assert(ctxM.sandbox.window.localStorage.getItem('td_fcf_folds') === '{"days":true}',
+      'collapsing the 5-Day strip persists {days:true} to td_fcf_folds');
+    t.assert(dayFoldBtn.getAttribute('aria-expanded') === 'false' && dayFoldBody.hidden === true,
+      'collapse click flips aria-expanded and hides the tab body');
+
+    // Per-day detail modules persist under <module>-<dayIndex> tokens so
+    // each day keeps its own state (user request: persist all folds).
+    const ctxPD = buildSandbox({ keyAvailable: true, storage: { td_fcf_folds: '{"metrics-0":true}' } });
+    vm.runInContext(stripEsm(source), ctxPD.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctxPD.sandbox);
+    const slotPD = buildMockSlot();
+    ctxPD.sandbox.window.mountForecastFull(slotPD, {
+      weather: { current: { temp: 15, condition: 'Clear' }, days: moduleDays },
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    t.assert(/class="fcf-fold-btn fcf-is-collapsed" aria-expanded="false" aria-controls="fcf-fold-metrics-0"/.test(slotPD.innerHTML) &&
+      /aria-expanded="true" aria-controls="fcf-fold-metrics-1"/.test(slotPD.innerHTML),
+      'per-day folds persist independently (Day Telemetry collapsed on day 0 only)');
+    t.assert(/id="fcf-fold-metrics-0" hidden>/.test(slotPD.innerHTML) &&
+      !/id="fcf-fold-metrics-1" hidden/.test(slotPD.innerHTML),
+      'only the persisted day-0 metrics body mounts hidden');
+
+    // Collapsing a per-day module on the fresh mount writes its own token.
+    const hourlyBtn = makeNode(slotM, '.fcf-fold-btn');
+    hourlyBtn._isFoldButton = true;
+    hourlyBtn.setAttribute('data-fcf-fold-persist', 'hourly-0');
+    hourlyBtn.setAttribute('aria-controls', 'fcf-fold-hourly-0');
+    const hourlyEv = { target: hourlyBtn, _stopped: false, stopPropagation() { this._stopped = true; } };
+    (stackEl._listeners.click || []).slice().forEach((handler) => { try { handler(hourlyEv); } catch (_) {} });
+    const foldsAfter = JSON.parse(ctxM.sandbox.window.localStorage.getItem('td_fcf_folds'));
+    t.assert(foldsAfter && foldsAfter.days === true && foldsAfter['hourly-0'] === true,
+      'collapsing a per-day module adds its <module>-<dayIndex> token');
     t.assert(slotM.innerHTML.indexOf('🌅 07:42 · 🌇 20:31') !== -1,
       'Day Telemetry head carries the sunrise/sunset meta line');
     t.assert(slotM.innerHTML.indexOf('<section class="fcf-hazards"') === -1,
@@ -1168,11 +1259,11 @@ async function runTests() {
       'hero temp carries the theme grade class (17° → fc-grade-mild)');
   });
 
-  await tester.group('trip day-range: highlights in-window days + explains an outside start', (t) => {
-    // User request: the forecast highlights the trip's day range and tells
-    // the user when the start sits outside the forecast window.
-    // Build a synthetic 4-day forecast whose days carry dt timestamps so
-    // _readTripWindow can map them to calendar days.
+  await tester.group('trip day-range: highlights in-window days with the green tint + Trip chip', (t) => {
+    // User request: the forecast highlights the trip's day range on the
+    // in-range day cards (the explanatory note was removed per user
+    // request). Build a synthetic 4-day forecast whose days carry dt
+    // timestamps so _readTripWindow can map them to calendar days.
     const day0 = new Date();
     day0.setHours(12, 0, 0, 0);
     const dt = function (i) { return Math.floor(new Date(day0.getTime() + i * 86400000).getTime() / 1000); };
@@ -1209,12 +1300,6 @@ async function runTests() {
     t.assert(slotIn.querySelector('[data-bind="fc-trip-0"]').hidden === false &&
       slotIn.querySelector('[data-bind="fc-trip-0"]').textContent === 'Trip',
       'in-trip day carries a Trip chip');
-    const noteIn = slotIn.querySelector('[data-bind="fc-trip-note"]');
-    t.assert(noteIn.hidden === false, 'trip note is visible when the forecast overlaps the trip');
-    t.assert(!noteIn.classList.contains('fc-trip-note--outside'),
-      'overlapping trip does NOT use the outside-warning style');
-    t.assert(/Trip:/.test(slotIn.querySelector('[data-bind="fc-trip-note-text"]').textContent || ''),
-      'note states the trip day range');
 
     // Outside start: trip starts 10 days from now → all days unhighlighted
     // + the amber outside note.
@@ -1236,10 +1321,6 @@ async function runTests() {
     ctxOut.sandbox.window.mountForecastWidget(slotOut, { weather: TRIP_WEATHER });
     t.assert(!slotOut.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
       'no day highlighted when the trip start is outside the forecast');
-    const noteOut = slotOut.querySelector('[data-bind="fc-trip-note"]');
-    t.assert(noteOut.hidden === false &&
-      noteOut.classList.contains('fc-trip-note--outside'),
-      'outside start shows the amber outside-warning note');
 
     // No draft → note hidden, no highlights.
     const ctxNone = buildSandbox({
@@ -1249,16 +1330,12 @@ async function runTests() {
     vm.runInContext(stripEsm(source), ctxNone.sandbox);
     const slotNone = buildMockSlot();
     ctxNone.sandbox.window.mountForecastWidget(slotNone, { weather: TRIP_WEATHER });
-    t.assert(slotNone.querySelector('[data-bind="fc-trip-note"]').hidden === true,
-      'no trip note when there is no draft');
     t.assert(!slotNone.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
       'no highlight without a draft');
 
     // Quick trip (sub-day, e.g. a 2h loop): the range must collapse to the
-    // single start day — 'Trip day: August 23', NOT 'Trip: August 23 –
-    // August 24'. Matches the chip's formatStartRange (same-day → start
-    // only). User request: chip says 'Quick Trip · 2h' but the note read
-    // 'Trip: August 23 – August 24'.
+    // single start day only — matches the chip's formatStartRange
+    // (same-day → start only). User request: chip says 'Quick Trip · 2h'.
     const quickDraft = JSON.stringify({
       origin: 'Mock City',
       startDate: dateToLocalISO(day0),
@@ -1274,11 +1351,6 @@ async function runTests() {
     vm.runInContext(stripEsm(source), ctxQuick.sandbox);
     const slotQuick = buildMockSlot();
     ctxQuick.sandbox.window.mountForecastWidget(slotQuick, { weather: TRIP_WEATHER });
-    const quickNote = slotQuick.querySelector('[data-bind="fc-trip-note-text"]');
-    t.assert(quickNote && /^Trip day:/.test(quickNote.textContent || ''),
-      'quick trip note reads "Trip day: …" (single day), not a 2-day range');
-    t.assert(quickNote && !/–/.test(quickNote.textContent || ''),
-      'quick trip note has no en-dash range');
     t.assert(!slotQuick.querySelector('[data-bind="fc-day-1"]').classList.contains('fc-day-trip'),
       'quick trip highlights only the start day, not the next day');
   });
@@ -1530,24 +1602,192 @@ async function runTests() {
     t.assert(!!heroWarn && heroWarn.hidden === false && heroWarn.classList.contains('red'),
       'heatwave today shows the RED unified ⚠ on the hero');
 
-    // The Today hazard banner tints with the SAME severity as the hero ⚠.
-    const todayBanner = slot36.querySelector('#fc-today-hazard');
-    t.assert(!!todayBanner && todayBanner.hidden === false && todayBanner.classList.contains('red'),
-      'heatwave today → Today hazard banner is RED (matches hero ⚠)');
-    // Yellow-today case: the banner flips to the yellow caution palette.
+    // The Today hazard area is the SHARED fcf-haz-card action list (user
+    // request): red card for a heatwave today, yellow card for a hot day,
+    // nothing for a clear day — same severity palette as the hero ⚠ badge.
+    const todayCards36 = slot36.querySelector('[data-bind="fc-haz-cards"]');
+    const html36 = (todayCards36 && todayCards36.innerHTML) || '';
+    t.assert(!!todayCards36 && todayCards36.hidden === false &&
+      html36.indexOf('class="fcf-haz-card red"') !== -1 &&
+      html36.indexOf('Severe') !== -1 &&
+      html36.indexOf('class="fcf-haz-ico"') !== -1 &&
+      html36.indexOf('🥵') !== -1 &&
+      // Time shows ONCE: the graded claim in .fcf-haz-txt ends at the value
+      // (no "around 14:00" inside), and the time chip carries 14:00. The
+      // full copy still lives on the data-fcf-haz-name/sub attrs (reminders).
+      html36.indexOf('fcf-haz-txt">Heatwave up to <span class="fcf-hz-val fcf-hz-grade-hot">36°C</span></span>') !== -1 &&
+      html36.indexOf('fcf-haz-time">14:00</span>') !== -1,
+      'heatwave today → RED fcf-haz-card: Severe chip + 🥵 icon + 36°C graded hot, time shown once in the chip');
     const slotYellow = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slotYellow, { weather: heatWeather(33, 36, 29) });
-    const yellowBanner = slotYellow.querySelector('#fc-today-hazard');
-    t.assert(!!yellowBanner && yellowBanner.hidden === false && yellowBanner.classList.contains('yellow')
-      && !yellowBanner.classList.contains('red'),
-      'hot-day today → Today hazard banner is YELLOW (matches hero ⚠)');
-    // Clear-day today → the banner stays hidden with no stale severity class.
+    const todayCardsYellow = slotYellow.querySelector('[data-bind="fc-haz-cards"]');
+    const htmlYellow = (todayCardsYellow && todayCardsYellow.innerHTML) || '';
+    t.assert(!!todayCardsYellow && todayCardsYellow.hidden === false &&
+      htmlYellow.indexOf('class="fcf-haz-card yellow"') !== -1 &&
+      htmlYellow.indexOf('Caution') !== -1 &&
+      htmlYellow.indexOf('🥵') !== -1 &&
+      htmlYellow.indexOf('fcf-haz-txt">Hot day up to <span class="fcf-hz-val fcf-hz-grade-hot">33°C</span></span>') !== -1 &&
+      htmlYellow.indexOf('fcf-haz-time">14:00</span>') !== -1,
+      'hot-day today → YELLOW fcf-haz-card: Caution chip + 🥵 icon + 33°C graded hot, time shown once in the chip');
+    t.assert(todayCardsYellow.innerHTML.indexOf('data-fcf-haz-cal="1"') !== -1,
+      'hazard card ships the Add-to-calendar action (remind is source-gated on the notifications plugin)');
+    // Clear-day today → the hazard list stays hidden + empty.
     const slotClear = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slotClear, { weather: heatWeather(29, 33, 36) });
-    const clearBanner = slotClear.querySelector('#fc-today-hazard');
-    t.assert(!!clearBanner && clearBanner.hidden === true && !clearBanner.classList.contains('red')
-      && !clearBanner.classList.contains('yellow'),
-      'clear today → hazard banner hidden, no stale severity tint');
+    const todayCardsClear = slotClear.querySelector('[data-bind="fc-haz-cards"]');
+    t.assert(!!todayCardsClear && todayCardsClear.hidden === true && todayCardsClear.innerHTML === '',
+      'clear today → Today hazard list hidden + empty');
+  });
+
+  await tester.group('compact widget: Today hazard cards share the Remind + Add-to-calendar actions with Forecast Detail', (t) => {
+    // User request: the fcf-haz-card is shared — the compact Today hazard
+    // list must offer the SAME Remind me + Add to calendar actions as the
+    // full panel, wired through the shared WeatherHazardCard kit.
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    context.sandbox.window.NotificationCenter = {
+      scheduleEvent(ev) { context.calls.push({ type: 'schedule', ev }); return true; },
+    };
+    context.sandbox.window.globalExecuteCalendarAdd = function (a, name, iso, opts) {
+      context.calls.push({ type: 'calendar', name, iso });
+    };
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    const todayDt = Math.floor(Date.now() / 1000);
+    context.sandbox.window.mountForecastWidget(slot, {
+      weather: {
+        current: { temp: 36, condition: 'Clear' },
+        days: [{
+          dt: todayDt, actualHigh: 36, actualLow: 24, weekday: 'Tue', start: { condition: 'Clear' },
+          hourly: [
+            { time: '08:00', slot: { temp: 26, rain: 0, wind: 5 } },
+            { time: '14:00', slot: { temp: 36, rain: 0, wind: 8 } },
+          ],
+        }],
+      },
+    });
+    const host = slot.querySelector('[data-bind="fc-haz-cards"]');
+    t.assert(!!host && host.hidden === false && /data-fcf-haz-remind="1"/.test(host.innerHTML) &&
+      /data-fcf-haz-cal="1"/.test(host.innerHTML),
+      'remind + calendar actions render when the notifications plugin is enabled');
+
+    // Model the card DOM the delegated handler navigates: action buttons
+    // resolve their data item through the owning .fcf-haz-card (sibling).
+    const fire = new Date(todayDt * 1000);
+    fire.setHours(14, 0, 0, 0);
+    const expectedAt = String(fire.getTime());
+    const itemEl = {
+      _a: {
+        'data-fcf-haz-at': expectedAt,
+        'data-fcf-haz-name': 'Today · Heatwave up to 36°C around 14:00',
+        'data-fcf-haz-sub': 'Heatwave up to 36°C around 14:00',
+      },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._a, k) ? this._a[k] : null; },
+    };
+    const cardEl = {
+      closest(s) { return s === '.fcf-haz-card' ? this : null; },
+      querySelector(s) { return s === '.fcf-haz-item' ? itemEl : null; },
+    };
+    const mkBtn = function (attr) {
+      const classes = new Set();
+      return {
+        _text: '',
+        classList: {
+          add(c) { classes.add(c); },
+          contains(c) { return classes.has(c); },
+        },
+        set textContent(v) { this._text = String(v); },
+        get textContent() { return this._text; },
+        closest(s) {
+          if (s === attr) return this;
+          if (s === '.fcf-haz-card') return cardEl;
+          return null;
+        },
+      };
+    };
+    const fireClick = function (target) {
+      (slot._listeners.click || []).slice().forEach((handler) => { try { handler({ target, preventDefault() {}, stopPropagation() {} }); } catch (_) {} });
+    };
+
+    const remindBtn = mkBtn('[data-fcf-haz-remind]');
+    fireClick(remindBtn);
+    const scheduled = context.calls.filter((c) => c.type === 'schedule');
+    t.assert(scheduled.length === 1 && scheduled[0].ev.id === 'forecast-hazard|Today · Heatwave up to 36°C around 14:00' &&
+      scheduled[0].ev.title === 'Weather hazard: Today · Heatwave up to 36°C around 14:00' &&
+      String(scheduled[0].ev.atMs) === expectedAt && scheduled[0].ev.icon === '⚠️',
+      'Remind me schedules the hazard at its fire time via NotificationCenter (got ' + JSON.stringify(scheduled.map((s) => s.ev)) + ')');
+    t.assert(remindBtn.textContent === '✓ Reminder set' && remindBtn.classList.contains('scheduled'),
+      'scheduled reminder flips the action button state (text=' + JSON.stringify(remindBtn.textContent) + ')');
+
+    const calBtn = mkBtn('[data-fcf-haz-cal]');
+    fireClick(calBtn);
+    const cal = context.calls.filter((c) => c.type === 'calendar');
+    t.assert(cal.length === 1 && /Heatwave up to 36°C/.test(cal[0].name),
+      'Add to calendar goes through the canonical globalExecuteCalendarAdd seam');
+
+    // Row tap toggles the actions row (aria-expanded), like the full panel.
+    const toggleBtn = {
+      _open: false,
+      getAttribute(k) { return k === 'aria-expanded' ? (this._open ? 'true' : 'false') : null; },
+      setAttribute(k, v) { if (k === 'aria-expanded') this._open = v === 'true'; },
+      closest(s) { return s === '[data-fcf-haz-toggle]' ? this : null; },
+    };
+    fireClick(toggleBtn);
+    t.assert(toggleBtn._open === true, 'tapping a hazard card toggles its actions row (aria-expanded=true)');
+  });
+
+  await tester.group('hazard card scenarios: icons + graded values cover cold / wind / rain (shared kit)', async (t) => {
+    // User request: "if heatwave can we add a heatwave icon, color grade the
+    // degrees too … cover other scenarios like cold, windy etc". The kit's
+    // hazardTextMarkup grades every embedded °C / km/h / % figure with the
+    // same scales the forecast cards + WT_HAZ thresholds use, and the card
+    // builder shows the scenario icon (own ico first, then inferred from the
+    // copy). Unit-level here; the compact mounts above assert the real DOM.
+    const kit = await import('./WeatherHazardCard.mjs');
+    const mk = (text) => kit.hazardTextMarkup(text);
+    t.assert(/grade-freezing">-2°C<\/span>/.test(mk('Freezing low of <b>-2°C</b> near 06:00')),
+      'freezing low degrees grade freezing (ice blue)');
+    t.assert(/grade-cold">8°C<\/span>/.test(mk('Cold day down to <b>8°C</b> around 09:00')),
+      '8°C degrees grade cold');
+    t.assert(/grade-warm">29°C<\/span>/.test(mk('Hot day up to <b>29°C</b> around 15:00')),
+      '29°C grades warm, not hot');
+    t.assert(/grade-hot">39°C<\/span>/.test(mk('Heatwave up to <b>39°C</b> around 17:00')),
+      '39°C heatwave degrees grade hot (red)');
+    t.assert(/grade-warn">41 km\/h<\/span>/.test(mk('High gusts to <b>41 km/h</b> around 15:00')),
+      '41 km/h wind grades warn (≥40 yellow)');
+    t.assert(/grade-severe">48 km\/h<\/span>/.test(mk('High gusts to <b>48 km/h</b> around 15:00')),
+      '48 km/h wind grades severe (≥45 red)');
+    t.assert(/grade-warn">65%<\/span>/.test(mk('Heavy rain up to <b>65%</b> around 13:00')),
+      '65% rain grades warn (≥60 yellow)');
+    t.assert(/grade-severe">85%<\/span>/.test(mk('Heavy rain up to <b>85%</b> around 13:00')),
+      '85% rain grades severe (≥80 red)');
+    t.assert(mk('Heat up to <b>39°C</b> & high') === 'Heat up to <span class="fcf-hz-val fcf-hz-grade-hot">39°C</span> &amp; high',
+      'non-value copy stays escaped around graded values');
+    // Scenario icons: own ico wins, bare hazards infer one from the copy.
+    const withIco = kit.weatherHazardListHtml({ severity: 'red', hazards: [{ ico: '💨', text: 'Freezing low of -2°C', time: '06:00' }] }, {});
+    t.assert(withIco.indexOf('💨') !== -1, 'explicit hazard ico is used');
+    const cold = kit.weatherHazardListHtml({ severity: 'yellow', hazards: [{ text: 'Freezing low of -2°C near 06:00', time: '06:00' }] }, {});
+    t.assert(cold.indexOf('🥶') !== -1, 'cold hazard infers the 🥶 icon');
+    const wind = kit.weatherHazardListHtml({ severity: 'yellow', hazards: [{ text: 'High gusts to 41 km/h around 15:00', time: '15:00' }] }, {});
+    t.assert(wind.indexOf('💨') !== -1, 'wind hazard infers the 💨 icon');
+    const rain = kit.weatherHazardListHtml({ severity: 'yellow', hazards: [{ text: 'Heavy rain up to 65% around 13:00', time: '13:00' }] }, {});
+    t.assert(rain.indexOf('🌧️') !== -1, 'rain hazard infers the 🌧️ icon');
+    const heat = kit.weatherHazardListHtml({ severity: 'red', hazards: [{ text: 'Heatwave up to 39°C around 17:00', time: '17:00' }] }, {});
+    t.assert(heat.indexOf('🥵') !== -1 && heat.indexOf('⚠️') === -1,
+      'heatwave infers the 🥵 icon (no generic ⚠️)');
+    // Time shown ONCE (user request): when a .fcf-haz-time chip renders, the
+    // visible copy drops the sentence-final "around/near HH:MM" phrase; the
+    // full copy stays on the data attrs (reminder/calendar names).
+    t.assert(heat.indexOf('fcf-haz-txt">Heatwave up to <span class="fcf-hz-val fcf-hz-grade-hot">39°C</span></span>') !== -1 &&
+      heat.indexOf('fcf-haz-time">17:00</span>') !== -1,
+      'with a time chip: the copy ends at the graded value and the chip carries the time');
+    t.assert(heat.indexOf('data-fcf-haz-sub="Heatwave up to 39°C around 17:00"') !== -1,
+      'the full copy (incl. time) still names the reminder on data-fcf-haz-sub');
+    const noTime = kit.weatherHazardListHtml({ severity: 'red', hazards: [{ text: 'Heatwave up to 39°C around 17:00' }] }, {});
+    t.assert(noTime.indexOf('around 17:00</span>') !== -1 && noTime.indexOf('fcf-haz-time') === -1,
+      'no time chip → the full copy (incl. the time phrase) stays intact');
   });
 
   await tester.group('compact widget Today/5-Day mode switcher (mockup 1:1)', (t) => {
@@ -1667,6 +1907,106 @@ async function runTests() {
     t.assert(cls('fc-today-wind').indexOf('fc-grade-severe') !== -1, '40 km/h wind → fc-grade-severe');
     t.assert(cls('fc-today-humidity').indexOf('fc-grade-severe') !== -1, '90% humidity → fc-grade-severe');
     t.assert(cls('fc-today-clouds').indexOf('fc-grade-severe') !== -1, '80% clouds → fc-grade-severe');
+  });
+
+  await tester.group('compact widget: Today hourly strip is collapsible + persisted (user request)', (t) => {
+    // User request: "class=fc-today-hourly — add a collapsible button here too
+    // (persist it)". Same fold idiom as Forecast Detail: the section title
+    // row is the toggle (▾ chevron rotates via aria-expanded) and the
+    // collapsed state survives reloads under td_fc_hourly_fold.
+    const tplSrc = fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8');
+    t.assert(/fc-hourly-fold/.test(tplSrc) && /aria-controls="fc-hourly-wrap"/.test(tplSrc),
+      'the hourly title row ships a fold toggle controlling the wrap');
+    t.assert(/fc-hourly-chev/.test(tplSrc) && /td_fc_hourly_fold/.test(tplSrc),
+      'toggle carries the rotating chevron + persistence key');
+
+    // Stored collapsed ('0') → mount renders the strip closed.
+    const ctxCollapsed = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        td_fc_hourly_fold: '0',
+      },
+    });
+    vm.runInContext(stripEsm(source), ctxCollapsed.sandbox);
+    const slotC = buildMockSlot();
+    ctxCollapsed.sandbox.window.mountForecastWidget(slotC, { weather: LIVE_WEATHER });
+    const btnC = slotC.querySelector('.fc-hourly-fold');
+    const wrapC = slotC.querySelector('#fc-hourly-wrap');
+    t.assert(!!btnC && btnC.getAttribute('aria-expanded') === 'false',
+      'persisted collapse applies: toggle starts aria-expanded=false');
+    t.assert(!!wrapC && wrapC.hidden === true, 'persisted collapse hides the hourly strip');
+
+    // Click the toggle → expands, flips aria, persists '1'.
+    const fire = { closest(s) { return s === '.fc-hourly-fold' ? btnC : null; } };
+    slotC.dispatchClick(fire);
+    t.assert(btnC.getAttribute('aria-expanded') === 'true' && wrapC.hidden === false,
+      'toggle click expands the strip + flips aria-expanded');
+    t.assert(ctxCollapsed.sandbox.window.localStorage.getItem('td_fc_hourly_fold') === '1',
+      'expand state persists (td_fc_hourly_fold=1)');
+
+    // Second click → collapses again + persists '0'.
+    slotC.dispatchClick(fire);
+    t.assert(btnC.getAttribute('aria-expanded') === 'false' && wrapC.hidden === true,
+      'second click re-collapses the strip');
+    t.assert(ctxCollapsed.sandbox.window.localStorage.getItem('td_fc_hourly_fold') === '0',
+      'collapse state persists (td_fc_hourly_fold=0)');
+
+    // Missing key → expanded by default.
+    const ctxOpen = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), ctxOpen.sandbox);
+    const slotO = buildMockSlot();
+    ctxOpen.sandbox.window.mountForecastWidget(slotO, { weather: LIVE_WEATHER });
+    const wrapO = slotO.querySelector('#fc-hourly-wrap');
+    const btnO = slotO.querySelector('.fc-hourly-fold');
+    t.assert(!!btnO && btnO.getAttribute('aria-expanded') === 'true' && wrapO.hidden === false,
+      'no stored key → strip starts expanded');
+  });
+
+  await tester.group('live card tap opens Forecast Detail on ANY host (Active Trip canvas regression)', (t) => {
+    // User report: on the Active Trip canvas the compact forecast card did
+    // not open the full panel — the dashboard grid has a host-level
+    // tap-to-full delegation but the AT canvas has none, and the LIVE
+    // widget only wired taps onto day-cards/hour-chips, so a tap on the
+    // hero/background silently did nothing there. Fix: the widget itself
+    // binds ONE slot-level tap → full-panel listener in BOTH live and demo
+    // states, so any host (dashboard, AT canvas, gallery) behaves the same.
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+
+    // Card BACKGROUND tap (hero/body, no interactive element) → full panel.
+    context.calls.length = 0;
+    const background = { closest() { return null; } };
+    slot.dispatchClick(background);
+    t.assert(context.calls.some((call) => call.type === 'full-panel' && call.name === 'Forecast'),
+      'live card background tap opens the full Forecast panel (dashboard + Active Trip parity)');
+
+    // Interactive chrome taps (buttons / [role=button] / .wam-trigger etc.)
+    // must NOT hijack to the full panel — they own their own action.
+    context.calls.length = 0;
+    const button = { closest(sel) { return sel.indexOf('button') === 0 ? { tag: 'button' } : null; } };
+    slot.dispatchClick(button);
+    t.assert(!context.calls.some((call) => call.type === 'full-panel'),
+      'a live button tap does NOT open the full panel (button owns its action)');
+
+    // A demo → live remount keeps ONE slot listener (no stacking): two
+    // background taps must produce exactly one full-panel call each, not
+    // duplicates from stale listeners.
+    const liveAgain = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(liveAgain, { weather: LIVE_WEATHER });
+    context.sandbox.window.mountForecastWidget(liveAgain, { weather: LIVE_WEATHER });
+    context.calls.length = 0;
+    liveAgain.dispatchClick(background);
+    t.assert(context.calls.filter((call) => call.type === 'full-panel').length === 1,
+      're-mounts bind the tap listener exactly once (no stacked full-panel opens)');
   });
 
   await tester.group('unmount clears demo state and listeners', (t) => {

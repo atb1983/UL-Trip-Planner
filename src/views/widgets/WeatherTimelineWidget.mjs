@@ -482,8 +482,14 @@ function buildEvents(d) {
   var rainOnset = null, rainPeak = null, rainPeakVal = -1;
   var windPeak = null, windPeakVal = -1;
   var hotVal = null, hotHour = null;
+  // Quick-trip days carry dense interpolated cells (_real === false) so the
+  // 24h curve/strip stay gapless; those fills can never exceed the REAL
+  // seeds, but scanning them lets leading copies tie the peak and claim a
+  // fabricated hour ("Heatwave … around 00:00"). Extremes scan real cells
+  // only; days without fills (multi-day loop, demo data) are unaffected.
   for (var i = 0; i < hrs.length; i++) {
     var o = hrs[i];
+    if (o._real === false) continue;
     if (o.r >= 20 && rainOnset === null && o.h >= '06') rainOnset = o.h;
     if (o.r > rainPeakVal) { rainPeakVal = o.r; rainPeak = o.h; }
     if (o.g > windPeakVal) { windPeakVal = o.g; windPeak = o.h; }
@@ -527,6 +533,17 @@ function buildEvents(d) {
     hazards.push({ ico: '🥵', text: (heatSev === 'red' ? 'Heatwave' : 'Hot day') + ' up to <b>' + Math.round(hotVal) + '°C</b> around ' + hh(hotHour) });
   }
 
+  // Peak rows (Heaviest rain / Strongest gusts) are only pushed when the
+  // day actually has weather worth flagging (user report 2026-09: a calm
+  // evening loop advertised "Heaviest rain 0%" and "Strongest gusts 8
+  // km/h" — pure noise). Rain needs a real chance of rain (≥ 30%, the
+  // advisory rain floor); gusts need ≥ 25 km/h, the level where the hourly
+  // strip starts drawing its gust marker. Below those floors the row is
+  // dropped and the day reads clean. The row copy is severity-aware too:
+  // below warning level it describes a wet/breezy hour plainly instead of
+  // telling the hiker to seek shelter / watch ridgelines.
+  var showRainPeak = rainPeakVal >= 30;
+  var showWindPeak = windPeakVal >= 25;
   // Chronological order, one row per event, phase grouped. Ties at the same
   // clock time keep a stable priority. Quick-trip branch: no camping — the
   // pre-dawn cold/dip rows and the camp row are dropped, a Return row closes
@@ -539,13 +556,13 @@ function buildEvents(d) {
   }
   ev.push({ time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.', pill: 'start', dot: 'depart', pin: 'depart' });
   if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn, sev: rainSev });
-  ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: 'Peak precipitation hour — seek shelter if exposed.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
+  if (showRainPeak) ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: rainWarn ? 'Peak precipitation hour — seek shelter if exposed.' : 'Wettest hour of the day — otherwise mostly dry.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
   if (!isQuick) {
     // Heat-aware "Hottest peak" row: ≥ 30° gets the same warn dot + severity
     // tint as the rain/wind/freeze rows (red heatwave vs yellow hot day).
     ev.push({ time: d.hottest.time, ico: heatWarn ? '🥵' : '☀️', title: heatSev === 'red' ? 'Heatwave peak' : 'Hottest peak', sub: heatSev === 'red' ? 'Heatwave — plan around the heat; hydrate and use shade.' : (heatWarn ? 'Hot day — carry extra water and plan shade breaks.' : 'Highest sun & storm risk of the day.'), val: d.hottest.temp, cls: 'temp-hot', dot: 'hot', cap: heatSev === 'red' ? 'Heatwave' : (heatWarn ? 'Hot' : 'Peak heat'), warn: heatWarn, sev: heatSev });
   }
-  ev.push({ time: hh(windPeak), ico: '💨', title: 'Strongest gusts', sub: 'Wind risk for ridgelines & exposed passes.', val: windPeakVal + ' km/h', cls: 'wind', dot: 'wind', cap: 'Peak', warn: windWarn, sev: windSev, peakCrit: windWarn });
+  if (showWindPeak) ev.push({ time: hh(windPeak), ico: '💨', title: 'Strongest gusts', sub: windWarn ? 'Wind risk for ridgelines & exposed passes.' : 'Breeziest hour — otherwise mostly calm.', val: windPeakVal + ' km/h', cls: 'wind', dot: 'wind', cap: 'Peak', warn: windWarn, sev: windSev, peakCrit: windWarn });
   if (isQuick) {
     ev.push({ time: d.returnTime, ico: '🏁', title: 'Recommended return', sub: 'Back at the trailhead before full dark — no camping.', pill: 'return', dot: 'return', pin: 'return' });
     ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — you are already back.', val: '', cls: 'empty', dot: 'cyan' });
@@ -563,7 +580,11 @@ function buildEvents(d) {
 function hazardSeverity(d) {
   var rainMax = -1, windMax = -1, hotMax = null;
   var hrs = d.hours || [];
+  // Same real-only scan as buildEvents: interpolated quick-trip fills
+  // (_real === false) never exceed real seeds, so skipping them keeps the
+  // severity verdict on the real data without changing thresholds.
   for (var i = 0; i < hrs.length; i++) {
+    if (hrs[i]._real === false) continue;
     if (hrs[i].r > rainMax) rainMax = hrs[i].r;
     if (hrs[i].g > windMax) windMax = hrs[i].g;
     if (typeof hrs[i].t === 'number' && (hotMax === null || hrs[i].t > hotMax)) hotMax = hrs[i].t;
@@ -725,30 +746,106 @@ function _resolveMultiDayData(props) {
   // Build ONE quick-trip day from a 24h {t,r,g} series, with the depart /
   // return hour cells flagged so the band + pins + event list read as a
   // single evening/short loop (no camp row).
-  function quickDay(series, wdLabel, dateLabel) {
+  function quickDay(series, wdLabel, dateLabel, anchors) {
     var win = quickWindow();
     var depH = Math.floor(win.depMin / 60);
     var retH = Math.floor(win.retMin / 60);
-    var minT = 999, maxT = -999;
-    var minTime = '00:00', maxTime = '00:00';
+    var isDep = function (h) { return h === depH; };
+    var isRet = function (h) { return h === retH && retH !== depH; };
+
+    // Only REAL hourly slots seed the day. Live OWM forecasts only carry the
+    // FUTURE 3h blocks of today (the service drops blocks before "now"), so
+    // the old flat "neutral" fill for the other hours painted a fake 18°C
+    // line over a live heatwave evening — the depart/return hours read 18°
+    // while the real forecast said 38° (user report: "dummy temperatures"
+    // in the timeline graph). Missing hours are interpolated between the
+    // real seeds below; when the day has NO real slot at all, the caller's
+    // real day-level anchors (observed/forecast extremes) carry the day.
+    var seedT = [], seedR = [], seedG = [];
+    var hasSeeds = false;
+    for (var s = 0; s < 24; s++) {
+      var src = series[s] || null;
+      if (!src || src.t == null || !isFinite(Number(src.t))) continue;
+      seedT[s] = Number(src.t);
+      seedR[s] = src.r != null ? src.r : 0;
+      seedG[s] = src.g != null ? src.g : 12;
+      hasSeeds = true;
+    }
+
+    // No real hourly slots (e.g. a quick evening trip whose remaining 3h
+    // blocks have all passed): anchor the day with the server's REAL
+    // day-level extremes — observed/forecast low at its cold hour + day
+    // high at its peak hour — the same anchor values the multi-day path
+    // falls back to. Skip an hour already covered by a real slot.
+    if (!hasSeeds && anchors) {
+      if (anchors.hi != null && isFinite(Number(anchors.hi)) && anchors.hiH != null
+          && anchors.hiH >= 0 && anchors.hiH < 24 && seedT[anchors.hiH] == null) {
+        seedT[anchors.hiH] = Number(anchors.hi); seedR[anchors.hiH] = 0; seedG[anchors.hiH] = 12;
+        hasSeeds = true;
+      }
+      if (anchors.lo != null && isFinite(Number(anchors.lo)) && anchors.loH != null
+          && anchors.loH >= 0 && anchors.loH < 24 && anchors.loH !== anchors.hiH
+          && seedT[anchors.loH] == null) {
+        seedT[anchors.loH] = Number(anchors.lo); seedR[anchors.loH] = 0; seedG[anchors.loH] = 12;
+      }
+    }
+
+    var minT = Infinity, maxT = -Infinity;
+    var minTime = '', maxTime = '';
     var cells = [];
     for (var h = 0; h < 24; h++) {
-      var src = series[h] || null;
-      var t = src && src.t != null ? src.t : 18;
-      var r = src && src.r != null ? src.r : 0;
-      var g = src && src.g != null ? src.g : 12;
       var hStr = (h < 10 ? '0' : '') + h;
-      if (t < minT) { minT = t; minTime = hStr + ':00'; }
-      if (t > maxT) { maxT = t; maxTime = hStr + ':00'; }
-      cells.push({ h: hStr, t: Math.round(t * 10) / 10, r: Math.round(r), g: Math.round(g), depart: h === depH, return: h === retH && retH !== depH });
+      var t = null, r = 0, g = 12;
+      if (seedT[h] != null) {
+        t = seedT[h]; r = seedR[h]; g = seedG[h];
+      } else if (hasSeeds) {
+        // Interpolate between the nearest real seeds (average; copy at the
+        // edges of the day) — real-valued fills, never a hardcoded neutral.
+        var prevT = null, prevR = 0, prevG = 12;
+        var nextT = null, nextR = 0, nextG = 12;
+        for (var p = h - 1; p >= 0; p--) {
+          if (seedT[p] != null) { prevT = seedT[p]; prevR = seedR[p]; prevG = seedG[p]; break; }
+        }
+        for (var nx = h + 1; nx < 24; nx++) {
+          if (seedT[nx] != null) { nextT = seedT[nx]; nextR = seedR[nx]; nextG = seedG[nx]; break; }
+        }
+        if (prevT != null && nextT != null) {
+          t = (prevT + nextT) / 2; r = (prevR + nextR) / 2; g = (prevG + nextG) / 2;
+        } else if (prevT != null) {
+          t = prevT; r = prevR; g = prevG;
+        } else {
+          t = nextT; r = nextR; g = nextG;
+        }
+      } else {
+        // Nothing known for the whole day (no seeds AND no anchors): keep
+        // the old neutral flat line as the last resort only.
+        t = 18; r = 0; g = 12;
+      }
+      cells.push({ h: hStr, t: Math.round(t * 10) / 10, r: Math.round(r), g: Math.round(g), depart: isDep(h), return: isRet(h), _real: seedT[h] != null });
+    }
+    // Coldest/hottest metadata scans REAL seeds only: interpolated fills
+    // never exceed the seed extremes, and scanning dense cells lets leading
+    // copies tie the max and claim a fabricated "around 00:00" peak hour
+    // (user report).
+    if (!hasSeeds) {
+      for (var c = 0; c < cells.length; c++) {
+        if (cells[c].t < minT) { minT = cells[c].t; minTime = cells[c].h + ':00'; }
+        if (cells[c].t > maxT) { maxT = cells[c].t; maxTime = cells[c].h + ':00'; }
+      }
+    } else {
+      for (var sh = 0; sh < 24; sh++) {
+        if (seedT[sh] == null) continue;
+        if (seedT[sh] < minT) { minT = seedT[sh]; minTime = (sh < 10 ? '0' : '') + sh + ':00'; }
+        if (seedT[sh] > maxT) { maxT = seedT[sh]; maxTime = (sh < 10 ? '0' : '') + sh + ':00'; }
+      }
     }
     return {
       date: 'Quick · ' + (wdLabel || 'Today') + (dateLabel ? ', ' + dateLabel : ''),
       quickTrip: true,
       dawn: '05:45', dusk: '20:03',
       departTime: win.departTime, returnTime: win.returnTime, campTime: null,
-      coldest: { temp: (minT > 0 ? '+' : '') + minT + '°C', time: minTime, label: 'Return' },
-      hottest: { temp: (maxT > 0 ? '+' : '') + maxT + '°C', time: maxTime, label: 'Peak' },
+      coldest: { temp: (minT > 0 ? '+' : '') + minT + '°C', time: minTime || '00:00', label: 'Return' },
+      hottest: { temp: (maxT > 0 ? '+' : '') + maxT + '°C', time: maxTime || '00:00', label: 'Peak' },
       hours: cells
     };
   }
@@ -761,8 +858,9 @@ function _resolveMultiDayData(props) {
       for (var hq = 0; hq < 24; hq++) series.push(null);
       // Real-hour mapping (same rule as the multi-day loop): the OWM hourly
       // array starts at "now", so slot index ≠ clock hour — place each real
-      // slot on its ACTUAL hour; missing hours stay null (quickDay fills
-      // neutral defaults, never the day's peak temp).
+      // slot on its ACTUAL hour; hours without a real slot stay null and
+      // quickDay interpolates real neighbors (never the day's peak temp and
+      // never a hardcoded neutral).
       for (var hqi = 0; hqi < hourly0.length; hqi++) {
         var entQ = hourly0[hqi] || {};
         var slotQ = entQ.slot || entQ;
@@ -777,7 +875,26 @@ function _resolveMultiDayData(props) {
           };
         }
       }
-      return { 1: quickDay(series, day0.weekday, day0.dateLabel) };
+      // Real day-level anchors for quickDay's no-hourly-data fallback (same
+      // values + hour defaults the multi-day path uses): the observed /
+      // forecast low at its cold hour and the day high at its peak hour.
+      function quickDayAnchors(day) {
+        if (!day) return null;
+        var hi = (day.actualHigh != null) ? Number(day.actualHigh) : null;
+        var lo = (day.actualLow != null) ? Number(day.actualLow) : null;
+        var hasHi = hi != null && isFinite(hi);
+        var hasLo = lo != null && isFinite(lo);
+        if (!hasHi && !hasLo) return null;
+        var pH = /(\d{1,2}):/.exec(String(day.peakTime || ''));
+        var cH = /(\d{1,2}):/.exec(String(day.coldTime || ''));
+        return {
+          hi: hasHi ? hi : null,
+          lo: hasLo ? lo : null,
+          hiH: pH ? Math.max(0, Math.min(23, parseInt(pH[1], 10))) : 14,
+          loH: cH ? Math.max(0, Math.min(23, parseInt(cH[1], 10))) : 5
+        };
+      }
+      return { 1: quickDay(series, day0.weekday, day0.dateLabel, quickDayAnchors(day0)) };
     }
 
     // Anchor the timeline to the TRIP range, not to today (user request):
