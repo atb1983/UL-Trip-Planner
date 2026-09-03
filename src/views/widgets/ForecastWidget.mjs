@@ -130,7 +130,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
     + '.fc-demo-widget{border-color:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}'
     + '.fc-mode-switcher{display:inline-flex;align-items:center;padding:2px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.18);border-radius:999px;gap:2px;margin-right:4px;}'
-    + '.fc-mode-btn{padding:2px 7px;border:none;border-radius:999px;background:transparent;color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-weight:800;font-size:9px;letter-spacing:0.02em;cursor:pointer;transition:all 0.18s ease;display:inline-flex;align-items:center;gap:3px;line-height:1.2;}'
+    // margin:0;width:auto;box-sizing:border-box — neutralize the legacy
+    // unscoped _forms.css `button { width:100%; padding:20px; margin-top:25px }`
+    // leak (AGENTS.md §5.2) that pushed the 5-Day button down out of the
+    // switcher row and stretched the pills (user request: "pushed downwards").
+    + '.fc-mode-btn{margin:0;width:auto;box-sizing:border-box;padding:2px 7px;border:none;border-radius:999px;background:transparent;color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-weight:800;font-size:9px;letter-spacing:0.02em;cursor:pointer;transition:all 0.18s ease;display:inline-flex;align-items:center;gap:3px;line-height:1.2;}'
     + '.fc-mode-btn:hover{color:var(--text-primary,#f8fafc);}'
     + '.fc-mode-btn[aria-pressed="true"]{background:var(--accent,#06b6d4);color:#04242d;font-weight:850;box-shadow:0 2px 6px rgba(6,182,212,0.35);}'
     + '.fc-today-view{display:none;flex-direction:column;gap:7px;}'
@@ -138,6 +142,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-5day-view{display:none;flex-direction:column;gap:0;}'
     + '.fc-5day-view.active{display:flex;}'
     + '.fc-today-hazard{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:var(--radius-sm,8px);background:var(--warning-soft,rgba(245,158,11,0.12));border:1px solid var(--warning-border,rgba(245,158,11,0.35));font-size:9.5px;font-weight:700;color:var(--warning,#f59e0b);margin-bottom:6px;}'
+    // The banner tints with the SAME severity palette as the hero ⚠ badge
+    // (.fc-hero-warn): yellow = caution, red = severe (user request — the
+    // banner must match the hero badge color).
+    + '.fc-today-hazard.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
+    + '.fc-today-hazard.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
     + '.fc-today-hazard[hidden]{display:none!important;}'
     + '.fc-today-hazard span{flex:1;color:var(--text-primary,#f8fafc);font-weight:600;}'
     + '.fc-today-telemetry{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px;}'
@@ -869,8 +878,22 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         if (hazBanner && hazTxt) {
           if (todayHaz && todayHaz.hazards && todayHaz.hazards.length) {
             hazTxt.textContent = todayHaz.hazards[0].text ? String(todayHaz.hazards[0].text).replace(/<[^>]+>/g, '') : 'Caution advised';
+            // Same severity class as the hero ⚠ badge — the banner matches
+            // the badge color (red = severe, yellow = caution).
+            var hazSeverity = todayHaz.severity === 'red' ? 'red' : 'yellow';
+            if (hazBanner.classList && hazBanner.classList.add) {
+              hazBanner.classList.remove('red', 'yellow');
+              hazBanner.classList.add(hazSeverity);
+            } else {
+              hazBanner.className = 'fc-today-hazard ' + hazSeverity;
+            }
             hazBanner.hidden = false;
           } else {
+            if (hazBanner.classList && hazBanner.classList.remove) {
+              hazBanner.classList.remove('red', 'yellow');
+            } else {
+              hazBanner.className = 'fc-today-hazard';
+            }
             hazBanner.hidden = true;
           }
         }
