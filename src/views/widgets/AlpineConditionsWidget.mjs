@@ -31,15 +31,14 @@ var AC_CSS = ''
   + '[data-widget-state="mini"] .ac-body{display:none!important;}'
   + '[data-widget-state="mini"] .ac-mini-preview{display:flex!important;}'
   + '.ac-body{display:flex;flex-direction:column;gap:10px;margin-top:4px;}'
-  + '.ac-top-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}'
-  // The view toggle is a canonical header action (round .widget-action-btn,
-  // same slot as the Forecast 📈 trend toggle) — only the pressed tint is
-  // local; the shell owns shape/hover/focus.
-  // margin:0 + box-sizing — neutralize the legacy unscoped `_forms.css`
-  // `button { margin-top: 25px }` leak (same neutralizer Forecast adds to
-  // .fc-trend-toggle): .widget .widget-action-btn never sets margin-top, so
-  // without this the 🏔️ button drops out of the header row (user request:
-  // "pushed downwards").
+  + '.ac-top-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}'    // The view toggle is a canonical header action (round .widget-action-btn,
+    // same slot as the Forecast mode switcher) — only the pressed tint is
+    // local; the shell owns shape/hover/focus.
+    // margin:0 + box-sizing — neutralize the legacy unscoped `_forms.css`
+    // `button { margin-top: 25px }` leak (same neutralizer Forecast adds to
+    // .fc-mode-btn): .widget .widget-action-btn never sets margin-top, so
+    // without this the 🏔️ button drops out of the header row (user request:
+    // "pushed downwards").
   + '.ac-view-toggle-btn{margin:0;box-sizing:border-box;}'
   + '.ac-view-toggle-btn.active{background:rgba(16,185,129,0.2);border-color:var(--success,#10b981);color:var(--success,#10b981);}'
   + '.ac-pill-badge{font-size:10.5px;font-family:var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.04);padding:2px 8px;border-radius:4px;border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'

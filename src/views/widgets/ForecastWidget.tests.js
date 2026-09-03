@@ -1454,6 +1454,25 @@ async function runTests() {
     const heroWarn = slot36.querySelector('[data-bind="fc-hero-warn"]');
     t.assert(!!heroWarn && heroWarn.hidden === false && heroWarn.classList.contains('red'),
       'heatwave today shows the RED unified ⚠ on the hero');
+
+    // The Today hazard banner tints with the SAME severity as the hero ⚠.
+    const todayBanner = slot36.querySelector('#fc-today-hazard');
+    t.assert(!!todayBanner && todayBanner.hidden === false && todayBanner.classList.contains('red'),
+      'heatwave today → Today hazard banner is RED (matches hero ⚠)');
+    // Yellow-today case: the banner flips to the yellow caution palette.
+    const slotYellow = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slotYellow, { weather: heatWeather(33, 36, 29) });
+    const yellowBanner = slotYellow.querySelector('#fc-today-hazard');
+    t.assert(!!yellowBanner && yellowBanner.hidden === false && yellowBanner.classList.contains('yellow')
+      && !yellowBanner.classList.contains('red'),
+      'hot-day today → Today hazard banner is YELLOW (matches hero ⚠)');
+    // Clear-day today → the banner stays hidden with no stale severity class.
+    const slotClear = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slotClear, { weather: heatWeather(29, 33, 36) });
+    const clearBanner = slotClear.querySelector('#fc-today-hazard');
+    t.assert(!!clearBanner && clearBanner.hidden === true && !clearBanner.classList.contains('red')
+      && !clearBanner.classList.contains('yellow'),
+      'clear today → hazard banner hidden, no stale severity tint');
   });
 
   await tester.group('compact widget Today/5-Day mode switcher (mockup 1:1)', (t) => {
