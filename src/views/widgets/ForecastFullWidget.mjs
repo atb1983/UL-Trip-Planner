@@ -58,7 +58,12 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // ── Header ↻ refresh button (user request) ──
     // The app-wide refresh glyph is ↻ (U+21BB — mockups, trip designer,
     // briefing) — it renders larger and crisper than ⟳ at this size.
-    + '.fcf-refresh-btn{margin:0;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(148,163,184,0.22);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:17px;font-weight:700;line-height:1;cursor:pointer;transition:all 0.18s ease;}'
+    // padding:0 + box-sizing — the unscoped _forms.css
+    // `input, select, button { padding:20px }` leak (AGENTS.md §5.2) padded
+    // this 30px button, collapsing its content box so the ↻ glyph spilled
+    // toward the bottom-right; with the padding reset the grid centers the
+    // icon horizontally + vertically (user request).
+    + '.fcf-refresh-btn{margin:0;padding:0;box-sizing:border-box;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(148,163,184,0.22);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:17px;font-weight:700;line-height:1;cursor:pointer;transition:all 0.18s ease;}'
     + '.fcf-refresh-btn:hover{color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);}'
     + '.fcf-refresh-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
     // ── Ambient "now" strip (hidden on Today — the hero shows today) ──
