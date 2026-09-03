@@ -164,7 +164,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-h-details{font:700 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);display:flex;flex-direction:column;gap:1px;margin-top:2px;}'
     + '.fcf-h-details .rain{color:var(--text-accent,#22d3ee);}'
     + '.fcf-h-details .wind{color:#8494a8;}'
-    + '.fcf-hs-btn{position:absolute;top:50%;right:8px;transform:translateY(-50%);z-index:2;display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid rgba(148,163,184,0.3);border-radius:50%;background:rgba(13,21,34,0.88);color:var(--text-secondary,#94a3b8);font-size:14px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.45);transition:color 0.15s ease,background 0.15s ease,border-color 0.15s ease,transform 0.15s ease;}'
+    // margin:0 — neutralize the legacy unscoped _forms.css
+    // `button { margin-top:25px }` leak (AGENTS.md §5.2): the chevron is
+    // centered with top:50% + translateY(-50%), so the leak's margin-top
+    // shoved it 25px BELOW center (user request: "pushed downwards").
+    + '.fcf-hs-btn{position:absolute;top:50%;right:8px;transform:translateY(-50%);z-index:2;margin:0;display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid rgba(148,163,184,0.3);border-radius:50%;background:rgba(13,21,34,0.88);color:var(--text-secondary,#94a3b8);font-size:14px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.45);transition:color 0.15s ease,background 0.15s ease,border-color 0.15s ease,transform 0.15s ease;}'
     + '.fcf-hs-btn:hover{color:var(--text-accent,#22d3ee);background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.35);transform:translateY(-50%) scale(1.08);}'
     + '.fcf-hs-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     + '.fcf-hs-btn[hidden]{display:none;}'
