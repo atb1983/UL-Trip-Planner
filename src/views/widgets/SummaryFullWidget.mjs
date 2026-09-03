@@ -608,12 +608,29 @@
     if (slotEl) slotEl.innerHTML = '';
   }
 
-  // ── Register ─────────────────────────────────────────────────────────────
+  var SummaryPanel = {
+    id: 'summary',
+    mount: function (slotEl, props) {
+      return mountSummaryFull(slotEl, props);
+    },
+    unmount: function (slotEl) {
+      return unmountSummaryFull(slotEl);
+    },
+    refresh: function (slotEl, props) {
+      return mountSummaryFull(slotEl, props);
+    }
+  };
 
   if (typeof window !== 'undefined') {
     window.SummaryFullTemplate = null;
     window.mountSummaryFull = mountSummaryFull;
     window.unmountSummaryFull = unmountSummaryFull;
+    window.SummaryPanel = SummaryPanel;
+
+    if (window.globalRightInspector && typeof window.globalRightInspector.registerPanel === 'function') {
+      try { window.globalRightInspector.registerPanel('summary', SummaryPanel); } catch (_) {}
+    }
+
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('SummaryFull', {
         mount: mountSummaryFull,
@@ -623,4 +640,4 @@
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { mountSummaryFull, unmountSummaryFull };
+export { mountSummaryFull, unmountSummaryFull, SummaryPanel };

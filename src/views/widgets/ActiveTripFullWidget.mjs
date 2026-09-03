@@ -1712,12 +1712,30 @@ function unmountActiveTripFull(slotEl) {
 
 var TEMPLATE = '<div id="at-insp-activetrip"></div>';
 
+var ActiveTripPanel = {
+  id: 'active',
+  mount: function (slotEl, props) {
+    return mountActiveTripFull(slotEl, Object.assign({}, props, { compact: false }));
+  },
+  unmount: function (slotEl) {
+    return unmountActiveTripFull(slotEl);
+  },
+  refresh: function (slotEl, props) {
+    return mountActiveTripFull(slotEl, Object.assign({}, props, { compact: false }));
+  }
+};
+
 if (typeof window !== 'undefined') {
   window.ActiveTripFullTemplate = TEMPLATE;
   window.mountActiveTripFull = mountActiveTripFull;
   window.unmountActiveTripFull = unmountActiveTripFull;
   window.mountActiveTripFullWidget = mountActiveTripFull;
   window.unmountActiveTripFullWidget = unmountActiveTripFull;
+  window.ActiveTripPanel = ActiveTripPanel;
+
+  if (window.globalRightInspector && typeof window.globalRightInspector.registerPanel === 'function') {
+    try { window.globalRightInspector.registerPanel('active', ActiveTripPanel); } catch (_) {}
+  }
 
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
     window.WidgetRegistry.register('ActiveTripFull', {
@@ -1730,4 +1748,4 @@ if (typeof window !== 'undefined') {
   }
 }
 
-export { mountActiveTripFull, unmountActiveTripFull, TEMPLATE };
+export { mountActiveTripFull, unmountActiveTripFull, ActiveTripPanel, TEMPLATE };
