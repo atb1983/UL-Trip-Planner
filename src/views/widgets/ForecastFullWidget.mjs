@@ -126,7 +126,10 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-haz-act:hover{background:rgba(255,255,255,0.1);color:var(--text-primary,#f8fafc);}'
     + '.fcf-haz-act.scheduled{color:var(--success,#10b981);border-color:rgba(16,185,129,0.4);}'
     // ── Collapsible detail modules (Day Telemetry / Hourly / Trend) ──
-    + '.fcf-module{border:1px solid rgba(148,163,184,0.15);border-radius:10px;background:rgba(148,163,184,0.055);padding:10px 12px;min-width:0;}'
+    // container-type:inline-size makes each shell a query container so the
+    // metrics grid can collapse its columns based on the shell's REAL width
+    // (the inspector is min(480px,92vw)) rather than the viewport.
+    + '.fcf-module{border:1px solid rgba(148,163,184,0.15);border-radius:10px;background:rgba(148,163,184,0.055);padding:10px 12px;min-width:0;container-type:inline-size;}'
     // The hourly strip (tall cards + scroll chevron) and the trend chart get
     // extra breathing room top + bottom inside the shell (user requests).
     + '.fcf-module.fcf-hourly-shell{padding-top:14px;padding-bottom:14px;}'
@@ -144,8 +147,11 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-fold-btn:hover .fcf-fold-chev{color:var(--text-accent,#22d3ee);}'
     + '.fcf-fold-btn.fcf-is-collapsed .fcf-fold-chev{transform:rotate(-90deg);}'
     + '.fcf-fold-body[hidden]{display:none;}'
-    // ── Day Telemetry: 2×2 grid, server-provided metrics only ──
-    + '.fcf-metrics-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;}'
+    // ── Day Telemetry: server-provided metrics only. The 4 cells sit in ONE
+    // row when the shell has room; they drop to a 2×2 grid only on narrow
+    // shells (user request: "keep the 4 grid in 1 row if space is available").
+    + '.fcf-metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;}'
+    + '@container (max-width:415px){.fcf-metrics-grid{grid-template-columns:repeat(2,1fr);}}'
     + '.fcf-cell{display:flex;flex-direction:column;gap:4px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid rgba(148,163,184,0.16);min-width:0;transition:border-color 0.15s ease;}'
     + '.fcf-cell:hover{border-color:rgba(148,163,184,0.3);}'
     + '.fcf-cell-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}'
