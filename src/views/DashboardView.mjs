@@ -679,8 +679,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-map': 'DashboardMap',
   'slot-near-events': 'NearEvents',
   'slot-water-radar': 'WaterRadar',
-  'slot-weather-timeline': 'WeatherTimeline',
-  'slot-alpine-conditions': 'AlpineConditions'
+  'slot-weather-timeline': 'WeatherTimeline'
 };
 var DASHBOARD_SLOT_CATEGORIES = {
   'slot-trip-dialer': 'planning', 'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
@@ -688,8 +687,7 @@ var DASHBOARD_SLOT_CATEGORIES = {
   'slot-gear-closet': 'gear', 'slot-gear-optimizer': 'gear', 'slot-hydration': 'activity',
   'slot-support': 'discovery', 'slot-sponsor': 'discovery',
   'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-near-events': 'celestial',
-  'slot-water-radar': 'activity', 'slot-weather-timeline': 'weather',
-  'slot-alpine-conditions': 'weather'
+  'slot-water-radar': 'activity', 'slot-weather-timeline': 'weather'
 };
 
 function _resolveDynamicWidgetSurfaces() {

@@ -1,9 +1,9 @@
 /**
  * js/barometric-trend.mjs — Barometric pressure trend engine (PR-TF.7).
  * =========================================================================
- * Canonical pressure-history + trend logic for the Alpine Conditions widget
- * (replaces the single static hPa pill with a time-series sparkline and a
- * trend/storm signal). Pure, unit-tested, no DOM assumptions.
+ * Canonical pressure-history + trend logic (replaces a single static hPa
+ * reading with a time-series sparkline and a trend/storm signal). Pure,
+ * unit-tested, no DOM assumptions.
  *
  * Persistence: `td_pressure_history` — a JSON array of samples
  *   { t: epochMs, hpa: number, source?: string } (newest LAST), capped at

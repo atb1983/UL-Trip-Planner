@@ -483,7 +483,7 @@ function atAggregateWeather(wData, draft) {
       var pen = 0;
       if (maxWind >= WX_THRESH.WIND) pen += Math.round((maxWind - 25) * 1.2);
       if (maxRain >= WX_THRESH.RAIN) pen += Math.round(maxRain / 5);
-      if (minFeel <= WX_THRESH.COLD || maxTemp >= 35) pen += (maxTemp >= 35 ? 8 : atColdPenalty(minFeel));
+      if (minFeel <= WX_THRESH.COLD || maxTemp >= 35) pen += (maxTemp >= 35 ? atHeatPenalty(maxTemp) : atColdPenalty(minFeel));
       if (maxUvi >= WX_THRESH.UV) pen += 5;
       if (pen > bestTotal) { bestTotal = pen; best = { index: di, current: { temp: maxTemp, feel: minFeel, wind: maxWind, rain: maxRain, uvi: maxUvi } }; }
     }
@@ -1157,7 +1157,6 @@ var AT_SECONDARY_GRID_TEMPLATE = `
     <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
       <!-- Secondary cards populated by WidgetRegistry -->
       <div id="slot-weather-at" data-widget="Forecast" data-widget-cat="weather"></div>
-      <div id="slot-alpine-conditions-at" data-widget="AlpineConditions" data-widget-cat="weather"></div>
       <!-- User request: the Timeline widget occupies a single grid column. -->
       <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" class="span-1"></div>
       <div id="slot-lunar-at" data-widget="Lunar" data-widget-cat="celestial"></div>
@@ -1503,6 +1502,25 @@ function atColdPenalty(feel) {
   if (feel <= -5) return 16;
   if (feel <= 0) return 12;
   if (feel <= 2) return 8;
+  return 0;
+}
+
+// Shared HEAT-penalty ladder — the mirror of atColdPenalty (user request
+// 2026-09: “the Trip Score barely factors a 39° day — the penalty is
+// small”). The old math charged a FLAT −8 for any ≥35° day, so a serious
+// heatwave scored “Well dialed” (83/100) while the review dialog asked the
+// user to acknowledge a red hazard. The ladder aligns with the canonical
+// forecast vocabulary (WT_HAZ heatHigh 30 / heatSevere 36 — ≥36°C is a red
+// “Heatwave”): the deduction starts at 35° and scales to −32 on an extreme
+// day, so a 39° heatwave lands a pure-weather score in the 60–70s (below
+// the 80 “Well dialed” line) before the Hydration row stacks on top.
+function atHeatPenalty(temp) {
+  if (temp == null || isNaN(temp)) return 0;
+  if (temp >= 42) return 32;
+  if (temp >= 40) return 28;
+  if (temp >= 38) return 22;
+  if (temp >= 36) return 16;
+  if (temp >= 35) return 10;
   return 0;
 }
 
@@ -1999,11 +2017,13 @@ function atComputeTripScore(draft) {
       totalDed += rainPen;
     }
     if (feel <= WX_THRESH.COLD || temp >= 35) {
-      // Severity-scaled: −8°C feels-like is a bigger deal than −1°C.
-      var tempPen = temp >= 35 ? 8 : atColdPenalty(feel);
+      // Severity-scaled BOTH ways: cold keeps the feels-like ladder, and
+      // heat gets its own atHeatPenalty ladder (a 39° heatwave is a red
+      // serious hazard — a flat −8 left it at “Well dialed”, user report).
+      var tempPen = temp >= 35 ? atHeatPenalty(temp) : atColdPenalty(feel);
       if (tempPen > 0) {
         var _tempWhy = temp >= 35
-          ? 'High temperature ' + temp + '°C exceeds 35°C — heat penalty −' + tempPen
+          ? 'High temperature ' + temp + '°C — heat severity ladder −' + tempPen
           : 'Feels like ' + feel + '°C (wind-chill adjusted) — severity ladder gives −' + tempPen;
         deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10), why: _tempWhy });
         totalDed += tempPen;
@@ -2902,9 +2922,12 @@ function _atBriefingT(key, fallback) {
 
   // Collapse/expand wiring for the briefing My Notes section (user request):
   // reads td_at_brief_notes_visible (missing key = visible), flips
-  // aria-expanded + the ▾/▸ glyph, and hides the body. Wired per host
-  // because the section renders in both the briefing grid slot and the
-  // side panel; stopPropagation keeps any parent tap handlers inert.
+  // aria-expanded and hides the body. The toggle is the canonical ROUNDED
+  // chevron chip: the ▾ glyph stays put and the chip ROTATES -90° when
+  // collapsed (CSS keyed on aria-expanded, same idiom as the designer's
+  // .td-sec-chevron) — so no ▸ text swap here. Wired per host because the
+  // section renders in both the briefing grid slot and the side panel;
+  // stopPropagation keeps any parent tap handlers inert.
   var AT_BRIEF_NOTES_KEY = 'td_at_brief_notes_visible';
   function _wireBriefingNotesToggle(host) {
     try {
@@ -2920,7 +2943,6 @@ function _atBriefingT(key, fallback) {
       var expanded = stored === null ? true : stored !== '0';
       var apply = function (exp) {
         if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
-        btn.textContent = exp ? '▾' : '▸';
         body.hidden = !exp;
       };
       apply(expanded);
@@ -3007,7 +3029,18 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     var rain = (cur && typeof cur.rain === 'number') ? cur.rain : 0;
     var uvi = (cur && typeof cur.uvi === 'number') ? cur.uvi : 0;
 
-    var days = (Array.isArray(wData.days) && wData.days.length) ? wData.days : [];
+    // TRIP-WINDOW days ONLY — the same window the score, insights card and
+    // forecast surfaces use (atTripWindowDays). The old scan read every day
+    // of the 5-day list, so a wind/rain/UV peak on a day OUTSIDE the trip
+    // flagged THIS trip (user report: the review dialog said "High winds"
+    // the forecast cards never show). Days outside the trip show in
+    // neither surface now.
+    var days = atTripWindowDays((Array.isArray(wData.days) && wData.days.length) ? wData.days : [], draft);
+    // Out-of-range trip (draft has a start date but NO forecast day falls
+    // inside the window): return no weather advisories — today's or other
+    // days' conditions must not masquerade as the trip's (same honest
+    // empty window as atAggregateWeather).
+    if (!days.length && wData.days && wData.days.length && draft && draft.startDate) return out;
     for (var di = 0; di < days.length; di++) {
       var d = days[di];
       if (!d || typeof d !== 'object') continue;
@@ -3035,8 +3068,14 @@ function atDeriveWeatherOnlyAdvisories(draft) {
       }
     }
 
-    if (wind >= WX_THRESH.WIND) {
-      out.push({ icon: '🚩', title: 'High winds — gust risk on exposed ridges', sub: 'Sustained wind ' + Math.round(wind) + ' km/h exceeds the ' + WX_THRESH.WIND + ' km/h safety threshold.', severity: 'high' });
+    // Canonical wind hazard: the shared forecast/timeline engine (WT_HAZ)
+    // only flags wind from 40 km/h, so a 30–39 km/h "High winds" row here
+    // claimed a hazard the forecast cards never show (user report). Fire at
+    // the same 40 km/h threshold AND carry the real km/h value in the
+    // title — every consumer (review dialog, hero tooltip, warning titles)
+    // then reads the actual gust, never a bare label.
+    if (wind >= 40) {
+      out.push({ icon: '🚩', title: 'High winds — gusts to ' + Math.round(wind) + ' km/h', sub: 'Peak wind ' + Math.round(wind) + ' km/h within the trip window. Avoid exposed ridges and secure loose gear.', severity: 'high' });
     }
     if (temp != null && temp <= WX_THRESH.COLD) {
       out.push({ icon: '❄️', title: 'Cold snap — pack warm layers', sub: 'Temperature ' + Math.round(temp) + '°C is at or below the ' + WX_THRESH.COLD + '°C cold threshold.', severity: 'high' });
@@ -4072,7 +4111,7 @@ var AT_FOCUS_TEMPLATE_ORDER = [
 ];
 
 var AT_SECONDARY_TEMPLATE_ORDER = [
-  'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-water-radar-at',
+  'slot-weather-timeline-at', 'slot-water-radar-at',
   'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at'
 ];
 
@@ -4080,16 +4119,16 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // User request: Trip Prep is the highest-priority Focus widget on every
 // step where it renders — it leads each step's Focus list.
 var AT_STEP_FOCUS_SLOTS = {
-  // User request: Alpine Lapse Rate lives in Everything Else like the other
-  // secondary steps — it was the only step where it reached the Focus grid.
-  'weather': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at'],
+  'weather': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
-  'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at'],
-  // Item 18: On-Trail Water Radar lives in the Focus canvas ONLY on the
-  // On Trail step; on every other step it drops to the "everything else"
-  // secondary grid (see AT_STEP_SECONDARY_SLOTS).
-  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at'],
+  'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at', 'slot-water-radar-at'],
+  // User request (2026-09): the On-Trail Water Radar is useful BEFORE the
+  // trip starts — the route's typed water sources + carry plan exist from
+  // the designer, so the pre-launch steps (gear / start) surface the card
+  // in Focus as a PRE-TRIP briefing (first fill from the trailhead + how
+  // much to carry). It also stays in Focus while on trail.
+  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at', 'slot-achievements-at'],
   // User request: the Journal canvas widget (slot-journal-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
@@ -4108,36 +4147,36 @@ var AT_STEP_FOCUS_SLOTS = {
 // Step → widgets that belong in the SECONDARY grid (ordered by priority)
 var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
-    'slot-gearpack-at', 'slot-water-radar-at', 'slot-alpine-conditions-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
+    'slot-gearpack-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-map-at', 'slot-waypoint-at',
     'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'gear': [
-    'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
+    'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-waypoint-at', 'slot-water-radar-at',
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-waypoint-at',
     'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'start': [
-    'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
-    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-water-radar-at',
+    'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
+    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at',
     'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'ontrail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
-    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
+    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-achievements-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
-    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
+    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at', 'slot-achievements-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'summary': [
     'slot-gearpack-at', 'slot-journal-at', 'slot-score-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
-    'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
+    'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
     'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at', 'slot-achievements-at',
     'slot-mission-tips-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ]
@@ -6522,8 +6561,9 @@ function atHydrateScoreCard(canvas, draft) {
           totalDed += rainPen;
         }
         if (feel <= WX_THRESH.COLD || temp >= 35) {
-          // Severity-scaled — mirrors the canonical atComputeTripScore.
-          var tempPen = temp >= 35 ? 8 : atColdPenalty(feel);
+          // Severity-scaled — mirrors the canonical atComputeTripScore
+          // (heat uses the atHeatPenalty ladder, cold the feels-like one).
+          var tempPen = temp >= 35 ? atHeatPenalty(temp) : atColdPenalty(feel);
           if (tempPen > 0) {
             deductions.push({ icon: '🌡️', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10) });
             totalDed += tempPen;
@@ -7696,7 +7736,7 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'Achievements', 'Notes', 'TripRoute',
+        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'Achievements', 'Notes', 'TripRoute',
         // Map + Elevation Profile must be in the pre-deploy profile too:
         // atApplyStepWidgetLayout arranges slot-map-at / slot-elevation-at
         // into the secondary grid on the pre-deploy steps, and mountProfile
@@ -7707,11 +7747,11 @@ function globalActiveTripOnModeChange(mode) {
       ]);
       wr.setProfile('at-active', [
         'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
+        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
       ]);
       wr.setProfile('at-complete', [
         'Debrief', 'Insights', 'Score', 'Journal', 'Forecast', 'GearPack',
-        'WaypointCheckIn', 'WaterRadar', 'AlpineConditions', 'WeatherTimeline', 'Achievements',
+        'WaypointCheckIn', 'WaterRadar', 'WeatherTimeline', 'Achievements',
         // Map + Elevation Profile mount on the Summary step too — the
         // summary step layout arranges their slots into Everything Else
         // (AT_STEP_HIDDEN_SLOTS.summary does not hide them), and
@@ -8477,9 +8517,13 @@ function atHydrateHeroWeather(canvas, draft) {
     desc = parts.length ? parts.join(' · ') : 'Weather conditions';
     if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
 
-    // Warning chips (mirror the mockup's Wind / Cold / UV, plus Rain).
-    if (wind != null && wind >= WX_THRESH.WIND) {
-      chips.push({ icon: '🚩', label: 'Wind', severity: 'high', title: 'High winds — gust risk on exposed ridges' });
+    // Warning chips (mirror the mockup's Wind / Cold / UV, plus Rain). The
+    // wind chip fires at the SAME canonical threshold as the review-dialog
+    // advisory + forecast cards (40 km/h gusts, WT_HAZ) and carries the
+    // real value — a 30–39 km/h breeze never claims a hazard the forecast
+    // surfaces don't flag (user report), and the tooltip shows the km/h.
+    if (wind != null && wind >= 40) {
+      chips.push({ icon: '🚩', label: 'Wind', severity: 'high', title: 'High winds — gusts to ' + wind + ' km/h' });
     }
     if (temp != null && temp <= WX_THRESH.COLD) {
       chips.push({ icon: '❄️', label: 'Cold', severity: 'high', title: 'Multi-day cold snap — pack warm layers' });
@@ -8659,7 +8703,7 @@ function atWeatherDemoBadge() {
     '</span>';
 }
 
-/** Canonical OpenWeather demo dialog (Alpine/Forecast/GearPack parity). */
+/** Canonical OpenWeather demo dialog (Forecast/GearPack parity). */
 function atOpenWeatherDemoDialog() {
   if (typeof window === 'undefined') return;
   if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
@@ -9720,8 +9764,14 @@ function atReviewHazards() {
     if (_scInfo && typeof _scInfo.score === 'number') {
       var _scN = _scInfo.score;
       var _scV = _scN >= 80 ? 'Well dialed' : (_scN >= 60 ? 'Some caution needed' : 'Challenging conditions');
-      var _scS = _scN >= 80 ? 'Strong readiness. No major concerns.'
-        : (_scN >= 60 ? 'Good conditions, but review weather advisories.'
+      // This dialog only opens when serious (red) hazards are listed, so the
+      // advice must never claim "No major concerns" next to a 39° heatwave
+      // (user report: 83/100 “Well dialed — Strong readiness. No major
+      // concerns.” while acknowledging a heatwave walk is contradictory).
+      // The verdict still reads overall readiness, but the sub points AT the
+      // hazards the user is about to acknowledge.
+      var _scS = _scN >= 80 ? 'Strong readiness overall \u2014 but the serious hazards above need your attention before you start.'
+        : (_scN >= 60 ? 'Mostly ready \u2014 but the serious hazards above need your attention before you start.'
         : 'Consider postponing or adjusting the route.');
       // Double <br>s give the score block real breathing room (user
       // request) — the paragraph, the score line and the advice read as
@@ -11360,6 +11410,7 @@ if (typeof window !== 'undefined') {
   window.atTripWindowDays = atTripWindowDays;
   window.atTripRangeLabel = atTripRangeLabel;
   window.atColdPenalty = atColdPenalty;
+  window.atHeatPenalty = atHeatPenalty;
   window.atDeployWarningReasons = atDeployWarningReasons;
   window.atHasRedHazards = atHasRedHazards;
   window.atHazardsNeedAcknowledgement = atHazardsNeedAcknowledgement;

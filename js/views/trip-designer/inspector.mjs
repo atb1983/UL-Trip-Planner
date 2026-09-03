@@ -1004,7 +1004,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   tdEnvRenderFreshness(card, state, wx);
   tdEnvRenderDemoBadge(card);
   tdEnvRenderLocationSelector(card, state);
-  tdEnvRenderRisks(card, state);
+  tdEnvRenderRisks(card, state, wx);
   tdWireEnvRefresh(card);
 };
 

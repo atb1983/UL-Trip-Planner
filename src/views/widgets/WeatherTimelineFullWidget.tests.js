@@ -54,8 +54,15 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const baseSrc = fs.readFileSync(path.join(WIDGET_DIR, 'WeatherTimelineWidget.mjs'), 'utf8')
   .replace(/^\s*export\s*\{[\s\S]*?\}\s*;\s*$/m, '');
-const fullSrc = fs.readFileSync(path.join(WIDGET_DIR, 'WeatherTimelineFullWidget.mjs'), 'utf8')
-  .replace(/import\s*\{[\s\S]*?\}\s*from\s*'[^']+'\s*;?\s*/m, baseSrc + '\n')
+// The shared canonical hazard action CARD kit (user request): the timeline
+// hazard banner renders the same fcf-haz-card action cards as the forecast
+// surfaces, so this harness inlines the kit source in place of its import
+// (same pattern as ForecastWidget.tests.js).
+const hazKitSrc = stripEsm(fs.readFileSync(path.join(WIDGET_DIR, 'WeatherHazardCard.mjs'), 'utf8'));
+let fullSrc = fs.readFileSync(path.join(WIDGET_DIR, 'WeatherTimelineFullWidget.mjs'), 'utf8');
+fullSrc = fullSrc
+  .replace(/^import\s*\{[\s\S]*?\}\s*from\s*'[^']+'\s*;?\s*/m, baseSrc + '\n')
+  .replace(/import\s*\{[\s\S]*?\}\s*from\s*'\/js\/widgets\/WeatherHazardCard\.mjs'\s*;?/, hazKitSrc)
   .replace(/^\s*export\s*\{[\s\S]*?\}\s*;\s*$/m, '');
 
 function createMockElement(tag) {
@@ -114,6 +121,7 @@ function createMockElement(tag) {
       if (selector === '.wtf-filters') return this._filters || (this._filters = createMockElement('div'));
       if (selector === '.wtf-filters-pop') return this._filtersPop || (this._filtersPop = createMockElement('div'));
       if (selector === '.wtf-filters-trigger') return this._filtersTrig || (this._filtersTrig = createMockElement('button'));
+      if (selector === '.tl-range-inner') return this._rangeInner || (this._rangeInner = createMockElement('div'));
       if (selector === '[data-wtf-haz-toggle]') return this._hazChip || (this._hazChip = createMockElement('button'));
       if (selector === '[data-gp-action="demo-api-keys"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
       return null;
@@ -239,6 +247,18 @@ const tester = new SimpleTester();
     // the .wtf-hazard-note class inside the <style> block).
     t.assert(slot.innerHTML.includes('<div class="wtf-hazard-note'), 'Hazard banner rendered');
     t.assert(/3 hazards? detected/.test(slot.innerHTML), 'Hazard banner reports the hazard count');
+    // The banner renders the SHARED canonical fcf-haz-card action cards
+    // (user request), not the old bespoke jump chips: each hazard is one
+    // card with the severity tag + expandable Remind/Add-to-calendar row,
+    // wrapped in a .wtf-haz-zone that keeps its warn-row icon for the
+    // jump-to-row highlight.
+    t.assert(slot.innerHTML.includes('<div class="fcf-haz-card'), 'hazard banner uses the canonical fcf-haz-card markup');
+    t.assert(!slot.innerHTML.includes('wtf-haz-jump') && !slot.innerHTML.includes('class="h-item'),
+      'old jump chips retired from the banner');
+    t.assert((slot.innerHTML.match(/class="wtf-haz-zone" data-wtf-haz-ico=/g) || []).length === 3,
+      'each hazard card sits in a zone that keeps its warn-row icon (3 zones)');
+    t.assert(slot.innerHTML.includes('data-fcf-haz-cal="1"') && slot.innerHTML.includes('data-fcf-haz-toggle="1"'),
+      'canonical cards ship the Add-to-calendar action + expandable row');
     // Header hazard chip.
     t.assert(slot.innerHTML.includes('wt-haz-chip show'), 'Header hazard chip rendered');
   });
@@ -356,6 +376,7 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('Demo data'), 'Badge carries the canonical Demo data label');
     t.assert(!slot.innerHTML.includes('wt-haz-chip show'), 'No hazard chip in demo mode');
     t.assert(!slot.innerHTML.includes('<div class="wtf-hazard-note'), 'No hazard banner in demo mode');
+    t.assert(!slot.innerHTML.includes('class="fcf-haz-card'), 'No canonical hazard cards in demo mode');
   });
 
   await tester.group('7. Range clipping — quick trip shows only the active hour window', (t) => {
@@ -389,6 +410,16 @@ const tester = new SimpleTester();
     t.assert(view.innerHTML.includes('tl-range-clipped'), 'Quick-trip stage carries the tl-range-clipped class');
     t.assert(view.innerHTML.includes('data-range-lo="16"'), 'Clip range starts at hour 16 (depart 17 - 1h pad)');
     t.assert(view.innerHTML.includes('data-range-hi="21"'), 'Clip range ends at hour 21 (return 19 + 1h pad + 1)');
+    // The inner wrapper is stretched to the full 24h scale then shifted so
+    // the [lo,hi] window fills the stage. Regression (user report: the curve
+    // went BLANK on short ranges): the shift is lo/24 of the INNER width —
+    // not lo/span, which over-shoots on short spans (lo 16 / span 5 would
+    // translate -320% and shove the whole curve off-stage).
+    const inner = view.querySelector('.tl-range-inner');
+    t.assert(!!inner && inner.style.width === '480.00%',
+      'inner width stretches the 24h scale over the 5h span (24/5 = 480%)');
+    t.assert(!!inner && inner.style.transform === 'translateX(-66.67%)',
+      'inner shift exposes [16,21]: -(lo/24) of the inner width, never blanking (got ' + ((inner && inner.style && inner.style.transform) || 'none') + ')');
   });
 
   await tester.group('7b. Today: past events hidden, depart re-pinned to now', (t) => {
@@ -444,8 +475,9 @@ const tester = new SimpleTester();
     // are weather rows and stay — only the warn-row set must be gone.
     t.assert(afterHaz.indexOf('warn-row') === -1, 'hazards off: every hazard (warn) row removed');
     t.assert(afterHaz.indexOf('Recommended depart') !== -1, 'hazards off: start suggestion still shown');
-    t.assert(slot.querySelector('#wtf-hazard').innerHTML.indexOf('hazards detected') === -1,
-      'hazards off: hazard banner hidden');
+    const bannerHaz = slot.querySelector('#wtf-hazard').innerHTML;
+    t.assert(bannerHaz.indexOf('hazards detected') === -1 && bannerHaz.indexOf('class="fcf-haz-card') === -1,
+      'hazards off: hazard banner + canonical cards hidden');
 
     // Toggle the Start/Return pill off → suggestion rows leave, weather stays.
     const sugPill = createMockElement('button');

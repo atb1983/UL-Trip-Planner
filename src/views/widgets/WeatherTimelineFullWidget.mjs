@@ -52,6 +52,15 @@ import {
   _isTodayLabel,
   _futureEvents
 } from '/js/widgets/WeatherTimelineWidget.mjs';
+// Shared canonical hazard action CARD kit (same cards as the forecast
+// surfaces): the banner hazard list renders the fcf-haz-card markup + wires
+// the Remind / Add-to-calendar actions, so all three weather surfaces share
+// one hazard-card implementation (user request).
+import {
+  WEATHER_HAZARD_CARD_CSS,
+  weatherHazardListHtml,
+  wireWeatherHazardCards
+} from '/js/widgets/WeatherHazardCard.mjs';
 
   'use strict';
 
@@ -106,21 +115,23 @@ import {
     + '.wt-haz-chip:hover{filter:brightness(1.18);}'
     + '.wt-haz-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     + '.wt-haz-chip[aria-expanded="false"]{opacity:0.55;box-shadow:none;}'
-    + '.wtf-hazard-note{display:flex;align-items:flex-start;gap:9px;padding:10px 13px;border-radius:var(--radius-sm,8px);border:1px solid rgba(245,158,11,0.35);background:linear-gradient(135deg,rgba(245,158,11,0.12) 0%,transparent 100%);color:var(--text-secondary,#94a3b8);font-size:12px;font-weight:600;line-height:1.5;}'
-    + '.wtf-hazard-note.red{border-color:rgba(239,68,68,0.35);background:linear-gradient(135deg,rgba(239,68,68,0.12) 0%,transparent 100%);}'
+    // The note is now a slim summary label above the canonical action cards
+    // (the amber panel + inline chips are gone): the cards themselves carry
+    // the severity color, so the label stays quiet and only tints its count
+    // text by the day's worst severity.
+    + '.wtf-hazard-note{display:flex;align-items:center;gap:6px;margin:0;font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);letter-spacing:0.1px;}'
     + '.wtf-hazard-note.red b{color:var(--critical,#ef4444);}'
-    + '.wtf-hazard-note .hi{font-size:15px;flex-shrink:0;line-height:1.3;}'
+    + '.wtf-hazard-note .hi{font-size:13px;flex-shrink:0;line-height:1;filter:drop-shadow(0 0 6px rgba(245,158,11,0.35));}'
+    + '.wtf-hazard-note.red .hi{filter:drop-shadow(0 0 6px rgba(239,68,68,0.4));}'
     + '.wtf-hazard-note b{color:var(--warning,#f59e0b);}'
-    + '.wtf-hazard-note .h-items{display:flex;flex-wrap:wrap;gap:4px 14px;}'
-    // .h-item / .wtf-haz-jump are <button>s: the legacy unscoped
-    // `button { width:100%; margin-top:25px; padding:20px }` from _forms.css
-    // would otherwise stretch them full-width and shove them down a line —
-    // width:auto + margin:0 + box-sizing neutralize it (same reset as the
-    // day tabs and view-toggle buttons).
-    + '.wtf-hazard-note .h-item{display:inline-flex;align-items:center;gap:5px;width:auto;margin:0;box-sizing:border-box;}'
-    + '.wtf-hazard-note .wtf-haz-jump{border:none;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:3px 6px;border-radius:6px;transition:background 0.15s ease,box-shadow 0.15s ease;display:inline-flex;align-items:center;gap:5px;width:auto;margin:0;box-sizing:border-box;vertical-align:middle;}'
-    + '.wtf-hazard-note .wtf-haz-jump:hover{background:rgba(245,158,11,0.16);box-shadow:0 0 0 1px rgba(245,158,11,0.3);}'
-    + '.wtf-hazard-note .wtf-haz-jump:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+    // Canonical hazard action cards (user request): the banner hazard list is
+    // the SHARED fcf-haz-card markup (same cards as the forecast surfaces),
+    // so its chrome ships from WEATHER_HAZARD_CARD_CSS. Each card sits in a
+    // .wtf-haz-zone that keeps the hazard icon (data-wtf-haz-ico) for the
+    // jump-to-row highlight; the zone div is invisible (no box of its own).
+    + '.wtf-hazard-cards{display:flex;flex-direction:column;gap:6px;margin-top:7px;min-width:0;}'
+    + '.wtf-haz-zone{display:flex;flex-direction:column;min-width:0;}'
+    + WEATHER_HAZARD_CARD_CSS
     + '.wtf-event-row.wtf-haz-highlight{outline:2px solid var(--warning,#f59e0b);outline-offset:1px;box-shadow:0 0 12px rgba(245,158,11,0.35);animation:wtf-haz-flash 1.6s ease-in-out 2;}'
     + '@keyframes wtf-haz-flash{0%,100%{outline-color:var(--warning,#f59e0b);}50%{outline-color:transparent;}}'
     + '.wtf-event-row.wtf-haz-hover{outline:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.06);}'
@@ -358,20 +369,59 @@ import {
     return html + '</div>';
   }
 
+  // ── Hazard banner: SHARED canonical action cards (user request) ──
+  // The banner no longer renders bespoke jump chips — it renders the same
+  // fcf-haz-card action cards as the forecast surfaces (SEVERE/CAUTION chip
+  // + Remind me + Add to calendar, expanded by tapping the card row). Each
+  // card is wrapped in a .wtf-haz-zone that privately keeps the warn-row
+  // icon (data-wtf-haz-ico) so hover/click can still flash the matching
+  // warn-row event below — "expand + jump together" (user decision).
+  function _hazardCardActionLabels() {
+    // Same canonical copy as Forecast Detail / the compact widget — these
+    // keys ship EN + ES in the shared i18n catalog.
+    return {
+      reminderSet: _t('widget.forecastFull.reminderSet', 'Reminder set'),
+      eventAdded: _t('widget.forecastFull.toastEventAdded', 'Event added to calendar'),
+      eventFailed: _t('widget.forecastFull.toastEventFailed', 'Failed to add event to calendar'),
+      icsSaved: _t('widget.forecastFull.toastIcsSaved', 'Calendar event downloaded'),
+      icsFailed: _t('widget.forecastFull.toastIcsFailed', 'Failed to create calendar event'),
+      noTime: _t('widget.forecastFull.toastNoTime', 'Hazard time unavailable — try another day')
+    };
+  }
+
   function _renderHazardBanner(d) {
     var b = buildEvents(d);
     if (!b.hazards.length || !WT_FILTERS.hazard) return '';
     var sev = hazardSeverity(d);
-    var items = '';
+    var severity = sev === 'red' ? 'red' : 'yellow';
+    var labels = {
+      severe: _t('widget.forecastFull.sevSevere', 'Severe'),
+      caution: _t('widget.forecastFull.sevCaution', 'Caution'),
+      remind: _t('widget.forecastFull.remindMe', 'Remind me'),
+      cal: _t('widget.forecastFull.addCal', 'Add to calendar')
+    };
+    var dayLabel = _condenseDayLabel(d && d.date);
+    var zones = '';
     for (var i = 0; i < b.hazards.length; i++) {
-      // Wire each hazard item as a jump-to control: clicking it scrolls the
-      // matching warn-row event into view (user request: hover/click a
-      // hazard highlights or takes us to the hazard in the timeline).
-      var hazIco = b.hazards[i].ico || '⚠️';
-      var hazText = b.hazards[i].text || '';
-      items += '<button type="button" class="h-item wtf-haz-jump" data-wtf-haz-ico="' + _esc(hazIco) + '" aria-label="Jump to ' + _esc(hazText.replace(/<[^>]+>/g, '')) + '"><span class="hi">' + hazIco + '</span><span>' + hazText + '</span></button>';
+      var src = b.hazards[i];
+      if (!src || !src.text) continue;
+      var tm = String(src.text).match(/(?:around|near)\s+(\d{2}:\d{2})/);
+      var hz = { ico: src.ico || '⚠️', text: src.text, time: (tm && tm[1]) || '' };
+      zones += '<div class="wtf-haz-zone" data-wtf-haz-ico="' + _esc(src.ico || '⚠️') + '">'
+        + weatherHazardListHtml({ severity: severity, hazards: [hz] }, {
+          name: dayLabel,
+          atMsFor: function (x) {
+            var ms = _eventAtMs(d, { time: x.time });
+            return isFinite(ms) ? String(ms) : '';
+          },
+          showRemind: _notificationsPluginReady(),
+          labels: labels
+        })
+        + '</div>';
     }
-    return '<div class="wtf-hazard-note ' + (sev === 'red' ? 'red' : '') + '"><span class="hi">⚠️</span><div><b>' + b.hazards.length + ' hazard' + (b.hazards.length > 1 ? 's' : '') + ' detected</b><div class="h-items" style="margin-top:3px;">' + items + '</div></div></div>';
+    if (!zones) return '';
+    return '<div class="wtf-hazard-note' + (sev === 'red' ? ' red' : '') + '"><span class="hi">⚠️</span><b>' + b.hazards.length + ' hazard' + (b.hazards.length > 1 ? 's' : '') + ' detected</b></div>'
+      + '<div class="wtf-hazard-cards">' + zones + '</div>';
   }
 
   function _notificationsPluginReady() {
@@ -529,16 +579,30 @@ import {
     return hits;
   }
 
+  // ── Hazard jump-to — now driven by the canonical action cards ──
+  // Clicking a hazard card row expands its actions (shared kit wire, on
+  // slotEl) AND jumps/flashes the matching warn-row event below (user
+  // decision: "expand + jump together"). Hovering the card row still
+  // highlights the matching rows without scrolling.
+  function _hazZoneFrom(node) {
+    return (node && typeof node.closest === 'function')
+      ? node.closest('.wtf-haz-zone') : null;
+  }
+
   function _wireHazardJumps(slotEl) {
     var haz = slotEl.querySelector('#wtf-hazard');
     if (!haz || typeof haz.addEventListener !== 'function') return;
     haz.addEventListener('click', function (ev) {
       var target = ev && ev.target;
-      var btn = target && typeof target.closest === 'function'
-        ? target.closest('[data-wtf-haz-ico]') : null;
-      if (!btn) return;
-      if (ev.preventDefault) ev.preventDefault();
-      var ico = btn.getAttribute('data-wtf-haz-ico') || '';
+      // Only the hazard card's toggle ROW jumps (expanding the actions is
+      // the shared kit's job); action buttons (Remind / Add-to-calendar)
+      // must not scroll the list.
+      var row = target && typeof target.closest === 'function'
+        ? target.closest('.fcf-haz-item') : null;
+      if (!row) return;
+      var zone = _hazZoneFrom(row);
+      if (!zone) return;
+      var ico = zone.getAttribute && zone.getAttribute('data-wtf-haz-ico') || '';
       var hits = _findHazardRows(slotEl, ico);
       var hit = hits[0];
       if (hit && typeof hit.scrollIntoView === 'function') {
@@ -551,19 +615,21 @@ import {
     // "hover or click a hazard → highlight or take us to the hazard").
     haz.addEventListener('mouseover', function (ev) {
       var target = ev && ev.target;
-      var btn = target && typeof target.closest === 'function'
-        ? target.closest('[data-wtf-haz-ico]') : null;
-      if (!btn) return;
-      var ico = btn.getAttribute('data-wtf-haz-ico') || '';
-      _findHazardRows(slotEl, ico).forEach(function (row) { row.classList.add('wtf-haz-hover'); });
+      var row = target && typeof target.closest === 'function'
+        ? target.closest('.fcf-haz-item') : null;
+      var zone = _hazZoneFrom(row);
+      if (!zone) return;
+      var ico = zone.getAttribute && zone.getAttribute('data-wtf-haz-ico') || '';
+      _findHazardRows(slotEl, ico).forEach(function (r) { r.classList.add('wtf-haz-hover'); });
     });
     haz.addEventListener('mouseout', function (ev) {
       var target = ev && ev.target;
-      var btn = target && typeof target.closest === 'function'
-        ? target.closest('[data-wtf-haz-ico]') : null;
-      if (!btn) return;
-      var ico = btn.getAttribute('data-wtf-haz-ico') || '';
-      _findHazardRows(slotEl, ico).forEach(function (row) { row.classList.remove('wtf-haz-hover'); });
+      var row = target && typeof target.closest === 'function'
+        ? target.closest('.fcf-haz-item') : null;
+      var zone = _hazZoneFrom(row);
+      if (!zone) return;
+      var ico = zone.getAttribute && zone.getAttribute('data-wtf-haz-ico') || '';
+      _findHazardRows(slotEl, ico).forEach(function (r) { r.classList.remove('wtf-haz-hover'); });
     });
   }
 
@@ -835,15 +901,18 @@ import {
     // active hour sub-range fills the stage. The children keep their 0-100%
     // hourX-based positioning; the transform exposes only [lo,hi].
     //   inner width  = 24/span × 100%  (the full 24h scale stretched to span)
-    //   translateX   = -(lo/span) × 100%
+    //   translateX   = -(lo/24) × 100% of the INNER width
     // A child at hourX(h) lands at stage (h-lo)/span — matches the clipped
-    // hourly strip columns below.
+    // hourly strip columns below. The shift is lo/24 of the inner width, NOT
+    // lo/span: on short spans lo/span over-shoots (lo 16 / span 5 would
+    // translate -320% of the 480%-wide inner, i.e. 15 stage widths, and the
+    // whole curve vanished — user report "shows blank if range is short").
     if (tl.rng) {
       var inner = view.querySelector('.tl-range-inner');
       if (inner) {
         var span = tl.rng.span;
         inner.style.width = ((24 / span) * 100).toFixed(2) + '%';
-        inner.style.transform = 'translateX(' + (-(tl.rng.lo / span) * 100).toFixed(2) + '%)';
+        inner.style.transform = 'translateX(' + (-(tl.rng.lo / 24) * 100).toFixed(2) + '%)';
       }
     }
 
@@ -922,6 +991,11 @@ import {
     if (isDemo) _wireDemoBadge(slotEl);
     _wireEventNotifications(slotEl);
     _wireHazardJumps(slotEl);
+    // Canonical hazard-card actions (Remind me / Add to calendar): the
+    // banner cards are the SHARED fcf-haz-card, so their expand + action
+    // wiring comes from the kit (single-wire guard per slot; re-renders of
+    // #wtf-hazard on day-tab / filter changes reuse the delegated listener).
+    wireWeatherHazardCards(slotEl, _hazardCardActionLabels());
 
     // ── Row filter popover: ⋯ trigger opens the toggle menu; toggling a
     // category re-renders the list view (hazard banner + event list) under

@@ -1704,15 +1704,6 @@
       "tdFormatDuration",
       "tdFormatLocation"
     ],
-    "src/views/widgets/AlpineConditionsWidget.mjs": [
-      "mountAlpineConditionsWidget",
-      "refreshAlpineConditionsWidget",
-      "unmountAlpineConditionsWidget"
-    ],
-    "src/views/widgets/AlpineConditionsWidget.tests.js": [
-      "document",
-      "window"
-    ],
     "src/views/widgets/BaseWidget.mjs": [
       "BaseWidget"
     ],

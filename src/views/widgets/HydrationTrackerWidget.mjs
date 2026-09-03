@@ -510,7 +510,7 @@
     // BaseWidget.header wraps the positional meta in <span class="w-meta">,
     // and the global .w-meta rule paints that wrapper cyan — so the gold
     // .plugin-demo-badge pill showed inside a blue capsule (user report).
-    // metaHtml renders raw (same as AlpineConditions / WeatherTimeline).
+    // metaHtml renders raw (same as WeatherTimeline).
     var h = window.BaseWidget.header('💧', 'Hydration & Nutrition', null, {
       titleId: 'ht-widget-title',
       i18nKey: 'widget.title.hydration',

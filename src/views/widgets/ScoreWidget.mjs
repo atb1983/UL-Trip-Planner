@@ -376,11 +376,15 @@
               deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
               totalDed += rainPen;
             }
-            // Severity-scaled cold penalty — mirrors the canonical
-            // atComputeTripScore (window.atColdPenalty).
+            // Severity-scaled temp penalties — mirror the canonical
+            // atComputeTripScore (window.atHeatPenalty for heat — a 39° day
+            // used to cost a flat −8 and still read “Well dialed”; the
+            // ladder bites at the red-heatwave level — and
+            // window.atColdPenalty for feels-like cold).
             if (feel <= 2 || temp >= 35) {
               var tempPen;
-              if (temp >= 35) tempPen = 8;
+              if (temp >= 35 && typeof window !== 'undefined' && typeof window.atHeatPenalty === 'function') tempPen = window.atHeatPenalty(temp);
+              else if (temp >= 35) tempPen = temp >= 42 ? 32 : (temp >= 40 ? 28 : (temp >= 38 ? 22 : (temp >= 36 ? 16 : 10)));
               else if (typeof window !== 'undefined' && typeof window.atColdPenalty === 'function') tempPen = window.atColdPenalty(feel);
               else tempPen = feel <= 0 ? 12 : 8;
               if (tempPen > 0) {

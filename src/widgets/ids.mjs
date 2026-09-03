@@ -47,7 +47,7 @@
       // are NEVER default-filled on load() — an absent key means "follow the AT
       // step layout" (the template default), and only an explicit user toggle
       // (true/false) overrides it. Kept in sync with atAllMovableSlots().
-      'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at',
+      'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at',
       'slot-insights-at', 'slot-score-at', 'slot-hydration-at', 'slot-waypoint-at', 'slot-today-at',
       'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at',
       'slot-water-radar-at', 'slot-debrief-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at',

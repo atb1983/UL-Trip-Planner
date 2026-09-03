@@ -5,10 +5,9 @@
  *
  * Implements the full-featured Active Trip & Trailhead Launch Inspector:
  *   1. Pre-Trail Go / No-Go Radar (4 verification pillars + telemetry explainers)
- *   2. Enhanced Solar Horizon & Departure/Arrival Timeline Gauge (time-bands + split cards)
- *   3. Interactive Route Map Preview (SVG topo canvas) & 5-Point Waypoints Table
- *   4. Interactive 🎒 Gear Pack verification with dynamic live weight recalculation
- *   5. High-contrast 🚀 START TRIP · LAUNCH TIMER primary launch trigger
+ *   2. Interactive Route Map Preview (SVG topo canvas) & 5-Point Waypoints Table
+ *   3. Interactive 🎒 Gear Pack verification with dynamic live weight recalculation
+ *   4. High-contrast 🚀 START TRIP · LAUNCH TIMER primary launch trigger
  *
  * Mount contract:
  *   window.mountActiveTripFull(slotEl, props) -> fills slot.innerHTML + wires handlers
@@ -72,41 +71,6 @@ function _pluginEnabled(id) {
     }
   } catch (_) {}
   return true;
-}
-
-// Item 24: Daylight & Departure Window status badge. When live solar data is
-// missing the solar hero no longer falls back to a bare "no data" line — it
-// shows the canonical gold "Demo data" badge (weather key missing → demo
-// mode, deep-links to the API-key config, same strategy as atWeatherDemoBadge
-// in ActiveTripView) or, when the data is genuinely unavailable (plugin off /
-// no service), a gold "Strategy" badge conveying the standard daylight plan
-// so the Departure Window stays informative.
-function _solarStatusBadge() {
-  // Delegate isDemo detection to WeatherDemoState (single source of truth).
-  var _isDemo = false;
-  try {
-    if (typeof window !== 'undefined' && window.WeatherDemoState &&
-        typeof window.WeatherDemoState.isWeatherDemo === 'function') {
-      _isDemo = window.WeatherDemoState.isWeatherDemo();
-    } else if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
-        typeof window.PluginKeyAvailability.computeStatus === 'function') {
-      var st = window.PluginKeyAvailability.computeStatus('weather');
-      _isDemo = !!(st && (st.available === false || st.demo === true));
-    }
-  } catch (_) {}
-  if (_isDemo) {
-    // Canonical demo badge (user request): NO inline onclick — role=button
-    // + tabindex; the mount's delegated click/keydown handler opens the
-    // shared DemoDataDialog explainer whose "Add API key" action deep-links
-    // to the OpenWeather key config.
-    return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
-      ' aria-label="Demo data — add API key"' +
-      ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
-      '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
-  }
-  return '<span class="plugin-demo-badge" role="status"' +
-    ' title="No live solar data — plan for the standard daylight strategy: start ~1h after sunrise, target camp ~2h before sunset.">' +
-    '<span class="plugin-demo-badge-icon" aria-hidden="true">&#128202;</span> Strategy</span>';
 }
 
 // ── Real-data helpers (user request: the panel must not show dummy data) ──
@@ -265,20 +229,6 @@ function _writeUsedState(state) {
   } catch (_) {}
 }
 
-function _fmtTime(ts) {
-  if (!ts || isNaN(ts)) return '';
-  try {
-    return new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch (_) { return ''; }
-}
-
-function _fmtHours(secs) {
-  if (!secs || isNaN(secs) || secs <= 0) return '';
-  var h = Math.floor(secs / 3600);
-  var m = Math.round((secs % 3600) / 60);
-  return h + 'h ' + m + 'm';
-}
-
 function _fmtWt(g) {
   if (g == null || isNaN(g)) return '--';
   if (g >= 1000) return (g / 1000).toFixed(2) + ' kg';
@@ -411,39 +361,6 @@ function _injectActiveTripStyles() {
     '.atf-p-val { font-size:10px; font-weight:800; color:#6ee7b7; font-family:var(--font-mono, monospace); }' +
     '.atf-info-box { background:rgba(8, 14, 28, 0.95); border:1px solid rgba(6, 182, 212, 0.35); border-radius:10px; padding:10px 12px; font-size:11px; color:#cbd5e1; line-height:1.5; display:none; margin-top:8px; }' +
 
-    // Solar Horizon Hero & Timeline
-    '.atf-solar-hero { background:linear-gradient(165deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 14, 28, 0.92) 100%); border:1px solid rgba(245, 158, 11, 0.3); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden; box-shadow:0 12px 36px rgba(0, 0, 0, 0.4); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }' +
-    '.atf-solar-hero::before { content:""; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg, #f59e0b, #06b6d4, #10b981, #a855f7); }' +
-    '.atf-solar-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }' +
-    '.atf-solar-toggle { display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; line-height:1; font-size:10px; height:20px; padding:3px 7px; margin:0; border-radius:6px; border:1px solid rgba(255,255,255,0.10); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; flex-shrink:0; align-self:center; transition:background .15s, color .15s; }' +
-    '.atf-solar-toggle:hover { background:rgba(255,255,255,0.08); color:var(--text-primary,#f8fafc); }' +
-    '.atf-solar-toggle:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; }' +
-    '.atf-solar-body { display:flex; flex-direction:column; gap:12px; }' +
-    '.atf-solar-hero.collapsed .atf-solar-body { display:none; }' +
-    '.atf-solar-hero.collapsed .atf-solar-toggle::after { content:"▸"; }' +
-    '.atf-solar-toggle::after { content:"▾"; }' +
-    '.atf-solar-bar { position:relative; height:28px; background:rgba(8, 14, 28, 0.7); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; overflow:hidden; display:flex; }' +
-    '.atf-band-dawn { width:12%; background:linear-gradient(90deg, rgba(24, 33, 54, 0.9), rgba(245, 158, 11, 0.3)); border-right:1px dashed rgba(255, 255, 255, 0.2); }' +
-    '.atf-band-depart { width:16%; background:linear-gradient(90deg, rgba(16, 185, 129, 0.35), rgba(16, 185, 129, 0.2)); border-right:1px solid #10b981; box-shadow:0 0 14px rgba(16, 185, 129, 0.25) inset; }' +
-    '.atf-band-day { flex:1; background:linear-gradient(90deg, rgba(6, 182, 212, 0.2), rgba(245, 158, 11, 0.2) 60%, rgba(168, 85, 247, 0.25)); border-right:1px solid #f59e0b; }' +
-    '.atf-band-dusk { width:14%; background:linear-gradient(90deg, rgba(168, 85, 247, 0.3), rgba(24, 33, 54, 0.9)); }' +
-    '.atf-solar-markers { display:flex; justify-content:space-between; font-size:9px; font-family:var(--font-mono, monospace); color:var(--text-secondary, #94a3b8); font-weight:700; padding:0 2px; }' +
-    
-    // Split Action Cards
-    '.atf-adv-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }' +
-    '.atf-adv-card { border-radius:10px; padding:12px 10px; display:flex; flex-direction:column; gap:6px; }' +
-    '.atf-adv-card.depart { background:linear-gradient(145deg, rgba(16, 185, 129, 0.12) 0%, rgba(8, 14, 28, 0.6) 100%); border:1px solid rgba(16, 185, 129, 0.35); }' +
-    '.atf-adv-card.camp { background:linear-gradient(145deg, rgba(245, 158, 11, 0.12) 0%, rgba(8, 14, 28, 0.6) 100%); border:1px solid rgba(245, 158, 11, 0.35); }' +
-    '.atf-adv-badge { display:inline-flex; align-items:center; gap:4px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; width:fit-content; padding:2px 6px; border-radius:4px; }' +
-    '.atf-adv-card.depart .atf-adv-badge { background:rgba(16, 185, 129, 0.25); color:#6ee7b7; border:1px solid #10b981; }' +
-    '.atf-adv-card.camp .atf-adv-badge { background:rgba(245, 158, 11, 0.25); color:#fde68a; border:1px solid #f59e0b; }' +
-    '.atf-adv-time { font-family:var(--font-display, "Sora", sans-serif); font-weight:850; font-size:15px; letter-spacing:-0.02em; color:#fff; }' +
-    '.atf-adv-pill { font-size:10px; color:var(--text-secondary, #94a3b8); display:flex; align-items:center; gap:5px; }' +
-    '.atf-adv-pill strong { color:#f8fafc; }' +
-    '.atf-solar-use-btn { margin-top:8px; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; padding:5px 10px; border-radius:6px; border:1px solid rgba(16,185,129,0.4); background:rgba(16,185,129,0.12); color:#6ee7b7; cursor:pointer; transition:background .15s, color .15s; }' +
-    '.atf-solar-use-btn:hover { background:rgba(16,185,129,0.22); color:#f8fafc; }' +
-    '.atf-solar-use-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; }' +
-
     // Route & Waypoints
     '.atf-map-wrap { position:relative; height:130px; border-radius:10px; overflow:hidden; border:1px solid rgba(255, 255, 255, 0.08); background:#080e1c; margin-bottom:8px; }' +
     '.atf-map-svg { width:100%; height:100%; }' +
@@ -565,10 +482,6 @@ function mountActiveTripFull(slotEl, props) {
   // to open — the active-trip CTA becomes FINISH TRIP (summary), matching
   // the AT canvas deploy row (same atIsPluginEnabled('journal') gate).
   var journalOn = _pluginEnabled('journal');
-  // Solar daylight/departure window is weather-data-owned surface — hidden
-  // entirely when the weather plugin is disabled (same gate as the hero
-  // weather block / AT triggers list).
-  var weatherOn = _pluginEnabled('weather');
   // Hydration & Nutrition summary chips (💧 water · 🍎 kcal · 🧂 tabs) are
   // owned by the hydration plugin — hidden when it's disabled so the status
   // card never shows planner data for a surface the plugin doesn't provide
@@ -607,37 +520,6 @@ function mountActiveTripFull(slotEl, props) {
   var launchReview = state !== 'active' && state !== 'complete' &&
     !cs.weatherConfirmed && !cs.packedComplete;
 
-  // Real solar cycle (sunrise/sunset from the weather service):
-  var hasSun = !!(wData && wData.sunriseRaw && wData.sunsetRaw);
-  var sunriseT = hasSun ? (wData.sunrise || _fmtTime(wData.sunriseRaw)) : '';
-  var sunsetT = hasSun ? (wData.sunset || _fmtTime(wData.sunsetRaw)) : '';
-  var daylightTxt = hasSun ? _fmtHours((wData.sunsetRaw - wData.sunriseRaw)) : '';
-  var startT = '';
-  var campT = '';
-  try {
-    if (hasSun) {
-      startT = window.TripTimeAdvisor.recommendedDepartFromRaw({ startDate: draft && draft.startDate }, wData.sunriseRaw);
-      startT = startT.time || '';
-      campT = window.TripTimeAdvisor.recommendedCampFromRaw(draft && draft.startDate, wData.sunsetRaw);
-    }
-  } catch (_) {}
-  var day1 = (wData && wData.days && wData.days[0]) ? wData.days[0] : null;
-  var highC = day1 && day1.peak && day1.peak.temp != null ? day1.peak.temp : (cur ? cur.temp : null);
-  var lowC = day1 && day1.cold && day1.cold.temp != null ? day1.cold.temp : null;
-  var windKmh = cur && cur.wind != null ? cur.wind : null;
-  var rainPct = cur && cur.rain != null ? cur.rain : null;
-  var daylightLeftTxt = '';
-  if (hasSun && typeof wData.sunsetRaw === 'number') {
-    var sunsetMs = wData.sunsetRaw > 1e11 ? wData.sunsetRaw : wData.sunsetRaw * 1000;
-    var remSecs = Math.max(0, Math.floor((sunsetMs - Date.now()) / 1000));
-    if (remSecs > 0) {
-      var remH = Math.floor(remSecs / 3600);
-      var remM = Math.floor((remSecs % 3600) / 60);
-      daylightLeftTxt = (remH > 0 ? (remH + 'h ') : '') + remM + 'm left';
-    } else {
-      daylightLeftTxt = 'Dusk passed';
-    }
-  }
 
   // Real route data (draft.routeId → SavedRoutesPanel) or the draft distance.
   var routeWps = [];
@@ -692,6 +574,10 @@ function mountActiveTripFull(slotEl, props) {
   if (routeWps.length > 1) nextWp = routeWps[1];
   else if (routeWps.length === 1) nextWp = routeWps[0];
 
+  var baseElev = (routeWps[0] && routeWps[0].elev != null) ? routeWps[0].elev : null;
+  var elevDiff = (nextWp && nextWp.elev != null && baseElev != null) ? Math.round(nextWp.elev - baseElev) : null;
+  var elevDiffStr = elevDiff != null ? (elevDiff >= 0 ? '+' + elevDiff + ' m' : elevDiff + ' m') : '';
+
   var statusBig = '';
   var statusSub = '';
   var statusChips = [];
@@ -699,7 +585,10 @@ function mountActiveTripFull(slotEl, props) {
     var liveTxt = elapsedSecs != null ? _fmtCountdown(elapsedSecs) : '';
     statusBig = '⏱ ' + (liveTxt || _t('widget.activeTrip.status.liveNow', 'Live'));
     statusSub = _t('widget.activeTrip.status.onTrail', 'On trail');
-    if (nextWp) statusSub += ' · ' + _t('widget.activeTrip.status.next', 'Next') + ': ' + nextWp.name;
+    if (nextWp) {
+      statusSub += ' · ' + _t('widget.activeTrip.status.next', 'Next') + ': ' + nextWp.name;
+      if (elevDiffStr) statusSub += ' (' + elevDiffStr + ')';
+    }
     if (distLabel) statusChips.push('📍 ' + distLabel + (routeWps.length ? ' · ' + routeWps.length + ' ' + _t('widget.activeTrip.status.stops', 'stops') : ''));
     if (hydrationOn && hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
     if (hydrationOn && hydr && hydr.kcal) statusChips.push('🍎 ' + hydr.kcal.toLocaleString() + ' ' + _t('widget.activeTrip.status.kcal', 'kcal'));
@@ -833,9 +722,12 @@ function mountActiveTripFull(slotEl, props) {
       var rw = routeWps[wpi];
       var ic = wpIcons[wpi % wpIcons.length];
       var cl = wpColors[wpi % wpColors.length];
+      var wpBaseElev = (routeWps[0] && routeWps[0].elev != null) ? routeWps[0].elev : null;
+      var dElev = (rw.elev != null && wpBaseElev != null && wpi > 0) ? Math.round(rw.elev - wpBaseElev) : null;
+      var elevBadge = dElev != null ? ' <span style="color:' + (dElev >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-size:9.5px; font-weight:700;">(' + (dElev >= 0 ? '+' : '') + dElev + ' m)</span>' : '';
       routeWpsHtml += '<div class="atf-wp-row"><div class="atf-wp-left"><span style="color:' + cl + ';">' + ic + '</span>' +
         '<div><strong>' + _esc(rw.name) + '</strong>' +
-        (rw.dist != null ? '<div style="font-size:9.5px; color:#94a3b8;">' + rw.dist.toFixed(1) + ' km</div>' : '') +
+        (rw.dist != null ? '<div style="font-size:9.5px; color:#94a3b8;">' + rw.dist.toFixed(1) + ' km' + elevBadge + '</div>' : (elevBadge ? '<div style="font-size:9.5px;">' + elevBadge + '</div>' : '')) +
         '</div></div>' +
         (rw.elev != null ? '<div style="text-align:right;"><div class="atf-wp-elev">' + Math.round(rw.elev) + ' m</div></div>' : '') +
         '</div>';
@@ -930,6 +822,32 @@ function mountActiveTripFull(slotEl, props) {
           // summaries while on trail.
           statusCardHtml +
 
+          // Active trail: Next Waypoint Card with elevation remaining (+/- meters)
+          (state === 'active' && nextWp ? (
+            '<div class="atf-card" style="--atf-acc:#10b981;">' +
+              '<div class="atf-card-head">' +
+                '<span class="atf-card-title"><span class="atf-chip">📍</span> Next Waypoint</span>' +
+                (tabRouteOn ? '<span class="atf-card-action" data-jump-tab="route">All Stops (' + routeWps.length + ') →</span>' : '') +
+              '</div>' +
+              '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+                '<div>' +
+                  '<div style="font-size:13.5px; font-weight:800; color:#fff;">' + _esc(nextWp.name) + '</div>' +
+                  '<div style="font-size:10.5px; color:#94a3b8; margin-top:2px;">' +
+                    (nextWp.dist != null ? nextWp.dist.toFixed(1) + ' km to point' : 'Next trail target') +
+                  '</div>' +
+                '</div>' +
+                '<div style="text-align:right; flex-shrink:0;">' +
+                  '<div style="font-family:var(--font-display,\'Sora\',sans-serif); font-size:14.5px; font-weight:850; color:' + (elevDiff != null && elevDiff < 0 ? '#38bdf8' : '#6ee7b7') + ';">' +
+                    (elevDiffStr || (nextWp.elev != null ? Math.round(nextWp.elev) + ' m' : '—')) +
+                  '</div>' +
+                  '<div style="font-size:9px; color:#94a3b8; font-weight:700; text-transform:uppercase; letter-spacing:0.4px;">' +
+                    (elevDiff != null ? (elevDiff >= 0 ? 'elevation gain' : 'elevation loss') : 'elevation') +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          ) : '') +
+
           // Go / No-Go Radar (real values)
           (state !== 'active' ? '<div class="atf-card" style="--atf-acc:#10b981;">' +
             '<div class="atf-card-head">' +
@@ -943,78 +861,6 @@ function mountActiveTripFull(slotEl, props) {
               '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
             '</div>' +
             '<div class="atf-info-box" id="atf-pillar-info-box"></div>' +
-          '</div>' : '') +
-
-           // Solar Horizon & Departure Window Hero (real sunrise/sunset).
-           // User request: hidden when the weather plugin is disabled — the
-           // sunrise/sunset departure window is weather-data-owned surface.
-           (weatherOn ? '<div class="atf-solar-hero">' +
-             '<div class="atf-solar-head">' +
-               '<span style="font-size:11px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px;"><span>☀️</span> Daylight &amp; Departure Window</span>' +
-               '<span style="font-size:10px; font-family:var(--font-mono,monospace); color:#f59e0b; font-weight:700;">' + (daylightTxt ? _esc(daylightTxt) + ' Daylight' : '—') + '</span>' +
-               '<button type="button" class="atf-solar-toggle" aria-label="Toggle Daylight &amp; Departure Window" aria-expanded="true" title="Toggle"></button>' +
-             '</div>' +
-             '<div class="atf-solar-body">' +
-            (hasSun
-              ? '<div class="solar-timeline-track-wrap">' +
-                  '<div class="atf-solar-bar">' +
-                    '<div class="atf-band-dawn" title="Dawn (' + _esc(sunriseT) + ')"></div>' +
-                    '<div class="atf-band-depart" title="Suggested start (' + _esc(startT) + ')"></div>' +
-                    '<div class="atf-band-day" title="Prime Daylight"></div>' +
-                    '<div class="atf-band-dusk" title="Sunset (' + _esc(sunsetT) + ')"></div>' +
-                  '</div>' +
-                  '<div class="atf-solar-markers">' +
-                    '<span>' + _esc(sunriseT) + ' Dawn</span>' +
-                    '<span style="color:#6ee7b7; font-weight:800;">' + _esc(startT) + ' Start</span>' +
-                    '<span>12:00 Noon</span>' +
-                    '<span style="color:#fde68a; font-weight:800;">' + _esc(campT) + ' Camp</span>' +
-                    '<span>' + _esc(sunsetT) + ' Sunset</span>' +
-                  '</div>' +
-                '</div>'
-              : '<div class="atf-solar-unavail">' + _solarStatusBadge() + '</div>') +
-            '<div class="atf-adv-grid">' +
-              (state === 'active' ? (
-                '<div class="atf-adv-card depart">' +
-                  '<div class="atf-adv-badge" style="background:rgba(245,158,11,0.25);color:#fde68a;border:1px solid #f59e0b;">🌅 REMAINING DAYLIGHT</div>' +
-                  '<div class="atf-adv-time">' + (daylightLeftTxt || 'Sun set') + '</div>' +
-                  '<div class="adv-pills-list">' +
-                    '<span class="atf-adv-pill">☀️ Sunset at <strong>' + (sunsetT ? _esc(sunsetT) : '—') + '</strong></span>' +
-                    '<span class="atf-adv-pill">🌡️ <strong>' + (cur && cur.temp != null ? _esc(Math.round(cur.temp) + '°C') : (highC != null ? _esc(Math.round(highC) + '°C') : '—')) + '</strong> ' + (cur && cur.condition ? _esc(cur.condition) : 'Conditions') + '</span>' +
-                    '<span class="atf-adv-pill">💨 <strong>' + (windKmh != null ? _esc(Math.round(windKmh) + ' km/h') : '—') + '</strong> Wind</span>' +
-                  '</div>' +
-                '</div>' +
-                '<div class="atf-adv-card camp">' +
-                  '<div class="atf-adv-badge">⛺ CAMP WINDOW</div>' +
-                  '<div class="atf-adv-time">' + (campT ? 'Before ' + _esc(campT) : 'Before Dusk') + '</div>' +
-                  '<div class="adv-pills-list">' +
-                    '<span class="atf-adv-pill">🌡️ <strong>' + (lowC != null ? _esc(Math.round(lowC) + '°C') : '—') + '</strong> Night low</span>' +
-                    '<span class="atf-adv-pill">🌧️ <strong>' + (rainPct != null ? _esc(Math.round(rainPct) + '%') : '—') + '</strong> Rain chance</span>' +
-                    '<span class="atf-adv-pill">🌅 <strong>' + (sunsetT ? _esc(sunsetT) : '—') + '</strong> Sunset</span>' +
-                  '</div>' +
-                '</div>'
-              ) : (
-                '<div class="atf-adv-card depart">' +
-                  '<div class="atf-adv-badge">🎯 SUGGESTED START</div>' +
-                  '<div class="atf-adv-time">' + (startT ? _esc(startT) : '—') + '</div>' +
-                  '<div class="adv-pills-list">' +
-                    '<span class="atf-adv-pill">🌡️ <strong>' + (highC != null ? _esc(Math.round(highC) + '°C') : '—') + '</strong> ' + (cur && cur.condition ? _esc(cur.condition) : 'Conditions') + '</span>' +
-                    '<span class="atf-adv-pill">💨 <strong>' + (windKmh != null ? _esc(Math.round(windKmh) + ' km/h') : '—') + '</strong> Wind</span>' +
-                    '<span class="atf-adv-pill">🛡️ <strong>' + (daylightTxt ? _esc(daylightTxt) : '—') + '</strong> Daylight</span>' +
-                  '</div>' +
-                  (hasSun ? '<button type="button" class="atf-solar-use-btn" data-solar-use="start" aria-label="Use suggested start time">Use Start Time</button>' : '') +
-                '</div>' +
-                '<div class="atf-adv-card camp">' +
-                  '<div class="atf-adv-badge">⏰ TARGET CAMP</div>' +
-                  '<div class="atf-adv-time">' + (campT ? 'Before ' + _esc(campT) : 'Before Dusk') + '</div>' +
-                  '<div class="adv-pills-list">' +
-                    '<span class="atf-adv-pill">🌡️ <strong>' + (lowC != null ? _esc(Math.round(lowC) + '°C') : '—') + '</strong> Night low</span>' +
-                    '<span class="atf-adv-pill">🌧️ <strong>' + (rainPct != null ? _esc(Math.round(rainPct) + '%') : '—') + '</strong> Rain chance</span>' +
-                    '<span class="atf-adv-pill">🌅 <strong>' + (sunsetT ? _esc(sunsetT) : '—') + '</strong> Sunset</span>' +
-                  '</div>' +
-                '</div>'
-              )) +
-            '</div>' +
-           '</div>' +
           '</div>' : '') +
 
           // Route Map Mini Preview Card (real route / neutral empty state).
@@ -1200,7 +1046,7 @@ function mountActiveTripFull(slotEl, props) {
 
   // Go/No-Go Pillar Tooltips (real values — no fabricated telemetry)
   var pillarTexts = {
-    weather: '🌤️ Weather: ' + weatherVal + (windKmh != null ? '. Wind ' + Math.round(windKmh) + ' km/h.' : ''),
+    weather: '🌤️ Weather: ' + weatherVal + (cur && cur.wind != null ? '. Wind ' + Math.round(cur.wind) + ' km/h.' : ''),
     gear: '🎒 Gear: ' + gear.packedCount + '/' + gear.total + ' items packed (' + gear.pct + '%). Total pack ' + _fmtWt(gearTotalWt) + '.',
     safety: '👥 Safety: ' + (score != null ? 'Readiness score ' + score + '/100.' : (alertCount > 0 ? alertCount + ' trip ' + (alertCount === 1 ? 'alert' : 'alerts') + ' active.' : 'No trip alerts.')),
     prep: '✅ Prep: ' + (cs.weatherConfirmed ? 'Weather briefing confirmed.' : 'Weather briefing pending.') + ' ' + (cs.packedComplete ? 'Gear checklist confirmed.' : 'Gear checklist pending.')
@@ -1217,44 +1063,6 @@ function mountActiveTripFull(slotEl, props) {
       }
     });
   });
-
-  // Solar hero collapse/expand toggle
-  var solarHero = slotEl.querySelector('.atf-solar-hero');
-  var solarToggle = slotEl.querySelector('.atf-solar-toggle');
-  if (solarHero && solarToggle) {
-    solarToggle.addEventListener('click', function () {
-      var isCollapsed = solarHero.classList.toggle('collapsed');
-      solarToggle.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
-      solarToggle.setAttribute('title', isCollapsed ? 'Expand' : 'Collapse');
-    });
-  }
-
-  // Solar hero USE suggested start time
-  var solarUseBtn = slotEl.querySelector('[data-solar-use="start"]');
-  if (solarUseBtn) {
-    solarUseBtn.addEventListener('click', function () {
-      try {
-        if (!wData || !wData.sunriseRaw) return;
-        var draft = _getDraft() || {};
-        var startInfo = window.TripTimeAdvisor.recommendedDepartFromRaw({ startDate: draft.startDate }, wData.sunriseRaw);
-        var startDate = draft.startDate ? new Date(draft.startDate) : new Date();
-        var timeParts = (startInfo.iso || '07:00').split(':');
-        var localStart = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(),
-          parseInt(timeParts[0], 10) || 0, parseInt(timeParts[1], 10) || 0, 0);
-        draft.startDate = localStart.toISOString();
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
-        }
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Start time updated', 'Trip start set to ' + (startInfo.time || _fmtTime(wData.sunriseRaw / 60 + 60)));
-        }
-        if (typeof window.globalUpdateTripUI === 'function') {
-          var canvas = document.getElementById('shell-canvas');
-          if (canvas) window.globalUpdateTripUI(canvas);
-        }
-      } catch (_) {}
-    });
-  }
 
   // Interactive Gear Checklist Math + PERSISTENCE (user request: toggles
   // here are real pack mutations — write through td_gear_checklist and
