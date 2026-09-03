@@ -144,6 +144,10 @@ function buildMockSlot() {
       if (selector === '#fc-trend-chart' && this._innerHTML.includes('id="fc-trend-chart"')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
+      if ((selector === '#fc-hourly-scroll' || selector === '#fc-hourly-scroll-cue') &&
+          this._innerHTML.includes('id="' + selector.slice(1) + '"')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
       if (selector === '.fc-trend-toggle' && this._innerHTML.includes('fc-trend-toggle')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
@@ -166,6 +170,10 @@ function buildMockSlot() {
         return [this.querySelector(selector)];
       }
       if (selector === '.fc-mode-btn') {
+        // Cache the nodes across calls: the widget attaches click listeners
+        // to the set returned at mount time, so the test must click the SAME
+        // nodes (rebuilding here would drop the wired listeners).
+        if (this._nodes[selector]) return this._nodes[selector];
         const btns = [...this._innerHTML.matchAll(/class="fc-mode-btn" data-fc-mode="(today|5day)" aria-pressed="(true|false)"/g)];
         this._nodes[selector] = btns.map((m) => {
           const node = makeNode(this, selector);
@@ -1069,8 +1077,11 @@ async function runTests() {
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot);
     t.assert(/fc-trend-toggle/.test(source) === false, 'no trend-visibility toggle ships anymore');
+    // The trend chart div ships WITHOUT a hidden attribute (harness nodes
+    // default hidden:true, so assert via the markup, not node.hidden).
     const chart = slot.querySelector('#fc-trend-chart');
-    t.assert(chart !== null && chart.hidden === false, 'trend chart always renders visible');
+    t.assert(chart !== null && /<div class="fc-trend-wrap" id="fc-trend-chart">/.test(slot._innerHTML),
+      'trend chart always renders visible (no hidden attr in markup)');
     t.assert(!slot.querySelector('.fc-trend-toggle'), 'no toggle button in the populated header');
     // Live path: hero temp carries the theme grade class (17° → mild).
     const ctxLive = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
@@ -1469,7 +1480,10 @@ async function runTests() {
         ]
       }]
     };
-    const context = buildSandbox({ keyAvailable: true, storage: {} });
+    // A valid stored location puts the mount on the LIVE path (the store
+    // reports none, so the widget falls back to the localStorage keys,
+    // exactly like a live session without the store).
+    const context = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
     vm.runInContext(stripEsm(source), context.sandbox);
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot, { weather: modeWeather });
@@ -1507,7 +1521,7 @@ async function runTests() {
       '55% humidity → fc-grade-mild');
     t.assert((cloudEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
       '30% clouds → fc-grade-mild');
-    t.assert((slot.querySelector('[data-bind="fc-hourly-scroll"]').innerHTML || '').indexOf('fc-hour-chip') !== -1,
+    t.assert((slot.querySelector('#fc-hourly-scroll').innerHTML || '').indexOf('fc-hour-chip') !== -1,
       'today hourly strip renders chips');
 
     // Click 5-Day → switches + persists.
@@ -1519,7 +1533,7 @@ async function runTests() {
       '5-Day view becomes visible, Today hides');
     t.assert(context.sandbox.window.localStorage.getItem('td_fc_view_mode') === '5day',
       'mode choice persisted as 5day');
-    t.assert(slot.querySelector('#fc-trend-chart').hidden === false,
+    t.assert(/<div class="fc-trend-wrap" id="fc-trend-chart">/.test(slot._innerHTML),
       'trend chart is always visible in 5-Day mode (toggle removed)');
 
     // Re-mount honors the persisted choice.
@@ -1530,19 +1544,25 @@ async function runTests() {
       're-mount restores the persisted 5-Day mode');
 
     // Even when the payload carries uvi, the cell stays Cloud Cover — the
-    // grid must match what the standard OWM endpoints actually send.
-    const uvContext = buildSandbox({ keyAvailable: true });
+    // grid must match what the standard OWM endpoints actually send. This
+    // mount also carries severe values to exercise the non-mild grading.
+    const uvContext = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
     vm.runInContext(stripEsm(source), uvContext.sandbox);
     const uvSlot = buildMockSlot();
     uvContext.sandbox.window.mountForecastWidget(uvSlot, {
       weather: {
-        current: { temp: 18, feel: 16, wind: 12, humidity: 55, clouds: 30, uvi: 6, condition: 'Clear' },
+        current: { temp: 18, feel: 16, wind: 40, humidity: 90, clouds: 80, uvi: 6, condition: 'Clear' },
         days: [{ actualHigh: 22, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' }, hourly: [] }],
       },
     });
-    t.assert(uvSlot.querySelector('[data-bind="fc-today-clouds"]').textContent === '30%',
+    t.assert(uvSlot.querySelector('[data-bind="fc-today-clouds"]').textContent === '80%',
       'uvi present → cell still shows Cloud Cover, never UV');
     t.assert(!uvSlot.querySelector('[data-bind="fc-today-uv"]'), 'no UV value binding despite uvi in payload');
+    const cls = (bind) => (uvSlot.querySelector('[data-bind="' + bind + '"]').getAttribute('class') || '');
+    t.assert(cls('fc-today-feel').indexOf('fc-grade-mild') !== -1, '16°C feels → fc-grade-mild');
+    t.assert(cls('fc-today-wind').indexOf('fc-grade-severe') !== -1, '40 km/h wind → fc-grade-severe');
+    t.assert(cls('fc-today-humidity').indexOf('fc-grade-severe') !== -1, '90% humidity → fc-grade-severe');
+    t.assert(cls('fc-today-clouds').indexOf('fc-grade-severe') !== -1, '80% clouds → fc-grade-severe');
   });
 
   await tester.group('unmount clears demo state and listeners', (t) => {
