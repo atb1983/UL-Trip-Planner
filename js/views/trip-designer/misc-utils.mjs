@@ -191,6 +191,19 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
   if (typeof window === 'undefined') return;
   if (!state.origin) return;
 
+  // Notify every mounted Conditions Preview surface after this shared fetch
+  // completes. The Active Trip can prime weather before the Briefing panel
+  // mounts, so the panel cannot rely on the bridge's one-time event alone;
+  // it also needs the designer refresh path to broadcast its result.
+  var emitWeatherUpdated = function () {
+    try {
+      if (typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('weather:updated'));
+        window.dispatchEvent(new window.CustomEvent('td:weather-updated'));
+      }
+    } catch (_) {}
+  };
+
   // Resolve the exact location payload — when the trip start is the user's
   // home location (by name or by coords), send the known home coordinates
   // so the provider returns the correct weather instead of failing to
@@ -243,6 +256,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
     window.__tdForecastFetchTime = Date.now();
     tdRefreshEnvironmentPreview(null, state);
     tdRefreshRecommendedWithWeather(state);
+    emitWeatherUpdated();
   }
   // Guard: API must be available (not all envs have the RPC bridge).
   if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
@@ -267,6 +281,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
         tdRefreshEnvironmentPreview(null, state);
         // Keep the 🛡️ Recommended departure in step with the fresh forecast.
         tdRefreshRecommendedWithWeather(state);
+        emitWeatherUpdated();
         // Enrich with per-day window data (user request: multi-day trips
         // show every Conditions metric as a range): getCurrentWeather has
         // no days[], so fire the forecast RPC and merge its days[] onto
@@ -277,6 +292,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
                 && window.__tdLastWeatherData) {
               window.__tdLastWeatherData.days = fc.days;
               tdRefreshEnvironmentPreview(null, state);
+              emitWeatherUpdated();
             }
           })
           .catch(function () { /* best-effort — current payload still renders */ });

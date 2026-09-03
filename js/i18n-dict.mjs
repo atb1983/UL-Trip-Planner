@@ -3362,6 +3362,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecastFull.demoBadge': 'Demo data',
     'widget.forecastFull.demoTitle': 'Weather API key required for live data — showing demo data. Click to manage API keys',
     'widget.forecastFull.refresh': 'Refresh forecast',
+    'widget.forecastFull.hourlyTitle': 'Hourly forecast',
+    'widget.forecastFull.hourlyEmpty': 'No hourly forecast is available for this day.',
 
     // i18n-gap PR: auth + landing + trip-designer + panels (EN+ES)
     'auth.confirm.label': 'Confirm new password',
@@ -7214,6 +7216,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecastFull.demoBadge': 'Datos de demo',
     'widget.forecastFull.demoTitle': 'Se requiere la clave API del clima para datos en directo — mostrando datos de demo. Haz clic para gestionar las claves API',
     'widget.forecastFull.refresh': 'Actualizar pronóstico',
+    'widget.forecastFull.hourlyTitle': 'Pronóstico por hora',
+    'widget.forecastFull.hourlyEmpty': 'No hay pronóstico por hora disponible para este día.',
 
     // i18n-gap PR: auth + landing + trip-designer + panels (EN+ES)
     'auth.confirm.label': 'Confirmar nueva contraseña',

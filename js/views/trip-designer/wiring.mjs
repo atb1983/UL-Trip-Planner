@@ -72,6 +72,8 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         var draft = {
           origin: state.origin,
           originName: state.originName || '',
+          originLat: (typeof state.originLat === 'number') ? state.originLat : null,
+          originLon: (typeof state.originLon === 'number') ? state.originLon : null,
           tripName: state.tripName || '',
           notes: state.notes || '',
           destination: state.destination || '',

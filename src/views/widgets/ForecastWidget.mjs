@@ -448,7 +448,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     } catch (_) {}
     if (!draft || !draft.startDate) return out;
 
-    var startMs = new Date(draft.startDate).getTime();
+    var startDate = _parseTripDate(draft.startDate);
+    var startMs = startDate ? startDate.getTime() : NaN;
     if (isNaN(startMs)) return out;
 
     // Duration in days (fractional sub-day trips count as 1 calendar day).
@@ -496,9 +497,14 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       var anyIn = false;
       for (var k = 0; k < dayKeys.length; k++) { if (inRange(k)) { anyIn = true; break; } }
       out.overlapping = anyIn;
-      // The trip has no overlap with the shown forecast window — its start
-      // sits outside the forecast prediction (before or after it).
-      out.startIsOutside = !anyIn;
+      // Only a trip that starts AFTER the shown forecast is a future
+      // out-of-window trip. A trip that started before today's forecast is
+      // either already complete or in progress; describing it as "beyond"
+      // is misleading (for example, a Sep 2 trip viewed on Sep 3).
+      var lastForecastKey = dayKeys[dayKeys.length - 1];
+      var todayKey = _calKeyFromDate(new Date());
+      out.startIsOutside = !anyIn && !!lastForecastKey &&
+        startKey > todayKey && startKey > lastForecastKey;
     }
 
     var startD = new Date(startMs);
@@ -509,15 +515,24 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     return out;
   }
 
+  // Parse the designer's local date values without letting date-only ISO
+  // strings roll back to the previous day in time zones west/east of UTC.
+  function _parseTripDate(value) {
+    if (typeof value !== 'string') return null;
+    var dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+    if (dateOnly) return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    var parsed = new Date(value);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
+
   // Calendar-day key "YYYY-MM-DD" (local) for range comparisons.
   function _calKeyFromDate(d) {
     var p = function (n) { return (n < 10 ? '0' : '') + n; };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
   function _calKeyFromISO(iso) {
-    try {
-      return _calKeyFromDate(new Date(iso));
-    } catch (_) { return null; }
+    var parsed = _parseTripDate(String(iso || ''));
+    return parsed ? _calKeyFromDate(parsed) : null;
   }
   // Short label like "Wed 12" used in the trip chip on highlighted cards.
   function _fmtDay(d) {

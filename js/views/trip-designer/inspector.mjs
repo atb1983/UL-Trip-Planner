@@ -932,10 +932,18 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   if (winAgg && wxCondEl) {
     wxCondEl.textContent = tdI18nText('designer.env.window.variable', 'Variable conditions across the window');
   }
-  // Weather grid visibility: show when we have real weather data for the
-  // selected location or demo data.
+  // Weather grid visibility: a live card must have a real payload for the
+  // selected location before its data grid is shown. Sun times alone are
+  // not weather data; using them as the visibility signal left the grid
+  // visible with only empty dashes after an app restart missed the initial
+  // forecast event. Demo/seasonal values remain visible only when live
+  // weather is not active and the renderer actually has a payload.
   var weatherGrid = card.querySelector('#td-env-weather-grid');
-  var showWeather = (hasReal && hasForLoc) || wxDemo || (sun && prevDate);
+  var showWeather = !!wxAll && (
+    (hasReal && hasForLoc) ||
+    !!wxDemo ||
+    (!weatherLive && !!sun && !!prevDate)
+  );
   if (weatherGrid) weatherGrid.hidden = !showWeather;
 
   // Demo vs live chrome: tint the card so demo data reads as a preview

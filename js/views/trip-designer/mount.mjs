@@ -675,6 +675,7 @@ if (typeof window !== 'undefined') {
         destinationLon: (typeof d.destinationLon === 'number') ? d.destinationLon : null,
         startDate: d.startDate || null,
         durationDays: (typeof d.durationDays === 'number') ? d.durationDays : null,
+        forecastSource: d.forecastSource || 'live',
         envForecastLoc: d.envForecastLoc || null,
       };
       // Fall back to stored home coords when the draft has no origin coords.
@@ -746,6 +747,19 @@ if (typeof window !== 'undefined') {
       var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;
       tdRefreshEnvironmentPreview(canvasRoot, state, card);
       tdWireEnvRefresh(card);
+
+      // A restart can mount the briefing after ActiveTripView's eager bridge
+      // request has already emitted its one-time update event. Re-enter the
+      // existing location-refresh path on a cold mount so the preview does
+      // not depend on that event having been observed by the card.
+      if (state.forecastSource === 'live' &&
+          typeof window !== 'undefined' &&
+          (!window.__tdLastWeatherData ||
+            (typeof window.tdEnvHasForecastFor === 'function' &&
+              !window.tdEnvHasForecastFor(state, window.__tdLastWeatherData))) &&
+          typeof window.tdRefreshForecastForLocation === 'function') {
+        try { window.tdRefreshForecastForLocation(null, state); } catch (_) {}
+      }
 
       // Persisted collapse state (briefing's canonical key): a previously
       // collapsed card stays collapsed across refreshes.
