@@ -520,6 +520,91 @@ async function runTests() {
       'the dead _conditionsState helper is removed');
   });
 
+  await tester.group('full widget selects a day and renders every hourly record', (t) => {
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    t.assert(/fcf-hourly-grid/.test(fullSrc), 'full widget uses a responsive hourly detail grid');
+    t.assert(/\.fcf-hourly-grid\{[^}]*display:flex;[^}]*flex-wrap:nowrap;[^}]*overflow-x:auto;/.test(fullSrc),
+      'hourly detail stays on one horizontal row and scrolls instead of wrapping');
+    t.assert(/\.fcf-h-card\{[^}]*flex:0 0 104px;[^}]*min-width:104px;/.test(fullSrc),
+      'hour cards keep a stable width in the horizontal row');
+    t.assert(/data-fcf-hour-count/.test(fullSrc), 'hourly detail records its rendered item count');
+    t.assert(/isToday \? ' selected open'/.test(fullSrc), 'today is selected and expanded by default');
+    t.assert(/aria-expanded="' \+ \(isToday \? 'true' : 'false'\)/.test(fullSrc),
+      'day selector exposes the initial selected state through aria-expanded');
+    t.assert(/openRows\[oi\]\.classList\.remove\('open', 'selected'\)/.test(fullSrc),
+      'selecting a day closes the previously selected day');
+    t.assert(/for \(var h2 = 0; h2 < day\.hourly\.length; h2\+\+\)/.test(fullSrc),
+      'hourly renderer does not sample or skip records');
+    t.assert(/widget\.forecastFull\.hourlyTitle/.test(fullSrc) && /widget\.forecastFull\.hourlyEmpty/.test(fullSrc),
+      'hourly detail has localized title and empty-state copy');
+
+    const fullDays = [0, 1].map(function (dayIndex) {
+      return {
+        weekday: dayIndex === 0 ? 'Thu' : 'Fri',
+        actualHigh: 20 + dayIndex,
+        actualLow: 10 + dayIndex,
+        start: { condition: 'Clear' },
+        hourly: Array.from({ length: 24 }, function (_, hour) {
+          return {
+            time: String(hour).padStart(2, '0') + ':00',
+            slot: { temp: 10 + hour, rain: hour, wind: 5 + hour, humidity: 60 + hour, condition: 'Clear' },
+          };
+        }),
+      };
+    });
+    const context = buildSandbox({ keyAvailable: true });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    vm.runInContext(stripEsm(fullSrc), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastFull(slot, {
+      weather: { current: { temp: 15, condition: 'Clear' }, days: fullDays },
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    const todayRow = slot.innerHTML.match(/<div class="fcf-day-row ([^"]+)">/);
+    t.assert(todayRow && /\btoday\b/.test(todayRow[1]) && /\bselected\b/.test(todayRow[1]) && /\bopen\b/.test(todayRow[1]),
+      'today row is visibly selected and open on initial render');
+    t.assert(slot.innerHTML.indexOf('aria-expanded="true"') !== -1,
+      'today selector is expanded on initial render');
+    t.assert(slot.innerHTML.indexOf('data-fcf-hour-count="24"') !== -1,
+      'selected day renders all 24 hourly records');
+    t.assert(slot.innerHTML.indexOf('00:00') !== -1 && slot.innerHTML.indexOf('23:00') !== -1,
+      'hourly detail includes the first and last available hours');
+    t.assert(slot.innerHTML.indexOf('20 km/h') !== -1 && slot.innerHTML.indexOf('83%') !== -1,
+      'hourly detail includes wind and humidity values');
+  });
+
+  await tester.group('past trip does not show the future outside-forecast warning', (t) => {
+    const now = new Date();
+    now.setHours(12, 0, 0, 0);
+    const yesterday = new Date(now.getTime() - 86400000);
+    const todayDt = Math.floor(now.getTime() / 1000);
+    const pastDraft = JSON.stringify({
+      origin: 'Mock City',
+      startDate: dateToLocalISO(yesterday),
+      durationDays: 1,
+    });
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        td_shell_designer_draft: pastDraft,
+      },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, {
+      weather: {
+        current: { temp: 15, condition: 'Clear' },
+        days: [{ dt: todayDt, actualHigh: 20, actualLow: 10, start: { condition: 'Clear' }, hourly: [] }],
+      },
+    });
+    const note = slot.querySelector('[data-bind="fc-trip-note"]');
+    t.assert(note && note.hidden === true,
+      'a trip that started before the forecast does not show the future outside warning');
+    t.assert(!((slot.querySelector('[data-bind="fc-trip-note-text"]') || {}).textContent || '').includes('beyond'),
+      'past trip copy does not say it is beyond the forecast');
+  });
+
   await tester.group('full widget hazards section + trip-range highlight', (t) => {
     // User request: the FULL forecast shows a per-day hazards section (with
     // the hazard time) using the unified red/yellow system, plus the same

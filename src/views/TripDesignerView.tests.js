@@ -82,9 +82,11 @@ const htmlSrc = fs.readFileSync(path.join(VIEW_DIR, 'TripDesignerView.html'), 'u
 // monolith source.
 const TD_ENTRY = path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'mount.mjs');
 const mjsSrc = bundleTd.build(TD_ENTRY);
-// The entry module source — used by static source checks that must inspect
-// the ESM decomposition (import/export presence) rather than the stripped bundle.
 const modSrc = fs.readFileSync(TD_ENTRY, 'utf8');
+// Source snapshots for cross-module restart/weather contract assertions.
+const mountSrc = modSrc;
+const weatherSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'misc-utils.mjs'), 'utf8');
+const inspectorSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'inspector.mjs'), 'utf8');
 // Active Trip source — static lock-ins for the ← Trip Designer edit-flow
 // breadcrumb (wired in ActiveTripView, consumed by the designer mount).
 const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8');
@@ -8444,6 +8446,39 @@ async function runTests() {
     st.destinations = [];
     t.assert(sandbox.tdTripCacheBbox(sb.canvas) === null,
       'tdTripCacheBbox: nothing placed → null (banner stays hidden)');
+  });
+
+  await tester.group('TripDesignerView: restart-safe Conditions Preview weather hydration', (t) => {
+    const wiringSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
+    t.assert(/originLat:\s*\(typeof state\.originLat === 'number'\) \? state\.originLat : null/.test(wiringSrc)
+      && /originLon:\s*\(typeof state\.originLon === 'number'\) \? state\.originLon : null/.test(wiringSrc),
+      'created trip draft persists origin coordinates for cold-restart weather resolution');
+
+    // Restart regression: the Active Trip primes weather before the default
+    // Briefing panel mounts. The standalone ConditionsPreview must therefore
+    // derive the persisted source as live and recover through the existing
+    // location refresh path rather than waiting for a missed event.
+    t.assert(/forecastSource:\s*d\.forecastSource \|\| 'live'/.test(mountSrc),
+      'standalone ConditionsPreview derives persisted drafts as live weather');
+    t.assert(/state\.forecastSource === 'live'[\s\S]+?tdRefreshForecastForLocation\(null, state\)/.test(mountSrc),
+      'cold ConditionsPreview mount retries the existing location forecast path');
+    t.assert(/!window\.__tdLastWeatherData[\s\S]+?tdEnvHasForecastFor\(state, window\.__tdLastWeatherData\)/.test(mountSrc),
+      'mount retry is limited to missing or location-mismatched payloads');
+
+    // The shared fetch path must wake a Briefing clone after it resolves;
+    // this is what makes the result visible when the initial bridge event
+    // happened before the panel listener existed.
+    t.assert(/var emitWeatherUpdated = function/.test(weatherSrc)
+      && /emitWeatherUpdated\(\);/.test(weatherSrc)
+      && /weather:updated/.test(weatherSrc)
+      && /td:weather-updated/.test(weatherSrc),
+      'shared forecast completion broadcasts both preview refresh events');
+
+    // A start date only proves that the sun card can render; it must not make
+    // an empty weather grid visible while live data is still unavailable.
+    t.assert(/var showWeather = !!wxAll/.test(inspectorSrc)
+      && !/var showWeather = \(hasReal && hasForLoc\) \|\| wxDemo \|\| \(sun && prevDate\)/.test(inspectorSrc),
+      'weather grid visibility requires an actual payload, not sun times alone');
   });
 
   return tester.report();

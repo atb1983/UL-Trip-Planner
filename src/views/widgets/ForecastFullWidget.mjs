@@ -32,24 +32,15 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   var FCF_CSS = ''
     + '.fcf-panel{display:flex;flex-direction:column;gap:12px;padding:2px 0 0;}'
     + '.fcf-hero{position:relative;display:flex;align-items:center;gap:14px;padding:14px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(59,130,246,0.06));border:1px solid rgba(6,182,212,0.22);}'
-    // USER REQUEST (2026-08): the condition icon is the SYSTEM emoji font
-    // (no more custom SVG tiles), so the box sizes the glyph via font-size.
     + '.fcf-hero-ico{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;font-size:30px;line-height:1;filter:drop-shadow(0 0 14px rgba(6,182,212,0.4));}'
     + '.fcf-hero-main{flex:1;min-width:0;}'
     + '.fcf-hero-cond{font-family:Sora,sans-serif;font-weight:850;font-size:34px;line-height:1;color:var(--text-primary,#f8fafc);letter-spacing:-0.5px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fcf-grade-freezing{color:#7dd3fc}.fcf-grade-cold{color:#60a5fa}.fcf-grade-mild{color:#2dd4bf}.fcf-grade-warm{color:#fbbf24}.fcf-grade-hot{color:#f87171}'
     + '.fcf-hero-desc{font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:3px;text-transform:capitalize;}'
     + '.fcf-hero-sub{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;margin-top:2px;}'
-    // Hero hazard badge (user request 2026-08): the full panel hero carries
-    // the same red/yellow ⚠ as the compact widget hero when today has
-    // hazards, with a tooltip listing each hazard + its time. Same
-    // forecastDayHazard detection + severity tint as the per-day chips.
     + '.fcf-hero-warn{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:10px;line-height:1;z-index:1;cursor:default;box-sizing:border-box;}'
     + '.fcf-hero-warn.yellow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);}'
     + '.fcf-hero-warn.red{color:#ff6b6b;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.35);}'
-    // Header meta (user request 2026-08): the "Updated …" line + ⟳ refresh
-    // button were REMOVED — only the location/demo badge sits in .w-h now
-    // (the .fcf-meta-right / .fcf-refresh-btn rules were deleted with it).
     + '.fcf-range{font-size:11px;color:var(--text-tertiary,#64748b);font-weight:700;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fcf-range b{color:var(--text-primary,#f8fafc);font-weight:800;}'
     + '.fcf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}'
@@ -60,7 +51,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-cell-v{font-family:Sora,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fcf-trend-wrap{padding:14px 10px 10px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));}'
     + '.fcf-trend-svg{display:block;width:100%;height:auto;overflow:visible;}'
-    // User request: breathing room above the "5-Day Outlook" title.
     + '.fcf-section-title{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;padding-top:10px;}'
     + '.fcf-metrics{margin:2px 0;}'
     + '.fcf-day-list{display:flex;flex-direction:column;gap:6px;}'
@@ -71,9 +61,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-day-row.trip{border-color:rgba(16,185,129,0.42);background:rgba(16,185,129,0.07);}'
     + '.fcf-day-row.trip .fcf-day-name{color:var(--success,#10b981);}'
     + '.fcf-trip-chip{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;font-size:8px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--success,#10b981);}'
-    // ── Hazards section (user request) — per-day unified red/yellow warning
-    // rows with the hazard time; tapping a row reveals Remind/Add-to-calendar
-    // actions (remind gated on the notifications plugin).
     + '.fcf-haz-list{display:flex;flex-direction:column;gap:6px;}'
     + '.fcf-haz-day{display:flex;flex-direction:column;gap:4px;}'
     + '.fcf-haz-day-name{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px;}'
@@ -100,9 +87,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-day-temps{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;flex-shrink:0;}'
     + '.fcf-day-temps .lo{color:var(--text-tertiary,#64748b);font-weight:700;}'
     + '.fcf-day-rain{font-size:10px;color:var(--accent,#06b6d4);font-weight:700;flex-shrink:0;}'
-    // Hazard-tinted day rows (user request): the row shows the unified
-    // red/yellow ⚠ chip + tint so warnings are visible at a glance, and the
-    // rain read color-grades with the severity (red severe / yellow medium).
     + '.fcf-day-row.haz-yellow{border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.05);}'
     + '.fcf-day-row.haz-red{border-color:rgba(239,68,68,0.42);background:rgba(239,68,68,0.06);}'
     + '.fcf-day-haz{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;padding:2px 6px;border-radius:999px;font-size:9px;font-weight:800;line-height:1;}'
@@ -113,14 +97,21 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-day-rain.fc-rain-yellow{color:var(--warning,#f59e0b)}'
     + '.fcf-day-chevron{font-size:9px;color:var(--text-tertiary,#64748b);flex-shrink:0;transition:transform 0.2s ease;}'
     + '.fcf-day-row.open .fcf-day-chevron{transform:rotate(180deg);}'
+    + '.fcf-day-row.selected{box-shadow:0 0 0 1px rgba(6,182,212,0.22);}'
     + '.fcf-hourly{display:none;padding:2px 12px 12px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.06));}'
     + '.fcf-day-row.open .fcf-hourly{display:block;}'
-    + '.fcf-hourly-strip{display:flex;gap:6px;overflow-x:auto;padding-top:10px;scrollbar-width:thin;}'
-    + '.fcf-h-card{flex:1;min-width:46px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;}'
-    + '.fcf-h-time{font-size:8.5px;color:var(--text-tertiary,#64748b);font-weight:600;}'
-    + '.fcf-h-ico{display:flex;align-items:center;justify-content:center;width:18px;height:18px;font-size:13px;line-height:1;}'
-    + '.fcf-h-temp{font-family:Sora,sans-serif;font-weight:800;font-size:10.5px;color:var(--text-primary,#f8fafc);}'
-    + '.fcf-h-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;}'
+    + '.fcf-hourly-title{padding-top:9px;font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.7px;}'
+    + '.fcf-hourly-grid{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:thin;}'
+    + '.fcf-h-card{flex:0 0 104px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:104px;padding:8px 6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;}'
+    + '.fcf-h-time{font-family:var(--font-mono,monospace);font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;}'
+    + '.fcf-h-ico{display:flex;align-items:center;justify-content:center;width:20px;height:20px;font-size:15px;line-height:1;}'
+    + '.fcf-h-temp{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);}'
+    + '.fcf-h-cond{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;color:var(--text-secondary,#94a3b8);}'
+    + '.fcf-h-metrics{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;width:100%;font-size:8px;color:var(--text-tertiary,#64748b);}'
+    + '.fcf-h-metric{display:flex;justify-content:space-between;gap:4px;min-width:0;}'
+    + '.fcf-h-metric b{color:var(--text-secondary,#94a3b8);font-weight:700;}'
+    + '.fcf-hourly-empty{padding:10px 0 2px;color:var(--text-secondary,#94a3b8);font-size:11px;}'
+    + '@media (max-width:420px){.fcf-h-card{flex-basis:96px;min-width:96px;padding-left:5px;padding-right:5px;}}'
     + '.fcf-empty{padding:18px 0;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;}'
     + '.fcf-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px;}'
     + '@media (prefers-reduced-motion:reduce){.fcf-cell,.fcf-day-head{transition:none!important}.fcf-day-chevron{transition:none!important}}';
@@ -244,12 +235,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     var r = function (n) { return Math.round(n * 10000) / 10000; };
     return r(location.lat) + ',' + r(lon);
   }
-
-  // Header meta (user request 2026-08): the "Updated …" line + refresh
-  // button were removed — the location / demo badge alone sits right after
-  // the title (the .w-meta pill keeps its margin-left:auto push). Shared by
-  // the full render AND the loading shell (hOpts.spinning is tolerated for
-  // backward compat but no longer renders anything).
   function _fcfHeaderMeta(hOpts) {
     hOpts = hOpts || {};
     var locName = hOpts.locName || '';
@@ -414,34 +399,47 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       var isToday = di === 0;
       var name = isToday ? 'Today' : (day.weekday || '');
 
-      // Sample hourly to ~8 cards
+      // Render every hourly record for the selected day. The API currently
+      // returns up to 24 records per day; keeping the full series here makes
+      // the panel useful for choosing a departure or camp time.
       var hourlyHtml = '';
+      var hourlyCount = 0;
       if (day.hourly && day.hourly.length) {
-        var step = Math.max(1, Math.round(day.hourly.length / 8));
         var cards = '';
-        for (var h2 = 0; h2 < day.hourly.length; h2 += step) {
+        for (var h2 = 0; h2 < day.hourly.length; h2++) {
           var hd = day.hourly[h2];
           if (!hd || !hd.slot) continue;
-          var hTemp = (typeof hd.slot.temp === 'number') ? Math.round(hd.slot.temp) + '°' : '--';
-          var hRain = (typeof hd.slot.rain === 'number' && hd.slot.rain > 0) ? Math.round(hd.slot.rain) + '%' : '';
-          var hTime = hd.time || hd.slot.time || '';
-          if (typeof hTime === 'string' && hTime.length > 5) hTime = hTime.slice(0, 5);
-          cards += '<div class="fcf-h-card">' +
+          hourlyCount++;
+          var hs2 = hd.slot;
+          var hTemp = (typeof hs2.temp === 'number') ? Math.round(hs2.temp) + '°' : '--';
+          var hRain = (typeof hs2.rain === 'number') ? Math.round(hs2.rain) + '%' : '--';
+          var hWind = (typeof hs2.wind === 'number') ? Math.round(hs2.wind) + ' km/h' : '--';
+          var hHumidity = (typeof hs2.humidity === 'number') ? Math.round(hs2.humidity) + '%' : '--';
+          var hTime = hd.time || hs2.time || '--';
+          var hCond = _shortCond(hs2.condition) || '--';
+          cards += '<article class="fcf-h-card" aria-label="' + _esc(hTime + ' · ' + hCond + ' · ' + hTemp) + '">' +
             '<span class="fcf-h-time">' + _esc(hTime) + '</span>' +
-            '<span class="fcf-h-ico" aria-hidden="true">' + _condEmoji(hd.slot.condition) + '</span>' +
+            '<span class="fcf-h-ico" aria-hidden="true">' + _condEmoji(hs2.condition) + '</span>' +
             '<span class="fcf-h-temp">' + hTemp + '</span>' +
-            (hRain ? '<span class="fcf-h-rain">' + hRain + '</span>' : '') +
-          '</div>';
+            '<span class="fcf-h-cond">' + _esc(hCond) + '</span>' +
+            '<span class="fcf-h-metrics">' +
+              '<span class="fcf-h-metric"><span>🌧️</span><b>' + _esc(hRain) + '</b></span>' +
+              '<span class="fcf-h-metric"><span>💨</span><b>' + _esc(hWind) + '</b></span>' +
+              '<span class="fcf-h-metric"><span>💧</span><b>' + _esc(hHumidity) + '</b></span>' +
+            '</span>' +
+          '</article>';
         }
         if (cards) {
-          hourlyHtml = '<div class="fcf-hourly-strip">' + cards + '</div>';
+          hourlyHtml = '<div class="fcf-hourly-title">' + _esc(_t('widget.forecastFull.hourlyTitle', 'Hourly forecast')) + '</div>' +
+            '<div class="fcf-hourly-grid" data-fcf-hour-count="' + hourlyCount + '">' + cards + '</div>';
         }
       }
+      if (!hourlyHtml) {
+        hourlyHtml = '<div class="fcf-hourly-empty" role="status">' +
+          _esc(_t('widget.forecastFull.hourlyEmpty', 'No hourly forecast is available for this day.')) +
+        '</div>';
+      }
 
-      // Per-day hazard (user request): the full panel tints the day row +
-      // shows a unified red/yellow ⚠ chip (with the hazard time) so you can
-      // see at a glance which days have warnings and when — same
-      // forecastDayHazard detection as the hazards section below.
       var haz;
       try { haz = forecastDayHazard(day); } catch (_) { haz = null; }
       var hazCls = (haz && haz.severity && haz.hazards.length) ? ' haz-' + haz.severity : '';
@@ -455,8 +453,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           (firstTime ? ' <b>' + _esc(firstTime) + '</b>' : '') + '</span>';
       }
 
-      html += '<div class="fcf-day-row' + (isToday ? ' today' : '') + (inTrip ? ' trip' : '') + hazCls + '">' +
-        '<button type="button" class="fcf-day-head" aria-expanded="false" aria-controls="fcf-hourly-' + di + '">' +
+      html += '<div class="fcf-day-row' + (isToday ? ' today' : '') + (isToday ? ' selected open' : '') + (inTrip ? ' trip' : '') + hazCls + '">' +
+        '<button type="button" class="fcf-day-head" aria-expanded="' + (isToday ? 'true' : 'false') + '" aria-controls="fcf-hourly-' + di + '">' +
           '<span class="fcf-day-name">' + _esc(name) + '</span>' +
           (inTrip ? '<span class="fcf-trip-chip" aria-label="Trip day">🎒 Trip</span>' : '') +
           '<span class="fcf-day-emoji" aria-hidden="true">' + _condEmoji(cond) + '</span>' +
@@ -473,10 +471,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     return html + '</div>';
   }
 
-  // ── Hazards section (user request) ────────────────────────────
-  // Per-day unified red/yellow warning rows (same forecastDayHazard helper
-  // as the compact widget / timeline widgets) with the hazard time; each
-  // row reveals Remind-me / Add-to-calendar actions on tap.
   function _hazardAtMs(day, timeStr) {
     var base = null;
     if (day && typeof day.dt === 'number') base = new Date(day.dt * 1000);
@@ -769,8 +763,19 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           var row = headBtn.closest ? headBtn.closest('.fcf-day-row') : null;
           if (!row) return;
           var isOpen = row.classList.contains('open');
-          row.classList.toggle('open', !isOpen);
-          headBtn.setAttribute('aria-expanded', String(!isOpen));
+          var list = headBtn.closest ? headBtn.closest('.fcf-day-list') : null;
+          if (list && typeof list.querySelectorAll === 'function') {
+            var openRows = list.querySelectorAll('.fcf-day-row.open');
+            for (var oi = 0; oi < openRows.length; oi++) {
+              openRows[oi].classList.remove('open', 'selected');
+              var openHead = openRows[oi].querySelector ? openRows[oi].querySelector('.fcf-day-head') : null;
+              if (openHead) openHead.setAttribute('aria-expanded', 'false');
+            }
+          }
+          if (!isOpen) {
+            row.classList.add('open', 'selected');
+            headBtn.setAttribute('aria-expanded', 'true');
+          }
         });
       })(rows[ri]);
     }
