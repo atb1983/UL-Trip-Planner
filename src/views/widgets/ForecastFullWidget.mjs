@@ -127,6 +127,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-haz-act.scheduled{color:var(--success,#10b981);border-color:rgba(16,185,129,0.4);}'
     // ── Collapsible detail modules (Day Telemetry / Hourly / Trend) ──
     + '.fcf-module{border:1px solid rgba(148,163,184,0.15);border-radius:10px;background:rgba(148,163,184,0.055);padding:10px 12px;min-width:0;}'
+    // The hourly strip (tall cards + scroll chevron) gets extra breathing
+    // room top + bottom inside the shell (user request).
+    + '.fcf-module.fcf-hourly-shell{padding-top:14px;padding-bottom:14px;}'
     + '.fcf-module-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-2px 0 8px;position:relative;}'
     + '.fcf-module-title{display:flex;align-items:center;}'
     + '.fcf-fold-btn{display:inline-flex;align-items:center;gap:6px;margin:-6px 0;padding:6px 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer;}'
