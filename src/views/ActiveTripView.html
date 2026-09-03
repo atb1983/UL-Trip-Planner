@@ -60,7 +60,6 @@
   #active-trip-workspace .ov-scorecard-sub,
   #active-trip-workspace .ov-timer-sub,
   #active-trip-workspace .ov-wx-hero .desc,
-  #active-trip-workspace .ov-today-note,
   #active-trip-workspace .ov-hydro-hero .sub,
   #active-trip-workspace .ov-debrief-compare,
   #active-trip-workspace .at-card-sub {
@@ -2045,10 +2044,6 @@
     --card-accent: rgba(6, 182, 212, 0.7);
   }
 
-  #ov-today-card {
-    --card-accent: rgba(167, 139, 250, 0.7);
-  }
-
   #ov-timer-card {
     --card-accent: rgba(245, 158, 11, 0.7);
   }
@@ -2583,104 +2578,6 @@
     margin-top: 6px;
   }
 
-  /* ── AT-12: Today's Plan card ───────────────────────────────── */
-  .ov-today-hero {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 12px;
-  }
-
-  .ov-today-daybadge {
-    width: 48px;
-    height: 48px;
-    flex-shrink: 0;
-    background: linear-gradient(135deg, rgba(167, 139, 250, 0.2), rgba(167, 139, 250, 0.08));
-    border: 1px solid rgba(167, 139, 250, 0.25);
-    border-radius: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .ov-today-daybadge .dn {
-    font-family: 'Sora';
-    font-weight: 850;
-    font-size: 18px;
-    color: var(--text-primary);
-  }
-
-  .ov-today-daybadge .dl {
-    font-size: 7px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--text-tertiary);
-    margin-top: 1px;
-  }
-
-  .ov-today-lead {
-    min-width: 0;
-  }
-
-  .ov-today-seg {
-    font-family: 'Sora';
-    font-weight: 800;
-    font-size: 13px;
-    color: var(--text-primary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ov-today-note {
-    font-size: 10px;
-    color: var(--text-secondary);
-    margin-top: 2px;
-  }
-
-  .ov-today-elev {
-    height: 40px;
-    margin-bottom: 10px;
-  }
-
-  .ov-today-elev svg {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-
-  .ov-today-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-  }
-
-  .ov-today-stat {
-    text-align: center;
-    padding: 8px 4px;
-    background: rgba(0, 0, 0, 0.22);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 8px;
-  }
-
-  .ov-today-stat .k {
-    font-size: 8px;
-    font-weight: 800;
-    color: var(--text-tertiary);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  .ov-today-stat .v {
-    font-family: 'Sora';
-    font-weight: 850;
-    font-size: 13px;
-    color: var(--text-primary);
-    margin-top: 2px;
-  }
-
   /* ── AT-13: Day-dots timer track ────────────────────────────── */
   .ov-timer-clock {
     font-family: 'Sora';
@@ -2696,102 +2593,43 @@
     margin-top: 2px;
   }
 
-  .ov-progress-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 12px;
-  }
-
-  .ov-progress {
-    height: 4px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    overflow: hidden;
-    margin-top: 10px;
-  }
-
-  .ov-progress .fill {
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #10b981, #34d399);
-    transition: width 0.5s ease;
-  }
-
-  .ov-daydots {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    margin-top: 12px;
-  }
-
-  .ov-daydot {
-    flex: 1;
+  /* Real stat rows (pace + daylight) on the Trip Timer card */
+  .ov-timer-stats {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    position: relative;
+    gap: 6px;
+    margin-top: 12px;
   }
 
-  .ov-daydot:not(:last-child)::after {
-    content: '';
-    position: absolute;
-    top: 9px;
-    left: 50%;
-    width: 100%;
-    height: 3px;
-    background: rgba(255, 255, 255, 0.1);
-    z-index: 0;
-    border-radius: 2px;
-  }
-
-  .ov-daydot.done:not(:last-child)::after {
-    background: linear-gradient(90deg, #10b981, rgba(16, 185, 129, 0.5));
-  }
-
-  .ov-daydot .dot {
-    position: relative;
-    z-index: 1;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
-    border: 2px solid rgba(255, 255, 255, 0.16);
+  .ov-timer-stat {
     display: flex;
     align-items: center;
-    justify-content: center;
-    font-size: 8px;
-    font-weight: 900;
-    color: var(--text-tertiary);
-    transition: all 0.3s ease;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
   }
 
-  .ov-daydot.done .dot {
-    background: #10b981;
-    border-color: #10b981;
-    color: #fff;
+  .ov-timer-stat .ts-ico {
+    font-size: 14px;
+    flex-shrink: 0;
   }
 
-  .ov-daydot.current .dot {
-    background: var(--accent, #06b6d4);
-    border-color: var(--accent, #06b6d4);
-    color: #fff;
-    box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.2), 0 0 12px rgba(6, 182, 212, 0.6);
-    animation: deployPulse 2s infinite ease-in-out;
-  }
-
-  .ov-daydot .dl {
-    font-size: 8px;
+  .ov-timer-stat .ts-k {
+    font-size: 10px;
     font-weight: 800;
-    color: var(--text-tertiary);
     text-transform: uppercase;
     letter-spacing: 0.4px;
+    color: var(--text-tertiary);
+    flex: 1;
   }
 
-  .ov-daydot.current .dl,
-  .ov-daydot.done .dl {
-    color: var(--text-secondary);
+  .ov-timer-stat .ts-v {
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-primary);
   }
 
   /* timer row layout */
@@ -4425,103 +4263,6 @@
     margin-top: 8px;
   }
 
-  /* ── AT-26: Today's Plan inspector panel ───────────────────────── */
-  .at-insp-today-hero {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 12px;
-  }
-
-  .at-insp-today-daybadge {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: rgba(6, 182, 212, 0.12);
-    border: 1px solid rgba(6, 182, 212, 0.25);
-  }
-
-  .at-insp-today-daybadge .dn {
-    font-family: 'Sora';
-    font-weight: 850;
-    font-size: 16px;
-    color: var(--accent);
-    line-height: 1;
-  }
-
-  .at-insp-today-daybadge .dl {
-    font-size: 7px;
-    font-weight: 800;
-    color: var(--text-tertiary);
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-  }
-
-  .at-insp-today-lead {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .at-insp-today-seg {
-    font-family: 'Sora';
-    font-weight: 800;
-    font-size: 13px;
-    color: var(--text-primary);
-  }
-
-  .at-insp-today-note {
-    font-size: 11px;
-    color: var(--text-secondary);
-    margin-top: 2px;
-  }
-
-  .at-insp-today-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-
-  .at-insp-today-stat {
-    text-align: center;
-    padding: 8px 4px;
-    background: rgba(0, 0, 0, 0.2);
-    border-radius: 8px;
-  }
-
-  .at-insp-today-stat .k {
-    font-size: 8px;
-    font-weight: 800;
-    color: var(--text-tertiary);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  .at-insp-today-stat .v {
-    font-family: 'Sora';
-    font-weight: 850;
-    font-size: 12px;
-    color: var(--text-primary);
-    margin-top: 2px;
-  }
-
-  .at-insp-today-note-box {
-    display: flex;
-    gap: 8px;
-    border-left: 3px solid var(--accent);
-    padding: 8px 10px;
-    font-size: 11px;
-    line-height: 1.4;
-    border-radius: 6px;
-    color: var(--text-primary);
-    background: rgba(6, 182, 212, 0.06);
-  }
-
   /* ── AT-28: Timer detail panel ──────────────────────────────────── */
   .at-insp-timer-clock {
     font-family: 'Sora';
@@ -4539,27 +4280,43 @@
     margin-bottom: 14px;
   }
 
-  .at-insp-timer-dots {
-    margin-bottom: 10px;
+  .at-insp-timer-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
 
-  .at-insp-timer-dots .ov-daydots {
+  .at-insp-timer-stat {
     display: flex;
     align-items: center;
-    gap: 0;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
   }
 
-  .at-insp-timer-note {
-    display: flex;
-    gap: 8px;
-    border-left: 3px solid var(--accent);
-    padding: 8px 10px;
-    font-size: 11px;
-    line-height: 1.4;
-    border-radius: 6px;
-    color: var(--text-primary);
-    background: rgba(6, 182, 212, 0.06);
+  .at-insp-timer-stat .ats-ico {
+    font-size: 16px;
+    flex-shrink: 0;
   }
+
+  .at-insp-timer-stat .ats-k {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-tertiary);
+    flex: 1;
+  }
+
+  .at-insp-timer-stat .ats-v {
+    font-family: var(--font-mono, monospace);
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-primary);
+  }
+
 
   /* ── AT-27: Celestial detail panel ──────────────────────────────── */
   .at-insp-celestial-tiles {
@@ -7403,6 +7160,31 @@
   .at-side-briefing-hint {
     margin: 0 0 10px;
     color: var(--text-tertiary, #94a3b8);
+  }
+
+  /* Active Trip inspector panel (mount target for ActiveTripFullWidget) —
+     chrome matches the Briefing/Gear side panels (user request): the
+     widget supplies its own full-bleed head/tabs/body/footer, so the panel
+     drops the shared padding (no double frame) and carries the same
+     top-accent + chroma-wash recipe — emerald for the launch surface.
+     overflow:hidden keeps the widget's square corners inside the panel's
+     rounded frame. */
+  #at-side-activetrip-panel.at-side-activetrip {
+    border-top: 3px solid var(--success, #10b981);
+    padding: 0;
+    overflow: hidden;
+    background:
+      linear-gradient(180deg, rgba(16, 185, 129, 0.1), rgba(16, 185, 129, 0) 30%),
+      rgba(26, 36, 58, 0.8);
+  }
+  #at-side-activetrip-panel .atf-widget {
+    background: transparent;
+  }
+  #at-side-activetrip-panel .atf-head {
+    background: rgba(26, 36, 58, 0.55);
+  }
+  #at-side-activetrip-panel .atf-footer {
+    background: rgba(26, 36, 58, 0.75);
   }
 
   /* ── My Notes section in the Briefing side panel (user request) ─────

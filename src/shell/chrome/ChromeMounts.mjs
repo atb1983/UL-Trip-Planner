@@ -519,7 +519,7 @@ function _renderTopbarWeatherState(container) {
   if (weatherPill.getAttribute('data-w-state') !== 'live') {
     weatherPill.setAttribute('data-w-state', 'live');
     weatherPill.innerHTML = '<span aria-hidden="true" style="margin-right:2px;">' + ((window.UL_ICONS && window.UL_ICONS.sun) || '☀️') + '</span>' +
-      '<span id="tw-sunrise" title="Sunrise"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunrise) || '🌅') + '</span><span class="tw-time">--:--</span></span>' +
+      '<span id="tw-sunrise" title="Sunrise"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunrise) || '') + '</span><span class="tw-time">--:--</span></span>' +
       '<span class="tw-sep" aria-hidden="true"></span>' +
       '<span id="tw-sunset" title="Sunset"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunset) || '🌇') + '</span><span class="tw-time">--:--</span></span>' +
       '<span class="tw-sep-dot" aria-hidden="true">·</span>' +

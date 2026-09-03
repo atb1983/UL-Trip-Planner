@@ -122,7 +122,6 @@
         // slot-*-at slots; the gallery card's Dashboard switch shows n/a.
         { slot: 'slot-debrief-at',   span: 1, tint: 'slate-dark', label: 'Trip Debrief',     focus: ['active'] },
         { slot: 'slot-timer-at',     span: 1, tint: 'slate',  label: 'Timer',            focus: ['active'] },
-        { slot: 'slot-today-at',     span: 1, tint: 'slate-light',  label: 'Today',            focus: ['active'] },
         // Trip Route (user request): Active-Trip-only surface — the trip's
         // loaded saved route / start → destination → waypoints on a mini
         // map with waypoint pills + stats. System-owned (no plugin gate).
@@ -132,7 +131,6 @@
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
         { panel: 'debrief',  atRef: 'AT-29', dataPanelName: 'debrief' },
         { panel: 'score',    atRef: 'AT-24', dataPanelName: 'score' },
-        { panel: 'today',    atRef: 'AT-26', dataPanelName: 'today' },
       ],
       designer: [
         { slot: '.td-inspector', label: 'Trip Designer context summary' },

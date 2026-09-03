@@ -845,6 +845,345 @@ async function runTests() {
     t.assert(html.indexOf('data-atf-dw-toggle') !== -1, 'renders dead weight toggle buttons');
   });
 
+  // ── 2026-09 audit pass: correctness + briefing-parity additions ──────────
+  await tester.group('completed trip: badge + gear tab become a Pack Report, no stale checklist actions', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }),
+        'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Quilt': true }),
+      },
+    });
+    sb.sandbox.window.lastApiResult = {
+      totalList: [
+        { name: 'Tent', category: 'Shelter', weight: 1800 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+      ],
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'complete' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-badge--complete') !== -1 && html.indexOf('Trip Complete') !== -1,
+      'completed header badge reads Trip Complete (not Step 2c Depart)');
+    t.assert(html.indexOf('Pack Report') !== -1,
+      'gear tab reads Pack Report once the trip is complete');
+    t.assert(html.indexOf('atf-complete-summary') !== -1 && html.indexOf('Open Trip Summary') !== -1,
+      'completed gear pane offers the Trip Summary shortcut');
+    t.assert(html.indexOf('atf-pack-all') === -1 && html.indexOf('atf-reset-pack') === -1
+      && html.indexOf('Pack Verification') === -1 && html.indexOf('data-atf-dw-toggle') === -1,
+      'no interactive pack actions remain after the trip (checklist is closed)');
+    t.assert(html.indexOf('no items marked unused on trail') !== -1,
+      'wrap summary states the honest dead-weight result');
+  });
+
+  await tester.group('conditions card: pre-deploy shows real now/today data + hazard rows + review CTA', (t) => {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Heat Loop', origin: 'Sierra', activity: 'hike', distance: 10,
+          startDate: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 9, 0).toISOString(),
+        }),
+      },
+    });
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          current: { temp: 34, condition: 'Clear', rain: 0, wind: 12, feel: 38 },
+          days: [{
+            dt: Math.floor(today.getTime() / 1000),
+            actualHigh: 39,
+            actualLow: 21,
+          }],
+        };
+      },
+    };
+    // Canonical AT seams (in the real app these live on window from
+    // ActiveTripView) — here stubs stand in so the card is fully exercised.
+    sb.sandbox.window.atDeriveWeatherOnlyAdvisories = function () {
+      return [{ icon: '🥵', title: 'Heatwave — up to 39°C', sub: 'High risk of heat stress.', severity: 'high' }];
+    };
+    sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-cond-temp') !== -1 && html.indexOf('34°') !== -1,
+      'conditions card shows the real current temp');
+    t.assert(html.indexOf('39°C') !== -1 && html.indexOf('21°C') !== -1,
+      'conditions card shows the real start-day high/low');
+    t.assert(html.indexOf('atf-haz-row red') !== -1 && html.indexOf('Heatwave — up to 39°C') !== -1
+      && html.indexOf('HIGH') !== -1,
+      'canonical heatwave row with real value + severity rides in the card');
+    t.assert(html.indexOf('atf-review-hazards-btn') !== -1,
+      'unacknowledged serious hazards surface the review CTA');
+  });
+
+  await tester.group('conditions card: active state shows live conditions, no hazard review CTA', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }) },
+    });
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return { current: { temp: 22, condition: 'Clouds', rain: 10, wind: 18, feel: 21 } };
+      },
+    };
+    sb.sandbox.window.atDeriveWeatherOnlyAdvisories = function () {
+      return [{ icon: '💨', title: 'High winds — gusts to 45 km/h', severity: 'high' }];
+    };
+    sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Live Conditions') !== -1 && html.indexOf('22°') !== -1,
+      'active pane carries the live conditions card');
+    t.assert(html.indexOf('atf-review-hazards-btn') === -1 && html.indexOf('atf-haz-row') === -1,
+      'no hazard review rows while on trail (already acknowledged at launch)');
+  });
+
+  await tester.group('conditions card appears after a late weather fill (app-restart scenario)', (t) => {
+    // User report: with the trip active and the app restarted, the bridge
+    // kicks an async fill — until it lands the conditions card is absent.
+    // The panel must re-render the conditions slot in place once the
+    // canonical weather:updated event fires (no panel reopen needed).
+    const storage = { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }) };
+    const sb = buildSandbox({ storage });
+    let wxData = null;
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () { return wxData; },
+    };
+    const listeners = {};
+    sb.sandbox.window.addEventListener = function (type, fn) { listeners[type] = fn; };
+    sb.sandbox.window.removeEventListener = function () {};
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    // Resolve the conditions slot so the post-mount weather listener registers.
+    const condSlot = { innerHTML: '' };
+    slot._els['[data-atf-cond-slot]'] = condSlot;
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    t.assert(condSlot.innerHTML.indexOf('atf-cond-temp') === -1,
+      'no conditions card while the bridge has no data yet (restart gap)');
+    // Real weather lands → canonical weather:updated event → card appears.
+    wxData = { current: { temp: 26, condition: 'Clear', rain: 5, wind: 14, feel: 25 } };
+    if (typeof listeners['weather:updated'] === 'function') listeners['weather:updated']();
+    t.assert(condSlot.innerHTML.indexOf('atf-cond-temp') !== -1 && condSlot.innerHTML.indexOf('26°') !== -1,
+      'conditions card renders in place once weather:updated fires (got: ' + condSlot.innerHTML.slice(0, 120) + ')');
+    // Unmount removes the listeners (no leak on re-mount).
+    let removed = 0;
+    sb.sandbox.window.removeEventListener = function (type) { if (type === 'weather:updated' || type === 'td:weather-updated') removed++; };
+    sb.sandbox.window.unmountActiveTripFull(slot);
+    t.assert(removed >= 2, 'weather listeners removed on unmount (removed ' + removed + ')');
+  });
+
+  await tester.group('pre-deploy pane hosts the My Notes mirror and calls the shared render seam', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }) },
+    });
+    const renderCalls = { count: 0, host: null };
+    const listeners = {};
+    sb.sandbox.window.atRenderBriefingNotesInto = function (host) { renderCalls.count++; renderCalls.host = host; };
+    sb.sandbox.window.addEventListener = function (type, fn) { listeners[type] = fn; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    // Rich slot: resolve the notes host so the seam actually gets called.
+    const fakeNotesHost = { _wired: 0, innerHTML: '' };
+    slot._els['.atf-notes-host'] = fakeNotesHost;
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-notes-host') !== -1,
+      'pre-deploy briefing pane includes the My Notes host');
+    t.assert(renderCalls.count === 1 && renderCalls.host === fakeNotesHost,
+      'mount renders the notes card through the shared seam exactly once');
+    t.assert(typeof listeners['notes:changed'] === 'function',
+      'notes:changed listener is wired while the panel is open');
+  });
+
+  await tester.group('launch gating: START TRIP routes through review/confirm flows before deploying (full)', (t) => {
+    // Unacknowledged serious hazards → canonical review dialog, no deploy.
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"name":"Sierra Loop"}' } });
+    const reviewCalls = { count: 0 };
+    sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
+    sb.sandbox.window.atReviewHazards = function () { reviewCalls.count++; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const launchBtn = {
+      _handler: null,
+      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+      fire() { if (this._handler) this._handler(); },
+    };
+    slot._els['.atf-launch-btn'] = launchBtn;
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    launchBtn.fire();
+    t.assert(reviewCalls.count === 1 && sb.deployCalls.count === 0,
+      'unacknowledged serious hazards → review dialog opens, deploy blocked');
+
+    // No hazards but weather step unsatisfied → confirm flow, no deploy.
+    const sb2 = buildSandbox({ storage: { 'td_shell_designer_draft': '{"name":"Sierra Loop"}' } });
+    const confirmCalls = { count: 0 };
+    sb2.sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
+    sb2.sandbox.window.atWeatherStepSatisfied = function () { return false; };
+    sb2.sandbox.window.globalConfirmWeather = function () { confirmCalls.count++; };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    const launchBtn2 = {
+      _handler: null,
+      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+      fire() { if (this._handler) this._handler(); },
+    };
+    slot2._els['.atf-launch-btn'] = launchBtn2;
+    sb2.sandbox.window.mountActiveTripFull(slot2, {});
+    launchBtn2.fire();
+    t.assert(confirmCalls.count === 1 && sb2.deployCalls.count === 0,
+      'unsatisfied weather step → confirm flow, deploy blocked');
+
+    // No AT seams (non-AT context) → direct deploy, existing behavior kept.
+    const sb3 = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot();
+    const launchBtn3 = {
+      _handler: null,
+      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+      fire() { if (this._handler) this._handler(); },
+    };
+    slot3._els['.atf-launch-btn'] = launchBtn3;
+    sb3.sandbox.window.mountActiveTripFull(slot3, {});
+    launchBtn3.fire();
+    t.assert(sb3.deployCalls.count === 1,
+      'no seams → deploy directly (backward compatible)');
+  });
+
+  await tester.group('compact audit: conditions strip + hazard chip/review + launch gating', (t) => {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Heat Loop', origin: 'Sierra', activity: 'hike',
+          startDate: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 9, 0).toISOString(),
+        }),
+      },
+    });
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          current: { temp: 31, condition: 'Clear', rain: 0, wind: 8, feel: 35 },
+          days: [{ dt: Math.floor(today.getTime() / 1000), actualHigh: 39, actualLow: 21 }],
+        };
+      },
+    };
+    const reviewCalls = { count: 0 };
+    sb.sandbox.window.atDeriveWeatherOnlyAdvisories = function () {
+      return [{ icon: '🥵', title: 'Heatwave — up to 39°C', severity: 'high' }];
+    };
+    sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
+    sb.sandbox.window.atReviewHazards = function () { reviewCalls.count++; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const slot = buildMockSlot();
+    const launchBtn = {
+      _handler: null,
+      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+      fire() { if (this._handler) this._handler(); },
+    };
+    const reviewBtn = {
+      _handler: null,
+      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+      fire() { if (this._handler) this._handler(); },
+    };
+    slot._els['.atf-launch-btn'] = launchBtn;
+    slot._els['.atf-cc-review'] = reviewBtn;
+    sb.sandbox.window.mountActiveTripFull(slot, { compact: true });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-cond-compact') !== -1 && html.indexOf('31°') !== -1,
+      'compact card shows the real now temp strip');
+    t.assert(html.indexOf('39° / 21°') !== -1 && html.indexOf('💨 8 km/h') !== -1,
+      'compact strip carries start-day hi/lo + wind with real values');
+    t.assert(html.indexOf('atf-cc-haz red') !== -1 && html.indexOf('⚠ 1 hazard') !== -1,
+      'compact strip flags the trip-window hazard with severity');
+    t.assert(html.indexOf('atf-cc-review') !== -1,
+      'compact card offers the Review CTA for unacknowledged hazards');
+    // Review CTA click → canonical dialog, launch tap → same gate (no deploy).
+    reviewBtn.fire();
+    t.assert(reviewCalls.count === 1, 'compact Review button opens the canonical dialog');
+    launchBtn.fire();
+    t.assert(reviewCalls.count === 2 && sb.deployCalls.count === 0,
+      'compact START TRIP respects the hazard gate (review, not deploy)');
+  });
+
+  await tester.group('route preview: real geometry polyline replaces the canned bezier; roles not position-types', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', routeId: 'r1' }),
+      },
+    });
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{
+          id: 'r1', name: 'Sierra Loop', distance: 12,
+          waypoints: [
+            { name: 'Trailhead', lat: 37.7, lon: -119.5, elevation: 2000 },
+            { name: 'Mid Ridge', lat: 37.72, lon: -119.48, elevation: 2400 },
+            { name: 'Cedar Camp', lat: 37.74, lon: -119.47, elevation: 2100 },
+            { name: 'Road End', lat: 37.76, lon: -119.45, elevation: 1900 },
+          ],
+        }];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-route-line') !== -1 && html.indexOf('<path class="atf-route-line"') !== -1,
+      'map previews draw the real normalized waypoint polyline');
+    t.assert(html.indexOf('atf-map-empty') === -1,
+      'no empty-state hint when coordinates exist');
+    t.assert(html.indexOf('💧') === -1,
+      'no position-cycled water icons — only role markers (start/mid/end)');
+    t.assert(html.indexOf('🅰️') !== -1 && html.indexOf('🏁') !== -1,
+      'waypoint rows mark the real start + end roles');
+  });
+
+  await tester.group('route preview: no coordinates → honest empty state, never a canned curve', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', routeId: 'r1' }),
+      },
+    });
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{
+          id: 'r1', name: 'Sierra Loop', distance: 12,
+          waypoints: [
+            { name: 'Trailhead', distance: 0, elevation: 2000 },
+            { name: 'Mid Ridge', distance: 6, elevation: 2400 },
+            { name: 'Road End', distance: 12, elevation: 1900 },
+          ],
+        }];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-route-line') === -1,
+      'no fake polyline drawn without real coordinates');
+    t.assert(html.indexOf('Route has no drawn coordinates yet') !== -1,
+      'map area explains why there is no preview instead of drawing a fake one');
+    t.assert(html.indexOf('Mid Ridge') !== -1 && html.indexOf('Road End') !== -1,
+      'the waypoint list below still shows the real itinerary');
+  });
+
+  // Static contract: the mockup-era canned bezier map is gone from source.
+  await tester.group('static: no canned route-map bezier remains in source', (t) => {
+    t.assert(mjsSrc.indexOf('M 30,105') === -1 && mjsSrc.indexOf('atfMapGrad') === -1,
+      'hardcoded map path/gradient removed from the widget source');
+    t.assert(mjsSrc.indexOf('_atfRouteMapSvg') !== -1 && mjsSrc.indexOf('_atfConditionsCardHtml') !== -1,
+      'real-geometry + conditions helpers present');
+  });
+
   return tester.report();
 }
 

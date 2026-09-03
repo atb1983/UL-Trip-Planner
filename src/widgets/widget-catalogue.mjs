@@ -88,7 +88,6 @@
       { id: 'slot-elevation-at', label: 'Elevation Profile', icon: '⛰️', accent: '#047857', category: 'trips', type: 'grid', pluginId: 'map', dashboardSlot: null, tripSlot: 'slot-elevation-at', desc: 'Route elevation profile with ascent and descent grading.' },
       { id: 'slot-debrief-at', label: 'Trip Debrief', icon: '🗒️', accent: '#475569', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-debrief-at', desc: 'Post-trip recap and wrap-up summary.' },
       { id: 'slot-timer-at', label: 'Timer', icon: '⏱️', accent: '#64748b', category: 'activity', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-timer-at', desc: 'Trip timer and pace tracking.' },
-      { id: 'slot-today-at', label: 'Today', icon: '📅', accent: '#94a3b8', category: 'activity', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-today-at', desc: 'Today\'s plan, conditions, and key trip info.' },
       { id: 'slot-trends-at', label: 'Trends', icon: '📈', accent: '#c084fc', category: 'trips', type: 'grid', pluginId: 'lifetime', dashboardSlot: null, tripSlot: 'slot-trends-at', desc: 'Trip trend summaries and lifetime stats.' },
       // User request: Waypoint Check-In is an Active-Trip-ONLY widget — it
       // must never be shown on the dashboard (dashboardSlot: null + AT slot

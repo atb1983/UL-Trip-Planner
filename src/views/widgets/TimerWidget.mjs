@@ -2,8 +2,11 @@
  * TimerWidget.mjs — active trip Trip Timer overview card.
  * ===============================================================
  *
- * Shows elapsed timer, day badge, day-dots progress, and progress bar.
- * Reads draft + deployment state from localStorage.
+ * Shows the live mission clock plus REAL derived stats: average pace
+ * (draft.distance ÷ elapsed) and daylight remaining (weather sunset for
+ * today). The old day-badge/day-dots/progress section was removed — it
+ * read draft.todayDay / draft.dayLabels, which the designer never writes,
+ * and hardcoded fake labels ('Portal', 'Outpost', ...).
  *
  * Mount contract:
  *   window.mountTimerWidget(slotEl, props) → fills slot.innerHTML
@@ -21,7 +24,7 @@
     '<div class="ov-card widget span-2" id="ov-timer-card">' +
       '<div class="ov-card-head w-h">' +
         '<div class="ov-card-title"><span aria-hidden="true">⏱️</span> Trip Timer</div>' +
-        '<span class="ov-badge accent" id="ov-day-badge" data-bind="ov-day-badge">--</span>' +
+        '<span class="ov-badge accent" id="ov-state-badge" data-bind="ov-state-badge">--</span>' +
       '</div>' +
       // Mini version (data-widget-state="mini") — compact stat row shown
       // when the widget is collapsed via the ⋯ menu. Hidden by default.
@@ -29,7 +32,7 @@
         '<span class="mp-ico" aria-hidden="true">🕒</span>' +
         '<span class="mp-v mp-timer" data-bind="ov-mp-timer">--:--</span>' +
         '<span class="mp-sep" aria-hidden="true">·</span>' +
-        '<span class="mp-k">Day</span><span class="mp-v" data-bind="ov-mp-day">--</span>' +
+        '<span class="mp-v" data-bind="ov-mp-meta">--</span>' +
       '</div>' +
       '<div class="ov-timer-row">' +
         '<div class="ov-timer-icon" aria-hidden="true">🕒</div>' +
@@ -38,25 +41,30 @@
           '<div class="ov-timer-sub" id="ov-timer-sub" data-bind="ov-timer-sub">--</div>' +
         '</div>' +
       '</div>' +
-      '<div class="ov-progress-head">' +
-        '<span style="font-size:9px;font-weight:800;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.5px;">Trip progress</span>' +
-        '<span style="font-size:10px;font-weight:800;color:var(--text-secondary);"><span id="ov-day-num" data-bind="ov-day-num">0</span> / <span id="ov-day-total" data-bind="ov-day-total">?</span> days</span>' +
+      // Real-data stat rows — hidden until the mount finds live values.
+      '<div class="ov-timer-stats" id="ov-timer-stats">' +
+        '<div class="ov-timer-stat" id="ov-stat-pace" style="display:none;">' +
+          '<span class="ts-ico" aria-hidden="true">⏱️</span>' +
+          '<span class="ts-k">Pace</span>' +
+          '<span class="ts-v" data-bind="ov-timer-pace">--</span>' +
+        '</div>' +
+        '<div class="ov-timer-stat" id="ov-stat-daylight" style="display:none;">' +
+          '<span class="ts-ico" aria-hidden="true">🌇</span>' +
+          '<span class="ts-k">Daylight left</span>' +
+          '<span class="ts-v" data-bind="ov-timer-daylight">--</span>' +
+        '</div>' +
       '</div>' +
-      '<div class="ov-daydots" id="ov-daydots">' +
-        '<!-- Populated by mount -->' +
-      '</div>' +
-      '<div class="ov-progress" id="ov-day-progress" style="display:none;">' +
-        '<div class="fill success" id="ov-day-fill" style="width:0%;"></div>' +
-      '</div>' +
-      '<button type="button" class="ov-open-link" id="ov-timer-expand">' +
-        'Open trip timer <span class="arw" aria-hidden="true">→</span>' +
-      '</button>' +
     '</div>';
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
     var el = slotEl.querySelector('[data-bind="' + key + '"]');
     if (el) el.textContent = value;
+  }
+
+  function setShow(slotEl, id, show) {
+    var el = slotEl.querySelector('#' + id);
+    if (el && el.style) el.style.display = show ? '' : 'none';
   }
 
   function detectLocale() {
@@ -102,7 +110,112 @@
     return 'pre-deploy';
   }
 
+  // ── Real-data helpers ─────────────────────────────────────────
+  // Pace + daylight use live seams: the shaped weather object
+  // (window.__tdLastWeatherData, same source the briefing/forecast
+  // surfaces read) for sunset, and the designer draft distance for pace.
+
+  function readWeather() {
+    try {
+      if (typeof window !== 'undefined' && window.__tdLastWeatherData &&
+          typeof window.__tdLastWeatherData === 'object') {
+        return window.__tdLastWeatherData;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // Today's sunset in epoch ms, or null when no real weather is available.
+  // Mirrors TripDialerWidget's parsing: raw seconds → *1000, strings → parse.
+  function sunsetMs() {
+    var wx = readWeather();
+    if (!wx) return null;
+    var raw = null;
+    var d0 = (Array.isArray(wx.days) && wx.days[0] && typeof wx.days[0] === 'object') ? wx.days[0] : null;
+    if (d0 && d0.sunsetRaw != null) raw = d0.sunsetRaw;
+    else if (d0 && d0.sunset != null) raw = d0.sunset;
+    else if (wx.sunset != null) raw = wx.sunset;
+    if (raw == null) return null;
+    if (typeof raw === 'number') return raw * 1000;
+    var ms = Date.parse(String(raw));
+    return isNaN(ms) ? null : ms;
+  }
+
+  function formatDaylight(msLeft) {
+    if (msLeft <= 0) return 'Sunset passed';
+    var mins = Math.floor(msLeft / 60000);
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return h + 'h ' + m + 'm left';
+  }
+
+  function formatPace(distKm, seconds) {
+    var hours = seconds / 3600;
+    if (!(distKm > 0) || hours <= 0) return null;
+    return (distKm / hours).toFixed(1) + ' km/h';
+  }
+
+  function readDeployedMs() {
+    try {
+      var raw = (typeof window !== 'undefined' && window.mission_deployed_at) ||
+        (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+      if (!raw) return null;
+      var d = new Date(isNaN(Number(raw)) ? raw : Number(raw));
+      return isNaN(d.getTime()) ? null : d.getTime();
+    } catch (_) {}
+    return null;
+  }
+
+  function readCompletedMs() {
+    try {
+      var raw = (typeof window !== 'undefined' && window.mission_completed_at) ||
+        (window.localStorage && window.localStorage.getItem('mission_completed_at'));
+      if (!raw) return null;
+      var d = new Date(isNaN(Number(raw)) ? raw : Number(raw));
+      return isNaN(d.getTime()) ? null : d.getTime();
+    } catch (_) {}
+    return null;
+  }
+
+  function fmtHms(secs) {
+    var h = Math.floor(secs / 3600);
+    var m = Math.floor((secs % 3600) / 60);
+    var s = secs % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
   var _timerInterval = null;
+
+  // Recompute the live rows (pace + daylight) from the current state and
+  // stamp them into the slot. Returns { pace, daylight } for the mini row.
+  function refreshLiveRows(slotEl, draft, state) {
+    var pace = null;
+    var daylight = null;
+    if (state === 'active' || state === 'complete') {
+      var deployedMs = readDeployedMs();
+      var elapsedSecs = null;
+      if (deployedMs != null && state === 'active') {
+        elapsedSecs = Math.max(0, Math.floor((Date.now() - deployedMs) / 1000));
+      } else if (deployedMs != null && state === 'complete') {
+        var completedMs = readCompletedMs();
+        if (completedMs != null) elapsedSecs = Math.max(0, Math.floor((completedMs - deployedMs) / 1000));
+      }
+      if (elapsedSecs != null && elapsedSecs > 0 && draft && draft.distance != null) {
+        pace = formatPace(Number(draft.distance), elapsedSecs);
+      }
+      if (state === 'active') {
+        var sun = sunsetMs();
+        if (sun != null) daylight = formatDaylight(sun - Date.now());
+      }
+    }
+    var paceShown = !!pace;
+    var dayShown = !!daylight;
+    setShow(slotEl, 'ov-stat-pace', paceShown);
+    setShow(slotEl, 'ov-stat-daylight', dayShown);
+    setBind(slotEl, 'ov-timer-pace', pace);
+    setBind(slotEl, 'ov-timer-daylight', daylight);
+    return { pace: pace, daylight: daylight };
+  }
 
   function mountTimerWidget(slotEl, props) {
     props = props || {};
@@ -115,83 +228,55 @@
     var state = deriveTripState();
     var timerText = '--:--:--';
     var subText = 'Not started yet';
-    if (state === 'active' && (window.mission_deployed_at || (window.localStorage && window.localStorage.getItem('mission_deployed_at')))) {
+    var stateBadge = 'Pending';
+    if (state === 'active' && readDeployedMs() != null) {
       try {
-        var deployedRaw = window.mission_deployed_at || (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
-        var deployed = new Date(isNaN(Number(deployedRaw)) ? deployedRaw : Number(deployedRaw));
-        if (!isNaN(deployed.getTime())) {
-          var elapsed = Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
-          var h = Math.floor(elapsed / 3600);
-          var m = Math.floor((elapsed % 3600) / 60);
-          var s = elapsed % 60;
-          timerText = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-          subText = 'Elapsed since deployment';
-        }
+        var deployed = readDeployedMs();
+        timerText = fmtHms(Math.max(0, Math.floor((Date.now() - deployed) / 1000)));
+        subText = 'Elapsed since deployment';
+        stateBadge = 'Live';
       } catch (_) {}
-    } else if (state === 'complete' && (window.mission_completed_at || (window.localStorage && window.localStorage.getItem('mission_completed_at')))) {
+    } else if (state === 'active') {
+      // Live trip but no deploy timestamp (resumed/legacy trip with confirm
+      // state only) — must NOT read "Not started yet" beside the Live badge.
+      subText = 'Live on Trail';
+      stateBadge = 'Live';
+    } else if (state === 'complete' && readCompletedMs() != null) {
       try {
-        var completedRaw = window.mission_completed_at || (window.localStorage && window.localStorage.getItem('mission_completed_at'));
-        var completed = new Date(isNaN(Number(completedRaw)) ? completedRaw : Number(completedRaw));
-        var dep = new Date(window.mission_deployed_at || completedRaw || completed);
-        if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
-          var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
-          var dh = Math.floor(dur / 3600);
-          var dm = Math.floor((dur % 3600) / 60);
-          var ds = dur % 60;
-          timerText = (dh < 10 ? '0' : '') + dh + ':' + (dm < 10 ? '0' : '') + dm + ':' + (ds < 10 ? '0' : '') + ds;
-          subText = 'Total trip duration';
-        }
+        var completed = readCompletedMs();
+        var dep = readDeployedMs() || completed;
+        var dur = Math.max(0, Math.floor((completed - dep) / 1000));
+        timerText = fmtHms(dur);
+        subText = 'Total trip duration';
+        stateBadge = 'Done';
       } catch (_) {}
     } else if (state === 'pre-deploy' && draft.startDate) {
       try {
         var startMs = new Date(draft.startDate).getTime();
         if (!isNaN(startMs)) {
-          var diff = Math.max(0, Math.floor((startMs - Date.now()) / 1000));
-          var ch = Math.floor(diff / 3600);
-          var cm = Math.floor((diff % 3600) / 60);
-          var cs = diff % 60;
-          timerText = (ch < 10 ? '0' : '') + ch + ':' + (cm < 10 ? '0' : '') + cm + ':' + (cs < 10 ? '0' : '') + cs;
-          subText = 'Starts in';
+          var diff = Math.floor((startMs - Date.now()) / 1000);
+          // User request: a pre-deploy trip whose planned start time has
+          // already passed is stale — show the warning sub instead of a
+          // meaningless clamped countdown.
+          if (diff < 0) {
+            timerText = '00:00:00';
+            subText = 'Start time passed';
+          } else {
+            timerText = fmtHms(diff);
+            subText = 'Starts in';
+            stateBadge = 'Countdown';
+          }
         }
       } catch (_) {}
     }
     setBind(slotEl, 'ov-timer', timerText);
     setBind(slotEl, 'ov-timer-sub', subText);
+    setBind(slotEl, 'ov-state-badge', stateBadge);
 
-    // Day badge
-    var dayNum = draft.todayDay != null ? draft.todayDay : 0;
-    setBind(slotEl, 'ov-day-badge', 'Day ' + dayNum);
+    // Live stat rows (pace + daylight) — real data only.
+    var live = refreshLiveRows(slotEl, draft, state);
     setBind(slotEl, 'ov-mp-timer', timerText);
-    setBind(slotEl, 'ov-mp-day', String(dayNum));
-
-    // Progress head
-    var totalDays = draft.duration || draft.totalDays || 4;
-    setBind(slotEl, 'ov-day-num', dayNum);
-    setBind(slotEl, 'ov-day-total', totalDays);
-
-    // Day-dots
-    var dotsEl = slotEl.querySelector('#ov-daydots');
-    if (dotsEl && typeof dotsEl.innerHTML !== 'undefined') {
-      var labels = draft.dayLabels || ['Portal', 'Outpost', 'Summit', 'Exit'];
-      var html = '';
-      for (var i = 1; i <= totalDays; i++) {
-        var cls = i < dayNum ? 'done' : (i === dayNum ? 'current' : '');
-        html += '<div class="ov-daydot' + (cls ? ' ' + cls : '') + '" data-day="' + i + '">' +
-          '<span class="dot">' + i + '</span>' +
-          '<span class="dl">' + (labels[i - 1] || 'D' + i) + '</span>' +
-        '</div>';
-      }
-      dotsEl.innerHTML = html;
-    }
-
-    // Progress bar
-    var pct = totalDays > 0 ? Math.min(100, Math.round((dayNum / totalDays) * 100)) : 0;
-    var fillEl = slotEl.querySelector('#ov-day-fill');
-    var progEl = slotEl.querySelector('#ov-day-progress');
-    if (progEl && progEl.style) {
-      progEl.style.display = pct > 0 ? '' : 'none';
-    }
-    if (fillEl && fillEl.style) fillEl.style.width = pct + '%';
+    setBind(slotEl, 'ov-mp-meta', live.pace || (state === 'active' ? 'Elapsed' : subText));
 
     // Border accent
     var card = slotEl.querySelector('#ov-timer-card');
@@ -204,31 +289,16 @@
         if (!slotEl || !slotEl.querySelector) {
           clearInterval(_timerInterval); _timerInterval = null; return;
         }
-        var dr = window.mission_deployed_at || (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
-        if (!dr) { clearInterval(_timerInterval); _timerInterval = null; return; }
-        try {
-          var dep = new Date(isNaN(Number(dr)) ? dr : Number(dr));
-          if (isNaN(dep.getTime())) { clearInterval(_timerInterval); _timerInterval = null; return; }
-          var el = Math.max(0, Math.floor((Date.now() - dep.getTime()) / 1000));
-          var h = Math.floor(el / 3600);
-          var mm = Math.floor((el % 3600) / 60);
-          var ss = el % 60;
-          setBind(slotEl, 'ov-timer', (h<10?'0':'')+h+':'+(mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss);
-          setBind(slotEl, 'ov-timer-sub', 'Elapsed since deployment');
-        } catch (_) { clearInterval(_timerInterval); _timerInterval = null; }
+        var dep = readDeployedMs();
+        if (dep == null) { clearInterval(_timerInterval); _timerInterval = null; return; }
+        var el = Math.max(0, Math.floor((Date.now() - dep) / 1000));
+        setBind(slotEl, 'ov-timer', fmtHms(el));
+        setBind(slotEl, 'ov-timer-sub', 'Elapsed since deployment');
+        setBind(slotEl, 'ov-mp-timer', fmtHms(el));
+        var liveNow = refreshLiveRows(slotEl, draft, 'active');
+        setBind(slotEl, 'ov-mp-meta', liveNow.pace || 'Elapsed');
       }, 1000);
     }
-
-    // ── Wire: Open trip timer button ────────────────────────────────
-    var expandBtn = slotEl.querySelector('#ov-timer-expand');
-    if (expandBtn && typeof expandBtn.getAttribute === 'function' && expandBtn.getAttribute('data-wired-timer') === null) {
-      expandBtn.setAttribute('data-wired-timer', '');
-      expandBtn.addEventListener('click', function () {
-        try {
-          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('timer');
-        } catch (_) {}
-      });
-     }
    }
 
    function unmountTimerWidget(slotEl) {
