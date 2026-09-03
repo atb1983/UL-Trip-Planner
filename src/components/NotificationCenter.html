@@ -15,8 +15,12 @@
  *   NotificationCenter.tripReady(tripName, location)
  *   NotificationCenter.missionComplete(tripName)
  *   NotificationCenter.tripDayReminder(trip)        // NEW
- *   NotificationCenter.scheduleEvent(event)         // One-off future event
+ *   NotificationCenter.scheduleEvent(event, opts)  // One-off future event;
+ *                                                      opts.confirmInFeed:false
+ *                                                      skips the feed confirm.
  *   NotificationCenter.isEventScheduled(eventId)
+ *   NotificationCenter.getScheduledEvents()         // Queued reminders (soonest first)
+ *   NotificationCenter.cancelScheduledEvent(eventId) // Remove a queued reminder
  *
  *   NotificationCenter.registerTrip(trip)            // Idempotent; records
  *                                                      trip in local storage
@@ -135,12 +139,19 @@
   // ── In-app feed logging ────────────────────────────────────────────
   // Logs every notification to the in-app feed panel (regardless of
   // whether the browser Notification API succeeded).
-  function _logToFeed(type, id, title, body, source) {
+  function _logToFeed(type, id, title, body, source, meta) {
     try {
       if (window.NotificationFeed && typeof window.NotificationFeed.log === 'function') {
-        window.NotificationFeed.log(type, title, body, null, source || 'in-app');
+        window.NotificationFeed.log(type, title, body, null, source || 'in-app', meta);
       }
     } catch (_) { /* best-effort */ }
+  }
+
+  // Local HH:MM clock for the feed's "will notify at" confirmation line.
+  function _fmtClockMs(ms) {
+    try {
+      return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (_) { return ''; }
   }
 
   // ── Chime sound (Web Audio API) ────────────────────────────────────
@@ -646,10 +657,21 @@
    * attempt. Plugin, tier, master preference, and event preference gates are
    * checked here and again when the scheduler fires.
    *
+   * Feed confirmation: when a reminder is scheduled it logs an
+   * eventReminder entry to the in-app feed ("Reminder set — will notify at
+   * HH:MM") so the user sees it immediately. That confirmation is scoped to
+   * EXPLICIT user-set reminders — callers that schedule automatically (e.g.
+   * scheduleDepartureNudge) pass opts.confirmInFeed:false so the feed isn't
+   * spammed by auto-scheduled events. The confirmation entry carries the
+   * event id (meta.eventId) so dismissing it from the feed cancels the
+   * schedule.
+   *
    * @param {{ id: string, title: string, body?: string, atMs: number, icon?: string }} event
+   * @param {{ confirmInFeed?: boolean }} [opts] - confirmInFeed:false suppresses the feed confirmation.
    * @returns {boolean} true when the event was stored.
    */
-  NotificationCenter.scheduleEvent = function (event) {
+  NotificationCenter.scheduleEvent = function (event, opts) {
+    opts = opts || {};
     var def = _resolveTypeDef('eventReminder');
     if (!event || !def || !event.title || typeof event.atMs !== 'number' || !isFinite(event.atMs)) return false;
     if (event.atMs <= Date.now()) return false;
@@ -666,15 +688,65 @@
       icon: String(event.icon || '⏰').slice(0, 8),
       createdAt: Date.now()
     };
+    var alreadyScheduled = false;
+    try { alreadyScheduled = !!localStorage.getItem(_scheduledEventKey(id)); } catch (_) {}
     try {
       localStorage.setItem(_scheduledEventKey(id), JSON.stringify(payload));
-      return true;
     } catch (_) { return false; }
+    // Feed confirmation (user request): an explicitly-set reminder used to be
+    // invisible until it fired, so setting one now confirms itself in the
+    // feed with the fire time. Skipped when the same id is already scheduled
+    // (re-scheduling never duplicates) or when the caller opts out
+    // (auto departure nudges pass confirmInFeed:false). The confirmation
+    // entry is tagged with the schedule's event id so dismissing it from the
+    // feed panel can cancel the underlying schedule.
+    if (!alreadyScheduled && opts.confirmInFeed !== false) {
+      _logToFeed('eventReminder', id, payload.title,
+        ((payload.body ? payload.body + ' · ' : '') + 'Reminder set — will notify at ' + _fmtClockMs(payload.atMs)),
+        'in-app', { eventId: id });
+    }
+    return true;
   };
 
   NotificationCenter.isEventScheduled = function (eventId) {
     if (!eventId) return false;
     try { return !!localStorage.getItem(_scheduledEventKey(eventId)); } catch (_) { return false; }
+  };
+
+  /**
+   * NotificationCenter.getScheduledEvents()
+   *
+   * Returns every durable one-off reminder currently queued with the
+   * scheduler (sorted soonest-first). The feed panel uses this to render
+   * its Upcoming Reminders section; each event carries
+   * { id, title, body, atMs, icon, createdAt }.
+   *
+   * @returns {Array<{ id: string, title: string, body: string, atMs: number, icon: string, createdAt: number }>}
+   */
+  NotificationCenter.getScheduledEvents = function () {
+    var events = _getScheduledEvents();
+    events.sort(function (a, b) { return (a.atMs || 0) - (b.atMs || 0); });
+    return events;
+  };
+
+  /**
+   * NotificationCenter.cancelScheduledEvent(eventId)
+   *
+   * Removes a queued one-off reminder from the durable scheduler so it
+   * will never fire. No-op (returns false) when no such schedule exists.
+   * Used by the feed panel's per-reminder cancel/dismiss actions — the
+   * same schedule id is embedded on each feed confirmation entry, so
+   * dismissing the entry or pressing cancel in Upcoming Reminders removes
+   * the underlying schedule.
+   *
+   * @param {string} eventId - the scheduled event id to cancel.
+   * @returns {boolean} true when a schedule was actually removed.
+   */
+  NotificationCenter.cancelScheduledEvent = function (eventId) {
+    if (!eventId) return false;
+    if (!NotificationCenter.isEventScheduled(eventId)) return false;
+    _removeScheduledEvent(eventId);
+    return true;
   };
 
   NotificationCenter.checkScheduledEvents = function () {
@@ -918,13 +990,16 @@
     if (NotificationCenter.isEventScheduled(id)) return false;
     var name = String(trip.name || 'your trip').trim().slice(0, 80);
     var location = String(trip.location || '').trim().slice(0, 80);
+    // Auto-scheduled event: suppressed from the in-app feed confirmation
+    // (confirmInFeed:false) — only explicit user-set reminders confirm
+    // themselves in the feed. The nudge still fires like any other.
     return NotificationCenter.scheduleEvent({
       id: id,
       atMs: startMs - 60 * 60 * 1000,
       title: '⏰ Depart in ~1h',
       body: location ? (name + ' — ' + location) : name,
       icon: '⏰'
-    });
+    }, { confirmInFeed: false });
   };
 
   /**

@@ -8,7 +8,16 @@
  *
  * Reads from localStorage key `td_notification_feed` — a JSON array of feed
  * entries, each with shape:
- *   { id, type, title, body, icon, timestamp, read, dismissed, source }
+ *   { id, type, title, body, icon, timestamp, read, dismissed, source, eventId? }
+ *
+ * `eventId` is present on reminder confirmations: it links the feed entry
+ * back to the durable schedule (NotificationCenter's notif_event_* store) so
+ * dismissing the entry cancels the reminder before it fires.
+ *
+ * Besides the chronological feed, the panel shows an Upcoming Reminders
+ * section at the top: every queued one-off reminder (from
+ * NotificationCenter.getScheduledEvents()) with its fire time and a
+ * per-reminder cancel control.
  *
  * The NotificationCenter calls window.NotificationFeed.log() to append entries.
  * This panel reads, filters, and displays them.
@@ -75,7 +84,7 @@ function _writeFeed(feed) {
 }
 
 /** Append a new entry to the feed. Returns the entry id. */
-function _appendEntry(type, title, body, icon, source) {
+function _appendEntry(type, title, body, icon, source, meta) {
   var feed = _readFeed();
   var entry = {
     id: 'notif_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -88,6 +97,11 @@ function _appendEntry(type, title, body, icon, source) {
     dismissed: false,
     source: source || 'in-app'
   };
+  // Optional link back to the durable schedule (used by reminder
+  // confirmations) so the panel can cancel the reminder on dismiss.
+  if (meta && typeof meta.eventId === 'string' && meta.eventId) {
+    entry.eventId = meta.eventId.slice(0, 180);
+  }
   feed.unshift(entry);
   _writeFeed(feed);
   return entry.id;
@@ -157,6 +171,46 @@ function _undismissedEntries() {
   return result;
 }
 
+/**
+ * Queued one-off reminders from NotificationCenter, soonest-first, future
+ * only. Returns [] when the center is unavailable or nothing is queued.
+ */
+function _upcomingReminders() {
+  try {
+    var nc = window.NotificationCenter;
+    if (!nc || typeof nc.getScheduledEvents !== 'function') return [];
+    var events = nc.getScheduledEvents() || [];
+    var now = Date.now();
+    var upcoming = [];
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (!ev || !ev.id || typeof ev.atMs !== 'number' || !isFinite(ev.atMs)) continue;
+      if (ev.atMs <= now) continue; // scheduler owns due events
+      upcoming.push(ev);
+      if (upcoming.length >= 10) break;
+    }
+    return upcoming;
+  } catch (_) { return []; }
+}
+
+/** Human fire-time label: Today 14:30 / Tomorrow 09:00 / Fri 18:00 / 12 Sep. */
+function _fireTimeLabel(atMs) {
+  try {
+    var d = new Date(atMs);
+    var now = new Date();
+    var hhmm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    var startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var startOfFireDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var dayDiff = Math.round((startOfFireDay - startOfToday) / 86400000);
+    if (dayDiff === 0) return 'Today · ' + hhmm;
+    if (dayDiff === 1) return 'Tomorrow · ' + hhmm;
+    if (dayDiff > 1 && dayDiff < 7) {
+      return d.toLocaleDateString([], { weekday: 'short' }) + ' · ' + hhmm;
+    }
+    return d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' · ' + hhmm;
+  } catch (_) { return ''; }
+}
+
 /** Format a relative timestamp. */
 function _relTime(ts) {
   if (!ts) return '';
@@ -170,6 +224,27 @@ function _relTime(ts) {
   if (hrs < 24) return hrs + 'h ago';
   var days = Math.floor(hrs / 24);
   return days + 'd ago';
+}
+
+/** Cancel a reminder + drop feed entries that confirm it (panel action). */
+function _cancelReminderSchedule(eventId) {
+  if (!eventId) return;
+  try {
+    var nc = window.NotificationCenter;
+    if (nc && typeof nc.cancelScheduledEvent === 'function') {
+      nc.cancelScheduledEvent(eventId);
+    }
+  } catch (_) {}
+  // Remove any feed confirmation entries tied to this schedule.
+  var feed = _readFeed();
+  var changed = false;
+  for (var i = 0; i < feed.length; i++) {
+    if (feed[i] && feed[i].eventId === eventId && !feed[i].dismissed) {
+      feed[i].dismissed = true;
+      changed = true;
+    }
+  }
+  if (changed) _writeFeed(feed);
 }
 
 // ── Panel lifecycle ───────────────────────────────────────────────────────
@@ -190,6 +265,7 @@ function notificationFeedPanelRefresh(slotEl) {
 
 function _buildBodyHtml() {
   var undismissed = _undismissedEntries();
+  var upcoming = _upcomingReminders();
   var total = _readFeed().length;
   var unread = _unreadCount();
 
@@ -205,21 +281,51 @@ function _buildBodyHtml() {
     +   '</div>'
     + '</div>';
 
-  // Body: list or empty state
+  // Upcoming Reminders: queued one-off reminders with fire times + cancel.
+  var upcomingHtml = '';
+  if (upcoming.length > 0) {
+    var uItems = [];
+    for (var u = 0; u < upcoming.length; u++) {
+      var ev = upcoming[u];
+      uItems.push(''
+        + '<div class="notif-feed-upcoming-item">'
+        +   '<div class="notif-feed-upcoming-ico">' + (ev.icon || '⏰') + '</div>'
+        +   '<div class="notif-feed-upcoming-body">'
+        +     '<div class="notif-feed-upcoming-title">' + _nfEscHtml(ev.title || 'Reminder') + '</div>'
+        +     '<div class="notif-feed-upcoming-time">⏱ ' + _fireTimeLabel(ev.atMs) + '</div>'
+        +   '</div>'
+        +   '<button type="button" class="notif-feed-upcoming-cancel" data-cancel-event="' + _nfEscHtml(ev.id) + '" title="Cancel reminder" aria-label="Cancel reminder: ' + _nfEscHtml(ev.title || '') + '">✕</button>'
+        + '</div>'
+      );
+    }
+    upcomingHtml = ''
+      + '<div class="notif-feed-upcoming">'
+      +   '<div class="notif-feed-upcoming-label">⏰ Upcoming Reminders</div>'
+      +   uItems.join('')
+      + '</div>';
+  }
+
+  // Feed list: chronological entries, or the empty state when there is
+  // nothing at all (no feed entries AND no queued reminders).
   var bodyHtml = '';
   if (undismissed.length === 0) {
-    bodyHtml = ''
-      + '<div class="notif-feed-empty">'
-      +   '<div class="notif-feed-empty-icon">🔔</div>'
-      +   '<div class="notif-feed-empty-title">All caught up!</div>'
-      +   '<div class="notif-feed-empty-sub">You\'ll see notifications here when weather alerts, celestial events, or trip reminders arrive.</div>'
-      + '</div>';
+    if (upcoming.length === 0) {
+      bodyHtml = ''
+        + '<div class="notif-feed-empty">'
+        +   '<div class="notif-feed-empty-icon">🔔</div>'
+        +   '<div class="notif-feed-empty-title">All caught up!</div>'
+        +   '<div class="notif-feed-empty-sub">You\'ll see notifications here when weather alerts, celestial events, or trip reminders arrive.</div>'
+        + '</div>';
+    }
   } else {
     var items = [];
     for (var i = 0; i < undismissed.length; i++) {
       var e = undismissed[i];
+      // Reminder confirmations carry data-event-id so dismissing them cancels
+      // the underlying schedule (user request).
+      var eventIdAttr = e.eventId ? ' data-event-id="' + _nfEscHtml(e.eventId) + '"' : '';
       items.push(''
-        + '<div class="notif-feed-item" data-notif-id="' + e.id + '" data-notif-read="' + (e.read ? 'true' : 'false') + '">'
+        + '<div class="notif-feed-item" data-notif-id="' + e.id + '" data-notif-read="' + (e.read ? 'true' : 'false') + '"' + eventIdAttr + '>'
         +   '<div class="notif-feed-item-icon">' + (e.icon || _TYPE_ICONS[e.type] || '🔔') + '</div>'
         +   '<div class="notif-feed-item-body">'
         +     '<div class="notif-feed-item-title">' + _nfEscHtml(e.title || _TYPE_LABELS[e.type] || 'Notification') + '</div>'
@@ -229,7 +335,7 @@ function _buildBodyHtml() {
         +       '<span class="notif-feed-item-time">' + _relTime(e.timestamp) + '</span>'
         +     '</div>'
         +   '</div>'
-        +   '<button type="button" class="notif-feed-item-dismiss" title="Dismiss" aria-label="Dismiss notification">✕</button>'
+        +   '<button type="button" class="notif-feed-item-dismiss" title="' + (e.eventId ? 'Cancel reminder' : 'Dismiss') + '" aria-label="' + (e.eventId ? 'Cancel reminder' : 'Dismiss notification') + '">✕</button>'
         + '</div>'
       );
     }
@@ -239,6 +345,7 @@ function _buildBodyHtml() {
   return ''
     + '<div class="notif-feed">'
     +   headerHtml
+    +   upcomingHtml
     +   '<div class="notif-feed-list">' + bodyHtml + '</div>'
     +   (total > 0 ? '<div class="notif-feed-footer">' + total + ' total · ' + unread + ' unread</div>' : '')
 
@@ -253,13 +360,21 @@ function _nfEscHtml(s) {
 // ── Event wiring ─────────────────────────────────────────────────────────
 
 function _wireEvents(slotEl) {
-  // Dismiss individual item
+  // Dismiss individual feed item. Reminder confirmation entries carry
+  // data-event-id: dismissing one also cancels the underlying schedule.
   slotEl.querySelectorAll('.notif-feed-item-dismiss').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var item = btn.closest('.notif-feed-item');
       if (!item) return;
       var id = item.getAttribute('data-notif-id');
-      if (id) _dismissEntry(id);
+      var eventId = item.getAttribute('data-event-id');
+      if (eventId) {
+        // Confirmation entry: cancelling the schedule removes the reminder
+        // AND this entry (cancelReminderSchedule dismisses linked entries).
+        _cancelReminderSchedule(eventId);
+      } else if (id) {
+        _dismissEntry(id);
+      }
       // Animate out
       item.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
       item.style.opacity = '0';
@@ -271,6 +386,16 @@ function _wireEvents(slotEl) {
           _notificationFeedPanelRefreshDelayed(slotEl);
         }
       }, 220);
+    });
+  });
+
+  // Cancel an upcoming reminder (Upcoming Reminders section).
+  slotEl.querySelectorAll('.notif-feed-upcoming-cancel').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var eventId = btn.getAttribute('data-cancel-event');
+      if (!eventId) return;
+      _cancelReminderSchedule(eventId);
+      _notificationFeedPanelRefreshDelayed(slotEl);
     });
   });
 
@@ -326,8 +451,8 @@ var _notificationFeedPanelRefreshDelayed = function (slotEl) {
 
 var NotificationFeed = {
   /** Log a new notification to the feed. Returns entry id. */
-  log: function (type, title, body, icon, source) {
-    return _appendEntry(type, title, body, icon, source);
+  log: function (type, title, body, icon, source, meta) {
+    return _appendEntry(type, title, body, icon, source, meta);
   },
 
   /** Dismiss a single entry by id. */

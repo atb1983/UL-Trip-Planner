@@ -30,21 +30,24 @@
 .br-card {
   position: relative;
   overflow: hidden;
-  /* Lighter card surface (user request): a faint top-light over a
-     slate-900 base instead of the near-black glass, with a slightly
-     stronger border so the cards read as cards on the dark canvas. */
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.01)),
-    rgba(15, 23, 42, 0.66);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--radius-lg, 16px);
-  padding: 12px 14px;
-  margin-bottom: 10px;
-  box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.3));
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  /* Match conditions card (.td-insp-card): sleek dark glass with deep slate-900/950 gradient */
+  background: linear-gradient(165deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 14, 28, 0.92) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   /* --br-accent is set per section (see the --card--* modifiers below). */
   --br-accent: var(--accent, #06b6d4);
+}
+
+/* Ensure conditions & daylight cards (.td-insp-card) align with 12px bottom margin in the stack */
+.br-panel .td-insp-card,
+#briefing-overview .td-insp-card {
+  margin-bottom: 12px;
 }
 
 /* Colored top hairline — the first thing the eye catches per section. */
@@ -64,15 +67,15 @@
 
 .br-card.br-clickable {
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease,
-    box-shadow 0.15s ease;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.25s ease, box-shadow 0.25s ease;
 }
 .br-card.br-clickable:hover {
-  transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--br-accent) 45%, transparent);
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--br-accent) 30%, transparent);
   box-shadow:
-    0 10px 30px color-mix(in srgb, var(--br-accent) 14%, transparent),
-    var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.3));
+    0 16px 40px rgba(0, 0, 0, 0.5),
+    0 0 20px color-mix(in srgb, var(--br-accent) 10%, transparent);
 }
 .br-card.br-clickable:active {
   transform: translateY(0);

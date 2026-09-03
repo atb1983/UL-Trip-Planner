@@ -51,6 +51,8 @@ function _getTripState() {
     if (typeof window !== 'undefined' && window.atDeriveTripState) {
       return window.atDeriveTripState();
     }
+    var cs = _readConfirmState();
+    if (cs && cs.tripState) return cs.tripState;
   } catch (_) {}
   return 'pre-deploy';
 }
@@ -245,6 +247,24 @@ function _persistGearUpdate(update) {
   } catch (_) {}
 }
 
+var GP_USED_STATE_KEY = 'td_gear_used_state';
+
+function _readUsedState() {
+  try {
+    var raw = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem(GP_USED_STATE_KEY) : null;
+    var parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) { return {}; }
+}
+
+function _writeUsedState(state) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(GP_USED_STATE_KEY, JSON.stringify(state || {}));
+    }
+  } catch (_) {}
+}
+
 function _fmtTime(ts) {
   if (!ts || isNaN(ts)) return '';
   try {
@@ -345,20 +365,18 @@ function _injectActiveTripStyles() {
   _cssInjected = true;
 
   var css =
-    // Reskinned surfaces (user request: the side panel was too dark and
-    // didn't match the .at-side-briefing chrome). Every dark near-black
-    // fill moves to the lighter slate family the briefing panel uses
-    // (rgba(26-30, 36-41, 58-59)) so the panel reads as slate glass with a
-    // faint chroma wash, never a black slab.
-    '.atf-widget { font-family:var(--font-sans, "Inter", sans-serif); color:var(--text-primary, #f8fafc); display:flex; flex-direction:column; background:rgba(26, 36, 58, 0.9); height:100%; }' +
-    '.atf-head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255, 255, 255, 0.08); background:rgba(30, 41, 59, 0.65); backdrop-filter:blur(12px); }' +
+    // Reskinned surfaces (match conditions card .td-insp-card deep glass aesthetic):
+    // Sleek dark glass with deep slate-900/950 gradient (rgba(15, 23, 42, 0.85) -> rgba(8, 14, 28, 0.92))
+    // with 1px solid rgba(255, 255, 255, 0.1) and 20px blur.
+    '.atf-widget { font-family:var(--font-sans, "Inter", sans-serif); color:var(--text-primary, #f8fafc); display:flex; flex-direction:column; background:rgba(15, 23, 42, 0.95); height:100%; }' +
+    '.atf-head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255, 255, 255, 0.08); background:rgba(15, 23, 42, 0.85); backdrop-filter:blur(16px); }' +
     '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:14px; font-weight:800; color:#fff; display:flex; align-items:center; gap:8px; }' +
     '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; }' +
     '.atf-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--success, #10b981); box-shadow:0 0 8px var(--success, #10b981); animation:atfPulse 1.8s infinite ease-in-out; }' +
     '@keyframes atfPulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.85); } }' +
     
     // Tabs Bar
-    '.atf-tabs-bar { display:flex; padding:8px 12px; background:rgba(30, 41, 59, 0.55); border-bottom:1px solid rgba(255, 255, 255, 0.08); gap:4px; overflow-x:auto; }' +
+    '.atf-tabs-bar { display:flex; padding:8px 12px; background:rgba(15, 23, 42, 0.75); border-bottom:1px solid rgba(255, 255, 255, 0.08); gap:4px; overflow-x:auto; }' +
     // margin:0 + width:auto neutralize the legacy unscoped `button {
     // margin-top:25px }` / `input,select,button { width:100% }` from
     // _forms.css — without it the tabs sit 25px below the bar's top edge
@@ -374,8 +392,9 @@ function _injectActiveTripStyles() {
     '.atf-tab-pane.active { display:flex; }' +
     '@keyframes atfFade { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }' +
     
-    // Cards (.br-card styling)
-    '.atf-card { position:relative; overflow:hidden; background:linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01)), rgba(30, 41, 59, 0.6); border:1px solid rgba(255, 255, 255, 0.12); border-radius:14px; padding:12px 14px; box-shadow:0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter:blur(12px); }' +
+    // Cards (.td-insp-card deep glass styling)
+    '.atf-card { position:relative; overflow:hidden; background:linear-gradient(165deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 14, 28, 0.92) 100%); border:1px solid rgba(255, 255, 255, 0.1); border-radius:16px; padding:14px 16px; box-shadow:0 12px 36px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); transition:all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }' +
+    '.atf-card:hover { border-color:color-mix(in srgb, var(--atf-acc, #10b981) 35%, transparent); box-shadow:0 16px 40px rgba(0, 0, 0, 0.5), 0 0 20px color-mix(in srgb, var(--atf-acc, #10b981) 12%, transparent); }' +
     '.atf-card::before { content:""; position:absolute; top:0; left:14px; right:14px; height:2px; border-radius:0 0 4px 4px; background:linear-gradient(90deg, var(--atf-acc, #10b981) 0%, transparent 100%); opacity:0.8; }' +
     '.atf-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }' +
     '.atf-card-title { display:flex; align-items:center; gap:6px; font-size:10px; font-weight:800; color:var(--text-secondary, #94a3b8); text-transform:uppercase; letter-spacing:0.8px; }' +
@@ -385,15 +404,15 @@ function _injectActiveTripStyles() {
 
     // Go/No-Go Pillars
     '.atf-gonogo-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
-    '.atf-pillar { background:rgba(15, 23, 42, 0.4); border:1px solid rgba(255, 255, 255, 0.05); border-radius:8px; padding:8px 4px; text-align:center; cursor:pointer; transition:all 0.15s ease; }' +
-    '.atf-pillar:hover { border-color:rgba(16, 185, 129, 0.4); background:rgba(16, 185, 129, 0.08); transform:translateY(-1px); }' +
+    '.atf-pillar { background:rgba(8, 14, 28, 0.6); border:1px solid rgba(255, 255, 255, 0.08); border-radius:10px; padding:10px 4px; text-align:center; cursor:pointer; transition:all 0.2s ease; }' +
+    '.atf-pillar:hover { border-color:rgba(16, 185, 129, 0.4); background:rgba(16, 185, 129, 0.12); transform:translateY(-2px); }' +
     '.atf-p-icon { font-size:14px; }' +
     '.atf-p-title { font-size:9px; font-weight:700; color:var(--text-secondary, #94a3b8); margin:2px 0 1px; }' +
     '.atf-p-val { font-size:10px; font-weight:800; color:#6ee7b7; font-family:var(--font-mono, monospace); }' +
-    '.atf-info-box { background:rgba(30, 41, 59, 0.9); border:1px solid rgba(6, 182, 212, 0.35); border-radius:8px; padding:10px 12px; font-size:11px; color:#cbd5e1; line-height:1.5; display:none; margin-top:8px; }' +
+    '.atf-info-box { background:rgba(8, 14, 28, 0.95); border:1px solid rgba(6, 182, 212, 0.35); border-radius:10px; padding:10px 12px; font-size:11px; color:#cbd5e1; line-height:1.5; display:none; margin-top:8px; }' +
 
     // Solar Horizon Hero & Timeline
-    '.atf-solar-hero { background:linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(24, 33, 54, 0.82) 100%); border:1px solid rgba(245, 158, 11, 0.3); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden; box-shadow:0 8px 24px rgba(0, 0, 0, 0.4); }' +
+    '.atf-solar-hero { background:linear-gradient(165deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 14, 28, 0.92) 100%); border:1px solid rgba(245, 158, 11, 0.3); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden; box-shadow:0 12px 36px rgba(0, 0, 0, 0.4); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }' +
     '.atf-solar-hero::before { content:""; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg, #f59e0b, #06b6d4, #10b981, #a855f7); }' +
     '.atf-solar-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }' +
     '.atf-solar-toggle { display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; line-height:1; font-size:10px; height:20px; padding:3px 7px; margin:0; border-radius:6px; border:1px solid rgba(255,255,255,0.10); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; flex-shrink:0; align-self:center; transition:background .15s, color .15s; }' +
@@ -403,7 +422,7 @@ function _injectActiveTripStyles() {
     '.atf-solar-hero.collapsed .atf-solar-body { display:none; }' +
     '.atf-solar-hero.collapsed .atf-solar-toggle::after { content:"▸"; }' +
     '.atf-solar-toggle::after { content:"▾"; }' +
-    '.atf-solar-bar { position:relative; height:28px; background:rgba(15, 23, 42, 0.55); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; overflow:hidden; display:flex; }' +
+    '.atf-solar-bar { position:relative; height:28px; background:rgba(8, 14, 28, 0.7); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; overflow:hidden; display:flex; }' +
     '.atf-band-dawn { width:12%; background:linear-gradient(90deg, rgba(24, 33, 54, 0.9), rgba(245, 158, 11, 0.3)); border-right:1px dashed rgba(255, 255, 255, 0.2); }' +
     '.atf-band-depart { width:16%; background:linear-gradient(90deg, rgba(16, 185, 129, 0.35), rgba(16, 185, 129, 0.2)); border-right:1px solid #10b981; box-shadow:0 0 14px rgba(16, 185, 129, 0.25) inset; }' +
     '.atf-band-day { flex:1; background:linear-gradient(90deg, rgba(6, 182, 212, 0.2), rgba(245, 158, 11, 0.2) 60%, rgba(168, 85, 247, 0.25)); border-right:1px solid #f59e0b; }' +
@@ -413,8 +432,8 @@ function _injectActiveTripStyles() {
     // Split Action Cards
     '.atf-adv-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }' +
     '.atf-adv-card { border-radius:10px; padding:12px 10px; display:flex; flex-direction:column; gap:6px; }' +
-    '.atf-adv-card.depart { background:linear-gradient(145deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 182, 212, 0.05) 100%); border:1px solid rgba(16, 185, 129, 0.4); }' +
-    '.atf-adv-card.camp { background:linear-gradient(145deg, rgba(245, 158, 11, 0.15) 0%, rgba(168, 85, 247, 0.08) 100%); border:1px solid rgba(245, 158, 11, 0.4); }' +
+    '.atf-adv-card.depart { background:linear-gradient(145deg, rgba(16, 185, 129, 0.12) 0%, rgba(8, 14, 28, 0.6) 100%); border:1px solid rgba(16, 185, 129, 0.35); }' +
+    '.atf-adv-card.camp { background:linear-gradient(145deg, rgba(245, 158, 11, 0.12) 0%, rgba(8, 14, 28, 0.6) 100%); border:1px solid rgba(245, 158, 11, 0.35); }' +
     '.atf-adv-badge { display:inline-flex; align-items:center; gap:4px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; width:fit-content; padding:2px 6px; border-radius:4px; }' +
     '.atf-adv-card.depart .atf-adv-badge { background:rgba(16, 185, 129, 0.25); color:#6ee7b7; border:1px solid #10b981; }' +
     '.atf-adv-card.camp .atf-adv-badge { background:rgba(245, 158, 11, 0.25); color:#fde68a; border:1px solid #f59e0b; }' +
@@ -426,7 +445,7 @@ function _injectActiveTripStyles() {
     '.atf-solar-use-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; }' +
 
     // Route & Waypoints
-    '.atf-map-wrap { position:relative; height:130px; border-radius:10px; overflow:hidden; border:1px solid rgba(255, 255, 255, 0.08); background:#16203a; margin-bottom:8px; }' +
+    '.atf-map-wrap { position:relative; height:130px; border-radius:10px; overflow:hidden; border:1px solid rgba(255, 255, 255, 0.08); background:#080e1c; margin-bottom:8px; }' +
     '.atf-map-svg { width:100%; height:100%; }' +
     '.atf-map-badge { position:absolute; top:8px; right:8px; background:rgba(15, 23, 42, 0.72); border:1px solid rgba(255, 255, 255, 0.15); border-radius:6px; padding:2px 7px; font-size:9.5px; font-family:var(--font-mono, monospace); color:#6ee7b7; backdrop-filter:blur(8px); }' +
     '.atf-wp-row { display:flex; align-items:center; justify-content:space-between; padding:7px 9px; background:rgba(255, 255, 255, 0.04); border:1px solid rgba(255, 255, 255, 0.04); border-radius:8px; font-size:11px; margin-bottom:5px; }' +
@@ -435,20 +454,24 @@ function _injectActiveTripStyles() {
 
     // Gear Checklist
     '.atf-gear-metrics { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
-    '.atf-gear-box { background:rgba(15, 23, 42, 0.4); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; padding:8px 4px; text-align:center; }' +
+    '.atf-gear-box { background:rgba(8, 14, 28, 0.6); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; padding:8px 4px; text-align:center; }' +
     '.atf-gear-box .lbl { font-size:8.5px; color:var(--text-muted, #64748b); font-weight:700; text-transform:uppercase; }' +
     '.atf-gear-box .val { font-size:12.5px; font-weight:800; margin-top:2px; }' +
     '.atf-gear-progress-track { width:100%; height:6px; background:rgba(255, 255, 255, 0.08); border-radius:99px; overflow:hidden; }' +
     '.atf-gear-progress-fill { height:100%; background:linear-gradient(90deg, #06b6d4, #10b981); border-radius:99px; transition:width 0.25s ease; }' +
-    '.atf-gear-group { background:rgba(30, 41, 59, 0.55); border:1px solid rgba(255, 255, 255, 0.08); border-radius:10px; overflow:hidden; }' +
-    '.atf-gear-group-hd { padding:8px 12px; background:rgba(30, 41, 59, 0.5); display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:800; }' +
+    '.atf-gear-group { background:rgba(15, 23, 42, 0.7); border:1px solid rgba(255, 255, 255, 0.08); border-radius:12px; overflow:hidden; }' +
+    '.atf-gear-group-hd { padding:8px 12px; background:rgba(8, 14, 28, 0.6); display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:800; }' +
     '.atf-gear-item { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-top:1px solid rgba(255, 255, 255, 0.04); font-size:11px; cursor:pointer; }' +
     '.atf-gear-chk { width:16px; height:16px; border:1.5px solid rgba(255, 255, 255, 0.2); border-radius:4px; background:rgba(255, 255, 255, 0.08); display:grid; place-content:center; transition:all 0.15s ease; }' +
     '.atf-gear-chk.checked { background:#10b981; border-color:#10b981; }' +
     '.atf-gear-chk.checked::before { content:"✓"; color:#fff; font-size:10.5px; font-weight:800; }' +
+    '.atf-dw-toggle { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; padding:3px 8px; border-radius:6px; cursor:pointer; border:1px solid transparent; transition:all 0.15s ease; margin:0; width:auto; }' +
+    '.atf-dw-toggle.used { background:rgba(16, 185, 129, 0.15); border-color:rgba(16, 185, 129, 0.4); color:#6ee7b7; }' +
+    '.atf-dw-toggle.unused { background:rgba(239, 68, 68, 0.15); border-color:rgba(239, 68, 68, 0.4); color:#fca5a5; }' +
+    '.atf-dw-toggle:hover { filter:brightness(1.2); transform:translateY(-1px); }' +
 
     // Launch CTA Footer
-    '.atf-footer { padding:14px 18px; background:rgba(30, 41, 59, 0.92); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
+    '.atf-footer { padding:14px 18px; background:rgba(15, 23, 42, 0.95); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
     // User request: #atf-launch-btn matches #at-deploy-btn chrome.
     // Pre-deploy = amber gradient (same as .btn-step-action.amber).
     // Active state (LOG MY TRIP / FINISH) = emerald.
@@ -603,6 +626,18 @@ function mountActiveTripFull(slotEl, props) {
   var lowC = day1 && day1.cold && day1.cold.temp != null ? day1.cold.temp : null;
   var windKmh = cur && cur.wind != null ? cur.wind : null;
   var rainPct = cur && cur.rain != null ? cur.rain : null;
+  var daylightLeftTxt = '';
+  if (hasSun && typeof wData.sunsetRaw === 'number') {
+    var sunsetMs = wData.sunsetRaw > 1e11 ? wData.sunsetRaw : wData.sunsetRaw * 1000;
+    var remSecs = Math.max(0, Math.floor((sunsetMs - Date.now()) / 1000));
+    if (remSecs > 0) {
+      var remH = Math.floor(remSecs / 3600);
+      var remM = Math.floor((remSecs % 3600) / 60);
+      daylightLeftTxt = (remH > 0 ? (remH + 'h ') : '') + remM + 'm left';
+    } else {
+      daylightLeftTxt = 'Dusk passed';
+    }
+  }
 
   // Real route data (draft.routeId → SavedRoutesPanel) or the draft distance.
   var routeWps = [];
@@ -738,6 +773,55 @@ function mountActiveTripFull(slotEl, props) {
     }
   }
 
+  // Active state: Dead Weight view instead of pre-trip packing checklist
+  var usedState = _readUsedState();
+  var deadG = 0;
+  var deadItemsCount = 0;
+  var deadWeightRowsHtml = '';
+
+  for (var pi = 0; pi < gear.items.length; pi++) {
+    var pItem = gear.items[pi];
+    if (!pItem.packed) continue;
+    var isUnused = usedState[pItem.name] === false;
+    if (isUnused) {
+      deadG += pItem.wt;
+      deadItemsCount++;
+    }
+    deadWeightRowsHtml += '<div class="atf-gear-item" data-atf-dw-item="' + _esc(pItem.name) + '" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-top:1px solid rgba(255,255,255,0.04);font-size:11px;">' +
+      '<div style="display:flex;align-items:center;gap:8px;">' +
+        '<span style="font-size:13px;" aria-hidden="true">' + (isUnused ? '⚠️' : '🎒') + '</span>' +
+        '<span style="font-weight:600;' + (isUnused ? 'color:#fda4af;' : '') + '">' + _esc(pItem.name) + '</span>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;">' +
+        '<span style="font-family:monospace;font-size:10px;color:#94a3b8;">' + _fmtWt(pItem.wt) + '</span>' +
+        '<button type="button" class="atf-dw-toggle ' + (isUnused ? 'unused' : 'used') + '" data-atf-dw-toggle="1" data-atf-dw-name="' + _esc(pItem.name) + '">' +
+          (isUnused ? '✗ unused' : '✓ used') +
+        '</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  var activeGearPaneHtml =
+    '<div class="atf-gear-metrics">' +
+      '<div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" id="atf-g-tot" style="color:#06b6d4;">' + _fmtWt(gearTotalWt) + '</div></div>' +
+      '<div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" id="atf-g-base" style="color:#10b981;">' + _fmtWt(gear.baseG) + '</div></div>' +
+      '<div class="atf-gear-box"><div class="lbl">Dead Wt</div><div class="val" id="atf-g-dead" style="color:' + (deadG > 0 ? '#ef4444' : '#10b981') + ';">' + (deadG > 0 ? _fmtWt(deadG) : '0 g') + '</div></div>' +
+      '<div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" id="atf-g-cons" style="color:#a855f7;">' + _fmtWt(gear.consG) + '</div></div>' +
+    '</div>' +
+
+    '<div style="background:linear-gradient(165deg, rgba(15,23,42,0.85), rgba(8,14,28,0.92)); border:1px solid ' + (deadG > 0 ? 'rgba(239,68,68,0.35)' : 'rgba(255,255,255,0.08)') + '; border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:4px;">' +
+      '<div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px;">' +
+        '<span style="font-weight:800; color:#fff;">⚖️ Dead Weight Audit</span>' +
+        '<span style="font-weight:800; color:' + (deadG > 0 ? '#fca5a5' : '#6ee7b7') + ';" id="atf-dw-status">' + (deadG > 0 ? _fmtWt(deadG) + ' (' + deadItemsCount + ' unused)' : '0 g · No dead weight') + '</span>' +
+      '</div>' +
+      '<div style="font-size:10px; color:#94a3b8; line-height:1.4;">Mark items you carried but did not need or use on trail to optimize your pack for next time.</div>' +
+    '</div>' +
+
+    '<div class="atf-gear-group">' +
+      '<div class="atf-gear-group-hd"><span>🎒 Packed Items (' + gear.packedCount + ')</span><span style="color:#64748b; font-size:10px;">Tap to audit</span></div>' +
+      (deadWeightRowsHtml || '<div style="font-size:11px;color:#94a3b8;padding:12px;text-align:center;">No packed items to audit.</div>') +
+    '</div>';
+
   // Route pane → real waypoint rows (or a neutral empty state).
   var routeWpsHtml = '';
   if (routeWps.length === 0) {
@@ -830,7 +914,7 @@ function mountActiveTripFull(slotEl, props) {
       // the step and the rail dropping the button.
       '<div class="atf-tabs-bar">' +
         '<button type="button" class="atf-tab active" data-atf-tab="briefing">📋 Briefing</button>' +
-        (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">🎒 Gear Pack</button>' : '') +
+        (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : '🎒 Gear Pack') + '</button>' : '') +
         (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 Route &amp; Waypoints</button>' : '') +
       '</div>' +
 
@@ -889,26 +973,47 @@ function mountActiveTripFull(slotEl, props) {
                 '</div>'
               : '<div class="atf-solar-unavail">' + _solarStatusBadge() + '</div>') +
             '<div class="atf-adv-grid">' +
-               '<div class="atf-adv-card depart">' +
-                 '<div class="atf-adv-badge">🎯 SUGGESTED START</div>' +
-                 '<div class="atf-adv-time">' + (startT ? _esc(startT) : '—') + '</div>' +
-                 '<div class="adv-pills-list">' +
-                   '<span class="atf-adv-pill">🌡️ <strong>' + (highC != null ? _esc(Math.round(highC) + '°C') : '—') + '</strong> ' + (cur && cur.condition ? _esc(cur.condition) : 'Conditions') + '</span>' +
-                   '<span class="atf-adv-pill">💨 <strong>' + (windKmh != null ? _esc(Math.round(windKmh) + ' km/h') : '—') + '</strong> Wind</span>' +
-                   '<span class="atf-adv-pill">🛡️ <strong>' + (daylightTxt ? _esc(daylightTxt) : '—') + '</strong> Daylight</span>' +
-                 '</div>' +
-                 (hasSun ? '<button type="button" class="atf-solar-use-btn" data-solar-use="start" aria-label="Use suggested start time">Use Start Time</button>' : '') +
-               '</div>' +
-              '<div class="atf-adv-card camp">' +
-                '<div class="atf-adv-badge">⏰ TARGET CAMP</div>' +
-                '<div class="atf-adv-time">' + (campT ? 'Before ' + _esc(campT) : '—') + '</div>' +
-                '<div class="adv-pills-list">' +
-                  '<span class="atf-adv-pill">🌡️ <strong>' + (lowC != null ? _esc(Math.round(lowC) + '°C') : '—') + '</strong> Night low</span>' +
-                  '<span class="atf-adv-pill">🌧️ <strong>' + (rainPct != null ? _esc(Math.round(rainPct) + '%') : '—') + '</strong> Rain chance</span>' +
-                  '<span class="atf-adv-pill">🌅 <strong>' + (sunsetT ? _esc(sunsetT) : '—') + '</strong> Sunset</span>' +
-               '</div>' +
-             '</div>' +
-             '</div>' +
+              (state === 'active' ? (
+                '<div class="atf-adv-card depart">' +
+                  '<div class="atf-adv-badge" style="background:rgba(245,158,11,0.25);color:#fde68a;border:1px solid #f59e0b;">🌅 REMAINING DAYLIGHT</div>' +
+                  '<div class="atf-adv-time">' + (daylightLeftTxt || 'Sun set') + '</div>' +
+                  '<div class="adv-pills-list">' +
+                    '<span class="atf-adv-pill">☀️ Sunset at <strong>' + (sunsetT ? _esc(sunsetT) : '—') + '</strong></span>' +
+                    '<span class="atf-adv-pill">🌡️ <strong>' + (cur && cur.temp != null ? _esc(Math.round(cur.temp) + '°C') : (highC != null ? _esc(Math.round(highC) + '°C') : '—')) + '</strong> ' + (cur && cur.condition ? _esc(cur.condition) : 'Conditions') + '</span>' +
+                    '<span class="atf-adv-pill">💨 <strong>' + (windKmh != null ? _esc(Math.round(windKmh) + ' km/h') : '—') + '</strong> Wind</span>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="atf-adv-card camp">' +
+                  '<div class="atf-adv-badge">⛺ CAMP WINDOW</div>' +
+                  '<div class="atf-adv-time">' + (campT ? 'Before ' + _esc(campT) : 'Before Dusk') + '</div>' +
+                  '<div class="adv-pills-list">' +
+                    '<span class="atf-adv-pill">🌡️ <strong>' + (lowC != null ? _esc(Math.round(lowC) + '°C') : '—') + '</strong> Night low</span>' +
+                    '<span class="atf-adv-pill">🌧️ <strong>' + (rainPct != null ? _esc(Math.round(rainPct) + '%') : '—') + '</strong> Rain chance</span>' +
+                    '<span class="atf-adv-pill">🌅 <strong>' + (sunsetT ? _esc(sunsetT) : '—') + '</strong> Sunset</span>' +
+                  '</div>' +
+                '</div>'
+              ) : (
+                '<div class="atf-adv-card depart">' +
+                  '<div class="atf-adv-badge">🎯 SUGGESTED START</div>' +
+                  '<div class="atf-adv-time">' + (startT ? _esc(startT) : '—') + '</div>' +
+                  '<div class="adv-pills-list">' +
+                    '<span class="atf-adv-pill">🌡️ <strong>' + (highC != null ? _esc(Math.round(highC) + '°C') : '—') + '</strong> ' + (cur && cur.condition ? _esc(cur.condition) : 'Conditions') + '</span>' +
+                    '<span class="atf-adv-pill">💨 <strong>' + (windKmh != null ? _esc(Math.round(windKmh) + ' km/h') : '—') + '</strong> Wind</span>' +
+                    '<span class="atf-adv-pill">🛡️ <strong>' + (daylightTxt ? _esc(daylightTxt) : '—') + '</strong> Daylight</span>' +
+                  '</div>' +
+                  (hasSun ? '<button type="button" class="atf-solar-use-btn" data-solar-use="start" aria-label="Use suggested start time">Use Start Time</button>' : '') +
+                '</div>' +
+                '<div class="atf-adv-card camp">' +
+                  '<div class="atf-adv-badge">⏰ TARGET CAMP</div>' +
+                  '<div class="atf-adv-time">' + (campT ? 'Before ' + _esc(campT) : 'Before Dusk') + '</div>' +
+                  '<div class="adv-pills-list">' +
+                    '<span class="atf-adv-pill">🌡️ <strong>' + (lowC != null ? _esc(Math.round(lowC) + '°C') : '—') + '</strong> Night low</span>' +
+                    '<span class="atf-adv-pill">🌧️ <strong>' + (rainPct != null ? _esc(Math.round(rainPct) + '%') : '—') + '</strong> Rain chance</span>' +
+                    '<span class="atf-adv-pill">🌅 <strong>' + (sunsetT ? _esc(sunsetT) : '—') + '</strong> Sunset</span>' +
+                  '</div>' +
+                '</div>'
+              )) +
+            '</div>' +
            '</div>' +
           '</div>' : '') +
 
@@ -950,29 +1055,31 @@ function mountActiveTripFull(slotEl, props) {
 
         '</div>' +
 
-        // TAB 2: INTERACTIVE GEAR PACK (real pack items + weights)
+        // TAB 2: INTERACTIVE GEAR PACK / DEAD WEIGHT AUDIT
         '<div class="atf-tab-pane" id="atf-pane-gear">' +
-          
-          '<div class="atf-gear-metrics">' +
-            '<div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" id="atf-g-tot" style="color:#06b6d4;">' + _fmtWt(gearTotalWt) + '</div></div>' +
-            '<div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" id="atf-g-base" style="color:#10b981;">' + _fmtWt(gear.baseG) + '</div></div>' +
-            '<div class="atf-gear-box"><div class="lbl">Worn</div><div class="val" id="atf-g-worn" style="color:#f59e0b;">' + _fmtWt(gear.wornG) + '</div></div>' +
-            '<div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" id="atf-g-cons" style="color:#a855f7;">' + _fmtWt(gear.consG) + '</div></div>' +
-          '</div>' +
+          (state === 'active'
+            ? activeGearPaneHtml
+            : (
+              '<div class="atf-gear-metrics">' +
+                '<div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" id="atf-g-tot" style="color:#06b6d4;">' + _fmtWt(gearTotalWt) + '</div></div>' +
+                '<div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" id="atf-g-base" style="color:#10b981;">' + _fmtWt(gear.baseG) + '</div></div>' +
+                '<div class="atf-gear-box"><div class="lbl">Worn</div><div class="val" id="atf-g-worn" style="color:#f59e0b;">' + _fmtWt(gear.wornG) + '</div></div>' +
+                '<div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" id="atf-g-cons" style="color:#a855f7;">' + _fmtWt(gear.consG) + '</div></div>' +
+              '</div>' +
 
-          '<div style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:8px 12px; display:flex; flex-direction:column; gap:6px;">' +
-            '<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px;">' +
-              '<span style="font-weight:700; color:#fff;">Pack Verification</span>' +
-              '<span style="font-weight:800; color:#10b981;" id="atf-gear-pack-status">' + gear.pct + '% Packed (' + gear.packedCount + '/' + gear.total + ')</span>' +
-            '</div>' +
-            '<div class="atf-gear-progress-track"><div class="atf-gear-progress-fill" id="atf-gear-prog-fill" style="width:' + gear.pct + '%;"></div></div>' +
-          '</div>' +
-          gearGroupsHtml +
-          '<div style="display:flex; gap:8px; margin-top:4px;">' +
-            '<button type="button" class="atf-sub-btn" id="atf-pack-all">✓ Pack All Items</button>' +
-            '<button type="button" class="atf-sub-btn" id="atf-reset-pack">⟳ Reset</button>' +
-          '</div>' +
-
+              '<div style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:8px 12px; display:flex; flex-direction:column; gap:6px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px;">' +
+                  '<span style="font-weight:700; color:#fff;">Pack Verification</span>' +
+                  '<span style="font-weight:800; color:#10b981;" id="atf-gear-pack-status">' + gear.pct + '% Packed (' + gear.packedCount + '/' + gear.total + ')</span>' +
+                '</div>' +
+                '<div class="atf-gear-progress-track"><div class="atf-gear-progress-fill" id="atf-gear-prog-fill" style="width:' + gear.pct + '%;"></div></div>' +
+              '</div>' +
+              gearGroupsHtml +
+              '<div style="display:flex; gap:8px; margin-top:4px;">' +
+                '<button type="button" class="atf-sub-btn" id="atf-pack-all">✓ Pack All Items</button>' +
+                '<button type="button" class="atf-sub-btn" id="atf-reset-pack">⟳ Reset</button>' +
+              '</div>'
+            )) +
         '</div>' +
 
         // TAB 3: ROUTE & WAYPOINTS (real route waypoints)
@@ -1095,7 +1202,7 @@ function mountActiveTripFull(slotEl, props) {
   var pillarTexts = {
     weather: '🌤️ Weather: ' + weatherVal + (windKmh != null ? '. Wind ' + Math.round(windKmh) + ' km/h.' : ''),
     gear: '🎒 Gear: ' + gear.packedCount + '/' + gear.total + ' items packed (' + gear.pct + '%). Total pack ' + _fmtWt(gearTotalWt) + '.',
-    safety: '👥 Safety: ' + (score != null ? 'Readiness score ' + score + '/100.' : (alertCount > 0 ? alertCount + ' trip alert(s) active.' : 'No trip alerts.')),
+    safety: '👥 Safety: ' + (score != null ? 'Readiness score ' + score + '/100.' : (alertCount > 0 ? alertCount + ' trip ' + (alertCount === 1 ? 'alert' : 'alerts') + ' active.' : 'No trip alerts.')),
     prep: '✅ Prep: ' + (cs.weatherConfirmed ? 'Weather briefing confirmed.' : 'Weather briefing pending.') + ' ' + (cs.packedComplete ? 'Gear checklist confirmed.' : 'Gear checklist pending.')
   };
 
@@ -1246,6 +1353,59 @@ function mountActiveTripFull(slotEl, props) {
       });
       if (Object.keys(all).length) _persistGearUpdate(all);
       updateGearMath();
+    });
+  }
+
+  // Active state: dead weight toggles wiring
+  if (state === 'active') {
+    var dwBtns = slotEl.querySelectorAll('[data-atf-dw-toggle]');
+    dwBtns.forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var itemName = btn.getAttribute('data-atf-dw-name') || '';
+        var curState = _readUsedState();
+        var isNowUnused = curState[itemName] !== false;
+        curState[itemName] = !isNowUnused;
+        _writeUsedState(curState);
+
+        btn.classList.toggle('unused', isNowUnused);
+        btn.classList.toggle('used', !isNowUnused);
+        btn.textContent = isNowUnused ? '✗ unused' : '✓ used';
+
+        var rowItem = btn.closest ? btn.closest('.atf-gear-item') : null;
+        if (rowItem) {
+          var nameSpan = rowItem.querySelector('span:nth-child(2)');
+          if (nameSpan) nameSpan.style.color = isNowUnused ? '#fda4af' : '';
+          var iconSpan = rowItem.querySelector('span:first-child');
+          if (iconSpan) iconSpan.textContent = isNowUnused ? '⚠️' : '🎒';
+        }
+
+        var dG = 0;
+        var dCount = 0;
+        for (var i = 0; i < gear.items.length; i++) {
+          var itm = gear.items[i];
+          if (itm.packed && curState[itm.name] === false) {
+            dG += itm.wt;
+            dCount++;
+          }
+        }
+        var dwValEl = slotEl.querySelector('#atf-g-dead');
+        if (dwValEl) {
+          dwValEl.textContent = dG > 0 ? _fmtWt(dG) : '0 g';
+          dwValEl.style.color = dG > 0 ? '#ef4444' : '#10b981';
+        }
+        var dwStatusEl = slotEl.querySelector('#atf-dw-status');
+        if (dwStatusEl) {
+          dwStatusEl.textContent = dG > 0 ? (_fmtWt(dG) + ' (' + dCount + ' unused)') : '0 g · No dead weight';
+          dwStatusEl.style.color = dG > 0 ? '#fca5a5' : '#6ee7b7';
+        }
+        if (typeof window.atHydrateHeroTools === 'function') {
+          try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
+        }
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(isNowUnused ? '⚖️ Marked unused (dead weight)' : '✓ Marked used', itemName);
+        }
+      });
     });
   }
 

@@ -400,7 +400,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           '<span class="fc-day-name" data-bind="fc-name-' + di + '">' + dayLabels[di] + '</span>' +
           '<span class="fc-day-emoji" data-bind="fc-emoji-' + di + '">' + _conditionIcon('partly-cloudy', 24) + '</span>' +
           '<span class="fc-day-high fc-grade-mild" data-bind="fc-high-' + di + '">--</span>' +
-          '<span class="fc-day-low" data-bind="fc-low-' + di + '">--</span>' +
+          '<span class="fc-day-low fc-grade-mild" data-bind="fc-low-' + di + '">--</span>' +
           '<span class="fc-day-rain" data-bind="fc-rain-' + di + '"></span>' +
           '<span class="fc-trip-chip" data-bind="fc-trip-' + di + '" hidden></span>' +
         '</div>';
@@ -910,6 +910,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       setText('fc-high-' + di, high != null ? Math.round(high) + '°' : '--');
       setAttr('fc-high-' + di, 'class', 'fc-day-high fc-grade-' + grade2);
       setText('fc-low-' + di, low != null ? Math.round(low) + '°' : '--');
+      setAttr('fc-low-' + di, 'class', 'fc-day-low fc-grade-' + _tempGradeClass(low));
       setText('fc-rain-' + di, maxRain > 0 ? Math.round(maxRain) + '% rain' : '');
       // Color-grade the rain read with the day's hazard severity (user
       // request): red for severe, yellow for medium — the rain element is
