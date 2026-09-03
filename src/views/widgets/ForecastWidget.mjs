@@ -40,17 +40,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-hero-right{flex-shrink:0;text-align:right;}'
     + '.fc-hero-temp{font-family:Sora,sans-serif;font-weight:850;font-size:24px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;letter-spacing:-0.5px;}'
     + '.fc-hero-range{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-top:3px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
-    + '.fc-trend-wrap{margin:0 0 10px;position:relative;}'
-    + '.fc-trend-wrap[hidden]{display:none!important}'
-    // Trend chart visibility switch (header action, persisted). The base
-    // .widget-action-btn is the canonical round header icon button; these
-    // overrides only add the off state + neutralize the legacy _forms.css
-    // button margin leak.
-    + '.fc-trend-svg{display:block;width:100%;height:auto;overflow:visible;}'
-    + '.fc-trend-dot{animation:fcTrendGlow 2.4s ease-in-out infinite}'
-    + '.fc-trend-dot.fc-trend-dot-hover{animation:fcTrendPop 0.35s cubic-bezier(0.34,1.56,0.64,1) 1;filter:drop-shadow(0 0 6px rgba(251,191,36,0.7))}'
-    + '.fc-trend-tooltip{position:absolute;top:0;left:0;padding:6px 10px;background:rgba(15,23,42,0.95);border:1px solid rgba(255,255,255,0.15);border-radius:6px;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);pointer-events:none;opacity:0;transition:opacity 0.12s ease;white-space:nowrap;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,0.4);}'
-    + '.fc-trend-tooltip.visible{opacity:1;}'
     + '.fc-card-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}'
     + '.fc-day-card{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 10px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease;position:relative}'
     // Per-day hazard badge (user request): the unified red/yellow warning
@@ -107,11 +96,8 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '@keyframes fcHeroPulse{0%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}50%{transform:scale(1.18);filter:drop-shadow(0 0 22px rgba(6,182,212,0.6))}100%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}}'
     + '@keyframes fcDayBreathe{0%,100%{transform:scale(1);filter:drop-shadow(0 0 4px rgba(6,182,212,0.2))}50%{transform:scale(1.04);filter:drop-shadow(0 0 7px rgba(6,182,212,0.35))}}'
     + '@keyframes fcDayBounce{0%{transform:scale(1)}30%{transform:scale(1.22)}60%{transform:scale(0.96)}100%{transform:scale(1)}}'
-    + '@keyframes fcTrendGlow{0%,100%{filter:drop-shadow(0 0 2px rgba(251,191,36,0.3))}50%{filter:drop-shadow(0 0 6px rgba(251,191,36,0.6))}}'
-    + '@keyframes fcTrendPop{0%{transform:scale(1)}50%{transform:scale(1.25)}100%{transform:scale(1)}}'
     + '.fc-hero-ico:hover{animation:fcHeroPulse 0.8s cubic-bezier(0.34,1.56,0.64,1) 1}'
     + '.fc-day-emoji:hover{animation:fcDayBounce 0.5s cubic-bezier(0.34,1.56,0.64,1) 1}'
-    + '.fc-trend-dot:hover{animation:fcTrendPop 0.3s cubic-bezier(0.34,1.56,0.64,1) 1}'
     + '.fc-day-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;line-height:1;transition:color 0.2s ease,transform 0.2s ease}'
     + '.fc-day-card:hover .fc-day-rain{transform:translateX(-2px)}'
     + '.fc-mini-preview{display:none;gap:10px;align-items:center}'
@@ -121,7 +107,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-mp-low{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700}'
     + '[data-widget-state="mini"] .fc-card-strip{display:none!important}'
     + '[data-widget-state="mini"] .fc-hero{display:none!important}'
-    + '[data-widget-state="mini"] .fc-trend-wrap{display:none!important}'
     + '[data-widget-state="mini"] .fc-meta-line{display:none!important}'
     + '[data-widget-state="mini"] .fc-mini-preview{display:flex!important}'
     + '[data-widget-state="mini"] .fc-today-view{display:none!important}'
@@ -188,7 +173,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '[data-widget="Forecast"] .widget{padding:12px 14px}'
     // Keep the collapsed mini state flush (overrides the compact padding).
     + '[data-widget="Forecast"] .widget[data-widget-state="mini"]{padding:10px 14px}'
-    + '@media (prefers-reduced-motion:reduce){.fc-hero-ico,.fc-hero-ico:hover,.fc-day-emoji,.fc-day-emoji:hover,.fc-trend-dot,.fc-trend-dot:hover{animation:none!important}.fc-day-card{transition:none!important}.fc-hero,.fc-trend-svg,.fc-day-rain{transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.fc-hero-ico,.fc-hero-ico:hover,.fc-day-emoji,.fc-day-emoji:hover{animation:none!important}.fc-day-card{transition:none!important}.fc-hero,.fc-day-rain{transition:none!important}}';
 
   function _esc(s) {
     return String(s == null ? '' : s)
@@ -302,86 +287,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     return 'mild';
   }
 
-  // ── SVG high/low band chart across the forecast days ──────────
-  // Builds an area band between the daily highs (amber) and lows
-  // (blue) with gridlines, endpoint dots and weekday labels.
-  // opts: { prefix?: string, w?: number, h?: number }
-  function _buildTrendSvg(days, opts) {
-    if (typeof opts === 'string') opts = { prefix: opts }; // legacy callers
-    opts = opts || {};
-    var idPrefix = opts.prefix || 'fcTrend';
-    if (!days || days.length < 2) return '';
-    var w = opts.w || 340, h = opts.h || 96;
-    var padL = 30, padR = 8, padT = 12, padB = 22;
-    var highs = [], lows = [];
-    var n = Math.min(days.length, 5);
-    for (var i = 0; i < n; i++) {
-      var d = days[i];
-      highs.push((d && typeof d.actualHigh === 'number') ? d.actualHigh : null);
-      lows.push((d && typeof d.actualLow === 'number') ? d.actualLow : null);
-    }
-    var min = null, max = null;
-    for (var j = 0; j < n; j++) {
-      if (highs[j] !== null && (max === null || highs[j] > max)) max = highs[j];
-      if (lows[j] !== null && (min === null || lows[j] < min)) min = lows[j];
-    }
-    if (min === null || max === null) return '';
-    min = Math.floor(min - 2); max = Math.ceil(max + 2);
-    if (min >= max) { min -= 1; max += 1; }
-    var span = max - min;
-    var plotW = w - padL - padR;
-    var plotH = h - padT - padB;
-    var stepX = n > 1 ? plotW / (n - 1) : 0;
-    function y(v) { return padT + plotH - ((v - min) / span) * plotH; }
-    function x(idx) { return padL + idx * stepX; }
-
-    var grid = '';
-    var gridStep = Math.max(1, Math.round(span / 4));
-    for (var g = Math.ceil(min / gridStep) * gridStep; g <= max; g += gridStep) {
-      var gy = y(g);
-      grid += '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + gy.toFixed(1) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>';
-      grid += '<text x="' + (padL - 6) + '" y="' + (gy + 3).toFixed(1) + '" fill="#64748b" font-size="8" font-weight="700" text-anchor="end" font-family="Sora,sans-serif">' + g + '°</text>';
-    }
-
-    var hiPts = [], loPts = [], dots = '', labels = '';
-    for (var i2 = 0; i2 < n; i2++) {
-      var xi = x(i2).toFixed(1);
-      var label = (i2 === 0 ? _t('widget.forecast.today', 'Today') : (days[i2].weekday || ''));
-      var dayDate = days[i2].dateLabel || label;
-      var hiTitle = highs[i2] !== null ? dayDate + '\nHigh: ' + Math.round(highs[i2]) + '°' : null;
-      var loTitle = lows[i2] !== null ? dayDate + '\nLow: ' + Math.round(lows[i2]) + '°' : null;
-      labels += '<text x="' + xi + '" y="' + (h - 7) + '" fill="' + (i2 === 0 ? 'var(--accent,#06b6d4)' : 'var(--text-tertiary,#64748b)') + '" font-size="9" font-weight="800" text-anchor="middle" font-family="Sora,sans-serif">' + _esc(label) + '</text>';
-      if (highs[i2] !== null) {
-        var yh = y(highs[i2]).toFixed(1);
-        hiPts.push(xi + ',' + yh);
-        dots += '<circle cx="' + xi + '" cy="' + yh + '" r="3" fill="#fbbf24" stroke="rgba(11,15,25,0.7)" stroke-width="1">' + (hiTitle ? '<title>' + _esc(hiTitle) + '</title>' : '') + '</circle>';
-      }
-      if (lows[i2] !== null) {
-        var yl = y(lows[i2]).toFixed(1);
-        loPts.push(xi + ',' + yl);
-        dots += '<circle cx="' + xi + '" cy="' + yl + '" r="2.6" fill="#60a5fa" stroke="rgba(11,15,25,0.7)" stroke-width="1">' + (loTitle ? '<title>' + _esc(loTitle) + '</title>' : '') + '</circle>';
-      }
-    }
-    var hiPath = hiPts.length > 1 ? 'M ' + hiPts.join(' L ') : '';
-    var loPath = loPts.length > 1 ? 'M ' + loPts.join(' L ') : '';
-    var area = '';
-    if (hiPts.length > 1 && loPts.length > 1) {
-      area = 'M ' + hiPts.join(' L ') + ' L ' + loPts.slice().reverse().join(' L ') + ' Z';
-    }
-    var gradId = idPrefix + 'Area';
-    return '<svg class="fc-trend-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Temperature trend chart">' +
-      '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="var(--accent,#06b6d4)" stop-opacity="0.22"/>' +
-      '<stop offset="100%" stop-color="var(--accent,#06b6d4)" stop-opacity="0.02"/>' +
-      '</linearGradient></defs>' +
-      grid +
-      (area ? '<path d="' + area + '" fill="url(#' + gradId + ')"/>' : '') +
-      (loPath ? '<path d="' + loPath + '" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>' : '') +
-      (hiPath ? '<path d="' + hiPath + '" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
-      dots + labels +
-      '</svg>';
-  }
-
   function getHomeLocation() {
     // Canonical path: globalLocationStore.
     if (typeof window !== 'undefined' && window.globalLocationStore) {
@@ -479,9 +384,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       '</div>' +
     '</div>';
 
-    // Temperature trend band chart (filled in by _renderData)
-    var trendHtml = '<div class="fc-trend-wrap" id="fc-trend-chart"><div class="fc-trend-tooltip" id="fc-trend-tooltip" hidden></div></div>';
-
     // Build 5 placeholder day cards in a compact 5-column grid
     var cardsHtml = '';
     var dayLabels = ['Today', 'Tue', 'Wed', 'Thu', 'Fri'];
@@ -501,7 +403,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 
     // 5-Day Mode View (the switcher reveals it; Today is the default mode)
     var fiveDayViewHtml = '<div class="fc-5day-view" id="fc-5day-view">' +
-      trendHtml +
       '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>' +
     '</div>';
 
@@ -940,55 +841,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           scrollContainer.innerHTML = chipsHtml;
         }
       } catch (_) {}
-    }
-
-    // Temperature trend band chart
-    var chartEl = slotEl.querySelector('#fc-trend-chart');
-    if (chartEl && typeof chartEl.innerHTML !== 'undefined') {
-      chartEl.innerHTML = _buildTrendSvg(days, 'fcTrend');
-      var svg = chartEl.querySelector && chartEl.querySelector('svg');
-      var tooltip = chartEl.querySelector && chartEl.querySelector('#fc-trend-tooltip');
-      if (svg && tooltip && days.length > 0) {
-        var circleEls = svg.querySelectorAll('circle');
-        var padL = 30, padR = 8, padT = 12, padB = 22;
-        var w = 340, h = 96;
-        var plotW = w - padL - padR;
-        var n = Math.min(days.length, 5);
-        var stepX = n > 1 ? plotW / (n - 1) : 0;
-        function getDayInfo(idx) {
-          if (idx < 0 || idx >= days.length || !days[idx]) return null;
-          var d = days[idx];
-          var label = idx === 0 ? 'Today' : (d.weekday || 'Day ' + (idx + 1));
-          var date = d.dateLabel || label;
-          var high = typeof d.actualHigh === 'number' ? Math.round(d.actualHigh) + '°' : '--';
-          var low = typeof d.actualLow === 'number' ? Math.round(d.actualLow) + '°' : '--';
-          return { label: label, date: date, high: high, low: low, x: padL + idx * stepX };
-        }
-        circleEls.forEach(function (circle) {
-          circle.addEventListener('mouseenter', function (e) {
-            var cx = parseFloat(circle.getAttribute('cx'));
-            var cy = parseFloat(circle.getAttribute('cy'));
-            var idx = Math.round((cx - padL) / (stepX || 1));
-            var info = getDayInfo(idx);
-            if (!info) return;
-            tooltip.innerHTML = '<div style="font-weight:800;margin-bottom:2px;">' + _esc(info.date) + '</div>' +
-              '<div style="color:#fbbf24;">High: ' + _esc(info.high) + '</div>' +
-              '<div style="color:#60a5fa;">Low: ' + _esc(info.low) + '</div>';
-            tooltip.classList.add('visible');
-            var rect = chartEl.getBoundingClientRect();
-            var svgRect = svg.getBoundingClientRect();
-            var scaleX = svgRect.width / w;
-            var scaleY = svgRect.height / h;
-            var tx = (info.x * scaleX) + 8;
-            var ty = (cy * scaleY) - 40;
-            tooltip.style.left = tx + 'px';
-            tooltip.style.top = ty + 'px';
-          });
-          circle.addEventListener('mouseleave', function () {
-            tooltip.classList.remove('visible');
-          });
-        });
-      }
     }
 
     for (var di = 0; di < days.length; di++) {
@@ -1894,8 +1746,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     window.mountForecastWidget = mountForecastWidget;
     window.unmountForecastWidget = unmountForecastWidget;
     window.refreshForecastWidget = refreshForecastWidget;
-    // Expose the trend chart builder for the full variant + preview reuse
-    window.forecastTrendSvg = _buildTrendSvg;
     window.forecastConditionEmoji = _conditionEmoji;
     window.forecastShortCondition = _shortCondition;
     window.forecastTempGrade = _tempGradeClass;
@@ -1908,4 +1758,4 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { _buildTrendSvg, _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };
+export { _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };
