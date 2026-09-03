@@ -147,6 +147,12 @@ function buildMockSlot() {
       if (selector === '.fc-trend-toggle' && this._innerHTML.includes('fc-trend-toggle')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
+      // Mode-toggle views + hazard banner (compact Today/5-Day switcher):
+      // nodes get a fresh classList, so wiring may toggle .active/.hidden.
+      if ((selector === '#fc-today-view' || selector === '#fc-5day-view' || selector === '#fc-today-hazard') &&
+          this._innerHTML.includes('id="' + selector.slice(1) + '"')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
       const bind = /^\[data-bind="([^"]+)"\]$/.exec(selector);
       if (bind && this._innerHTML.includes('data-bind="' + bind[1] + '"')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
@@ -158,6 +164,16 @@ function buildMockSlot() {
       if (bind) {
         if (!this._innerHTML.includes('data-bind="' + bind[1] + '"')) return [];
         return [this.querySelector(selector)];
+      }
+      if (selector === '.fc-mode-btn') {
+        const btns = [...this._innerHTML.matchAll(/class="fc-mode-btn" data-fc-mode="(today|5day)" aria-pressed="(true|false)"/g)];
+        this._nodes[selector] = btns.map((m) => {
+          const node = makeNode(this, selector);
+          node.setAttribute('data-fc-mode', m[1]);
+          node.setAttribute('aria-pressed', m[2]);
+          return node;
+        });
+        return this._nodes[selector];
       }
       const fcf = /^\[data-fcf-(day-tab|day-detail)(?:="(\d+)")?\]$/.exec(selector);
       if (fcf) {
@@ -514,16 +530,27 @@ async function runTests() {
       'refreshForecastFullWidget hook defined + exported');
   });
 
-  await tester.group('full widget trend wrap (fcf-trend-wrap) has top padding', (t) => {
-    // User request: the temperature-trend box needs a bit of top padding —
-    // the title sat tight against the box's top edge (was uniform
-    // padding:10px). Guard against it collapsing back to a flat value.
+  await tester.group('full widget trend curve: degree-labeled chart inside the trend shell (mockup 1:1)', (t) => {
+    // The finalized mockup replaces the old unlabeled band chart with a
+    // degree-labeled curve: dashed gridlines at low/mid/high with ° labels,
+    // an amber hourly-temp curve, colored day high/low dots with values and
+    // a legend — all inside the shared bordered module shell.
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
-    const cssMatch = fullSrc.match(/\.fcf-trend-wrap\{[^}]*\}/);
-    t.assert(!!cssMatch, 'ForecastFullWidget defines the .fcf-trend-wrap rule');
-    const paddingMatch = cssMatch && cssMatch[0].match(/padding:([^;}]+)/);
-    t.assert(!!paddingMatch && /^14px 10px 10px$/.test((paddingMatch[1] || '').trim()),
-      'fcf-trend-wrap has a taller top padding (14px 10px 10px, got "' + (paddingMatch ? paddingMatch[1] : 'none') + '")');
+    t.assert(!/\.fcf-trend-wrap\{/.test(fullSrc), 'legacy .fcf-trend-wrap rule is gone');
+    t.assert(/\.fcf-module\{[^}]*border-radius:10px/.test(fullSrc),
+      'module shells share the rounded bordered chrome (.fcf-module)');
+    t.assert(/fcf-metrics-shell/.test(fullSrc) && /fcf-hourly-shell/.test(fullSrc)
+      && /fcf-trend-shell/.test(fullSrc),
+      'Day Telemetry / Hourly / Trend each render inside their own shell class');
+    t.assert(/\.fcf-trend-svg\{/.test(fullSrc) && /\.fcf-trend-key\{/.test(fullSrc),
+      'trend chart + legend CSS shipped');
+    t.assert(/stroke-dasharray="3,4"/.test(fullSrc), 'chart draws dashed degree gridlines');
+    t.assert(/font-size="10"/.test(fullSrc) && /text-anchor="end"/.test(fullSrc),
+      'gridlines carry ° labels readable off the curve');
+    t.assert(/valDot\(hiI, '#f59e0b'\)/.test(fullSrc) && /valDot\(loI, '#60a5fa'\)/.test(fullSrc),
+      'day high/low points render colored value dots');
+    t.assert(/trendHourly/.test(fullSrc) && /trendHigh/.test(fullSrc) && /trendLow/.test(fullSrc),
+      'trend legend entries are localized keys (Hourly Temp / Day High / Day Low)');
   });
 
   await tester.group('demo forecast days keep sunrise/sunset for the full panel metric cells', (t) => {
@@ -558,11 +585,13 @@ async function runTests() {
   await tester.group('full widget selects a day and renders every hourly record', (t) => {
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
     t.assert(/fcf-hourly-grid/.test(fullSrc), 'full widget uses a responsive hourly detail grid');
-    t.assert(/\.fcf-hourly-grid\{[^}]*display:flex;[^}]*flex-wrap:nowrap;[^}]*overflow-x:auto;/.test(fullSrc),
+    t.assert(/\.fcf-hourly-grid\{[^}]*display:flex;[^}]*overflow-x:auto;/.test(fullSrc),
       'hourly detail stays on one horizontal row and scrolls instead of wrapping');
-    t.assert(/\.fcf-h-card\{[^}]*flex:0 0 104px;[^}]*min-width:104px;/.test(fullSrc),
-      'hour cards keep a stable width in the horizontal row');
+    t.assert(/\.fcf-hour-card\{[^}]*flex:0 0 78px;/.test(fullSrc),
+      'hour cards keep the mockup strip width in the horizontal row');
     t.assert(/data-fcf-hour-count/.test(fullSrc), 'hourly detail records its rendered item count');
+    t.assert(/data-fcf-hour-scroll/.test(fullSrc), 'each hourly strip carries a scroll-cue hook');
+    t.assert(/fcf-hs-btn/.test(fullSrc), 'hourly strips ship the right-edge scroll chevron');
     t.assert(/data-fcf-day-tab/.test(fullSrc) && /aria-selected/.test(fullSrc),
       'day tabs expose the initial selected state');
     t.assert(/data-fcf-day-detail/.test(fullSrc) && /removeAttribute\('hidden'\)/.test(fullSrc),
@@ -606,8 +635,16 @@ async function runTests() {
       'selected day renders all 24 hourly records');
     t.assert(slot.innerHTML.indexOf('00:00') !== -1 && slot.innerHTML.indexOf('23:00') !== -1,
       'hourly detail includes the first and last available hours');
-    t.assert(slot.innerHTML.indexOf('20 km/h') !== -1 && slot.innerHTML.indexOf('83%') !== -1,
-      'hourly detail includes wind and humidity values');
+    t.assert(slot.innerHTML.indexOf('20 km/h') !== -1, 'hourly detail includes per-hour wind values');
+    t.assert(slot.innerHTML.indexOf('83%') !== -1,
+      'day telemetry shows the day-max humidity (server-provided metric)');
+    t.assert(/<section class="fcf-now"[^>]*hidden/.test(slot.innerHTML),
+      'ambient now-strip starts collapsed on Today (hero already shows today)');
+    t.assert(slot.innerHTML.indexOf('Rain Peak') !== -1 && slot.innerHTML.indexOf('Wind / Gusts') !== -1 &&
+      slot.innerHTML.indexOf('Humidity') !== -1 && slot.innerHTML.indexOf('Cloud Cover') !== -1,
+      'day telemetry grid is exactly the server-provided 2×2 (rain/wind/humidity/clouds)');
+    t.assert(slot.innerHTML.indexOf('UV Index') === -1 && slot.innerHTML.indexOf('Pressure') === -1,
+      'no UV/pressure cells — the server payload carries neither');
 
     const tabs = slot.querySelectorAll('[data-fcf-day-tab]');
     const panels = slot.querySelectorAll('[data-fcf-day-detail]');
@@ -666,16 +703,21 @@ async function runTests() {
     t.assert(/function _addForecastToCalendar/.test(fullSrc), 'full widget adds hazards to the calendar');
     t.assert(/globalExecuteCalendarAdd/.test(fullSrc), 'calendar action uses the canonical globalExecuteCalendarAdd seam');
     t.assert(/_buildHazards\(wx, i\)/.test(fullSrc), 'hazards are scoped to the selected day detail');
-    // Per-day unified red/yellow rows with the hazard time + actions.
-    t.assert(/\.fcf-haz-item\{[^}]*\}/.test(fullSrc), 'hazard row CSS shipped (fcf-haz-item)');
-    t.assert(/\.fcf-haz-item\.red\{/.test(fullSrc), 'severe hazards get the red variant');
-    t.assert(/fcf-haz-time/.test(fullSrc), 'hazard rows carry the time');
+    // Per-day unified red/yellow cards with a severity tag, the hazard time
+    // + actions (mockup card layout; the old flat row is gone).
+    t.assert(/\.fcf-haz-card\{/.test(fullSrc), 'hazard card chrome shipped (fcf-haz-card)');
+    t.assert(/\.fcf-haz-card\.red\{/.test(fullSrc), 'severe hazards get the red card variant');
+    t.assert(/fcf-haz-sev/.test(fullSrc), 'hazard cards carry the severity tag');
+    t.assert(/fcf-haz-time/.test(fullSrc), 'hazard cards carry the time');
     t.assert(/data-fcf-haz-remind/.test(fullSrc) && /data-fcf-haz-cal/.test(fullSrc),
-      'hazard rows expose Remind + Add-to-calendar actions');
-    // Trip-range highlight on the day rows (same green tint + chip).
+      'hazard cards expose Remind + Add-to-calendar actions');
+    // Trip-range highlight: the green tint stays on in-range day tabs, but
+    // the 🎒 backpack chip + Trip-day labels were removed from the panel
+    // (user request — icon and label both).
     t.assert(/\.fcf-day-tab\.trip\{/.test(fullSrc), 'day-tab trip tint CSS shipped');
-    t.assert(/fcf-trip-chip/.test(fullSrc), 'trip chip shipped in the day tabs');
-    t.assert(/\(inTrip \? '<span class=\"fcf-trip-chip\"/.test(fullSrc), 'trip chip renders on in-range day tabs');
+    t.assert(!/fcf-trip-chip/.test(fullSrc) && !/fcf-day-trip/.test(fullSrc),
+      'trip backpack chip + trip-day label markup/CSS fully removed');
+    t.assert(fullSrc.indexOf('🎒') === -1, 'no backpack emoji markers anywhere in the panel');
     t.assert(/\.fcf-day-tab-haz/.test(fullSrc), 'day-tab hazard badge CSS shipped');
     t.assert(/_hazardBadge\(haz, 'fcf-day-tab-haz'\)/.test(fullSrc), 'day-tab hazard badge shows the hazard state');
     // Demo pre-check (user request: hazards missing in Forecast Detail):
@@ -686,6 +728,124 @@ async function runTests() {
       'full widget defines the demo-mode pre-check (_isWeatherDemo)');
     t.assert(/if \(_isWeatherDemo\(\)\)/.test(fullSrc),
       'mount pre-checks demo mode before the RPC fetch');
+  });
+
+  await tester.group('full widget detail modules: shells, fold ids, sun meta, hazards-only-when-present, trip legend', (t) => {
+    // The finalized mockup layout: three bordered module shells per day
+    // (Day Telemetry 2×2, Hourly Telemetry, Temperature Trend Curve), each
+    // with a real fold button inside its h2; hazards render ONLY when the
+    // selected day has alerts; trip days keep the green tint + legend.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    t.assert(/function _moduleShell/.test(fullSrc) && /fcf-fold-btn/.test(fullSrc)
+      && /aria-controls/.test(fullSrc),
+      'module shells are built through one foldable-shell helper (aria-controls)');
+    t.assert(/fcf-fold-body/.test(fullSrc) && /aria-expanded=\"true\"/.test(fullSrc),
+      'fold bodies ship expanded by default (aria-expanded=true)');
+
+    const moduleDays = [0, 1].map(function (dayIndex) {
+      return {
+        weekday: dayIndex === 0 ? 'Thu' : 'Fri',
+        actualHigh: 20 + dayIndex,
+        actualLow: 10 + dayIndex,
+        start: { condition: 'Clear' },
+        sunrise: '07:42',
+        sunset: '20:31',
+        hourly: Array.from({ length: 8 }, function (_, hour) {
+          return {
+            time: String(hour + 6).padStart(2, '0') + ':00',
+            slot: { temp: 10 + hour, rain: 0, wind: 5 + hour, humidity: 55, clouds: 20, condition: 'Clear' },
+          };
+        }),
+      };
+    });
+    const ctxM = buildSandbox({ keyAvailable: true });
+    vm.runInContext(stripEsm(source), ctxM.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctxM.sandbox);
+    const slotM = buildMockSlot();
+    ctxM.sandbox.window.mountForecastFull(slotM, {
+      weather: { current: { temp: 15, condition: 'Clear' }, days: moduleDays },
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    const shells = ['fcf-metrics-shell', 'fcf-hourly-shell', 'fcf-trend-shell'];
+    shells.forEach(function (cls) {
+      const hits = (slotM.innerHTML.match(new RegExp('class=\"[^"]*' + cls.replace(/[-]/g, '\\-') + '[^"]*\"', 'g')) || []).length;
+      t.assert(hits === 2, cls + ' renders once per day detail (got ' + hits + ')');
+    });
+    const foldIds = (slotM.innerHTML.match(/id="fcf-fold-[a-z]+-\d+"/g) || []);
+    t.assert(foldIds.length === 6 && new Set(foldIds).size === 6,
+      'each of the 3 modules × 2 days has its own unique fold-body id');
+    t.assert(slotM.innerHTML.indexOf('🌅 07:42 · 🌇 20:31') !== -1,
+      'Day Telemetry head carries the sunrise/sunset meta line');
+    t.assert(slotM.innerHTML.indexOf('<section class="fcf-hazards"') === -1,
+      'clear days render NO hazards section (hidden entirely, not an empty box)');
+    t.assert(slotM.innerHTML.indexOf('Day High') !== -1 && slotM.innerHTML.indexOf('Day Low') !== -1,
+      'trend legend renders under the curve');
+    t.assert(slotM.innerHTML.indexOf('Green = Trip Days') === -1,
+      'no trip legend without an active trip draft');
+
+    // Hazards present → section + severity tag + count meta render (same
+    // detection fixture as the hero-hazard group: rain + cold snap).
+    const hazDays = [{
+      actualHigh: 19, actualLow: -1, weekday: 'Tue', start: { condition: 'Rain' },
+      sunrise: '07:42', sunset: '20:31',
+      hourly: [
+        { time: '08:00', slot: { temp: 8, rain: 70, wind: 42, humidity: 80, clouds: 90 } },
+        { time: '14:00', slot: { temp: 19, rain: 5, wind: 10, humidity: 55, clouds: 30 } },
+        { time: '05:00', slot: { temp: -1, rain: 0, wind: 8, humidity: 90, clouds: 95 } }
+      ]
+    }];
+    const ctxH = buildSandbox({ keyAvailable: true });
+    vm.runInContext(stripEsm(source), ctxH.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctxH.sandbox);
+    const slotH = buildMockSlot();
+    ctxH.sandbox.window.mountForecastFull(slotH, {
+      weather: { current: { temp: 17, condition: 'Clear' }, days: hazDays },
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    t.assert(slotH.innerHTML.indexOf('<section class="fcf-hazards"') !== -1 &&
+      slotH.innerHTML.indexOf('Weather Hazards &amp; Alerts') !== -1,
+      'hazards section + header render when the day has alerts');
+    t.assert(/(\d+) active alert/.test(slotH.innerHTML),
+      'hazards head shows the active-alert count');
+    t.assert(slotH.innerHTML.indexOf('<div class="fcf-haz-card yellow"') !== -1 &&
+      slotH.innerHTML.indexOf('Caution') !== -1,
+      'yellow hazard card carries the severity tag');
+    t.assert(slotH.innerHTML.indexOf('fcf-haz-time') !== -1 &&
+      slotH.innerHTML.indexOf('fcf-haz-act') !== -1 &&
+      slotH.innerHTML.indexOf('data-fcf-haz-cal="1"') !== -1,
+      'hazard card carries the time and the Calendar action (Remind is source-gated on the notifications plugin, so it stays a source-level pin)');
+
+    // Trip legend + green tint: legend shows only with an active draft.
+    const now0 = new Date();
+    now0.setHours(12, 0, 0, 0);
+    const tripDraft = JSON.stringify({
+      origin: 'Mock City',
+      startDate: dateToLocalISO(now0),
+      durationDays: 2,
+    });
+    const ctxT = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        td_shell_designer_draft: tripDraft,
+      },
+    });
+    vm.runInContext(stripEsm(source), ctxT.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctxT.sandbox);
+    const slotT = buildMockSlot();
+    const dtDay = function (i) { return Math.floor(new Date(now0.getTime() + i * 86400000).getTime() / 1000); };
+    ctxT.sandbox.window.mountForecastFull(slotT, {
+      weather: { current: {}, days: [0, 1, 2].map(function (i) {
+        return { dt: dtDay(i), actualHigh: 20 + i, actualLow: 10 + i, weekday: 'Day', start: { condition: 'Clear' }, hourly: [{ time: '09:00', slot: { temp: 12, rain: 0, wind: 5 } }] };
+      }) },
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    t.assert(slotT.innerHTML.indexOf('Green = Trip Days') !== -1,
+      'trip legend renders above the tabs when the trip overlaps the window');
+    t.assert(/class="fcf-day-tab trip"/.test(slotT.innerHTML),
+      'in-trip day tabs keep the green trip tint');
+    t.assert(slotT.innerHTML.indexOf('🎒') === -1 && slotT.innerHTML.indexOf('fcf-trip-chip') === -1,
+      'trip days carry NO backpack icon or chip');
   });
 
   await tester.group('full widget demo pre-check: no-key renders demo without fetching', (t) => {
@@ -901,29 +1061,17 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('fc-demo-notice') === -1, 'Spanish demo state has no inline notice');
   });
 
-  await tester.group('trend chart toggle hides/shows + persists; hero temp theme-graded', (t) => {
+  await tester.group('trend chart always visible (no toggle); hero temp theme-graded', (t) => {
+    // User request: the 📈 trend-visibility toggle was removed from the
+    // header — the temperature trend chart is always shown, no persistence.
     const context = buildSandbox({ storage: {} });
     vm.runInContext(stripEsm(source), context.sandbox);
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot);
-    const btn = slot.querySelector('.fc-trend-toggle');
+    t.assert(/fc-trend-toggle/.test(source) === false, 'no trend-visibility toggle ships anymore');
     const chart = slot.querySelector('#fc-trend-chart');
-    t.assert(btn !== null, 'header renders the trend toggle');
-    t.assert(slot._innerHTML.includes('role="switch"') && btn.getAttribute('aria-checked') === 'true',
-      'toggle is role=switch and on by default');
-    t.assert(chart.hidden === false, 'default (no persisted key) → chart visible');
-    // Click → hides + persists.
-    slot.dispatchClick(btn);
-    t.assert(context.sandbox.window.localStorage.getItem('td_fc_trend_visible') === '0',
-      'click persists td_fc_trend_visible=0');
-    t.assert(btn.getAttribute('aria-checked') === 'false' && chart.hidden === true,
-      'click hides the chart + flips aria-checked');
-    // Re-mount with the persisted '0' → stays hidden.
-    const slot2 = buildMockSlot();
-    context.sandbox.window.mountForecastWidget(slot2);
-    t.assert(slot2.querySelector('#fc-trend-chart').hidden === true &&
-      slot2.querySelector('.fc-trend-toggle').getAttribute('aria-checked') === 'false',
-      're-mount honors the persisted hidden state');
+    t.assert(chart !== null && chart.hidden === false, 'trend chart always renders visible');
+    t.assert(!slot.querySelector('.fc-trend-toggle'), 'no toggle button in the populated header');
     // Live path: hero temp carries the theme grade class (17° → mild).
     const ctxLive = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
     vm.runInContext(stripEsm(source), ctxLive.sandbox);
@@ -1295,6 +1443,106 @@ async function runTests() {
     const heroWarn = slot36.querySelector('[data-bind="fc-hero-warn"]');
     t.assert(!!heroWarn && heroWarn.hidden === false && heroWarn.classList.contains('red'),
       'heatwave today shows the RED unified ⚠ on the hero');
+  });
+
+  await tester.group('compact widget Today/5-Day mode switcher (mockup 1:1)', (t) => {
+    // Mockup (forecast_widget_toggle_mockup.html): a segmented Today / 5-Day
+    // header switcher; Today's hourly view is the ACTIVE default (Mode 1),
+    // the 5-Day view is one tap away, and the choice persists.
+    const src = fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8');
+    t.assert(/fc-mode-switcher/.test(src) && /data-fc-mode="today"/.test(src) && /data-fc-mode="5day"/.test(src),
+      'header ships the segmented Today / 5-Day switcher');
+    t.assert(/td_fc_view_mode/.test(src), 'mode choice persists under td_fc_view_mode');
+    t.assert(/fc-today-view/.test(src) && /fc-5day-view/.test(src),
+      'both mode views are part of the populated template');
+    t.assert(/fc-today-clouds/.test(src) && /fc-today-uv-label/.test(src) === false,
+      'the 4th telemetry cell is always Cloud Cover — no UV Index label hook');
+
+    const modeWeather = {
+      current: { temp: 18, feel: 16, wind: 12, humidity: 55, clouds: 30, condition: 'Clear' },
+      days: [{
+        actualHigh: 22, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' },
+        hourly: [
+          { time: '09:00', slot: { temp: 14, rain: 0, wind: 8, humidity: 55, clouds: 30, condition: 'Clear' } },
+          { time: '12:00', slot: { temp: 18, rain: 5, wind: 12, humidity: 50, clouds: 20, condition: 'Clear' } },
+          { time: '15:00', slot: { temp: 22, rain: 10, wind: 15, humidity: 45, clouds: 25, condition: 'Clear' } }
+        ]
+      }]
+    };
+    const context = buildSandbox({ keyAvailable: true, storage: {} });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: modeWeather });
+
+    // Default mode = Today (mockup Mode 1 active by default).
+    t.assert(/<div class="fc-today-view active"/.test(slot.innerHTML),
+      'today view is the default active mode');
+    const modeBtns = slot.querySelectorAll('.fc-mode-btn');
+    t.assert(modeBtns.length === 2, 'switcher exposes both mode buttons');
+    t.assert(modeBtns[0].getAttribute('data-fc-mode') === 'today' && modeBtns[0].getAttribute('aria-pressed') === 'true',
+      'today button is pressed by default');
+
+    // Today telemetry hydrates server-provided metrics.
+    t.assert(slot.querySelector('[data-bind="fc-today-feel"]').textContent === '16°C', 'feels-like hydrated');
+    t.assert(slot.querySelector('[data-bind="fc-today-wind"]').textContent === '12 km/h', 'wind hydrated');
+    t.assert(slot.querySelector('[data-bind="fc-today-humidity"]').textContent === '55%', 'humidity hydrated');
+    // The 4th cell is always Cloud Cover — the grid never claims UV.
+    t.assert(slot.querySelector('[data-bind="fc-today-clouds"]').textContent === '30%',
+      'cloud cover value shown');
+    t.assert(slot.querySelector('[data-bind="fc-today-feel"]') && slot.querySelector('[data-bind="fc-today-wind"]')
+      && slot.querySelector('[data-bind="fc-today-humidity"]') && slot.querySelector('[data-bind="fc-today-clouds"]'),
+      'exactly the four server-provided telemetry cells exist');
+    t.assert(!slot.querySelector('[data-bind="fc-today-uv"]'), 'no UV value binding in the DOM');
+
+    // Severity color grading (user request): values tint teal → amber → red.
+    const feelEl = slot.querySelector('[data-bind="fc-today-feel"]');
+    const windEl = slot.querySelector('[data-bind="fc-today-wind"]');
+    const humEl = slot.querySelector('[data-bind="fc-today-humidity"]');
+    const cloudEl = slot.querySelector('[data-bind="fc-today-clouds"]');
+    t.assert((feelEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
+      '16°C feels → fc-grade-mild');
+    t.assert((windEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
+      '12 km/h wind → fc-grade-mild');
+    t.assert((humEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
+      '55% humidity → fc-grade-mild');
+    t.assert((cloudEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
+      '30% clouds → fc-grade-mild');
+    t.assert((slot.querySelector('[data-bind="fc-hourly-scroll"]').innerHTML || '').indexOf('fc-hour-chip') !== -1,
+      'today hourly strip renders chips');
+
+    // Click 5-Day → switches + persists.
+    modeBtns[1].click();
+    t.assert(modeBtns[1].getAttribute('aria-pressed') === 'true' && modeBtns[0].getAttribute('aria-pressed') === 'false',
+      'clicking 5-Day switches the pressed state');
+    t.assert(slot.querySelector('#fc-today-view').classList.contains('active') === false &&
+      slot.querySelector('#fc-5day-view').classList.contains('active') === true,
+      '5-Day view becomes visible, Today hides');
+    t.assert(context.sandbox.window.localStorage.getItem('td_fc_view_mode') === '5day',
+      'mode choice persisted as 5day');
+    t.assert(slot.querySelector('#fc-trend-chart').hidden === false,
+      'trend chart is always visible in 5-Day mode (toggle removed)');
+
+    // Re-mount honors the persisted choice.
+    const slot2 = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot2, { weather: modeWeather });
+    t.assert(slot2.querySelector('#fc-5day-view').classList.contains('active') === true &&
+      slot2.querySelector('#fc-today-view').classList.contains('active') === false,
+      're-mount restores the persisted 5-Day mode');
+
+    // Even when the payload carries uvi, the cell stays Cloud Cover — the
+    // grid must match what the standard OWM endpoints actually send.
+    const uvContext = buildSandbox({ keyAvailable: true });
+    vm.runInContext(stripEsm(source), uvContext.sandbox);
+    const uvSlot = buildMockSlot();
+    uvContext.sandbox.window.mountForecastWidget(uvSlot, {
+      weather: {
+        current: { temp: 18, feel: 16, wind: 12, humidity: 55, clouds: 30, uvi: 6, condition: 'Clear' },
+        days: [{ actualHigh: 22, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' }, hourly: [] }],
+      },
+    });
+    t.assert(uvSlot.querySelector('[data-bind="fc-today-clouds"]').textContent === '30%',
+      'uvi present → cell still shows Cloud Cover, never UV');
+    t.assert(!uvSlot.querySelector('[data-bind="fc-today-uv"]'), 'no UV value binding despite uvi in payload');
   });
 
   await tester.group('unmount clears demo state and listeners', (t) => {

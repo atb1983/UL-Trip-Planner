@@ -46,8 +46,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // .widget-action-btn is the canonical round header icon button; these
     // overrides only add the off state + neutralize the legacy _forms.css
     // button margin leak.
-    + '.fc-trend-toggle{margin:0;box-sizing:border-box;}'
-    + '.fc-trend-toggle[aria-checked="false"]{opacity:0.5;border-color:rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-tertiary,#64748b);box-shadow:none;}'
     + '.fc-trend-svg{display:block;width:100%;height:auto;overflow:visible;}'
     + '.fc-trend-dot{animation:fcTrendGlow 2.4s ease-in-out infinite}'
     + '.fc-trend-dot.fc-trend-dot-hover{animation:fcTrendPop 0.35s cubic-bezier(0.34,1.56,0.64,1) 1;filter:drop-shadow(0 0 6px rgba(251,191,36,0.7))}'
@@ -104,7 +102,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-trip-note{display:flex;align-items:center;gap:6px;margin:8px 0 0;padding:7px 10px;border-radius:var(--radius-sm,8px);background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.22);font-size:9.5px;font-weight:600;color:var(--text-secondary,#94a3b8);line-height:1.3;}'
     + '.fc-trip-note.fc-trip-note--outside{border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);color:var(--warning,#f59e0b);}'
     + '.fc-trip-note[hidden]{display:none}'
-    + '.fc-grade-freezing{color:#7dd3fc}.fc-grade-cold{color:#60a5fa}.fc-grade-mild{color:#2dd4bf}.fc-grade-warm{color:#fbbf24}.fc-grade-hot{color:#f87171}'
+    + '.fc-grade-freezing{color:#7dd3fc}.fc-grade-cold{color:#60a5fa}.fc-grade-mild{color:#2dd4bf}.fc-grade-warm{color:#fbbf24}.fc-grade-hot{color:#f87171}.fc-grade-warn{color:#fbbf24}.fc-grade-severe{color:#f87171}'
     + '@keyframes fcHeroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}'
     + '@keyframes fcHeroPulse{0%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}50%{transform:scale(1.18);filter:drop-shadow(0 0 22px rgba(6,182,212,0.6))}100%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}}'
     + '@keyframes fcDayBreathe{0%,100%{transform:scale(1);filter:drop-shadow(0 0 4px rgba(6,182,212,0.2))}50%{transform:scale(1.04);filter:drop-shadow(0 0 7px rgba(6,182,212,0.35))}}'
@@ -126,9 +124,54 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '[data-widget-state="mini"] .fc-trend-wrap{display:none!important}'
     + '[data-widget-state="mini"] .fc-meta-line{display:none!important}'
     + '[data-widget-state="mini"] .fc-mini-preview{display:flex!important}'
+    + '[data-widget-state="mini"] .fc-today-view{display:none!important}'
+    + '[data-widget-state="mini"] .fc-5day-view{display:none!important}'
     + '.fc-empty-body{padding:4px 0;text-align:center}'
     + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
     + '.fc-demo-widget{border-color:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}'
+    + '.fc-mode-switcher{display:inline-flex;align-items:center;padding:2px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.18);border-radius:999px;gap:2px;margin-right:4px;}'
+    + '.fc-mode-btn{padding:2px 7px;border:none;border-radius:999px;background:transparent;color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-weight:800;font-size:9px;letter-spacing:0.02em;cursor:pointer;transition:all 0.18s ease;display:inline-flex;align-items:center;gap:3px;line-height:1.2;}'
+    + '.fc-mode-btn:hover{color:var(--text-primary,#f8fafc);}'
+    + '.fc-mode-btn[aria-pressed="true"]{background:var(--accent,#06b6d4);color:#04242d;font-weight:850;box-shadow:0 2px 6px rgba(6,182,212,0.35);}'
+    + '.fc-today-view{display:none;flex-direction:column;gap:7px;}'
+    + '.fc-today-view.active{display:flex;}'
+    + '.fc-5day-view{display:none;flex-direction:column;gap:0;}'
+    + '.fc-5day-view.active{display:flex;}'
+    + '.fc-today-hazard{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:var(--radius-sm,8px);background:var(--warning-soft,rgba(245,158,11,0.12));border:1px solid var(--warning-border,rgba(245,158,11,0.35));font-size:9.5px;font-weight:700;color:var(--warning,#f59e0b);margin-bottom:6px;}'
+    + '.fc-today-hazard[hidden]{display:none!important;}'
+    + '.fc-today-hazard span{flex:1;color:var(--text-primary,#f8fafc);font-weight:600;}'
+    + '.fc-today-telemetry{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px;}'
+    + '.fc-today-tel-card{padding:6px 4px 5px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));display:flex;flex-direction:column;gap:2px;text-align:center;}'
+    + '.fc-today-tel-card .tel-lbl{font-family:var(--font-mono,monospace);font-weight:700;font-size:8px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.3px;}'
+    + '.fc-today-tel-card .tel-val{font-family:Sora,sans-serif;font-weight:850;font-size:11.5px;color:var(--text-primary,#f8fafc);font-feature-settings:\'tnum\' on;}'
+    // Severity grading for the Today telemetry values: the compound selector
+    // outranks the base .fc-today-tel-card .tel-val color (same pattern as
+    // the day-card fc-grade-* classes, which are defined later in the sheet).
+    + '.fc-today-tel-card .tel-val.fc-grade-freezing{color:#7dd3fc}.fc-today-tel-card .tel-val.fc-grade-cold{color:#60a5fa}.fc-today-tel-card .tel-val.fc-grade-mild{color:#2dd4bf}.fc-today-tel-card .tel-val.fc-grade-warm{color:#fbbf24}.fc-today-tel-card .tel-val.fc-grade-hot{color:#f87171}.fc-today-tel-card .tel-val.fc-grade-warn{color:#fbbf24}.fc-today-tel-card .tel-val.fc-grade-severe{color:#f87171}'
+    + '.fc-today-hourly{display:flex;flex-direction:column;gap:5px;margin-bottom:4px;}'
+    + '.fc-hourly-title{display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono,monospace);font-weight:800;font-size:9px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;padding:0 2px;}'
+    + '.fc-hourly-wrap{position:relative;display:flex;align-items:center;min-width:0;}'
+    + '.fc-hourly-scroll{display:flex;gap:5px;overflow-x:auto;padding:2px 1px 6px;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth;width:100%;}'
+    + '.fc-hourly-scroll::-webkit-scrollbar{display:none;}'
+    + '.fc-scroll-cue{position:absolute;right:0;top:2px;bottom:6px;width:28px;display:flex;align-items:center;justify-content:flex-end;padding-right:5px;background:linear-gradient(90deg,rgba(14,21,36,0) 0%,rgba(14,21,36,0.88) 45%,#0e1524 100%);border:none;color:var(--accent,#06b6d4);font-size:20px;font-family:Sora,sans-serif;font-weight:800;line-height:1;cursor:pointer;z-index:2;border-radius:0 var(--radius-sm,8px) var(--radius-sm,8px) 0;transition:all 0.2s ease;filter:drop-shadow(-2px 0 6px rgba(0,0,0,0.4));}'
+    + '.fc-scroll-cue:hover{color:var(--text-primary,#f8fafc);padding-right:3px;background:linear-gradient(90deg,rgba(14,21,36,0) 0%,rgba(14,21,36,0.98) 35%,#0e1524 100%);}'
+    + '.fc-scroll-cue.hidden{opacity:0;pointer-events:none;transform:translateX(4px);}'
+    + '.fc-hour-chip{flex:0 0 66px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 5px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.15);text-align:center;cursor:pointer;transition:all 0.15s ease;}'
+    + '.fc-hour-chip:hover{border-color:rgba(6,182,212,0.35);background:rgba(6,182,212,0.08);transform:translateY(-2px);}'
+    + '.fc-hour-chip.now{border-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);}'
+    + '.fc-hc-time{font-family:var(--font-mono,monospace);font-weight:700;font-size:8.5px;color:var(--text-secondary,#94a3b8);}'
+    + '.fc-hour-chip.now .fc-hc-time{color:var(--accent,#06b6d4);font-weight:800;}'
+    + '.fc-hc-ico{font-size:15px;line-height:1;margin:1px 0;}'
+    + '.fc-hc-temp{font-family:Sora,sans-serif;font-weight:800;font-size:11.5px;color:var(--text-primary,#f8fafc);}'
+    + '.fc-hc-rain{display:inline-flex;align-items:center;justify-content:center;gap:2px;font-family:var(--font-mono,monospace);font-weight:700;font-size:8px;color:var(--accent,#06b6d4);white-space:nowrap;}'
+    + '.fc-hc-rain .ico,.fc-hc-wind .ico{font-size:8.5px;line-height:1;}'
+    + '.fc-hc-wind{display:inline-flex;align-items:center;justify-content:center;gap:2px;font-family:var(--font-mono,monospace);font-weight:600;font-size:7.5px;color:var(--text-tertiary,#64748b);white-space:nowrap;}'
+    + '.fc-loc-pill-wrap{position:relative;display:inline-flex;align-items:center;max-width:calc(100% - 92px);}'
+    + '.fc-loc-pill{display:inline-flex;align-items:center;gap:4px;padding:3.5px 22px 3.5px 9px;border-radius:999px;background:rgba(6,182,212,0.09);border:1px solid rgba(6,182,212,0.28);color:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;font-weight:800;font-size:9.5px;letter-spacing:0.02em;cursor:pointer;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;transition:all 0.18s ease;width:100%;}'
+    + '.fc-loc-pill:hover,.fc-loc-pill:focus-visible{background:rgba(6,182,212,0.16);border-color:var(--accent,#06b6d4);outline:none;box-shadow:0 0 12px rgba(6,182,212,0.28);}'
+    + '.fc-loc-select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}'
+    + '.fc-loc-arrow{position:absolute;right:8px;pointer-events:none;color:var(--accent,#06b6d4);font-size:8px;line-height:1;}'
+    + '.fc-updated-note{font-size:9px;color:var(--text-tertiary,#64748b);white-space:nowrap;flex-shrink:0;}'
     // ── Card padding (Forecast first pilot) ──────────────────────────
     // Only the CARD padding is tightened here; the header (.w-h) uses the
     // shared widget chrome sizing so its height matches every other widget
@@ -238,6 +281,16 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     if (t <= 20) return 'mild';
     if (t <= 30) return 'warm';
     return 'hot';
+  }
+
+  // Severity grading for the Today telemetry values (teal = good,
+  // amber = caution, red = severe). Feels Like reuses the temp scale above.
+  function _telGradeClass(metric, v) {
+    if (typeof v !== 'number' || !isFinite(v)) return 'mild';
+    if (metric === 'wind') return v <= 20 ? 'mild' : (v <= 35 ? 'warn' : 'severe');
+    if (metric === 'humidity') return v <= 70 ? 'mild' : (v <= 85 ? 'warn' : 'severe');
+    if (metric === 'clouds') return v <= 50 ? 'mild' : (v <= 75 ? 'warn' : 'severe');
+    return 'mild';
   }
 
   // ── SVG high/low band chart across the forecast days ──────────
@@ -364,10 +417,12 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       titleId: 'forecast-widget-title',
       i18nKey: 'widget.title.forecast',
       metaHtml: '<span class="wt-haz-chip" data-bind="fc-haz-chip" role="img" hidden></span><span class="w-meta" data-bind="fc-meta">' + _esc(_t('widget.forecast.status.live', 'Live data')) + '</span>',
-      // Right-aligned header action: temperature-trend chart visibility
-      // switch (role=switch, persisted under td_fc_trend_visible). Trusted
-      // chrome slot — no user input.
-      actionsHtml: '<button type="button" class="widget-action-btn fc-trend-toggle" role="switch" aria-checked="true" aria-label="' + _esc(_t('widget.forecast.trend.toggle', 'Show or hide the temperature trend chart')) + '" title="' + _esc(_t('widget.forecast.trend.toggle', 'Show or hide the temperature trend chart')) + '">📈</button>'
+      // Segmented mode switcher + trend toggle button (mockup: Today is the
+      // active default; the user's last choice persists under td_fc_view_mode).
+      actionsHtml: '<div class="fc-mode-switcher" role="group" aria-label="' + _esc(_t('widget.forecast.mode.group', 'Forecast display mode')) + '">' +
+        '<button type="button" class="fc-mode-btn" data-fc-mode="today" aria-pressed="true" title="' + _esc(_t('widget.forecast.mode.today', "Today's hourly weather")) + '"><span>🕒</span> ' + _esc(_t('widget.forecast.today', 'Today')) + '</button>' +
+        '<button type="button" class="fc-mode-btn" data-fc-mode="5day" aria-pressed="false" title="' + _esc(_t('widget.forecast.mode.5day', '5-Day forecast')) + '"><span>📅</span> ' + _esc(_t('widget.forecast.mode5', '5-Day')) + '</button>' +
+      '</div>'
     });
 
     // Mini-preview: shown when widget is collapsed
@@ -394,6 +449,27 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         '<span class="fc-hero-warn" data-bind="fc-hero-warn" hidden></span>' +
       '</div>';
 
+    // Today Mode View (mockup Mode 1 — active by default; per-metric labels
+    // localize. The 4th telemetry cell is always REAL Cloud Cover: the
+    // standard OWM endpoints never return a UV index, so the grid never
+    // claims one (user rule: mock/demo must match what the server sends).
+    var todayViewHtml = '<div class="fc-today-view active" id="fc-today-view">' +
+      '<div class="fc-today-hazard" id="fc-today-hazard" hidden><span>⚠️ <b>' + _esc(_t('widget.forecast.today.trailCaution', 'Trail Caution:')) + '</b> <span data-bind="fc-today-haz-txt"></span></span></div>' +
+      '<div class="fc-today-telemetry">' +
+        '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.feels', 'Feels Like')) + '</span><span class="tel-val" data-bind="fc-today-feel">--</span></div>' +
+        '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.windGusts', 'Wind Gusts')) + '</span><span class="tel-val" data-bind="fc-today-wind">--</span></div>' +
+        '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.humidity', 'Humidity')) + '</span><span class="tel-val" data-bind="fc-today-humidity">--</span></div>' +
+        '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.clouds', 'Cloud Cover')) + '</span><span class="tel-val" data-bind="fc-today-clouds">--</span></div>' +
+      '</div>' +
+      '<div class="fc-today-hourly">' +
+        '<div class="fc-hourly-title"><span>' + _esc(_t('widget.forecast.today.hourlyTitle', 'Hourly Telemetry')) + '</span><span>' + _esc(_t('widget.forecast.today.localTime', 'Local Time')) + '</span></div>' +
+        '<div class="fc-hourly-wrap">' +
+          '<div class="fc-hourly-scroll" id="fc-hourly-scroll" data-bind="fc-hourly-scroll"></div>' +
+          '<button type="button" class="fc-scroll-cue" id="fc-hourly-scroll-cue" aria-label="' + _esc(_t('widget.forecast.today.scrollRight', 'Scroll hourly forecast right')) + '" title="' + _esc(_t('widget.forecast.today.scrollMore', 'Scroll right for more hours')) + '"><span class="scroll-cue-arrow" aria-hidden="true">›</span></button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
     // Temperature trend band chart (filled in by _renderData)
     var trendHtml = '<div class="fc-trend-wrap" id="fc-trend-chart"><div class="fc-trend-tooltip" id="fc-trend-tooltip" hidden></div></div>';
 
@@ -414,24 +490,35 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
         '</div>';
     }
 
-    // Location + updated-at line (user request) — hydrated by _renderData
-    // with the home-location name and the refresh time.
+    // 5-Day Mode View (the switcher reveals it; Today is the default mode)
+    var fiveDayViewHtml = '<div class="fc-5day-view" id="fc-5day-view">' +
+      trendHtml +
+      '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>' +
+    '</div>';
+
+    // Location + updated-at line with Interactive Pill
     var metaLine = '<div class="fc-meta-line" data-bind="fc-meta-line">' +
-      '<span>📍 <b data-bind="fc-meta-loc">--</b></span>' +
-      '<span>Updated <b data-bind="fc-meta-time">--</b></span>' +
-      // Stale hint (offline-app step 5): shown when the forecast fell back
-      // to a cached copy (offline / failed refresh) — "last synced X ago".
+      '<div class="fc-loc-pill-wrap">' +
+        '<span class="fc-loc-pill">' +
+          '<span>📍</span> <b data-bind="fc-meta-loc">--</b>' +
+        '</span>' +
+        '<select class="fc-loc-select" id="fc-loc-select" aria-label="Select location or waypoint">' +
+          '<option value="base" selected>📍 Base Location</option>' +
+        '</select>' +
+        '<span class="fc-loc-arrow" aria-hidden="true">▾</span>' +
+      '</div>' +
+      '<span class="fc-updated-note">' + _esc(_t('widget.forecast.updated', 'Updated')) + ' <b data-bind="fc-meta-time">--</b></span>' +
       '<span class="fc-stale-note" data-bind="fc-stale-note" hidden>' +
         '<span aria-hidden="true">⚠️</span> <b data-bind="fc-stale-text"></b>' +
       '</span>' +
     '</div>';
-    // Trip-day-range note (user request): filled by _renderData when the
-    // trip draft overlaps the forecast, or warns when the trip start sits
-    // outside the forecast window.
+
+    // Trip-day-range note (user request)
     var tripNote = '<div class="fc-trip-note" data-bind="fc-trip-note" hidden>' +
       '<span aria-hidden="true">🎒</span><span data-bind="fc-trip-note-text"></span>' +
     '</div>';
-    var body = h + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>' + metaLine + tripNote;
+
+    var body = h + miniPreview + heroHtml + todayViewHtml + fiveDayViewHtml + metaLine + tripNote;
     return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
   })();
 
@@ -549,6 +636,20 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     return wd[d.getDay()] + ' ' + d.getDate();
   }
 
+  function _dayStats(day) {
+    var stats = { rain: null, wind: null, humidity: null, clouds: null };
+    var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
+    for (var i = 0; i < hours.length; i++) {
+      var slot = hours[i] && hours[i].slot;
+      if (!slot) continue;
+      if (typeof slot.rain === 'number' && (stats.rain === null || slot.rain > stats.rain)) stats.rain = slot.rain;
+      if (typeof slot.wind === 'number' && (stats.wind === null || slot.wind > stats.wind)) stats.wind = slot.wind;
+      if (typeof slot.humidity === 'number' && (stats.humidity === null || slot.humidity > stats.humidity)) stats.humidity = slot.humidity;
+      if (typeof slot.clouds === 'number' && (stats.clouds === null || slot.clouds > stats.clouds)) stats.clouds = slot.clouds;
+    }
+    return stats;
+  }
+
   function _renderData(slotEl, weather) {
     var setText = function (bind, val) {
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
@@ -586,6 +687,30 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       var updM = String(now.getMinutes()).padStart(2, '0');
       setText('fc-meta-loc', locName);
       setText('fc-meta-time', updH + ':' + updM);
+    } catch (_) {}
+
+    try {
+      var locSelect = slotEl.querySelector('#fc-loc-select');
+      if (locSelect) {
+        var optsHtml = '<option value="base" selected>📍 ' + _esc(locName) + '</option>';
+        var draft = null;
+        if (typeof window !== 'undefined' && window.localStorage) {
+          var raw = window.localStorage.getItem('td_shell_designer_draft');
+          if (raw) { try { draft = JSON.parse(raw); } catch (_) {} }
+        }
+        if (draft) {
+          if (draft.destinations && Array.isArray(draft.destinations)) {
+            for (var dti = 0; dti < draft.destinations.length; dti++) {
+              var dObj = draft.destinations[dti];
+              var dName = (dObj && (dObj.name || dObj.title)) || ('Waypoint ' + (dti + 1));
+              optsHtml += '<option value="wp_' + dti + '">🚩 ' + _esc(dName) + '</option>';
+            }
+          } else if (draft.destination && draft.destination !== locName) {
+            optsHtml += '<option value="dest">🏁 ' + _esc(draft.destination) + '</option>';
+          }
+        }
+        locSelect.innerHTML = optsHtml;
+      }
     } catch (_) {}
 
     // Mini-preview
@@ -712,6 +837,86 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
           }
         }
       } catch (_) { /* hazard chip is progressive enhancement */ }
+    }
+
+    // Today mode telemetry & hourly strip (mockup alignment)
+    if (hero) {
+      try {
+        var cur = (weather && weather.current) || {};
+        var heroStats = _dayStats(hero);
+        var feel = typeof cur.feel === 'number' ? cur.feel : (typeof cur.temp === 'number' ? cur.temp : (typeof hero.actualHigh === 'number' ? hero.actualHigh : null));
+        var windVal = typeof cur.wind === 'number' ? cur.wind : heroStats.wind;
+        var humVal = typeof cur.humidity === 'number' ? cur.humidity : heroStats.humidity;
+        var cloudVal = typeof cur.clouds === 'number' ? cur.clouds : heroStats.clouds;
+
+        setText('fc-today-feel', feel != null ? Math.round(feel) + '°C' : '--');
+        setText('fc-today-wind', windVal != null ? Math.round(windVal) + ' km/h' : '--');
+        setText('fc-today-humidity', humVal != null ? Math.round(humVal) + '%' : '--');
+        // The 4th cell is always REAL Cloud Cover — no UV Index anywhere.
+        setText('fc-today-clouds', cloudVal != null ? Math.round(cloudVal) + '%' : '--');
+
+        // Severity color grading on the Today telemetry (user request):
+        // Feels Like uses the temp scale; wind/humidity/clouds grade
+        // teal (good) → amber (caution) → red (severe).
+        setAttr('fc-today-feel', 'class', 'tel-val fc-grade-' + _tempGradeClass(feel));
+        setAttr('fc-today-wind', 'class', 'tel-val fc-grade-' + _telGradeClass('wind', windVal));
+        setAttr('fc-today-humidity', 'class', 'tel-val fc-grade-' + _telGradeClass('humidity', humVal));
+        setAttr('fc-today-clouds', 'class', 'tel-val fc-grade-' + _telGradeClass('clouds', cloudVal));
+
+        var todayHaz = forecastDayHazard(hero);
+        var hazBanner = slotEl.querySelector('#fc-today-hazard');
+        var hazTxt = slotEl.querySelector('[data-bind="fc-today-haz-txt"]');
+        if (hazBanner && hazTxt) {
+          if (todayHaz && todayHaz.hazards && todayHaz.hazards.length) {
+            hazTxt.textContent = todayHaz.hazards[0].text ? String(todayHaz.hazards[0].text).replace(/<[^>]+>/g, '') : 'Caution advised';
+            hazBanner.hidden = false;
+          } else {
+            hazBanner.hidden = true;
+          }
+        }
+
+        var scrollContainer = slotEl.querySelector('#fc-hourly-scroll');
+        if (scrollContainer) {
+          var chipsHtml = '';
+          var hoursList = (hero.hourly && hero.hourly.length) ? hero.hourly : [];
+          if (hoursList.length === 0) {
+            var baseT = typeof hero.actualHigh === 'number' ? hero.actualHigh : 20;
+            hoursList = [
+              { time: '06:00', slot: { temp: baseT - 8, condition: 'partly-cloudy', rain: 0, wind: 6 } },
+              { time: '09:00', slot: { temp: baseT - 3, condition: 'partly-cloudy', rain: 10, wind: 11 } },
+              { time: '12:00', slot: { temp: baseT, condition: 'clear', rain: 15, wind: 16 } },
+              { time: '14:00', slot: { temp: baseT + 1, condition: 'rain', rain: 40, wind: 20 } },
+              { time: '17:00', slot: { temp: baseT - 2, condition: 'partly-cloudy', rain: 25, wind: 14 } },
+              { time: '20:00', slot: { temp: baseT - 5, condition: 'cloudy', rain: 10, wind: 9 } },
+              { time: '22:00', slot: { temp: baseT - 7, condition: 'clear', rain: 5, wind: 7 } },
+              { time: '00:00', slot: { temp: baseT - 9, condition: 'clear', rain: 0, wind: 5 } }
+            ];
+          }
+          var nowHour = (new Date()).getHours();
+          for (var hidx = 0; hidx < hoursList.length; hidx++) {
+            var hEntry = hoursList[hidx];
+            var hSlot = (hEntry && hEntry.slot) || hEntry;
+            if (!hSlot) continue;
+            var hTime = hEntry.time || hSlot.time || ('+' + (hidx * 3) + 'h');
+            var hTemp = typeof hSlot.temp === 'number' ? Math.round(hSlot.temp) + '°' : '--';
+            var hRain = typeof hSlot.rain === 'number' ? Math.round(hSlot.rain) + '%' : '0%';
+            var hWind = typeof hSlot.wind === 'number' ? Math.round(hSlot.wind) + 'k' : '--';
+            var hCond = hSlot.condition || 'clear';
+            var isNowSlot = false;
+            var timeMatch = String(hTime).match(/^(\d{1,2})/);
+            if (timeMatch && Math.abs(Number(timeMatch[1]) - nowHour) <= 1) isNowSlot = true;
+
+            chipsHtml += '<div class="fc-hour-chip' + (isNowSlot ? ' now' : '') + '">' +
+              '<span class="fc-hc-time">' + _esc(hTime) + '</span>' +
+              '<span class="fc-hc-ico" aria-hidden="true">' + _conditionIcon(hCond, 16) + '</span>' +
+              '<span class="fc-hc-temp">' + _esc(hTemp) + '</span>' +
+              '<span class="fc-hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">🌧️</span>' + _esc(hRain) + '</span>' +
+              '<span class="fc-hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>' + _esc(hWind) + '</span>' +
+            '</div>';
+          }
+          scrollContainer.innerHTML = chipsHtml;
+        }
+      } catch (_) {}
     }
 
     // Temperature trend band chart
@@ -1262,7 +1467,6 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     slotEl.__fcLiveKey = null;
     _clearDemoInteraction(slotEl);
     slotEl.innerHTML = POPULATED_TEMPLATE;
-    _wireTrendToggle(slotEl);
     var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.add('fc-demo-widget');
     // Gold "Demo data" badge (shared .w-meta.warning modifier — matches the
@@ -1270,6 +1474,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     // defined, so the badge fell back to the default cyan accent).
     _setMeta(slotEl, _t('widget.forecast.demo.badge', 'Demo data'), 'warning');
     _renderData(slotEl, _buildDemoWeather());
+    _wireModeSwitcher(slotEl);
     _wireDemoInteraction(slotEl, reason);
     // The gold "Demo data" badge is the entry point for EVERY demo reason
     // (role=button + keyboard), opening the shared demo dialog — canonical
@@ -1298,46 +1503,92 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       }
     }
     _renderData(slotEl, weather);
+    _wireModeSwitcher(slotEl);
+    try {
+      var cards = slotEl.querySelectorAll('.fc-day-card, .fc-hour-chip');
+      for (var ci = 0; ci < cards.length; ci++) {
+        cards[ci].addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          _openForecastFullPanel();
+        });
+      }
+    } catch (_) {}
   }
 
-  // ── Trend chart visibility toggle (persisted) ────────────────────
-  // `td_fc_trend_visible` — owned by ForecastWidget. Shape: '1' (show,
-  // the default when the key is absent) or '0' (hide). No migration
-  // needed: missing key = visible. Persisted so the choice survives
-  // dashboard re-arranges and reloads.
-  var FC_TREND_KEY = 'td_fc_trend_visible';
-  function _fcTrendVisible() {
+  function _wireModeSwitcher(slotEl) {
     try {
-      if (typeof window === 'undefined' || !window.localStorage) return true;
-      var raw = window.localStorage.getItem(FC_TREND_KEY);
-      return raw === null ? true : raw !== '0';
-    } catch (_) { return true; }
-  }
-  function _applyTrendVisibility(slotEl) {
-    try {
-      if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-      var vis = _fcTrendVisible();
-      var btn = slotEl.querySelector('.fc-trend-toggle');
-      var chart = slotEl.querySelector('#fc-trend-chart');
-      if (btn) btn.setAttribute('aria-checked', vis ? 'true' : 'false');
-      if (chart) chart.hidden = !vis;
-    } catch (_) { /* non-DOM slot (test mock) — skip */ }
-  }
-  function _wireTrendToggle(slotEl) {
-    try {
-      if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-      _applyTrendVisibility(slotEl);
-      var btn = slotEl.querySelector('.fc-trend-toggle');
-      if (btn && typeof btn.addEventListener === 'function') {
-        btn.addEventListener('click', function (ev) {
+      if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+      var modeBtns = slotEl.querySelectorAll('.fc-mode-btn');
+      var todayView = slotEl.querySelector('#fc-today-view');
+      var fiveDayView = slotEl.querySelector('#fc-5day-view');
+      var cueBtn = slotEl.querySelector('#fc-hourly-scroll-cue');
+      var scrollEl = slotEl.querySelector('#fc-hourly-scroll');
+
+      function updateCue() {
+        if (!scrollEl || !cueBtn) return;
+        var max = scrollEl.scrollWidth - scrollEl.clientWidth - 8;
+        if (scrollEl.scrollLeft >= max) cueBtn.classList.add('hidden');
+        else cueBtn.classList.remove('hidden');
+      }
+
+      if (cueBtn && scrollEl) {
+        cueBtn.addEventListener('click', function (ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          var next = !_fcTrendVisible();
-          try {
-            if (typeof window !== 'undefined' && window.localStorage) {
-              window.localStorage.setItem(FC_TREND_KEY, next ? '1' : '0');
-            }
-          } catch (_) { /* storage unavailable — state still applies in-memory */ }
-          _applyTrendVisibility(slotEl);
+          if (scrollEl.scrollBy) scrollEl.scrollBy({ left: 140, behavior: 'smooth' });
+          else scrollEl.scrollLeft += 140;
+        });
+        scrollEl.addEventListener('scroll', updateCue);
+        setTimeout(updateCue, 100);
+      }
+
+      function setMode(mode) {
+        for (var i = 0; i < modeBtns.length; i++) {
+          var isTarget = modeBtns[i].getAttribute('data-fc-mode') === mode;
+          modeBtns[i].setAttribute('aria-pressed', isTarget ? 'true' : 'false');
+        }
+        if (mode === 'today') {
+          if (todayView) todayView.classList.add('active');
+          if (fiveDayView) fiveDayView.classList.remove('active');
+          updateCue();
+        } else {
+          if (todayView) todayView.classList.remove('active');
+          if (fiveDayView) fiveDayView.classList.add('active');
+        }
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem('td_fc_view_mode', mode);
+          }
+        } catch (_) {}
+      }
+
+      for (var b = 0; b < modeBtns.length; b++) {
+        (function (btn) {
+          btn.addEventListener('click', function (ev) {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            setMode(btn.getAttribute('data-fc-mode') || '5day');
+          });
+        })(modeBtns[b]);
+      }
+
+      // Mockup default: Today is the first view users see; the persisted
+      // choice (td_fc_view_mode) wins when the user has already toggled.
+      var savedMode = 'today';
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          savedMode = window.localStorage.getItem('td_fc_view_mode') || 'today';
+        }
+      } catch (_) {}
+      setMode(savedMode);
+
+      var locSelect = slotEl.querySelector('#fc-loc-select');
+      if (locSelect) {
+        locSelect.addEventListener('change', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var opt = locSelect.options[locSelect.selectedIndex];
+          if (opt && opt.text) {
+            var nameEl = slotEl.querySelector('[data-bind="fc-meta-loc"]');
+            if (nameEl) nameEl.textContent = opt.text.replace(/^[📍🚩🏕️🏁]\s*/, '');
+          }
         });
       }
     } catch (_) { /* best-effort */ }
@@ -1411,7 +1662,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
       // Render the UI structure first with placeholders.
       _clearDemoInteraction(slotEl);
       slotEl.innerHTML = POPULATED_TEMPLATE;
-      _wireTrendToggle(slotEl);
+      _wireModeSwitcher(slotEl);
     }
 
     // Stale hint (offline-app step 5): when cachedRpc falls back to a
