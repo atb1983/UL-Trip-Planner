@@ -1,0 +1,1051 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forecast Widget Mode Toggle Proposal (Today vs 5-Day)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800;850&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070b12;
+      --surface: #0e1524;
+      --raised: #141e32;
+      --raised-hover: #1a2842;
+      --soft: #0b111e;
+      --border: rgba(148, 163, 184, 0.12);
+      --border-strong: rgba(148, 163, 184, 0.25);
+      --border-mockup: rgba(255, 255, 255, 0.08);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-tertiary: #64748b;
+      --accent: #06b6d4;
+      --accent-glow: #22d3ee;
+      --accent-soft: rgba(6, 182, 212, 0.12);
+      --accent-border: rgba(6, 182, 212, 0.35);
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.12);
+      --success-border: rgba(16, 185, 129, 0.35);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.12);
+      --warning-border: rgba(245, 158, 11, 0.35);
+      --critical: #ef4444;
+      --critical-soft: rgba(239, 68, 68, 0.12);
+      --critical-border: rgba(239, 68, 68, 0.35);
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-heading: 'Sora', var(--font-body);
+      --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-pill: 999px;
+    }
+
+    * { box-sizing: border-box; min-width: 0; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      padding: 32px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .proposal-meta {
+      width: min(100%, 390px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text-tertiary);
+      font: 800 11px var(--font-mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .proposal-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-glow);
+      font-size: 10px;
+    }
+
+    /* ── Dashboard Widget Shell (Identical to app's .widget) ── */
+    .widget-container {
+      width: min(100%, 390px);
+    }
+    .widget {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .widget:hover {
+      border-color: var(--border-strong);
+    }
+
+    /* ── Standard Widget Header (.w-h) ── */
+    .w-h {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 28px;
+      margin-bottom: 10px;
+    }
+    .w-emoji {
+      font-size: 16px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .w-title {
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    /* ── Hazard chip (.wt-haz-chip) ── */
+    .wt-haz-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      font-size: 9.5px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      cursor: default;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+    .wt-haz-chip.yellow {
+      color: var(--warning);
+      background: var(--warning-soft);
+      border: 1px solid var(--warning-border);
+    }
+    .wt-haz-chip.red {
+      color: var(--critical);
+      background: var(--critical-soft);
+      border: 1px solid var(--critical-border);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+    }
+
+    /* ── Live / Demo Meta Badge (.w-meta) ── */
+    .w-meta {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--accent);
+      background: rgba(6, 182, 212, 0.14);
+      padding: 3px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .wt-haz-chip + .w-meta {
+      margin-left: 0;
+    }
+
+    /* ── Header Actions ── */
+    .widget-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .widget .w-meta + .widget-actions {
+      margin-left: 0;
+    }
+
+    /* ── Segmented Mode Switcher (Today vs 5-Day) ── */
+    .mode-switcher {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      gap: 2px;
+    }
+    .mode-btn {
+      padding: 3px 8px;
+      border: none;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--text-secondary);
+      font: 800 9.5px var(--font-heading);
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .mode-btn:hover {
+      color: var(--text-primary);
+    }
+    .mode-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: #04242d;
+      font-weight: 850;
+      box-shadow: 0 2px 8px rgba(6, 182, 212, 0.35);
+    }
+
+    .widget-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .widget-action-btn:hover {
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+    }
+    .widget-action-btn[aria-checked="false"] {
+      opacity: 0.45;
+      background: transparent;
+    }
+
+    /* ── Mode Container Viewports ── */
+    .mode-view {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      animation: viewFadeIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .mode-view.active {
+      display: flex;
+    }
+    @keyframes viewFadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Common Today Hero Strip (.fc-hero) ── */
+    .fc-hero {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.09) 0%, rgba(14, 21, 36, 0.5) 100%);
+      border: 1px solid rgba(6, 182, 212, 0.22);
+    }
+    .fc-hero-ico {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      line-height: 1;
+      filter: drop-shadow(0 0 10px rgba(6, 182, 212, 0.3));
+    }
+    .fc-hero-main {
+      flex: 1;
+      min-width: 0;
+    }
+    .fc-hero-today {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .fc-hero-cond {
+      font-family: var(--font-heading);
+      font-size: 14px;
+      font-weight: 850;
+      color: var(--text-primary);
+      margin: 1px 0;
+    }
+    .fc-hero-sub {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+    .fc-hero-sub.fc-rain-yellow { color: var(--warning); }
+    .fc-hero-sub.fc-rain-red { color: var(--critical); }
+
+    .fc-hero-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .fc-hero-temp {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 850;
+      color: var(--text-primary);
+      line-height: 1;
+      font-feature-settings: 'tnum' on;
+    }
+    .fc-hero-range {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--text-tertiary);
+      margin-top: 3px;
+      font-feature-settings: 'tnum' on;
+    }
+    .fc-hero-warn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      font-size: 9px;
+      line-height: 1;
+    }
+    .fc-hero-warn.yellow {
+      color: var(--warning);
+      background: var(--warning-soft);
+      border: 1px solid var(--warning-border);
+    }
+
+    /* ── 5-Day Card Strip (.fc-card-strip) ── */
+    .fc-card-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .fc-day-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 7px 2px 8px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-mockup);
+      border-radius: var(--radius-sm);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+      cursor: pointer;
+    }
+    .fc-day-card:hover {
+      background: rgba(6, 182, 212, 0.07);
+      border-color: rgba(6, 182, 212, 0.25);
+      transform: translateY(-2px);
+    }
+    .fc-day-today {
+      background: rgba(6, 182, 212, 0.10);
+      border-color: rgba(6, 182, 212, 0.28);
+    }
+    .fc-day-name {
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 9px;
+      color: var(--text-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .fc-day-emoji {
+      width: 22px;
+      height: 22px;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 1px 0;
+    }
+    .fc-day-high {
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 11.5px;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+    .fc-day-low {
+      font-size: 9px;
+      color: var(--text-tertiary);
+      font-weight: 600;
+    }
+    .fc-day-rain {
+      font-size: 8px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-top: 1px;
+    }
+    .fc-day-haz {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      font-size: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fc-day-haz.yellow {
+      color: var(--warning);
+      background: var(--warning-soft);
+      border: 1px solid var(--warning-border);
+    }
+    .fc-day-haz.red {
+      color: var(--critical);
+      background: var(--critical-soft);
+      border: 1px solid var(--critical-border);
+    }
+
+
+    /* ── Mode 1: TODAY'S HOURLY WEATHER EXTENSION ── */
+    /* 1. Today Quick Hazard Alert Strip */
+    .today-hazard-banner {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--warning-soft);
+      border: 1px solid var(--warning-border);
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--warning);
+    }
+    .today-hazard-banner.severe {
+      background: var(--critical-soft);
+      border-color: var(--critical-border);
+      color: var(--critical);
+    }
+    .today-hazard-banner span {
+      flex: 1;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* 2. Today 4-Metric Grid */
+    .today-telemetry-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+    .today-tel-card {
+      padding: 6px 6px 5px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-mockup);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: center;
+    }
+    .tel-lbl {
+      font: 700 8px var(--font-mono);
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .tel-val {
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 11.5px;
+      color: var(--text-primary);
+      font-feature-settings: 'tnum' on;
+    }
+
+    /* 3. Today Hourly Timeline (Scrub Sequence) */
+    .today-hourly-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .hourly-strip-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font: 800 9px var(--font-mono);
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 0 2px;
+    }
+    .hourly-strip-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+    .hourly-strip-scroll {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding: 2px 1px 6px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      scroll-behavior: smooth;
+      width: 100%;
+    }
+    .hourly-strip-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .hourly-scroll-cue {
+      position: absolute;
+      right: 0;
+      top: 2px;
+      bottom: 6px;
+      width: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 5px;
+      background: linear-gradient(90deg, rgba(14, 21, 36, 0) 0%, rgba(14, 21, 36, 0.88) 45%, #0e1524 100%);
+      border: none;
+      color: var(--accent-glow);
+      font-size: 20px;
+      font-family: var(--font-heading);
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      z-index: 2;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      transition: all 0.2s ease;
+      filter: drop-shadow(-2px 0 6px rgba(0, 0, 0, 0.4));
+    }
+    .hourly-scroll-cue:hover {
+      color: var(--text-primary);
+      padding-right: 3px;
+      background: linear-gradient(90deg, rgba(14, 21, 36, 0) 0%, rgba(14, 21, 36, 0.98) 35%, #0e1524 100%);
+    }
+    .hourly-scroll-cue.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(4px);
+    }
+    .hour-chip {
+      flex: 0 0 66px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 6px 4px 5px;
+      border-radius: var(--radius-sm);
+      background: var(--raised);
+      border: 1px solid var(--border);
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .hour-chip:hover {
+      border-color: var(--accent-border);
+      background: var(--raised-hover);
+      transform: translateY(-2px);
+    }
+    .hour-chip.now {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .hc-time {
+      font: 700 8.5px var(--font-mono);
+      color: var(--text-secondary);
+    }
+    .hour-chip.now .hc-time {
+      color: var(--accent-glow);
+      font-weight: 800;
+    }
+    .hc-icon {
+      font-size: 15px;
+      line-height: 1;
+      margin: 1px 0;
+    }
+    .hc-temp {
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 11.5px;
+      color: var(--text-primary);
+    }
+    .hc-rain {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font: 700 8px var(--font-mono);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .hc-rain .ico, .hc-wind .ico {
+      font-size: 8.5px;
+      line-height: 1;
+    }
+    .hc-wind {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font: 600 7.5px var(--font-mono);
+      color: var(--text-tertiary);
+      white-space: nowrap;
+    }
+
+    /* ── Footer Meta Line (.fc-meta-line) ── */
+    .fc-meta-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.08);
+      font-size: 9px;
+      color: var(--text-tertiary);
+      font-weight: 600;
+    }
+    .fc-meta-line b {
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+    .fc-loc-pill-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      max-width: calc(100% - 92px);
+    }
+    .fc-loc-pill {
+      appearance: none;
+      -webkit-appearance: none;
+      display: inline-flex;
+      align-items: center;
+      padding: 3.5px 22px 3.5px 9px;
+      border-radius: var(--radius-pill);
+      background: rgba(6, 182, 212, 0.09);
+      border: 1px solid rgba(6, 182, 212, 0.28);
+      color: var(--text-primary);
+      font: 800 9.5px var(--font-heading);
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: all 0.18s ease;
+      width: 100%;
+    }
+    .fc-loc-pill:hover, .fc-loc-pill:focus-visible {
+      background: rgba(6, 182, 212, 0.16);
+      border-color: var(--accent);
+      outline: none;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.28);
+    }
+    .fc-loc-arrow {
+      position: absolute;
+      right: 8px;
+      pointer-events: none;
+      color: var(--accent);
+      font-size: 8px;
+      line-height: 1;
+    }
+    .fc-updated-note {
+      font-size: 9px;
+      color: var(--text-tertiary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ── Interactive Playground Controls ── */
+    .demo-controls {
+      width: min(100%, 390px);
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 11px;
+    }
+    .demo-title {
+      font: 800 10px var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-tertiary);
+    }
+    .demo-buttons {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .demo-pill-btn {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font: 700 10px var(--font-heading);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .demo-pill-btn:hover {
+      border-color: var(--accent-border);
+      color: var(--text-primary);
+    }
+    .demo-pill-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-glow);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="proposal-meta">
+    <span>Forecast Mode Toggle</span>
+    <span class="proposal-tag">UI/UX Proposal</span>
+  </div>
+
+  <!-- Dashboard Widget Container -->
+  <div class="widget-container">
+    <div class="widget" id="forecast-widget">
+
+      <!-- Header: Emoji, Title, Hazard Chip, Meta Badge, and Mode Toggle -->
+      <div class="w-h">
+        <span class="w-emoji" aria-hidden="true">🌤️</span>
+        <span class="w-title">Forecast</span>
+
+        <!-- Live Hazard Chip -->
+        <span class="wt-haz-chip yellow" title="1 hazard detected" role="img" aria-label="1 hazard detected">⚠️ 1</span>
+
+        <!-- Meta status badge -->
+        <span class="w-meta">Live data</span>
+
+        <!-- Widget Actions: The Proposed Segmented Mode Switcher -->
+        <span class="widget-actions">
+          <div class="mode-switcher" role="group" aria-label="Forecast display mode">
+            <button type="button" class="mode-btn" id="btn-mode-today" aria-pressed="true" title="Switch to Today's hourly weather">
+              <span>🕒</span> Today
+            </button>
+            <button type="button" class="mode-btn" id="btn-mode-5day" aria-pressed="false" title="Switch to 5-Day forecast">
+              <span>📅</span> 5-Day
+            </button>
+          </div>
+        </span>
+      </div>
+
+      <!-- ═════════════════════════════════════════════════════════════ -->
+      <!-- MODE 1: TODAY'S HOURLY WEATHER EXTENSION (Active by default) -->
+      <!-- ═════════════════════════════════════════════════════════════ -->
+      <div class="mode-view active" id="view-today">
+        <!-- Today Hero Strip -->
+        <div class="fc-hero">
+          <span class="fc-hero-ico" aria-hidden="true">⛅</span>
+          <div class="fc-hero-main">
+            <span class="fc-hero-today">Today · Sep 03</span>
+            <div class="fc-hero-cond">Partly Cloudy</div>
+            <div class="fc-hero-sub fc-rain-yellow">🌧️ 70% rain peak around 14:00</div>
+          </div>
+          <div class="fc-hero-right">
+            <div class="fc-hero-temp">22°</div>
+            <div class="fc-hero-range">22° / 10°</div>
+          </div>
+          <span class="fc-hero-warn yellow" title="Heavy rain window" aria-label="Hazard">⚠</span>
+        </div>
+
+        <!-- Today Hazard Notification Strip -->
+        <div class="today-hazard-banner">
+          <span>⚠️ <b>Trail Caution:</b> Rain onset expected between 13:00 and 17:00</span>
+        </div>
+
+        <!-- Today 4 Key Telemetry Metrics -->
+        <div class="today-telemetry-row">
+          <div class="today-tel-card">
+            <span class="tel-lbl">Feels Like</span>
+            <span class="tel-val">20°C</span>
+          </div>
+          <div class="today-tel-card">
+            <span class="tel-lbl">Wind Gusts</span>
+            <span class="tel-val">24 km/h</span>
+          </div>
+          <div class="today-tel-card">
+            <span class="tel-lbl">Humidity</span>
+            <span class="tel-val">64%</span>
+          </div>
+          <div class="today-tel-card">
+            <span class="tel-lbl">UV Index</span>
+            <span class="tel-val">5 Mod</span>
+          </div>
+        </div>
+
+        <!-- Today Hourly Sequence Strip (Horizontal Scrub) -->
+        <div class="today-hourly-section">
+          <div class="hourly-strip-title">
+            <span>Hourly Telemetry</span>
+            <span>Local Time</span>
+          </div>
+          <div class="hourly-strip-wrap">
+            <div class="hourly-strip-scroll" id="hourly-scroll-strip">
+              <div class="hour-chip">
+                <span class="hc-time">06:00</span>
+                <span class="hc-icon">🌤️</span>
+                <span class="hc-temp">10°</span>
+                <span class="hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">🌧️</span>8%</span>
+                <span class="hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>6k</span>
+              </div>
+              <div class="hour-chip">
+                <span class="hc-time">09:00</span>
+                <span class="hc-icon">⛅</span>
+                <span class="hc-temp">16°</span>
+                <span class="hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">🌧️</span>15%</span>
+                <span class="hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>11k</span>
+              </div>
+              <div class="hour-chip now">
+                <span class="hc-time">12:00</span>
+                <span class="hc-icon">☀️</span>
+                <span class="hc-temp">21°</span>
+                <span class="hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">🌧️</span>25%</span>
+                <span class="hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>16k</span>
+              </div>
+              <div class="hour-chip">
+                <span class="hc-time">14:00</span>
+                <span class="hc-icon">🌧️</span>
+                <span class="hc-temp">22°</span>
+                <span class="hc-rain" title="Precipitation chance" style="color:var(--warning)"><span class="ico" aria-hidden="true">🌧️</span>70%</span>
+                <span class="hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>24k</span>
+              </div>
+              <div class="hour-chip">
+                <span class="hc-time">17:00</span>
+                <span class="hc-icon">🌦️</span>
+                <span class="hc-temp">19°</span>
+                <span class="hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">🌧️</span>45%</span>
+                <span class="hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>18k</span>
+              </div>
+              <div class="hour-chip">
+                <span class="hc-time">20:00</span>
+                <span class="hc-icon">⛅</span>
+                <span class="hc-temp">15°</span>
+                <span class="hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">🌧️</span>10%</span>
+                <span class="hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>9k</span>
+              </div>
+              <div class="hour-chip">
+                <span class="hc-time">22:00</span>
+                <span class="hc-icon">🌙</span>
+                <span class="hc-temp">13°</span>
+                <span class="hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">🌧️</span>5%</span>
+                <span class="hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>8k</span>
+              </div>
+              <div class="hour-chip">
+                <span class="hc-time">00:00</span>
+                <span class="hc-icon">✨</span>
+                <span class="hc-temp">11°</span>
+                <span class="hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">🌧️</span>0%</span>
+                <span class="hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>6k</span>
+              </div>
+            </div>
+            <!-- Right Chevron Scroll Cue -->
+            <button type="button" class="hourly-scroll-cue" id="hourly-scroll-cue" aria-label="Scroll hourly forecast right" title="Scroll right for more hours">
+              <span class="scroll-cue-arrow" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═════════════════════════════════════════════════════════════ -->
+      <!-- MODE 2: CURRENT 5-DAY WIDGET VIEW                             -->
+      <!-- ═════════════════════════════════════════════════════════════ -->
+      <div class="mode-view" id="view-5day">
+        <!-- Today Compact Strip -->
+        <div class="fc-hero">
+          <span class="fc-hero-ico" aria-hidden="true">⛅</span>
+          <div class="fc-hero-main">
+            <span class="fc-hero-today">Today</span>
+            <div class="fc-hero-cond">Partly Cloudy</div>
+            <div class="fc-hero-sub">Mostly partly cloudy · 18% rain chance</div>
+          </div>
+          <div class="fc-hero-right">
+            <div class="fc-hero-temp">22°</div>
+            <div class="fc-hero-range">22° / 10°</div>
+          </div>
+        </div>
+
+        <!-- 5-Day Compact Cards -->
+        <div class="fc-card-strip">
+          <div class="fc-day-card fc-day-today">
+            <span class="fc-day-name">Today</span>
+            <span class="fc-day-emoji">⛅</span>
+            <span class="fc-day-high">22°</span>
+            <span class="fc-day-low">10°</span>
+            <span class="fc-day-rain">18%</span>
+          </div>
+          <div class="fc-day-card">
+            <span class="fc-day-name">Thu</span>
+            <span class="fc-day-emoji">☀️</span>
+            <span class="fc-day-high">24°</span>
+            <span class="fc-day-low">12°</span>
+            <span class="fc-day-rain">0%</span>
+          </div>
+          <div class="fc-day-card" style="border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.06)">
+            <span class="fc-day-haz yellow">⚠</span>
+            <span class="fc-day-name" style="color:var(--success)">Fri</span>
+            <span class="fc-day-emoji">🌧️</span>
+            <span class="fc-day-high">19°</span>
+            <span class="fc-day-low">11°</span>
+            <span class="fc-day-rain" style="color:var(--warning)">70%</span>
+          </div>
+          <div class="fc-day-card" style="border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.06)">
+            <span class="fc-day-haz red">⚠</span>
+            <span class="fc-day-name" style="color:var(--success)">Sat</span>
+            <span class="fc-day-emoji">⛈️</span>
+            <span class="fc-day-high">16°</span>
+            <span class="fc-day-low">8°</span>
+            <span class="fc-day-rain" style="color:var(--critical)">90%</span>
+          </div>
+          <div class="fc-day-card" style="border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.06)">
+            <span class="fc-day-name" style="color:var(--success)">Sun</span>
+            <span class="fc-day-emoji">🌤️</span>
+            <span class="fc-day-high">21°</span>
+            <span class="fc-day-low">9°</span>
+            <span class="fc-day-rain">10%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shared Location & Refresh Meta Line with Interactive Waypoint Pill -->
+      <div class="fc-meta-line">
+        <div class="fc-loc-pill-wrap">
+          <select class="fc-loc-pill" id="fc-location-select" aria-label="Select trip location or waypoint">
+            <option value="base" selected>📍 Base Camp (1,920 m)</option>
+            <option value="pass">🚩 WP 1: Navacerrada Pass (2,258 m)</option>
+            <option value="summit">🚩 WP 2: Peñalara Summit (2,428 m)</option>
+            <option value="camp">🏕️ Camp 1: Laguna Grande (2,010 m)</option>
+            <option value="trailhead">🏁 Trailhead: Cercedilla (1,180 m)</option>
+          </select>
+          <span class="fc-loc-arrow" aria-hidden="true">▾</span>
+        </div>
+        <span class="fc-updated-note">Updated <b>14:30</b></span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Interactive Demo Controls -->
+  <div class="demo-controls">
+    <span class="demo-title">Interactive Mode Switcher Testing</span>
+    <div class="demo-buttons">
+      <button type="button" class="demo-pill-btn active" id="demo-btn-today">Test: Today Mode (Hourly)</button>
+      <button type="button" class="demo-pill-btn" id="demo-btn-5day">Test: 5-Day Mode (Current)</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var btnToday = document.getElementById('btn-mode-today');
+      var btn5Day = document.getElementById('btn-mode-5day');
+      var viewToday = document.getElementById('view-today');
+      var view5Day = document.getElementById('view-5day');
+      var demoBtnToday = document.getElementById('demo-btn-today');
+      var demoBtn5Day = document.getElementById('demo-btn-5day');
+      var locSelect = document.getElementById('fc-location-select');
+
+      function setMode(mode) {
+        if (mode === 'today') {
+          btnToday.setAttribute('aria-pressed', 'true');
+          btn5Day.setAttribute('aria-pressed', 'false');
+          viewToday.classList.add('active');
+          view5Day.classList.remove('active');
+
+          demoBtnToday.classList.add('active');
+          demoBtn5Day.classList.remove('active');
+        } else {
+          btnToday.setAttribute('aria-pressed', 'false');
+          btn5Day.setAttribute('aria-pressed', 'true');
+          viewToday.classList.remove('active');
+          view5Day.classList.add('active');
+
+          demoBtnToday.classList.remove('active');
+          demoBtn5Day.classList.add('active');
+        }
+      }
+
+      btnToday.addEventListener('click', function () { setMode('today'); });
+      btn5Day.addEventListener('click', function () { setMode('5day'); });
+      demoBtnToday.addEventListener('click', function () { setMode('today'); });
+      demoBtn5Day.addEventListener('click', function () { setMode('5day'); });
+
+      // Simulated Waypoint / Location Switching
+      var WAYPOINTS = {
+        base: { temp: "22°", range: "22° / 10°", feel: "20°C", wind: "24 km/h", uv: "5 Mod", cond: "Partly Cloudy", ico: "⛅" },
+        pass: { temp: "17°", range: "17° / 6°", feel: "14°C", wind: "38 km/h", uv: "7 High", cond: "Breezy & Chilly", ico: "💨" },
+        summit: { temp: "13°", range: "13° / 3°", feel: "9°C", wind: "52 km/h", uv: "8 V.High", cond: "High Ridge Wind", ico: "🏔️" },
+        camp: { temp: "19°", range: "19° / 8°", feel: "18°C", wind: "20 km/h", uv: "6 Mod", cond: "Valley Shelter", ico: "🏕️" },
+        trailhead: { temp: "26°", range: "26° / 14°", feel: "27°C", wind: "12 km/h", uv: "6 Mod", cond: "Warm & Clear", ico: "☀️" }
+      };
+
+      locSelect.addEventListener('change', function () {
+        var wp = WAYPOINTS[locSelect.value] || WAYPOINTS.base;
+        // Update Today Mode
+        var heroes = document.querySelectorAll('.fc-hero');
+        heroes.forEach(function (hero) {
+          var tEl = hero.querySelector('.fc-hero-temp');
+          var rEl = hero.querySelector('.fc-hero-range');
+          var cEl = hero.querySelector('.fc-hero-cond');
+          var iEl = hero.querySelector('.fc-hero-ico');
+          if (tEl) tEl.textContent = wp.temp;
+          if (rEl) rEl.textContent = wp.range;
+          if (cEl) cEl.textContent = wp.cond;
+          if (iEl) iEl.textContent = wp.ico;
+        });
+        var telVals = document.querySelectorAll('.today-tel-card .tel-val');
+        if (telVals.length >= 4) {
+          telVals[0].textContent = wp.feel;
+          telVals[1].textContent = wp.wind;
+          telVals[3].textContent = wp.uv;
+        }
+      });
+
+      // Scroll Cue Behavior
+      var scrollStrip = document.getElementById('hourly-scroll-strip');
+      var scrollCue = document.getElementById('hourly-scroll-cue');
+
+      function updateScrollCue() {
+        if (!scrollStrip || !scrollCue) return;
+        var maxScroll = scrollStrip.scrollWidth - scrollStrip.clientWidth - 8;
+        if (scrollStrip.scrollLeft >= maxScroll) {
+          scrollCue.classList.add('hidden');
+        } else {
+          scrollCue.classList.remove('hidden');
+        }
+      }
+
+      if (scrollCue && scrollStrip) {
+        scrollCue.addEventListener('click', function () {
+          scrollStrip.scrollBy({ left: 140, behavior: 'smooth' });
+        });
+        scrollStrip.addEventListener('scroll', updateScrollCue);
+        window.addEventListener('resize', updateScrollCue);
+        setTimeout(updateScrollCue, 100);
+      }
+    })();
+  </script>
+</body>
+</html>
