@@ -743,6 +743,29 @@
     color: #c084fc;
     border-color: rgba(168,85,247,0.28);
   }
+  /* Trip-started lock (user request): once the trip is live the
+     recommended start/return pills are read-only — the start is fixed
+     mid-trip. The lock renders the values as information (same contrast,
+     reduced affordance) with a 🔒 icon, no hover lift, no sheen sweep,
+     no pointer cursor. */
+  .td-env-pill-locked,
+  .td-env-pill:disabled {
+    cursor: default;
+    opacity: 0.82;
+    filter: saturate(0.72);
+  }
+  .td-env-pill-locked:hover,
+  .td-env-pill:disabled:hover {
+    filter: saturate(0.72);
+    transform: none;
+  }
+  .td-env-pill-locked::after,
+  .td-env-pill:disabled::after {
+    display: none;
+  }
+  .td-env-pill-locked .td-env-pill-ico {
+    font-size: 12px;
+  }
 
   /* ── v2: Weather grid — condition banner + color-graded stat tiles ─── */
   .td-env-wx-banner {

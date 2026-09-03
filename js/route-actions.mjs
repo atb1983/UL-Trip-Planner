@@ -482,7 +482,7 @@ export function createRouteActions(host) {
         if (!bbox) bbox = _simpleBbox(pts);
 
         // Fit zoom: choose the largest z where the bbox fits within a sane
-        // tile grid (<= 5x4 tiles). Derived from the standard slippy-map math.
+        // tile grid (at most 5x4 tiles). Derived from the standard slippy-map math.
         var zoom = _fitPdfZoom(bbox);
         var tile = _pdfTileTemplate();
         var grid = _pdfTileGrid(bbox, zoom);

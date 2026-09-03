@@ -94,6 +94,16 @@ var AT_SIDE_GEAR_COLLAPSE_KEY = 'td_at_side_gear_collapse';
 // { weatherConfirmed: bool, packedComplete: bool, tripState: 'pre-deploy'|'active'|'complete' }
 var tdTripConfirmState = null;
 
+// Widget profile applied to the AT canvas (at-pre-deploy / at-active /
+// at-complete). mountProfile clears any slot whose widget is missing from
+// the profile, so when the trip state changes MID-SESSION (START TRIP:
+// pre-deploy → active) the new profile's widgets (Today, Timer, …) were
+// never mounted — their slots were cleared at mount time. Track the last
+// applied profile here so globalUpdateTripUI can re-run mountProfile on a
+// state change without a canvas re-mount (user report: Today's plan +
+// timer widgets only appeared after restarting the app).
+var _atAppliedWidgetProfile = null;
+
 // Shared weather-advisory thresholds so the score + hero chips never drift.
 // atDeriveAdvisories is intentionally separate (season/crew/intensity narrative).
 var WX_THRESH = {
@@ -1089,7 +1099,7 @@ var AT_HERO_TEMPLATE = `
 // below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + (window.NotesFullTemplate || '') + '</div>';
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + (window.NotesFullTemplate || '') + '</div>';
 
 // AT_OVERVIEW_TEMPLATE REMOVED — merged into AT_HERO_TEMPLATE above.
 
@@ -1119,7 +1129,6 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-1"></div>
       <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
-      <div id="slot-today-at" data-widget="Today" data-widget-cat="activity"></div>
       <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity"></div>
       <div id="slot-pitch-at" data-widget="Pitch" data-widget-cat="planning"></div>
       <div id="slot-hydration-at" data-widget="HydrationTracker" data-widget-cat="activity"></div>
@@ -1611,6 +1620,27 @@ function atLocForOrigin(origin) {
         }
       }
     }
+    // Stored home-coords fallback (mirrors ConditionsPreview._deriveState and
+    // the AT waypoint resolver): after a restart the home-location store may
+    // not be loaded yet, but the persisted home coords survive — resolve the
+    // "My Location" / home-base origin to them so the weather bridge can still
+    // AppCache-hit / fill for the trip. Without this the bridge returns null,
+    // the env-preview seam stays empty, and the conditions surfaces read
+    // "No forecast for this location yet" until a manual refresh.
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var homeName = String(window.localStorage.getItem('user_location_name') || '').trim();
+        if (name.toLowerCase() === 'my location' || name.toLowerCase() === 'home base' ||
+            (homeName && homeName.toLowerCase() === name.toLowerCase())) {
+          var rawHome = window.localStorage.getItem('user_location_coords');
+          var cHome = rawHome ? JSON.parse(rawHome) : null;
+          if (cHome && typeof cHome.lat === 'number' && typeof cHome.lon === 'number' &&
+              isFinite(cHome.lat) && isFinite(cHome.lon)) {
+            return { lat: cHome.lat, lon: cHome.lon, name: name };
+          }
+        }
+      }
+    } catch (_) { /* best-effort */ }
   } catch (_) { /* best-effort */ }
   return null;
 }
@@ -2888,6 +2918,24 @@ function _atBriefingT(key, fallback) {
     // legacy markup there (would clobber the widget card).
     var sideHost = document.getElementById('at-side-briefing-content');
     if (sideHost) { sideHost.innerHTML = html; _wireBriefingNotesToggle(sideHost); _wireBriefingNoteExpand(sideHost); }
+    return html;
+  }
+
+  // Render the SAME canonical notes card into an arbitrary host (user
+  // request 2026-09): the Active Trip full widget's pre-deploy briefing
+  // pane mirrors the Briefing side panel's My Notes section, so trip
+  // to-dos ride with the mission panel. Shares the builder + wiring so
+  // every copy uses identical markup, storage (td_notes) and the same
+  // persisted td_at_brief_notes_visible toggle.
+  function atRenderBriefingNotesInto(host) {
+    if (!host) return false;
+    try {
+      var notesHtml = atHydrateBriefingNotes();
+      host.innerHTML = notesHtml;
+      _wireBriefingNotesToggle(host);
+      _wireBriefingNoteExpand(host);
+      return true;
+    } catch (_) { return false; }
   }
 
   // Tap-to-expand wiring for the briefing My Notes list (user request):
@@ -3820,7 +3868,7 @@ function atWireJournalSidebar() {
 
 // ── AT-20: Inspector panel hydration (hydra / gear / map) ────────────
 // atHydrateInspectorPanels() removed — hydration moved to *FullWidget mount functions
-// (WeatherFull, InsightsFull, ScoreFull, TodayFull, TimerFull,
+// (WeatherFull, InsightsFull, ScoreFull, TimerFull,
 // CelestialFull, HydrationTrackerFull, GearFull, MapFull, DebriefFull, PitchFull).
 // ── Canvas-head navigation badge (← Dashboard / ← Trip Designer) ──
 // Mirrors TripDesignerView's td-btn-back wiring: clicking flips
@@ -4105,7 +4153,7 @@ function globalArrangeActiveTripWidgets() {
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
   // User request: Trip Prep is the highest-priority Focus widget.
-  'slot-trip-dialer-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  'slot-trip-dialer-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-achievements-at', 'slot-journal-at'
 ];
@@ -4128,7 +4176,7 @@ var AT_STEP_FOCUS_SLOTS = {
   // the designer, so the pre-launch steps (gear / start) surface the card
   // in Focus as a PRE-TRIP briefing (first fill from the trailhead + how
   // much to carry). It also stays in Focus while on trail.
-  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at', 'slot-achievements-at'],
+  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at', 'slot-achievements-at'],
   // User request: the Journal canvas widget (slot-journal-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
@@ -4141,7 +4189,7 @@ var AT_STEP_FOCUS_SLOTS = {
   // demoted to Everything Else — the Debrief card owns the wrap recap and
   // Today stays as the live trip's headline, so Score reads as supporting
   // context rather than a Focus headline.
-  'summary': ['slot-debrief-at', 'slot-today-at']
+  'summary': ['slot-debrief-at']
 };
 
 // Step → widgets that belong in the SECONDARY grid (ordered by priority)
@@ -4163,13 +4211,13 @@ var AT_STEP_SECONDARY_SLOTS = {
     'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'ontrail': [
-    'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
+    'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-achievements-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'trail': [
-    'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
+    'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at', 'slot-achievements-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
@@ -4184,8 +4232,8 @@ var AT_STEP_SECONDARY_SLOTS = {
 
 // Step → widgets that are HIDDEN by default per scenarios-widgets-matrix.md
 var AT_STEP_HIDDEN_SLOTS = {
-  'weather': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-timer-at', 'slot-waypoint-at'],
-  'gear': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-timer-at', 'slot-waypoint-at'],
+  'weather': ['slot-journal-at', 'slot-debrief-at', 'slot-timer-at', 'slot-waypoint-at'],
+  'gear': ['slot-journal-at', 'slot-debrief-at', 'slot-timer-at', 'slot-waypoint-at'],
   'start': ['slot-journal-at', 'slot-debrief-at'],
   // Journal widget is canvas-hidden until the trip finishes (see
   // AT_STEP_FOCUS_SLOTS) — hidden here so the demoted slot never surfaces
@@ -5486,7 +5534,12 @@ function atOpenLockedStepModal(step) {
       // Forecast Detail is weather-plugin owned (same gate as the Forecast
       // widget and the hero weather block) — with the plugin off, the
       // locked briefing must NOT render a forecast surface (user request).
+      // The Trip Insights section follows the same rule: it is insights-
+      // plugin owned, so with that plugin off the section is omitted too
+      // (user request: no at-locked-briefing-section when Trip Insights is
+      // disabled).
       var wxOn = atIsPluginEnabled('weather');
+      var insightsOn = atIsPluginEnabled('insights');
       var body = '<div class="at-locked-briefing-modal" data-at-locked-briefing>' +
         '<div class="at-locked-briefing-main">' +
           (wxOn
@@ -5495,10 +5548,12 @@ function atOpenLockedStepModal(step) {
               '<div data-at-locked-forecast-mount></div>' +
             '</div>'
             : '') +
-          '<div class="at-locked-briefing-section" data-at-locked-insights>' +
-            '<div class="at-locked-briefing-title">🛡️ Trip Insights &amp; Warnings</div>' +
-            '<div data-at-locked-insights-mount></div>' +
-          '</div>' +
+          (insightsOn
+            ? '<div class="at-locked-briefing-section" data-at-locked-insights>' +
+              '<div class="at-locked-briefing-title">🛡️ Trip Insights &amp; Warnings</div>' +
+              '<div data-at-locked-insights-mount></div>' +
+            '</div>'
+            : '') +
         '</div>' +
         '<div class="at-side-panel at-side-briefing at-locked-briefing-side">' +
           '<div class="at-side-head">' +
@@ -6675,145 +6730,6 @@ function atHydrateScoreCard(canvas, draft) {
   }
 }
 
-// ── AT-12: Today's Plan card ────────────────────────────────────
-// Ports .ov-today-card from mockup :2193. Populates day badge,
-// segment name, note, stats, and elevation sparkline from trip draft.
-function atHydrateTodayCard(canvas, draft) {
-  if (!canvas) return;
-  var card = canvas.querySelector('#ov-today-card');
-  if (!card) return;
-  if (!draft) draft = atReadTripDraft();
-  if (!draft) draft = {};
-  // ── Day badge ────────────────────────────────────────────────
-  // TODO: draft.todayDay/todaySegment/etc are new properties not yet
-  // in the draft schema. Card shows fallback defaults until wired.
-  var dayNum = draft.todayDay != null ? draft.todayDay : 1;
-  var totalDays = draft.duration || draft.totalDays || '?';
-  atSetBind(canvas, 'ov-today-daynum', dayNum);
-  atSetBind(canvas, 'ov-today-dayof', 'of ' + totalDays);
-  atSetBind(canvas, 'ov-today-badge', 'Day ' + dayNum);
-  // ── Segment + note ───────────────────────────────────────────
-  var seg = draft.todaySegment || (draft.origin || '') + (draft.destination ? ' → ' + draft.destination : '');
-  atSetBind(canvas, 'ov-today-seg', seg || 'Plan your first segment');
-  atSetBind(canvas, 'ov-today-note', draft.todayNote || 'No route notes yet');
-  // ── Stats grid ───────────────────────────────────────────────
-  atSetBind(canvas, 'ov-today-dist', draft.todayDist || (draft.distance || '--'));
-  atSetBind(canvas, 'ov-today-ascent', draft.todayAscent || (draft.ascent || '--'));
-  atSetBind(canvas, 'ov-today-time', draft.todayTime || (draft.estTime || '--'));
-  atSetBind(canvas, 'ov-today-camp', draft.todayCamp || (draft.campElev || '--'));
-  // ── Elevation sparkline ──────────────────────────────────────
-  var spark = canvas.querySelector('#ov-today-spark');
-  if (spark && typeof spark.setAttribute === 'function') {
-    var pts = draft.elevationPoints || '0,35 50,20 100,10 150,25 200,15';
-    spark.setAttribute('points', pts);
-  }
-  // ── Border-left accent (purple per mockup) ───────────────────
-  if (card.style) card.style.borderLeft = '4px solid #a78bfa';
-}
-
-// ── AT-13: Day-dots timer card ──────────────────────────────────
-// Ports .ov-timer-card from mockup :2279. Populates timer, daydots,
-// progress bar, and day badge from trip deployment state.
-function atHydrateTimerCard(canvas, draft) {
-  if (!canvas) return;
-  var card = canvas.querySelector('#ov-timer-card');
-  if (!card) return;
-  if (!draft) draft = atReadTripDraft() || atReadRawTripDraft();
-  if (!draft) draft = {};
-  // ── Timer display ────────────────────────────────────────────
-  // Timestamps come from window OR localStorage — after a reload the
-  // window mirrors are gone, so a resumed trip must fall back to storage
-  // (mirrors atElapsedSinceDeploy + TimerWidget).
-  var _deployedRaw = (typeof window !== 'undefined' && window.mission_deployed_at) ||
-    (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
-  var _completedRaw = (typeof window !== 'undefined' && window.mission_completed_at) ||
-    (window.localStorage && window.localStorage.getItem('mission_completed_at'));
-  var state = atDeriveTripState();
-  var timerText = '--:--:--';
-  var subText = 'Not started yet';
-  if (state === 'active' && _deployedRaw) {
-    try {
-      var deployed = new Date(isNaN(Number(_deployedRaw)) ? _deployedRaw : Number(_deployedRaw));
-      if (!isNaN(deployed.getTime())) {
-        var elapsed = Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
-        timerText = atFormatHeroTimer(elapsed);
-        subText = 'Elapsed since deployment';
-      }
-    } catch (_) {}
-  } else if (state === 'active') {
-    // Item 22: live trip but no deploy timestamp (resumed/legacy trip with
-    // confirm state only) — the counter must NOT read "Not started yet" next
-    // to the "Live on Trail" badge; label it live (countup starts when a
-    // deploy timestamp lands).
-    subText = 'Live on Trail';
-  } else if (state === 'complete') {
-    if (_completedRaw) {
-      try {
-        var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
-        var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
-        if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
-          var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
-          timerText = atFormatHeroTimer(dur);
-          subText = 'Total trip duration';
-        }
-      } catch (_) {}
-    } else {
-      subText = 'Finished';
-    }
-  } else if (state === 'pre-deploy' && draft.startDate) {
-    try {
-      var startMs = new Date(draft.startDate).getTime();
-      if (!isNaN(startMs)) {
-        var diff = Math.floor((startMs - Date.now()) / 1000);
-        // User request: a pre-deploy trip whose planned start time has
-        // already passed is stale — show the warning sub instead of a
-        // meaningless clamped "Starts in 00:00:00" countdown (the hero
-        // banner #at-ov-hero-deprecated carries the Update Trip CTA).
-        if (diff < 0) {
-          timerText = '00:00:00';
-          subText = 'Start time passed';
-        } else {
-          timerText = atFormatHeroTimer(diff);
-          subText = 'Starts in';
-        }
-      }
-    } catch (_) {}
-  }
-  atSetBind(canvas, 'ov-timer', timerText);
-  atSetBind(canvas, 'ov-timer-sub', subText);
-  // ── Day badge ────────────────────────────────────────────────
-  var dayNum = draft.todayDay != null ? draft.todayDay : 0;
-  atSetBind(canvas, 'ov-day-badge', 'Day ' + dayNum);
-  // ── Progress head ────────────────────────────────────────────
-  var totalDays = draft.duration || draft.totalDays || 4;
-  atSetBind(canvas, 'ov-day-num', dayNum);
-  atSetBind(canvas, 'ov-day-total', totalDays);
-  // ── Daydots ──────────────────────────────────────────────────
-  var dotsEl = canvas.querySelector('#ov-daydots');
-  if (dotsEl && typeof dotsEl.innerHTML !== 'undefined') {
-    var labels = draft.dayLabels || ['Portal', 'Outpost', 'Summit', 'Exit'];
-    var html = '';
-    for (var i = 1; i <= totalDays; i++) {
-      var cls = i < dayNum ? 'done' : (i === dayNum ? 'current' : '');
-      html += '<div class="ov-daydot' + (cls ? ' ' + cls : '') + '" data-day="' + i + '">' +
-        '<span class="dot">' + i + '</span>' +
-        '<span class="dl">' + (labels[i - 1] || 'D' + i) + '</span>' +
-      '</div>';
-    }
-    dotsEl.innerHTML = html;
-  }
-  // ── Progress bar ─────────────────────────────────────────────
-  var pct = totalDays > 0 ? Math.min(100, Math.round((dayNum / totalDays) * 100)) : 0;
-  var fillEl = canvas.querySelector('#ov-day-fill');
-  var progEl = canvas.querySelector('#ov-day-progress');
-  if (progEl && progEl.style) {
-    progEl.style.display = pct > 0 ? '' : 'none';
-  }
-  if (fillEl && fillEl.style) fillEl.style.width = pct + '%';
-  // ── Border accent ────────────────────────────────────────────
-  if (card.style) card.style.borderLeft = '4px solid #10b981';
-}
-
 // ── AT-14: Weather Snapshot card ────────────────────────────────
 // Ports .ov-weather-card from mockup :2093. Uses live weather data
 // from __tdWeatherService (same source as briefing weather card).
@@ -7314,32 +7230,6 @@ function atWireHeroTimer(canvas) {
   atHydrateHeroTimer(canvas);
 }
 
-// Wire the timer card's "Open trip timer" button.
-function atWireTimerCard(canvas) {
-  if (!canvas) return;
-  var btn = canvas.querySelector('#ov-timer-expand');
-  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-timer') !== null) return;
-  btn.setAttribute('data-wired-timer', '');
-  btn.addEventListener('click', function () {
-    try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('timer');
-    } catch (_) {}
-  });
-}
-
-// Wire the today card's "Open today's plan" button → open today inspector panel.
-function atWireTodayCard(canvas) {
-  if (!canvas) return;
-  var btn = canvas.querySelector('#ov-today-expand');
-  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-today') !== null) return;
-  btn.setAttribute('data-wired-today', '');
-  btn.addEventListener('click', function () {
-    try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('today');
-    } catch (_) {}
-  });
-}
-
 // Wire the score card's "Open trip score" button → scroll to hero score ring.
 function atWireScoreCard(canvas) {
   if (!canvas) return;
@@ -7746,7 +7636,7 @@ function globalActiveTripOnModeChange(mode) {
         'Map', 'ElevationProfile'
       ]);
       wr.setProfile('at-active', [
-        'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
+        'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
         'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
       ]);
       wr.setProfile('at-complete', [
@@ -7792,6 +7682,10 @@ function globalActiveTripOnModeChange(mode) {
     } else {
       wr.mountSlots(canvas, atWidgetProps);
     }
+    // Record the profile actually applied to this canvas so a mid-session
+    // state change (pre-deploy → active) can re-run mountProfile (see
+    // globalUpdateTripUI) instead of leaving new-profile widgets unmounted.
+    _atAppliedWidgetProfile = profileName;
 
     // Filter-bar refresh: the arrange pass (with its atUpdateCanvasTools
     // call) runs BEFORE widgets mount, so rebuild the pills now that the
@@ -7888,7 +7782,6 @@ function globalActiveTripOnModeChange(mode) {
     // Legacy fallback for smoke tests that may not have WidgetRegistry.
     try { canvas.querySelector('[data-widget="Insights"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Score"]').innerHTML = '…'; } catch (_) {}
-    try { canvas.querySelector('[data-widget="Today"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Timer"]').innerHTML = '…'; } catch (_) {}
 
     try { canvas.querySelector('[data-widget="Pitch"]').innerHTML = '…'; } catch (_) {}
@@ -7916,7 +7809,6 @@ function globalActiveTripOnModeChange(mode) {
   // Mount Full widgets (extracted inspector panels) — each reads draft + hydrates.
   try { if (window.mountWeatherFull) window.mountWeatherFull(document.getElementById('at-insp-weather')); } catch (_) {}
   try { if (window.mountInsightsFull) window.mountInsightsFull(document.getElementById('at-insp-insights')); } catch (_) {}
-  try { if (window.mountTodayFull) window.mountTodayFull(document.getElementById('at-insp-today')); } catch (_) {}
   try { if (window.mountScoreFull) window.mountScoreFull(document.getElementById('at-insp-score')); } catch (_) {}
   try { if (window.mountCelestialFull) window.mountCelestialFull(document.getElementById('at-insp-celestial')); } catch (_) {}
   try { if (window.mountTimerFull) window.mountTimerFull(document.getElementById('at-insp-timer')); } catch (_) {}
@@ -9294,13 +9186,15 @@ function atInit() {
       } catch (_) {}
       try { atApplyStepWidgetLayout(canvas); } catch (_) {}
       try {
-        wr.mountProfile(canvas, 'at-' + atDeriveTripState(), {
+        var _toggleProfile = 'at-' + atDeriveTripState();
+        wr.mountProfile(canvas, _toggleProfile, {
           mode: 'summary',
           readOnly: true,
           activeTripSummary: true,
           showConfirm: false,
           compact: true,
         });
+        _atAppliedWidgetProfile = _toggleProfile;
       } catch (_) {
         try {
           wr.mountSlots(canvas, {
@@ -9569,13 +9463,28 @@ function atSyncMissionLockState(mode) {
   if (typeof window === 'undefined') return;
   try {
     if (mode === 'deployed') {
-      if (window.isMissionLocked === true) return; // already locked — no-op
+      // Reload-safe idempotency: the window mirror (isMissionLocked) does
+      // NOT survive a page reload, so also consult the persisted flag —
+      // otherwise a live trip re-entering 'deployed' mode at boot would
+      // re-stamp mission_deployed_at with a locale string and clobber the
+      // epoch-ms stamp globalDeployMission wrote (user report: after
+      // restarting the app the hero timer read "Started 177d 23h 0m" —
+      // "03/09/2026" parsed as March 9 in a US-locale browser instead of
+      // September 3). Preserving the existing stamp keeps the countup
+      // anchored to the real deploy time.
+      var persistedLocked = !!(window.localStorage && window.localStorage.getItem('is_mission_locked') === 'true');
+      if (window.isMissionLocked === true || persistedLocked) return; // already locked — no-op
       window.isMissionLocked = true;
       try { window.localStorage.setItem('is_mission_locked', 'true'); } catch (_) {}
+      // Never overwrite an existing deploy stamp — only write the fallback
+      // (human-readable creation marker) when the trip has no stamp yet.
+      // globalDeployMission re-stamps with epoch ms at deploy time; that
+      // value must survive reloads so the timer stays anchored.
+      var existing = window.localStorage && window.localStorage.getItem('mission_deployed_at');
       var now = new Date();
       var datePart = now.toLocaleDateString('en-GB');
       var timePart = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-      var timestamp = datePart + ' ' + timePart;
+      var timestamp = existing || (datePart + ' ' + timePart);
       try { window.localStorage.setItem('mission_deployed_at', timestamp); } catch (_) {}
       // Phase 136 — persist mission state to MongoDB for cross-device sync.
       // Offline (offline-app §4.3): queue in the durable outbox so the
@@ -10370,7 +10279,7 @@ function globalArchiveTrip() {
 // - Mission stepper (step labels + done/active classes)
 // - Hero warning bar visibility
 // - Overview hero sub text
-// - Timer / day dots / debrief card visibility
+// - Timer / debrief card visibility
 function globalUpdateTripUI(canvas) {
   if (!canvas) return;
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
@@ -10378,7 +10287,6 @@ function globalUpdateTripUI(canvas) {
   var state = cs.tripState || 'pre-deploy';
   var wxConfirmed = cs.weatherConfirmed;
   var gearDone = cs.packedComplete;
-  var dayNum = state === 'pre-deploy' ? 1 : (state === 'active' ? 1 : 4);
 
   // Hero tools stay live when Gear or Journal changes.
   atHydrateHeroTools(canvas);
@@ -10402,6 +10310,34 @@ function globalUpdateTripUI(canvas) {
   // (after the mount-block call) — harmless, the parentNode guard makes
   // both passes idempotent.
   try { atApplyStepWidgetLayout(canvas); } catch (_) {}
+
+  // Profile-change re-mount (user report: Today's plan + timer widgets did
+  // NOT appear when the trip started mid-session — only after a restart).
+  // mountProfile is profile-scoped: the at-pre-deploy profile excludes
+  // Today/Timer, so those slots were CLEARED at mount. The layout pass
+  // above re-parents slots but cannot mount a widget that was never
+  // mounted. When the derived trip state crosses a profile boundary
+  // (pre-deploy → active → complete) mid-session, re-run mountProfile so
+  // the new profile's widgets mount into their slots right away — the same
+  // effect a canvas re-mount (restart) had. Idempotent: no-op when the
+  // profile is unchanged (the tracker matches).
+  try {
+    var derivedState = atDeriveTripState();
+    var derivedProfile = 'at-' + derivedState;
+    if (_atAppliedWidgetProfile !== derivedProfile) {
+      var wrP = (typeof window !== 'undefined' && window.WidgetRegistry) || null;
+      if (wrP && typeof wrP.mountProfile === 'function') {
+        wrP.mountProfile(canvas, derivedProfile, {
+          mode: 'summary',
+          readOnly: true,
+          activeTripSummary: true,
+          showConfirm: false,
+          compact: true,
+        });
+        _atAppliedWidgetProfile = derivedProfile;
+      }
+    }
+  } catch (_) { /* best-effort — never break a UI sync */ }
 
   // Gear Pack follows the step machine (user request): once packing is
   // confirmed the card becomes a read-only summary (the 3rd step's view).
@@ -10484,10 +10420,6 @@ function globalUpdateTripUI(canvas) {
   // Debrief card visibility (only show when complete).
   var debriefCard = canvas.querySelector('#ov-debrief-card');
   if (debriefCard && debriefCard.style) debriefCard.style.display = state === 'complete' ? '' : 'none';
-
-  // Day badge.
-  var dayBadge = canvas.querySelector('[data-bind="ov-day-badge"]');
-  if (dayBadge) dayBadge.textContent = 'Day ' + dayNum;
 
   // Deprecated pre-deploy trip (user request): stale start-time banner.
   atUpdateDeprecatedBanner(canvas);
@@ -11327,6 +11259,7 @@ if (typeof window !== 'undefined') {
   window.atHeroStartParts = atHeroStartParts;
   window.atHydrateBriefingCards = atHydrateBriefingCards;
   window.atHydrateBriefingNotes = atHydrateBriefingNotes;
+  window.atRenderBriefingNotesInto = atRenderBriefingNotesInto;
   window.atHydrateHeroStat = atHydrateHeroStat;
   window.atSyncChipPairs = atSyncChipPairs;
   window.atHydrateHeroGearPacked = atHydrateHeroGearPacked;

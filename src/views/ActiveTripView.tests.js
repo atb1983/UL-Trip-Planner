@@ -1268,6 +1268,44 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
     'plugin off → no demo badge (block is hidden entirely)');
 });
 
+// ─── Group 4-E: atLocForOrigin resolves "My Location" from stored home ─────
+// coords after a restart. User report: with the trip active and the app
+// restarted, the conditions surfaces read "No forecast for this location
+// yet" — the weather bridge's atLocForOrigin could not resolve the
+// "My Location" origin (home-location store not loaded yet, draft has no
+// coords), so getWeatherData returned null, the env-preview seam stayed
+// empty and the async fill never even started. The persisted
+// user_location_coords (same fallback ConditionsPreview._deriveState and
+// the AT waypoint resolver use) must bridge that gap.
+tester.group('Group 4-E — atLocForOrigin falls back to stored home coords for a My Location origin', function () {
+  const win = makeDefaultSandboxWindow();
+  win.localStorage.setItem('user_location_coords', JSON.stringify({ lat: 41.4036, lon: 2.1744 }));
+  win.localStorage.setItem('user_location_name', 'Barcelona');
+  const sb = runOrchestratorInSandbox(win);
+  const loc = sb.atLocForOrigin('My Location');
+  tester.assert(loc && typeof loc.lat === 'number' && loc.lat === 41.4036 && loc.lon === 2.1744,
+    'My Location origin resolves to the stored home coords (got ' + JSON.stringify(loc) + ')');
+  const loc2 = sb.atLocForOrigin('Barcelona');
+  tester.assert(loc2 && loc2.lat === 41.4036 && loc2.lon === 2.1744,
+    'home-name origin resolves to the stored home coords (got ' + JSON.stringify(loc2) + ')');
+  // Same-origin draft coords still win when present (the draft is the more
+  // specific source for a NAMED origin; the strict read gate needs
+  // origin + activity + startDate).
+  win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', originName: 'Sierra', originLat: 37.75, originLon: -119.6,
+    activity: 'hike', startDate: new Date(Date.now() + 86400000).toISOString(),
+  }));
+  const loc3 = sb.atLocForOrigin('Sierra');
+  tester.assert(loc3 && loc3.lat === 37.75 && loc3.lon === -119.6,
+    'draft coords still win for a named origin (got ' + JSON.stringify(loc3) + ')');
+  // No stored coords + no draft coords → null (honest: the bridge cannot
+  // fetch for an unresolvable origin).
+  const win2 = makeDefaultSandboxWindow();
+  const sb2 = runOrchestratorInSandbox(win2);
+  tester.assert(sb2.atLocForOrigin('My Location') === null,
+    'no stored home coords → origin stays unresolvable (null)');
+});
+
 // ─── Group 4-B: hero stat badges hydrated from draft (distance/duration) ────
 
 tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat badges', function () {
@@ -1607,9 +1645,14 @@ tester.group('Group 11 — Focus grid declares canonical widget slots', function
   const sandbox = runOrchestratorInSandbox();
   const ct = sandbox.window.AT_CANVAS_TEMPLATE;
   tester.assert(typeof ct === 'string' && ct.length > 0, 'AT_CANVAS_TEMPLATE is a non-empty string');
-  ['Insights', 'Score', 'Today', 'Timer', 'Pitch', 'HydrationTracker', 'Map', 'Celestial', 'Debrief', 'GearPack'].forEach(function (name) {
+  ['Insights', 'Score', 'Timer', 'Pitch', 'HydrationTracker', 'Map', 'Celestial', 'Debrief', 'GearPack'].forEach(function (name) {
     tester.assertContains(ct, 'data-widget="' + name + '"', 'Focus grid has ' + name + ' slot');
   });
+  // Today's Plan was REMOVED (user request 2026-09): it duplicated real
+  // surfaces (Trip Prep, Briefing route/waypoints, Waypoint Check-In,
+  // Trip Route) and was the last dummy-data surface (fabricated segments /
+  // hardcoded sparkline). Its Focus slot is gone from the canvas template.
+  tester.assert(!/data-widget="Today"/.test(ct), 'Today slot removed from the Focus grid template');
   tester.assertContains(ct, 'span-2', 'GearPack spans two columns');
   tester.assertContains(ct, 'ov-focus-grid', 'Focus grid container id present');
   // User request (restored): the section head carries the count badge again.
@@ -2381,7 +2424,7 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
   const SLOT_WIDGET_NAMES = {
     'slot-gearpack-at': 'GearPack', 'slot-hydration-at': 'HydrationTracker',
     'slot-weather-at': 'Forecast', 'slot-insights-at': 'Insights',
-    'slot-score-at': 'Score', 'slot-today-at': 'Today', 'slot-pitch-at': 'Pitch',
+    'slot-score-at': 'Score', 'slot-pitch-at': 'Pitch',
     'slot-timer-at': 'Timer', 'slot-map-at': 'Map', 'slot-journal-at': 'Journal',
     'slot-debrief-at': 'Debrief', 'slot-elevation-at': 'ElevationProfile',
   };
@@ -4313,6 +4356,79 @@ tester.group('Group 24-D7 — START TRIP re-stamps mission_deployed_at (hero tim
     && sandbox.window.localStorage.getItem('is_mission_locked') === 'true',
     'deploy keeps isMissionLocked=true + persisted lock');
 });
+// ─── Group 24-D8: mid-session deploy re-mounts the AT widget profile ──
+// User report: Today's plan + timer widgets did NOT appear on the Active
+// Trip when the trip started mid-session — only after restarting the app.
+// Root cause: mountProfile is profile-scoped (at-pre-deploy excludes
+// Today/Timer, so those slots are CLEARED at mount), and the layout pass
+// in globalUpdateTripUI only re-parents ALREADY-mounted slots. The fix
+// tracks the applied profile and re-runs mountProfile when the derived
+// trip state crosses a profile boundary (pre-deploy → active) without a
+// canvas re-mount.
+tester.group('Group 24-D8 — mid-session deploy re-runs mountProfile with the at-active profile (Today + Timer mount without a reload)', function () {
+  const fs = require('fs');
+  const path = require('path');
+  const src = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
+
+  // (a) Source: globalUpdateTripUI carries the profile-change re-mount
+  //     (tracker compare + mountProfile call) so a state flip mid-session
+  //     re-applies the profile.
+  tester.assert(/_atAppliedWidgetProfile\s*=\s*null/.test(src),
+    'module tracks the applied widget profile (_atAppliedWidgetProfile)');
+  tester.assert(/derivedProfile\s*=\s*'at-'\s*\+\s*derivedState/.test(src),
+    'globalUpdateTripUI derives the profile from the current trip state');
+  tester.assert(/if\s*\(\s*_atAppliedWidgetProfile\s*!==\s*derivedProfile\s*\)/.test(src),
+    'globalUpdateTripUI re-mounts only when the profile changed');
+  tester.assert(/mountProfile\(canvas,\s*derivedProfile/.test(src),
+    'globalUpdateTripUI re-runs mountProfile with the derived profile');
+  tester.assert(/_atAppliedWidgetProfile\s*=\s*derivedProfile/.test(src),
+    'globalUpdateTripUI updates the tracker after re-mounting');
+
+  // (b) Behavior: mount at pre-deploy → flip to active mid-session →
+  //     globalUpdateTripUI re-runs mountProfile('at-active'). The
+  //     mount-time tracker prevents a redundant re-mount on the SAME state.
+  const profileCalls = [];
+  const sbw = makeDefaultSandboxWindow();
+  sbw.WidgetRegistry = {
+    mountSlots: function () {},
+    mountProfile: function (canvas, name) { profileCalls.push(name); },
+    setProfile: function () {},
+  };
+  sbw.globalRightInspector = { isOpen: false, open: function () {}, close: function () {}, setContent: function () {} };
+  sbw.globalShellMode = { currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; } };
+  const doc = makeDefaultDocumentStub();
+  sbw.__document__ = doc;
+  const sb = runOrchestratorInSandbox(sbw);
+  // Mount the AT canvas (pre-deploy trip) — mountProfile runs once with
+  // at-pre-deploy and records the tracker.
+  sb.window.globalActiveTripOnModeChange('deployed');
+  tester.assert(profileCalls.length >= 1 && profileCalls[profileCalls.length - 1] === 'at-pre-deploy',
+    'mount applies the at-pre-deploy profile');
+  const preDeployCount = profileCalls.length;
+  // Mid-session deploy: flip the module confirm state + persisted copy to
+  // active (mirrors globalDeployMission's mutation before the UI sync).
+  const ACTIVE_CS = { weatherConfirmed: true, packedComplete: true, tripState: 'active' };
+  sb.tdTripConfirmState = ACTIVE_CS;
+  sb.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(ACTIVE_CS));
+  sb.window.globalUpdateTripUI(doc);
+  tester.assert(profileCalls.length === preDeployCount + 1 &&
+    profileCalls[profileCalls.length - 1] === 'at-active',
+    'mid-session deploy re-runs mountProfile with at-active (Today + Timer mount without a reload; got ' + profileCalls.join(',') + ')');
+  // Idempotent: another UI sync on the SAME active state does NOT re-mount.
+  const afterActiveCount = profileCalls.length;
+  sb.window.globalUpdateTripUI(doc);
+  tester.assert(profileCalls.length === afterActiveCount,
+    'same-state UI sync does not re-run mountProfile (tracker prevents churn)');
+  // Complete flip also crosses the boundary (summary profile re-applies).
+  const COMPLETE_CS = { weatherConfirmed: true, packedComplete: true, tripState: 'complete' };
+  sb.tdTripConfirmState = COMPLETE_CS;
+  sb.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(COMPLETE_CS));
+  sb.window.globalUpdateTripUI(doc);
+  tester.assert(profileCalls.length === afterActiveCount + 1 &&
+    profileCalls[profileCalls.length - 1] === 'at-complete',
+    'complete transition re-runs mountProfile with at-complete');
+});
+
 // ─── Group 24-E: CONFIRM FORECAST (no warnings) labels + confirms + advances ──
 // User request: the no-warnings step-1 CTA said "REVIEW FORECAST (STEP 1/2)"
 // and only opened the weather panel — it should say "CONFIRM FORECAST" and
@@ -4772,6 +4888,31 @@ tester.group('Group 24-D4 — stepper back-navigation lock + locked-step modals'
   tester.assert(/data-at-locked-insights-mount/.test(modalsOff[0].bodyHtml) &&
     /Trip Insights &amp; Warnings/.test(modalsOff[0].bodyHtml),
     'weather plugin off: Trip Insights section still present');
+
+  // User request: with the Trip Insights plugin disabled, the locked
+  // briefing modal must NOT render the at-locked-briefing-section for
+  // insights — only the forecast (if weather is on) + briefing side panel
+  // remain. Same plugin-ownership rule as the weather section above.
+  const winInsOff = makeDefaultSandboxWindow();
+  winInsOff.localStorage.setItem('plugin_insights', 'false');
+  const sbInsOff = runOrchestratorInSandbox(winInsOff);
+  const modalsInsOff = [];
+  sbInsOff.window.globalShowSharedModal = function (opts) { modalsInsOff.push(opts); };
+  sbInsOff.window.mountForecastFull = function () {};
+  sbInsOff.window.mountInsightsFull = function () {};
+  tester.assertEq(sbInsOff.window.atOpenLockedStepModal('weather'), true,
+    'insights plugin off: locked weather still opens a modal (returns true)');
+  tester.assert(modalsInsOff.length === 1 && modalsInsOff[0].id === 'at-locked-step-briefing',
+    'insights plugin off: briefing modal still opens');
+  tester.assert(!/data-at-locked-insights-mount/.test(modalsInsOff[0].bodyHtml) &&
+    !/Trip Insights &amp; Warnings/.test(modalsInsOff[0].bodyHtml),
+    'insights plugin off: Trip Insights section omitted from the modal');
+  tester.assert(/data-at-locked-forecast-mount/.test(modalsInsOff[0].bodyHtml) &&
+    /Forecast Detail/.test(modalsInsOff[0].bodyHtml),
+    'insights plugin off: Forecast Detail section still present (weather on)');
+  tester.assert(/at-side-panel at-side-briefing at-locked-briefing-side/.test(modalsInsOff[0].bodyHtml) &&
+    /data-at-locked-briefing-copy/.test(modalsInsOff[0].bodyHtml),
+    'insights plugin off: briefing side panel still mounted');
   tester.assert(/at-side-panel at-side-briefing at-locked-briefing-side/.test(modals[0].bodyHtml) &&
     /data-at-locked-briefing-copy/.test(modals[0].bodyHtml) &&
     /> Briefing</.test(modals[0].bodyHtml),
@@ -7248,10 +7389,24 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     tester.assert(/localStorage\.removeItem\(\s*['"]mission_deployed_at['"]/.test(src), 'helper removes mission_deployed_at from localStorage');
 
     // (e) Idempotency guards prevent redundant localStorage churn.
-    tester.assert(/window\.isMissionLocked\s*===\s*true[\s\S]{0,80}return\s*;\s*\/\/\s*already locked/.test(src),
-      'deployed branch short-circuits when isMissionLocked already true');
+    // Reload-safe: the guard also consults the PERSISTED is_mission_locked
+    // flag (the window mirror is gone after a page reload) so a live trip
+    // re-entering 'deployed' mode at boot cannot re-stamp / clobber the
+    // epoch-ms deploy stamp (user report: hero timer read "Started 177d
+    // 23h 0m" after restart — the locale re-stamp parsed as March 9).
+    tester.assert(/persistedLocked\s*=\s*!!\(window\.localStorage\s*&&\s*window\.localStorage\.getItem\(\s*['"]is_mission_locked['"]\s*\)\s*===\s*['"]true['"]\s*\)/.test(src),
+      'deployed branch computes the persisted is_mission_locked flag (reload-safe guard)');
+    tester.assert(/window\.isMissionLocked\s*===\s*true\s*\|\|\s*persistedLocked\)\s*return\s*;\s*\/\/\s*already locked/.test(src),
+      'deployed branch short-circuits when isMissionLocked true OR persisted is_mission_locked=true (reload-safe)');
     tester.assert(/window\.isMissionLocked\s*===\s*false[\s\S]{0,80}return\s*;\s*\/\/\s*already unlocked/.test(src),
       'non-deployed branch short-circuits when isMissionLocked already false');
+    // The deployed branch preserves an existing mission_deployed_at stamp
+    // (epoch ms from globalDeployMission) instead of overwriting it with a
+    // locale string on reload.
+    tester.assert(/var\s+existing\s*=\s*window\.localStorage\s*&&\s*window\.localStorage\.getItem\(\s*['"]mission_deployed_at['"]\s*\)/.test(src),
+      'deployed branch reads the existing mission_deployed_at stamp');
+    tester.assert(/timestamp\s*=\s*existing\s*\|\|\s*\(\s*datePart\s*\+\s*['"]\s['"]\s*\+\s*timePart\s*\)/.test(src),
+      'deployed branch preserves the existing stamp (fallback only when none exists)');
 
     // (f) Legacy globalSyncDeploymentUI fan-out so downstream UI
     // (mission badge, stepper visibility, edit-details CTA) refreshes.
@@ -7310,6 +7465,24 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
       var deployedAtBefore = sandbox.localStorage.getItem('mission_deployed_at');
       sandbox.atSyncMissionLockState('deployed');
       tester.assert(sandbox.localStorage.getItem('mission_deployed_at') === deployedAtBefore, 'idempotent re-deploy: timestamp unchanged');
+
+      // Reload regression (user report: hero timer read "Started 177d 23h
+      // 0m" after restarting the app): on a fresh page load the window
+      // mirror is gone, but the PERSISTED is_mission_locked flag survives.
+      // The deployed branch must short-circuit on the persisted flag and
+      // must NOT clobber the epoch-ms deploy stamp (the format the timers
+      // parse) with a locale string like "03/09/2026 10:11" — which a
+      // US-locale browser reads as March 9, ~177 days back.
+      const epochStamp = String(Date.now() - 3600000); // deployed 1h ago
+      sandbox.localStorage.setItem('mission_deployed_at', epochStamp);
+      sandbox.localStorage.setItem('is_mission_locked', 'true');
+      delete sandbox.isMissionLocked; // simulate reload: window mirror gone
+      sandbox.atSyncMissionLockState('deployed');
+      tester.assert(sandbox.localStorage.getItem('mission_deployed_at') === epochStamp,
+        'reload: persisted is_mission_locked short-circuits — epoch deploy stamp preserved (got ' + sandbox.localStorage.getItem('mission_deployed_at') + ')');
+      tester.assert(sandbox.localStorage.getItem('mission_deployed_at') !== '03/09/2026 10:11' &&
+        !/^\d{2}\/\d{2}\/\d{4}/.test(sandbox.localStorage.getItem('mission_deployed_at') || ''),
+        'reload: stamp is NOT replaced by a locale string');
       // Cleanup path.
       sandbox.atSyncMissionLockState('dashboard');
       tester.assert(sandbox.isMissionLocked === false, 'isMissionLocked=false after atSyncMissionLockState(\'dashboard\')');
@@ -7441,7 +7614,7 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   // Focus template order (AT_FOCUS_TEMPLATE_ORDER) with the 4 pre-deploy
   // widgets present; GearPack last (span-2). TripDialer is the highest-
   // priority Focus widget (user request) and leads every step's Focus list.
-  const slotIds = ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  const slotIds = ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
     'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'];
   const slots = {};
@@ -7501,7 +7674,7 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   setConfirmState({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
   sandbox.window.atApplyStepWidgetLayout(canvas);
   const focusIds = focusGrid._children.map(function (s) { return s.id; });
-  tester.assert(focusIds.indexOf('slot-today-at') === -1 && focusIds.indexOf('slot-pitch-at') === -1
+  tester.assert(focusIds.indexOf('slot-pitch-at') === -1
     && focusIds.indexOf('slot-gearpack-at') === -1 && focusIds.indexOf('slot-hydration-at') === -1,
     'confirmed + packed pre-deploy: no depart/gear Focus layout (stays on the Brief step)');
   tester.assert(focusIds.indexOf('slot-trip-dialer-at') === 0,
@@ -7665,7 +7838,7 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   }
   const focusGrid = mkGrid('ov-focus-grid');
   const secGrid = mkGrid('ov-secondary-grid');
-  const allIds = ['slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  const allIds = ['slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
     'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
     'slot-weather-at', 'slot-lunar-at',
@@ -7761,9 +7934,8 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'conditions step: Trip Insights stays in Focus');
   tester.assert(secIds().indexOf('slot-hydration-at') !== -1,
     'conditions step: Hydration widget under Everything Else');
-  tester.assert(wf.indexOf('slot-gearpack-at') === -1 && wf.indexOf('slot-pitch-at') === -1
-    && wf.indexOf('slot-today-at') === -1,
-    'weather step: gear/pitch/today demoted to Everything Else');
+  tester.assert(wf.indexOf('slot-gearpack-at') === -1 && wf.indexOf('slot-pitch-at') === -1,
+    'weather step: gear/pitch demoted to Everything Else');
   tester.assert(secIds().indexOf('slot-gearpack-at') !== -1, 'weather step: GearPack in secondary');
 
   // GEAR chip click: opens the Gear Pack side panel (the tool surface).
@@ -7806,9 +7978,9 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'summary click from Brief is forward-locked (never opens the summary panel)');
   sandbox.window.atApplyStepWidgetLayout(canvas, 'summary');
   var sf = focusIds();
-  tester.assert(sf.indexOf('slot-debrief-at') !== -1 && sf.indexOf('slot-today-at') !== -1
-    && sf.indexOf('slot-score-at') === -1 && sf.length === 2,
-    'summary step: debrief + today in Focus, Score demoted to Everything Else');
+  tester.assert(sf.indexOf('slot-debrief-at') !== -1
+    && sf.indexOf('slot-score-at') === -1 && sf.length === 1,
+    'summary step: debrief in Focus, Score demoted to Everything Else');
   tester.assert(secIds().indexOf('slot-score-at') !== -1,
     'summary step: Trip Score widget under Everything Else');
   tester.assert(secIds().indexOf('slot-journal-at') !== -1 && slots['slot-journal-at'].style.display !== 'none',
@@ -10273,22 +10445,8 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
   tester.assert(String(binds['at-hero-timer-sub'] || '').toLowerCase().indexOf('started') !== -1,
     'active trip timer sublabel reads Started (got "' + binds['at-hero-timer-sub'] + '")');
 
-  // Same reload-fallback fix for the day-dots timer card (atHydrateTimerCard
-  // also read only window.mission_deployed_at → '--:--:--' after reload).
-  const binds2 = {};
-  const cardCanvas = {
-    querySelector: function (sel) {
-      if (sel === '#ov-timer-card') return { style: {} };
-      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
-      if (m) return { set textContent(v) { binds2[m[1]] = v; } };
-      return null;
-    },
-  };
-  sb.atHydrateTimerCard(cardCanvas, {});
-  tester.assert(/^\d{2}:\d{2}:\d{2}$/.test(binds2['ov-timer'] || ''),
-    'timer card shows a countup after reload (got "' + binds2['ov-timer'] + '")');
-  tester.assert(String(binds2['ov-timer-sub'] || '').toLowerCase().indexOf('elapsed') !== -1,
-    'timer card sublabel reads elapsed context (got "' + binds2['ov-timer-sub'] + '")');
+  // The Trip Timer widget's own reload fallback (mission flags when the
+  // confirm-state key is missing) is covered in TimerWidget.tests.js.
 
   // Pre-deploy countdown >24h: the hero timer uses the days format too.
   const binds3 = {};
@@ -10362,18 +10520,6 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
   sb.atHydrateHeroTimer(liveCanvas);
   tester.assert(String(binds4['at-hero-timer-sub'] || '').toLowerCase().indexOf('live on trail') !== -1,
     'hero timer sublabel reads Live on Trail when live but no deploy timestamp (got "' + binds4['at-hero-timer-sub'] + '")');
-  const binds5 = {};
-  const liveCardCanvas = {
-    querySelector: function (sel) {
-      if (sel === '#ov-timer-card') return { style: {} };
-      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
-      if (m) return { set textContent(v) { binds5[m[1]] = v; } };
-      return null;
-    },
-  };
-  sb.atHydrateTimerCard(liveCardCanvas, {});
-  tester.assert(String(binds5['ov-timer-sub'] || '').toLowerCase().indexOf('live on trail') !== -1,
-    'timer card sublabel reads Live on Trail when live but no deploy timestamp (got "' + binds5['ov-timer-sub'] + '")');
 });
 
 // ─── Group 41-B: deprecated pre-deploy trip (stale start time) ────────

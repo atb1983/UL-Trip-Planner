@@ -573,12 +573,12 @@ present(renderer, "var groupBy = opts.groupBy || window._wgGroupBy || persistedG
 // exactly .w-h + .widget-mini-preview when collapsing.
 // PR-N 2026-08 note: HydrationWidget was retired (2026-08) — the legacy
 // Hydration full panel is gone; HydrationTracker is the canonical surface.
-for (const atWidget of ['CelestialWidget', 'TodayWidget', 'TimerWidget', 'DebriefWidget', 'GearPackWidget']) {
+for (const atWidget of ['CelestialWidget', 'TimerWidget', 'DebriefWidget', 'GearPackWidget']) {
   const src = read('src/views/widgets/' + atWidget + '.mjs');
   present(src, 'widget-mini-preview', atWidget + ' ships a .widget-mini-preview mini version');
   // BaseWidget-based widgets generate the .w-h header dynamically via
   // BaseWidget.header(); the ov-card/at-card ones declare it inline.
-  const isBaseWidget = atWidget === 'CelestialWidget' || atWidget === 'TodayWidget';
+  const isBaseWidget = atWidget === 'CelestialWidget';
   if (isBaseWidget) {
     present(src, 'BaseWidget.header(', atWidget + ' uses the BaseWidget .w-h header helper');
   } else {

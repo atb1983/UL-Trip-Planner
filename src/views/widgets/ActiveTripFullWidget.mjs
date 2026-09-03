@@ -320,7 +320,11 @@ function _injectActiveTripStyles() {
     // with 1px solid rgba(255, 255, 255, 0.1) and 20px blur.
     '.atf-widget { font-family:var(--font-sans, "Inter", sans-serif); color:var(--text-primary, #f8fafc); display:flex; flex-direction:column; background:rgba(15, 23, 42, 0.95); height:100%; }' +
     '.atf-head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255, 255, 255, 0.08); background:rgba(15, 23, 42, 0.85); backdrop-filter:blur(16px); }' +
-    '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:14px; font-weight:800; color:#fff; display:flex; align-items:center; gap:8px; }' +
+    // Panel head matches the Briefing side panel head (.at-side-title): Sora
+    // uppercase slate label with a 16px emoji — the two inspector panels now
+    // read as the same chrome family (user request: match the briefing).
+    '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary, #94a3b8); display:flex; align-items:center; gap:8px; }' +
+    '.atf-title .emoji { font-size:16px; line-height:1; }' +
     '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; }' +
     '.atf-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--success, #10b981); box-shadow:0 0 8px var(--success, #10b981); animation:atfPulse 1.8s infinite ease-in-out; }' +
     '@keyframes atfPulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.85); } }' +
@@ -343,14 +347,18 @@ function _injectActiveTripStyles() {
     '@keyframes atfFade { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }' +
     
     // Cards (.td-insp-card deep glass styling)
-    '.atf-card { position:relative; overflow:hidden; background:linear-gradient(165deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 14, 28, 0.92) 100%); border:1px solid rgba(255, 255, 255, 0.1); border-radius:16px; padding:14px 16px; box-shadow:0 12px 36px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); transition:all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }' +
+    '.atf-card { position:relative; overflow:hidden; background:linear-gradient(165deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 14, 28, 0.92) 100%); border:1px solid rgba(255, 255, 255, 0.1); border-radius:16px; padding:16px; box-shadow:0 12px 36px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); transition:all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }' +
     '.atf-card:hover { border-color:color-mix(in srgb, var(--atf-acc, #10b981) 35%, transparent); box-shadow:0 16px 40px rgba(0, 0, 0, 0.5), 0 0 20px color-mix(in srgb, var(--atf-acc, #10b981) 12%, transparent); }' +
-    '.atf-card::before { content:""; position:absolute; top:0; left:14px; right:14px; height:2px; border-radius:0 0 4px 4px; background:linear-gradient(90deg, var(--atf-acc, #10b981) 0%, transparent 100%); opacity:0.8; }' +
+    // Card hairline mirrors .br-card: a soft color-mix fade of the accent
+    // (strong at the left edge → transparent right), not a hard color bar.
+    '.atf-card::before { content:""; position:absolute; top:0; left:14px; right:14px; height:2px; border-radius:0 0 4px 4px; background:linear-gradient(90deg, color-mix(in srgb, var(--atf-acc, #10b981) 70%, transparent) 0%, color-mix(in srgb, var(--atf-acc, #10b981) 18%, transparent) 100%); opacity:0.8; }' +
     '.atf-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }' +
-    '.atf-card-title { display:flex; align-items:center; gap:6px; font-size:10px; font-weight:800; color:var(--text-secondary, #94a3b8); text-transform:uppercase; letter-spacing:0.8px; }' +
+    '.atf-card-title { display:flex; align-items:center; gap:6px; font-size:9px; font-weight:800; color:var(--text-secondary, #94a3b8); text-transform:uppercase; letter-spacing:0.8px; }' +
     '.atf-card-action { font-size:10px; color:var(--atf-acc, #06b6d4); cursor:pointer; font-weight:700; white-space:nowrap; margin:0; width:auto; }' +
     '.atf-card-action:hover { text-decoration:underline; }' +
-    '.atf-chip { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:7px; font-size:12px; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.1); }' +
+    // Icon chip matches .br-chip: an accent-tinted tile (per-card --atf-acc)
+    // with a matching border + soft glow instead of a neutral grey box.
+    '.atf-chip { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:7px; font-size:12px; line-height:1; flex-shrink:0; background:color-mix(in srgb, var(--atf-acc, #06b6d4) 16%, transparent); border:1px solid color-mix(in srgb, var(--atf-acc, #06b6d4) 38%, transparent); box-shadow:0 0 10px color-mix(in srgb, var(--atf-acc, #06b6d4) 22%, transparent); }' +
 
     // Go/No-Go Pillars
     '.atf-gonogo-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
@@ -451,12 +459,330 @@ function _injectActiveTripStyles() {
     // Compact card status strip (one glanceable line under the head).
     '.atf-status--compact { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border:1px solid rgba(6, 182, 212, 0.28); border-radius:10px; background:rgba(6, 182, 212, 0.08); margin-bottom:10px; }' +
     '.atf-status-hero-sm { font-family:var(--font-mono, monospace); font-weight:850; font-size:12px; color:#a5f3fc; display:flex; align-items:center; gap:6px; white-space:nowrap; }' +
-    '.atf-status-sub-sm { font-size:10px; color:var(--text-secondary, #94a3b8); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }';
+    '.atf-status-sub-sm { font-size:10px; color:var(--text-secondary, #94a3b8); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }' +
+
+    // Completed-state header badge (violet — same family as the briefing
+    // lunar accent; the pulsing green dot stops for a finished trip).
+    '.atf-badge--complete { color:#c4b5fd; border-color:rgba(168, 85, 247, 0.4); background:rgba(168, 85, 247, 0.12); }' +
+    '.atf-badge--complete .dot { background:#a78bfa; box-shadow:0 0 8px rgba(168, 85, 247, 0.45); animation:none; }' +
+
+    // Conditions card (real trailhead weather; user request 2026-09)
+    '.atf-cond-now { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }' +
+    '.atf-cond-temp { font-family:var(--font-display, "Sora", sans-serif); font-size:30px; font-weight:850; letter-spacing:-0.03em; color:#fff; line-height:1; }' +
+    '.atf-cond-copy { font-size:11.5px; color:var(--text-secondary, #94a3b8); font-weight:700; }' +
+    '.atf-cond-day { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-tertiary, #64748b); white-space:nowrap; }' +
+    '.atf-cond-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; }' +
+    '.atf-cond-cell { background:rgba(8, 14, 28, 0.5); border:1px solid rgba(255, 255, 255, 0.07); border-radius:8px; padding:7px 4px; text-align:center; min-width:0; }' +
+    '.atf-cond-cell .lbl { font-size:8.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-tertiary, #64748b); }' +
+    '.atf-cond-cell .val { font-family:var(--font-mono, monospace); font-size:11.5px; font-weight:800; color:#e2e8f0; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }' +
+    '.atf-cond-cell .val.hot { color:#f87171; }' +
+    '.atf-cond-cell .val.cold { color:#7dd3fc; }' +
+    '.atf-cond-note { margin-top:8px; padding:7px 10px; border-radius:8px; font-size:10.5px; line-height:1.45; color:var(--text-tertiary, #94a3b8); background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.22); }' +
+
+    // Trip-window hazard rows (canonical advisory values; red = high,
+    // amber = med — same severity family as the review flow).
+    '.atf-haz-list { display:flex; flex-direction:column; gap:6px; margin-top:10px; }' +
+    '.atf-haz-row { display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; font-size:11px; font-weight:700; line-height:1.35; border:1px solid rgba(255, 255, 255, 0.08); background:rgba(0, 0, 0, 0.22); color:var(--text-primary, #f8fafc); }' +
+    '.atf-haz-row .atf-haz-ico { font-size:13px; line-height:1; flex-shrink:0; }' +
+    '.atf-haz-row.red { border-color:rgba(239, 68, 68, 0.45); background:rgba(239, 68, 68, 0.12); }' +
+    '.atf-haz-row.yellow { border-color:rgba(245, 158, 11, 0.4); background:rgba(245, 158, 11, 0.1); }' +
+    '.atf-haz-row .atf-haz-sev { margin-left:auto; flex-shrink:0; font:800 9px var(--font-mono, monospace); letter-spacing:0.04em; text-transform:uppercase; padding:2px 6px; border-radius:5px; white-space:nowrap; background:rgba(255, 255, 255, 0.06); color:var(--text-secondary, #94a3b8); }' +
+    '.atf-haz-row.red .atf-haz-sev { background:rgba(239, 68, 68, 0.25); color:#ef4444; }' +
+    '.atf-haz-row.yellow .atf-haz-sev { background:rgba(245, 158, 11, 0.22); color:#f59e0b; }' +
+    '.atf-cond-ack { width:100%; margin:8px 0 0; padding:7px 10px; border-radius:8px; font-size:11px; font-weight:800; letter-spacing:0.3px; color:#fecaca; background:rgba(239, 68, 68, 0.16); border:1px solid rgba(248, 113, 113, 0.45); cursor:pointer; transition:filter 0.15s ease, transform 0.15s ease; box-sizing:border-box; }' +
+    '.atf-cond-ack:hover { filter:brightness(1.15); }' +
+
+    // Route preview: real-geometry polyline (normalized waypoint coords) or
+    // an honest empty state — never a canned bezier.
+    '.atf-route-line { fill:none; stroke:#06b6d4; stroke-width:1; stroke-linecap:round; stroke-linejoin:round; }' +
+    '.atf-map-empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:0 20px; text-align:center; font-size:10.5px; line-height:1.45; color:var(--text-tertiary, #64748b); }' +
+    '.atf-map-empty .ico { font-size:20px; line-height:1; }' +
+
+    // My Notes mirror inside the briefing pane (card chrome ships from
+    // ActiveTripView.html .at-brief-notes — only the gap is neutralized).
+    '.atf-notes-host .at-brief-notes { margin-top:0; }' +
+
+    // Completed-trip pack summary (no interactive checklist left).
+    '.atf-wrap-box { display:flex; flex-direction:column; gap:6px; padding:12px 14px; border-radius:12px; background:rgba(8, 14, 28, 0.55); border:1px solid rgba(255, 255, 255, 0.08); font-size:11px; line-height:1.5; color:var(--text-secondary, #94a3b8); }' +
+    '.atf-wrap-box b { color:#e2e8f0; font-size:12px; }' +
+    '.atf-wrap-box.warn { border-color:rgba(239, 68, 68, 0.35); }' +
+
+    // Compact Focus-card conditions strip (2026-09 audit pass)
+    '.atf-cond-compact { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:8px 12px; border:1px solid rgba(56, 189, 248, 0.28); border-radius:10px; background:rgba(56, 189, 248, 0.08); margin-bottom:10px; }' +
+    '.atf-cc-temp { font-family:var(--font-display, "Sora", sans-serif); font-size:17px; font-weight:850; color:#fff; line-height:1; }' +
+    '.atf-cc-chip { display:inline-flex; align-items:center; padding:3px 8px; border-radius:99px; background:rgba(255, 255, 255, 0.06); border:1px solid rgba(255, 255, 255, 0.1); font-size:10px; font-weight:750; color:var(--text-secondary, #94a3b8); white-space:nowrap; }' +
+    '.atf-cc-haz { display:inline-flex; align-items:center; padding:3px 8px; border-radius:99px; font-size:9.5px; font-weight:800; white-space:nowrap; }' +
+    '.atf-cc-haz.red { background:rgba(239, 68, 68, 0.16); border:1px solid rgba(239, 68, 68, 0.45); color:#fca5a5; }' +
+    '.atf-cc-haz.yellow { background:rgba(245, 158, 11, 0.14); border:1px solid rgba(245, 158, 11, 0.4); color:#fde68a; }' +
+    '.atf-cc-review { margin:0; padding:3px 10px; border-radius:99px; font-size:10px; font-weight:800; color:#fecaca; background:rgba(239, 68, 68, 0.16); border:1px solid rgba(248, 113, 113, 0.45); cursor:pointer; width:auto; box-sizing:border-box; }' +
+    '.atf-cc-review:hover { filter:brightness(1.15); }';
 
   var styleEl = document.createElement('style');
   styleEl.textContent = css;
   styleEl.setAttribute('data-atf-css', '');
   document.head.appendChild(styleEl);
+}
+
+// ── State badge + Conditions / hazards card helpers (user request 2026-09) ─
+// The panel is mission control, not planning chrome: it shows the real
+// trailhead conditions + trip-window hazards with the same value-bearing
+// rows the hero/review flow uses, and a My Notes mirror. All data comes
+// from the live seams (weather service, atDeriveWeatherOnlyAdvisories /
+// atHazardsNeedAcknowledgement when the AT canvas owns this mount).
+
+function _atfStateBadge(state) {
+  if (state === 'active') return { label: 'Active Trail', cls: '' };
+  if (state === 'complete') return { label: _t('widget.activeTrip.status.tripComplete', 'Trip Complete'), cls: 'atf-badge--complete' };
+  return { label: 'Step 2c Depart', cls: '' };
+}
+
+function _atfCondNum(v) {
+  return (typeof v === 'number' && isFinite(v)) ? Math.round(v) : null;
+}
+
+function _atfCondEmoji(cur) {
+  try {
+    var cond = String((cur && (cur.condition || cur.main)) || '').toLowerCase();
+    var t = typeof cur.temp === 'number' ? cur.temp : null;
+    var r = Number(cur.rain);
+    if (!isFinite(r)) r = 0;
+    if (/thunder|storm/i.test(cond)) return '⛈️';
+    if (/snow|sleet|ice/i.test(cond) || (t != null && t <= 0)) return '🌨️';
+    if (/rain|drizzle|shower/i.test(cond) || r >= 60) return '🌧️';
+    if (/fog|mist|haze/i.test(cond)) return '🌫️';
+    if (/cloud/i.test(cond)) return (r >= 40 ? '⛅' : '☁️');
+    if (/clear|sunny/i.test(cond) || (t != null && t >= 28)) return '☀️';
+    return '🌤️';
+  } catch (_) { return '🌤️'; }
+}
+
+function _atfDayLabel(ms) {
+  try {
+    if (!ms || isNaN(ms)) return '';
+    var d = new Date(ms);
+    var now = new Date();
+    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+      return _t('widget.activeTrip.conditions.now', 'Now');
+    }
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate();
+  } catch (_) { return ''; }
+}
+
+// The forecast day that covers the trip's start (calendar-day match against
+// draft.startDate). Null when the trip starts beyond the forecast horizon.
+function _atfForecastStartDay(days, draft) {
+  try {
+    if (!Array.isArray(days) || !days.length) return null;
+    if (!draft || !draft.startDate) return days[0] || null;
+    var start = new Date(draft.startDate);
+    if (isNaN(start.getTime())) return days[0] || null;
+    var startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i];
+      if (!d || typeof d.dt !== 'number') continue;
+      var t = new Date(d.dt * 1000);
+      if (!isNaN(t.getTime()) && new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime() === startDay) return d;
+    }
+    return null;
+  } catch (_) {
+    return (Array.isArray(days) && days[0]) || null;
+  }
+}
+
+// Factual weather hazards for the trip window — the SAME canonical seam the
+// hero chips + review dialog read (weather-only, trip-window scoped). The
+// rows carry real values in the title ("gusts to 45 km/h", "up to 39°C").
+function _atfWeatherAdvisories() {
+  try {
+    if (typeof window === 'undefined' || typeof window.atDeriveWeatherOnlyAdvisories !== 'function') return [];
+    var list = window.atDeriveWeatherOnlyAdvisories();
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (!a || (a.severity !== 'high' && a.severity !== 'med')) continue;
+      out.push(a);
+    }
+    return out;
+  } catch (_) { return []; }
+}
+
+// Real route geometry → normalized 100×100 polyline SVG (same projection
+// TripMapPreviewCard draws). Empty when <2 coordinate waypoints exist.
+function _atfRouteMapSvg(geoPts) {
+  try {
+    if (!Array.isArray(geoPts) || geoPts.length < 2) return '';
+    var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+    for (var gi = 0; gi < geoPts.length; gi++) {
+      var p = geoPts[gi];
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lon < minLon) minLon = p.lon;
+      if (p.lon > maxLon) maxLon = p.lon;
+    }
+    var spanLat = (maxLat - minLat) || 0.0001;
+    var spanLon = (maxLon - minLon) || 0.0001;
+    var pad = 10;
+    var d = '';
+    var dots = '';
+    for (var gj = 0; gj < geoPts.length; gj++) {
+      var q = geoPts[gj];
+      var x = pad + ((q.lon - minLon) / spanLon) * (100 - pad * 2);
+      var y = pad + ((maxLat - q.lat) / spanLat) * (100 - pad * 2);
+      d += (gj === 0 ? 'M' : ' L') + x.toFixed(2) + ' ' + y.toFixed(2);
+      var isFirst = gj === 0;
+      var isLast = gj === geoPts.length - 1;
+      var r = (isFirst || isLast) ? 3 : 1.8;
+      var fill = isFirst ? '#10b981' : (isLast ? '#a855f7' : '#38bdf8');
+      dots += '<circle cx="' + x.toFixed(2) + '" cy="' + y.toFixed(2) + '" r="' + r + '" fill="' + fill + '" stroke="rgba(255,255,255,0.9)" stroke-width="0.5">'
+        + (q.name ? '<title>' + _esc(q.name) + '</title>' : '') + '</circle>';
+    }
+    return '<svg class="atf-map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
+      + '<path class="atf-route-line" d="' + d + '"/>' + dots + '</svg>';
+  } catch (_) { return ''; }
+}
+
+// Conditions + trip-window hazard card. Skipped (returns '') when no weather
+// payload is available so the empty surfaces keep their honest states.
+function _atfConditionsCardHtml(draft, wData, state, originLabel) {
+  try {
+    if (!wData || typeof wData !== 'object') return '';
+    var cur = (wData.current && typeof wData.current === 'object') ? wData.current : null;
+    var days = Array.isArray(wData.days) ? wData.days : [];
+    var startDay = _atfForecastStartDay(days, draft);
+    var live = state === 'active';
+    var outOfWindow = !startDay && days.length > 0 && !!(draft && draft.startDate);
+    var hasCur = !!(cur && typeof cur.temp === 'number');
+    var temp = hasCur ? _atfCondNum(cur.temp) : null;
+    var feel = _atfCondNum(cur && cur.feel);
+    if (feel == null && temp != null) feel = temp;
+    var condTxt = (cur && (cur.condition || cur.main)) ? String(cur.condition || cur.main) : '';
+    var emoji = _atfCondEmoji(cur);
+    var wind = _atfCondNum(cur && cur.wind);
+    var rain = _atfCondNum(cur && cur.rain);
+    var hi = _atfCondNum(startDay && startDay.actualHigh);
+    var lo = _atfCondNum(startDay && startDay.actualLow);
+    var dayMs = (startDay && typeof startDay.dt === 'number') ? startDay.dt * 1000 : Date.now();
+
+    var titleKey = live ? 'widget.activeTrip.conditions.liveTitle' : 'widget.activeTrip.conditions.title';
+    var titleFb = live ? 'Live Conditions' : 'Conditions';
+    var html = '<div class="atf-card" style="--atf-acc:#38bdf8;">'
+      + '<div class="atf-card-head">'
+        + '<span class="atf-card-title"><span class="atf-chip">🌤️</span> ' + _esc(_t(titleKey, titleFb)) + '</span>'
+        + '<span class="atf-cond-day">' + _esc(_atfDayLabel(dayMs)) + '</span>'
+      + '</div>';
+    if (hasCur) {
+      html += '<div class="atf-cond-now">'
+        + '<span class="atf-cond-temp">' + temp + '°</span>'
+        + '<span class="atf-cond-copy">' + _esc(emoji + ' ' + condTxt)
+          + (feel != null ? ' · ' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' ' + feel + '°C' : '')
+        + '</span>'
+      + '</div>';
+    }
+    var cell = function (val, key, fb, unit, cls) {
+      return '<div class="atf-cond-cell"><div class="lbl">' + _esc(_t(key, fb)) + '</div>'
+        + '<div class="val' + (cls ? ' ' + cls : '') + '">' + (val != null ? val + unit : '—') + '</div></div>';
+    };
+    html += '<div class="atf-cond-grid">'
+      + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', 'hot')
+      + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', 'cold')
+      + cell(wind, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h')
+      + cell(rain, 'widget.activeTrip.conditions.rain', 'Rain', '%')
+    + '</div>';
+    if (outOfWindow) {
+      html += '<div class="atf-cond-note">' + _esc(_t('widget.activeTrip.conditions.noForecast', 'The trip date is beyond the 5-day forecast — check again closer to departure.')) + '</div>';
+    }
+    // Hazards + review state ride with the pre-trip card (post-launch the
+    // user has already acknowledged them).
+    if (!live) {
+      var advisories = _atfWeatherAdvisories();
+      var sevRows = '';
+      for (var ai = 0; ai < advisories.length; ai++) {
+        var adv = advisories[ai];
+        var sevClass = adv.severity === 'high' ? 'red' : 'yellow';
+        sevRows += '<div class="atf-haz-row ' + sevClass + '" title="' + _esc(String(adv.sub || adv.title || '')) + '">'
+          + '<span class="atf-haz-ico" aria-hidden="true">' + _esc(adv.icon || '⚠️') + '</span>'
+          + '<span>' + _esc(adv.title || '') + '</span>'
+          + '<span class="atf-haz-sev">' + (adv.severity === 'high' ? 'HIGH' : 'MED') + '</span>'
+        + '</div>';
+      }
+      if (sevRows) html += '<div class="atf-haz-list">' + sevRows + '</div>';
+      var needAck = false;
+      try {
+        needAck = (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function' && !!window.atHazardsNeedAcknowledgement());
+      } catch (_) { needAck = false; }
+      if (advisories.length && needAck) {
+        html += '<button type="button" class="atf-cond-ack" id="atf-review-hazards-btn">'
+          + _esc(_t('widget.activeTrip.conditions.review', '⚠️ Review serious hazards')) + '</button>';
+      }
+    }
+    return html + '</div>';
+  } catch (_) { return ''; }
+}
+
+// Pre-flight launch gate (user request 2026-09): the panel's START TRIP
+// mirrors the AT hero — unacknowledged serious hazards open the canonical
+// review dialog, an unsatisfied weather step opens the confirm flow, and
+// only then does deployment run. Falls back to a direct deploy when the AT
+// seams are absent (non-AT contexts / early boot).
+function _atfDeployOrReview() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function' && window.atHazardsNeedAcknowledgement()) {
+      if (typeof window.atReviewHazards === 'function') { window.atReviewHazards(); return; }
+    }
+    if (typeof window !== 'undefined' && typeof window.atWeatherStepSatisfied === 'function' && !window.atWeatherStepSatisfied()) {
+      if (typeof window.globalConfirmWeather === 'function') { window.globalConfirmWeather(); return; }
+    }
+  } catch (_) { /* seams unavailable — deploy directly */ }
+  if (typeof window !== 'undefined' && typeof window.globalDeployMission === 'function') window.globalDeployMission();
+}
+
+// Compact Focus-card conditions strip (2026-09 audit pass): one glanceable
+// line under the status strip — now temp + feels, start-day hi/lo, wind,
+// rain — plus a hazard count chip and a Review button when serious hazards
+// are unacknowledged. Same real seams as the full card.
+function _atfConditionsCompactHtml(draft, wData, state) {
+  try {
+    if (!wData || typeof wData !== 'object') return '';
+    var cur = (wData.current && typeof wData.current === 'object') ? wData.current : null;
+    var days = Array.isArray(wData.days) ? wData.days : [];
+    var startDay = _atfForecastStartDay(days, draft);
+    var hasCur = !!(cur && typeof cur.temp === 'number');
+    if (!hasCur && !startDay) return '';
+    var temp = hasCur ? _atfCondNum(cur.temp) : null;
+    var feel = _atfCondNum(cur && cur.feel);
+    var hi = _atfCondNum(startDay && startDay.actualHigh);
+    var lo = _atfCondNum(startDay && startDay.actualLow);
+    var wind = _atfCondNum(cur && cur.wind);
+    var rain = _atfCondNum(cur && cur.rain);
+    var chips = '';
+    if (hi != null || lo != null) {
+      chips += '<span class="atf-cc-chip">' + (hi != null ? hi + '°' : '—') + ' / ' + (lo != null ? lo + '°' : '—') + '</span>';
+    }
+    if (wind != null) chips += '<span class="atf-cc-chip">💨 ' + wind + ' km/h</span>';
+    if (rain != null) chips += '<span class="atf-cc-chip">🌧️ ' + rain + '%</span>';
+    var review = '';
+    if (state !== 'active') {
+      var advisories = _atfWeatherAdvisories();
+      var hasHigh = false;
+      for (var ai = 0; ai < advisories.length; ai++) {
+        if (advisories[ai].severity === 'high') { hasHigh = true; break; }
+      }
+      var needAck = false;
+      try {
+        needAck = (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function' && !!window.atHazardsNeedAcknowledgement());
+      } catch (_) { needAck = false; }
+      if (advisories.length) {
+        review = '<span class="atf-cc-haz ' + (hasHigh ? 'red' : 'yellow') + '">⚠ ' + advisories.length + (advisories.length > 1 ? ' hazards' : ' hazard') + '</span>';
+        if (needAck) review += '<button type="button" class="atf-cc-review" title="Review serious hazards">Review</button>';
+      }
+    }
+    if (temp == null && feel == null && !chips && !review) return '';
+    return '<div class="atf-cond-compact">'
+      + (temp != null ? '<span class="atf-cc-temp">' + temp + '°</span>' : '')
+      + (feel != null ? '<span class="atf-cc-chip">' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' ' + feel + '°</span>' : '')
+      + chips + review + '</div>';
+  } catch (_) { return ''; }
 }
 
 // ── Mount Function ─────────────────────────────────────────────────────────
@@ -476,6 +802,7 @@ function mountActiveTripFull(slotEl, props) {
   // never links to a surface its plugin doesn't provide. Briefing is the
   // base tab and always stays.
   var tabGearOn = _pluginEnabled('gearManager');
+  var wxEnabled = _pluginEnabled('weather');
   var tabRouteOn = _pluginEnabled('map');
   // User request: "don't show the log my trip if the journal is not
   // available". With the Trip Journal plugin off there is no journal surface
@@ -531,13 +858,30 @@ function mountActiveTripFull(slotEl, props) {
       routeWps.push({
         name: rwp.name || rwp.label || ('Waypoint ' + (rwi + 1)),
         dist: (typeof rwp.distance === 'number') ? rwp.distance : (typeof rwp.mile === 'number' ? rwp.mile : null),
-        elev: (typeof rwp.elevation === 'number') ? rwp.elevation : null
+        elev: (typeof rwp.elevation === 'number') ? rwp.elevation : null,
+        lat: (typeof rwp.lat === 'number') ? rwp.lat : null,
+        lon: (typeof rwp.lon === 'number') ? rwp.lon : null
       });
     }
     routeDist = (typeof route.distance === 'number') ? route.distance : null;
   } else if (draft && typeof draft.distance === 'number') {
     routeDist = draft.distance;
   }
+  // Real drawn geometry (saved-route lat/lon) for the preview polyline —
+  // the same normalized projection TripMapPreviewCard draws for its SVG
+  // fallback. Without coordinates the map area shows an honest hint
+  // instead of the old canned bezier that never changed (user request).
+  var routeGeoPts = [];
+  for (var rgi = 0; rgi < routeWps.length; rgi++) {
+    var rgw = routeWps[rgi];
+    if (rgw && typeof rgw.lat === 'number' && typeof rgw.lon === 'number') {
+      routeGeoPts.push({ lat: rgw.lat, lon: rgw.lon, name: rgw.name });
+    }
+  }
+  var routeMapSvgHtml = _atfRouteMapSvg(routeGeoPts);
+  var routeMapFallbackHtml = routeMapSvgHtml
+    ? ''
+    : '<div class="atf-map-empty"><span class="ico" aria-hidden="true">🗺️</span><span>' + _esc(_t('widget.activeTrip.map.noCoords', 'Route has no drawn coordinates yet — the waypoint list shows the itinerary.')) + '</span></div>';
   var routeBadge = routeDist != null
     ? '📍 ' + routeDist.toFixed(1) + ' km' + (routeWps.length ? ' · ' + routeWps.length + ' waypoints' : '')
     : (draft && draft.origin ? '📍 ' + String(draft.origin) : '📍 Route');
@@ -626,6 +970,11 @@ function mountActiveTripFull(slotEl, props) {
       (statusChipsHtml ? '<div class="atf-status-chips" id="atf-status-chips">' + statusChipsHtml + '</div>' : '') +
     '</div>';
 
+  // State-aware badge + Conditions card (module helpers above).
+  var atfBadge = _atfStateBadge(state);
+  var condCardHtml = _atfConditionsCardHtml(draft, wData, state, originLabel);
+  var condCompactHtml = _atfConditionsCompactHtml(draft, wData, state);
+
   // Gear tab → real item groups with weights + packed state. The wiring's
   // updateGearMath() re-computes the metrics on interaction, so the initial
   // markup must already carry the real numbers. Each row also carries the
@@ -711,17 +1060,39 @@ function mountActiveTripFull(slotEl, props) {
       (deadWeightRowsHtml || '<div style="font-size:11px;color:#94a3b8;padding:12px;text-align:center;">No packed items to audit.</div>') +
     '</div>';
 
+  // Completed state: the checklist is closed — a read-only pack summary with
+  // the trail's Dead Weight audit totals (no Pack All/Reset actions left).
+  var completeGearPaneHtml = '<div class="atf-gear-metrics">' +
+      '<div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" style="color:#06b6d4;">' + _fmtWt(gearTotalWt) + '</div></div>' +
+      '<div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" style="color:#10b981;">' + _fmtWt(gear.baseG) + '</div></div>' +
+      '<div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" style="color:#a855f7;">' + _fmtWt(gear.consG) + '</div></div>' +
+      '<div class="atf-gear-box"><div class="lbl">Dead Wt</div><div class="val" style="color:' + (deadG > 0 ? '#ef4444' : '#10b981') + ';">' + (deadG > 0 ? _fmtWt(deadG) : '0 g') + '</div></div>' +
+    '</div>' +
+    '<div class="atf-wrap-box' + (deadG > 0 ? ' warn' : '') + '">' +
+      '<b>' + _esc(_t('widget.activeTrip.status.tripComplete', 'Trip complete')) + '</b>' +
+      '<span>' + _esc(_t('widget.activeTrip.gear.wrapLinePacked', 'Packed {packed} of {total} items')
+        .replace('{packed}', String(gear.packedCount)).replace('{total}', String(gear.total))) + ' · '
+        + (deadG > 0
+          ? _esc(_t('widget.activeTrip.gear.wrapDead', '{count} marked unused ({wt})')
+              .replace('{count}', String(deadItemsCount)).replace('{wt}', _fmtWt(deadG)))
+          : _esc(_t('widget.activeTrip.gear.wrapClean', 'no items marked unused on trail'))) + '.</span>' +
+    '</div>' +
+    '<button type="button" class="atf-sub-btn" id="atf-complete-summary" style="flex:none;width:100%;">📊 ' + _esc(_t('widget.activeTrip.gear.openSummary', 'Open Trip Summary')) + '</button>';
+
   // Route pane → real waypoint rows (or a neutral empty state).
   var routeWpsHtml = '';
   if (routeWps.length === 0) {
     routeWpsHtml = '<div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">No route waypoints yet — create the trip from a saved route to see the full itinerary.</div>';
   } else {
-    var wpIcons = ['🅰️', '💧', '🏞️', '⛺', '🏁', '📍'];
-    var wpColors = ['#10b981', '#06b6d4', '#f59e0b', '#6ee7b7', '#a855f7', '#94a3b8'];
     for (var wpi = 0; wpi < routeWps.length; wpi++) {
       var rw = routeWps[wpi];
-      var ic = wpIcons[wpi % wpIcons.length];
-      var cl = wpColors[wpi % wpColors.length];
+      // Role-based markers only (real semantics, user request): start 🅰️,
+      // final stop 🏁, every intermediate waypoint a neutral 📍 — never a
+      // position-cycle that pretends a waypoint is 💧/⛺ when the route
+      // carries no type metadata.
+      var isLastWp = wpi === routeWps.length - 1;
+      var ic = wpi === 0 ? '🅰️' : (isLastWp ? '🏁' : '📍');
+      var cl = wpi === 0 ? '#10b981' : (isLastWp ? '#a855f7' : '#94a3b8');
       var wpBaseElev = (routeWps[0] && routeWps[0].elev != null) ? routeWps[0].elev : null;
       var dElev = (rw.elev != null && wpBaseElev != null && wpi > 0) ? Math.round(rw.elev - wpBaseElev) : null;
       var elevBadge = dElev != null ? ' <span style="color:' + (dElev >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-size:9.5px; font-weight:700;">(' + (dElev >= 0 ? '+' : '') + dElev + ' m)</span>' : '';
@@ -743,7 +1114,7 @@ function mountActiveTripFull(slotEl, props) {
       '<div class="atf-widget atf-compact">' +
         '<div class="atf-head">' +
           '<div class="atf-title"><span class="emoji">🚀</span> ' + _esc(tripName) + '</div>' +
-          '<span class="atf-badge"><span class="dot" aria-hidden="true"></span> ' + (state === 'active' ? 'Active Trail' : 'Step 2c Depart') + '</span>' +
+          '<span class="atf-badge' + (atfBadge.cls ? ' ' + atfBadge.cls : '') + '"><span class="dot" aria-hidden="true"></span> ' + _esc(atfBadge.label) + '</span>' +
         '</div>' +
         '<div class="atf-body">' +
           // Trip status strip (user request): countdown / live elapsed +
@@ -752,6 +1123,7 @@ function mountActiveTripFull(slotEl, props) {
             '<span class="atf-status-hero-sm">' + _esc(statusBig) + '</span>' +
             (statusSub ? '<span class="atf-status-sub-sm">' + _esc(statusSub) + '</span>' : '') +
           '</div>' +
+          (wxEnabled ? condCompactHtml : '') +
           (state !== 'active' ? '<div class="atf-card" style="--atf-acc:#10b981;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">🟢</span> Pre-Trail Go / No-Go</span>' +
@@ -784,11 +1156,21 @@ function mountActiveTripFull(slotEl, props) {
           if (typeof window.globalShowPanel === 'function') {
             window.globalShowPanel(journalOn ? 'journal' : 'summary');
           }
-        } else if (typeof window.globalDeployMission === 'function') {
-          window.globalDeployMission();
+        } else {
+          _atfDeployOrReview();
         }
       });
     }
+    // Compact conditions strip review CTA (2026-09 audit pass): the Focus
+    // card's Review button opens the same canonical dialog.
+    try {
+      var ccReview = slotEl.querySelector ? slotEl.querySelector('.atf-cc-review') : null;
+      if (ccReview && ccReview.addEventListener && typeof window !== 'undefined' && typeof window.atReviewHazards === 'function') {
+        ccReview.addEventListener('click', function () {
+          try { window.atReviewHazards(); } catch (_) {}
+        });
+      }
+    } catch (_) { /* best-effort */ }
     return;
   }
 
@@ -798,7 +1180,7 @@ function mountActiveTripFull(slotEl, props) {
       // Header
       '<div class="atf-head">' +
         '<div class="atf-title"><span class="emoji">🚀</span> ' + _esc(tripName) + '</div>' +
-        '<span class="atf-badge"><span class="dot" aria-hidden="true"></span> ' + (state === 'active' ? 'Active Trail' : 'Step 2c Depart') + '</span>' +
+        '<span class="atf-badge' + (atfBadge.cls ? ' ' + atfBadge.cls : '') + '"><span class="dot" aria-hidden="true"></span> ' + _esc(atfBadge.label) + '</span>' +
       '</div>' +
 
       // Tabs Bar — plugin-gated (user request): tabs whose owning plugin
@@ -806,7 +1188,7 @@ function mountActiveTripFull(slotEl, props) {
       // the step and the rail dropping the button.
       '<div class="atf-tabs-bar">' +
         '<button type="button" class="atf-tab active" data-atf-tab="briefing">📋 Briefing</button>' +
-        (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : '🎒 Gear Pack') + '</button>' : '') +
+        (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : '🎒 Gear Pack')) + '</button>' : '') +
         (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 Route &amp; Waypoints</button>' : '') +
       '</div>' +
 
@@ -821,6 +1203,13 @@ function mountActiveTripFull(slotEl, props) {
           // launch, live elapsed + next waypoint + route/hydration
           // summaries while on trail.
           statusCardHtml +
+
+          // Conditions card lives in a dedicated slot so a late weather
+          // fill (e.g. after an app restart, when the bridge kicks its
+          // async fetch) can re-render the card in place once real data
+          // lands — otherwise the pane stays without conditions until the
+          // panel is reopened.
+          (wxEnabled && state !== 'complete' ? '<div data-atf-cond-slot>' + (condCardHtml || '') + '</div>' : '') +
 
           // Active trail: Next Waypoint Card with elevation remaining (+/- meters)
           (state === 'active' && nextWp ? (
@@ -874,23 +1263,7 @@ function mountActiveTripFull(slotEl, props) {
               (tabRouteOn ? '<span class="atf-card-action" data-jump-tab="route">' + (routeWps.length ? 'Waypoints (' + routeWps.length + ') →' : 'Details →') + '</span>' : '') +
             '</div>' +
             '<div class="atf-map-wrap">' +
-              '<svg class="atf-map-svg" viewBox="0 0 400 130" preserveAspectRatio="none">' +
-                '<defs>' +
-                  '<linearGradient id="atfMapGrad" x1="0%" y1="100%" x2="100%" y2="0%">' +
-                    '<stop offset="0%" stop-color="#10b981"/>' +
-                    '<stop offset="50%" stop-color="#06b6d4"/>' +
-                    '<stop offset="100%" stop-color="#a855f7"/>' +
-                  '</linearGradient>' +
-                '</defs>' +
-                '<path d="M 30,105 C 90,90 130,40 190,50 S 290,105 370,30" fill="none" stroke="url(#atfMapGrad)" stroke-width="3.5" stroke-linecap="round"/>' +
-                '<circle cx="30" cy="105" r="5" fill="#10b981" stroke="#fff" stroke-width="2"/>' +
-                '<circle cx="150" cy="45" r="4.5" fill="#06b6d4" stroke="#fff" stroke-width="1.5"/>' +
-                '<circle cx="230" cy="80" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/>' +
-                '<circle cx="370" cy="30" r="5" fill="#a855f7" stroke="#fff" stroke-width="2"/>' +
-                '<text x="38" y="108" fill="#fff" font-size="9" font-weight="700">' + _esc(routeWps[0] ? routeWps[0].name : (draft && draft.origin ? String(draft.origin) : 'Start')) + '</text>' +
-                (routeWps.length > 1 ? '<text x="150" y="42" fill="#06b6d4" font-size="9" font-weight="700">' + _esc(routeWps[1].name) + '</text>' : '') +
-                (routeWps.length > 2 ? '<text x="230" y="88" fill="#6ee7b7" font-size="9" font-weight="700">' + _esc(routeWps[2].name) + '</text>' : '') +
-              '</svg>' +
+              (routeMapSvgHtml || routeMapFallbackHtml) +
               '<div class="atf-map-badge">' + _esc(routeBadge) + '</div>' +
             '</div>' +
             (routeWps.length === 0
@@ -898,6 +1271,7 @@ function mountActiveTripFull(slotEl, props) {
               : '') +
           '</div>'
           ) : '') +
+          (state === 'pre-deploy' ? '<div class="atf-notes-host"></div>' : '') +
 
         '</div>' +
 
@@ -905,7 +1279,9 @@ function mountActiveTripFull(slotEl, props) {
         '<div class="atf-tab-pane" id="atf-pane-gear">' +
           (state === 'active'
             ? activeGearPaneHtml
-            : (
+            : (state === 'complete'
+              ? completeGearPaneHtml
+              : (
               '<div class="atf-gear-metrics">' +
                 '<div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" id="atf-g-tot" style="color:#06b6d4;">' + _fmtWt(gearTotalWt) + '</div></div>' +
                 '<div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" id="atf-g-base" style="color:#10b981;">' + _fmtWt(gear.baseG) + '</div></div>' +
@@ -925,19 +1301,13 @@ function mountActiveTripFull(slotEl, props) {
                 '<button type="button" class="atf-sub-btn" id="atf-pack-all">✓ Pack All Items</button>' +
                 '<button type="button" class="atf-sub-btn" id="atf-reset-pack">⟳ Reset</button>' +
               '</div>'
-            )) +
+            ))) +
         '</div>' +
 
         // TAB 3: ROUTE & WAYPOINTS (real route waypoints)
         '<div class="atf-tab-pane" id="atf-pane-route">' +
           '<div class="atf-map-wrap">' +
-            '<svg class="atf-map-svg" viewBox="0 0 400 130" preserveAspectRatio="none">' +
-              '<path d="M 30,105 C 90,90 130,40 190,50 S 290,105 370,30" fill="none" stroke="url(#atfMapGrad)" stroke-width="3.5" stroke-linecap="round"/>' +
-              '<circle cx="30" cy="105" r="5" fill="#10b981" stroke="#fff" stroke-width="2"/>' +
-              '<circle cx="150" cy="45" r="4.5" fill="#06b6d4" stroke="#fff" stroke-width="1.5"/>' +
-              '<circle cx="230" cy="80" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/>' +
-              '<circle cx="370" cy="30" r="5" fill="#a855f7" stroke="#fff" stroke-width="2"/>' +
-            '</svg>' +
+            (routeMapSvgHtml || routeMapFallbackHtml) +
             '<div class="atf-map-badge">' + _esc(routeBadge) + '</div>' +
           '</div>' +
 
@@ -945,9 +1315,8 @@ function mountActiveTripFull(slotEl, props) {
           routeWpsHtml +
         '</div>' +
 
-        // (TAB 4: WEATHER & SUN removed — the briefing pane still surfaces solar
-      //  cycle via the dawn/dusk time strip + daylight counter so users keep
-      //  sunrise/sunset visibility without the dedicated tab.)
+        // (TAB 4 removed — conditions, hazards + notes live in the briefing
+        // pane above; weather detail stays in the forecast surfaces.)
 
       '</div>' +
 
@@ -1228,8 +1597,8 @@ function mountActiveTripFull(slotEl, props) {
         if (typeof window.globalShowPanel === 'function') {
           window.globalShowPanel(journalOn ? 'journal' : 'summary');
         }
-      } else if (typeof window.globalDeployMission === 'function') {
-        window.globalDeployMission();
+      } else {
+        _atfDeployOrReview();
       }
     });
   }
@@ -1510,6 +1879,83 @@ function mountActiveTripFull(slotEl, props) {
       slotEl.__atfCleanup = null;
     };
   }
+
+  // Conditions-card hazard review CTA (user request): opens the SAME
+  // canonical review dialog as the AT hero — the panel can never disagree
+  // with the hero's hazard gate.
+  var reviewBtn = slotEl.querySelector ? slotEl.querySelector('#atf-review-hazards-btn') : null;
+  if (reviewBtn && reviewBtn.addEventListener && typeof window !== 'undefined' && typeof window.atReviewHazards === 'function') {
+    reviewBtn.addEventListener('click', function () {
+      try { window.atReviewHazards(); } catch (_) {}
+    });
+  }
+
+  // Completed trip → Open Trip Summary shortcut (finish flow stays reachable).
+  var summaryBtn = slotEl.querySelector ? slotEl.querySelector('#atf-complete-summary') : null;
+  if (summaryBtn && summaryBtn.addEventListener && typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+    summaryBtn.addEventListener('click', function () {
+      try { window.globalShowPanel('summary'); } catch (_) {}
+    });
+  }
+
+  // My Notes mirror (pre-deploy briefing pane, user request): renders the
+  // SAME notes card the Briefing side panel shows (canonical .at-brief-notes
+  // chrome + td_notes data) through the shared ActiveTripView seam, and
+  // re-renders when notes change while this panel is open. Cleanup merges
+  // with the ticker cleanup above so unmount/re-mount never leaks.
+  try {
+    var notesHost = (slotEl.querySelector && typeof slotEl.querySelector === 'function') ? slotEl.querySelector('.atf-notes-host') : null;
+    var _prevCleanup = (typeof slotEl.__atfCleanup === 'function') ? slotEl.__atfCleanup : null;
+    var notesListener = null;
+    if (notesHost && typeof window !== 'undefined' && typeof window.atRenderBriefingNotesInto === 'function') {
+      try { window.atRenderBriefingNotesInto(notesHost); } catch (_) {}
+      if (typeof window.addEventListener === 'function') {
+        notesListener = function () {
+          try {
+            if (notesHost && window.atRenderBriefingNotesInto) window.atRenderBriefingNotesInto(notesHost);
+          } catch (_) {}
+        };
+        window.addEventListener('notes:changed', notesListener);
+      }
+    }
+    slotEl.__atfCleanup = function () {
+      if (notesListener && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        try { window.removeEventListener('notes:changed', notesListener); } catch (_) {}
+      }
+      if (typeof _prevCleanup === 'function') { try { _prevCleanup(); } catch (_) {} }
+      slotEl.__atfCleanup = null;
+    };
+  } catch (_) { /* best-effort — notes host may be absent in stubs */ }
+
+  // Conditions card re-render on late weather (user report: after an app
+  // restart the bridge kicks an async fill, and once real data lands the
+  // card must appear without reopening the panel). Re-renders only the
+  // conditions slot in place — tab selection, ticker and notes stay put.
+  try {
+    var condSlot = (slotEl.querySelector && typeof slotEl.querySelector === 'function')
+      ? slotEl.querySelector('[data-atf-cond-slot]') : null;
+    if (condSlot && state !== 'complete' && wxEnabled &&
+        typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      var wxListener = function () {
+        try {
+          if (!condSlot || typeof condSlot.innerHTML === 'undefined') return;
+          var fresh = _atfConditionsCardHtml(draft, _getWeather(), state, originLabel);
+          condSlot.innerHTML = fresh || '';
+        } catch (_) { /* best-effort — a failed re-render never breaks the panel */ }
+      };
+      window.addEventListener('weather:updated', wxListener);
+      window.addEventListener('td:weather-updated', wxListener);
+      var _prevWxCleanup = (typeof slotEl.__atfCleanup === 'function') ? slotEl.__atfCleanup : null;
+      slotEl.__atfCleanup = function () {
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          try { window.removeEventListener('weather:updated', wxListener); } catch (_) {}
+          try { window.removeEventListener('td:weather-updated', wxListener); } catch (_) {}
+        }
+        if (typeof _prevWxCleanup === 'function') { try { _prevWxCleanup(); } catch (_) {} }
+        slotEl.__atfCleanup = null;
+      };
+    }
+  } catch (_) { /* best-effort — slot may be absent in stubs */ }
 }
 
 function unmountActiveTripFull(slotEl) {

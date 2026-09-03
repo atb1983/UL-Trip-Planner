@@ -393,6 +393,18 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   if (!actions) return;
   if (!sun || !state.startDate) { actions.hidden = true; return; }
   actions.hidden = false;
+  // Trip-started lock (user request): once the trip is live
+  // (mission_deployed_at — the SAME flag the AT timer reads), the
+  // recommended start/return pills become read-only: the start is fixed
+  // mid-trip, so applying a new start/return time would desync the
+  // launched mission. Values still render (informational), but the pills
+  // are disabled and the apply wiring is skipped.
+  var tripStarted = false;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      tripStarted = !!(window.localStorage.getItem('mission_deployed_at'));
+    } catch (_) { /* blocked storage */ }
+  }
   var fmt = function (mins) {
     var h = Math.floor(mins / 60);
     var m = mins % 60;
@@ -479,6 +491,16 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
     if (el._envPillWired) return;
     el._envPillWired = true;
     el.addEventListener('click', function () {
+      // Trip-started guard re-checked at TAP time (not just render time):
+      // a pill wired before the launch (or a stale listener surviving a
+      // re-render) must not apply a new start/return mid-mission. The
+      // native `disabled` attribute blocks real clicks; this makes the
+      // lock robust even if the handler fires some other way.
+      var startedNow = false;
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try { startedNow = !!(window.localStorage.getItem('mission_deployed_at')); } catch (_) {}
+      }
+      if (startedNow) return;
       var s = tdGetState();
       var iso = el._applyIso;
       // Read the CURRENT display value at tap time — the value child is
@@ -502,19 +524,36 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
       }
     });
   };
+  var lockEnvPill = function (el) {
+    if (!el) return;
+    el.disabled = true;
+    el.setAttribute('aria-disabled', 'true');
+    el.classList.add('td-env-pill-locked');
+    var ico = el.querySelector('.td-env-pill-ico');
+    if (ico) ico.textContent = '🔒';
+    el._applyIso = null;
+  };
   if (departEl) {
     var departVal = departEl.querySelector('[data-bind="env-best-depart"]');
     if (departVal) departVal.textContent = departLabel;
     if (departDay) departEl.setAttribute('aria-label', 'Apply recommended start time — ' + departDay);
-    wireApplyPill(departEl, departApply, 'env-best-depart',
-      'designer.env.appliedStart', 'Start set to {time}');
+    if (tripStarted) {
+      lockEnvPill(departEl);
+    } else {
+      wireApplyPill(departEl, departApply, 'env-best-depart',
+        'designer.env.appliedStart', 'Start set to {time}');
+    }
   }
   if (arriveEl) {
     var arriveVal = arriveEl.querySelector('[data-bind="env-best-arrive"]');
     if (arriveVal) arriveVal.textContent = arriveLabel;
     if (arriveDay) arriveEl.setAttribute('aria-label', 'Apply recommended return time — ' + arriveDay);
-    wireApplyPill(arriveEl, arriveApply, 'env-best-arrive',
-      'designer.env.appliedReturn', 'Return set to {time}');
+    if (tripStarted) {
+      lockEnvPill(arriveEl);
+    } else {
+      wireApplyPill(arriveEl, arriveApply, 'env-best-arrive',
+        'designer.env.appliedReturn', 'Return set to {time}');
+    }
   }
 };
 

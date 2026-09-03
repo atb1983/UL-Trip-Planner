@@ -4253,6 +4253,61 @@ async function runTests() {
       'arrive pill aria-label mirrors the return day');
   });
 
+  // Group 15b2b2 — Trip-started lock (user request): once the trip is
+  // live (mission_deployed_at set — the SAME flag the AT timer reads), the
+  // recommended start/return pills become read-only. Values still render
+  // (informational), but the pills are disabled with aria-disabled, carry
+  // the td-env-pill-locked class + 🔒 icon, and the apply wiring is
+  // skipped — a tap must NOT change the trip start mid-mission.
+  await tester.group('Conditions Preview: recommend pills lock once the trip has started', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+    const st = sb.sandbox.window.__tripDesignerState;
+    const futureBase = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 30 * 86400000));
+    st.startDate = futureBase;
+
+    // (a) Not started (no mission_deployed_at): pills are enabled + wired
+    //     (baseline — the existing 15b2 group covers the apply path).
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const departPill = sb.canvas.querySelector('#td-env-pill-depart');
+    const arrivePill = sb.canvas.querySelector('#td-env-pill-arrive');
+    t.assert(departPill && !departPill.disabled && departPill.getAttribute('aria-disabled') !== 'true',
+      'not started: depart pill enabled');
+    t.assert(arrivePill && !arrivePill.disabled && arrivePill.getAttribute('aria-disabled') !== 'true',
+      'not started: arrive pill enabled');
+
+    // (b) Started (mission_deployed_at present): pills disabled + locked
+    //     class + 🔒 icon + no apply wiring — the value still renders.
+    sb.sandbox.window.localStorage.setItem('mission_deployed_at', String(Date.now() - 3600000));
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const depLocked = sb.canvas.querySelector('#td-env-pill-depart');
+    const arrLocked = sb.canvas.querySelector('#td-env-pill-arrive');
+    t.assert(depLocked && depLocked.disabled && depLocked.getAttribute('aria-disabled') === 'true',
+      'started: depart pill disabled (got disabled=' + (depLocked && depLocked.disabled) + ')');
+    t.assert(depLocked && depLocked.classList.contains('td-env-pill-locked'),
+      'started: depart pill carries td-env-pill-locked class');
+    t.assert(arrLocked && arrLocked.disabled && arrLocked.getAttribute('aria-disabled') === 'true' &&
+      arrLocked.classList.contains('td-env-pill-locked'),
+      'started: arrive pill disabled + locked class');
+    t.assert(depLocked && depLocked.querySelector('.td-env-pill-ico') &&
+      depLocked.querySelector('.td-env-pill-ico').textContent === '🔒',
+      'started: depart pill icon swaps to the lock');
+    const depVal = depLocked && depLocked.querySelector('[data-bind="env-best-depart"]');
+    t.assert(depVal && String(depVal.textContent).length >= 5,
+      'started: depart pill still renders the recommended time (got "' + (depVal && depVal.textContent) + '")');
+
+    // (c) Locked tap is a no-op: no click listener was wired (the apply
+    //     handler only attaches when NOT started), and the start stays put.
+    const before = st.startDate;
+    click(depLocked);
+    click(arrLocked);
+    t.assert(st.startDate === before,
+      'started: locked pill taps do NOT change the trip start (still ' + st.startDate + ')');
+  });
+
   // Group 15b2c — Conditions Preview "Waiting for a start date" regression
   // (user report): the empty state showed even after the user updated the
   // start date. The designer's own card refresh paths are pinned here; the

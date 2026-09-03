@@ -81,7 +81,9 @@ function buildSandbox(opts) {
     console: console,
     atReadTripDraft: opts.atReadTripDraft || function() { return null; },
     atDeriveTripState: opts.atDeriveTripState || function() { return 'pre-deploy'; },
+    atLoadConfirmState: opts.atLoadConfirmState || function() { return null; },
   };
+  if (opts.weather) win.__tdLastWeatherData = opts.weather;
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
   return { sandbox: sb };
@@ -145,6 +147,32 @@ async function runTests() {
     sb3.sandbox.window.mountTimerFull(slot3);
     t.assert(slot3._textByFingerprint['data-bind="at-insp-timer-clock"'] === '00:00:00',
       'clock shows 00:00:00 once the start date is in the past');
+  });
+
+  await tester.group('active trip: live badge + real pace + daylight remaining', (t) => {
+    const deployTime = Date.now() - 7200000; // 2h ago
+    const sunset = (Date.now() + 5400000) / 1000; // 1.5h from now (raw seconds)
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { distance: 6 }; },
+      atDeriveTripState: function() { return 'active'; },
+      atLoadConfirmState: function() { return { mission_deployed_at: String(deployTime) }; },
+      weather: { days: [{ sunsetRaw: sunset }], location: 'Test' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTimerFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-timer-badge"'] === 'Live',
+      'badge reads Live (got "' + slot._textByFingerprint['data-bind="at-insp-timer-badge"'] + '")');
+    t.assert(/^\d{2}:\d{2}:\d{2}$/.test(slot._textByFingerprint['data-bind="at-insp-timer-clock"']),
+      'clock is the elapsed countup');
+    // 6 km ÷ 2h = 3.0 km/h.
+    t.assert(slot._textByFingerprint['data-bind="at-insp-timer-pace"'] === '3.0 km/h',
+      'pace computed from draft distance ÷ elapsed (got "' + slot._textByFingerprint['data-bind="at-insp-timer-pace"'] + '")');
+    // Sunset is 1.5h out; a sub-second mount delay can floor the minute
+    // count (1h30m → 1h29m), so accept the 1h2x–1h30 range.
+    t.assert(/^1h (2[0-9]|30)m left$/.test(slot._textByFingerprint['data-bind="at-insp-timer-daylight"'] || ''),
+      'daylight remaining from weather sunset (got "' + slot._textByFingerprint['data-bind="at-insp-timer-daylight"'] + '")');
+    t.assert(slot._innerHTML.indexOf('at-insp-timer-dots') === -1, 'no fabricated day-dots in the panel');
   });
 
   await tester.group('unmount clears the slot', (t) => {

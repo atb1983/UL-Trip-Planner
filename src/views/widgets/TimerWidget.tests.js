@@ -1,12 +1,14 @@
 /**
  * TimerWidget.tests.js — Trip Timer overview card tests.
  *
- * Coverage (5 groups):
+ * Coverage (7 groups):
  *   1. Source check.
- *   2. Mount renders card markup.
- *   3. Mount populates timer + day-dots from draft.
- *   4. Unmount clears slot.
- *   5. Handles active deployment state.
+ *   2. Mount renders card markup (stat rows, no fake day-dots).
+ *   3. Active state: elapsed clock + real pace + daylight remaining.
+ *   4. Pace/daylight rows stay hidden without live data.
+ *   5. Unmount clears slot.
+ *   6. Handles active deployment state.
+ *   7. Resumed trip falls back to mission flags after reload.
  *
  * Run:    node src/views/widgets/TimerWidget.tests.js
  */
@@ -102,6 +104,7 @@ function buildSandbox(opts) {
     addEventListener() {},
     console: console,
   };
+  if (opts.weather) win.__tdLastWeatherData = opts.weather;
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
@@ -120,6 +123,13 @@ async function runTests() {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.mountTimerWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountTimerWidget\s*=/.test(mjsSrc), 'unmount attached');
+    // The fabricated day-dots/progress section is gone — the card must not
+    // claim day progress the designer never writes.
+    t.assert(!/ov-daydots|ov-daydot|ov-day-num|ov-day-total|ov-day-badge/.test(mjsSrc),
+      'no fabricated day-dots/progress markup or bindings remain');
+    t.assert(/ov-timer-stats/.test(mjsSrc), 'real stat rows template present');
+    t.assert(/sunsetMs|__tdLastWeatherData/.test(mjsSrc), 'daylight reads the shared weather seam');
+    t.assert(/draft\.distance|formatPace/.test(mjsSrc), 'pace reads the real draft distance');
   });
 
   await tester.group('mount renders timer card markup', (t) => {
@@ -129,18 +139,76 @@ async function runTests() {
     sb.sandbox.window.mountTimerWidget(slot);
     t.assert(slot._innerHTML.indexOf('ov-timer-card') !== -1, 'renders timer card');
     t.assert(slot._innerHTML.indexOf('Trip Timer') !== -1, 'renders title');
-    t.assert(slot._innerHTML.indexOf('ov-daydots') !== -1, 'renders day-dots container');
+    t.assert(slot._innerHTML.indexOf('ov-timer-stats') !== -1, 'renders stat rows container');
+    t.assert(slot._innerHTML.indexOf('ov-daydots') === -1, 'no day-dots container');
   });
 
-  await tester.group('mount populates timer + progress from draft', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","duration":4,"todayDay":2}' } });
+  await tester.group('active trip: elapsed clock + real pace + daylight remaining', (t) => {
+    const deployTime = Date.now() - 7200000; // 2h ago
+    const sunset = (Date.now() + 5400000) / 1000; // 1.5h from now (raw seconds)
+    const sb = buildSandbox({
+      storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        'mission_deployed_at': String(deployTime),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Test', distance: 6 }),
+      },
+      weather: { days: [{ sunsetRaw: sunset }], location: 'Test' },
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTimerWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-day-num"'] === '2', 'day number from draft');
-    t.assert(slot._textByFingerprint['data-bind="ov-day-total"'] === '4', 'total days from draft');
-    t.assert(slot._textByFingerprint['data-bind="ov-day-badge"'] === 'Day 2', 'day badge from draft');
-    t.assert(slot._innerHTML.indexOf('ov-timer-clock') !== -1, 'timer clock rendered');
+    t.assert(slot._textByFingerprint['data-bind="ov-timer"'].match(/^\d{2}:\d{2}:\d{2}$/),
+      'elapsed clock is HH:MM:SS (got "' + slot._textByFingerprint['data-bind="ov-timer"'] + '")');
+    t.assert(slot._textByFingerprint['data-bind="ov-timer-sub"'] === 'Elapsed since deployment',
+      'sub text is "Elapsed since deployment"');
+    t.assert(slot._textByFingerprint['data-bind="ov-state-badge"'] === 'Live',
+      'state badge reads Live');
+    // 6 km ÷ 2h = 3.0 km/h — real pace from draft distance.
+    t.assert(slot._textByFingerprint['data-bind="ov-timer-pace"'] === '3.0 km/h',
+      'pace computed from draft distance ÷ elapsed (got "' + slot._textByFingerprint['data-bind="ov-timer-pace"'] + '")');
+    // Sunset is 1.5h out; a sub-second mount delay can floor the minute
+    // count (1h30m → 1h29m), so accept the 1h2x–1h30 range.
+    t.assert(/^1h (2[0-9]|30)m left$/.test(slot._textByFingerprint['data-bind="ov-timer-daylight"'] || ''),
+      'daylight remaining from weather sunset (got "' + slot._textByFingerprint['data-bind="ov-timer-daylight"'] + '")');
+    sb.sandbox.window.unmountTimerWidget(slot);
+  });
+
+  await tester.group('stat rows stay hidden without live data', (t) => {
+    const deployTime = Date.now() - 3661000; // ~1h 1m 1s ago — active, but no draft distance / weather
+    const sb = buildSandbox({
+      storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        'mission_deployed_at': String(deployTime),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTimerWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-timer"'].match(/^\d{2}:\d{2}:\d{2}$/),
+      'clock still ticks without stats');
+    t.assert(slot._textByFingerprint['data-bind="ov-timer-pace"'] === undefined,
+      'pace not fabricated without draft distance');
+    t.assert(slot._textByFingerprint['data-bind="ov-timer-daylight"'] === undefined,
+      'daylight not fabricated without weather data');
+    sb.sandbox.window.unmountTimerWidget(slot);
+  });
+
+  await tester.group('live trip without deploy timestamp reads Live on Trail', (t) => {
+    // Item 22: a resumed/legacy trip with confirm state only (no deploy
+    // stamp) must not read "Not started yet" — the card labels it Live.
+    const sb = buildSandbox({
+      storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTimerWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-timer-sub"'] === 'Live on Trail',
+      'sub text is "Live on Trail" when live but no deploy timestamp (got "' + slot._textByFingerprint['data-bind="ov-timer-sub"'] + '")');
+    t.assert(slot._textByFingerprint['data-bind="ov-state-badge"'] === 'Live',
+      'state badge still reads Live');
+    sb.sandbox.window.unmountTimerWidget(slot);
   });
 
   await tester.group('unmount clears the slot and stops the live interval', (t) => {

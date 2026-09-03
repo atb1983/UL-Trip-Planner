@@ -317,12 +317,6 @@
     dependsOn: ['weather', 'gearManager']
   });
 
-  WR.registerMeta('Today', {
-    label: "Today's Plan", icon: '📋', accent: '#10b981',
-    category: 'activity', type: 'grid',
-    desc: "Today's itinerary, waypoints, and scheduled activities."
-  });
-
   WR.registerMeta('Timer', {
     label: 'Trip Timer', icon: '⏱️', accent: '#f59e0b',
     category: 'activity', type: 'grid',
