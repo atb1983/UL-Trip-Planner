@@ -147,10 +147,12 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fc-hourly-wrap{position:relative;display:flex;align-items:center;min-width:0;}'
     + '.fc-hourly-scroll{display:flex;gap:5px;overflow-x:auto;padding:2px 1px 6px;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth;width:100%;}'
     + '.fc-hourly-scroll::-webkit-scrollbar{display:none;}'
-    // margin:0 — neutralize the legacy unscoped _forms.css
-    // `button { margin-top:25px }` leak (AGENTS.md §5.2): the cue is anchored
-    // top:2px/bottom:6px, so the leak pushed it 25px down out of its strip.
-    + '.fc-scroll-cue{position:absolute;right:0;top:2px;bottom:6px;width:28px;margin:0;display:flex;align-items:center;justify-content:flex-end;padding-right:5px;background:linear-gradient(90deg,rgba(14,21,36,0) 0%,rgba(14,21,36,0.88) 45%,#0e1524 100%);border:none;color:var(--accent,#06b6d4);font-size:20px;font-family:Sora,sans-serif;font-weight:800;line-height:1;cursor:pointer;z-index:2;border-radius:0 var(--radius-sm,8px) var(--radius-sm,8px) 0;transition:all 0.2s ease;filter:drop-shadow(-2px 0 6px rgba(0,0,0,0.4));}'
+    // margin:0 + full padding reset — neutralize the legacy unscoped
+    // _forms.css `button { margin-top:25px; padding:20px }` leak (AGENTS.md
+    // §5.2): the cue is anchored top:2px/bottom:6px, so the leak pushed it
+    // 25px down and padded 20px on the non-right sides, shoving the › out
+    // of its strip.
+    + '.fc-scroll-cue{position:absolute;right:0;top:2px;bottom:6px;width:28px;margin:0;padding:0 5px 0 0;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;background:linear-gradient(90deg,rgba(14,21,36,0) 0%,rgba(14,21,36,0.88) 45%,#0e1524 100%);border:none;color:var(--accent,#06b6d4);font-size:20px;font-family:Sora,sans-serif;font-weight:800;line-height:1;cursor:pointer;z-index:2;border-radius:0 var(--radius-sm,8px) var(--radius-sm,8px) 0;transition:all 0.2s ease;filter:drop-shadow(-2px 0 6px rgba(0,0,0,0.4));}'
     + '.fc-scroll-cue:hover{color:var(--text-primary,#f8fafc);padding-right:3px;background:linear-gradient(90deg,rgba(14,21,36,0) 0%,rgba(14,21,36,0.98) 35%,#0e1524 100%);}'
     + '.fc-scroll-cue.hidden{opacity:0;pointer-events:none;transform:translateX(4px);}'
     + '.fc-hour-chip{flex:0 0 66px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 5px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.15);text-align:center;cursor:pointer;transition:all 0.15s ease;}'
