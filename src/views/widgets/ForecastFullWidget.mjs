@@ -148,10 +148,12 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-fold-btn.fcf-is-collapsed .fcf-fold-chev{transform:rotate(-90deg);}'
     + '.fcf-fold-body[hidden]{display:none;}'
     // ── Day Telemetry: server-provided metrics only. The 4 cells sit in ONE
-    // row when the shell has room; they drop to a 2×2 grid only on narrow
-    // shells (user request: "keep the 4 grid in 1 row if space is available").
+    // row whenever the shell has any room for them; they drop to a 2×2 grid
+    // only on genuinely tiny shells (very narrow phones). The inspector
+    // shell runs ~380-450px wide, so 4-across is the normal state (user
+    // request: "keep the 4 grid in 1 row — 4 cells").
     + '.fcf-metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;}'
-    + '@container (max-width:415px){.fcf-metrics-grid{grid-template-columns:repeat(2,1fr);}}'
+    + '@container (max-width:334px){.fcf-metrics-grid{grid-template-columns:repeat(2,1fr);}}'
     + '.fcf-cell{display:flex;flex-direction:column;gap:4px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid rgba(148,163,184,0.16);min-width:0;transition:border-color 0.15s ease;}'
     + '.fcf-cell:hover{border-color:rgba(148,163,184,0.3);}'
     + '.fcf-cell-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}'
