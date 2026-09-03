@@ -105,7 +105,9 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
     + '.fcf-hero-warn.yellow{color:#f59e0b;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.45);}'
     + '.fcf-hero-warn.red{color:#ef4444;background:rgba(239,68,68,0.2);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 8px rgba(239,68,68,0.4);}'
     // ── Weather hazards & alerts (only rendered when alerts exist) ──
-    + '.fcf-hazards{display:flex;flex-direction:column;gap:7px;}'
+    // Hazards sit bare between the hero and the detail shells — give the
+    // section breathing room top + bottom (user request).
+    + '.fcf-hazards{display:flex;flex-direction:column;gap:7px;padding:6px 0;}'
     + '.fcf-haz-list{display:flex;flex-direction:column;gap:7px;margin-top:7px;}'
     + '.fcf-haz-card{border-radius:10px;background:rgba(245,158,11,0.11);border:1px solid rgba(245,158,11,0.35);overflow:hidden;}'
     + '.fcf-haz-card.red{background:rgba(239,68,68,0.13);border-color:rgba(239,68,68,0.45);box-shadow:0 0 16px rgba(239,68,68,0.15);}'
