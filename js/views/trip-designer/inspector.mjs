@@ -997,8 +997,11 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     }
   }
 
-  // v2: day strip, best times, freshness, demo badge, location selector,
-  // risks, refresh.
+  // v2: trip range, day strip, best times, freshness, demo badge,
+  // location selector, risks, refresh.
+  // The range line is independent of weather availability — the card's
+  // top row shows when the trip runs even before a forecast exists.
+  if (typeof tdEnvRenderTripRange === 'function') tdEnvRenderTripRange(card, state);
   tdEnvRenderDayStrip(card, state);
   tdEnvRenderBestTimes(card, state, sun, canvasEl);
   tdEnvRenderFreshness(card, state, wx);

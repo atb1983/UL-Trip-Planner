@@ -1410,6 +1410,78 @@ function atResolveTripSummaryDraft() {
   return null;
 }
 
+// Newest archived trip entry — the entry atArchiveCompletedTrip wrote at
+// finish (newest first, same sources as HistoryPanel / TripHistoryWidget:
+// TripLogsRepository → trip_dialed_pastLogs_cache). Backs the wrap-up
+// "View Full Summary" CTA so a finished trip opens the SAME Trip Details
+// view Trip History shows for the trip the user just completed.
+function atReadLatestArchivedTrip() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    if (window.TripLogsRepository && typeof window.TripLogsRepository.getAll === 'function') {
+      try {
+        var all = window.TripLogsRepository.getAll();
+        if (Array.isArray(all) && all.length && all[0] && typeof all[0] === 'object') return all[0];
+      } catch (_) { /* repo read failed — fall through */ }
+    }
+    var raw = window.localStorage.getItem('trip_dialed_pastLogs_cache');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length && parsed[0] && typeof parsed[0] === 'object') return parsed[0];
+    }
+  } catch (_) { /* malformed history — fall through */ }
+  return null;
+}
+
+// Canonical finished-trip "Trip Details" opener (user request): the
+// wrap-up "📊 View Full Summary" CTA (and the Active Trip panel's
+// completed "Open Trip Summary" shortcut) must open the SAME Trip Details
+// view Trip History shows for the trip the user just finished — not the
+// pre-trip inspector summary panel. Resolution: the newest archived entry
+// (written by atArchiveCompletedTrip at finish). The open ladder mirrors
+// HistoryPanel / TripHistoryWidget exactly (journal summary subpanel →
+// inspector mountPanel → shared trip-detail panel), so the finished trip
+// always reads like history; globalShowPanel('summary') remains only as the
+// last-resort fallback when no trip-details surface is available.
+function atOpenWrapSummaryDetails() {
+  try {
+    if (typeof window === 'undefined') return;
+    var trip = atReadLatestArchivedTrip();
+    if (!trip) {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
+      return;
+    }
+    var insp = window.globalRightInspector;
+    if (insp && typeof insp.openSubPanel === 'function') {
+      try {
+        var opened = insp.openSubPanel('journal', {
+          title: 'Trip Details',
+          icon: '📓',
+          props: { mode: 'summary', readOnly: true, trip: trip }
+        });
+        if (opened) return;
+      } catch (_) { /* fall through */ }
+    }
+    if (insp && typeof insp.mountPanel === 'function') {
+      try {
+        insp.mountPanel('journal', { mode: 'summary', readOnly: true, trip: trip });
+        return;
+      } catch (_) { /* fall through */ }
+    }
+    if (window._sharedPanel && typeof window._sharedPanel.openTripDetail === 'function') {
+      try {
+        window._sharedPanel.openTripDetail(trip);
+        return;
+      } catch (_) { /* fall through */ }
+    }
+    if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
+  } catch (_) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
+    } catch (_) { /* never break the CTA */ }
+  }
+}
+
 // ── Centralised location display helper ───────────────────────────────
 // Used everywhere a location string is shown to the user (header route,
 // overview title, briefing cards). Delegates to the canonical
@@ -6318,10 +6390,11 @@ function atWireWrapHub(canvas) {
     });
   }
 
+  // User request: "View Full Summary" opens the SAME Trip Details modal
+  // Trip History shows for the finished trip (journal summary subpanel via
+  // atOpenWrapSummaryDetails), not the pre-trip inspector summary panel.
   wireAction('#at-wrap-btn-summary', function () {
-    try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
-    } catch (_) {}
+    try { atOpenWrapSummaryDetails(); } catch (_) {}
   });
 
   wireAction('#at-wrap-btn-dashboard', function () {
@@ -11326,6 +11399,10 @@ if (typeof window !== 'undefined') {
   window.atWireFooterWarnBtn = atWireFooterWarnBtn;
   window.atHydrateWrapHub = atHydrateWrapHub;
   window.atWireWrapHub = atWireWrapHub;
+  // Finished-trip "Trip Details" opener (user request): the wrap-up View
+  // Full Summary CTA + the Active Trip panel's Open Trip Summary shortcut.
+  window.atOpenWrapSummaryDetails = atOpenWrapSummaryDetails;
+  window.atReadLatestArchivedTrip = atReadLatestArchivedTrip;
   // Deprecated pre-deploy trip (user request): stale start-time warning.
   window.atPreDeployDeprecated = atPreDeployDeprecated;
   window.atUpdateDeprecatedBanner = atUpdateDeprecatedBanner;

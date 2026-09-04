@@ -12239,6 +12239,99 @@ tester.group('Group 46 — weather conditions hazards detected by active trip he
   tester.assert(counts2.high > 0, 'atWeatherWarningCounts works with raw draft missing activity/startDate (got ' + counts2.high + ')');
 });
 
+// ─── Wrap-up "View Full Summary" → Trip Details (user request) ───────────
+// The #at-wrap-btn-summary CTA must open the SAME Trip Details view Trip
+// History shows for the finished trip: atOpenWrapSummaryDetails resolves
+// the newest archived entry and routes through the canonical journal
+// summary subpanel ladder (globalRightInspector.openSubPanel('journal') →
+// mountPanel → window._sharedPanel.openTripDetail), falling back to the
+// legacy summary panel only when no archive / trip-details surface exists.
+tester.group('Wrap-up Summary CTA: atReadLatestArchivedTrip + atOpenWrapSummaryDetails', function () {
+  // atReadLatestArchivedTrip: newest entry from the shell history cache.
+  const win0 = makeDefaultSandboxWindow();
+  win0.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
+    { title: 'Sierra Loop', missionParams: { distance: 24 } },
+    { title: 'Older Trip', missionParams: { distance: 5 } },
+  ]));
+  const sb0 = runOrchestratorInSandbox(win0);
+  tester.assertEq(sb0.window.atReadLatestArchivedTrip() && sb0.window.atReadLatestArchivedTrip().title, 'Sierra Loop',
+    'atReadLatestArchivedTrip returns the newest archived entry');
+
+  // TripLogsRepository wins when present (identical to HistoryPanel).
+  const winR = makeDefaultSandboxWindow();
+  winR.TripLogsRepository = { getAll: function () { return [{ title: 'Repo Trip', missionParams: {} }]; } };
+  winR.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([{ title: 'Cache Trip', missionParams: {} }]));
+  const sbR = runOrchestratorInSandbox(winR);
+  tester.assertEq(sbR.window.atReadLatestArchivedTrip().title, 'Repo Trip',
+    'atReadLatestArchivedTrip prefers TripLogsRepository over the cache');
+
+  // No archive → null (the opener then falls back to the summary panel).
+  const winE = makeDefaultSandboxWindow();
+  const sbE = runOrchestratorInSandbox(winE);
+  tester.assertEq(sbE.window.atReadLatestArchivedTrip(), null,
+    'atReadLatestArchivedTrip returns null when no history exists');
+
+  // (1) Canonical path: journal summary subpanel with the archived trip.
+  // Spies + reads run INSIDE the vm context (crossing the context boundary
+  // for closures is unreliable), asserting on vm-side window props.
+  const winA = makeDefaultSandboxWindow();
+  winA.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([{
+    title: 'Sierra Loop', locationName: 'Sierra', activity: 'hike', durationDays: 2,
+    missionParams: { distance: 24, ascent: 1200 },
+  }]));
+  winA.globalRightInspector = {
+    openSubPanel: function (id, opts) {
+      winA.__sub = { id: id, opts: opts };
+      return { _ok: true };
+    },
+  };
+  const sbA = runOrchestratorInSandbox(winA);
+  vm.runInContext('atOpenWrapSummaryDetails();', sbA);
+  tester.assertEq(winA.__sub && winA.__sub.id, 'journal',
+    'opens the journal panel id (Trip History surface)');
+  tester.assert(winA.__sub && winA.__sub.opts.props && winA.__sub.opts.props.mode === 'summary'
+    && winA.__sub.opts.props.readOnly === true
+    && winA.__sub.opts.props.trip.title === 'Sierra Loop',
+    'journal subpanel opens in summary mode with the finished trip');
+
+  // (2) No archive → legacy summary panel fallback (unchanged behavior).
+  const winB = makeDefaultSandboxWindow();
+  const sbB = runOrchestratorInSandbox(winB);
+  vm.runInContext('window.__shown = []; window.globalShowPanel = function (id) { window.__shown.push(id); }; atOpenWrapSummaryDetails();', sbB);
+  tester.assertEq(winB.__shown && winB.__shown.join(','), 'summary',
+    'no archived trip → falls back to the summary panel');
+
+  // (3) Inspector without openSubPanel → mountPanel fallback, then the
+  // shared trip-detail panel when the inspector cannot mount either.
+  const winC = makeDefaultSandboxWindow();
+  winC.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([{ title: 'Lake Loop', missionParams: {} }]));
+  winC.globalRightInspector = {
+    mountPanel: function (id, props) {
+      winC.__mounted = { id: id, props: props };
+      return { _ok: true };
+    },
+  };
+  const sbC = runOrchestratorInSandbox(winC);
+  vm.runInContext('atOpenWrapSummaryDetails();', sbC);
+  tester.assertEq(winC.__mounted && winC.__mounted.id, 'journal',
+    'inspector without openSubPanel → mountPanel journal fallback');
+  tester.assert(winC.__mounted && winC.__mounted.props && winC.__mounted.props.mode === 'summary'
+    && winC.__mounted.props.readOnly === true, 'mountPanel fallback passes summary + readOnly');
+
+  const winD = makeDefaultSandboxWindow();
+  winD.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([{ title: 'Lake Loop', missionParams: {} }]));
+  winD._sharedPanel = {
+    openTripDetail: function (trip) {
+      winD.__shared = trip;
+      return { _ok: true };
+    },
+  };
+  const sbD = runOrchestratorInSandbox(winD);
+  vm.runInContext('atOpenWrapSummaryDetails();', sbD);
+  tester.assert(!!winD.__shared, 'no inspector → shared trip-detail panel fallback');
+  tester.assertEq(winD.__shared && winD.__shared.title, 'Lake Loop', 'shared trip-detail receives the archived entry');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

@@ -251,6 +251,63 @@ async function runTests() {
       'props.draft takes precedence over the archive fallback');
   });
 
+  // User request: gearPacked/gearTotal are computed live on the canvas and
+  // NEVER persisted, so the old debrief always read "-- / --" on the Packed
+  // tile. The widget now counts packed/total from the trip's own packed
+  // list (totalList — draft or archived entry) and, when the trip carries
+  // no list, from the user's gear closet (window.appDataStore.getGearList).
+  await tester.group('mount shows real gear counts from the trip list / closet', (t) => {
+    // (a) Trip's own packed list on the draft → counted, not "-- / --".
+    const sbA = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    const draftA = {
+      distance: 18, totalList: [
+        { name: 'Tent', packed: true }, { name: 'Bag', packed: true },
+        { name: 'Stove', packed: true }, { name: 'Pad', packed: false },
+        { name: 'Extra', packed: false },
+      ],
+    };
+    sbA.sandbox.window.mountDebriefWidget(slotA, { draft: draftA });
+    t.assert(slotA._textByFingerprint['data-bind="ov-debrief-packed"'] === '3 / 5',
+      'packed counted from the trip totalList (got ' + slotA._textByFingerprint['data-bind="ov-debrief-packed"'] + ')');
+    // (b) No draft list/counts → live gear closet counts (real data).
+    const sbB = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    sbB.sandbox.window.appDataStore = {
+      getGearList: function () {
+        return [
+          { name: 'Tent', packed: true }, { name: 'Bag', packed: true },
+          { name: 'Stove', packed: true }, { name: 'Pad', packed: true },
+          { name: 'Poles', packed: false }, { name: 'Fuel', packed: false },
+        ];
+      },
+    };
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountDebriefWidget(slotB, { draft: { distance: 8 } });
+    t.assert(slotB._textByFingerprint['data-bind="ov-debrief-packed"'] === '4 / 6',
+      'packed counted from the gear closet when the draft has no list (got ' + slotB._textByFingerprint['data-bind="ov-debrief-packed"'] + ')');
+    // (c) Draft-carried counts still win when NO list exists anywhere.
+    const sbC = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountDebriefWidget(slotC, { draft: { gearPacked: 8, gearTotal: 12 } });
+    t.assert(slotC._textByFingerprint['data-bind="ov-debrief-packed"'] === '8 / 12',
+      'draft-carried counts kept when no list is available');
+    // (d) Archived entry list feeds the same count after a completed trip.
+    const archive = [{ missionParams: { distance: 30, totalList: [
+      { name: 'Tent', packed: true }, { name: 'Bag', packed: true },
+      { name: 'Stove', packed: true }, { name: 'Pad', packed: true },
+      { name: 'Rope', packed: false },
+    ] } }];
+    const sbD = buildSandbox({ storage: { mission_history_logs: JSON.stringify(archive) } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const slotD = buildMockSlot();
+    sbD.sandbox.window.mountDebriefWidget(slotD);
+    t.assert(slotD._textByFingerprint['data-bind="ov-debrief-packed"'] === '4 / 5',
+      'packed counted from the archived entry totalList (got ' + slotD._textByFingerprint['data-bind="ov-debrief-packed"'] + ')');
+  });
+
   return tester.report();
 }
 

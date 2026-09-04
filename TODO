@@ -1,0 +1,27 @@
+
+id="td-env-actions" recommneded start and duration should be locked but only when the trip has started
+
+id="briefing-overview" need to include the range of the trip including the time selected in teh trip designer
+<span class="td-rng-start"><span class="td-rng-ico" aria-hidden="true">📅</span><span class="td-rng-day">Sep 4</span><span class="td-rng-time">06:11</span></span>
+<span class="td-rng-arrow" aria-hidden="true">→</span>
+class="td-rng-end"
+
+
+- hwere it is recommending me a toorrow return even if the trip is a quick one that starts at 07:10 today
+
+<div class="td-env-actions" id="td-env-actions">
+      <button type="button" class="td-env-pill td-env-pill-depart td-env-pill-locked" id="td-env-pill-depart" aria-label="Apply recommended start time" disabled="" aria-disabled="true">
+        <span class="td-env-pill-ico" aria-hidden="true">🔒</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label">Recommended start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">07:10</span>
+        </span>
+      </button>
+      <button type="button" class="td-env-pill td-env-pill-arrive td-env-pill-locked" id="td-env-pill-arrive" aria-label="Apply recommended return time — tomorrow" disabled="" aria-disabled="true">
+        <span class="td-env-pill-ico" aria-hidden="true">🔒</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label">Recommended return</span>
+          <span class="td-env-pill-val" data-bind="env-best-arrive">07:10 · tomorrow</span>
+        </span>
+      </button>
+    </div>

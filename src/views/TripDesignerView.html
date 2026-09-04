@@ -647,6 +647,51 @@
     outline-offset: 1px;
   }
 
+  /* ── Trip range line (user request) ──────────────────────── */
+  /* The Conditions card's TOP row: the trip's actual dates — the
+     designer-selected start (📅 day + exact time) → the planned end
+     (🏁 start + durationDays) — mirroring the When range pill's segment
+     look, scaled down for the inspector card. Filled by
+     tdEnvRenderTripRange; hidden until a start date + duration exist
+     (the freshness / empty states own the no-start-date messaging). */
+  .td-env-range {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    font-size: 9.5px;
+    line-height: 1.2;
+  }
+  .td-env-range[hidden] { display: none; }
+  .td-env-range-seg {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .td-env-range-ico { font-size: 11px; opacity: 0.9; }
+  .td-env-range-day {
+    color: var(--td-text-primary, #f8fafc);
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .td-env-range-time {
+    color: var(--td-text-secondary, #94a3b8);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .td-env-range-arrow {
+    color: var(--td-text-tertiary, #64748b);
+    flex-shrink: 0;
+  }
+
   /* ── v2: Best depart / arrive pills ───────────────────────── */
   /* The row is a horizontal flex strip; the legacy unscoped `_forms.css`
      `button { width: 100% }` leak used to stretch each pill full-width so

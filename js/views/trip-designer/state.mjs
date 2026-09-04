@@ -478,6 +478,27 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
   </div>
   <div class="td-env-content" role="region" aria-label="Conditions details" id="td-env-content">
 
+    <!-- Trip range (user request): the Conditions card opens with the
+         trip's ACTUAL date range — the designer-selected start (calendar
+         day + exact time) → the planned end (start + durationDays) — so
+         the briefing always shows when the trip runs, mirroring the When
+         range pill's 📅 day · time → 🏁 day · time segments. Filled by
+         tdEnvRenderTripRange; hidden until a start date + duration exist
+         (dates/times are written via textContent — never innerHTML). -->
+    <div class="td-env-range" id="td-env-range" hidden>
+      <span class="td-env-range-seg td-env-range-start">
+        <span class="td-env-range-ico" aria-hidden="true">📅</span>
+        <span class="td-env-range-day" data-bind="env-range-start-day">—</span>
+        <span class="td-env-range-time" data-bind="env-range-start-time"></span>
+      </span>
+      <span class="td-env-range-arrow" aria-hidden="true">→</span>
+      <span class="td-env-range-seg td-env-range-end">
+        <span class="td-env-range-ico" aria-hidden="true">🏁</span>
+        <span class="td-env-range-day" data-bind="env-range-end-day">—</span>
+        <span class="td-env-range-time" data-bind="env-range-end-time"></span>
+      </span>
+    </div>
+
     <!-- Freshness + location card (v2, one component): a compact panel —
          status line (dot + freshness text + refresh) on top, the location
          tag + forecast-location chips row (route order) beneath it. The
