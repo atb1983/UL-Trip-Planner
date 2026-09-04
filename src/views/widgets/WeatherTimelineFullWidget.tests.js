@@ -672,6 +672,33 @@ const tester = new SimpleTester();
       'warn-row-red CSS shipped with the widget');
   });
 
+  await tester.group('7g. Sub-day quick trip out-of-window storm is informational (no red)', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    const quickDay = {
+      date: 'Quick · Mon, Aug 24',
+      quickTrip: true,
+      dawn: '05:45', dusk: '20:03',
+      departTime: '06:00', returnTime: '09:00', campTime: null,
+      coldest: { temp: '10°C', time: '05:00', label: 'Dawn' },
+      hottest: { temp: '22°C', time: '14:00', label: 'Peak' },
+      hours: [
+        { h: '00', t: 12, r: 0, g: 10 }, { h: '05', t: 10, r: 0, g: 10 },
+        { h: '06', t: 11, r: 5, g: 12, depart: true }, { h: '07', t: 13, r: 5, g: 12 },
+        { h: '08', t: 15, r: 5, g: 12 }, { h: '09', t: 16, r: 5, g: 12, return: true },
+        { h: '14', t: 22, r: 10, g: 15 },
+        { h: '16', t: 20, r: 85, g: 50 } // Severe storm at 16:00, outside 06:00–09:00 trek
+      ]
+    };
+    sandbox.mountWeatherTimelineFull(slot, { multiDayData: { 1: quickDay } });
+    t.assert(slot.innerHTML.indexOf('class="wtf-event-row warn-row"') !== -1,
+      'out-of-window hazard renders as a warn-row');
+    t.assert(slot.innerHTML.indexOf('class="wtf-event-row warn-row warn-row-red"') === -1,
+      'out-of-window hazard does NOT render as warn-row-red');
+    t.assert(slot.innerHTML.indexOf('class="wtf-ev-dot warn-red"') === -1,
+      'out-of-window hazard does NOT render with red dot');
+  });
+
   await tester.group('8. Unmount Cleanup', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');

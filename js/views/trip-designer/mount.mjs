@@ -600,6 +600,8 @@ if (typeof window !== 'undefined') {
   window.tdEnvRenderFreshness = tdEnvRenderFreshness;
   window.tdEnvRenderLocationSelector = tdEnvRenderLocationSelector;
   window.tdEnvRenderRisks = tdEnvRenderRisks;
+  window.tdEnvRenderTripScore = tdEnvRenderTripScore;
+  window.tdToggleScoreCard = tdToggleScoreCard;
   window.tdWireEnvRefresh = tdWireEnvRefresh;
   window.tdEnvComputeBestTimes = tdEnvComputeBestTimes;
   window.tdEnvGradeValue = tdEnvGradeValue;

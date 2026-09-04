@@ -3328,6 +3328,118 @@ tester.group('Group 24-I — insights off: weather-only advisories still derive 
     'insights on → full 3-advisory narrative list (unchanged)');
 });
 
+// ─── Group 24-J: OUT-OF-WINDOW hazards downgrade to yellow notes ────────
+// User request 2026-09: conditions that detect a hazard OUTSIDE the trip's
+// range must be treated as YELLOW warnings only — informational, naming the
+// hazard time + that it lies outside the trip duration — never red (no
+// launch gate / red stepper / forced acknowledgement). The rule lives in
+// src/services/WeatherHazards.mjs (window.WeatherHazards); the seam here
+// mirrors that contract (real-hours window, time-level relation, note
+// builder) — parity is unit-tested in WeatherHazards.tests.js.
+tester.group('Group 24-J — out-of-window hazards become yellow notes (never red)', function () {
+  const DAY_MS = 86400000;
+  const S = function (ms) { return Math.round(ms / 1000); };
+  const isoDate = function (ms) {
+    const d = new Date(ms);
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  };
+  const mkWin = function (draft) {
+    const st = new Date(draft.startDate);
+    const startMs = st.getTime();
+    const endMs = startMs + draft.durationDays * DAY_MS;
+    return {
+      startMs: startMs, endMs: endMs,
+      startKey: isoDate(startMs), endKey: isoDate(endMs),
+    };
+  };
+  const relFor = function (ms, win) {
+    if (!win) return 'noWindow';
+    if (ms < win.startMs) return 'before';
+    if (ms >= win.endMs) return 'after';
+    return 'in';
+  };
+  const note = function (hz, win) {
+    const d = new Date(hz.whenMs);
+    const lbl = 'day ' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const dir = hz.whenMs < win.startMs ? 'before your trip starts' : 'after your trip ends';
+    return ' · ' + lbl + ' — ' + dir;
+  };
+
+  const win = makeDefaultSandboxWindow();
+  win.localStorage.setItem('plugin_insights', 'false');
+  // Deterministic trip: 2026-08-14 06:00 + 1 day → window ends Aug 15 06:00.
+  const startMs = new Date(2026, 7, 14, 6, 0, 0, 0).getTime();
+  const beforeMs = new Date(2026, 7, 10, 14, 0, 0, 0).getTime();  // day BEFORE
+  const afterMs = new Date(2026, 7, 16, 14, 0, 0, 0).getTime();   // day AFTER
+  const inMs = new Date(2026, 7, 14, 12, 0, 0, 0).getTime();      // IN window
+  win.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 18, feel: '18°C', wind: 5, rain: 0, uvi: 2, condition: 'Clear' },
+        days: [
+          { dt: S(beforeMs), peak: { dt: S(beforeMs), wind: 55, temp: 20, rain: 10 }, cold: { dt: S(beforeMs + 7200000), temp: 6 }, start: { dt: S(beforeMs), wind: 10 } },
+          { dt: S(inMs), peak: { dt: S(inMs), wind: 45, temp: 24, rain: 5 }, cold: { dt: S(inMs), temp: 10 }, start: { dt: S(inMs), wind: 8 } },
+          { dt: S(afterMs), peak: { dt: S(afterMs), wind: 70, temp: 38, rain: 85 }, cold: { dt: S(afterMs + 7200000), temp: 4 }, start: { dt: S(afterMs), wind: 12 } },
+        ],
+      };
+    }
+  };
+  win.WeatherHazards = {
+    tripWindowFromDraft: function (d) { return d && d.startDate ? mkWin(d) : null; },
+    relationForTime: relFor,
+    outsideTripNote: note,
+  };
+  const sb = runOrchestratorInSandbox(win);
+  const draft = { origin: 'Yosemite', intensity: 'mod', startDate: '2026-08-14T06:00', durationDays: 1 };
+  const adv = sb.window.atDeriveWeatherOnlyAdvisories(draft);
+
+  // In-window storm day keeps its RED (high) advisory — the trip rule
+  // never downgrades hazards inside the range.
+  const inHigh = adv.filter(function (a) { return /wind/i.test(String(a.title)) && a.outsideTrip !== true; });
+  tester.assert(inHigh.length === 1 && inHigh[0].severity === 'high',
+    'in-window wind hazard stays high/red (got ' + (inHigh[0] && inHigh[0].severity) + ')');
+
+  // The out-of-window days surface as YELLOW notes — severity med max,
+  // flagged outsideTrip, sub names the direction against the trip.
+  const outside = adv.filter(function (a) { return a.outsideTrip === true; });
+  tester.assert(outside.length >= 2,
+    'out-of-window hazard days surface as notes (got ' + outside.length + ' rows)');
+  tester.assert(outside.every(function (a) { return a.severity === 'med'; }),
+    'every out-of-window note is capped at med/yellow — never high');
+  const beforeNote = outside.find(function (a) { return /wind/i.test(String(a.title)) && /55/.test(String(a.title)); });
+  tester.assert(beforeNote && /before your trip starts/.test(String(beforeNote.sub)),
+    'pre-trip hazard note names the direction (before your trip starts)');
+  const afterHeat = outside.find(function (a) { return /Heatwave/i.test(String(a.title)) && /38/.test(String(a.title)); });
+  tester.assert(afterHeat && /after your trip ends/.test(String(afterHeat.sub)),
+    'post-trip heatwave note names the direction (after your trip ends)');
+  const afterRain = outside.find(function (a) { return /rain/i.test(String(a.title)) && /85/.test(String(a.title)); });
+  tester.assert(!!afterRain, 'post-trip heavy rain surfaces as a yellow note');
+
+  // Fully-out-of-window payload (trip starts beyond the forecast) still
+  // surfaces its notes — no silent empty list, and no in-window rows.
+  const win2 = makeDefaultSandboxWindow();
+  win2.localStorage.setItem('plugin_insights', 'false');
+  const farMs = new Date(2099, 0, 1, 6, 0, 0, 0).getTime();
+  win2.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 18, feel: '18°C', wind: 5, rain: 0, uvi: 2, condition: 'Clear' },
+        days: [{ dt: S(farMs - 5 * DAY_MS), peak: { dt: S(farMs - 5 * DAY_MS), wind: 60 }, cold: { dt: S(farMs - 5 * DAY_MS), temp: 5 } }],
+      };
+    }
+  };
+  win2.WeatherHazards = {
+    tripWindowFromDraft: function (d) { return d && d.startDate ? mkWin(d) : null; },
+    relationForTime: relFor,
+    outsideTripNote: note,
+  };
+  const sb2 = runOrchestratorInSandbox(win2);
+  const farAdv = sb2.window.atDeriveWeatherOnlyAdvisories({ origin: 'Yosemite', intensity: 'mod', startDate: '2099-01-01T06:00', durationDays: 2 });
+  tester.assert(farAdv.length >= 1 && farAdv.every(function (a) { return a.severity === 'med' && a.outsideTrip === true; }),
+    'fully out-of-range payload → only yellow notes, no red rows (got ' + farAdv.length + ')');
+});
+
 // ─── Group 24-J: weather wind advisory is REAL + carries km/h ───────────
 // User report: the review dialog repeated a "High winds" row the forecast
 // cards never flagged, with no km/h. Two root causes, both now pinned:
@@ -12238,6 +12350,119 @@ tester.group('Group 46 — weather conditions hazards detected by active trip he
   const counts2 = sb2.window.atWeatherWarningCounts();
   tester.assert(counts2.high > 0, 'atWeatherWarningCounts works with raw draft missing activity/startDate (got ' + counts2.high + ')');
 });
+
+tester.group('Group 47 — sub-day trip window weather score and out-of-window hazard isolation', function () {
+  const win = makeDefaultSandboxWindow();
+  win.localStorage.setItem('plugin_insights', 'false'); // test factual weather safety path
+  const DAY_MS = 86400000;
+  const isoDate = function (ms) {
+    const d = new Date(ms);
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  };
+  const mkWin = function (draft) {
+    const st = new Date(draft.startDate);
+    const startMs = st.getTime();
+    const endMs = startMs + draft.durationDays * DAY_MS;
+    return {
+      startMs: startMs, endMs: endMs,
+      startKey: isoDate(startMs), endKey: isoDate(endMs),
+    };
+  };
+  const relFor = function (ms, win) {
+    if (!win) return 'noWindow';
+    if (ms < win.startMs) return 'before';
+    if (ms >= win.endMs) return 'after';
+    return 'in';
+  };
+  const note = function (hz, win) {
+    const d = new Date(hz.whenMs);
+    const lbl = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const dir = hz.whenMs < win.startMs ? 'before your trip starts' : 'after your trip ends';
+    return ' · ' + lbl + ' — ' + dir;
+  };
+
+  win.WeatherHazards = {
+    tripWindowFromDraft: function (d) { return d && d.startDate ? mkWin(d) : null; },
+    relationForTime: relFor,
+    outsideTripNote: note,
+    dateKeyOfDate: function (d) { return isoDate(d.getTime()); },
+    resolveSlotWhen: function (slot, dayKey) {
+      if (!slot) return null;
+      var hm = String(slot.time || (slot.slot && slot.slot.time) || '').match(/^(\d{1,2}):(\d{2})/);
+      if (hm && dayKey) {
+        var d = new Date(dayKey + 'T' + hm[1].padStart(2, '0') + ':' + hm[2] + ':00');
+        return d.getTime();
+      }
+      return null;
+    },
+    filterHourlySlotsInWindow: function (slots, win, dayKey) {
+      if (!Array.isArray(slots) || !win) return [];
+      return slots.filter(function (s) {
+        var hm = String(s.time || (s.slot && s.slot.time) || '').match(/^(\d{1,2}):(\d{2})/);
+        if (!hm) return false;
+        var d = new Date(dayKey + 'T' + hm[1].padStart(2, '0') + ':' + hm[2] + ':00');
+        return relFor(d.getTime(), win) === 'in';
+      });
+    },
+  };
+
+  const draft = {
+    origin: 'Test Peak', activity: 'hike', startDate: '2026-08-14T06:00', durationDays: 0.125, // 3 hours: 06:00 to 09:00
+    intensity: 'mod', forecastSource: 'live'
+  };
+  win.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+  win.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 15, wind: 8, rain: 0, uvi: 1, condition: 'Clear' },
+        days: [{
+          dt: Math.floor(new Date('2026-08-14T00:00:00').getTime() / 1000),
+          actualHigh: 22, actualLow: 12,
+          peak: { temp: 22, wind: 55, rain: 85, uvi: 4 }, // daily peak = severe storm at 16:00
+          cold: { temp: 12, wind: 5, rain: 0 },
+          start: { temp: 14, wind: 8, rain: 0 },
+          hourly: [
+            { time: '06:00', slot: { temp: 14, feel: 14, wind: 8, rain: 0 } },
+            { time: '07:00', slot: { temp: 15, feel: 15, wind: 8, rain: 0 } },
+            { time: '08:00', slot: { temp: 16, feel: 16, wind: 10, rain: 0 } },
+            { time: '09:00', slot: { temp: 17, feel: 17, wind: 10, rain: 0 } },
+            { time: '16:00', slot: { temp: 22, feel: 22, wind: 55, rain: 85 } }, // after trip (out of window)
+          ]
+        }]
+      };
+    }
+  };
+  const sb = runOrchestratorInSandbox(win);
+  // Trip score must NOT be penalized by the 16:00 storm (wind 55 km/h, rain 85%)
+  const scoreResult = sb.window.atComputeTripScore(draft);
+  const stormDeductions = scoreResult.deductions.filter(function (d) {
+    return d.label === 'Wind impact' || d.label === 'Rain impact';
+  });
+  tester.assertEq(stormDeductions.length, 0, 'zero wind/rain deductions inside the morning window (16:00 storm excluded)');
+  tester.assert(scoreResult.score >= 85, 'score remains high without the 53pt storm penalty (got ' + scoreResult.score + ')');
+
+  // Weather warning counts: in-window high is 0, out-of-window is detected
+  const counts = sb.window.atWeatherWarningCounts();
+  tester.assertEq(counts.high, 0, 'zero in-window high warnings for morning window');
+  tester.assert(counts.outsideTrip > 0, 'outside-trip warnings detected (>0)');
+
+  // Step is auto-satisfied because in-window has zero hazards
+  const satisfied = sb.window.atWeatherStepSatisfied({ weatherConfirmed: false });
+  tester.assertEq(satisfied, true, 'weather step is satisfied (out-of-window storm does not block launch)');
+
+  // Advisories include out-of-window note
+  const adv = sb.window.atDeriveAdvisories(draft);
+  const outNote = adv.find(function (a) { return a.outsideTrip; });
+  tester.assert(!!outNote, 'advisories contain outside-trip advisory');
+  tester.assert(outNote.sub.indexOf('after your trip ends') !== -1, 'outside-trip advisory explains it is after trip ends');
+
+  // Warmest temp for sub-day trip: scoped to morning window (16°C across 06:00–08:59, not 16:00 22°C)
+  const wData = win.__tdWeatherService.getWeatherData();
+  const warmTemp = sb.window.atWarmestWeatherTemp(wData, draft);
+  tester.assertEq(warmTemp, 16, 'warmest temp for sub-day trip window is in-window peak 16°C, not afternoon 22°C');
+});
+
 
 // ─── Wrap-up "View Full Summary" → Trip Details (user request) ───────────
 // The #at-wrap-btn-summary CTA must open the SAME Trip Details view Trip

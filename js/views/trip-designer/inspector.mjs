@@ -585,9 +585,22 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       var noFcLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
       if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.noForecast.title', 'No forecast for this location yet');
       if (emptyDescEl) {
-        emptyDescEl.textContent = tdI18nText('designer.env.empty.noForecast.desc',
-          'Pick a location and hit Refresh to fetch conditions for {loc}.')
-          .replace('{loc}', noFcLoc);
+        // The start point / forecast-location dropdown may already name a
+        // place — then the only missing step is the fetch, so the copy must
+        // NOT tell the user to "Pick a location" again (user report: picked
+        // a starting point, the card still read "Pick a location and hit
+        // Refresh to fetch conditions for My Location"). With a picked
+        // location the guidance is just the Refresh action; without one it
+        // keeps the pick-a-location instruction (and drops the dangling
+        // "for ." suffix).
+        if (noFcLoc) {
+          emptyDescEl.textContent = tdI18nText('designer.env.empty.noForecast.desc',
+            'Hit Refresh to fetch conditions for {loc}.')
+            .replace('{loc}', noFcLoc);
+        } else {
+          emptyDescEl.textContent = tdI18nText('designer.env.empty.noForecast.descNoLoc',
+            'Pick a location and hit Refresh to fetch conditions.');
+        }
       }
     } else {
       envEmpty.hidden = true;
@@ -854,6 +867,28 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // resolved for it) — a cached payload for another place must never feed
   // the window summary.
   var winAgg = wxAll ? tdEnvWindowAggregate(state, (hasReal && hasForLoc) ? wx : wxDemo, wxAll) : null;
+  // Sub-day trip window scoping (< 1 day): tiles should reflect the trip window
+  // rather than whole-day peaks or out-of-window extremes when hourly data is available.
+  var subDayAgg = null;
+  if (!winAgg && state && state.startDate && wxAll) {
+    var _durDays = (typeof state.durationDays === 'number' && isFinite(state.durationDays)) ? state.durationDays : 1;
+    if (_durDays > 0 && _durDays < 1) {
+      var _whH = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+      var _tWin = (_whH && typeof _whH.tripWindowFromDraft === 'function') ? _whH.tripWindowFromDraft(state) : null;
+      var _wxRawPayload = (hasReal && hasForLoc) ? wx : wxDemo;
+      if (_whH && _tWin && _wxRawPayload && Array.isArray(_wxRawPayload.days) && _wxRawPayload.days.length) {
+        var _firstD = _wxRawPayload.days[0];
+        if (_firstD && Array.isArray(_firstD.hourly) && _firstD.hourly.length) {
+          var _dK = (_firstD && typeof _firstD.dt === 'number') ? _whH.dateKeyOfDate(new Date(_firstD.dt * 1000)) : _tWin.startKey;
+          var _inSlots = _whH.filterHourlySlotsInWindow(_firstD.hourly, _tWin, _dK);
+          if (_inSlots && _inSlots.length) {
+            subDayAgg = _whH.aggregateSubDayWeather(_inSlots);
+          }
+        }
+      }
+    }
+  }
+
   if (wxAll && wxAll.temp !== null) {
     var condTxt = wxAll.condition;
     if (condTxt) {
@@ -865,13 +900,21 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // Temperature (user requests): multi-day trips show the window lo–hi
     // range (coldest low to warmest high) directly in the banner temp —
     // the old #td-env-wx-range line was removed; single-day keeps the
-    // current temp. Color-graded by the warmest value.
-    setText('env-temp-now', winAgg && winAgg.lo != null && winAgg.hi != null
+    // current/in-window temp. Color-graded by the warmest value.
+    var dispTemp = (winAgg && winAgg.lo != null && winAgg.hi != null)
       ? winAgg.lo + '–' + winAgg.hi + '°C'
-      : Math.round(wxAll.temp) + '°C');
-    setGrad('env-temp-now', 'temp', tempColor((winAgg && winAgg.hi != null) ? winAgg.hi : wxAll.temp));
-    setText('env-feel', wxAll.feel !== null
-      ? tdI18nText('designer.env.feel', 'feels like') + ' ' + Math.round(wxAll.feel) + '°C'
+      : (subDayAgg && subDayAgg.temp != null
+        ? Math.round(subDayAgg.temp) + '°C'
+        : Math.round(wxAll.temp) + '°C');
+    setText('env-temp-now', dispTemp);
+    setGrad('env-temp-now', 'temp', tempColor((winAgg && winAgg.hi != null)
+      ? winAgg.hi
+      : (subDayAgg && subDayAgg.tempMax != null ? subDayAgg.tempMax : wxAll.temp)));
+    var dispFeel = (subDayAgg && subDayAgg.feel != null)
+      ? subDayAgg.feel
+      : wxAll.feel;
+    setText('env-feel', dispFeel !== null
+      ? tdI18nText('designer.env.feel', 'feels like') + ' ' + Math.round(dispFeel) + '°C'
       : '');
     // Rain = precipitation PROBABILITY % (user request: "Rain 0 mm — it is
     // better to use rain probability"). The realtime "current" slot always
@@ -879,8 +922,10 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // day's slot probabilities (start/peak/cold — real pop-derived values)
     // are the honest reading when the payload has days[]; demo/seasonal
     // payloads carry the probability directly.
-    var rainProb = (typeof wxAll.rain === 'number') ? wxAll.rain : null;
-    if (wx && Array.isArray(wx.days) && wx.days[0] && typeof wx.days[0] === 'object') {
+    var rainProb = (subDayAgg && typeof subDayAgg.rain === 'number')
+      ? subDayAgg.rain
+      : ((typeof wxAll.rain === 'number') ? wxAll.rain : null);
+    if (!subDayAgg && wx && Array.isArray(wx.days) && wx.days[0] && typeof wx.days[0] === 'object') {
       var daySlots = [wx.days[0].start, wx.days[0].peak, wx.days[0].cold]
         .filter(function (s) { return s && typeof s.rain === 'number'; });
       if (daySlots.length) {
@@ -891,17 +936,19 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // (coldest low / warmest high handled by the banner line; the tiles
     // carry wind/rain/humidity ranges). Peak-risk value (the range max)
     // drives the color grading.
-    var windVal = (winAgg && winAgg.windHi != null) ? winAgg.windHi : wxAll.wind;
-    var humVal = (winAgg && winAgg.humHi != null) ? winAgg.humHi : wxAll.humidity;
+    var dispWind = (subDayAgg && typeof subDayAgg.wind === 'number') ? subDayAgg.wind : wxAll.wind;
+    var dispHum = (subDayAgg && typeof subDayAgg.humidity === 'number') ? subDayAgg.humidity : wxAll.humidity;
+    var windVal = (winAgg && winAgg.windHi != null) ? winAgg.windHi : dispWind;
+    var humVal = (winAgg && winAgg.humHi != null) ? winAgg.humHi : dispHum;
     var rainVal = (winAgg && winAgg.rainHi != null) ? winAgg.rainHi : rainProb;
     setText('env-wind', winAgg && winAgg.windLo != null && winAgg.windHi != null
       ? winAgg.windLo + '–' + winAgg.windHi + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
-      : (wxAll.wind !== null
-        ? Math.round(wxAll.wind) + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
+      : (dispWind !== null
+        ? Math.round(dispWind) + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
         : '\u2014'));
     setText('env-humidity', winAgg && winAgg.humLo != null && winAgg.humHi != null
       ? winAgg.humLo + '–' + winAgg.humHi + '%'
-      : (wxAll.humidity !== null ? Math.round(wxAll.humidity) + '%' : '\u2014'));
+      : (dispHum !== null ? Math.round(dispHum) + '%' : '\u2014'));
     setText('env-rain', winAgg && winAgg.rainLo != null && winAgg.rainHi != null
       ? winAgg.rainLo + '–' + winAgg.rainHi + '%'
       : (rainProb !== null ? Math.round(rainProb) + '%' : na));
@@ -1008,6 +1055,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   tdEnvRenderDemoBadge(card);
   tdEnvRenderLocationSelector(card, state);
   tdEnvRenderRisks(card, state, wx);
+  if (typeof tdEnvRenderTripScore === 'function') tdEnvRenderTripScore(card, state, wx);
   tdWireEnvRefresh(card);
 };
 

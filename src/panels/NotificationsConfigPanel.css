@@ -422,6 +422,35 @@
 
 .notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
 
+/* ── Not-yet-active rows ──────────────────────────────────────────────
+   Catalog types without a wired producer (see NotificationCenter
+   .WIRED_TYPES) render a "Not yet active" badge instead of a switch —
+   the toggle would do nothing today. The row keeps the icon + copy
+   (searchable) but the right track is the badge, so the grid widens the
+   third column from the fixed 44px control track to auto. */
+.notif-cfg-row--soon {
+  grid-template-columns: var(--notif-control-size) minmax(0, 1fr) auto;
+  opacity: 0.78;
+}
+.notif-cfg-soon-badge {
+  grid-column: 3;
+  justify-self: end;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-tertiary, #94a3b8);
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 4px 9px;
+  border-radius: 999px;
+}
+
 /* Right-side switch: keeps the 44×44 touch target (pref-switch) while
    the row card provides the surface. */
 .notif-cfg-row .pref-switch {

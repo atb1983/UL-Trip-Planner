@@ -4431,15 +4431,21 @@ async function runTests() {
     t.assert(bind('env-range-end-day') === expStart.day,
       'quick trip end lands the SAME day as the start (got "' + bind('env-range-end-day') + '" vs "' + expStart.day + '")');
 
-    // (c) Multi-day plan (1d): the end rolls to the NEXT calendar day at
-    //     the same selected time — start + durationDays exactly.
+    // (c) Day trip (1d): the end lands on the SAME day as the start, ending
+    //     before sunset ideally (never +24h / tomorrow).
     st.durationDays = 1;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    const expEnd1 = splitTxt(new Date(startD.getTime() + 1 * 86400000));
-    t.assert(bind('env-range-end-day') === expEnd1.day && bind('env-range-end-day') !== expStart.day,
-      '1-day trip end = next day (got "' + bind('env-range-end-day') + '" vs "' + expEnd1.day + '")');
-    t.assert(bind('env-range-end-time') === expStart.time,
-      '1-day trip end keeps the selected time (got "' + bind('env-range-end-time') + '")');
+    t.assert(bind('env-range-end-day') === expStart.day,
+      '1-day trip end lands on the SAME calendar day (got "' + bind('env-range-end-day') + '" vs "' + expStart.day + '")');
+    t.assert(bind('env-range-end-time') && bind('env-range-end-time') !== bind('env-range-start-time'),
+      '1-day trip end time is before sunset ideally (got "' + bind('env-range-end-time') + '")');
+
+    // (c2) Multi-day plan (2d): the end rolls to the final calendar day
+    st.durationDays = 2;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const expEnd2 = splitTxt(new Date(startD.getTime() + 1 * 86400000));
+    t.assert(bind('env-range-end-day') === expEnd2.day && bind('env-range-end-day') !== expStart.day,
+      '2-day trip end = final day (got "' + bind('env-range-end-day') + '" vs "' + expEnd2.day + '")');
 
     // (d) No duration on the draft → hidden (a start alone cannot compute
     //     an honest end).
@@ -4470,12 +4476,26 @@ async function runTests() {
     t.assert(envEmpty && envEmpty.hidden === true,
       'fresh mount: empty hidden (got hidden=' + (envEmpty && envEmpty.hidden) + ')');
 
-    // (b) Reset clears startDate → empty visible (CORRECT behavior).
+    // (b) Reset clears startDate → empty visible (CORRECT behavior) — and
+    //     the guidance now lives INSIDE the freshness bar (user request),
+    //     so the bar stays visible to carry it.
+    const locRow = sb.canvas.querySelector('#td-env-loc-row');
     sb.sandbox.tdClearForm(sb.canvas);
     t.assert(!st.startDate, 'reset clears startDate');
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(envEmpty && envEmpty.hidden === false,
       'reset: empty visible "Waiting for a start date"');
+    t.assert(locRow && locRow.hidden === false,
+      'reset: freshness bar stays visible to carry the guidance (hidden=' + (locRow && locRow.hidden) + ')');
+    // Structural (mock has no parentNode): #td-env-empty sits between the
+    // bar opener and its chips row, i.e. nested INSIDE the freshness bar.
+    const tdHtml = sb.canvas._innerHTML;
+    const barIdx = tdHtml.indexOf('id="td-env-loc-row"');
+    const emptyIdx = tdHtml.indexOf('id="td-env-empty"');
+    const chipsIdx = tdHtml.indexOf('id="td-env-loc-chips"');
+    t.assert(barIdx !== -1 && emptyIdx !== -1 && chipsIdx !== -1
+      && barIdx < emptyIdx && emptyIdx < chipsIdx,
+      'reset: empty-state markup nested inside the freshness bar (bar ' + barIdx + ' < empty ' + emptyIdx + ' < chips ' + chipsIdx + ')');
 
     // (c) User updates start date via the range picker → empty hidden.
     const futureISO = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 3 * 86400000));
@@ -4802,11 +4822,16 @@ async function runTests() {
       st.startDate = startDate;
       st.durationDays = durationDays;
       // Advisory seam: a weather row the engine would have produced before
-      // (advisory-tier thresholds) + a real non-weather seasonal row.
+      // (advisory-tier thresholds) + a real non-weather seasonal row. The
+      // seam heat row uses the AT engine's 🥵 icon — the classic leak: it
+      // must be replaced by the canonical window rows, never rendered as an
+      // extra un-windowed HIGH card next to the canonical after-trip MED
+      // note for the same 36°C heat event (user report).
       sb.sandbox.window.InsightsWidgetAdvisories = {
         derive: function () {
           return [
             { title: 'Breezy 18 km/h', icon: '🍃', severity: 'med' },
+            { title: 'Heatwave — up to 36°C', icon: '🥵', severity: 'high' },
             { title: 'Tick season is active', icon: '🕷️', severity: 'med' },
           ];
         },
@@ -4847,6 +4872,8 @@ async function runTests() {
       'quick trip: post-return 46 km/h gust is NOT a risk (outside the trip window)');
     t.assert(htmlA.indexOf('Breezy') === -1,
       'quick trip: advisory-tier Breezy row never renders (forecast shows no such hazard)');
+    t.assert(htmlA.indexOf('Heatwave — up to 36°C') === -1,
+      'quick trip: un-windowed seam heatwave (🥵 HIGH) is replaced by the canonical rows, not duplicated');
     t.assert(htmlA.indexOf('Tick season is active') !== -1,
       'quick trip: non-weather seasonal advisory still renders');
 
@@ -4861,6 +4888,8 @@ async function runTests() {
       'whole-day trip: canonical wind row matches the 5-day forecast text (got ' + htmlB + ')');
     t.assert(htmlB.indexOf('Heatwave up to 39°C around 18:00') !== -1,
       'whole-day trip: canonical heat row still renders');
+    t.assert(htmlB.indexOf('Heatwave — up to 36°C') === -1,
+      'whole-day trip: un-windowed seam heatwave row is dropped here too');
     t.assert(htmlB.indexOf('Breezy') === -1 && htmlB.indexOf('Tick season is active') !== -1,
       'whole-day trip: advisory-tier weather row dropped, seasonal kept');
 
@@ -4870,7 +4899,8 @@ async function runTests() {
     c.sb.sandbox.window.__tdLastWeatherData = { temp: 39, _fetchedAt: Date.now() }; // no days
     c.sb.sandbox.tdRefreshEnvironmentPreview(c.sb.canvas, c.st);
     const htmlC = c.sb.canvas._innerHTML || '';
-    t.assert(htmlC.indexOf('Breezy 18 km/h') !== -1 && htmlC.indexOf('Tick season is active') !== -1,
+    t.assert(htmlC.indexOf('Breezy 18 km/h') !== -1 && htmlC.indexOf('Tick season is active') !== -1
+      && htmlC.indexOf('Heatwave — up to 36°C') !== -1,
       'no payload days: advisory seam rows still drive the card (legacy fallback)');
   });
 
@@ -6554,6 +6584,65 @@ async function runTests() {
       t.assert(envTemp && envTemp.textContent === '28°C',
         'Conditions Preview: live temp from fresh weather (got ' + (envTemp && envTemp.textContent) + ')');
     });
+  });
+
+  // Group 23c2 — Manual Conditions refresh is FORCED (user report): the
+  // refresh button must hit the API even for a location fetched minutes
+  // ago — never the 5h throttle, never the cachedRpc/AppCache TTL. The
+  // forced call bypasses the throttle and sends forceRefresh:true (which
+  // cachedRpc's forwardForceRefresh policy turns into the server-facing
+  // positional flag); the auto-fetch path stays throttled.
+  await tester.group('Conditions refresh button forces an API fetch (bypasses throttle + cache)', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    const calls = [];
+    sb.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
+    sb.sandbox.window.cachedRpc = function (method) {
+      calls.push(Array.prototype.slice.call(arguments));
+      return Promise.resolve({ temp: 21, wind: 12 });
+    };
+    sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
+    sb.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.forecastSource = 'live';
+    st.origin = 'Madrid'; st.originName = 'Madrid';
+    st.originLat = 40.4168; st.originLon = -3.7038;
+    const madridKey = (40.4168 + ',' + -3.7038).toLowerCase();
+    // Fresh same-location payload (<5h): the AUTO path would skip, but the
+    // FORCED path (what the Refresh button sends) must fire the RPC.
+    sb.sandbox.window.__tdForecastOrigin = madridKey;
+    sb.sandbox.window.__tdForecastFetchTime = Date.now();
+    sb.sandbox.tdRefreshForecastForLocation(sb.canvas, st, true);
+    t.assert(calls.length === 1 && calls[0][0] === 'getCurrentWeather',
+      'forced refresh: RPC fires even though data is fresh (got ' + calls.length + ' calls)');
+    const opts = calls[0][calls[0].length - 1];
+    t.assert(opts && opts.forceRefresh === true,
+      'forced refresh: cachedRpc receives forceRefresh:true so the AppCache TTL is bypassed (got ' + JSON.stringify(opts) + ')');
+    // The forecast-days enrichment (multi-day tile ranges) is forced too.
+    await new Promise(function (r) { setTimeout(r, 0); });
+    const fcCall = calls[1];
+    t.assert(fcCall && fcCall[0] === 'getWeatherForecast' && fcCall[fcCall.length - 1].forceRefresh === true,
+      'forced refresh: forecast-days enrichment is also force-refreshed (got ' + (fcCall && fcCall[0]) + ')');
+    // The auto-fetch path with the same fresh payload still throttles.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    const calls2 = [];
+    sb2.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
+    sb2.sandbox.window.cachedRpc = function (method) { calls2.push(method); return Promise.resolve({ temp: 21, wind: 12 }); };
+    sb2.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
+    sb2.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    st2.forecastSource = 'live';
+    st2.origin = 'Madrid'; st2.originName = 'Madrid';
+    st2.originLat = 40.4168; st2.originLon = -3.7038;
+    sb2.sandbox.window.__tdForecastOrigin = madridKey;
+    sb2.sandbox.window.__tdForecastFetchTime = Date.now();
+    sb2.sandbox.tdRefreshForecastForLocation(sb2.canvas, st2);
+    t.assert(calls2.length === 0,
+      'auto path with fresh data still throttles (no RPC)');
   });
 
   // Group 23d — Location-stability gate: while the origin is still being
@@ -8888,6 +8977,194 @@ async function runTests() {
     t.assert(/var showWeather = !!wxAll/.test(inspectorSrc)
       && !/var showWeather = \(hasReal && hasForLoc\) \|\| wxDemo \|\| \(sun && prevDate\)/.test(inspectorSrc),
       'weather grid visibility requires an actual payload, not sun times alone');
+  });
+
+  await tester.group('Conditions Preview: Trip Score card below Quick Risks (insights-gated)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // Check template layout: score card is positioned below risks card
+    const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    const risksIdx = stateSrc.indexOf('id="td-env-risks"');
+    const scoreIdx = stateSrc.indexOf('id="td-env-score-card"');
+    t.assert(risksIdx !== -1 && scoreIdx !== -1 && scoreIdx > risksIdx,
+      'Trip Score card is declared below Quick Risks in ENVIRONMENT_PREVIEW_TEMPLATE');
+
+    // Initially clear start date -> score card is hidden
+    st.startDate = '';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const scoreCard = sb.canvas.querySelector('#td-env-score-card');
+    t.assert(scoreCard && scoreCard.hidden,
+      'score card starts hidden when no start date is set');
+
+    // Set start date + insights plugin disabled -> score card remains hidden
+    st.startDate = '2026-08-07T12:00';
+    sb.sandbox.window.localStorage.setItem('plugin_insights', 'false');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(scoreCard && scoreCard.hidden,
+      'score card remains hidden when plugin_insights is false');
+
+    // Enable insights plugin -> score card is revealed
+    sb.sandbox.window.localStorage.removeItem('plugin_insights');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(scoreCard && !scoreCard.hidden,
+      'score card is revealed when start date is set and insights plugin is enabled');
+
+    // Assert dial, badge, verdict, and deductions
+    const badgeEl = sb.canvas.querySelector('#td-env-score-badge');
+    const numEl = sb.canvas.querySelector('#td-env-score-num');
+    const verdictEl = sb.canvas.querySelector('#td-env-score-verdict');
+    const dialEl = sb.canvas.querySelector('#td-env-score-dial');
+    t.assert(badgeEl && /\d+\/100/.test(badgeEl.textContent || ''),
+      'score badge shows numeric X/100 readiness');
+    t.assert(numEl && /^\d+$/.test(numEl.textContent || ''),
+      'score dial shows numeric score value');
+    t.assert(verdictEl && verdictEl.textContent.length > 0,
+      'score verdict is displayed');
+    t.assert(dialEl && dialEl.style && (dialEl.style['--sc-pct'] !== undefined || dialEl.style.getPropertyValue),
+      'score dial style property --sc-pct is set');
+
+    // Test toggle behavior
+    const toggleHdr = sb.canvas.querySelector('#td-env-score-toggle');
+    t.assert(toggleHdr && !scoreCard.classList.contains('collapsed'),
+      'score card starts expanded');
+    if (toggleHdr && typeof toggleHdr.dispatchEvent === 'function') {
+      toggleHdr.dispatchEvent(new sb.sandbox.window.Event('click'));
+      t.assert(scoreCard.classList.contains('collapsed'),
+        'header click collapses the score card');
+      t.assert(toggleHdr.getAttribute('aria-expanded') === 'false',
+        'collapsed card syncs aria-expanded=false');
+      toggleHdr.dispatchEvent(new sb.sandbox.window.Event('click'));
+      t.assert(!scoreCard.classList.contains('collapsed'),
+        'second header click expands the score card');
+      t.assert(toggleHdr.getAttribute('aria-expanded') === 'true',
+        'expanded card syncs aria-expanded=true');
+    }
+  });
+
+  // Group 15b6 — No-forecast empty-strip copy (user report): after picking
+  // a starting point the card read "Pick a location and hit Refresh to fetch
+  // conditions for My Location" — as if NO location had been picked. When a
+  // forecast location IS already picked (start point / dropdown), the only
+  // missing step is the fetch, so the copy drives straight to Refresh
+  // ("Hit Refresh to fetch conditions for My Location."); the
+  // pick-a-location instruction is reserved for the truly empty case (and
+  // then without a dangling "for ." suffix).
+  await tester.group('Conditions Preview: no-forecast strip copy respects a picked location', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    sb.sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: function () { return { lat: 38.98396834577458, lon: -3.929847980203057, name: 'Ciudad Real, ES' }; },
+    };
+    st.origin = '38.9839,-3.9298';
+    st.originLat = 38.9839;
+    st.originLon = -3.9298;
+    st.originName = 'My Location';
+    st.startDate = '2026-08-21T08:00';
+    const txt = (bind) => {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? el.textContent : null;
+    };
+    // (a) LIVE mode, origin picked, NO payload fetched yet: the strip is
+    //     visible (honest "no data") but names the picked location and
+    //     asks ONLY for the Refresh action — never "Pick a location" again.
+    sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'test-key' }));
+    sb.sandbox.window.__tdLastWeatherData = null;
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const envEmpty = sb.canvas.querySelector('#td-env-empty');
+    const locRow = sb.canvas.querySelector('#td-env-loc-row');
+    t.assert(envEmpty && envEmpty.hidden === false,
+      'live no-payload: strip visible while no forecast exists (hidden=' + (envEmpty && envEmpty.hidden) + ')');
+    t.assert(txt('env-empty-title') === 'No forecast for this location yet',
+      'title unchanged (got ' + txt('env-empty-title') + ')');
+    t.assert(txt('env-empty-desc') && txt('env-empty-desc').indexOf('My Location') !== -1,
+      'desc names the picked location (got ' + txt('env-empty-desc') + ')');
+    t.assert(txt('env-empty-desc') && txt('env-empty-desc').indexOf('Hit Refresh') !== -1,
+      'desc drives straight to Refresh (got ' + txt('env-empty-desc') + ')');
+    t.assert(txt('env-empty-desc') && txt('env-empty-desc').indexOf('Pick a location') === -1,
+      'desc does NOT re-ask for a location once one is picked (got ' + txt('env-empty-desc') + ')');
+    // The merged bar (user request): the guidance lives INSIDE the
+    // freshness bar, which still carries the cache/live/offline status +
+    // the selected location in its status line.
+    const tdHtml = sb.canvas._innerHTML;
+    const barIdx = tdHtml.indexOf('id="td-env-loc-row"');
+    const emptyIdx = tdHtml.indexOf('id="td-env-empty"');
+    const chipsIdx = tdHtml.indexOf('id="td-env-loc-chips"');
+    t.assert(barIdx !== -1 && emptyIdx !== -1 && chipsIdx !== -1
+      && barIdx < emptyIdx && emptyIdx < chipsIdx,
+      'merged bar: empty-state markup nested inside the freshness bar (bar ' + barIdx + ' < empty ' + emptyIdx + ' < chips ' + chipsIdx + ')');
+    t.assert(locRow && locRow.hidden === false && locRow.className.indexOf('stale') !== -1,
+      'merged bar: freshness bar visible + amber in the no-forecast state (got "' + (locRow && locRow.className) + '")');
+    const freshTxt = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
+    t.assert(freshTxt && freshTxt.textContent.indexOf('No forecast yet') === 0
+      && freshTxt.textContent.indexOf('My Location') !== -1,
+      'merged bar: status line reads "No forecast yet · My Location …" (got "' + (freshTxt && freshTxt.textContent) + '")');
+    // (b) LIVE mode after a successful fetch keyed on the RESOLVED home
+    //     coords: the strip clears and real temps render.
+    sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, condition: 'Clear', _fetchedAt: Date.now() };
+    sb.sandbox.window.__tdForecastOrigin = '38.98396834577458,-3.929847980203057';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'live after fetch: strip hidden (hidden=' + (envEmpty && envEmpty.hidden) + ')');
+    t.assert(txt('env-temp-now') === '21°C',
+      'live after fetch: temp renders (got ' + txt('env-temp-now') + ')');
+    // (c) DEMO mode (no key), origin picked: the demo payload covers the
+    //     selected location, so the strip stays hidden and demo renders.
+    const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbD);
+    sbD.sandbox.window.globalMountTripDesignerView(sbD.canvas);
+    const stD = sbD.sandbox.window.__tripDesignerState;
+    sbD.sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: function () { return { lat: 38.98396834577458, lon: -3.929847980203057, name: 'Ciudad Real, ES' }; },
+    };
+    stD.origin = '38.9839,-3.9298';
+    stD.originLat = 38.9839;
+    stD.originLon = -3.9298;
+    stD.originName = 'My Location';
+    stD.startDate = '2026-08-21T08:00';
+    sbD.sandbox.window.__tdWeatherService = {
+      getWeatherData: function (loc) {
+        return { location: String(loc), isDemo: true,
+          current: { temp: 18, wind: 12, feel: '19°C', condition: 'Clouds' }, days: [] };
+      },
+    };
+    sbD.sandbox.window.WeatherDemoState = { getDemoScenario: function () { return 'clear'; } };
+    sbD.sandbox.window.__tdLastWeatherData = null;
+    sbD.sandbox.tdRefreshEnvironmentPreview(sbD.canvas, stD);
+    const envEmptyD = sbD.canvas.querySelector('#td-env-empty');
+    t.assert(envEmptyD && envEmptyD.hidden === true,
+      'demo origin picked: strip hidden (hidden=' + (envEmptyD && envEmptyD.hidden) + ')');
+    const tempD = sbD.canvas.querySelector('[data-bind="env-temp-now"]');
+    t.assert(tempD && tempD.textContent === '18°C',
+      'demo origin picked: demo temp renders (got ' + (tempD && tempD.textContent) + ')');
+    // (d) No location picked at all (start date only): the copy keeps the
+    //     pick-a-location instruction — and drops the empty {loc} suffix.
+    const sbE = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbE);
+    sbE.sandbox.window.globalMountTripDesignerView(sbE.canvas);
+    const stE = sbE.sandbox.window.__tripDesignerState;
+    stE.startDate = '2026-08-21T08:00';
+    sbE.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'test-key' }));
+    sbE.sandbox.window.__tdLastWeatherData = null;
+    sbE.sandbox.window.__tdForecastOrigin = undefined;
+    sbE.sandbox.tdRefreshEnvironmentPreview(sbE.canvas, stE);
+    const envEmptyE = sbE.canvas.querySelector('#td-env-empty');
+    const descE = sbE.canvas.querySelector('[data-bind="env-empty-desc"]');
+    t.assert(envEmptyE && envEmptyE.hidden === false,
+      'no location: strip visible (hidden=' + (envEmptyE && envEmptyE.hidden) + ')');
+    t.assert(descE && descE.textContent.indexOf('Pick a location') !== -1
+      && descE.textContent.indexOf('Refresh') !== -1,
+      'no location: desc keeps the pick-a-location guidance (got ' + (descE && descE.textContent) + ')');
+    t.assert(descE && descE.textContent.indexOf('for .') === -1
+      && descE.textContent.indexOf('for ') === -1,
+      'no location: desc has no dangling {loc} suffix (got ' + (descE && descE.textContent) + ')');
   });
 
   return tester.report();

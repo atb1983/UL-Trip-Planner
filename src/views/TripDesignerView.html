@@ -422,6 +422,19 @@
     background: rgba(245,158,11,0.08);
     border-color: rgba(245,158,11,0.18);
   }
+  /* Empty-state guidance now lives INSIDE the freshness bar (user
+     request): flatten its box so it reads as one merged panel — no extra
+     outer box or margin inside the bar; a hairline separator keeps the
+     guidance distinct from the status row while the empty copy keeps its
+     cyan accent. */
+  .td-env-loc-row .td-env-empty {
+    margin-top: 0;
+    padding: 4px 0 0;
+    background: transparent;
+    border: 0;
+    border-top: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
+    border-radius: 0;
+  }
   .td-env-status-row {
     display: flex;
     align-items: center;
@@ -1120,6 +1133,146 @@
     color: var(--rk-c);
     background: color-mix(in srgb, var(--rk-c) 18%, transparent);
     border: 1px solid color-mix(in srgb, var(--rk-c) 35%, transparent);
+  }
+
+  /* ── Trip Score card below Quick Risks (insights-gated) ──────────── */
+  .td-score-card {
+    margin-top: 8px;
+  }
+  .td-score-card-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .td-score-card-title {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--td-text-primary, #f8fafc);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .td-score-val-badge {
+    font-family: 'Sora', system-ui, sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--td-text-primary, #f8fafc);
+    letter-spacing: 0.2px;
+  }
+  .td-score-summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 2px 8px;
+  }
+  .td-score-card .ov-score-dial {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    position: relative;
+    background: conic-gradient(var(--sc-color, #06b6d4) calc(var(--sc-pct, 0) * 1%), rgba(255, 255, 255, 0.08) 0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .td-score-card .ov-score-dial::before {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: 50%;
+    background: var(--surface-2, #131a2a);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .td-score-card .ov-score-dial .num {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    font-family: 'Sora', system-ui, sans-serif;
+    font-weight: 850;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1;
+  }
+  .td-score-card .ov-score-dial .num b {
+    font-size: 17px;
+  }
+  .td-score-copy {
+    flex: 1;
+    min-width: 0;
+  }
+  .td-score-verdict {
+    font-size: 12px;
+    font-weight: 800;
+    font-family: 'Sora', system-ui, sans-serif;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.25;
+    margin-bottom: 2px;
+  }
+  .td-score-sub {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.35;
+  }
+  .td-score-ded-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .td-score-ded-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    padding: 2px 0;
+  }
+  .td-score-ded-ico {
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+  .td-score-ded-lbl {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .td-score-ded-val {
+    font-weight: 700;
+    color: var(--critical, #ef4444);
+    font-family: 'Sora', monospace;
+    font-size: 9.5px;
+  }
+  .td-score-ded-track {
+    width: 44px;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 99px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .td-score-ded-fill {
+    height: 100%;
+    background: var(--critical, #ef4444);
+    border-radius: 99px;
+  }
+  .td-score-clean {
+    text-align: center;
+    padding: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--success, #10b981);
   }
 
   /* Weather icon → full forecast panel (user request). Neutralizes the
@@ -7978,7 +8131,14 @@
     'designer.env.empty.title': { en: 'Waiting for a start date', es: 'Esperando una fecha de inicio' },
     'designer.env.empty.desc': { en: 'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.', es: 'Define tu fecha de inicio para ver el amanecer, el atardecer y la luz del día — la temperatura y el viento llegarán cuando cargue el clima de tu ubicación.' },
     'designer.env.empty.noForecast.title': { en: 'No forecast for this location yet', es: 'Aún no hay pronóstico para esta ubicación' },
-    'designer.env.empty.noForecast.desc': { en: 'Pick a location and hit Refresh to fetch conditions for {loc}.', es: 'Elige una ubicación y pulsa Actualizar para obtener las condiciones de {loc}.' },
+    // A forecast location (start point / dropdown) is already picked — the
+    // only missing step is the fetch, so the copy drives straight to
+    // Refresh instead of re-asking for a location (user report: picked a
+    // starting point, the card still read "Pick a location and hit
+    // Refresh…"). The descNoLoc variant covers the no-location case and
+    // drops the empty {loc} suffix.
+    'designer.env.empty.noForecast.desc': { en: 'Hit Refresh to fetch conditions for {loc}.', es: 'Pulsa Actualizar para obtener las condiciones de {loc}.' },
+    'designer.env.empty.noForecast.descNoLoc': { en: 'Pick a location and hit Refresh to fetch conditions.', es: 'Elige una ubicación y pulsa Actualizar para obtener las condiciones.' },
     'designer.env.fresh.cached': { en: 'Cached', es: 'En caché' },
     'designer.env.fresh.stale': { en: 'Stale', es: 'Desactualizado' },
     'designer.env.stale.badge': { en: 'Stale', es: 'Desactualizado' },

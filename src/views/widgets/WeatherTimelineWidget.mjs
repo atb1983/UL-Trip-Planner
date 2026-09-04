@@ -573,6 +573,41 @@ function buildEvents(d) {
 
   // Strict chronological sort (stable: same-time keeps insertion order).
   ev.sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); });
+
+  // For quick trips, mark events and hazards outside the trek window as informational
+  for (var k = 0; k < ev.length; k++) {
+    var curEv = ev[k];
+    var st = statusFor(d, { time: curEv.time, depart: curEv.pin === 'depart', return: curEv.pin === 'return', camp: curEv.pin === 'camp' });
+    if (st && (st.text === 'PRE-TRIP' || st.text === 'BACK · DONE')) {
+      curEv.outsideTrip = true;
+      if (curEv.warn) {
+        curEv.sev = 'yellow';
+        curEv.peakCrit = false;
+        if (curEv.sub && !/after (?:your )?trip|before (?:your )?trip/i.test(curEv.sub)) {
+          var relNote = st.text === 'BACK · DONE' ? ' (after trip)' : ' (before trip)';
+          curEv.sub += relNote;
+        }
+      }
+    }
+  }
+
+  for (var hzI = 0; hzI < hazards.length; hzI++) {
+    var curHz = hazards[hzI];
+    var hzTm = String(curHz.text).match(/(?:around|near)\s+(\d{1,2}:\d{2})/);
+    var hzTimeStr = (hzTm && hzTm[1]) || (d.coldest && d.coldest.time) || '';
+    curHz.time = hzTimeStr;
+    var hzSt = statusFor(d, { time: hzTimeStr });
+    if (hzSt && (hzSt.text === 'PRE-TRIP' || hzSt.text === 'BACK · DONE')) {
+      curHz.outsideTrip = true;
+      curHz.displaySeverity = 'yellow';
+      if (hzSt.text === 'BACK · DONE') {
+        curHz.note = 'Later today (' + hzTimeStr + ') — after your trip ends' + (d.returnTime ? ' (' + d.returnTime + ')' : '') + '. Caution if delayed.';
+      } else {
+        curHz.note = 'Earlier today (' + hzTimeStr + ') — before your trip begins' + (d.departTime ? ' (' + d.departTime + ')' : '') + '.';
+      }
+    }
+  }
+
   return { events: ev, hazards: hazards };
 }
 
@@ -580,6 +615,7 @@ function buildEvents(d) {
 function hazardSeverity(d) {
   var rainMax = -1, windMax = -1, hotMax = null;
   var hrs = d.hours || [];
+  var inTripRainMax = -1, inTripWindMax = -1, inTripHotMax = null;
   // Same real-only scan as buildEvents: interpolated quick-trip fills
   // (_real === false) never exceed real seeds, so skipping them keeps the
   // severity verdict on the real data without changing thresholds.
@@ -588,9 +624,30 @@ function hazardSeverity(d) {
     if (hrs[i].r > rainMax) rainMax = hrs[i].r;
     if (hrs[i].g > windMax) windMax = hrs[i].g;
     if (typeof hrs[i].t === 'number' && (hotMax === null || hrs[i].t > hotMax)) hotMax = hrs[i].t;
+    if (d.quickTrip) {
+      var st = statusFor(d, hrs[i]);
+      if (st && st.text !== 'PRE-TRIP' && st.text !== 'BACK · DONE') {
+        if (hrs[i].r > inTripRainMax) inTripRainMax = hrs[i].r;
+        if (hrs[i].g > inTripWindMax) inTripWindMax = hrs[i].g;
+        if (typeof hrs[i].t === 'number' && (inTripHotMax === null || hrs[i].t > inTripHotMax)) inTripHotMax = hrs[i].t;
+      }
+    }
   }
   var m = String(d.coldest && d.coldest.temp).match(/-?\d+(\.\d+)?/);
   var coldestNum = m ? parseFloat(m[0]) : NaN;
+
+  if (d.quickTrip) {
+    if (inTripRainMax >= 80 || inTripWindMax >= 45 || (inTripHotMax !== null && inTripHotMax >= WT_HAZ.heatSevere)) {
+      return 'red';
+    }
+    var coldH = parseInt(String(d.coldest && d.coldest.time).split(':')[0], 10);
+    var coldSt = statusFor(d, { h: coldH, time: d.coldest && d.coldest.time });
+    if (coldSt && coldSt.text !== 'PRE-TRIP' && coldSt.text !== 'BACK · DONE') {
+      if (!isNaN(coldestNum) && coldestNum <= -3) return 'red';
+    }
+    return 'yellow';
+  }
+
   if (rainMax >= 80 || windMax >= 45 || (!isNaN(coldestNum) && coldestNum <= -3) ||
       (hotMax !== null && hotMax >= WT_HAZ.heatSevere)) return 'red';
   return 'yellow';
@@ -645,13 +702,13 @@ function forecastDayHazard(day) {
 
 /** Scrub status — scenario-aware so a quick trip never claims "camp". */
 function statusFor(d, item) {
-  var hNum = parseInt(item.h, 10);
+  var hNum = (item && item.h != null) ? parseInt(item.h, 10) : (item && item.time ? parseInt(String(item.time).split(':')[0], 10) : NaN);
   if (d.quickTrip) {
     var rh = parseInt(String(d.returnTime).split(':')[0], 10);
     var dh = parseInt(String(d.departTime).split(':')[0], 10);
-    if (item.depart) return { text: 'DEPART', cls: 'card-badge green' };
-    if (item.return) return { text: 'RETURN', cls: 'card-badge green' };
-    if (hNum >= dh + 1 && hNum < rh) return { text: 'ON TRAIL', cls: 'card-badge cyan' };
+    if (item.depart || (item.time && item.time === d.departTime)) return { text: 'DEPART', cls: 'card-badge green' };
+    if (item.return || (item.time && item.time === d.returnTime)) return { text: 'RETURN', cls: 'card-badge green' };
+    if (hNum >= dh && hNum < rh) return { text: 'ON TRAIL', cls: 'card-badge cyan' };
     if (hNum >= rh) return { text: 'BACK · DONE', cls: 'card-badge green' };
     return { text: 'PRE-TRIP', cls: 'card-badge purple' };
   }
@@ -1280,7 +1337,7 @@ function _renderMiniNextRows(events, offset, dayLabel) {
     // Row tint: medium warnings are orange (.warn), severe ones reddish
     // (.warn-red) — mirrors the full widget's warn-row severity (user
     // request: red for severe, orange for medium).
-    var warnCls = e.warn ? (e.sev === 'red' ? ' warn warn-red' : ' warn') : '';
+    var warnCls = e.warn ? (e.outsideTrip ? ' warn' : (e.sev === 'red' ? ' warn warn-red' : ' warn')) : '';
     var cls = 'mn-next-row' + (e.pin ? ' pin-' + e.pin : '') + warnCls;
     // Apply affordance on the pin rows (Recommended depart / return):
     // writes the recommended clock time back into the trip draft with a
@@ -1306,7 +1363,7 @@ function _renderMiniNextRows(events, offset, dayLabel) {
     // Rail dot per row — same as the full widget's .wtf-ev-dot (red `warn`
     // when the event is a hazard, else the event's own dot color) so the
     // mini mirrors the full timeline's visual language (user request).
-    var dotCls = 'wtf-ev-dot ' + (e.warn ? (e.sev === 'red' ? 'warn-red' : 'warn') : (e.dot || 'cyan'));
+    var dotCls = 'wtf-ev-dot ' + (e.warn ? (e.outsideTrip ? 'warn' : (e.sev === 'red' ? 'warn-red' : 'warn')) : (e.dot || 'cyan'));
     rows += '<div class="' + cls + '" role="listitem">'
       + (lbl ? '<span class="mn-next-day">' + _esc(lbl) + '</span>' : '')
       + '<span class="mn-next-time">' + _esc(e.time) + '</span>'

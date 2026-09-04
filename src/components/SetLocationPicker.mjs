@@ -1033,7 +1033,12 @@
     }
 
     function updateMapPreview(name, lat, lon) {
-      if (!mapPreview || !mapEnabled) return;
+      // mapEnabled is function-scoped to the HTML generator — referencing it
+      // here threw `ReferenceError: mapEnabled is not defined` on every
+      // chip pick that re-validated the input. Read the LIVE plugin gate
+      // instead (same seam bootPreviewMap/doMap use), so a plugin toggle
+      // mid-session is honored too.
+      if (!mapPreview || !_isMapPluginEnabled()) return;
       if (name && lat != null && lon != null) {
         mapPreview.classList.add('visible');
         var displayName = _stripGeocoderFallbackName(name);

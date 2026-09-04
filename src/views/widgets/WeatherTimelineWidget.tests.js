@@ -1276,6 +1276,41 @@ const tester = new SimpleTester();
     t.assert(rowsVisible === 3, 'pager repaints back to 3 rows when stats are restored (got ' + rowsVisible + ')');
   });
 
+  await tester.group('12. Sub-day quick trip hazards outside trip window are informational', (t) => {
+    const { ctx } = runSandbox();
+    const quickDay = {
+      date: 'Quick · Mon, Aug 24',
+      quickTrip: true,
+      dawn: '05:45', dusk: '20:03',
+      departTime: '06:00', returnTime: '09:00', campTime: null,
+      coldest: { temp: '10°C', time: '05:00', label: 'Dawn' },
+      hottest: { temp: '22°C', time: '14:00', label: 'Peak' },
+      hours: [
+        { h: '00', t: 12, r: 0, g: 10 }, { h: '05', t: 10, r: 0, g: 10 },
+        { h: '06', t: 11, r: 5, g: 12, depart: true }, { h: '07', t: 13, r: 5, g: 12 },
+        { h: '08', t: 15, r: 5, g: 12 }, { h: '09', t: 16, r: 5, g: 12, return: true },
+        { h: '14', t: 22, r: 10, g: 15 },
+        { h: '16', t: 20, r: 85, g: 50 } // Severe storm at 16:00, well after 09:00 return
+      ]
+    };
+    const res = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(quickDay) + '))', ctx));
+    const rainEv = res.events.find((e) => e.title === 'Heaviest rain');
+    t.assert(!!rainEv, 'rain peak event generated');
+    t.assert(rainEv.outsideTrip === true, 'out-of-window rain event tagged outsideTrip');
+    t.assert(rainEv.sev === 'yellow', 'out-of-window severe rain downgraded to yellow sev');
+    t.assert(rainEv.peakCrit === false, 'out-of-window rain event has peakCrit: false');
+    t.assert(rainEv.sub.includes('(after trip)'), 'out-of-window rain event notes relation to trip');
+
+    // Check hazardSeverity: full-day storm outside window leaves quick-trip severity yellow
+    const sev = vm.runInContext('hazardSeverity(' + JSON.stringify(quickDay) + ')', ctx);
+    t.assert(sev === 'yellow', 'hazardSeverity for quick trip with only out-of-window storm is yellow (got: ' + sev + ')');
+
+    // Check pager HTML rendering: no warn-red
+    const html = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(res.events) + ', 0)', ctx);
+    t.assert(html.indexOf('warn-red') === -1, 'no warn-red rows rendered for out-of-window storm');
+    t.assert(html.indexOf('wtf-ev-dot warn-red') === -1, 'no warn-red dot rendered for out-of-window storm');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

@@ -257,6 +257,10 @@
       var uvi = cur.uvi != null ? parseFloat(cur.uvi) : null;
 
       var days = Array.isArray(wData.days) ? wData.days : [];
+      var _whI = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+      var _tWinI = (_whI && typeof _whI.tripWindowFromDraft === 'function') ? _whI.tripWindowFromDraft(draft) : null;
+      var outWinAdvisories = [];
+
       for (var di = 0; di < days.length; di++) {
         var d = days[di];
         if (!d || typeof d !== 'object') continue;
@@ -275,9 +279,31 @@
           if (typeof d.start.uvi === 'number' && (uvi === null || d.start.uvi > uvi)) uvi = parseFloat(d.start.uvi);
         }
         if (Array.isArray(d.hourly)) {
+          var dKey = (_whI && typeof _whI.dateKeyOfDate === 'function' && typeof d.dt === 'number')
+            ? _whI.dateKeyOfDate(new Date(d.dt * 1000))
+            : (_tWinI ? _tWinI.startKey : null);
           for (var hi = 0; hi < d.hourly.length; hi++) {
-            var hs = d.hourly[hi] && (d.hourly[hi].slot || d.hourly[hi]);
+            var hEntry = d.hourly[hi];
+            var hs = hEntry && (hEntry.slot || hEntry);
             if (!hs) continue;
+            var hMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(hEntry, dKey) : null;
+            var isOutWin = false;
+            if (_whI && _tWinI && hMs != null) {
+              var rel = _whI.relationForTime(hMs, _tWinI);
+              if (rel === 'before' || rel === 'after') isOutWin = true;
+            }
+            if (isOutWin) {
+              // Out-of-window extreme checks for informational alert
+              var oWind = typeof hs.wind === 'number' ? hs.wind : 0;
+              var oRain = typeof hs.rain === 'number' ? hs.rain : 0;
+              if (oWind >= 40) {
+                outWinAdvisories.push({ icon: '🚩', title: 'Later today: High gusts to ' + Math.round(oWind) + ' km/h', sub: 'Peak wind expected after your trip window — informational.', outsideTrip: true, severity: 'med' });
+              }
+              if (oRain >= 60) {
+                outWinAdvisories.push({ icon: '🌧️', title: 'Later today: Heavy rain up to ' + Math.round(oRain) + '%', sub: 'Precipitation peaks after your trip window — informational.', outsideTrip: true, severity: 'med' });
+              }
+              continue;
+            }
             if (typeof hs.wind === 'number' && hs.wind > wind) wind = parseInt(hs.wind, 10);
             if (typeof hs.rain === 'number' && hs.rain > rain) rain = parseInt(hs.rain, 10);
             if (typeof hs.uvi === 'number' && (uvi === null || hs.uvi > uvi)) uvi = parseFloat(hs.uvi);
@@ -388,6 +414,17 @@
     // ── Fallback: no data at all ────────────────────────────────────
     if (advisories.length === 0) {
       advisories.push({ icon: '💡', title: 'No active warnings', sub: 'Conditions look clear for your trip window. Check back before departure.' });
+    }
+
+    if (outWinAdvisories && outWinAdvisories.length) {
+      var seenOutTitles = {};
+      for (var owi = 0; owi < outWinAdvisories.length; owi++) {
+        var oItem = outWinAdvisories[owi];
+        if (!seenOutTitles[oItem.title]) {
+          seenOutTitles[oItem.title] = true;
+          advisories.push(oItem);
+        }
+      }
     }
 
     // Tag every advisory with the canonical severity so the review-hazards

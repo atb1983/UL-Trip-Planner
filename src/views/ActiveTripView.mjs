@@ -463,6 +463,8 @@ function atAggregateWeather(wData, draft) {
     if (days.length === 0 && draft && draft.startDate) {
       return { current: null, days: [], dayCount: 0, outOfRange: true };
     }
+    var _whB = (typeof window !== 'undefined') ? window.WeatherHazards : null;
+    var _tripWin = (_whB && typeof _whB.tripWindowFromDraft === 'function') ? _whB.tripWindowFromDraft(draft) : null;
     var best = null;
     var bestTotal = -1;
     for (var di = 0; di < days.length; di++) {
@@ -480,8 +482,24 @@ function atAggregateWeather(wData, draft) {
         var r = Number(slot.rain); if (isFinite(r) && r > maxRain) maxRain = r;
         var u = Number(slot.uvi); if (isFinite(u) && u > maxUvi) maxUvi = u;
       }
-      consider(d.start); consider(d.peak); consider(d.cold);
-      var al = Number(d.actualLow); if (isFinite(al) && al < minFeel) minFeel = al;
+      var dKey = (_whB && typeof _whB.dateKeyOfDate === 'function' && typeof d.dt === 'number')
+        ? _whB.dateKeyOfDate(new Date(d.dt * 1000))
+        : (_tripWin ? _tripWin.startKey : null);
+      var hourlyIn = (_whB && _tripWin && typeof _whB.filterHourlySlotsInWindow === 'function' && Array.isArray(d.hourly) && d.hourly.length)
+        ? _whB.filterHourlySlotsInWindow(d.hourly, _tripWin, dKey)
+        : null;
+      if (hourlyIn && hourlyIn.length) {
+        for (var hsi = 0; hsi < hourlyIn.length; hsi++) {
+          var hItem = hourlyIn[hsi];
+          consider(hItem && hItem.slot && typeof hItem.slot === 'object' ? hItem.slot : hItem);
+        }
+      } else if (_tripWin && _tripWin.subDay && Array.isArray(d.hourly) && d.hourly.length) {
+        // Sub-day trip has hourly forecast data for this day, but zero slots inside the window — skip out-of-window day
+        continue;
+      } else {
+        consider(d.start); consider(d.peak); consider(d.cold);
+        var al = Number(d.actualLow); if (isFinite(al) && al < minFeel) minFeel = al;
+      }
       if (!isFinite(maxTemp)) continue;
       if (!isFinite(minFeel)) minFeel = maxTemp;
       if (!isFinite(maxWind)) maxWind = 0;
@@ -514,18 +532,42 @@ function atAggregateWeather(wData, draft) {
 // temp exists anywhere in the window.
 function atWarmestWeatherTemp(wData, draft) {
   try {
-    var warm = null;
-    var cur = (wData && wData.current && typeof wData.current.temp === 'number') ? wData.current.temp : null;
-    if (cur != null) warm = cur;
+    var _whB = (typeof window !== 'undefined') ? window.WeatherHazards : null;
+    var _tripWin = (_whB && typeof _whB.tripWindowFromDraft === 'function') ? _whB.tripWindowFromDraft(draft) : null;
     var days = atTripWindowDays((wData && Array.isArray(wData.days)) ? wData.days : [], draft);
+    var warm = null;
+    if (!days.length && wData && wData.current && typeof wData.current.temp === 'number') {
+      warm = wData.current.temp;
+    }
     for (var di = 0; di < days.length; di++) {
       var d = days[di];
       if (!d || typeof d !== 'object') continue;
-      var slots = [d.start, d.peak, d.cold];
-      for (var si = 0; si < slots.length; si++) {
-        var t = Number(slots[si] && slots[si].temp);
-        if (isFinite(t) && (warm == null || t > warm)) warm = t;
+      var dKey = (_whB && typeof _whB.dateKeyOfDate === 'function' && typeof d.dt === 'number')
+        ? _whB.dateKeyOfDate(new Date(d.dt * 1000))
+        : (_tripWin ? _tripWin.startKey : null);
+      var hourlyIn = (_whB && _tripWin && typeof _whB.filterHourlySlotsInWindow === 'function' && Array.isArray(d.hourly) && d.hourly.length)
+        ? _whB.filterHourlySlotsInWindow(d.hourly, _tripWin, dKey)
+        : null;
+      if (hourlyIn && hourlyIn.length) {
+        for (var hi = 0; hi < hourlyIn.length; hi++) {
+          var hItem = hourlyIn[hi];
+          var hs = (hItem && hItem.slot && typeof hItem.slot === 'object') ? hItem.slot : hItem;
+          var ht = Number(hs && hs.temp);
+          if (isFinite(ht) && (warm == null || ht > warm)) warm = ht;
+        }
+      } else if (_tripWin && _tripWin.subDay && Array.isArray(d.hourly) && d.hourly.length) {
+        // Sub-day trip has hourly forecast data for this day, but zero slots inside the window — skip out-of-window day
+        continue;
+      } else {
+        var slots = [d.start, d.peak, d.cold];
+        for (var si = 0; si < slots.length; si++) {
+          var t = Number(slots[si] && slots[si].temp);
+          if (isFinite(t) && (warm == null || t > warm)) warm = t;
+        }
       }
+    }
+    if (warm == null && wData && wData.current && typeof wData.current.temp === 'number') {
+      warm = wData.current.temp;
     }
     return warm;
   } catch (_) { return null; }
@@ -3150,40 +3192,124 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     var uvi = (cur && typeof cur.uvi === 'number') ? cur.uvi : 0;
 
     // TRIP-WINDOW days ONLY — the same window the score, insights card and
-    // forecast surfaces use (atTripWindowDays). The old scan read every day
-    // of the 5-day list, so a wind/rain/UV peak on a day OUTSIDE the trip
-    // flagged THIS trip (user report: the review dialog said "High winds"
-    // the forecast cards never show). Days outside the trip show in
-    // neither surface now.
+    // forecast surfaces use (atTripWindowDays).
     var days = atTripWindowDays((Array.isArray(wData.days) && wData.days.length) ? wData.days : [], draft);
+
+    // OUT-OF-WINDOW hazards — the rule's single source of truth is
+    // src/services/WeatherHazards.mjs (window.WeatherHazards).
+    var oNotes = [];
+    var seenNote = {};
+    function addONote(n) {
+      var k = n.icon + ':' + n.title;
+      if (seenNote[k]) return;
+      seenNote[k] = true;
+      oNotes.push(n);
+    }
+    var _whB = (typeof window !== 'undefined') ? window.WeatherHazards : null;
+    var _outWin = (_whB && typeof _whB.tripWindowFromDraft === 'function') ? _whB.tripWindowFromDraft(draft) : null;
+    if (_whB && _outWin && Array.isArray(wData.days) && wData.days.length) {
+      try {
+        var _oNote = function (whenMs) {
+          return String(_whB.outsideTripNote({ whenMs: whenMs }, _outWin)).replace(/^ · /, '');
+        };
+        for (var oi = 0; oi < wData.days.length; oi++) {
+          var od = wData.days[oi];
+          if (!od || typeof od !== 'object') continue;
+          var odKey = (typeof _whB.dateKeyOfDate === 'function' && typeof od.dt === 'number')
+            ? _whB.dateKeyOfDate(new Date(od.dt * 1000))
+            : _outWin.startKey;
+          if (Array.isArray(od.hourly) && od.hourly.length) {
+            for (var hsi = 0; hsi < od.hourly.length; hsi++) {
+              var hEntry = od.hourly[hsi];
+              var hSlot = (hEntry && hEntry.slot && typeof hEntry.slot === 'object') ? hEntry.slot : hEntry;
+              if (!hSlot) continue;
+              var hMs = _whB.resolveSlotWhen(hEntry, odKey);
+              if (hMs == null) continue;
+              var hRel = _whB.relationForTime(hMs, _outWin);
+              if (hRel !== 'before' && hRel !== 'after') continue;
+              var hWind = Number(hSlot.wind != null ? hSlot.wind : hSlot.g);
+              var hRain = Number(hSlot.rain != null ? hSlot.rain : hSlot.r);
+              var hTemp = Number(hSlot.temp != null ? hSlot.temp : hSlot.t);
+              if (isFinite(hWind) && hWind >= 40) {
+                addONote({ icon: '🚩', title: 'High winds — gusts to ' + Math.round(hWind) + ' km/h', sub: _oNote(hMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+              }
+              if (isFinite(hTemp) && hTemp <= 0) {
+                addONote({ icon: '❄️', title: 'Freezing low of ' + Math.round(hTemp) + '°C', sub: _oNote(hMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+              }
+              if (isFinite(hTemp) && hTemp >= 30) {
+                addONote({ icon: '🥵', title: (hTemp >= 36 ? 'Heatwave' : 'Hot day') + ' — up to ' + Math.round(hTemp) + '°C', sub: _oNote(hMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+              }
+              if (isFinite(hRain) && hRain >= 60) {
+                addONote({ icon: '🌧️', title: 'Heavy rain — up to ' + Math.round(hRain) + '%', sub: _oNote(hMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+              }
+            }
+            continue;
+          }
+          var oMs = (typeof od.dt === 'number') ? od.dt * 1000 : NaN;
+          if (isNaN(oMs)) continue;
+          var oRel = _whB.relationForTime(oMs, _outWin);
+          if (oRel !== 'before' && oRel !== 'after') continue; // in-window handled below
+          var _pick = function (slot, valKey) {
+            if (!slot) return null;
+            var v = Number(slot[valKey]);
+            if (!isFinite(v)) return null;
+            return { val: v, whenMs: (typeof slot.dt === 'number') ? slot.dt * 1000 : oMs };
+          };
+          var oWind = _pick(od.peak, 'wind') || _pick(od.start, 'wind');
+          var oRain = _pick(od.peak, 'rain') || _pick(od.start, 'rain');
+          var oCold = _pick(od.cold, 'temp');
+          var oHot = _pick(od.peak, 'temp');
+          if (oWind && oWind.val >= 40) {
+            addONote({ icon: '🚩', title: 'High winds — gusts to ' + Math.round(oWind.val) + ' km/h', sub: _oNote(oWind.whenMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+          }
+          if (oCold && oCold.val <= 0) {
+            addONote({ icon: '❄️', title: 'Freezing low of ' + Math.round(oCold.val) + '°C', sub: _oNote(oCold.whenMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+          }
+          if (oHot && oHot.val >= 30) {
+            addONote({ icon: '🥵', title: (oHot.val >= 36 ? 'Heatwave' : 'Hot day') + ' — up to ' + Math.round(oHot.val) + '°C', sub: _oNote(oHot.whenMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+          }
+          if (oRain && oRain.val >= 60) {
+            addONote({ icon: '🌧️', title: 'Heavy rain — up to ' + Math.round(oRain.val) + '%', sub: _oNote(oRain.whenMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+          }
+        }
+      } catch (_) { /* out-of-window notes are best-effort */ }
+    }
     // Out-of-range trip (draft has a start date but NO forecast day falls
-    // inside the window): return no weather advisories — today's or other
-    // days' conditions must not masquerade as the trip's (same honest
-    // empty window as atAggregateWeather).
-    if (!days.length && wData.days && wData.days.length && draft && draft.startDate) return out;
+    // inside the window): no in-window weather advisories — today's or
+    // other days' conditions must not masquerade as the trip's.
+    if (!days.length && wData.days && wData.days.length && draft && draft.startDate) return oNotes;
     for (var di = 0; di < days.length; di++) {
       var d = days[di];
       if (!d || typeof d !== 'object') continue;
-      if (typeof d.actualLow === 'number' && (temp === null || d.actualLow < temp)) temp = d.actualLow;
-      if (d.cold && typeof d.cold.temp === 'number' && (temp === null || d.cold.temp < temp)) temp = d.cold.temp;
-      if (d.peak) {
-        if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = d.peak.wind;
-        if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = d.peak.rain;
-        if (typeof d.peak.uvi === 'number' && d.peak.uvi > uvi) uvi = d.peak.uvi;
-      }
-      if (d.start) {
-        if (typeof d.start.wind === 'number' && d.start.wind > wind) wind = d.start.wind;
-        if (typeof d.start.rain === 'number' && d.start.rain > rain) rain = d.start.rain;
-        if (typeof d.start.uvi === 'number' && d.start.uvi > uvi) uvi = d.start.uvi;
-      }
-      if (Array.isArray(d.hourly)) {
-        for (var hi = 0; hi < d.hourly.length; hi++) {
-          var hs = d.hourly[hi] && (d.hourly[hi].slot || d.hourly[hi]);
-          if (!hs) continue;
-          if (typeof hs.wind === 'number' && hs.wind > wind) wind = hs.wind;
-          if (typeof hs.rain === 'number' && hs.rain > rain) rain = hs.rain;
-          if (typeof hs.uvi === 'number' && hs.uvi > uvi) uvi = hs.uvi;
-          if (typeof hs.temp === 'number' && (temp === null || hs.temp < temp)) temp = hs.temp;
+      var dKey = (_whB && typeof _whB.dateKeyOfDate === 'function' && typeof d.dt === 'number')
+        ? _whB.dateKeyOfDate(new Date(d.dt * 1000))
+        : (_outWin ? _outWin.startKey : null);
+      var hourlyIn = (_whB && _outWin && typeof _whB.filterHourlySlotsInWindow === 'function' && Array.isArray(d.hourly) && d.hourly.length)
+        ? _whB.filterHourlySlotsInWindow(d.hourly, _outWin, dKey)
+        : null;
+      if (hourlyIn && hourlyIn.length) {
+        for (var hsi = 0; hsi < hourlyIn.length; hsi++) {
+          var hsObj = (hourlyIn[hsi] && hourlyIn[hsi].slot && typeof hourlyIn[hsi].slot === 'object') ? hourlyIn[hsi].slot : hourlyIn[hsi];
+          if (!hsObj) continue;
+          if (typeof hsObj.temp === 'number') {
+            if (temp === null || hsObj.temp < temp) temp = hsObj.temp;
+          }
+          if (typeof hsObj.wind === 'number' && hsObj.wind > wind) wind = hsObj.wind;
+          if (typeof hsObj.rain === 'number' && hsObj.rain > rain) rain = hsObj.rain;
+          if (typeof hsObj.uvi === 'number' && (uvi === 0 || hsObj.uvi > uvi)) uvi = hsObj.uvi;
+        }
+      } else {
+        if (typeof d.actualLow === 'number' && (temp === null || d.actualLow < temp)) temp = d.actualLow;
+        if (d.cold && typeof d.cold.temp === 'number' && (temp === null || d.cold.temp < temp)) temp = d.cold.temp;
+        if (d.peak) {
+          if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = d.peak.wind;
+          if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = d.peak.rain;
+          if (typeof d.peak.uvi === 'number' && d.peak.uvi > uvi) uvi = d.peak.uvi;
+        }
+        if (d.start) {
+          if (typeof d.start.wind === 'number' && d.start.wind > wind) wind = d.start.wind;
+          if (typeof d.start.rain === 'number' && d.start.rain > rain) rain = d.start.rain;
+          if (typeof d.start.uvi === 'number' && d.start.uvi > uvi) uvi = d.start.uvi;
         }
       }
     }
@@ -3219,7 +3345,7 @@ function atDeriveWeatherOnlyAdvisories(draft) {
       out.push({ icon: '🥵', title: 'Hot day — up to ' + Math.round(_warm2) + '°C', sub: 'Stay hydrated, use sun protection, plan activity for cooler hours.', severity: 'med' });
     }
   } catch (_) { /* weather fetch failed — no weather hazards */ }
-  return out;
+  return out.concat(oNotes);
 }
 
 function atDeriveAdvisories(draft) {
@@ -3395,7 +3521,7 @@ function atDeriveAdvisories(draft) {
           { icon: '👕', title: result.clothing || 'Standard layers', sub: result.clothingReason || 'standard conditions', severity: 'med' },
           { icon: '🌡', title: _tempTitle, sub: result.sleepTxt || 'Comfortable', severity: 'med' },
         ];
-        return serviceAdvisories.slice(0, 3);
+        return serviceAdvisories;
       }
     } catch (_) { /* LogisticsEvaluator call failed — fall through to heuristics */ }
   }
@@ -3449,13 +3575,15 @@ function atWeatherWarningCounts() {
     var advisories = atDeriveAdvisories(draft);
     var high = 0;
     var med = 0;
+    var outsideTrip = 0;
     for (var i = 0; i < advisories.length; i++) {
-      if (advisories[i].severity === 'high') high++;
+      if (advisories[i].outsideTrip) outsideTrip++;
+      else if (advisories[i].severity === 'high') high++;
       else if (advisories[i].severity === 'med') med++;
     }
-    return { high: high, med: med };
+    return { high: high, med: med, outsideTrip: outsideTrip };
   } catch (_) {
-    return { high: 0, med: 0 };
+    return { high: 0, med: 0, outsideTrip: 0 };
   }
 }
 

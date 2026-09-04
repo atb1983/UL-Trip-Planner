@@ -103,9 +103,32 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
     }
     return;
   }
-  var startMs = new Date(start).getTime();
-  var endMs = startMs + days * 86400000;
-  var endISO = new Date(endMs);
+  var startD = new Date(start);
+  var startMs = startD.getTime();
+  var durDays = Number(days);
+  var endISO;
+  if (durDays < 1) {
+    endISO = new Date(startMs + durDays * 86400000);
+  } else if (durDays <= 1 || Math.round(durDays) === 1) {
+    var sun = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(startD) : null;
+    var sunsetMin = (sun && typeof sun.sunset === 'number') ? sun.sunset : 18 * 60 + 30;
+    var endMin = sunsetMin - 30;
+    var startMin = startD.getHours() * 60 + startD.getMinutes();
+    if (endMin <= startMin) {
+      if (startMin < sunsetMin) endMin = sunsetMin;
+      else endMin = Math.min(1439, startMin + 60);
+    }
+    endISO = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate(),
+      Math.floor(endMin / 60), endMin % 60, 0, 0);
+  } else {
+    var wholeDays = Math.round(durDays);
+    var lastDay = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate() + (wholeDays - 1));
+    var sunLast = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(lastDay) : null;
+    var sunsetLast = (sunLast && typeof sunLast.sunset === 'number') ? sunLast.sunset : 18 * 60 + 30;
+    var endLastMin = sunsetLast - 30;
+    endISO = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(),
+      Math.floor(endLastMin / 60), endLastMin % 60, 0, 0);
+  }
   var pad = function (n) { return String(n).padStart(2, '0'); };
   var endStr = pad(endISO.getMonth() + 1) + '/' + pad(endISO.getDate())
     + ' ' + pad(endISO.getHours()) + ':' + pad(endISO.getMinutes());

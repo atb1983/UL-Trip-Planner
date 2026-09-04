@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-09-04T04:18:40.021Z",
+  "updated": "2026-09-04T07:25:00.614Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -152,6 +152,7 @@
       "tdEnvRenderFreshness",
       "tdEnvRenderLocationSelector",
       "tdEnvRenderRisks",
+      "tdEnvRenderTripScore",
       "tdEnvSelectedLocKey",
       "tdEnvSelectedLocLabel",
       "tdFixPastStart",
@@ -165,6 +166,7 @@
       "tdRefreshWhenSummary",
       "tdRemainingDaylightMinutes",
       "tdResolveDemoWeather",
+      "tdToggleScoreCard",
       "tdWeatherLive",
       "tdWireEnvRefresh",
       "userlocation"
@@ -1107,6 +1109,9 @@
       "ConnectionMonitor",
       "addEventListener"
     ],
+    "src/services/WeatherHazards.mjs": [
+      "WeatherHazards"
+    ],
     "src/services/WikiService.tests.js": [
       "location"
     ],
@@ -1460,6 +1465,7 @@
       "LogisticsEvaluator",
       "Storage",
       "WeatherInteractor",
+      "__shown",
       "__tdWeatherService",
       "_computePitchScore",
       "appDataStore",
@@ -1684,6 +1690,7 @@
       "__tdResumePending",
       "__tdWeatherService",
       "__tripDesignerReady",
+      "atDeriveTripState",
       "cachedRpc",
       "getComputedStyle",
       "globalApplyPlugins",

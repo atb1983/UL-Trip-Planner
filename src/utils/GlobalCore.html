@@ -1230,6 +1230,18 @@
 
     const miniLoader = document.getElementById('loadout-mini-loader');
     if (miniLoader) miniLoader.classList.add('hidden');
+
+    var errMsg = (err && (err.error || err.message)) || '';
+    var errCode = (err && err.code) || '';
+    var isNet = errCode === 'NETWORK' || errCode === 'OFFLINE' || errCode === 'TIMEOUT' ||
+      /NetworkError|Failed to fetch|Load failed|fetch failed|net::ERR_|Network request failed/i.test(errMsg);
+    if (isNet) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Network connection issue. Please check your connection and try again.', 'warning');
+      }
+      return;
+    }
+
     globalShowErrorOverlay({
       error: err.error || err.message || "Communication Failure",
       fileName: err.fileName || '',
@@ -1482,6 +1494,14 @@
     if (_isErrorOverlayOpen()) return;
     var reason = evt.reason || {};
     var msg = (reason.message || String(reason) || 'Unhandled Promise rejection');
+    var code = reason.code || '';
+    if (code === 'NETWORK' || code === 'OFFLINE' || code === 'TIMEOUT' ||
+        /NetworkError|Failed to fetch|Load failed|fetch failed|net::ERR_|Network request failed/i.test(msg)) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Network connection issue. Please check your connection and try again.', 'warning');
+      }
+      return;
+    }
     globalHandleGlobalError({
       message: 'Unhandled Rejection: ' + msg,
       stack: (reason.stack || '')

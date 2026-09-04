@@ -318,7 +318,36 @@ globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
   }
   var startMs = Date.parse(state.startDate);
   if (isNaN(startMs)) { hide(); return; }
-  var end = new Date(startMs + state.durationDays * 86400000);
+  var start = new Date(startMs);
+  var dur = Number(state.durationDays);
+  var end;
+  if (dur < 1) {
+    // Quick / sub-day trip (< 1 day): start + duration hours later the same day
+    end = new Date(startMs + dur * 86400000);
+  } else if (dur <= 1 || Math.round(dur) === 1) {
+    // Day trip (1 day): lands on the SAME day as the start, ending before sunset
+    // ideally (never +24h / tomorrow).
+    var sun = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(start) : null;
+    var sunsetMin = (sun && typeof sun.sunset === 'number') ? sun.sunset : 18 * 60 + 30;
+    var endMin = sunsetMin - 30; // 30 min before sunset ideally
+    var startMin = start.getHours() * 60 + start.getMinutes();
+    if (endMin <= startMin) {
+      if (startMin < sunsetMin) endMin = sunsetMin;
+      else endMin = Math.min(1439, startMin + 60);
+    }
+    var endH = Math.floor(endMin / 60);
+    var endM = endMin % 60;
+    end = new Date(start.getFullYear(), start.getMonth(), start.getDate(), endH, endM, 0, 0);
+  } else {
+    // Multi-day trip (2+ days): runs across calendar days to the final day
+    var wholeDays = Math.round(dur);
+    var lastDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (wholeDays - 1));
+    var sunLast = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(lastDay) : null;
+    var sunsetLast = (sunLast && typeof sunLast.sunset === 'number') ? sunLast.sunset : 18 * 60 + 30;
+    var endLastMin = sunsetLast - 30;
+    end = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(),
+      Math.floor(endLastMin / 60), endLastMin % 60, 0, 0);
+  }
   var partsOf = function (d) {
     var s = String(tdFormatDate(d)); // 'Sep 4, 06:11'
     var i = s.indexOf(', ');
@@ -327,7 +356,7 @@ globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
       time: i === -1 ? '' : s.slice(i + 2),
     };
   };
-  var startParts = partsOf(new Date(startMs));
+  var startParts = partsOf(start);
   var endParts = partsOf(end);
   var set = function (bind, txt) {
     var el = range.querySelector('[data-bind="' + bind + '"]');
@@ -353,7 +382,12 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   var textEl = card.querySelector('[data-bind="env-fresh-text"]');
   var badge = card.querySelector('#td-env-stale-badge');
   if (!state.origin || !state.startDate) {
-    fresh.hidden = true;
+    // Nothing to preview yet — the bar stays VISIBLE to carry the
+    // "Waiting for a start date" guidance (which now lives INSIDE this
+    // bar, user request), with a neutral status line.
+    fresh.hidden = false;
+    fresh.className = 'td-env-loc-row td-env-fresh';
+    if (textEl) textEl.textContent = '\u2014';
     if (badge) badge.hidden = true;
     return;
   }
@@ -410,7 +444,10 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   } else if (stateKey === 'cached') label = tdI18nText('designer.env.fresh.cached', 'Cached');
   else if (stateKey === 'stale') label = tdI18nText('designer.env.fresh.stale', 'Stale');
   else label = tdI18nText('designer.env.fresh.noForecast', 'No forecast yet');
-  fresh.className = 'td-env-fresh ' + (stateKey === 'cached' ? 'cached' : 'stale');
+  // Keep the base .td-env-loc-row class in the className — the state CSS
+  // targets .td-env-loc-row.cached/.stale (replacing the whole className
+  // with only 'td-env-fresh …' silently dropped the bar's box + tint).
+  fresh.className = 'td-env-loc-row td-env-fresh ' + (stateKey === 'cached' ? 'cached' : 'stale');
   // Header Stale badge (mockup: ic demo → stale chip): shown only while the
   // payload is genuinely stale, hidden for cached / no-forecast.
   if (badge) {
@@ -704,4 +741,132 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
       + '</div>';
   }).join('');
   list.innerHTML = html;
+};
+
+globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxRaw) {
+  var scoreCard = card.querySelector('#td-env-score-card');
+  if (!scoreCard) return;
+  if (!state || !state.startDate) {
+    scoreCard.hidden = true;
+    return;
+  }
+  var insightsOn = true;
+  try {
+    if (typeof window !== 'undefined') {
+      if (typeof window.globalIsPluginEnabled === 'function') {
+        insightsOn = !!window.globalIsPluginEnabled('insights');
+      } else if (window.localStorage) {
+        var val = window.localStorage.getItem('plugin_insights');
+        if (val === 'false') insightsOn = false;
+        else if (val === 'true') insightsOn = true;
+      }
+    }
+  } catch (_) {}
+  if (!insightsOn) {
+    scoreCard.hidden = true;
+    return;
+  }
+  scoreCard.hidden = false;
+
+  var toggleHdr = scoreCard.querySelector('#td-env-score-toggle');
+  if (toggleHdr && !toggleHdr._wired) {
+    toggleHdr._wired = true;
+    toggleHdr.addEventListener('click', function () {
+      if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
+    });
+    toggleHdr.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
+      }
+    });
+  }
+
+  var draft = {
+    origin: (typeof tdEnvSelectedLocLabel === 'function') ? tdEnvSelectedLocLabel(state) : (state.origin || ''),
+    startDate: state.startDate,
+    durationDays: state.durationDays || 1,
+    intensity: state.intensity || 'mod',
+    activity: state.activity || 'hike',
+    forecastSource: state.forecastSource || 'live'
+  };
+
+  var score = 85;
+  var deductions = [];
+  if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
+    try {
+      var res = window.atComputeTripScore(draft);
+      if (res && typeof res.score === 'number') {
+        score = Math.round(res.score);
+        deductions = Array.isArray(res.deductions) ? res.deductions : [];
+      }
+    } catch (_) {}
+  } else {
+    var risks = (typeof tdEnvDeriveRisks === 'function') ? tdEnvDeriveRisks(state, wxRaw) : [];
+    if (risks && risks.length) {
+      for (var r = 0; r < risks.length; r++) {
+        var pen = risks[r].severity === 'high' ? 15 : 8;
+        deductions.push({
+          icon: risks[r].icon || '⚠️',
+          label: risks[r].label || 'Advisory',
+          val: pen,
+          pct: Math.min(100, pen * 5)
+        });
+        score = Math.max(20, score - pen);
+      }
+    }
+  }
+
+  var badgeEl = scoreCard.querySelector('#td-env-score-badge');
+  if (badgeEl) badgeEl.textContent = score + '/100';
+
+  var numEl = scoreCard.querySelector('#td-env-score-num');
+  if (numEl) numEl.textContent = String(score);
+
+  var dialEl = scoreCard.querySelector('#td-env-score-dial');
+  var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
+  if (dialEl && dialEl.style && typeof dialEl.style.setProperty === 'function') {
+    dialEl.style.setProperty('--sc-pct', score);
+    dialEl.style.setProperty('--sc-color', dialColor);
+  }
+
+  var advice = score >= 80 ? 'Well dialed'
+    : (score >= 60 ? 'Some caution needed'
+    : 'Challenging conditions');
+  var adviceSub = score >= 80 ? 'Strong readiness. No major concerns.'
+    : (score >= 60 ? 'Good conditions, but review weather advisories.'
+    : 'Difficult conditions — consider postponing or adjusting route.');
+
+  var verdictEl = scoreCard.querySelector('#td-env-score-verdict');
+  if (verdictEl) {
+    verdictEl.textContent = advice;
+    verdictEl.style.color = dialColor;
+  }
+
+  var subEl = scoreCard.querySelector('#td-env-score-sub');
+  if (subEl) subEl.textContent = adviceSub;
+
+  var esc = function (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+
+  var dedList = scoreCard.querySelector('#td-env-score-ded-list');
+  if (dedList) {
+    if (deductions.length > 0) {
+      var dedHtml = deductions.map(function (d) {
+        var pct = typeof d.pct === 'number' ? d.pct : Math.min(100, (d.val || 5) * 5);
+        return '<div class="td-score-ded-row">'
+          + '<span class="td-score-ded-ico" aria-hidden="true">' + esc(d.icon || '⚠️') + '</span>'
+          + '<span class="td-score-ded-lbl">' + esc(d.label) + '</span>'
+          + '<span class="td-score-ded-val">-' + esc(d.val) + '</span>'
+          + '<div class="td-score-ded-track"><div class="td-score-ded-fill" style="width:' + pct + '%;"></div></div>'
+          + '</div>';
+      }).join('');
+      dedList.innerHTML = dedHtml;
+    } else {
+      dedList.innerHTML = '<div class="td-score-clean">✓ ' + (score === 100 ? '100/100 readiness · No deductions applied' : 'No deductions applied') + '</div>';
+    }
+  }
 };
