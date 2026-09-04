@@ -1,5 +1,30 @@
 - 
 - Notification feed shows 3 total · 0 unread .   we need tho show read notications (grayed out) . ideally the user can clear them as well so we don´t show that 3 total.
-   
 
 
+
+
+id="td-env-sun-card" can only be shown if skyline plugin is enabled
+
+id="td-env-sun-card" can we create another card similar to sun card for lunar phase. and show it if that plugin is enabled (trip designer and active trip)
+
+
+lunar phase and skyline widgets should be added to the active trip (if the plugins are enabled of course) (everything else section)
+
+inspiration widget
+ Could not load inspiration right now.
+
+Check your connection and try again 
+we need to explain why. i.e. in the settings there is only discovery landmark selected but you haven´t added one. 
+
+Inspiration config we show inspiration ideas if a plugin is not enabled. i.e. routes if inmap is not enabled, or celestial ideas id the plugin is not enabled
+
+
+Near events config by default all the options should be enabled
+
+we cannot show the packed cell if the gear pack plugin is disabled <div class="ov-card widget" id="ov-debrief-card"><div class="ov-card-head w-h"><div class="ov-card-title"><span aria-hidden="true">📄</span> Trip Summary</div><span class="ov-badge success" data-bind="ov-debrief-badge">Completed</span></div><div class="widget-mini-preview debrief-mini"><span class="mp-ico" aria-hidden="true">🏔️</span><span class="mp-k">Dist</span><span class="mp-v" data-bind="ov-mp-debrief-dist">-- km</span><span class="mp-sep" aria-hidden="true">·</span><span class="mp-ico" aria-hidden="true">📅</span><span class="mp-k">Days</span><span class="mp-v" data-bind="ov-mp-debrief-days">2h</span><span class="mp-sep" aria-hidden="true">·</span><span class="mp-ico" aria-hidden="true">🎒</span><span class="mp-v" data-bind="ov-mp-debrief-packed">-- / 67</span></div><div class="ov-debrief-stats"><div class="ov-debrief-stat success"><div class="k">Distance</div><div class="v" data-bind="ov-debrief-dist">-- km</div></div><div class="ov-debrief-stat accent"><div class="k">Ascent</div><div class="v" data-bind="ov-debrief-asc">-- m</div></div><div class="ov-debrief-stat purple"><div class="k">Days</div><div class="v" data-bind="ov-debrief-days">2h</div></div><div class="ov-debrief-stat warning"><div class="k">Packed</div><div class="v" data-bind="ov-debrief-packed">-- / 67</div></div></div></div> if gear pack plugin is disabled
+
+Pitch guide widget shows dummy data
+id="slot-celestial-at" is not shown
+
+forecast widget <button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options"><span aria-hidden="true" class="wam-dots">⋯</span></button> justify right

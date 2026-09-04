@@ -2346,6 +2346,15 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
     'at-complete profile includes Map (summary step keeps the map card)');
   tester.assert(completeProfiles.length > 0 && completeProfiles[0].indexOf('ElevationProfile') !== -1,
     'at-complete profile includes ElevationProfile (summary step keeps the elevation card)');
+  // User request: the debrief state is a POST-TRIP recap — the live/pre-trip
+  // planning widgets (Trip Score, Forecast, Weather Timeline, Trip Insights)
+  // do not mount on a completed trip, and My Notes does.
+  ['Insights', 'Score', 'Forecast', 'WeatherTimeline'].forEach(function (name) {
+    tester.assert(completeProfiles.length > 0 && completeProfiles[0].indexOf(name) === -1,
+      'at-complete profile excludes ' + name + ' (no planning widgets in the debrief state)');
+  });
+  tester.assert(completeProfiles.length > 0 && completeProfiles[0].indexOf('Notes') !== -1,
+    'at-complete profile includes Notes (My Notes widget shows on the debrief recap)');
 });
 
 tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus grid on the gear step', function () {
@@ -2724,18 +2733,18 @@ tester.group('Group 15 — every widget slot carries id + data-widget (hide-key 
   tester.assert(count >= 15, 'all focus+secondary slots declare id + data-widget (got ' + count + ')');
 });
 
-tester.group('Group 16 — atComputeWeatherScore tier-3 heuristic fallback', function () {
+tester.group('Group 16 — no live weather → atComputeWeatherScore reports no score (user request 2026-09)', function () {
   const sandbox = runOrchestratorInSandbox();
   const w = sandbox.window;
-  // NOTE: forecastSource defaults to 'live' when absent, so the tier-3 base
-  // scores (92/78/65) each get +5 → capped at 95 (low) / 83 (mod) / 70 (high).
-  tester.assertEq(w.atComputeWeatherScore({ intensity: 'low' }), 95, 'low (live default) → min(95, 92+5)=95');
-  tester.assertEq(w.atComputeWeatherScore({ intensity: 'mod' }), 83, 'mod (live default) → 78+5=83');
-  tester.assertEq(w.atComputeWeatherScore({ intensity: 'high' }), 70, 'high (live default) → 65+5=70');
-  tester.assertEq(w.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'mock' }), 66, 'mock → 78-12=66');
-  tester.assertEq(w.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'live' }), 83, 'live (no data) → min(95, 78+5)=83');
-  const s = w.atComputeWeatherScore({ intensity: 'high', forecastSource: 'live' });
-  tester.assert(s >= 0 && s <= 100, 'score always in 0..100');
+  // No weather payload (weather plugin off / no data) → the score must be
+  // hidden entirely, never fabricated from intensity (was 95/83/70 heuristic).
+  tester.assertEq(w.atComputeWeatherScore({ intensity: 'low' }), null, 'low + no forecast → null (was heuristic 95)');
+  tester.assertEq(w.atComputeWeatherScore({ intensity: 'mod' }), null, 'mod + no forecast → null (was heuristic 83)');
+  tester.assertEq(w.atComputeWeatherScore({ intensity: 'high' }), null, 'high + no forecast → null (was heuristic 70)');
+  tester.assertEq(w.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'mock' }), null, 'mock + no data → null (was heuristic 66)');
+  const info = w.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  tester.assert(info && info.score === null && info.hasLiveWeather === false && Array.isArray(info.deductions),
+    'canonical returns score:null + hasLiveWeather:false when no forecast');
 });
 
 tester.group('Group 17 — canonical trip score: live-service penalties (widget algorithm)', function () {
@@ -3135,24 +3144,40 @@ tester.group('Group 20 — atReadTripDraft requires origin + activity + startDat
 });
 
 tester.group('Group 20-B — atHydrateBriefingCards populates hero bind hooks from draft', function () {
+  function makeCanvas(writes) {
+    return {
+      querySelector: function (sel) {
+        if (sel === '#at-ov-score') return { style: { setProperty: function () {} }, setAttribute: function () {} };
+        if (sel === '#at-ov-score-num') return { style: { color: '' } };
+        return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } };
+      },
+      querySelectorAll: function () { return []; },
+    };
+  }
+  // With a live/demo weather service the hero score is a real 0..100 number.
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Mt. Whitney, CA', activity: 'hike', intensity: 'mod', startDate: '2026-08-14T06:00', durationDays: 4 }));
+  sandboxWindow.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; } };
   const writes = {};
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  const canvas = {
-    querySelector: function (sel) {
-      if (sel === '#at-ov-score') return { style: { setProperty: function () {} }, setAttribute: function () {} };
-      return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } };
-    },
-  };
-  sandbox.window.atHydrateBriefingCards(canvas);
+  sandbox.window.atHydrateBriefingCards(makeCanvas(writes));
   // User request (2026-08): the hero icon is a STATIC nature-robot SVG —
   // the per-activity emoji binding was retired, so no at-ov-icon write
   // happens anymore (the tile always shows the same image).
   tester.assert(writes['[data-bind="at-ov-icon"]'] === undefined,
     'hero icon is the static nature-robot SVG (no activity-emoji bind write)');
-  const scoreVal = parseInt(writes['[data-bind="at-ov-score-value"]'], 10);
-  tester.assert(!isNaN(scoreVal) && scoreVal >= 0 && scoreVal <= 100, 'score value written in 0..100');
+  const scoreVal = parseInt(String(writes['[data-bind="at-ov-score-value"]']), 10);
+  tester.assert(!isNaN(scoreVal) && scoreVal >= 0 && scoreVal <= 100, 'score value written in 0..100 with a weather source (got ' + writes['[data-bind="at-ov-score-value"]'] + ')');
+
+  // No weather source → the score is hidden entirely (user request 2026-09):
+  // a fabricated intensity number would be misleading — the hero writes '--'.
+  const noWxWindow = makeDefaultSandboxWindow();
+  noWxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Yosemite', activity: 'hike', intensity: 'mod', startDate: '2026-08-14T06:00', durationDays: 2 }));
+  const noWxWrites = {};
+  const noWxSandbox = runOrchestratorInSandbox(noWxWindow);
+  noWxSandbox.window.atHydrateBriefingCards(makeCanvas(noWxWrites));
+  tester.assertEq(noWxWrites['[data-bind="at-ov-score-value"]'], '--',
+    'no weather source → hero score writes -- (never a heuristic number)');
 });
 
 // ─── Group 20-C: score-ring click scrolls to + flashes the Trip Score widget ──
@@ -7953,8 +7978,8 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   const allIds = ['slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
     'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
-    'slot-weather-at', 'slot-lunar-at',
-    'slot-trends-at', 'slot-mission-tips-at'];
+    'slot-weather-at', 'slot-lunar-at', 'slot-weather-timeline-at',
+    'slot-trends-at', 'slot-mission-tips-at', 'slot-briefing-notes-at'];
   const slots = {};
   allIds.forEach(function (id) {
     const s = mkSlot(id, id.replace('slot-', '').replace('-at', ''));
@@ -8090,13 +8115,19 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'summary click from Brief is forward-locked (never opens the summary panel)');
   sandbox.window.atApplyStepWidgetLayout(canvas, 'summary');
   var sf = focusIds();
-  tester.assert(sf.indexOf('slot-debrief-at') !== -1
-    && sf.indexOf('slot-score-at') === -1 && sf.length === 1,
-    'summary step: debrief in Focus, Score demoted to Everything Else');
-  tester.assert(secIds().indexOf('slot-score-at') !== -1,
-    'summary step: Trip Score widget under Everything Else');
+  tester.assert(sf.indexOf('slot-debrief-at') !== -1 && sf.length === 1,
+    'summary step: Debrief alone in Focus (the debrief recap owns the wrap)');
+  // User request: the debrief state is a POST-TRIP recap — the live/pre-trip
+  // planning widgets (Trip Score, Forecast, Weather Timeline, Trip Insights)
+  // are hidden on the summary step, never shown as supporting context.
+  ['slot-score-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at'].forEach(function (id) {
+    tester.assert(slots[id].style.display === 'none',
+      'summary step: ' + id + ' display:none (no planning widgets in the debrief state)');
+  });
   tester.assert(secIds().indexOf('slot-journal-at') !== -1 && slots['slot-journal-at'].style.display !== 'none',
     'summary step: Journal widget visible in Everything Else once finished');
+  tester.assert(secIds().indexOf('slot-briefing-notes-at') !== -1 && slots['slot-briefing-notes-at'].style.display !== 'none',
+    'summary step: My Notes widget visible on the debrief recap (user request)');
 
   // START step: tapping the start stepper chip navigates to the activetrip
   // panel without launching or showing a dialog — the trip only starts when
@@ -8418,6 +8449,109 @@ tester.group('Group 33-C2c — AT side panels append the owning-plugin credit fo
   sandbox.window.globalShowPanel('activetrip');
   tester.assert(activeHost._credits.length === 0,
     'activetrip (base surface) renders NO plugin credit (got ' + activeHost._credits.length + ')');
+});
+
+// ─── Group 33-C2d: ✨ Triggers wrap rides the Active Trip widget head ──
+// User request: the at-canvas-inspector-activetrip surface was missing the
+// Briefing head's at-triggers-wrap. atMountActiveTripTriggers injects the
+// wrap into the mounted widget's .atf-head (left of the Live badge) and
+// wires the SAME trip-trigger list (atBuildTripTriggers). This panel mock
+// carries a real .atf-head so the whole inject + wire path runs.
+tester.group('Group 33-C2d — activetrip injects the ✨ Triggers wrap into the widget head', function () {
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assertContains(mjsSrc, 'function atMountActiveTripTriggers()',
+    'ActiveTripView.mjs defines atMountActiveTripTriggers');
+  tester.assertContains(mjsSrc, "_atFillTriggersPop(pop)",
+    'Active Trip triggers pop hydrates through the shared _atFillTriggersPop');
+  tester.assertContains(htmlSrc, '#at-side-activetrip-panel .atf-head .at-triggers-wrap {',
+    'ActiveTripView.html styles the injected wrap inside the widget head');
+
+  const win = makeDefaultSandboxWindow();
+  win.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ activity: 'hike', intensity: 'high', durationDays: 2, origin: 'Sierra' }));
+  const headChildren = [];
+  const badge = { className: 'atf-badge', parentNode: null };
+  const head = {
+    children: headChildren,
+    _insertedBefore: null,
+    querySelector: function (sel) {
+      if (sel === '.atf-badge') return badge;
+      if (sel === '.at-triggers-wrap') return null;
+      return null;
+    },
+    insertBefore: function (node, ref) { headChildren.push(node); head._insertedBefore = ref; },
+    appendChild: function (node) { headChildren.push(node); },
+  };
+  badge.parentNode = head;
+  const activePanel = {
+    style: { display: 'none' },
+    querySelector: function (sel) { return (sel === '.atf-head') ? head : null; },
+  };
+  const created = [];
+  const docHandlers = {};
+  const doc = {
+    getElementById: function (id) {
+      if (id === 'at-canvas-inspector') return { closest: function () { return null; } };
+      if (id === 'at-canvas-inspector-activetrip') return { innerHTML: '', closest: function () { return activePanel; } };
+      if (id === 'at-side-activetrip-panel') return activePanel;
+      return null;
+    },
+    querySelector: function () { return null; },
+    createElement: function (tag) {
+      const el = {
+        _tag: tag, _attrs: {}, _text: '', _children: [], _handlers: {},
+        className: '',
+        hidden: false,
+        type: '',
+        innerHTML: '',
+        textContent: '',
+        style: {},
+        setAttribute: function (k, v) { el._attrs[k] = String(v); },
+        getAttribute: function (k) { return el._attrs[k]; },
+        appendChild: function (c) { el._children.push(c); },
+        addEventListener: function (type, fn) { (el._handlers[type] = el._handlers[type] || []).push(fn); },
+      };
+      created.push(el);
+      return el;
+    },
+    addEventListener: function (type, fn) { (docHandlers[type] = docHandlers[type] || []).push(fn); },
+    removeEventListener: function () {},
+    body: { contains: function () { return true; } },
+    head: {},
+  };
+  win.__document__ = doc;
+  const sandbox = runOrchestratorInSandbox(win);
+  sandbox.window.mountActiveTripFull = function () {};
+  sandbox.window.globalShowPanel('activetrip');
+
+  const wrap = created.filter(function (el) { return el.className === 'at-triggers-wrap'; })[0];
+  tester.assert(!!wrap, 'activetrip route injects an element with class at-triggers-wrap');
+  tester.assert(head._insertedBefore === badge && headChildren.indexOf(wrap) !== -1,
+    'the wrap is inserted into .atf-head right before the Live badge');
+  const btn = wrap && wrap._children.filter(function (c) { return c._tag === 'button'; })[0];
+  const pop = wrap && wrap._children.filter(function (c) { return c._tag === 'div' && c.className === 'at-triggers-pop'; })[0];
+  tester.assert(!!btn && btn.textContent === '✨ Triggers',
+    'the wrap carries the ✨ Triggers button (got "' + (btn && btn.textContent) + '")');
+  tester.assert(!!btn && btn._attrs['aria-haspopup'] === 'true' && btn._attrs['aria-expanded'] === 'false',
+    'button exposes aria-haspopup + collapsed aria-expanded');
+  tester.assert(!!pop && pop._attrs['role'] === 'list' && pop.hidden === true,
+    'the wrap carries a hidden role=list pop (hydrated on open)');
+  tester.assert(!!pop && pop.innerHTML.indexOf('hike activity') !== -1,
+    'pop is pre-hydrated with the SAME trip triggers as Briefing (hike activity)');
+
+  // Click the pill → the pop opens + re-hydrates (aria-expanded true).
+  if (btn && btn._handlers.click) {
+    btn._handlers.click.forEach(function (fn) {
+      fn({ stopPropagation: function () {}, preventDefault: function () {} });
+    });
+  }
+  tester.assert(pop.hidden === false && btn._attrs['aria-expanded'] === 'true',
+    'clicking the pill opens the pop and flips aria-expanded');
+  // Escape (document keydown) closes it again.
+  (docHandlers['keydown'] || []).forEach(function (fn) { fn({ key: 'Escape' }); });
+  tester.assert(pop.hidden === true && btn._attrs['aria-expanded'] === 'false',
+    'Escape closes the Active Trip triggers pop');
 });
 
 // ─── Group 33-C3: weather step reveals the confirm-weather CTA ────────
@@ -9980,6 +10114,244 @@ tester.group('Group 36d — coords-only trip archives with an activity title + f
     'named origin keeps its name as title + locationName (got "' + (namedLogs[0] && namedLogs[0].title) + '")');
 });
 
+// ─── Group 36a2: the archive keeps the real trip FACTS after finish ───
+// User request: the finished-trip debrief/summary cards showed "--"
+// because the shell-finish archive stores missionParams = the server
+// RESULT, which does not echo every planner fact. atArchiveCompletedTrip
+// now copies the real distance/ascent/days from the draft onto the entry
+// top level, and atResolveTripSummaryDraft flattens those first, so the
+// just-finished trip's stats survive the draft teardown.
+tester.group('Group 36a2 — archived entry carries the real distance/ascent/days from the draft', function () {
+  var fs = require('fs');
+  var vm = require('vm');
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    // The server RESULT is the missionParams source — deliberately WITHOUT
+    // distance/ascent so the test proves they come from the draft copy.
+    lastApiResult: { origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00' },
+    journalRepo: { save: function () {} },
+    globalUpdateTripUI: function () {},
+    globalShowPanel: function () {},
+    globalShowToast: function () {},
+  };
+  var sb = runOrchestratorInSandbox(sbWindow);
+  ls.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00', distance: 42.5, ascent: 1200, durationDays: 2 }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  ls.setItem('is_mission_locked', 'true');
+  ls.setItem('mission_deployed_at', String(Date.now()));
+  sb.window.globalFinishMission();
+
+  var legacyRaw = ls.getItem('mission_history_logs');
+  var legacyLogs = legacyRaw ? JSON.parse(legacyRaw) : [];
+  var entry = legacyLogs[0];
+  tester.assert(entry && entry.distance === 42.5 && entry.ascent === 1200 && entry.elevationGain === 1200
+    && entry.durationDays === 2,
+    'archived entry carries the REAL distance/ascent/durationDays from the draft (got ' + JSON.stringify({ d: entry && entry.distance, a: entry && entry.ascent, dd: entry && entry.durationDays }) + ')');
+  tester.assert(entry && entry.missionParams && entry.missionParams.activity === 'Hike',
+    'missionParams still holds the server result payload');
+
+  // The summary-draft resolver flattens top-level facts first, so the
+  // debrief/summary cards read the real stats after the draft is cleared.
+  var summaryDraft = sb.window.atResolveTripSummaryDraft();
+  tester.assert(summaryDraft && summaryDraft.distance === 42.5 && summaryDraft.durationDays === 2
+    && summaryDraft.origin === 'Sierra',
+    'atResolveTripSummaryDraft flattens the archived facts (real stats survive the teardown, got ' + JSON.stringify(summaryDraft && { d: summaryDraft.distance, dd: summaryDraft.durationDays }) + ')');
+});
+
+// ─── Group 36a3: partial drafts (coords-only origin / empty activity) MUST archive ───
+// User report: a trip with origin = raw coordinates and activity = ''
+// deployed and ran fine (the deployed view renders via atReadRawTripDraft)
+// but never appeared in Trip History. The finish path archived through the
+// STRICT atReadTripDraft gate (origin && activity && startDate), which
+// returns null for an empty activity, and with no server result cached the
+// archive silently skipped. Finish/archive now reads the LENIENT draft.
+tester.group('Group 36a3 — finish archives partial drafts (coords-only origin, empty activity)', function () {
+  var fs = require('fs');
+  var vm = require('vm');
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    // No server plan result cached (new designer flow) — the archive must
+    // work from the draft alone.
+    lastApiResult: null,
+    journalRepo: { save: function () {} },
+    globalUpdateTripUI: function () {},
+    globalShowPanel: function () {},
+    globalShowToast: function () {},
+    globalShowAchievementProgressionOverlay: function () {},
+  };
+  // Exactly the draft the reporter had: raw-coordinate origin, EMPTY
+  // activity, no destination/route, sub-day duration.
+  ls.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: '38.9840,-3.9298', originName: '38.9840, -3.9298',
+    originLat: 38.984, originLon: -3.9298,
+    tripName: 'Outing', notes: '', destination: '', destinationName: '',
+    destinations: [], routeId: '', routeName: '', activity: '', intensity: '',
+    customActivityName: '', customIntensity: '', crew: 'solo',
+    startDate: '2026-09-04T15:54', durationDays: 0.1,
+    forecastSource: 'live', distance: 0, packWeight: 0,
+    savedAt: '2026-09-04T13:49:03.217Z'
+  }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({
+    weatherConfirmed: true, packedComplete: false,
+    hazardsAcknowledged: true, tripState: 'active'
+  }));
+  ls.setItem('is_mission_locked', 'true');
+  ls.setItem('mission_deployed_at', String(Date.now() - 60000));
+
+  var sb = runOrchestratorInSandbox(sbWindow);
+  // The strict gate must NOT block the finish: the deployed view rendered
+  // this trip via the lenient read, so the archive must use it too.
+  tester.assert(sb.window.atReadTripDraft() === null && sb.window.atReadRawTripDraft() != null,
+    'setup: strict atReadTripDraft rejects the partial draft, lenient atReadRawTripDraft accepts it');
+
+  sb.window.globalFinishMission();
+
+  var legacyRaw = ls.getItem('mission_history_logs');
+  var legacyLogs = legacyRaw ? JSON.parse(legacyRaw) : [];
+  tester.assert(Array.isArray(legacyLogs) && legacyLogs.length === 1,
+    'finish archives the partial draft to mission_history_logs (strict gate must not silently drop it)');
+  var cacheRaw = ls.getItem('trip_dialed_pastLogs_cache');
+  var cache = cacheRaw ? JSON.parse(cacheRaw) : [];
+  tester.assert(Array.isArray(cache) && cache.length === 1 && cache[0].title === 'Outing',
+    'finish archives the partial draft to trip_dialed_pastLogs_cache with the user\'s trip name (Trip History can show it)');
+  tester.assert(legacyLogs[0] && legacyLogs[0].title === 'Outing' && legacyLogs[0].activity === '' && legacyLogs[0].locationName === '38.98, -3.93',
+    'archived entry keeps the user\'s trip name + real (empty) activity + formatted coords location');
+  tester.assert(ls.getItem('td_shell_designer_draft') === null &&
+    ls.getItem('td_active_trip_confirm_state') !== null,
+    'finish still tears down the active state (keeps the complete marker)');
+
+  // The summary resolver must surface the same partial trip (lenient fallback).
+  var summaryDraft = sb.window.atResolveTripSummaryDraft();
+  tester.assert(summaryDraft && summaryDraft.origin === '38.9840,-3.9298' && summaryDraft.durationDays === 0.1,
+    'atResolveTripSummaryDraft resolves the partial draft via the lenient read');
+});
+
+// ─── Group 36a4: a confirm-state-change listener that re-derives trip state must NOT reset the just-finished trip ───
+// User report: after finishing a trip, the UI landed back on the briefing /
+// start-trip step instead of the wrap step. Root cause: globalFinishMission
+// persisted tripState='complete' and dispatched `at:confirm-state-changed`
+// BEFORE tearing down the draft. The dashboard dialer/briefing listeners
+// re-mount on that event and call window.atDeriveTripState() — which saw
+// draft + tripState=complete and hit the "fresh draft after completing a
+// prior trip" reset branch, PERSISTING pre-deploy. Finish now clears the
+// draft BEFORE the confirm-state save, so the reentrant derive returns
+// 'complete'. (The hike-default draft change made strict atReadTripDraft
+// pass where empty-activity drafts failed, exposing this latent race.)
+tester.group('Group 36a4 — confirm-state-change listener re-derive cannot reset the just-finished trip to pre-deploy', function () {
+  var fs = require('fs');
+  var vm = require('vm');
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  // A mounted dialer/briefing listener — the exact reentrancy that used to
+  // clobber the finished trip's state. Registered BEFORE finish runs, it
+  // re-derives trip state synchronously on every at:confirm-state-changed
+  // dispatch (TripDialerWidget/BriefingPanel do exactly this).
+  var reentrantDerives = [];
+  var listeners = {};
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function (t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+    removeEventListener: function (t, fn) {
+      if (!listeners[t]) return;
+      var i = listeners[t].indexOf(fn);
+      if (i !== -1) listeners[t].splice(i, 1);
+    },
+    CustomEvent: function (t) { return { type: t }; },
+    dispatchEvent: function (e) {
+      (listeners[e.type] || []).forEach(function (fn) { try { fn(e); } catch (_) {} });
+    },
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    lastApiResult: null,
+    journalRepo: { save: function () {} },
+    globalUpdateTripUI: function () {},
+    globalShowPanel: function () {},
+    globalShowToast: function () {},
+    globalShowAchievementProgressionOverlay: function () {},
+  };
+  // Hike-default draft (post-wiring-fix shape: activity IS set) + active trip.
+  ls.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: '38.9840,-3.9298', originName: '38.9840, -3.9298',
+    originLat: 38.984, originLon: -3.9298,
+    tripName: 'Outing', notes: '', destination: '', destinationName: '',
+    destinations: [], routeId: '', routeName: '', activity: 'hike', intensity: 'medium',
+    customActivityName: '', customIntensity: '', crew: 'solo',
+    startDate: '2026-09-04T15:54', durationDays: 0.1,
+    forecastSource: 'live', distance: 0, packWeight: 0,
+    savedAt: '2026-09-04T13:49:03.217Z'
+  }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({
+    weatherConfirmed: true, packedComplete: true,
+    hazardsAcknowledged: true, tripState: 'active'
+  }));
+  ls.setItem('is_mission_locked', 'true');
+  ls.setItem('mission_deployed_at', String(Date.now() - 60000));
+
+  var sb = runOrchestratorInSandbox(sbWindow);
+  // The listener must actually see the event, and it must fire while the
+  // draft is STILL present (the dangerous window that used to trigger the
+  // fresh-draft reset branch). The fix clears the draft before the save so
+  // the reentrant derive never sees draft+complete together.
+  (listeners['at:confirm-state-changed'] = listeners['at:confirm-state-changed'] || []).push(function () {
+    try { reentrantDerives.push(sb.window.atDeriveTripState()); } catch (_) {}
+  });
+  tester.assert(typeof sb.window.globalFinishMission === 'function',
+    'setup: globalFinishMission exported');
+
+  sb.window.globalFinishMission();
+
+  tester.assert(reentrantDerives.length >= 1,
+    'the confirm-state-change listener re-derived trip state during finish (reentrancy exercised)');
+  tester.assert(reentrantDerives.every(function (s) { return s === 'complete'; }),
+    'reentrant atDeriveTripState() during finish returns complete — never pre-deploy (got ' + JSON.stringify(reentrantDerives) + ')');
+  var confirmState = JSON.parse(ls.getItem('td_active_trip_confirm_state') || 'null');
+  tester.assert(confirmState && confirmState.tripState === 'complete',
+    'persisted confirm-state marker stays complete after finish (listener must not reset it to pre-deploy)');
+  tester.assert(sb.window.atDeriveTripState() === 'complete',
+    'final atDeriveTripState returns complete (wrap step, not briefing/start)');
+  tester.assert(ls.getItem('td_shell_designer_draft') === null,
+    'draft torn down after finish (as before)');
+  var cacheRaw = ls.getItem('trip_dialed_pastLogs_cache');
+  var cache = cacheRaw ? JSON.parse(cacheRaw) : [];
+  tester.assert(Array.isArray(cache) && cache.length === 1,
+    'trip still archived to history despite the reentrant listener');
+});
+
 tester.group('Group 36b — atArchiveCompletedTrip accepts a pre-built legacy log entry (JournalView shared path)', function () {
   // JournalView.globalSaveCurrentTripLog builds a RICH entry (title, desc,
   // ratings, notes…) and hands it to atArchiveCompletedTrip as a single
@@ -10417,6 +10789,71 @@ tester.group('Group 40b2 — review dialog shows red high + yellow med with per-
   // The advice line never restates the verdict's conditions wording.
   tester.assert(opts.messageHtml && !/Challenging conditions<\/b><br>Difficult conditions/.test(opts.messageHtml),
     'verdict and advice no longer duplicate the conditions wording');
+});
+
+// ─── Group 40b3: review-dialog score anchors to the displayed ring ───────
+// User report: the review dialog printed "Trip Score 83/100 — Well dialed"
+// (the no-weather intensity heuristic: mod → 78+5=83) while the hero ring /
+// Trip Score widget on the same screen showed the real 71/100 heatwave
+// score. The dialog re-derived the number from a fresh live-weather read
+// that had silently lost the payload; it must anchor to the score the
+// surface ALREADY displays (#at-ov-score-num) and never print a pure-
+// heuristic verdict beside serious hazards.
+tester.group('Group 40b3 — review-dialog score matches the displayed hero ring', function () {
+  function ringDoc(ringText) {
+    const numEl = { textContent: ringText };
+    const canvas = {
+      querySelector: function (sel) { return sel === '#at-ov-score-num' ? numEl : null; }
+    };
+    return {
+      getElementById: function (id) { return id === 'shell-canvas' ? canvas : null; },
+      querySelector: function (sel) { return sel === '#at-ov-score-num' ? numEl : null; }
+    };
+  }
+  function openDialog(win, doc) {
+    const captured = [];
+    win.__document__ = doc || win.__document__;
+    win.globalShowConfirmDialogV2 = function (opts) { captured.push(opts); };
+    const sb = runOrchestratorInSandbox(win);
+    // Quick daytime trip (no overnight → no night-safety deduction), winter
+    // (no tick season) — so a null weather read leaves ZERO deductions and
+    // the score math lands on the pure intensity heuristic.
+    sb.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-01-10T10:00', intensity: 'mod', crew: 'solo', durationDays: 0.3 }));
+    sb.window.atReviewHazards();
+    return captured.length ? captured[0] : null;
+  }
+
+  // (a) Live read unavailable (pure heuristic would say 83) but the hero
+  // ring shows 71 → the dialog must say 71, never the fabricated 83.
+  const winA = makeDefaultSandboxWindow();
+  winA.__tdWeatherService = {
+    getWeatherData: function () { return null; }
+  };
+  const optsA = openDialog(winA, ringDoc('71'));
+  tester.assert(optsA && /Trip Score 71\/100/.test(optsA.messageHtml || ''),
+    'dialog anchors to the displayed ring score 71 (got ' + ((optsA && optsA.messageHtml) || '').slice(0, 120) + ')');
+  tester.assert(optsA && !/Trip Score 83\/100/.test(optsA.messageHtml || ''),
+    'dialog never prints the fabricated heuristic 83 next to the real 71');
+
+  // (b) Same anchor rule when the fresh computation WOULD produce a
+  // different live number — the dialog matches the screen (71), not the
+  // re-derivation (the hero ring is the authoritative displayed value).
+  const winB = makeDefaultSandboxWindow();
+  const optsB = openDialog(winB, ringDoc('71'));
+  tester.assert(optsB && /Trip Score 71\/100/.test(optsB.messageHtml || ''),
+    'dialog prefers the displayed ring over any fresh re-derivation (got ' + ((optsB && optsB.messageHtml) || '').slice(0, 120) + ')');
+
+  // (c) NO ring rendered + no live weather + no real deductions → the block
+  // is OMITTED entirely (a heuristic “Well dialed” beside red hazards is a
+  // false clean bill).
+  const winC = makeDefaultSandboxWindow();
+  winC.__tdWeatherService = {
+    getWeatherData: function () { return null; }
+  };
+  const optsC = openDialog(winC, null);
+  tester.assert(optsC && (optsC.messageHtml || '').indexOf('Trip Score') === -1,
+    'no ring + pure-heuristic read → dialog omits the score block instead of fabricating a verdict (got ' + ((optsC && optsC.messageHtml) || '').slice(0, 120) + ')');
 });
 
 tester.group('Group 40c — triggers list hides weather conditions when the weather plugin is off', function () {
@@ -11145,8 +11582,12 @@ tester.group('Insights plugin disabled: hero #at-ov-score ring hidden', function
 // as the TripDialer suggestions.
 tester.group('Hero mission-score ring colour echoes the insights teal tint (healthy) + warn/red (hazard)', function () {
   const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  function mount(canvas, draft) {
+  function mount(canvas, draft, wx) {
     const sbWin = makeDefaultSandboxWindow();
+    // A live/demo weather payload is required for a REAL score — without
+    // it the canonical returns score:null and the ring is neutral (user
+    // request 2026-09: no fabricated intensity number).
+    if (wx) sbWin.__tdWeatherService = { getWeatherData: function () { return wx; } };
     const sandbox = runOrchestratorInSandbox(sbWin);
     // The score ring colour is hydrated by atHydrateOverview (the hero
     // overview path), which gates on the insights plugin (on by default).
@@ -11175,22 +11616,29 @@ tester.group('Hero mission-score ring colour echoes the insights teal tint (heal
     return { canvas: canvas, ring: ring, props: props };
   }
 
-  // Healthy draft → the ring's --color is the insights teal (#14b8a6), NOT the
-  // old generic green. weather is off so the score falls back to intensity; we
-  // craft an easy healthy trip (low intensity).
+  // Healthy draft + calm live weather → the ring's --color is the insights
+  // teal (#14b8a6), NOT the old generic green (calm day scores 100).
   const healthy = mkCanvas();
-  mount(healthy.canvas, { origin: 'Yosemite', intensity: 'low', durationDays: 1 });
+  mount(healthy.canvas, { origin: 'Yosemite', intensity: 'low', durationDays: 1 }, { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } });
   tester.assert(healthy.props['--color'] === '#14b8a6',
     'healthy score ring uses the insights teal tint #14b8a6 (got ' + healthy.props['--color'] + ')');
   tester.assert(healthy.props['--color'] !== '#10b981',
     'healthy score ring no longer uses the generic green #10b981');
 
-  // Moderate intensity (no live weather) should push the score into the
+  // Moderate intensity with wind/rain deductions pushes the score into the
   // caution band → warning amber (#f1c40f).
   const caution = mkCanvas();
-  mount(caution.canvas, { origin: 'Yosemite', intensity: 'mod', durationDays: 2 });
+  mount(caution.canvas, { origin: 'Yosemite', intensity: 'mod', durationDays: 2 }, { current: { temp: 15, wind: 40, rain: 60, uvi: 2 } });
   tester.assert(caution.props['--color'] === '#f1c40f' || caution.props['--color'] === '#14b8a6',
     'moderate difficulty score ring is warning amber or stays teal within band (got ' + caution.props['--color'] + ')');
+
+  // NO weather source → score:null → the ring is NEUTRAL, not a red 0
+  // (user request 2026-09: no fabricated number / no misleading color).
+  const noWx = mkCanvas();
+  mount(noWx.canvas, { origin: 'Yosemite', intensity: 'mod', durationDays: 2 });
+  tester.assertEq(noWx.props['--color'], 'var(--text-tertiary,#64748b)',
+    'no forecast → hero ring uses the neutral text-tertiary color (not red)');
+  tester.assertEq(noWx.props['--pct'], 0, 'no forecast → hero ring fill is 0');
 
   // Source keeps healthy → teal, and the hazards stay amber/red.
   tester.assert(/score >= 80 \? '\#14b8a6'/.test(mjsSrc),

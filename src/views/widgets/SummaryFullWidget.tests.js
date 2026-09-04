@@ -72,6 +72,9 @@ function buildSandbox(opts) {
     atDeriveTripState: opts.state ? function () { return opts.state; } : function () { return 'pre-deploy'; },
     atComputeWeatherScore: opts.score !== undefined ? function () { return opts.score; } : function () { return 85; },
     atLoadConfirmState: opts.confirmState ? function () { return opts.confirmState; } : function () { return {}; },
+    atReadLatestArchivedTrip: opts.archivedTrip !== undefined
+      ? function () { return opts.archivedTrip; }
+      : undefined,
     console: console,
   };
   const sb = {
@@ -103,6 +106,15 @@ async function runTests() {
       'Trip Stats reads the real deploy + completion stamps');
     t.assert(/function _fmtElapsed/.test(mjsSrc) && /function _fmtStamp/.test(mjsSrc),
       'elapsed + stamp formatters exist');
+    // Finished-trip fallback (user request): the live draft is cleared at
+    // finish, so the widget re-sources completed trips from the newest
+    // archived entry — never the "Load trip data" demo state.
+    t.assert(/atReadLatestArchivedTrip/.test(mjsSrc) && /_archivedTripToDraft/.test(mjsSrc),
+      'completed trips fall back to the newest archived history entry');
+    t.assert(/function _validScore/.test(mjsSrc),
+      'a real persisted score (0-100) is the only score shown for a completed trip');
+    t.assert(/\.sf-recap /.test(mjsSrc),
+      'the finished-trip recap strip is styled (.sf-recap)');
   });
 
   const DRAFT = { origin: 'Sierra', activity: 'hike', durationDays: 3, distance: 42 };
@@ -169,7 +181,7 @@ async function runTests() {
     const ls = {};
     const ctx = buildSandbox({
       draft: Object.assign({}, DRAFT, { totalList: [{ name: 'Tent', weight: 2000, category: 'Shelter' }] }),
-      state: 'complete',
+      state: 'active',
       score: 88,
       confirmState: { mission_deployed_at: '0', mission_completed_at: '1' },
     });
@@ -218,6 +230,92 @@ async function runTests() {
       'weather off: Trip Score ring still renders (score is not weather-gated)');
     t.assert(html.indexOf('Gear Performance') !== -1 && html.indexOf('Trip Stats') !== -1,
       'weather off: Gear Performance + Trip Stats still render');
+  });
+
+  await tester.group('Completed trip with no live draft falls back to the newest archived entry', (t) => {
+    // User request: when the trip is finished the Trip Stats card must say
+    // something about the JUST-finished trip — globalFinishMission clears
+    // the live draft, so the widget reads the entry atArchiveCompletedTrip
+    // wrote (title/distance/duration + the preserved start/finish stamps).
+    const complete = Date.now();
+    const deployed = complete - 3600000;
+    const archived = {
+      title: 'Sierra Loop',
+      origin: 'Sierra',
+      activity: 'hike',
+      durationDays: 3,
+      distance: 42,
+      missionParams: { title: 'Sierra Loop', origin: 'Sierra', activity: 'hike', durationDays: 3, distance: 42 },
+      startTs: deployed,
+      endTs: complete,
+      completedAt: complete,
+    };
+    const ctx = buildSandbox({
+      state: 'complete',
+      archivedTrip: archived,
+      confirmState: { mission_deployed_at: String(deployed), mission_completed_at: String(complete) },
+    });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Load trip data to see stats.') === -1
+      && html.indexOf('Load trip data to see your score.') === -1,
+      'no demo/empty "Load trip data" copy on a completed trip');
+    t.assert(html.indexOf('Sierra Loop') !== -1 && html.indexOf('is complete') !== -1,
+      'Trip Stats leads with the finished trip recap ("Sierra Loop is complete")');
+    t.assert(html.indexOf('>42.0</div>') !== -1 && html.indexOf('3 days') !== -1,
+      'real distance + duration from the archived trip render');
+    t.assert(html.indexOf('🏁 Finished') !== -1 && html.indexOf('⏳ Elapsed') !== -1,
+      'real Started / Finished / Elapsed timeline renders from the preserved stamps');
+    t.assert(html.indexOf('Trip Score') === -1 && html.indexOf('sf-ring') === -1,
+      'no intensity-heuristic Trip Score ring is fabricated for a finished trip');
+  });
+
+  await tester.group('Completed trip shows a REAL persisted score when the archive carries one', (t) => {
+    const complete = Date.now();
+    const deployed = complete - 7200000;
+    const archived = {
+      title: 'Lake Loop',
+      activity: 'walk',
+      durationDays: 1,
+      score: 91,
+      missionParams: { title: 'Lake Loop', activity: 'walk', durationDays: 1, score: 91 },
+      startTs: deployed,
+      endTs: complete,
+      completedAt: complete,
+    };
+    const ctx = buildSandbox({
+      state: 'complete',
+      score: 65, // heuristic fallback — must NOT be used once the trip is over
+      archivedTrip: archived,
+      confirmState: { mission_deployed_at: String(deployed), mission_completed_at: String(complete) },
+    });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('<span class="sf-ring-val">91</span>') !== -1,
+      'archived REAL score (91) renders in the ring');
+    t.assert(html.indexOf('<span class="sf-ring-val">65</span>') === -1
+      && html.indexOf('<span class="sf-ring-val">85</span>') === -1,
+      'the heuristic/fallback score never replaces the archived score');
+  });
+
+  await tester.group('Completed trip with NO archive still renders the completed card, not the demo text', (t) => {
+    const complete = Date.now();
+    const deployed = complete - 5400000;
+    const ctx = buildSandbox({
+      state: 'complete',
+      confirmState: { mission_deployed_at: String(deployed), mission_completed_at: String(complete) },
+    });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Load trip data to see stats.') === -1,
+      'no "Load trip data" placeholder when the trip is over');
+    t.assert(html.indexOf('is complete') !== -1 && html.indexOf('🏁 Finished') !== -1,
+      'completed card + real finish timeline still render');
+    t.assert(html.indexOf('Trip Score') === -1 && html.indexOf('sf-ring') === -1,
+      'no heuristic Trip Score ring without a real archived score');
   });
 
   const ok = tester.report();

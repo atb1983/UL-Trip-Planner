@@ -257,10 +257,13 @@
       try { sc = window.atComputeWeatherScore(draft); } catch (_) {}
     }
     if (typeof sc !== 'number' || isNaN(sc)) {
+      // No live/demo forecast → the score number is hidden entirely (user
+      // request 2026-09): a fabricated intensity number would be
+      // misleading. Say so honestly instead of showing a fake score.
       setBind(slotEl, 'at-insp-score-value', '--');
       setBind(slotEl, 'at-insp-score-badge', '--');
-      setBind(slotEl, 'at-insp-score-verdict', 'No data');
-      setBind(slotEl, 'at-insp-score-sub', 'Add a location to compute a score.');
+      setBind(slotEl, 'at-insp-score-verdict', draft && draft.origin ? 'No forecast available' : 'No data');
+      setBind(slotEl, 'at-insp-score-sub', draft && draft.origin ? 'Add a weather source to score this trip.' : 'Add a location to compute a score.');
       setBind(slotEl, 'at-insp-score-dedtotal', '--');
       return;
     }

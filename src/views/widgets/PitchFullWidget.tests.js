@@ -108,6 +108,16 @@ function buildSandbox(opts) {
   return { sandbox: sb };
 }
 
+function liveWeather() {
+  return {
+    current: { wind: 8, windDeg: 90, gust: 12, temp: 20, rain: 5 },
+    days: [
+      { current: { wind: 8, windDeg: 90, gust: 12, temp: 20, rain: 5 } },
+      { current: { wind: 14, windDeg: 180, gust: 20, temp: 16, rain: 10 } }
+    ]
+  };
+}
+
 async function runTests() {
   const tester = new SimpleTester();
 
@@ -119,7 +129,10 @@ async function runTests() {
   });
 
   await tester.group('mount renders the mockup drawer into the template body', (t) => {
-    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite' }; } });
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate; // shell renders the header template first
@@ -131,7 +144,10 @@ async function runTests() {
   });
 
   await tester.group('drawer interactive controls are emitted', (t) => {
-    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite' }; } });
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
@@ -145,7 +161,10 @@ async function runTests() {
   });
 
   await tester.group('mount fallback path fills the bare slot', (t) => {
-    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite' }; } });
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot(); // no template wrapper
     sb.sandbox.window.mountPitchFull(slot);
@@ -162,11 +181,14 @@ async function runTests() {
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
     sb.sandbox.window.mountPitchFull(slot);
     const banner = slot._textByFingerprint['#at-insp-pitch-body|banner'] || '';
-    t.assert(banner.indexOf('data-wf-demo-action="apikeys"') !== -1,
-      'Add API key CTA banner inserted when weather key missing');
-    t.assert(banner.indexOf('Add API key') !== -1, 'CTA label rendered');
-    t.assert((slot._textByFingerprint['#at-insp-pitch-body'] || '').indexOf('pg-drawer-svg') !== -1,
-      'drawer still rendered behind the honest banner');
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(body.indexOf('data-wf-demo-action="apikeys"') !== -1,
+      'Add API key CTA rendered when weather key is missing');
+    t.assert(body.indexOf('Add API key') !== -1, 'CTA label rendered');
+    t.assert(body.indexOf('pg-drawer-svg') === -1,
+      'no fabricated drawer is rendered without live weather');
+    t.assert(body.indexOf('Lake Serene Shore') === -1,
+      'no fabricated campsite is rendered without live weather');
   });
 
   await tester.group('demo/API-key strategy: no live data → banner without CTA', (t) => {
@@ -175,19 +197,23 @@ async function runTests() {
     const slot = buildMockSlot();
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
     sb.sandbox.window.mountPitchFull(slot);
-    const banner = slot._textByFingerprint['#at-insp-pitch-body|banner'] || '';
-    t.assert(banner.indexOf('Sample conditions are shown') !== -1,
-      'banner explains sample conditions when no live weather came back');
-    t.assert(banner.indexOf('data-wf-demo-action') === -1,
-      'no Add API key CTA when the key state is unknown (just unavailable)');
-    t.assert((slot._textByFingerprint['#at-insp-pitch-body'] || '').indexOf('pg-drawer-svg') !== -1,
-      'drawer still rendered behind the honest banner');
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(body.indexOf('Live pitch conditions unavailable') !== -1,
+      'no-data title explains why the pitch score is unavailable');
+    t.assert(body.indexOf('Connect live weather data') !== -1,
+      'no-data body explains the required source');
+    t.assert(body.indexOf('data-wf-demo-action') === -1,
+      'no Add API key CTA when the key state is unknown');
+    t.assert(body.indexOf('pg-drawer-svg') === -1,
+      'no fabricated drawer is rendered without live weather');
+    t.assert(body.indexOf('Sample conditions are shown') === -1,
+      'no sample-condition explanation suggests fabricated data');
   });
 
   await tester.group('demo/API-key strategy: live weather keeps no banner', (t) => {
     const sb = buildSandbox({
       atReadTripDraft: function() { return { origin: 'Yosemite' }; },
-      weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5 } }; } }
+      weatherService: { getWeatherData: function() { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -202,7 +228,10 @@ async function runTests() {
     // owned — with the celestial plugin disabled the full guide must not
     // call atComputeLunarPhase, even though it is on window.
     const calls = [];
-    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00' }; } });
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00' }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
     sb.sandbox.window.localStorage = {
       getItem: function (k) { return k === 'plugin_celestial' ? 'false' : null; },
       setItem: function () {}, removeItem: function () {},
@@ -216,7 +245,10 @@ async function runTests() {
 
     // Plugin on → the moon factor is fetched for the sleep-quality score.
     const calls2 = [];
-    const sb2 = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00' }; } });
+    const sb2 = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00' }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
     sb2.sandbox.window.atComputeLunarPhase = function () { calls2.push('moon'); return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
@@ -226,7 +258,9 @@ async function runTests() {
   });
 
   await tester.group('unmount clears the slot', (t) => {
-    const sb = buildSandbox({});
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;

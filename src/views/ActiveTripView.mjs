@@ -1434,18 +1434,32 @@ function atReadRawTripDraft() {
 // Resolve the draft backing the Trip Summary panel (user request: real
 // data). The live draft when the trip is in flight; for a COMPLETED trip
 // the draft key is cleared at finish (atClearActiveTripState), so fall
-// back to the most recent ARCHIVED history entry's missionParams — it
-// carries the real distance/ascent/durationDays from the trip.
+// back to the most recent ARCHIVED history entry. The entry repeats the
+// key trip facts at the top level (title/origin/activity/durationDays and
+// the distance/ascent/days atArchiveCompletedTrip now copies there) and
+// carries the plan under missionParams — flatten both, top-level first,
+// so the real finished-trip stats always win over the server result.
 function atResolveTripSummaryDraft() {
   var draft = atReadTripDraft();
   if (draft) return draft;
+  // Partial-draft trips (coords-only origin / empty activity) fail the
+  // strict atReadTripDraft gate but ARE the live trip — the deployed view
+  // renders them via atReadRawTripDraft. Use the lenient read before
+  // falling back to history so the summary shows the real trip.
+  var lenient = atReadRawTripDraft();
+  if (lenient) return lenient;
   try {
     var raw = window.localStorage && (window.localStorage.getItem('mission_history_logs') ||
       window.localStorage.getItem('trip_dialed_pastLogs_cache'));
     if (raw) {
       var logs = JSON.parse(raw);
-      if (Array.isArray(logs) && logs.length && logs[0] && logs[0].missionParams) {
-        return logs[0].missionParams;
+      if (Array.isArray(logs) && logs.length && logs[0] && typeof logs[0] === 'object') {
+        var entry = logs[0];
+        var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : {};
+        var flat = {};
+        for (var kE in entry) { if (Object.prototype.hasOwnProperty.call(entry, kE)) flat[kE] = entry[kE]; }
+        for (var kM in mp) { if (Object.prototype.hasOwnProperty.call(mp, kM) && flat[kM] === undefined) flat[kM] = mp[kM]; }
+        return flat;
       }
     }
   } catch (_) { /* malformed history — fall through */ }
@@ -2375,19 +2389,22 @@ function atComputeTripScore(draft) {
     }
   }
 
-  if (hasLive || deductions.length > 0) {
+  if (hasLive) {
     return {
       score: weatherScore,
       deductions: deductions,
-      hasLiveWeather: hasLive
+      hasLiveWeather: true
     };
   }
 
-  // Tier 2: Intensity-based heuristic fallback.
-  var score = intensity === 'low' ? 92 : (intensity === 'high' ? 65 : 78);
-  if (fcSource === 'mock') score = Math.max(40, score - 12);
-  else if (fcSource === 'live') score = Math.min(95, score + 5);
-  return { score: score, deductions: [], hasLiveWeather: false };
+  // No live/demo weather payload (weather plugin off or no data returned):
+  // the aggregate score cannot be trusted — the old intensity-only heuristic
+  // fabricated a number (92/78/65) that surfaced as “Well dialed” with no
+  // forecast behind it (user request 2026-09). Return score:null so every
+  // consumer renders a hidden/no-forecast state. Non-weather deductions
+  // (route pacing, night safety, seasonal) are still returned — they are
+  // real trip math and breakdown surfaces may list them without a number.
+  return { score: null, deductions: deductions, hasLiveWeather: false };
 }
 
 // Backward-compatible number seam: the full panel, journal, summary, and
@@ -2585,9 +2602,13 @@ function atHydrateOverview(canvas, draft) {
   var durationDays = (typeof draft.durationDays === 'number') ? draft.durationDays : 1;
   var titleStr = originName + ' · ' + durationDays + ' ' + (durationDays === 1 ? 'day' : 'days');
   // Score: canonical trip score — SAME algorithm as the Trip Score widget
-  // (user request: the hero ring must match the widget).
+  // (user request: the hero ring must match the widget). When no live/demo
+  // forecast exists the canonical returns score:null (user request 2026-09: a
+  // fabricated intensity number is misleading) — the ring renders a neutral
+  // “No forecast” state instead of a made-up score.
   var score = atComputeTripScore(draft).score;
-  atSetBind(canvas, 'at-ov-score-value', score);
+  var scoreAvailable = typeof score === 'number' && !isNaN(score);
+  atSetBind(canvas, 'at-ov-score-value', scoreAvailable ? score : '--');
   var wxPluginOn = atIsPluginEnabled('weather');
   var insightsOn = atIsPluginEnabled('insights');
   var scoreRing = canvas.querySelector('#at-ov-score');
@@ -2595,43 +2616,74 @@ function atHydrateOverview(canvas, draft) {
   if (scoreRing) {
     // Trip Score is insights-owned (user request 2026-08): the hero ring
     // hides with the insights plugin off (same gate as the score widget).
-    // The weather plugin does NOT gate it — the score falls back to the
-    // intensity heuristic when no live weather exists.
     if (scoreRing.style) {
       scoreRing.style.display = insightsOn ? '' : 'none';
     }
-    // Trip Score is insights-owned (user request): a healthy score carries
-    // the insights plugin's teal tint (not a generic green) so the ring reads
-    // as an insights surface; caution stays warning amber and a low score
-    // goes hazard red (task rule — hazards/important actions use warn/red).
-    var ringColor = score >= 80 ? '#14b8a6' : (score >= 60 ? '#f1c40f' : '#ff7675');
-    if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
-      // Canonical ring: fill + number + stroke color from the score. No
-      // total (user request: score-only, no '/100') — sync keeps the same
-      // num/100 fraction math for the arc and won't re-add the total span.
-      window.HeroRing.sync(scoreRing, score, {
-        color: ringColor,
-        ariaLabel: 'Mission score ' + score + ' of 100',
-        title: 'Mission score ' + score + ' of 100',
-        completeClass: false
-      });
+    if (!scoreAvailable) {
+      // No forecast → no number, no hazard color (user request 2026-09):
+      // show a neutral ring that says the score is unavailable instead of
+      // a red ring around a fabricated 0.
+      var neutralColor = 'var(--text-tertiary,#64748b)';
+      if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
+        window.HeroRing.sync(scoreRing, 0, {
+          color: neutralColor,
+          ariaLabel: 'No forecast available — score unavailable',
+          title: 'No forecast available — add a weather source to score this trip.',
+          completeClass: false
+        });
+      } else {
+        if (typeof scoreRing.style.setProperty === 'function') {
+          scoreRing.style.setProperty('--pct', 0);
+          scoreRing.style.setProperty('--color', neutralColor);
+        }
+        if (typeof scoreRing.setAttribute === 'function') {
+          scoreRing.setAttribute('aria-label', 'No forecast available — score unavailable');
+          scoreRing.setAttribute('title', 'No forecast available — add a weather source to score this trip.');
+        }
+      }
     } else {
-      // Legacy fallback (sandbox / pre-wire): drive the old conic tile.
-      scoreRing.style.setProperty('--pct', score);
-      scoreRing.style.setProperty('--color', ringColor);
-      scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100');
+      // Trip Score is insights-owned (user request): a healthy score carries
+      // the insights plugin's teal tint (not a generic green) so the ring
+      // reads as an insights surface; caution stays warning amber and a low
+      // score goes hazard red (task rule — hazards/important actions use
+      // warn/red).
+      var ringColor = score >= 80 ? '#14b8a6' : (score >= 60 ? '#f1c40f' : '#ff7675');
+      if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
+        // Canonical ring: fill + number + stroke color from the score. No
+        // total (user request: score-only, no '/100') — sync keeps the same
+        // num/100 fraction math for the arc and won't re-add the total span.
+        window.HeroRing.sync(scoreRing, score, {
+          color: ringColor,
+          ariaLabel: 'Mission score ' + score + ' of 100',
+          title: 'Mission score ' + score + ' of 100',
+          completeClass: false
+        });
+      } else {
+        // Legacy fallback (sandbox / pre-wire): drive the old conic tile.
+        scoreRing.style.setProperty('--pct', score);
+        scoreRing.style.setProperty('--color', ringColor);
+        scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100');
+      }
     }
   }
   // Color-grade the numeric value inside the ring and add tooltip with
   // evaluation result (mirrors ScoreFullWidget verdict/sub text).
   if (scoreNum) {
-    var evalColor = score >= 80 ? 'var(--accent,#14b8a6)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)');
-    scoreNum.style.color = evalColor;
-    var evalText = score >= 80 ? 'Well dialed — Strong readiness. No major concerns.'
-      : (score >= 60 ? 'Some caution needed — Good conditions, but review weather advisories.'
-      : 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.');
-    scoreRing.setAttribute('title', evalText);
-    scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100 — ' + evalText);
+    if (!scoreAvailable) {
+      if (scoreNum.style) scoreNum.style.color = 'var(--text-tertiary,#64748b)';
+      if (scoreRing && typeof scoreRing.setAttribute === 'function') {
+        scoreRing.setAttribute('title', 'No forecast available — add a weather source to score this trip.');
+        scoreRing.setAttribute('aria-label', 'No forecast available — score unavailable');
+      }
+    } else {
+      var evalColor = score >= 80 ? 'var(--accent,#14b8a6)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)');
+      scoreNum.style.color = evalColor;
+      var evalText = score >= 80 ? 'Well dialed — Strong readiness. No major concerns.'
+        : (score >= 60 ? 'Some caution needed — Good conditions, but review weather advisories.'
+        : 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.');
+      scoreRing.setAttribute('title', evalText);
+      scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100 — ' + evalText);
+    }
   }
   var wxEl = canvas.querySelector('#at-hero-weather');
   if (wxEl && wxEl.style) {
@@ -2872,9 +2924,10 @@ function atBuildTripTriggers() {
   return out;
 }
 
-function atHydrateTriggers(canvas) {
-  if (!canvas || typeof canvas.querySelector !== 'function') return;
-  var pop = canvas.querySelector('#at-triggers-pop');
+// Shared fill for a ✨ Triggers pop element. The Briefing head's pop and
+// the Active Trip widget-head pop (injected by atMountActiveTripTriggers)
+// show the SAME trip-trigger list, so both hydrate through this helper.
+function _atFillTriggersPop(pop) {
   if (!pop) return;
   var items = atBuildTripTriggers();
   if (!items.length) {
@@ -2887,6 +2940,11 @@ function atHydrateTriggers(canvas) {
       + '<span class="at-triggers-label">' + escapeHtml(it.label) + '</span>'
       + '</div>';
   }).join('');
+}
+
+function atHydrateTriggers(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  _atFillTriggersPop(canvas.querySelector('#at-triggers-pop'));
 }
 
 function atWireTriggers(canvas) {
@@ -2923,6 +2981,93 @@ function atWireTriggers(canvas) {
     if (e && e.key === 'Escape' && !pop.hidden) setOpen(false);
   };
   document.addEventListener('keydown', keyEscape);
+}
+
+// Active Trip panel ✨ Triggers (user request): the Active Trip side panel
+// is fully owned by the mounted ActiveTripFullWidget (its .atf-head IS the
+// panel head), so the at-triggers-wrap the Briefing head carries is
+// injected into that widget head after every mount — pinned just LEFT of
+// the Live status badge (CSS in ActiveTripView.html). The pop hydrates
+// the SAME trip-trigger list (atBuildTripTriggers) and wires open/close
+// like the Briefing button, but class-scoped — no #at-triggers-btn/
+// #at-triggers-pop ids — so the two wraps can never collide.
+var _atTripTriggersCleanup = null;
+
+function atMountActiveTripTriggers() {
+  try {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    var panel = document.getElementById('at-side-activetrip-panel');
+    if (!panel || typeof panel.querySelector !== 'function') return;
+    var head = panel.querySelector('.atf-head');
+    if (!head || typeof head.querySelector !== 'function' || typeof head.insertBefore !== 'function') return;
+    if (head.querySelector('.at-triggers-wrap')) return; // already mounted
+    // Drop listeners bound to the PREVIOUS wrap — the widget re-mount
+    // wiped its nodes, so repeated opens must not stack document hooks.
+    if (_atTripTriggersCleanup) { try { _atTripTriggersCleanup(); } catch (_) {} _atTripTriggersCleanup = null; }
+
+    var badge = head.querySelector('.atf-badge');
+    var wrap = document.createElement('div');
+    wrap.className = 'at-triggers-wrap';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'at-triggers-btn';
+    btn.setAttribute('aria-haspopup', 'true');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('title', 'What is driving this trip');
+    btn.textContent = '✨ Triggers';
+    var pop = document.createElement('div');
+    pop.className = 'at-triggers-pop';
+    pop.setAttribute('role', 'list');
+    pop.setAttribute('aria-label', 'Trip triggers');
+    pop.hidden = true;
+    if (typeof wrap.appendChild === 'function') {
+      wrap.appendChild(btn);
+      wrap.appendChild(pop);
+    }
+    if (badge && badge.parentNode === head) head.insertBefore(wrap, badge);
+    else if (typeof head.appendChild === 'function') head.appendChild(wrap);
+
+    _atFillTriggersPop(pop);
+    var setOpen = function (open) {
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      pop.hidden = !open;
+    };
+    if (typeof btn.addEventListener === 'function') {
+      btn.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        _atFillTriggersPop(pop);
+        setOpen(pop.hidden);
+      });
+      btn.addEventListener('keydown', function (e) {
+        if (e && (e.key === 'Enter' || e.key === ' ')) {
+          if (e.preventDefault) e.preventDefault();
+          _atFillTriggersPop(pop);
+          setOpen(pop.hidden);
+        }
+      });
+    }
+    // Outside click + Escape close (same behavior as the Briefing
+    // button) — class-scoped so the two wraps never share listeners.
+    var inDoc = function () {
+      try { return !!(document.body && typeof document.body.contains === 'function' && document.body.contains(pop)); } catch (_) { return true; }
+    };
+    var closer = function (e) {
+      if (pop.hidden || !inDoc()) return;
+      if (e.target && e.target.closest && e.target.closest('.at-triggers-wrap')) return;
+      setOpen(false);
+    };
+    var keyEscape = function (e) {
+      if (e && e.key === 'Escape' && !pop.hidden) setOpen(false);
+    };
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('click', closer);
+      document.addEventListener('keydown', keyEscape);
+      _atTripTriggersCleanup = function () {
+        try { document.removeEventListener('click', closer); } catch (_) {}
+        try { document.removeEventListener('keydown', keyEscape); } catch (_) {}
+      };
+    }
+  } catch (_) { /* best-effort — never break the panel mount */ }
 }
 
 function atHydrateBriefingCards(canvas) {
@@ -4226,7 +4371,7 @@ function atSlotPluginHidden(slotId, vis) {
   return false;
 }
 
-function globalArrangeActiveTripWidgets() {
+function globalArrangeActiveTripWidgets(layoutStep) {
   if (typeof document === 'undefined') return;
   var focusGrid = document.getElementById('ov-focus-grid');
   var secGrid = document.getElementById('ov-secondary-grid');
@@ -4257,6 +4402,18 @@ function globalArrangeActiveTripWidgets() {
       }
     }
   } catch (_) {}
+
+  // The arrange pass runs standalone too (mount tails, Customize toggles,
+  // i18n re-apply) — it must never resurrect a slot the ACTIVE step's
+  // matrix hides. The step layout applies AT_STEP_HIDDEN_SLOTS, but the
+  // plugin-ownership restore below would otherwise re-show a plugin-owned
+  // slot (e.g. Trip Score with insights on) on a step where the matrix
+  // hides it (the finished Summary step — the debrief recap owns the
+  // wrap). When the caller knows the step (atApplyStepWidgetLayout) it
+  // passes it so the explicit-step path and the state-derived path agree;
+  // otherwise derive the canonical step from state like the layout does.
+  var atActiveStep = layoutStep || atResolveActiveStep();
+  var atStepHiddenList = (AT_STEP_HIDDEN_SLOTS[atActiveStep] || []);
 
   // Shared slot reconciliation: missing widget registrations and disabled
   // owning plugins become display:none grid items, so CSS Grid reflows the
@@ -4298,6 +4455,13 @@ function globalArrangeActiveTripWidgets() {
       if (id === 'slot-score-at' || id === 'slot-gearpack-at' ||
           id === 'slot-water-radar-at' || id === 'slot-hydration-at') {
         if (atSlotPluginHidden(id, vis)) {
+          slot.style.display = 'none';
+        } else if (atStepHiddenList.indexOf(id) !== -1) {
+          // The ACTIVE step's matrix hides this slot (e.g. Trip Score on
+          // the finished Summary step — the debrief recap owns the wrap,
+          // so the insights-owned score slot stays hidden even though the
+          // plugin is on). Keeps the standalone arrange pass consistent
+          // with atApplyStepWidgetLayout's step-4 hiddenList.
           slot.style.display = 'none';
         } else {
           // Plugin on: restore the slot to its visibility state — a
@@ -4422,9 +4586,15 @@ var AT_STEP_SECONDARY_SLOTS = {
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at', 'slot-achievements-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
+  // User request (2026-09): the debrief state is a POST-TRIP recap — the
+  // live/pre-trip planning widgets (Trip Score, Forecast, Weather Timeline,
+  // Trip Insights) make no sense on a finished trip, so they leave the
+  // Everything Else grid entirely (also hidden in AT_STEP_HIDDEN_SLOTS + out
+  // of the at-complete profile). My Notes rides along with the finished
+  // recap so the user can still consult the trip's notes on the wrap step.
   'summary': [
-    'slot-gearpack-at', 'slot-journal-at', 'slot-score-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
-    'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
+    'slot-gearpack-at', 'slot-journal-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
+    'slot-timer-at', 'slot-pitch-at',
     'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at', 'slot-achievements-at',
     'slot-mission-tips-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ]
@@ -4444,10 +4614,13 @@ var AT_STEP_HIDDEN_SLOTS = {
   // completed Summary step the Debrief owns the recap and the draft is
   // torn down at finish, so TripDialer (which would render its idle "no trip"
   // card) is hidden rather than shown empty.
-  // My Notes is a pre-deploy / live-trip planning tool — it is not in the
-  // at-complete profile, so hide its (empty) slot on the Summary step.
   // Trip Route is the same scope (pre-deploy / live planning surface).
-  'summary': ['slot-timer-at', 'slot-trip-dialer-at', 'slot-briefing-notes-at', 'slot-trip-route-at']
+  // Live/pre-trip planning widgets (Trip Score, Forecast, Weather Timeline,
+  // Trip Insights) are hidden too — user request: they make no sense on a
+  // finished trip; the debrief state is a post-trip recap. My Notes is NOT
+  // hidden here anymore: it is in the at-complete profile so the finished
+  // wrap shows the trip's notes (user request).
+  'summary': ['slot-timer-at', 'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-score-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at']
 };
 
 // Step → Right Inspector Panel auto-activation default
@@ -4669,8 +4842,13 @@ function atApplyStepWidgetLayout(canvas, step) {
     }
   }
 
-  // Re-apply per-grid order + visibility after the relocation.
-  try { globalArrangeActiveTripWidgets(); } catch (_) {}
+  // Re-apply per-grid order + visibility after the relocation. Pass the
+  // RESOLVED active step so the arrange's step-aware hidden-list check
+  // (plugin-owned slots the current step hides, e.g. Trip Score on the
+  // finished Summary step) agrees with this layout pass instead of
+  // re-deriving from state (which may not be complete during explicit
+  // summary-step flows).
+  try { globalArrangeActiveTripWidgets(activeStep); } catch (_) {}
 }
 
 // ── AT filter pills (dashboard-parity dynamic toolbar) ─────────────
@@ -7840,9 +8018,16 @@ function globalActiveTripOnModeChange(mode) {
         'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
         'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
       ]);
+      // User request (2026-09): the finished trip's profile is a POST-TRIP
+      // recap — the live/pre-trip planning widgets (Trip Score, Forecast,
+      // Weather Timeline, Trip Insights) do not mount on a completed trip
+      // (they make no sense in the debrief state; their slots are hidden by
+      // AT_STEP_HIDDEN_SLOTS.summary). My Notes IS part of the finished
+      // recap (the user asked for it on the debrief step), so it mounts
+      // here.
       wr.setProfile('at-complete', [
-        'Debrief', 'Insights', 'Score', 'Journal', 'Forecast', 'GearPack',
-        'WaypointCheckIn', 'WaterRadar', 'WeatherTimeline', 'Achievements',
+        'Debrief', 'Journal', 'GearPack', 'Notes',
+        'WaypointCheckIn', 'WaterRadar', 'Achievements',
         // Map + Elevation Profile mount on the Summary step too — the
         // summary step layout arranges their slots into Everything Else
         // (AT_STEP_HIDDEN_SLOTS.summary does not hide them), and
@@ -9803,6 +9988,39 @@ function atShowConfirmDialog(opts) {
   return false;
 }
 
+// Read the mission-score number the surface currently DISPLAYS — the hero
+// ring (#at-ov-score-num, bound by atHydrateOverview on the deployed AT
+// canvas and its mirrored dashboard capsule). This is the value the hero +
+// Trip Score widget show, so dialogs that carry the score anchor to it and
+// can never disagree with the screen (user report: review dialog printed a
+// heuristic 83/100 while the hero showed the real 71/100). Returns null
+// when no ring has rendered a real score yet (the markup default "0"
+// counts as no score).
+function _atRingScore() {
+  try {
+    if (typeof document === 'undefined') return null;
+    var els = [];
+    var canvas = (typeof document.getElementById === 'function')
+      ? document.getElementById('shell-canvas') : null;
+    if (canvas && typeof canvas.querySelector === 'function') {
+      var inCanvas = canvas.querySelector('#at-ov-score-num');
+      if (inCanvas) els.push(inCanvas);
+    }
+    if (typeof document.querySelector === 'function') {
+      var any = document.querySelector('#at-ov-score-num');
+      if (any) els.push(any);
+    }
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!el) continue;
+      var raw = (el.textContent != null) ? String(el.textContent) : '';
+      var n = parseInt(raw, 10);
+      if (isFinite(n) && n > 0 && n <= 100) return n;
+    }
+  } catch (_) { /* best-effort — callers fall back to a fresh computation */ }
+  return null;
+}
+
 function atReviewHazards() {
   var cs = tdTripConfirmState || atLoadConfirmState();
   // List BOTH severity tiers — the red (high) serious hazards and the
@@ -9867,12 +10085,31 @@ function atReviewHazards() {
   // messageHtml is the trusted rich-message path: the score line is built
   // from numbers + fixed verdict constants (NO user input), matching the
   // ModalsController contract (messageHtml bypasses escaping by design).
+  //
+  // Score SOURCE (user report): the dialog used to re-derive the number
+  // from a fresh live-weather read at open time, which could silently fall
+  // back to the no-weather intensity heuristic (mod → 83 “Well dialed”)
+  // even though the hero ring / Trip Score surfaces on the same screen
+  // showed the real 71/100 heatwave score — the dialog then contradicted
+  // the score the user was looking at. It must never disagree with the
+  // surface: prefer the score the hero ring / mirrored capsule already
+  // displays (#at-ov-score-num); fall back to a fresh canonical
+  // computation only when no ring value is rendered; and NEVER print a
+  // pure-heuristic verdict (no live weather AND no real deductions) — omit
+  // the block instead of claiming readiness beside the serious hazards.
   var scoreHtml = '';
   try {
     var _scDraft = atReadTripDraft() || {};
-    var _scInfo = atComputeTripScore(_scDraft);
-    if (_scInfo && typeof _scInfo.score === 'number') {
-      var _scN = _scInfo.score;
+    var _scN = _atRingScore();
+    if (_scN == null) {
+      var _scInfo = atComputeTripScore(_scDraft);
+      if (_scInfo && typeof _scInfo.score === 'number') {
+        var _pureHeuristic = !_scInfo.hasLiveWeather
+          && (!Array.isArray(_scInfo.deductions) || _scInfo.deductions.length === 0);
+        if (!_pureHeuristic) _scN = _scInfo.score;
+      }
+    }
+    if (typeof _scN === 'number' && isFinite(_scN)) {
       var _scV = _scN >= 80 ? 'Well dialed' : (_scN >= 60 ? 'Some caution needed' : 'Challenging conditions');
       // This dialog only opens when serious (red) hazards are listed, so the
       // advice must never claim "No major concerns" next to a 39° heatwave
@@ -10253,8 +10490,28 @@ function atArchiveCompletedTrip(draftOrEntry, result) {
       // what Trip Details already shows.
       var _place = _atPlaceLabel(missionParams);
       var _placeLabel = _place.label;
-      var _title = _placeLabel;
-      if (_place.isCoords && missionParams.activity) _title = String(missionParams.activity);
+      // Real finished-trip facts (user request: the debrief + summary cards
+      // read the archive AFTER the live draft is torn down at finish).
+      // missionParams prefers the server RESULT, which does not echo every
+      // planner fact — copy the real distance/ascent/days from the draft
+      // onto the entry top level so every archive consumer (Debrief card,
+      // Trip Summary, Trip History/Details) can read them.
+      var _facts = draft || missionParams || {};
+      function _archFirst() {
+        for (var _ai = 0; _ai < arguments.length; _ai++) {
+          if (arguments[_ai] != null && arguments[_ai] !== '') return arguments[_ai];
+        }
+        return undefined;
+      }
+      var _archDist = _archFirst(_facts.distance, _facts.tripDistance, missionParams.distance, missionParams.tripDistance);
+      var _archAsc = _archFirst(_facts.ascent, _facts.tripAscent, _facts.elevationGain, missionParams.ascent, missionParams.tripAscent, missionParams.elevationGain);
+      var _archDays = _archFirst(_facts.durationDays, _facts.duration, _facts.tripDays, missionParams.durationDays, missionParams.duration, missionParams.tripDays);
+      // The user's own trip name (draft.tripName — the designer's "Name
+      // this trip" field) is authoritative for the archived title: a
+      // coords-only / activity-less trip otherwise shows raw coordinates
+      // in Trip History even though the user named it (user report).
+      var _title = _archFirst(_facts.tripName, _facts.name) || _placeLabel;
+      if (_place.isCoords && missionParams.activity && !_facts.tripName) _title = String(missionParams.activity);
       if (!_title) _title = String(missionParams.activity || 'Trip');
       logEntry = {
         missionParams: missionParams,
@@ -10272,7 +10529,10 @@ function atArchiveCompletedTrip(draftOrEntry, result) {
         ulTarget: missionParams.ulTarget,
         sleepMode: missionParams.sleepMode,
         dogComing: missionParams.dogComing,
-        durationDays: missionParams.durationDays,
+        distance: _archDist,
+        ascent: _archAsc,
+        elevationGain: _archAsc,
+        durationDays: _archDays,
       };
     }
     // Embed the LIVE per-day journal (td_active_trip_journal — the
@@ -10394,17 +10654,37 @@ function atStampMissionCompletion() {
 // tripState='complete' so the summary/debrief UI still renders.
 function globalFinishMission() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
-  tdTripConfirmState.tripState = 'complete';
   // Stamp the real start/finish timestamps BEFORE the archive + teardown
   // so the summary/debrief can show the true elapsed duration.
   atStampMissionCompletion();
-  atSaveConfirmState();
   // 1. Archive to history BEFORE clearing (the draft/result are the source).
-  atArchiveCompletedTrip(atReadTripDraft(), window.lastApiResult || null);
+  // The LENIENT draft reader is used here (not the strict atReadTripDraft
+  // gate, which requires origin AND activity AND startDate): a trip can be
+  // live and finishable with a partial draft (e.g. a coords-only origin
+  // with empty activity — the deployed view renders via atReadRawTripDraft),
+  // and such a trip must still land in Trip History (user report: finished
+  // trip missing from history because the strict gate returned null and
+  // the archive silently skipped). atArchiveCompletedTrip itself handles
+  // missing facts (title falls back to activity/'Trip', stats are absent).
+  atArchiveCompletedTrip(atReadRawTripDraft(), window.lastApiResult || null);
   var deadWeightAudit = atDeadWeightSnapshot();
-  // 2. Clear active-trip state, keeping the confirm-state 'complete' marker.
+  // 2. Set the complete marker, then clear active-trip state. ORDER MATTERS:
+  //    atSaveConfirmState() below dispatches `at:confirm-state-changed`
+  //    SYNCHRONOUSLY, and the dashboard dialer/briefing listeners re-derive
+  //    trip state on that event (window.atDeriveTripState). If the draft is
+  //    still present at dispatch time, atDeriveTripState's fresh-draft
+  //    reset branch fires — it treats "draft + tripState=complete" as a
+  //    NEW trip planned after completing a previous one and PERSISTS
+  //    pre-deploy, so the just-finished trip lands back on the briefing /
+  //    start-trip step instead of the wrap step (user report). Clearing the
+  //    draft BEFORE the save means the reentrant derive sees no draft and
+  //    returns 'complete'. (Previously the draft had empty activity, so the
+  //    strict atReadTripDraft gate returned null and masked this race; the
+  //    hike-default fix made drafts pass the gate and exposed it.)
+  tdTripConfirmState.tripState = 'complete';
   atClearActiveTripState(true);
   try { window.localStorage.setItem('td_active_trip_dead_weight_audit', JSON.stringify(deadWeightAudit)); } catch (_) {}
+  atSaveConfirmState();
   // 3. Mark completed AFTER the teardown (is_mission_completed is part of
   //    AT_ACTIVE_TRIP_KEYS — set it last so it persists as the
   //    completed-trip signal for atDeriveTripState + the dashboard status UI).
@@ -10461,7 +10741,9 @@ function globalDiscardActiveTrip() {
  */
 function globalArchiveTrip() {
   try {
-    atArchiveCompletedTrip(atReadTripDraft(), (typeof window !== 'undefined' && window.lastApiResult) || null);
+    // Lenient draft read (same rationale as globalFinishMission): a
+    // partial draft that deploys must still archive to history.
+    atArchiveCompletedTrip(atReadRawTripDraft(), (typeof window !== 'undefined' && window.lastApiResult) || null);
     atClearActiveTripState(false);
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
       window.globalShowToast('Trip archived');
@@ -10921,6 +11203,10 @@ function atRoutePanelToSideInspector(panelName, options) {
           window.mountActiveTripFullWidget(activeTripTarget, {});
         }
       } catch (_) {}
+      // ✨ Triggers parity with the Briefing head (user request): the
+      // triggers quick-list pill is injected into the widget head now that
+      // the widget is mounted (the widget owns its whole panel chrome).
+      try { atMountActiveTripTriggers(); } catch (_) {}
     }
     // Base AT surface — no owning plugin, so no credit footer is appended
     // (the Active Trip panel IS the trip, not a plugin-provided widget).

@@ -86,10 +86,10 @@ const sandbox = {
     __tdWeatherService: {
       getWeatherData: function () {
         return {
-          current: { wind: 24, windDeg: 270, temp: 4, rain: 0 },
+          current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 },
           days: [
-            { current: { wind: 24, windDeg: 270, temp: 4, rain: 0 } },
-            { current: { wind: 36, windDeg: 340, temp: 1, rain: 10 } }
+            { current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 } },
+            { current: { wind: 36, windDeg: 340, gust: 48, temp: 1, rain: 10 } }
           ]
         };
       }
@@ -136,6 +136,15 @@ assert.ok(html.includes('class="pg-accordion-head"'), 'accordion head is a nativ
 assert.ok(html.includes('aria-controls="pgAccTactical"'), 'accordion head has aria-controls');
 assert.ok(html.includes('ul-cta ul-cta--sm pg-tool-btn'), 'Layers/Presets use canonical .ul-cta');
 assert.ok(html.includes('ul-cta ul-cta--primary ul-cta--sm'), 'Auto-Align uses canonical primary .ul-cta');
+
+// Missing live weather must not expose the mockup's campsite/scoring data.
+const liveWeatherService = sandbox.window.__tdWeatherService;
+sandbox.window.__tdWeatherService = { getWeatherData: function () { return null; } };
+const noWeatherHtml = sandbox.window.PitchGuidePanel.getContent();
+assert.ok(noWeatherHtml.includes('Live pitch conditions unavailable'), 'no-weather state explains missing live conditions');
+assert.ok(!noWeatherHtml.includes('pg-day-card'), 'no-weather state omits fabricated itinerary cards');
+assert.ok(!noWeatherHtml.includes('Interactive Campsite Blueprint'), 'no-weather state omits fabricated simulator markup');
+sandbox.window.__tdWeatherService = liveWeatherService;
 
 // Surface scenario data: each scenario has anchor, groundType, env, advice
 assert.match(panelSrc, /anchor:\s*\{\s*x:\s*300,\s*y:\s*320\s*\}/, 'river scenario has its own shelter anchor');

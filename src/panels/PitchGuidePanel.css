@@ -10,6 +10,29 @@
   padding: 4px;
 }
 
+/* ── Honest no-data state ── */
+.pg-no-data {
+  min-height: 180px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 16px;
+}
+
+.pg-empty-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+
+.pg-empty-body {
+  max-width: 420px;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-secondary, #94a3b8);
+}
+
 /* ── Demo / sample-data honesty banner ── */
 .pg-demo-banner {
   display: flex;

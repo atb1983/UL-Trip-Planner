@@ -242,6 +242,23 @@ async function runTests() {
     t.assert(slot3._textByFingerprint['data-bind="ov-debrief-asc"'] === '450 m',
       'archive fallback: elevation gain from the archived entry top level');
 
+    // Shell-finish archive shape (user request): atArchiveCompletedTrip
+    // now copies the real facts (distance/ascent/days) onto the entry TOP
+    // level while missionParams stays the server result — the debrief must
+    // read the top-level facts, not render "--" because the result lacks
+    // them.
+    const archiveFacts = [{ distance: 25.4, ascent: 900, durationDays: 3, missionParams: { activity: 'Hike' } }];
+    const sbF = buildSandbox({ storage: { mission_history_logs: JSON.stringify(archiveFacts) } });
+    vm.runInContext(stripEsm(mjsSrc), sbF.sandbox);
+    const slotF = buildMockSlot();
+    sbF.sandbox.window.mountDebriefWidget(slotF);
+    t.assert(slotF._textByFingerprint['data-bind="ov-debrief-dist"'] === '25.4 km',
+      'archive fallback: top-level distance fills the Dist tile (got ' + slotF._textByFingerprint['data-bind="ov-debrief-dist"'] + ')');
+    t.assert(slotF._textByFingerprint['data-bind="ov-debrief-asc"'] === '900 m',
+      'archive fallback: top-level ascent fills the Ascent tile');
+    t.assert(slotF._textByFingerprint['data-bind="ov-debrief-days"'] === '3',
+      'archive fallback: top-level durationDays fills the Days tile');
+
     // props.draft still wins over the archive.
     const sb4 = buildSandbox({ storage: { mission_history_logs: JSON.stringify([{ missionParams: { distance: 99 } }]) } });
     vm.runInContext(stripEsm(mjsSrc), sb4.sandbox);

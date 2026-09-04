@@ -444,14 +444,17 @@
       }
     }
 
-      // Empty state: no data at all
+      // Empty state: no forecast / no data at all. The canonical score is
+      // null when no live/demo weather payload exists (user request
+      // 2026-09: a fabricated intensity number is misleading) — show an
+      // honest unavailable state, never a made-up score.
       if (score == null) {
         setBind(slotEl, 'ov-scorecard-num', '--');
-        setBind(slotEl, 'ov-scorecard-advice', draft.origin ? 'No weather data available. Set your home location.' : 'No active trip. Plan a trip to see a score.');
-        setBind(slotEl, 'ov-scorecard-sub', draft.origin ? '--' : '--');
+        setBind(slotEl, 'ov-scorecard-advice', draft.origin ? 'No forecast available yet.' : 'No active trip. Plan a trip to see a score.');
+        setBind(slotEl, 'ov-scorecard-sub', draft.origin ? 'Add a weather source to score this trip.' : '--');
         setBind(slotEl, 'ov-score-ded-total', '--');
       var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
-      if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">No data available</div>';
+      if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">No forecast available</div>';
       return;
     }
 

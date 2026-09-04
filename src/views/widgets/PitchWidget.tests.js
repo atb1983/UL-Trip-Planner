@@ -145,7 +145,9 @@ async function runTests() {
   });
 
   await tester.group('mount renders pitch card markup', (t) => {
-    const sb = buildSandbox({});
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
+    });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -157,7 +159,9 @@ async function runTests() {
 
   await tester.group('clicking the widget opens the full Pitch Guide in a right-side subpanel overlay', (t) => {
     const subpanelCalls = [];
-    const sb = buildSandbox({});
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
+    });
     sb.sandbox.window.openWidgetSubPanel = function (id, opts) { subpanelCalls.push({ id: id, opts: opts }); };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -189,8 +193,10 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('role="button"') !== -1 &&
              slot._innerHTML.indexOf('aria-label="Demo data — add API key"') !== -1,
       'Demo badge is a keyboard-accessible API-key CTA');
-    t.assert(slot._innerHTML.indexOf('pw-score-ring') !== -1,
-      'demo score still rendered behind the honest badge');
+    t.assert(slot._innerHTML.indexOf('<div class="pw-score-ring">') === -1,
+      'no fabricated score is rendered without live weather');
+    t.assert(slot._innerHTML.indexOf('Lake Serene Shore') === -1,
+      'no fabricated campsite is rendered without live weather');
   });
 
   await tester.group('demo/API-key strategy: no live data without key status → Demo data (non-CTA)', (t) => {
@@ -202,19 +208,19 @@ async function runTests() {
     // User request: 'Limited data' reads as demo data — the unavailable
     // state now shares the same 'Demo data' badge copy as the key-missing
     // state (the states still differ by CTA behavior, not label).
-    t.assert(slot._innerHTML.indexOf('Demo data') !== -1,
-      'badge reads Demo data when no live weather is available');
-    t.assert(slot._innerHTML.indexOf('Limited data') === -1,
-      'no stale Limited data label remains');
-    t.assert(slot._innerHTML.indexOf('role="button"') === -1,
-      'unavailable badge is not a CTA (no key-missing state)');
-    t.assert(slot._innerHTML.indexOf('Preview') !== -1,
-      'score ring label reads Preview instead of a synthetic quality grade');
+    t.assert(slot._innerHTML.indexOf('Live pitch conditions unavailable') !== -1,
+      'no-data title explains why the pitch score is unavailable');
+    t.assert(slot._innerHTML.indexOf('Connect live weather data') !== -1,
+      'no-data body explains the required source');
+    t.assert(slot._innerHTML.indexOf('<div class="pw-score-ring">') === -1,
+      'no score ring is rendered without live weather');
+    t.assert(slot._innerHTML.indexOf('Lake Serene Shore') === -1,
+      'no fabricated campsite is rendered without live weather');
   });
 
   await tester.group('demo/API-key strategy: live weather keeps the grade badge', (t) => {
     const sb = buildSandbox({
-      weatherService: { getWeatherData: function () { return { current: { wind: 8, temp: 20, rain: 5 } }; } }
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -233,7 +239,7 @@ async function runTests() {
     const calls = [];
     const sb = buildSandbox({
       storage: { 'plugin_celestial': 'false' },
-      weatherService: { getWeatherData: function () { return { current: { wind: 8, temp: 18, rain: 5 } }; } }
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 18, rain: 5 } }; } }
     });
     sb.sandbox.window.atComputeLunarPhase = function () { calls.push('moon'); return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
@@ -245,7 +251,7 @@ async function runTests() {
     // Plugin on → the moon factor is fetched for the sleep-quality score.
     const calls2 = [];
     const sb2 = buildSandbox({
-      weatherService: { getWeatherData: function () { return { current: { wind: 8, temp: 18, rain: 5 } }; } }
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 18, rain: 5 } }; } }
     });
     sb2.sandbox.window.atComputeLunarPhase = function () { calls2.push('moon'); return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb2.sandbox);
@@ -256,7 +262,9 @@ async function runTests() {
   });
 
   await tester.group('unmount clears the slot', (t) => {
-    const sb = buildSandbox({});
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
+    });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();

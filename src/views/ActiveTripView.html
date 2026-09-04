@@ -7169,22 +7169,45 @@
      top-accent + chroma-wash recipe — emerald for the launch surface.
      overflow:hidden keeps the widget's square corners inside the panel's
      rounded frame. */
+  /* Panel background removed (user request): the Active Trip panel now
+     blends with the surface behind it instead of painting its own
+     emerald chroma-wash + slate card. The widget's own head/footer tints
+     below still give it structure. */
   #at-side-activetrip-panel.at-side-activetrip {
     border-top: 3px solid var(--success, #10b981);
     padding: 0;
     overflow: hidden;
-    background:
-      linear-gradient(180deg, rgba(16, 185, 129, 0.1), rgba(16, 185, 129, 0) 30%),
-      rgba(26, 36, 58, 0.8);
   }
   #at-side-activetrip-panel .atf-widget {
     background: transparent;
   }
   #at-side-activetrip-panel .atf-head {
     background: rgba(26, 36, 58, 0.55);
+    /* The head's backdrop-filter creates a stacking context, which TRAPS
+       the ✨ Triggers pop inside it — the pop's own z-index can only
+       compete within the head, not against the body cards below. The body
+       cards also form stacking contexts (backdrop-filter + relative) and
+       come later in DOM order, so at equal effective stacking they painted
+       OVER the pop that hangs under the head (user report: Triggers popover
+       shows behind other elements). Promote the head context itself above
+       the body with a z-index, so the pop renders on top. */
+    position: relative;
+    z-index: 130;
   }
   #at-side-activetrip-panel .atf-footer {
     background: rgba(26, 36, 58, 0.75);
+  }
+  /* ✨ Triggers pill on the Active Trip widget head (user request): the
+     same quick-list affordance the Briefing head carries, injected into
+     .atf-head by atMountActiveTripTriggers after the widget mounts. The
+     wrap's auto left margin pins it to the head's right edge (the head is
+     justify-content:space-between, so the auto margin absorbs the free
+     space) and the pill sits just LEFT of the Live status badge. */
+  #at-side-activetrip-panel .atf-head .at-triggers-wrap {
+    margin-left: auto;
+  }
+  #at-side-activetrip-panel .atf-head .at-triggers-wrap + .atf-badge {
+    margin-left: 8px;
   }
 
   /* ── My Notes section in the Briefing side panel (user request) ─────
