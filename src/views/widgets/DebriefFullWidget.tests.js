@@ -77,8 +77,18 @@ function buildMockSlot() {
 
 function buildSandbox(opts) {
   opts = opts || {};
+  const storage = opts.storage || {};
   const win = {
     console: console,
+    // localStorage is REQUIRED: the widget's draft resolver only consults
+    // window.atReadTripDraft / the archived history fallback when storage
+    // is present (mirrors the compact DebriefWidget harness). Without it
+    // every mount returns before populating the data-bind hooks.
+    localStorage: {
+      getItem(k) { return storage[k] || null; },
+      setItem() {},
+      removeItem() {},
+    },
     atReadTripDraft: opts.atReadTripDraft || function() { return null; },
     atDeriveTripState: opts.atDeriveTripState || function() { return 'complete'; },
   };
@@ -127,6 +137,45 @@ async function runTests() {
     t.assert(slot._innerHTML.length > 0, 'precondition');
     sb.sandbox.window.unmountDebriefFull(slot);
     t.assert(slot._innerHTML === '', 'slot cleared');
+  });
+
+  // User request: gearPacked/gearTotal are computed live on the canvas and
+  // never persisted, so the old debrief read "-- / --" on Packed. The
+  // panel now counts packed/total from the trip's own packed list
+  // (totalList) or the user's gear closet.
+  await tester.group('mount shows real gear counts from the trip list / closet', (t) => {
+    const sbA = buildSandbox({
+      atReadTripDraft: function() { return { distance: 18, totalList: [
+        { name: 'Tent', packed: true }, { name: 'Bag', packed: true },
+        { name: 'Stove', packed: true }, { name: 'Pad', packed: false },
+        { name: 'Extra', packed: false },
+      ] }; },
+      atDeriveTripState: function() { return 'complete'; },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountDebriefFull(slotA);
+    t.assert(slotA._textByFingerprint['data-bind="at-insp-debrief-packed"'] === '3 / 5',
+      'packed counted from the trip totalList (got ' + slotA._textByFingerprint['data-bind="at-insp-debrief-packed"'] + ')');
+
+    const sbB = buildSandbox({
+      atReadTripDraft: function() { return { distance: 8 }; },
+      atDeriveTripState: function() { return 'complete'; },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    sbB.sandbox.window.appDataStore = {
+      getGearList: function() {
+        return [
+          { name: 'Tent', packed: true }, { name: 'Bag', packed: true },
+          { name: 'Stove', packed: true }, { name: 'Pad', packed: true },
+          { name: 'Poles', packed: false }, { name: 'Fuel', packed: false },
+        ];
+      },
+    };
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountDebriefFull(slotB);
+    t.assert(slotB._textByFingerprint['data-bind="at-insp-debrief-packed"'] === '4 / 6',
+      'packed counted from the gear closet when the draft has no list (got ' + slotB._textByFingerprint['data-bind="at-insp-debrief-packed"'] + ')');
   });
 
   return tester.report();

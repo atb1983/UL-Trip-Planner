@@ -89,6 +89,33 @@
     return Math.max(1, Math.round(n * 24)) + 'h';
   }
 
+  // Real gear numbers (user request: the debrief Packed tile read "-- / --"
+  // because gearPacked/gearTotal are computed live on the canvas and never
+  // persisted to the draft). Count from the trip's OWN packed list
+  // (totalList — carried by the live draft AND the archived entry), then
+  // the user's gear closet, and only fall back to counts the draft itself
+  // carried when no list exists.
+  function _debriefGear(draft) {
+    var packed = Number(draft && draft.gearPacked) || 0;
+    var total = Number(draft && draft.gearTotal) || 0;
+    var list = (draft && Array.isArray(draft.totalList) && draft.totalList.length) ? draft.totalList : null;
+    if (!list) {
+      try {
+        if (typeof window !== 'undefined' && window.appDataStore &&
+            typeof window.appDataStore.getGearList === 'function') {
+          var gl = window.appDataStore.getGearList();
+          if (Array.isArray(gl) && gl.length) list = gl;
+        }
+      } catch (_) { /* best-effort */ }
+    }
+    if (!list || !list.length) return { packed: packed, total: total };
+    var p = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].packed === true) p++;
+    }
+    return { packed: p, total: list.length };
+  }
+
   function mountDebriefWidget(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
@@ -98,8 +125,9 @@
     var debriefDist = Number(draft.distance || draft.tripDistance || 0);
     var debriefAsc = Number(draft.ascent || draft.tripAscent || draft.elevationGain || 0);
     var debriefDaysLabel = _debriefDaysLabel(draft.durationDays != null ? draft.durationDays : draft.tripDays);
-    var debriefPacked = draft.gearPacked || 0;
-    var debriefTotalGear = draft.gearTotal || 0;
+    var _gear = _debriefGear(draft);
+    var debriefPacked = _gear.packed;
+    var debriefTotalGear = _gear.total;
     setBind(slotEl, 'ov-debrief-dist', (debriefDist ? debriefDist : '--') + ' km');
     setBind(slotEl, 'ov-debrief-asc', (debriefAsc ? debriefAsc : '--') + ' m');
     setBind(slotEl, 'ov-debrief-days', debriefDaysLabel || '--');

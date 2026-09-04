@@ -301,6 +301,49 @@ globalThis.tdEnvRenderDemoBadge = function tdEnvRenderDemoBadge(card) {
   slot.hidden = false;
 };
 
+// Trip range line (user request): the Conditions card opens with the
+// trip's actual date range — the designer-selected start (day + exact
+// time) → the planned end = start + durationDays — so the briefing panel
+// always shows WHEN the trip runs, not just the weather for it. Renders
+// only when a start date AND a positive duration exist (the freshness /
+// empty states own the no-start-date messaging). Date strings are written
+// via textContent (never innerHTML), so no escaping concerns.
+globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
+  var range = (card && typeof card.querySelector === 'function') ? card.querySelector('#td-env-range') : null;
+  if (!range) return;
+  var hide = function () { range.hidden = true; };
+  if (!state || !state.startDate || typeof state.durationDays !== 'number' || state.durationDays <= 0) {
+    hide();
+    return;
+  }
+  var startMs = Date.parse(state.startDate);
+  if (isNaN(startMs)) { hide(); return; }
+  var end = new Date(startMs + state.durationDays * 86400000);
+  var partsOf = function (d) {
+    var s = String(tdFormatDate(d)); // 'Sep 4, 06:11'
+    var i = s.indexOf(', ');
+    return {
+      day: i === -1 ? s : s.slice(0, i),
+      time: i === -1 ? '' : s.slice(i + 2),
+    };
+  };
+  var startParts = partsOf(new Date(startMs));
+  var endParts = partsOf(end);
+  var set = function (bind, txt) {
+    var el = range.querySelector('[data-bind="' + bind + '"]');
+    if (el) el.textContent = txt;
+  };
+  set('env-range-start-day', startParts.day);
+  set('env-range-start-time', startParts.time);
+  set('env-range-end-day', endParts.day);
+  set('env-range-end-time', endParts.time);
+  range.hidden = false;
+  if (typeof range.setAttribute === 'function') {
+    range.setAttribute('aria-label', 'Trip range: ' + startParts.day + ' ' + startParts.time
+      + ' to ' + endParts.day + ' ' + endParts.time);
+  }
+};
+
 globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx) {
   // The freshness banner merged with the location selector into ONE bar
   // (user request): the state classes now land on the merged #td-env-loc-row
@@ -393,16 +436,26 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   if (!actions) return;
   if (!sun || !state.startDate) { actions.hidden = true; return; }
   actions.hidden = false;
-  // Trip-started lock (user request): once the trip is live
-  // (mission_deployed_at — the SAME flag the AT timer reads), the
-  // recommended start/return pills become read-only: the start is fixed
+  // Trip-started lock (user request): once the trip is in motion the
+  // recommended start/return pills become read-only — the start is fixed
   // mid-trip, so applying a new start/return time would desync the
   // launched mission. Values still render (informational), but the pills
-  // are disabled and the apply wiring is skipped.
-  var tripStarted = false;
-  if (typeof window !== 'undefined' && window.localStorage) {
+  // are disabled and the apply wiring is skipped. The gate is the SAME
+  // canonical trip state the AT timeline lock reads (atDeriveTripState:
+  // 'active' while deployed, 'complete' after finishing — the raw
+  // mission_deployed_at flag is cleared by the finish teardown, so it
+  // alone would wrongly re-enable the pills on a completed trip); only a
+  // pre-deploy trip keeps the affordance.
+  var tripLocked = false;
+  try {
+    if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+      var _tdSt = window.atDeriveTripState();
+      tripLocked = (_tdSt === 'active' || _tdSt === 'complete');
+    }
+  } catch (_) { /* fall back to the raw flag */ }
+  if (!tripLocked && typeof window !== 'undefined' && window.localStorage) {
     try {
-      tripStarted = !!(window.localStorage.getItem('mission_deployed_at'));
+      tripLocked = !!(window.localStorage.getItem('mission_deployed_at'));
     } catch (_) { /* blocked storage */ }
   }
   var fmt = function (mins) {
@@ -424,7 +477,28 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
     }
     var recDur = tdRecommendedDurationInfo(state);
     if (departIso && recDur && typeof recDur.days === 'number' && recDur.days > 0) {
-      var ret = new Date(new Date(departIso).getTime() + recDur.days * 86400000);
+      // A quick trip the user already planned (durationDays < 1) stays
+      // quick: the recommended return never outlasts an explicit shorter
+      // plan (user report: "recommending me a tomorrow return even if the
+      // trip is a quick one that starts at 07:10 today").
+      var effDays = recDur.days;
+      if (state && typeof state.durationDays === 'number' &&
+          state.durationDays > 0 && state.durationDays < recDur.days) {
+        effDays = state.durationDays;
+      }
+      var dep = new Date(departIso);
+      var ret = null;
+      if (effDays < 1) {
+        // Quick / short window: return later the SAME day (start + hours).
+        ret = new Date(dep.getTime() + effDays * 86400000);
+      } else {
+        // Full-day recommendation is the DAYLIGHT window of the departure
+        // day ("fits safely before dark"), so the return lands TODAY at
+        // sunset — never start + 24h, which read "07:10 · tomorrow".
+        var _sun = tdComputeSunTimes(dep);
+        ret = new Date(dep.getFullYear(), dep.getMonth(), dep.getDate(),
+          Math.floor(_sun.sunset / 60), _sun.sunset % 60, 0, 0);
+      }
       if (!isNaN(ret.getTime())) arriveIso = tdFormatDateToISO(ret);
     }
   } catch (_) { /* fall through to sun best times */ }
@@ -496,11 +570,19 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
       // re-render) must not apply a new start/return mid-mission. The
       // native `disabled` attribute blocks real clicks; this makes the
       // lock robust even if the handler fires some other way.
-      var startedNow = false;
-      if (typeof window !== 'undefined' && window.localStorage) {
-        try { startedNow = !!(window.localStorage.getItem('mission_deployed_at')); } catch (_) {}
+      // Trip-started guard re-checked at TAP time — mirror the render-time
+    // gate (active/complete via atDeriveTripState, raw flag fallback).
+    var startedNow = false;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+        var _tdSt2 = window.atDeriveTripState();
+        startedNow = (_tdSt2 === 'active' || _tdSt2 === 'complete');
       }
-      if (startedNow) return;
+    } catch (_) { /* fall back to the raw flag */ }
+    if (!startedNow && typeof window !== 'undefined' && window.localStorage) {
+      try { startedNow = !!(window.localStorage.getItem('mission_deployed_at')); } catch (_) {}
+    }
+    if (startedNow) return;
       var s = tdGetState();
       var iso = el._applyIso;
       // Read the CURRENT display value at tap time — the value child is
@@ -530,16 +612,38 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
     el.setAttribute('aria-disabled', 'true');
     el.classList.add('td-env-pill-locked');
     var ico = el.querySelector('.td-env-pill-ico');
-    if (ico) ico.textContent = '🔒';
+    if (ico && ico.textContent !== '🔒') {
+      // Remember the position's default icon (🕗 depart / 🕕 arrive) so
+      // the reverse transition can restore it exactly.
+      el._envPillDefaultIco = ico.textContent;
+      ico.textContent = '🔒';
+    }
+    el._applyIso = null;
+  };
+  // Reverse of lockEnvPill: a pill that was locked by an earlier render
+  // (trip deployed, then finished / plan reset) must become interactive
+  // again when the render-time gate clears — the native `disabled`
+  // attribute persists across re-renders, so without this a pre-deploy
+  // trip would keep read-only pills forever.
+  var unlockEnvPill = function (el) {
+    if (!el) return;
+    el.disabled = false;
+    el.removeAttribute('aria-disabled');
+    el.classList.remove('td-env-pill-locked');
+    var ico = el.querySelector('.td-env-pill-ico');
+    if (ico && ico.textContent === '🔒') {
+      ico.textContent = el._envPillDefaultIco || '';
+    }
     el._applyIso = null;
   };
   if (departEl) {
     var departVal = departEl.querySelector('[data-bind="env-best-depart"]');
     if (departVal) departVal.textContent = departLabel;
     if (departDay) departEl.setAttribute('aria-label', 'Apply recommended start time — ' + departDay);
-    if (tripStarted) {
+    if (tripLocked) {
       lockEnvPill(departEl);
     } else {
+      unlockEnvPill(departEl);
       wireApplyPill(departEl, departApply, 'env-best-depart',
         'designer.env.appliedStart', 'Start set to {time}');
     }
@@ -548,9 +652,10 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
     var arriveVal = arriveEl.querySelector('[data-bind="env-best-arrive"]');
     if (arriveVal) arriveVal.textContent = arriveLabel;
     if (arriveDay) arriveEl.setAttribute('aria-label', 'Apply recommended return time — ' + arriveDay);
-    if (tripStarted) {
+    if (tripLocked) {
       lockEnvPill(arriveEl);
     } else {
+      unlockEnvPill(arriveEl);
       wireApplyPill(arriveEl, arriveApply, 'env-best-arrive',
         'designer.env.appliedReturn', 'Return set to {time}');
     }

@@ -2125,11 +2125,21 @@ function mountActiveTripFull(slotEl, props) {
     });
   }
 
-  // Completed trip → Open Trip Summary shortcut (finish flow stays reachable).
+  // Completed trip → Open Trip Summary shortcut (finish flow stays
+  // reachable). User request: it must open the SAME Trip Details modal Trip
+  // History shows for the finished trip — the canonical seam
+  // atOpenWrapSummaryDetails (ActiveTripView) does exactly that; the legacy
+  // summary panel stays as the fallback when that seam is unavailable.
   var summaryBtn = slotEl.querySelector ? slotEl.querySelector('#atf-complete-summary') : null;
-  if (summaryBtn && summaryBtn.addEventListener && typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+  if (summaryBtn && summaryBtn.addEventListener && typeof window !== 'undefined') {
     summaryBtn.addEventListener('click', function () {
-      try { window.globalShowPanel('summary'); } catch (_) {}
+      try {
+        if (typeof window.atOpenWrapSummaryDetails === 'function') {
+          window.atOpenWrapSummaryDetails();
+        } else if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('summary');
+        }
+      } catch (_) {}
     });
   }
 

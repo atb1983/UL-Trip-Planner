@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-09-01T04:47:20.459Z",
+  "updated": "2026-09-04T04:18:40.021Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -918,6 +918,9 @@
     "src/panels/AchievementsPanel.mjs": [
       "AchievementsPanel"
     ],
+    "src/panels/ActiveTripPanel.mjs": [
+      "ActiveTripPanel"
+    ],
     "src/panels/ActivitiesConfigPanel.mjs": [
       "ActivitiesConfigPanel"
     ],
@@ -1046,6 +1049,9 @@
     ],
     "src/panels/StatsPanel.mjs": [
       "StatsPanel"
+    ],
+    "src/panels/SummaryPanel.mjs": [
+      "SummaryPanel"
     ],
     "src/panels/UnitsPanel.mjs": [
       "UnitsPanel"
@@ -1324,6 +1330,10 @@
       "__atHeroToolOpener",
       "__atListenerRegistered",
       "__tdEditActivePending",
+      "__tdForecastFetchTime",
+      "__tdForecastOrigin",
+      "__tdLastWeatherData",
+      "__tdWeatherService",
       "atAggregateWeather",
       "atAllMovableSlots",
       "atApplyStepWidgetLayout",
@@ -1351,6 +1361,7 @@
       "atGetDraftMonth",
       "atHasRedHazards",
       "atHazardsNeedAcknowledgement",
+      "atHeatPenalty",
       "atHeroStartParts",
       "atHydrateBriefingCards",
       "atHydrateBriefingNotes",
@@ -1373,11 +1384,15 @@
       "atLoadConfirmState",
       "atLoadTrailLaunched",
       "atOpenLockedStepModal",
+      "atOpenWrapSummaryDetails",
       "atParseHM",
       "atPreDeployDeprecated",
       "atReadJournalNotes",
+      "atReadLatestArchivedTrip",
       "atReadRawTripDraft",
       "atReadTripDraft",
+      "atRehydrateWeatherHeroes",
+      "atRenderBriefingNotesInto",
       "atRenderLatestNote",
       "atResolveActiveStep",
       "atResolveTripSummaryDraft",
@@ -1396,6 +1411,8 @@
       "atUpdateDeprecatedBanner",
       "atWarmestWeatherTemp",
       "atWeatherStepSatisfied",
+      "atWeatherWarningCounts",
+      "atWeatherWarningTitles",
       "atWireCanvasHead",
       "atWireDeployBtn",
       "atWireDeprecatedBanner",
@@ -1408,6 +1425,8 @@
       "atWireStepper",
       "atWireWrapHub",
       "atWriteJournalNotes",
+      "atWxKeyStatusUnknown",
+      "atWxService",
       "globalActiveTripOnModeChange",
       "globalArchiveTrip",
       "globalArrangeActiveTripWidgets",
@@ -1684,6 +1703,7 @@
     ],
     "src/views/widgets/ActiveTripFullWidget.mjs": [
       "ActiveTripFullTemplate",
+      "ActiveTripPanel",
       "mountActiveTripFull",
       "mountActiveTripFullWidget",
       "runEmergencySosAction",
@@ -1693,16 +1713,23 @@
     "src/views/widgets/ActiveTripFullWidget.tests.js": [
       "CoordFormatter",
       "HydrationScenarioCalculator",
-      "PluginKeyAvailability",
       "SavedRoutesPanel",
       "__tdWeatherService",
-      "globalOpenWeatherApiKeyConfig",
+      "addEventListener",
+      "atDeriveWeatherOnlyAdvisories",
+      "atHazardsNeedAcknowledgement",
+      "atRenderBriefingNotesInto",
+      "atReviewHazards",
+      "atWeatherStepSatisfied",
+      "globalConfirmWeather",
       "globalRightInspector",
       "globalShowConfirmDialogV2",
       "globalShowToast",
       "lastApiResult",
+      "removeEventListener",
       "tdFormatDuration",
-      "tdFormatLocation"
+      "tdFormatLocation",
+      "weatherData"
     ],
     "src/views/widgets/BaseWidget.mjs": [
       "BaseWidget"
@@ -1721,9 +1748,15 @@
       "mountDebriefFull",
       "unmountDebriefFull"
     ],
+    "src/views/widgets/DebriefFullWidget.tests.js": [
+      "appDataStore"
+    ],
     "src/views/widgets/DebriefWidget.mjs": [
       "mountDebriefWidget",
       "unmountDebriefWidget"
+    ],
+    "src/views/widgets/DebriefWidget.tests.js": [
+      "appDataStore"
     ],
     "src/views/widgets/DiscoveryFullWidget.mjs": [
       "DiscoveryFullTemplate",
@@ -1753,13 +1786,14 @@
       "forecastConditionEmoji",
       "forecastShortCondition",
       "forecastTempGrade",
-      "forecastTrendSvg",
       "mountForecastWidget",
       "refreshForecastWidget",
       "unmountForecastWidget"
     ],
     "src/views/widgets/ForecastWidget.tests.js": [
-      "cachedRpc"
+      "NotificationCenter",
+      "cachedRpc",
+      "globalExecuteCalendarAdd"
     ],
     "src/views/widgets/GearCategoryFullWidget.mjs": [
       "mountGearCategoryFull",
@@ -1795,6 +1829,8 @@
       "unmountGearOptimizerWidget"
     ],
     "src/views/widgets/GearOptimizerWidget.tests.js": [
+      "addEventListener",
+      "cachedGearItems",
       "globalOpenWidgetFullPanel"
     ],
     "src/views/widgets/GearPackFullWidget.mjs": [
@@ -1847,6 +1883,7 @@
     "src/views/widgets/HydrationTrackerFullWidget.mjs": [
       "HydrationScenarioCalculator",
       "HydrationTrackerFullTemplate",
+      "__atHeroToolOpener",
       "mountHydrationTrackerFull",
       "unmountHydrationTrackerFull"
     ],
@@ -2033,6 +2070,8 @@
     ],
     "src/views/widgets/SummaryFullWidget.mjs": [
       "SummaryFullTemplate",
+      "SummaryPanel",
+      "cachedGearItems",
       "mountSummaryFull",
       "unmountSummaryFull"
     ],
@@ -2072,15 +2111,6 @@
     ],
     "src/views/widgets/TipsWidget.tests.js": [
       "__apiKeyStatus"
-    ],
-    "src/views/widgets/TodayFullWidget.mjs": [
-      "TodayFullTemplate",
-      "mountTodayFull",
-      "unmountTodayFull"
-    ],
-    "src/views/widgets/TodayWidget.mjs": [
-      "mountTodayWidget",
-      "unmountTodayWidget"
     ],
     "src/views/widgets/TrailTipsFullWidget.mjs": [
       "TrailTipsFullTemplate",

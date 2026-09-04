@@ -4158,16 +4158,27 @@ async function runTests() {
 
     // Pin a far-future base (same trick as Group 15b) so the recommendation
     // is deterministic: recStartIso is sunrise+buffer on that day, and the
-    // return ISO is start + recommended duration.
-    const futureBase = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 30 * 86400000));
+    // return ISO is the recommended window's end (same helper the pill
+    // renderer uses — short windows return later the same day; a full-day
+    // recommendation returns at the departure day's sunset, never
+    // start + 24h which read "tomorrow"). The hour is pinned to a fixed
+    // 06:00 morning (NOT Date.now()'s real time-of-day) so the day-trip
+    // "fits safely before dark" recommendation (tdRecommendedDurationInfo
+    // requires a start hour ≤ 11) resolves the same way no matter when the
+    // suite runs — a late-afternoon wall clock would otherwise shrink the
+    // window to the 0.1-day "quick outing" and flip the expected return.
+    const futureBaseDate = new Date(Date.now() + 30 * 86400000);
+    futureBaseDate.setHours(6, 0, 0, 0);
+    const futureBase = sb.sandbox.tdFormatDateToISO(futureBaseDate);
     st.startDate = futureBase;
+    // Day-trip plan: the recommended return window resolves as the
+    // daylight window of the departure day (a shorter explicit plan would
+    // shrink it — covered by the quick-trip regression below).
+    st.durationDays = 1;
     // Render the Conditions Preview with the start date set so the pills
     // are visible + wired (the mount-time render had no start date yet).
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const recStartIso = sb.sandbox.tdRecommendedStartInfo(st).iso;
-    const recDur = sb.sandbox.tdRecommendedDurationInfo(st);
-    const recArriveIso = sb.sandbox.tdFormatDateToISO(
-      new Date(new Date(recStartIso).getTime() + recDur.days * 86400000));
 
     // (a) Depart pill tap applies the recommended start ISO + syncs the
     //     hero start time + presses the Recommended WHEN start chip.
@@ -4182,7 +4193,26 @@ async function runTests() {
 
     // (b) Arrive pill tap applies the return ISO (start + recommended
     //     duration) — the trip start moves to the recommended return.
+    //     Expected value is the SAME-day return derivation, computed AFTER
+    //     the depart tap so helper + pill judge the same applied base:
+    //     the recommended window caps at the user's shorter plan and a
+    //     sub-day window returns later the SAME day — never start + 24h,
+    //     which would read "07:10 · tomorrow" (user report).
+    const recDurNow = sb.sandbox.tdRecommendedDurationInfo(st);
+    const effDays = (typeof st.durationDays === 'number' && st.durationDays > 0
+      && st.durationDays < recDurNow.days) ? st.durationDays : recDurNow.days;
+    const recArriveIso = (function () {
+      const dep = new Date(st.startDate);
+      if (effDays < 1) {
+        return sb.sandbox.tdFormatDateToISO(new Date(dep.getTime() + effDays * 86400000));
+      }
+      const sun = sb.sandbox.tdComputeSunTimes(dep);
+      return sb.sandbox.tdFormatDateToISO(new Date(dep.getFullYear(), dep.getMonth(), dep.getDate(),
+        Math.floor(sun.sunset / 60), sun.sunset % 60, 0, 0));
+    })();
     const arrivePill = sb.canvas.querySelector('#td-env-pill-arrive');
+    t.assert(arrivePill && arrivePill._applyIso === recArriveIso,
+      'arrive pill holds the same-day return ISO (got ' + (arrivePill && arrivePill._applyIso) + ' vs ' + recArriveIso + ')');
     click(arrivePill);
     t.assert(st.startDate === recArriveIso,
       'arrive pill tap → startDate = recommended return ISO (got ' + st.startDate + ')');
@@ -4238,19 +4268,40 @@ async function runTests() {
     t.assert(departPill && departPill.getAttribute('aria-label').indexOf('tomorrow') !== -1,
       'depart pill aria-label mentions tomorrow (got "' + (departPill && departPill.getAttribute('aria-label')) + '")');
 
-    // (c) The return pill mirrors its own day (tomorrow + recommended
-    //     duration → tomorrow or in 2 days, never a bare time).
-    const recDur = sb.sandbox.tdRecommendedDurationInfo(st);
-    const recArriveIso = sb.sandbox.tdFormatDateToISO(
-      new Date(new Date(recStartIso).getTime() + recDur.days * 86400000));
-    const arriveDiff = dayDiff(recArriveIso);
-    const expectedSuffix = arriveDiff === 1 ? 'tomorrow' : 'in 2 days';
+    // (c) The return pill mirrors its own day: the recommended window
+    //     (full-day rec → departure-day sunset, short rec → later the SAME
+    //     day) ends on the DEPARTURE day, so the arrive suffix equals the
+    //     depart suffix ("tomorrow" when departing tomorrow — never a bare
+    //     time, and never a day AFTER the departure day).
     const arrivePill = sb.canvas.querySelector('#td-env-pill-arrive');
-    const arriveVal = arrivePill && arrivePill.querySelector('[data-bind="env-best-arrive"]');
-    t.assert(arriveVal && String(arriveVal.textContent).indexOf(' · ' + expectedSuffix) !== -1,
-      'arrive pill shows the relative day for its return date (got "' + (arriveVal && arriveVal.textContent) + '")');
-    t.assert(arrivePill && arrivePill.getAttribute('aria-label').indexOf(expectedSuffix) !== -1,
+    const arriveValC = arrivePill && arrivePill.querySelector('[data-bind="env-best-arrive"]');
+    const departValC = departPill && departPill.querySelector('[data-bind="env-best-depart"]');
+    const depSuffix = departValC ? String(departValC.textContent).split(' · ')[1] || '' : '';
+    const arrSuffix = arriveValC ? String(arriveValC.textContent).split(' · ')[1] || '' : '';
+    t.assert(arriveValC && arrSuffix && arrSuffix === depSuffix,
+      'arrive pill ends on the DEPARTURE day (got "' + (arriveValC && arriveValC.textContent) + '" vs depart "' + (departValC && departValC.textContent) + '")');
+    t.assert(arrivePill && arrivePill.getAttribute('aria-label').indexOf(depSuffix) !== -1,
       'arrive pill aria-label mirrors the return day');
+
+    // (d) Regression (user report: "recommending me a tomorrow return even
+    //     if the trip is a quick one that starts at 07:10 today"): a QUICK
+    //     trip (planned durationDays < 1) departing in the morning returns
+    //     LATER THE SAME DAY — the arrive label carries the same day as the
+    //     depart label and never says tomorrow.
+    st.durationDays = 0.1;
+    const quickBase = new Date(Date.now() + 30 * 86400000);
+    quickBase.setHours(7, 10, 0, 0);
+    st.startDate = sb.sandbox.tdFormatDateToISO(quickBase);
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const arrValQ = sb.canvas.querySelector('#td-env-pill-arrive') &&
+      sb.canvas.querySelector('#td-env-pill-arrive').querySelector('[data-bind="env-best-arrive"]');
+    const depValQ = sb.canvas.querySelector('#td-env-pill-depart') &&
+      sb.canvas.querySelector('#td-env-pill-depart').querySelector('[data-bind="env-best-depart"]');
+    const arrQ = arrValQ ? String(arrValQ.textContent) : '';
+    const depQ = depValQ ? String(depValQ.textContent) : '';
+    const depQSuffix = depQ.split(' · ')[1] || '';
+    t.assert(arrQ && !/tomorrow/.test(arrQ) && (arrQ.split(' · ')[1] || '') === depQSuffix,
+      'quick trip returns the same day as departure, never tomorrow (got "' + arrQ + '" vs depart "' + depQ + '")');
   });
 
   // Group 15b2b2 — Trip-started lock (user request): once the trip is
@@ -4306,6 +4357,96 @@ async function runTests() {
     click(arrLocked);
     t.assert(st.startDate === before,
       'started: locked pill taps do NOT change the trip start (still ' + st.startDate + ')');
+
+    // (d) COMPLETED trip (canonical atDeriveTripState → 'complete') stays
+    //     locked even though the finish teardown cleared mission_deployed_at
+    //     (user request: the pills are locked once the trip has started —
+    //     a finished trip is immutable, only pre-deploy keeps the
+    //     affordance). Unlock only happens for pre-deploy.
+    sb.sandbox.window.localStorage.removeItem('mission_deployed_at');
+    sb.sandbox.window.atDeriveTripState = function () { return 'complete'; };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const depDone = sb.canvas.querySelector('#td-env-pill-depart');
+    const arrDone = sb.canvas.querySelector('#td-env-pill-arrive');
+    t.assert(depDone && depDone.disabled && depDone.classList.contains('td-env-pill-locked'),
+      'completed: depart pill still locked without mission_deployed_at');
+    t.assert(arrDone && arrDone.disabled && arrDone.classList.contains('td-env-pill-locked'),
+      'completed: arrive pill still locked without mission_deployed_at');
+    sb.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const depPre = sb.canvas.querySelector('#td-env-pill-depart');
+    t.assert(depPre && !depPre.disabled && depPre.getAttribute('aria-disabled') !== 'true',
+      'pre-deploy: pills are unlocked again');
+  });
+
+  // Group 15b2g — Conditions card trip-range line (user request: the
+  // briefing's Conditions card must show the trip's date RANGE including
+  // the time selected in the trip designer). The card's top row renders
+  // 📅 start day + time → 🏁 end day + time, where the END is the trip's
+  // OWN plan (start + durationDays — never the recommended return, and
+  // never a full +24h read like "tomorrow" for a quick trip). The line
+  // lives in ENVIRONMENT_PREVIEW_TEMPLATE + tdEnvRenderTripRange — the
+  // same template + render seam the Briefing panel's ConditionsPreview
+  // mounts — so the briefing Conditions card gets the line for free.
+  await tester.group('Conditions Preview: trip range line shows start → end', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const rangeEl = () => sb.canvas.querySelector('#td-env-range');
+    const bind = (b) => { const el = sb.canvas.querySelector('[data-bind="' + b + '"]'); return el ? el.textContent : null; };
+    const splitTxt = (iso) => {
+      const s = sb.sandbox.tdFormatDate(iso); // 'Sep 4, 06:11'
+      const i = s.indexOf(', ');
+      return { day: i === -1 ? s : s.slice(0, i), time: i === -1 ? '' : s.slice(i + 2) };
+    };
+
+    // (a) No start date → the line stays hidden (the empty-state strip
+    //     owns the "Waiting for a start date" messaging).
+    st.startDate = '';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(rangeEl() && rangeEl().hidden === true,
+      'no start date → range line hidden');
+
+    // (b) Quick trip with a designer-picked time (user scenario: starts
+    //     06:11, sub-day plan): start shows the exact selected day + time,
+    //     END = start + durationDays — LATER THE SAME DAY, never "06:11 ·
+    //     tomorrow" (+24h).
+    const startD = new Date(Date.now() + 30 * 86400000);
+    startD.setHours(6, 11, 0, 0);
+    st.startDate = sb.sandbox.tdFormatDateToISO(startD);
+    st.durationDays = 0.1;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const expStart = splitTxt(st.startDate);
+    const expEnd = splitTxt(new Date(startD.getTime() + 0.1 * 86400000));
+    t.assert(rangeEl() && rangeEl().hidden === false,
+      'start + duration → range line visible');
+    t.assert(bind('env-range-start-time') === '06:11',
+      'start time is the designer-selected 06:11 (got "' + bind('env-range-start-time') + '")');
+    t.assert(bind('env-range-start-day') === expStart.day,
+      'start day rendered (got "' + bind('env-range-start-day') + '" vs "' + expStart.day + '")');
+    t.assert(bind('env-range-end-time') === expEnd.time && bind('env-range-end-time') !== '06:11',
+      'quick trip end = start + duration later the same day (got "' + bind('env-range-end-time') + '" vs "' + expEnd.time + '")');
+    t.assert(bind('env-range-end-day') === expStart.day,
+      'quick trip end lands the SAME day as the start (got "' + bind('env-range-end-day') + '" vs "' + expStart.day + '")');
+
+    // (c) Multi-day plan (1d): the end rolls to the NEXT calendar day at
+    //     the same selected time — start + durationDays exactly.
+    st.durationDays = 1;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const expEnd1 = splitTxt(new Date(startD.getTime() + 1 * 86400000));
+    t.assert(bind('env-range-end-day') === expEnd1.day && bind('env-range-end-day') !== expStart.day,
+      '1-day trip end = next day (got "' + bind('env-range-end-day') + '" vs "' + expEnd1.day + '")');
+    t.assert(bind('env-range-end-time') === expStart.time,
+      '1-day trip end keeps the selected time (got "' + bind('env-range-end-time') + '")');
+
+    // (d) No duration on the draft → hidden (a start alone cannot compute
+    //     an honest end).
+    st.durationDays = null;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(rangeEl() && rangeEl().hidden === true,
+      'missing duration → range line hidden');
   });
 
   // Group 15b2c — Conditions Preview "Waiting for a start date" regression
@@ -4519,8 +4660,6 @@ async function runTests() {
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const recStartIso = sb.sandbox.tdRecommendedStartInfo(st).iso;
     const recDur = sb.sandbox.tdRecommendedDurationInfo(st);
-    const recArriveIso = sb.sandbox.tdFormatDateToISO(
-      new Date(new Date(recStartIso).getTime() + recDur.days * 86400000));
     const departPill = sb.canvas.querySelector('#td-env-pill-depart');
     click(departPill);
     t.assert(st.startDate === recStartIso,
@@ -4528,12 +4667,32 @@ async function runTests() {
     t.assert(toasts.length === 1 && /^Start set to \d{2}:\d{2}$/.test(toasts[0].msg),
       'depart pill fires a "Start set to HH:MM" toast (got ' + (toasts[0] && toasts[0].msg) + ')');
 
-    // (b) Arrive pill tap applies the return ISO (same pre-tap derivation)
-    //     + toasts.
+    // (b) Arrive pill tap applies the return ISO + toasts. Expected value
+    //     mirrors the renderer's SAME-day return derivation (user report:
+    //     "recommending me a tomorrow return even if the trip is a quick
+    //     one that starts at 07:10 today") — the recommended window caps
+    //     at the user's shorter plan, and a sub-day window returns later
+    //     the SAME day (start + effDays·24h), never start + 24h which read
+    //     "· tomorrow". Computed AFTER the depart tap so both sides judge
+    //     the same (now-applied) start base.
+    const recDurNow = sb.sandbox.tdRecommendedDurationInfo(st);
+    const effDays = (typeof st.durationDays === 'number' && st.durationDays > 0
+      && st.durationDays < recDurNow.days) ? st.durationDays : recDurNow.days;
+    let recArriveIso;
+    if (effDays < 1) {
+      recArriveIso = sb.sandbox.tdFormatDateToISO(
+        new Date(new Date(st.startDate).getTime() + effDays * 86400000));
+    } else {
+      const dep = new Date(st.startDate);
+      const sun = sb.sandbox.tdComputeSunTimes(dep);
+      recArriveIso = sb.sandbox.tdFormatDateToISO(new Date(
+        dep.getFullYear(), dep.getMonth(), dep.getDate(),
+        Math.floor(sun.sunset / 60), sun.sunset % 60, 0, 0));
+    }
     const arrivePill = sb.canvas.querySelector('#td-env-pill-arrive');
     click(arrivePill);
     t.assert(st.startDate === recArriveIso,
-      'arrive pill applies the recommended return ISO (got ' + st.startDate + ')');
+      'arrive pill applies the same-day return ISO (got ' + st.startDate + ')');
     t.assert(toasts.length === 2 && /^Return set to \d{2}:\d{2}$/.test(toasts[1].msg),
       'arrive pill fires a "Return set to HH:MM" toast (got ' + (toasts[1] && toasts[1].msg) + ')');
 
@@ -4939,6 +5098,68 @@ async function runTests() {
     const envEmpty = sb.canvas.querySelector('#td-env-empty');
     t.assert(envEmpty && envEmpty.hidden === true,
       'no-forecast strip stays hidden for the set home origin');
+  });
+
+  // Group 15b4e — Coordinate-proximity coverage (user report 2026-09): the
+  // briefing Conditions card read "No forecast yet · My Location · Updated
+  // just now" while the Forecast widget showed the SAME place's forecast.
+  // Home coordinates reach the seam at different precision from different
+  // stores — the AT live bridge books from user_location_coords while the
+  // designer resolution reads td_home_location — and the server echo can
+  // name the place canonically instead of the "My Location" label, so the
+  // exact-key and the name tolerances miss the same spot. A real payload
+  // booked within ~2 km of the selected location must cover; a payload for
+  // a genuinely different city stays rejected (never cross-location).
+  await tester.group('Conditions Preview: coordinate-proximity coverage for near-identical home keys', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // Home stored under td_home_location WITHOUT a display name (the
+    // designer home store) — the name tolerances below must not fire, so
+    // the coordinate-proximity check is what carries the match.
+    sb.sandbox.window.localStorage.setItem('td_home_location',
+      JSON.stringify({ lat: 38.9838, lon: -3.9305 }));
+    st.origin = 'My Location';
+    st.originName = 'My Location';
+    st.originLat = 38.9838; st.originLon = -3.9305;
+    st.startDate = '2026-08-07T12:00';
+    const txt = (bind) => {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? el.textContent : null;
+    };
+    // Positive: bridge payload for the same place — booked under
+    // higher-precision coords (38.983799,-3.930512 ≈ 10 m away) and named
+    // with a canonical geocode echo that matches neither the resolved
+    // origin name nor the "My Location" label.
+    const wx = { temp: 31, feel: '34°C', wind: 14, humidity: 42, rain: 0, uvi: 9,
+      condition: 'Clear', location: 'Ciudad Real', isDemo: false, _fetchedAt: Date.now() };
+    sb.sandbox.window.__tdForecastOrigin = '38.983799,-3.930512';
+    sb.sandbox.window.__tdLastWeatherData = wx;
+    sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'test-key' }));
+    t.assert(sb.sandbox.tdEnvHasForecastFor(st, wx) === true,
+      'payload booked ~10 m from the home coords covers the origin (proximity)');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(txt('env-temp-now') === '31°C',
+      'near-coords payload renders on the card (got ' + txt('env-temp-now') + ')');
+    const envEmpty = sb.canvas.querySelector('#td-env-empty');
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'no-forecast strip stays hidden for the near-coords payload');
+    const freshText = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
+    t.assert(freshText && freshText.textContent.indexOf('Cached') === 0,
+      'freshness banner reads Cached, not No forecast yet (got "' + (freshText && freshText.textContent) + '")');
+    // Negative: a payload for a genuinely different city (Madrid, ~250 km
+    // away) stays rejected — the proximity tolerance never crosses places.
+    const wxOther = { temp: 27, wind: 9, humidity: 40, rain: 0, condition: 'Clear',
+      location: 'Madrid', isDemo: false, _fetchedAt: Date.now() };
+    sb.sandbox.window.__tdForecastOrigin = '40.416775,-3.703790';
+    sb.sandbox.window.__tdLastWeatherData = wxOther;
+    t.assert(sb.sandbox.tdEnvHasForecastFor(st, wxOther) === false,
+      'payload for a different city stays rejected (no cross-location match)');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(txt('env-temp-now') === '—',
+      'other-city payload renders honest dash (got ' + txt('env-temp-now') + ')');
   });
 
   // Group 15b4b — Compact tile grid + location tag + waypoint strip +
