@@ -744,6 +744,25 @@ if (typeof window !== 'undefined') {
         card.parentNode.insertBefore(sunCard, card.nextSibling);
       }
 
+      // Lunar phase card: keep it beside the Conditions and Skyline cards
+      // in the same reusable preview component. The plugin sync controls
+      // whether it is visible; the card itself remains mounted so a live
+      // plugin toggle can restore it without rebuilding the preview.
+      var oldLunar = slotEl.querySelector('.td-canvas-lunar-card, #td-env-lunar-card');
+      var lunarCard = null;
+      try {
+        if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+          var lunarHost = document.createElement('div');
+          lunarHost.innerHTML = LUNAR_PREVIEW_TEMPLATE;
+          lunarCard = lunarHost.firstElementChild;
+        }
+      } catch (_) { /* fall through — preview renders without lunar card */ }
+      if (lunarCard) {
+        if (oldLunar && oldLunar.parentNode) oldLunar.parentNode.removeChild(oldLunar);
+        var cardAfterSun = sunCard || card;
+        cardAfterSun.parentNode.insertBefore(lunarCard, cardAfterSun.nextSibling);
+      }
+
       // Full render pipeline — the same card-parameterized seam the
       // designer uses; renders sun, weather, freshness, best times, risks.
       var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;

@@ -623,6 +623,36 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
 
   var daylightSubEl = q('[data-bind="env-daylight-sub"]');
   var sunCard = q('#td-env-sun-card');
+  var lunarCard = q('#td-env-lunar-card');
+  if (sunCard) sunCard.style.display = tdIsPluginEnabled('sky') ? '' : 'none';
+  var lunar = null;
+  if (lunarCard && tdIsPluginEnabled('lunar') && state && state.startDate && typeof tdComputeMoonPhase === 'function') {
+    try { lunar = tdComputeMoonPhase(new Date(prevDate || state.startDate)); } catch (_) { lunar = null; }
+  }
+  var setLunarText = function (bind, val) {
+    var el = q('[data-bind="' + bind + '"]');
+    if (el) el.textContent = val == null ? '—' : String(val);
+  };
+  if (lunarCard) {
+    var lunarOn = tdIsPluginEnabled('lunar');
+    lunarCard.style.display = lunarOn ? '' : 'none';
+    setLunarText('env-lunar-label', tdResolveBadgeText('designer.env.lunar.title', 'Lunar phase'));
+    if (lunar) {
+      var lunarGlyphs = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+      setLunarText('env-lunar-icon', lunarGlyphs[Math.min(7, Math.round((lunar.fraction || 0) * 8) % 8)]);
+      setLunarText('env-lunar-phase', lunar.phaseName);
+      setLunarText('env-lunar-illum', lunar.illumination + '%');
+      setLunarText('env-lunar-copy', lunar.illumination <= 20
+        ? tdResolveBadgeText('designer.env.lunar.dark', 'Dark skies — excellent for stargazing.')
+        : (lunar.illumination >= 70
+          ? tdResolveBadgeText('designer.env.lunar.bright', 'Bright moonlight — carry a headlamp.')
+          : tdResolveBadgeText('designer.env.lunar.moderate', 'Moderate moonlight — good night visibility.')));
+    } else {
+      setLunarText('env-lunar-phase', '—');
+      setLunarText('env-lunar-illum', '—');
+      setLunarText('env-lunar-copy', tdResolveBadgeText('designer.env.lunar.empty', 'Set a start date to see the lunar phase.'));
+    }
+  }
   var sunMarker = q('#td-env-sun-marker');
   var daylightIcon = q('[data-bind="env-daylight-icon"]');
   var setNightStart = function (night) {
@@ -724,6 +754,17 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         tdToggleSunCard(sunCard);
+      }
+    });
+  }
+  var lunarToggleEl = q('#td-env-lunar-toggle');
+  if (lunarToggleEl && !lunarToggleEl._wired) {
+    lunarToggleEl._wired = true;
+    lunarToggleEl.addEventListener('click', function () { tdToggleLunarCard(lunarCard); });
+    lunarToggleEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        tdToggleLunarCard(lunarCard);
       }
     });
   }

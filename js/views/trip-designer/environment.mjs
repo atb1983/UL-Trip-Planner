@@ -580,6 +580,15 @@ globalThis.tdToggleSunCard = function tdToggleSunCard(card) {
   }
 };;
 
+globalThis.tdToggleLunarCard = function tdToggleLunarCard(card) {
+  if (!card || !card.classList) return;
+  var collapsed = card.classList.toggle('collapsed');
+  var hdr = card.querySelector ? card.querySelector('#td-env-lunar-toggle') : null;
+  if (hdr && typeof hdr.setAttribute === 'function') {
+    hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+};;
+
 globalThis.tdInspSetText = function tdInspSetText(inspRoot, bindKey, text) {
   if (!inspRoot || typeof inspRoot.querySelector !== 'function') return;
   var el = inspRoot.querySelector('[data-bind="' + bindKey + '"]');

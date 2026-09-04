@@ -714,6 +714,26 @@ globalThis.SUN_PREVIEW_TEMPLATE = `
   </div>
 </div>
 `;
+// Lunar phase preview card — the same standalone inspector-card treatment as
+// the sun path. It is hidden unless the Lunar plugin is enabled by
+// tdSyncPluginSections; values are hydrated by tdRefreshEnvironmentPreview.
+globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-card" id="td-env-lunar-card">
+  <div class="td-insp-head td-env-lunar-toggle" id="td-env-lunar-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-lunar-body">
+    <div class="h">
+      <span class="emoji" data-bind="env-lunar-icon" aria-hidden="true">🌙</span>
+      <span class="title" data-bind="env-lunar-label">Lunar phase</span>
+    </div>
+    <span class="td-env-lunar-val-col">
+      <span class="td-env-val" data-bind="env-lunar-phase">—</span>
+      <span class="td-env-sub" data-bind="env-lunar-illum">—</span>
+    </span>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
+  </div>
+  <div class="td-env-lunar-body" id="td-env-lunar-body">
+    <div class="td-env-lunar-copy" data-bind="env-lunar-copy">—</div>
+  </div>
+</div>
+`;
 globalThis.LOCATION_PICKER_TEMPLATE = `
 <aside class="td-picker-panel td-location-picker-redesigned" id="td-picker-panel" aria-label="Pick a location" hidden>
   <!-- The canonical SetLocationPicker surface (window.globalGetSetLocationPickerHtml
@@ -821,6 +841,7 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         SUMMARY_TEMPLATE +
         ENVIRONMENT_PREVIEW_TEMPLATE +
         SUN_PREVIEW_TEMPLATE +
+        LUNAR_PREVIEW_TEMPLATE +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
     '</div>' +

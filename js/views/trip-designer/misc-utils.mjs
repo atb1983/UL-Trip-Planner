@@ -39,6 +39,16 @@ globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state,
   var weatherOn = tdIsPluginEnabled('weather');
   var canvasEnvCard = canvasEl.querySelector('#td-canvas-env');
   if (canvasEnvCard) canvasEnvCard.style.display = weatherOn ? '' : 'none';
+  // Astronomy cards have separate owners: Skyline controls the sun-path
+  // card, while Lunar controls the phase card. Keep these gates independent
+  // so turning off one plugin never leaves the other card visible or
+  // accidentally hides the weather Conditions card.
+  var skylineOn = tdIsPluginEnabled('sky');
+  var sunCard = canvasEl.querySelector('#td-env-sun-card');
+  if (sunCard) sunCard.style.display = skylineOn ? '' : 'none';
+  var lunarOn = tdIsPluginEnabled('lunar');
+  var lunarCard = canvasEl.querySelector('#td-env-lunar-card');
+  if (lunarCard) lunarCard.style.display = lunarOn ? '' : 'none';
   // The 🪄 Recommended start/duration WHEN chips derive their "safest
   // departure" from the weather forecast — weather-owned. With the weather
   // plugin off there is no forecast to recommend from, so hide both chips

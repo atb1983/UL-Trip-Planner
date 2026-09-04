@@ -1176,7 +1176,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-hydration-at" data-widget="HydrationTracker" data-widget-cat="activity"></div>
       <div id="slot-water-radar-at" data-widget="WaterRadar" data-widget-cat="activity"></div>
       <div id="slot-map-at" data-widget="Map" data-widget-cat="trips" style="display:none"></div>
-      <div id="slot-celestial-at" data-widget="Celestial" data-widget-cat="celestial" style="display:none"></div>
+      <div id="slot-celestial-at" data-widget="Skyline" data-widget-cat="celestial"></div>
       <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-elevation-at" data-widget="ElevationProfile" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-gearpack-at" data-widget="GearPack" data-widget-cat="gear" class="span-2"></div>
@@ -1210,7 +1210,7 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <div id="slot-weather-at" data-widget="Forecast" data-widget-cat="weather"></div>
       <!-- User request: the Timeline widget occupies a single grid column. -->
       <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" class="span-1"></div>
-      <div id="slot-lunar-at" data-widget="Lunar" data-widget-cat="celestial"></div>
+      <div id="slot-lunar-at" data-widget="LunarPhase" data-widget-cat="celestial"></div>
       <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
       <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning"></div>
       <!-- Trip Route widget (user request): the trip's loaded route / start →
@@ -4368,6 +4368,8 @@ function atSlotPluginHidden(slotId, vis) {
   if (slotId === 'slot-score-at') return !atIsPluginEnabled('insights');
   if (slotId === 'slot-gearpack-at') return !atIsPluginEnabled('gearManager');
   if (slotId === 'slot-water-radar-at') return !atMapPluginEnabled();
+  if (slotId === 'slot-celestial-at') return !atIsPluginEnabled('sky');
+  if (slotId === 'slot-lunar-at') return !atIsPluginEnabled('lunar');
   return false;
 }
 
@@ -4453,7 +4455,8 @@ function globalArrangeActiveTripWidgets(layoutStep) {
       // re-enabling restores it (arrange re-runs on plugin toggles) while
       // an explicit user pin still wins for the score slot.
       if (id === 'slot-score-at' || id === 'slot-gearpack-at' ||
-          id === 'slot-water-radar-at' || id === 'slot-hydration-at') {
+          id === 'slot-water-radar-at' || id === 'slot-hydration-at' ||
+          id === 'slot-celestial-at' || id === 'slot-lunar-at') {
         if (atSlotPluginHidden(id, vis)) {
           slot.style.display = 'none';
         } else if (atStepHiddenList.indexOf(id) !== -1) {
@@ -4937,7 +4940,7 @@ var _atCatMeta = {
 // Deployed-mode extras that start hidden in the AT grid template. The
 // filter bar must never reveal them — only a persisted visibility override
 // (applied by globalArrangeActiveTripWidgets via Customize) can show them.
-var _atTemplateHiddenSlots = { 'slot-map-at': true, 'slot-celestial-at': true, 'slot-debrief-at': true };
+var _atTemplateHiddenSlots = { 'slot-map-at': true, 'slot-debrief-at': true };
 
 function _atReadWidgetVisibility() {
   var vis = {};
@@ -5101,7 +5104,8 @@ function atUpdateCanvasTools() {
       for (var r = 0; r < allSlots.length; r++) {
         var rslot = allSlots[r];
         if (rslot.querySelector(':scope > .widget')) {
-          // Plugin-ownership gates (score/gearpack/water-radar/hydration)
+          // Plugin-ownership gates (score/gearpack/water-radar/hydration/
+          // skyline/lunar)
           // are re-applied here too: the arrange pass hides these slots,
           // but a filter click must never re-reveal a slot whose owning
           // plugin is disabled. Template-default-hidden slots
@@ -8005,7 +8009,7 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'Achievements', 'Notes', 'TripRoute',
+        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'Trends', 'TrailTips', 'Achievements', 'Notes', 'TripRoute',
         // Map + Elevation Profile must be in the pre-deploy profile too:
         // atApplyStepWidgetLayout arranges slot-map-at / slot-elevation-at
         // into the secondary grid on the pre-deploy steps, and mountProfile
@@ -8016,7 +8020,7 @@ function globalActiveTripOnModeChange(mode) {
       ]);
       wr.setProfile('at-active', [
         'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
-        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
+        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'Trends', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
       ]);
       // User request (2026-09): the finished trip's profile is a POST-TRIP
       // recap — the live/pre-trip planning widgets (Trip Score, Forecast,
@@ -11853,6 +11857,7 @@ if (typeof window !== 'undefined') {
   // AT-35: Toast + quick-add exposure
   window.globalQuickAddNote = globalQuickAddNote;
   window.atIsPluginEnabled = atIsPluginEnabled;
+  window.atSlotPluginHidden = atSlotPluginHidden;
   window.atWeatherWarningCounts = atWeatherWarningCounts;
   window.atWeatherWarningTitles = atWeatherWarningTitles;
   window.atWeatherStepSatisfied = atWeatherStepSatisfied;
