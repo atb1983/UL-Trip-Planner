@@ -179,6 +179,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-hour-chip{flex:0 0 66px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 5px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.15);text-align:center;cursor:pointer;transition:all 0.15s ease;}'
     + '.fc-hour-chip:hover{border-color:rgba(6,182,212,0.35);background:rgba(6,182,212,0.08);transform:translateY(-2px);}'
     + '.fc-hour-chip.now{border-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);}'
+    + '.fc-hour-chip.in-trip{border-color:rgba(16,185,129,0.42);background:rgba(16,185,129,0.08);}'
+    + '.fc-hour-chip.in-trip.now{border-color:var(--accent,#06b6d4);background:linear-gradient(180deg,rgba(6,182,212,0.12),rgba(16,185,129,0.12));}'
+    + '.fc-hour-chip.in-trip .fc-hc-time{color:var(--success,#10b981);font-weight:800;}'
     + '.fc-hc-time{font-family:var(--font-mono,monospace);font-weight:700;font-size:8.5px;color:var(--text-secondary,#94a3b8);}'
     + '.fc-hour-chip.now .fc-hc-time{color:var(--accent,#06b6d4);font-weight:800;}'
     + '.fc-hc-ico{font-size:15px;line-height:1;margin:1px 0;}'
@@ -556,6 +559,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     out.startLabel = _shortDayLabel(startD);
     out.startDateLabel = _fmtDay(startD);
     out.endDateLabel = _fmtDay(endD);
+    out.startMs = startMs;
+    out.endMs = (dur > 0 && dur < 1) ? (startMs + dur * 86400000) : (startMs + dayCount * 86400000);
+    out.draft = draft;
     return out;
   }
 
@@ -841,6 +847,19 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         setAttr('fc-today-clouds', 'class', 'tel-val fc-grade-' + _telGradeClass('clouds', cloudVal));
 
         var todayHaz = forecastDayHazard(hero);
+        if (todayHaz && Array.isArray(todayHaz.hazards) && todayHaz.hazards.length && tripWin && tripWin.hasTrip && tripWin.draft) {
+          var _whM = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+          var _wWin = (_whM && typeof _whM.tripWindowFromDraft === 'function') ? _whM.tripWindowFromDraft(tripWin.draft) : null;
+          if (_whM && _wWin && typeof _whM.classifyHazardList === 'function') {
+            var _classified = _whM.classifyHazardList(todayHaz.hazards, _wWin);
+            var _hasInWinSevere = _classified.some(function (h) { return !h.outsideTrip && (h.displaySeverity === 'red' || h.severity === 'red'); });
+            var _hasAnyInWin = _classified.some(function (h) { return !h.outsideTrip; });
+            todayHaz = Object.assign({}, todayHaz, {
+              hazards: _classified,
+              severity: _hasInWinSevere ? 'red' : (_hasAnyInWin || _classified.length ? 'yellow' : null)
+            });
+          }
+        }
         // Today hazard area = the SHARED fcf-haz-card action list (user
         // request): every today hazard as a severity card with Remind me +
         // Add to calendar — identical markup to the Forecast Detail section.
@@ -902,7 +921,23 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             var timeMatch = String(hTime).match(/^(\d{1,2})/);
             if (timeMatch && Math.abs(Number(timeMatch[1]) - nowHour) <= 1) isNowSlot = true;
 
-            chipsHtml += '<div class="fc-hour-chip' + (isNowSlot ? ' now' : '') + '">' +
+            var isInTripSlot = false;
+            if (tripWin && tripWin.hasTrip && isFinite(tripWin.startMs) && isFinite(tripWin.endMs)) {
+              var hDt = (hEntry && typeof hEntry.dt === 'number') ? hEntry.dt * 1000
+                : (hSlot && typeof hSlot.dt === 'number' ? hSlot.dt * 1000 : null);
+              if (hDt != null) {
+                if (hDt >= tripWin.startMs && hDt < tripWin.endMs) isInTripSlot = true;
+              } else if (timeMatch && tripWin.inTrip(0)) {
+                // If dt is absent, check if today is in-trip and match hour
+                var sDate = new Date(tripWin.startMs);
+                var eDate = new Date(tripWin.endMs);
+                var slotH = Number(timeMatch[1]);
+                if (slotH >= sDate.getHours() && slotH <= eDate.getHours()) isInTripSlot = true;
+              }
+            }
+
+            var chipCls = 'fc-hour-chip' + (isNowSlot ? ' now' : '') + (isInTripSlot ? ' in-trip' : '');
+            chipsHtml += '<div class="' + chipCls + '">' +
               '<span class="fc-hc-time">' + _esc(hTime) + '</span>' +
               '<span class="fc-hc-ico" aria-hidden="true">' + _conditionIcon(hCond, 16) + '</span>' +
               '<span class="fc-hc-temp">' + _esc(hTemp) + '</span>' +

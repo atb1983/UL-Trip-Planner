@@ -317,7 +317,11 @@ var TD_WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0, rainSevere: 80, windSe
 // When the canonical window hazards can be computed from the env payload
 // these rows are replaced by the canonical ones (dedupe against the
 // 5-day forecast); non-weather advisories (seasonal/lunar) stay.
-var TD_WEATHER_ADV_ICON = /(?:\uD83D\uDEA9|\uD83C\uDF2C\uFE0F|\uD83C\uDF43|\uD83E\uDDCA|\u2744\uFE0F|\uD83C\uDF21\uFE0F|\u2600\uFE0F|\uD83C\uDF27\uFE0F|\uD83D\uDCA7|\uD83D\uDD76\uFE0F|\u2601\uFE0F|\uD83C\uDF0A)/;
+// Includes the heat/cold FACE emoji (🥵 U+1F975, 🥶 U+1F976) and ⛈️
+// (U+26C8+FE0F) — the AT heat advisory uses 🥵 and leaked past this list
+// as a duplicate un-windowed HIGH row next to the canonical after-trip MED
+// row (user report: same 36°C heatwave shown twice, HIGH + after-trip).
+var TD_WEATHER_ADV_ICON = /(?:\uD83D\uDEA9|\uD83C\uDF2C\uFE0F|\uD83C\uDF43|\uD83E\uDDCA|\u2744\uFE0F|\uD83C\uDF21\uFE0F|\u2600\uFE0F|\uD83C\uDF27\uFE0F|\uD83D\uDCA7|\uD83D\uDD76\uFE0F|\u2601\uFE0F|\uD83C\uDF0A|\uD83E\uDD75|\uD83E\uDD76|\u26C8\uFE0F)/;
 
 /** True when an advisory row is weather-derived (icon classified). */
 globalThis.tdEnvIsWeatherAdvisory = function tdEnvIsWeatherAdvisory(a) {
@@ -378,13 +382,18 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
       // when the payload has no usable dt (mock/manual shapes) or when no
       // block falls inside the window (trip before the forecast horizon).
       var cand = hours;
+      var outWinHours = [];
       if (bounds) {
         var inWin = [];
         for (var hi = 0; hi < hours.length; hi++) {
           var hd = hours[hi];
           var dtNum = (hd && typeof hd.dt === 'number') ? hd.dt
             : (hd && hd.slot && typeof hd.slot.dt === 'number') ? hd.slot.dt : null;
-          if (dtNum != null && dtNum * 1000 >= bounds.startMs && dtNum * 1000 < bounds.endMs) inWin.push(hd);
+          if (dtNum != null && dtNum * 1000 >= bounds.startMs && dtNum * 1000 < bounds.endMs) {
+            inWin.push(hd);
+          } else if (dtNum != null) {
+            outWinHours.push(hd);
+          }
         }
         if (inWin.length) { cand = inWin; anyWindow = true; }
       }
@@ -418,6 +427,41 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
       if (hot !== null && hot >= TD_WT_HAZ.heatHigh) append('🥵',
         (hot >= TD_WT_HAZ.heatSevere ? 'Heatwave' : 'Hot day') + ' up to <b>' + Math.round(hot) + '°C</b> around ' + hotH,
         hot >= TD_WT_HAZ.heatSevere);
+
+      // Out-of-window hazards for sub-day trips: append as secondary informational rows
+      // (severity: 'med') so late storms or extreme temperatures are visible if delayed.
+      if (bounds && outWinHours.length) {
+        var oRainPeak = -1, oRainH = '', oWindPeak = -1, oWindH = '', oHot = null, oHotH = '', oCold = null, oColdH = '';
+        for (var oi = 0; oi < outWinHours.length; oi++) {
+          var ohe = outWinHours[oi];
+          var os = (ohe && ohe.slot && typeof ohe.slot === 'object') ? ohe.slot : ohe;
+          if (!os) continue;
+          var otStr = (ohe && (ohe.time || (ohe.slot && ohe.slot.time))) || '';
+          var ohh = String(otStr).slice(0, 2);
+          if (!/^\d{2}$/.test(ohh)) ohh = String(oi < 10 ? '0' + oi : oi);
+          var ot = (typeof os.temp === 'number') ? os.temp : null;
+          var or = (typeof os.rain === 'number') ? os.rain : 0;
+          var og = (typeof os.wind === 'number') ? os.wind : 0;
+          if (or > oRainPeak) { oRainPeak = or; oRainH = ohh + ':00'; }
+          if (og > oWindPeak) { oWindPeak = og; oWindH = ohh + ':00'; }
+          if (ot !== null) {
+            if (oHot === null || ot > oHot) { oHot = ot; oHotH = ohh + ':00'; }
+            if (oCold === null || ot < oCold) { oCold = ot; oColdH = ohh + ':00'; }
+          }
+        }
+        if (oRainPeak >= TD_WT_HAZ.rainHeavy && oRainPeak > rainPeak) {
+          append('🌧️', 'Later today (' + oRainH + '): Heavy rain up to <b>' + oRainPeak + '%</b> (after trip)', false);
+        }
+        if (oWindPeak >= TD_WT_HAZ.windHigh && oWindPeak > windPeak) {
+          append('💨', 'Later today (' + oWindH + '): Gusts to <b>' + oWindPeak + ' km/h</b> (after trip)', false);
+        }
+        if (oCold !== null && oCold <= TD_WT_HAZ.freeze && (cold === null || oCold < cold)) {
+          append('🥶', 'Later today (' + oColdH + '): Freezing low of <b>' + Math.round(oCold) + '°C</b> (after trip)', false);
+        }
+        if (oHot !== null && oHot >= TD_WT_HAZ.heatHigh && (hot === null || oHot > hot)) {
+          append('🥵', 'Later today (' + oHotH + '): ' + (oHot >= TD_WT_HAZ.heatSevere ? 'Heatwave' : 'Hot') + ' up to <b>' + Math.round(oHot) + '°C</b> (after trip)', false);
+        }
+      }
     }
     // A Quick Trip whose window has no forecast block at all (fetch already
     // past the return, or the day lacks dt-tagged hours): don't fabricate a
@@ -504,6 +548,15 @@ globalThis.tdToggleRisksCard = function tdToggleRisksCard(card) {
   if (!card || !card.classList) return;
   var collapsed = card.classList.toggle('collapsed');
   var hdr = card.querySelector ? card.querySelector('#td-env-risks-toggle') : null;
+  if (hdr && typeof hdr.setAttribute === 'function') {
+    hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+};;
+
+globalThis.tdToggleScoreCard = function tdToggleScoreCard(card) {
+  if (!card || !card.classList) return;
+  var collapsed = card.classList.toggle('collapsed');
+  var hdr = card.querySelector ? card.querySelector('#td-env-score-toggle') : null;
   if (hdr && typeof hdr.setAttribute === 'function') {
     hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
   }

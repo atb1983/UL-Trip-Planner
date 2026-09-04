@@ -511,6 +511,19 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
         <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
       </div>
+      <!-- Empty-state guidance (moved INTO the freshness bar — user
+           request): the bar carries the cache/live/offline status + the
+           selected location, so when there is nothing to preview yet (no
+           start date) or no forecast exists for the selected location, the
+           guidance lives in the same panel instead of a second strip below.
+           tdRefreshEnvironmentPreview fills title/desc + toggles visibility. -->
+      <div class="td-env-empty" id="td-env-empty" role="status" hidden>
+        <span class="td-env-empty-ico" aria-hidden="true">🌅</span>
+        <div class="td-env-empty-copy">
+          <span class="td-env-empty-title" data-i18n="designer.env.empty.title" data-bind="env-empty-title">Waiting for a start date</span>
+          <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
+        </div>
+      </div>
       <!-- Location tag (moved out of the header — user request): a small
            pill below the freshness dot naming the forecast location when
            it is NOT the home origin (🏔️ Destination / ⛰️ Camp 2). Filled
@@ -632,18 +645,29 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
     </div>
 
-  </div>
-  <!-- Empty-state guidance: shown only while NO start date is set (every
-       value reads "—"). Explains what appears and when, so the dashes read
-       as "waiting for input" rather than a broken card. tdRefreshEnvironmentPreview
-       toggles it — sunrise/sunset/daylight appear as soon as a start date
-       exists; temps & wind follow once the location's weather loads. -->
-  <div class="td-env-empty" id="td-env-empty" role="status" hidden>
-    <span class="td-env-empty-ico" aria-hidden="true">🌅</span>
-    <div class="td-env-empty-copy">
-      <span class="td-env-empty-title" data-i18n="designer.env.empty.title" data-bind="env-empty-title">Waiting for a start date</span>
-      <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
+    <!-- Trip Score (v2) — card component below Quick Risks, gated by insights plugin -->
+    <div class="td-insp-card td-risk-card td-score-card" id="td-env-score-card" hidden>
+      <div class="td-risk-card-h td-score-card-h" id="td-env-score-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-score-body">
+        <span class="td-risk-card-title td-score-card-title"><span class="br-chip" aria-hidden="true">📊</span> <span data-i18n="designer.env.score.title">Trip Score</span></span>
+        <div class="td-score-h-right" style="display:flex;align-items:center;gap:6px;">
+          <span class="td-score-val-badge" id="td-env-score-badge" data-bind="env-score-badge">—</span>
+          <span class="td-sec-chevron" aria-hidden="true">▾</span>
+        </div>
+      </div>
+      <div class="td-risk-card-body td-score-card-body" id="td-env-score-body">
+        <div class="td-score-summary">
+          <div class="ov-score-dial" id="td-env-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">
+            <div class="num"><b id="td-env-score-num" data-bind="env-score-num">--</b></div>
+          </div>
+          <div class="td-score-copy">
+            <div class="td-score-verdict" id="td-env-score-verdict" data-bind="env-score-verdict">Trip readiness</div>
+            <div class="td-score-sub" id="td-env-score-sub" data-bind="env-score-sub">—</div>
+          </div>
+        </div>
+        <div class="td-score-ded-list" id="td-env-score-ded-list"></div>
+      </div>
     </div>
+
   </div>
 </div>
 `;

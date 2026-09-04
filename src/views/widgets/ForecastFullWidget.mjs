@@ -852,6 +852,20 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var haz;
     try { haz = forecastDayHazard(day); } catch (_) { haz = null; }
     if (!haz || !haz.hazards || !haz.hazards.length) return '';
+    var tripWin = _tripWindowFor(wx);
+    if (tripWin && tripWin.hasTrip && tripWin.draft) {
+      var _whF = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+      var _wWinF = (_whF && typeof _whF.tripWindowFromDraft === 'function') ? _whF.tripWindowFromDraft(tripWin.draft) : null;
+      if (_whF && _wWinF && typeof _whF.classifyHazardList === 'function') {
+        var _classifiedF = _whF.classifyHazardList(haz.hazards, _wWinF);
+        var _hasInWinSevereF = _classifiedF.some(function (h) { return !h.outsideTrip && (h.displaySeverity === 'red' || h.severity === 'red'); });
+        var _hasAnyInWinF = _classifiedF.some(function (h) { return !h.outsideTrip; });
+        haz = Object.assign({}, haz, {
+          hazards: _classifiedF,
+          severity: _hasInWinSevereF ? 'red' : (_hasAnyInWinF || _classifiedF.length ? 'yellow' : null)
+        });
+      }
+    }
     // Section head stays local; the action CARDS come from the shared
     // WeatherHazardCard kit (identical markup to the compact widget's Today
     // hazard list — one implementation, one look, same actions).

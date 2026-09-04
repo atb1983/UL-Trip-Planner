@@ -597,13 +597,35 @@ window.addEventListener('load', function() {
             // already computed + displayed in-panel here — this just pipes
             // them through the notification pipeline. Safe no-op when the
             // center is unavailable.
-            if (typeof window.NotificationCenter === 'object' &&
-                typeof window.NotificationCenter.processMissionResult === 'function') {
+            if (typeof window.NotificationCenter === 'object') {
               try {
-                window.NotificationCenter.processMissionResult(
-                  r,
-                  (r.weather && (r.weather.location || r.cityInput)) || p.cityInput || ''
-                );
+                // PR-TF.21: severe-weather notifications from the locked
+                // mission's forecast alerts (producer on NotificationCenter;
+                // tier/plugin/pref/dedup gates all inside _send). Alerts are
+                // already computed + displayed in-panel here — this just pipes
+                // them through the notification pipeline. Safe no-op when the
+                // center is unavailable.
+                if (typeof window.NotificationCenter.processMissionResult === 'function') {
+                  window.NotificationCenter.processMissionResult(
+                    r,
+                    (r.weather && (r.weather.location || r.cityInput)) || p.cityInput || ''
+                  );
+                }
+                // Same refresh seam feeds the granular weather types
+                // (freeze/extreme/precip/lightning) and celestial-event
+                // notifications from the mission result's forecast.
+                if (typeof window.NotificationCenter.processMissionWeather === 'function') {
+                  window.NotificationCenter.processMissionWeather(
+                    r,
+                    (r.weather && (r.weather.location || r.cityInput)) || p.cityInput || ''
+                  );
+                }
+                if (typeof window.NotificationCenter.processMissionCelestial === 'function') {
+                  window.NotificationCenter.processMissionCelestial(
+                    r,
+                    (r.weather && (r.weather.location || r.cityInput)) || p.cityInput || ''
+                  );
+                }
               } catch (_) { /* best-effort — never block mission hydration */ }
             }
             // If the mission is completed, navigate to the dashboard (step 0) instead of the completed tab

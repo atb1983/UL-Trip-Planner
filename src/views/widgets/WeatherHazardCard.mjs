@@ -213,14 +213,20 @@
       // phrase the time chip already carries.
       var name = ((ctx.name || '') + ' · ' + txt);
       var atMs = (typeof ctx.atMsFor === 'function') ? String(ctx.atMsFor(hz) || '') : '';
-      html += '<div class="fcf-haz-card ' + severity + '">' +
+      var cardSev = hz.displaySeverity || hz.severity || severity;
+      var cardSevClass = (cardSev === 'red') ? 'red' : 'yellow';
+      var cardSevWord = (cardSevClass === 'red')
+        ? (labels.severe || 'Severe')
+        : (labels.caution || 'Caution');
+      var noteHtml = hz.note ? ('<span class="fcf-haz-note" style="display:block;font-size:10px;font-weight:600;opacity:0.85;margin-top:2px;">' + _esc(hz.note) + '</span>') : '';
+      html += '<div class="fcf-haz-card ' + cardSevClass + (hz.outsideTrip ? ' outside-trip' : '') + '">' +
         '<button type="button" class="fcf-haz-item" aria-expanded="false" data-fcf-haz-toggle="1"' +
         ' data-fcf-haz-name="' + _esc(name) + '"' +
         ' data-fcf-haz-at="' + _esc(atMs) + '"' +
         ' data-fcf-haz-sub="' + _esc(txt) + '">' +
-        '<span class="fcf-haz-sev">' + _esc(sevWord) + '</span>' +
+        '<span class="fcf-haz-sev">' + _esc(cardSevWord) + '</span>' +
         '<span class="fcf-haz-ico" aria-hidden="true">' + _hazIco(hz, txt) + '</span>' +
-        '<span class="fcf-haz-txt">' + hazardTextMarkup(_hazBodyText(hz.text, hz.time)) + '</span>' +
+        '<span class="fcf-haz-txt">' + hazardTextMarkup(_hazBodyText(hz.text, hz.time)) + noteHtml + '</span>' +
         (hz.time ? '<span class="fcf-haz-time">' + _esc(String(hz.time)) + '</span>' : '') +
         '</button>' +
         '<div class="fcf-haz-actions" role="group" aria-label="' + _esc(txt + ' actions') + '">' +

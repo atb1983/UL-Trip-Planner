@@ -2500,6 +2500,184 @@ async function runTests() {
       'index-shell refresh path re-fires weather notifications from the refreshed result');
   });
 
+  // ─── 22b2. Wired-types audit: producers exist, dormant toggles are marked ──
+  // The notification catalog (NOTIFICATION_TYPE_MAP) declares far more types
+  // than anything sends. NotificationCenter exposes WIRED_TYPES — the types
+  // with a real producer — so the config panel can mark the rest "Not yet
+  // active" and the feed panel only maps what can actually arrive.
+  await tester.group('NotificationCenter: wired-types registry + granular producers', (t) => {
+    const ncSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8');
+    const dashSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'DashboardController.html'), 'utf8');
+    const shellSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+    const panelSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationsConfigPanel.mjs'), 'utf8');
+    const feedSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationFeedPanel.mjs'), 'utf8');
+
+    // WIRED_TYPES covers every sendable type and excludes the dead legacy
+    // 'weather'/'celestial' bridges + config-only catalog types.
+    t.assert(/var _WIRED_TYPES = \[/.test(ncSrc)
+      && /NotificationCenter\.WIRED_TYPES = _WIRED_TYPES\.slice\(\);/.test(ncSrc),
+      'NotificationCenter exposes WIRED_TYPES (the wired-producer registry)');
+    t.assert(/processMissionWeather = function \(result, locationName\)/.test(ncSrc)
+      && /processMissionCelestial = function \(result, locationName\)/.test(ncSrc),
+      'NotificationCenter exposes processMissionWeather + processMissionCelestial producers');
+    t.assert(/celestialEvent = function \(event, favLocation, eventDate\)/.test(ncSrc)
+      && /_CELESTIAL_TYPE_BY_EVENT/.test(ncSrc)
+      && !/return _send\('celestial'/.test(ncSrc),
+      'celestialEvent routes onto catalog types (meteorShower/eclipseEvent/neoApproach/planetAlignment), no legacy celestial send');
+
+    // Both mission seams invoke all three producers from the same result.
+    for (const name of ['processMissionResult', 'processMissionWeather', 'processMissionCelestial']) {
+      t.assert(new RegExp('NotificationCenter\\.' + name + '\\(').test(dashSrc),
+        'DashboardController hydration seam calls ' + name);
+      t.assert(new RegExp('NotificationCenter\\.' + name + '\\(').test(shellSrc),
+        'index-shell refresh seam calls ' + name);
+    }
+
+    // Config panel marks non-wired catalog rows instead of offering a dead switch.
+    t.assert(/function _wiredTypesSet/.test(panelSrc)
+      && /notif-cfg-soon-badge/.test(panelSrc)
+      && /'Not yet active'/.test(panelSrc),
+      'NotificationsConfigPanel renders a Not-yet-active badge for unwired types');
+    t.assert(/isWired = function \(type\)/.test(panelSrc)
+      && /if \(!isWired\(def\.type\)\) return;/.test(panelSrc),
+      'config summary + group counts exclude not-yet-active types (honest N of M)');
+
+    // Feed panel maps exactly the wired set: real wired types present,
+    // legacy 'weather'/'celestial' + non-catalog 'calorieDeficit' gone.
+    t.assert(/waterApproach: '💧'/.test(feedSrc) && /achievementUnlock: '🏅'/.test(feedSrc),
+      'feed panel maps waterApproach + achievementUnlock (the wired types it was missing)');
+    t.assert(!/calorieDeficit/.test(feedSrc) && !/celestial: '🔭'/.test(feedSrc)
+      && !/^\s*weather: '⛈️'/m.test(feedSrc),
+      'feed panel dropped the dead weather/calorieDeficit/celestial map entries');
+    t.assert(/meteorShower: '🌠'/.test(feedSrc) && /eclipseEvent: '🌑'/.test(feedSrc)
+      && /neoApproach: '☄️'/.test(feedSrc) && /planetAlignment: '🪐'/.test(feedSrc),
+      'feed panel maps the four celestial catalog types the producer now sends');
+  });
+
+  // ─── 22b3. Granular producers fire the right catalog types (runtime) ──────
+  await tester.group('NotificationCenter: processMissionWeather/Celestial runtime classification', (t) => {
+    const ncPath = path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html');
+    const fileSrc = fs.readFileSync(ncPath, 'utf8');
+    const scriptSrc = fileSrc.slice(fileSrc.indexOf('<script>') + '<script>'.length, fileSrc.lastIndexOf('</script>'));
+    const fired = [];
+    const sb = buildSandbox({
+      window: {
+        NotificationCenter: {},
+        NotificationFeed: { log: (type) => { fired.push(type); } },
+        globalGetUserTier: () => 'pro',
+        // Every type under test enabled explicitly (celestial toggles
+        // default OFF in the catalog — the test opts in, as a user would).
+        globalGetNotificationPrefs: () => ({
+          notificationsEnabled: true,
+          notif_severeWeather: true, notif_tempExtreme: true, notif_freezeWatch: true,
+          notif_precipitation: true, notif_lightningRisk: true,
+          notif_tripReady: true, notif_missionComplete: true, notif_tripDay: true,
+          notif_eventReminder: true, notif_waterApproach: true, notif_achievementUnlock: true,
+          notif_meteorShower: true, notif_eclipseEvent: true, notif_neoApproach: true,
+          notif_planetAlignment: true,
+        }),
+        globalShowToast: () => {},
+      },
+      document: { readyState: 'loading', addEventListener: () => {} },
+    });
+    // Bare `localStorage` identifiers inside the source resolve via the
+    // vm global; mirror the window mock so dedup memos actually persist.
+    sb.localStorage = sb.window.localStorage;
+    try {
+      vm.runInContext(scriptSrc, sb);
+    } catch (e) {
+      t.assert(false, 'NotificationCenter evaluates in the sandbox (' + (e && e.message ? e.message : e) + ')');
+      return;
+    }
+    const nc = sb.window.NotificationCenter;
+    t.assert(Array.isArray(nc.WIRED_TYPES) && nc.WIRED_TYPES.length === 15
+      && nc.WIRED_TYPES.indexOf('meteorShower') !== -1
+      && nc.WIRED_TYPES.indexOf('freezeWatch') !== -1
+      && nc.WIRED_TYPES.indexOf('celestial') === -1
+      && nc.WIRED_TYPES.indexOf('weather') === -1,
+      'WIRED_TYPES lists the 15 wired types and excludes legacy weather/celestial bridges');
+
+    // ── processMissionWeather: classify a freezing, stormy, wet mission ──
+    const startSec = Date.UTC(2026, 8, 10, 22, 0, 0) / 1000; // 22:00 UTC — night hours
+    const result = {
+      cityInput: 'Test Camp',
+      missionWindow: { start: startSec, durationHours: 48 },
+      weather: {
+        location: 'Test Camp',
+        timezone_offset: 0,
+        days: [
+          {
+            dt: startSec,
+            hourly: [
+              { dt: startSec, temp: -2, feel: '-4°C', rain: 80, condition: 'Thunderstorm' },
+              { dt: startSec + 14 * 3600, temp: 32, feel: '34°C', rain: 5, condition: 'Clear' },
+            ],
+            // day.cold = overnight low; day.peak = warmest slot.
+            cold: { dt: startSec, temp: -3, feel: '-5°C' },
+            peak: { dt: startSec + 14 * 3600, temp: 32, feel: '34°C' },
+          },
+          {
+            dt: startSec + 86400,
+            hourly: [
+              { dt: startSec + 86400 + 3600, temp: 12, feel: '10°C', rain: 0, condition: 'Clear' },
+            ],
+          },
+        ],
+      },
+    };
+    // No browser Notification API in the sandbox, so _send takes its
+    // in-app fallback (feed log + badge) and returns false — the deliverable
+    // signal here is the feed entries the producer caused.
+    const before = fired.length;
+    nc.processMissionWeather(result, 'Test Camp');
+    const firedW = fired.slice(before);
+    for (const expected of ['freezeWatch', 'tempExtreme', 'precipitation', 'lightningRisk']) {
+      t.assert(firedW.indexOf(expected) !== -1,
+        'processMissionWeather fired type ' + expected + ' (got: ' + firedW.join(',') + ')');
+    }
+    // Dedup: re-running the same result must not re-fire (same date keys).
+    const before2 = fired.length;
+    nc.processMissionWeather(result, 'Test Camp');
+    t.assert(fired.length === before2,
+      'processMissionWeather dedups identical refreshes (no duplicate sends)');
+
+    // Out-of-window data must not fire: a trip that starts after all slots.
+    const outResult = JSON.parse(JSON.stringify(result));
+    outResult.missionWindow = { start: Date.UTC(2030, 0, 1, 0, 0, 0) / 1000, durationHours: 24 };
+    const before3 = fired.length;
+    nc.processMissionWeather(outResult, 'Test Camp');
+    t.assert(fired.length === before3,
+      'processMissionWeather ignores slots outside the mission window');
+
+    // ── celestialEvent + processMissionCelestial: catalog routing + ±7d gate ──
+    const evDate = new Date((startSec + 2 * 86400) * 1000); // +2 days: inside ±7d
+    nc.celestialEvent({ name: 'Perseids', type: 'meteor' }, 'Test Camp', evDate);
+    t.assert(fired.indexOf('meteorShower') !== -1,
+      'celestialEvent routes a meteor event onto the meteorShower catalog type');
+    const before4 = fired.length;
+    const okMoon = nc.celestialEvent({ name: 'Full Moon', type: 'moon' }, 'Test Camp', evDate);
+    t.assert(okMoon === false && fired.length === before4
+      && fired.indexOf('celestial') === -1,
+      'celestialEvent skips event kinds with no catalog type (no legacy celestial send)');
+    const before5 = fired.length;
+    nc.processMissionCelestial({
+      cityInput: 'Test Camp',
+      missionWindow: { start: startSec },
+      weather: {
+        location: 'Test Camp',
+        astroEvents: [
+          // +3 days: inside ±7d of mission start (different id from the
+          // manual Perseids send above, so its dedup memo can't suppress it).
+          { name: 'Geminids', type: 'meteor', date: new Date((startSec + 3 * 86400) * 1000).toISOString() },
+          { name: 'Far Eclipse', type: 'eclipse', date: new Date((startSec + 40 * 86400) * 1000).toISOString() },
+        ],
+      },
+    }, 'Test Camp');
+    t.assert(fired.slice(before5).indexOf('meteorShower') !== -1
+      && fired.slice(before5).indexOf('eclipseEvent') === -1,
+      'processMissionCelestial fires only events inside ±7 days of the trip window');
+  });
+
   // ─── 22c. PR-TF.19: push plumbing + departure nudge + permission flow ──
   await tester.group('NotificationCenter: PR-TF.19 push/departure/permission contracts', (t) => {
     const ncSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8');
@@ -2585,6 +2763,33 @@ async function runTests() {
       'cancelReminderSchedule also dismisses the linked feed confirmation entry');
     t.assert(/NotificationFeedPanel/.test(panelSrc) && /getContent: function \(\) \{ return _buildBodyHtml\(\); \}/.test(panelSrc),
       'feed panel public API unchanged (mount/unmount/refresh/getContent)');
+  });
+
+  await tester.group('NotificationFeedPanel: read notifications styling + clear feed contract', (t) => {
+    const panelSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationFeedPanel.mjs'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationFeedPanel.css'), 'utf8');
+
+    // Read vs unread styling in CSS
+    t.assert(cssSrc.includes('.notif-feed-item[data-notif-read="true"]')
+      && cssSrc.includes('opacity: 0.45')
+      && cssSrc.includes('.notif-feed-item[data-notif-read="false"]'),
+      'CSS styles read notifications as grayed out with 0.45 opacity');
+    t.assert(cssSrc.includes('.notif-feed-footer-clear'),
+      'CSS includes clear button styling in footer');
+
+    // Panel source methods and contracts
+    t.assert(/function _markAllRead\(\)/.test(panelSrc),
+      'feed panel implements _markAllRead()');
+    t.assert(/function _clearAll\(\)/.test(panelSrc),
+      'feed panel implements _clearAll()');
+    t.assert(/!feed\[i\]\.dismissed && !feed\[i\]\.read/.test(panelSrc),
+      '_unreadCount checks both !dismissed and !read');
+    t.assert(/var total = undismissed\.length;/.test(panelSrc),
+      'total counter is scoped to undismissed items');
+    t.assert(/notif-feed-clear-all/.test(panelSrc),
+      'clear-all button present for clearing the feed');
+    t.assert(/clearAll: function \(\)/.test(panelSrc) && /markAllRead: function \(\)/.test(panelSrc),
+      'NotificationFeed public API exports clearAll and markAllRead');
   });
 
   // ─── 22d. Boot anti-flicker: updateBadge skips identical writes and

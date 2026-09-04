@@ -406,9 +406,16 @@ import {
       var src = b.hazards[i];
       if (!src || !src.text) continue;
       var tm = String(src.text).match(/(?:around|near)\s+(\d{2}:\d{2})/);
-      var hz = { ico: src.ico || '⚠️', text: src.text, time: (tm && tm[1]) || '' };
+      var hz = {
+        ico: src.ico || '⚠️',
+        text: src.text,
+        time: (tm && tm[1]) || '',
+        outsideTrip: !!src.outsideTrip,
+        displaySeverity: src.outsideTrip ? 'yellow' : (src.displaySeverity || severity),
+        note: src.note || ''
+      };
       zones += '<div class="wtf-haz-zone" data-wtf-haz-ico="' + _esc(src.ico || '⚠️') + '">'
-        + weatherHazardListHtml({ severity: severity, hazards: [hz] }, {
+        + weatherHazardListHtml({ severity: src.outsideTrip ? 'yellow' : severity, hazards: [hz] }, {
           name: dayLabel,
           atMsFor: function (x) {
             var ms = _eventAtMs(d, { time: x.time });
@@ -513,8 +520,14 @@ import {
       if (e.pin === 'return') rowCls.push('pin-return');
       // Warning severity: medium → orange .warn-row, severe → reddish
       // .warn-row-red (user request: red for severe, orange for medium).
-      if (e.warn) rowCls.push(e.sev === 'red' ? 'warn-row warn-row-red' : 'warn-row');
-      var dotCls = 'wtf-ev-dot ' + (e.warn ? (e.sev === 'red' ? 'warn-red' : 'warn') : (e.dot || 'cyan'));
+      if (e.warn) {
+        if (e.outsideTrip) {
+          rowCls.push('warn-row');
+        } else {
+          rowCls.push(e.sev === 'red' ? 'warn-row warn-row-red' : 'warn-row');
+        }
+      }
+      var dotCls = 'wtf-ev-dot ' + (e.warn ? (e.outsideTrip ? 'warn' : (e.sev === 'red' ? 'warn-red' : 'warn')) : (e.dot || 'cyan'));
       var valHtml = '';
       if (e.pill) {
         var pillCls = e.pill === 'start' ? 'start' : (e.pill === 'return' ? 'return' : 'camp');

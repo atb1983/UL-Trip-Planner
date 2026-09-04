@@ -97,14 +97,61 @@
   // 12h dedup) so the config-panel pref actually gates, not a vestigial
   // pro-only 'weather' key that no UI controls.
   var _FALLBACK_TYPES = {
-    severeWeather:     { type: 'severeWeather',     pluginId: 'weather',          label: 'Severe weather',     tier: 'basic',  defaultOn: true, dedupMs: 12 * 60 * 60 * 1000 },
-    celestial:         { type: 'celestial',         pluginId: 'celestial',        label: 'Celestial',          tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
-    tripReady:         { type: 'tripReady',         pluginId: 'system',           label: 'Trip Ready',         tier: 'pro',   defaultOn: true, dedupMs: 24 * 60 * 60 * 1000 },
-    missionComplete:   { type: 'missionComplete',   pluginId: 'system',           label: 'Complete',           tier: 'pro',   defaultOn: true, dedupMs: 7 * 24 * 60 * 60 * 1000 },
-    tripDay:           { type: 'tripDay',           pluginId: 'notifications',    label: 'Trip Day',           tier: 'pro',   defaultOn: true, dedupMs: 0 },
-    achievementUnlock: { type: 'achievementUnlock', pluginId: 'notifications',    label: 'Achievement Unlock', tier: 'pro',   defaultOn: true, dedupMs: 7 * 24 * 60 * 60 * 1000 },
-    eventReminder:     { type: 'eventReminder',     pluginId: 'notifications',    label: 'Event reminders',     tier: 'pro',   defaultOn: true, dedupMs: 7 * 24 * 60 * 60 * 1000 },
-    waterApproach:     { type: 'waterApproach',     pluginId: 'notifications',    label: 'Water supply ahead',  tier: 'pro',   defaultOn: true, dedupMs: 6 * 60 * 60 * 1000 },
+    severeWeather:     { type: 'severeWeather',     pluginId: 'weather',          label: 'Severe weather alerts', tier: 'basic', defaultOn: true,  dedupMs: 12 * 60 * 60 * 1000 },
+    tempExtreme:       { type: 'tempExtreme',       pluginId: 'weather',          label: 'Temperature extremes',  tier: 'basic', defaultOn: true,  dedupMs: 12 * 60 * 60 * 1000 },
+    freezeWatch:       { type: 'freezeWatch',       pluginId: 'weather',          label: 'Freeze warnings',       tier: 'pro',   defaultOn: true,  dedupMs: 12 * 60 * 60 * 1000 },
+    precipitation:     { type: 'precipitation',     pluginId: 'weather',          label: 'Rain/snow likelihood',  tier: 'basic', defaultOn: true,  dedupMs: 6 * 60 * 60 * 1000 },
+    lightningRisk:     { type: 'lightningRisk',     pluginId: 'weather',          label: 'Lightning risk',        tier: 'pro',   defaultOn: false, dedupMs: 6 * 60 * 60 * 1000 },
+    celestial:         { type: 'celestial',         pluginId: 'celestial',        label: 'Celestial',             tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
+    eclipseEvent:      { type: 'eclipseEvent',      pluginId: 'celestial',        label: 'Solar/lunar eclipses',  tier: 'pro',   defaultOn: false, dedupMs: 7 * 24 * 60 * 60 * 1000 },
+    meteorShower:      { type: 'meteorShower',      pluginId: 'celestial',        label: 'Meteor shower peaks',   tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
+    neoApproach:       { type: 'neoApproach',       pluginId: 'celestial',        label: 'NEO approaches',        tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
+    planetAlignment:   { type: 'planetAlignment',   pluginId: 'celestial',        label: 'Planetary alignments',  tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
+    tripReady:         { type: 'tripReady',         pluginId: 'system',           label: 'Trip Ready',            tier: 'pro',   defaultOn: true,  dedupMs: 24 * 60 * 60 * 1000 },
+    missionComplete:   { type: 'missionComplete',   pluginId: 'system',           label: 'Mission complete',      tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
+    tripDay:           { type: 'tripDay',           pluginId: 'notifications',    label: 'Trip-day reminders',    tier: 'pro',   defaultOn: true,  dedupMs: 0 },
+    achievementUnlock: { type: 'achievementUnlock', pluginId: 'notifications',    label: 'Achievement unlocked',  tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
+    eventReminder:     { type: 'eventReminder',     pluginId: 'notifications',    label: 'Event reminders',       tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
+    waterApproach:     { type: 'waterApproach',     pluginId: 'notifications',    label: 'Water supply ahead',    tier: 'pro',   defaultOn: true,  dedupMs: 6 * 60 * 60 * 1000 },
+  };
+
+  // ── Wired types registry ──────────────────────────────────────────────
+  // The notification types that have a REAL producer behind them today
+  // (a _send call site or a producer that feeds _send). Config surfaces
+  // read this to tell "not yet active" toggles apart from types that
+  // genuinely fire, so users are never sold a toggle that does nothing.
+  //
+  // Producers (all in this file unless noted):
+  //   severeWeather    ← weatherAdvisory/processMissionResult
+  //   tripReady        ← tripReady (deploy) + testAlert
+  //   missionComplete  ← missionComplete
+  //   tripDay          ← tripDayReminder/scheduler
+  //   eventReminder    ← scheduleEvent → checkScheduledEvents
+  //   waterApproach    ← waterApproach (Water Radar)
+  //   achievementUnlock← AchievementRepository._send
+  //   tempExtreme/freezeWatch/precipitation/lightningRisk ← processMissionWeather
+  //   meteorShower/eclipseEvent/neoApproach/planetAlignment ← processMissionCelestial
+  var _WIRED_TYPES = [
+    'severeWeather', 'tempExtreme', 'freezeWatch', 'precipitation', 'lightningRisk',
+    'tripReady', 'missionComplete', 'tripDay', 'eventReminder', 'waterApproach',
+    'achievementUnlock',
+    'meteorShower', 'eclipseEvent', 'neoApproach', 'planetAlignment'
+  ];
+
+  // Celestial events map onto the celestial plugin's CATALOG notification
+  // types (each with its own config toggle + dedup). The legacy single
+  // 'celestial' bridge type had no config UI and is NOT sent anymore.
+  var _CELESTIAL_TYPE_BY_EVENT = {
+    meteor: 'meteorShower', meteorShower: 'meteorShower',
+    eclipse: 'eclipseEvent', eclipseEvent: 'eclipseEvent',
+    neo: 'neoApproach', neoApproach: 'neoApproach',
+    planet: 'planetAlignment', planetAlignment: 'planetAlignment'
+  };
+  var _CELESTIAL_TITLE = {
+    meteorShower: '🌠 Meteor Shower Peak',
+    eclipseEvent: '🌘 Eclipse',
+    neoApproach: '☄️ NEO Approach',
+    planetAlignment: '🪐 Planetary Alignment'
   };
 
   // ── Pending badge counter ──────────────────────────────────────────
@@ -592,19 +639,204 @@
     return sent;
   };
 
+  /**
+   * NotificationCenter.celestialEvent(event, favLocation, eventDate)
+   *
+   * Producer for celestial notifications. Consumes one upcoming celestial
+   * event ({ name, type, date }) that lines up with a location near the
+   * user's trip window. The event TYPE is routed onto the celestial
+   * plugin's CATALOG notification types — meteor shower → meteorShower,
+   * eclipse → eclipseEvent, NEO flyby → neoApproach, planetary event →
+   * planetAlignment — so the real per-type config toggles + dedup gate the
+   * send. Event kinds with no catalog type (moon phases, constellations,
+   * conjunctions) are silently skipped: there is no toggle to control them
+   * and the legacy 'celestial' bridge had none either.
+   *
+   * @param {{ name: string, type?: string }} event
+   * @param {{ name: string } | string} favLocation - location object or name.
+   * @param {Date|string} [eventDate]
+   * @returns {boolean} true when a notification was actually sent.
+   */
   NotificationCenter.celestialEvent = function (event, favLocation, eventDate) {
-    if (!event || !event.name || !favLocation) return false;
+    if (!event || !event.name) return false;
+    const type = _CELESTIAL_TYPE_BY_EVENT[event.type || event.category || ''];
+    if (!type) return false; // No catalog type for this event kind — skip.
+    const locName = (favLocation && typeof favLocation === 'object' && favLocation.name)
+      ? favLocation.name : (typeof favLocation === 'string' ? favLocation : '');
+    if (!locName) return false;
     const isoDate = (eventDate instanceof Date) ? eventDate.toISOString()
       : (typeof eventDate === 'string' ? eventDate : '');
-    const id = event.name + '|' + favLocation.name + '|' + isoDate;
+    const id = type + '|' + event.name + '|' + locName + '|' + isoDate;
     let dateLabel = '';
     try {
       dateLabel = new Date(eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     } catch (e) { dateLabel = ''; }
     const dateSuffix = dateLabel ? ' on ' + dateLabel : '';
-    const body = 'Lines up with your Favourite Location (' + favLocation.name + ')' +
-                 dateSuffix + ' within ±7 days of your planned trip.';
-    return _send('celestial', id, '🔭 Celestial Event: ' + event.name + '!', body);
+    const body = 'Lines up with ' + locName + dateSuffix +
+                 ' within ±7 days of your planned trip window.';
+    return _send(type, id, _CELESTIAL_TITLE[type] + ': ' + event.name, body);
+  };
+
+  /**
+   * NotificationCenter.processMissionCelestial(result, locationName)
+   *
+   * Producer for celestial notifications from a mission result. Reads
+   * result.weather.astroEvents ({ name, date, type }) and fires one
+   * catalog-typed celestial notification per event whose date falls within
+   * ±7 days of the trip's missionWindow.start (the documented celestial
+   * relevance window — events need lead time to plan around). Falls back
+   * to the next 7 days when no missionWindow is present. All gates
+   * (pro tier, celestial plugin, per-type pref, dedup) live inside _send,
+   * and every celestial toggle defaults OFF, so this is strictly opt-in.
+   *
+   * Call from the mission hydration/refresh seams (same callers as
+   * processMissionResult). Returns the number of notifications actually sent.
+   */
+  NotificationCenter.processMissionCelestial = function (result, locationName) {
+    if (!result || typeof result !== 'object') return 0;
+    const w = result.weather;
+    const events = (w && Array.isArray(w.astroEvents)) ? w.astroEvents : [];
+    if (!events.length) return 0;
+    const mw = result.missionWindow;
+    const DAY_MS = 86400000;
+    const anchorMs = (mw && typeof mw.start === 'number') ? mw.start * 1000 : Date.now();
+    const lo = anchorMs - 7 * DAY_MS;
+    const hi = anchorMs + 7 * DAY_MS;
+    const loc = locationName || (w && (w.location || result.cityInput)) || '';
+    let sent = 0;
+    events.forEach(function (ev) {
+      if (!ev || !ev.name) return;
+      const when = ev.date ? new Date(ev.date).getTime() : NaN;
+      if (!isFinite(when)) return;
+      if (when < lo || when > hi) return;
+      try {
+        if (NotificationCenter.celestialEvent(ev, loc, new Date(when))) sent++;
+      } catch (_) { /* per-notification errors are isolated */ }
+    });
+    return sent;
+  };
+
+  /**
+   * NotificationCenter.processMissionWeather(result, locationName)
+   *
+   * Producer for the four weather notification types from a mission
+   * result's forecast: tempExtreme (feels-like ≤0°C or air ≥30°C),
+   * freezeWatch (overnight air temp ≤0°C), precipitation (≥70% chance in
+   * any in-window slot), lightningRisk (thunderstorm conditions in any
+   * in-window slot). Thresholds mirror WeatherHazards.HAZARD_THRESHOLDS
+   * (freeze 0 / heatHigh 30) and the catalog copy (precip >70%).
+   *
+   * Slots come from result.weather.days: the start day keeps full hourly
+   * detail in the payload; every day keeps its thermal peak/cold slots,
+   * so multi-day trips still classify overnight lows. Only slots inside
+   * [missionWindow.start, missionWindow.start + durationHours] are
+   * considered. Each type fires at most one notification per refresh and
+   * dedups by (type, location, date) inside _send.
+   *
+   * Call from the mission hydration/refresh seams. Returns the number of
+   * notifications actually sent.
+   */
+  NotificationCenter.processMissionWeather = function (result, locationName) {
+    if (!result || typeof result !== 'object') return 0;
+    const w = result.weather;
+    const mw = result.missionWindow;
+    if (!w || !Array.isArray(w.days) || !w.days.length) return 0;
+    const loc = locationName || w.location || result.cityInput || '';
+    const tzSec = Number(w.timezone_offset) || 0;
+    const startSec = (mw && typeof mw.start === 'number') ? mw.start : null;
+    const durH = (mw && typeof mw.durationHours === 'number') ? mw.durationHours : null;
+    const endSec = (startSec != null && durH != null) ? startSec + durH * 3600 : null;
+    const inWindow = function (dtSec) {
+      if (startSec == null || endSec == null) return true;
+      return dtSec >= startSec && dtSec <= endSec;
+    };
+    const localHour = function (dtSec) {
+      return Math.floor(((((dtSec + tzSec) % 86400) + 86400) % 86400) / 3600);
+    };
+    const isNightHour = function (h) { return h >= 21 || h < 8; };
+    const dateKeyOf = function (dtSec) {
+      try { return new Date((dtSec + tzSec) * 1000).toISOString().slice(0, 10); } catch (_) { return ''; }
+    };
+
+    const FREEZE_C = 0;      // WeatherHazards.HAZARD_THRESHOLDS.freeze
+    const HEAT_C = 30;       // WeatherHazards.HAZARD_THRESHOLDS.heatHigh
+    const PRECIP_PCT = 70;   // catalog desc: '> 70% during active mission hours'
+
+    let considered = 0;
+    let nightMinTemp = null, nightMinDate = '';
+    let feelMin = null, feelMinDate = '';
+    let heatMax = null, heatMaxDate = '';
+    let precipMax = 0, precipDate = '';
+    let lightningDate = '';
+
+    const consider = function (slot, forcedNight) {
+      if (!slot || typeof slot !== 'object') return;
+      const dtSec = Number(slot.dt);
+      if (isFinite(dtSec) && !inWindow(dtSec)) return;
+      considered++;
+      const t = parseInt(slot.temp, 10);
+      const fRaw = (slot.feel != null) ? parseInt(String(slot.feel), 10) : NaN;
+      const f = isFinite(fRaw) ? fRaw : (isFinite(t) ? t : NaN);
+      const r = parseInt(slot.rain, 10);
+      const cond = String(slot.condition || slot.main || '').toLowerCase();
+      const night = forcedNight || (isFinite(dtSec) && isNightHour(localHour(dtSec)));
+      const dateKey = isFinite(dtSec) ? dateKeyOf(dtSec) : '';
+      if (night && isFinite(t) && t <= FREEZE_C && (nightMinTemp == null || t < nightMinTemp)) {
+        nightMinTemp = t;
+        nightMinDate = dateKey;
+      }
+      if (isFinite(f) && (feelMin == null || f < feelMin)) { feelMin = f; feelMinDate = dateKey; }
+      if (isFinite(t) && (heatMax == null || t > heatMax)) { heatMax = t; heatMaxDate = dateKey; }
+      if (isFinite(r) && r > precipMax) { precipMax = r; precipDate = dateKey; }
+      if (/(thunder|storm)/.test(cond) && !lightningDate) lightningDate = dateKey || 'upcoming';
+    };
+
+    for (let di = 0; di < w.days.length; di++) {
+      const day = w.days[di];
+      if (!day || typeof day !== 'object') continue;
+      if (Array.isArray(day.hourly)) {
+        day.hourly.forEach(function (h) { consider((h && h.slot) ? h.slot : h, false); });
+      }
+      // day.cold = overnight low / day.peak = warmest slot of that day.
+      if (day.cold && typeof day.cold === 'object') consider(day.cold, true);
+      if (day.peak && typeof day.peak === 'object') consider(day.peak, false);
+    }
+    if (!considered) return 0;
+
+    const dateSuffix = function (dateKey) { return dateKey ? ' on ' + dateKey : ''; };
+    let sent = 0;
+    const day = 86400000;
+    if (nightMinTemp != null && nightMinTemp <= FREEZE_C) {
+      const id = 'freezeWatch|' + loc + '|' + nightMinDate;
+      if (_send('freezeWatch', id,
+        '🥶 Freeze Watch: ' + loc,
+        'Overnight low of ' + nightMinTemp + '°C during your trip' + dateSuffix(nightMinDate) + '.')) sent++;
+    }
+    if (feelMin != null && feelMin <= FREEZE_C) {
+      const id = 'tempExtreme|cold|' + loc + '|' + feelMinDate;
+      if (_send('tempExtreme', id,
+        '🌡️ Temperature extreme: ' + loc,
+        'Feels-like temperature of ' + feelMin + '°C — below freezing' + dateSuffix(feelMinDate) + '.')) sent++;
+    }
+    if (heatMax != null && heatMax >= HEAT_C) {
+      const id = 'tempExtreme|heat|' + loc + '|' + heatMaxDate;
+      if (_send('tempExtreme', id,
+        '🌡️ Temperature extreme: ' + loc,
+        'High temperature of ' + heatMax + '°C during your trip' + dateSuffix(heatMaxDate) + '.')) sent++;
+    }
+    if (precipMax >= PRECIP_PCT) {
+      const id = 'precipitation|' + loc + '|' + precipDate;
+      if (_send('precipitation', id,
+        '🌧️ Rain/snow likely: ' + loc,
+        precipMax + '% precipitation chance during your trip' + dateSuffix(precipDate) + '.')) sent++;
+    }
+    if (lightningDate) {
+      const id = 'lightningRisk|' + loc + '|' + lightningDate;
+      if (_send('lightningRisk', id,
+        '⚡ Lightning risk: ' + loc,
+        'Thunderstorm conditions during your trip' + dateSuffix(lightningDate) + '.')) sent++;
+    }
+    return sent;
   };
 
   NotificationCenter.tripReady = function (tripName, location) {
@@ -1092,6 +1324,7 @@
   // Expose for tests / inspection
   NotificationCenter._resolveTypeDef = _resolveTypeDef;
   NotificationCenter._fallbackTypes = _FALLBACK_TYPES;
+  NotificationCenter.WIRED_TYPES = _WIRED_TYPES.slice();
 
   window.NotificationCenter = NotificationCenter;
 

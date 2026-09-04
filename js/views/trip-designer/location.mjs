@@ -557,10 +557,13 @@ globalThis.tdSeedInlineDetailPicker = function tdSeedInlineDetailPicker(canvasEl
 globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(card, state) {
   var row = card.querySelector('#td-env-loc-row');
   if (!row) return;
-  if (!state.origin || !state.startDate) { row.hidden = true; return; }
   // The row is the merged freshness + location bar — its visibility is
   // owned by tdEnvRenderFreshness (the status text must show even when
-  // there is no location choice). This function only manages the dropdown
+  // there is no location choice, and the "Waiting for a start date"
+  // guidance now lives INSIDE the bar). Without origin/start date there
+  // is nothing to choose yet — leave the bar visible and render nothing.
+  if (!state.origin || !state.startDate) return;
+  // This function only manages the dropdown
   // + refresh inside it.
   var opts = tdEnvLocOptions(state);
   if (!opts.length) { return; }
@@ -651,12 +654,16 @@ globalThis.tdScheduleForecastForLocation = function tdScheduleForecastForLocatio
   }
 };
 
-globalThis.tdRefreshForecastForLocation = function tdRefreshForecastForLocation(canvasEl, state) {
+globalThis.tdRefreshForecastForLocation = function tdRefreshForecastForLocation(canvasEl, state, forceRefresh) {
   if (!state || !state.origin) return;
   if (state.forecastSource !== 'live') return;
   var inspRoot = (typeof document !== 'undefined' && document.getElementById)
     ? document.getElementById('shell-inspector') : null;
-  tdFetchRealForecast(inspRoot, state);
+  // forceRefresh: the Conditions card's manual Refresh button bypasses the
+  // 5h throttle + the cachedRpc/AppCache TTL so it always hits the API.
+  // The auto-fetch (location settle / cold-mount re-entry) passes nothing
+  // and stays throttled.
+  tdFetchRealForecast(inspRoot, state, forceRefresh);
 };
 
 globalThis._resolveDestCoords = function _resolveDestCoords(state) {

@@ -30,22 +30,42 @@ var _FEED_KEY = 'td_notification_feed';
 var _MAX_ENTRIES = 50;
 var _FEED_RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-// ── Type → icon mapping (mirrors NotificationCenter's _send calls) ────────
+// ── Type → icon/label mapping (mirrors NotificationCenter.WIRED_TYPES —
+// the types that have a real producer; icons/labels match the catalog's
+// NOTIFICATION_TYPE_MAP so feed entries and config toggles agree).
 var _TYPE_ICONS = {
-  weather: '⛈️',
-  celestial: '🔭',
+  severeWeather: '⛈️',
+  tempExtreme: '🌡️',
+  freezeWatch: '🥶',
+  precipitation: '🌧️',
+  lightningRisk: '⚡',
   tripReady: '🎒',
   missionComplete: '🏁',
   tripDay: '📅',
-  eventReminder: '⏰'
+  eventReminder: '⏰',
+  waterApproach: '💧',
+  achievementUnlock: '🏅',
+  meteorShower: '🌠',
+  eclipseEvent: '🌑',
+  neoApproach: '☄️',
+  planetAlignment: '🪐'
 };
 var _TYPE_LABELS = {
-  weather: 'Weather Alert',
-  celestial: 'Celestial Event',
-  tripReady: 'Trip Ready',
-  missionComplete: 'Mission Complete',
-  tripDay: 'Trip Reminder',
-  eventReminder: 'Event Reminder'
+  severeWeather: 'Severe weather alerts',
+  tempExtreme: 'Temperature extremes',
+  freezeWatch: 'Freeze warnings',
+  precipitation: 'Rain/snow likelihood',
+  lightningRisk: 'Lightning risk',
+  tripReady: 'Trip ready',
+  missionComplete: 'Mission complete',
+  tripDay: 'Trip-day reminders',
+  eventReminder: 'Event reminders',
+  waterApproach: 'Water supply ahead',
+  achievementUnlock: 'Achievement unlocked',
+  meteorShower: 'Meteor shower peaks',
+  eclipseEvent: 'Solar/lunar eclipses',
+  neoApproach: 'NEO approaches',
+  planetAlignment: 'Planetary alignments'
 };
 
 // ── Storage helpers ───────────────────────────────────────────────────────
@@ -123,9 +143,43 @@ function _dismissEntry(id) {
 function _dismissAll() {
   var feed = _readFeed();
   for (var i = 0; i < feed.length; i++) {
-    if (feed[i]) feed[i].dismissed = true;
+    if (feed[i]) {
+      feed[i].dismissed = true;
+      feed[i].read = true;
+    }
   }
   _writeFeed(feed);
+}
+
+/** Mark all undismissed entries as read. */
+function _markAllRead() {
+  var feed = _readFeed();
+  var changed = false;
+  for (var i = 0; i < feed.length; i++) {
+    if (feed[i] && !feed[i].dismissed && !feed[i].read) {
+      feed[i].read = true;
+      changed = true;
+    }
+  }
+  if (changed) _writeFeed(feed);
+  try {
+    if (window.NotificationCenter && typeof window.NotificationCenter.dismissAll === 'function') {
+      window.NotificationCenter.dismissAll();
+    }
+  } catch (_) {}
+}
+
+/** Completely clear all feed entries from storage. */
+function _clearAll() {
+  _dismissAll();
+  try {
+    window.localStorage.removeItem(_FEED_KEY);
+  } catch (_) {}
+  try {
+    if (window.NotificationCenter && typeof window.NotificationCenter.dismissAll === 'function') {
+      window.NotificationCenter.dismissAll();
+    }
+  } catch (_) {}
 }
 
 /** Mark a single entry as read. */
@@ -140,12 +194,12 @@ function _markRead(id) {
   _writeFeed(feed);
 }
 
-/** Get count of undismissed entries. */
+/** Get count of undismissed, unread entries. */
 function _unreadCount() {
   var feed = _readFeed();
   var count = 0;
   for (var i = 0; i < feed.length; i++) {
-    if (feed[i] && !feed[i].dismissed) count++;
+    if (feed[i] && !feed[i].dismissed && !feed[i].read) count++;
   }
   return count;
 }
@@ -266,18 +320,24 @@ function notificationFeedPanelRefresh(slotEl) {
 function _buildBodyHtml() {
   var undismissed = _undismissedEntries();
   var upcoming = _upcomingReminders();
-  var total = _readFeed().length;
+  var total = undismissed.length;
   var unread = _unreadCount();
 
   // Header bar
+  var headerActions = '';
+  if (unread > 0) {
+    headerActions += '<button type="button" class="notif-feed-btn notif-feed-mark-all" title="Mark all as read">✓ Mark read</button>';
+  }
+  if (total > 0) {
+    headerActions += '<button type="button" class="notif-feed-btn notif-feed-dismiss-all notif-feed-clear-all" title="Clear all notifications">🗑 Clear all</button>';
+  }
+  headerActions += '<button type="button" class="notif-feed-btn notif-feed-settings" title="Notification settings" aria-label="Notification settings">⚙️</button>';
+
   var headerHtml = ''
     + '<div class="notif-feed-header">'
     +   '<div class="notif-feed-title">🔔 Notification Feed</div>'
     +   '<div class="notif-feed-header-actions">'
-    +     (undismissed.length > 0
-        ? '<button type="button" class="notif-feed-btn notif-feed-dismiss-all" title="Dismiss all">✓ Dismiss all</button>'
-        : '')
-    +     '<button type="button" class="notif-feed-btn notif-feed-settings" title="Notification settings" aria-label="Notification settings">⚙️</button>'
+    +     headerActions
     +   '</div>'
     + '</div>';
 
@@ -347,8 +407,12 @@ function _buildBodyHtml() {
     +   headerHtml
     +   upcomingHtml
     +   '<div class="notif-feed-list">' + bodyHtml + '</div>'
-    +   (total > 0 ? '<div class="notif-feed-footer">' + total + ' total · ' + unread + ' unread</div>' : '')
-
+    +   (total > 0
+        ? '<div class="notif-feed-footer">'
+          + '<span>' + total + ' total · ' + unread + ' unread</span>'
+          + '<button type="button" class="notif-feed-footer-clear notif-feed-clear-all" title="Clear all notifications">Clear feed</button>'
+          + '</div>'
+        : '')
     + '</div>';
 }
 
@@ -399,17 +463,27 @@ function _wireEvents(slotEl) {
     });
   });
 
-  // Dismiss all
+  // Dismiss / Clear all
+  slotEl.querySelectorAll('.notif-feed-clear-all').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      _clearAll();
+      _notificationFeedPanelRefreshDelayed(slotEl);
+    });
+  });
+
   var dismissAllBtn = slotEl.querySelector('.notif-feed-dismiss-all');
-  if (dismissAllBtn) {
+  if (dismissAllBtn && !dismissAllBtn.classList.contains('notif-feed-clear-all')) {
     dismissAllBtn.addEventListener('click', function () {
-      _dismissAll();
-      // Also call NotificationCenter.dismissAll() to sync the badge counter
-      try {
-        if (window.NotificationCenter && typeof window.NotificationCenter.dismissAll === 'function') {
-          window.NotificationCenter.dismissAll();
-        }
-      } catch (_) {}
+      _clearAll();
+      _notificationFeedPanelRefreshDelayed(slotEl);
+    });
+  }
+
+  // Mark all as read
+  var markAllBtn = slotEl.querySelector('.notif-feed-mark-all');
+  if (markAllBtn) {
+    markAllBtn.addEventListener('click', function () {
+      _markAllRead();
       _notificationFeedPanelRefreshDelayed(slotEl);
     });
   }
@@ -435,6 +509,16 @@ function _wireEvents(slotEl) {
       if (id) {
         _markRead(id);
         item.setAttribute('data-notif-read', 'true');
+        var unreadSpan = slotEl.querySelector('.notif-feed-footer span');
+        if (unreadSpan) {
+          var unreadCount = _unreadCount();
+          var totalCount = _undismissedEntries().length;
+          unreadSpan.textContent = totalCount + ' total · ' + unreadCount + ' unread';
+        }
+        var markBtn = slotEl.querySelector('.notif-feed-mark-all');
+        if (markBtn && _unreadCount() === 0) {
+          markBtn.style.display = 'none';
+        }
       }
     });
   });
@@ -463,6 +547,16 @@ var NotificationFeed = {
   /** Dismiss all entries. */
   dismissAll: function () {
     _dismissAll();
+  },
+
+  /** Clear all feed entries from storage. */
+  clearAll: function () {
+    _clearAll();
+  },
+
+  /** Mark all undismissed entries as read. */
+  markAllRead: function () {
+    _markAllRead();
   },
 
   /** Get count of undismissed entries. */

@@ -189,7 +189,7 @@ globalThis.tdResolveBadgeText = function tdResolveBadgeText(key, fallback) {
   } catch (_) { return fallback; }
 };;
 
-globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
+globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, forceRefresh) {
   if (typeof window === 'undefined') return;
   if (!state.origin) return;
 
@@ -214,12 +214,15 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
   if (!locPayload) return;
 
   // ── Throttle: only fetch if location changed OR data is stale (>5h) ──
+  // An explicit user Refresh (forceRefresh) always bypasses this gate — the
+  // button must hit the API even for a location fetched minutes ago, never
+  // answer from the previous payload (user report: refresh served cache).
   var locKey = (typeof locPayload === 'string')
     ? String(locPayload).trim().toLowerCase()
     : (locPayload.lat + ',' + locPayload.lon).toLowerCase();
   var now = Date.now();
   var STALE_MS = 5 * 60 * 60 * 1000; // 5 hours in milliseconds
-  if (locKey === window.__tdForecastOrigin && window.__tdForecastFetchTime && (now - window.__tdForecastFetchTime) < STALE_MS) {
+  if (!forceRefresh && locKey === window.__tdForecastOrigin && window.__tdForecastFetchTime && (now - window.__tdForecastFetchTime) < STALE_MS) {
     // Location unchanged and data is still fresh — skip the RPC.
     // Still update the source pill to show data was previously fetched.
     if (window.__tdLastWeatherData) {
@@ -260,13 +263,21 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
     tdRefreshRecommendedWithWeather(state);
     emitWeatherUpdated();
   }
-  // Guard: API must be available (not all envs have the RPC bridge).
-  if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
+  // Guard: API + cachedRpc must be available (not all envs have the RPC
+  // bridge; without cachedRpc the call below would throw synchronously,
+  // killing the whole fetch chain and leaving the Conditions card stuck on
+  // the "No forecast" strip with no way to recover).
+  if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function' ||
+      typeof window.cachedRpc !== 'function') {
     window.__tdForecastFetched = true;
     return;
   }
-  // Fire the RPC — same signature as FloatingWeatherWidget._fetch().
-  window.cachedRpc('getCurrentWeather', locPayload, 'live', false, { ttl: 900 })
+  // Fire the RPC — same signature as FloatingWeatherWidget._fetch(). A
+  // manual Refresh sets forceRefresh so cachedRpc bypasses its AppCache TTL
+  // AND (via the method's forwardForceRefresh policy) flips the positional
+  // forceRefresh arg the server reads, so the server's own weather cache is
+  // bypassed too — a refresh always means a real API call.
+  window.cachedRpc('getCurrentWeather', locPayload, 'live', false, { ttl: 900, forceRefresh: !!forceRefresh })
     .then(function (res) {
       if (res && typeof res === 'object' && !res.error) {
         tdSetRealForecastCells(inspRoot, res);
@@ -288,7 +299,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state) {
         // show every Conditions metric as a range): getCurrentWeather has
         // no days[], so fire the forecast RPC and merge its days[] onto
         // the stored payload — best-effort, never blocks the current render.
-        window.cachedRpc('getWeatherForecast', locPayload, 'live', false, { ttl: 900 })
+        window.cachedRpc('getWeatherForecast', locPayload, 'live', false, { ttl: 900, forceRefresh: !!forceRefresh })
           .then(function (fc) {
             if (fc && typeof fc === 'object' && !fc.error && Array.isArray(fc.days) && fc.days.length
                 && window.__tdLastWeatherData) {

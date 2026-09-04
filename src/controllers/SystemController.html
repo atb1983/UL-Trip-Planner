@@ -38,6 +38,16 @@
       const loader = document.getElementById('loader');
       if (loader) loader.classList.add('hidden');
     }
+    var errMsg = (err && (err.error || err.message)) || '';
+    var errCode = (err && err.code) || '';
+    var isNet = errCode === 'NETWORK' || errCode === 'OFFLINE' || errCode === 'TIMEOUT' ||
+      /NetworkError|Failed to fetch|Load failed|fetch failed|net::ERR_|Network request failed/i.test(errMsg);
+    if (isNet) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Network connection issue. Please check your connection and try again.', 'warning');
+      }
+      return;
+    }
     globalShowErrorOverlay({
       error: err.error || err.message || "Communication Failure",
       fileName: err.fileName || '',

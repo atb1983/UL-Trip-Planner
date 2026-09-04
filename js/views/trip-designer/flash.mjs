@@ -627,7 +627,10 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
     btn.addEventListener('click', function () {
       var state = tdGetState();
       if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
-        tdRefreshForecastForLocation(null, state);
+        // Manual refresh = FORCED: bypass the 5h throttle and the
+        // cachedRpc/AppCache TTL so the button always hits the API
+        // (user report: refresh answered from cache, looked like a no-op).
+        tdRefreshForecastForLocation(null, state, true);
       }
     });
   }

@@ -679,13 +679,33 @@
             // mission result (producer on NotificationCenter; tier/plugin/
             // pref/dedup gates inside _send). Same pattern as the
             // DashboardController hydration seam.
-            if (typeof window.NotificationCenter === 'object' &&
-                typeof window.NotificationCenter.processMissionResult === 'function') {
+            if (typeof window.NotificationCenter === 'object') {
               try {
-                window.NotificationCenter.processMissionResult(
-                  res,
-                  (res.weather && (res.weather.location || res.cityInput)) || p.cityInput || ''
-                );
+                // PR-TF.21: fire severe-weather notifications from the refreshed
+                // mission result (producer on NotificationCenter; tier/plugin/
+                // pref/dedup gates inside _send). Same pattern as the
+                // DashboardController hydration seam.
+                if (typeof window.NotificationCenter.processMissionResult === 'function') {
+                  window.NotificationCenter.processMissionResult(
+                    res,
+                    (res.weather && (res.weather.location || res.cityInput)) || p.cityInput || ''
+                  );
+                }
+                // Same refresh seam feeds the granular weather types
+                // (freeze/extreme/precip/lightning) and celestial-event
+                // notifications from the refreshed mission forecast.
+                if (typeof window.NotificationCenter.processMissionWeather === 'function') {
+                  window.NotificationCenter.processMissionWeather(
+                    res,
+                    (res.weather && (res.weather.location || res.cityInput)) || p.cityInput || ''
+                  );
+                }
+                if (typeof window.NotificationCenter.processMissionCelestial === 'function') {
+                  window.NotificationCenter.processMissionCelestial(
+                    res,
+                    (res.weather && (res.weather.location || res.cityInput)) || p.cityInput || ''
+                  );
+                }
               } catch (_) { /* best-effort */ }
             }
             if (typeof updateActiveMissionSummaryCard === 'function') updateActiveMissionSummaryCard(res);
@@ -702,6 +722,11 @@
           }
         })
         .catch(err => {
+          if (err && (err.code === 'OFFLINE' || err.code === 'NETWORK' || err.code === 'TIMEOUT' || /NetworkError|Failed to fetch|Load failed|fetch failed/i.test(err.message || ''))) {
+            if (typeof window.globalShowToast === 'function') window.globalShowToast('Network error refreshing trip data. Please check your connection.', 'warning');
+            if (typeof window.globalHideLoader === 'function') window.globalHideLoader({ skipMinDelay: true });
+            return;
+          }
           if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);
           else if (typeof window.globalShowToast === 'function') window.globalShowToast('Trip Refresh Failed: ' + (err && err.message ? err.message : err), 'error');
         });
