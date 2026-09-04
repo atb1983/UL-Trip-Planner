@@ -157,12 +157,15 @@ async function runTests() {
     t.assert(/1h (29|30)m/.test(html), 'elapsed so far is the live gap since deploy');
   });
 
-  await tester.group('Plugin gates: Gear Performance hidden when gearManager off, Trip Score hidden when weather off', (t) => {
+  await tester.group('Plugin gates: Gear hidden when gearManager off, Trip Score hidden when insights off', (t) => {
     // User request: the summary panel lives inside the briefing side panel,
     // so its plugin-owned cards must follow the same gates as the AT
-    // arrange pass — with gearManager off there is no gear to report on,
-    // and the weather-derived Trip Score is hidden alongside the weather
-    // surface. Trip Stats (base) always renders.
+    // arrange pass — with gearManager off there is no gear to report on.
+    // Trip Score is insights-owned (canonical AT gate: hero ring +
+    // slot-score-at hide when the `insights` plugin is off; the weather
+    // plugin does NOT gate it because the score's intensity-heuristic
+    // fallback keeps it meaningful with weather off). Trip Stats (base)
+    // always renders.
     const ls = {};
     const ctx = buildSandbox({
       draft: Object.assign({}, DRAFT, { totalList: [{ name: 'Tent', weight: 2000, category: 'Shelter' }] }),
@@ -192,14 +195,27 @@ async function runTests() {
       'gearManager off: Gear Performance card omitted (no gear data without it)');
     t.assert(html.indexOf('Trip Stats') !== -1, 'gearManager off: Trip Stats still renders');
 
-    // weather off → no Trip Score ring, gear + stats stay.
+    // insights off → no Trip Score ring, gear + stats stay.
     delete ls['plugin_gearManager'];
-    ls['plugin_weather'] = 'false';
+    ls['plugin_insights'] = 'false';
     slot = buildMockSlot();
     ctx.window.mountSummaryFull(slot, { draft: DRAFT });
     html = slot._innerHTML;
     t.assert(html.indexOf('Trip Score') === -1 && html.indexOf('sf-ring') === -1,
-      'weather off: Trip Score ring omitted (score derives from weather)');
+      'insights off: Trip Score ring omitted (Trip Score is insights-owned)');
+    t.assert(html.indexOf('Gear Performance') !== -1 && html.indexOf('Trip Stats') !== -1,
+      'insights off: Gear Performance + Trip Stats still render');
+
+    // weather off (insights on) → Trip Score still renders (the canonical
+    // AT gate ignores weather; the score's intensity-heuristic fallback
+    // covers weather-off).
+    delete ls['plugin_insights'];
+    ls['plugin_weather'] = 'false';
+    slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, { draft: DRAFT });
+    html = slot._innerHTML;
+    t.assert(html.indexOf('Trip Score') !== -1 && html.indexOf('sf-ring') !== -1,
+      'weather off: Trip Score ring still renders (score is not weather-gated)');
     t.assert(html.indexOf('Gear Performance') !== -1 && html.indexOf('Trip Stats') !== -1,
       'weather off: Gear Performance + Trip Stats still render');
   });

@@ -479,6 +479,24 @@ function _injectActiveTripStyles() {
     '.atf-cond-cell .val.cold { color:#7dd3fc; }' +
     '.atf-cond-note { margin-top:8px; padding:7px 10px; border-radius:8px; font-size:10.5px; line-height:1.45; color:var(--text-tertiary, #94a3b8); background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.22); }' +
 
+    // Live Conditions enrichment (user request 2026-09): a sun strip
+    // (sunrise/sunset/light remaining) and a mini hourly forecast over the
+    // trip window so the panel answers "is the window clear?" at a glance.
+    '.atf-sun-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }' +
+    '.atf-sun-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:99px; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.1); font-size:10px; font-weight:750; color:var(--text-secondary, #94a3b8); white-space:nowrap; }' +
+    '.atf-sun-chip b { color:#e2e8f0; font-weight:800; font-family:var(--font-mono, monospace); }' +
+    '.atf-sun-chip.dark { border-color:rgba(168, 85, 247, 0.4); background:rgba(168, 85, 247, 0.12); color:#c4b5fd; }' +
+    '.atf-hourly-lbl { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 5px; font-size:9px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-tertiary, #64748b); }' +
+    '.atf-hstrip { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:thin; }' +
+    '.atf-hcell { flex:0 0 62px; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px 5px; border-radius:9px; background:rgba(8, 14, 28, 0.55); border:1px solid rgba(255, 255, 255, 0.07); text-align:center; min-width:0; }' +
+    '.atf-hcell.now { border-color:rgba(6, 182, 212, 0.45); background:rgba(6, 182, 212, 0.1); }' +
+    '.atf-hcell .hm { font-family:var(--font-mono, monospace); font-size:9px; font-weight:800; color:var(--text-tertiary, #94a3b8); white-space:nowrap; }' +
+    '.atf-hcell.now .hm { color:#22d3ee; }' +
+    '.atf-hcell .hi { font-size:13px; line-height:1; }' +
+    '.atf-hcell .ht { font-family:var(--font-mono, monospace); font-size:11.5px; font-weight:800; color:#fff; }' +
+    '.atf-hcell .hr { font-size:8.5px; font-weight:700; color:#38bdf8; white-space:nowrap; }' +
+    '.atf-hcell .hr.wet { color:#fbbf24; }' +
+
     // Trip-window hazard rows (canonical advisory values; red = high,
     // amber = med — same severity family as the review flow).
     '.atf-haz-list { display:flex; flex-direction:column; gap:6px; margin-top:10px; }' +
@@ -642,6 +660,194 @@ function _atfRouteMapSvg(geoPts) {
   } catch (_) { return ''; }
 }
 
+// Local clock label ("HH:MM") from an epoch-seconds or ms value.
+function _atfClock(ms, secs) {
+  try {
+    var d = new Date(secs ? ms * 1000 : ms);
+    if (isNaN(d.getTime())) return '';
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  } catch (_) { return ''; }
+}
+
+
+// Daylight chips for the LIVE card (user request 2026-09): sunrise time,
+// sunset time and a daylight-left countdown to tonight's sunset (same real
+// sunriseRaw/sunsetRaw fields the Timer reads). Returns '' when the payload
+// has no sun data so the card never invents times.
+function _atfSunChipsHtml(wData) {
+  try {
+    var d0 = (wData.days && wData.days[0]) ? wData.days[0] : null;
+    var sunriseRaw = (d0 && (d0.sunriseRaw || d0.sunriseTs)) || wData.sunriseRaw;
+    var sunsetRaw = (d0 && (d0.sunsetRaw || d0.sunsetTs)) || wData.sunsetRaw;
+    if (!sunsetRaw) {
+      var cur = wData.current;
+      sunsetRaw = cur && (cur.sunsetRaw || cur.sunsetTs);
+      sunriseRaw = sunriseRaw || (cur && (cur.sunriseRaw || cur.sunriseTs));
+    }
+    if (!sunriseRaw || !sunsetRaw) return '';
+    // Both sun fields are epoch seconds in the weather payload.
+    var sunriseMin = Number(sunriseRaw);
+    var sunsetMin = Number(sunsetRaw);
+    if (!isFinite(sunriseMin) || !isFinite(sunsetMin)) return '';
+    // Prefer millisecond timestamps when the provider already converted them.
+    var riseMs = sunriseMin < 1e12 ? sunriseMin * 1000 : sunriseMin;
+    var setMs = sunsetMin < 1e12 ? sunsetMin * 1000 : sunsetMin;
+    var now = Date.now();
+    var chips = '<span class="atf-sun-chip" title="' + _esc(_t('panel.sky.sunrise', 'Sunrise')) + '">🌅 <b>' + _esc(_atfClock(riseMs)) + '</b></span>'
+      + '<span class="atf-sun-chip" title="' + _esc(_t('panel.sky.sunset', 'Sunset')) + '">🌇 <b>' + _esc(_atfClock(setMs)) + '</b></span>';
+    var lightMin = Math.floor((setMs - now) / 60000);
+    if (lightMin > 0) {
+      var hh = Math.floor(lightMin / 60);
+      var mm = lightMin % 60;
+      var lightTxt = (hh > 0 ? hh + 'h ' : '') + mm + 'm ' + _esc(_t('widget.activeTrip.conditions.lightLeft', 'light left'));
+      chips += '<span class="atf-sun-chip" title="' + _esc(_t('panel.sky.daylight', 'Daylight')) + '">☀️ ' + lightTxt + '</span>';
+    } else {
+      chips += '<span class="atf-sun-chip dark" title="' + _esc(_t('widget.activeTrip.conditions.afterSunset', 'After sunset — daylight ended')) + '">🌙 ' + _esc(_t('widget.activeTrip.conditions.dark', 'Dark')) + '</span>';
+    }
+    return '<div class="atf-sun-row">' + chips + '</div>';
+  } catch (_) { return ''; }
+}
+
+// Condition → emoji for the hourly strip (same families as the forecast
+// widgets: thunder/rain/snow/fog/cloud/clear → canonical icons).
+function _atfCondGlyph(cond) {
+  try {
+    var c = String(cond || '').toLowerCase();
+    if (c.indexOf('thunder') !== -1 || c.indexOf('storm') !== -1) return '⛈️';
+    if (c.indexOf('rain') !== -1 || c.indexOf('drizzle') !== -1 || c.indexOf('shower') !== -1) return '🌧️';
+    if (c.indexOf('snow') !== -1 || c.indexOf('sleet') !== -1 || c.indexOf('ice') !== -1) return '🌨️';
+    if (c.indexOf('mist') !== -1 || c.indexOf('fog') !== -1 || c.indexOf('haze') !== -1) return '🌫️';
+    if (c.indexOf('cloud') !== -1 || c.indexOf('overcast') !== -1) return '☁️';
+    if (c.indexOf('clear') !== -1 || c.indexOf('sun') !== -1) return '☀️';
+    return '🌤️';
+  } catch (_) { return '🌤️'; }
+}
+
+// Planned trip window for TODAY's live strip (user request 2026-09): the
+// epoch-ms span between the trip's planned start and its planned end. Only
+// returned when the trip starts TODAY (active day trips) AND its end is
+// still ahead. Sub-day trips (e.g. a 2.5h quick loop) end at
+// start + duration; whole/multi-day trips show the rest of today (their
+// full span crosses days and belongs to the forecast day cards). Overnight
+// / no-date / already-finished drafts yield null so nothing is invented.
+function _atfLiveWindowHours(draft) {
+  try {
+    if (!draft || !draft.startDate) return null;
+    var start = new Date(draft.startDate);
+    if (isNaN(start.getTime())) return null;
+    var nowMs = Date.now();
+    var startMs = start.getTime();
+    var now = new Date(nowMs);
+    if (start.getFullYear() !== now.getFullYear() || start.getMonth() !== now.getMonth() || start.getDate() !== now.getDate()) return null;
+    var durDays = Number(draft.durationDays);
+    var endMs;
+    if (isFinite(durDays) && durDays > 0 && durDays < 1) {
+      // Sub-day trip: start → start + duration on the clock.
+      endMs = startMs + durDays * 86400000;
+    } else {
+      // Whole/multi-day trip starting today: the strip covers the rest of
+      // today (local end-of-day), which is still inside the trip.
+      var endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 0);
+      endMs = endOfDay.getTime();
+    }
+    if (endMs <= nowMs) return null; // the planned window already passed
+    return { startMs: startMs, endMs: endMs };
+  } catch (_) { return null; }
+}
+
+// Local "HH:MM" clock for a date at the given epoch ms (label-only).
+function _atfClockOf(ms) {
+  try {
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  } catch (_) { return ''; }
+}
+
+// Hourly mini-forecast for the LIVE card (user request 2026-09): cells over
+// the trip's remaining clock window today (now → planned end), each with
+// local time, condition, temp and rain %. Data-gated — returns '' when the
+// payload has no hourly readings, so nothing is ever invented.
+function _atfLiveHourlyHtml(draft, wData) {
+  try {
+    if (!wData || !Array.isArray(wData.days) || !wData.days[0]) return '';
+    var day = wData.days[0];
+    if (!day || !Array.isArray(day.hourly) || !day.hourly.length) return '';
+    var win = _atfLiveWindowHours(draft);
+    if (!win) return '';
+    var nowMs = Date.now();
+    var cells = '';
+    var shown = 0;
+    for (var i = 0; i < day.hourly.length; i++) {
+      if (shown >= 8) break;
+      var h = day.hourly[i];
+      if (!h || typeof h !== 'object') continue;
+      var slot = (h.slot && typeof h.slot === 'object') ? h.slot : h;
+      if (typeof slot.temp !== 'number') continue;
+      // Entry instant from the payload's dt (epoch secs) — ms-based so the
+      // window filter never drifts on minute-of-day wraparound.
+      var entryMs = null;
+      if (typeof h.dt === 'number') entryMs = h.dt * 1000;
+      else {
+        var tm = String(h.time || '').match(/^(\d{1,2}):(\d{2})/);
+        if (tm) {
+          // No dt: rebuild the instant on today's date at the clock label.
+          var bd = new Date();
+          bd.setHours(parseInt(tm[1], 10), parseInt(tm[2], 10), 0, 0);
+          entryMs = bd.getTime();
+        }
+      }
+      if (entryMs == null || isNaN(entryMs)) continue;
+      // Skip already-past entries (a live card shows what's still ahead).
+      if (entryMs < nowMs - 15 * 60000) continue;
+      if (entryMs < win.startMs - 15 * 60000) continue;
+      if (entryMs > win.endMs) break;
+      var isNow = Math.abs(entryMs - nowMs) <= 75 * 60000;
+      var rain = typeof slot.rain === 'number' ? Math.round(slot.rain) : null;
+      cells += '<div class="atf-hcell' + (isNow ? ' now' : '') + '" title="' + _esc(String(h.time || _atfClockOf(entryMs))) + ' · ' + (rain != null ? rain + '% rain' : '') + '">'
+        + '<span class="hm">' + _esc(h.time || _atfClockOf(entryMs)) + '</span>'
+        + '<span class="hi" aria-hidden="true">' + _atfCondGlyph(slot.condition) + '</span>'
+        + '<span class="ht">' + Math.round(slot.temp) + '°</span>'
+        + (rain != null ? '<span class="hr' + (rain >= 40 ? ' wet' : '') + '">🌧 ' + rain + '%</span>' : '')
+        + '</div>';
+      shown++;
+    }
+    if (!cells) return '';
+    return '<div class="atf-hourly-lbl"><span>' + _esc(_t('widget.activeTrip.conditions.tripWindow', 'Trip window · hourly')) + '</span>' +
+      '<span>' + _esc(_atfClockOf(nowMs)) + ' → ' + _esc(_atfClockOf(win.endMs)) + '</span></div>'
+      + '<div class="atf-hstrip">' + cells + '</div>';
+  } catch (_) { return ''; }
+}
+
+// Max wind / rain across a forecast day's representative slots (start/peak/
+// cold + hourly when present) — used by the completed-trip recap so the
+// wind/rain cells read the day itself, not "now".
+function _atfDayWindRain(day) {
+  var wind = null, rain = null;
+  try {
+    var slots = [];
+    if (day && typeof day === 'object') {
+      if (day.start && typeof day.start === 'object') slots.push(day.start);
+      if (day.peak && typeof day.peak === 'object') slots.push(day.peak);
+      if (day.cold && typeof day.cold === 'object') slots.push(day.cold);
+      if (Array.isArray(day.hourly)) {
+        for (var i = 0; i < day.hourly.length; i++) {
+          var h = day.hourly[i];
+          if (h && h.slot && typeof h.slot === 'object') slots.push(h.slot);
+        }
+      }
+    }
+    for (var si = 0; si < slots.length; si++) {
+      var s = slots[si];
+      var w = Number(s.wind); if (isFinite(w) && (wind == null || w > wind)) wind = w;
+      var r = Number(s.rain); if (isFinite(r) && (rain == null || r > rain)) rain = r;
+    }
+  } catch (_) {}
+  return { wind: wind, rain: rain };
+}
+
 // Conditions + trip-window hazard card. Skipped (returns '') when no weather
 // payload is available so the empty surfaces keep their honest states.
 function _atfConditionsCardHtml(draft, wData, state, originLabel) {
@@ -651,6 +857,10 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel) {
     var days = Array.isArray(wData.days) ? wData.days : [];
     var startDay = _atfForecastStartDay(days, draft);
     var live = state === 'active';
+    var recap = state === 'complete';
+    // Completed-trip recap reads the TRIP day, not "now" (user request
+    // 2026-09): the card summarizes the start day the mission actually ran.
+    if (recap && !startDay) startDay = (days && days[0]) ? days[0] : null;
     var outOfWindow = !startDay && days.length > 0 && !!(draft && draft.startDate);
     var hasCur = !!(cur && typeof cur.temp === 'number');
     var temp = hasCur ? _atfCondNum(cur.temp) : null;
@@ -662,16 +872,27 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel) {
     var rain = _atfCondNum(cur && cur.rain);
     var hi = _atfCondNum(startDay && startDay.actualHigh);
     var lo = _atfCondNum(startDay && startDay.actualLow);
+    // Completed recap: wind/rain ride with the TRIP DAY's slots (start /
+    // peak / cold / hourly maxes), never the post-trip "now" reading.
+    var dayWR = (recap && startDay) ? _atfDayWindRain(startDay) : { wind: null, rain: null };
+    var windVal = recap ? (dayWR.wind != null ? _atfCondNum(dayWR.wind) : null) : wind;
+    var rainVal = recap ? (dayWR.rain != null ? _atfCondNum(dayWR.rain) : null) : rain;
     var dayMs = (startDay && typeof startDay.dt === 'number') ? startDay.dt * 1000 : Date.now();
 
-    var titleKey = live ? 'widget.activeTrip.conditions.liveTitle' : 'widget.activeTrip.conditions.title';
-    var titleFb = live ? 'Live Conditions' : 'Conditions';
+    var titleKey, titleFb;
+    if (live) { titleKey = 'widget.activeTrip.conditions.liveTitle'; titleFb = 'Live Conditions'; }
+    else if (recap) { titleKey = 'widget.activeTrip.conditions.recapTitle'; titleFb = 'Trip-Day Conditions'; }
+    else { titleKey = 'widget.activeTrip.conditions.title'; titleFb = 'Conditions'; }
+    var headIco = recap ? '📋' : '🌤️';
     var html = '<div class="atf-card" style="--atf-acc:#38bdf8;">'
       + '<div class="atf-card-head">'
-        + '<span class="atf-card-title"><span class="atf-chip">🌤️</span> ' + _esc(_t(titleKey, titleFb)) + '</span>'
-        + '<span class="atf-cond-day">' + _esc(_atfDayLabel(dayMs)) + '</span>'
+        + '<span class="atf-card-title"><span class="atf-chip">' + headIco + '</span> ' + _esc(_t(titleKey, titleFb)) + '</span>'
+        + '<span class="atf-cond-day">' + _esc(recap ? _t('widget.activeTrip.conditions.recapDay', 'Trip day') : _atfDayLabel(dayMs)) + '</span>'
       + '</div>';
-    if (hasCur) {
+    // Live + pre-deploy show the current reading as the hero; the
+    // completed recap leads with the day summary instead (no "now" after
+    // the mission is over).
+    if (hasCur && !recap) {
       html += '<div class="atf-cond-now">'
         + '<span class="atf-cond-temp">' + temp + '°</span>'
         + '<span class="atf-cond-copy">' + _esc(emoji + ' ' + condTxt)
@@ -686,15 +907,24 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel) {
     html += '<div class="atf-cond-grid">'
       + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', 'hot')
       + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', 'cold')
-      + cell(wind, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h')
-      + cell(rain, 'widget.activeTrip.conditions.rain', 'Rain', '%')
+      + cell(windVal, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h')
+      + cell(rainVal, 'widget.activeTrip.conditions.rain', 'Rain', '%')
     + '</div>';
+    // Live enrichment (user request 2026-09): sun times + light remaining
+    // and a mini hourly strip over the trip's remaining window.
+    if (live) {
+      var sunChips = _atfSunChipsHtml(wData);
+      if (sunChips) html += sunChips;
+      var hourStrip = _atfLiveHourlyHtml(draft, wData);
+      if (hourStrip) html += hourStrip;
+    }
     if (outOfWindow) {
       html += '<div class="atf-cond-note">' + _esc(_t('widget.activeTrip.conditions.noForecast', 'The trip date is beyond the 5-day forecast — check again closer to departure.')) + '</div>';
     }
-    // Hazards + review state ride with the pre-trip card (post-launch the
-    // user has already acknowledged them).
-    if (!live) {
+    // Hazards + review state ride with the pre-trip card only (post-launch
+    // the user has already acknowledged them; after completion there is
+    // nothing left to gate).
+    if (!live && !recap) {
       var advisories = _atfWeatherAdvisories();
       var sevRows = '';
       for (var ai = 0; ai < advisories.length; ai++) {
@@ -1208,8 +1438,9 @@ function mountActiveTripFull(slotEl, props) {
           // fill (e.g. after an app restart, when the bridge kicks its
           // async fetch) can re-render the card in place once real data
           // lands — otherwise the pane stays without conditions until the
-          // panel is reopened.
-          (wxEnabled && state !== 'complete' ? '<div data-atf-cond-slot>' + (condCardHtml || '') + '</div>' : '') +
+          // panel is reopened. The card renders in every state: pre-trip
+          // hazards, LIVE sun/hourly enrichment, and a completed-trip recap.
+          (wxEnabled ? '<div data-atf-cond-slot>' + (condCardHtml || '') + '</div>' : '') +
 
           // Active trail: Next Waypoint Card with elevation remaining (+/- meters)
           (state === 'active' && nextWp ? (
@@ -1271,7 +1502,11 @@ function mountActiveTripFull(slotEl, props) {
               : '') +
           '</div>'
           ) : '') +
-          (state === 'pre-deploy' ? '<div class="atf-notes-host"></div>' : '') +
+          // My Notes mirror (user request): the same canonical notes card
+          // the Briefing side panel shows rides with the mission panel in
+          // EVERY state — pre-trip to-dos AND the on-trail/after list the
+          // user can still consult while the trip panel is open.
+          '<div class="atf-notes-host"></div>' +
 
         '</div>' +
 
@@ -1934,7 +2169,7 @@ function mountActiveTripFull(slotEl, props) {
   try {
     var condSlot = (slotEl.querySelector && typeof slotEl.querySelector === 'function')
       ? slotEl.querySelector('[data-atf-cond-slot]') : null;
-    if (condSlot && state !== 'complete' && wxEnabled &&
+    if (condSlot && wxEnabled &&
         typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       var wxListener = function () {
         try {

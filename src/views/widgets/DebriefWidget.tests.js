@@ -209,6 +209,48 @@ async function runTests() {
       'packed shows -- / -- when empty');
   });
 
+  // User request: after a trip is completed the design draft key is cleared
+  // (atClearActiveTripState) — the debrief must fall back to the most recent
+  // ARCHIVED history entry (mission_history_logs) so the card shows the real
+  // completed trip instead of "--" everywhere.
+  await tester.group('mount falls back to the archived history entry when the draft is cleared', (t) => {
+    const archive = [{ missionParams: { distance: 25.4, durationDays: 0.15, origin: 'Mock City', activity: 'hike' } }];
+    const sb = buildSandbox({ storage: { mission_history_logs: JSON.stringify(archive) } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountDebriefWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-debrief-dist"'] === '25.4 km',
+      'archive fallback: real distance shows (got ' + slot._textByFingerprint['data-bind="ov-debrief-dist"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="ov-debrief-days"'] === '4h',
+      'archive fallback: sub-day trip shows hours, not 0.15 days (got ' + slot._textByFingerprint['data-bind="ov-debrief-days"'] + ')');
+
+    // Whole-day archived trip keeps the day count on the Days tile.
+    const archiveDays = [{ missionParams: { distance: 60, durationDays: 3 } }];
+    const sb2 = buildSandbox({ storage: { mission_history_logs: JSON.stringify(archiveDays) } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountDebriefWidget(slot2);
+    t.assert(slot2._textByFingerprint['data-bind="ov-debrief-days"'] === '3',
+      'archive fallback: whole-day trip shows the day count');
+
+    // Archive entry with top-level elevation (mission-style logs).
+    const archiveElev = [{ elevationGain: 450, missionParams: { distance: 12 } }];
+    const sb3 = buildSandbox({ storage: { mission_history_logs: JSON.stringify(archiveElev) } });
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot();
+    sb3.sandbox.window.mountDebriefWidget(slot3);
+    t.assert(slot3._textByFingerprint['data-bind="ov-debrief-asc"'] === '450 m',
+      'archive fallback: elevation gain from the archived entry top level');
+
+    // props.draft still wins over the archive.
+    const sb4 = buildSandbox({ storage: { mission_history_logs: JSON.stringify([{ missionParams: { distance: 99 } }]) } });
+    vm.runInContext(stripEsm(mjsSrc), sb4.sandbox);
+    const slot4 = buildMockSlot();
+    sb4.sandbox.window.mountDebriefWidget(slot4, { draft: { distance: 5 } });
+    t.assert(slot4._textByFingerprint['data-bind="ov-debrief-dist"'] === '5 km',
+      'props.draft takes precedence over the archive fallback');
+  });
+
   return tester.report();
 }
 

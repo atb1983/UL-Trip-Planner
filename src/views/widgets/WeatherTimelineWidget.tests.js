@@ -1017,6 +1017,54 @@ const tester = new SimpleTester();
       'apply helper no-ops cleanly when no draft exists');
   });
 
+  // User request: once the trip has STARTED (or is completed) the start /
+  // arrival times are locked — the pin rows must not offer Apply, and the
+  // apply helper must no-op even if invoked programmatically.
+  await tester.group('9c. Apply is locked (hidden + no-op) once the trip is active or complete', (t) => {
+    // Active: no Apply buttons render anywhere in the pager rows.
+    const { sandbox: sbActive } = runSandbox({ atDeriveTripState: () => 'active' });
+    const slotA = createMockElement('div');
+    sbActive.mountWeatherTimelineWidget(slotA);
+    const listA = slotA.querySelector('#wt-mn-next-list');
+    t.assert(!!listA && listA.innerHTML.indexOf('data-wt-apply') === -1,
+      'active trip: no data-wt-apply buttons render');
+    t.assert(!!listA && listA.innerHTML.indexOf('mn-next-apply') === -1,
+      'active trip: no .mn-next-apply buttons render');
+
+    // Complete: same hiding.
+    const { sandbox: sbDone } = runSandbox({ atDeriveTripState: () => 'complete' });
+    const slotC = createMockElement('div');
+    sbDone.mountWeatherTimelineWidget(slotC);
+    const listC = slotC.querySelector('#wt-mn-next-list');
+    t.assert(!!listC && listC.innerHTML.indexOf('data-wt-apply') === -1,
+      'complete trip: no data-wt-apply buttons render');
+
+    // Pre-deploy keeps the affordance (planning still allows re-timing).
+    const { sandbox: sbPre } = runSandbox({ atDeriveTripState: () => 'pre-deploy' });
+    const slotP = createMockElement('div');
+    sbPre.mountWeatherTimelineWidget(slotP);
+    const listP = slotP.querySelector('#wt-mn-next-list');
+    t.assert(!!listP && listP.innerHTML.indexOf('data-wt-apply="depart"') !== -1,
+      'pre-deploy trip: Apply buttons still render');
+
+    // Defensive guard: even a programmatic apply call must not touch the
+    // draft while the trip is active.
+    const store = {};
+    const draftLocked = { origin: 'Mock City', startDate: '2026-08-22T14:30', durationDays: 0.1 };
+    const { ctx } = runSandbox({
+      atDeriveTripState: () => 'active',
+      localStorage: {
+        getItem: (k) => (k === 'td_shell_designer_draft' ? JSON.stringify(draftLocked) : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; }
+      }
+    });
+    vm.runInContext('_applyRecommendedTime(null, "depart", "07:00")', ctx);
+    vm.runInContext('_applyRecommendedTime(null, "return", "16:00")', ctx);
+    t.assert(store['td_shell_designer_draft'] === undefined,
+      'apply helper writes nothing when the trip is active');
+  });
+
   // User request: the Apply confirmation must indicate the DAY (not just the
   // clock), compare the user's current start/return vs the recommendation,
   // and explain the reason (e.g. "won't rain", "won't be dark").

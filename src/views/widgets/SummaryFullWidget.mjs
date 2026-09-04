@@ -584,13 +584,16 @@
     var sc = _getScore(draft);
 
     // Plugin-owned cards are gated (user request): the Gear Performance
-    // card needs the gearManager plugin (no gear data without it) and the
-    // Trip Score ring derives from weather (atComputeWeatherScore), so it
-    // is hidden alongside the weather surface — same gates as the AT
-    // arrange pass. Trip Stats is a base surface and always renders.
+    // card needs the gearManager plugin (no gear data without it). Trip
+    // Score is insights-owned (user request 2026-08): it derives from the
+    // same advisories as Trip Insights & Warnings, so the `insights`
+    // plugin toggle is the single gate — the same canonical gate the AT
+    // hero ring + slot-score-at use. The weather plugin does NOT gate it
+    // (the score's intensity-heuristic fallback keeps it meaningful with
+    // weather off). Trip Stats is a base surface and always renders.
     var gearOn = _pluginEnabled('gearManager');
-    var weatherOn = _pluginEnabled('weather');
-    var scoreHtml = weatherOn ? _buildScoreRingHtml(sc) : '';
+    var insightsOn = _pluginEnabled('insights');
+    var scoreHtml = insightsOn ? _buildScoreRingHtml(sc) : '';
     var statsHtml = _buildStatsHtml(draft);
     var gearHtml = gearOn ? _buildGearHtml(gearList) : '';
 

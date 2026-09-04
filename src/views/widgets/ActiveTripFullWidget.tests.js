@@ -1001,6 +1001,137 @@ async function runTests() {
       'notes:changed listener is wired while the panel is open');
   });
 
+  await tester.group('live conditions card: sun chips + hourly trip-window strip + notes host on ACTIVE trips', (t) => {
+    // User request: the atf-widget must be useful on trail — the Live
+    // Conditions card gains a daylight strip (real sunriseRaw/sunsetRaw) and
+    // a mini hourly forecast over the trip's remaining window (days[0].
+    // hourly real slots), and the My Notes mirror rides with the panel in
+    // the active state too (was pre-deploy only).
+    const now = Date.now();
+    const draft = {
+      name: 'Evening Loop',
+      origin: 'Casa',
+      startDate: new Date(now - 30 * 60000).toISOString(),
+      durationDays: 0.25, // ~6h quick loop still ahead
+    };
+    const hourly = [
+      { time: null, dt: Math.floor((now + 60 * 60000) / 1000), slot: { temp: 26, rain: 10, condition: 'Clear' } },
+      { time: null, dt: Math.floor((now + 150 * 60000) / 1000), slot: { temp: 27, rain: 5, condition: 'Clouds' } },
+      { time: null, dt: Math.floor((now + 240 * 60000) / 1000), slot: { temp: 25, rain: 20, condition: 'Rain' } },
+    ];
+    const sb = buildSandbox({ storage: { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }) } });
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          current: { temp: 26, condition: 'Clear', rain: 10, wind: 8, feel: 26 },
+          sunriseRaw: Math.floor((now - 6 * 3600000) / 1000),
+          sunsetRaw: Math.floor((now + 4 * 3600000) / 1000),
+          days: [{
+            dt: Math.floor(now / 1000),
+            actualHigh: 30, actualLow: 18,
+            hourly: hourly,
+          }],
+        };
+      },
+    };
+    const renderCalls = { count: 0 };
+    sb.sandbox.window.atRenderBriefingNotesInto = function () { renderCalls.count++; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot._els['.atf-notes-host'] = { innerHTML: '' };
+    sb.sandbox.window.mountActiveTripFull(slot, { draft: draft, state: 'active' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Live Conditions') !== -1,
+      'live conditions card renders on active trips');
+    t.assert(html.indexOf('atf-sun-row') !== -1 && html.indexOf('🌅') !== -1 && html.indexOf('🌇') !== -1,
+      'live card shows real sunrise + sunset chips');
+    t.assert(html.indexOf('light left') !== -1 || html.indexOf('Dark') !== -1,
+      'live card shows daylight remaining (countdown or dark state)');
+    t.assert(html.indexOf('atf-hstrip') !== -1 && html.indexOf('atf-hcell') !== -1,
+      'live card shows the hourly trip-window strip');
+    t.assert(html.indexOf('Trip window · hourly') !== -1,
+      'strip is labelled as the trip window');
+    t.assert(html.indexOf('atf-notes-host') !== -1 && renderCalls.count === 1,
+      'My Notes mirror hosts the ACTIVE briefing pane + renders through the seam');
+  });
+
+  await tester.group('completed trip: conditions recap card + My Notes host render (weather no longer hidden)', (t) => {
+    // User request: completed trips keep the weather card as a recap —
+    // trip-day hi/lo/wind/rain from the start day's real slots, no "now"
+    // hero, no hazard review CTA (nothing left to gate). The notes mirror
+    // stays reachable after the trip too.
+    const sb = buildSandbox({ storage: { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'complete' }) } });
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          current: { temp: 40, condition: 'Clear', rain: 0, wind: 30, feel: 40 },
+          days: [{
+            dt: Math.floor(Date.now() / 1000),
+            actualHigh: 39, actualLow: 21,
+            start: { temp: 24, rain: 0, wind: 6 },
+            peak: { temp: 39, rain: 0, wind: 22 },
+            cold: { temp: 21, rain: 0, wind: 4 },
+          }],
+        };
+      },
+    };
+    const renderCalls = { count: 0 };
+    sb.sandbox.window.atRenderBriefingNotesInto = function () { renderCalls.count++; };
+    sb.sandbox.window.atDeriveWeatherOnlyAdvisories = function () {
+      return [{ icon: '💨', title: 'High winds — gusts to 45 km/h', severity: 'high' }];
+    };
+    sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot._els['.atf-notes-host'] = { innerHTML: '' };
+    sb.sandbox.window.mountActiveTripFull(slot, {
+      draft: { name: 'Sierra Loop', origin: 'Sierra', startDate: new Date().toISOString(), durationDays: 1 },
+      state: 'complete',
+    });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Trip-Day Conditions') !== -1,
+      'complete pane shows the conditions recap card (was hidden entirely)');
+    t.assert(html.indexOf('39°C') !== -1 && html.indexOf('21°C') !== -1,
+      'recap shows the trip-day hi/lo (39/21)');
+    t.assert(html.indexOf('22 km/h') !== -1,
+      'recap wind reads the trip DAY peak (22 km/h), not the post-trip now reading');
+    t.assert(html.indexOf('atf-review-hazards-btn') === -1 && html.indexOf('atf-haz-row') === -1,
+      'no hazard review rows on the completed recap (already acknowledged)');
+    t.assert(html.indexOf('atf-notes-host') !== -1 && renderCalls.count === 1,
+      'My Notes mirror hosts the completed briefing pane');
+  });
+
+  await tester.group('complete recap re-renders in place on a late weather fill', (t) => {
+    // The weather:updated listener previously skipped complete; the recap
+    // card must appear once the late fill lands after an app restart.
+    const sb = buildSandbox({ storage: { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'complete' }) } });
+    let wxData = null;
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () { return wxData; },
+    };
+    const listeners = {};
+    sb.sandbox.window.addEventListener = function (type, fn) { listeners[type] = fn; };
+    sb.sandbox.window.removeEventListener = function () {};
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const condSlot = { innerHTML: '' };
+    slot._els['[data-atf-cond-slot]'] = condSlot;
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'complete' });
+    t.assert(condSlot.innerHTML.indexOf('Trip-Day Conditions') === -1,
+      'no recap card during the restart gap (no weather data yet)');
+    wxData = {
+      current: { temp: 24, condition: 'Clear', rain: 0, wind: 8, feel: 24 },
+      days: [{ dt: Math.floor(Date.now() / 1000), actualHigh: 26, actualLow: 15, peak: { temp: 26, rain: 0, wind: 14 } }],
+    };
+    if (typeof listeners['weather:updated'] === 'function') listeners['weather:updated']();
+    t.assert(condSlot.innerHTML.indexOf('Trip-Day Conditions') !== -1 && condSlot.innerHTML.indexOf('26°C') !== -1,
+      'complete recap card renders in place once weather:updated fires (got: ' + condSlot.innerHTML.slice(0, 120) + ')');
+    let removed = 0;
+    sb.sandbox.window.removeEventListener = function (type) { if (type === 'weather:updated' || type === 'td:weather-updated') removed++; };
+    sb.sandbox.window.unmountActiveTripFull(slot);
+    t.assert(removed >= 2, 'weather listeners removed on unmount (removed ' + removed + ')');
+  });
+
   await tester.group('launch gating: START TRIP routes through review/confirm flows before deploying (full)', (t) => {
     // Unacknowledged serious hazards → canonical review dialog, no deploy.
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"name":"Sierra Loop"}' } });

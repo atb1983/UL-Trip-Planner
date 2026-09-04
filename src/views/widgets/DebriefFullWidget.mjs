@@ -28,25 +28,71 @@
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
   }
 
+  // Resolve the trip facts shown by the debrief. Order: the passed-in draft
+  // (props.draft) → the live draft (window.atReadTripDraft) → the most
+  // recent ARCHIVED history entry (mission_history_logs /
+  // trip_dialed_pastLogs_cache, written by atArchiveCompletedTrip). The live
+  // draft key is cleared at finish, so a COMPLETED trip would otherwise
+  // render "--" everywhere even though the app itself just archived the real
+  // trip (same fix as the compact DebriefWidget). The archived entry's own
+  // fields are kept and its missionParams flattened underneath so the field
+  // reads below work on both shapes.
+  function _debriefReadDraft(propsDraft) {
+    var draft = propsDraft || null;
+    if (typeof window !== 'undefined' && window.localStorage && !draft) {
+      try {
+        if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
+      } catch (_) {}
+      if (!draft) {
+        try {
+          var raw = window.localStorage.getItem('mission_history_logs') ||
+            window.localStorage.getItem('trip_dialed_pastLogs_cache');
+          if (raw) {
+            var logs = JSON.parse(raw);
+            if (Array.isArray(logs) && logs.length && logs[0] && typeof logs[0] === 'object') {
+              var entry = logs[0];
+              var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : {};
+              var flat = {};
+              for (var k in entry) { if (Object.prototype.hasOwnProperty.call(entry, k)) flat[k] = entry[k]; }
+              for (var k2 in mp) { if (Object.prototype.hasOwnProperty.call(mp, k2) && flat[k2] === undefined) flat[k2] = mp[k2]; }
+              draft = flat;
+            }
+          }
+        } catch (_) { draft = null; }
+      }
+    }
+    return draft;
+  }
+
+  // Days tile value: sub-day trips (quick loops) show the real hours via
+  // the canonical tdFormatDuration formatter ("2h"), day trips keep the day
+  // count — never a fractional "0.1" under a "Days" label. '' when absent.
+  function _debriefDaysLabel(daysRaw) {
+    var n = Number(daysRaw);
+    if (!isFinite(n) || n <= 0) return '';
+    if (n >= 1) return (n % 1 === 0) ? String(n) : String(Math.round(n * 10) / 10);
+    if (typeof window !== 'undefined' && typeof window.tdFormatDuration === 'function') {
+      try { return window.tdFormatDuration(n); } catch (_) {}
+    }
+    return Math.max(1, Math.round(n * 24)) + 'h';
+  }
+
   function mountDebriefFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
     slotEl.innerHTML = TEMPLATE;
-    var draft = props.draft;
-    if (!draft && typeof window !== 'undefined' && window.atReadTripDraft) {
-      try { draft = window.atReadTripDraft(); } catch (_) {}
-    }
+    var draft = _debriefReadDraft(props.draft);
     if (!draft) return;
 
     var debriefDist = Number(draft.distance || draft.tripDistance || 0);
-    var debriefAsc = Number(draft.ascent || draft.tripAscent || 0);
-    var debriefDays = Number(draft.durationDays || draft.tripDays || 0);
+    var debriefAsc = Number(draft.ascent || draft.tripAscent || draft.elevationGain || 0);
+    var debriefDaysLabel = _debriefDaysLabel(draft.durationDays != null ? draft.durationDays : draft.tripDays);
     var debriefPacked = draft.gearPacked || 0;
     var debriefTotalGear = draft.gearTotal || 0;
 
     setBind(slotEl, 'at-insp-debrief-dist', (debriefDist ? debriefDist : '--') + ' km');
     setBind(slotEl, 'at-insp-debrief-asc', (debriefAsc ? debriefAsc : '--') + ' m');
-    setBind(slotEl, 'at-insp-debrief-days', debriefDays ? String(debriefDays) : '--');
+    setBind(slotEl, 'at-insp-debrief-days', debriefDaysLabel || '--');
     setBind(slotEl, 'at-insp-debrief-packed', (debriefPacked || '--') + ' / ' + (debriefTotalGear || '--'));
 
     var stateLabel = 'Not Started';

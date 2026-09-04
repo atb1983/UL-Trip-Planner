@@ -1253,6 +1253,21 @@ function _wtPageSize() {
   return _wtStatsVisible() ? 3 : 6;
 }
 
+// Trip start/return times are only adjustable while PLANNING (user
+// request): once the trip has started (or is completed) the draft is the
+// live mission's record, so the Apply buttons on the Recommended
+// depart/return rows are hidden and _applyRecommendedTime no-ops. Reads the
+// canonical atDeriveTripState seam (window.atDeriveTripState — exposed by
+// ActiveTripView.mjs); 'pre-deploy' (and any unknown/absent state, e.g. the
+// dashboard demo timeline) keeps the affordance.
+function _wtTimesLocked() {
+  try {
+    if (typeof window === 'undefined' || typeof window.atDeriveTripState !== 'function') return false;
+    var st = window.atDeriveTripState();
+    return st === 'active' || st === 'complete';
+  } catch (_) { return false; }
+}
+
 // Next-events pager (user request): pages through the day's timeline
 // events (future-filtered on today), page-size at a time; ▲/▼ move the
 // window (3 rows by default, 6 when the stats row is hidden).
@@ -1275,7 +1290,15 @@ function _renderMiniNextRows(events, offset, dayLabel) {
     // Day chip per row: prefers the per-event day label (multi-day pager
     // navigation) and falls back to the explicit dayLabel arg.
     var lbl = (e && e.dayLabel) || dayLabel || '';
-    var applyBtn = (e.pin === 'depart' || e.pin === 'return')
+    // Apply affordance on the pin rows (Recommended depart / return):
+    // writes the recommended clock time back into the trip draft with a
+    // confirmation (user request — "add an apply button or something (needs
+    // confirmation) so we can update the duration of the trip to the
+    // recommended time. same with the start"). Once the trip has started or
+    // is completed the button is NOT rendered (user request: start/arrival
+    // times are locked — see _wtTimesLocked), and _applyRecommendedTime
+    // guards the write as a second layer.
+    var applyBtn = (!_wtTimesLocked() && (e.pin === 'depart' || e.pin === 'return'))
       ? '<button type="button" class="mn-next-apply" data-wt-apply="' + _esc(e.pin) + '" data-wt-time="' + _esc(e.time) + '" data-wt-day="' + _esc(lbl) + '" data-wt-reason="' + _esc(e.sub || '') + '" aria-label="' + _esc(_t('weatherTimeline.applyAria', 'Apply') + ' ' + e.title + ' ' + e.time) + '">'
         + _esc(_t('weatherTimeline.applyLabel', 'Apply'))
         + '</button>'
@@ -1476,6 +1499,9 @@ function _confirmApplyRecommended(slotEl, kind, time, dayLabel, reason) {
 }
 
 function _applyRecommendedTime(slotEl, kind, time) {
+  // Locked once the trip is in motion (see _wtTimesLocked): a started or
+  // completed trip must never be silently re-timed from a history widget.
+  if (_wtTimesLocked()) return;
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
     var raw = window.localStorage.getItem('td_shell_designer_draft');
