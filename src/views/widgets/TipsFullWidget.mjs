@@ -33,6 +33,20 @@
     + '.tips-full-card .tf-action{display:inline-block;margin-top:6px;font-size:10px;font-weight:700;color:var(--accent,#7c9cff);cursor:pointer;background:none;border:none;padding:0;font-family:inherit}'
     + '.tips-full-card .tf-action:hover{text-decoration:underline}';
 
+  function _t(key, fallback, locale, dict) {
+    var value = fallback || key;
+    try {
+      var entry = dict && dict[key];
+      if (entry && typeof entry === 'object') value = entry[locale] || entry.en || value;
+    } catch (_) {}
+    return value;
+  }
+
+  function _countText(count, locale, dict) {
+    return _t('dashboard.widget.tips.count', '{n} tips', locale, dict)
+      .replace(/\{n\}/g, String(count));
+  }
+
   function mountTipsFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
@@ -40,14 +54,16 @@
     var dict = (typeof window !== 'undefined' && window.i18nDict) ? window.i18nDict : null;
     var ctx = resolveTipsContext();
     var tips = getRelevantTips(ctx);
+    var title = _t('dashboard.widget.tips.title', "Today's Tips", locale, dict);
+    var countText = _countText(tips.length, locale, dict);
 
     var html = '<style>' + FULL_CSS + '</style>'
       + '<div class="tips-full-wrap">'
       +   '<div class="tips-full-head">'
       +     '<span class="tf-ic" aria-hidden="true">💡</span>'
       +     '<div>'
-      +       '<div class="tf-title">Today\'s Tips</div>'
-      +       '<div class="tf-sub">' + tips.length + ' tips for you</div>'
+      +       '<div class="tf-title">' + title + '</div>
+      +       '<div class="tf-sub">' + countText + '</div>
       +     '</div>'
       +   '</div>'
       +   '<div class="tips-full-list">';

@@ -1645,7 +1645,7 @@ tester.group('Group 11 — Focus grid declares canonical widget slots', function
   const sandbox = runOrchestratorInSandbox();
   const ct = sandbox.window.AT_CANVAS_TEMPLATE;
   tester.assert(typeof ct === 'string' && ct.length > 0, 'AT_CANVAS_TEMPLATE is a non-empty string');
-  ['Insights', 'Score', 'Timer', 'Pitch', 'HydrationTracker', 'Map', 'Celestial', 'Debrief', 'GearPack'].forEach(function (name) {
+  ['Insights', 'Score', 'Timer', 'Pitch', 'HydrationTracker', 'Map', 'Skyline', 'Debrief', 'GearPack'].forEach(function (name) {
     tester.assertContains(ct, 'data-widget="' + name + '"', 'Focus grid has ' + name + ' slot');
   });
   // Today's Plan was REMOVED (user request 2026-09): it duplicated real
@@ -1681,7 +1681,7 @@ tester.group('Group 12 — Secondary grid declares canonical widget slots', func
   const sandbox = runOrchestratorInSandbox();
   const sg = sandbox.window.AT_SECONDARY_GRID_TEMPLATE;
   tester.assert(typeof sg === 'string' && sg.length > 0, 'AT_SECONDARY_GRID_TEMPLATE is a non-empty string');
-  ['Forecast', 'Lunar', 'Trends', 'TrailTips'].forEach(function (name) {
+  ['Forecast', 'LunarPhase', 'Trends', 'TrailTips'].forEach(function (name) {
     tester.assertContains(sg, 'data-widget="' + name + '"', 'Secondary grid has ' + name + ' slot');
   });
   tester.assertContains(sg, 'ov-secondary-grid', 'Secondary grid container id present');
@@ -2731,6 +2731,57 @@ tester.group('Group 15 — every widget slot carries id + data-widget (hide-key 
   let m, count = 0;
   while ((m = slotRe.exec(all))) { count++; }
   tester.assert(count >= 15, 'all focus+secondary slots declare id + data-widget (got ' + count + ')');
+});
+
+// ─── Astronomy widget ownership gates ───────────────────────────────────────
+// Skyline and LunarPhase are separate Active Trip widgets with independent
+// plugin owners. A disabled plugin must hide only its own slot, while
+// re-enabling it must restore that slot without affecting the other card.
+tester.group('Astronomy slots use independent sky/lunar plugin gates', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const ct = sandbox.window.AT_CANVAS_TEMPLATE;
+
+  tester.assertContains(ct, 'id="slot-celestial-at" data-widget="Skyline" data-widget-cat="celestial"',
+    'Active Trip declares the Skyline slot');
+  tester.assertContains(ct, 'id="slot-lunar-at" data-widget="LunarPhase" data-widget-cat="celestial"',
+    'Active Trip declares the LunarPhase slot');
+  tester.assert(/'Skyline'/.test(src) && /'LunarPhase'/.test(src),
+    'Active Trip profiles include Skyline and LunarPhase');
+
+  // Default-enabled plugins leave both slots available.
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-celestial-at', {}), false,
+    'sky enabled → Skyline slot is visible');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-lunar-at', {}), false,
+    'lunar enabled → LunarPhase slot is visible');
+
+  // Each storage flag controls only its owning slot.
+  sandboxWindow.localStorage.setItem('plugin_sky', 'false');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-celestial-at', {}), true,
+    'sky disabled → Skyline slot is hidden');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-lunar-at', {}), false,
+    'sky disabled → LunarPhase slot remains visible');
+
+  sandboxWindow.localStorage.setItem('plugin_sky', 'true');
+  sandboxWindow.localStorage.setItem('plugin_lunar', 'false');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-celestial-at', {}), false,
+    'sky re-enabled → Skyline slot is restored');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-lunar-at', {}), true,
+    'lunar disabled → LunarPhase slot is hidden');
+
+  sandboxWindow.localStorage.setItem('plugin_sky', 'false');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-celestial-at', {}), true,
+    'both disabled → Skyline remains hidden');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-lunar-at', {}), true,
+    'both disabled → LunarPhase remains hidden');
+
+  sandboxWindow.localStorage.setItem('plugin_sky', 'true');
+  sandboxWindow.localStorage.setItem('plugin_lunar', 'true');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-celestial-at', {}), false,
+    'both re-enabled → Skyline is restored independently');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-lunar-at', {}), false,
+    'both re-enabled → LunarPhase is restored independently');
 });
 
 tester.group('Group 16 — no live weather → atComputeWeatherScore reports no score (user request 2026-09)', function () {

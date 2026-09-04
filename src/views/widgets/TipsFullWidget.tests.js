@@ -127,6 +127,28 @@ async function runTests() {
     t.assert(noneLeaked, 'old static full-panel tips no longer appear');
   });
 
+  await tester.group('TipsFullWidget localizes its title, count, and tip content', (t) => {
+    const sb = buildSandbox({
+      i18nDict: {
+        'dashboard.widget.tips.title': { en: "Today's Tips", es: 'Consejos de Hoy' },
+        'dashboard.widget.tips.count': { en: '{n} tips', es: '{n} consejos' },
+        'dashboard.widget.tips.upgradePro.title': { en: 'Go Pro — unlock the full toolbox', es: 'Hazte Pro — desbloquea todas las herramientas' },
+        'dashboard.widget.tips.upgradePro.body': { en: 'Pro unlocks the full toolbox.', es: 'Desbloquea todas las herramientas.' },
+      }
+    });
+    vm.runInContext(stripEsm(fullSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTipsFull(slot, { locale: 'es' });
+
+    t.assert(slot._innerHTML.includes('Consejos de Hoy'), 'Spanish full-panel title is rendered');
+    t.assert(slot._innerHTML.includes('consejos'), 'Spanish localized count label is rendered');
+    t.assert(slot._innerHTML.indexOf("Today's Tips") === -1, 'English full-panel title is not leaked');
+    t.assert(slot._innerHTML.indexOf('Hazte Pro — desbloquea todas las herramientas') !== -1,
+      'Spanish tip title is rendered through the shared tip dictionary');
+    t.assert(slot._innerHTML.indexOf('Desbloquea todas las herramientas.') !== -1,
+      'Spanish tip body is rendered through the shared tip dictionary');
+  });
+
   await tester.group('TipsFullWidget matches the dashboard widget pool for a Pro user', (t) => {
     const sb = buildSandbox({
       globalGetUserTier: function () { return 'pro'; },

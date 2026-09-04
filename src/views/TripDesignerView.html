@@ -151,6 +151,36 @@
   }
   .td-env-sun-val-col .td-env-val { font-size: 15px; }
   .td-env-sun-val-col .td-env-sub { margin: 0; }
+
+  /* Standalone lunar preview card — mirrors the sun card without coupling
+     visibility or collapse state to the weather Conditions card. */
+  .td-canvas-lunar-card {
+    margin-top: 8px;
+    border-color: rgba(167,139,250,0.28);
+  }
+  .td-env-lunar-val-col {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-left: auto;
+    padding-left: 10px;
+    color: var(--td-text-secondary, #94a3b8);
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .td-env-lunar-val-col .td-env-val { color: var(--td-text-primary, #f8fafc); }
+  .td-env-lunar-val-col .td-env-sub { color: var(--td-accent-purple, #a78bfa); }
+  .td-env-lunar-body { padding-top: 8px; }
+  .td-env-lunar-copy {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(167,139,250,0.08);
+    color: var(--td-text-secondary, #94a3b8);
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .td-canvas-lunar-card.collapsed .td-env-lunar-body { display: none; }
+
   /* Hover: the whole header is the collapse toggle — brighten + lift the
      value cluster (mode-agnostic so both the day cyan and the night
      amber readouts glow their own color) on top of the chevron tint. */
