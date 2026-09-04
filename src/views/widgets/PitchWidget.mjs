@@ -121,47 +121,29 @@
     return true;
   }
 
-  // ── Multiday itinerary (mockup widget parity: D1–D4 day scrubber) ──
+  // ── Multiday itinerary (weather-backed only) ──────────────────────
   var _pwActiveDay = 0;
 
-  function _fetchPitchDays() {
-    var draft = null;
-    if (typeof window !== 'undefined' && window.atReadTripDraft) {
-      try { draft = window.atReadTripDraft(); } catch (_) {}
-    }
-    var wx = null;
-    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
-    if (ws && typeof ws.getWeatherData === 'function') {
-      try { wx = ws.getWeatherData((draft && draft.origin) || 'Mock City', false, 'live'); } catch (_) {}
-    }
-
-    var days = [
-      { campName: 'Lake Serene Shore', windSpeed: 16, windDeg: 225, gust: 24, temp: 7, rain: 20, moonIllum: 35 },
-      { campName: 'Granite Pass Ridge', windSpeed: 34, windDeg: 340, gust: 48, temp: 2, rain: 10, moonIllum: 72 },
-      { campName: 'Pine Valley Basin', windSpeed: 9, windDeg: 180, gust: 14, temp: 11, rain: 5, moonIllum: 98 },
-      { campName: 'Emerald Tarn Bench', windSpeed: 20, windDeg: 290, gust: 28, temp: 5, rain: 15, moonIllum: 88 }
-    ];
-
-    if (wx && wx.days && wx.days.length) {
-      for (var i = 0; i < Math.min(days.length, wx.days.length); i++) {
-        var wd = wx.days[i];
-        if (wd && wd.current) {
-          if (typeof wd.current.wind === 'number') days[i].windSpeed = Math.round(wd.current.wind);
-          if (typeof wd.current.windDeg === 'number') days[i].windDeg = wd.current.windDeg;
-          if (typeof wd.current.gust === 'number') days[i].gust = Math.round(wd.current.gust);
-          if (typeof wd.current.temp === 'number') days[i].temp = Math.round(wd.current.temp);
-          if (typeof wd.current.rain === 'number') days[i].rain = Math.round(wd.current.rain);
-        }
-      }
-    }
-
-    for (var di = 0; di < days.length; di++) {
-      days[di].score = _computePitchScore(days[di]);
-    }
-    return days;
+  function _pitchConditionsFromCurrent(current) {
+    if (!current || typeof current !== 'object') return null;
+    var windSpeed = typeof current.wind === 'number' ? current.wind : null;
+    var windDeg = typeof current.windDeg === 'number' ? current.windDeg :
+      (typeof current.windDirection === 'number' ? current.windDirection : null);
+    var temp = typeof current.temp === 'number' ? current.temp : null;
+    var rain = typeof current.rain === 'number' ? current.rain : null;
+    // A pitch assessment needs real wind speed/direction, temperature, and
+    // precipitation values. Do not fill missing fields with mock conditions.
+    if (windSpeed === null || windDeg === null || temp === null || rain === null) return null;
+    return {
+      windSpeed: Math.round(windSpeed),
+      windDeg: windDeg,
+      gust: typeof current.gust === 'number' ? Math.round(current.gust) : null,
+      temp: Math.round(temp),
+      rain: Math.round(rain)
+    };
   }
 
-  function _fetchPitchData(dayIndex) {
+  function _fetchPitchWeather() {
     var draft = null;
     if (typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
@@ -172,63 +154,81 @@
         if (dRaw) draft = JSON.parse(dRaw);
       } catch (_) {}
     }
-
     var wx = null;
     var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
     if (ws && typeof ws.getWeatherData === 'function') {
-      try {
-        var origin = (draft && draft.origin) || 'Mock City';
-        wx = ws.getWeatherData(origin, false, 'live');
-      } catch (_) {}
+      try { wx = ws.getWeatherData((draft && draft.origin) || 'Current Location', false, 'live'); } catch (_) {}
     }
+    return { draft: draft, weather: wx };
+  }
 
-    // Wind data
-    var windDeg = null;
-    var windSpeed = null;
-    if (wx && wx.current) {
-      if (typeof wx.current.windDeg === 'number') windDeg = wx.current.windDeg;
-      else if (typeof wx.current.windDirection === 'number') windDeg = wx.current.windDirection;
-      windSpeed = typeof wx.current.wind === 'number' ? wx.current.wind : null;
+  function _pitchConditionsFromDay(day) {
+    if (!day || typeof day !== 'object') return null;
+    return _pitchConditionsFromCurrent(day.current || day.peak || day.start);
+  }
+
+  function _fetchPitchDays(weather) {
+    var days = [];
+    if (!weather || !Array.isArray(weather.days)) return days;
+    for (var i = 0; i < weather.days.length; i++) {
+      var conditions = _pitchConditionsFromDay(weather.days[i]);
+      if (!conditions) continue;
+      conditions.score = _computePitchScore(conditions);
+      days.push(conditions);
     }
-    if (windDeg == null) windDeg = 225;
-    if (windSpeed == null) windSpeed = 18;
+    return days;
+  }
 
-    var temp = (wx && typeof wx.current.temp === 'number') ? Math.round(wx.current.temp) : 15;
-    var rain = (wx && typeof wx.current.rain === 'number') ? wx.current.rain : 20;
+  function _fetchPitchData(dayIndex) {
+    var fetched = _fetchPitchWeather();
+    var draft = fetched.draft;
+    var wx = fetched.weather;
+    var current = _pitchConditionsFromCurrent(wx && wx.current);
     var locName = (draft && draft.origin) || 'Current Location';
 
-    // Moon data — celestial-plugin gated (user request).
-    var moonIllum = null;
-    if (_isCelestialEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
-      try {
-        var moon = window.atComputeLunarPhase(draft);
-        if (moon) moonIllum = moon.illumination;
-      } catch (_) {}
+    if (!current) {
+      return {
+        draft: draft,
+        windDeg: null,
+        windSpeed: null,
+        windDirName: '—',
+        gust: null,
+        temp: null,
+        rain: null,
+        moonIllum: null,
+        locName: locName,
+        hasWeather: false,
+        weather: wx
+      };
     }
-
-    var gust = (wx && typeof wx.current.gust === 'number') ? Math.round(wx.current.gust) : Math.round(windSpeed * 1.4);
 
     var result = {
       draft: draft,
-      windDeg: windDeg,
-      windSpeed: windSpeed,
-      windDirName: _windDirName(windDeg),
-      gust: gust,
-      temp: temp,
-      rain: rain,
-      moonIllum: moonIllum,
+      windDeg: current.windDeg,
+      windSpeed: current.windSpeed,
+      windDirName: _windDirName(current.windDeg),
+      gust: current.gust,
+      temp: current.temp,
+      rain: current.rain,
+      moonIllum: null,
       locName: locName,
-      // Demo/API-key strategy: expose whether live weather actually backed
-      // this data so mount can label the card honestly (mirrors Insights /
-      // Score widgets). Pitch shares Weather's OpenWeather key.
-      hasWeather: !!(wx && wx.current),
+      hasWeather: true,
       weather: wx
     };
 
-    // Day scrubber parity: overlay the selected itinerary day's conditions.
-    if (dayIndex != null) {
-      var itDays = _fetchPitchDays();
-      var day = itDays[dayIndex] || itDays[0];
+    // Moon data — celestial-plugin gated (user request).
+    if (_isCelestialEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
+      try {
+        var moon = window.atComputeLunarPhase(draft);
+        if (moon) result.moonIllum = moon.illumination;
+      } catch (_) {}
+    }
+
+    // Day scrubber parity: use only forecast days that contain real pitch
+    // conditions. If the selected day is unavailable, retain current data.
+    var days = _fetchPitchDays(wx);
+    var day = days[dayIndex];
+    if (day) {
       result.windSpeed = day.windSpeed;
       result.windDeg = day.windDeg;
       result.windDirName = _windDirName(day.windDeg);
@@ -236,7 +236,6 @@
       result.temp = day.temp;
       result.rain = day.rain;
       if (day.moonIllum != null) result.moonIllum = day.moonIllum;
-      result.locName = day.campName;
     }
 
     return result;
@@ -346,9 +345,9 @@
 
     return '' +
       '<div class="pw-cond-row">' +
-        '<span class="pw-cond-chip"><span style="color:' + windColor + ';">💨</span> ' + (d.windSpeed != null ? Math.round(d.windSpeed) : '--') + ' km/h</span>' +
-        '<span class="pw-cond-chip"><span style="color:' + tempColor + ';">🌡️</span> ' + d.temp + '°C</span>' +
-        '<span class="pw-cond-chip"><span style="color:' + rainColor + ';">🌧️</span> ' + (d.rain != null ? Math.round(d.rain) : '--') + '%</span>' +
+        '<span class="pw-cond-chip"><span style="color:' + windColor + ';">💨</span> ' + Math.round(d.windSpeed) + ' km/h</span>' +
+        '<span class="pw-cond-chip"><span style="color:' + tempColor + ';">🌡️</span> ' + Math.round(d.temp) + '°C</span>' +
+        '<span class="pw-cond-chip"><span style="color:' + rainColor + ';">🌧️</span> ' + Math.round(d.rain) + '%</span>' +
       '</div>';
   }
 
@@ -387,6 +386,18 @@
       if (l === 'en' || l === 'es') return l;
     }
     return 'en';
+  }
+
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return window.globalT(key) || fallback || key;
+      }
+      if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+        return window.i18nDict[key][detectLocale()] || window.i18nDict[key].en || fallback || key;
+      }
+    } catch (_) {}
+    return fallback || key;
   }
 
   // ── Demo / API-key strategy (mirrors InsightsWidget / ScoreWidget) ──
@@ -462,9 +473,10 @@
     if (!slotEl) return;
 
     var data = props.pitchData || _fetchPitchData(_pwActiveDay);
-    var score = _computePitchScore(data);
-    var scoreColor = _scoreColor(score);
-    var scoreLabel = _scoreLabel(score);
+    var hasLiveData = data.hasWeather === true;
+    var score = hasLiveData ? _computePitchScore(data) : null;
+    var scoreColor = hasLiveData ? _scoreColor(score) : '#fbbf24';
+    var scoreLabel = hasLiveData ? _scoreLabel(score) : 'Demo data';
 
     // Demo / API-key strategy: the score shown is only real when live
     // weather backed it. When the provider key is missing or no live data
@@ -498,6 +510,35 @@
       i18nKey: 'widget.title.pitchGuide'
     });
 
+    if (!hasLiveData) {
+      slotEl.innerHTML = '<style>' + PITCH_CSS + '</style>' +
+        window.BaseWidget.container(
+          headerHtml + '<div class="pw-empty" role="status" aria-live="polite">' +
+            '<div class="pw-empty-text">' + _esc(_t('widget.pitch.noData.title', 'Live pitch conditions unavailable')) + '</div>' +
+            '<div class="pw-empty-text">' + _esc(_t('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.')) + '</div>' +
+          '</div>',
+          'pitch-widget',
+          { labelledBy: 'pitch-widget-title' }
+        );
+      if (demoReason === 'api-key') {
+        var unavailableCta = slotEl.querySelector('[data-bind="pw-demo-cta"]');
+        if (unavailableCta && typeof unavailableCta.addEventListener === 'function') {
+          var openUnavailableKeys = function (ev) {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            _openDemoDialog();
+          };
+          unavailableCta.addEventListener('click', openUnavailableKeys);
+          unavailableCta.addEventListener('keydown', function (ev) {
+            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+              if (ev.preventDefault) ev.preventDefault();
+              openUnavailableKeys(ev);
+            }
+          });
+        }
+      }
+      return;
+    }
+
     // Mini preview (collapsed state) — same honest badge so the collapsed
     // card never claims a real quality grade without live weather.
     var miniPreviewHtml = '<div class="widget-mini-preview" style="gap:10px;">' +
@@ -509,7 +550,7 @@
 
     // Main content (mockup card order: day scrubber → hero → mini
     // campsite visual → quick actions)
-    var days = _fetchPitchDays();
+    var days = _fetchPitchDays(data.weather);
     var bodyHtml = '' +
       _renderDayScrubber(days, _pwActiveDay) +
       '<div class="pw-hero">' +

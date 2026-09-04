@@ -84,7 +84,15 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // re-reading the WHERE chain (which is hidden while loaded).
           routeId: state.routeId || '',
           routeName: state.routeName || '',
-          activity: state.activity,
+          // Hike is the DEFAULT activity (user contract): the What section
+          // starts blank by design, but a trip never runs with an empty
+          // activity — every downstream consumer (deployed view, archive,
+          // Trip History) already falls back to 'hike' when the draft's
+          // activity is empty. Normalize HERE so the stored draft (and the
+          // archived history entry) carries the real default instead of an
+          // empty string (user report: finished trip missing from history
+          // because the strict draft gate rejected an empty activity).
+          activity: state.activity || 'hike',
           intensity: state.intensity || '',
           // Custom activity sidecar fields — only meaningful when
           // activity === 'custom', but always included for shape

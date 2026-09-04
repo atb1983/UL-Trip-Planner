@@ -435,6 +435,15 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   }
   var isDemoPayload = !!(wx && (wx.isDemo || wx.demo));
   var label = '';
+  // stateKey === 'none' → no forecast for the selected location. The
+  // #td-env-empty block carries that messaging (its no-forecast variant,
+  // filled by tdRefreshEnvironmentPreview BEFORE this renderer runs), so
+  // the status line must NOT repeat "No forecast yet · My Location" —
+  // duplicate copy (user request). When the block is visible it owns the
+  // message: the line collapses to just the location (the dot + ↻ stay in
+  // the row). When it's hidden (no live key / demo seam to justify it) the
+  // bar keeps the legacy "No forecast yet" label so it never reads blank.
+  var noForecastEmptyOwns = false;
   if (isDemoPayload) {
     // Demo mode (no API key / weather plugin off): the refresh button is
     // hidden (nothing to refetch) — label the demo scenario explicitly so
@@ -443,7 +452,12 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     label = tdI18nText('designer.env.fresh.demo', 'Demo forecast');
   } else if (stateKey === 'cached') label = tdI18nText('designer.env.fresh.cached', 'Cached');
   else if (stateKey === 'stale') label = tdI18nText('designer.env.fresh.stale', 'Stale');
-  else label = tdI18nText('designer.env.fresh.noForecast', 'No forecast yet');
+  else {
+    var envEmptyForFresh = (typeof card.querySelector === 'function')
+      ? card.querySelector('#td-env-empty') : null;
+    noForecastEmptyOwns = !!(envEmptyForFresh && envEmptyForFresh.hidden === false);
+    if (!noForecastEmptyOwns) label = tdI18nText('designer.env.fresh.noForecast', 'No forecast yet');
+  }
   // Keep the base .td-env-loc-row class in the className — the state CSS
   // targets .td-env-loc-row.cached/.stale (replacing the whole className
   // with only 'td-env-fresh …' silently dropped the bar's box + tint).
@@ -454,7 +468,17 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     badge.hidden = stateKey !== 'stale';
     badge.textContent = tdI18nText('designer.env.stale.badge', 'Stale');
   }
-  if (textEl) textEl.textContent = [label, loc, when, tempStr].filter(Boolean).join(' · ');
+  if (textEl) {
+    // noForecastEmptyOwns → the #td-env-empty block already says "No
+    // forecast for this location yet / Hit Refresh…", so the status line
+    // carries ONLY the location — never the duplicated "No forecast yet"
+    // label, nor the other location's fetch age (user request: don't
+    // repeat the same information). Dot + ↻ stay in the row; the empty
+    // block owns the messaging.
+    textEl.textContent = noForecastEmptyOwns
+      ? (loc || '\u2014')
+      : [label, loc, when, tempStr].filter(Boolean).join(' · ');
+  }
 };
 
 globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun, canvasEl) {
@@ -473,28 +497,48 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   if (!actions) return;
   if (!sun || !state.startDate) { actions.hidden = true; return; }
   actions.hidden = false;
-  // Trip-started lock (user request): once the trip is in motion the
-  // recommended start/return pills become read-only — the start is fixed
-  // mid-trip, so applying a new start/return time would desync the
-  // launched mission. Values still render (informational), but the pills
-  // are disabled and the apply wiring is skipped. The gate is the SAME
-  // canonical trip state the AT timeline lock reads (atDeriveTripState:
-  // 'active' while deployed, 'complete' after finishing — the raw
-  // mission_deployed_at flag is cleared by the finish teardown, so it
-  // alone would wrongly re-enable the pills on a completed trip); only a
-  // pre-deploy trip keeps the affordance.
-  var tripLocked = false;
-  try {
-    if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
-      var _tdSt = window.atDeriveTripState();
-      tripLocked = (_tdSt === 'active' || _tdSt === 'complete');
-    }
-  } catch (_) { /* fall back to the raw flag */ }
-  if (!tripLocked && typeof window !== 'undefined' && window.localStorage) {
+  // Recommended-pill lock gate (user request): the pills become read-only
+  // only once the trip is TRULY underway — the Trail & Depart step has
+  // been marked done (LOG MY TRIP → trail-launched) or the trip is
+  // finished. A trip that is merely DEPLOYED (Start Trip pressed, hero
+  // timer counting) but not yet trail-launched is still being adjusted
+  // pre-hike: applying the recommended start/return updates the plan, and
+  // the deployed count-up stays anchored to the deploy stamp (untouched
+  // by a plan edit). Values always render (informational); the lock only
+  // disables the apply affordance.
+  // Trail-launch is the SAME persisted flag the AT writes when LOG MY TRIP
+  // is tapped (AT_TRAIL_LAUNCHED_KEY = 'td_trail_launched'); trip state
+  // comes from the canonical atDeriveTripState ('pre-deploy' | 'active' |
+  // 'complete'), with a raw-flag fallback when the AT module is not
+  // loaded. 'active' alone NEVER locks — only 'complete' or
+  // active+trail-launched do, so a launched mission whose timer is still
+  // counting keeps the affordance until the user actually departs.
+  var _envTripLocked = function () {
+    var trailLaunched = false;
     try {
-      tripLocked = !!(window.localStorage.getItem('mission_deployed_at'));
+      if (typeof window !== 'undefined' && window.localStorage) {
+        trailLaunched = !!(window.localStorage.getItem('td_trail_launched'));
+      }
     } catch (_) { /* blocked storage */ }
-  }
+    try {
+      if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+        var st = window.atDeriveTripState();
+        if (st === 'complete') return true;
+        if (st === 'active') return trailLaunched;
+        return false; // pre-deploy / unknown — never lock before departure
+      }
+    } catch (_) { /* fall through to the raw flags */ }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var completedRaw = window.localStorage.getItem('mission_completed_at')
+          || window.localStorage.getItem('is_mission_completed');
+        if (completedRaw) return true;
+        if (window.localStorage.getItem('mission_deployed_at')) return trailLaunched;
+      }
+    } catch (_) { /* blocked storage */ }
+    return false;
+  };
+  var tripLocked = _envTripLocked();
   var fmt = function (mins) {
     var h = Math.floor(mins / 60);
     var m = mins % 60;
@@ -603,23 +647,13 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
     el._envPillWired = true;
     el.addEventListener('click', function () {
       // Trip-started guard re-checked at TAP time (not just render time):
-      // a pill wired before the launch (or a stale listener surviving a
-      // re-render) must not apply a new start/return mid-mission. The
+      // a pill wired before the trip was truly underway (or a stale
+      // listener surviving a re-render) must not apply a new start/return
+      // once the trail step is launched or the trip is finished. The
       // native `disabled` attribute blocks real clicks; this makes the
-      // lock robust even if the handler fires some other way.
-      // Trip-started guard re-checked at TAP time — mirror the render-time
-    // gate (active/complete via atDeriveTripState, raw flag fallback).
-    var startedNow = false;
-    try {
-      if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
-        var _tdSt2 = window.atDeriveTripState();
-        startedNow = (_tdSt2 === 'active' || _tdSt2 === 'complete');
-      }
-    } catch (_) { /* fall back to the raw flag */ }
-    if (!startedNow && typeof window !== 'undefined' && window.localStorage) {
-      try { startedNow = !!(window.localStorage.getItem('mission_deployed_at')); } catch (_) {}
-    }
-    if (startedNow) return;
+      // lock robust even if the handler fires some other way. Uses the
+      // SAME gate as the render-time lock (see _envTripLocked above).
+      if (_envTripLocked()) return;
       var s = tdGetState();
       var iso = el._applyIso;
       // Read the CURRENT display value at tap time — the value child is
@@ -793,14 +827,21 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
 
   var score = 85;
   var deductions = [];
+  var scoreUnavailable = false;
   if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
     try {
       var res = window.atComputeTripScore(draft);
       if (res && typeof res.score === 'number') {
         score = Math.round(res.score);
         deductions = Array.isArray(res.deductions) ? res.deductions : [];
+      } else {
+        // Canonical says NO forecast (score:null — weather plugin off or no
+        // data). Per user request 2026-09 the score must not be fabricated
+        // from intensity alone — render an honest unavailable state instead
+        // of the default 85.
+        scoreUnavailable = true;
       }
-    } catch (_) {}
+    } catch (_) { scoreUnavailable = true; }
   } else {
     var risks = (typeof tdEnvDeriveRisks === 'function') ? tdEnvDeriveRisks(state, wxRaw) : [];
     if (risks && risks.length) {
@@ -818,12 +859,36 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   }
 
   var badgeEl = scoreCard.querySelector('#td-env-score-badge');
+  var numEl = scoreCard.querySelector('#td-env-score-num');
+  var dialEl = scoreCard.querySelector('#td-env-score-dial');
+  var verdictEl = scoreCard.querySelector('#td-env-score-verdict');
+  var subEl = scoreCard.querySelector('#td-env-score-sub');
+
+  // No forecast → no fabricated score (user request 2026-09): the card
+  // shows an honest unavailable state instead of a made-up number.
+  if (scoreUnavailable) {
+    if (badgeEl) badgeEl.textContent = '—';
+    if (numEl) numEl.textContent = '—';
+    if (dialEl && dialEl.style && typeof dialEl.style.setProperty === 'function') {
+      dialEl.style.setProperty('--sc-pct', 0);
+      dialEl.style.setProperty('--sc-color', 'var(--text-tertiary,#64748b)');
+    }
+    if (verdictEl) {
+      verdictEl.textContent = 'No forecast available';
+      if (verdictEl.style) verdictEl.style.color = 'var(--text-tertiary,#64748b)';
+    }
+    if (subEl) subEl.textContent = 'Add a weather source to score this trip.';
+    var dedListEmpty = scoreCard.querySelector('#td-env-score-ded-list');
+    if (dedListEmpty) {
+      dedListEmpty.innerHTML = '<div class="td-score-clean">No forecast — add a weather source to score this trip.</div>';
+    }
+    return;
+  }
+
   if (badgeEl) badgeEl.textContent = score + '/100';
 
-  var numEl = scoreCard.querySelector('#td-env-score-num');
   if (numEl) numEl.textContent = String(score);
 
-  var dialEl = scoreCard.querySelector('#td-env-score-dial');
   var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
   if (dialEl && dialEl.style && typeof dialEl.style.setProperty === 'function') {
     dialEl.style.setProperty('--sc-pct', score);
@@ -837,13 +902,11 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
     : (score >= 60 ? 'Good conditions, but review weather advisories.'
     : 'Difficult conditions — consider postponing or adjusting route.');
 
-  var verdictEl = scoreCard.querySelector('#td-env-score-verdict');
   if (verdictEl) {
     verdictEl.textContent = advice;
     verdictEl.style.color = dialColor;
   }
 
-  var subEl = scoreCard.querySelector('#td-env-score-sub');
   if (subEl) subEl.textContent = adviceSub;
 
   var esc = function (s) {

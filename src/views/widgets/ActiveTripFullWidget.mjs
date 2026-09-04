@@ -329,8 +329,10 @@ function _injectActiveTripStyles() {
     '.atf-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--success, #10b981); box-shadow:0 0 8px var(--success, #10b981); animation:atfPulse 1.8s infinite ease-in-out; }' +
     '@keyframes atfPulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.85); } }' +
     
-    // Tabs Bar
-    '.atf-tabs-bar { display:flex; padding:8px 12px; background:rgba(15, 23, 42, 0.75); border-bottom:1px solid rgba(255, 255, 255, 0.08); gap:4px; overflow-x:auto; }' +
+    // Tabs Bar (user request: no dark bar behind the tabs — the buttons sit
+    // directly on the widget glass; the background fill + bottom hairline
+    // that formed the bar are gone, layout/padding stay).
+    '.atf-tabs-bar { display:flex; padding:8px 12px; gap:4px; overflow-x:auto; }' +
     // margin:0 + width:auto neutralize the legacy unscoped `button {
     // margin-top:25px }` / `input,select,button { width:100% }` from
     // _forms.css — without it the tabs sit 25px below the bar's top edge
@@ -486,6 +488,8 @@ function _injectActiveTripStyles() {
     '.atf-sun-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:99px; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.1); font-size:10px; font-weight:750; color:var(--text-secondary, #94a3b8); white-space:nowrap; }' +
     '.atf-sun-chip b { color:#e2e8f0; font-weight:800; font-family:var(--font-mono, monospace); }' +
     '.atf-sun-chip.dark { border-color:rgba(168, 85, 247, 0.4); background:rgba(168, 85, 247, 0.12); color:#c4b5fd; }' +
+    '.atf-sun-chip.warn { border-color:rgba(245, 158, 11, 0.45); background:rgba(245, 158, 11, 0.12); color:#fde68a; }' +
+    '.atf-sun-chip.danger { border-color:rgba(239, 68, 68, 0.5); background:rgba(239, 68, 68, 0.16); color:#fecaca; }' +
     '.atf-hourly-lbl { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 5px; font-size:9px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-tertiary, #64748b); }' +
     '.atf-hstrip { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:thin; }' +
     '.atf-hcell { flex:0 0 62px; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px 5px; border-radius:9px; background:rgba(8, 14, 28, 0.55); border:1px solid rgba(255, 255, 255, 0.07); text-align:center; min-width:0; }' +
@@ -675,36 +679,68 @@ function _atfClock(ms, secs) {
 // sunset time and a daylight-left countdown to tonight's sunset (same real
 // sunriseRaw/sunsetRaw fields the Timer reads). Returns '' when the payload
 // has no sun data so the card never invents times.
+// Sunrise / sunset epoch-ms from the weather payload (same fields the
+// Timer widget reads — raw epoch seconds OR pre-converted milliseconds).
+// Returns null when the payload carries no sun data so nothing is invented.
+function _atfSunriseMs(wData) {
+  try {
+    var d0 = (wData && wData.days && wData.days[0]) ? wData.days[0] : null;
+    var raw = (d0 && (d0.sunriseRaw || d0.sunriseTs)) || (wData && wData.sunriseRaw);
+    if (!raw) {
+      var cur = wData && wData.current;
+      raw = cur && (cur.sunriseRaw || cur.sunriseTs);
+    }
+    if (raw == null) return null;
+    var n = Number(raw);
+    return (isFinite(n)) ? (n < 1e12 ? n * 1000 : n) : null;
+  } catch (_) { return null; }
+}
+
+function _atfSunsetMs(wData) {
+  try {
+    var d0 = (wData && wData.days && wData.days[0]) ? wData.days[0] : null;
+    var raw = (d0 && (d0.sunsetRaw || d0.sunsetTs)) || (wData && wData.sunsetRaw);
+    if (!raw) {
+      var cur = wData && wData.current;
+      raw = cur && (cur.sunsetRaw || cur.sunsetTs);
+    }
+    if (raw == null) return null;
+    var n = Number(raw);
+    return (isFinite(n)) ? (n < 1e12 ? n * 1000 : n) : null;
+  } catch (_) { return null; }
+}
+
+// Remaining-daylight chip state (user request 2026-09 audit): a LIVE
+// countdown to tonight's sunset, color-graded so the user sees the wrap-up
+// window at a glance — neutral while daylight is plentiful, amber (warn)
+// under 2h, red (danger) under 45m, and the night chip once sunset passes.
+function _atfDaylightChipState(setMs) {
+  var min = Math.floor((setMs - Date.now()) / 60000);
+  if (!isFinite(setMs) || min <= 0) {
+    return { text: '🌙 ' + _t('widget.activeTrip.conditions.dark', 'Dark'), cls: 'dark' };
+  }
+  var hh = Math.floor(min / 60);
+  var mm = min % 60;
+  var txt = (hh > 0 ? hh + 'h ' : '') + mm + 'm ' + _t('widget.activeTrip.conditions.lightLeft', 'light left');
+  var cls = (min <= 45 ? 'danger' : (min <= 120 ? 'warn' : ''));
+  return { text: '☀️ ' + txt, cls: cls };
+}
+
+// Daylight chips for the LIVE card (user request 2026-09): sunrise time,
+// sunset time and a daylight-left countdown to tonight's sunset (same real
+// sunriseRaw/sunsetRaw fields the Timer reads). The countdown chip carries
+// the stable id #atf-daylight-chip so the mount ticker can re-stamp it in
+// place every tick. Returns '' when the payload has no sun data so the card
+// never invents times.
 function _atfSunChipsHtml(wData) {
   try {
-    var d0 = (wData.days && wData.days[0]) ? wData.days[0] : null;
-    var sunriseRaw = (d0 && (d0.sunriseRaw || d0.sunriseTs)) || wData.sunriseRaw;
-    var sunsetRaw = (d0 && (d0.sunsetRaw || d0.sunsetTs)) || wData.sunsetRaw;
-    if (!sunsetRaw) {
-      var cur = wData.current;
-      sunsetRaw = cur && (cur.sunsetRaw || cur.sunsetTs);
-      sunriseRaw = sunriseRaw || (cur && (cur.sunriseRaw || cur.sunriseTs));
-    }
-    if (!sunriseRaw || !sunsetRaw) return '';
-    // Both sun fields are epoch seconds in the weather payload.
-    var sunriseMin = Number(sunriseRaw);
-    var sunsetMin = Number(sunsetRaw);
-    if (!isFinite(sunriseMin) || !isFinite(sunsetMin)) return '';
-    // Prefer millisecond timestamps when the provider already converted them.
-    var riseMs = sunriseMin < 1e12 ? sunriseMin * 1000 : sunriseMin;
-    var setMs = sunsetMin < 1e12 ? sunsetMin * 1000 : sunsetMin;
-    var now = Date.now();
+    var riseMs = _atfSunriseMs(wData);
+    var setMs = _atfSunsetMs(wData);
+    if (riseMs == null || setMs == null) return '';
+    var dl = _atfDaylightChipState(setMs);
     var chips = '<span class="atf-sun-chip" title="' + _esc(_t('panel.sky.sunrise', 'Sunrise')) + '">🌅 <b>' + _esc(_atfClock(riseMs)) + '</b></span>'
-      + '<span class="atf-sun-chip" title="' + _esc(_t('panel.sky.sunset', 'Sunset')) + '">🌇 <b>' + _esc(_atfClock(setMs)) + '</b></span>';
-    var lightMin = Math.floor((setMs - now) / 60000);
-    if (lightMin > 0) {
-      var hh = Math.floor(lightMin / 60);
-      var mm = lightMin % 60;
-      var lightTxt = (hh > 0 ? hh + 'h ' : '') + mm + 'm ' + _esc(_t('widget.activeTrip.conditions.lightLeft', 'light left'));
-      chips += '<span class="atf-sun-chip" title="' + _esc(_t('panel.sky.daylight', 'Daylight')) + '">☀️ ' + lightTxt + '</span>';
-    } else {
-      chips += '<span class="atf-sun-chip dark" title="' + _esc(_t('widget.activeTrip.conditions.afterSunset', 'After sunset — daylight ended')) + '">🌙 ' + _esc(_t('widget.activeTrip.conditions.dark', 'Dark')) + '</span>';
-    }
+      + '<span class="atf-sun-chip" title="' + _esc(_t('panel.sky.sunset', 'Sunset')) + '">🌇 <b>' + _esc(_atfClock(setMs)) + '</b></span>'
+      + '<span class="atf-sun-chip atf-daylight-chip' + (dl.cls ? ' ' + dl.cls : '') + '" id="atf-daylight-chip" title="' + _esc(_t('panel.sky.daylight', 'Daylight')) + '">' + _esc(dl.text) + '</span>';
     return '<div class="atf-sun-row">' + chips + '</div>';
   } catch (_) { return ''; }
 }
@@ -821,6 +857,101 @@ function _atfLiveHourlyHtml(draft, wData) {
   } catch (_) { return ''; }
 }
 
+// Next-hours hazard rows for the LIVE card (user request 2026-09 audit):
+// the SAME remaining-window the hourly strip covers (now → planned end
+// today), with each hourly slot graded against the CANONICAL thresholds
+// (HAZARD_THRESHOLDS via window.WeatherHazards, falling back to the shared
+// WT_HAZ constants the forecast/timeline surfaces use). One row per type
+// with the real peak value + the clock of the worst hour, e.g.
+// "High winds — gusts to 48 km/h · 16:00". INFORMATIONAL ONLY — on trail
+// nothing gates or asks for acknowledgement; out-of-window/past hours are
+// simply not scanned. Returns '' when nothing crosses a threshold.
+function _atfLiveHazardsHtml(draft, wData) {
+  try {
+    if (!wData || !Array.isArray(wData.days) || !wData.days[0]) return '';
+    var day = wData.days[0];
+    if (!day || !Array.isArray(day.hourly) || !day.hourly.length) return '';
+    var win = _atfLiveWindowHours(draft);
+    if (!win) return '';
+    var thr = { rainHeavy: 60, rainSevere: 80, windHigh: 40, windSevere: 45, freeze: 0, freezeSevere: -3, heatHigh: 30, heatSevere: 36 };
+    try {
+      if (typeof window !== 'undefined' && window.WeatherHazards && window.WeatherHazards.HAZARD_THRESHOLDS) {
+        var hz = window.WeatherHazards.HAZARD_THRESHOLDS;
+        thr = { rainHeavy: hz.rainHeavy, rainSevere: hz.rainSevere, windHigh: hz.windHigh, windSevere: hz.windSevere, freeze: hz.freeze, freezeSevere: hz.freezeSevere, heatHigh: hz.heatHigh, heatSevere: hz.heatSevere };
+      }
+    } catch (_) { /* keep the WT_HAZ fallback */ }
+    var nowMs = Date.now();
+    var windPk = { val: -Infinity, ms: null };
+    var rainPk = { val: -Infinity, ms: null };
+    var coldPk = { val: Infinity, ms: null };
+    var hotPk = { val: -Infinity, ms: null };
+    for (var i = 0; i < day.hourly.length; i++) {
+      var h = day.hourly[i];
+      if (!h || typeof h !== 'object') continue;
+      var slot = (h.slot && typeof h.slot === 'object') ? h.slot : h;
+      // Entry instant from the payload's dt (epoch secs) — ms-based so the
+      // window filter never drifts on minute-of-day wraparound.
+      var entryMs = null;
+      if (typeof h.dt === 'number') entryMs = h.dt * 1000;
+      else {
+        var tm = String(h.time || '').match(/^(\d{1,2}):(\d{2})/);
+        if (tm) {
+          var bd = new Date();
+          bd.setHours(parseInt(tm[1], 10), parseInt(tm[2], 10), 0, 0);
+          entryMs = bd.getTime();
+        }
+      }
+      if (entryMs == null || isNaN(entryMs)) continue;
+      // Only hours still ahead of the hiker are scanned (never the past).
+      if (entryMs < nowMs - 15 * 60000) continue;
+      if (entryMs < win.startMs - 15 * 60000) continue;
+      if (entryMs > win.endMs) break;
+      var w = Number(slot.wind != null ? slot.wind : slot.g);
+      var r = Number(slot.rain != null ? slot.rain : slot.r);
+      var t = Number(slot.temp != null ? slot.temp : slot.t);
+      if (isFinite(w) && w > windPk.val) { windPk.val = w; windPk.ms = entryMs; }
+      if (isFinite(r) && r > rainPk.val) { rainPk.val = r; rainPk.ms = entryMs; }
+      if (isFinite(t)) {
+        if (t < coldPk.val) { coldPk.val = t; coldPk.ms = entryMs; }
+        if (t > hotPk.val) { hotPk.val = t; hotPk.ms = entryMs; }
+      }
+    }
+    var rows = '';
+    function rowAt(cls, ico, title, sev) {
+      rows += '<div class="atf-haz-row ' + cls + '" title="' + _esc(title) + '">'
+        + '<span class="atf-haz-ico" aria-hidden="true">' + ico + '</span>'
+        + '<span>' + _esc(title) + '</span>'
+        + '<span class="atf-haz-sev">' + sev + '</span>'
+      + '</div>';
+    }
+    function withTime(pk) {
+      return pk.ms != null ? ' · ' + _atfClockOf(pk.ms) : '';
+    }
+    if (isFinite(windPk.val) && windPk.val >= thr.windHigh) {
+      rowAt(windPk.val >= thr.windSevere ? 'red' : 'yellow', '💨',
+        'High winds — gusts to ' + Math.round(windPk.val) + ' km/h' + withTime(windPk),
+        windPk.val >= thr.windSevere ? 'HIGH' : 'MED');
+    }
+    if (isFinite(rainPk.val) && rainPk.val >= thr.rainHeavy) {
+      rowAt(rainPk.val >= thr.rainSevere ? 'red' : 'yellow', '🌧️',
+        'Heavy rain — up to ' + Math.round(rainPk.val) + '%' + withTime(rainPk),
+        rainPk.val >= thr.rainSevere ? 'HIGH' : 'MED');
+    }
+    if (isFinite(coldPk.val) && coldPk.val <= thr.freeze) {
+      rowAt(coldPk.val <= thr.freezeSevere ? 'red' : 'yellow', '❄️',
+        'Freezing low of ' + Math.round(coldPk.val) + '°C' + withTime(coldPk),
+        coldPk.val <= thr.freezeSevere ? 'HIGH' : 'MED');
+    }
+    if (isFinite(hotPk.val) && hotPk.val >= thr.heatHigh) {
+      var sevHot = hotPk.val >= thr.heatSevere;
+      rowAt(sevHot ? 'red' : 'yellow', '🥵',
+        (sevHot ? 'Heatwave' : 'Hot day') + ' — up to ' + Math.round(hotPk.val) + '°C' + withTime(hotPk),
+        sevHot ? 'HIGH' : 'MED');
+    }
+    return rows ? '<div class="atf-haz-list">' + rows + '</div>' : '';
+  } catch (_) { return ''; }
+}
+
 // Max wind / rain across a forecast day's representative slots (start/peak/
 // cold + hourly when present) — used by the completed-trip recap so the
 // wind/rain cells read the day itself, not "now".
@@ -910,13 +1041,16 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel) {
       + cell(windVal, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h')
       + cell(rainVal, 'widget.activeTrip.conditions.rain', 'Rain', '%')
     + '</div>';
-    // Live enrichment (user request 2026-09): sun times + light remaining
-    // and a mini hourly strip over the trip's remaining window.
+    // Live enrichment (user request 2026-09): sun times + a live remaining-
+    // daylight countdown, a mini hourly strip over the trip's remaining
+    // window, and next-hours hazard rows (informational, never gating).
     if (live) {
       var sunChips = _atfSunChipsHtml(wData);
       if (sunChips) html += sunChips;
       var hourStrip = _atfLiveHourlyHtml(draft, wData);
       if (hourStrip) html += hourStrip;
+      var liveHaz = _atfLiveHazardsHtml(draft, wData);
+      if (liveHaz) html += liveHaz;
     }
     if (outOfWindow) {
       html += '<div class="atf-cond-note">' + _esc(_t('widget.activeTrip.conditions.noForecast', 'The trip date is beyond the 5-day forecast — check again closer to departure.')) + '</div>';
@@ -2108,6 +2242,22 @@ function mountActiveTripFull(slotEl, props) {
         ? ('⏱ ' + (txt || _t('widget.activeTrip.status.liveNow', 'Live')))
         : ('⏳ ' + (txt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart')));
       statusBigEl.textContent = nextBig;
+      // Remaining-daylight countdown keeps ticking too (user request 2026-09
+      // audit): re-query each tick — a late weather fill re-renders the cond
+      // card in place and replaces the chip node.
+      if (state === 'active') {
+        try {
+          var dlChip = slotEl.querySelector ? slotEl.querySelector('#atf-daylight-chip') : null;
+          if (dlChip) {
+            var setMs = _atfSunsetMs(wData);
+            if (setMs != null) {
+              var dlSt = _atfDaylightChipState(setMs);
+              dlChip.className = 'atf-sun-chip atf-daylight-chip' + (dlSt.cls ? ' ' + dlSt.cls : '');
+              dlChip.textContent = dlSt.text;
+            }
+          }
+        } catch (_) { /* best-effort */ }
+      }
     }, 30000);
     slotEl.__atfCleanup = function () {
       clearInterval(ticker);

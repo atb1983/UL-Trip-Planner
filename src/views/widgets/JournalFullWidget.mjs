@@ -304,13 +304,16 @@ function _jfTripScore(mp) {
       if (typeof sc === 'number' && !isNaN(sc)) return Math.max(0, Math.min(100, Math.round(sc)));
     }
   } catch (_) {}
-  // Self-contained fallback so the score chip renders even outside the
-  // Active Trip context (HistoryPanel, tests):
-  // intensity heuristic + light penalties from the archived weather snapshot.
+  // Self-contained fallback so the score chip renders outside the Active
+  // Trip context (HistoryPanel, tests) ONLY when the archived entry embeds
+  // a REAL weather snapshot — scoring a captured forecast is honest, but
+  // an intensity-only estimate with no forecast is misleading (user
+  // request 2026-09: hide the score when no forecast is available).
   try {
     mp = mp || {};
+    var wx = (mp.weather && mp.weather.current) ? mp.weather.current : null;
+    if (!wx) return null;
     var score = mp.intensity === 'low' ? 92 : (mp.intensity === 'high' ? 72 : 82);
-    var wx = (mp.weather && mp.weather.current) ? mp.weather.current : {};
     var wind = typeof wx.wind === 'number' ? wx.wind : 0;
     var rain = typeof wx.rain === 'number' ? wx.rain : 0;
     var temp = typeof wx.temp === 'number' ? wx.temp : NaN;

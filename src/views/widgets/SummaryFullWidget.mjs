@@ -36,6 +36,63 @@
     return null;
   }
 
+  // Newest archived trip entry (user request: finished-trip summary). After
+  // globalFinishMission the live draft key is cleared, so the summary panel
+  // reads the entry atArchiveCompletedTrip wrote — the real name/distance/
+  // ascent/duration of the JUST-finished trip — instead of showing the
+  // generic "Load trip data…" placeholder or demo numbers.
+  function _getArchivedTrip() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.atReadLatestArchivedTrip === 'function') {
+        var entry = window.atReadLatestArchivedTrip();
+        if (entry && typeof entry === 'object') return entry;
+      }
+    } catch (_) { /* non-fatal */ }
+    return null;
+  }
+
+  // Map an archived history entry (atArchiveCompletedTrip shape) onto the
+  // draft-like object the stats builder reads. The entry repeats the key
+  // trip facts at the top level (title/origin/activity/durationDays/
+  // totalList) and carries the plan under missionParams — merge both,
+  // top-level fields first.
+  function _archivedTripToDraft(entry) {
+    if (!entry || typeof entry !== 'object') return null;
+    var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : {};
+    function firstVal(keys) {
+      for (var i = 0; i < keys.length; i++) {
+        if (entry[keys[i]] != null && entry[keys[i]] !== '') return entry[keys[i]];
+      }
+      for (var j = 0; j < keys.length; j++) {
+        if (mp[keys[j]] != null && mp[keys[j]] !== '') return mp[keys[j]];
+      }
+      return undefined;
+    }
+    return {
+      archived: true,
+      name: firstVal(['name', 'title']),
+      title: firstVal(['title', 'name']),
+      origin: firstVal(['origin', 'locationName', 'cityInput']),
+      locationName: firstVal(['locationName', 'origin']),
+      activity: firstVal(['activity']),
+      intensity: firstVal(['intensity']),
+      startDate: firstVal(['startDate']),
+      distance: firstVal(['distance', 'tripDistance', 'distanceKm', 'distanceMiles']),
+      ascent: firstVal(['ascent', 'tripAscent', 'elevationGain', 'totalAscent']),
+      durationDays: firstVal(['durationDays', 'duration', 'tripDays']),
+      totalList: (Array.isArray(entry.totalList) && entry.totalList.length) ? entry.totalList : (Array.isArray(mp.totalList) && mp.totalList.length ? mp.totalList : undefined),
+      score: firstVal(['score'])
+    };
+  }
+
+  // A REAL persisted score (0-100) — the only score shown for a completed
+  // trip. The client's atComputeWeatherScore would fall back to the
+  // intensity heuristic on a cleared draft, and a finished trip has no live
+  // readiness left to measure — that ring is demo data (user report).
+  function _validScore(v) {
+    return (typeof v === 'number' && isFinite(v) && v > 0 && v <= 100) ? Math.round(v) : null;
+  }
+
   // Canonical plugin gate (mirrors ActiveTripFullWidget._pluginEnabled and
   // the AT arrange pass): the summary panel is mounted inside the briefing
   // side panel, so its plugin-owned cards must follow the same gates — with
@@ -244,7 +301,13 @@
       // Tip
       '.sf-tip { margin-top:10px;padding:8px 12px;border-radius:10px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.22);font-size:10.5px;line-height:1.45;display:flex;gap:8px; }' +
       '.sf-tip-i { font-size:13px;flex-shrink:0;margin-top:1px; }' +
-      '.sf-tip-t { color:var(--text-secondary,#94a3b8);flex:1;min-width:0; }';
+      '.sf-tip-t { color:var(--text-secondary,#94a3b8);flex:1;min-width:0; }' +
+      // Completed-trip recap (user request): the leading strip on a just-
+      // finished trip's Trip Stats card (🎉 name · distance · duration).
+      '.sf-recap { margin-bottom:10px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-size:11px;line-height:1.5;display:flex;gap:8px;align-items:flex-start;color:var(--text-secondary,#94a3b8); }' +
+      '.sf-recap-i { font-size:13px;flex-shrink:0;line-height:1.3; }' +
+      '.sf-recap-t { flex:1;min-width:0; }' +
+      '.sf-recap-t b { color:var(--text-primary,#f8fafc);font-weight:800; }';
 
     var styleEl = document.createElement('style');
     styleEl.textContent = css;
@@ -331,11 +394,18 @@
   // ── Build trip stats ─────────────────────────────────────────────────────
 
   function _buildStatsHtml(draft) {
+    var state = _getTripState();
     if (!draft) {
-      return '<div class="sf-card">' +
-        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">📈</span><span class="sf-head-title">Trip Stats</span></div></div>' +
-        '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">Load trip data to see stats.</div>' +
-        '</div>';
+      // Completed trip: the archived fallback (mount) already reconstructs
+      // the draft; if nothing survived, still render the completed card
+      // (badge + the real timeline stamps) — never the demo placeholder.
+      if (state !== 'complete') {
+        return '<div class="sf-card">' +
+          '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">📈</span><span class="sf-head-title">Trip Stats</span></div></div>' +
+          '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">Load trip data to see stats.</div>' +
+          '</div>';
+      }
+      draft = {};
     }
 
     var dist = draft.distance || draft.tripDistance || (typeof draft.todayDist === 'number' ? draft.todayDist : null) || '--';
@@ -386,7 +456,23 @@
       if (totalDescent > 0) descent = '+' + Math.round(totalDescent) + ' m';
     }
 
-    var state = _getTripState();
+    // Completed-trip recap (user request): a finished trip must never read
+    // as a demo/empty state — the card leads with what just finished
+    // (🎉 name · distance · duration) when the data survived.
+    var recapHtml = '';
+    if (state === 'complete') {
+      var tripLabel = String(draft.title || draft.name || draft.locationName || draft.origin || '').trim();
+      var recapBits = [];
+      if (typeof dist === 'number') recapBits.push(dist.toFixed(1) + ' km');
+      if (typeof duration === 'number') recapBits.push(durStr);
+      recapHtml = '<div class="sf-recap">'
+        + '<span class="sf-recap-i" aria-hidden="true">🎉</span>'
+        + '<span class="sf-recap-t"><b>' + _esc(tripLabel || 'Your trip') + '</b> is complete'
+        + (recapBits.length ? ' — ' + _esc(recapBits.join(' · ')) : '')
+        + '.</span>'
+        + '</div>';
+    }
+
     // Real timeline (user request): started / finished / elapsed between the
     // actual deploy and completion stamps carried in the confirm state. The
     // rows only render when a deploy stamp exists; elapsed is the real
@@ -427,10 +513,13 @@
           '</span>' +
         '</div>' +
 
+        recapHtml +
+
+        (typeof dist === 'number' ?
         '<div class="sf-big">' +
-          '<div class="sf-big-num">' + (typeof dist === 'number' ? dist.toFixed(1) : '--') + '</div>' +
+          '<div class="sf-big-num">' + dist.toFixed(1) + '</div>' +
           '<div class="sf-big-label">kilometers covered</div>' +
-        '</div>' +
+        '</div>' : '') +
 
         rows.join('') +
         timelineRows +
@@ -576,12 +665,21 @@
     props = props || {};
     _injectCSS();
 
+    var state = _getTripState();
     var draft = props.draft || _getDraft();
+    // Finished-trip data source (user request): after globalFinishMission
+    // the live draft key is cleared, so a COMPLETED trip re-sources its
+    // card data from the newest archived history entry — the real
+    // name/distance/ascent/duration of the just-finished trip — instead of
+    // rendering demo placeholders.
+    if (!draft && state === 'complete') {
+      var archivedTrip = _getArchivedTrip();
+      if (archivedTrip) draft = _archivedTripToDraft(archivedTrip);
+    }
     // Real per-trip gear: the trip's own packed list (totalList) when the
     // draft carries it, else the user's full gear closet.
     var gearList = (draft && Array.isArray(draft.totalList) && draft.totalList.length)
       ? draft.totalList : _getGearList();
-    var sc = _getScore(draft);
 
     // Plugin-owned cards are gated (user request): the Gear Performance
     // card needs the gearManager plugin (no gear data without it). Trip
@@ -593,7 +691,22 @@
     // weather off). Trip Stats is a base surface and always renders.
     var gearOn = _pluginEnabled('gearManager');
     var insightsOn = _pluginEnabled('insights');
-    var scoreHtml = insightsOn ? _buildScoreRingHtml(sc) : '';
+    var scoreHtml = '';
+    if (insightsOn) {
+      if (state === 'complete') {
+        // Completed trip: there is no live readiness left to measure, and
+        // atComputeWeatherScore on a cleared draft falls back to the
+        // intensity heuristic — that ring reads as demo data on a trip that
+        // is already over (user report). Only a REAL score persisted on the
+        // archived plan renders; otherwise the card is omitted and Trip
+        // Stats carries the finished-trip recap.
+        var finalScore = _validScore(draft && draft.score);
+        if (finalScore != null) scoreHtml = _buildScoreRingHtml(finalScore);
+      } else {
+        var sc = _getScore(draft);
+        scoreHtml = _buildScoreRingHtml(sc);
+      }
+    }
     var statsHtml = _buildStatsHtml(draft);
     var gearHtml = gearOn ? _buildGearHtml(gearList) : '';
 

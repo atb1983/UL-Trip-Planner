@@ -62,71 +62,27 @@
     return WIND_DIR_NAMES[index];
   }
 
-  // ─── Multiday itinerary (mockup drawer parity: D1–D4 scrubber) ──
+  // ─── Multiday itinerary (weather-backed only) ────────────────────
   var _activeFullDay = 0;
 
-  function _fetchItineraryDays() {
-    var draft = null;
-    if (typeof window !== 'undefined' && window.atReadTripDraft) {
-      try { draft = window.atReadTripDraft(); } catch (_) {}
-    }
-    var wx = null;
-    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
-    if (ws && typeof ws.getWeatherData === 'function') {
-      try { wx = ws.getWeatherData((draft && draft.origin) || 'Mock City', false, 'live'); } catch (_) {}
-    }
-
-    // Day metadata ported from the v2 mockup's TRIP_DATA (high-pass
-    // scenario): camp, exposure, optimal door heading and tactical advice.
-    var days = [
-      { campName: 'Lake Serene Shore', elev: '1,820m', exposure: 'Tree Shelter', windSpeed: 16, windDeg: 225, gust: 24, temp: 7, rain: 20, moonPhase: 'Waxing Crescent', moonIllum: 35, optimalHeading: 45,
-        advice: [
-          { ico: '🌲', type: 'green', title: 'Dense Pine Windbreak', desc: 'Protected by mature spruce stand to the SW. Pitch 8m out from tree drip line.' },
-          { ico: '💧', type: 'blue', title: 'Dew & Moisture Management', desc: 'High lakeside humidity. Keep vestibule flaps tied half-open for airflow.' },
-          { ico: '⛺', type: 'blue', title: 'Standard 120cm Pole Height', desc: 'Calm night forecast. Standard pitch gives ample headspace and ventilation.' }
-        ] },
-      { campName: 'Granite Pass Ridge', elev: '2,420m', exposure: 'High Exposure', windSpeed: 34, windDeg: 340, gust: 48, temp: 2, rain: 10, moonPhase: 'Waxing Gibbous', moonIllum: 72, optimalHeading: 160,
-        advice: [
-          { ico: '🌬️', type: 'rose', title: 'Windward Taper into 34 km/h Gusts', desc: 'Orient the lowest aerodynamic taper into NNW wind. Lock windward vestibule shut.' },
-          { ico: '🏕️', type: 'blue', title: 'Drop Poles 5cm for Storm Pitch', desc: 'Drop pole to 120cm so the fly perimeter sits flush to the granite, eliminating drafts.' },
-          { ico: '🪨', type: 'amber', title: 'Use Natural Granite Lee & Deadman Rocks', desc: 'Pitch 6m southeast of the 2.8m boulder. Weight windward stakes with 10kg+ flat rocks.' },
-          { ico: '🚪', type: 'green', title: 'Leeward Entrance & Apex Ventilation', desc: 'Use only the southeast door for entry. Keep the apex vent cracked for moisture release.' }
-        ] },
-      { campName: 'Pine Valley Basin', elev: '1,380m', exposure: 'Forest Protected', windSpeed: 9, windDeg: 180, gust: 14, temp: 11, rain: 5, moonPhase: 'Full Moon', moonIllum: 98, optimalHeading: 0,
-        advice: [
-          { ico: '✨', type: 'green', title: 'Near-Zero Wind Conditions', desc: 'Completely sheltered forest basin. Orient the shelter for the morning sunrise view.' },
-          { ico: '🌕', type: 'blue', title: 'Bright Full Moon Overnight', desc: 'Pack a sleep eye mask. Easy night navigation without a headlamp.' },
-          { ico: '🌲', type: 'blue', title: 'Easy Staking Ground', desc: 'Soft soil holds stakes easily. Pitch high for maximum interior volume.' }
-        ] },
-      { campName: 'Emerald Tarn Bench', elev: '1,950m', exposure: 'Meadow Slopes', windSpeed: 20, windDeg: 290, gust: 28, temp: 5, rain: 15, moonPhase: 'Waning Gibbous', moonIllum: 88, optimalHeading: 110,
-        advice: [
-          { ico: '🌬️', type: 'amber', title: 'Moderate WNW Breeze', desc: 'Face the opening 110° ESE. Deploy side guylines for stable cross-tension.' },
-          { ico: '💧', type: 'blue', title: 'Avoid Natural Hollows', desc: 'Pitch on a slight crown 15cm higher than the surrounding bench to ensure runoff.' },
-          { ico: '⛺', type: 'green', title: 'Standard 125cm Pole Setup', desc: 'Good balance of stability and condensation ventilation.' }
-        ] }
-    ];
-
-    if (wx && wx.days && wx.days.length) {
-      for (var i = 0; i < Math.min(days.length, wx.days.length); i++) {
-        var wd = wx.days[i];
-        if (wd && wd.current) {
-          if (typeof wd.current.wind === 'number') days[i].windSpeed = Math.round(wd.current.wind);
-          if (typeof wd.current.windDeg === 'number') days[i].windDeg = wd.current.windDeg;
-          if (typeof wd.current.gust === 'number') days[i].gust = Math.round(wd.current.gust);
-          if (typeof wd.current.temp === 'number') days[i].temp = Math.round(wd.current.temp);
-          if (typeof wd.current.rain === 'number') days[i].rain = Math.round(wd.current.rain);
-        }
-      }
-    }
-
-    for (var di = 0; di < days.length; di++) {
-      days[di].score = _computePitchScore(days[di]);
-    }
-    return days;
+  function _pitchConditionsFromCurrent(current) {
+    if (!current || typeof current !== 'object') return null;
+    var windSpeed = typeof current.wind === 'number' ? current.wind : null;
+    var windDeg = typeof current.windDeg === 'number' ? current.windDeg :
+      (typeof current.windDirection === 'number' ? current.windDirection : null);
+    var temp = typeof current.temp === 'number' ? current.temp : null;
+    var rain = typeof current.rain === 'number' ? current.rain : null;
+    if (windSpeed === null || windDeg === null || temp === null || rain === null) return null;
+    return {
+      windSpeed: Math.round(windSpeed),
+      windDeg: windDeg,
+      gust: typeof current.gust === 'number' ? Math.round(current.gust) : null,
+      temp: Math.round(temp),
+      rain: Math.round(rain)
+    };
   }
 
-  // ─── Fetch data ─────────────────────────────────────────────────
-  function _fetchPitchData(dayIndex) {
+  function _fetchPitchWeather() {
     var draft = null;
     if (typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
@@ -137,87 +93,117 @@
         if (dRaw) draft = JSON.parse(dRaw);
       } catch (_) {}
     }
-
     var wx = null;
     var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
     if (ws && typeof ws.getWeatherData === 'function') {
-      try {
-        var origin = (draft && draft.origin) || 'Mock City';
-        wx = ws.getWeatherData(origin, false, 'live');
-      } catch (_) {}
+      try { wx = ws.getWeatherData((draft && draft.origin) || 'Current Location', false, 'live'); } catch (_) {}
+    }
+    return { draft: draft, weather: wx };
+  }
+
+  function _pitchConditionsFromDay(day) {
+    if (!day || typeof day !== 'object') return null;
+    return _pitchConditionsFromCurrent(day.current || day.peak || day.start);
+  }
+
+  function _fetchItineraryDays(weather, draft) {
+    var days = [];
+    if (!weather || !Array.isArray(weather.days)) return days;
+    for (var i = 0; i < weather.days.length; i++) {
+      var conditions = _pitchConditionsFromDay(weather.days[i]);
+      if (!conditions) continue;
+      var windDeg = conditions.windDeg;
+      var advice = [];
+      if (conditions.windSpeed > 25) {
+        advice.push({ ico: '🌬️', type: 'rose', title: 'High wind conditions', desc: 'Use all guylines, stake securely, and orient the shelter away from the wind.' });
+      } else if (conditions.windSpeed > 15) {
+        advice.push({ ico: '⛺', type: 'blue', title: 'Moderate wind conditions', desc: 'Face the shelter opening downwind and use the available guylines.' });
+      }
+      if (conditions.rain > 30) {
+        advice.push({ ico: '💧', type: 'blue', title: 'Rain protection', desc: 'Avoid low ground and keep the rainfly deployed and sealed.' });
+      }
+      days.push({
+        campName: (draft && draft.origin) || ('Day ' + (i + 1)),
+        elev: null,
+        exposure: null,
+        windSpeed: conditions.windSpeed,
+        windDeg: windDeg,
+        gust: conditions.gust,
+        temp: conditions.temp,
+        rain: conditions.rain,
+        moonPhase: null,
+        moonIllum: null,
+        optimalHeading: windDeg == null ? 0 : (windDeg + 180) % 360,
+        advice: advice,
+        score: _computePitchScore(conditions)
+      });
+    }
+    return days;
+  }
+
+  // ─── Fetch data ─────────────────────────────────────────────────
+  function _fetchPitchData(dayIndex) {
+    var fetched = _fetchPitchWeather();
+    var draft = fetched.draft;
+    var wx = fetched.weather;
+    var current = _pitchConditionsFromCurrent(wx && wx.current);
+    var locName = (draft && draft.origin) || 'Current Location';
+
+    if (!current) {
+      return {
+        draft: draft,
+        windDeg: null,
+        windSpeed: null,
+        windDirName: '—',
+        gust: null,
+        temp: null,
+        rain: null,
+        moonPhase: null,
+        moonIllum: null,
+        locName: locName,
+        intensity: (draft && draft.intensity) || 'mod',
+        elev: null,
+        exposure: null,
+        optimalHeading: null,
+        advice: null,
+        hasWeather: false,
+        weather: wx
+      };
     }
 
-    // Wind data
-    var windDeg = null;
-    var windSpeed = null;
-    if (wx && wx.current) {
-      if (typeof wx.current.windDeg === 'number') windDeg = wx.current.windDeg;
-      else if (typeof wx.current.windDirection === 'number') windDeg = wx.current.windDirection;
-      windSpeed = typeof wx.current.wind === 'number' ? wx.current.wind : null;
-    }
-    // Fallback synthetic wind
-    if (windDeg == null) windDeg = 225; // SW default
-    if (windSpeed == null) windSpeed = 18;
+    var result = {
+      draft: draft,
+      windDeg: current.windDeg,
+      windSpeed: current.windSpeed,
+      windDirName: _windDirName(current.windDeg),
+      gust: current.gust,
+      temp: current.temp,
+      rain: current.rain,
+      moonPhase: null,
+      moonIllum: null,
+      locName: locName,
+      intensity: (draft && draft.intensity) || 'mod',
+      elev: null,
+      exposure: null,
+      optimalHeading: current.windDeg == null ? 0 : (current.windDeg + 180) % 360,
+      advice: null,
+      hasWeather: true,
+      weather: wx
+    };
 
-    // Gust (drawer parity — the wind bar shows gusts alongside speed)
-    var gust = (wx && typeof wx.current.gust === 'number') ? Math.round(wx.current.gust) : Math.round(windSpeed * 1.4);
-
-    // Temp
-    var temp = (wx && typeof wx.current.temp === 'number') ? Math.round(wx.current.temp) : 15;
-
-    // Rain
-    var rain = (wx && typeof wx.current.rain === 'number') ? wx.current.rain : 20;
-
-    // Moon — celestial-plugin gated (user request).
-    var moonPhase = null;
-    var moonIllum = null;
     if (_isCelestialEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
       try {
         var moon = window.atComputeLunarPhase(draft);
         if (moon) {
-          moonPhase = moon.phaseName;
-          moonIllum = moon.illumination;
+          result.moonPhase = moon.phaseName;
+          result.moonIllum = moon.illumination;
         }
       } catch (_) {}
     }
-    if (!moonPhase) { moonPhase = 'Waxing Crescent'; moonIllum = 35; }
 
-    // Location
-    var locName = '';
-    if (draft && draft.origin) locName = draft.origin;
-    else locName = 'Current Location';
-
-    var intensity = (draft && draft.intensity) || 'mod';
-
-    var result = {
-      draft: draft,
-      windDeg: windDeg,
-      windSpeed: windSpeed,
-      windDirName: _windDirName(windDeg),
-      gust: gust,
-      temp: temp,
-      rain: rain,
-      moonPhase: moonPhase,
-      moonIllum: moonIllum,
-      locName: locName,
-      intensity: intensity,
-      // Drawer itinerary fields (overlaid below when a day is selected)
-      elev: null,
-      exposure: null,
-      optimalHeading: null,
-      advice: null,
-      // Demo/API-key strategy: expose whether live weather actually backed
-      // this data so mount can label the panel honestly (mirrors Insights /
-      // Score widgets). Pitch shares Weather's OpenWeather key.
-      hasWeather: !!(wx && wx.current),
-      weather: wx
-    };
-
-    // Drawer day-scrubber parity: when a day index is given, overlay that
-    // itinerary day's conditions so D1–D4 tabs show coherent per-day data.
-    if (dayIndex != null) {
-      var itDays = _fetchItineraryDays();
-      var day = itDays[dayIndex] || itDays[0];
+    var itDays = _fetchItineraryDays(wx, draft);
+    var day = itDays[dayIndex];
+    if (day) {
       result.windSpeed = day.windSpeed;
       result.windDeg = day.windDeg;
       result.windDirName = _windDirName(day.windDeg);
@@ -324,25 +310,6 @@
         window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
       }
     } catch (_) {}
-  }
-
-  function _demoBannerHtml(reason) {
-    if (!reason) return '';
-    var msg = reason === 'api-key'
-      ? _t('widget.pitch.demo.apiKey', 'Add an OpenWeather API key to unlock live pitch conditions.')
-      : _t('widget.pitch.demo.unavailable', 'Live weather is unavailable right now. Sample conditions are shown.');
-    var action = reason === 'api-key'
-      ? _t('widget.pitch.demo.action.apiKey', 'Add API key')
-      : '';
-    // Shared .pg-demo-banner / .pg-demo-action classes (ActiveTripView.html
-    // drawer CSS + the full panel's CSS both define the same amber
-    // treatment, so the drawer, subpanel and full simulator read
-    // identically). .pg-demo-action carries margin:0 to neutralize the
-    // legacy _forms.css `button { margin-top: 25px }` leak (AGENTS.md §5.2).
-    return '<div class="pg-demo-banner">' +
-      '<span>🎭 ' + msg + '</span>' +
-      (action ? '<button type="button" class="pg-demo-action" data-wf-demo-action="apikeys">' + action + '</button>' : '') +
-    '</div>';
   }
 
   // ════════════════════════════════════════════════════════════════
@@ -538,7 +505,7 @@
       _renderDrawerStatus(d, score) +
 
       // Compact day scrubber (D1–D4 with per-day scores)
-      _renderDayScrubber(_fetchItineraryDays(), _activeFullDay) +
+      _renderDayScrubber(_fetchItineraryDays(d.weather, d.draft), _activeFullDay) +
 
       // Weather & wind bar with Auto-Align
       _renderWindBar(d) +
@@ -661,27 +628,36 @@
   }
 
   // ─── Shared render entry ────────────────────────────────────────
-  // Fills the body with the drawer HTML, wires the controls, and prepends
-  // the honest demo banner when the panel can't use live weather.
+  // Fills the body with the drawer HTML, wires the controls, and renders
+  // an honest no-data state when live weather is unavailable.
   function _renderInto(body, data) {
     if (!body) return;
     var d = data || _fetchPitchData(_activeFullDay);
     var demoReason = d.hasWeather === false ? _demoReason(d.weather) : null;
-    body.innerHTML = _buildPanelHtml(d, demoReason);
-    _bindDrawer(body, d);
 
-    if (demoReason) {
-      if (typeof body.insertAdjacentHTML === 'function') {
-        try { body.insertAdjacentHTML('afterbegin', _demoBannerHtml(demoReason)); } catch (_) {}
-      }
-      var demoBtn = typeof body.querySelector === 'function' ? body.querySelector('[data-wf-demo-action]') : null;
-      if (demoBtn && typeof demoBtn.addEventListener === 'function') {
-        demoBtn.addEventListener('click', function (ev) {
+    if (d.hasWeather !== true) {
+      var emptyTitle = _t('widget.pitch.noData.title', 'Live pitch conditions unavailable');
+      var emptyBody = _t('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.');
+      var emptyCta = demoReason === 'api-key'
+        ? '<button type="button" class="pg-demo-action" data-wf-demo-action="apikeys">' + _t('widget.pitch.demo.action.apiKey', 'Add API key') + '</button>'
+        : '';
+      body.innerHTML = '<div class="pg-panel-wrap pg-no-data" role="status" aria-live="polite">' +
+        '<div class="pg-empty-title">' + _esc(emptyTitle) + '</div>' +
+        '<div class="pg-empty-body">' + _esc(emptyBody) + '</div>' +
+        emptyCta +
+      '</div>';
+      var emptyBtn = typeof body.querySelector === 'function' ? body.querySelector('[data-wf-demo-action]') : null;
+      if (emptyBtn && typeof emptyBtn.addEventListener === 'function') {
+        emptyBtn.addEventListener('click', function (ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
           _openApiKeys();
         });
       }
+      return;
     }
+
+    body.innerHTML = _buildPanelHtml(d, demoReason);
+    _bindDrawer(body, d);
   }
 
   // ─── Mount ──────────────────────────────────────────────────────

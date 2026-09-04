@@ -224,7 +224,32 @@ function _pgGetItineraryDays() {
     }
   }
 
-  // Base fallback itinerary days (mockup TRIP_DATA — advice + factors ported).
+  // The old mockup itinerary below is retained only as a compatibility
+  // shape for the live merge. Never expose it when the provider has no
+  // usable weather response; the builder returns the honest no-data state.
+  if (!wx || !wx.current || !Array.isArray(wx.days) || wx.days.length === 0) {
+    var noWeatherDays = [];
+    noWeatherDays.hasLive = false;
+    return noWeatherDays;
+  }
+
+  var hasUsableWeatherDay = false;
+  for (var wi = 0; wi < wx.days.length; wi++) {
+    var weatherSource = wx.days[wi] && (wx.days[wi].current || wx.days[wi].peak || wx.days[wi].start);
+    if (weatherSource && typeof weatherSource.wind === 'number' &&
+        (typeof weatherSource.windDeg === 'number' || typeof weatherSource.windDirection === 'number') &&
+        typeof weatherSource.temp === 'number' && typeof weatherSource.rain === 'number') {
+      hasUsableWeatherDay = true;
+      break;
+    }
+  }
+  if (!hasUsableWeatherDay) {
+    var incompleteWeatherDays = [];
+    incompleteWeatherDays.hasLive = false;
+    return incompleteWeatherDays;
+  }
+
+  // Live itinerary rows are required before the mockup shape can be used.
   var days = [
     {
       dayNum: 1,
@@ -333,19 +358,42 @@ function _pgGetItineraryDays() {
   if (wx && wx.days && wx.days.length) {
     for (var i = 0; i < Math.min(days.length, wx.days.length); i++) {
       var wd = wx.days[i];
-      if (wd && wd.current) {
+      var wdCurrent = wd && (wd.current || wd.peak || wd.start);
+      if (wdCurrent && typeof wdCurrent.wind === 'number' &&
+          (typeof wdCurrent.windDeg === 'number' || typeof wdCurrent.windDirection === 'number') &&
+          typeof wdCurrent.temp === 'number' && typeof wdCurrent.rain === 'number') {
         hasLive = true;
-        if (typeof wd.current.wind === 'number') days[i].windSpeed = Math.round(wd.current.wind);
-        if (typeof wd.current.windDeg === 'number') {
-          days[i].windDeg = wd.current.windDeg;
+        days[i]._live = true;
+        days[i].label = 'Day ' + (i + 1);
+        days[i].dateLabel = wd.dateLabel || '—';
+        days[i].campName = (draft && draft.origin) || ('Day ' + (i + 1));
+        days[i].elev = '';
+        days[i].exposure = '';
+        days[i].advice = [];
+        days[i].factors = null;
+        days[i].moon = '—';
+        days[i].moonIllum = null;
+        if (typeof wdCurrent.wind === 'number') days[i].windSpeed = Math.round(wdCurrent.wind);
+        if (typeof wdCurrent.windDeg === 'number') {
+          days[i].windDeg = wdCurrent.windDeg;
+          days[i].windDir = _pgWindDirName(days[i].windDeg);
+          days[i].optimalHeading = (days[i].windDeg + 180) % 360;
+        } else if (typeof wdCurrent.windDirection === 'number') {
+          days[i].windDeg = wdCurrent.windDirection;
           days[i].windDir = _pgWindDirName(days[i].windDeg);
           days[i].optimalHeading = (days[i].windDeg + 180) % 360;
         }
-        if (typeof wd.current.gust === 'number') days[i].gust = Math.round(wd.current.gust);
-        if (typeof wd.current.temp === 'number') days[i].temp = Math.round(wd.current.temp);
-        if (typeof wd.current.rain === 'number') days[i].rain = Math.round(wd.current.rain);
+        if (typeof wdCurrent.gust === 'number') days[i].gust = Math.round(wdCurrent.gust);
+        if (typeof wdCurrent.temp === 'number') days[i].temp = Math.round(wdCurrent.temp);
+        if (typeof wdCurrent.rain === 'number') days[i].rain = Math.round(wdCurrent.rain);
       }
     }
+  }
+
+  days = days.filter(function (day) { return day._live === true; });
+  if (!days.length) {
+    days.hasLive = false;
+    return days;
   }
 
   // Camp-time (19:00) evening slot when the forecast has hourly data —
@@ -360,8 +408,7 @@ function _pgGetItineraryDays() {
       var dist = Math.abs(slotH - 19);
       if (dist < bestDist) { bestDist = dist; best = hs; }
     }
-    if (best && best.slot) {
-      hasLive = true;
+    if (best && best.slot && days[0] && days[0]._live === true) {
       var slot = best.slot;
       var d0 = days[0];
       if (typeof slot.wind === 'number') d0.windSpeed = Math.round(slot.wind);
@@ -401,6 +448,7 @@ function _pgGetItineraryDays() {
     } catch (_) {}
   }
 
+  for (var cleanup = 0; cleanup < days.length; cleanup++) delete days[cleanup]._live;
   days.hasLive = hasLive;
   return days;
 }
@@ -668,6 +716,12 @@ function _pgBuildHtml() {
   var days = _pgGetItineraryDays();
   var cur = days[_activeDayIndex] || days[0];
   var hasLive = !!days.hasLive;
+  if (!hasLive || !cur) {
+    return '<div class="pg-panel-wrap pg-no-data" role="status" aria-live="polite">' +
+      '<div class="pg-empty-title">' + _pgEsc(_pgT('widget.pitch.noData.title', 'Live pitch conditions unavailable')) + '</div>' +
+      '<div class="pg-empty-body">' + _pgEsc(_pgT('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.')) + '</div>' +
+    '</div>';
+  }
   var tentAnchor = _pgTentAnchor();
   var surface = SURFACE_SCENARIOS[_activeSurface] || SURFACE_SCENARIOS.rocky;
 
@@ -710,7 +764,7 @@ function _pgBuildHtml() {
   }
 
   // 6-factor quality breakdown
-  var f = cur.factors || { wind: 70, shelter: 80, ground: 70, drainage: 80, condensation: 75, lnt: 90 };
+  var f = cur.factors;
   var factorDefs = [
     { key: 'wind', name: _pgT('widget.pitch.factor.wind', 'Wind Aerodynamics') },
     { key: 'shelter', name: _pgT('widget.pitch.factor.shelter', 'Natural Shelter Buffer') },
@@ -720,16 +774,18 @@ function _pgBuildHtml() {
     { key: 'lnt', name: _pgT('widget.pitch.factor.lnt', 'LNT & Hazard Clearance') }
   ];
   var factorHtml = '';
-  for (var fi = 0; fi < factorDefs.length; fi++) {
-    var fk = factorDefs[fi].key;
-    var fv = f[fk] != null ? f[fk] : 70;
-    var fColor = fv >= 80 ? '#10b981' : fv >= 60 ? '#f59e0b' : '#ef4444';
-    factorHtml += '' +
-      '<div class="pg-factor-row">' +
-        '<span class="pg-factor-name">' + _pgEsc(factorDefs[fi].name) + '</span>' +
-        '<div class="pg-factor-track"><div class="pg-factor-fill" style="width:' + fv + '%;background:' + fColor + ';"></div></div>' +
-        '<span class="pg-factor-val">' + fv + '%</span>' +
-      '</div>';
+  if (f) {
+    for (var fi = 0; fi < factorDefs.length; fi++) {
+      var fk = factorDefs[fi].key;
+      var fv = f[fk] != null ? f[fk] : 70;
+      var fColor = fv >= 80 ? '#10b981' : fv >= 60 ? '#f59e0b' : '#ef4444';
+      factorHtml += '' +
+        '<div class="pg-factor-row">' +
+          '<span class="pg-factor-name">' + _pgEsc(factorDefs[fi].name) + '</span>' +
+          '<div class="pg-factor-track"><div class="pg-factor-fill" style="width:' + fv + '%;background:' + fColor + ';"></div></div>' +
+          '<span class="pg-factor-val">' + fv + '%</span>' +
+        '</div>';
+    }
   }
 
   // Env badges (terrain/water/bugs from surface; moon from day)
@@ -1076,6 +1132,7 @@ function pitchGuidePanelMount(slotEl, props) {
   slotEl.innerHTML = _pgBuildHtml();
 
   var days = _pgGetItineraryDays();
+  if (!days.hasLive || !days.length) return;
 
   // Day tabs
   var dayTabs = slotEl.querySelectorAll('[data-pg-day]');

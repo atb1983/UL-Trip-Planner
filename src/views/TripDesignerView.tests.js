@@ -3166,6 +3166,32 @@ async function runTests() {
     t.assert(sb.win.localStorage.getItem('td_shell_designer_draft') !== null,
       'fresh create still persists the trip draft');
 
+    // Empty-activity create → the stored draft defaults to 'hike' (user
+    // contract: hike is the default activity when nothing is set). With
+    // the Activities plugin OFF, activity drops out of the required list
+    // (tdGetActiveRequiredFields) so CREATE TRIP passes with activity:''
+    // — the deployed draft then carries an empty activity and the strict
+    // archive gate rejects it, silently dropping the finished trip from
+    // Trip History (user report). The draft write must normalize to 'hike'.
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb3.win.localStorage.setItem('plugin_activities', 'false');
+    runDesigner(sb3);
+    sb3.win.globalMountTripDesignerView(sb3.canvas);
+    const st3 = sb3.win.__tripDesignerState;
+    st3.origin = 'Lone Pine, CA';
+    st3.activity = ''; // nothing set
+    st3.intensity = '';
+    st3.crew = 'solo';
+    st3.startDate = futureISO;
+    st3.durationDays = 4;
+    st3.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const c3 = sb3.canvas.querySelector('#td-btn-deploy-sticky');
+    (c3._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const draft3 = JSON.parse(sb3.win.localStorage.getItem('td_shell_designer_draft'));
+    t.assert(draft3 && draft3.activity === 'hike',
+      'empty-activity create defaults the stored draft activity to hike (got: ' + (draft3 && JSON.stringify(draft3.activity)) + ')');
+
     // Edit-update (__tdEditActivePending) with an in-progress pack → the
     // UPDATE click PRESERVES the pack.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -4304,13 +4330,17 @@ async function runTests() {
       'quick trip returns the same day as departure, never tomorrow (got "' + arrQ + '" vs depart "' + depQ + '")');
   });
 
-  // Group 15b2b2 — Trip-started lock (user request): once the trip is
-  // live (mission_deployed_at set — the SAME flag the AT timer reads), the
-  // recommended start/return pills become read-only. Values still render
+  // Group 15b2b2 — Recommended-pill lock gate (user request): the pills
+  // become read-only only once the trip is TRULY underway — the Trail &
+  // Depart step was marked done (LOG MY TRIP → persisted td_trail_launched)
+  // or the trip is finished ('complete'). A trip that is merely DEPLOYED
+  // (mission_deployed_at set — Start Trip pressed, hero timer counting)
+  // but NOT yet trail-launched is still being adjusted pre-hike, so the
+  // pills stay enabled + wired. When locked, values still render
   // (informational), but the pills are disabled with aria-disabled, carry
   // the td-env-pill-locked class + 🔒 icon, and the apply wiring is
   // skipped — a tap must NOT change the trip start mid-mission.
-  await tester.group('Conditions Preview: recommend pills lock once the trip has started', (t) => {
+  await tester.group('Conditions Preview: recommend pills lock only once trail-launched or finished', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
@@ -4330,52 +4360,93 @@ async function runTests() {
     t.assert(arrivePill && !arrivePill.disabled && arrivePill.getAttribute('aria-disabled') !== 'true',
       'not started: arrive pill enabled');
 
-    // (b) Started (mission_deployed_at present): pills disabled + locked
-    //     class + 🔒 icon + no apply wiring — the value still renders.
+    // (b) DEPLOYED but NOT trail-launched (mission_deployed_at set, hero
+    //     timer counting — Start Trip pressed but the hike hasn't begun):
+    //     the pills STAY ENABLED + unlocked. The user may still adjust the
+    //     recommended start/return until LOG MY TRIP marks the trail
+    //     launched (user request — the lock must not fire on deploy alone).
     sb.sandbox.window.localStorage.setItem('mission_deployed_at', String(Date.now() - 3600000));
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const depLive = sb.canvas.querySelector('#td-env-pill-depart');
+    const arrLive = sb.canvas.querySelector('#td-env-pill-arrive');
+    t.assert(depLive && !depLive.disabled && depLive.getAttribute('aria-disabled') !== 'true' &&
+      !depLive.classList.contains('td-env-pill-locked'),
+      'deployed (not trail-launched): depart pill stays enabled + unlocked');
+    t.assert(arrLive && !arrLive.disabled && !arrLive.classList.contains('td-env-pill-locked') &&
+      !(arrLive.querySelector('.td-env-pill-ico') &&
+        arrLive.querySelector('.td-env-pill-ico').textContent === '🔒'),
+      'deployed (not trail-launched): arrive pill stays enabled, no lock icon');
+
+    // (b2) DEPLOYED + TRAIL-LAUNCHED (LOG MY TRIP tapped → the app writes
+    //      the td_trail_launched flag): the trip is truly underway — pills
+    //      disabled + aria-disabled + locked class + 🔒 icon, no apply
+    //      wiring; the value still renders (informational).
+    sb.sandbox.window.localStorage.setItem('td_trail_launched', '1');
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const depLocked = sb.canvas.querySelector('#td-env-pill-depart');
     const arrLocked = sb.canvas.querySelector('#td-env-pill-arrive');
     t.assert(depLocked && depLocked.disabled && depLocked.getAttribute('aria-disabled') === 'true',
-      'started: depart pill disabled (got disabled=' + (depLocked && depLocked.disabled) + ')');
+      'trail-launched: depart pill disabled (got disabled=' + (depLocked && depLocked.disabled) + ')');
     t.assert(depLocked && depLocked.classList.contains('td-env-pill-locked'),
-      'started: depart pill carries td-env-pill-locked class');
+      'trail-launched: depart pill carries td-env-pill-locked class');
     t.assert(arrLocked && arrLocked.disabled && arrLocked.getAttribute('aria-disabled') === 'true' &&
       arrLocked.classList.contains('td-env-pill-locked'),
-      'started: arrive pill disabled + locked class');
+      'trail-launched: arrive pill disabled + locked class');
     t.assert(depLocked && depLocked.querySelector('.td-env-pill-ico') &&
       depLocked.querySelector('.td-env-pill-ico').textContent === '🔒',
-      'started: depart pill icon swaps to the lock');
+      'trail-launched: depart pill icon swaps to the lock');
     const depVal = depLocked && depLocked.querySelector('[data-bind="env-best-depart"]');
     t.assert(depVal && String(depVal.textContent).length >= 5,
-      'started: depart pill still renders the recommended time (got "' + (depVal && depVal.textContent) + '")');
+      'trail-launched: depart pill still renders the recommended time (got "' + (depVal && depVal.textContent) + '")');
 
-    // (c) Locked tap is a no-op: no click listener was wired (the apply
-    //     handler only attaches when NOT started), and the start stays put.
+    // (c) Locked tap is a no-op: the tap-time guard re-checks the SAME
+    //     gate (trail-launched) even though the listener was wired while
+    //     unlocked in (a) — the start stays put.
     const before = st.startDate;
     click(depLocked);
     click(arrLocked);
     t.assert(st.startDate === before,
-      'started: locked pill taps do NOT change the trip start (still ' + st.startDate + ')');
+      'trail-launched: locked pill taps do NOT change the trip start (still ' + st.startDate + ')');
+
+    // (c2) Canonical-path gate: the render gate reads atDeriveTripState
+    //      exactly like the AT — 'active' alone stays unlocked, 'active' +
+    //      trail-launched locks, 'pre-deploy' never locks even with a stale
+    //      trail flag present.
+    sb.sandbox.window.localStorage.removeItem('mission_deployed_at');
+    sb.sandbox.window.localStorage.removeItem('td_trail_launched');
+    sb.sandbox.window.atDeriveTripState = function () { return 'active'; };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const depActive = sb.canvas.querySelector('#td-env-pill-depart');
+    t.assert(depActive && !depActive.disabled && !depActive.classList.contains('td-env-pill-locked'),
+      "canonical 'active' without trail-launch: depart pill stays unlocked");
+    sb.sandbox.window.localStorage.setItem('td_trail_launched', '1');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const depActiveTrail = sb.canvas.querySelector('#td-env-pill-depart');
+    t.assert(depActiveTrail && depActiveTrail.disabled && depActiveTrail.classList.contains('td-env-pill-locked'),
+      "canonical 'active' + trail-launched: depart pill locked");
+    sb.sandbox.window.localStorage.removeItem('td_trail_launched');
+    sb.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const depPreC = sb.canvas.querySelector('#td-env-pill-depart');
+    t.assert(depPreC && !depPreC.disabled && depPreC.getAttribute('aria-disabled') !== 'true',
+      "canonical 'pre-deploy': pills unlocked again");
 
     // (d) COMPLETED trip (canonical atDeriveTripState → 'complete') stays
-    //     locked even though the finish teardown cleared mission_deployed_at
-    //     (user request: the pills are locked once the trip has started —
-    //     a finished trip is immutable, only pre-deploy keeps the
-    //     affordance). Unlock only happens for pre-deploy.
-    sb.sandbox.window.localStorage.removeItem('mission_deployed_at');
+    //     locked even with NO trail-launch flag (the finish teardown clears
+    //     mission_deployed_at AND the LOG MY TRIP marker) — a finished trip
+    //     is immutable; only pre-deploy keeps the affordance.
     sb.sandbox.window.atDeriveTripState = function () { return 'complete'; };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const depDone = sb.canvas.querySelector('#td-env-pill-depart');
     const arrDone = sb.canvas.querySelector('#td-env-pill-arrive');
     t.assert(depDone && depDone.disabled && depDone.classList.contains('td-env-pill-locked'),
-      'completed: depart pill still locked without mission_deployed_at');
+      'completed: depart pill still locked without trail-launch / deploy flag');
     t.assert(arrDone && arrDone.disabled && arrDone.classList.contains('td-env-pill-locked'),
-      'completed: arrive pill still locked without mission_deployed_at');
+      'completed: arrive pill still locked without trail-launch / deploy flag');
     sb.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    const depPre = sb.canvas.querySelector('#td-env-pill-depart');
-    t.assert(depPre && !depPre.disabled && depPre.getAttribute('aria-disabled') !== 'true',
+    const depPreD = sb.canvas.querySelector('#td-env-pill-depart');
+    t.assert(depPreD && !depPreD.disabled && depPreD.getAttribute('aria-disabled') !== 'true',
       'pre-deploy: pills are unlocked again');
   });
 
@@ -6952,8 +7023,11 @@ async function runTests() {
       const emptyTitle = sb.canvas.querySelector('[data-bind="env-empty-title"]');
       const locRow = sb.canvas.querySelector('#td-env-loc-row');
       const sel = sb.canvas.querySelector('#td-env-loc-chips');
-      t.assert(freshText.indexOf('No forecast yet') !== -1 && freshText.indexOf('Yosemite') !== -1,
-        'no data for selected loc: banner reads No forecast yet · Yosemite (got ' + freshText + ')');
+      // The empty strip owns the "No forecast for this location yet" copy
+      // (user request: no duplicated "No forecast yet · Yosemite" next to
+      // it) — the status line collapses to just the location; dot + ↻ stay.
+      t.assert(freshText.indexOf('No forecast yet') === -1 && freshText.indexOf('Yosemite') !== -1,
+        'no data for selected loc: status line carries just the location — no duplicate No forecast yet (got ' + freshText + ')');
       t.assert(tempEl && tempEl.textContent === '—',
         'no data for selected loc: temp stays an honest dash (got ' + (tempEl && tempEl.textContent) + ')');
       t.assert(emptyTitle && emptyTitle.textContent === 'No forecast for this location yet',
@@ -9103,9 +9177,17 @@ async function runTests() {
     t.assert(locRow && locRow.hidden === false && locRow.className.indexOf('stale') !== -1,
       'merged bar: freshness bar visible + amber in the no-forecast state (got "' + (locRow && locRow.className) + '")');
     const freshTxt = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
-    t.assert(freshTxt && freshTxt.textContent.indexOf('No forecast yet') === 0
+    // The merged bar must NOT repeat the empty strip's message: the strip
+    // owns "No forecast for this location yet / Hit Refresh…", so the
+    // status line collapses to just the location (dot + ↻ stay) — never
+    // "No forecast yet · My Location" (user request: no duplicate copy).
+    t.assert(freshTxt && freshTxt.textContent.indexOf('No forecast yet') === -1
       && freshTxt.textContent.indexOf('My Location') !== -1,
-      'merged bar: status line reads "No forecast yet · My Location …" (got "' + (freshTxt && freshTxt.textContent) + '")');
+      'merged bar: status line carries just the location — no duplicate No forecast yet (got "' + (freshTxt && freshTxt.textContent) + '")');
+    const envDot = sb.canvas.querySelector('.td-env-fresh-dot');
+    const envRefresh = sb.canvas.querySelector('#td-env-refresh-btn');
+    t.assert(envDot && envRefresh,
+      'merged bar: freshness dot + refresh button stay in the row (the empty strip owns the copy, not the row)');
     // (b) LIVE mode after a successful fetch keyed on the RESOLVED home
     //     coords: the strip clears and real temps render.
     sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, condition: 'Clear', _fetchedAt: Date.now() };
