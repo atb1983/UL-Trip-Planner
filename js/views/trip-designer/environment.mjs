@@ -55,6 +55,31 @@ globalThis.tdEnvHasForecastFor = function tdEnvHasForecastFor(state, wx) {
     ? String(locPayload).trim().toLowerCase()
     : (locPayload ? (String(locPayload.lat) + ',' + String(locPayload.lon)).toLowerCase() : '');
   if (!!locKey && fetchedKey === locKey) return true;
+  // Coordinate-proximity tolerance (user report 2026-09): the briefing
+  // Conditions card read "No forecast yet · My Location · Updated just
+  // now" while the Forecast widget showed the SAME place's forecast. Home
+  // coordinates reach the seam at different precision from different home
+  // stores — the AT live bridge books from user_location_coords / draft
+  // coords while the designer fetch resolves td_home_location — and the
+  // server echo names can differ per surface, so the exact-key and the
+  // name tolerances below can still miss the same spot. When BOTH sides
+  // are numeric "lat,lon" keys, accept a payload booked within ~2 km
+  // (~0.02° lat/lon) of the selected location. Real settlements are far
+  // farther apart than 2 km, so this can never accept a payload for
+  // another place.
+  try {
+    var _coordOf = function (k) {
+      var parts = String(k || '').split(',');
+      if (parts.length !== 2) return null;
+      var la = parseFloat(parts[0]);
+      var lo = parseFloat(parts[1]);
+      return (isFinite(la) && isFinite(lo)) ? { lat: la, lon: lo } : null;
+    };
+    var _fetchedC = _coordOf(fetchedKey);
+    var _selC = _coordOf(locKey);
+    if (_fetchedC && _selC && Math.abs(_fetchedC.lat - _selC.lat) < 0.02 &&
+        Math.abs(_fetchedC.lon - _selC.lon) < 0.02) return true;
+  } catch (_) { /* best-effort */ }
   // Key-format tolerance (2026-09): the AT live bridge publishes this seam
   // under a numeric "lat,lon" key while the designer's own fetch keys a
   // NAME origin by its string (and vice versa) — same place, different

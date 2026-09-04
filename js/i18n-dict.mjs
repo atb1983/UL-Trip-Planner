@@ -1365,6 +1365,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.feels': 'Feels',
     'widget.activeTrip.conditions.noForecast': 'The trip date is beyond the 5-day forecast — check again closer to departure.',
     'widget.activeTrip.conditions.review': '⚠️ Review serious hazards',
+    // Live Conditions enrichment (user request 2026-09): daylight + trip-
+    // window hourly strip + completed-trip recap labels.
+    'widget.activeTrip.conditions.lightLeft': 'light left',
+    'widget.activeTrip.conditions.afterSunset': 'After sunset — daylight ended',
+    'widget.activeTrip.conditions.dark': 'Dark',
+    'widget.activeTrip.conditions.tripWindow': 'Trip window · hourly',
+    'widget.activeTrip.conditions.recapTitle': 'Trip-Day Conditions',
+    'widget.activeTrip.conditions.recapDay': 'Trip day',
     'widget.activeTrip.map.noCoords': 'Route has no drawn coordinates yet — the waypoint list shows the itinerary.',
     'widget.activeTrip.gear.wrapLinePacked': 'Packed {packed} of {total} items',
     'widget.activeTrip.gear.wrapDead': '{count} marked unused ({wt})',
@@ -5214,7 +5222,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.title.gearCloset': 'Armario de Equipo',
     'widget.title.gearProgress': 'Progreso de Equipo',
     'widget.title.packWeight': 'Peso del Equipo',
-    'widget.title.todaysPlan': 'Plan de Hoy',
     'widget.title.todaysTips': 'Consejos de Hoy',
     'widget.title.tripHistory': 'Historial de Viajes',
     'widget.title.achievements': 'Logros',
@@ -5342,6 +5349,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.feels': 'Sensación',
     'widget.activeTrip.conditions.noForecast': 'La fecha del viaje está fuera de la ventana de pronóstico de 5 días — revísalo más cerca de la salida.',
     'widget.activeTrip.conditions.review': '⚠️ Revisar peligros graves',
+    // Live Conditions enrichment (user request 2026-09): daylight + trip-
+    // window hourly strip + completed-trip recap labels.
+    'widget.activeTrip.conditions.lightLeft': 'de luz restante',
+    'widget.activeTrip.conditions.afterSunset': 'Después del atardecer — la luz del día ha terminado',
+    'widget.activeTrip.conditions.dark': 'Oscuro',
+    'widget.activeTrip.conditions.tripWindow': 'Ventana del viaje · por horas',
+    'widget.activeTrip.conditions.recapTitle': 'Condiciones del día del viaje',
+    'widget.activeTrip.conditions.recapDay': 'Día del viaje',
     'widget.activeTrip.map.noCoords': 'La ruta aún no tiene coordenadas dibujadas — la lista de puntos muestra el itinerario.',
     'widget.activeTrip.gear.wrapLinePacked': 'Empacados {packed} de {total} artículos',
     'widget.activeTrip.gear.wrapDead': '{count} marcados sin usar ({wt})',
