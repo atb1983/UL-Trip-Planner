@@ -111,3 +111,4 @@ element of the app tries to create trip. so we show or not first the confirmatio
 
 [DONE] Lunar phase card in Trip Designer is now visual + clickable: tdMoonDiscSvg (weather.mjs) renders an SVG disc shaded by real phase fraction, the card hydration swaps the emoji for the disc + phase name, and an open-panel button launches the full Lunar panel (globalShowPanel('lunar')).
 
+

@@ -2,8 +2,15 @@
  * InsightsFullWidget.mjs — Trip Insights & Warnings inspector panel.
  * Extracted from ActiveTripView.mjs AT_INSPECTOR_INSIGHTS_TEMPLATE + hydration.
  *
- * Shows the full advisory list (weather, lunar, seasonal) derived from the
- * active trip draft + live weather data — matching the compact InsightsWidget.
+ * Shows the FULL advisory list (weather, lunar, seasonal, proactive
+ * opportunities) — the EXACT same derivation as the compact InsightsWidget,
+ * just rendered extended (every advisory, richer cards).
+ *
+ * Parity contract (user request): the compact widget owns the single
+ * source of truth (window.InsightsWidgetAdvisories = { derive, fetch,
+ * valuation }). This panel delegates fetch + derive + valuation to that
+ * seam so it can never drift from the card; a local fallback covers
+ * standalone mounts / tests where the compact module hasn't loaded.
  *
  * Mount contract:
  *   window.mountInsightsFull(slotEl, props) -> fills slot.innerHTML + hydrates
@@ -83,6 +90,17 @@
   }
 
   function fetchWeatherData(draft) {
+    // Canonical fetch seam (user request): the compact widget's weather
+    // fetch (same source, same trip-window aggregation) is the single
+    // source of truth; fall back to the local resolver for standalone
+    // mounts / tests.
+    var seam = _seam();
+    if (seam && typeof seam.fetch === 'function') {
+      try {
+        var seamW = seam.fetch(draft);
+        if (seamW) return seamW;
+      } catch (_) { /* local fallback below */ }
+    }
     try {
       // Weather-plugin gate (user request): the panel must not surface
       // weather-derived advisories when the weather plugin is disabled —
@@ -147,11 +165,66 @@
   // When the provider key is missing (or no live data came back), label
   // the panel honestly and offer an Add API key CTA that jumps straight
   // to the API-key configuration (right panel).
-  function _t(key, fallback) {
+  function _t(key, fallback, vars) {
+    var s = fallback || key;
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-      return window.globalT(key) || fallback || key;
+      try { s = window.globalT(key) || fallback || key; } catch (_) {}
     }
-    return fallback || key;
+    if (vars) {
+      for (var vk in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+          s = s.split('{' + vk + '}').join(String(vars[vk]));
+        }
+      }
+    }
+    return s;
+  }
+
+  // ── Canonical derivation seam (user request) ──────────────────────
+  // The compact InsightsWidget owns the single source of truth
+  // (window.InsightsWidgetAdvisories = { derive, fetch, valuation }) — the
+  // full panel MUST show the exact same advisories (localized, trip-window
+  // scoped, proactive opportunities included) just rendered in full. When
+  // the compact module hasn't loaded (standalone mounts / tests), fall
+  // back to the local copy below.
+  function _seam() {
+    try {
+      if (typeof window !== 'undefined' && window.InsightsWidgetAdvisories) {
+        return window.InsightsWidgetAdvisories;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // 5-level valuation of the advisory severity profile (mirrors the
+  // compact widget's header badge: excellent / good / ok / careful / avoid).
+  function tripInsightValuation(advisories) {
+    var high = 0, med = 0, opportunities = 0;
+    advisories = advisories || [];
+    for (var i = 0; i < advisories.length; i++) {
+      if (advisories[i].isOpportunity) opportunities++;
+      var sev = advisories[i].severity || advisorySeverity(advisories[i].icon);
+      if (sev === 'high') high++;
+      else if (sev === 'med') med++;
+    }
+    if (high >= 2) return 'avoid';
+    if (high === 1 || med >= 3) return 'careful';
+    if (med === 2) return opportunities >= 1 ? 'good' : 'ok';
+    if (med === 1) return opportunities >= 1 ? 'excellent' : 'good';
+    return 'excellent';
+  }
+
+  var VALUATION_STYLE = {
+    excellent: { bg: 'rgba(16,185,129,0.15)',  fg: '#34d399', border: 'rgba(16,185,129,0.45)' },
+    good:      { bg: 'rgba(52,211,153,0.15)',  fg: '#10b981', border: 'rgba(52,211,153,0.45)' },
+    ok:        { bg: 'rgba(245,158,11,0.15)',  fg: '#f59e0b', border: 'rgba(245,158,11,0.45)' },
+    careful:   { bg: 'rgba(249,115,22,0.15)',  fg: '#f97316', border: 'rgba(249,115,22,0.45)' },
+    avoid:     { bg: 'rgba(239,68,68,0.15)',   fg: '#ef4444', border: 'rgba(239,68,68,0.45)' }
+  };
+
+  function valuationLabel(key) {
+    var cap = key.charAt(0).toUpperCase() + key.slice(1);
+    return _t('widget.insights.valuation.' + key, cap);
   }
 
   function _demoReason(wData) {
@@ -231,6 +304,20 @@
   }
 
   function deriveAdvisories(draft, wData) {
+    // Canonical path: the compact widget's derivation (localized, trip-window
+    // scoped, proactive opportunities merged) is the single source of truth.
+    var seam = _seam();
+    if (seam && typeof seam.derive === 'function') {
+      try { return seam.derive(draft, wData); } catch (_) { /* local fallback below */ }
+    }
+    return _deriveFallback(draft, wData);
+  }
+
+  // Local fallback — standalone mounts / tests where the compact module has
+  // not loaded. Mirrors the compact widget's copy (localized through the
+  // same flat keys) but WITHOUT the trip-window day scoping and proactive
+  // opportunity merge; the canonical seam path above is the app behavior.
+  function _deriveFallback(draft, wData) {
     draft = draft || {};
     var advisories = [];
     var lunar = fetchLunarData(draft);
@@ -251,53 +338,53 @@
 
       // Wind advisories
       if (wind >= 40) {
-        advisories.push({ icon: '\uD83D\uDEA9', title: 'Gale-force winds ' + wind + ' km/h', sub: 'Expect stability issues. Avoid exposed ridges and secure all gear.' });
+        advisories.push({ icon: '\uD83D\uDEA9', title: _t('widget.insights.adv.gale', 'Gale-force winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.galeSub', 'Expect stability issues. Avoid exposed ridges and secure all gear.') });
       } else if (wind >= 25) {
-        advisories.push({ icon: '\uD83C\uDF2C\uFE0F', title: 'Strong winds ' + wind + ' km/h', sub: 'Wind-blocking layers recommended. Secure tent with extra stakes.' });
+        advisories.push({ icon: '\uD83C\uDF2C\uFE0F', title: _t('widget.insights.adv.strongWinds', 'Strong winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.strongWindsSub', 'Wind-blocking layers recommended. Secure tent with extra stakes.') });
       } else if (wind >= 15) {
-        advisories.push({ icon: '\uD83C\uDF43', title: 'Breezy ' + wind + ' km/h', sub: 'Mild wind. Comfortable for hiking but bring a wind shell.' });
+        advisories.push({ icon: '\uD83C\uDF43', title: _t('widget.insights.adv.breezy', 'Breezy {n} km/h', { n: wind }), sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') });
       }
 
       // Cold temperature advisories
       if (feel != null && feel <= 0) {
-        advisories.push({ icon: '\uD83E\uDDCA', title: 'Freezing conditions \u2014 feels like ' + feel + '\u00B0C', sub: 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.' });
+        advisories.push({ icon: '\uD83E\uDDCA', title: _t('widget.insights.adv.freezing', 'Freezing conditions \u2014 feels like {n}\u00B0C', { n: feel }), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.') });
       } else if (feel != null && feel <= 5) {
-        advisories.push({ icon: '\u2744\uFE0F', title: 'Cold temperatures \u2014 feels like ' + feel + '\u00B0C', sub: 'Pack insulated jacket + warm hat. Temps dropping to ' + (tempMin != null ? tempMin + '\u00B0C' : 'low') + ' at night.' });
+        advisories.push({ icon: '\u2744\uFE0F', title: _t('widget.insights.adv.cold', 'Cold temperatures \u2014 feels like {n}\u00B0C', { n: feel }), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '\u00B0C' : _t('widget.insights.adv.coldLow', 'low') }) });
       } else if (tempMin != null && tempMin <= 2) {
-        advisories.push({ icon: '\u2744\uFE0F', title: 'Near-freezing overnight \u2014 low of ' + tempMin + '\u00B0C', sub: 'Insulated jacket + warm sleep system recommended for camp.' });
+        advisories.push({ icon: '\u2744\uFE0F', title: _t('widget.insights.adv.nearFreezing', 'Near-freezing overnight \u2014 low of {n}\u00B0C', { n: tempMin }), sub: _t('widget.insights.adv.nearFreezingSub', 'Insulated jacket + warm sleep system recommended for camp.') });
       }
 
       // Heat advisories
       if (tempMax != null && tempMax >= 35) {
-        advisories.push({ icon: '\uD83C\uDF21\uFE0F', title: 'Extreme heat ' + tempMax + '\u00B0C', sub: 'High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade.' });
+        advisories.push({ icon: '\uD83C\uDF21\uFE0F', title: _t('widget.insights.adv.extremeHeat', 'Extreme heat {n}\u00B0C', { n: tempMax }), sub: _t('widget.insights.adv.extremeHeatSub', 'High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade.') });
       } else if (tempMax != null && tempMax >= 30) {
-        advisories.push({ icon: '\u2600\uFE0F', title: 'High temperatures ' + tempMax + '\u00B0C', sub: 'Stay hydrated, use sun protection, plan activity for cooler hours.' });
+        advisories.push({ icon: '\u2600\uFE0F', title: _t('widget.insights.adv.highTemps', 'High temperatures {n}\u00B0C', { n: tempMax }), sub: _t('widget.insights.adv.highTempsSub', 'Stay hydrated, use sun protection, plan activity for cooler hours.') });
       }
 
       // Rain advisories
       if (rain >= 60) {
-        advisories.push({ icon: '\uD83C\uDF27\uFE0F', title: 'High rain probability ' + rain + '%', sub: 'Waterproof layers essential. Expect wet conditions and reduced visibility.' });
+        advisories.push({ icon: '\uD83C\uDF27\uFE0F', title: _t('widget.insights.adv.highRain', 'High rain probability {n}%', { n: rain }), sub: _t('widget.insights.adv.highRainSub', 'Waterproof layers essential. Expect wet conditions and reduced visibility.') });
       } else if (rain >= 30) {
-        advisories.push({ icon: '\uD83C\uDF27\uFE0F', title: 'Moderate rain chance ' + rain + '%', sub: 'Pack waterproof shell. Check for updates before departure.' });
+        advisories.push({ icon: '\uD83C\uDF27\uFE0F', title: _t('widget.insights.adv.moderateRain', 'Moderate rain chance {n}%', { n: rain }), sub: _t('widget.insights.adv.moderateRainSub', 'Pack waterproof shell. Check for updates before departure.') });
       }
 
       // Humidity advisory (when hot + humid)
       if (humidity != null && humidity >= 70 && tempMax != null && tempMax >= 28) {
-        advisories.push({ icon: '\uD83D\uDCA7', title: 'High humidity ' + humidity + '% with heat', sub: 'Sweat evaporation impaired. Heat stroke risk elevated \u2014 pace yourself.' });
+        advisories.push({ icon: '\uD83D\uDCA7', title: _t('widget.insights.adv.highHumidity', 'High humidity {n}% with heat', { n: humidity }), sub: _t('widget.insights.adv.highHumiditySub', 'Sweat evaporation impaired. Heat stroke risk elevated \u2014 pace yourself.') });
       }
 
       // UV advisory
       if (uvi != null && uvi >= 8) {
-        advisories.push({ icon: '\u2600\uFE0F', title: 'Extreme UV index ' + uvi, sub: 'SPF 50+ critical. Wear sun-protective clothing + sunglasses.' });
+        advisories.push({ icon: '\u2600\uFE0F', title: _t('widget.insights.adv.extremeUv', 'Extreme UV index {n}', { n: uvi }), sub: _t('widget.insights.adv.extremeUvSub', 'SPF 50+ critical. Wear sun-protective clothing + sunglasses.') });
       } else if (uvi != null && uvi >= 5) {
-        advisories.push({ icon: '\uD83D\uDD76\uFE0F', title: 'Moderate UV index ' + uvi, sub: 'Sunscreen and eye protection recommended.' });
+        advisories.push({ icon: '\uD83D\uDD76\uFE0F', title: _t('widget.insights.adv.moderateUv', 'Moderate UV index {n}', { n: uvi }), sub: _t('widget.insights.adv.moderateUvSub', 'Sunscreen and eye protection recommended.') });
       }
 
       // Variable weather pattern — only when no strong wind or rain advisory fired
       var hasWindAdvisory = wind >= 25;
       var hasRainAdvisory = rain >= 30;
       if (wind > 20 && rain > 0 && !(hasWindAdvisory || hasRainAdvisory)) {
-        advisories.push({ icon: '\u2601\uFE0F', title: 'Variable weather window', sub: 'Wind + precipitation risk. Weather may shift \u2014 check forecast daily.' });
+        advisories.push({ icon: '\u2601\uFE0F', title: _t('widget.insights.adv.variable', 'Variable weather window'), sub: _t('widget.insights.adv.variableSub', 'Wind + precipitation risk. Weather may shift \u2014 check forecast daily.') });
       }
     }
 
@@ -305,14 +392,14 @@
     if (lunar && lunar.illumination != null) {
       var illum = lunar.illumination;
       if (illum <= 15) {
-        advisories.push({ icon: '\uD83C\uDF11', title: 'Dark skies \u2014 ' + illum + '% moonlight', sub: 'New moon window. Excellent for stargazing. Headlamp with fresh batteries required for night hiking.' });
+        advisories.push({ icon: '\uD83C\uDF11', title: _t('widget.insights.adv.darkSkies', 'Dark skies \u2014 {n}% moonlight', { n: illum }), sub: _t('widget.insights.adv.darkSkiesSub', 'New moon window. Excellent for stargazing. Headlamp with fresh batteries required for night hiking.') });
       } else if (illum >= 80) {
-        advisories.push({ icon: '\uD83C\uDF15', title: 'Bright moonlight \u2014 ' + illum + '% illumination', sub: 'Good natural visibility for night hiking. Reduced headlamp needed on open trails.' });
+        advisories.push({ icon: '\uD83C\uDF15', title: _t('widget.insights.adv.brightMoon', 'Bright moonlight \u2014 {n}% illumination', { n: illum }), sub: _t('widget.insights.adv.brightMoonSub', 'Good natural visibility for night hiking. Reduced headlamp needed on open trails.') });
       }
     } else {
       // Fallback: lunar data unavailable. Advice only — must NOT read as a
       // yellow warning in the review dialog / warning counts.
-      advisories.push({ icon: '\uD83C\uDF12', title: 'Check moonlight conditions', sub: 'Headlamp with fresh batteries recommended for any night hiking.' });
+      advisories.push({ icon: '\uD83C\uDF12', title: _t('widget.insights.adv.checkMoon', 'Check moonlight conditions'), sub: _t('widget.insights.adv.checkMoonSub', 'Headlamp with fresh batteries recommended for any night hiking.') });
       advisories[advisories.length - 1]._adviceOnly = true;
     }
 
@@ -323,7 +410,7 @@
 
     // Tick season (Mar\u2013Oct, temp > 4\u00B0C)
     if (month >= 2 && month <= 9 && (temp == null || temp > 4)) {
-      advisories.push({ icon: '\uD83D\uDD77\uFE0F', title: 'Tick season is active', sub: 'Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.' });
+      advisories.push({ icon: '\uD83D\uDD77\uFE0F', title: _t('widget.insights.adv.tickSeason', 'Tick season is active'), sub: _t('widget.insights.adv.tickSeasonSub', 'Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.') });
     }
 
     // Hunting season Spain (Oct\u2013Feb, weekends)
@@ -331,21 +418,21 @@
                   (draft.country || '').toUpperCase() === 'ES';
     if (isSpain && (month >= 9 || month <= 1)) {
       if (day === 0 || day === 6) {
-        advisories.push({ icon: '\uD83C\uDFF9', title: 'Hunting season \u2014 weekend activity', sub: 'Stay on established paths. Wear bright colors. Activity peaks at sunrise/sunset.' });
+        advisories.push({ icon: '\uD83C\uDFF9', title: _t('widget.insights.adv.huntingWeekend', 'Hunting season \u2014 weekend activity'), sub: _t('widget.insights.adv.huntingWeekendSub', 'Stay on established paths. Wear bright colors. Activity peaks at sunrise/sunset.') });
       } else {
-        advisories.push({ icon: '\uD83C\uDFF9', title: 'Hunting season active', sub: 'Respect "Coto Privado de Caza" signs. Make noise and wear visible clothing.' });
+        advisories.push({ icon: '\uD83C\uDFF9', title: _t('widget.insights.adv.huntingActive', 'Hunting season active'), sub: _t('widget.insights.adv.huntingActiveSub', 'Respect "Coto Privado de Caza" signs. Make noise and wear visible clothing.') });
       }
     }
 
     // Flood risk (autumn/spring + rain)
     var isFloodMonth = [2, 3, 4, 8, 9, 10].indexOf(month) !== -1;
     if (isFloodMonth && rain >= 40) {
-      advisories.push({ icon: '\uD83C\uDF0A', title: 'Flash flood risk', sub: 'Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.' });
+      advisories.push({ icon: '\uD83C\uDF0A', title: _t('widget.insights.adv.floodRisk', 'Flash flood risk'), sub: _t('widget.insights.adv.floodRiskSub', 'Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.') });
     }
 
     // ── Fallback: no data at all ────────────────────────────────────
     if (advisories.length === 0) {
-      advisories.push({ icon: '\uD83D\uDCA1', title: 'No active warnings', sub: 'Conditions look clear for your trip window. Check back before departure.' });
+      advisories.push({ icon: '\uD83D\uDCA1', title: _t('widget.insights.adv.noWarnings', 'No active warnings'), sub: _t('widget.insights.adv.noWarningsSub', 'Conditions look clear for your trip window. Check back before departure.') });
     }
 
     // Tag every advisory with the canonical severity (mirrors the compact
@@ -402,13 +489,22 @@
       }
     } catch (_) {}
 
-    // Data-quality badge REMOVED (user request: "Trip Insights & Warnings
-    // shows LIVE Data — remove that badge"). The demo/API-key signal is
-    // still carried by the demo banner below (which owns the setup CTA),
-    // so no badge text is written to #at-insp-insights-badge.
+    // Trip-insight valuation badge (user request): the panel head carries
+    // the same 5-level valuation as the compact card (excellent / good /
+    // ok / careful / avoid) derived from the advisory severity profile —
+    // the old data-quality "LIVE Data" badge stays gone.
     var badgeEl = slotEl.querySelector('#at-insp-insights-badge');
-    if (badgeEl && badgeEl.parentNode && typeof badgeEl.parentNode.removeChild === 'function') {
-      badgeEl.parentNode.removeChild(badgeEl);
+    if (badgeEl && badgeEl.style) {
+      var seamV = _seam();
+      var valKey = (seamV && typeof seamV.valuation === 'function')
+        ? seamV.valuation(advisories)
+        : tripInsightValuation(advisories);
+      var valStyle = VALUATION_STYLE[valKey] || VALUATION_STYLE.excellent;
+      badgeEl.textContent = valuationLabel(valKey);
+      badgeEl.style.background = valStyle.bg;
+      badgeEl.style.color = valStyle.fg;
+      badgeEl.style.border = '1px solid ' + valStyle.border;
+      badgeEl.title = valuationLabel(valKey) + ' \u2014 ' + _t('widget.insights.valuation.tooltip', 'Conditions rating for this trip window');
     }
 
     // Demo/API-key strategy: honest labeling + setup CTA when the provider
@@ -454,22 +550,42 @@
     setBind(slotEl, 'at-insp-low-count', lowCount + ' LOW');
     setBind(slotEl, 'at-insp-insights-sub', advisories.length + ' advisories found for your trip window');
 
-    // Populate advice list — show ALL advisories (full panel)
+    // Localize the panel title (same flat key the compact card header uses).
+    var titleEl = slotEl.querySelector('#at-insp-insights-title');
+    if (titleEl && typeof titleEl.textContent !== 'undefined') {
+      titleEl.textContent = _t('widget.title.tripInsights', 'Trip Insights & Warnings');
+    }
+
+    // Populate advice list — show ALL advisories (full panel), same visual
+    // language as the compact card: opportunity badges + best-window chips.
     var listEl = slotEl.querySelector('#at-insp-insights-list');
     if (listEl && typeof listEl.innerHTML !== 'undefined') {
       var html = '';
       for (var j = 0; j < advisories.length; j++) {
         var a = advisories[j];
         var sev = a.severity || 'med';
+        var isOpp = a.isOpportunity;
         var isHigh = sev === 'high';
         var isLow = sev === 'low';
-        var accentColor = isHigh ? '#ef4444' : (isLow ? '#10b981' : '#f59e0b');
-        var accentBg = isHigh ? 'rgba(239,68,68,0.08)' : (isLow ? 'rgba(16,185,129,0.08)' : 'rgba(245,158,11,0.08)');
-        var accentBorder = isHigh ? 'rgba(239,68,68,0.18)' : (isLow ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)');
+        var accentColor = isOpp ? '#10b981' : (isHigh ? '#ef4444' : (isLow ? '#10b981' : '#f59e0b'));
+        var accentBg = isOpp ? 'rgba(16,185,129,0.08)' : (isHigh ? 'rgba(239,68,68,0.08)' : (isLow ? 'rgba(16,185,129,0.08)' : 'rgba(245,158,11,0.08)'));
+        var accentBorder = isOpp ? 'rgba(16,185,129,0.18)' : (isHigh ? 'rgba(239,68,68,0.18)' : (isLow ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)'));
+        // Opportunity badge + best-window chip (same chips the compact card
+        // renders next to its badge).
+        var chips = '';
+        if (a.badge) {
+          var chipStyle = a.isTacticalShift
+            ? { bg: 'rgba(245,158,11,0.15)', fg: '#fbbf24', border: 'rgba(245,158,11,0.35)' }
+            : { bg: 'rgba(16,185,129,0.15)', fg: '#34d399', border: 'rgba(16,185,129,0.35)' };
+          chips += '<span style="display:inline-block;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;padding:1px 6px;border-radius:4px;background:' + chipStyle.bg + ';color:' + chipStyle.fg + ';border:1px solid ' + chipStyle.border + ';white-space:nowrap;">' + a.badge + '</span> ';
+        }
+        if (a.windowLabel) {
+          chips += '<span style="display:inline-block;font-size:9px;font-weight:700;letter-spacing:0.3px;padding:1px 6px;border-radius:4px;background:rgba(6,182,212,0.12);color:#22d3ee;border:1px solid rgba(6,182,212,0.30);white-space:nowrap;font-family:JetBrains Mono,monospace;">\uD83D\uDD57 ' + a.windowLabel + '</span> ';
+        }
         html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:6px;background:' + accentBg + ';border:1px solid ' + accentBorder + ';border-radius:10px;">' +
           '<span style="font-size:18px;line-height:1;flex-shrink:0;color:' + accentColor + ';" aria-hidden="true">' + (a.icon || '\u26A0\uFE0F') + '</span>' +
           '<div style="min-width:0;">' +
-            '<div style="font-family:\'Sora\',sans-serif;font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.3;">' + (a.title || '') + '</div>' +
+            '<div style="font-family:\'Sora\',sans-serif;font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.3;">' + chips + (a.title || '') + '</div>' +
             '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px;line-height:1.5;">' + (a.sub || '') + '</div>' +
           '</div>' +
         '</div>';

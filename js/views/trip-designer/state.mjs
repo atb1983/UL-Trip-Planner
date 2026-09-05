@@ -266,6 +266,10 @@ globalThis.WHAT_TEMPLATE = `
         <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
       </button>
     </div>
+    <div class="td-opportunity-preview" id="td-activity-opportunity" hidden>
+      <span class="td-opp-badge" id="td-activity-opp-badge"></span>
+      <span class="td-opp-text" id="td-activity-opp-text"></span>
+    </div>
   </div>
 </section>
 `;

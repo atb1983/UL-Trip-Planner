@@ -2205,6 +2205,34 @@ function mountTripDialerWidget(slotEl, props) {
         }
       } catch (_) {}
     }
+    // prime_opportunity: Environmental Tactician opportunity detected by TripOpportunityEngine
+    if (isPluginEnabled('insights') && !isSuggestionDismissed('prime_opportunity')) {
+      try {
+        var _engine = (typeof window !== 'undefined' && window.TripOpportunityEngine)
+          ? window.TripOpportunityEngine
+          : (typeof TripOpportunityEngine !== 'undefined' ? TripOpportunityEngine : null);
+        if (_engine && typeof _engine.evaluateOpportunities === 'function') {
+          var _opps = _engine.evaluateOpportunities(draft, wData);
+          if (_opps && _opps.length > 0) {
+            var _topOpp = _opps[0];
+            var _isTactical = _topOpp.type === 'tactical_shift';
+            sugs.push({
+              cls: _isTactical ? 'tp-sug-warn tp-tint-amber' : 'tp-sug-succ tp-tint-teal',
+              icon: _topOpp.icon || '⚡',
+              id: 'tp-sug-opportunity',
+              title: _topOpp.badge || (_isTactical ? 'Tactical Shift' : 'Prime Opportunity'),
+              html: (_topOpp.windowLabel ? '\uD83D\uDD57 ' + _topOpp.windowLabel + ' — ' : '') + _topOpp.title + (_topOpp.sub ? ' — ' + _topOpp.sub : ''),
+              actionCls: _isTactical ? 'tp-btn-action tp-btn-warn' : 'tp-btn-action tp-btn-succ',
+              actionLabel: _t(locale, 'dashboard.widget.tripDialer.actInsights', '🔍 View Insights'),
+              actionId: 'tp-act-insights',
+              dismissId: 'tp-dsm-opportunity',
+              rule: 'prime_opportunity',
+              weight: _isTactical ? 86 : 78
+            });
+          }
+        }
+      } catch (_) {}
+    }
     // priority_notes: high or medium priority open notes pending review.
     // My Notes is a base/system widget (always available — no plugin gate),
     // so the rule is purely data-gated on the pending-notes count.
@@ -2417,6 +2445,7 @@ function mountTripDialerWidget(slotEl, props) {
     heat_hazard: 85,
     sunset_pitch: 85,
     gear_pack: 80,
+    prime_opportunity: 78,
     crew_sos: 75,
     crew_pets: 72,
     pre_trip_check: 70,
@@ -3332,6 +3361,21 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-score', function () { dismissSuggestionId('score_hazard'); mountTripDialerWidget(slotEl, props); });
+
+  // prime_opportunity → Scroll to Insights widget
+  wireById('tp-act-insights', function () {
+    dismissSuggestionId('prime_opportunity');
+    if (typeof window !== 'undefined' && typeof window.globalScrollToInsights === 'function') {
+      window.globalScrollToInsights();
+    } else if (typeof document !== 'undefined') {
+      var el = document.getElementById('slot-insights-at') || document.querySelector('.insights-widget');
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dsm-opportunity', function () { dismissSuggestionId('prime_opportunity'); mountTripDialerWidget(slotEl, props); });
 
   // freezing_hazard Check Gear → open GearPack panel
   wireById('tp-act-gear', function () {

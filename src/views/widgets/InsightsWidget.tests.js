@@ -562,6 +562,83 @@ async function runTests() {
       'moon tip excluded from the warning tiers (warnings: ' + warnings.map(function (a) { return a.title; }).join(', ') + ')');
   });
 
+  await tester.group('opportunities are advice (low), never yellow warnings', (t) => {
+    // The TripOpportunityEngine golden-hour opportunity (icon 🌅) used to be
+    // upgraded to severity 'med' by the icon classifier, so the briefing
+    // Risks card rendered a BENEFIT as a MED risk chip (user report: "Golden
+    // hour light window" flagged as a risk). Opportunities + tactical
+    // shifts must stay severity 'low' — advice, never a warning tier.
+    const oppSrc = fs.readFileSync(path.join(__dirname, '../../services/TripOpportunityEngine.mjs'), 'utf8');
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(oppSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // Aug 20 → sine-model sunset ≈ 20:15 local; a 19:30 start overlaps.
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive(
+      { origin: 'Test', activity: 'walk', startDate: '2026-08-20T19:30:00', durationDays: 0.3 },
+      { current: { temp: 18, rain: 0 } }
+    );
+    const gh = adv.find ? adv.find(function (a) { return a.title && a.title.indexOf('Golden trail light window') !== -1; }) : null;
+    t.assert(!!gh,
+      'golden hour opportunity derived (got ' + (adv && adv.map(function (a) { return a.title; }).join(' | ')) + ')');
+    t.assert(!!gh && gh.severity === 'low',
+      'opportunity severity is low, not med (got ' + (gh && gh.severity) + ')');
+    const warnings = adv.filter(function (a) { return a.severity === 'high' || a.severity === 'med'; });
+    t.assert(warnings.every(function (a) { return !a.isOpportunity && !a.isTacticalShift; }),
+      'no opportunity/tactical-shift counts as a warning tier (warnings: ' + warnings.map(function (a) { return a.title; }).join(', ') + ')');
+  });
+
+  await tester.group('proactive opportunities: surfaces prime aerobic window and opportunity badge', (t) => {
+    const oppSrc = fs.readFileSync(path.join(__dirname, '../../services/TripOpportunityEngine.mjs'), 'utf8');
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","activity":"run"}' },
+      weatherService: {
+        getWeatherData: function() {
+          return { current: { temp: 8, feel: 8, wind: 10, rain: 0 } };
+        }
+      }
+    });
+    vm.runInContext(stripEsm(oppSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(list.indexOf('Peak aerobic performance window') !== -1, 'prime aerobic opportunity rendered');
+    t.assert(list.indexOf('Prime Conditions') !== -1, 'opportunity badge rendered');
+  });
+
+  await tester.group('proactive opportunities: best-window label renders from hourly slots', (t) => {
+    const oppSrc = fs.readFileSync(path.join(__dirname, '../../services/TripOpportunityEngine.mjs'), 'utf8');
+    // Local-midnight dt so the resolved hours are TZ-agnostic.
+    const dayBase = new Date(2026, 7, 20, 0, 0, 0).getTime();
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","activity":"run","startDate":"2026-08-20T06:00:00","durationDays":0.5}' },
+      weatherService: {
+        getWeatherData: function() {
+          return {
+            current: { temp: 8, feel: 8, wind: 10, rain: 0 },
+            days: [{
+              dt: Math.floor(dayBase / 1000),
+              hourly: [
+                { dt: (dayBase + 6 * 3600000) / 1000, slot: { temp: 6, wind: 5, rain: 0 } },
+                { dt: (dayBase + 7 * 3600000) / 1000, slot: { temp: 8, wind: 6, rain: 0 } },
+                { dt: (dayBase + 8 * 3600000) / 1000, slot: { temp: 10, wind: 6, rain: 0 } },
+                { dt: (dayBase + 9 * 3600000) / 1000, slot: { temp: 12, wind: 8, rain: 0 } },
+                { dt: (dayBase + 10 * 3600000) / 1000, slot: { temp: 27, wind: 5, rain: 0 } },
+                { dt: (dayBase + 11 * 3600000) / 1000, slot: { temp: 28, wind: 5, rain: 0 } }
+              ]
+            }]
+          };
+        }
+      }
+    });
+    vm.runInContext(stripEsm(oppSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(list.indexOf('🕗 06:00 – 09:00') !== -1, 'best-window label rendered (🕗 06:00 – 09:00)');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

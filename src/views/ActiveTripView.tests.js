@@ -13198,6 +13198,121 @@ tester.group('Group 47 — sub-day trip window weather score and out-of-window h
   tester.assertEq(warmC, 16, 'dt-timestamped slots: warmest temp is the in-window 07:00 slot 16°C, not the 16:00 38°C peak');
 });
 
+// ─── Trip range reacts: quick 2-3h trip vs 1 day (user report) ───────────
+// The Conditions trip score must CHANGE when the user widens the trip range
+// (⚡ Quick 2-3h → 🥾 Day Trip) — an afternoon storm that is OUT of a
+// morning quick-trip window must be IN a full-day window. This only works
+// when the canonical trip-window seam (window.WeatherHazards) is present;
+// without it atAggregateWeather falls back to whole-day aggregation and
+// both ranges score identically (the reported bug — the module was never
+// loaded in the shell; fixed by loading it in index-shell.html).
+function mkRangeTestPayload() {
+  return {
+    current: { temp: 16, wind: 8, rain: 0, uvi: 2, condition: 'Clear' },
+    days: [{
+      dt: Math.floor(new Date('2026-08-14T00:00:00').getTime() / 1000),
+      actualHigh: 34, actualLow: 14,
+      peak: { temp: 34, wind: 55, rain: 85, uvi: 6 },
+      cold: { temp: 14, wind: 5, rain: 0 },
+      start: { temp: 16, wind: 8, rain: 0 },
+      // 16:00 storm (wind 55 km/h, rain 85%) — inside a full-day window,
+      // outside a 08:00–11:00 quick window.
+      hourly: [
+        { time: '08:00', slot: { temp: 16, feel: 16, wind: 8, rain: 0, uvi: 2 } },
+        { time: '09:00', slot: { temp: 17, feel: 17, wind: 10, rain: 0, uvi: 2 } },
+        { time: '10:00', slot: { temp: 18, feel: 18, wind: 10, rain: 0, uvi: 2 } },
+        { time: '16:00', slot: { temp: 34, feel: 34, wind: 55, rain: 85, uvi: 6 } }
+      ]
+    }]
+  };
+}
+
+tester.group('Trip range reacts: quick 2-3h trip vs 1-day trip scores differ (afternoon storm)', function () {
+  var isoDate = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
+  var relFor = function (ms, win) {
+    if (!win) return 'noWindow';
+    if (ms < win.startMs) return 'before';
+    if (ms >= win.endMs) return 'after';
+    return 'in';
+  };
+  var wxMock = {
+    tripWindowFromDraft: function (d) {
+      if (!d || !d.startDate) return null;
+      var start = new Date(d.startDate);
+      if (isNaN(start.getTime())) return null;
+      var dur = Number(d.durationDays);
+      if (!isFinite(dur) || dur <= 0) return null;
+      var startMs = start.getTime();
+      var endMs = startMs + dur * 86400000;
+      return { startMs: startMs, endMs: endMs, startKey: isoDate(startMs), endKey: isoDate(endMs), subDay: dur < 1 };
+    },
+    relationForTime: relFor,
+    dateKeyOfDate: function (d) { return isoDate(d.getTime()); },
+    resolveSlotWhen: function (slot, dayKey) {
+      if (!slot) return null;
+      var hm = String(slot.time || (slot.slot && slot.slot.time) || '').match(/^(\d{1,2}):(\d{2})/);
+      if (hm && dayKey) {
+        var d = new Date(dayKey + 'T' + hm[1].padStart(2, '0') + ':' + hm[2] + ':00');
+        return d.getTime();
+      }
+      return null;
+    },
+    filterHourlySlotsInWindow: function (slots, win, dayKey) {
+      if (!Array.isArray(slots) || !win) return [];
+      return slots.filter(function (s) {
+        var hm = String(s.time || (s.slot && s.slot.time) || '').match(/^(\d{1,2}):(\d{2})/);
+        if (!hm) return false;
+        var d = new Date(dayKey + 'T' + hm[1].padStart(2, '0') + ':' + hm[2] + ':00');
+        return relFor(d.getTime(), win) === 'in';
+      });
+    }
+  };
+  var makeWin = function (withBridge, durationDays) {
+    var win = makeDefaultSandboxWindow();
+    if (withBridge) win.WeatherHazards = wxMock;
+    var draft = {
+      origin: 'Test Peak', activity: 'hike', startDate: '2026-08-14T08:00', durationDays: durationDays,
+      intensity: 'mod', forecastSource: 'live'
+    };
+    win.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    win.__tdWeatherService = { getWeatherData: function () { return mkRangeTestPayload(); } };
+    var sb = runOrchestratorInSandbox(win);
+    return { sb: sb, draft: draft };
+  };
+  var stormDeductions = function (info) {
+    return info.deductions.filter(function (d) {
+      return d.label === 'Wind impact' || d.label === 'Rain impact' || d.label === 'Temp impact';
+    });
+  };
+
+  // With the bridge: the quick trip must NOT absorb the 16:00 storm, the
+  // day trip MUST — so the score reacts to the range change (user report).
+  var quick = makeWin(true, 0.125); // 08:00 → 11:00 (3h)
+  var day = makeWin(true, 1);
+  var quickInfo = quick.sb.window.atComputeTripScore(quick.draft);
+  var dayInfo = day.sb.window.atComputeTripScore(day.draft);
+  tester.assertEq(stormDeductions(quickInfo).length, 0,
+    'quick 3h trip: zero storm deductions (16:00 storm is outside the window)');
+  tester.assert(stormDeductions(dayInfo).length >= 2
+    && stormDeductions(dayInfo).some(function (d) { return d.label === 'Wind impact'; })
+    && stormDeductions(dayInfo).some(function (d) { return d.label === 'Rain impact'; }),
+    '1-day trip: the same payload picks up Wind + Rain storm deductions (got ' + JSON.stringify(stormDeductions(dayInfo).map(function (d) { return d.label; })) + ')');
+  tester.assert(dayInfo.score < quickInfo.score,
+    'score drops when widening quick 2-3h → 1 day (' + quickInfo.score + ' → ' + dayInfo.score + ')');
+
+  // WITHOUT the bridge (the pre-fix state): whole-day aggregation makes both
+  // ranges score identically — the reported bug. Pins the degradation the
+  // shell module load fixes.
+  var quickNb = makeWin(false, 0.125);
+  var dayNb = makeWin(false, 1);
+  var quickNbInfo = quickNb.sb.window.atComputeTripScore(quickNb.draft);
+  var dayNbInfo = dayNb.sb.window.atComputeTripScore(dayNb.draft);
+  tester.assertEq(quickNbInfo.score, dayNbInfo.score,
+    'no window bridge → score is duration-invariant (the reported bug; got ' + quickNbInfo.score + ' vs ' + dayNbInfo.score + ')');
+  tester.assert(stormDeductions(quickNbInfo).length >= 2,
+    'no window bridge → the afternoon storm leaks into the quick trip too');
+});
+
 
 // ─── Wrap-up "View Full Summary" → Trip Details (user request) ───────────
 // The #at-wrap-btn-summary CTA must open the SAME Trip Details view Trip

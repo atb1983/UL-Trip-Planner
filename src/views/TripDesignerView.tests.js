@@ -4930,6 +4930,137 @@ async function runTests() {
     }
   });
 
+  // Group 15b3a — Positive advisories (insights opportunities / tactical
+  // shifts) are NOT risks: the Quick Risks card must never flag a benefit
+  // (user report: "Ventana de luz dorada en el sendero" / golden-hour
+  // rendered as a MED risk chip). The kind flags survive the seam mapping
+  // and push() excludes them by kind as well as severity, so even a seam
+  // that tags an opportunity high/med cannot surface it.
+  await tester.group('Conditions Preview: Quick Risks exclude positive advisories (opportunities/tactical shifts)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.startDate = '2026-08-07T12:00';
+
+    // The insights seam answers with BOTH positive and genuine-hazard rows
+    // — a golden-hour opportunity (med by the old icon classifier), a
+    // tactical shift, and an out-of-line high opportunity, next to a real
+    // heat hazard.
+    sb.sandbox.window.InsightsWidgetAdvisories = {
+      derive: function () {
+        return [
+          { title: 'Golden trail light window', icon: '🌅', severity: 'med', isOpportunity: true },
+          { title: 'Prime aerobic window', icon: '🏃', severity: 'med', isTacticalShift: true },
+          { title: 'Unlikely red opportunity', icon: '🚩', severity: 'high', isOpportunity: true },
+          { title: 'Heat risk', icon: '🌡️', severity: 'med' },
+        ];
+      },
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    // Parse the rendered risk-chip blocks out of the canvas HTML (the mock
+    // DOM's innerHTML writes bubble to canvas._innerHTML, but the mock's
+    // textContent does not aggregate children). The chips carry spans only
+    // (no nested divs), so each block ends at its own </div>. The canvas
+    // _innerHTML ALSO carries the opportunity-preview banner (which
+    // legitimately shows golden-hour benefits), so scope to the chips.
+    const html = sb.canvas._innerHTML || '';
+    const chips = (html.match(/<div class="td-risk-chip"[^>]*>[\s\S]*?<\/div>/g) || []);
+    t.assert(chips.length === 1,
+      'exactly one risk chip renders (got ' + chips.length + ': ' + chips.join(' || ') + ')');
+    t.assert(chips.length === 1 && chips[0].indexOf('Heat risk') !== -1
+      && chips[0].indexOf('data-sev="med"') !== -1,
+      'the single chip is the genuine med hazard (got "' + (chips[0] || '') + '")');
+    const allChips = chips.join(' ');
+    t.assert(allChips.indexOf('Golden trail light window') === -1 && allChips.indexOf('🌅') === -1,
+      'golden-hour opportunity never renders as a risk chip');
+    t.assert(allChips.indexOf('Prime aerobic window') === -1 && allChips.indexOf('🏃') === -1,
+      'tactical shift never renders as a risk chip');
+    t.assert(allChips.indexOf('Unlikely red opportunity') === -1,
+      'high-severity opportunity is still excluded (kind beats severity)');
+  });
+
+  // Group 15b3a2 — "Open lunar forecast" opens the FULL lunar phase panel
+  // directly (user request): the LunarPhaseFull inspector widget via the
+  // WidgetRegistry bridge (same route the weather card uses for
+  // ForecastFull), NOT the rail 'lunar' forecast panel. Falls back to the
+  // rail panel only when the full widget is unavailable.
+  await tester.group('Conditions Preview: lunar card opens the full LunarPhaseFull panel', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.startDate = '2026-08-07T12:00';
+    st.durationDays = 1;
+
+    // (a) Full widget present → the click mounts LunarPhaseFull in the
+    //     right inspector (bridged from WidgetRegistry on first use).
+    const mounted = [];
+    sb.sandbox.window.WidgetRegistry = {
+      get: function (name) {
+        return name === 'LunarPhaseFull'
+          ? { mount: function () { mounted.push('LunarPhaseFull.mount'); } } : null;
+      },
+    };
+    const inspMock = {
+      _panels: {},
+      getPanel: function (id) { return this._panels[id] || null; },
+      registerPanel: function (id, p) { this._panels[id] = p; },
+      mountPanel: function (id, props) {
+        mounted.push(id);
+        const p = this._panels[id];
+        if (p && typeof p.mount === 'function') { try { p.mount({}, props); } catch (_) {} }
+      },
+    };
+    sb.sandbox.window.globalRightInspector = inspMock;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const openBtn = sb.canvas.querySelector('#td-env-lunar-open');
+    t.assert(openBtn, 'lunar card renders the Open lunar forecast button');
+    // The mock nodes record listeners (no dispatchEvent) — fire the click
+    // handlers directly with a stub event (stopPropagation is called).
+    const fireClick = function (el) {
+      const handlers = (el && el._clickHandlers && el._clickHandlers.click) || [];
+      for (let h = 0; h < handlers.length; h++) {
+        try { handlers[h]({ stopPropagation: function () {} }); } catch (_) {}
+      }
+    };
+    fireClick(openBtn);
+    t.assert(mounted.indexOf('LunarPhaseFull') !== -1,
+      'click mounts LunarPhaseFull in the right inspector (got ' + mounted.join(',') + ')');
+    t.assert(mounted.indexOf('LunarPhaseFull.mount') !== -1,
+      'the bridged widget mount() is invoked');
+
+    // (b) Full widget unavailable → falls back to the rail lunar panel.
+    const sbB = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbB);
+    sbB.sandbox.window.globalMountTripDesignerView(sbB.canvas);
+    const stB = sbB.sandbox.window.__tripDesignerState;
+    stB.startDate = '2026-08-07T12:00';
+    stB.durationDays = 1;
+    const mountedB = [];
+    sbB.sandbox.window.WidgetRegistry = { get: function () { return null; } };
+    sbB.sandbox.window.globalRightInspector = {
+      _panels: {},
+      getPanel: function (id) { return this._panels[id] || null; },
+      registerPanel: function (id, p) { this._panels[id] = p; },
+      mountPanel: function (id, props) { mountedB.push(id); },
+    };
+    sbB.sandbox.window.globalShowPanel = function (id) { mountedB.push('show:' + id); };
+    sbB.sandbox.tdRefreshEnvironmentPreview(sbB.canvas, stB);
+    const openBtnB = sbB.canvas.querySelector('#td-env-lunar-open');
+    const fireClickB = function (el) {
+      const handlers = (el && el._clickHandlers && el._clickHandlers.click) || [];
+      for (let h = 0; h < handlers.length; h++) {
+        try { handlers[h]({ stopPropagation: function () {} }); } catch (_) {}
+      }
+    };
+    fireClickB(openBtnB);
+    t.assert(mountedB.indexOf('show:lunar') !== -1 && mountedB.indexOf('LunarPhaseFull') === -1,
+      'no full widget → falls back to the rail lunar panel (got ' + mountedB.join(',') + ')');
+  });
+
   // Group 15b3b — Quick Risks WEATHER rows use the canonical forecast
   // hazards (user report: a wind row appeared while the trip-window wind
   // averaged 9 km/h and the 5-day forecast showed no such hazard). Weather
@@ -5066,6 +5197,99 @@ async function runTests() {
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(freshText().indexOf('13°–26°C') !== -1,
       'no day data: heuristic range still fills the bar (got "' + freshText() + '")');
+
+    // (c) Multi-day trip (user report: the bar showed ONLY day 0's low–high
+    //     "26°–27°C" — the min and max across the trip's forecast days were
+    //     never aggregated). With dt-timestamped days the range is the
+    //     coldest low → warmest high across the TRIP days, and forecast days
+    //     beyond the trip end (08-11) never contribute.
+    st.durationDays = 3;
+    const dt = (iso) => Math.floor(new Date(iso + 'T00:00:00').getTime() / 1000);
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 26, wind: 9, _fetchedAt: Date.now() - 60000,
+      days: [
+        { dt: dt('2026-08-07'), actualLow: 26, actualHigh: 27 },
+        { dt: dt('2026-08-08'), actualLow: 24, actualHigh: 31 },
+        { dt: dt('2026-08-09'), actualLow: 25, actualHigh: 30 },
+        { dt: dt('2026-08-11'), actualLow: 10, actualHigh: 15 }, // after the trip
+      ],
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(freshText().indexOf('24°–31°C') !== -1,
+      'multi-day: bar aggregates the coldest low–warmest high across the trip days (got "' + freshText() + '")');
+    t.assert(freshText().indexOf('10°') === -1 && freshText().indexOf('15°') === -1,
+      'multi-day: forecast days AFTER the trip end never narrow/widen the range (got "' + freshText() + '")');
+
+    // (d) Multi-day with the legacy dt-less day shape (list starts at the
+    //     trip's first day): first-N count-based window matches (banner
+    //     aggregate 4–18°C from Group 15b4b style payloads).
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 10, wind: 9, _fetchedAt: Date.now() - 60000,
+      days: [
+        { actualLow: 4, actualHigh: 12 },
+        { actualLow: 6, actualHigh: 15 },
+        { actualLow: 8, actualHigh: 18 },
+      ],
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(freshText().indexOf('4°–18°C') !== -1,
+      'multi-day dt-less payload: first-N days aggregate the window range (got "' + freshText() + '")');
+
+    // (e) Back to a single-day trip → the range is just that day (day 0).
+    st.durationDays = 1;
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 26, wind: 9, _fetchedAt: Date.now() - 60000,
+      days: [
+        { dt: dt('2026-08-07'), actualLow: 26, actualHigh: 27 },
+        { dt: dt('2026-08-08'), actualLow: 24, actualHigh: 31 },
+      ],
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(freshText().indexOf('26°–27°C') !== -1,
+      'single-day: bar keeps that day\'s own range (got "' + freshText() + '")');
+
+    // (f) Single-day trip with in-window hourly (user report: the bar read
+    //     "24°–24°C" from a degenerate day summary while the trip window
+    //     (11:08 → 19:22) really runs 28° → 34°). With hourly slots the bar
+    //     must read the WINDOWED hourly min/max — the true range for the
+    //     trip's real hours — never the day summary. Loads the canonical
+    //     WeatherHazards windowing (loaded app-wide in the shell) so the
+    //     hourly window filter resolves.
+    const sbF = buildSandbox({ overrides: { i18nDict: i18n } });
+    const whSrc = fs.readFileSync(path.join(__dirname, '../services/WeatherHazards.mjs'), 'utf8');
+    vm.runInContext(stripEsm(whSrc), sbF.sandbox);
+    runDesigner(sbF);
+    sbF.sandbox.window.globalMountTripDesignerView(sbF.canvas);
+    const stF = sbF.sandbox.window.__tripDesignerState;
+    stF.origin = 'Mock City';
+    stF.startDate = '2026-08-07T11:08';
+    stF.durationDays = 1;
+    const freshTextF = () => {
+      const el = sbF.canvas.querySelector('[data-bind="env-fresh-text"]');
+      return el ? el.textContent : '';
+    };
+    sbF.sandbox.window.__tdForecastOrigin = undefined;
+    const dayBaseF = new Date(2026, 7, 7, 0, 0, 0).getTime();
+    sbF.sandbox.window.__tdLastWeatherData = {
+      temp: 28, wind: 9, _fetchedAt: Date.now() - 60000,
+      days: [{
+        dt: Math.floor(dayBaseF / 1000),
+        actualLow: 24, actualHigh: 24, // degenerate day summary (the reported bug)
+        // 11:00 (28°) falls 8 min BEFORE the 11:08 start → correctly out of
+        // window; 12:00 (28°), 14:00 (31°) and 19:00 (34°) are in.
+        hourly: [
+          { dt: (dayBaseF + 11 * 3600000) / 1000, time: '11:00', slot: { temp: 28 } },
+          { dt: (dayBaseF + 12 * 3600000) / 1000, time: '12:00', slot: { temp: 28 } },
+          { dt: (dayBaseF + 14 * 3600000) / 1000, time: '14:00', slot: { temp: 31 } },
+          { dt: (dayBaseF + 19 * 3600000) / 1000, time: '19:00', slot: { temp: 34 } },
+        ],
+      }],
+    };
+    sbF.sandbox.tdRefreshEnvironmentPreview(sbF.canvas, stF);
+    t.assert(freshTextF().indexOf('28°–34°C') !== -1,
+      'single-day + hourly: bar reads the WINDOWED min–max 28°–34°C, not the degenerate 24°–24° (got "' + freshTextF() + '")');
+    t.assert(freshTextF().indexOf('24°') === -1,
+      'degenerate day summary no longer drives the bar (got "' + freshTextF() + '")');
   });
 
   // Group 15b4 — Weather grid tiles: the Conditions Preview shows the FULL
@@ -5104,7 +5328,13 @@ async function runTests() {
       'banner shows feels-like (got ' + txt('env-feel') + ')');
     t.assert(txt('env-cond') === 'Clear' && txt('env-cond-ico') === '☀️',
       'banner shows condition + icon');
-    t.assert(txt('env-wind') === '14 km/h · 210°', 'wind shows speed + direction (got ' + txt('env-wind') + ')');
+    // Wind direction renders as the compact compass point (210° → SSW) so
+    // it survives the narrow 3-column tile (user report: "· 100°" was
+    // ellipsized away); the exact degrees ride on the tile title (hover).
+    t.assert(txt('env-wind') === '14 km/h · SSW', 'wind shows speed + compact direction (got ' + txt('env-wind') + ')');
+    const windTitle = sb.canvas.querySelector('[data-bind="env-wind"]').getAttribute('title');
+    t.assert(windTitle && windTitle.indexOf('210°') !== -1,
+      'wind tile title keeps the exact degrees for hover (got ' + windTitle + ')');
     t.assert(txt('env-humidity') === '42%', 'humidity renders (got ' + txt('env-humidity') + ')');
     t.assert(txt('env-rain') === '0%', 'rain renders as probability %, never mm (got ' + txt('env-rain') + ')');
     // Tile grid trimmed to wind / rain / humidity (user requirement) — the
@@ -5152,7 +5382,7 @@ async function runTests() {
       const el = sbD.canvas.querySelector('[data-bind="' + bind + '"]');
       return el ? el.textContent : null;
     };
-    t.assert(dTxt('env-wind') === '52 km/h · 214°', 'demo: wind + direction from scenario (got ' + dTxt('env-wind') + ')');
+    t.assert(dTxt('env-wind') === '52 km/h · SW', 'demo: wind + compact direction (214° → SW) from scenario (got ' + dTxt('env-wind') + ')');
     t.assert(dTxt('env-humidity') === '55%',
       'demo: humidity fills from the scenario');
   });

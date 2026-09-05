@@ -1909,7 +1909,8 @@
       "unmountInsightsFull"
     ],
     "src/views/widgets/InsightsFullWidget.tests.js": [
-      "atComputeLunarPhase"
+      "atComputeLunarPhase",
+      "BaseWidget"
     ],
     "src/views/widgets/InsightsWidget.mjs": [
       "InsightsWidgetAdvisories",
@@ -2163,9 +2164,11 @@
       "globalDeployActiveTrip",
       "globalOpenPreferencesModal",
       "globalRightInspector",
+      "globalScrollToInsights",
       "isMissionCompleted",
       "isMissionLocked",
-      "tdFixPastStart"
+      "tdFixPastStart",
+      "TripOpportunityEngine"
     ],
     "src/views/widgets/TripHistoryFullWidget.mjs": [
       "TripHistoryFullTemplate",
