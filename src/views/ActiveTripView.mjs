@@ -7171,10 +7171,10 @@ function atHydrateScoreCard(canvas, draft) {
     var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
     dial.style.setProperty('--sc-color', dialColor);
   }
-  // ── Advice ───────────────────────────────────────────────────
-  var advice = score >= 80 ? 'Good conditions, no major concerns'
-    : (score >= 60 ? 'Good conditions, with caution'
-    : 'Challenging conditions — review advisories');
+  // ── Advice (localized — user request 2026-09) ────────────────
+  var advice = score >= 80 ? _atT('widget.score.hero.great', 'Good conditions, no major concerns')
+    : (score >= 60 ? _atT('widget.score.hero.ok', 'Good conditions, with caution')
+    : '\u26A0\uFE0F ' + _atT('widget.score.hero.tough', 'Challenging conditions — review advisories'));
   atSetBind(canvas, 'ov-scorecard-advice', advice);
   // ── Breakdown: replicate heuristic penalties ──────────────────
   var deductions = [];
@@ -7315,17 +7315,25 @@ function atHydrateScoreCard(canvas, draft) {
     }
     list.innerHTML = html;
   }
-  // ── Base + deductions footer ──────────────────────────────────
+  // ── Base + deductions footer (localized) ─────────────────────
   var dedTotal = totalDed || (100 - score);
   atSetBind(canvas, 'ov-score-ded-total', '−' + dedTotal);
-  atSetBind(canvas, 'ov-scorecard-sub',
-    (deductions.length || 'No') + ' factors' + (deductions.length !== 1 ? 's' : '') + ' reduced your score');
-  // ── Analysis window ───────────────────────────────────────────
-  var windowText = 'Analyzed: ';
-  if (draft.startDate) windowText += draft.startDate;
-  else windowText += 'your trip window';
-  if (draft.duration) windowText += ' · ' + draft.duration + ' days';
-  atSetBind(canvas, 'ov-score-window', windowText);
+  var _scFactorN = deductions.length;
+  var _scFactorSub = _scFactorN === 0
+    ? _atT('widget.score.hero.factorsNone', 'No factors reduced your score')
+    : (_scFactorN === 1
+      ? _atT('widget.score.hero.factorsOne', '1 factor reduced your score')
+      : _atT('widget.score.hero.factorsMany', '{n} factors reduced your score', { n: _scFactorN }));
+  atSetBind(canvas, 'ov-scorecard-sub', _scFactorSub);
+  // ── Analysis window (localized) ──────────────────────────────
+  var _scWinTxt = draft.startDate || _atT('widget.score.hero.yourWindow', 'your trip window');
+  var _scWindowText = _atT('widget.score.hero.analyzed', 'Analyzed: {window}', { window: _scWinTxt });
+  if (draft.duration) {
+    _scWindowText += Number(draft.duration) === 1
+      ? ' · ' + _atT('widget.score.hero.day', '1 day')
+      : ' · ' + _atT('widget.score.hero.days', '{n} days', { n: draft.duration });
+  }
+  atSetBind(canvas, 'ov-score-window', _scWindowText);
   // ── Border-left accent ────────────────────────────────────────
   if (card.style) {
     card.style.borderLeft = score >= 80

@@ -13555,6 +13555,25 @@ tester.group('Group 24-Y — pitch blend grades the camp-hour night, not the day
     'multi-day blend scores the WORST night across the window (' + storm + ', got ' + (multi.r && multi.r.pitchBlend && multi.r.pitchBlend.pitch) + ')');
 });
 
+// ─── Hero mirror score-card chrome is i18n-routed ─────────────────────
+// (user request 2026-09): after the deduction labels, the card's advice,
+// the "N factors reduced your score" sub and the "Analyzed: …" window
+// line must resolve through _atT keys (EN literals remain only as
+// fallbacks, so no-ES environments render exactly as before).
+tester.group('Group 24-Z — hero mirror score-card chrome routes through i18n keys', function () {
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/_atT\('widget\.score\.hero\.(great|ok|tough)'/.test(mjsSrc),
+    'mirror advice resolves through widget.score.hero.* keys');
+  tester.assert(/_atT\('widget\.score\.hero\.factors(None|One|Many)'/.test(mjsSrc),
+    'mirror factor-count sub routes through widget.score.hero.factors* keys');
+  tester.assert(/_atT\('widget\.score\.hero\.(analyzed|yourWindow)'/.test(mjsSrc) && /'ov-score-window', _scWindowText/.test(mjsSrc),
+    'mirror analyzed-window line routes through widget.score.hero.analyzed');
+  tester.assert(mjsSrc.indexOf("var advice = score >= 80 ? 'Good conditions, no major concerns'") === -1,
+    'hardcoded English advice is gone from the mirror (fallback only)');
+  tester.assert(mjsSrc.indexOf("windowText = 'Analyzed: '") === -1 && mjsSrc.indexOf("windowText += 'your trip window'") === -1,
+    'hardcoded “Analyzed: ” prefix + window copy are gone from the mirror');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
