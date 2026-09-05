@@ -272,14 +272,39 @@
       for (var di = 0; di < days.length; di++) {
         var d = days[di];
         if (!d || typeof d !== 'object') continue;
-        if (typeof d.actualLow === 'number' && (tempMin === null || d.actualLow < tempMin)) tempMin = Math.round(d.actualLow);
-        if (typeof d.actualHigh === 'number' && (tempMax === null || d.actualHigh > tempMax)) tempMax = Math.round(d.actualHigh);
-        if (d.cold && typeof d.cold.temp === 'number' && (tempMin === null || d.cold.temp < tempMin)) tempMin = Math.round(d.cold.temp);
-        if (d.peak) {
-          if (typeof d.peak.temp === 'number' && (tempMax === null || d.peak.temp > tempMax)) tempMax = Math.round(d.peak.temp);
-          if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = parseInt(d.peak.wind, 10);
-          if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = parseInt(d.peak.rain, 10);
-          if (typeof d.peak.uvi === 'number' && (uvi === null || d.peak.uvi > uvi)) uvi = parseFloat(d.peak.uvi);
+        var dKey = (_whI && typeof _whI.dateKeyOfDate === 'function' && typeof d.dt === 'number')
+          ? _whI.dateKeyOfDate(new Date(d.dt * 1000))
+          : (_tWinI ? _tWinI.startKey : null);
+        // Trip-window gating (user report): a day's PEAK temp can land hours
+        // outside the trip (a 38°C 15:00 peak on a morning trip) — only fold
+        // the day-level extremes/wind/rain/UV when the peak/cold timestamps
+        // fall INSIDE the trip window. Slots without a resolvable time are
+        // treated conservatively (counted). The hourly loop below already
+        // filters in-window slots only.
+        var peakInWin = true;
+        var coldInWin = true;
+        if (_whI && _tWinI) {
+          if (d.peak && typeof _whI.resolveSlotWhen === 'function') {
+            var pkMsI = _whI.resolveSlotWhen(d.peak, dKey);
+            if (pkMsI != null) peakInWin = _whI.relationForTime(pkMsI, _tWinI) === 'in';
+          }
+          if (d.cold && typeof _whI.resolveSlotWhen === 'function') {
+            var cMsI = _whI.resolveSlotWhen(d.cold, dKey);
+            if (cMsI != null) coldInWin = _whI.relationForTime(cMsI, _tWinI) === 'in';
+          }
+        }
+        if (coldInWin) {
+          if (typeof d.actualLow === 'number' && (tempMin === null || d.actualLow < tempMin)) tempMin = Math.round(d.actualLow);
+          if (d.cold && typeof d.cold.temp === 'number' && (tempMin === null || d.cold.temp < tempMin)) tempMin = Math.round(d.cold.temp);
+        }
+        if (peakInWin) {
+          if (typeof d.actualHigh === 'number' && (tempMax === null || d.actualHigh > tempMax)) tempMax = Math.round(d.actualHigh);
+          if (d.peak) {
+            if (typeof d.peak.temp === 'number' && (tempMax === null || d.peak.temp > tempMax)) tempMax = Math.round(d.peak.temp);
+            if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = parseInt(d.peak.wind, 10);
+            if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = parseInt(d.peak.rain, 10);
+            if (typeof d.peak.uvi === 'number' && (uvi === null || d.peak.uvi > uvi)) uvi = parseFloat(d.peak.uvi);
+          }
         }
         if (d.start) {
           if (typeof d.start.wind === 'number' && d.start.wind > wind) wind = parseInt(d.start.wind, 10);
@@ -287,9 +312,6 @@
           if (typeof d.start.uvi === 'number' && (uvi === null || d.start.uvi > uvi)) uvi = parseFloat(d.start.uvi);
         }
         if (Array.isArray(d.hourly)) {
-          var dKey = (_whI && typeof _whI.dateKeyOfDate === 'function' && typeof d.dt === 'number')
-            ? _whI.dateKeyOfDate(new Date(d.dt * 1000))
-            : (_tWinI ? _tWinI.startKey : null);
           for (var hi = 0; hi < d.hourly.length; hi++) {
             var hEntry = d.hourly[hi];
             var hs = hEntry && (hEntry.slot || hEntry);

@@ -294,6 +294,38 @@ globalThis.tdMoonPhaseGlyph = function tdMoonPhaseGlyph(moon) {
   return glyphs[Math.min(7, Math.round(moon.fraction * 8) % 8)];
 };
 
+// Accurate moon-disc SVG for the lunar preview card (user request: "a moon
+// with the right phase" instead of a flat emoji). Builds the illuminated
+// region as the lit-side semicircle + the terminator half-ellipse:
+//   - crescent  (illum < 50%): terminator bows toward the lit edge → thin sliver
+//   - gibbous   (illum > 50%): terminator bows into the dark half → lit > half
+// Waxing (light grows on the RIGHT for northern observers) vs waning flips
+// the lit side. Returns '' when the phase data is unusable so callers can
+// keep the generic 🌙.
+globalThis.tdMoonDiscSvg = function tdMoonDiscSvg(moon) {
+  if (!moon || typeof moon.illumination !== 'number') return '';
+  try {
+    var f = Math.max(0, Math.min(1, moon.illumination / 100));
+    var name = String(moon.phaseName || '');
+    var litRight = /waxing|new moon|first quarter/i.test(name);
+    var r = 48;
+    var semi = Math.abs(Math.cos(Math.PI * f)) * r;
+    var isCrescent = f < 0.5;
+    // Lit-side semicircle: right half (top→bottom via right) = sweep 1,
+    // left half (top→bottom via left) = sweep 0.
+    var sideSweep = litRight ? 1 : 0;
+    // Terminator back-arc: crescent bows toward the lit edge, gibbous bows
+    // into the dark half. From (50,98)→(50,2): right bow = sweep 0 (CCW),
+    // left bow = sweep 1 (CW).
+    var termSweep = litRight ? (isCrescent ? 0 : 1) : (isCrescent ? 1 : 0);
+    var d = 'M 50 2 A ' + r + ' ' + r + ' 0 0 ' + sideSweep + ' 50 98 A ' + semi + ' 48 0 0 ' + termSweep + ' 50 2 Z';
+    return '<svg class="td-lunar-disc" viewBox="0 0 100 100" role="img" aria-hidden="true">'
+      + '<circle cx="50" cy="50" r="48" fill="var(--td-lunar-dark, #232338)"/>'
+      + '<path d="' + d + '" fill="var(--td-lunar-light, #f1eefb)"/>'
+      + '</svg>';
+  } catch (_) { return ''; }
+};
+
 globalThis.tdHasOpenWeatherKey = function tdHasOpenWeatherKey() {
   if (typeof window === 'undefined') return false;
   try {

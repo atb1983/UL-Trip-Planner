@@ -1805,9 +1805,17 @@
         // Flip the shell into designing (trip planning) mode — the
         // 'plan' panel isn't registered with InspectorSlot, and the
         // welcome banner's "Plan a Trip" CTA uses globalShellMode.
-        if (typeof window !== 'undefined' && window.globalShellMode
-          && typeof window.globalShellMode.set === 'function') {
-          window.globalShellMode.set('designing');
+        var go = function () {
+          if (typeof window !== 'undefined' && window.globalShellMode
+            && typeof window.globalShellMode.set === 'function') {
+            window.globalShellMode.set('designing');
+          }
+        };
+        // Shared create-trip gate: confirm discard of an active trip first.
+        if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
+          window.globalConfirmTripCreation(go);
+        } else {
+          go();
         }
       });
     }

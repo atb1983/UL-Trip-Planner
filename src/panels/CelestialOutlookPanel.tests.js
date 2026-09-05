@@ -251,8 +251,10 @@ assert.match(panelSrc, /flow-card-btn-primary cel-card-inspect-btn/,
   '3D Flow Card HTML builder implements canonical stage, glow, pedestal, specs and meta structure');
 assert.match(panelSrc, /id="cel-view-cards-container"[\s\S]+?cel-flow-track-wrap[\s\S]+?cel-flow-cards-grid/,
   'cards view container renders both 3D flow track carousel and cards grid');
-assert.match(cssSrc, /\.cel-view-cards-container[\s\S]+?\.cel-flow-track-head[\s\S]+?\.cel-flow-cards-grid/,
-  'Cards container and track styles are defined without the confusing section wrapper');
+assert.match(cssSrc, /\.cel-view-cards-container[\s\S]+?\.cel-flow-cards-grid/,
+  'Cards container and grid styles are defined (cel-flow-track-head removed)');
+assert.ok(!panelSrc.includes('cel-flow-track-head') && !cssSrc.includes('cel-flow-track-head'),
+  'cel-flow-track-head header is removed (user request)');
 assert.ok(!panelSrc.includes('cel-flow-track-section') && !cssSrc.includes('cel-flow-track-section'),
   'confusing cel-flow-track-section wrapper is removed');
 assert.match(panelSrc, /subtitle:\s*S\.t\('panel\.celestial\.subtitle'/,

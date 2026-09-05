@@ -3427,6 +3427,7 @@ tester.group('Group 24-J — out-of-window hazards become yellow notes (never re
     return {
       startMs: startMs, endMs: endMs,
       startKey: isoDate(startMs), endKey: isoDate(endMs),
+      subDay: Number(draft.durationDays) < 1,
     };
   };
   const relFor = function (ms, win) {
@@ -12970,6 +12971,7 @@ tester.group('Group 47 — sub-day trip window weather score and out-of-window h
     return {
       startMs: startMs, endMs: endMs,
       startKey: isoDate(startMs), endKey: isoDate(endMs),
+      subDay: Number(draft.durationDays) < 1,
     };
   };
   const relFor = function (ms, win) {
@@ -12985,7 +12987,7 @@ tester.group('Group 47 — sub-day trip window weather score and out-of-window h
     return ' · ' + lbl + ' — ' + dir;
   };
 
-  win.WeatherHazards = {
+  const wxMock = {
     tripWindowFromDraft: function (d) { return d && d.startDate ? mkWin(d) : null; },
     relationForTime: relFor,
     outsideTripNote: note,
@@ -13009,6 +13011,7 @@ tester.group('Group 47 — sub-day trip window weather score and out-of-window h
       });
     },
   };
+  win.WeatherHazards = wxMock;
 
   const draft = {
     origin: 'Test Peak', activity: 'hike', startDate: '2026-08-14T06:00', durationDays: 0.125, // 3 hours: 06:00 to 09:00
@@ -13064,6 +13067,80 @@ tester.group('Group 47 — sub-day trip window weather score and out-of-window h
   const wData = win.__tdWeatherService.getWeatherData();
   const warmTemp = sb.window.atWarmestWeatherTemp(wData, draft);
   tester.assertEq(warmTemp, 16, 'warmest temp for sub-day trip window is in-window peak 16°C, not afternoon 22°C');
+
+  // Regression: sub-day trip whose hourly forecast ONLY covers out-of-window
+  // hours (live day-0 payloads often only have future blocks). The day must
+  // be skipped entirely — the 16:00 storm must not leak in via the peak slot
+  // fallback (user report: "that temperature is much later in the day").
+  const winB = makeDefaultSandboxWindow();
+  winB.localStorage.setItem('plugin_insights', 'false');
+  winB.WeatherHazards = wxMock;
+  const draftB = {
+    origin: 'Test Peak', activity: 'hike', startDate: '2026-08-14T06:00', durationDays: 0.125,
+    intensity: 'mod', forecastSource: 'live'
+  };
+  winB.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draftB));
+  winB.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 15, wind: 8, rain: 0, uvi: 1, condition: 'Clear' },
+        days: [{
+          dt: Math.floor(new Date('2026-08-14T00:00:00').getTime() / 1000),
+          actualHigh: 38, actualLow: 12,
+          peak: { temp: 38, wind: 60, rain: 90, uvi: 7 },
+          cold: { temp: 12, wind: 5, rain: 0 },
+          start: { temp: 15, wind: 8, rain: 0 },
+          // Hourly only covers future blocks — NONE inside the 06:00–09:00 window
+          hourly: [
+            { time: '12:00', slot: { temp: 30, feel: 30, wind: 30, rain: 40 } },
+            { time: '16:00', slot: { temp: 38, feel: 38, wind: 60, rain: 90 } },
+          ]
+        }]
+      };
+    }
+  };
+  const sbB = runOrchestratorInSandbox(winB);
+  const scoreB = sbB.window.atComputeTripScore(draftB);
+  const stormB = scoreB.deductions.filter(function (d) {
+    return d.label === 'Wind impact' || d.label === 'Rain impact' || d.label === 'Temp impact';
+  });
+  tester.assertEq(stormB.length, 0, 'all-out-of-window hourly day skipped: zero storm/heat deductions (got ' + JSON.stringify(stormB) + ')');
+  const warmB = sbB.window.atWarmestWeatherTemp(winB.__tdWeatherService.getWeatherData(), draftB);
+  tester.assertEq(warmB, 15, 'warmest temp falls back to current 15°C when every hourly slot is out of window (not 38°C peak)');
+
+  // Regression: NO hourly data at all, but day slots carry dt timestamps —
+  // only slots whose own time falls INSIDE the trip window count. A 16:00
+  // peak on a 06:00–09:00 trip is excluded via its dt.
+  const winC = makeDefaultSandboxWindow();
+  winC.localStorage.setItem('plugin_insights', 'false');
+  winC.WeatherHazards = wxMock;
+  const draftC = {
+    origin: 'Test Peak', activity: 'hike', startDate: '2026-08-14T06:00', durationDays: 0.125,
+    intensity: 'mod', forecastSource: 'live'
+  };
+  winC.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draftC));
+  winC.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 15, wind: 8, rain: 0, uvi: 1, condition: 'Clear' },
+        days: [{
+          dt: Math.floor(new Date('2026-08-14T00:00:00').getTime() / 1000),
+          actualHigh: 38, actualLow: 12,
+          peak: { temp: 38, wind: 60, rain: 90, uvi: 7, dt: Math.floor(new Date('2026-08-14T16:00:00').getTime() / 1000) },
+          cold: { temp: 12, wind: 5, rain: 0, dt: Math.floor(new Date('2026-08-14T04:00:00').getTime() / 1000) },
+          start: { temp: 16, wind: 8, rain: 0, dt: Math.floor(new Date('2026-08-14T07:00:00').getTime() / 1000) }
+        }]
+      };
+    }
+  };
+  const sbC = runOrchestratorInSandbox(winC);
+  const scoreC = sbC.window.atComputeTripScore(draftC);
+  const stormC = scoreC.deductions.filter(function (d) {
+    return d.label === 'Wind impact' || d.label === 'Rain impact' || d.label === 'Temp impact';
+  });
+  tester.assertEq(stormC.length, 0, 'dt-timestamped slots: 16:00 peak excluded from a morning trip (zero storm/heat deductions)');
+  const warmC = sbC.window.atWarmestWeatherTemp(winC.__tdWeatherService.getWeatherData(), draftC);
+  tester.assertEq(warmC, 16, 'dt-timestamped slots: warmest temp is the in-window 07:00 slot 16°C, not the 16:00 38°C peak');
 });
 
 

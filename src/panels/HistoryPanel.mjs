@@ -718,20 +718,28 @@ function historyPanelMount(slotEl, props) {
   var planFirstBtn = slotEl.querySelector('#hist-plan-first');
   if (planFirstBtn) {
     planFirstBtn.addEventListener('click', function () {
-      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-      if (wrapper) wrapper.classList.remove('fullscreen');
-      if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-        try { window.globalRightInspector.close(); } catch (_) {}
-      }
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        window.globalShellMode.set('designing');
-      }
-      setTimeout(function () {
-        var canvas = document.getElementById('shell-canvas');
-        if (canvas && typeof window.globalMountTripDesignerView === 'function') {
-          window.globalMountTripDesignerView(canvas);
+      var doPlan = function () {
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.remove('fullscreen');
+        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+          try { window.globalRightInspector.close(); } catch (_) {}
         }
-      }, 50);
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('designing');
+        }
+        setTimeout(function () {
+          var canvas = document.getElementById('shell-canvas');
+          if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+            window.globalMountTripDesignerView(canvas);
+          }
+        }, 50);
+      };
+      // Shared create-trip gate: confirm discard of an active trip first.
+      if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
+        window.globalConfirmTripCreation(doPlan);
+      } else {
+        doPlan();
+      }
     });
   }
 

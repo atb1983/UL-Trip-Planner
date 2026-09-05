@@ -490,6 +490,15 @@
     border-left: none;
   }
 
+  /* User request: plugin credits render condensed-only — the expanded
+     surfaces are complete views, so the generic credit must not repeat at
+     the bottom of the fullscreen sheet. Scoped to the specific plugins
+     that asked for it; every other panel keeps its credit in fullscreen. */
+  .rail-sheet-wrapper.fullscreen .sheet-plugin-credit[data-sheet-plugin="history"],
+  .rail-sheet-wrapper.fullscreen .sheet-plugin-credit[data-sheet-plugin="celestial"] {
+    display: none;
+  }
+
   .rail-sheet-wrapper.fullscreen .rail-sheet-body {
     padding: 0;
   }

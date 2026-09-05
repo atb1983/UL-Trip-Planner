@@ -94,6 +94,9 @@ export function tripWindowFromDraft(draft) {
     endMs,
     startKey: dateKeyOfDate(start),
     endKey: dateKeyOfDate(new Date(endMs)),
+    // Sub-day trips (durationDays < 1, e.g. a 2–3h quick loop) — consumers
+    // skip calendar days whose hours all fall outside the window.
+    subDay: dur < 1,
   };
 }
 

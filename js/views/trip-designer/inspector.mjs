@@ -633,6 +633,10 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var el = q('[data-bind="' + bind + '"]');
     if (el) el.textContent = val == null ? '—' : String(val);
   };
+  var setLunarHtml = function (bind, html) {
+    var el = q('[data-bind="' + bind + '"]');
+    if (el) el.innerHTML = html == null ? '' : String(html);
+  };
   if (lunarCard) {
     var lunarOn = tdIsPluginEnabled('lunar');
     lunarCard.style.display = lunarOn ? '' : 'none';
@@ -642,6 +646,14 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       setLunarText('env-lunar-icon', lunarGlyphs[Math.min(7, Math.round((lunar.fraction || 0) * 8) % 8)]);
       setLunarText('env-lunar-phase', lunar.phaseName);
       setLunarText('env-lunar-illum', lunar.illumination + '%');
+      setLunarText('env-lunar-phase-lg', lunar.phaseName);
+      setLunarText('env-lunar-illum-lg', lunar.illumination + '% ' + tdResolveBadgeText('designer.env.lunar.illuminated', 'illuminated'));
+      // User request: the card shows a moon with the RIGHT phase — an SVG
+      // disc whose terminator matches the actual illumination/waxing state.
+      if (typeof tdMoonDiscSvg === 'function') {
+        var disc = tdMoonDiscSvg(lunar);
+        if (disc) setLunarHtml('env-lunar-disc', disc);
+      }
       setLunarText('env-lunar-copy', lunar.illumination <= 20
         ? tdResolveBadgeText('designer.env.lunar.dark', 'Dark skies — excellent for stargazing.')
         : (lunar.illumination >= 70
@@ -650,6 +662,8 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     } else {
       setLunarText('env-lunar-phase', '—');
       setLunarText('env-lunar-illum', '—');
+      setLunarText('env-lunar-phase-lg', '—');
+      setLunarText('env-lunar-illum-lg', '—');
       setLunarText('env-lunar-copy', tdResolveBadgeText('designer.env.lunar.empty', 'Set a start date to see the lunar phase.'));
     }
   }
@@ -766,6 +780,24 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         e.preventDefault();
         tdToggleLunarCard(lunarCard);
       }
+    });
+  }
+  // User request: the lunar card opens the full Lunar Forecast panel — the
+  // dedicated affordance in the card body (the disc + phase meta are
+  // decorative; the button is the accessible target).
+  var lunarOpenEl = q('#td-env-lunar-open');
+  if (lunarOpenEl && !lunarOpenEl._wired) {
+    lunarOpenEl._wired = true;
+    lunarOpenEl.addEventListener('click', function (e) {
+      e.stopPropagation();
+      try {
+        if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('lunar');
+        } else if (typeof window.globalRightInspector !== 'undefined' &&
+            window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('lunar');
+        }
+      } catch (_) { /* best-effort — the card stays usable */ }
     });
   }
 

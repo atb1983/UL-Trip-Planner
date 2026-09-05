@@ -952,28 +952,6 @@
   width: 100%;
 }
 
-.cel-flow-track-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.cel-flow-track-title {
-  font-family: 'Sora', sans-serif;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--text-primary, #f8fafc);
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-}
-
-.cel-flow-track-sub {
-  font-size: 10px;
-  color: var(--accent, #06b6d4);
-  font-weight: 700;
-  letter-spacing: 0.4px;
-}
 
 .cel-flow-track-wrap {
   padding: 6px 0 14px;

@@ -1072,8 +1072,16 @@ if (typeof window !== 'undefined') {
     var planBtn = banner.querySelector('[data-welcome-cta="plan"]');
     if (planBtn) {
       planBtn.addEventListener('click', function () {
-        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-          window.globalShellMode.set('designing');
+        var go = function () {
+          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+            window.globalShellMode.set('designing');
+          }
+        };
+        // Shared create-trip gate: confirm discard of an active trip first.
+        if (typeof window.globalConfirmTripCreation === 'function') {
+          window.globalConfirmTripCreation(go);
+        } else {
+          go();
         }
       });
     }
@@ -2656,10 +2664,18 @@ function globalMountKeyboardShortcuts() {
         // Dashboard mode
         if (key === 'n' || key === 'd') {
           ev.preventDefault();
-          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-            window.globalShellMode.set('designing');
-          } else if (typeof window.globalChangeStep === 'function') {
-            window.globalChangeStep('tripDesigner');
+          var goDesigner = function () {
+            if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+              window.globalShellMode.set('designing');
+            } else if (typeof window.globalChangeStep === 'function') {
+              window.globalChangeStep('tripDesigner');
+            }
+          };
+          // Shared create-trip gate: confirm discard of an active trip first.
+          if (typeof window.globalConfirmTripCreation === 'function') {
+            window.globalConfirmTripCreation(goDesigner);
+          } else {
+            goDesigner();
           }
         } else if (key === 'f') {
           ev.preventDefault();

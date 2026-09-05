@@ -1153,30 +1153,38 @@
       var eventDate = btn.getAttribute('data-event-date') || '';
       // Extract just the date portion (yyyy-mm-dd) from the ISO string
       var dateStr = eventDate ? eventDate.slice(0, 10) : '';
-      // Close any open sub-panel first
-      if (window.globalRightInspector) {
-        if (typeof window.globalRightInspector.closeSubPanel === 'function') {
-          try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+      var doPlan = function () {
+        // Close any open sub-panel first
+        if (window.globalRightInspector) {
+          if (typeof window.globalRightInspector.closeSubPanel === 'function') {
+            try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+          }
+          if (typeof window.globalRightInspector.close === 'function') {
+            try { window.globalRightInspector.close(); } catch (_) {}
+          }
         }
-        if (typeof window.globalRightInspector.close === 'function') {
-          try { window.globalRightInspector.close(); } catch (_) {}
+        // Navigate to Trip Designer with the event date as startDateOverride
+        // (matching the Lunar Forecast's _planTripFromDate pattern)
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('🧭 Setting up trip for ' + name + ' — ' + (dateStr || 'today') + '…', 'info');
         }
-      }
-      // Navigate to Trip Designer with the event date as startDateOverride
-      // (matching the Lunar Forecast's _planTripFromDate pattern)
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('🧭 Setting up trip for ' + name + ' — ' + (dateStr || 'today') + '…', 'info');
-      }
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        window.globalShellMode.set('designing');
-        if (dateStr) {
-          setTimeout(function () {
-            var canvas = document.getElementById('shell-canvas');
-            if (canvas && typeof window.globalMountTripDesignerView === 'function') {
-              window.globalMountTripDesignerView(canvas, { startDateOverride: dateStr });
-            }
-          }, 50);
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('designing');
+          if (dateStr) {
+            setTimeout(function () {
+              var canvas = document.getElementById('shell-canvas');
+              if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+                window.globalMountTripDesignerView(canvas, { startDateOverride: dateStr });
+              }
+            }, 50);
+          }
         }
+      };
+      // Shared create-trip gate: confirm discard of an active trip first.
+      if (typeof window.globalConfirmTripCreation === 'function') {
+        window.globalConfirmTripCreation(doPlan);
+      } else {
+        doPlan();
       }
     };
   }

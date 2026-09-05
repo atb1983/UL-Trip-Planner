@@ -497,7 +497,19 @@ function atAggregateWeather(wData, draft) {
         // Sub-day trip has hourly forecast data for this day, but zero slots inside the window — skip out-of-window day
         continue;
       } else {
-        consider(d.start); consider(d.peak); consider(d.cold);
+        // Day-key-level fallback (no in-window hourly slots): only slots
+        // whose OWN timestamp falls inside the trip window count — a 38°C
+        // afternoon peak must never penalize a morning trip (user report:
+        // "that temperature is much later in the day"). Slots without a
+        // resolvable dt are considered conservatively (day-key overlap).
+        function inTripWin(slot) {
+          if (!_tripWin || !slot || !isFinite(Number(slot.dt))) return true;
+          var ms = Number(slot.dt) * 1000;
+          return ms >= _tripWin.startMs && ms < _tripWin.endMs;
+        }
+        if (inTripWin(d.start)) consider(d.start);
+        if (inTripWin(d.peak)) consider(d.peak);
+        if (inTripWin(d.cold)) consider(d.cold);
         var al = Number(d.actualLow); if (isFinite(al) && al < minFeel) minFeel = al;
       }
       if (!isFinite(maxTemp)) continue;
@@ -559,10 +571,16 @@ function atWarmestWeatherTemp(wData, draft) {
         // Sub-day trip has hourly forecast data for this day, but zero slots inside the window — skip out-of-window day
         continue;
       } else {
+        // Day-key-level fallback (no in-window hourly slots): same dt-based
+        // in-window rule as atAggregateWeather — an afternoon peak on a
+        // morning trip must not inflate the warmest temp.
         var slots = [d.start, d.peak, d.cold];
         for (var si = 0; si < slots.length; si++) {
-          var t = Number(slots[si] && slots[si].temp);
-          if (isFinite(t) && (warm == null || t > warm)) warm = t;
+          var s = slots[si];
+          if (!_tripWin || !s || !isFinite(Number(s.dt)) || (Number(s.dt) * 1000 >= _tripWin.startMs && Number(s.dt) * 1000 < _tripWin.endMs)) {
+            var t = Number(s && s.temp);
+            if (isFinite(t) && (warm == null || t > warm)) warm = t;
+          }
         }
       }
     }

@@ -63,7 +63,10 @@ const CMD_PANELS = [
 ];
 
 const CMD_ACTIONS = [
-  { id: 'new-trip', icon: '➕', k: 'shell.cmd.action.newTrip', fallback: 'New trip', run() { try { if (window.globalShellMode && typeof window.globalShellMode.set === 'function') window.globalShellMode.set('designing'); } catch (_) {} } },
+  { id: 'new-trip', icon: '➕', k: 'shell.cmd.action.newTrip', fallback: 'New trip', run() { try {
+    const go = () => { if (window.globalShellMode && typeof window.globalShellMode.set === 'function') window.globalShellMode.set('designing'); };
+    if (typeof window.globalConfirmTripCreation === 'function') window.globalConfirmTripCreation(go); else go();
+  } catch (_) {} } },
   { id: 'prefs', icon: '⚙️', k: 'shell.cmd.action.prefs', fallback: 'Preferences', run() { try { if (typeof window.globalOpenPreferencesModal === 'function') window.globalOpenPreferencesModal(); } catch (_) {} } },
   { id: 'active-trip', icon: '🏔️', k: 'shell.cmd.action.activeTrip', fallback: 'Active trip', run() { try { if (window.globalShellMode && typeof window.globalShellMode.set === 'function') window.globalShellMode.set('deployed'); } catch (_) {} } },
 ];
