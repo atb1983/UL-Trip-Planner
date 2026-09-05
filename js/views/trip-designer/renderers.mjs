@@ -205,6 +205,28 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
   }
 };
 
+// Canonical deduction label → i18n key (user request 2026-09): the
+// canonical emits English labels (internal grouping matches on them); the
+// RENDER layer localizes. Unknown/advisory-derived labels fall back to the
+// label text unchanged.
+const _TD_DED_LABEL_KEYS = {
+  'Wind impact': 'wind',
+  'Rain impact': 'rain',
+  'Temp impact': 'temp',
+  'UV exposure': 'uv',
+  'Pack weight': 'pack',
+  'Route pacing': 'route',
+  'Night safety': 'night',
+  'No headlamp': 'headlamp',
+  'Hydration demand': 'hydration',
+  'Tick season': 'tick',
+  'Hunting season': 'hunting'
+};
+function _tdDedText(label) {
+  const k = _TD_DED_LABEL_KEYS[label];
+  return k ? tdI18nText('widget.score.ded.' + k, label) : (label || '');
+}
+
 globalThis.tdEscapeHtml = function tdEscapeHtml(str) {
   if (typeof str !== 'string') return '';
   return str
@@ -1021,7 +1043,7 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
         var pct = typeof d.pct === 'number' ? d.pct : Math.min(100, (d.val || 5) * 5);
         return '<div class="td-score-ded-row">'
           + '<span class="td-score-ded-ico" aria-hidden="true">' + esc(d.icon || '⚠️') + '</span>'
-          + '<span class="td-score-ded-lbl">' + esc(d.label) + '</span>'
+          + '<span class="td-score-ded-lbl">' + esc((typeof _tdDedText === 'function' ? _tdDedText(d.label) : d.label)) + '</span>'
           + '<span class="td-score-ded-val">-' + esc(d.val) + '</span>'
           + '<div class="td-score-ded-track"><div class="td-score-ded-fill" style="width:' + pct + '%;"></div></div>'
           + '</div>';

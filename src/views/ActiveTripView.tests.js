@@ -13466,6 +13466,95 @@ tester.group('Wrap-up Summary CTA: atReadLatestArchivedTrip + atOpenWrapSummaryD
   tester.assertEq(winD.__shared && winD.__shared.title, 'Lake Loop', 'shared trip-detail receives the archived entry');
 });
 
+// ─── Group 24-Y: the pitch blend grades CAMP-HOUR weather ─────────────
+// (user report 2026-09): feeding the blend the aggregated daytime
+// "current" double-counted a hot afternoon — the weather heat ladder AND
+// the pitch hot-night rung both bit — and made the trip score's campsite
+// quality disagree with the Pitch Guide, which grades the night at the
+// site's camp hour (sunset + 30'). The blend must pick each windowed
+// day's camp-hour hourly slot and score the WORST night; the aggregate
+// current remains only as the no-hourly fallback.
+tester.group('Group 24-Y — pitch blend grades the camp-hour night, not the daytime peak', function () {
+  // Production-mirror pitch scorer (wind/rain/cold + hot-night rungs) so
+  // the worst-night pick and the blended value agree with the widgets.
+  function pitchScore(d) {
+    var s = 100;
+    if (d.windSpeed > 25) s -= Math.min(30, (d.windSpeed - 25) * 2);
+    else if (d.windSpeed > 15) s -= 8;
+    if (d.rain > 50) s -= 20;
+    else if (d.rain > 30) s -= 10;
+    else if (d.rain > 15) s -= 4;
+    if (d.moonIllum != null && d.moonIllum > 85) s -= 12;
+    else if (d.moonIllum != null && d.moonIllum > 65) s -= 5;
+    if (d.temp < 0) s -= 15;
+    else if (d.temp < 5) s -= 8;
+    if (d.temp > 36) s -= 22;
+    else if (d.temp > 32) s -= 14;
+    else if (d.temp > 28) s -= 7;
+    return Math.max(15, Math.min(100, Math.round(s)));
+  }
+  function dayTs(iso) { return new Date(iso).getTime() / 1000; }
+  function run(payload, draft) {
+    const win = makeDefaultSandboxWindow();
+    // Pin the expected pitch values: the default sandbox moon (~70%
+    // illum) would add an unrelated −5 sleep-disruption penalty.
+    win.__lsStore = win.__lsStore || {};
+    win.__lsStore['plugin_celestial'] = 'false';
+    const sb = runOrchestratorInSandbox(win);
+    const seen = [];
+    sb.window.__tdWeatherService = { getWeatherData: function () { return payload; } };
+    sb.window._computePitchScore = function (input) { seen.push(input); return pitchScore(input); };
+    sb.window.appDataStore = { getGearList: function () { return []; } };
+    const r = sb.window.atComputeTripScore(draft);
+    return { r: r, seen: seen };
+  }
+  const baseDraft = { intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T12:00' };
+
+  // Hot 35° afternoon peak (day current + a 16:00 hourly) but a cool 20°
+  // night at 21:00 (sunset 20:30 → camp hour 21:00): the blend must grade
+  // the NIGHT — no heat rung, pitch 100 — never the 35° daytime number.
+  const res = run({
+    current: { wind: 45, temp: 35, rain: 80, feel: 35, uvi: 8 },
+    days: [{
+      dt: dayTs('2026-08-23T12:00:00'),
+      sunsetRaw: dayTs('2026-08-23T20:30:00'),
+      current: { wind: 45, temp: 35, rain: 80 },
+      hourly: [
+        { dt: dayTs('2026-08-23T16:00:00'), temp: 35, wind: 45, rain: 80 },
+        { dt: dayTs('2026-08-23T21:00:00'), temp: 20, wind: 5, rain: 0 }
+      ]
+    }]
+  }, baseDraft);
+  tester.assert(res.r && res.r.pitchBlend && res.r.pitchBlend.pitch === 100,
+    'camp-hour blend scores the COOL 20° night (100), not the 35° daytime peak (got ' + (res.r && res.r.pitchBlend && res.r.pitchBlend.pitch) + ')');
+  tester.assert(res.seen.length >= 1 && res.seen[res.seen.length - 1].temp === 20,
+    'the pitch input fed to the blend is the 20° camp-hour night (got ' + (res.seen.length ? res.seen[res.seen.length - 1].temp : 'none') + ')');
+
+  // No-hourly payload keeps the legacy aggregate-current behavior (heat
+  // rung still applies to the 35° current) — honest fallback.
+  const legacy = run({
+    current: { wind: 10, temp: 35, rain: 0, feel: 35, uvi: 1 },
+    days: [{ dt: dayTs('2026-08-23T12:00:00'), current: { wind: 10, temp: 35, rain: 0 } }]
+  }, baseDraft);
+  tester.assert(legacy.r && legacy.r.pitchBlend && legacy.r.pitchBlend.pitch === 86,
+    'no hourly data → aggregate-current fallback keeps the heat rung (35° → 86, got ' + (legacy.r && legacy.r.pitchBlend && legacy.r.pitchBlend.pitch) + ')');
+
+  // Multi-day: the WORST night across the trip window wins the blend
+  // (day 2's stormy 21:00 camp beats day 1's calm one).
+  const storm = pitchScore({ windSpeed: 32, rain: 60, temp: 16, moonIllum: null });
+  const multi = run({
+    current: { wind: 10, temp: 18, rain: 0, feel: 18, uvi: 1 },
+    days: [
+      { dt: dayTs('2026-08-23T12:00:00'), sunsetRaw: dayTs('2026-08-23T20:30:00'),
+        hourly: [{ dt: dayTs('2026-08-23T21:00:00'), temp: 18, wind: 8, rain: 0 }] },
+      { dt: dayTs('2026-08-24T12:00:00'), sunsetRaw: dayTs('2026-08-24T20:20:00'),
+        hourly: [{ dt: dayTs('2026-08-24T21:00:00'), temp: 16, wind: 32, rain: 60 }] }
+    ]
+  }, { intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 2, startDate: '2026-08-23T12:00' });
+  tester.assert(multi.r && multi.r.pitchBlend && multi.r.pitchBlend.pitch === storm,
+    'multi-day blend scores the WORST night across the window (' + storm + ', got ' + (multi.r && multi.r.pitchBlend && multi.r.pitchBlend.pitch) + ')');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
